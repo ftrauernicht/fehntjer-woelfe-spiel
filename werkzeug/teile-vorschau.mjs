@@ -14,6 +14,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { rahmenMessen } from "./rahmen.mjs";
 import { teileLaden, figurSvg, PROBEPOSEN } from "../kunst/figur-teile.mjs";
 
 const require = createRequire(import.meta.url);
@@ -41,39 +42,6 @@ async function main() {
 
   const bau = await import(pathToFileURL(bauDatei).href);
   const BREITE = bau.BILD.breite, HOEHE = bau.BILD.hoehe;
-
-  /**
-   * Zeichenflaeche aus den Teilen messen statt vorgeben.
-   *
-   * Gemessen wird durch Rendern, nicht durch Rechnen: Ein uebernommenes
-   * Teil steckt in einer <g transform>-Huelle, und die Begrenzung von Hand
-   * nachzurechnen hiesse, einen SVG-Transformationsstapel nachzubauen.
-   * Der Deckkanal des gerenderten Teils sagt es genauer.
-   */
-  const rahmenMessen = async (verzeichnis, namen, luft) => {
-    let xi = Infinity, yi = Infinity, xa = -Infinity, ya = -Infinity;
-    for (const name of namen) {
-      const datei = `${ORT}${verzeichnis.replace(/^(\.\/)?kunst\//, "kunst/")}/${name}.svg`;
-      let roh;
-      try { roh = await readFile(datei, "utf8"); } catch { continue; }
-      const png = new Resvg(roh, { fitTo: { mode: "original" } }).render();
-      const { data, info } = await sharp(png.asPng()).ensureAlpha().raw()
-        .toBuffer({ resolveWithObject: true });
-      for (let y = 0; y < info.height; y++) {
-        for (let x = 0; x < info.width; x++) {
-          if (data[(y * info.width + x) * 4 + 3] > 8) {
-            if (x < xi) xi = x; if (x > xa) xa = x;
-            if (y < yi) yi = y; if (y > ya) ya = y;
-          }
-        }
-      }
-    }
-    if (!Number.isFinite(xi)) return null;
-    return {
-      x: Math.floor(xi - luft), y: Math.floor(yi - luft),
-      breite: Math.ceil(xa - xi + 2 * luft), hoehe: Math.ceil(ya - yi + 2 * luft),
-    };
-  };
 
   await mkdir(`${AUS}/teile-einzel`, { recursive: true });
   const teile = await teileLaden(teileOrdner, bau.REIHENFOLGE);

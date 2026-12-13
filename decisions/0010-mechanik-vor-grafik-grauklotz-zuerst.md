@@ -47,6 +47,29 @@ Reihenfolge, sondern zur Risikoabschätzung. Der Betreiber wollte wissen, *ob* d
 ([ADR 0001](0001-vektorfigur-statt-generierter-sprites.md), [0007](0007-figur-vektorisieren-statt-nachbauen.md)),
 und sie ist jetzt beantwortet. Damit entfällt der Grund, weiter an der Optik zu sitzen.
 
+## Nachtrag vom 13.12.2026 — der Grauklotz entfällt, das Prinzip bleibt
+
+**Der Betreiber hat widersprochen, und die Entscheidung ist seine.** Er will nicht mit
+grauen Kästen testen, sondern mit dem echten Modell — optisch immer direkt ein Ergebnis
+sehen.
+
+Das Prinzip oben bleibt unberührt: Die Mechanik wird zuerst gebaut und am Spielen
+eingestellt, nicht an Bildern. Geändert hat sich nur, **womit** dabei getestet wird.
+
+Das ist hier möglich, weil die Figur bereits fertig ist. Der Grauklotz schützt vor
+weggeworfener Grafik — ist die Grafik schon da, schützt er vor nichts mehr.
+
+**Die Regel für alles, was noch nicht existiert** (Hindernisse, Ball, Gegner,
+Hintergrund):
+
+1. Solange das Monatskontingent für Bildgenerierung reicht: **echtes Modell sofort**
+2. Ist es aufgebraucht: **Platzhalter mit einem TODO**, das festhält, was beim nächsten
+   Rendern gebraucht wird — Maße, Blickrichtung, Zustände
+
+Damit wird der Platzhalter zur Ausnahme statt zur Regel, und das Kontingent steuert den
+Takt. Die Kosten stehen in [wissen/2026-12-13-bildgenerierung-kosten.md](../wissen/2026-12-13-bildgenerierung-kosten.md):
+12 € Monatsdeckel, rund 240 Bilder.
+
 ## Konsequenzen
 
 **Positiv**

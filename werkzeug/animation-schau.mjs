@@ -1,0 +1,216 @@
+/**
+ * Baut eine eigenstaendige HTML-Seite, auf der die Animationen laufen.
+ *
+ * Die Seite benutzt DENSELBEN Zeichencode wie die Standbilder - figur-bau.mjs
+ * wird hineinkopiert, nicht nachgebaut. Haette die Vorschau einen eigenen
+ * Weg, liefen die beiden frueher oder spaeter auseinander, und man wuesste
+ * nie, welcher der richtige ist.
+ *
+ * Aufruf: node werkzeug/animation-schau.mjs [regeln.mjs] [teileordner]
+ */
+import { readFile, writeFile } from "node:fs/promises";
+import { teileLaden } from "../kunst/figur-teile.mjs";
+import { rahmenMessen } from "./rahmen.mjs";
+
+const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+
+/** Modul als Browser-Quelltext: die export-Woerter weg, sonst unveraendert. */
+const alsBrowser = async (pfad) =>
+  (await readFile(ORT + pfad, "utf8")).replace(/^export /gm, "");
+
+export async function schauBauen(regelPfad, teilePfad, ziel) {
+  const regeln = await import("file://" + ORT + regelPfad);
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, BILD } = regeln;
+  const teile = await teileLaden(teilePfad, REIHENFOLGE);
+  const rahmen = await rahmenMessen(teilePfad, REIHENFOLGE, 75);
+
+  const quellen = [
+    await alsBrowser("kunst/figur-bau.mjs"),
+    await alsBrowser("kunst/animation.mjs"),
+    await alsBrowser("kunst/animationen.mjs"),
+  ].join("\n\n");
+
+  const html = `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Fehntjer Woelfe - Animationen</title>
+<style>
+  :root { --rot:#C8102E; --dunkel:#1A1A1D; --hell:#F4F4F6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,sans-serif; background:var(--hell);
+         color:var(--dunkel); display:flex; height:100vh; overflow:hidden; }
+  aside { width:230px; flex:none; background:#fff; border-right:1px solid #ddd;
+          padding:14px; overflow-y:auto; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center;
+         justify-content:center; position:relative; }
+  h1 { font-size:15px; margin:0 0 12px; color:var(--rot); letter-spacing:.3px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.7px;
+       color:#888; margin:16px 0 6px; font-weight:600; }
+  button { display:block; width:100%; text-align:left; padding:7px 10px;
+           margin-bottom:3px; border:1px solid #ddd; border-radius:6px;
+           background:#fff; cursor:pointer; font:inherit; font-size:13px; }
+  button:hover { border-color:var(--rot); }
+  button.an { background:var(--rot); color:#fff; border-color:var(--rot); }
+  label { display:flex; align-items:center; gap:7px; font-size:13px; margin:7px 0; }
+  input[type=range] { width:100%; }
+  #buehne { width:100%; height:100%; display:flex; align-items:center;
+            justify-content:center; }
+  #buehne svg { height:min(86vh,760px); width:auto; }
+  #boden { position:absolute; left:8%; right:8%; border-top:2px dashed #c9c9cf; }
+  #marke { position:absolute; bottom:12px; font-size:12px; color:#999; }
+</style></head><body>
+<aside>
+  <h1>Fehntjer Woelfe</h1>
+  <h2>Grundzustaende</h2><div id="knoepfe1"></div>
+  <h2>Sprung (Folge)</h2><div id="knoepfe2"></div>
+  <h2>Leerlaufgesten</h2><div id="knoepfe3"></div>
+  <h2>Einstellungen</h2>
+  <label>Tempo <span id="tempoAn">100%</span></label>
+  <input type="range" id="tempo" min="10" max="200" value="100">
+  <label><input type="checkbox" id="gelenke"> Gelenke zeigen</label>
+  <label><input type="checkbox" id="blinzeln" checked> Blinzeln</label>
+  <label><input type="checkbox" id="folge" checked> Sprungfolge automatisch</label>
+  <label><input type="checkbox" id="zeitlupe"> Einzelbild</label>
+  <input type="range" id="bild" min="0" max="1000" value="0" disabled>
+</aside>
+<main>
+  <div id="boden"></div>
+  <div id="buehne"></div>
+  <div id="marke"></div>
+</main>
+<script>
+${quellen}
+
+const TEILE = ${JSON.stringify(teile)};
+const BAU = { GELENKE: ${JSON.stringify(GELENKE)},
+              REIHENFOLGE: ${JSON.stringify(REIHENFOLGE)},
+              GLIEDER: ${JSON.stringify(GLIEDER)} };
+const RAHMEN = ${JSON.stringify(rahmen)};
+
+const GRUPPEN = {
+  knoepfe1: ["idle", "gehen", "rennen"],
+  knoepfe2: ["hocke", "abdruck", "scheitel", "fallen", "landung"],
+  knoepfe3: ["uhr", "strecken", "fuss-wippen", "umsehen"],
+};
+// Die Sprungfolge, so wie das Spiel sie spielen wird.
+const SPRUNGFOLGE = ["hocke", "abdruck", "scheitel", "fallen", "landung"];
+
+let aktuell = "idle";
+let begonnen = performance.now();
+let tempo = 1;
+let folgeIndex = -1;          // >=0 waehrend der automatischen Sprungfolge
+let seitEingabe = 0;          // fuer die Leerlaufgesten
+let geste = null, gesteAb = 0;
+
+function knopfbau() {
+  for (const [id, namen] of Object.entries(GRUPPEN)) {
+    const ziel = document.getElementById(id);
+    for (const n of namen) {
+      const b = document.createElement("button");
+      b.textContent = n;
+      b.dataset.name = n;
+      b.onclick = () => waehlen(n);
+      ziel.appendChild(b);
+    }
+  }
+  const b = document.createElement("button");
+  b.textContent = "▶ Sprung ganz";
+  b.onclick = () => { folgeIndex = 0; waehlen(SPRUNGFOLGE[0], true); };
+  document.getElementById("knoepfe2").appendChild(b);
+}
+
+function waehlen(name, inFolge) {
+  if (!inFolge) folgeIndex = -1;
+  aktuell = name;
+  begonnen = performance.now();
+  geste = null;
+  seitEingabe = 0;
+  for (const b of document.querySelectorAll("button[data-name]"))
+    b.classList.toggle("an", b.dataset.name === name);
+}
+
+/** Pupillen und Lider sind noch keine eigenen Teile - hier nur gemerkt. */
+function gesicht(pose, ms) {
+  if (document.getElementById("blinzeln").checked) pose.lid = lidschluss(ms);
+  return pose;
+}
+
+function bild(jetzt) {
+  const anim = ANIMATIONEN[aktuell];
+  let ms = (jetzt - begonnen) * tempo;
+
+  if (document.getElementById("zeitlupe").checked) {
+    ms = Number(document.getElementById("bild").value) / 1000 * anim.dauer;
+  } else if (fertig(anim, ms)) {
+    // Einmalige Animationen: weiter in der Folge, oder zurueck in Idle.
+    if (folgeIndex >= 0 && folgeIndex < SPRUNGFOLGE.length - 1
+        && document.getElementById("folge").checked) {
+      folgeIndex++;
+      waehlen(SPRUNGFOLGE[folgeIndex], true);
+      return;
+    }
+    if (aktuell !== "idle") { folgeIndex = -1; waehlen("idle"); return; }
+  }
+
+  let pose = poseZurZeit(anim, ms);
+
+  // Leerlaufgesten: nur aus Idle heraus, nach genuegend Ruhe.
+  if (aktuell === "idle") {
+    seitEingabe += 16 * tempo;
+    if (!geste) {
+      const g = leerlauf(seitEingabe, GESTEN);
+      if (g) { geste = g; gesteAb = jetzt; }
+    }
+    if (geste) {
+      const gms = (jetzt - gesteAb) * tempo;
+      if (gms >= geste.dauer) { geste = null; seitEingabe = 0; }
+      else pose = mischen(pose, poseZurZeit(geste, gms), Math.min(1, gms / 180));
+    }
+  }
+
+  gesicht(pose, jetzt * tempo);
+
+  document.getElementById("buehne").innerHTML =
+    figurSvg(TEILE, pose, BAU, {
+      rahmen: RAHMEN,
+      zeigeGelenke: document.getElementById("gelenke").checked,
+    });
+
+  const name = geste ? aktuell + " + " + "geste" : aktuell;
+  document.getElementById("marke").textContent =
+    name + "   " + Math.round(anim.dauer) + " ms"
+    + (anim.schleife === false ? " (einmalig)" : " (Schleife)")
+    + "   hub " + (pose.hub ?? 0).toFixed(1)
+    + "   stauchung " + (pose.stauchung ?? 1).toFixed(3);
+
+  requestAnimationFrame(bild);
+}
+
+document.getElementById("tempo").oninput = (e) => {
+  tempo = e.target.value / 100;
+  document.getElementById("tempoAn").textContent = e.target.value + "%";
+};
+document.getElementById("zeitlupe").onchange = (e) => {
+  document.getElementById("bild").disabled = !e.target.checked;
+};
+
+// Der Boden liegt dort, wo die Figur steht - sichtbar machen, damit
+// Flugphase und Squash pruefbar sind.
+const b = document.getElementById("boden");
+b.style.top = "calc(50% + " + (Math.min(innerHeight * 0.86, 760) / 2 - 78) + "px)";
+
+knopfbau();
+waehlen("idle");
+requestAnimationFrame(bild);
+</script></body></html>`;
+
+  await writeFile(ORT + ziel, html, "utf8");
+  return { ziel, groesse: Math.round(html.length / 1024) };
+}
+
+if (process.argv[1]?.endsWith("animation-schau.mjs")) {
+  const regeln = process.argv[2] ?? "kunst/vorlage/regeln-seite.mjs";
+  const teile = process.argv[3] ?? "kunst/teile-seite-figur";
+  const r = await schauBauen(regeln, teile, "ausgabe/animation-schau.html");
+  console.log(`ok: ${r.ziel}  ${r.groesse} KB`);
+  console.log(`    im Browser oeffnen und ansehen`);
+}

@@ -1,0 +1,238 @@
+/**
+ * Die Animationen selbst. Mechanik steht in animation.mjs.
+ *
+ * VORZEICHEN: Negativ schwingt nach VORN, zur Schnauze hin. Die Figur
+ * schaut nach rechts. Beim `hub` ist positiv nach UNTEN - SVG zaehlt y
+ * nach unten, und das hier anders zu machen waere eine Falle.
+ *
+ * Felder je Pose:
+ *   Gelenke    kopf, rumpf, schwanz, arm-vorn, arm-hinten, bein-vorn, bein-hinten
+ *   hub        senkrechter Versatz der ganzen Figur in px
+ *   neigung    Kippung der ganzen Figur in Grad
+ *   stauchung  1 = normal, <1 gestaucht (Squash), >1 gestreckt
+ *   blickX/Y   Pupillenversatz in px
+ *
+ * Ein Schluesselbild nennt nur, was sich aendert.
+ *
+ * Grundlage: wissen/2026-12-13-animations-kanon.md
+ */
+
+/** Ruhe - alle Gelenke auf null. Bezugspunkt fuer alles andere. */
+export const RUHE = {
+  kopf: 0, rumpf: 0, schwanz: 0,
+  "arm-vorn": 0, "arm-hinten": 0, "bein-vorn": 0, "bein-hinten": 0,
+  hub: 0, neigung: 0, stauchung: 1, blickX: 0, blickY: 0,
+};
+
+// ------------------------------------------------------------------- Idle
+
+/**
+ * Grundschleife. Eine regungslose Figur wirkt tot.
+ *
+ * Drei Takte laufen absichtlich NICHT synchron: Die Atmung hat 3,2 s, der
+ * Schwanz haengt ueber VERZOEGERUNG nach, und das Blinzeln laeuft ganz
+ * ausserhalb dieser Animation. Synchronitaet ist das, was Mechanik verraet.
+ */
+export const idle = {
+  dauer: 3200, schleife: true, kurve: "sehrGlatt",
+  bilder: [
+    { bei: 0,    pose: { hub: 0,   kopf: 0,  schwanz: 0,  "arm-vorn": 2, "arm-hinten": -2, stauchung: 1 } },
+    { bei: 0.5,  pose: { hub: -3,  kopf: -2, schwanz: -7, "arm-vorn": -3, "arm-hinten": 3, stauchung: 1.012 } },
+    { bei: 1,    pose: { hub: 0,   kopf: 0,  schwanz: 0,  "arm-vorn": 2, "arm-hinten": -2, stauchung: 1 } },
+  ],
+};
+
+// ------------------------------------------------------- Leerlaufgesten
+
+/** Auf die Uhr sehen, die es am Handgelenk gar nicht gibt. */
+export const uhr = {
+  dauer: 2600, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 0, blickY: 0 } },
+    { bei: 0.22, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
+    { bei: 0.62, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
+    // Schulterzucken: Es ist keine Uhr da.
+    { bei: 0.76, pose: { "arm-vorn": -48, kopf: 5, blickX: 2, blickY: -2 } },
+    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 0, blickY: 0 } },
+  ],
+};
+
+/** Strecken - Arme hoch, Ruecken durch. */
+export const strecken = {
+  dauer: 2200, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { "arm-vorn": 0, "arm-hinten": 0, kopf: 0, hub: 0, stauchung: 1 } },
+    { bei: 0.1,  pose: { hub: 3, stauchung: 0.97 } },          // Anticipation: erst sacken
+    { bei: 0.42, pose: { "arm-vorn": -150, "arm-hinten": -140, kopf: -14, hub: -6, stauchung: 1.05, blickY: -3 } },
+    { bei: 0.68, pose: { "arm-vorn": -150, "arm-hinten": -140, kopf: -14, hub: -6, stauchung: 1.05 } },
+    { bei: 1,    pose: { "arm-vorn": 0, "arm-hinten": 0, kopf: 0, hub: 0, stauchung: 1, blickY: 0 } },
+  ],
+};
+
+/** Mit dem Fuss wippen. */
+export const fussWippen = {
+  dauer: 2000, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { "bein-vorn": 0, kopf: 0 } },
+    { bei: 0.15, pose: { "bein-vorn": -16, kopf: -3 } },
+    { bei: 0.3,  pose: { "bein-vorn": 0 } },
+    { bei: 0.45, pose: { "bein-vorn": -16 } },
+    { bei: 0.6,  pose: { "bein-vorn": 0 } },
+    { bei: 0.75, pose: { "bein-vorn": -16 } },
+    { bei: 1,    pose: { "bein-vorn": 0, kopf: 0 } },
+  ],
+};
+
+/** Ohren spitzen und umsehen. */
+export const umsehen = {
+  dauer: 2400, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { kopf: 0, blickX: 0 } },
+    { bei: 0.25, pose: { kopf: 7, blickX: -5 } },     // nach hinten schauen
+    { bei: 0.5,  pose: { kopf: 7, blickX: -5 } },
+    { bei: 0.75, pose: { kopf: -5, blickX: 6 } },     // und nach vorn
+    { bei: 1,    pose: { kopf: 0, blickX: 0 } },
+  ],
+};
+
+export const GESTEN = [uhr, fussWippen, umsehen, strecken];
+
+// ------------------------------------------------------------------ Gehen
+
+/**
+ * Laufzyklus, acht Schluesselposen: Contact, Down, Passing, Up - dann
+ * dasselbe fuer die andere Seite.
+ *
+ * Der `hub` geht ZWEIMAL je Zyklus auf und ab. Genau das erzeugt Gewicht;
+ * eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
+ */
+export const gehen = {
+  dauer: 900, schleife: true,
+  bilder: [
+    // --- erste Haelfte: vorderes Bein vorn
+    { bei: 0,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4 } },                       // Contact
+    { bei: 0.125, pose: { "bein-vorn": -16, "bein-hinten": 18, "arm-vorn": 10, "arm-hinten": -10,
+                          hub: 4, kopf: 2 } },                                                // Down - tiefster Punkt
+    { bei: 0.25,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
+                          hub: 1, kopf: 0, schwanz: 0 } },                                    // Passing
+    { bei: 0.375, pose: { "bein-vorn": 13, "bein-hinten": -13, "arm-vorn": -9, "arm-hinten": 9,
+                          hub: -4, kopf: -2 } },                                              // Up - hoechster Punkt
+    // --- zweite Haelfte: gespiegelt
+    { bei: 0.5,   pose: { "bein-vorn": 24, "bein-hinten": -26, "arm-vorn": -16, "arm-hinten": 16,
+                          hub: 0, kopf: 0, neigung: 1, schwanz: -4 } },                       // Contact
+    { bei: 0.625, pose: { "bein-vorn": 18, "bein-hinten": -16, "arm-vorn": -10, "arm-hinten": 10,
+                          hub: 4, kopf: 2 } },                                                // Down
+    { bei: 0.75,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
+                          hub: 1, kopf: 0, schwanz: 0 } },                                    // Passing
+    { bei: 0.875, pose: { "bein-vorn": -13, "bein-hinten": 13, "arm-vorn": 9, "arm-hinten": -9,
+                          hub: -4, kopf: -2 } },                                              // Up
+    { bei: 1,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4 } },
+  ],
+};
+
+// ----------------------------------------------------------------- Rennen
+
+/**
+ * Rennen ist nicht schnelleres Gehen.
+ *
+ * Drei Unterschiede: eine FLUGPHASE, in der kein Fuss den Boden beruehrt -
+ * sichtbar am negativen `hub` an den Stellen, wo Gehen aufsetzt; der Rumpf
+ * deutlich weiter nach vorn geneigt; und groessere Ausschlaege bei kuerzerer
+ * Dauer.
+ *
+ * ACHTUNG: Die Flugphase ist Fachwissen, aber in wissen/ ausdruecklich als
+ * unbelegt vermerkt. Falls die Bewegung falsch wirkt, hier zuerst nachsehen.
+ */
+export const rennen = {
+  dauer: 520, schleife: true,
+  bilder: [
+    { bei: 0,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
+                         hub: 2, neigung: -7, kopf: -4, schwanz: 10, blickX: 4 } },   // Contact
+    { bei: 0.15, pose: { "bein-vorn": -20, "bein-hinten": 30, hub: 7, neigung: -6 } },  // Down, tief
+    { bei: 0.3,  pose: { "bein-vorn": 10, "bein-hinten": -20, "arm-vorn": 8, "arm-hinten": -8,
+                         hub: -9, neigung: -8 } },                                      // FLUG
+    { bei: 0.5,  pose: { "bein-vorn": 38, "bein-hinten": -42, "arm-vorn": -34, "arm-hinten": 34,
+                         hub: 2, neigung: -7, kopf: -4, schwanz: -10 } },               // Contact
+    { bei: 0.65, pose: { "bein-vorn": 30, "bein-hinten": -20, hub: 7, neigung: -6 } },  // Down
+    { bei: 0.8,  pose: { "bein-vorn": -20, "bein-hinten": 10, "arm-vorn": -8, "arm-hinten": 8,
+                         hub: -9, neigung: -8 } },                                      // FLUG
+    { bei: 1,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
+                         hub: 2, neigung: -7, kopf: -4, schwanz: 10 } },
+  ],
+};
+
+// ----------------------------------------------------------------- Sprung
+
+/**
+ * Ein Sprung ist NIE eine Animation, sondern eine Folge. Die Phasen sind
+ * einzeln ansprechbar, weil das Spiel sie unterschiedlich lange haelt - der
+ * Scheitel dauert so lange, wie die Figur eben oben ist.
+ */
+
+/** 1. Vorbereitung: in die Knie. Das ist Anticipation. */
+export const hocke = {
+  dauer: 160, schleife: false,
+  bilder: [
+    { bei: 0, pose: { ...RUHE } },
+    { bei: 1, pose: { "bein-vorn": -20, "bein-hinten": 20, "arm-vorn": 26, "arm-hinten": 22,
+                      hub: 16, stauchung: 0.9, kopf: 5, neigung: -3, blickY: -3 } },
+  ],
+};
+
+/** 2. Abdruck: Streckung, die Figur verlaesst den Boden. */
+export const abdruck = {
+  dauer: 130, schleife: false,
+  bilder: [
+    { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5 } },
+    { bei: 1, pose: { "bein-vorn": 14, "bein-hinten": -10, "arm-vorn": -70, "arm-hinten": -60,
+                      hub: -10, stauchung: 1.1, kopf: -8, schwanz: -16, blickY: -5 } },
+  ],
+};
+
+/** 3. Scheitel: kurzer Moment ohne senkrechte Bewegung. Wird gehalten. */
+export const scheitel = {
+  dauer: 300, schleife: true,
+  bilder: [
+    { bei: 0,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
+                        stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
+    { bei: 0.5, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
+                        schwanz: -14, hub: -2 } },
+    { bei: 1,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
+                        stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
+  ],
+};
+
+/** 4. Fall: Beine ziehen an, Blick nach unten. Wird gehalten. */
+export const fallen = {
+  dauer: 400, schleife: false,
+  bilder: [
+    { bei: 0, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
+                      kopf: -4, stauchung: 1.02 } },
+    { bei: 1, pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
+                      kopf: 4, stauchung: 1.06, schwanz: 14, neigung: 2, blickY: 5 } },
+  ],
+};
+
+/** 5. Landung: Squash. Kurz und hart - hier kommt das Gewicht an. */
+export const landung = {
+  dauer: 200, schleife: false,
+  bilder: [
+    { bei: 0,   pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
+                        hub: 0, stauchung: 1.06, kopf: 4 } },
+    { bei: 0.3, pose: { "bein-vorn": -26, "bein-hinten": 26, "arm-vorn": 30, "arm-hinten": 26,
+                        hub: 20, stauchung: 0.85, kopf: 8, schwanz: 10, blickY: 4 } },  // tiefster Punkt
+    { bei: 1,   pose: { ...RUHE } },                                                     // 6. Aufrichten
+  ],
+};
+
+export const ANIMATIONEN = {
+  idle, gehen, rennen,
+  hocke, abdruck, scheitel, fallen, landung,
+  uhr, strecken, "fuss-wippen": fussWippen, umsehen,
+};
+
+/** Reihenfolge fuer die Vorschau. */
+export const SCHAU = ["idle", "gehen", "rennen", "hocke", "abdruck", "scheitel",
+                      "fallen", "landung", "uhr", "strecken", "fuss-wippen", "umsehen"];
