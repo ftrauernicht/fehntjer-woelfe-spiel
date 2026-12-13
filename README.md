@@ -13,20 +13,22 @@ Pose ist ein Satz Winkel, und ein Laufzyklus entsteht aus einer Formel. Acht Bil
 rendern in unter einer Sekunde, und das Gesicht ist über alle Bilder hinweg identisch —
 genau das, was mit generierten Sprites nicht zu haben ist ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md)).
 
-**Was nicht trägt:** die Zeichnung. Nach zwei Durchgängen sitzt der Kopf, aber der
-Körper nicht. Die bekannten Mängel:
+**Was die Figur zeigt:** Sie ist gegen `kunst/vorlage/spieler-wolf.png` gebaut und
+erkennbar dasselbe Maskottchen — Kopfanteil, gespreizte Ohren, vorstehende Schnauze,
+Turnschuhe, weißer Sticker-Rand. Die erste Fassung war das nicht; sie entstand aus dem
+Gedächtnis und sah aus wie eine beliebige graue Figur in Vereinsfarben.
 
-| Mangel | Ursache |
+**Was noch offen ist**, abgelesen an der Überlagerung:
+
+| Mangel | was fehlt |
 |---|---|
-| Die Figur wirkt sitzend statt laufend | Beine setzen zu hoch am Rumpf an und schwingen zu flach zur Seite |
-| Der Schwanz liest sich als abgelegte Wurst | Form und Ansatzpunkt stimmen noch nicht |
-| Arme lesen sich als ein durchgehendes Rohr | Ober- und Unterarm sind gleich dick, der Ellbogen ist nicht ablesbar |
-| Gliedmaßen wirken wie PVC-Rohre | gleichmäßig dicke Kapseln ohne Verjüngung und ohne Überschneidungslogik |
-| Kein Bodenkontakt | kein Bild hat einen überzeugend aufgesetzten Fuß |
+| Arme sind kaum lesbar | Schultern liegen innerhalb der Rumpfsilhouette, die Arme haben keinen Ansatzpunkt |
+| Trikot und Hose sind eine rote Masse | es fehlt die Trennung am Bund |
+| Schnauze zu breit | sie verschmilzt mit der Gesichtsmaske statt vorzustehen |
+| Schwanz liest sich als Sack | Flammenform und Fellzacken sind noch zu weich |
+| Brustkrause liest sich als Zackenborte | zu regelmäßig, zu spitz |
 
-Das ist kein Rückschlag, sondern der erwartete kritische Pfad — ADR 0001 benennt ihn
-ausdrücklich. **Der nächste Schritt ist eine saubere Durchzeichnung der Figur**, keine
-weitere Parameterrunde.
+Das sind Formfragen, keine Konstruktionsfragen — jede ist ein paar Pfadkoordinaten.
 
 Phaser, Level und Backend sind noch nicht angefangen. Begründung und Reihenfolge stehen
 in [`decisions/`](decisions/).
@@ -37,6 +39,8 @@ in [`decisions/`](decisions/).
 kunst/        wolf.mjs         die Figur, aus benannten Teilen mit Gelenken
               laufzyklus.mjs   Posen als Formel - Laufen, Stehen, Springen
 werkzeug/     wolf-vorschau.mjs  rendert Einzelbilder, Streifen und Bewegtbild
+              vergleich.mjs      stellt die Figur neben und ueber die Vorlage
+kunst/vorlage/                   Referenzbild, gegen das gebaut wird
 decisions/    Architecture Decision Records - das Warum
 src/          Spielcode (noch leer)
 ausgabe/      Renderergebnisse, nicht eingecheckt
@@ -47,6 +51,7 @@ ausgabe/      Renderergebnisse, nicht eingecheckt
 ```bash
 npm install
 npm run wolf        # 8 Bilder; "npm run wolf -- 12" für mehr
+npm run vergleich   # Figur neben und über der Vorlage
 ```
 
 Ergebnis in `ausgabe/`:
@@ -57,6 +62,7 @@ Ergebnis in `ausgabe/`:
 | `lauf-streifen.png` | Rhythmus auf einen Blick |
 | `lauf.webp` | Bewegung — zeigt das Zappeln, das im Streifen unsichtbar bleibt |
 | `posen.png` | Stehen, Absprung, Steigen, Scheitel, Fallen |
+| `vergleich.png` | **Abgleich mit der Vorlage.** Drittes Feld zeigt beides übereinander |
 
 **Die Trennung ist Absicht.** Der Markenleitfaden verlangt die Abnahme am Einzelbild in
 voller Größe: *„jede Figur so groß, dass man Arme, Pfoten, Ohren, Schwänze und Finger

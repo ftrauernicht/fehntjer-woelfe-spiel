@@ -72,9 +72,9 @@ export function stehPose(t = 0) {
     hub: Math.cos(a) * 1.2,
     neigung: 0,
     kopfNeigung: Math.cos(a) * 1.5,
-    schwanz: 6 + Math.cos(a) * 5,
+    schwanz: -8 + Math.cos(a) * 5,
     beinV: [2, -4], beinH: [-3, -6],
-    armV: [4, -14], armH: [-4, -12],
+    armV: [16, -18], armH: [-15, -16],
   };
 }
 

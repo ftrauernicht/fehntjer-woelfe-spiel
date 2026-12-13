@@ -6,7 +6,8 @@
   "description": "Web-Jump-und-Run mit den Maskottchen der Fehntjer Woelfe",
   "scripts": {
     "wolf": "node werkzeug/wolf-vorschau.mjs",
-    "wolf:pose": "node werkzeug/wolf-einzelpose.mjs"
+    "wolf:pose": "node werkzeug/wolf-einzelpose.mjs",
+    "vergleich": "node werkzeug/vergleich.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
