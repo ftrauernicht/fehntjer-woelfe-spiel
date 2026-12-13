@@ -364,3 +364,25 @@ die ganze Figur dadurch kleiner wurde.
 
 Merksatz: Bei einem Vergleich zweier Varianten muss der Rahmen fest sein,
 sonst vergleicht man zwei verschiedene Zoomstufen.
+
+## Eine Korrektur gehoert an die Stelle, wo der Fehler sitzt
+
+Der uebernommene Schwanz sass zu hoch. Ich habe das ueber den Ansatzpunkt in
+der QUELLE ausgeglichen - einen bewusst falschen Wert eingetragen, der das
+Ergebnis nach unten schob. Es sah danach richtig aus.
+
+Der Betreiber fragte: *"Ist der Schwanz nicht am Hintern befestigt?"* Und
+genau da sass der Fehler: Der Drehpunkt im ZIEL stand bei (222, 452), also
+auf Brusthoehe. Der Schwanz wuchs aus dem Ruecken, und mein Gegenwert in der
+Quelle hat das nur kaschiert.
+
+Zwei falsche Werte, die sich aufheben, sind keine Loesung. Sie halten genau
+so lange, bis sich einer von beiden aendert - und dann sucht man den Fehler
+an der Stelle, die nie falsch war. Richtig ist: Drehpunkt an den Hintern,
+Ansatz in der Quelle auf seinen ehrlichen Wert.
+
+**Nebenbefund:** Ein Drehpunkt genau auf der Kante reicht nicht. Mit (272, 595)
+- am Raster als "Rueckseite der Hose" abgelesen - klaffte eine Luecke von
+21 px, weil der Rumpf im Ziel erst bei x 293 beginnt. Zwei Teile, die
+aneinander stossen, muessen sich UEBERLAPPEN, sonst zeigt sich dazwischen der
+Hintergrund. Der Drehpunkt gehoert INS Teil hinein, nicht an seinen Rand.

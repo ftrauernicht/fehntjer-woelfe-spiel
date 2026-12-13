@@ -52,18 +52,16 @@ export const REIHENFOLGE = ["schwanz"];
  */
 export const GELENKE = {
   /**
-   * y ABSICHTLICH deutlich hoeher gesetzt als der wirkliche Ansatz (520).
+   * Der WIRKLICHE Ansatz an der Huefte.
    *
-   * teile-mischen rechnet  Ziel = Zielgelenk + Massstab * (Punkt - Quellgelenk).
-   * Ein kleineres Quellgelenk-y vergroessert also den Abstand nach unten und
-   * schiebt den Schwanz im Ziel TIEFER.
+   * Hier stand zeitweise ein kuenstlich verschobener Wert, um den Schwanz
+   * im Ziel tiefer zu ruecken. Das war Flickwerk an der falschen Stelle:
+   * Der Drehpunkt im Ziel sass zu hoch, nicht der Ansatz in der Quelle.
+   * Seit der Zieldrehpunkt am Hintern sitzt, passt der ehrliche Wert.
    *
-   * Nicht hergeleitet, sondern am Bild geprueft: y=420 und y=560
-   * nebeneinander gestellt, bei festem Rahmen. 420 trifft die Lage des
-   * alten Schwanzes, 560 haengt zu hoch.
-   *
-   * Noetig ist das, weil die Quelle einen aufrechteren Stand hat als das
-   * Rig - der Schwanz sitzt dort hoeher am Koerper.
+   * Lehre: Wenn eine Korrektur an zwei Stellen moeglich ist, gehoert sie
+   * an die, wo der Fehler sitzt - sonst heben sich zwei falsche Werte
+   * gegenseitig auf, bis einer von beiden sich aendert.
    */
-  schwanz: { x: 420, y: 420 },
+  schwanz: { x: 420, y: 520 },
 };
