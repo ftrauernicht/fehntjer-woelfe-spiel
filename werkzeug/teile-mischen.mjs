@@ -51,9 +51,33 @@ export async function mischen(rezept) {
     if (!a || !b) throw new Error(`Gelenk fuer "${u.teil}" fehlt in einer der Vorlagen`);
 
     const s = u.massstab ?? 1;
+    /**
+     * `versatz` korrigiert nach der Drehpunkt-Ausrichtung.
+     *
+     * Der Drehpunkt ist der richtige Bezug, aber er sagt nichts darueber,
+     * wo das Teil um ihn herum liegt. Der Anstoss-Kopf ist gegen seinen
+     * eigenen Halsansatz seitlich versetzt - in seiner Pose richtig, auf
+     * einem anderen Rumpf nicht. Ohne Korrektur sass die Kopfmitte 37 px
+     * neben der Rumpfmitte, und zwar entgegen der Laufrichtung.
+     */
+    const v = u.versatz ?? { x: 0, y: 0 };
     // Reihenfolge von rechts nach links lesen: erst auf den Ursprung,
-    // dann skalieren, dann an den Zielpunkt.
-    const t = `translate(${b.x} ${b.y}) scale(${s}) translate(${-a.x} ${-a.y})`;
+    // dann skalieren, dann an den Zielpunkt samt Versatz.
+    /**
+     * `spiegeln` dreht ein Teil waagerecht um seinen Drehpunkt.
+     *
+     * Die kanonischen Koepfe sind leicht zur linken Bildseite gewandt. Soll
+     * die Figur nach rechts laufen, blickt sie damit gegen ihre
+     * Laufrichtung. Spiegeln behebt das, ohne neu zu erzeugen.
+     *
+     * ACHTUNG: Nur fuer Teile ohne Schrift und ohne Wappen. Ein
+     * gespiegeltes Vereinswappen liest sich verkehrt herum - das ist der
+     * Standardfehler beim Spiegeln von Maskottchen, siehe
+     * wissen/2026-12-13-2d-figuren-animieren.md.
+     */
+    const sp = u.spiegeln ? " scale(-1 1)" : "";
+    const t = `translate(${b.x + (v.x ?? 0)} ${b.y + (v.y ?? 0)})${sp} `
+      + `scale(${s}) translate(${-a.x} ${-a.y})`;
     const roh = await inhalt(`${ORT}${u.teile}/${u.teil}.svg`);
     const { breite, hoehe } = nachRegeln.BILD;
 
@@ -80,6 +104,8 @@ export async function mischen(rezept) {
       + `viewBox="0 0 ${breite} ${hoehe}"><defs>${schnitt}</defs>`
       + `<g${huelle}><g transform="${t}">${roh}</g></g></svg>`, "utf8");
     bericht.push(`${u.teil} aus ${u.teile.split("/").pop()}  Massstab ${s.toFixed(3)}`
+      + ((v.x || v.y) ? `  Versatz ${v.x ?? 0},${v.y ?? 0}` : "")
+      + (u.spiegeln ? "  gespiegelt" : "")
       + (b2 ? `  beschnitten unter y=${(b2.y ?? 0) + (b2.hoehe ?? hoehe)}` : ""));
   }
   return bericht;

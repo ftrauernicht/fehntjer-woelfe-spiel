@@ -162,3 +162,32 @@ auf glattem Grau.
 - [How to prepare character art for 2D animation (Digiclaw Studio)](https://digiclawstudio.com/blog/prepare-character-art-for-2d-animation/)
 - [Best 2D Skeletal Animation Software 2026 (worldmetrics.org)](https://worldmetrics.org/best/2d-skeletal-animation-software/)
 - [spine-mcp (GitHub)](https://github.com/egorfedorov/spine-mcp) · [spine-animation-ai (GitHub)](https://github.com/GenielabsOpenSource/spine-animation-ai)
+
+## Blickrichtung bei Seitenscrollern — was bekannte Spiele tun
+
+Die Frage stellt sich bei jedem Maskottchen-Jump'n'Run: Die Figur bewegt sich seitwärts,
+aber ihr Gesicht ist das, woran sie erkannt wird. Beides zugleich geht nicht.
+
+Die etablierte Antwort ist **nicht** die anatomisch richtige. Klassische Maskottchen-
+Plattformer — Sonic, Kirby, Rayman, Crash Bandicoot — halten das Gesicht zur Kamera oder
+in Dreiviertelansicht, obwohl der Körper seitwärts läuft. Der Grund ist Lesbarkeit bei
+Sprite-Größe: Ein Profil zeigt ein Auge, keine Mimik und kaum Wiedererkennung. Bei 64 px
+Höhe entscheidet das Gesicht darüber, ob die Figur überhaupt als *diese* Figur erkannt
+wird.
+
+**Die Richtung trägt der Körper, nicht der Kopf.** Was eine frontal blickende Figur
+trotzdem als „nach rechts laufend" lesbar macht:
+
+- Rumpf leicht in Laufrichtung geneigt (5–10°)
+- Deutlicher Ausschlag der Gliedmaßen, gegenläufig
+- Schwanz und lose Teile schleppen nach hinten nach
+- Füße zeigen in Laufrichtung
+
+**Gemessen an unserer Vorlage (13.12.2026):** Der kanonische Kopf aus dem Anstoß-Bild ist
+nahezu symmetrisch. Gespiegelt und ungespiegelt nebeneinandergestellt sind beide Fassungen
+kaum zu unterscheiden. Spiegeln ist hier also kein Hebel, um Blickrichtung zu erzeugen —
+anders als bei einer Figur, deren Kopf wirklich gedreht gezeichnet ist.
+
+**Was Spiegeln kostet, wenn man es doch tut:** Schrift und Wappen lesen sich verkehrt
+herum. Deshalb spiegelt man einzelne Teile, nie die ganze Figur, und nie ein Teil, das ein
+Vereinswappen trägt.
