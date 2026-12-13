@@ -31,6 +31,10 @@ const VORGABE = {
 
 async function main() {
   const zeigeGelenke = process.argv.includes("--gelenke");
+  // Randbreite einstellbar: --rand 0 zeigt die nackten Teile, und nur so
+  // laesst sich beurteilen, ob die Gelenkteilung stimmt.
+  const randArg = process.argv.find((a) => a.startsWith("--rand="));
+  const rand = randArg ? Number(randArg.split("=")[1]) : 9;
   const argumente = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const bauDatei = ORT + (argumente[0] ?? VORGABE.bau);
   const teileOrdner = argumente[1] ?? VORGABE.teile;
@@ -43,7 +47,7 @@ async function main() {
 
   const bilder = [];
   for (const [name, pose] of Object.entries(PROBEPOSEN)) {
-    const svg = figurSvg(teile, pose, bau, { breite: BREITE, hoehe: HOEHE, zeigeGelenke });
+    const svg = figurSvg(teile, pose, bau, { breite: BREITE, hoehe: HOEHE, zeigeGelenke, rand });
     const png = new Resvg(svg, { fitTo: { mode: "width", value: BREITE } }).render().asPng();
     await writeFile(`${AUS}/teile-einzel/${name}.png`, png);
     bilder.push({ name, png });

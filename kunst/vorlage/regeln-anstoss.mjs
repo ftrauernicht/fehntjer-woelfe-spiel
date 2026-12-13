@@ -63,3 +63,34 @@ export const REIHENFOLGE = [
   "rumpf",
   "bein-vorn", "arm-vorn", "kopf",
 ];
+
+/**
+ * Unterteilung der Gliedmassen in Ober- und Unterteil.
+ *
+ * NICHT durch erneutes Schneiden der Pfade, sondern durch zwei ueberlappende
+ * Beschneidungsbereiche auf DEMSELBEN Teil. Das loest zwei Probleme auf
+ * einmal:
+ *
+ *   - Der Ueberstand (2-5 px laut wissen/) entsteht von selbst, weil sich die
+ *     beiden Bereiche an der Schnittlinie ueberlappen. Beim Drehen klafft
+ *     nichts auf.
+ *   - Es muessen keine Pfade zerlegt werden. Eine Pfadgeometrie exakt zu
+ *     teilen ist aufwendig und fehleranfaellig; ein Beschneidungsbereich ist
+ *     ein Rechteck.
+ *
+ * `winkel` dreht die Schnittlinie: 0 schneidet waagerecht. Ein Glied, das
+ * schraeg vom Koerper weg zeigt, muss quer zu seiner Richtung geteilt werden -
+ * sonst liegt das Knie diagonal im Bein.
+ *
+ * NICHT SCHAETZEN. rotate(w) bildet die lokale +y-Achse auf (-sin w, cos w)
+ * ab; diese Achse muss vom Gelenk zur Hand beziehungsweise zum Fuss zeigen.
+ * Also winkel = atan2(-dx, dy) in Grad, mit (dx, dy) vom Gelenk zum Ende des
+ * Glieds. Beim ersten Versuch waren alle vier Vorzeichen falsch, und die
+ * Schnittlinie lag quer statt senkrecht zum Glied - die Gliedmassen zerfielen.
+ */
+export const GLIEDER = {
+  "arm-hinten":  { gelenk: { x: 138, y: 454 }, winkel: 40, ueberstand: 7 },
+  "arm-vorn":    { gelenk: { x: 388, y: 374 }, winkel: -117, ueberstand: 7 },
+  "bein-vorn":   { gelenk: { x: 173, y: 555 }, winkel: 40, ueberstand: 8 },
+  "bein-hinten": { gelenk: { x: 290, y: 587 }, winkel: -9, ueberstand: 8 },
+};

@@ -116,6 +116,29 @@ ein MCP-Server (`egorfedorov/spine-mcp`) und ein Claude-Skill
 
 ---
 
+## Gemessen: Wo erzeugte Bilder driften
+
+Drei Referenzposen desselben Steckbriefs, mit denselben drei Bildreferenzen erzeugt
+(Seite, Dreiviertel, Rücken). Einzeln in voller Größe geprüft:
+
+| Bereich | Drift |
+|---|---|
+| **Kopf** | **stark.** Alle drei: schmalerer Schädel, längere vorstehende Schnauze, kleinerer Kopfanteil — genau die Punkte der Negativliste (*„a husky or fox face, a narrow head, a long forward-jutting snout"*) |
+| Trikot, Hose | gering, Schnitt und Farbe treffen |
+| Arme, Beine, Pfoten, Schuhe | **gering** |
+| Schwanz | gering |
+
+**Deutung:** Ein grauer Arm mit cremefarbener Pfote hat wenig Gestaltungsspielraum, ein
+Gesicht hat viel. Je mehr Freiheitsgrade eine Form hat, desto weiter driftet sie von der
+Vorlage weg.
+
+**Folge für die Arbeit:** Köpfe nur aus kanonischen Bildern, Gliedmaßen gern aus
+erzeugten — festgehalten in [ADR 0008](../decisions/0008-teile-je-koerperteil-aus-bester-quelle.md).
+
+Nebenbefund: Die Szenenzeile *„plain flat light grey background"* setzt sich gegen den
+STYLE-Baustein durch, der einen gezeichneten Hintergrund verlangt. Alle drei Bilder kamen
+auf glattem Grau.
+
 ## Was ich *nicht* belegen konnte
 
 - Dass **Hollow Knight** Knochenanimation benutzt. Eine Sekundärquelle behauptet es,

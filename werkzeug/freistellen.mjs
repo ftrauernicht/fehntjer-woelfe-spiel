@@ -18,6 +18,51 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 
+/**
+ * Zweiter Modus: einfarbiger Hintergrund.
+ *
+ * Die erzeugten Referenzbilder stehen auf glattem Grau statt auf einer
+ * Szene. Dort greift der Sticker-Rand-Trick nicht - der Grund ist nicht
+ * weiss, also laeuft die Suche von der Figur aus in ihn hinein. Hier wird
+ * umgekehrt vorgegangen: vom Bildrand aus ueber alles laufen, was der
+ * Eckfarbe aehnelt, und genau das entfernen.
+ */
+export async function grundFreistellen(quelle, ziel, toleranz = 30) {
+  const sharp2 = require("sharp");
+  const { data, info } = await sharp2(quelle).ensureAlpha().raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const [gr, gg, gb] = [data[0], data[1], data[2]];
+  const grenze = toleranz * toleranz;
+
+  const weg = new Uint8Array(w * h);
+  const stapel = [];
+  const saen = (p) => {
+    if (weg[p]) return;
+    const i = p * 4;
+    const d = (data[i] - gr) ** 2 + (data[i + 1] - gg) ** 2 + (data[i + 2] - gb) ** 2;
+    if (d > grenze) return;
+    weg[p] = 1; stapel.push(p);
+  };
+  for (let x = 0; x < w; x++) { saen(x); saen((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { saen(y * w); saen(y * w + w - 1); }
+  while (stapel.length) {
+    const p = stapel.pop();
+    const x = p % w, y = (p / w) | 0;
+    if (x > 0) saen(p - 1);
+    if (x < w - 1) saen(p + 1);
+    if (y > 0) saen(p - w);
+    if (y < h - 1) saen(p + w);
+  }
+
+  let behalten = 0;
+  for (let p = 0; p < w * h; p++) {
+    if (weg[p]) { data[p * 4 + 3] = 0; } else { behalten++; }
+  }
+  await sharp2(data, { raw: { width: w, height: h, channels: 4 } }).png().toFile(ziel);
+  return { breite: w, hoehe: h, anteil: behalten / (w * h) };
+}
+
 /** Nahezu weiss: hell und ohne nennenswerten Farbstich. */
 const istWeiss = (r, g, b) => {
   const hoch = Math.max(r, g, b), tief = Math.min(r, g, b);
@@ -116,7 +161,16 @@ export async function freistellen(quelle, ziel, start) {
 }
 
 if (process.argv[1] && import.meta.url.endsWith("freistellen.mjs")) {
-  const [, , quelle, ziel, sx, sy] = process.argv;
+  const argumente = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const [quelle, ziel, sx, sy] = argumente;
+  // --grund: einfarbiger Hintergrund statt Szene mit Sticker-Rand
+  if (process.argv.includes("--grund")) {
+    grundFreistellen(quelle, ziel)
+      .then(({ breite, hoehe, anteil }) =>
+        console.log(`ok: ${ziel}  ${breite}x${hoehe}, `
+          + `${(anteil * 100).toFixed(1)} % der Flaeche behalten (Grundmodus)`))
+      .catch((e) => { console.error(e.message); process.exit(1); });
+  } else {
   if (!quelle || !ziel) {
     console.error("Aufruf: node werkzeug/freistellen.mjs <quelle> <ziel.png> [startX] [startY]");
     process.exit(1);
@@ -127,4 +181,5 @@ if (process.argv[1] && import.meta.url.endsWith("freistellen.mjs")) {
       console.log(`ok: ${ziel}  ${breite}x${hoehe}, `
         + `${(anteil * 100).toFixed(1)} % der Flaeche behalten`))
     .catch((e) => { console.error(e.message); process.exit(1); });
+  }
 }

@@ -63,6 +63,29 @@ Nichts erzeugt, nichts berechnet. Aufgeladen wird unter
 Budgets, sondern ein harter Stopp. Das ist die verlässlichere Grenze als
 ein Cloud-Budget (siehe unten) — es kann nichts durchrutschen.
 
+## Eingerichtet am 13.12.2026: automatische Nachbuchung
+
+Der Betreiber hat Cloud Prepay mit automatischer Nachbuchung eingerichtet:
+
+| | |
+|---|---|
+| Aufladebetrag | 10,00 € |
+| Nachbuchung, wenn Guthaben unterschreitet | 2,00 € |
+| **Monatliches Limit** | **12,00 €** |
+
+**Das monatliche Limit ist eine echte Obergrenze**, anders als ein Cloud-Budget (siehe
+unten). Mehr als 12 € im Monat kann nicht abfließen.
+
+Praktisch heißt das: Erzeugen ist frei verfügbar, aber nicht unbegrenzt. Bei rund
+0,05 € je Bild in 2K sind das etwa **240 Bilder im Monat**. Für Referenzposen reichlich,
+für Level-Grafik in Serie zu bedenken.
+
+### Beobachtung aus dem ersten Lauf
+
+Die Verbindung bricht bei 2K-Bildern haeufig ab (`WinError 10054`, `getaddrinfo
+failed`). Das Skript versucht es dreimal und gibt dann auf. **Einfach erneut starten** -
+beim zweiten oder dritten Anlauf geht es durch. Fehlgeschlagene Versuche kosten nichts.
+
 ## Guthaben abfragen — geht nicht mit dem API-Schlüssel
 
 Der Schlüssel spricht die Generative Language API an. Die gibt **keine

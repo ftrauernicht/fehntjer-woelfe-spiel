@@ -4,3 +4,10 @@ dist/
 ausgabe/
 *.log
 .DS_Store
+
+# Freigestellte Bilder in voller Aufloesung sind Zwischenergebnisse -
+# jederzeit aus kunst/vorlage/erzeugt/ wiederherstellbar. Nur die auf
+# Arbeitsgroesse gebrachten Fassungen (*-klein.png) gehoeren ins Repo.
+kunst/vorlage/*-frei.png
+!kunst/vorlage/anstoss-frei.png
+!kunst/vorlage/spieler-frei.png
