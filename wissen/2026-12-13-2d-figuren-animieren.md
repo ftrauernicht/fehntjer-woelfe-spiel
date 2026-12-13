@@ -163,31 +163,47 @@ auf glattem Grau.
 - [Best 2D Skeletal Animation Software 2026 (worldmetrics.org)](https://worldmetrics.org/best/2d-skeletal-animation-software/)
 - [spine-mcp (GitHub)](https://github.com/egorfedorov/spine-mcp) · [spine-animation-ai (GitHub)](https://github.com/GenielabsOpenSource/spine-animation-ai)
 
-## Blickrichtung bei Seitenscrollern — was bekannte Spiele tun
+## Blickrichtung bei Seitenscrollern
 
-Die Frage stellt sich bei jedem Maskottchen-Jump'n'Run: Die Figur bewegt sich seitwärts,
-aber ihr Gesicht ist das, woran sie erkannt wird. Beides zugleich geht nicht.
+> **Korrigiert am 13.12.2026.** Hier stand zuerst, klassische Maskottchen-Plattformer
+> hielten das Gesicht zur Kamera. Das ist falsch, und der Betreiber hat zu Recht
+> widersprochen. Nachgeprueft:
 
-Die etablierte Antwort ist **nicht** die anatomisch richtige. Klassische Maskottchen-
-Plattformer — Sonic, Kirby, Rayman, Crash Bandicoot — halten das Gesicht zur Kamera oder
-in Dreiviertelansicht, obwohl der Körper seitwärts läuft. Der Grund ist Lesbarkeit bei
-Sprite-Größe: Ein Profil zeigt ein Auge, keine Mimik und kaum Wiedererkennung. Bei 64 px
-Höhe entscheidet das Gesicht darüber, ob die Figur überhaupt als *diese* Figur erkannt
-wird.
+| Figur | Laufansicht |
+|---|---|
+| Sonic | **Profil**, nach rechts |
+| Mario | **Profil** |
+| Mega Man | **Profil** |
+| Rayman | **Profil** beim Laufen |
+| Kirby | fast frontal - hat aber kaum ein gerichtetes Gesicht |
 
-**Die Richtung trägt der Körper, nicht der Kopf.** Was eine frontal blickende Figur
-trotzdem als „nach rechts laufend" lesbar macht:
+**Die Seitenansicht ist der Normalfall.** Frontal bleiben vor allem Figuren ohne
+gerichtete Schnauze. Ein Wolf hat eine.
 
-- Rumpf leicht in Laufrichtung geneigt (5–10°)
-- Deutlicher Ausschlag der Gliedmaßen, gegenläufig
+### Der Trick, mit dem das Gesicht trotzdem lesbar bleibt
+
+Profil heisst in diesen Spielen fast nie *anatomisches* Profil. Verbreitet ist ein
+Zwischending:
+
+- Schnauze und Kinn klar in Laufrichtung
+- **beide Augen sichtbar**, obwohl im echten Profil nur eines zu sehen waere
+- das abgewandte Auge kleiner und naeher am Nasenruecken
+- Mund laeuft bis zur abgewandten Seite durch
+
+Sonic macht genau das, ebenso die meisten Funny-Animal-Maskottchen. Es ist keine
+Nachlaessigkeit, sondern der Kompromiss, der Richtung UND Wiedererkennung zugleich traegt.
+
+### Was die Richtung sonst noch traegt
+
+- Rumpf leicht in Laufrichtung geneigt (5-10 Grad)
+- deutlicher, gegenlaeufiger Ausschlag der Gliedmassen
 - Schwanz und lose Teile schleppen nach hinten nach
-- Füße zeigen in Laufrichtung
+- Fuesse zeigen in Laufrichtung
 
-**Gemessen an unserer Vorlage (13.12.2026):** Der kanonische Kopf aus dem Anstoß-Bild ist
-nahezu symmetrisch. Gespiegelt und ungespiegelt nebeneinandergestellt sind beide Fassungen
-kaum zu unterscheiden. Spiegeln ist hier also kein Hebel, um Blickrichtung zu erzeugen —
-anders als bei einer Figur, deren Kopf wirklich gedreht gezeichnet ist.
+### Spiegeln
 
-**Was Spiegeln kostet, wenn man es doch tut:** Schrift und Wappen lesen sich verkehrt
-herum. Deshalb spiegelt man einzelne Teile, nie die ganze Figur, und nie ein Teil, das ein
-Vereinswappen trägt.
+Teile spiegeln, nie die ganze Figur, und nie ein Teil mit Schrift oder Vereinswappen -
+beides liest sich sonst verkehrt herum. Nebenbefund vom 13.12.2026: Unser kanonischer
+Anstoss-Kopf ist nahezu symmetrisch; gespiegelt und ungespiegelt nebeneinandergestellt
+sind beide kaum zu unterscheiden. Bei einem frontalen Kopf erzeugt Spiegeln keine
+Blickrichtung.

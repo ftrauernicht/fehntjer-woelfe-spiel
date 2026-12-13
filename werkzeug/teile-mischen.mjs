@@ -43,6 +43,33 @@ export async function mischen(rezept) {
   }
 
   const bericht = [];
+
+  /**
+   * Ferne Gliedmassen als abgedunkelte Kopie der nahen.
+   *
+   * Im Profil verdecken sich nahe und ferne Gliedmassen fast vollstaendig.
+   * Was vom fernen Arm im Bild uebrig bleibt, ist ein duenner Rest, der sich
+   * nicht bewegen laesst. In der Ausschneide-Animation baut man ihn deshalb
+   * gar nicht aus dem Bild, sondern kopiert das nahe Glied und dunkelt es ab
+   * - so entsteht Tiefe, und beide Seiten bewegen sich gleich gut.
+   */
+  for (const k of rezept.kopien ?? []) {
+    const roh = await inhalt(`${quelle}/${k.von}.svg`);
+    const d = k.dunkler ?? 0.78;
+    const abgedunkelt = roh.replace(/fill="#([\da-f]{6})"/gi, (_, hex) => {
+      const z = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const n = z.map((v) => Math.round(v * d).toString(16).padStart(2, "0"));
+      return `fill="#${n.join("")}"`;
+    });
+    const v = k.versatz ?? { x: 0, y: 0 };
+    const nr = await import(pathToFileURL(ORT + grundlage.regeln).href);
+    await writeFile(`${ZIEL}/${k.nach}.svg`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${nr.BILD.breite}" `
+      + `height="${nr.BILD.hoehe}" viewBox="0 0 ${nr.BILD.breite} ${nr.BILD.hoehe}">`
+      + `<g transform="translate(${v.x ?? 0} ${v.y ?? 0})">${abgedunkelt}</g></svg>`, "utf8");
+    bericht.push(`${k.nach} = Kopie von ${k.von}, ${Math.round((1 - d) * 100)} % dunkler`
+      + ((v.x || v.y) ? `, versetzt ${v.x ?? 0},${v.y ?? 0}` : ""));
+  }
   for (const u of uebernahmen) {
     const vonRegeln = await import(pathToFileURL(ORT + u.regeln).href);
     const nachRegeln = await import(pathToFileURL(ORT + grundlage.regeln).href);

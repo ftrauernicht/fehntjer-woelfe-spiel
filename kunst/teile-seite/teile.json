@@ -1,0 +1,74 @@
+{
+  "quelle": "seite.svg",
+  "breite": 482,
+  "hoehe": 760,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "rumpf": {
+      "pfade": 30,
+      "begrenzung": {
+        "x": 201,
+        "y": 337,
+        "bis_x": 382,
+        "bis_y": 639.4757
+      }
+    },
+    "arm-vorn": {
+      "pfade": 40,
+      "begrenzung": {
+        "x": 185,
+        "y": 372.6875,
+        "bis_x": 297.1967,
+        "bis_y": 623
+      }
+    },
+    "arm-hinten": {
+      "pfade": 28,
+      "begrenzung": {
+        "x": 360.9023,
+        "y": 451,
+        "bis_x": 411,
+        "bis_y": 605
+      }
+    },
+    "schwanz": {
+      "pfade": 46,
+      "begrenzung": {
+        "x": 0,
+        "y": 329,
+        "bis_x": 205,
+        "bis_y": 727
+      }
+    },
+    "kopf": {
+      "pfade": 86,
+      "begrenzung": {
+        "x": 105,
+        "y": 10,
+        "bis_x": 479,
+        "bis_y": 419.00003125
+      }
+    },
+    "bein-vorn": {
+      "pfade": 27,
+      "begrenzung": {
+        "x": 205,
+        "y": 613,
+        "bis_x": 347.36670000000004,
+        "bis_y": 760.713
+      }
+    },
+    "bein-hinten": {
+      "pfade": 34,
+      "begrenzung": {
+        "x": 287.7098,
+        "y": 609,
+        "bis_x": 420,
+        "bis_y": 756
+      }
+    }
+  }
+}

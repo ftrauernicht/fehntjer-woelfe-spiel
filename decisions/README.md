@@ -20,6 +20,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0006](0006-phaser-statt-eigenbau.md) | Phaser statt eigener Physik | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
 | [0007](0007-figur-vektorisieren-statt-nachbauen.md) | Die Figur wird aus der vorhandenen Grafik vektorisiert, nicht nachgebaut | akzeptiert | 2026-12-13 |
 | [0008](0008-teile-je-koerperteil-aus-bester-quelle.md) | Körperteile werden je Teil aus der besten Quelle geerntet | akzeptiert | 2026-12-13 |
+| [0009](0009-seitenansicht-statt-frontalem-gesicht.md) | Die Spielfigur läuft im Profil, nicht mit Gesicht zum Spieler | akzeptiert | 2026-12-13 |
 
 ## Status-Werte
 
