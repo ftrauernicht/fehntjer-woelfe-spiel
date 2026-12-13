@@ -1,0 +1,24 @@
+{
+  "quelle": "kopfgross.svg",
+  "breite": 470,
+  "hoehe": 760,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "kopf": {
+      "pfade": 108,
+      "begrenzung": {
+        "x": 71,
+        "y": 2,
+        "bis_x": 469,
+        "bis_y": 435
+      }
+    },
+    "rest": {
+      "pfade": 153,
+      "verworfen": true
+    }
+  }
+}

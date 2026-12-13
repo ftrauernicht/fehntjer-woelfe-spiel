@@ -1,0 +1,33 @@
+# Seitenansichten fuer die Spielfigur (ADR 0009).
+#
+# Format wie in fehntjer-woelfe/prompts/szenen.txt:
+#   kurzname | besetzung | englische Szenenbeschreibung
+#
+# ZWECK: Die erste Seitenansicht taugt als Koerpervorlage, aber ihr Kopf
+# driftet - schmalerer Schaedel, laengere Schnauze, also genau die
+# Negativliste des Steckbriefs. Hier werden mehrere Fassungen erzeugt, um
+# den Kopf zu waehlen, der am wenigsten driftet.
+#
+# ZWEI AUGEN, ausdruecklich. Im anatomischen Profil waere nur eines
+# sichtbar. Sonic und die meisten Funny-Animal-Maskottchen zeigen trotzdem
+# beide - das abgewandte kleiner und naeher am Nasenruecken. Das ist der
+# Kompromiss, der Laufrichtung UND Wiedererkennung zugleich traegt, und
+# genau das fehlte der ersten Fassung. Siehe
+# wissen/2026-12-13-2d-figuren-animieren.md.
+#
+# GEGEN DIE DRIFT wird im Text ausdruecklich gegengesteuert: breiter runder
+# Schaedel, kurze stumpfe Schnauze, grosser Kopf im Verhaeltnis zum Koerper.
+# Das sind die drei Punkte, an denen die erzeugten Koepfe bisher abwichen.
+#
+# WICHTIG fuer alle Zeilen:
+#   - einfarbiger Hintergrund, damit freistellen.mjs sauber arbeitet
+#   - kein Ball, keine Requisiten, keine Schrift
+#   - beide Haende und beide Fuesse vollstaendig sichtbar
+#   - Ganzkoerper, nichts angeschnitten
+#   - KEIN Vereinswappen - das wird nachtraeglich eingesetzt
+
+seite-breit | spieler | full body side view facing right, standing upright on a plain flat light grey background. Both eyes visible even though the head is in side view: the far eye smaller and closer to the bridge of the muzzle, cartoon mascot convention. BROAD ROUNDED SKULL, SHORT BLUNT MUZZLE, large head relative to the body. Open friendly grin, mouth line running across to the far side of the face. Both arms hanging clear of the torso with a visible gap, both paws fully visible. Both legs visible and slightly apart, both sneakers fully visible. Bushy tail hanging clear behind. No ball, no props, no text, no crest.
+
+seite-kopfgross | spieler | full body side view facing right, standing relaxed on a plain flat light grey background. Chibi proportions: the head takes up about two fifths of the total height. Both eyes visible in side view, the far eye smaller and nearer the muzzle bridge. Wide round cranium, very short snub muzzle, small rounded ears. Happy open grin. Arms hang away from the body, both paws fully visible. Legs slightly apart, both sneakers visible, bushy tail clear behind. No ball, no props, no text, no crest.
+
+seite-lauf | spieler | full body side view facing right, caught mid stride as if running to the right, on a plain flat light grey background. Both eyes visible in side view, far eye smaller and closer to the muzzle bridge. Broad rounded skull, short blunt muzzle, big head. Cheerful open grin. One leg forward and one back, both sneakers fully visible, arms swinging opposite to the legs and clear of the torso, both paws visible. Bushy tail streaming behind. No ball, no props, no text, no crest.

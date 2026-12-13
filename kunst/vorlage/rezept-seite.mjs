@@ -14,7 +14,23 @@ export const REZEPT = {
     teile: "kunst/teile-seite",
     regeln: "kunst/vorlage/regeln-seite.mjs",
   },
-  uebernahmen: [],
+  uebernahmen: [
+    {
+      // Der Kopf aus der Seitenpose zeigte nur EIN Auge und driftete zu
+      // schmalem Schaedel und langer Schnauze. Dieser hier ist der beste
+      // der erzeugten: breitester Schaedel, kuerzeste Schnauze, grosse
+      // Augen - und beide sichtbar, wie es die Maskottchen-Konvention im
+      // Profil verlangt. Sein Trikot ist grau gestreift und unbrauchbar;
+      // wir nehmen nur den Kopf. Genau dafuer ist ADR 0008 da.
+      teil: "kopf",
+      teile: "kunst/teile-kopfgross",
+      regeln: "kunst/vorlage/regeln-kopfgross.mjs",
+      // Massstab 1: Der neue Kopf ist etwas groesser als der alte, und das
+      // soll er bleiben - ein grosser Kopf ist Markenregister.
+      massstab: 1,
+      versatz: { x: 0, y: 0 },
+    },
+  ],
   kopien: [
     { von: "arm-vorn",  nach: "arm-hinten",  dunkler: 0.76, versatz: { x: 118, y: 44 } },
     { von: "bein-vorn", nach: "bein-hinten", dunkler: 0.76, versatz: { x: 78, y: 4 } },

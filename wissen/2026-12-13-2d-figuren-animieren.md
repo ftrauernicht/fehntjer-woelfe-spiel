@@ -207,3 +207,25 @@ beides liest sich sonst verkehrt herum. Nebenbefund vom 13.12.2026: Unser kanoni
 Anstoss-Kopf ist nahezu symmetrisch; gespiegelt und ungespiegelt nebeneinandergestellt
 sind beide kaum zu unterscheiden. Bei einem frontalen Kopf erzeugt Spiegeln keine
 Blickrichtung.
+
+## Kopfgrösse nicht schätzen — messen
+
+Zweimal am 13.12.2026 hielt ich den Kopf der zusammengesetzten Figur für zu groß. Beide
+Male war er es nicht:
+
+| Fassung | gemessener Kopfanteil | kanonisch |
+|---|---|---|
+| Dreiviertel mit Anstoß-Kopf | 54,0 % | 55,9 % |
+| Seitenansicht mit `kopfgross`-Kopf | 54,8 % | 55,9 % |
+
+Beide Male war er **zu klein**, nicht zu groß. Das kanonische Maskottchen hat einen sehr
+großen Kopf — gut die Hälfte der Figurenhöhe. Das sieht auf einem Seitenkörper ungewohnt
+aus, ist aber Markenregister und kein Fehler.
+
+**Messvorschrift:** Deckkanal des gerenderten Kopfteils gegen den Deckkanal aller Teile
+zusammen, jeweils Höhe der Begrenzung. Nicht am Bildrand messen und nicht schätzen — der
+erste Eindruck täuscht hier verlässlich in dieselbe Richtung.
+
+Was stattdessen tatsächlich falsch war: Die Figur passte nicht mehr in die Zeichenfläche
+der Herkunftsvorlage und wurde an Ohren und Flanken beschnitten. Das sah nach „zu groß"
+aus, war aber ein zu kleiner Rahmen.
