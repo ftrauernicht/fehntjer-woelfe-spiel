@@ -65,6 +65,7 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
   const alle = [...svg.matchAll(/<path\b[^>]*\/?>/g)].map((m) => m[0]);
   const pfade = alle.filter((p) => /\sd="[^"]+"/.test(p));
   const leer = alle.length - pfade.length;
+  let winzig = 0;
   const nach = new Map(REGELN.map((r) => [r.teil, []]));
 
   for (const p of pfade) {
@@ -77,6 +78,10 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
     // erkennen. Der Trikotstreifen etwa hat seinen Mittelpunkt im
     // Armbereich, ist aber am Rot zweifelsfrei Stoff und nicht Fell.
     const fuellung = p.match(/fill="([^"]+)"/)?.[1] ?? "";
+    // Splitter unter ~3 px tragen nichts bei, wandern aber beim Drehen als
+    // Staub durchs Bild. teile-pruefen.mjs hatte sie in Schwanz und Kopf
+    // gefunden, weit ausserhalb der jeweiligen Masse.
+    if (g.xMax - g.xMin < 3 && g.yMax - g.yMin < 3) { winzig++; continue; }
     const regel = REGELN.find((r) => r.pruef(g.mx, g.my, g, fuellung));
     nach.get(regel.teil).push({ roh: p, g });
   }
@@ -124,7 +129,7 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
   await writeFile(`${ORT}ausgabe/zuordnung-${marke}.png`,
     new Resvg(pruefSvg, { fitTo: { mode: "width", value: breite } }).render().asPng());
 
-  return { pfade: pfade.length, leer, buch };
+  return { pfade: pfade.length - winzig, leer, winzig, buch };
 }
 
 if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
@@ -134,9 +139,11 @@ if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
   const ziel = process.argv[4] ?? "kunst/teile";
   const { REGELN } = await import(pathToFileURL(regelDatei).href);
   zerschneiden(quelle, REGELN, ziel)
-    .then(({ pfade, leer, buch }) => {
+    .then(({ pfade, leer, winzig, buch }) => {
       console.log(`ok: ${pfade} Pfade verteilt`
-        + (leer ? `  (${leer} leere Platzhalter uebersprungen)` : ""));
+        + (leer ? `  (${leer} leere Platzhalter` : "")
+        + (winzig ? `${leer ? ", " : "  ("}${winzig} Splitter` : "")
+        + (leer || winzig ? " uebersprungen)" : ""));
       for (const [teil, wert] of Object.entries(buch)) {
         const text = !wert ? "   leer"
           : String(wert.pfade).padStart(4) + " Pfade" + (wert.verworfen ? "  (verworfen)" : "");

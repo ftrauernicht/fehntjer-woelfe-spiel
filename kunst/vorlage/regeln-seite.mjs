@@ -61,8 +61,13 @@ export const REGELN = [
 export const GELENKE = {
   rumpf:         { x: 290, y: 560 },
   kopf:          { x: 272, y: 372 },
-  "arm-vorn":    { x: 235, y: 408 },
-  "arm-hinten":  { x: 374, y: 470 },
+  // Die Armdrehpunkte sitzen am OBEREN Aermelansatz, nicht in der
+  // Aermelmitte. Der Aermel gehoert zum Arm und dreht mit; sitzt der
+  // Drehpunkt in seiner Mitte, legt jede Drehung die Schulter frei und es
+  // klafft eine Luecke zum Trikot. Weiter oben deckt der Aermel das Gelenk
+  // in jeder Stellung ab.
+  "arm-vorn":    { x: 238, y: 386 },
+  "arm-hinten":  { x: 374, y: 452 },
   // Die Beindrehpunkte sitzen am HOSENSAUM, nicht im Becken.
   //
   // Diese Figur hat kaum sichtbares Bein: Die Hose reicht fast bis zur

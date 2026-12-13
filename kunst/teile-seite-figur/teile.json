@@ -35,7 +35,7 @@
       }
     },
     "schwanz": {
-      "pfade": 46,
+      "pfade": 43,
       "begrenzung": {
         "x": 0,
         "y": 329,
@@ -44,7 +44,7 @@
       }
     },
     "kopf": {
-      "pfade": 86,
+      "pfade": 82,
       "begrenzung": {
         "x": 105,
         "y": 10,
@@ -53,7 +53,7 @@
       }
     },
     "bein-vorn": {
-      "pfade": 27,
+      "pfade": 26,
       "begrenzung": {
         "x": 205,
         "y": 613,
@@ -62,12 +62,12 @@
       }
     },
     "bein-hinten": {
-      "pfade": 34,
+      "pfade": 31,
       "begrenzung": {
         "x": 287.7098,
         "y": 609,
         "bis_x": 420,
-        "bis_y": 756
+        "bis_y": 751.22114375
       }
     }
   }
