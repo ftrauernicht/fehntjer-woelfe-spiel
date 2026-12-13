@@ -1,0 +1,329 @@
+/**
+ * Fuellt, was beim Ausschneiden fehlt, weil ein anderes Teil davor lag.
+ *
+ * DAS PROBLEM
+ *
+ * Die Vorlage ist eine flache Zeichnung. Was darin verdeckt ist, wurde nie
+ * gezeichnet: Wo die Pfote vor dem Schwanz liegt, hat der Schwanz ein
+ * pfotenfoermiges Loch. Solange die Pfote davor bleibt, sieht man nichts -
+ * sobald der Arm sich bewegt, klafft der Biss auf.
+ *
+ * Der Betreiber hat es am Schwanz gesehen und richtig beschrieben:
+ * "der schwanz hat einen direkten Ausschnitt von der pfote, da fehlt was
+ * zwischen generiert". Es betrifft jedes Teil, vor dem ein anderes liegt.
+ *
+ * DIE LOESUNG
+ *
+ * Das Loch laesst sich eingrenzen, ohne zu raten:
+ *
+ *   Flicken = Schliessung(Teil) UND Flaeche-der-Teile-davor UND NICHT Teil
+ *
+ * Die *Schliessung* (erst ausdehnen, dann wieder abtragen) ueberbrueckt
+ * Einbuchtungen bis zur Radiusgroesse und beschreibt damit, wie das Teil
+ * ohne den Biss aussaehe. Sie allein wuerde auch echte Einbuchtungen
+ * zuschmieren - etwa zwischen zwei Schwanzlappen. Deshalb der zweite
+ * Faktor: Gefuellt wird NUR, wo tatsaechlich ein anderes Teil davorliegt.
+ * Wo nichts verdeckt, war auch nie etwas zu verdecken.
+ *
+ * Die Farbe wird aus der Nachbarschaft des Lochs genommen, nicht geraten.
+ * Flach, ohne Schattierung - aber ein flacher Fleck ist allemal besser als
+ * ein Loch, und im Normalfall liegt das verdeckende Teil ohnehin davor.
+ */
+import { readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { Resvg } = require("@resvg/resvg-js");
+const { vectorize, ColorMode, Hierarchical, PathSimplifyMode } =
+  require("@neplex/vectorizer");
+
+/** Groesster Wert im Fenster, waagerecht dann senkrecht. Ausdehnen. */
+function dehnen(m, b, h, r) {
+  const a = new Uint8Array(m.length), e = new Uint8Array(m.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) {
+    let v = 0;
+    for (let i = Math.max(0, x - r); i <= Math.min(b - 1, x + r); i++)
+      if (m[y * b + i]) { v = 1; break; }
+    a[y * b + x] = v;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) {
+    let v = 0;
+    for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++)
+      if (a[j * b + x]) { v = 1; break; }
+    e[y * b + x] = v;
+  }
+  return e;
+}
+
+/** Abtragen ist Ausdehnen des Gegenteils. */
+function abtragen(m, b, h, r) {
+  const inv = new Uint8Array(m.length);
+  for (let i = 0; i < m.length; i++) inv[i] = m[i] ? 0 : 1;
+  const d = dehnen(inv, b, h, r);
+  const o = new Uint8Array(m.length);
+  for (let i = 0; i < m.length; i++) o[i] = d[i] ? 0 : 1;
+  return o;
+}
+
+const schliessen = (m, b, h, r) => abtragen(dehnen(m, b, h, r), b, h, r);
+
+/**
+ * Liegt ein Punkt INNERHALB des Teils?
+ *
+ * Gemessen daran, in wie vielen der vier Richtungen noch Material des
+ * Teils folgt. Vier von vier heisst: ringsum eingeschlossen.
+ *
+ * WARUM DAS NOETIG IST: Der erste Versuch fuellte auch Bisse am
+ * Silhouetten-RAND. Dort gibt es nichts zu rekonstruieren - die
+ * Schliessung erfindet eine Form, die nie gezeichnet war. Am Rumpf kam so
+ * ein weisser Kasten heraus, der zwischen Schwanz und Trikot hervorstand.
+ *
+ * Ein Loch im Inneren ist etwas anderes: Dort SASS einmal Zeichnung, und
+ * ringsum steht noch genug, um zu wissen wie sie aussah.
+ */
+function innenGrad(m, b, h) {
+  const g = new Uint8Array(m.length);
+  const setz = (i) => { g[i] += 1; };
+  for (let y = 0; y < h; y++) {           // von links
+    let da = false;
+    for (let x = 0; x < b; x++) { const i = y*b+x; if (m[i]) da = true; else if (da) setz(i); }
+  }
+  for (let y = 0; y < h; y++) {           // von rechts
+    let da = false;
+    for (let x = b-1; x >= 0; x--) { const i = y*b+x; if (m[i]) da = true; else if (da) setz(i); }
+  }
+  for (let x = 0; x < b; x++) {           // von oben
+    let da = false;
+    for (let y = 0; y < h; y++) { const i = y*b+x; if (m[i]) da = true; else if (da) setz(i); }
+  }
+  for (let x = 0; x < b; x++) {           // von unten
+    let da = false;
+    for (let y = h-1; y >= 0; y--) { const i = y*b+x; if (m[i]) da = true; else if (da) setz(i); }
+  }
+  return g;
+}
+
+/**
+ * Wie viel vom Rand eines Lochs grenzt an eigenes Material?
+ *
+ * DAS IST DER UNTERSCHEIDENDE TEST, und er hat zwei Fehlversuche gekostet:
+ *
+ *  - "in drei von vier Richtungen umgeben" liess den Biss am Rumpfrand
+ *    durch; dort entstand ein weisser Kasten, der zwischen Schwanz und
+ *    Trikot hervorstand.
+ *  - "in allen vier Richtungen" verwarf auch den echten Biss im Schwanz.
+ *
+ * Richtig ist, den RAND des Lochs zu betrachten. Ein Loch, das einmal
+ * Zeichnung war, ist fast ringsum von Zeichnung umgeben - da laesst sich
+ * rekonstruieren. Ein Biss am Silhouettenrand grenzt zu grossen Teilen an
+ * nichts, und was an nichts grenzt, war auch nie da.
+ */
+function randAnteil(feld, m, b, h) {
+  const imFeld = new Set(feld);
+  let rand = 0, anTeil = 0;
+  for (const i of feld) {
+    const x = i % b, y = (i / b) | 0;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= b || ny >= h) { rand++; continue; }
+      const j = ny * b + nx;
+      if (imFeld.has(j)) continue;
+      rand++;
+      if (m[j]) anTeil++;
+    }
+  }
+  return rand ? anTeil / rand : 0;
+}
+
+/** Zusammenhaengende Flecken, kleine verworfen. */
+function flecken(m, b, h, mindest) {
+  const marke = new Int32Array(m.length).fill(-1);
+  const liste = [];
+  for (let s = 0; s < m.length; s++) {
+    if (!m[s] || marke[s] >= 0) continue;
+    const nr = liste.length, stapel = [s], feld = [];
+    marke[s] = nr;
+    while (stapel.length) {
+      const i = stapel.pop(); feld.push(i);
+      const x = i % b, y = (i / b) | 0;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
+        const j = ny * b + nx;
+        if (m[j] && marke[j] < 0) { marke[j] = nr; stapel.push(j); }
+      }
+    }
+    liste.push(feld);
+  }
+  return liste.filter((f) => f.length >= mindest);
+}
+
+async function maske(datei, b, h) {
+  const svg = await readFile(datei, "utf8");
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: b } }).render().asPng();
+  return png;
+}
+
+export async function loecherFuellen(teilePfad, regelnPfad,
+                                     { radius = 95, mindest = 300,
+                                       randLuft = 12, fuge = 4,
+                                       /* `ausdehnung` ist AUS, und das ist ein
+                                          Ergebnis, kein Versaeumnis - siehe unten
+                                          bei `weiter`. */
+                                       schwelle = 0.55, ausdehnung = 0 } = {}) {
+  const sharp = require("sharp");
+  const regeln = await import(pathToFileURL(regelnPfad).href);
+  const namen = regeln.REIHENFOLGE;
+
+  // Alle Teile auf dieselbe Flaeche rendern.
+  const erste = await readFile(`${teilePfad}/${namen[0]}.svg`, "utf8");
+  const b = +erste.match(/width="(\d+)"/)[1], h = +erste.match(/height="(\d+)"/)[1];
+
+  const roh = {}, masken = {};
+  for (const n of namen) {
+    const png = await maske(`${teilePfad}/${n}.svg`, b, h);
+    const { data } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    roh[n] = data;
+    const m = new Uint8Array(b * h);
+    for (let i = 0; i < b * h; i++) m[i] = data[i * 4 + 3] > 8 ? 1 : 0;
+    masken[n] = m;
+  }
+
+  const bericht = [];
+  for (let i = 0; i < namen.length - 1; i++) {
+    const n = namen[i], m = masken[n];
+    const obenRoh = new Uint8Array(b * h);
+    for (let j = i + 1; j < namen.length; j++) {
+      const o = masken[namen[j]];
+      for (let k = 0; k < b * h; k++) if (o[k]) obenRoh[k] = 1;
+    }
+    /**
+     * Die Flaeche der Teile davor etwas AUFWEITEN.
+     *
+     * Der Biss ist groesser als das verdeckende Teil: Um jede Figur lag in
+     * der Vorlage ein weisser Sticker-Rand, und der hat beim Nachzeichnen
+     * ebenfalls Material weggenommen. Ohne diese Zugabe blieb ein schmaler
+     * Saum des Lochs ungefuellt - am Schwanz deutlich sichtbar.
+     */
+    const oben = dehnen(obenRoh, b, h, randLuft);
+    /**
+     * ZWEI ARTEN FEHLENDER FLAECHE, und die Schliessung kennt nur eine.
+     *
+     * Die Schliessung ueberbrueckt, was auf BEIDEN Seiten Material hat -
+     * ein Loch mitten im Teil. Am Rand der Silhouette versagt sie: Dort ist
+     * die Luecke nach aussen offen, es gibt nichts zum Ueberbruecken, und
+     * sie laesst den Biss stehen.
+     *
+     * Am Schwanz blieb so eine rechteckige Kerbe, die bei einem Armwinkel
+     * von 34 Grad - einer gewoehnlichen Laufpose - offen zutage lag.
+     *
+     * Ein zweites Modell dafuer ist VERSUCHT UND VERWORFEN: "Wo ein
+     * anderes Teil mich verdeckt, geht meine Form darunter weiter",
+     * umgesetzt als Ausdehnung um bis zu 45 px. Am Bild gemessen war das
+     * klar schlechter als der verbliebene Biss: An Schulter, Knie und
+     * Rumpf entstanden grosse helle Schuerzen in falscher Farbe, weil die
+     * Farbe aus der naechsten Nachbarschaft kam und das dort haeufig
+     * Trikotweiss ist.
+     *
+     * `ausdehnung` bleibt deshalb auf 0. Wer es wieder versuchen will,
+     * braucht zuerst eine bessere Farbwahl als "haeufigste Farbe in der
+     * Naehe" - zum Beispiel die Farbe entlang der Schnittkante.
+     *
+     * Der saubere Weg fuer den Rest ist ohnehin ein anderer und steht
+     * schon in ADR 0008: das Teil aus einer Vorlage ernten, in der es
+     * FREI liegt, statt Verdecktes zu erfinden.
+     */
+    const zu = schliessen(m, b, h, radius);
+    const weiter = dehnen(m, b, h, ausdehnung);
+    const loch = new Uint8Array(b * h);
+    for (let k = 0; k < b * h; k++)
+      loch[k] = ((zu[k] || weiter[k]) && oben[k] && !m[k]) ? 1 : 0;
+
+    // Nur echte Innenloecher.
+    const alle = flecken(loch, b, h, mindest);
+    if (process.env.LOCH_MESSEN) for (const feld of alle)
+      console.log(`      ${n}: Fleck ${feld.length} px, Rand an Teil `
+        + `${(randAnteil(feld, m, b, h) * 100).toFixed(0)}%`);
+    const f = alle.filter((feld) => randAnteil(feld, m, b, h) >= schwelle);
+    const verworfen = alle.length - f.length;
+    if (!f.length) { bericht.push([n, 0, 0, verworfen]); continue; }
+
+    // Farbe je Fleck aus der Nachbarschaft im EIGENEN Teil.
+    const bild = Buffer.alloc(b * h * 4);
+    for (const feld of f) {
+      const zaehler = new Map();
+      for (const idx of feld) {
+        const x = idx % b, y = (idx / b) | 0;
+        for (let dy = -14; dy <= 14; dy += 2) for (let dx = -14; dx <= 14; dx += 2) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
+          const j = ny * b + nx;
+          if (!masken[n][j]) continue;
+          const s = `${roh[n][j*4]},${roh[n][j*4+1]},${roh[n][j*4+2]}`;
+          zaehler.set(s, (zaehler.get(s) ?? 0) + 1);
+        }
+      }
+      if (!zaehler.size) continue;
+      const [best] = [...zaehler.entries()].sort((a, c) => c[1] - a[1])[0];
+      const [r, g, bl] = best.split(",").map(Number);
+      for (const idx of feld) {
+        bild[idx*4] = r; bild[idx*4+1] = g; bild[idx*4+2] = bl; bild[idx*4+3] = 255;
+      }
+    }
+
+    // Den Flicken ausdehnen, damit keine Haarfuge zum Teil bleibt. Das
+    // Nachzeichnen schrumpft eine Flaeche um Bruchteile eines Pixels; ohne
+    // Zugabe bleibt eine helle Linie entlang der Naht stehen.
+    const breiter = dehnen(loch, b, h, fuge);
+    for (let k = 0; k < b * h; k++) {
+      if (breiter[k] && !bild[k*4+3]) {
+        // naechste gesetzte Farbe suchen
+        const x = k % b, y = (k / b) | 0;
+        suche: for (let rr = 1; rr <= 3; rr++)
+          for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
+            const j = (y+dy) * b + (x+dx);
+            if (j >= 0 && j < b*h && bild[j*4+3]) {
+              bild[k*4] = bild[j*4]; bild[k*4+1] = bild[j*4+1];
+              bild[k*4+2] = bild[j*4+2]; bild[k*4+3] = 255; break suche;
+            }
+          }
+      }
+    }
+
+    const png = await sharp(bild, { raw: { width: b, height: h, channels: 4 } })
+      .png().toBuffer();
+    const svg = await vectorize(png, {
+      colorMode: ColorMode.Color, colorPrecision: 8, filterSpeckle: 4,
+      spliceThreshold: 45, cornerThreshold: 60, hierarchical: Hierarchical.Stacked,
+      mode: PathSimplifyMode.Spline, layerDifference: 16, lengthThreshold: 4,
+      maxIterations: 10,
+    });
+    const pfade = (svg.match(/<path\b[^>]*\sd="[^"]+"[^>]*>/g) ?? []).join("");
+    if (!pfade) { bericht.push([n, f.length, 0, verworfen]); continue; }
+
+    // GANZ NACH VORN in der Datei: Der Flicken gehoert UNTER die echten
+    // Pfade des Teils, sonst deckt er dessen Zeichnung zu.
+    const alt = await readFile(`${teilePfad}/${n}.svg`, "utf8");
+    if (alt.includes("<!--flicken-->")) {
+      bericht.push([n, f.length, -1, verworfen]); continue;
+    }
+    const neu = alt.replace(/(<svg\b[^>]*>)/, `$1<!--flicken-->${pfade}<!--/flicken-->`);
+    await writeFile(`${teilePfad}/${n}.svg`, neu, "utf8");
+    bericht.push([n, f.length, f.reduce((a, c) => a + c.length, 0), verworfen]);
+  }
+  return bericht;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [teile, regeln] = process.argv.slice(2);
+  loecherFuellen(teile, regeln).then((b) => {
+    console.log(`  Loecher gefuellt in ${teile}`);
+    for (const [n, anzahl, px, rand = 0] of b) {
+      const nach = rand ? `  (${rand} am Rand, nicht gefuellt)` : "";
+      if (px === -1) console.log(`    ${n.padEnd(13)} schon geflickt, uebersprungen`);
+      else if (!anzahl) console.log(`    ${n.padEnd(13)} kein Innenloch${nach}`);
+      else console.log(`    ${n.padEnd(13)} ${anzahl} Innenloch/-loecher, ${px} px gefuellt${nach}`);
+    }
+  });
+}

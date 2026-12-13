@@ -296,3 +296,42 @@ sondern immer ein Rest der Palettenreduktion.
 
 Hinterher am Bild geprueft, ob dabei echte Zeichnung verlorenging -
 Schattierungen, Sockenstreifen und Schuhe waren vollstaendig.
+
+## Verdecktes wurde nie gezeichnet - und laesst sich nur teilweise erschliessen
+
+Die Vorlage ist eine flache Zeichnung. Was darin verdeckt liegt, existiert
+nicht: Wo die Pfote vor dem Schwanz liegt, hat der Schwanz ein
+pfotenfoermiges Loch. Solange die Pfote davor bleibt, sieht man nichts -
+sobald der Arm sich bewegt, klafft der Biss auf.
+
+`werkzeug/loecher-fuellen.mjs` erschliesst, was sich erschliessen laesst:
+
+    Flicken = Schliessung(Teil) UND Flaeche-der-Teile-davor UND NICHT Teil
+
+Die Schliessung (ausdehnen, dann abtragen) beschreibt, wie das Teil ohne den
+Biss aussaehe. Der zweite Faktor ist die eigentliche Begrenzung: Gefuellt wird
+nur, wo tatsaechlich ein anderes Teil davorliegt. Wo nichts verdeckt, war auch
+nie etwas zu verdecken.
+
+### Was dabei NICHT funktioniert hat
+
+**"Rand des Lochs an eigenem Material" als Unterscheidung.** Die Annahme war,
+dass ein echtes Innenloch stark umschlossen ist und ein Biss am Rand nicht.
+Gemessen ist es andersherum: Der echte Biss im Schwanz kam auf 59 Prozent, die
+Rumpfloecher auf 65 bis 94. Die Kennzahl trennt die Faelle nicht.
+
+**Die Silhouette unter dem verdeckenden Teil fortsetzen.** Klingt vernuenftig -
+eine Form hoert nicht dort auf, wo zufaellig ein Arm davorliegt. Am Bild war es
+klar schlechter: An Schulter, Knie und Rumpf entstanden grosse helle Schuerzen,
+weil die Farbe aus der naechsten Nachbarschaft kam und das dort oft Trikotweiss
+ist. Verworfen.
+
+### Was offen bleibt
+
+Die Schliessung ueberbrueckt nur, was auf BEIDEN Seiten Material hat. Ein Biss
+am Silhouettenrand ist nach aussen offen - da gibt es nichts zu ueberbruecken,
+und kein Radius hilft. Am Schwanz bleibt deshalb eine Kerbe, die ab etwa
+30 Grad Armausschlag sichtbar wird, also im Rennen.
+
+Dafuer hilft nur der Weg aus ADR 0008: das Teil aus einer Vorlage ernten, in
+der es FREI liegt. Morphologie kann Verdecktes ergaenzen, aber nicht erfinden.

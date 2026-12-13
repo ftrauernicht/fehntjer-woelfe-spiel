@@ -26,7 +26,8 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   for (const k of klagen) console.warn(`  ACHTUNG: ${k}`);
 
   const regeln = await import("file://" + ORT + regelPfad);
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {}, BILD } = regeln;
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {},
+          PUPILLEN = {}, BILD } = regeln;
   const teile = await teileLaden(teilePfad, REIHENFOLGE);
   const rahmen = await rahmenMessen(teilePfad, REIHENFOLGE, 75);
 
@@ -131,7 +132,8 @@ const BAU = { GELENKE: ${JSON.stringify(GELENKE)},
               REIHENFOLGE: ${JSON.stringify(REIHENFOLGE)},
               GLIEDER: ${JSON.stringify(GLIEDER)},
               LIDER: ${JSON.stringify(LIDER)},
-              FOLGT: ${JSON.stringify(FOLGT)} };
+              FOLGT: ${JSON.stringify(FOLGT)},
+              PUPILLEN: ${JSON.stringify(PUPILLEN)} };
 const RAHMEN = ${JSON.stringify(rahmen)};
 
 const GRUPPEN = {

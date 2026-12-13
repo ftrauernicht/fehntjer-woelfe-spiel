@@ -115,6 +115,32 @@ export const FOLGT = {
  * die Hoehe, auf die es faellt. Werte werden nach dem Uebertragen des
  * Kopfes gemessen und hier eingetragen.
  */
+/**
+ * Wo im Augenteil die Pupille sitzt.
+ *
+ * Nur was ganz in diesem Feld liegt, bekommt den Blickversatz; die
+ * Lederhaut bleibt stehen. Ohne diese Trennung verschiebt sich das ganze
+ * Auge und der Blick aendert sich nie - siehe figur-bau.mjs.
+ *
+ * `aus` nimmt Graustufen der Lederhautschattierung heraus, die zufaellig
+ * ebenfalls in dem Feld liegen.
+ */
+export const PUPILLEN = {
+  // NUR Pupille und Glanzlicht, nicht die ganze Iris.
+  //
+  // Mit der Iris wanderte auch ihr dunkler Ring, und der loeste sich
+  // sichtbar vom Augenrand: zwei schwarze Ringe nebeneinander, wie ein
+  // aufgeklebtes Wackelauge. Die Iris ist hier fast so gross wie die
+  // Lederhaut, da bleibt kein Platz zum Wandern.
+  //
+  // Ein echtes Auge macht es bei kleinem Blickwechsel genauso - die
+  // Pupille verschiebt sich in der Iris, die Iris bleibt stehen.
+  "auge-vorn":   { x: 244, y: 206, breite: 38, hoehe: 44 },
+  // Das ferne Auge hat keine eigene Pupille, nur die Iris. Es ist klein
+  // und halb verdeckt, da faellt das Mitwandern nicht auf.
+  "auge-hinten": { x: 358, y: 200, breite: 34, hoehe: 54, aus: ["#BFC3C7"] },
+};
+
 export const LIDER = {
   "auge-vorn":   { x: 313, breite: 73, linie: 239 },
   "auge-hinten": { x: 449, breite: 33, linie: 233 },

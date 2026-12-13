@@ -65,6 +65,24 @@ function masse(p) {
   return { b: xa - xi, h: ya - yi, flaeche: (xa - xi) * (ya - yi) };
 }
 
+/** Lage eines Pfades im Teil, Verschiebung eingerechnet. */
+function lage(p) {
+  const d = p.match(/\sd="([^"]+)"/)?.[1];
+  if (!d) return null;
+  const z = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  let xi = Infinity, yi = Infinity, xa = -Infinity, ya = -Infinity;
+  for (let i = 0; i + 1 < z.length; i += 2) {
+    const x = z[i], y = z[i + 1];
+    if (x < xi) xi = x; if (x > xa) xa = x;
+    if (y < yi) yi = y; if (y > ya) ya = y;
+  }
+  if (!Number.isFinite(xi)) return null;
+  const t = p.match(/translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/);
+  const ox = t ? +t[1] : 0, oy = t ? +t[2] : 0;
+  return { xi: xi + ox, yi: yi + oy, xa: xa + ox, ya: ya + oy,
+           farbe: p.match(/fill="([^"]+)"/)?.[1] };
+}
+
 /**
  * Behaelt nur die tragenden Formen eines Teils.
  *
@@ -140,7 +158,8 @@ export function figurSvg(teile, pose = {}, bau, {
   // seitlich aus der Flaeche der Herkunftsvorlage heraus. Den Kopf dafuer
   // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
   const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {} } = bau;
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {},
+          PUPILLEN = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
 
@@ -191,8 +210,37 @@ export function figurSvg(teile, pose = {}, bau, {
     return unten + oben;
   };
 
+  /**
+   * NUR DIE PUPILLE WANDERT, NICHT DAS GANZE AUGE.
+   *
+   * Der Betreiber meldete dreimal, der Wolf schaue weiterhin ihn an statt in
+   * die Laufrichtung. Die Ursache: Als die Augen zu beweglichen Teilen
+   * wurden, kam die LEDERHAUT mit. Das ganze Auge um sieben Pixel zu
+   * schieben verschiebt die Augenhoehle - die Pupille sitzt darin
+   * unveraendert mittig, und der Blick aendert sich nie.
+   *
+   * Ein Blick entsteht nur aus dem VERHAELTNIS von Pupille zu Lederhaut.
+   * Deshalb bekommt die Verschiebung hier nur, was innerhalb des in
+   * `PUPILLEN` angegebenen Feldes liegt; die Lederhaut bleibt stehen.
+   */
+  const pupilleTrennen = (name, inhalt, vx, vy) => {
+    const pu = PUPILLEN[name];
+    if (!pu || (!vx && !vy)) return inhalt;
+    const schub = `translate(${vx.toFixed(2)} ${vy.toFixed(2)})`;
+    return inhalt.replace(/<path\b[^>]*>/g, (pfad) => {
+      const l = lage(pfad);
+      if (!l) return pfad;
+      const drin = l.xi >= pu.x && l.xa <= pu.x + pu.breite
+                && l.yi >= pu.y && l.ya <= pu.y + pu.hoehe
+                && !(pu.aus ?? []).includes(l.farbe);
+      return drin ? `<g transform="${schub}">${pfad}</g>` : pfad;
+    });
+  };
+
   const glied = (name, inhalt, kennung) => {
-    const koerperteil = GLIEDER[name] ? geteilt(name, inhalt, kennung) : inhalt;
+    const bx = p[`${name}X`] ?? 0, by = p[`${name}Y`] ?? 0;
+    const mitBlick = PUPILLEN[name] ? pupilleTrennen(name, inhalt, bx, by) : inhalt;
+    const koerperteil = GLIEDER[name] ? geteilt(name, mitBlick, kennung) : mitBlick;
     const g = GELENKE[name];
 
     /**
@@ -225,10 +273,9 @@ export function figurSvg(teile, pose = {}, bau, {
       ? `<g transform="rotate(${winkel.toFixed(2)} ${g.x} ${g.y})">${gestaucht}</g>`
       : gestaucht;
 
-    // Teile duerfen zusaetzlich VERSCHOBEN werden, nicht nur gedreht. Fuer
-    // die Augen ist das der ganze Zweck: Eine Pupille dreht sich nicht, sie
-    // wandert in der Lederhaut. Die Felder heissen "<teil>X" und "<teil>Y".
-    const vx = p[`${name}X`] ?? 0, vy = p[`${name}Y`] ?? 0;
+    // Teile mit PUPILLEN haben die Verschiebung schon INNEN bekommen - hier
+    // nicht noch einmal, sonst wandert das Auge doch wieder als Ganzes.
+    const vx = PUPILLEN[name] ? 0 : bx, vy = PUPILLEN[name] ? 0 : by;
     return (vx || vy)
       ? `<g transform="translate(${vx.toFixed(2)} ${vy.toFixed(2)})">${gedreht}</g>`
       : gedreht;
