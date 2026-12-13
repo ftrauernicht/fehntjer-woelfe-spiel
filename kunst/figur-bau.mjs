@@ -129,7 +129,7 @@ export function figurSvg(teile, pose = {}, bau, {
   // seitlich aus der Flaeche der Herkunftsvorlage heraus. Den Kopf dafuer
   // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
   const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {} } = bau;
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
 
@@ -162,10 +162,36 @@ export function figurSvg(teile, pose = {}, bau, {
   const glied = (name, inhalt, kennung) => {
     const koerperteil = GLIEDER[name] ? geteilt(name, inhalt, kennung) : inhalt;
     const g = GELENKE[name];
-    const winkel = p[name] ?? 0;
-    const gedreht = winkel && g
-      ? `<g transform="rotate(${winkel.toFixed(2)} ${g.x} ${g.y})">${koerperteil}</g>`
+
+    /**
+     * Teile koennen der Drehung eines ANDEREN Teils folgen.
+     *
+     * Dass die Augen sich den Drehpunkt des Kopfes teilen, reichte nicht:
+     * Ein gemeinsamer Drehpunkt ist noch kein gemeinsamer WINKEL. Der Kopf
+     * drehte sich, die Augen blieben stehen - und rutschten aus ihren
+     * Hoehlen. Sichtbar, sobald der Kopf sich nach hinten neigt.
+     *
+     * Der eigene Winkel wird addiert, nicht ersetzt: Ein Auge darf sich
+     * zusaetzlich bewegen, muss aber dem Kopf folgen.
+     */
+    /**
+     * Blinzeln: das Augenteil senkrecht zusammenziehen.
+     *
+     * Muss VOR der Drehung geschehen, damit es in den eigenen Koordinaten
+     * des Auges passiert - danach dreht der Kopf das Ergebnis mit.
+     */
+    const lidTeil = LIDER[name];
+    const lid = lidTeil ? Math.min(1, p.lid ?? 0) : 0;
+    const gestaucht = lid > 0.01
+      ? `<g transform="translate(0 ${lidTeil.linie}) scale(1 ${(1 - lid).toFixed(4)}) `
+        + `translate(0 ${-lidTeil.linie})">${koerperteil}</g>`
       : koerperteil;
+
+    const fuehrer = FOLGT[name];
+    const winkel = (p[name] ?? 0) + (fuehrer ? (p[fuehrer] ?? 0) : 0);
+    const gedreht = winkel && g
+      ? `<g transform="rotate(${winkel.toFixed(2)} ${g.x} ${g.y})">${gestaucht}</g>`
+      : gestaucht;
 
     // Teile duerfen zusaetzlich VERSCHOBEN werden, nicht nur gedreht. Fuer
     // die Augen ist das der ganze Zweck: Eine Pupille dreht sich nicht, sie
@@ -175,33 +201,6 @@ export function figurSvg(teile, pose = {}, bau, {
       ? `<g transform="translate(${vx.toFixed(2)} ${vy.toFixed(2)})">${gedreht}</g>`
       : gedreht;
   };
-
-  /**
-   * Blinzeln. Das Lid faehrt von OBEN herunter - ein Lid, das aus der Mitte
-   * waechst, sieht aus wie ein zugekniffenes Auge, nicht wie ein Blinzeln.
-   *
-   * Es wird durch `glied` geschickt, damit es die Kopfdrehung und den
-   * Blickversatz mitmacht. Ohne das bliebe es stehen, waehrend das Auge
-   * darunter wegwandert.
-   */
-  const lidschluss = (p.lid ?? 0);
-  const lider = lidschluss <= 0.01 ? "" :
-    Object.entries(LIDER).map(([name, l], i) => {
-      const h = l.hoehe * Math.min(1, lidschluss);
-      // Auf die Augenform beschneiden. Ein ungeschnittenes Rechteck steht
-      // mit seinen Ecken ueber das runde Auge hinaus und sieht aus wie ein
-      // aufgeklebtes Pflaster.
-      schnitte.push(`<clipPath id="auge-${i}"><ellipse `
-        + `cx="${l.x + l.breite / 2}" cy="${l.y + l.hoehe / 2}" `
-        + `rx="${l.breite / 2}" ry="${l.hoehe / 2}"/></clipPath>`);
-      return glied(name,
-        `<g clip-path="url(#auge-${i})">`
-        + `<rect x="${l.x}" y="${l.y}" width="${l.breite}" height="${h.toFixed(2)}" `
-        + `fill="${l.farbe}"/>`
-        + `<rect x="${l.x}" y="${(l.y + h - 2.5).toFixed(2)}" width="${l.breite}" `
-        + `height="3" fill="${KONTUR.farbe}" opacity="0.8"/></g>`,
-        `lid${i}`);
-    }).join("");
 
   // Zweimal durchlaufen: erst alle Teile als weisser Rand, dann normal.
   // Getrennte Durchlaeufe und nicht Teil fuer Teil, weil sonst der Rand des
@@ -242,7 +241,28 @@ export function figurSvg(teile, pose = {}, bau, {
 
   // rand <= 0 laesst den weissen Durchlauf weg - fuer die Pruefung der
   // nackten Teile.
-  const koerper = (rand > 0 ? lauf("rand") : "") + paare + lider;
+  /**
+   * Der Lidstrich. Er liegt auf der Linie, zu der das Auge zusammenfaellt.
+   *
+   * Er folgt NUR der Kopfdrehung - nicht dem Blick. Die Pupille wandert in
+   * der Lederhaut, der Lidrand tut das nicht; deshalb geht er nicht durch
+   * `glied`, das auch den Blickversatz anwenden wuerde.
+   */
+  const lidWert = Math.min(1, p.lid ?? 0);
+  const kj = GELENKE.kopf;
+  const kw = p.kopf ?? 0;
+  const striche = lidWert <= 0.01 ? "" :
+    `<g transform="rotate(${kw.toFixed(2)} ${kj?.x ?? 0} ${kj?.y ?? 0})">`
+    + Object.values(LIDER).map((l) => {
+        const bauch = l.breite * 0.16;
+        return `<path d="M ${l.x} ${l.linie} Q ${(l.x + l.breite / 2).toFixed(2)} `
+          + `${(l.linie + bauch).toFixed(2)} ${l.x + l.breite} ${l.linie}" `
+          + `fill="none" stroke="${KONTUR.farbe}" stroke-width="4" `
+          + `stroke-linecap="round" opacity="${lidWert.toFixed(2)}"/>`;
+      }).join("")
+    + `</g>`;
+
+  const koerper = (rand > 0 ? lauf("rand") : "") + paare + striche;
 
   const marken = zeigeGelenke
     ? [...Object.entries(GELENKE).filter(([n]) => REIHENFOLGE.includes(n)).map(([, g]) => [g, "#FF00AA"]),

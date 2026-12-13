@@ -34,11 +34,51 @@ export const RUHE = {
  * ausserhalb dieser Animation. Synchronitaet ist das, was Mechanik verraet.
  */
 export const idle = {
-  dauer: 3200, schleife: true, kurve: "sehrGlatt",
+  dauer: 3600, schleife: true,
+  // Kosinuswelle statt Smootherstep: siehe animation.mjs. Mit sehrGlatt
+  // blieb die Figur zweimal je Zyklus messbar stehen.
+  kurve: "welle",
+  /**
+   * Eigene, fast aufgehobene Verzoegerung.
+   *
+   * Die Grundwerte sind fuer Laufen und Rennen gedacht. An einer langsamen
+   * Atemschleife bedeuteten sie 450 ms Nachlauf, und der Schwanz erreichte
+   * seine Endlagen nicht mehr. Hier bleibt nur so viel, dass die Teile
+   * nicht im Gleichschritt gehen - das ist der eigentliche Zweck.
+   */
+  verzoegerung: { schwanz: 0.02, kopf: 0.015,
+                  "arm-vorn": 0.008, "arm-hinten": 0.035 },
   bilder: [
-    { bei: 0,    pose: { hub: 0,   kopf: 0,  schwanz: 0,  "arm-vorn": 2, "arm-hinten": -2, stauchung: 1 } },
-    { bei: 0.5,  pose: { hub: -3,  kopf: -2, schwanz: -7, "arm-vorn": -3, "arm-hinten": 3, stauchung: 1.012 } },
-    { bei: 1,    pose: { hub: 0,   kopf: 0,  schwanz: 0,  "arm-vorn": 2, "arm-hinten": -2, stauchung: 1 } },
+    // --- Atmung: hebt und senkt sich EINMAL je Zyklus
+    { bei: 0,    pose: { hub: 0,    kopf: 0,    stauchung: 1 } },
+    { bei: 0.5,  pose: { hub: -3.5, kopf: -2.2, stauchung: 1.014 } },
+    { bei: 1,    pose: { hub: 0,    kopf: 0,    stauchung: 1 } },
+
+    /**
+     * Die Arme gehen MITEINANDER, nicht gegeneinander.
+     *
+     * Vorher standen hier +2 und -2 - gegenlaeufig. Das ist der Schwung des
+     * Gehens, nicht das Atmen. Eine stehende Figur haengt mit beiden Armen
+     * und wird von den steigenden Schultern leicht mitgenommen; beide also
+     * in dieselbe Richtung. Dass sie trotzdem nicht im Gleichschritt
+     * wirken, besorgt die unterschiedliche Verzoegerung oben.
+     */
+    { bei: 0,    pose: { "arm-vorn": 0,    "arm-hinten": 0 } },
+    { bei: 0.5,  pose: { "arm-vorn": -2.6, "arm-hinten": -2.2 } },
+    { bei: 1,    pose: { "arm-vorn": 0,    "arm-hinten": 0 } },
+
+    /**
+     * Der Schwanz laeuft in einem EIGENEN Takt - drei Schwuenge auf zwei
+     * Atemzuege. Der Kanon sagt es ausdruecklich: nie synchron zur Atmung.
+     * Ein gemeinsamer Takt faellt sofort als Mechanik auf.
+     */
+    { bei: 0,     pose: { schwanz: 0 } },
+    { bei: 0.167, pose: { schwanz: -5 } },
+    { bei: 0.333, pose: { schwanz: 0 } },
+    { bei: 0.5,   pose: { schwanz: 5 } },
+    { bei: 0.667, pose: { schwanz: 0 } },
+    { bei: 0.833, pose: { schwanz: -5 } },
+    { bei: 1,     pose: { schwanz: 0 } },
   ],
 };
 

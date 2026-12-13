@@ -11,6 +11,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { teileLaden } from "../kunst/figur-teile.mjs";
 import { rahmenMessen } from "./rahmen.mjs";
+import { rigPruefen } from "./rig-pruefen.mjs";
 
 const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -19,8 +20,13 @@ const alsBrowser = async (pfad) =>
   (await readFile(ORT + pfad, "utf8")).replace(/^export /gm, "");
 
 export async function schauBauen(regelPfad, teilePfad, ziel) {
+  // Stille Rig-Fehler sofort melden statt sie am Bild suchen zu lassen.
+  // Genau hier war zweimal eine fehlende FOLGT-Angabe durchgerutscht.
+  const klagen = await rigPruefen(regelPfad);
+  for (const k of klagen) console.warn(`  ACHTUNG: ${k}`);
+
   const regeln = await import("file://" + ORT + regelPfad);
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, BILD } = regeln;
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {}, BILD } = regeln;
   const teile = await teileLaden(teilePfad, REIHENFOLGE);
   const rahmen = await rahmenMessen(teilePfad, REIHENFOLGE, 75);
 
@@ -86,7 +92,8 @@ const TEILE = ${JSON.stringify(teile)};
 const BAU = { GELENKE: ${JSON.stringify(GELENKE)},
               REIHENFOLGE: ${JSON.stringify(REIHENFOLGE)},
               GLIEDER: ${JSON.stringify(GLIEDER)},
-              LIDER: ${JSON.stringify(LIDER)} };
+              LIDER: ${JSON.stringify(LIDER)},
+              FOLGT: ${JSON.stringify(FOLGT)} };
 const RAHMEN = ${JSON.stringify(rahmen)};
 
 const GRUPPEN = {

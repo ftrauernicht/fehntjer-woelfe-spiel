@@ -101,19 +101,41 @@ export const GELENKE = {
 };
 
 /**
- * Lider zum Blinzeln. Die Vorlage hat keine - ein gezeichnetes Maskottchen
- * hat offene Augen, sonst nichts. Sie werden deshalb beim Zeichnen erzeugt:
- * eine Flaeche in Fellfarbe, die von oben ueber das Auge faehrt.
+ * Teile, die der Drehung eines anderen folgen.
  *
- * Die Felder sind die gemessenen Begrenzungen der Augenteile in der
- * fertigen Figur, mit etwas Zugabe, damit kein Rand der Lederhaut
- * stehenbleibt. Gemessen am Deckkanal, nicht geschaetzt:
- *   auge-vorn    x 245-289  y 184-235
- *   auge-hinten  x 369-390  y 185-225
+ * Die Augen MUESSEN dem Kopf folgen. Sich nur den Drehpunkt zu teilen
+ * genuegt nicht - ein gemeinsamer Drehpunkt ist noch kein gemeinsamer
+ * Winkel. Ohne diesen Eintrag bleiben die Augen stehen, waehrend der Kopf
+ * wegdreht, und rutschen aus ihren Hoehlen.
+ */
+export const FOLGT = {
+  "auge-vorn":   "kopf",
+  "auge-hinten": "kopf",
+};
+
+/**
+ * Blinzeln.
+ *
+ * NICHT durch ein aufgelegtes Lid - das war der erste Versuch und er war
+ * falsch. Fell ueber das Auge zu legen liess den dunklen Augenring
+ * stehenbleiben, und das geschlossene Auge wurde ein dunkler Ring mit
+ * grauer Fuellung. Ein Loch im Gesicht.
+ *
+ * Stattdessen wird das GANZE Augenteil senkrecht zusammengezogen, so wie
+ * ein echtes Lid es tut, und darunter kommt das Fell des Kopfes zum
+ * Vorschein. Auf der Linie, zu der es zusammenlaeuft, liegt der Lidstrich -
+ * und ein geschlossenes Zeichentrickauge IST dieser Strich.
+ *
+ * `linie` ist die Hoehe, auf die das Auge zusammenfaellt: nicht die Mitte,
+ * sondern etwas darunter, denn das Oberlid legt den laengeren Weg zurueck.
+ *
+ * Gemessene Begrenzungen der Augenteile in der fertigen Figur:
+ *   auge-vorn    x 233-306  y 167-241   (73x74)
+ *   auge-hinten  x 369-402  y 172-228   (33x56)
  */
 export const LIDER = {
-  "auge-vorn":   { x: 238, y: 176, breite: 60, hoehe: 68, farbe: "#9AA1AA" },
-  "auge-hinten": { x: 362, y: 177, breite: 36, hoehe: 56, farbe: "#8A919A" },
+  "auge-vorn":   { x: 233, breite: 73, linie: 213 },
+  "auge-hinten": { x: 369, breite: 33, linie: 207 },
 };
 
 export const REIHENFOLGE = [

@@ -23,7 +23,25 @@ export const sehrGlatt = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 /** Linear - fuer Werte, die gleichfoermig laufen sollen (z. B. ein Rad). */
 export const hart = (t) => t;
 
-export const KURVEN = { glatt, sehrGlatt, hart };
+/**
+ * Halbe Kosinuswelle - fuer DAUERSCHLEIFEN.
+ *
+ * Hier steckte ein Fehler, der sich sofort sehen liess: Fuer das Atmen hatte
+ * ich `sehrGlatt` genommen. Diese Kurve hat an beiden Enden null
+ * Geschwindigkeit UND null Beschleunigung - richtig fuer eine einzelne
+ * Bewegung von A nach B, aber in einer Schleife bleibt die Figur zweimal je
+ * Zyklus stehen und schiesst dann los.
+ *
+ * Gemessen war es eindeutig: Der Kopf stand von t=0 bis t=0,125 bei -0,02
+ * und -0,05 Grad, also still, und legte danach den ganzen Weg zurueck.
+ *
+ * Die Kosinuswelle hat an den Enden zwar auch null Geschwindigkeit - das ist
+ * richtig, eine Lunge haelt am Ende des Einatmens kurz inne -, aber ihre
+ * Beschleunigung ist dort am GROESSTEN. Kein Stillstand.
+ */
+export const welle = (t) => (1 - Math.cos(Math.PI * t)) / 2;
+
+export const KURVEN = { glatt, sehrGlatt, hart, welle };
 
 // ------------------------------------------------------------ Verzoegerung
 
@@ -42,6 +60,31 @@ export const VERZOEGERUNG = {
   "arm-vorn": 0.03,
   "arm-hinten": 0.03,
 };
+
+/**
+ * ...aber NICHT bei jeder Animation gleich.
+ *
+ * Zweiter Fehler, auch messbar: Dieselbe Verzoegerung an einer 3,2 s langen
+ * Atemschleife bedeutet 450 ms Nachlauf. Der Schwanz erreichte seine
+ * Endlagen nie mehr - er pendelte zwischen -0,96 und -7,0 statt zwischen
+ * 0 und -7 - und wirkte nicht wie Nachschwingen, sondern wie Haengenbleiben.
+ *
+ * Follow Through gehoert zu SCHNELLEN Bewegungen. Was traege ist, faellt
+ * zurueck, wenn der Koerper ruckt; atmet der Koerper bloss, gibt es nichts,
+ * wovon man zurueckfallen koennte.
+ *
+ * Eine Animation kann die Verzoegerung deshalb selbst setzen - als Faktor
+ * auf die Grundwerte oder als eigener Satz.
+ */
+export function verzoegerungFuer(animation) {
+  const v = animation.verzoegerung;
+  if (v === undefined) return VERZOEGERUNG;
+  if (typeof v === "number") {
+    return Object.fromEntries(
+      Object.entries(VERZOEGERUNG).map(([k, w]) => [k, w * v]));
+  }
+  return v;
+}
 
 // -------------------------------------------------------------- Abtastung
 
@@ -109,7 +152,7 @@ export function poseZurZeit(animation, ms) {
   const t = animation.schleife === false
     ? Math.max(0, Math.min(1, roh))
     : ((roh % 1) + 1) % 1;
-  return poseBei(animation, t);
+  return poseBei(animation, t, verzoegerungFuer(animation));
 }
 
 /** Ist eine einmalige Animation durchgelaufen? */

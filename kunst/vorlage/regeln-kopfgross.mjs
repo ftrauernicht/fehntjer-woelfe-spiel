@@ -23,15 +23,27 @@ export const REGELN = [
   // Lederhaut (das Weisse) und der dunkle Umriss BLEIBEN im Kopf - nur was
   // sich im Auge bewegt, wird beweglich.
   //
+  // Mitgenommen wird das GANZE Auge: dunkler Umriss, Lederhaut, Iris,
+  // Pupille, Glanzpunkt.
+  //
+  // Zuerst hatte ich nur Iris und Pupille geloest und den Umriss im Kopf
+  // gelassen. Das war falsch, und man sah es sofort: Zum Blinzeln wird ein
+  // Lid darueber gelegt - aber der dunkle Umriss blieb stehen, und das
+  // geschlossene Auge war ein dunkler Ring mit grauer Fuellung. Ein Loch.
+  //
+  // Als ganzes Teil laesst sich das Auge stattdessen senkrecht
+  // zusammenziehen, so wie ein echtes Lid es tut, und der Kopf mit seinem
+  // Fell liegt darunter.
+  //
   // Getrennt wird ueber die Breite, gemessen statt geschaetzt:
-  //   nahes Auge   Lederhaut 68 px, Umriss 75 px, Iris 46 px  -> Schwelle 50
-  //   fernes Auge  Lederhaut 33 px,              Iris 23 px  -> Schwelle 30
+  //   nahes Auge   Kopfflaeche 348 px, Umriss 75 px  -> Schwelle 90
+  //   fernes Auge                      Lederhaut 33  -> Schwelle 45
   { teil: "auge-vorn", farbe: "#7B4BD9",
-    pruef: (x, y, g) => x > 245 && x < 285 && y > 205 && y < 255
-      && (g.xMax - g.xMin) < 50 },
+    pruef: (x, y, g) => x > 240 && x < 290 && y > 195 && y < 260
+      && (g.xMax - g.xMin) < 90 },
   { teil: "auge-hinten", farbe: "#A98BE8",
-    pruef: (x, y, g) => x > 355 && x < 390 && y > 200 && y < 250
-      && (g.xMax - g.xMin) < 30 },
+    pruef: (x, y, g) => x > 352 && x < 392 && y > 195 && y < 255
+      && (g.xMax - g.xMin) < 45 },
 
   { teil: "kopf", farbe: "#F2A65A", pruef: (x, y) => y < 395 },
 

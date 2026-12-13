@@ -8,25 +8,25 @@
       "verworfen": true
     },
     "auge-vorn": {
-      "pfade": 8,
+      "pfade": 11,
       "begrenzung": {
-        "x": 236.9703,
-        "y": 200.88,
-        "bis_x": 283.2857,
-        "bis_y": 253.4375
+        "x": 224.99213125,
+        "y": 183.722425,
+        "bis_x": 300.23053125,
+        "bis_y": 260.72182499999997
       }
     },
     "auge-hinten": {
-      "pfade": 3,
+      "pfade": 5,
       "begrenzung": {
         "x": 361.7405,
-        "y": 203.3516,
-        "bis_x": 384.3194,
-        "bis_y": 244
+        "y": 189.9444,
+        "bis_x": 397.3921,
+        "bis_y": 247
       }
     },
     "kopf": {
-      "pfade": 93,
+      "pfade": 88,
       "begrenzung": {
         "x": 73,
         "y": 12.8769,
