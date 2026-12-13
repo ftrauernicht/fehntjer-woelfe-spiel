@@ -176,3 +176,36 @@ export function lidschluss(ms, { kuerzeste = 3000, laengste = 6000, dauer = 120 
     if (i > 10000) return 0;
   }
 }
+
+// ------------------------------------------------------------ Blickrichtung
+
+/**
+ * Setzt den Blick auf die Augenteile um.
+ *
+ * Eine Spielfigur soll dorthin schauen, wo sie HIN will, nicht zum Spieler.
+ * Im Profil ist das der staerkste Hinweis auf die Richtung, den das Gesicht
+ * ueberhaupt geben kann - staerker als die Kopfneigung.
+ *
+ * Das ferne Auge wandert weniger weit. Es liegt flacher zur Blickachse, und
+ * gleich weit verschoben sieht es aus, als schielte die Figur.
+ */
+export function blickAnwenden(pose, { fern = 0.6, weite = 1 } = {}) {
+  const x = (pose.blickX ?? 0) * weite;
+  const y = (pose.blickY ?? 0) * weite;
+  if (!x && !y) return pose;
+  return {
+    ...pose,
+    "auge-vornX": x, "auge-vornY": y,
+    "auge-hintenX": x * fern, "auge-hintenY": y * fern,
+  };
+}
+
+/**
+ * Blick zu einem Ziel, in Bildschirmkoordinaten relativ zum Kopf.
+ * Begrenzt, damit die Pupille in der Lederhaut bleibt.
+ */
+export function blickZu(dx, dy, grenze = 7) {
+  const l = Math.hypot(dx, dy) || 1;
+  const k = Math.min(1, l / 220) * grenze;
+  return { blickX: (dx / l) * k, blickY: (dy / l) * k };
+}

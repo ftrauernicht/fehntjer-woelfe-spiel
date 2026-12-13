@@ -73,6 +73,25 @@ src/             Spielcode (noch leer)
 ausgabe/         Renderergebnisse, nicht eingecheckt
 ```
 
+**Die Figur bewegt sich.** Zwölf Animationen nach dem
+[Kanon](wissen/2026-12-13-animations-kanon.md): `idle`, `gehen`, `rennen`, die fünf
+Sprungphasen einzeln, vier Leerlaufgesten. Dazu Blinzeln und eine Blickrichtung, die
+der Bewegung folgt statt dem Spieler.
+
+Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
+
+| Grundsatz | wie |
+|---|---|
+| Slow In / Slow Out | Smoothstep beim Zwischenrechnen |
+| Follow Through | je Teil ein Versatz beim Ablesen — der Schwanz hinkt 0,14 Zyklen nach |
+| Anticipation | eigene Phase vor Sprung und Strecken |
+| Squash and Stretch | Drehpunkt am **Boden**, sonst heben sich die Füße beim Landen |
+
+**Die Reihenfolge der weiteren Arbeit steht**
+([ADR 0010](decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)): Mechanik vor
+Grafik, aber getestet wird am echten Modell statt am Grauklotz. Hindernisse, Ball,
+Gegner und Hintergrund sind noch nicht gestaltet.
+
 ## Ansehen
 
 ```bash
@@ -80,7 +99,20 @@ npm install
 npm run wolf        # 8 Bilder; "npm run wolf -- 12" für mehr
 npm run vergleich   # Figur neben und über der Vorlage
 npm run teile       # freistellen, nachzeichnen, zerschneiden
+node werkzeug/animation-schau.mjs   # Animationen als Seite bauen
 ```
+
+**Die Animationen laufen im Browser.** `animation-schau.html` ist eigenständig, braucht
+aber einen Server — `file:` reicht nicht:
+
+```bash
+python -m http.server 8787 --bind 127.0.0.1
+# dann http://127.0.0.1:8787/ausgabe/animation-schau.html
+```
+
+Die Seite benutzt **denselben** Zeichencode wie die Standbilder (`figur-bau.mjs` wird
+hineinkopiert, nicht nachgebaut). Hätte sie einen eigenen Weg, liefen die beiden
+auseinander und man wüsste nicht mehr, welcher der richtige ist.
 
 Ergebnis in `ausgabe/`:
 

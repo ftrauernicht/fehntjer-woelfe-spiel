@@ -77,6 +77,11 @@ export const REGELN = [
 export const GELENKE = {
   rumpf:         { x: 290, y: 560 },
   kopf:          { x: 272, y: 372 },
+  // Die Augen teilen sich den Drehpunkt des Kopfes: Sie drehen mit ihm und
+  // werden zusaetzlich ueber "auge-vornX"/"-Y" verschoben, damit der Blick
+  // dem Ziel folgt statt dem Spieler.
+  "auge-vorn":   { x: 272, y: 372 },
+  "auge-hinten": { x: 272, y: 372 },
   // Die Armdrehpunkte sitzen am OBEREN Aermelansatz, nicht in der
   // Aermelmitte. Der Aermel gehoert zum Arm und dreht mit; sitzt der
   // Drehpunkt in seiner Mitte, legt jede Drehung die Schulter frei und es
@@ -95,10 +100,26 @@ export const GELENKE = {
   schwanz:       { x: 203, y: 505 },
 };
 
+/**
+ * Lider zum Blinzeln. Die Vorlage hat keine - ein gezeichnetes Maskottchen
+ * hat offene Augen, sonst nichts. Sie werden deshalb beim Zeichnen erzeugt:
+ * eine Flaeche in Fellfarbe, die von oben ueber das Auge faehrt.
+ *
+ * Die Felder sind die gemessenen Begrenzungen der Augenteile in der
+ * fertigen Figur, mit etwas Zugabe, damit kein Rand der Lederhaut
+ * stehenbleibt. Gemessen am Deckkanal, nicht geschaetzt:
+ *   auge-vorn    x 245-289  y 184-235
+ *   auge-hinten  x 369-390  y 185-225
+ */
+export const LIDER = {
+  "auge-vorn":   { x: 238, y: 176, breite: 60, hoehe: 68, farbe: "#9AA1AA" },
+  "auge-hinten": { x: 362, y: 177, breite: 36, hoehe: 56, farbe: "#8A919A" },
+};
+
 export const REIHENFOLGE = [
   "schwanz", "arm-hinten", "bein-hinten",
   "rumpf",
-  "bein-vorn", "arm-vorn", "kopf",
+  "bein-vorn", "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
 ];
 
 /** w = atan2(-dx, dy); siehe regeln-dreiviertel.mjs fuer die Herleitung. */

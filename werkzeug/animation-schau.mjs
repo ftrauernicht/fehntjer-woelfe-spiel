@@ -20,7 +20,7 @@ const alsBrowser = async (pfad) =>
 
 export async function schauBauen(regelPfad, teilePfad, ziel) {
   const regeln = await import("file://" + ORT + regelPfad);
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, BILD } = regeln;
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, BILD } = regeln;
   const teile = await teileLaden(teilePfad, REIHENFOLGE);
   const rahmen = await rahmenMessen(teilePfad, REIHENFOLGE, 75);
 
@@ -68,6 +68,8 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   <input type="range" id="tempo" min="10" max="200" value="100">
   <label><input type="checkbox" id="gelenke"> Gelenke zeigen</label>
   <label><input type="checkbox" id="blinzeln" checked> Blinzeln</label>
+  <label>Blick <span id="blickAn">auto</span></label>
+  <input type="range" id="blick" min="-7" max="7" value="99">
   <label><input type="checkbox" id="folge" checked> Sprungfolge automatisch</label>
   <label><input type="checkbox" id="zeitlupe"> Einzelbild</label>
   <input type="range" id="bild" min="0" max="1000" value="0" disabled>
@@ -83,7 +85,8 @@ ${quellen}
 const TEILE = ${JSON.stringify(teile)};
 const BAU = { GELENKE: ${JSON.stringify(GELENKE)},
               REIHENFOLGE: ${JSON.stringify(REIHENFOLGE)},
-              GLIEDER: ${JSON.stringify(GLIEDER)} };
+              GLIEDER: ${JSON.stringify(GLIEDER)},
+              LIDER: ${JSON.stringify(LIDER)} };
 const RAHMEN = ${JSON.stringify(rahmen)};
 
 const GRUPPEN = {
@@ -128,8 +131,20 @@ function waehlen(name, inFolge) {
     b.classList.toggle("an", b.dataset.name === name);
 }
 
-/** Pupillen und Lider sind noch keine eigenen Teile - hier nur gemerkt. */
+/**
+ * Gesicht: Blickrichtung auf die Augenteile umsetzen und blinzeln lassen.
+ *
+ * Der Grundblick folgt der Laufrichtung - die Figur schaut dorthin, wo sie
+ * hin will. Einzelne Animationen koennen ihn ueberschreiben (die Uhrgeste
+ * schaut aufs Handgelenk).
+ */
 function gesicht(pose, ms) {
+  if (handBlick !== null) pose.blickX = handBlick;
+  else if (pose.blickX === undefined && pose.blickY === undefined
+      && ["gehen", "rennen"].includes(aktuell)) {
+    pose.blickX = aktuell === "rennen" ? 5 : 3;
+  }
+  pose = blickAnwenden(pose);
   if (document.getElementById("blinzeln").checked) pose.lid = lidschluss(ms);
   return pose;
 }
@@ -167,7 +182,7 @@ function bild(jetzt) {
     }
   }
 
-  gesicht(pose, jetzt * tempo);
+  pose = gesicht(pose, jetzt * tempo);
 
   document.getElementById("buehne").innerHTML =
     figurSvg(TEILE, pose, BAU, {
@@ -184,6 +199,13 @@ function bild(jetzt) {
 
   requestAnimationFrame(bild);
 }
+
+document.getElementById("blick").oninput = (e) => {
+  const v = Number(e.target.value);
+  handBlick = v === 99 ? null : v;
+  document.getElementById("blickAn").textContent = v === 99 ? "auto" : v;
+};
+let handBlick = null;
 
 document.getElementById("tempo").oninput = (e) => {
   tempo = e.target.value / 100;
