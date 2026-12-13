@@ -81,7 +81,20 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
     // Splitter unter ~3 px tragen nichts bei, wandern aber beim Drehen als
     // Staub durchs Bild. teile-pruefen.mjs hatte sie in Schwanz und Kopf
     // gefunden, weit ausserhalb der jeweiligen Masse.
-    if (g.xMax - g.xMin < 3 && g.yMax - g.yMin < 3) { winzig++; continue; }
+    /**
+     * Splitter verwerfen - zwei Formen, nicht eine.
+     *
+     * Punkte: unter 3 px in beiden Richtungen. Entstehen beim Nachzeichnen
+     * aus Bildrauschen und treiben danach als Staub neben der Figur.
+     *
+     * NADELN: unter 2 px in EINER Richtung, egal wie lang. Die hat die
+     * alte Regel durchgelassen, weil sie beide Seiten verlangte - ein
+     * Pfad von 1x16 px kam durch und erschien als feiner heller Strich
+     * neben der Figur. Eine Linie von einem Pixel Breite ist nie
+     * Zeichnung, immer ein Rest der Palettenreduktion.
+     */
+    const pb = g.xMax - g.xMin, ph = g.yMax - g.yMin;
+    if ((pb < 3 && ph < 3) || pb < 2 || ph < 2) { winzig++; continue; }
     const regel = REGELN.find((r) => r.pruef(g.mx, g.my, g, fuellung));
     nach.get(regel.teil).push({ roh: p, g });
   }

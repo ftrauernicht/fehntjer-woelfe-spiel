@@ -282,3 +282,17 @@ fehlte nie. Breite 5 loest es.
 
 Das gehoert zu dem Muster aus der Kopfgroesse: **Der Eindruck "da fehlt was"
 ist keine Messung.** Erst nachsehen, was tatsaechlich im Teil steckt.
+
+## Splitter haben zwei Formen, nicht eine
+
+Die erste Splitterregel verwarf Pfade, die in *beiden* Richtungen unter 3 px
+lagen - also Punkte. Nadeln kamen durch: ein Pfad von 1x16 px erfuellte die
+Bedingung nicht und erschien im Bild als feiner heller Strich neben der Figur.
+Genau diese Striche sieht man in den frueheren Aufnahmen der Schau.
+
+Richtig ist: verwerfen, wenn der Pfad in *einer* Richtung unter 2 px liegt,
+egal wie lang er ist. Eine Linie von einem Pixel Breite ist nie Zeichnung,
+sondern immer ein Rest der Palettenreduktion.
+
+Hinterher am Bild geprueft, ob dabei echte Zeichnung verlorenging -
+Schattierungen, Sockenstreifen und Schuhe waren vollstaendig.
