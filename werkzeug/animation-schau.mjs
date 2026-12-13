@@ -65,12 +65,34 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   #buehne svg { height:calc(min(86vh,760px) * var(--zoom, 1)); width:auto; }
   #boden { position:absolute; left:8%; right:8%; border-top:2px dashed #c9c9cf; }
   #marke { position:absolute; bottom:12px; font-size:12px; color:#999; }
+  /*
+    Reifegrad. Keine Animation gilt als fertig, bevor der Betreiber sie
+    einzeln abgenommen hat - ADR 0012. Bis dahin steht sie sichtbar als
+    Entwurf da, damit niemand sie versehentlich fuer fertig haelt.
+  */
+  .punkt { display:inline-block; width:9px; height:9px; border-radius:50%;
+           margin-right:7px; vertical-align:middle; }
+  .punkt.entwurf     { background:#E8A33D; }
+  .punkt.abnahme     { background:#3D8BE8; }
+  .punkt.abgenommen  { background:#3DA35D; }
+  #stand { position:absolute; top:14px; left:50%; transform:translateX(-50%);
+           padding:7px 16px; border-radius:20px; font-size:13px;
+           display:flex; align-items:center; gap:9px; max-width:70%; }
+  #stand.entwurf    { background:#FDF2E0; color:#8A5A10; border:1px solid #E8A33D; }
+  #stand.abnahme    { background:#E8F0FD; color:#17508F; border:1px solid #3D8BE8; }
+  #stand.abgenommen { background:#E8F6EC; color:#1D6B38; border:1px solid #3DA35D; }
 </style></head><body>
 <aside>
   <h1>Fehntjer Woelfe</h1>
   <h2>Grundzustaende</h2><div id="knoepfe1"></div>
   <h2>Sprung (Folge)</h2><div id="knoepfe2"></div>
   <h2>Leerlaufgesten</h2><div id="knoepfe3"></div>
+  <h2>Reifegrad</h2>
+  <div style="font-size:12px;color:#777;line-height:1.9">
+    <span class="punkt entwurf"></span>Entwurf, nicht abgenommen<br>
+    <span class="punkt abnahme"></span>bereit zur Abnahme<br>
+    <span class="punkt abgenommen"></span>abgenommen
+  </div>
   <h2>Tasten</h2>
   <div style="font-size:12px;color:#777;line-height:1.7">
     <b>1</b>–<b>8</b> Animation · <b>j</b> Sprung<br>
@@ -97,6 +119,7 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
 </aside>
 <main>
   <div id="boden"></div>
+  <div id="stand"></div>
   <div id="rollfeld"><div id="buehne"></div></div>
   <div id="marke"></div>
 </main>
@@ -131,8 +154,10 @@ function knopfbau() {
     const ziel = document.getElementById(id);
     for (const n of namen) {
       const b = document.createElement("button");
-      b.textContent = n;
+      const st = ANIMATIONEN[n]?.stand ?? { reife: "entwurf" };
+      b.innerHTML = \`<span class="punkt \${st.reife}"></span>\${n}\`;
       b.dataset.name = n;
+      b.title = st.offen ?? "";
       b.onclick = () => waehlen(n);
       ziel.appendChild(b);
     }
@@ -176,14 +201,26 @@ function bild(jetzt) {
   if (document.getElementById("zeitlupe").checked) {
     ms = Number(document.getElementById("bild").value) / 1000 * anim.dauer;
   } else if (fertig(anim, ms)) {
-    // Einmalige Animationen: weiter in der Folge, oder zurueck in Idle.
+    /**
+     * Einmalige Animationen: weiter in der Folge, oder zurueck in Idle.
+     *
+     * HIER STECKTE EIN FEHLER: Diese beiden Zweige stiegen mit return aus,
+     * BEVOR das naechste Bild angefordert wurde. Damit war die Schleife tot
+     * - die Seite blieb stehen, und kein Knopf half mehr, weil waehlen()
+     * nur Werte setzt und nichts neu zeichnet.
+     *
+     * Jetzt faellt der Code durch und fordert am Ende immer ein Bild an.
+     */
     if (folgeIndex >= 0 && folgeIndex < SPRUNGFOLGE.length - 1
         && document.getElementById("folge").checked) {
       folgeIndex++;
       waehlen(SPRUNGFOLGE[folgeIndex], true);
-      return;
+    } else if (aktuell !== "idle") {
+      folgeIndex = -1;
+      waehlen("idle");
     }
-    if (aktuell !== "idle") { folgeIndex = -1; waehlen("idle"); return; }
+    requestAnimationFrame(bild);
+    return;
   }
 
   let pose = poseZurZeit(anim, ms);
@@ -209,6 +246,16 @@ function bild(jetzt) {
       rahmen: RAHMEN,
       zeigeGelenke: document.getElementById("gelenke").checked,
     });
+
+  // Reifegrad der laufenden Animation gross anschreiben.
+  const st = anim.stand ?? { reife: "entwurf", offen: "noch nicht bewertet" };
+  const WORT = { entwurf: "ENTWURF - nicht abgenommen",
+                 abnahme: "ZUR ABNAHME",
+                 abgenommen: "ABGENOMMEN" };
+  const standFeld = document.getElementById("stand");
+  standFeld.className = st.reife;
+  standFeld.innerHTML = \`<b>\${WORT[st.reife]}</b>\`
+    + (st.offen ? \`<span style="opacity:.8">\${st.offen}</span>\` : "");
 
   const name = geste ? aktuell + " + " + "geste" : aktuell;
   document.getElementById("marke").textContent =

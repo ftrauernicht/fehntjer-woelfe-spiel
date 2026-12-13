@@ -32,7 +32,11 @@ export const RUHE = {
    * Der Blick zum Spieler ist dadurch eine GESTE geworden: Er bedeutet
    * etwas, weil er die Ausnahme ist.
    */
-  blickX: 4, blickY: 0,
+  //
+  // 7 px, nicht 4. Mit 4 war es nicht zu sehen: Das Auge ist 73 px breit,
+  // 4 px sind fuenf Prozent davon. Der Betreiber meldete zu Recht, die
+  // Augen schauten immer noch zum Spieler.
+  blickX: 7, blickY: 0,
 };
 
 // ------------------------------------------------------------------- Idle
@@ -45,6 +49,8 @@ export const RUHE = {
  * ausserhalb dieser Animation. Synchronitaet ist das, was Mechanik verraet.
  */
 export const idle = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Stillstand behoben, Schwanztakt ueber laengere Zeit ungeprueft" },
   dauer: 3600, schleife: true,
   // Kosinuswelle statt Smootherstep: siehe animation.mjs. Mit sehrGlatt
   // blieb die Figur zweimal je Zyklus messbar stehen.
@@ -61,9 +67,9 @@ export const idle = {
                   "arm-vorn": 0.008, "arm-hinten": 0.035 },
   bilder: [
     // --- Atmung: hebt und senkt sich EINMAL je Zyklus
-    { bei: 0,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 4 } },
-    { bei: 0.5,  pose: { hub: -3.5, kopf: -2.2, stauchung: 1.014, blickX: 4.6 } },
-    { bei: 1,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 4 } },
+    { bei: 0,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 7 } },
+    { bei: 0.5,  pose: { hub: -3.5, kopf: -2.2, stauchung: 1.014, blickX: 7.8 } },
+    { bei: 1,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 7 } },
 
     /**
      * Die Arme gehen MITEINANDER, nicht gegeneinander.
@@ -106,14 +112,16 @@ export const idle = {
  * Bild heraus zum Spieler. Negativ waere nach hinten.
  */
 export const fragen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "neu, noch gar nicht bewertet" },
   dauer: 2400, schleife: false,
   bilder: [
-    { bei: 0,    pose: { blickX: 4, kopf: 0, "arm-vorn": 0 } },
+    { bei: 0,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0 } },
     { bei: 0.18, pose: { blickX: 0, kopf: 4, blickY: -1 } },        // herausschauen
     { bei: 0.3,  pose: { blickX: 0, kopf: 7 } },                     // Kopf schief legen
     { bei: 0.62, pose: { blickX: 0, kopf: 7 } },                     // halten: und jetzt?
-    { bei: 0.78, pose: { blickX: 1, kopf: 2, "arm-vorn": -12 } },    // kleines Achselzucken
-    { bei: 1,    pose: { blickX: 4, kopf: 0, "arm-vorn": 0, blickY: 0 } },
+    { bei: 0.78, pose: { blickX: 3, kopf: 2, "arm-vorn": -12 } },    // kleines Achselzucken
+    { bei: 1,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0, blickY: 0 } },
   ],
 };
 
@@ -124,9 +132,11 @@ export const fragen = {
  * Handgelenk - das ergibt eine kleine Geschichte statt einer Zuckung.
  */
 export const uhr = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Zeiten geschaetzt, Armweg zum Handgelenk nicht am Modell geprueft" },
   dauer: 3800, schleife: false,
   bilder: [
-    { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 4, blickY: 0 } },
+    { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 7, blickY: 0 } },
     // 1. zum Spieler
     { bei: 0.14, pose: { blickX: 0, kopf: 5 } },
     { bei: 0.3,  pose: { blickX: 0, kopf: 5 } },
@@ -135,12 +145,14 @@ export const uhr = {
     { bei: 0.68, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
     // 3. Schulterzucken: Es ist keine Uhr da.
     { bei: 0.82, pose: { "arm-vorn": -48, kopf: 6, blickX: 0, blickY: -2 } },
-    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 4, blickY: 0 } },
+    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 7, blickY: 0 } },
   ],
 };
 
 /** Strecken - Arme hoch, Ruecken durch. */
 export const strecken = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "starke Armwinkel - am neuen Rig noch nicht geprueft" },
   dauer: 2200, schleife: false,
   bilder: [
     { bei: 0,    pose: { "arm-vorn": 0, "arm-hinten": 0, kopf: 0, hub: 0, stauchung: 1 } },
@@ -153,6 +165,8 @@ export const strecken = {
 
 /** Mit dem Fuss wippen. */
 export const fussWippen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Takt geschaetzt" },
   dauer: 2000, schleife: false,
   bilder: [
     { bei: 0,    pose: { "bein-vorn": 0, kopf: 0 } },
@@ -167,6 +181,8 @@ export const fussWippen = {
 
 /** Ohren spitzen und umsehen. */
 export const umsehen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Kopfwinkel nach hinten ungeprueft" },
   dauer: 2400, schleife: false,
   bilder: [
     { bei: 0,    pose: { kopf: 0, blickX: 0 } },
@@ -189,11 +205,13 @@ export const GESTEN = [fragen, uhr, fussWippen, umsehen, strecken];
  * eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
  */
 export const gehen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Zeiten geschaetzt, nicht am laufenden Spiel eingestellt" },
   dauer: 900, schleife: true,
   bilder: [
     // --- erste Haelfte: vorderes Bein vorn
     { bei: 0,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
-                          hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 5 } },           // Contact
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 8 } },           // Contact
     { bei: 0.125, pose: { "bein-vorn": -16, "bein-hinten": 18, "arm-vorn": 10, "arm-hinten": -10,
                           hub: 4, kopf: 2 } },                                                // Down - tiefster Punkt
     { bei: 0.25,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
@@ -228,6 +246,8 @@ export const gehen = {
  * unbelegt vermerkt. Falls die Bewegung falsch wirkt, hier zuerst nachsehen.
  */
 export const rennen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "FLUGPHASE ist Fachwissen, in wissen/ ausdruecklich als unbelegt vermerkt" },
   dauer: 520, schleife: true,
   bilder: [
     { bei: 0,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
@@ -255,6 +275,8 @@ export const rennen = {
 
 /** 1. Vorbereitung: in die Knie. Das ist Anticipation. */
 export const hocke = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Dauer muss zur Sprungphysik des Spiels passen" },
   dauer: 160, schleife: false,
   bilder: [
     { bei: 0, pose: { ...RUHE } },
@@ -265,6 +287,8 @@ export const hocke = {
 
 /** 2. Abdruck: Streckung, die Figur verlaesst den Boden. */
 export const abdruck = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Dauer muss zur Sprungphysik des Spiels passen" },
   dauer: 130, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5 } },
@@ -275,6 +299,8 @@ export const abdruck = {
 
 /** 3. Scheitel: kurzer Moment ohne senkrechte Bewegung. Wird gehalten. */
 export const scheitel = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "wird vom Spiel gehalten - Dauer hier nur ein Platzhalter" },
   dauer: 300, schleife: true,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
@@ -288,6 +314,8 @@ export const scheitel = {
 
 /** 4. Fall: Beine ziehen an, Blick nach unten. Wird gehalten. */
 export const fallen = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "wird vom Spiel gehalten - Dauer hier nur ein Platzhalter" },
   dauer: 400, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
@@ -299,6 +327,8 @@ export const fallen = {
 
 /** 5. Landung: Squash. Kurz und hart - hier kommt das Gewicht an. */
 export const landung = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf", offen: "Squash-Staerke am neuen Rig noch nicht geprueft" },
   dauer: 200, schleife: false,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
