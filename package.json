@@ -1,0 +1,15 @@
+{
+  "name": "fehntjer-woelfe-spiel",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Web-Jump-und-Run mit den Maskottchen der Fehntjer Woelfe",
+  "scripts": {
+    "wolf": "node werkzeug/wolf-vorschau.mjs",
+    "wolf:pose": "node werkzeug/wolf-einzelpose.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "sharp": "^0.34.5"
+  }
+}
