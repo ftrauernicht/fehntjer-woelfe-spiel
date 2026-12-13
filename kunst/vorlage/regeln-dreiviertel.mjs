@@ -57,7 +57,10 @@ export const GELENKE = {
   "arm-hinten":  { x: 340, y: 378 },
   "bein-vorn":   { x: 215, y: 545 },
   "bein-hinten": { x: 300, y: 548 },
-  schwanz:       { x: 155, y: 480 },
+  // Der Schwanz haengt an seinem RECHTEN Ende am Koerper und reicht nach
+  // links. Sass der Drehpunkt weiter innen, fegte der ganze Schwanz beim
+  // Drehen ueber die Beine.
+  schwanz:       { x: 186, y: 540 },
 };
 
 export const REIHENFOLGE = [
@@ -88,8 +91,11 @@ const glied = (gelenk, ende, ueberstand) =>
 
 /** Ellbogen und Knie. `ende` ist die Pfoten- bzw. Schuhspitze. */
 export const GLIEDER = {
-  "arm-vorn":    glied({ x: 152, y: 455 }, { x: 130, y: 525 }, 7),
-  "arm-hinten":  glied({ x: 372, y: 455 }, { x: 385, y: 520 }, 7),
-  "bein-vorn":   glied({ x: 215, y: 605 }, { x: 205, y: 665 }, 8),
-  "bein-hinten": glied({ x: 300, y: 605 }, { x: 320, y: 665 }, 8),
+  // Ellbogen an den Aermelsaum, nicht in die Mitte des Unterarms.
+  "arm-vorn":    glied({ x: 150, y: 442 }, { x: 130, y: 525 }, 7),
+  "arm-hinten":  glied({ x: 374, y: 445 }, { x: 385, y: 520 }, 7),
+  // Knie dicht unter den Hosensaum. Zuerst lagen sie bei y=605 und damit
+  // auf dem Stutzen - das Bein knickte am Knoechel statt am Knie.
+  "bein-vorn":   glied({ x: 215, y: 585 }, { x: 205, y: 665 }, 8),
+  "bein-hinten": glied({ x: 300, y: 585 }, { x: 320, y: 665 }, 8),
 };

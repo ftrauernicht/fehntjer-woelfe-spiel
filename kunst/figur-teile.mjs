@@ -140,8 +140,14 @@ function fassung(inhalt, farbe, breite, fuellen = true) {
  */
 export function figurSvg(teile, pose = {}, bau, {
   breite = 530, hoehe = 700, hintergrund = "none",
-  zeigeGelenke = false, rand = 9,
+  zeigeGelenke = false, rand = 9, rahmen = null,
 } = {}) {
+  // `rahmen` verschiebt und weitet den Ausschnitt, ohne eine einzige
+  // Teilekoordinate anzufassen. Noetig, seit der kanonische Kopf auf dem
+  // Rumpf sitzt: Er ist groesser als der erzeugte und ragte oben und
+  // seitlich aus der Flaeche der Herkunftsvorlage heraus. Den Kopf dafuer
+  // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
+  const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
   const { GELENKE, REIHENFOLGE, GLIEDER = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
@@ -234,33 +240,46 @@ export function figurSvg(teile, pose = {}, bau, {
   const ganz = `<g transform="translate(0 ${p.hub.toFixed(2)})">`
     + `<g transform="rotate(${p.neigung.toFixed(2)} ${mitte.x} ${mitte.y})">${koerper}</g></g>`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${breite}" height="${hoehe}" `
-    + `viewBox="0 0 ${breite} ${hoehe}">`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${r.breite}" height="${r.hoehe}" `
+    + `viewBox="${r.x} ${r.y} ${r.breite} ${r.hoehe}">`
     + `<defs>${schnitte.join("")}</defs>`
-    + (hintergrund === "none" ? "" : `<rect width="${breite}" height="${hoehe}" fill="${hintergrund}"/>`)
+    + (hintergrund === "none" ? "" : `<rect x="${r.x}" y="${r.y}" `
+       + `width="${r.breite}" height="${r.hoehe}" fill="${hintergrund}"/>`)
     + ganz + marken + `</svg>`;
 }
 
 /** Ein paar Posen zum Ansehen. Die -u-Winkel sind Ellbogen und Knie. */
+/**
+ * Probeposen zur Abnahme.
+ *
+ * Vorzeichen, am Rig nachgemessen: Negativ schwingt ein Glied nach VORN
+ * (zur Schnauze hin, in Laufrichtung), positiv nach hinten. Die Beugewinkel
+ * (`-u`) kommen zur Drehung des Oberglieds hinzu, nicht an ihre Stelle.
+ *
+ * Die ersten Werte stammten vom handgebauten Rig und waren hier zu zahm:
+ * Auf den kurzen Beinen dieser Figur las sich ein Ausschlag von 20 Grad
+ * nicht als Schritt. Gegenlaeufige Glieder heben sich im Gesamtbild
+ * zusaetzlich auf.
+ */
 export const PROBEPOSEN = {
   ruhe: {},
   "schritt-vor": {
-    "bein-vorn": -22, "bein-vorn-u": 14, "bein-hinten": 18, "bein-hinten-u": -20,
-    "arm-vorn": 14, "arm-vorn-u": -10, "arm-hinten": -16, "arm-hinten-u": 18,
-    schwanz: -10, neigung: 3, hub: -4,
+    "bein-vorn": -34, "bein-vorn-u": 20, "bein-hinten": 26, "bein-hinten-u": -30,
+    "arm-vorn": 22, "arm-vorn-u": -14, "arm-hinten": -26, "arm-hinten-u": 20,
+    schwanz: -8, neigung: 2, hub: -5,
   },
   "schritt-zurueck": {
-    "bein-vorn": 20, "bein-vorn-u": -22, "bein-hinten": -20, "bein-hinten-u": 16,
-    "arm-vorn": -12, "arm-vorn-u": 12, "arm-hinten": 14, "arm-hinten-u": -14,
-    schwanz: 12, neigung: 3, hub: -4,
+    "bein-vorn": 28, "bein-vorn-u": -30, "bein-hinten": -32, "bein-hinten-u": 22,
+    "arm-vorn": -24, "arm-vorn-u": 16, "arm-hinten": 22, "arm-hinten-u": -16,
+    schwanz: 8, neigung: 2, hub: -5,
   },
   sprung: {
-    "bein-vorn": -34, "bein-vorn-u": 30, "bein-hinten": -14, "bein-hinten-u": -34,
-    "arm-vorn": -40, "arm-vorn-u": -18, "arm-hinten": -46, "arm-hinten-u": 22,
-    schwanz: -24, kopf: -5, neigung: -4, hub: -16,
+    "bein-vorn": -40, "bein-vorn-u": 34, "bein-hinten": -18, "bein-hinten-u": -38,
+    "arm-vorn": -44, "arm-vorn-u": -20, "arm-hinten": -50, "arm-hinten-u": 24,
+    schwanz: -14, kopf: -5, neigung: -4, hub: -18,
   },
   jubel: {
-    "arm-hinten": -34, "arm-hinten-u": -16, "arm-vorn": 26, "arm-vorn-u": 14,
-    kopf: 4, schwanz: -18, hub: -6,
+    "arm-hinten": -38, "arm-hinten-u": -18, "arm-vorn": 30, "arm-vorn-u": 16,
+    kopf: 4, schwanz: -11, hub: -6,
   },
 };
