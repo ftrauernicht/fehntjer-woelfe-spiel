@@ -335,3 +335,32 @@ und kein Radius hilft. Am Schwanz bleibt deshalb eine Kerbe, die ab etwa
 
 Dafuer hilft nur der Weg aus ADR 0008: das Teil aus einer Vorlage ernten, in
 der es FREI liegt. Morphologie kann Verdecktes ergaenzen, aber nicht erfinden.
+
+## Ein Mass aus einem beschaedigten Teil taugt nicht als Bezug
+
+Beim Uebernehmen des neuen Schwanzes habe ich den Massstab ueber den Abstand
+Ansatz-Spitze gerechnet: 450 px in der Quelle gegen 215 im Rig, also 0,52.
+Das Ergebnis war ein Stummel.
+
+Der Fehler: Die alte Spitze war SELBST vom Biss betroffen, der gemessene
+Abstand also zu kurz. Ich habe das kaputte Teil als Mass fuer sein eigenes
+Ersatzstueck genommen.
+
+Richtig war, zwei Massstaebe nebeneinander zu rendern und hinzusehen - 0,75
+gegen 0,85. Das ist derselbe Gedanke wie bei der Kopfgroesse, nur andersherum:
+Dort half Messen gegen den falschen Eindruck, hier half Hinsehen gegen die
+falsche Messung. Entscheidend ist nicht die Methode, sondern ob der Bezug
+taugt.
+
+## Die Richtung einer Verschiebung prueft man, man leitet sie nicht her
+
+`teile-mischen` rechnet  Ziel = Zielgelenk + Massstab * (Punkt - Quellgelenk).
+Daraus folgt: ein KLEINERES Quellgelenk-y schiebt das Teil im Ziel TIEFER.
+
+Das ist richtig hergeleitet - und ich habe es trotzdem erst geglaubt, als zwei
+Bilder mit y=420 und y=560 bei FESTEM Rahmen nebeneinander lagen. Vorher sah
+es im Bild nach dem Gegenteil aus, weil der automatische Rahmen mitwuchs und
+die ganze Figur dadurch kleiner wurde.
+
+Merksatz: Bei einem Vergleich zweier Varianten muss der Rahmen fest sein,
+sonst vergleicht man zwei verschiedene Zoomstufen.

@@ -1,0 +1,28 @@
+{
+  "quelle": "schwanz.svg",
+  "breite": 698,
+  "hoehe": 780,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "arm": {
+      "pfade": 126,
+      "verworfen": true
+    },
+    "schwanz": {
+      "pfade": 36,
+      "begrenzung": {
+        "x": 59,
+        "y": 219.5683,
+        "bis_x": 424,
+        "bis_y": 609.9768
+      }
+    },
+    "rest": {
+      "pfade": 52,
+      "verworfen": true
+    }
+  }
+}

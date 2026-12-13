@@ -1,0 +1,33 @@
+# Seitenansicht fuer den SCHWANZ - nicht zum Anschauen.
+#
+# WARUM ES DIESE DATEI GIBT
+#
+# Im Rig-Bild liegt der ferne Arm vor dem Schwanz. Beim Zerschneiden bekam
+# der Schwanz dadurch einen Biss: Was verdeckt ist, wurde nie gezeichnet.
+#
+# werkzeug/loecher-fuellen.mjs erschliesst Innenloecher und hat den grossen
+# Pfotenbiss geschlossen. Der Rest liegt am SILHOUETTENRAND und ist nach
+# aussen offen - da gibt es nichts zu ueberbruecken, und kein Radius hilft.
+# Sichtbar ab etwa 30 Grad Armausschlag, also im Rennen.
+#
+# ADR 0008 sagt, was dann zu tun ist: das Teil aus einer Vorlage ernten, in
+# der es FREI liegt. Genau dafuer sind diese Zeilen.
+#
+# DER KERN: Nichts darf den Schwanz beruehren oder kreuzen - keine Arme,
+# keine Beine, kein Rumpf. Deshalb gehen die Arme nach OBEN.
+#
+# GELERNT aus rig-szenen.txt: kein Wort zu Kopfgroessen. Druck auf die
+# Proportionen liess das Modell das rote Trikot fallen. Hier wird ohnehin
+# nur der Schwanz geerntet.
+#
+# WICHTIG fuer alle Zeilen:
+#   - strenges Seitenprofil, Blickrichtung rechts
+#   - SCHWANZ VOLLSTAENDIG FREI, von keiner Gliedmasse beruehrt
+#   - Arme hoch ueber dem Kopf, weit weg vom Schwanz
+#   - einfarbiger heller Hintergrund
+#   - kein Ball, keine Requisiten, keine Schrift, kein Vereinswappen
+#   - Ganzkoerper, nichts angeschnitten, besonders nicht die Schwanzspitze
+
+schwanz-jubel | spieler | Strict side profile view facing right, full body, standing upright and cheering with BOTH ARMS RAISED HIGH STRAIGHT ABOVE THE HEAD, so that neither arm comes anywhere near the tail. The bushy grey and cream TAIL IS THE MAIN SUBJECT: it sweeps out behind the body in a long clean curve, COMPLETELY UNOBSTRUCTED and separated from the body by clear background on both sides, nothing overlapping or crossing it, the whole tail including the pale tip fully inside the frame. Legs straight and close together, well forward of the tail. Red and white football kit, red and white sneakers. The hands are cream-coloured paw fur, not gloves. Both eyes visible, the far eye smaller. Plain flat light grey background, no scenery, no props, no text, no crest.
+
+schwanz-strecken | spieler | Strict side profile view facing right, full body, stretching with BOTH ARMS REACHING FORWARD AND UPWARD in front of the chest, far away from the tail. The long bushy grey and cream TAIL IS THE MAIN SUBJECT: held out horizontally behind the body, FULLY VISIBLE ALONG ITS WHOLE LENGTH against empty background, no arm, leg or body part touching or crossing it at any point, the pale tail tip complete and well inside the frame. Legs planted straight, clearly in front of the tail. Red and white football kit, red and white sneakers. The hands are cream-coloured paw fur, not gloves. Both eyes visible, the far eye smaller. Plain flat light grey background, no scenery, no props, no text, no crest.
