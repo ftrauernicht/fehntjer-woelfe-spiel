@@ -58,9 +58,11 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   button.an { background:var(--rot); color:#fff; border-color:var(--rot); }
   label { display:flex; align-items:center; gap:7px; font-size:13px; margin:7px 0; }
   input[type=range] { width:100%; }
-  #buehne { width:100%; height:100%; display:flex; align-items:center;
-            justify-content:center; }
-  #buehne svg { height:min(86vh,760px); width:auto; }
+  #rollfeld { width:100%; height:100%; overflow:auto; display:flex;
+              align-items:center; justify-content:center; }
+  #buehne { display:flex; align-items:center; justify-content:center;
+            flex:none; }
+  #buehne svg { height:calc(min(86vh,760px) * var(--zoom, 1)); width:auto; }
   #boden { position:absolute; left:8%; right:8%; border-top:2px dashed #c9c9cf; }
   #marke { position:absolute; bottom:12px; font-size:12px; color:#999; }
 </style></head><body>
@@ -69,9 +71,22 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   <h2>Grundzustaende</h2><div id="knoepfe1"></div>
   <h2>Sprung (Folge)</h2><div id="knoepfe2"></div>
   <h2>Leerlaufgesten</h2><div id="knoepfe3"></div>
+  <h2>Tasten</h2>
+  <div style="font-size:12px;color:#777;line-height:1.7">
+    <b>1</b>–<b>8</b> Animation · <b>j</b> Sprung<br>
+    <b>Leer</b> neu starten · <b>g</b> Gelenke
+  </div>
   <h2>Einstellungen</h2>
   <label>Tempo <span id="tempoAn">100%</span></label>
   <input type="range" id="tempo" min="10" max="200" value="100">
+  <!--
+    Vergroessern ist kein Luxus. Am 13.12.2026 blieben Handschuh-Pfoten und
+    ein zerfallener Schuh in der kleinen Ansicht unsichtbar und fielen erst
+    bei voller Groesse auf. Der Markenleitfaden verlangt die Abnahme am
+    Bild in voller Groesse - das gilt fuer Bewegung genauso.
+  -->
+  <label>Zoom <span id="zoomAn">100%</span></label>
+  <input type="range" id="zoom" min="50" max="400" value="100">
   <label><input type="checkbox" id="gelenke"> Gelenke zeigen</label>
   <label><input type="checkbox" id="blinzeln" checked> Blinzeln</label>
   <label>Blick <span id="blickAn">auto</span></label>
@@ -82,7 +97,7 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
 </aside>
 <main>
   <div id="boden"></div>
-  <div id="buehne"></div>
+  <div id="rollfeld"><div id="buehne"></div></div>
   <div id="marke"></div>
 </main>
 <script>
@@ -205,6 +220,14 @@ function bild(jetzt) {
   requestAnimationFrame(bild);
 }
 
+document.getElementById("zoom").oninput = (e) => {
+  document.documentElement.style.setProperty("--zoom", e.target.value / 100);
+  document.getElementById("zoomAn").textContent = e.target.value + "%";
+  // Der Bodenstrich gilt nur bei 100 % - sonst log er.
+  document.getElementById("boden").style.display =
+    e.target.value === "100" ? "" : "none";
+};
+
 document.getElementById("blick").oninput = (e) => {
   const v = Number(e.target.value);
   handBlick = v === 99 ? null : v;
@@ -224,6 +247,23 @@ document.getElementById("zeitlupe").onchange = (e) => {
 // Flugphase und Squash pruefbar sind.
 const b = document.getElementById("boden");
 b.style.top = "calc(50% + " + (Math.min(innerHeight * 0.86, 760) / 2 - 78) + "px)";
+
+/**
+ * Tastatur. Die Seite ist zum BEURTEILEN da, nicht zum Klicken - wer eine
+ * Bewegung zehnmal hintereinander sehen will, soll nicht jedes Mal zur
+ * Maus greifen.
+ */
+const TASTEN = { "1": "idle", "2": "gehen", "3": "rennen", "4": "fragen",
+                 "5": "uhr", "6": "strecken", "7": "fuss-wippen", "8": "umsehen" };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (TASTEN[e.key]) { waehlen(TASTEN[e.key]); return; }
+  if (e.key === " ") { e.preventDefault(); waehlen(aktuell); return; }   // neu starten
+  if (e.key === "j") { folgeIndex = 0; waehlen(SPRUNGFOLGE[0], true); return; }
+  if (e.key === "g") {
+    const k = document.getElementById("gelenke"); k.checked = !k.checked;
+  }
+});
 
 knopfbau();
 waehlen("idle");

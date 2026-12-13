@@ -1,0 +1,37 @@
+# Seitenansicht ZUM ZERSCHNEIDEN - nicht zum Anschauen.
+#
+# Die bisherige Seitenvorlage war eine Stehpose. Das war der Fehler, und er
+# hat sechs Maengel auf einmal erzeugt:
+#   - Zwischen Hosensaum und Socke lagen keine 40 px Bein. Kein Knie zu
+#     schneiden, weil keines gezeichnet war.
+#   - Beide Arme lagen am Koerper. Der ferne Arm musste als Kopie mit festem
+#     Versatz erfunden werden und haengt zu tief.
+#   - Der Schuh zerfiel, weil Pfade zwischen zwei Gliedern geteilt waren.
+#   - Weisse Reste blieben stehen, wo Hose und Bein sich ueberlappten.
+#
+# ADR 0008 hatte das fuer die Dreiviertelansicht schon geloest: Teile aus
+# einer Quelle ernten, die sie FREI zeigt. Fuer die Seite habe ich es
+# versaeumt. Diese Zeilen holen das nach.
+#
+# GELERNT beim letzten Lauf: Zu starker Druck auf die Kopfproportionen
+# ("chibi", "zwei Fuenftel") liess das Modell das rote Trikot fallen - drei
+# von sechs Bildern kamen grau-weiss gestreift. Deshalb hier KEIN Wort zu
+# Kopfgroessen. Der Kopf ist ohnehin schon geerntet; gebraucht werden nur
+# Gliedmassen.
+#
+# WICHTIG fuer alle Zeilen:
+#   - strenges Seitenprofil, Blickrichtung rechts
+#   - Beine deutlich gespreizt, NIE uebereinander
+#   - sichtbares Bein zwischen Hosensaum und Socke - das ist der Kern
+#   - Arme frei vom Rumpf, Haende vollstaendig sichtbar
+#   - CREMEFARBENES PFOTENFELL, keine Handschuhe, keine Stulpen, keine
+#     Armbaender am Handgelenk
+#   - einfarbiger heller Hintergrund
+#   - kein Ball, keine Requisiten, keine Schrift, kein Vereinswappen
+#   - Ganzkoerper, nichts angeschnitten
+
+rig-schritt | spieler | Strict side profile view facing right, full body, standing in a wide mid-stride walking pose with the legs clearly separated and NOT overlapping: the near leg stepping forward with the knee slightly bent, the far leg trailing behind. Red football shorts ending WELL ABOVE the knee so that a long stretch of bare grey leg is visible between the shorts hem and the sock. Both arms swing clear of the body with a visible gap between arm and torso, one arm forward and one back, elbows slightly bent. The hands are CREAM-COLOURED PAW FUR with three toe pads, NOT gloves - no cuffs, no wristbands, no bracelets of any kind at the wrist. Red and white football kit. Both red and white sneakers fully visible and complete, side-on. Tail streaming behind, clear of the legs. Both eyes visible, the far eye smaller and nearer the muzzle bridge. Plain flat light grey background, no scenery, no props, no text, no crest.
+
+rig-breitbein | spieler | Strict side profile view facing right, full body, standing still but with the feet planted WIDE APART, each leg completely separate against the background with nothing overlapping. Red football shorts ending WELL ABOVE the knee, leaving a long visible stretch of grey leg and a clearly drawn knee on each leg between the shorts hem and the socks. Both arms held away from the torso with a clear gap on each side, hanging slightly out, elbows straight, hands fully visible and open. The hands are CREAM-COLOURED PAW FUR with three toe pads, NOT gloves - no cuffs, no wristbands at the wrist. Red and white football kit. Both red and white sneakers complete and fully visible. Tail hanging clear behind the legs. Both eyes visible, the far eye smaller. Plain flat light grey background, no props, no text, no crest.
+
+rig-ausfall | spieler | Strict side profile view facing right, full body, in a deep running stride with the near leg thrown far forward and the far leg stretched far back, both legs fully separated and clearly readable against the background. Red football shorts ending high on the thigh so that the whole grey leg, the knee and the shin are visible down to the socks. Arms pumping, one bent forward and one swung back, both well clear of the torso with open gaps. The hands are CREAM-COLOURED PAW FUR, NOT gloves - no cuffs or wristbands. Red and white football kit. Both red and white sneakers complete, one sole visible. Tail streaming straight back. Both eyes visible, the far eye smaller and nearer the muzzle bridge. Plain flat light grey background, no scenery, no props, no text, no crest.
