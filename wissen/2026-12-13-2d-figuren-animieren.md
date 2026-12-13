@@ -229,3 +229,56 @@ erste Eindruck täuscht hier verlässlich in dieselbe Richtung.
 Was stattdessen tatsächlich falsch war: Die Figur passte nicht mehr in die Zeichenfläche
 der Herkunftsvorlage und wurde an Ohren und Flanken beschnitten. Das sah nach „zu groß"
 aus, war aber ein zu kleiner Rahmen.
+
+## Ein Ausschneide-Rig hat eine Beugegrenze - und sie ist messbar
+
+Knie und Ellbogen entstehen hier durch zwei einander ueberlappende
+Beschneidungen. Dabei gibt es eine harte Grenze, die mit der *Gliedlaenge*
+zusammenhaengt, nicht mit der Anatomie:
+
+Das **Oberteil dreht sich nicht**. Was es ueber die Schnittlinie hinausragt,
+bleibt gerade stehen. Dreht sich das Unterteil weit weg, schaut dieser Stummel
+daneben hervor und sieht aus wie ein abgetrenntes Stueck.
+
+Daraus folgt zweierlei:
+
+1. **Die beiden Haelften brauchen verschiedene Ueberstaende.** Erst hatten
+   beide denselben, und das war falsch - sie haben verschiedene Aufgaben. Das
+   Oberteil braucht *wenig* (sonst Stummel), das Unterteil *viel* (sonst
+   klafft das Gelenk). Hier: 5 oben, 28 unten beim Bein.
+
+2. **Oberhalb von rund 65 Grad traegt es nicht mehr.** Gemessen an einer
+   Bildreihe mit 40 / 55 / 70 / 85 Grad. Das Schienbein ist nur rund 55 px
+   lang; bei so kurzen Gliedern ist das die Grenze. Anatomisch waeren beim
+   Rennen ueber 80 Grad richtig - die Animation nimmt 62.
+
+Lieber eine Bewegung, die etwas zu brav ist, als eine, die zerfaellt.
+
+## "Falsche Ebene" ist meistens eine falsche ZUORDNUNG
+
+Der Betreiber sah, dass die ferne Pfote vom Schwanz angeschnitten wurde, als
+laege sie darunter, und nannte es ein Ebenenproblem. Die Zeichenreihenfolge
+stimmte aber: `schwanz` kommt vor `arm-hinten`, der Arm liegt also darueber.
+
+Die Ursache lag eine Stufe davor. Die Schwanzregel griff zuerst und nahm alles
+mit `x < 208`; die Pfote liegt bei x 164-237. **Vier Pfade der Pfote steckten
+im Schwanzteil** - und ein Pfad, der im falschen Teil steckt, bewegt sich mit
+dem falschen Glied.
+
+Merksatz: Sieht etwas nach einem Ebenenfehler aus, erst die Zuordnung pruefen.
+Die Reihenfolge ist eine Zeile und schnell geprueft; die Zuordnung ist eine
+Regelkette, in der sich eine fruehe Regel unbemerkt zu viel nimmt.
+
+## Eine helle Flaeche vor hellem Grund braucht eine kraeftigere Kontur
+
+Zweimal hielt ich die Schuhe fuer unvollstaendig - und der Betreiber sah es
+richtig: *"die schuhe sind nicht unvollstaendig, die linie ist nur nicht zu
+erkennen."*
+
+Die Kontur wird UNTER der Fuellung gezeichnet, sichtbar ist also nur ihre
+halbe Breite als Saum. Bei Breite 3 waren das anderthalb Pixel - und die
+weisse Schuhsohle vor hellem Hintergrund verlor damit ihren Umriss. Sie
+fehlte nie. Breite 5 loest es.
+
+Das gehoert zu dem Muster aus der Kopfgroesse: **Der Eindruck "da fehlt was"
+ist keine Messung.** Erst nachsehen, was tatsaechlich im Teil steckt.

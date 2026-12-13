@@ -20,22 +20,22 @@
         "bis_y": 457
       }
     },
-    "schwanz": {
-      "pfade": 34,
-      "begrenzung": {
-        "x": 20,
-        "y": 345.1817,
-        "bis_x": 291.64959999999996,
-        "bis_y": 689
-      }
-    },
     "arm-hinten": {
-      "pfade": 14,
+      "pfade": 18,
       "begrenzung": {
         "x": 164.14249999999998,
         "y": 387,
         "bis_x": 328.9485,
         "bis_y": 573.4885
+      }
+    },
+    "schwanz": {
+      "pfade": 30,
+      "begrenzung": {
+        "x": 20,
+        "y": 345.1817,
+        "bis_x": 291.64959999999996,
+        "bis_y": 689
       }
     },
     "arm-vorn": {

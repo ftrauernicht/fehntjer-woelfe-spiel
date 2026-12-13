@@ -205,37 +205,61 @@ export const GESTEN = [fragen, uhr, fussWippen, umsehen, strecken];
  * eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
  */
 export const gehen = {
-  /*
-   * ANMERKUNG zur neuen Vorlage: Seit rig.svg gibt es echte Knie und
-   * Ellbogen ("-u"-Winkel). Diese Zyklen nutzen sie noch NICHT - sie
-   * stammen aus der Zeit, als das bewegliche Beinstueck im Wesentlichen
-   * Socke plus Schuh war. Das Beugen gehoert in die naechste Fassung und
-   * ist der Hauptgrund, warum hier "entwurf" steht.
-   */
-  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Zeiten geschaetzt, nicht am laufenden Spiel eingestellt" },
+  stand: { reife: "entwurf", offen: "Knie und Ellbogen neu eingebaut, Zeiten weiter geschaetzt" },
   dauer: 900, schleife: true,
+  /**
+   * VORZEICHEN DER BEUGUNG, hergeleitet statt geraten:
+   *
+   * `rotate(w)` bildet lokales +y auf (-sin w, cos w) ab. Fuer w = +30 ergibt
+   * das dx = -0,50, der Fuss geht also NACH HINTEN. Genau so beugt sich ein
+   * Knie; negativ waere Ueberstreckung und anatomisch unmoeglich.
+   *
+   *   Knie   "bein-*-u"  POSITIV  = Unterschenkel nach hinten = gebeugt
+   *   Ellbogen "arm-*-u" NEGATIV  = Unterarm nach vorn        = gebeugt
+   *
+   * Beim ersten Mal hatte ich die Schnittwinkel geraten und alle vier hatten
+   * das falsche Vorzeichen. Deshalb steht die Herleitung hier.
+   */
   bilder: [
     // --- erste Haelfte: vorderes Bein vorn
     { bei: 0,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
-                          hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 8 } },           // Contact
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 8,
+                          // aufgesetzt, fast gestreckt / abdrueckend
+                          "bein-vorn-u": 6, "bein-hinten-u": 14,
+                          "arm-vorn-u": -10, "arm-hinten-u": -26 } },           // Contact
     { bei: 0.125, pose: { "bein-vorn": -16, "bein-hinten": 18, "arm-vorn": 10, "arm-hinten": -10,
-                          hub: 4, kopf: 2 } },                                                // Down - tiefster Punkt
+                          hub: 4, kopf: 2,
+                          // Das Standbein faengt das Gewicht ab - DAS ist Down
+                          "bein-vorn-u": 16, "bein-hinten-u": 40 } },            // Down
     { bei: 0.25,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
-                          hub: 1, kopf: 0, schwanz: 0 } },                                    // Passing
+                          hub: 1, kopf: 0, schwanz: 0,
+                          // Das Schwungbein zieht das Knie hoch, um den Boden
+                          // zu raeumen. Ohne das schleift der Fuss - der
+                          // haeufigste Fehler in einem Laufzyklus.
+                          "bein-vorn-u": 8, "bein-hinten-u": 48,
+                          "arm-vorn-u": -18, "arm-hinten-u": -18 } },            // Passing
     { bei: 0.375, pose: { "bein-vorn": 13, "bein-hinten": -13, "arm-vorn": -9, "arm-hinten": 9,
-                          hub: -4, kopf: -2 } },                                              // Up - hoechster Punkt
+                          hub: -4, kopf: -2,
+                          "bein-vorn-u": 4, "bein-hinten-u": 22 } },             // Up
     // --- zweite Haelfte: gespiegelt
     { bei: 0.5,   pose: { "bein-vorn": 24, "bein-hinten": -26, "arm-vorn": -16, "arm-hinten": 16,
-                          hub: 0, kopf: 0, neigung: 1, schwanz: -4 } },                       // Contact
+                          hub: 0, kopf: 0, neigung: 1, schwanz: -4,
+                          "bein-vorn-u": 14, "bein-hinten-u": 6,
+                          "arm-vorn-u": -26, "arm-hinten-u": -10 } },            // Contact
     { bei: 0.625, pose: { "bein-vorn": 18, "bein-hinten": -16, "arm-vorn": -10, "arm-hinten": 10,
-                          hub: 4, kopf: 2 } },                                                // Down
+                          hub: 4, kopf: 2,
+                          "bein-vorn-u": 40, "bein-hinten-u": 16 } },            // Down
     { bei: 0.75,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
-                          hub: 1, kopf: 0, schwanz: 0 } },                                    // Passing
+                          hub: 1, kopf: 0, schwanz: 0,
+                          "bein-vorn-u": 48, "bein-hinten-u": 8,
+                          "arm-vorn-u": -18, "arm-hinten-u": -18 } },            // Passing
     { bei: 0.875, pose: { "bein-vorn": -13, "bein-hinten": 13, "arm-vorn": 9, "arm-hinten": -9,
-                          hub: -4, kopf: -2 } },                                              // Up
+                          hub: -4, kopf: -2,
+                          "bein-vorn-u": 22, "bein-hinten-u": 4 } },             // Up
     { bei: 1,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
-                          hub: 0, kopf: 0, neigung: 1, schwanz: 4 } },
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4,
+                          "bein-vorn-u": 6, "bein-hinten-u": 14,
+                          "arm-vorn-u": -10, "arm-hinten-u": -26 } },
   ],
 };
 
@@ -249,26 +273,52 @@ export const gehen = {
  * deutlich weiter nach vorn geneigt; und groessere Ausschlaege bei kuerzerer
  * Dauer.
  *
- * ACHTUNG: Die Flugphase ist Fachwissen, aber in wissen/ ausdruecklich als
+ * Mit den neuen Gelenken kommt ein vierter dazu: Beim Rennen zieht die Ferse
+ * weit hoch - das Knie beugt sich bis 62 Grad, waehrend es beim Gehen knapp
+ * 50 erreicht. Die Arme bleiben nahe am rechten Winkel, statt zu pendeln.
+ *
+ * ANATOMISCH waeren beim Rennen ueber 80 Grad richtig. GEMESSEN haelt dieser
+ * Rig das nicht: Oberhalb von rund 65 Grad schaut der nicht mitdrehende
+ * Stummel des Oberteils neben dem Schuh hervor, und das Bein sieht
+ * abgetrennt aus. Das Schienbein ist nur rund 55 px lang - bei so kurzen
+ * Gliedern ist das die Grenze einer harten Schnittkante.
+ *
+ * Lieber eine Bewegung, die etwas zu brav ist, als eine, die zerfaellt.
+ *
+ * ACHTUNG: Die Flugphase ist Fachwissen, in wissen/ ausdruecklich als
  * unbelegt vermerkt. Falls die Bewegung falsch wirkt, hier zuerst nachsehen.
  */
 export const rennen = {
-  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "FLUGPHASE ist Fachwissen, in wissen/ ausdruecklich als unbelegt vermerkt" },
+  stand: { reife: "entwurf",
+           offen: "FLUGPHASE in wissen/ als unbelegt vermerkt; Kniebeugung neu" },
   dauer: 520, schleife: true,
   bilder: [
     { bei: 0,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
-                         hub: 2, neigung: -7, kopf: -4, schwanz: 10, blickX: 4 } },   // Contact
-    { bei: 0.15, pose: { "bein-vorn": -20, "bein-hinten": 30, hub: 7, neigung: -6 } },  // Down, tief
+                         hub: 2, neigung: -7, kopf: -4, schwanz: 10, blickX: 9,
+                         "bein-vorn-u": 18, "bein-hinten-u": 30,
+                         // Arme nahe am rechten Winkel - nicht pendelnd
+                         "arm-vorn-u": -62, "arm-hinten-u": -82 } },   // Contact
+    { bei: 0.15, pose: { "bein-vorn": -20, "bein-hinten": 30, hub: 7, neigung: -6,
+                         "bein-vorn-u": 38, "bein-hinten-u": 58 } },    // Down, tief
     { bei: 0.3,  pose: { "bein-vorn": 10, "bein-hinten": -20, "arm-vorn": 8, "arm-hinten": -8,
-                         hub: -9, neigung: -8 } },                                      // FLUG
+                         hub: -9, neigung: -8,
+                         // Ferse bis unter das Gesaess - das macht den Lauf
+                         "bein-vorn-u": 25, "bein-hinten-u": 62,
+                         "arm-vorn-u": -74, "arm-hinten-u": -74 } },    // FLUG
     { bei: 0.5,  pose: { "bein-vorn": 38, "bein-hinten": -42, "arm-vorn": -34, "arm-hinten": 34,
-                         hub: 2, neigung: -7, kopf: -4, schwanz: -10 } },               // Contact
-    { bei: 0.65, pose: { "bein-vorn": 30, "bein-hinten": -20, hub: 7, neigung: -6 } },  // Down
+                         hub: 2, neigung: -7, kopf: -4, schwanz: -10,
+                         "bein-vorn-u": 30, "bein-hinten-u": 18,
+                         "arm-vorn-u": -82, "arm-hinten-u": -62 } },    // Contact
+    { bei: 0.65, pose: { "bein-vorn": 30, "bein-hinten": -20, hub: 7, neigung: -6,
+                         "bein-vorn-u": 58, "bein-hinten-u": 38 } },    // Down
     { bei: 0.8,  pose: { "bein-vorn": -20, "bein-hinten": 10, "arm-vorn": -8, "arm-hinten": 8,
-                         hub: -9, neigung: -8 } },                                      // FLUG
+                         hub: -9, neigung: -8,
+                         "bein-vorn-u": 62, "bein-hinten-u": 25,
+                         "arm-vorn-u": -74, "arm-hinten-u": -74 } },    // FLUG
     { bei: 1,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
-                         hub: 2, neigung: -7, kopf: -4, schwanz: 10 } },
+                         hub: 2, neigung: -7, kopf: -4, schwanz: 10,
+                         "bein-vorn-u": 18, "bein-hinten-u": 30,
+                         "arm-vorn-u": -62, "arm-hinten-u": -82 } },
   ],
 };
 

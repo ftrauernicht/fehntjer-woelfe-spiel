@@ -21,7 +21,18 @@
  * Silhouette ueber die ganze Figur enthaelt - die kann sich nicht mit einem
  * einzelnen Arm mitbewegen.
  */
-export const KONTUR = { farbe: "#1A1A1D", breite: 3 };
+/**
+ * Kontur je Teil. Sie wird beim Zeichnen erzeugt, weil die Vorlage nur EINE
+ * Silhouette ueber die ganze Figur enthaelt - die kann sich nicht mit einem
+ * einzelnen Arm mitbewegen.
+ *
+ * BREITE 5, nicht 3. Die Kontur liegt UNTER der Fuellung, sichtbar ist also
+ * nur ihre halbe Breite als Saum. Mit 3 waren das anderthalb Pixel, und bei
+ * hellen Flaechen vor hellem Grund verschwand die Linie: Die weisse
+ * Schuhsohle sah aus, als fehle sie. Sie fehlte nie - man sah nur ihren
+ * Umriss nicht.
+ */
+export const KONTUR = { farbe: "#1A1A1D", breite: 5 };
 
 export const GRUNDPOSE = {
   hub: 0, neigung: 0, stauchung: 1,
@@ -141,14 +152,35 @@ export function figurSvg(teile, pose = {}, bau, {
   const geteilt = (name, inhalt, kennung) => {
     const t = GLIEDER[name];
     const j = t.gelenk;
-    const u = t.ueberstand;
+
+    /**
+     * DIE BEIDEN HAELFTEN BRAUCHEN VERSCHIEDENE UEBERSTAENDE.
+     *
+     * Erst hatten beide denselben, und das war falsch - sie haben
+     * verschiedene Aufgaben:
+     *
+     *   Das OBERTEIL dreht sich nicht. Was es ueber die Schnittlinie
+     *   hinausragt, bleibt gerade stehen. Bei starker Beugung schaut
+     *   dieser Stummel neben dem weggedrehten Unterteil hervor und sieht
+     *   aus wie ein abgetrenntes Stueck. Also: wenig.
+     *
+     *   Das UNTERTEIL dreht mit. Was es ueber die Schnittlinie nach oben
+     *   hinausragt, schwenkt ins Gelenk und deckt es ab. Ohne das klafft
+     *   dort eine Luecke. Also: viel.
+     *
+     * Gemessen am Bild mit Kniewinkeln von 40 bis 85 Grad.
+     */
+    const u = typeof t.ueberstand === "number"
+      ? { oben: t.ueberstand, unten: t.ueberstand }
+      : t.ueberstand;
     const dreh = `translate(${j.x} ${j.y}) rotate(${t.winkel})`;
 
-    // Oberteil: alles bis ueber die Schnittlinie hinaus
+    // Oberteil: nur knapp ueber die Schnittlinie hinaus
     schnitte.push(`<clipPath id="o-${kennung}"><rect x="-2000" y="-2000" `
-      + `width="4000" height="${2000 + u}" transform="${dreh}"/></clipPath>`);
-    // Unterteil: ab vor der Schnittlinie abwaerts
-    schnitte.push(`<clipPath id="u-${kennung}"><rect x="-2000" y="${-u}" `
+      + `width="4000" height="${2000 + u.oben}" transform="${dreh}"/></clipPath>`);
+    // Unterteil: weit VOR der Schnittlinie beginnend, damit es beim Drehen
+    // das Gelenk mit abdeckt
+    schnitte.push(`<clipPath id="u-${kennung}"><rect x="-2000" y="${-u.unten}" `
       + `width="4000" height="4000" transform="${dreh}"/></clipPath>`);
 
     const beugung = p[`${name}-u`] ?? 0;

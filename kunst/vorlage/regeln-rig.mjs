@@ -37,8 +37,25 @@ export const REGELN = [
 
   { teil: "kopf",    farbe: "#F2A65A", pruef: (x, y) => y < 400 },
 
-  // Schwanz zuerst: Er reicht weit nach unten und wuerde sonst im fernen
-  // Bein landen. Seine Spitze endet bei y~655, x~60-205.
+  /**
+   * DIE FERNE PFOTE ZUERST - sie liegt im Schwanzbereich.
+   *
+   * Der Betreiber sah es am Bild: Die Pfote wurde vom Schwanz angeschnitten,
+   * als laege sie darunter. Das war aber kein Ebenenfehler - die
+   * Zeichenreihenfolge stimmte - sondern ein ZUORDNUNGSfehler. Die
+   * Schwanzregel griff zuerst und nahm alles mit x < 208; die Pfote liegt
+   * bei x 164-237. Vier Pfade der Pfote steckten damit im Schwanz und
+   * blieben stehen, wenn der Arm sich bewegte.
+   *
+   * Die Breitengrenze von 110 haelt den grossen Schwanzlappen heraus, der
+   * hier ebenfalls durchlaeuft: Er misst 245 px, die Pfote 73.
+   */
+  { teil: "arm-hinten", farbe: "#A05BD6",
+    pruef: (x, y, g) => x > 155 && x < 255 && y > 470 && y < 585
+      && (g.xMax - g.xMin) < 110 },
+
+  // Schwanz: Er reicht weit nach unten und wuerde sonst im fernen Bein
+  // landen. Seine Spitze endet bei y~655, x~60-205.
   { teil: "schwanz", farbe: "#4EA8DE", pruef: (x, y) => x < 208 && y > 330 },
 
   // Ferner Arm (hinten links), mit cremefarbener Pfote am Ende.
@@ -119,12 +136,28 @@ const schnittwinkel = (gelenk, ende) => {
 const glied = (gelenk, ende, ueberstand) =>
   ({ gelenk, winkel: schnittwinkel(gelenk, ende), ueberstand });
 
+/**
+ * DER UEBERSTAND MUSS ZUM BEUGEWINKEL PASSEN.
+ *
+ * Ober- und Unterteil ueberlappen sich um das Doppelte des Ueberstands
+ * entlang der Gliedachse. Dreht sich das Unterteil, wandert diese
+ * Ueberlappung mit - und reicht sie nicht, klafft am Gelenk eine Luecke
+ * und das Unterteil sieht abgetrennt aus.
+ *
+ * Mit 9 px riss die Naht sichtbar auf, sobald die neuen Zyklen das Knie
+ * ueber 45 Grad beugten; beim Rennen sind es 85.
+ *
+ * Die beiden Haelften bekommen deshalb VERSCHIEDENE Werte - Begruendung
+ * steht in figur-bau.mjs bei `geteilt`. Kurz: Das Oberteil dreht nicht mit,
+ * sein Ueberstand bleibt als Stummel stehen; das Unterteil dreht mit, sein
+ * Ueberstand deckt das Gelenk ab.
+ */
 export const GLIEDER = {
   // Endlich echte Knie: Die Vorlage zeigt Bein zwischen Hose und Socke.
-  "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, 9),
-  "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, 9),
-  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, 8),
-  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, 8),
+  "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, { oben: 5, unten: 28 }),
+  "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, { oben: 5, unten: 28 }),
+  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, { oben: 4, unten: 22 }),
+  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, { oben: 4, unten: 22 }),
 };
 
 export const REIHENFOLGE = [
