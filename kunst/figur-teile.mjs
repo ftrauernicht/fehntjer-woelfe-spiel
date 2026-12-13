@@ -22,6 +22,13 @@ import { readFile } from "node:fs/promises";
 
 const ORT = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
+/**
+ * Kontur je Teil. Sie wird beim Zeichnen erzeugt, weil die Vorlage nur EINE
+ * Silhouette ueber die ganze Figur enthaelt - die kann sich nicht mit einem
+ * einzelnen Arm mitbewegen.
+ */
+export const KONTUR = { farbe: "#1A1A1D", breite: 5 };
+
 export const GRUNDPOSE = {
   hub: 0, neigung: 0,
   kopf: 0, schwanz: 0,
@@ -34,6 +41,10 @@ export const GRUNDPOSE = {
 
 /** Liest die Teil-SVGs ein und behaelt nur ihren Inhalt. */
 export async function teileLaden(verzeichnis, namen) {
+  // Beide Schreibweisen zulassen. zerschneiden.mjs rechnet ab der Wurzel
+  // ("kunst/teile-x"), dieses Modul ab kunst/ ("teile-x"). Ein einmal
+  // vertippter Pfad hat die Teile schon in die Repo-Wurzel geschrieben.
+  verzeichnis = verzeichnis.replace(/^(\.\/)?kunst\//, "");
   const paare = await Promise.all(namen.map(async (name) => {
     const roh = await readFile(`${ORT}${verzeichnis}/${name}.svg`, "utf8");
     const inhalt = roh.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
@@ -47,11 +58,44 @@ export async function teileLaden(verzeichnis, namen) {
  * Jeder Pfad bekommt Fuellung und Kontur in Weiss; die Kontur traegt die
  * Verbreiterung. Darueber kommt spaeter die normale Fassung.
  */
-function randfassung(inhalt, breite) {
-  return inhalt
-    .replace(/fill="[^"]*"/g, `fill="#FFFFFF"`)
+/**
+ * Behaelt nur Pfade, die in beiden Richtungen groesser als `mindest` sind.
+ *
+ * Kontur und Rand duerfen nur an den tragenden Formen entstehen. Legt man
+ * sie auch auf die winzigen Detailpfade - einzelne Fellstriche, Glanzlichter
+ * im Auge -, so dickt der Strich diese zu schwarzen Flecken auf, die frei um
+ * die Figur herumschweben. Genau so sah der erste Versuch aus.
+ */
+function nurGrosse(inhalt, mindest) {
+  return [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0]).filter((p) => {
+    const d = p.match(/\sd="([^"]+)"/)?.[1];
+    if (!d) return false;
+    const z = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+    let xi = Infinity, yi = Infinity, xa = -Infinity, ya = -Infinity;
+    for (let i = 0; i + 1 < z.length; i += 2) {
+      const x = z[i], y = z[i + 1];
+      if (x < xi) xi = x; if (x > xa) xa = x;
+      if (y < yi) yi = y; if (y > ya) ya = y;
+    }
+    return xa - xi >= mindest && ya - yi >= mindest;
+  }).join("");
+}
+
+/**
+ * Faerbt ein Teil einfarbig ein und dickt es per Strich auf.
+ *
+ * Damit entstehen die beiden Lagen, die ein ausgeschnittenes Teil braucht:
+ * den weissen Sticker-Rand und die schwarze Kontur. Beide muessen beim
+ * Zeichnen erzeugt werden, nicht aus der Vorlage kommen - dort sind sie je
+ * EIN Pfad ueber die ganze Figur (einer weiss, einer schwarz, beide ueber
+ * 100 % der Flaeche). Ein solcher Pfad kann sich nicht mit einem einzelnen
+ * Arm mitbewegen, deshalb wird er beim Zerschneiden verworfen.
+ */
+function fassung(inhalt, farbe, breite) {
+  return nurGrosse(inhalt, breite * 2.5)
+    .replace(/fill="[^"]*"/g, `fill="${farbe}"`)
     .replace(/<path /g,
-      `<path stroke="#FFFFFF" stroke-width="${breite}" stroke-linejoin="round" `
+      `<path stroke="${farbe}" stroke-width="${breite}" stroke-linejoin="round" `
       + `stroke-linecap="round" `);
 }
 
@@ -105,16 +149,43 @@ export function figurSvg(teile, pose = {}, bau, {
   // Zweimal durchlaufen: erst alle Teile als weisser Rand, dann normal.
   // Getrennte Durchlaeufe und nicht Teil fuer Teil, weil sonst der Rand des
   // Kopfes den bereits gezeichneten Rumpf wieder zudeckt.
-  const lauf = (weiss) => REIHENFOLGE.map((name, i) => {
+  /**
+   * `art` waehlt die Lage: "rand" weiss und fett, "kontur" schwarz und
+   * schmal, "fuell" das Teil selbst.
+   */
+  const lauf = (art) => REIHENFOLGE.map((name, i) => {
     const inhalt = teile[name];
     if (!inhalt) return "";
-    return glied(name, weiss ? randfassung(inhalt, rand) : inhalt,
-      `${weiss ? "w" : "n"}${i}`);
+    const gezeichnet =
+      art === "rand"   ? fassung(inhalt, "#FFFFFF", rand)
+      : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite)
+      : inhalt;
+    return glied(name, gezeichnet, `${art[0]}${i}`);
   }).join("");
 
-  // rand <= 0 laesst den weissen Durchlauf ganz weg. Sonst bliebe eine
-  // weisse Fuellung unter jedem Teil stehen und wuerde die Farben aufhellen.
-  const koerper = (rand > 0 ? lauf(true) : "") + lauf(false);
+  /**
+   * Zeichenfolge, und warum gerade so:
+   *
+   * Der weisse Sticker-Rand laeuft EINMAL ueber alle Teile, vor allem
+   * anderen. Je Teil gezeichnet wuerde er die schon gezeichneten Nachbarn
+   * zudecken - der Rand des Kopfes loeschte die Schulter. Ein Durchlauf
+   * ganz unten ergibt dagegen den Rand um die ganze Figur, so wie in der
+   * Vorlage.
+   *
+   * Die schwarze Kontur dagegen gehoert JE TEIL unter seine Fuellung, damit
+   * jedes Glied einen eigenen Umriss hat. Deshalb laufen Kontur und
+   * Fuellung paarweise in der Zeichenreihenfolge.
+   */
+  const paare = REIHENFOLGE.map((name, i) => {
+    const inhalt = teile[name];
+    if (!inhalt) return "";
+    return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite), `k${i}`)
+         + glied(name, inhalt, `f${i}`);
+  }).join("");
+
+  // rand <= 0 laesst den weissen Durchlauf weg - fuer die Pruefung der
+  // nackten Teile.
+  const koerper = (rand > 0 ? lauf("rand") : "") + paare;
 
   const marken = zeigeGelenke
     ? [...Object.entries(GELENKE).filter(([n]) => REIHENFOLGE.includes(n)).map(([, g]) => [g, "#FF00AA"]),

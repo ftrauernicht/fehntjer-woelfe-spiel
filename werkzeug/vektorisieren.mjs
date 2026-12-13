@@ -87,7 +87,14 @@ export async function vektorisieren(quelle, name, { palette = false } = {}) {
     .render().asPng();
   await writeFile(`${ZIEL}/${name}-probe.png`, probe);
 
-  return { svg: svg.length, pfade: (svg.match(/<path/g) ?? []).length };
+  // Nur Pfade mit Geometrie zaehlen. vtracer schreibt zu jeder Farbflaeche
+  // auch leere Platzhalter (<path d=""/>); sie mitzuzaehlen laesst das
+  // Ergebnis drei- bis viermal so gross wirken, wie es ist.
+  return {
+    svg: svg.length,
+    pfade: (svg.match(/<path\b[^>]*\sd="[^"]+"/g) ?? []).length,
+    leer: (svg.match(/<path\b[^>]*\sd=""/g) ?? []).length,
+  };
 }
 
 const direkt = process.argv[1] && import.meta.url.endsWith(basename(process.argv[1]));
@@ -100,8 +107,9 @@ if (direkt) {
   const name = process.argv[3] ?? basename(quelle, extname(quelle));
   const palette = process.argv.includes("--palette");
   vektorisieren(quelle, name, { palette })
-    .then(({ svg, pfade }) => {
-      console.log(`ok: kunst/vorlage/${name}.svg  (${pfade} Pfade, ${Math.round(svg / 1024)} KB)`);
+    .then(({ svg, pfade, leer }) => {
+      console.log(`ok: kunst/vorlage/${name}.svg  (${pfade} Pfade`
+        + (leer ? `, ${leer} leere` : "") + `, ${Math.round(svg / 1024)} KB)`);
       console.log(`    kunst/vorlage/${name}-probe.png  zum Vergleich ansehen`);
     })
     .catch((e) => { console.error(e); process.exit(1); });

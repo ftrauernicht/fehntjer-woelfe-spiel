@@ -46,6 +46,8 @@ Verbindlich, nicht Geschmackssache:
 | **Beide Wölfe haben blaue Augen** | der häufigste Fehler überhaupt |
 | Zwei Figuren | Spieler-Wolf (jung, keine Brauen, offenes Grinsen) und Trainer-Wolf (älter, zwei kräftige Brauen, Schmunzeln). Auf jedem Bild unterscheidbar |
 | **Keine Reißzähne, keine Jagd, keine Beute** | Es geht um Kinder. Gegner sind sportliche Rivalen, keine Raubtiere |
+| **Pfoten, keine Handschuhe** | Die hellen Hände in der Vorlage sind *helleres Pfotenfell* — dieselbe Creme-Partie wie Schnauze und Brust. Sie als Handschuhe zu lesen ist ein Missverständnis, das hier schon einmal passiert ist |
+| Turnschuhe ja | rot-weiß, mit Sohle. Sie machen die Fußbewegung im Laufzyklus lesbar |
 | Keine echten Nachbarvereine | Gegnermannschaften sind erfunden |
 | Maßstab | Kleinfeld. Kein Riesenpokal, kein Konfettiregen |
 

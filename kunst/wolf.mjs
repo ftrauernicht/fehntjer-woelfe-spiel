@@ -12,7 +12,7 @@
  *   - Grosse, gespreizte Ohren mit Fellzacken
  *   - Vorstehende Schnauze mit grosser runder Nase obendrauf
  *   - Zackige Fellsilhouette: Wangenbueschel, Brustkrause, Flammenschwanz
- *   - Handschuhe mit Fingern, Turnschuhe mit Sohle
+ *   - Helle Pfoten (kein Handschuh!), Turnschuhe mit Sohle
  *   - Dicker weisser Sticker-Rand um die ganze Silhouette
  *
  * Ansicht: Koerper nach rechts, Kopf zum Betrachter gedreht, Schnauze nach
@@ -86,7 +86,11 @@ function glied(x, y, laenge, dicke, farbe) {
        + `rx="${r}" fill="${f(farbe)}" stroke="${s()}" stroke-width="${b()}"/>`;
 }
 
-/** Handschuh mit drei Fingerkuppen - in der Vorlage deutlich sichtbar. */
+/**
+ * Pfote mit drei Zehenballen.
+ * KEIN Handschuh - die hellen Haende in der Vorlage sind helleres
+ * Pfotenfell, dieselbe Creme-Partie wie Schnauze und Brust.
+ */
 function hand(x, y, seite) {
   const r = 9;
   const finger = [-0.55, 0, 0.55].map((n) =>

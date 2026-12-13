@@ -58,7 +58,13 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
   const hoehe = Number(kopfzeile.match(/height="(\d+)/)?.[1] ?? 660);
   BILD.breite = breite; BILD.hoehe = hoehe; BILD.flaeche = breite * hoehe;
 
-  const pfade = [...svg.matchAll(/<path\b[^>]*\/?>/g)].map((m) => m[0]);
+  // vtracer schreibt zu jeder Farbflaeche auch leere Platzhalter
+  // (<path d="" .../>). Sie tragen keine Geometrie. Sie hier abzuziehen
+  // ist kein Verlust - wohl aber eine Meldung wert, sonst wirkt es, als
+  // gingen Pfade verloren. Genau so sah es beim ersten Lauf aus.
+  const alle = [...svg.matchAll(/<path\b[^>]*\/?>/g)].map((m) => m[0]);
+  const pfade = alle.filter((p) => /\sd="[^"]+"/.test(p));
+  const leer = alle.length - pfade.length;
   const nach = new Map(REGELN.map((r) => [r.teil, []]));
 
   for (const p of pfade) {
@@ -67,7 +73,11 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
     const t = p.match(/transform="translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/);
     const g = begrenzung(d, t ? { x: Number(t[1]), y: Number(t[2]) } : { x: 0, y: 0 });
     if (!Number.isFinite(g.mx)) continue;
-    const regel = REGELN.find((r) => r.pruef(g.mx, g.my, g));
+    // Die Fuellfarbe mitgeben: Manche Teile lassen sich nur an ihr
+    // erkennen. Der Trikotstreifen etwa hat seinen Mittelpunkt im
+    // Armbereich, ist aber am Rot zweifelsfrei Stoff und nicht Fell.
+    const fuellung = p.match(/fill="([^"]+)"/)?.[1] ?? "";
+    const regel = REGELN.find((r) => r.pruef(g.mx, g.my, g, fuellung));
     nach.get(regel.teil).push({ roh: p, g });
   }
 
@@ -114,7 +124,7 @@ export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
   await writeFile(`${ORT}ausgabe/zuordnung-${marke}.png`,
     new Resvg(pruefSvg, { fitTo: { mode: "width", value: breite } }).render().asPng());
 
-  return { pfade: pfade.length, buch };
+  return { pfade: pfade.length, leer, buch };
 }
 
 if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
@@ -124,8 +134,9 @@ if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
   const ziel = process.argv[4] ?? "kunst/teile";
   const { REGELN } = await import(pathToFileURL(regelDatei).href);
   zerschneiden(quelle, REGELN, ziel)
-    .then(({ pfade, buch }) => {
-      console.log(`ok: ${pfade} Pfade verteilt`);
+    .then(({ pfade, leer, buch }) => {
+      console.log(`ok: ${pfade} Pfade verteilt`
+        + (leer ? `  (${leer} leere Platzhalter uebersprungen)` : ""));
       for (const [teil, wert] of Object.entries(buch)) {
         const text = !wert ? "   leer"
           : String(wert.pfade).padStart(4) + " Pfade" + (wert.verworfen ? "  (verworfen)" : "");
