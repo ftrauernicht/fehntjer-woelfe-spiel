@@ -1,0 +1,75 @@
+# Bildgenerierung: Anbindung und Kosten
+
+**Nachgesehen am 13.12.2026.** Preise sind Drittquellen, nicht Googles Preisseite —
+siehe Vorbehalt unten.
+
+## Was angebunden ist
+
+Im Website-Projekt, **nicht** in diesem Repo: `C:\_claude\fehntjer-woelfe\generate.py`
+
+| | |
+|---|---|
+| Schlüssel | `.gemini-key` im selben Verzeichnis, alternativ `GEMINI_API_KEY` |
+| Modell | `gemini-nano-banana-2.1` (Vorgabe), `gemini-3-pro-image` als teurere Option |
+| Auflösung | `--size 1K\|2K\|4K`, Vorgabe 2K |
+| Referenzbilder | `referenz/charakter/`, bis `--max-refs` Stück gehen **mit ans Modell** |
+| Steckbrief | `prompts/woelfe-charakter.md`, geht wörtlich in jeden Prompt |
+| Trockenlauf | `--dry-run` zeigt den fertigen Prompt, ohne zu senden |
+
+**Kein Kostenprotokoll im Skript.** Es zählt nicht mit, was es verbraucht.
+
+## Bisheriger Verbrauch
+
+25 Bilder, alle am **24.10.2026** erzeugt (`ausgabe/` 12, `ausgabe2/` 10, `stiltest/` 3).
+Seitdem nichts.
+
+Bei 2K und den unten genannten Preisen sind das **grob 1 USD** — gezählt, nicht
+abgefragt.
+
+## Preise (Stand Oktober/November 2026)
+
+`gemini-nano-banana-2.1`, pro Bild:
+
+| Auflösung | Preis |
+|---|---|
+| 1K | ca. 0,034 USD |
+| 2K | ca. 0,050 USD |
+| 4K | ca. 0,113 USD |
+
+Zum Vergleich: Nano Banana 2 liegt bei etwa 0,067 (1K) bis 0,151 (4K), Nano Banana Pro
+bei 0,134 (1K/2K) bis 0,24 (4K). Stapelverarbeitung kostet die Hälfte.
+
+**Freikontingent für Bilderzeugung gibt es nach Mehrheit der Quellen nicht.** Eine
+ältere Quelle behauptet das Gegenteil; ihr würde ich nicht trauen.
+
+> **Vorbehalt:** Alle Preise aus Drittquellen vom Oktober/November 2026. Googles
+> offizielle Preisseite wurde **nicht** geprüft. Vor einem größeren Lauf dort nachsehen.
+
+## Guthaben abfragen — geht nicht mit dem API-Schlüssel
+
+Der Schlüssel spricht die Generative Language API an. Die gibt **keine
+Guthaben- oder Rechnungsauskunft**. Dafür braucht es die Cloud Billing API mit
+OAuth-Zugangsdaten, nicht einen API-Schlüssel.
+
+Nachsehen lässt sich das nur im Browser:
+
+- Guthaben und Gutschriften: <https://console.cloud.google.com/billing>
+- Verbrauch je Dienst: <https://console.cloud.google.com/apis/dashboard>
+
+### Falle: „Budget" ist in Google Cloud eine Warnung, keine Bremse
+
+Ein Budget in Google Cloud **stoppt nichts**. Es verschickt Benachrichtigungen bei
+Schwellenwerten. Eine harte Obergrenze gibt es nur, wenn zusätzlich eine Automatik
+gebaut wurde, die bei Erreichen die Abrechnung des Projekts abschaltet.
+
+Wer glaubt, ein gesetztes Budget sei ein Deckel, irrt — **ungeprüft für dieses
+Projekt**, aber vor jedem größeren Lauf zu klären.
+
+## Was ein Lauf hier kostet
+
+Drei Referenzposen, zwei Varianten je Pose, 2K:
+
+**6 Bilder × ca. 0,050 USD = rund 0,30 USD.**
+
+Die Kostenfrage ist bei dieser Größenordnung keine. Relevant wird sie erst bei
+Level-Grafik in Serie.
