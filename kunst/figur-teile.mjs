@@ -14,34 +14,6 @@
 import { readFile } from "node:fs/promises";
 
 const ORT = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-const TEILE = ORT + "teile/";
-
-/**
- * Drehpunkte im Koordinatensystem der Vorlage (430x660).
- * Abgelesen an den Teilgrenzen aus teile.json und von Hand nachjustiert -
- * ein Gelenk liegt nicht in der Mitte eines Teils, sondern an seinem Ansatz.
- */
-export const GELENKE = {
-  rumpf:         { x: 244, y: 500 },
-  kopf:          { x: 240, y: 345 },
-  "arm-hinten":  { x: 196, y: 362 },
-  "arm-vorn":    { x: 320, y: 362 },
-  "bein-hinten": { x: 208, y: 516 },
-  "bein-vorn":   { x: 274, y: 516 },
-  schwanz:       { x: 176, y: 468 },
-  ball:          { x: 368, y: 440 },
-};
-
-/**
- * Zeichenreihenfolge, von hinten nach vorn.
- * Regel aus wissen/2026-12-13-2d-figuren-animieren.md: abgewandte
- * Gliedmassen unter den Rumpf, zugewandte darueber.
- */
-export const REIHENFOLGE = [
-  "schwanz", "arm-hinten", "bein-hinten",
-  "rumpf",
-  "bein-vorn", "arm-vorn", "kopf",
-];
 
 export const GRUNDPOSE = {
   hub: 0, neigung: 0,
@@ -50,27 +22,24 @@ export const GRUNDPOSE = {
   "bein-hinten": 0, "bein-vorn": 0,
 };
 
-let geladen = null;
-
-/** Liest die Teil-SVGs einmal ein und behaelt nur ihren Inhalt. */
-export async function teileLaden(namen = REIHENFOLGE) {
-  if (geladen) return geladen;
+/** Liest die Teil-SVGs ein und behaelt nur ihren Inhalt. */
+export async function teileLaden(verzeichnis, namen) {
   const paare = await Promise.all(namen.map(async (name) => {
-    const roh = await readFile(`${TEILE}${name}.svg`, "utf8");
+    const roh = await readFile(`${ORT}${verzeichnis}/${name}.svg`, "utf8");
     const inhalt = roh.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
     return [name, inhalt];
   }));
-  geladen = Object.fromEntries(paare);
-  return geladen;
+  return Object.fromEntries(paare);
 }
 
 /**
  * Baut das SVG zu einer Pose.
  * Winkel in Grad; 0 ist die Haltung der Vorlage, nicht "senkrecht".
  */
-export function figurSvg(teile, pose = {}, {
-  breite = 430, hoehe = 660, hintergrund = "none", zeigeGelenke = false,
+export function figurSvg(teile, pose = {}, bau, {
+  breite = 530, hoehe = 700, hintergrund = "none", zeigeGelenke = false,
 } = {}) {
+  const { GELENKE, REIHENFOLGE } = bau;
   const p = { ...GRUNDPOSE, ...pose };
 
   const glied = (name) => {

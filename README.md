@@ -21,29 +21,33 @@ Die Kette läuft durch:
 | Nachzeichnen | `vektorisieren.mjs --palette` | 291 Pfade in genau den Markenfarben |
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 
-**Die Montage läuft** (`npm run teile:vorschau`): Die Teile drehen sich um gesetzte
-Gelenke, die Zeichenreihenfolge stimmt, Posen sind ein Satz Winkel.
+**Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
+Gelenke, die Zeichenreihenfolge stimmt, eine Pose ist ein Satz Winkel.
 
-**Aber die Teile zerreißen beim Drehen.** Das war vorhergesagt und ist jetzt belegt:
+**Die Vorlage ist gewechselt.** Grundlage ist jetzt das Anstoß-Bild statt des
+Willkommensbildes — dort sind **beide Arme vom Körper weg, die Beine gespreizt und der
+Schwanz völlig frei.** Im Willkommensbild liegt ein Arm über dem Rumpf und die Beine
+stehen zusammen; daraus lassen sich keine Bauteile schneiden.
+
+Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
+(`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
+
+**Stand der Teile:** Kopf, Trikot und Schwanz sitzen sauber. Die Gliedmaßen nicht:
 
 | Fehler | Ursache |
 |---|---|
-| Gelenke klaffen auf | Teile sind an Farbgrenzen geschnitten, ohne Überstand. Nötig: 2–5 px Überlappung, abgerundete Enden |
-| Weiße Schlieren neben den Teilen | Reste des gemeinsamen Sticker-Randes hängen an den Teilen |
-| Beine zerfallen | Hose und Bein wurden mitten durch die Form geschnitten |
-| Kein Ellbogen, kein Knie | Jede Gliedmaße ist noch **ein** Teil |
+| Beine zerfallen beim Drehen | mitten durch die Form geschnitten, kein Überstand |
+| Weiße Schlieren neben den Teilen | Reste des gemeinsamen Sticker-Randes |
+| Kein Ellbogen, kein Knie | jede Gliedmaße ist noch **ein** Teil |
 
-**Das ist keine Regel-Frage, sondern eine Vorlagen-Frage.** Die vorhandene Grafik zeigt
-eine Handlungspose: Arm erhoben, Ball im Arm, Beine zusammen. Die Flächen, die ein
-Bauteil braucht — abgewandte Körperseite, Gelenkinnenseiten, freie Hände, freie Füße —
-sind dort schlicht nicht abgebildet. Feiner schneiden hilft nicht, wenn das Material
-fehlt.
+Nötig sind 2–5 px Überlappung und abgerundete Enden — siehe
+[wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
 
-**Nächster Schritt: Referenzposen erzeugen.** Die Prompts stehen in
-`kunst/vorlage/bauteile-szenen.txt`, die Gemini-Anbindung liegt im Website-Projekt.
-Das ist kein Rückfall hinter [ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md):
-Erzeugt werden **einzelne Referenzbilder**, jedes einzeln geprüft und bei Fehlern neu
-gewürfelt — keine Animationsbilder, die untereinander deckungsgleich sein müssten.
+**Bildgenerierung steht derzeit nicht zur Verfügung:** Das Gemini-Guthaben ist
+aufgebraucht (HTTP 402). Prompts für Referenzposen liegen fertig in
+`kunst/vorlage/bauteile-szenen.txt`; Einzelheiten in
+[wissen/](wissen/2026-12-13-bildgenerierung-kosten.md). Gebraucht werden sie nicht
+dringend — die neun vorhandenen Bilder liefern genug Material.
 
 Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
 erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung

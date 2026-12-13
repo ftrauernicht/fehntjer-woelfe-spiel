@@ -13,36 +13,19 @@
  *   kunst/teile/teile.json    Begrenzungen und Drehpunkte
  *   ausgabe/zuordnung.png     Pruefansicht, eingefaerbt
  *
- * Reihenfolge der Regeln ist Vorrang: Die erste passende gewinnt.
+ * Die Regeln stehen NICHT hier, sondern bei der Vorlage - jede Pose braucht
+ * eigene. Siehe kunst/vorlage/regeln-*.mjs.
+ *
+ *   node werkzeug/zerschneiden.mjs <svg> <regeln.mjs> [zielverzeichnis]
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { Resvg } = require("@resvg/resvg-js");
 
 const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-
-/**
- * Zuordnungsregeln fuer kunst/vorlage/spieler-frei.svg (430x660).
- * Hier wird geschraubt, wenn die Pruefansicht Fehler zeigt - nicht im Code.
- * Reihenfolge zaehlt.
- */
-export const REGELN = [
-  // Die weisse Sticker-Huelle ist ein einziger Pfad ueber die ganze Figur.
-  // Fuer ein Rig ist sie wertlos - jedes Teil braucht spaeter seinen eigenen
-  // Rand - und sie wuerde beim Faerben alles zudecken. Deshalb zuerst raus.
-  { teil: "huelle", farbe: "#3a3f47", verwerfen: true,
-    pruef: (x, y, g) => (g.xMax - g.xMin) * (g.yMax - g.yMin) > 0.45 * BILD.flaeche },
-  { teil: "ball",       farbe: "#FFFFFF", pruef: (x, y) => x > 300 && y > 380 && y < 510 },
-  { teil: "arm-hinten", farbe: "#E85D75", pruef: (x, y) => x < 150 && y < 430 },
-  { teil: "schwanz",    farbe: "#4EA8DE", pruef: (x, y) => x < 172 && y >= 400 },
-  { teil: "kopf",       farbe: "#F2A65A", pruef: (x, y) => y < 345 },
-  { teil: "arm-vorn",   farbe: "#7B6CD9", pruef: (x, y) => x > 308 && y < 545 },
-  { teil: "bein-vorn",  farbe: "#56C271", pruef: (x, y) => y >= 525 && x >= 247 },
-  { teil: "bein-hinten", farbe: "#2E8B57", pruef: (x, y) => y >= 525 },
-  { teil: "rumpf",      farbe: "#D9B44A", pruef: () => true },
-];
 
 /** Bildmass, fuer flaechenbezogene Regeln. Wird beim Einlesen gesetzt. */
 const BILD = { breite: 430, hoehe: 660, flaeche: 430 * 660 };
@@ -68,7 +51,7 @@ export function begrenzung(d, versatz = { x: 0, y: 0 }) {
   return { xMin, yMin, xMax, yMax, mx: (xMin + xMax) / 2, my: (yMin + yMax) / 2 };
 }
 
-export async function zerschneiden(quelle) {
+export async function zerschneiden(quelle, REGELN, ziel = "kunst/teile") {
   const svg = await readFile(quelle, "utf8");
   const kopfzeile = svg.match(/<svg[^>]*>/)[0];
   const breite = Number(kopfzeile.match(/width="(\d+)/)?.[1] ?? 430);
@@ -88,7 +71,7 @@ export async function zerschneiden(quelle) {
     nach.get(regel.teil).push({ roh: p, g });
   }
 
-  const ZIEL = ORT + "kunst/teile";
+  const ZIEL = ORT + ziel;
   await mkdir(ZIEL, { recursive: true });
   await mkdir(ORT + "ausgabe", { recursive: true });
 
@@ -127,15 +110,20 @@ export async function zerschneiden(quelle) {
       .join("")).join("");
   const pruefSvg = huelle(
     `<rect width="${breite}" height="${hoehe}" fill="#1b1d21"/>${gefaerbt}`);
-  await writeFile(`${ORT}ausgabe/zuordnung.png`,
+  const marke = ziel.split("/").pop();
+  await writeFile(`${ORT}ausgabe/zuordnung-${marke}.png`,
     new Resvg(pruefSvg, { fitTo: { mode: "width", value: breite } }).render().asPng());
 
   return { pfade: pfade.length, buch };
 }
 
 if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
-  const quelle = process.argv[2] ?? ORT + "kunst/vorlage/spieler-frei.svg";
-  zerschneiden(quelle)
+  // Aufruf: node werkzeug/zerschneiden.mjs <svg> <regeln.mjs> [zielverzeichnis]
+  const quelle = process.argv[2] ?? ORT + "kunst/vorlage/anstoss-frei.svg";
+  const regelDatei = process.argv[3] ?? ORT + "kunst/vorlage/regeln-anstoss.mjs";
+  const ziel = process.argv[4] ?? "kunst/teile";
+  const { REGELN } = await import(pathToFileURL(regelDatei).href);
+  zerschneiden(quelle, REGELN, ziel)
     .then(({ pfade, buch }) => {
       console.log(`ok: ${pfade} Pfade verteilt`);
       for (const [teil, wert] of Object.entries(buch)) {
@@ -143,7 +131,7 @@ if (process.argv[1] && import.meta.url.endsWith("zerschneiden.mjs")) {
           : String(wert.pfade).padStart(4) + " Pfade" + (wert.verworfen ? "  (verworfen)" : "");
         console.log(`    ${teil.padEnd(12)} ${text}`);
       }
-      console.log("    ausgabe/zuordnung.png  Pruefansicht ansehen");
+      console.log(`    ausgabe/zuordnung-${ziel.split("/").pop()}.png  Pruefansicht ansehen`);
     })
     .catch((e) => { console.error(e); process.exit(1); });
 }

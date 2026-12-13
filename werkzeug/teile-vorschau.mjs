@@ -1,7 +1,7 @@
 /**
  * Rendert die zusammengesetzte Teile-Figur in mehreren Posen.
  *
- *   node werkzeug/teile-vorschau.mjs [--gelenke]
+ *   node werkzeug/teile-vorschau.mjs [regeln.mjs] [teileordner] [--gelenke]
  *
  * Ergebnis in ausgabe/:
  *   teile-einzel/<pose>.png   jede Pose in voller Groesse - fuer die Abnahme
@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { teileLaden, figurSvg, PROBEPOSEN } from "../kunst/figur-teile.mjs";
 
 const require = createRequire(import.meta.url);
@@ -22,16 +23,27 @@ const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const AUS = ORT + "ausgabe";
 
-const BREITE = 430, HOEHE = 660;
+// Vorgabe: die Anstoss-Vorlage. Andere Vorlage = anderes Regel-/Gelenkmodul.
+const VORGABE = {
+  bau: "kunst/vorlage/regeln-anstoss.mjs",
+  teile: "teile-anstoss",
+};
 
 async function main() {
   const zeigeGelenke = process.argv.includes("--gelenke");
+  const argumente = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const bauDatei = ORT + (argumente[0] ?? VORGABE.bau);
+  const teileOrdner = argumente[1] ?? VORGABE.teile;
+
+  const bau = await import(pathToFileURL(bauDatei).href);
+  const BREITE = bau.BILD.breite, HOEHE = bau.BILD.hoehe;
+
   await mkdir(`${AUS}/teile-einzel`, { recursive: true });
-  const teile = await teileLaden();
+  const teile = await teileLaden(teileOrdner, bau.REIHENFOLGE);
 
   const bilder = [];
   for (const [name, pose] of Object.entries(PROBEPOSEN)) {
-    const svg = figurSvg(teile, pose, { breite: BREITE, hoehe: HOEHE, zeigeGelenke });
+    const svg = figurSvg(teile, pose, bau, { breite: BREITE, hoehe: HOEHE, zeigeGelenke });
     const png = new Resvg(svg, { fitTo: { mode: "width", value: BREITE } }).render().asPng();
     await writeFile(`${AUS}/teile-einzel/${name}.png`, png);
     bilder.push({ name, png });

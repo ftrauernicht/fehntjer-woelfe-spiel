@@ -45,6 +45,24 @@ bei 0,134 (1K/2K) bis 0,24 (4K). Stapelverarbeitung kostet die Hälfte.
 > **Vorbehalt:** Alle Preise aus Drittquellen vom Oktober/November 2026. Googles
 > offizielle Preisseite wurde **nicht** geprüft. Vor einem größeren Lauf dort nachsehen.
 
+## Stand des Guthabens: **aufgebraucht** (13.12.2026)
+
+Ein Lauf über sechs Bilder wurde vollständig abgelehnt:
+
+```
+HTTP 402: {"error":{"message":"Your prepayment credits are depleted.
+Please go to AI Studio at https://ai.studio/projects to manage your
+project and billing.","code":"payment_required"}}
+```
+
+Nichts erzeugt, nichts berechnet. Aufgeladen wird unter
+<https://ai.studio/projects> — das Konto läuft im **Vorkasse-Modell**
+(prepayment credits), nicht auf Rechnung.
+
+**Praktische Folge:** Ein leeres Guthaben ist keine Bremse im Sinne eines
+Budgets, sondern ein harter Stopp. Das ist die verlässlichere Grenze als
+ein Cloud-Budget (siehe unten) — es kann nichts durchrutschen.
+
 ## Guthaben abfragen — geht nicht mit dem API-Schlüssel
 
 Der Schlüssel spricht die Generative Language API an. Die gibt **keine
