@@ -21,16 +21,29 @@ Die Kette läuft durch:
 | Nachzeichnen | `vektorisieren.mjs --palette` | 291 Pfade in genau den Markenfarben |
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 
-**Was noch fehlt, bevor animiert werden kann:**
+**Die Montage läuft** (`npm run teile:vorschau`): Die Teile drehen sich um gesetzte
+Gelenke, die Zeichenreihenfolge stimmt, Posen sind ein Satz Winkel.
 
-- **Überlappung an den Gelenken.** Die Teile sind an Farbgrenzen geschnitten, nicht mit
-  Überstand. Beim Drehen klaffen die Gelenke auf. Nötig sind 2–5 Pixel Überlappung und
-  abgerundete Enden — siehe [wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
-- **Verdeckte Flächen.** Die Vorlage zeigt eine Pose; die abgewandte Körperseite und die
-  Gelenkinnenseiten sind auf keinem Bild zu sehen.
-- **Drehpunkte.** Noch nicht gesetzt.
-- Kleinigkeiten: Der Ball hat die dahinterliegende Hand mitgenommen, und am rechten Rand
-  klebt eine Pfote des Trainer-Wolfs aus dem Nachbarbild.
+**Aber die Teile zerreißen beim Drehen.** Das war vorhergesagt und ist jetzt belegt:
+
+| Fehler | Ursache |
+|---|---|
+| Gelenke klaffen auf | Teile sind an Farbgrenzen geschnitten, ohne Überstand. Nötig: 2–5 px Überlappung, abgerundete Enden |
+| Weiße Schlieren neben den Teilen | Reste des gemeinsamen Sticker-Randes hängen an den Teilen |
+| Beine zerfallen | Hose und Bein wurden mitten durch die Form geschnitten |
+| Kein Ellbogen, kein Knie | Jede Gliedmaße ist noch **ein** Teil |
+
+**Das ist keine Regel-Frage, sondern eine Vorlagen-Frage.** Die vorhandene Grafik zeigt
+eine Handlungspose: Arm erhoben, Ball im Arm, Beine zusammen. Die Flächen, die ein
+Bauteil braucht — abgewandte Körperseite, Gelenkinnenseiten, freie Hände, freie Füße —
+sind dort schlicht nicht abgebildet. Feiner schneiden hilft nicht, wenn das Material
+fehlt.
+
+**Nächster Schritt: Referenzposen erzeugen.** Die Prompts stehen in
+`kunst/vorlage/bauteile-szenen.txt`, die Gemini-Anbindung liegt im Website-Projekt.
+Das ist kein Rückfall hinter [ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md):
+Erzeugt werden **einzelne Referenzbilder**, jedes einzeln geprüft und bei Fehlern neu
+gewürfelt — keine Animationsbilder, die untereinander deckungsgleich sein müssten.
 
 Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
 erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung

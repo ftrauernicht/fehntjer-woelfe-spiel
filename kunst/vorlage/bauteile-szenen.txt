@@ -1,0 +1,35 @@
+# Referenzposen zum Nachzeichnen von Koerperteilen.
+#
+# Format wie in fehntjer-woelfe/prompts/szenen.txt:
+#   kurzname | besetzung | englische Szenenbeschreibung
+#
+# ZWECK: Das vorhandene Bildmaterial zeigt den Wolf in Handlungsposen - Arm
+# erhoben, Ball im Arm, Beine zusammen. Zum Zerschneiden in bewegliche Teile
+# fehlen genau die Flaechen, die dort verdeckt sind: abgewandte Koerperseite,
+# Gelenkinnenseiten, beide Haende frei, beide Fuesse frei.
+#
+# Das ist KEIN Rueckfall hinter ADR 0001. Generiert werden EINZELNE
+# Referenzbilder, jedes einzeln in voller Groesse geprueft und bei Fehlern
+# neu erzeugt - nicht Animationsbilder, die untereinander deckungsgleich sein
+# muessten. Genau diese Unterscheidung macht den Unterschied.
+#
+# ACHTUNG, zwei Spannungen mit den festen Prompt-Bausteinen:
+#   1. Der Steckbrief schreibt dem Spieler-Wolf ein offenes Grinsen zu. Nicht
+#      dagegen anprompten - das kostet nur Charaktertreue. Also mitgehen.
+#   2. Der STYLE-Baustein verlangt einen gezeichneten Hintergrund. Die
+#      Szenenzeile fordert einfarbig. Ob das durchkommt, zeigt erst das Bild;
+#      notfalls freistellen.mjs darueberlaufen lassen.
+#
+# WICHTIG fuer alle Zeilen:
+#   - einfarbiger Hintergrund, damit freistellen.mjs sauber arbeitet
+#   - kein Ball, keine Requisiten, keine Schrift
+#   - Arme vom Koerper weg, Haende vollstaendig sichtbar
+#   - beide Fuesse sichtbar, Beine leicht gespreizt
+#   - Ganzkoerper, nichts angeschnitten
+#   - KEIN Vereinswappen - das wird nachtraeglich eingesetzt
+
+seite-rechts | spieler | full body side profile view facing right, standing neutral in a relaxed reference pose, both arms hanging down and held clearly away from the torso so the gloved hands are fully visible and do not overlap the body, legs slightly apart with both red and white sneakers fully visible and not overlapping, bushy tail hanging freely behind without touching the legs, friendly open grin with the tongue showing, no ball, no props, no text, no logo, plain flat light grey background, character model sheet reference pose, full figure with generous margin on all sides
+
+dreiviertel-rechts | spieler | full body three-quarter view turned to the right, standing neutral in a relaxed reference pose, both arms held away from the torso with gloved hands fully visible and separated from the body, legs apart with both red and white sneakers fully visible, bushy tail out to the side and clear of the legs, friendly open smile, no ball, no props, no text, no logo, plain flat light grey background, character model sheet reference pose, full figure with generous margin on all sides
+
+ruecken | spieler | full body rear view seen from directly behind, standing neutral, both arms held away from the torso, legs slightly apart with both sneaker soles angled away, bushy tail hanging down the centre and clear of the legs, back of the red and white jersey and red shorts visible, no ball, no props, no text, no logo, plain flat light grey background, character model sheet reference pose, full figure with generous margin on all sides
