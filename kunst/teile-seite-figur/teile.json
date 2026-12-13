@@ -52,13 +52,17 @@
         "bis_y": 419.00003125
       }
     },
+    "sohlen-doppelt": {
+      "pfade": 2,
+      "verworfen": true
+    },
     "bein-vorn": {
-      "pfade": 26,
+      "pfade": 24,
       "begrenzung": {
         "x": 205,
         "y": 613,
-        "bis_x": 347.36670000000004,
-        "bis_y": 760.713
+        "bis_x": 311,
+        "bis_y": 760
       }
     },
     "bein-hinten": {

@@ -53,6 +53,22 @@ export const REGELN = [
   { teil: "rumpf", farbe: "#D9B44A",
     pruef: (x, y, g) => y > 598 && y < 665 && (g.xMax - g.xMin) > 88 },
 
+  // Dieselbe Falle wie beim Hosensaum, eine Etage tiefer: Die weissen
+  // Sohlenboegen laufen als EIN Pfad unter BEIDEN Schuhen durch - 137 und
+  // 119 px breit. Der breiteste echte Pfad des nahen Schuhs misst 85 px,
+  // also trennt eine Schwelle bei 100 sauber.
+  //
+  // Verworfen, nicht dem Rumpf zugeschlagen: Das ferne Bein entsteht im
+  // Rezept als abgedunkelte Kopie des nahen und bringt seine eigene Sohle
+  // mit. Hier wuerde sie ein zweites Mal auftauchen.
+  //
+  // Dass es ueberhaupt auffiel, liegt an einem Denkfehler im Rezept: Die
+  // Vorlage zeigt ZWEI echte Beine, das Rezept behandelt sie als eines
+  // plus Kopie. Alles vom fernen Bein, das faelschlich im nahen landet,
+  // klebt dort fuer immer und faehrt beim Drehen mit.
+  { teil: "sohlen-doppelt", farbe: "#888888", verwerfen: true,
+    pruef: (x, y, g) => y > 665 && (g.xMax - g.xMin) > 100 },
+
   { teil: "bein-vorn",   farbe: "#56C271", pruef: (x, y) => y > 612 && x < 300 },
   { teil: "bein-hinten", farbe: "#2E8B57", pruef: (x, y) => y > 612 },
   { teil: "rumpf",       farbe: "#D9B44A", pruef: () => true },
