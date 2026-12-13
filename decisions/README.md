@@ -18,6 +18,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0004](0004-offline-zuerst-backend-spaeter.md) | Offline zuerst, Backend später auf eigener Hardware | akzeptiert | 2026-12-13 |
 | [0005](0005-level-als-daten.md) | Level sind Daten, der Editor ist Tiled | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
 | [0006](0006-phaser-statt-eigenbau.md) | Phaser statt eigener Physik | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
+| [0007](0007-figur-vektorisieren-statt-nachbauen.md) | Die Figur wird aus der vorhandenen Grafik vektorisiert, nicht nachgebaut | akzeptiert | 2026-12-13 |
 
 ## Status-Werte
 
