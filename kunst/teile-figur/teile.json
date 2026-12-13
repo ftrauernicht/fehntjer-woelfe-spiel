@@ -1,0 +1,74 @@
+{
+  "quelle": "dreiviertel.svg",
+  "breite": 429,
+  "hoehe": 700,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "rumpf": {
+      "pfade": 18,
+      "begrenzung": {
+        "x": 146,
+        "y": 330,
+        "bis_x": 366,
+        "bis_y": 585.1495
+      }
+    },
+    "arm-vorn": {
+      "pfade": 19,
+      "begrenzung": {
+        "x": 93.9562,
+        "y": 372,
+        "bis_x": 205,
+        "bis_y": 573
+      }
+    },
+    "arm-hinten": {
+      "pfade": 24,
+      "begrenzung": {
+        "x": 341,
+        "y": 381,
+        "bis_x": 419.3281,
+        "bis_y": 552
+      }
+    },
+    "schwanz": {
+      "pfade": 23,
+      "begrenzung": {
+        "x": 0,
+        "y": 373,
+        "bis_x": 188,
+        "bis_y": 684
+      }
+    },
+    "kopf": {
+      "pfade": 124,
+      "begrenzung": {
+        "x": 93,
+        "y": 0,
+        "bis_x": 424,
+        "bis_y": 397
+      }
+    },
+    "bein-vorn": {
+      "pfade": 21,
+      "begrenzung": {
+        "x": 138,
+        "y": 577,
+        "bis_x": 251,
+        "bis_y": 693
+      }
+    },
+    "bein-hinten": {
+      "pfade": 32,
+      "begrenzung": {
+        "x": 264,
+        "y": 552,
+        "bis_x": 410,
+        "bis_y": 691
+      }
+    }
+  }
+}

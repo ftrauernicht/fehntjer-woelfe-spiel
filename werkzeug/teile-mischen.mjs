@@ -1,0 +1,94 @@
+/**
+ * Baut einen Teilesatz aus mehreren Vorlagen zusammen.
+ *
+ * ADR 0008: Jedes Koerperteil kommt aus der Quelle, die es am besten zeigt.
+ * Der Kopf traegt den Charakter und kommt deshalb nur aus kanonischen
+ * Bildern; Gliedmassen kommen aus erzeugten Referenzposen, weil sie dort
+ * frei vom Koerper stehen.
+ *
+ * Damit ein uebernommenes Teil passt, wird es
+ *   1. um seinen eigenen Drehpunkt auf den Ursprung geschoben,
+ *   2. auf den Massstab der Zielvorlage gebracht,
+ *   3. auf den Drehpunkt der Zielvorlage gesetzt.
+ *
+ * Der Drehpunkt ist dabei der richtige Bezug, nicht die Mitte des Teils:
+ * Ein Kopf soll am Hals sitzen, nicht mittig ueber dem Rumpf.
+ *
+ * Aufruf: node werkzeug/teile-mischen.mjs [rezept.mjs]
+ */
+import { createRequire } from "node:module";
+import { mkdir, readFile, writeFile, copyFile, readdir } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { Resvg } = require("@resvg/resvg-js");
+
+const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+
+/** Inhalt eines Teil-SVG ohne die Huelle. */
+async function inhalt(pfad) {
+  const roh = await readFile(pfad, "utf8");
+  return roh.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+}
+
+export async function mischen(rezept) {
+  const { grundlage, uebernahmen, ziel } = rezept;
+  const ZIEL = ORT + ziel;
+  await mkdir(ZIEL, { recursive: true });
+
+  // Alles aus der Grundlage unveraendert uebernehmen.
+  const quelle = ORT + grundlage.teile;
+  for (const datei of await readdir(quelle)) {
+    await copyFile(`${quelle}/${datei}`, `${ZIEL}/${datei}`);
+  }
+
+  const bericht = [];
+  for (const u of uebernahmen) {
+    const vonRegeln = await import(pathToFileURL(ORT + u.regeln).href);
+    const nachRegeln = await import(pathToFileURL(ORT + grundlage.regeln).href);
+    const a = vonRegeln.GELENKE[u.teil];
+    const b = nachRegeln.GELENKE[u.teil];
+    if (!a || !b) throw new Error(`Gelenk fuer "${u.teil}" fehlt in einer der Vorlagen`);
+
+    const s = u.massstab ?? 1;
+    // Reihenfolge von rechts nach links lesen: erst auf den Ursprung,
+    // dann skalieren, dann an den Zielpunkt.
+    const t = `translate(${b.x} ${b.y}) scale(${s}) translate(${-a.x} ${-a.y})`;
+    const roh = await inhalt(`${ORT}${u.teile}/${u.teil}.svg`);
+    const { breite, hoehe } = nachRegeln.BILD;
+
+    /**
+     * Beschnitt in ZIELkoordinaten.
+     *
+     * Ein Teil aus einer fremden Vorlage bringt Nachbarschaft mit: Der
+     * Anstoss-Kopf endet nicht am Hals, sondern traegt Brustkrause bis weit
+     * auf das Trikot. Auf dem eigenen Rumpf sass das richtig; auf einem
+     * anderen schwebt es darueber und zeichnet Boegen quer ueber das Trikot.
+     * Genau diese Naht meint ADR 0008 mit "die Arbeit ist verschoben, nicht
+     * umgangen".
+     */
+    const b2 = u.beschnitt;
+    const kennung = `m-${u.teil}`;
+    const schnitt = b2
+      ? `<clipPath id="${kennung}"><rect x="${b2.x ?? 0}" y="${b2.y ?? 0}" `
+        + `width="${b2.breite ?? breite}" height="${b2.hoehe ?? hoehe}"/></clipPath>`
+      : "";
+    const huelle = b2 ? ` clip-path="url(#${kennung})"` : "";
+
+    await writeFile(`${ZIEL}/${u.teil}.svg`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${breite}" height="${hoehe}" `
+      + `viewBox="0 0 ${breite} ${hoehe}"><defs>${schnitt}</defs>`
+      + `<g${huelle}><g transform="${t}">${roh}</g></g></svg>`, "utf8");
+    bericht.push(`${u.teil} aus ${u.teile.split("/").pop()}  Massstab ${s.toFixed(3)}`
+      + (b2 ? `  beschnitten unter y=${(b2.y ?? 0) + (b2.hoehe ?? hoehe)}` : ""));
+  }
+  return bericht;
+}
+
+if (process.argv[1] && import.meta.url.endsWith("teile-mischen.mjs")) {
+  const datei = process.argv[2] ?? ORT + "kunst/vorlage/rezept-figur.mjs";
+  const { REZEPT } = await import(pathToFileURL(datei).href);
+  const bericht = await mischen(REZEPT);
+  console.log(`ok: ${REZEPT.ziel}`);
+  for (const z of bericht) console.log("    " + z);
+}

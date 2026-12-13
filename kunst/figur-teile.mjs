@@ -27,7 +27,7 @@ const ORT = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1
  * Silhouette ueber die ganze Figur enthaelt - die kann sich nicht mit einem
  * einzelnen Arm mitbewegen.
  */
-export const KONTUR = { farbe: "#1A1A1D", breite: 5 };
+export const KONTUR = { farbe: "#1A1A1D", breite: 3 };
 
 export const GRUNDPOSE = {
   hub: 0, neigung: 0,
@@ -58,31 +58,66 @@ export async function teileLaden(verzeichnis, namen) {
  * Jeder Pfad bekommt Fuellung und Kontur in Weiss; die Kontur traegt die
  * Verbreiterung. Darueber kommt spaeter die normale Fassung.
  */
-/**
- * Behaelt nur Pfade, die in beiden Richtungen groesser als `mindest` sind.
- *
- * Kontur und Rand duerfen nur an den tragenden Formen entstehen. Legt man
- * sie auch auf die winzigen Detailpfade - einzelne Fellstriche, Glanzlichter
- * im Auge -, so dickt der Strich diese zu schwarzen Flecken auf, die frei um
- * die Figur herumschweben. Genau so sah der erste Versuch aus.
- */
-function nurGrosse(inhalt, mindest) {
-  return [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0]).filter((p) => {
-    const d = p.match(/\sd="([^"]+)"/)?.[1];
-    if (!d) return false;
-    const z = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
-    let xi = Infinity, yi = Infinity, xa = -Infinity, ya = -Infinity;
-    for (let i = 0; i + 1 < z.length; i += 2) {
-      const x = z[i], y = z[i + 1];
-      if (x < xi) xi = x; if (x > xa) xa = x;
-      if (y < yi) yi = y; if (y > ya) ya = y;
-    }
-    return xa - xi >= mindest && ya - yi >= mindest;
-  }).join("");
+/** Grobe Begrenzung eines Pfades, Verschiebung eingerechnet. */
+function masse(p) {
+  const d = p.match(/\sd="([^"]+)"/)?.[1];
+  if (!d) return null;
+  const z = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  let xi = Infinity, yi = Infinity, xa = -Infinity, ya = -Infinity;
+  for (let i = 0; i + 1 < z.length; i += 2) {
+    const x = z[i], y = z[i + 1];
+    if (x < xi) xi = x; if (x > xa) xa = x;
+    if (y < yi) yi = y; if (y > ya) ya = y;
+  }
+  if (!Number.isFinite(xi)) return null;
+  return { b: xa - xi, h: ya - yi, flaeche: (xa - xi) * (ya - yi) };
 }
 
 /**
- * Faerbt ein Teil einfarbig ein und dickt es per Strich auf.
+ * Behaelt nur die tragenden Formen eines Teils.
+ *
+ * Kontur und Sticker-Rand gehoeren an den Umriss eines Teils, nicht an jede
+ * Flaeche darin. Zwei Fehlversuche zeigen beide Enden:
+ *
+ *  - Ohne Filter dickt der Strich auch winzige Fellstriche und Glanzlichter
+ *    zu schwarzen Flecken auf, die frei um die Figur schweben.
+ *  - Mit festem Mindestmass trifft er bei der vielteiligen Brustkrause noch
+ *    immer ein Dutzend Zacken, deren Striche unter dem Kinn zu einem
+ *    schwarzen Balken verschmelzen.
+ *
+ * Deshalb wird am Teil selbst gemessen: Nur Pfade ab `anteil` der groessten
+ * Flaeche im Teil tragen dessen Umriss.
+ */
+function nurGrosse(inhalt, mindest, anteil = 0.3) {
+  const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0]);
+  const groesste = Math.max(...pfade.map((p) => masse(p)?.flaeche ?? 0), 1);
+  // Die zu kleinen Pfade HERAUSNEHMEN, nicht die grossen neu zusammensetzen.
+  //
+  // Beim Zusammensetzen ging alles verloren, was kein <path> ist - auch die
+  // <g transform>-Huelle, die ein aus fremder Vorlage uebernommenes Teil
+  // erst an seinen Platz skaliert und schiebt. Fuellung und Kontur liefen
+  // dadurch auseinander: Die Fuellung des Kopfes sass richtig, seine Kontur
+  // wurde an den Originalkoordinaten der Herkunftsvorlage gezeichnet und zog
+  // Boegen quer ueber das Trikot.
+  return inhalt.replace(/<path\b[^>]*>/g, (p) => {
+    const m = masse(p);
+    if (!m) return "";
+    return (m.b >= mindest && m.h >= mindest && m.flaeche >= anteil * groesste)
+      ? p : "";
+  });
+}
+
+/**
+ * Umrandet ein Teil, und faerbt es auf Wunsch auch aus.
+ *
+ * `fuellen` entscheidet ueber die beiden Faelle:
+ *
+ *  - Der weisse Sticker-Rand MUSS fuellen. Er soll eine geschlossene weisse
+ *    Flaeche unter der Figur sein, sonst scheint der Hintergrund durch.
+ *  - Die schwarze Kontur darf NICHT fuellen. Tut sie es doch, bleibt ueberall
+ *    dort Schwarz stehen, wo die Farbflaechen die ausgefuellte Form nicht
+ *    ganz abdecken - bei der gezackten Brustkrause ergab das einen breiten
+ *    schwarzen Balken unter dem Kinn.
  *
  * Damit entstehen die beiden Lagen, die ein ausgeschnittenes Teil braucht:
  * den weissen Sticker-Rand und die schwarze Kontur. Beide muessen beim
@@ -91,9 +126,9 @@ function nurGrosse(inhalt, mindest) {
  * 100 % der Flaeche). Ein solcher Pfad kann sich nicht mit einem einzelnen
  * Arm mitbewegen, deshalb wird er beim Zerschneiden verworfen.
  */
-function fassung(inhalt, farbe, breite) {
+function fassung(inhalt, farbe, breite, fuellen = true) {
   return nurGrosse(inhalt, breite * 2.5)
-    .replace(/fill="[^"]*"/g, `fill="${farbe}"`)
+    .replace(/fill="[^"]*"/g, `fill="${fuellen ? farbe : "none"}"`)
     .replace(/<path /g,
       `<path stroke="${farbe}" stroke-width="${breite}" stroke-linejoin="round" `
       + `stroke-linecap="round" `);
@@ -158,7 +193,7 @@ export function figurSvg(teile, pose = {}, bau, {
     if (!inhalt) return "";
     const gezeichnet =
       art === "rand"   ? fassung(inhalt, "#FFFFFF", rand)
-      : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite)
+      : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite, false)
       : inhalt;
     return glied(name, gezeichnet, `${art[0]}${i}`);
   }).join("");
@@ -179,7 +214,7 @@ export function figurSvg(teile, pose = {}, bau, {
   const paare = REIHENFOLGE.map((name, i) => {
     const inhalt = teile[name];
     if (!inhalt) return "";
-    return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite), `k${i}`)
+    return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite, false), `k${i}`)
          + glied(name, inhalt, `f${i}`);
   }).join("");
 
