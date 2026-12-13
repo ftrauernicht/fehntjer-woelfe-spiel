@@ -205,6 +205,13 @@ export const GESTEN = [fragen, uhr, fussWippen, umsehen, strecken];
  * eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
  */
 export const gehen = {
+  /*
+   * ANMERKUNG zur neuen Vorlage: Seit rig.svg gibt es echte Knie und
+   * Ellbogen ("-u"-Winkel). Diese Zyklen nutzen sie noch NICHT - sie
+   * stammen aus der Zeit, als das bewegliche Beinstueck im Wesentlichen
+   * Socke plus Schuh war. Das Beugen gehoert in die naechste Fassung und
+   * ist der Hauptgrund, warum hier "entwurf" steht.
+   */
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
   stand: { reife: "entwurf", offen: "Zeiten geschaetzt, nicht am laufenden Spiel eingestellt" },
   dauer: 900, schleife: true,

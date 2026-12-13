@@ -322,8 +322,8 @@ requestAnimationFrame(bild);
 }
 
 if (process.argv[1]?.endsWith("animation-schau.mjs")) {
-  const regeln = process.argv[2] ?? "kunst/vorlage/regeln-seite.mjs";
-  const teile = process.argv[3] ?? "kunst/teile-seite-figur";
+  const regeln = process.argv[2] ?? "kunst/vorlage/regeln-rig.mjs";
+  const teile = process.argv[3] ?? "kunst/teile-rig-figur";
   const r = await schauBauen(regeln, teile, "ausgabe/animation-schau.html");
   console.log(`ok: ${r.ziel}  ${r.groesse} KB`);
   console.log(`    im Browser oeffnen und ansehen`);

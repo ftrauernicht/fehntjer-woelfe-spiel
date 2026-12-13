@@ -1,0 +1,134 @@
+/**
+ * Schnittregeln fuer rig.svg (608x780) - die NEUE Seitenvorlage.
+ *
+ * Loest die alte regeln-seite.mjs ab. Der Unterschied liegt nicht in den
+ * Regeln, sondern in der Vorlage: Sie wurde eigens zum Zerschneiden erzeugt
+ * (kunst/vorlage/rig-szenen.txt), mit gespreizten Beinen, Armen frei vom
+ * Rumpf und sichtbarem Bein zwischen Hosensaum und Socke.
+ *
+ * Die alte Vorlage war eine Stehpose, und daran hingen sechs Maengel auf
+ * einmal: kein Knie zum Schneiden, ein erfundener ferner Arm, zerfallene
+ * Schuhe, weisse Reste. Alle hatten dieselbe Wurzel.
+ *
+ * ZWEI echte Beine und ZWEI echte Arme - nichts muss mehr als Kopie
+ * erfunden werden. Das ist der eigentliche Gewinn.
+ */
+export const BILD = { breite: 608, hoehe: 780 };
+
+/** Deutlich roter Ton - Trikot und Hose. Kein Fell, kein Rand. */
+const istRot = (f) => {
+  const m = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(f ?? "");
+  if (!m) return false;
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
+  return r > 130 && r > g + 40 && r > b + 40;
+};
+
+export const REGELN = [
+  // Gemeinsame Huelle und Silhouette: fuer einen Rig unbrauchbar, weil eine
+  // geteilte Kontur sich nicht mit einem einzelnen Arm mitbewegen kann.
+  { teil: "huelle", farbe: "#3a3f47", verwerfen: true,
+    pruef: (x, y, g) =>
+      (g.xMax - g.xMin) * (g.yMax - g.yMin) > 0.45 * BILD.breite * BILD.hoehe },
+
+  // Pfade, die unter BEIDEN Schuhen durchlaufen. Dieselbe Falle wie frueher:
+  // Sie gehoeren keinem Bein und fuhren beim Drehen als Klinge mit.
+  { teil: "sohlen-doppelt", farbe: "#888888", verwerfen: true,
+    pruef: (x, y, g) => y > 640 && (g.xMax - g.xMin) > 180 },
+
+  { teil: "kopf",    farbe: "#F2A65A", pruef: (x, y) => y < 400 },
+
+  // Schwanz zuerst: Er reicht weit nach unten und wuerde sonst im fernen
+  // Bein landen. Seine Spitze endet bei y~655, x~60-205.
+  { teil: "schwanz", farbe: "#4EA8DE", pruef: (x, y) => x < 208 && y > 330 },
+
+  // Ferner Arm (hinten links), mit cremefarbener Pfote am Ende.
+  { teil: "arm-hinten", farbe: "#A05BD6",
+    pruef: (x, y) => x > 160 && x < 296 && y > 400 && y < 596 },
+
+  // Naher Arm (vorn rechts), endet in der Faust.
+  { teil: "arm-vorn", farbe: "#E8A33D",
+    pruef: (x, y) => x > 452 && y > 420 && y < 580 },
+
+  /**
+   * DIE HOSE GEHOERT ZUM RUMPF, auch wo sie unter die Huefthoehe reicht.
+   *
+   * Ohne diese Regel landete sie bei den Beinen und wuerde beim Drehen
+   * zerrissen - ein Hosenbein faehrt mit, das andere bleibt. Dieselbe
+   * Fehlerklasse wie frueher der Hosensaum, nur grossflaechiger.
+   *
+   * Nach OBEN keine Grenze noetig, das faengt die Rumpfregel am Ende.
+   * Nach UNTEN bei 648, denn darunter faengt der Schuh an - und der ist
+   * ebenfalls rot und gehoert sehr wohl zum Bein.
+   */
+  { teil: "rumpf", farbe: "#D9B44A",
+    pruef: (x, y, g, f) => istRot(f) && y > 540 && y < 648 },
+
+  // Beine: Das vordere steht rechts, das hintere links.
+  { teil: "bein-vorn",   farbe: "#56C271",
+    pruef: (x, y) => y > 598 && x > 360 },
+  { teil: "bein-hinten", farbe: "#1F6B43",
+    pruef: (x, y) => y > 598 && x > 185 },
+
+  { teil: "rumpf", farbe: "#D9B44A", pruef: () => true },
+];
+
+export const GELENKE = {
+  rumpf:         { x: 360, y: 600 },
+  kopf:          { x: 352, y: 398 },
+  "auge-vorn":   { x: 352, y: 398 },
+  "auge-hinten": { x: 352, y: 398 },
+  // Schultern am oberen Aermelansatz, nicht in der Aermelmitte - sonst
+  // legt jede Drehung die Schulter frei.
+  "arm-vorn":    { x: 462, y: 438 },
+  "arm-hinten":  { x: 288, y: 428 },
+  // Die Hueften liegen jetzt wirklich an der Huefte, nicht am Hosensaum.
+  // Diese Vorlage hat sichtbares Bein - das war der ganze Zweck.
+  "bein-vorn":   { x: 392, y: 612 },
+  "bein-hinten": { x: 318, y: 616 },
+  schwanz:       { x: 222, y: 452 },
+};
+
+export const FOLGT = {
+  "auge-vorn":   "kopf",
+  "auge-hinten": "kopf",
+};
+
+/**
+ * Blinzeln: das ganze Augenteil wird senkrecht zusammengezogen, `linie` ist
+ * die Hoehe, auf die es faellt. Werte werden nach dem Uebertragen des
+ * Kopfes gemessen und hier eingetragen.
+ */
+export const LIDER = {
+  "auge-vorn":   { x: 313, breite: 73, linie: 239 },
+  "auge-hinten": { x: 449, breite: 33, linie: 233 },
+};
+
+/**
+ * Schnittwinkel fuer Ellbogen und Knie.
+ *
+ * `rotate(w)` bildet lokales +y auf (-sin w, cos w) ab. Dieser Vektor muss
+ * vom Gelenk zur Hand beziehungsweise zum Fuss zeigen, also gilt
+ * w = atan2(-dx, dy). Das von Hand zu raten ging schon einmal schief: Alle
+ * vier Winkel hatten das falsche Vorzeichen, und die Gliedmassen zerfielen.
+ */
+const schnittwinkel = (gelenk, ende) => {
+  const dx = ende.x - gelenk.x, dy = ende.y - gelenk.y;
+  const l = Math.hypot(dx, dy);
+  return Math.round((Math.atan2(-dx / l, dy / l) * 180) / Math.PI);
+};
+const glied = (gelenk, ende, ueberstand) =>
+  ({ gelenk, winkel: schnittwinkel(gelenk, ende), ueberstand });
+
+export const GLIEDER = {
+  // Endlich echte Knie: Die Vorlage zeigt Bein zwischen Hose und Socke.
+  "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, 9),
+  "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, 9),
+  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, 8),
+  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, 8),
+};
+
+export const REIHENFOLGE = [
+  "schwanz", "arm-hinten", "bein-hinten",
+  "rumpf",
+  "bein-vorn", "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
+];

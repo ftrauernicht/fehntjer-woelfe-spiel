@@ -1,0 +1,78 @@
+{
+  "quelle": "rig.svg",
+  "breite": 608,
+  "hoehe": 780,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "sohlen-doppelt": {
+      "pfade": 0,
+      "verworfen": true
+    },
+    "kopf": {
+      "pfade": 124,
+      "begrenzung": {
+        "x": 24,
+        "y": 12,
+        "bis_x": 563,
+        "bis_y": 457
+      }
+    },
+    "schwanz": {
+      "pfade": 34,
+      "begrenzung": {
+        "x": 20,
+        "y": 345.1817,
+        "bis_x": 291.64959999999996,
+        "bis_y": 689
+      }
+    },
+    "arm-hinten": {
+      "pfade": 14,
+      "begrenzung": {
+        "x": 164.14249999999998,
+        "y": 387,
+        "bis_x": 328.9485,
+        "bis_y": 573.4885
+      }
+    },
+    "arm-vorn": {
+      "pfade": 31,
+      "begrenzung": {
+        "x": 441.9065,
+        "y": 415,
+        "bis_x": 608,
+        "bis_y": 570
+      }
+    },
+    "rumpf": {
+      "pfade": 24,
+      "begrenzung": {
+        "x": 261,
+        "y": 379,
+        "bis_x": 456,
+        "bis_y": 654
+      }
+    },
+    "bein-vorn": {
+      "pfade": 27,
+      "begrenzung": {
+        "x": 379,
+        "y": 608,
+        "bis_x": 576,
+        "bis_y": 767.5
+      }
+    },
+    "bein-hinten": {
+      "pfade": 23,
+      "begrenzung": {
+        "x": 200.1689,
+        "y": 623,
+        "bis_x": 347,
+        "bis_y": 776
+      }
+    }
+  }
+}
