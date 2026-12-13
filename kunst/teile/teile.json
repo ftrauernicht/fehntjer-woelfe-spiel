@@ -1,0 +1,83 @@
+{
+  "quelle": "spieler-frei.svg",
+  "breite": 430,
+  "hoehe": 660,
+  "teile": {
+    "huelle": {
+      "pfade": 1,
+      "verworfen": true
+    },
+    "ball": {
+      "pfade": 25,
+      "begrenzung": {
+        "x": 302.8204,
+        "y": 366,
+        "bis_x": 432.302,
+        "bis_y": 511.4109
+      }
+    },
+    "arm-hinten": {
+      "pfade": 59,
+      "begrenzung": {
+        "x": 0,
+        "y": 53,
+        "bis_x": 186,
+        "bis_y": 427
+      }
+    },
+    "schwanz": {
+      "pfade": 25,
+      "begrenzung": {
+        "x": 0,
+        "y": 290,
+        "bis_x": 185.6907,
+        "bis_y": 660.0977
+      }
+    },
+    "kopf": {
+      "pfade": 109,
+      "begrenzung": {
+        "x": 0,
+        "y": 0.86,
+        "bis_x": 431.3588,
+        "bis_y": 388
+      }
+    },
+    "arm-vorn": {
+      "pfade": 12,
+      "begrenzung": {
+        "x": 305,
+        "y": 328,
+        "bis_x": 430.0003,
+        "bis_y": 567
+      }
+    },
+    "bein-vorn": {
+      "pfade": 23,
+      "begrenzung": {
+        "x": 179,
+        "y": 497,
+        "bis_x": 430,
+        "bis_y": 664.4938
+      }
+    },
+    "bein-hinten": {
+      "pfade": 17,
+      "begrenzung": {
+        "x": 140,
+        "y": 495,
+        "bis_x": 238.293,
+        "bis_y": 660.5698
+      }
+    },
+    "rumpf": {
+      "pfade": 20,
+      "begrenzung": {
+        "x": 151,
+        "y": 326,
+        "bis_x": 337.2576,
+        "bis_y": 533
+      }
+    }
+  }
+}

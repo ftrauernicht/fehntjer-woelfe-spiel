@@ -8,7 +8,10 @@
     "wolf": "node werkzeug/wolf-vorschau.mjs",
     "wolf:pose": "node werkzeug/wolf-einzelpose.mjs",
     "vergleich": "node werkzeug/vergleich.mjs",
-    "vektorisieren": "node werkzeug/vektorisieren.mjs"
+    "vektorisieren": "node werkzeug/vektorisieren.mjs",
+    "freistellen": "node werkzeug/freistellen.mjs",
+    "zerschneiden": "node werkzeug/zerschneiden.mjs",
+    "teile": "node werkzeug/freistellen.mjs kunst/vorlage/spieler-wolf.png kunst/vorlage/spieler-frei.png 215 420 && node werkzeug/vektorisieren.mjs kunst/vorlage/spieler-frei.png spieler-frei --palette && node werkzeug/zerschneiden.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

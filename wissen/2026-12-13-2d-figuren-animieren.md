@@ -1,0 +1,141 @@
+# Wie 2D-Spiele ihre Figuren animieren
+
+**Recherchiert am 13.12.2026.** Quellen am Ende.
+
+Anlass: Der handgebaute Wolf sah dem Maskottchen nicht ähnlich (siehe
+[ADR 0007](../decisions/0007-figur-vektorisieren-statt-nachbauen.md)). Die Frage war,
+wie andere das lösen.
+
+---
+
+## Drei Verfahren, nicht zwei
+
+Ich bin mit der Annahme hineingegangen, es gäbe nur „gezeichnete Einzelbilder" gegen
+„Knochenanimation". Es gibt ein drittes, und es ist für uns das interessanteste.
+
+### 1. Gezeichnete Einzelbilder
+
+Jedes Bild von Hand. Schönste Ergebnisse, teuerste Methode. Für uns in ADR 0001
+ausgeschlossen — die Zahl der Bilder mal der Zahl der freispielbaren Looks ist nicht zu
+bewältigen.
+
+### 2. Ausschneide-Animation mit Knochen
+
+Körperteile als Einzelbilder, an ein Skelett gehängt, animiert werden die Knochen. Das
+ist, was wir bauen. Werkzeuge: **Spine**, DragonBones, Live2D, Unity 2D Animation.
+
+### 3. 3D-Modell, als 2D-Bilder ausgerendert
+
+**Das Verfahren von Dead Cells.** Motion Twin hat Figuren und Gegner als 3D-Modelle in
+3DS Max gebaut und sie mit einem selbstgeschriebenen Werkzeug zu 2D-Sprites
+ausgerendert. Laut Interview machte das **eine Person** — und genau das war der Punkt:
+Eine Person konnte so sehr viele Animationen erzeugen.
+
+> Nicht geprüft: Den Originalartikel von Thomas Vasseur („Art Design Deep Dive: Using a
+> 3D pipeline for 2D animation in Dead Cells") habe ich nicht im Volltext gelesen, nur
+> Sekundärquellen, die ihn übereinstimmend zitieren.
+
+**Warum das für uns zählt:** Es löst genau unser Problem — ein Modell, beliebig viele
+Posen und Blickwinkel, keine verdeckten Stellen. Es löst es aber mit einem
+3D-Arbeitsgang, den im Projekt niemand beherrscht. **Als Option vormerken, nicht jetzt
+einschlagen.** Falls das Zerschneiden scheitert, ist das der Plan B — und zwar ein
+erprobter.
+
+Bemerkenswert: Motion Twins Nachfolger *Windblown* benutzt diesen Weg **nicht** mehr,
+sondern Spine über vereinfachten 3D-Umgebungen.
+
+---
+
+## Regeln fürs Zerschneiden
+
+Aus mehreren Rigging-Anleitungen, übereinstimmend. Faustregeln, keine Gesetze — aber
+jede einzelne betrifft etwas, das wir falsch machen würden.
+
+### Wie viele Teile?
+
+**Nur dort schneiden, wo Bewegung, Verdeckung, Verformung oder Austauschbarkeit es
+verlangen.** Zu wenige Teile begrenzen das Spiel der Figur, zu viele erzeugen Nähte,
+Zeichenreihenfolge-Probleme und Pflegeaufwand.
+
+Üblicher Satz starrer Teile: Kopf, Rumpf, Becken, Ober- und Unterarm, Hand, Oberschenkel,
+Unterschenkel, Fuß. Requisiten auf eigene Ebenen, damit sie tauschbar sind.
+
+**Für uns heißt das:** Der Ball gehört auf eine eigene Ebene. Trikot und Hose auch — das
+sind die freispielbaren Looks aus ADR 0001.
+
+### Überlappung — die wichtigste Regel
+
+> **Jedes Teil muss unter sein Nachbarteil reichen, sonst klafft das Gelenk beim Drehen
+> auf.** Empfohlen werden 2–5 Pixel Überlappung an jedem Schnitt.
+
+**Und: die Enden der Gelenkstücke abrunden**, damit sie in jedem Winkel geschlossen
+bleiben.
+
+Das erklärt rückblickend, warum die handgebauten Kapseln einigermaßen funktionierten —
+sie waren rund und überlappten. Beim Zerschneiden einer nachgezeichneten Figur ist beides
+nicht automatisch gegeben und muss **bewusst hergestellt** werden.
+
+### Zeichenreihenfolge und Verdeckung
+
+- Ebenenreihenfolge ist Zeichenreihenfolge.
+- **Abgewandte Gliedmaßen unter den Rumpf, zugewandte darüber.**
+- Teile mit klaren `vorn`/`hinten`-Präfixen benennen, sonst wird die Reihenfolge
+  unübersichtlich.
+- Bei der Abnahme gezielt auf Verdeckungsfehler prüfen — falsche Ebene vorn oder hinten.
+
+### Für Maskottchen zusätzlich
+
+- Schwanz gegen Körper auf Durchdringung prüfen.
+- Zeichenreihenfolge von nahem und fernem Bein in **jeder** Pose prüfen, nicht nur in
+  der Ruhepose.
+- **Logo-Ausrichtung in jeder Ansicht prüfen.** Für uns direkt einschlägig: Das
+  Vereinswappen auf dem Trikot darf nicht spiegelverkehrt erscheinen, wenn die Figur
+  sich dreht.
+
+---
+
+## Spine: Stand und Preis
+
+- **69 USD Essential, 379 USD Professional**, einmalig (Stand 2026). Dazu eine
+  Enterprise-Stufe.
+- Laufzeitumgebungen unter anderem für **Phaser**, Unity und Godot — passt zu
+  [ADR 0006](../decisions/0006-phaser-statt-eigenbau.md).
+- Essential genügt für starre Teile; Netzverformung (Mesh) gibt es erst in Professional.
+  Für einen flächigen Cartoon-Wolf ist das vermutlich verzichtbar — **vermutlich, nicht
+  geprüft.**
+
+### KI-Werkzeuge für Spine
+
+Es gibt Fremdprojekte, die das Rigging aus zerschnittenen Einzelbildern automatisieren:
+ein MCP-Server (`egorfedorov/spine-mcp`) und ein Claude-Skill
+(`GenielabsOpenSource/spine-animation-ai`).
+
+> **Ungeprüft.** Weder Qualität noch Pflegezustand angesehen. Hier nur vermerkt, damit
+> die Spur nicht verlorengeht. Beide setzen ohnehin voraus, was uns fehlt: fertig
+> zerschnittene Teile.
+
+---
+
+## Was ich *nicht* belegen konnte
+
+- Dass **Hollow Knight** Knochenanimation benutzt. Eine Sekundärquelle behauptet es,
+  eine Entwickleraussage habe ich nicht gefunden.
+- Dass **Rayman Legends** dieses Verfahren benutzt. Die Suche ergab dazu nichts
+  Belastbares. (Ubisofts UbiArt-Framework wäre die Spur, falls das jemand weiterverfolgt.)
+- Den Volltext des Dead-Cells-Postmortems.
+
+---
+
+## Quellen
+
+- [Spine — 2D skeletal animation for games](https://esotericsoftware.com/)
+- [Interview With the Developers of Dead Cells (80.lv)](https://80.lv/articles/interview-with-the-developers-of-dead-cells)
+- [Dead Cells: A 3D Pipeline For 2D Animation (Game Anim)](https://www.gameanim.com/2018/01/31/dead-cells-3d-pipeline-2d-animation/)
+- [3D to pixel art: the complete guide to pre-rendered sprites (Pixor)](https://pixor.art/learn/3d-to-pixel-art/)
+- [Windblown: die technische Entwicklung der Dead-Cells-Engine (foro3d, Mai 2026)](https://foro3d.com/en/2026/mayo/windblown-la-evolucion-tecnica-del-motor-de-dead-cells-al-caos-isometr.html)
+- [How to organize PNG layers for rigging (Charios)](https://charios.com/blog/how-to-organize-png-layers-for-rigging)
+- [How to attach PNG layers to a skeleton rig (Charios)](https://charios.com/blog/how-to-attach-png-layers-to-a-skeleton-rig)
+- [How to Rig a 2D Character (Drawphics)](https://drawphics.com/how-to-rig-a-2d-character/)
+- [How to prepare character art for 2D animation (Digiclaw Studio)](https://digiclawstudio.com/blog/prepare-character-art-for-2d-animation/)
+- [Best 2D Skeletal Animation Software 2026 (worldmetrics.org)](https://worldmetrics.org/best/2d-skeletal-animation-software/)
+- [spine-mcp (GitHub)](https://github.com/egorfedorov/spine-mcp) · [spine-animation-ai (GitHub)](https://github.com/GenielabsOpenSource/spine-animation-ai)

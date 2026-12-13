@@ -8,27 +8,33 @@ des SV Grossefehn e.V.
 
 ## Stand
 
-**Was trägt:** die Figurenmechanik. Der Wolf ist eine Vektorfigur mit Gelenken, eine
-Pose ist ein Satz Winkel, und ein Laufzyklus entsteht aus einer Formel. Acht Bilder
-rendern in unter einer Sekunde, und das Gesicht ist über alle Bilder hinweg identisch —
-genau das, was mit generierten Sprites nicht zu haben ist ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md)).
+**Entschieden ist die Optik.** Der Wolf wird nicht nachgebaut, sondern aus der
+vorhandenen Grafik nachgezeichnet ([ADR 0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)).
+Damit ist es per Konstruktion dasselbe Maskottchen — die Frage „sieht das aus wie unser
+Wolf?" stellt sich nicht mehr.
 
-**Was die Figur zeigt:** Sie ist gegen `kunst/vorlage/spieler-wolf.png` gebaut und
-erkennbar dasselbe Maskottchen — Kopfanteil, gespreizte Ohren, vorstehende Schnauze,
-Turnschuhe, weißer Sticker-Rand. Die erste Fassung war das nicht; sie entstand aus dem
-Gedächtnis und sah aus wie eine beliebige graue Figur in Vereinsfarben.
+Die Kette läuft durch:
 
-**Was noch offen ist**, abgelesen an der Überlagerung:
+| Schritt | Werkzeug | Ergebnis |
+|---|---|---|
+| Freistellen | `freistellen.mjs` | Figur ohne Hintergrund, Sticker-Rand erhalten |
+| Nachzeichnen | `vektorisieren.mjs --palette` | 291 Pfade in genau den Markenfarben |
+| Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 
-| Mangel | was fehlt |
-|---|---|
-| Arme sind kaum lesbar | Schultern liegen innerhalb der Rumpfsilhouette, die Arme haben keinen Ansatzpunkt |
-| Trikot und Hose sind eine rote Masse | es fehlt die Trennung am Bund |
-| Schnauze zu breit | sie verschmilzt mit der Gesichtsmaske statt vorzustehen |
-| Schwanz liest sich als Sack | Flammenform und Fellzacken sind noch zu weich |
-| Brustkrause liest sich als Zackenborte | zu regelmäßig, zu spitz |
+**Was noch fehlt, bevor animiert werden kann:**
 
-Das sind Formfragen, keine Konstruktionsfragen — jede ist ein paar Pfadkoordinaten.
+- **Überlappung an den Gelenken.** Die Teile sind an Farbgrenzen geschnitten, nicht mit
+  Überstand. Beim Drehen klaffen die Gelenke auf. Nötig sind 2–5 Pixel Überlappung und
+  abgerundete Enden — siehe [wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
+- **Verdeckte Flächen.** Die Vorlage zeigt eine Pose; die abgewandte Körperseite und die
+  Gelenkinnenseiten sind auf keinem Bild zu sehen.
+- **Drehpunkte.** Noch nicht gesetzt.
+- Kleinigkeiten: Der Ball hat die dahinterliegende Hand mitgenommen, und am rechten Rand
+  klebt eine Pfote des Trainer-Wolfs aus dem Nachbarbild.
+
+Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
+erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung
+nicht trägt.
 
 Phaser, Level und Backend sind noch nicht angefangen. Begründung und Reihenfolge stehen
 in [`decisions/`](decisions/).
@@ -36,14 +42,18 @@ in [`decisions/`](decisions/).
 ## Was hier liegt
 
 ```
-kunst/        wolf.mjs         die Figur, aus benannten Teilen mit Gelenken
-              laufzyklus.mjs   Posen als Formel - Laufen, Stehen, Springen
-werkzeug/     wolf-vorschau.mjs  rendert Einzelbilder, Streifen und Bewegtbild
-              vergleich.mjs      stellt die Figur neben und ueber die Vorlage
-kunst/vorlage/                   Referenzbild, gegen das gebaut wird
-decisions/    Architecture Decision Records - das Warum
-src/          Spielcode (noch leer)
-ausgabe/      Renderergebnisse, nicht eingecheckt
+kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
+kunst/teile/     die zerschnittenen Koerperteile + teile.json
+kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (liegt vorerst)
+werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
+                 vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette
+                 zerschneiden.mjs   Kurven auf Koerperteile verteilen
+                 vergleich.mjs      Figur neben und ueber der Vorlage
+                 wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
+decisions/       Architecture Decision Records - das Warum
+wissen/          Recherchiertes - damit nichts zweimal gesucht wird
+src/             Spielcode (noch leer)
+ausgabe/         Renderergebnisse, nicht eingecheckt
 ```
 
 ## Ansehen
@@ -52,6 +62,7 @@ ausgabe/      Renderergebnisse, nicht eingecheckt
 npm install
 npm run wolf        # 8 Bilder; "npm run wolf -- 12" für mehr
 npm run vergleich   # Figur neben und über der Vorlage
+npm run teile       # freistellen, nachzeichnen, zerschneiden
 ```
 
 Ergebnis in `ausgabe/`:
@@ -63,6 +74,7 @@ Ergebnis in `ausgabe/`:
 | `lauf.webp` | Bewegung — zeigt das Zappeln, das im Streifen unsichtbar bleibt |
 | `posen.png` | Stehen, Absprung, Steigen, Scheitel, Fallen |
 | `vergleich.png` | **Abgleich mit der Vorlage.** Drittes Feld zeigt beides übereinander |
+| `zuordnung.png` | **Prüfansicht der Teile.** Jedes Körperteil eingefärbt — Fehlzuordnungen sind sofort sichtbar |
 
 **Die Trennung ist Absicht.** Der Markenleitfaden verlangt die Abnahme am Einzelbild in
 voller Größe: *„jede Figur so groß, dass man Arme, Pfoten, Ohren, Schwänze und Finger
