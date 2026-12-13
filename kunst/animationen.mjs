@@ -21,7 +21,18 @@
 export const RUHE = {
   kopf: 0, rumpf: 0, schwanz: 0,
   "arm-vorn": 0, "arm-hinten": 0, "bein-vorn": 0, "bein-hinten": 0,
-  hub: 0, neigung: 0, stauchung: 1, blickX: 0, blickY: 0,
+  hub: 0, neigung: 0, stauchung: 1,
+  /**
+   * Grundblick: NACH VORN, dorthin, wo die Figur hingeht.
+   *
+   * Nicht zum Spieler. Eine Spielfigur, die staendig aus dem Bild schaut,
+   * wirkt wie ein Zuschauer ihrer selbst - und sie verschenkt den
+   * staerksten Richtungshinweis, den ein Profil geben kann.
+   *
+   * Der Blick zum Spieler ist dadurch eine GESTE geworden: Er bedeutet
+   * etwas, weil er die Ausnahme ist.
+   */
+  blickX: 4, blickY: 0,
 };
 
 // ------------------------------------------------------------------- Idle
@@ -50,9 +61,9 @@ export const idle = {
                   "arm-vorn": 0.008, "arm-hinten": 0.035 },
   bilder: [
     // --- Atmung: hebt und senkt sich EINMAL je Zyklus
-    { bei: 0,    pose: { hub: 0,    kopf: 0,    stauchung: 1 } },
-    { bei: 0.5,  pose: { hub: -3.5, kopf: -2.2, stauchung: 1.014 } },
-    { bei: 1,    pose: { hub: 0,    kopf: 0,    stauchung: 1 } },
+    { bei: 0,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 4 } },
+    { bei: 0.5,  pose: { hub: -3.5, kopf: -2.2, stauchung: 1.014, blickX: 4.6 } },
+    { bei: 1,    pose: { hub: 0,    kopf: 0,    stauchung: 1,     blickX: 4 } },
 
     /**
      * Die Arme gehen MITEINANDER, nicht gegeneinander.
@@ -84,16 +95,47 @@ export const idle = {
 
 // ------------------------------------------------------- Leerlaufgesten
 
-/** Auf die Uhr sehen, die es am Handgelenk gar nicht gibt. */
-export const uhr = {
-  dauer: 2600, schleife: false,
+/**
+ * Fragend zum Spieler schauen.
+ *
+ * Die Figur schaut sonst nach vorn. Genau deshalb wirkt dieser Blick: Sie
+ * dreht sich kurz heraus, als fragte sie "und jetzt?", und sieht dann
+ * wieder dorthin, wo es hingeht.
+ *
+ * blickX 0 heisst im Profil mit beiden Augen: Pupillen mittig, also aus dem
+ * Bild heraus zum Spieler. Negativ waere nach hinten.
+ */
+export const fragen = {
+  dauer: 2400, schleife: false,
   bilder: [
-    { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 0, blickY: 0 } },
-    { bei: 0.22, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
-    { bei: 0.62, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
-    // Schulterzucken: Es ist keine Uhr da.
-    { bei: 0.76, pose: { "arm-vorn": -48, kopf: 5, blickX: 2, blickY: -2 } },
-    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 0, blickY: 0 } },
+    { bei: 0,    pose: { blickX: 4, kopf: 0, "arm-vorn": 0 } },
+    { bei: 0.18, pose: { blickX: 0, kopf: 4, blickY: -1 } },        // herausschauen
+    { bei: 0.3,  pose: { blickX: 0, kopf: 7 } },                     // Kopf schief legen
+    { bei: 0.62, pose: { blickX: 0, kopf: 7 } },                     // halten: und jetzt?
+    { bei: 0.78, pose: { blickX: 1, kopf: 2, "arm-vorn": -12 } },    // kleines Achselzucken
+    { bei: 1,    pose: { blickX: 4, kopf: 0, "arm-vorn": 0, blickY: 0 } },
+  ],
+};
+
+/**
+ * Erst fragend zum Spieler, dann auf die Uhr sehen, die es am Handgelenk
+ * gar nicht gibt. Die Reihenfolge stammt vom Betreiber und ist besser als
+ * die Uhr allein: Die Figur wendet sich erst an den Spieler, dann an ihr
+ * Handgelenk - das ergibt eine kleine Geschichte statt einer Zuckung.
+ */
+export const uhr = {
+  dauer: 3800, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 4, blickY: 0 } },
+    // 1. zum Spieler
+    { bei: 0.14, pose: { blickX: 0, kopf: 5 } },
+    { bei: 0.3,  pose: { blickX: 0, kopf: 5 } },
+    // 2. aufs Handgelenk
+    { bei: 0.46, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
+    { bei: 0.68, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
+    // 3. Schulterzucken: Es ist keine Uhr da.
+    { bei: 0.82, pose: { "arm-vorn": -48, kopf: 6, blickX: 0, blickY: -2 } },
+    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 4, blickY: 0 } },
   ],
 };
 
@@ -135,7 +177,7 @@ export const umsehen = {
   ],
 };
 
-export const GESTEN = [uhr, fussWippen, umsehen, strecken];
+export const GESTEN = [fragen, uhr, fussWippen, umsehen, strecken];
 
 // ------------------------------------------------------------------ Gehen
 
@@ -151,7 +193,7 @@ export const gehen = {
   bilder: [
     // --- erste Haelfte: vorderes Bein vorn
     { bei: 0,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
-                          hub: 0, kopf: 0, neigung: 1, schwanz: 4 } },                       // Contact
+                          hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 5 } },           // Contact
     { bei: 0.125, pose: { "bein-vorn": -16, "bein-hinten": 18, "arm-vorn": 10, "arm-hinten": -10,
                           hub: 4, kopf: 2 } },                                                // Down - tiefster Punkt
     { bei: 0.25,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
@@ -270,9 +312,9 @@ export const landung = {
 export const ANIMATIONEN = {
   idle, gehen, rennen,
   hocke, abdruck, scheitel, fallen, landung,
-  uhr, strecken, "fuss-wippen": fussWippen, umsehen,
+  fragen, uhr, strecken, "fuss-wippen": fussWippen, umsehen,
 };
 
 /** Reihenfolge fuer die Vorschau. */
 export const SCHAU = ["idle", "gehen", "rennen", "hocke", "abdruck", "scheitel",
-                      "fallen", "landung", "uhr", "strecken", "fuss-wippen", "umsehen"];
+                      "fallen", "landung", "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];

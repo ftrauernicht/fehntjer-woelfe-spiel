@@ -99,7 +99,7 @@ const RAHMEN = ${JSON.stringify(rahmen)};
 const GRUPPEN = {
   knoepfe1: ["idle", "gehen", "rennen"],
   knoepfe2: ["hocke", "abdruck", "scheitel", "fallen", "landung"],
-  knoepfe3: ["uhr", "strecken", "fuss-wippen", "umsehen"],
+  knoepfe3: ["fragen", "uhr", "strecken", "fuss-wippen", "umsehen"],
 };
 // Die Sprungfolge, so wie das Spiel sie spielen wird.
 const SPRUNGFOLGE = ["hocke", "abdruck", "scheitel", "fallen", "landung"];
@@ -146,11 +146,9 @@ function waehlen(name, inFolge) {
  * schaut aufs Handgelenk).
  */
 function gesicht(pose, ms) {
+  // Der Grundblick steckt jetzt in den Animationsdaten selbst (RUHE.blickX),
+  // nicht mehr als Sonderfall hier. Nur die Handsteuerung greift noch ein.
   if (handBlick !== null) pose.blickX = handBlick;
-  else if (pose.blickX === undefined && pose.blickY === undefined
-      && ["gehen", "rennen"].includes(aktuell)) {
-    pose.blickX = aktuell === "rennen" ? 5 : 3;
-  }
   pose = blickAnwenden(pose);
   if (document.getElementById("blinzeln").checked) pose.lid = lidschluss(ms);
   return pose;
