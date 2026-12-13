@@ -1,0 +1,63 @@
+# Architecture Decision Records
+
+Hier steht das **Warum**. Der Zustand des Codes lässt sich jederzeit lesen — die
+Begründung dahinter nicht.
+
+Das ist der Zweck dieses Verzeichnisses: Wer in sechs Monaten wieder einsteigt — Mensch
+oder KI-Agent — sieht eine von Hand gebaute Vektorfigur und fragt sich, warum niemand
+einfach Sprites generiert hat. Ohne ADR hält er es für Umständlichkeit und „verbessert"
+es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
+
+## Index
+
+| Nr | Titel | Status | Datum |
+|---|---|---|---|
+| [0001](0001-vektorfigur-statt-generierter-sprites.md) | Vektorfigur statt generierter Sprites | akzeptiert | 2026-12-13 |
+| [0002](0002-eigenes-privates-repository.md) | Eigenes privates Repository statt Ausbau der Website | akzeptiert | 2026-12-13 |
+| [0003](0003-keine-werbung-sondern-spenden.md) | Keine Werbung, stattdessen zwei getrennte Spendenwege | akzeptiert | 2026-12-13 |
+| [0004](0004-offline-zuerst-backend-spaeter.md) | Offline zuerst, Backend später auf eigener Hardware | akzeptiert | 2026-12-13 |
+| [0005](0005-level-als-daten.md) | Level sind Daten, der Editor ist Tiled | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
+| [0006](0006-phaser-statt-eigenbau.md) | Phaser statt eigener Physik | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
+
+## Status-Werte
+
+| Status | Bedeutung |
+|---|---|
+| `vorgeschlagen` | zur Diskussion, noch nicht entschieden |
+| `akzeptiert` | entschieden und umgesetzt |
+| `akzeptiert, noch nicht umgesetzt` | entschieden, Umsetzung steht aus |
+| `abgelehnt` | verworfen — bleibt dokumentiert, damit die Frage nicht erneut aufkommt |
+| `ersetzt durch NNNN` | überholt, Nachfolger benannt |
+
+Ein ADR wird **nicht rückwirkend geändert**. Ändert sich die Lage, entsteht ein neuer,
+der den alten ersetzt.
+
+## Vorlage
+
+```markdown
+# NNNN — Titel im Aussagesatz
+
+- **Status:** vorgeschlagen
+- **Datum:** JJJJ-MM-TT
+- **Betrifft:** Komponente, Bereich
+
+## Kontext
+
+Was ist die Lage? Welche Zwänge gelten? Was wurde gemessen?
+
+## Entscheidung
+
+Was wird getan — im Aktiv, nicht im Konjunktiv.
+
+## Begründung
+
+Warum diese Option und nicht die anderen?
+
+## Verworfene Alternativen
+
+Was wurde erwogen und aus welchem Grund verworfen?
+
+## Konsequenzen
+
+Was wird dadurch besser, was schlechter, was ist danach zu tun?
+```
