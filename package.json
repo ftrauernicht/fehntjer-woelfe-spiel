@@ -20,9 +20,10 @@
     "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
     "atlas": "node werkzeug/atlas.mjs",
-    "spielen": "npm run atlas && vite",
-    "spiel:bauen": "npm run atlas && vite build",
-    "typen": "tsc --noEmit"
+    "spielen": "npm run atlas && npm run kulisse && vite",
+    "spiel:bauen": "npm run atlas && npm run kulisse && vite build",
+    "typen": "tsc --noEmit",
+    "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

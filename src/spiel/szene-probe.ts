@@ -10,33 +10,95 @@ type AtlasInfo = {
   animationen: Record<string, { bilder: string[]; dauer: number; schleife: boolean; bildrate: number }>;
 };
 
-/**
- * Das Probelevel, in KACHELN. Zeile 0 ist oben.
- *
- * TODO Grafik: Plattformen sind Platzhalter aus Rechtecken. Gebraucht werden
- * laut ADR 0010 (Reihenfolge der Blickzeit) als Naechstes echte Hindernisse
- * und Plattformen. Mase, wenn es soweit ist: Kachel 48 px, Oberkante muss auf
- * einen Blick "hier kann ich stehen" sagen, Seiten und Unterseite duerfen
- * sich davon unterscheiden.
- */
-const BODEN_ZEILE = 13;
+/** Was werkzeug/kulisse-bauen.mjs in kulisse-teile.json schreibt. */
+type KulisseInfo = {
+  kachel: number; zoom: number;
+  teile: Record<string, { rolle: string; breite: number; hoehe: number; tragend: number }>;
+};
 
 /**
- * Jede Plattform liegt hoechstens DREI Kacheln ueber der vorigen und
- * hoechstens FUENF Kacheln von ihr entfernt. Beides sind Messwerte, keine
- * Schaetzungen: Der gehaltene Sprung kommt 144 px = 3 Kacheln hoch, und bei
- * vollem Tempo traegt er 308 px = 6,4 Kacheln weit (W.GEMESSEN). Fuenf statt
- * sechs, damit ein Sprung nicht auf den Pixel sitzen muss.
+ * DAS PROBELEVEL - ein Stueck Fehn, in KACHELN. Zeile 0 ist oben.
  *
- * Der erste Anlauf dieses Levels hielt sich nicht daran - eine Plattform lag
- * fuenf Kacheln ueber der vorigen und war schlicht nicht erreichbar. Das
- * faellt nicht auf, solange man die Zahlen nicht gemessen hat.
+ * Grundsatz (ADR 0015): Eine Plattform braucht einen GRUND, oben zu sein.
+ * Es gibt drei, und alle drei kommen hier vor.
+ *
+ *   Sie IST der Boden      die Hochmoorkante, eine Stufe im Gelaende
+ *   Sie steht auf dem      Torfsoden, zu eins, zwei oder drei gestapelt;
+ *   Boden                  der Bock der Klappbruecke
+ *   Sie spannt oder        der Bohlenweg auf Pfaehlen ueber dem Kanal,
+ *   schwimmt               die Klappe der Bruecke, der Torfkahn
+ *
+ * Die Breite steht NICHT hier - sie kommt aus der Grafik. Ein gezeichnetes
+ * Brett auf ein Kachelmass zu zerren, waere verkehrt herum: Dann entschiede
+ * das Raster ueber das Bild statt das Bild ueber das Raster. Das Level
+ * waehlt aus den vorhandenen Teilen und setzt sie an Kachelgrenzen.
+ *
+ * Erreichbarkeit geprueft gegen W.GEMESSEN: hoechstens drei Kacheln hoch,
+ * hoechstens fuenf Kacheln Luecke, jeweils von Rand zu Rand.
  */
-const PLATTFORMEN: Array<[x: number, zeile: number, breite: number]> = [
-  [6, 11, 3], [11, 9, 3], [16, 10, 2], [20, 8, 3], [26, 8, 2],
-  [30, 6, 3], [36, 9, 4], [42, 11, 3], [47, 10, 4],
+const BODEN_ZEILE = 13;
+const LEVEL_BREITE = 74;
+
+/**
+ * DIE GEMESSENEN BREITEN, in Kacheln - aus ausgabe/atlas/kulisse-teile.json.
+ *
+ * Hier stehen sie nur als Notiz. Beim ersten Entwurf habe ich sie geschaetzt
+ * und mich um das Doppelte vertan: Ein Bohlenweg von 11,9 Kacheln spannte
+ * ueber den ganzen Kanal, ein Kahn von 10,2 lag halb an Land. Wer dieses
+ * Level aendert, rechnet mit diesen Zahlen, nicht mit dem Augenmass.
+ *
+ *   moor-links  5,7   moor-mitte     5,1   moor-rechts    5,7
+ *   torf-1      3,5   torf-2         4,2   torf-3         4,5
+ *   bohlen-kurz 4,2   bohlen-mittel  5,8   bohlen-lang   11,9
+ *   kahn-leer  10,2   kahn-beladen   8,8
+ *   bruecken-bock 2,8   bruecken-klappe 5,7
+ *
+ * Daraus folgt eine harte Untergrenze: Ein Gelaendelauf braucht mindestens
+ * 11,4 Kacheln, sonst passen linker und rechter Abschluss nicht nebeneinander.
+ */
+
+/** Die tiefste Torfschicht in moor-mitte, als Median gemessen. */
+const TORF_TIEF = 0x141510;
+/** Moorwasser: dunkel und braunstichig, nicht Schwimmbadblau. */
+const WASSER = 0x273b33;
+const WASSER_OBEN = 0x4e6f5c;
+
+/** Gelaendelaeufe: von, bis, Oberkante - alles in Kacheln. */
+const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
+  [0, 15, 13],
+  [24, 41, 13],
+  [58, 74, 13],
+  // Die Hochmoorkante liegt AUF dem Lauf darunter und zeigt ihre eigenen
+  // Schnittflaechen. Deshalb kommt sie nach ihm.
+  [62, 74, 10],
 ];
-const LEVEL_BREITE = 54;
+
+/** Wo kein Gelaende ist, ist Kanal. */
+const KANAL: Array<[von: number, bis: number]> = [[15, 24], [41, 58]];
+
+/** Was traegt: x und Oberkante in Kacheln, dann der Name aus dem Atlas. */
+const DINGE: Array<[x: number, zeile: number, name: string]> = [
+  // Kanal 1 - ein Bohlenstueck in der Mitte, zwei Spruenge.
+  [16.5, 11, "bohlen-kurz"],
+  // Moortreppe. Eine Sode ist eine Kachel hoch, drei uebereinander sind
+  // genau die Sprunghoehe - mehr geht nicht, und das ist Absicht.
+  [26, 12, "torf-1"], [30.5, 11, "torf-2"], [35.5, 10, "torf-3"],
+  // Kanal 2 ist breit. Klappbruecke, dann der beladene Kahn als Fortsetzung.
+  [39.5, 9, "bruecken-bock"],
+  [41, 11, "bruecken-klappe"],
+  [47.5, 12.3, "kahn-beladen"],
+  // Aufstieg auf die Hochmoorkante.
+  [60, 11, "torf-2"],
+];
+
+/** Was nur dasteht: x, Standzeile, Name. */
+const SCHMUCK: Array<[x: number, zeile: number, name: string]> = [
+  [2.5, 13, "heide"], [6, 13, "birke"], [10, 13, "wollgras"],
+  [13, 13, "schilfkolben"], [14.3, 13, "dalben"],
+  [24.3, 13, "dalben"], [25, 13, "schilfkolben"], [34, 13, "heide"],
+  [40.5, 13, "wollgras"], [58.3, 13, "schilfkolben"], [60, 13, "baumstumpf"],
+  [66, 10, "birke"], [70, 10, "heide"], [72, 10, "wollgras"],
+];
 
 export class SzeneProbe extends Phaser.Scene {
   private wolf!: Phaser.Physics.Arcade.Sprite;
@@ -55,6 +117,8 @@ export class SzeneProbe extends Phaser.Scene {
   preload(): void {
     this.load.atlas("wolf", "wolf.png", "wolf.json");
     this.load.json("wolf-info", "wolf-animationen.json");
+    this.load.atlas("kulisse", "kulisse.png", "kulisse.json");
+    this.load.json("kulisse-info", "kulisse-teile.json");
   }
 
   create(): void {
@@ -76,18 +140,72 @@ export class SzeneProbe extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, breite, hoehe);
     this.cameras.main.setBackgroundColor("#8fc5e8");
 
-    const boden = this.physics.add.staticGroup();
-    const klotz = (x: number, z: number, b: number, farbe: number) => {
-      const r = this.add.rectangle(W.k(x), W.k(z), W.k(b), W.k(1), farbe).setOrigin(0, 0);
-      this.add.rectangle(W.k(x), W.k(z), W.k(b), 6, 0x4f9b3f).setOrigin(0, 0);
-      boden.add(r);
+    const k = this.cache.json.get("kulisse-info") as KulisseInfo;
+    const masz = 1 / k.zoom;
+    const tragend = this.physics.add.staticGroup();
+
+    /** Ein unsichtbarer Koerper. Die Grafik traegt nicht, der Kasten traegt. */
+    const koerper = (x: number, y: number, b: number, h: number) => {
+      const r = this.add.rectangle(x, y, b, h).setOrigin(0, 0).setVisible(false);
+      tragend.add(r);
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
     };
-    for (let x = 0; x < LEVEL_BREITE; x++) klotz(x, BODEN_ZEILE, 1, 0x6b4a2f);
-    for (const [x, z, b] of PLATTFORMEN) klotz(x, z, b, 0x6b4a2f);
 
-    // --- Der Wolf
-    const masz = 1 / this.info.zoom;
+    // --- Wasser zuerst, es liegt hinter allem.
+    const unten = W.k(15);
+    for (const [von, bis] of KANAL) {
+      const y = W.k(BODEN_ZEILE);
+      this.add.rectangle(W.k(von), y, W.k(bis - von), unten - y, WASSER).setOrigin(0, 0);
+      this.add.rectangle(W.k(von), y, W.k(bis - von), 5, WASSER_OBEN).setOrigin(0, 0);
+    }
+
+    // --- Gelaende. Jeder Lauf: linker Abschluss, Mittelstuecke, rechter
+    //     Abschluss - und darunter bis zum Bildrand die tiefe Torffarbe,
+    //     damit unter einer hohen Kante kein Himmel durchscheint.
+    const ml = k.teile["moor-links"]!, mm = k.teile["moor-mitte"]!;
+    const mr = k.teile["moor-rechts"]!;
+    for (const [von, bis, zeile] of GELAENDE) {
+      const x0 = W.k(von), x1 = W.k(bis), y = W.k(zeile);
+      this.add.rectangle(x0, y + ml.hoehe, x1 - x0, unten - y - ml.hoehe, TORF_TIEF)
+        .setOrigin(0, 0);
+      this.add.image(x0, y, "kulisse", "moor-links").setOrigin(0, 0).setScale(masz);
+      // Jedes zweite Mittelstueck gespiegelt: dann treffen immer zwei
+      // GLEICHE Kanten aufeinander und die Naht verschwindet (SPIEGELN).
+      let mx = x0 + ml.breite, i = 0;
+      while (mx + mm.breite <= x1 - mr.breite) {
+        this.add.image(mx, y, "kulisse", "moor-mitte")
+          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
+        mx += mm.breite; i++;
+      }
+      if (mx < x1 - mr.breite) {
+        // Rest: ein angeschnittenes Stueck, damit keine Luecke bleibt.
+        this.add.image(mx, y, "kulisse", "moor-mitte")
+          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1)
+          .setCrop(0, 0, (x1 - mr.breite - mx) * k.zoom, mm.hoehe * k.zoom);
+      }
+      this.add.image(x1 - mr.breite, y, "kulisse", "moor-rechts")
+        .setOrigin(0, 0).setScale(masz);
+      koerper(x0, y, x1 - x0, unten - y);
+    }
+
+    // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche, nicht
+    //     die Pfaehle darunter - sonst stiesse der Wolf seitlich an einen
+    //     Pfahl wie an eine Wand.
+    for (const [x, z, name] of DINGE) {
+      const t = k.teile[name];
+      if (!t) continue;
+      this.add.image(W.k(x), W.k(z), "kulisse", name).setOrigin(0, 0).setScale(masz);
+      if (t.rolle !== "schmuck") koerper(W.k(x), W.k(z), t.breite, t.tragend);
+    }
+
+    // --- Schmuck steht nur da und wirkt nicht mit.
+    for (const [x, z, name] of SCHMUCK) {
+      if (!k.teile[name]) continue;
+      this.add.image(W.k(x), W.k(z), "kulisse", name).setOrigin(0, 1).setScale(masz);
+    }
+
+    // --- Der Wolf. Beide Atlanten sind mit demselben Zoom gebaut, `masz`
+    //     von oben gilt also auch hier.
     this.wolf = this.physics.add.sprite(W.k(3), W.k(BODEN_ZEILE), "wolf", "idle-00");
     this.wolf.setScale(masz).setOrigin(this.info.anker.x, this.info.anker.y);
 
@@ -102,7 +220,7 @@ export class SzeneProbe extends Phaser.Scene {
     (this.wolf.body as Phaser.Physics.Arcade.Body)
       .setOffset(ankerX - koerperB / 2, ankerY - koerperH);
     this.wolf.setCollideWorldBounds(true);
-    this.physics.add.collider(this.wolf, boden);
+    this.physics.add.collider(this.wolf, tragend);
 
     this.cameras.main.startFollow(this.wolf, true, 0.12, 0.12);
     this.cameras.main.setDeadzone(W.k(4), W.k(3));

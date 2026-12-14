@@ -56,16 +56,15 @@ node werkzeug/kulisse-erzeugen.mjs --nur boden
 ```
 
 Szenen stehen in `kunst/vorlage/kulisse-szenen.txt`, die Stilbausteine in
-`kunst/vorlage/kulisse.md`. Erzeugt wird **nicht die fertige Kachel, sondern eine
-Vorlage** — nachgezeichnet und geschnitten wird danach, wie bei der Figur
-([ADR 0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)).
+`kunst/vorlage/kulisse.md`. Was das Modell dabei liefert und was es grundsätzlich
+nicht kann, steht in [wissen/](wissen/2026-12-14-spielgrafik-erzeugen.md).
 
 Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
 erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung
 nicht trägt.
 
-**Das Spiel läuft als vertikaler Schnitt.** Phaser 4 mit TypeScript, ein Probelevel aus
-Plattformen, Laufen und Springen mit Kojotenzeit, Sprungpuffer und variabler Sprunghöhe.
+**Das Spiel läuft als vertikaler Schnitt.** Phaser 4 mit TypeScript, ein Probelevel mit
+Laufen und Springen, Kojotenzeit, Sprungpuffer und variabler Sprunghöhe.
 Die Spiellogik kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)):
 Spielwerte und die Zuordnung Zustand → Animation liegen frameworkfrei in `src/logik/`.
 
@@ -84,9 +83,37 @@ Diese Zahlen sind die Entwurfsgrenzen des Levelbaus: höchstens drei Kacheln hoc
 höchstens fünf Kacheln weit (eine Kachel Rand, damit kein Sprung auf den Pixel sitzen
 muss).
 
-**Level und Backend sind noch nicht angefangen.** Das Level-Schema entsteht erst, wenn
-ein Level existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und
-Begründung stehen in [`decisions/`](decisions/).
+**Gespielt wird auf dem Fehn** ([ADR 0015](decisions/0015-schauplatz-fehn.md)) — dem
+Kanal- und Moorland um Großefehn, nicht auf dem Sportplatz. Dahinter steht ein
+Grundsatz, der jede weitere Kulisse bindet:
+
+> **Eine Plattform braucht einen Grund, oben zu sein.** Sie steht auf dem Boden, sie
+> spannt oder schwimmt, oder sie *ist* der Boden. Etwas anderes gibt es nicht.
+
+Den Großteil eines Levels trägt das Gelände; Gegenstände sind Akzente. Auf dem Fehn
+kommt beides aus dem Ort: Hochmoorkante und Torfstich sind Gelände, Torfsodenstapel
+stehen, Bohlenweg und Klappbrücke spannen, der Torfkahn schwimmt.
+
+Die Sportplatz-Teile (Tor, Ballfangzaun, Reifenstapel, Hürden, Kisten) bleiben für eine
+spätere Staffel liegen.
+
+**Kulisse wird wie die Figur gebaut:** erzeugen → schneiden → messen.
+
+```bash
+node werkzeug/kulisse-erzeugen.mjs --nur torfstapel   # Vorlage erzeugen
+npm run kulisse                                       # schneiden und Atlas bauen
+```
+
+`kulisse-schneiden.mjs` zerlegt einen Bogen in seine Einzelteile und benennt sie aus
+`kunst/vorlage/regeln-kulisse.mjs`; stimmt die Zahl nicht, wird **nicht geraten**.
+`kulisse-bauen.mjs` setzt sie auf Spielgröße, misst je Teil die **tragende Fläche**
+(bei einem Bohlenweg das Brett, nicht die Pfähle) und schreibt Atlas plus
+`kulisse-teile.json`. Eine **Nahtprobe** zeigt aneinandergereihte Bodenstücke, damit
+sich beurteilen lässt, was man am Einzelstück nicht sieht.
+
+**Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
+existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
+stehen in [`decisions/`](decisions/).
 
 ## Was hier liegt
 

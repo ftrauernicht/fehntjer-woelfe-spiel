@@ -16,6 +16,21 @@ export const TEILE = {
   "tor-zaun": ["tor", "zaun-holz", "ballfangzaun"],
   huerden: ["huerde", "reifenstapel", "stange", "netzrolle"],
   "gras-busch": ["gras-hoch", "busch", "strauch", "schilf", "loewenzahn", "klee"],
+
+  // --- Staffel Fehn (ADR 0015) -------------------------------------------
+  //
+  // Beim Boden sind die Namen NICHT vertauscht, auch wenn es so aussieht.
+  // Das Modell hat die Stirnflaechen der Aussenstuecke jeweils zur Bildmitte
+  // hin gezeichnet - das erste Stueck zeigt seine RECHTE Schnittflaeche, ist
+  // also der rechte Abschluss einer Gelaendestufe. Das dritte entsprechend
+  // der linke. Gelesen wird trotzdem von links nach rechts.
+  "fehn-boden": ["moor-rechts", "moor-mitte", "moor-links"],
+  torfstapel: ["torf-1", "torf-2", "torf-3"],
+  bohlenweg: ["bohlen-kurz", "bohlen-mittel", "bohlen-lang"],
+  torfkahn: ["kahn-leer", "kahn-beladen"],
+  klappbruecke: ["bruecken-klappe", "bruecken-bock"],
+  "fehn-schmuck": ["schilfkolben", "wollgras", "heide",
+                   "birke", "dalben", "baumstumpf"],
 };
 
 /**
@@ -29,7 +44,9 @@ export const TEILE = {
  * null heisst: noch nicht entschieden, Teil wird nur freigestellt.
  */
 export const HOEHE_IN_KACHELN = {
-  "boden-links": 1, "boden-mitte": 1, "boden-rechts": 1,
+  // ZWEI Kacheln: Der Boden soll vom Grasrand bis zum Bildunterrand reichen.
+  // Bei einer Kachel stand er als Streifen in der Luft und darunter war Himmel.
+  "boden-links": 2, "boden-mitte": 2, "boden-rechts": 2,
   // ZWEI Kacheln, nicht eine. Die Teile bringen ihre Pfosten mit, und die
   // machen mehr als die Haelfte der Hoehe aus. Bei einer Kachel blieben rund
   // 20 px Trittflaeche - der Wolf stuende nicht darauf, er balancierte.
@@ -39,4 +56,113 @@ export const HOEHE_IN_KACHELN = {
   tor: 4, "zaun-holz": 1.5, ballfangzaun: 4,
   huerde: 1, reifenstapel: 1.5, stange: 2.5, netzrolle: 1,
   "gras-hoch": 1, busch: 1, strauch: 1.5, schilf: 1.5, loewenzahn: 0.8, klee: 0.5,
+
+  // --- Staffel Fehn (ADR 0015) --------------------------------------------
+  // Der Boden ist DREI Kacheln hoch und wird nach unten mit seiner eigenen
+  // Grundfarbe weitergefuellt. So darf die Gelaendekante auch hoch liegen,
+  // ohne dass unter ihr der Himmel durchscheint.
+  "moor-links": 3, "moor-mitte": 3, "moor-rechts": 3,
+  // Eine Torfsode ist eine Kachel. Drei uebereinander sind damit genau so
+  // hoch, wie der Wolf springt - das ist der obere Rand des Erreichbaren.
+  "torf-1": 1, "torf-2": 2, "torf-3": 3,
+  "bohlen-kurz": 2.5, "bohlen-mittel": 2.5, "bohlen-lang": 2.5,
+  "kahn-leer": 1.5, "kahn-beladen": 1.5,
+  "bruecken-klappe": 2, "bruecken-bock": 4,
+  schilfkolben: 1.5, wollgras: 1, heide: 0.8,
+  birke: 3, dalben: 1.5, baumstumpf: 1,
+};
+
+/**
+ * WAS DAS SPIEL MIT EINEM TEIL ANFAENGT.
+ *
+ *   boden      wird aneinandergereiht, traegt oben
+ *   plattform  steht einzeln, traegt oben
+ *   hindernis  steht einzeln, traegt nicht (noch keine Wirkung)
+ *   schmuck    steht einzeln, traegt nicht, keine Kollision
+ */
+export const ROLLE = {
+  "boden-links": "boden", "boden-mitte": "boden", "boden-rechts": "boden",
+  "plattform-schmal": "plattform", "plattform-mittel": "plattform",
+  "plattform-breit": "plattform",
+  bank: "plattform", kiste: "plattform", "kiste-doppel": "plattform",
+  tor: "hindernis", "zaun-holz": "hindernis", ballfangzaun: "hindernis",
+  huerde: "hindernis", reifenstapel: "plattform", stange: "schmuck",
+  netzrolle: "schmuck",
+  "gras-hoch": "schmuck", busch: "schmuck", strauch: "schmuck",
+  schilf: "schmuck", loewenzahn: "schmuck", klee: "schmuck",
+
+  // --- Staffel Fehn --------------------------------------------------------
+  "moor-links": "boden", "moor-mitte": "boden", "moor-rechts": "boden",
+  "torf-1": "plattform", "torf-2": "plattform", "torf-3": "plattform",
+  "bohlen-kurz": "plattform", "bohlen-mittel": "plattform",
+  "bohlen-lang": "plattform",
+  "kahn-leer": "plattform", "kahn-beladen": "plattform",
+  "bruecken-klappe": "plattform", "bruecken-bock": "hindernis",
+  schilfkolben: "schmuck", wollgras: "schmuck", heide: "schmuck",
+  birke: "schmuck", dalben: "schmuck", baumstumpf: "plattform",
+};
+
+/**
+ * WIEVIEL AN DEN STOSSKANTEN WEGGESCHNITTEN WIRD, in Pixeln der Vorlage.
+ *
+ * Jedes Teil ist rundum schwarz umrandet, mit weissem Sticker-Rand - das
+ * gehoert zur Hausmarke. Nur: Ein Bodenstueck, das aneinandergereiht wird,
+ * zeigt dann alle 178 px einen senkrechten Strich.
+ *
+ * Also wird die Kontur genau dort weggeschnitten, wo ein Stueck an das
+ * naechste stoesst, und NUR dort. Die runden Abschlussenden behalten ihre.
+ *
+ * Gemessen, nicht geschaetzt: je Spalte der Anteil undurchsichtiger Pixel,
+ * die Kontur oder Sticker-Rand sind. Der faellt an der Stosskante nach
+ * 25-26 px unter die Haelfte, am runden Abschluss erst nach 56-58 px.
+ */
+export const KANTE = {
+  "boden-links":  { links: 0,  rechts: 26 },
+  "boden-mitte":  { links: 25, rechts: 26 },
+  "boden-rechts": { links: 26, rechts: 0 },
+
+  // Im Moor ist der Torf fast schwarz, die Kontur hebt sich kaum davon ab -
+  // gemessen kamen 19 und 24 px heraus, aber das Verfahren kann hier nicht
+  // sauber trennen. Deshalb grosszuegig geschnitten und das Ergebnis
+  // angesehen: ausgabe/kulisse-naht-moor-mitte.png zeigt vier Stuecke
+  // aneinander, abwechselnd gespiegelt.
+  // Auch die Abschlussstuecke muessen INNEN beschnitten werden. Beim ersten
+  // Versuch waren sie es nicht, und jeder Lauf zerfiel sichtbar in drei
+  // Bloecke: Zwei weisse Sticker-Raender nebeneinander lesen sich wie eine
+  // Luecke. Aussen bleibt die Kontur, dort ist die Schnittflaeche.
+  "moor-links":  { links: 0,  rechts: 48 },
+  "moor-mitte":  { links: 48, rechts: 48 },
+  "moor-rechts": { links: 48, rechts: 0 },
+};
+
+/**
+ * WAS BEIM ANEINANDERREIHEN GESPIEGELT WIRD.
+ *
+ * Auch ein sauber beschnittenes Stueck stoesst nicht nahtlos an sich selbst:
+ * Links hoert ein Stein an anderer Stelle auf als rechts einer anfaengt.
+ * Wird jedes zweite Stueck gespiegelt, treffen immer zwei GLEICHE Kanten
+ * aufeinander, und die Naht verschwindet von selbst.
+ *
+ * Der Preis ist eine Symmetrie alle zwei Stuecke. Bei verstreuten Steinen
+ * faellt die weit weniger auf als ein senkrechter Strich.
+ */
+export const SPIEGELN = new Set(["boden-mitte", "moor-mitte"]);
+
+/**
+ * WO DIE MESSUNG NICHT REICHT.
+ *
+ * kulisse-bauen.mjs misst die tragende Flaeche von unten: Solange eine
+ * Zeile schmaler als 55 % der breitesten ist, ist sie Pfosten. Das traegt
+ * fuer fast alles - aber nicht fuer plattform-schmal. Dort sind die beiden
+ * Pfosten zusammen fast so breit wie das Brett, und die Messung erklaert
+ * das ganze Bild fuer tragend.
+ *
+ * Statt die Schwelle zu verbiegen, bis sie auch diesen Fall trifft (und
+ * dafuer einen anderen verfehlt), steht die Zahl hier von Hand: 58 px, wie
+ * bei den beiden Geschwisterteilen, die dasselbe Brett zeigen.
+ *
+ * In Pixeln der SPIELGROESSE, nicht der Vorlage.
+ */
+export const TRAGEND = {
+  "plattform-schmal": 58,
 };

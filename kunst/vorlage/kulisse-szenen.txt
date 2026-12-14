@@ -18,3 +18,21 @@ tor-zaun | Three separate objects in a row, all seen from the side. FIRST a foot
 huerden | Four separate objects in a row, all seen from the side: a low red and white training hurdle; a stack of three worn car tyres lying flat on top of each other; a single upright training pole stuck in the ground; a round rolled-up goal net.
 
 gras-busch | Six separate small pieces of greenery in two rows: tufts of tall grass, a low round bush, a small shrub, a clump of reeds, a dandelion clump, a patch of clover. All seen from the side, each standing alone.
+
+# ---------------------------------------------------------------------------
+# STAFFEL FEHN (ADR 0015). Der Fehnkanal und das Moor um Grossefehn.
+#
+# Nach dem Grundsatz: eine Plattform braucht einen GRUND, oben zu sein.
+# Gelaende zuerst, dann was auf dem Boden steht, dann was spannt.
+
+fehn-boden | A long horizontal strip of peat bog ground seen from the side, like a cut through the moor: on top a layer of coarse dark moor grass and low heather with an uneven tufted upper edge, below it almost black peat soil showing faint horizontal cutting layers and a few pale root fibres. Three separate pieces are shown in a row, all exactly the same height: a piece whose LEFT end is a clean straight vertical cut face of peat and whose right end is a straight cut; a straight middle piece cut straight at both ends; a piece whose RIGHT end is a clean straight vertical cut face of peat and whose left end is a straight cut. Each piece is about four times as wide as it is tall.
+
+torfstapel | Three separate stacks of cut peat sods seen from the side: rectangular dark brown peat bricks with rough crumbly edges, neatly stacked like masonry with slightly uneven joints. The first stack is one brick high, the second two bricks high, the third three bricks high. All three stacks are the same width.
+
+bohlenweg | Three separate sections of a plank boardwalk seen from the side, each carried on round wooden piles that reach well below the planks: weathered grey-brown planks laid flat across the top with visible dark nail heads, and two or three dark round piles under each section, cut off straight at the bottom. One short section, one medium, one long, all exactly the same height.
+
+torfkahn | Two separate flat-bottomed peat barges seen from the side: a long narrow dark wooden boat with a flat open deck, low straight sides, a blunt squared bow and stern. The first barge is empty with a single long punting pole lying on its deck. The second is loaded with a low neat stack of dark peat sods.
+
+klappbruecke | Two separate objects in a row, seen from the side. FIRST the lifting leaf of a small wooden bascule bridge, shown flat and horizontal: a timber plank deck with a simple railing of posts and two horizontal rails along its far side, and a hinge fitting at its left end. SECOND the counterweight frame of the same bridge standing alone: a tall timber A-frame with a short arm reaching out at the top and a heavy box of stones hanging from that arm on two chains.
+
+fehn-schmuck | Six separate small pieces of moor vegetation and objects in two rows, each standing completely alone, all seen from the side: a clump of tall green reeds with brown seed heads; a tuft of white cotton grass; a low spreading purple heather bush; a slender young birch sapling with a white trunk; a weathered round wooden mooring post with a rope loop; a mossy tree stump with cut top.

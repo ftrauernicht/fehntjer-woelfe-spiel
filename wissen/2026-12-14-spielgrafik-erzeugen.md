@@ -87,3 +87,70 @@ Sechs Bilder in 2K: rund 0,30 USD. Bei 12 € Monatsdeckel sind das etwa 240 Bil
 Monat. **Die Kostenfrage stellt sich hier nicht** — die Zeitfrage schon: Jedes Bild
 muss einzeln und in voller Größe angesehen werden (Markenleitfaden), und das Schneiden
 danach ist die eigentliche Arbeit.
+
+## Was ein Einzelbild nicht verraet
+
+Drei Fehler sind erst aufgefallen, als die Teile **nebeneinander im
+Spielmassstab** standen — auf dem Bogen sahen sie alle gut aus.
+
+**„Hoehe in Kacheln" meint die TRAGENDE Flaeche, nicht das ganze Bild.** Die
+ersten Plattformen bekamen eine Kachel. Sie bringen aber ihre Pfosten mit,
+und die machen mehr als die Haelfte der Zeichnung aus: Es blieben rund 20 px
+Trittflaeche, der Wolf passte nicht darauf. Dasselbe gilt fuer den
+Bohlenweg. Wer eine Hoehe setzt, muss wissen, welcher Teil des Bildes das
+Brett ist.
+
+**Ein Sockel unter einem Gegenstand faellt erst auf, wenn er auf einem Boden
+steht.** Tor, Holzzaun und Ballfangzaun kamen mit einem Streifen Gras und
+Erde darunter. Auf dem grauen Bogen las sich das wie Sorgfalt. Im Spiel
+waere der Boden doppelt gewesen. Der Prompt sagt seitdem ausdruecklich, dass
+unter einem Gegenstand NICHTS gezeichnet wird — und das musste in BASIS und
+in NEGATIVE stehen, einmal reichte nicht.
+
+**Eine Breite, die man schaetzt, ist um den Faktor zwei daneben.** Beim
+ersten Fehn-Level habe ich die Teile nach Augenmass gesetzt. Der Bohlenweg
+war dann 11,9 Kacheln lang statt der vermuteten sechs und spannte ueber den
+ganzen Kanal; der Torfkahn lag mit 10,2 Kacheln halb an Land. Die Breite
+folgt aus der Hoehe und dem Seitenverhaeltnis der Zeichnung — sie steht in
+`kulisse-teile.json` und ist nachzulesen, nicht zu raten.
+
+## Eine Naht sieht man nur an vieren
+
+Ein Bodenstueck, das aneinandergereiht wird, hat rundum die schwarze Kontur
+und den weissen Sticker-Rand der Hausmarke. Gereiht steht damit alle paar
+hundert Pixel ein senkrechter Strich.
+
+Zwei Griffe loesen das:
+
+1. **An den Stosskanten die Kontur wegschneiden** (`KANTE` in
+   regeln-kulisse.mjs), aussen stehen lassen — dort ist die Schnittflaeche.
+   Beim ersten Versuch waren nur die Mittelstuecke beschnitten und nicht die
+   Abschluesse; jeder Lauf zerfiel sichtbar in drei Bloecke, weil zwei
+   weisse Raender nebeneinander wie eine Luecke aussehen.
+2. **Jedes zweite Stueck spiegeln** (`SPIEGELN`). Dann treffen immer zwei
+   GLEICHE Kanten aufeinander, und was vom Rand uebrig ist, faellt nicht
+   mehr auf. Der Preis ist eine Symmetrie alle zwei Stuecke — bei verstreuten
+   Steinen weit weniger auffaellig als ein Strich.
+
+Beurteilen laesst sich das nur an einer **Nahtprobe**: vier Stuecke
+aneinander, als Bild. `kulisse-bauen.mjs` schreibt sie fuer jedes Teil in
+`SPIEGELN` von selbst.
+
+## Die Messung muss von der Seite kommen, von der die Sache eindeutig ist
+
+Die tragende Flaeche zuerst von OBEN gemessen: hinunter, solange die Zeile
+breit genug ist. Das brach bei fast jedem Teil nach drei Pixeln ab, denn ein
+gewachsener Umriss — Grasbueschel, Torfsodenkante, Moosrand — ist oben immer
+ausgefranst, und jede Schwelle, die das verzeiht, verzeiht auch einen
+Pfosten.
+
+Von UNTEN ist dieselbe Frage eindeutig: Pfosten sind schmal. Solange eine
+Zeile unter 55 % der breitesten bleibt, ist sie Pfosten; darueber faengt das
+Brett an. Teile ohne Pfosten kommen damit auf ihre volle Hoehe heraus, und
+das ist richtig — sie tragen ueberall.
+
+Ein Fall bleibt: Bei `plattform-schmal` sind die beiden Pfosten zusammen
+fast so breit wie das Brett. Statt die Schwelle zu verbiegen, bis sie auch
+diesen Fall trifft und dafuer einen anderen verfehlt, steht die Zahl dort
+von Hand (`TRAGEND`). **Eine Ausnahme ist billiger als eine Regel, die
+niemand mehr versteht.**
