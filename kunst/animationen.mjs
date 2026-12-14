@@ -149,8 +149,9 @@ export const idle = {
 export const fragen = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
   stand: { reife: "abnahme",
-           offen: "Als Film gesehen; Achselzucken hat jetzt Ellbogen. "
-                + "Zeiten geschaetzt" },
+           offen: "Als Film gesehen; Achselzucken hat jetzt Ellbogen. Die "
+                + "Kerbe an der Unterseite des Unterarms ist zu (Ueberstand "
+                + "20/30). Zeiten geschaetzt" },
   dauer: 2400, schleife: false,
   bilder: [
     { bei: 0,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0 } },
@@ -175,8 +176,9 @@ export const fragen = {
 export const uhr = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
   stand: { reife: "abnahme",
-           offen: "Als Film gesehen; Armweg am Bild abgetastet. Zeiten "
-                + "geschaetzt" },
+           offen: "Als Film gesehen; Armweg am Bild abgetastet. Staerkste "
+                + "Beugung im ganzen Satz (-95 Grad) - hier bitte den "
+                + "Ellbogen ansehen. Zeiten geschaetzt" },
   dauer: 3800, schleife: false,
   /**
    * DIESE GESTE BRAUCHT DEN ELLBOGEN, sonst findet sie nicht statt.
@@ -218,7 +220,10 @@ export const strecken = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
   stand: { reife: "abnahme",
            offen: "Die Pfoten kommen auf Kinnhoehe, nicht ueber den Kopf - "
-                + "Grund steht unten. Zeiten geschaetzt" },
+                + "Grund steht unten. OFFEN: Am Hoehepunkt verschwindet der "
+                + "Oberarm des fernen Arms hinter der Halskrause, die Pfote "
+                + "steht frei neben dem Kinn. Kleinerer Ausschlag waere "
+                + "sauber, aber zahmer. Zeiten geschaetzt" },
   dauer: 2200, schleife: false,
   /**
    * DIE ARME GINGEN UEBER DEN KOPF UND WAREN DANN WEG.
