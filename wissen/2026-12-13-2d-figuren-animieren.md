@@ -798,3 +798,51 @@ Damit liess sich in einem Zug durchmessen, was vorher Runde um Runde
 geraten wurde: Kontur 0 gegen 5 (5 ist besser), Strichwerk-Naehe 2/8/18
 (ab 8 gleichauf, 8 ist sauberer), ANTEILE weg oder behalten (behalten,
 12.95 gegen 11.93).
+
+## Ein Bauwerkzeug, das sich an seinem eigenen Ergebnis naehrt
+
+Dieselbe Kette, dreimal hintereinander auf dieselbe Vorlage angewandt:
+
+    Lauf 1    10.83
+    Lauf 2    12.75
+    Lauf 3    15.06
+
+Jeder Bau machte die Figur schlechter. Von aussen sah das aus wie "mal
+besser, mal schlechter" - und genau so hat es sich ueber vier Runden
+angefuehlt. Man vermutet dann die letzte Aenderung, nicht das Werkzeug.
+
+Die Ursache: `strichwerk.mjs` entscheidet anhand der MASKE eines Teils,
+welches Schwarz ihm zufaellt ("beruehrt es seine Farbe?"). Die Maske kam
+aus der Teildatei - in der seit dem letzten Lauf schon Strichwerk stand.
+Also beruehrte beim naechsten Mal mehr Schwarz das Teil, und es wuchs.
+
+Zwei Regeln daraus:
+
+**Erneuern, nicht ueberspringen.** Beide Werkzeuge haben ein schon
+behandeltes Teil uebersprungen. Das ist bequem und falsch: Aendert sich
+eine Stellschraube, bleibt der alte Stand unsichtbar in einer
+eingecheckten Datei stehen. So sind schwarze Flicken aus einer laengst
+verworfenen Regel im Schwanz haengengeblieben und tauchten Runden spaeter
+als schwarzer Klotz an der Huefte wieder auf.
+
+**Eigene Spuren entfernen, bevor gemessen wird.** Was ein Werkzeug selbst
+hinzufuegt, darf seine eigene Eingabe nicht veraendern - weder die Maske
+in `strichwerk.mjs` noch die Farbvorlage in `loecher-fuellen.mjs`, die
+sich das Schwarz prompt als Flickenfarbe geholt hat.
+
+Geprueft wird das jetzt: `npm run figur -- --zweimal` baut zweimal und
+vergleicht. Ein Bauwerkzeug, das aus derselben Vorlage zweimal etwas
+anderes macht, ist kaputt, egal wie gut das Ergebnis beim ersten Mal
+aussieht.
+
+## Wer spaeter ersetzt wird, darf nichts besitzen
+
+Im Rig liegt der Schwanz hinter der Huefte. Der breite schwarze
+Schattenkeil in der Achsel war ihm am naechsten, fiel ihm also zu - und
+verschwand, sobald `teile-mischen` den Rig-Schwanz durch den aus der
+eigenen Vorlage ersetzte. Achsel und ferne Pfote sprangen dadurch um 4,5
+beziehungsweise 3,1 ins Schlechte, ohne dass an ihnen etwas geaendert
+worden waere.
+
+`--ohne=schwanz` nimmt ihn als Besitzer heraus; sein Schwarz faellt dem
+naechsten Teil zu, das bleibt.

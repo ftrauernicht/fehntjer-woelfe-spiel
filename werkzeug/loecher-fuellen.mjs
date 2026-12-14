@@ -159,10 +159,24 @@ function flecken(m, b, h, mindest) {
   return liste.filter((f) => f.length >= mindest);
 }
 
+/**
+ * DAS STRICHWERK BLEIBT HIER AUSSEN VOR.
+ *
+ * Ein Flicken fuellt FARBE. Seine Farbe kommt aus dem gerenderten Teil -
+ * und seit strichwerk.mjs steht darin auch das Schwarz der Vorlage. Der
+ * Flicken des Schwanzes hat es sich prompt geholt: 8601 Pixel schwarz,
+ * die als Klotz an der Huefte hervorstanden, sobald der Rumpf sie nicht
+ * mehr verdeckte.
+ *
+ * Das Strichwerk liegt ohnehin ueber dem Flicken. Es gehoert nicht in die
+ * Vorlage fuer dessen Farbe und auch nicht in die Maske, an der Loecher
+ * erkannt werden.
+ */
+const OHNE_STRICH = /<!--strichwerk-->[\s\S]*?<!--\/strichwerk-->/g;
+
 async function maske(datei, b, h) {
-  const svg = await readFile(datei, "utf8");
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: b } }).render().asPng();
-  return png;
+  const svg = (await readFile(datei, "utf8")).replace(OHNE_STRICH, "");
+  return new Resvg(svg, { fitTo: { mode: "width", value: b } }).render().asPng();
 }
 
 export async function loecherFuellen(teilePfad, regelnPfad,
@@ -346,10 +360,9 @@ export async function loecherFuellen(teilePfad, regelnPfad,
 
     // GANZ NACH VORN in der Datei: Der Flicken gehoert UNTER die echten
     // Pfade des Teils, sonst deckt er dessen Zeichnung zu.
-    const alt = await readFile(`${teilePfad}/${n}.svg`, "utf8");
-    if (alt.includes("<!--flicken-->")) {
-      bericht.push([n, f.length, -1, verworfen]); continue;
-    }
+    // Erneuern, nicht ueberspringen - Begruendung in strichwerk.mjs.
+    const alt = (await readFile(`${teilePfad}/${n}.svg`, "utf8"))
+      .replace(/<!--flicken-->[\s\S]*?<!--\/flicken-->/g, "");
     const neu = alt.replace(/(<svg\b[^>]*>)/, `$1<!--flicken-->${pfade}<!--/flicken-->`);
     await writeFile(`${teilePfad}/${n}.svg`, neu, "utf8");
     bericht.push([n, f.length, f.reduce((a, c) => a + c.length, 0), verworfen]);

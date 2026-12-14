@@ -63,15 +63,32 @@ const sharp = require("sharp");
 
 const MARKE = "<!--strichwerk-->";
 
+/**
+ * EIN LAUF DARF SICH NICHT AM VORIGEN NAEHREN.
+ *
+ * Die Maske eines Teils entscheidet, welches Schwarz ihm zufaellt
+ * ("beruehrt es seine Farbe?"). Wird sie aus der Datei gerendert, steckt
+ * darin das Strichwerk des letzten Laufs - also beruehrt beim naechsten
+ * Mal mehr Schwarz das Teil, und es waechst.
+ *
+ * Gemessen: Dieselbe Kette dreimal hintereinander ergab 11,69 - 12,75 -
+ * 15,06. Jeder Bau machte die Figur schlechter, und niemand konnte sagen
+ * warum. Das ist der Grund, warum es ueber Runden hinweg "mal besser, mal
+ * schlechter" aussah.
+ *
+ * Darum: Das alte Strichwerk fliegt raus, BEVOR gerendert wird.
+ */
+const OHNE_STRICH = /<!--strichwerk-->[\s\S]*?<!--\/strichwerk-->/g;
+
 async function rohBild(datei, b, h) {
-  const png = new Resvg(await readFile(datei, "utf8"),
-    { fitTo: { mode: "width", value: b } }).render().asPng();
+  const svg = (await readFile(datei, "utf8")).replace(OHNE_STRICH, "");
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: b } }).render().asPng();
   return (await sharp(png).ensureAlpha().raw()
     .toBuffer({ resolveWithObject: true })).data;
 }
 
 export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
-                                          { dunkel = 70, reichweite = 26, naehe = 2 } = {}) {
+                                          { dunkel = 70, reichweite = 26, naehe = 2, ohne = [] } = {}) {
   const regeln = await import(pathToFileURL(regelnPfad).href);
   const namen = regeln.REIHENFOLGE;
   const wollen = regeln.STRICHWERK ?? [];
@@ -130,10 +147,23 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
    * das hier gar nicht steht. Ueber `reichweite` hinaus wird nichts mehr
    * zugeschlagen.
    */
+  /**
+   * TEILE, DIE SPAETER ERSETZT WERDEN, DUERFEN KEIN SCHWARZ BESITZEN.
+   *
+   * Im Rig liegt der Schwanz hinter der Huefte. Der breite schwarze
+   * Schattenkeil in der Achsel war ihm am naechsten, fiel ihm also zu -
+   * und verschwand, sobald teile-mischen den Rig-Schwanz durch den aus
+   * der eigenen Vorlage ersetzte. Gemessen: Achsel und ferne Pfote
+   * sprangen um 4,5 beziehungsweise 3,1 ins Schlechte.
+   *
+   * Wer ersetzt wird, scheidet als Besitzer aus; sein Schwarz faellt dem
+   * naechsten Teil zu, das bleibt.
+   */
   const wem = new Int32Array(b * h).fill(-1);
   const weit = new Int32Array(b * h).fill(-1);
   const schlange = [];
   for (let k = 0; k < namen.length; k++) {
+    if (ohne.includes(namen[k])) continue;
     const m = masken[namen[k]];
     for (let i = 0; i < b * h; i++)
       if (m[i] && wem[i] < 0) { wem[i] = k; weit[i] = 0; schlange.push(i); }
@@ -162,8 +192,21 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
     let alt0;
     try { alt0 = await readFile(`${teilePfad}/${n}.svg`, "utf8"); }
     catch { bericht.push([n, -3]); continue; }
+    /**
+     * ERNEUERN, NICHT UEBERSPRINGEN.
+     *
+     * Erst wurde ein schon behandeltes Teil uebersprungen. Das ist
+     * bequem und falsch: Aendert sich eine Stellschraube, bleibt der alte
+     * Stand stehen, und zwar unsichtbar - in einer eingecheckten Datei.
+     * Genau so sind schwarze Flicken aus einer laengst verworfenen Regel
+     * im Schwanz haengengeblieben und tauchten Runden spaeter als
+     * schwarzer Klotz an der Huefte wieder auf.
+     *
+     * Ein Werkzeug, das zweimal laeuft, muss zweimal dasselbe Ergebnis
+     * liefern - nicht beim zweiten Mal nichts tun.
+     */
+    alt0 = alt0.replace(OHNE_STRICH, "");
     const alt = alt0;
-    if (alt.includes(MARKE)) { bericht.push([n, -1]); continue; }
 
     /**
      * NUR SCHWARZ, DAS SEINE FARBE BERUEHRT.
@@ -252,12 +295,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return t ? Number(t.slice(name.length + 3)) : fehlt;
   };
   strichwerkAuftragen(teile, regeln, vorlage,
-    { naehe: zahl("naehe", 2), reichweite: zahl("reichweite", 26) }).then((b) => {
+    { naehe: zahl("naehe", 2), reichweite: zahl("reichweite", 26),
+      ohne: ((rest.find((a) => a.startsWith("--ohne=")) ?? "").slice(7) || "")
+        .split(",").filter(Boolean) }).then((b) => {
     console.log(`  Strichwerk aus ${vorlage}`);
     for (const [n, px] of b) {
       if (px === -3) console.log(`    ${n.padEnd(13)} nicht in diesem Satz`);
       else if (px === -2) console.log(`    ${n.padEnd(13)} steht nicht in REIHENFOLGE`);
-      else if (px === -1) console.log(`    ${n.padEnd(13)} schon aufgetragen`);
       else if (!px) console.log(`    ${n.padEnd(13)} kein Strichwerk`);
       else console.log(`    ${n.padEnd(13)} ${px} px`);
     }

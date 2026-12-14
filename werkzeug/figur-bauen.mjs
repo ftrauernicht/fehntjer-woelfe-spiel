@@ -18,6 +18,7 @@
  * deshalb nach JEDEM Mischen laufen, nicht einmal am Anfang.
  */
 import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 const ORT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -69,7 +70,7 @@ const KETTE = [
   ["werkzeug/strichwerk.mjs", "kunst/teile-schwanz",
    "kunst/vorlage/regeln-schwanz.mjs", "kunst/vorlage/schwanz.svg", "--naehe=8"],
   ["werkzeug/strichwerk.mjs", "kunst/teile-rig",
-   "kunst/vorlage/regeln-rig.mjs", "kunst/vorlage/rig.svg", "--naehe=8"],
+   "kunst/vorlage/regeln-rig.mjs", "kunst/vorlage/rig.svg", "--naehe=8", "--ohne=schwanz"],
   ["werkzeug/strichwerk.mjs", "kunst/teile-kopfgross",
    "kunst/vorlage/regeln-kopfgross.mjs", "kunst/vorlage/kopfgross.svg", "--naehe=8"],
 
@@ -86,13 +87,52 @@ const KETTE = [
   ["werkzeug/abgleich.mjs"],
 ];
 
-for (const [skript, ...rest] of KETTE) {
-  console.log(`\n--- ${skript.replace("werkzeug/", "")} ${rest.join(" ")}`);
-  const lauf = spawnSync(process.execPath, [ORT + skript, ...rest],
-    { cwd: ORT, stdio: "inherit" });
-  if (lauf.status !== 0) {
-    console.error(`\nAbbruch: ${skript} endete mit ${lauf.status}`);
-    process.exit(lauf.status ?? 1);
+/**
+ * `--zweimal` BAUT ZWEIMAL UND VERGLEICHT.
+ *
+ * Diese Kette war einmal nicht wiederholbar, und das hat uns Runden
+ * gekostet: strichwerk.mjs las die Maske eines Teils aus der Datei, in
+ * der schon das Strichwerk des letzten Laufs stand, und wuchs daran.
+ * Dreimal hintereinander gebaut ergab 11,69 - 12,75 - 15,06. Jeder Bau
+ * machte die Figur schlechter, und von aussen sah es aus, als waere mal
+ * diese, mal jene Aenderung schuld.
+ *
+ * Ein Bauwerkzeug, das aus derselben Vorlage zweimal etwas anderes macht,
+ * ist kaputt - egal wie gut das Ergebnis beim ersten Mal aussieht. Vor
+ * einer Abnahme also `npm run figur -- --zweimal`.
+ */
+const zweimal = process.argv.includes("--zweimal");
+
+function bauen(still) {
+  for (const [skript, ...rest] of KETTE) {
+    if (!still) console.log(`\n--- ${skript.replace("werkzeug/", "")} ${rest.join(" ")}`);
+    const lauf = spawnSync(process.execPath, [ORT + skript, ...rest],
+      { cwd: ORT, stdio: still ? "ignore" : "inherit" });
+    if (lauf.status !== 0) {
+      console.error(`\nAbbruch: ${skript} endete mit ${lauf.status}`);
+      process.exit(lauf.status ?? 1);
+    }
   }
+}
+
+if (zweimal) {
+  console.log("Erster Bau ...");
+  bauen(true);
+  const { abgleich } = await import(pathToFileURL(ORT + "werkzeug/abgleich.mjs").href);
+  const a = (await abgleich()).werte;
+  console.log("Zweiter Bau ...");
+  bauen(true);
+  const b = (await abgleich()).werte;
+  const anders = Object.keys(a).filter((k) => a[k] !== b[k]);
+  if (!anders.length) {
+    console.log(`\nWiederholbar: beide Baue ergeben ${a.MASSGEBLICH}.`);
+  } else {
+    console.error("\nNICHT WIEDERHOLBAR - derselbe Bau ergibt zweimal Verschiedenes:");
+    for (const k of anders) console.error(`    ${k.padEnd(13)} ${a[k]}  dann  ${b[k]}`);
+    console.error("  Irgendwo naehrt sich ein Schritt an seinem eigenen Ergebnis.");
+    process.exit(1);
+  }
+} else {
+  bauen(false);
 }
 console.log("\nFertig. ausgabe/animation-schau.html ansehen.");

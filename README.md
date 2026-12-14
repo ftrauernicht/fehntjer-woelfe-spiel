@@ -22,6 +22,7 @@ Die Kette läuft durch:
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 | Strichwerk auftragen | `strichwerk.mjs` | das Schwarz JEDER Vorlage, Teil fuer Teil, beweglich |
 | Nachmessen | `npm run abgleich` | Abstand zur Vorlage je Stelle, gegen den letzten Stand |
+| Wiederholbarkeit | `npm run figur -- --zweimal` | baut zweimal und vergleicht; muss gleich sein |
 | Alles zusammen | `npm run figur` | Kette mit den gemessenen Stellschrauben je Vorlage |
 
 **Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
