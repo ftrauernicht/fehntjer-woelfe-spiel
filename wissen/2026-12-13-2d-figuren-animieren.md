@@ -481,3 +481,19 @@ Farbe UND Feld.
 Merksatz: Wo eine Zuordnung ueber die Farbe nicht traegt, traegt sie ueber
 Farbe und Ort. Nie ueber die Farbe allein, wenn die Farbe anderswo richtig
 ist.
+
+## Die Schau gehoert dem Betreiber - auch waehrend ich sie pruefe
+
+Beim Nachsehen habe ich das Browser-Pane umgestellt, um die Figur besser zu
+sehen. Der Betreiber schaute auf dasselbe Pane. Fuer ihn sah es aus, als
+waere die Figur kaputt - "nur noch ein halber Wolf".
+
+Zwei Dinge daraus:
+
+* Was ich an einer gemeinsamen Ansicht aendere, aendert sich fuer beide.
+  Groesse, Zoom, geoeffnete Seite - das ist kein Arbeitsmaterial, das ist
+  sein Bildschirm.
+* Die Meldung war trotzdem ein Fund. Die Seite vertrug eine schmale Breite
+  gar nicht, und das waere frueher oder spaeter ohnehin aufgefallen. Eine
+  Beschwerde, die auf eine Stoerung von mir zurueckgeht, kann an einer
+  echten Schwaeche haengen - erst nachsehen, dann entschuldigen.
