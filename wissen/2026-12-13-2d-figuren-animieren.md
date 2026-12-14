@@ -1074,3 +1074,36 @@ Die Grundpose ist eine Zeichenhaltung, keine Ruhehaltung. Jede Animation,
 die Stillstand zeigen soll, braucht ihre eigene Standhaltung. Hier:
 bein-vorn 18, bein-hinten -12, dazu ein Grad Gewichtsverlagerung auf dem
 Takt der Atmung.
+
+## Der weisse Rand der Vorlage ist kein Stoff
+
+In der Vorlage liegt um jede Form ein weisser Sticker-Rand. Der
+Nachzeichner kennt diesen Unterschied nicht - er macht daraus Pfade wie aus
+jeder anderen Flaeche auch. Einer davon blieb im Rumpf haengen: ein weisser
+Pfad bei x 245-297, y 467-548, exakt derselbe Kasten wie der graue Zwickel
+zwischen fernem Arm und Trikot, nur darunter.
+
+Beim Bauen bekommt die Figur ihren weissen Rand NEU, einmal um alle Teile
+herum. Das alte Relikt blieb zusaetzlich stehen und legte sich als breites
+weisses Band um den Zwickel. Der sah dadurch aus wie ein aufgeklebtes
+Schild auf dem Trikot - und er blieb liegen, waehrend der Arm darueber
+hinwegschwang.
+
+> "am oberkoerper beim linken arm gibt es immer noch etwas das hervorsteht"
+> "da ist immer noch was am oberkoerper dran"
+
+**Wie man so ein Relikt findet:** Es ist weiss und hat einen gleich grossen
+Zwilling in einer anderen Farbe direkt darunter oder darueber. Ueber alle
+Teile durchgezaehlt gab es im ganzen Rig genau einen solchen Pfad. Das ist
+eine Suche, kein Raten - und sie laesst sich wiederholen, wenn die Vorlage
+neu nachgezeichnet wird.
+
+**Was man NICHT wegnehmen darf:** den grauen Zwickel selbst. Ohne ihn
+klafft in der Achsel ein weisses Loch, das deutlich schlechter aussieht als
+das Schild. Es ist der Rand, der weg muss, nicht der Stoff.
+
+**Der Zahlenabgleich wird dabei schlechter**, von 7,52 auf 9,98. Das ist
+richtig so: Die Vorlage HAT dort das weisse Band, weil der Zeichner es
+gezeichnet hat. Eine Ausschneidefigur braucht ihren Rand aber um die
+bewegten Teile, nicht als festes Band mitten im Koerper. Der Abgleich misst
+Aehnlichkeit mit einem Bild, in dem sich nichts bewegt.

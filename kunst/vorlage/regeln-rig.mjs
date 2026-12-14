@@ -35,6 +35,37 @@ export const REGELN = [
   { teil: "sohlen-doppelt", farbe: "#888888", verwerfen: true,
     pruef: (x, y, g) => y > 640 && (g.xMax - g.xMin) > 180 },
 
+  /**
+   * DAS WEISSE RELIKT IN DER ACHSEL - KEINE ZEICHNUNG, SONDERN RAND.
+   *
+   * In der Vorlage liegt um jede Form ein weisser Sticker-Rand. Der
+   * Nachzeichner macht daraus Pfade wie aus jeder anderen Flaeche auch,
+   * und einer davon ist hier haengengeblieben: ein weisser Pfad bei
+   * x 245-297, y 467-548 - exakt derselbe Kasten wie der graue Zwickel
+   * zwischen fernem Arm und Trikot, nur darunter.
+   *
+   * Beim Bauen bekommt die Figur ihren weissen Rand NEU, um die bewegten
+   * Teile herum. Das alte Relikt blieb zusaetzlich stehen und legte sich
+   * als breites weisses Band um den Zwickel. Der Zwickel sah dadurch aus
+   * wie ein aufgeklebtes Schild auf dem Trikot - und er blieb liegen,
+   * waehrend der Arm darueber hinwegschwang. Der Betreiber hat zweimal
+   * daraufgezeigt: "am oberkoerper beim linken arm gibt es immer noch
+   * etwas das hervorsteht", dann "da ist immer noch was am oberkoerper
+   * dran".
+   *
+   * Gesucht und nachgezaehlt ueber alle Teile: Es ist der EINZIGE weisse
+   * Pfad im ganzen Rig, der einen gleich grossen Zwilling in einer
+   * anderen Farbe hat. Deshalb trifft die Regel genau ihn - die zweite
+   * weisse Flaeche des Rumpfes (x 310-340) liegt ausserhalb und bleibt.
+   *
+   * Nicht den grauen Zwickel mitnehmen: Ohne ihn klafft in der Achsel ein
+   * weisses Loch, das deutlich schlechter aussieht als das Schild. Es ist
+   * der Rand, der weg muss, nicht der Stoff.
+   */
+  { teil: "rand-relikt", farbe: "#FFFFFF", verwerfen: true,
+    pruef: (x, y, g, f) => /^#(FFFFFF|FEFEFE)$/i.test(f ?? "")
+      && x > 240 && x < 302 && y > 480 && y < 540 },
+
   { teil: "kopf",    farbe: "#F2A65A", pruef: (x, y) => y < 400 },
 
   /**
@@ -381,7 +412,7 @@ export const SCHEIBEN = {
                    gelenk: { r: 26, farbe: "#9AA1AA" } },
   "bein-hinten": { wurzel: { r: 41, farbe: "#B9BFC7" },
                    gelenk: { r: 15, farbe: "#B9BFC7" } },
-  "arm-hinten":  { wurzel: { r: 34, farbe: "#B9BFC7" },
+  "arm-hinten":  { wurzel: { r: 38, farbe: "#B9BFC7" },
                    gelenk: { r: 26, farbe: "#B9BFC7" } },
   "arm-vorn":    { gelenk: { r: 14, farbe: "#B9BFC7" } },
 };

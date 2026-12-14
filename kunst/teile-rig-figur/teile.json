@@ -11,6 +11,10 @@
       "pfade": 0,
       "verworfen": true
     },
+    "rand-relikt": {
+      "pfade": 1,
+      "verworfen": true
+    },
     "kopf": {
       "pfade": 50,
       "begrenzung": {
@@ -39,7 +43,7 @@
       }
     },
     "rumpf": {
-      "pfade": 23,
+      "pfade": 22,
       "begrenzung": {
         "x": 244.6836,
         "y": 385.5742,
