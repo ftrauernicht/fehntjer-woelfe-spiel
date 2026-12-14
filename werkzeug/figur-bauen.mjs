@@ -79,6 +79,11 @@ const KETTE = [
 
   ["werkzeug/rig-pruefen.mjs", "kunst/vorlage/regeln-rig.mjs"],
   ["werkzeug/animation-schau.mjs"],
+
+  // ZULETZT MESSEN. Vier Runden lang ging es "mal besser, mal
+  // schlechter", ohne dass einer von uns es belegen konnte. Jeder Bau
+  // sagt jetzt, was sich gegenueber dem gemerkten Stand veraendert hat.
+  ["werkzeug/abgleich.mjs"],
 ];
 
 for (const [skript, ...rest] of KETTE) {
