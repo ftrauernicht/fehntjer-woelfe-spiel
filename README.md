@@ -36,15 +36,10 @@ stehen zusammen; daraus lassen sich keine Bauteile schneiden.
 Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
 (`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
 
-**Stand der Teile:** Kopf, Trikot und Schwanz sitzen sauber. Die Gliedmaßen nicht:
-
-| Fehler | Ursache |
-|---|---|
-| Beine zerfallen beim Drehen | mitten durch die Form geschnitten, kein Überstand |
-| Weiße Schlieren neben den Teilen | Reste des gemeinsamen Sticker-Randes |
-| Kein Ellbogen, kein Knie | jede Gliedmaße ist noch **ein** Teil |
-
-Nötig sind 2–5 px Überlappung und abgerundete Enden — siehe
+**Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
+geteilt und drehen sich getrennt; Gelenkscheiben und Überstände schließen die Nähte.
+Was dabei gelernt wurde — und warum am Ellbogen nur der Überstand trägt, am Knie
+dagegen die Scheibe — steht in
 [wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
 
 **Bildgenerierung steht derzeit nicht zur Verfügung:** Das Gemini-Guthaben ist
@@ -57,8 +52,29 @@ Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Z
 erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung
 nicht trägt.
 
-Phaser, Level und Backend sind noch nicht angefangen. Begründung und Reihenfolge stehen
-in [`decisions/`](decisions/).
+**Das Spiel läuft als vertikaler Schnitt.** Phaser 4 mit TypeScript, ein Probelevel aus
+Plattformen, Laufen und Springen mit Kojotenzeit, Sprungpuffer und variabler Sprunghöhe.
+Die Spiellogik kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)):
+Spielwerte und die Zuordnung Zustand → Animation liegen frameworkfrei in `src/logik/`.
+
+Der Maßstab steht und ist gemessen, nicht geschätzt
+([ADR 0013](decisions/0013-figurenhoehe-96-kachel-48.md)):
+
+| | |
+|---|---|
+| Wolf im Stand | 96 px = zwei Kacheln |
+| Kachel | 48 px, Bild zeigt 27 × 15 Kacheln |
+| Sprung gehalten | 144 px = **drei Kacheln** |
+| Sprung getippt | 48 px = eine Kachel |
+| Sprungweite bei vollem Tempo | 308 px = **6,4 Kacheln** bei 0,72 s Flugzeit |
+
+Diese Zahlen sind die Entwurfsgrenzen des Levelbaus: höchstens drei Kacheln hoch,
+höchstens fünf Kacheln weit (eine Kachel Rand, damit kein Sprung auf den Pixel sitzen
+muss).
+
+**Level und Backend sind noch nicht angefangen.** Das Level-Schema entsteht erst, wenn
+ein Level existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und
+Begründung stehen in [`decisions/`](decisions/).
 
 ## Was hier liegt
 
@@ -87,15 +103,22 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     farbigem Grund
                  vergleich.mjs      Figur neben und ueber der Vorlage
                  wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
+                 atlas.mjs          Animationen aus dem Rig zu einem
+                                    Sprite-Atlas fuer Phaser (npm run atlas)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
-src/             Spielcode (noch leer)
-ausgabe/         Renderergebnisse, nicht eingecheckt
+src/index.html   das Spiel
+src/haupt.ts     Phaser-Start
+src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
+                 bewegung.ts  welche Animation zu welchem Zustand
+                 - beide kennen Phaser NICHT (ADR 0006)
+src/spiel/       szene-probe.ts  der vertikale Schnitt
+ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
-**Die Figur bewegt sich.** Zwölf Animationen nach dem
+**Die Figur bewegt sich.** Dreizehn Animationen nach dem
 [Kanon](wissen/2026-12-13-animations-kanon.md): `idle`, `gehen`, `rennen`, die fünf
-Sprungphasen einzeln, vier Leerlaufgesten. Dazu Blinzeln und eine Blickrichtung, die
+Sprungphasen einzeln, fünf Leerlaufgesten. Dazu Blinzeln und eine Blickrichtung, die
 der Bewegung folgt statt dem Spieler.
 
 Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
@@ -112,10 +135,25 @@ Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
 Grafik, aber getestet wird am echten Modell statt am Grauklotz. Hindernisse, Ball,
 Gegner und Hintergrund sind noch nicht gestaltet.
 
-## Ansehen
+## Spielen
 
 ```bash
 npm install
+npm run spielen     # baut den Atlas und startet den Entwicklungsserver
+```
+
+Pfeiltasten oder WASD, Leertaste springt, unten hockt. Die Einblendung oben links zeigt
+die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
+fertige Spiel.
+
+Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`) und liegt in `ausgabe/` —
+erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
+bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
+wird in der Animations-Schau ([ADR 0011](decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).
+
+## Ansehen
+
+```bash
 npm run wolf        # 8 Bilder; "npm run wolf -- 12" für mehr
 npm run vergleich   # Figur neben und über der Vorlage
 npm run teile       # freistellen, nachzeichnen, zerschneiden
@@ -155,10 +193,18 @@ stimmig aussehen und trotzdem zappeln.
 
 Alles Gestalterische liegt in `kunst/`:
 
-- **Aussehen** — `wolf.mjs`. Farben stehen oben in `FARBEN`, Gelenkpunkte in `G`,
-  Gliedmaßenlängen in `LAENGE`. Jedes Körperteil ist eine eigene Funktion.
-- **Bewegung** — `laufzyklus.mjs`. Die Konstanten in `EINSTELLUNG` sind zum Drehen da.
-  Sie sind nicht hergeleitet, sondern eingestellt: angesehen, geändert, wieder angesehen.
+- **Aussehen** — die Teile in `kunst/teile-rig-figur/`, erzeugt aus den Vorlagen. Von
+  Hand nachziehen geht über `kunst/teile-hand/` (siehe unten).
+- **Zusammenbau** — `kunst/vorlage/regeln-rig.mjs`. Dort stehen Zeichenreihenfolge,
+  Gelenkpunkte, Gelenkscheiben und die Überstände an Ellbogen und Knie — jeweils mit
+  der Messung daneben, die den Wert begründet.
+- **Bewegung** — `kunst/animationen.mjs`. Eine Animation ist eine Folge von Takten, ein
+  Takt ist ein Satz Winkel. Die Zeitwerte sind eingestellt, nicht hergeleitet:
+  angesehen, geändert, wieder angesehen.
+
+`kunst/wolf.mjs` und `laufzyklus.mjs` sind die stillgelegte handgebaute Figur. Sie haben
+bewiesen, dass die Mechanik trägt, und dass Nachbauen aus der Beschreibung es nicht tut.
+Nichts davon fließt mehr ins Spiel.
 
 Ein neuer freispielbarer Look ist ein Satz Farbwerte, kein neues Bild. Das ist der ganze
 Zweck des Aufbaus.

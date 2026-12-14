@@ -1,0 +1,29 @@
+import Phaser from "phaser";
+import * as W from "./logik/werte.js";
+import { SzeneProbe } from "./spiel/szene-probe.js";
+
+/**
+ * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,
+ * damit der Fall schwerer wiegen kann als der Stieg (siehe FALL_FAKTOR).
+ * Arcade kann das nicht von sich aus.
+ */
+const spiel = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: "spiel",
+  width: W.BILD.breite,
+  height: W.BILD.hoehe,
+  backgroundColor: "#8fc5e8",
+  pixelArt: false,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
+  scene: [SzeneProbe],
+});
+
+/**
+ * Nur im Entwicklungslauf: Das Spiel haengt am Fenster, damit sich Sprunghoehe,
+ * Sprungweite und Bremswege messen statt schaetzen lassen. Im gebauten Spiel
+ * ist dieser Zweig weg - Vite entfernt ihn samt Bedingung.
+ */
+// NICHT "spiel" nennen: Der Browser legt fuer jedes id-Attribut ein
+// gleichnamiges globales Objekt an, und <div id="spiel"> war schneller.
+if (import.meta.env.DEV) (globalThis as unknown as { messhaken: Phaser.Game }).messhaken = spiel;

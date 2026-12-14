@@ -19,11 +19,19 @@
     "schau": "node werkzeug/animation-schau.mjs",
     "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
-    "atlas": "node werkzeug/atlas.mjs"
+    "atlas": "node werkzeug/atlas.mjs",
+    "spielen": "npm run atlas && vite",
+    "spiel:bauen": "npm run atlas && vite build",
+    "typen": "tsc --noEmit"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",
     "@resvg/resvg-js": "^2.6.2",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
   }
 }
