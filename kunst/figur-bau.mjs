@@ -118,7 +118,12 @@ export function lage(p) {
  */
 function nurGrosse(inhalt, mindest, anteil) {
   anteil = anteil ?? 0.3;
-  const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0]);
+  // Das aufgetragene Strichwerk der Vorlage bleibt AUSSEN VOR. Es ist
+  // schon der Strich; bekaeme es selbst eine Kontur und einen weissen
+  // Rand, wuerde jede Linie doppelt so dick und weiss gesaeumt.
+  const istStrich = (p) => / data-strich="1"/.test(p);
+  const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0])
+    .filter((p) => !istStrich(p));
   const groesste = Math.max(...pfade.map((p) => masse(p)?.flaeche ?? 0), 1);
   // Die zu kleinen Pfade HERAUSNEHMEN, nicht die grossen neu zusammensetzen.
   //
@@ -129,6 +134,7 @@ function nurGrosse(inhalt, mindest, anteil) {
   // wurde an den Originalkoordinaten der Herkunftsvorlage gezeichnet und zog
   // Boegen quer ueber das Trikot.
   return inhalt.replace(/<path\b[^>]*>/g, (p) => {
+    if (istStrich(p)) return "";
     const m = masse(p);
     if (!m) return "";
     return (m.b >= mindest && m.h >= mindest && m.flaeche >= anteil * groesste)
@@ -365,8 +371,10 @@ export function figurSvg(teile, pose = {}, bau, {
     if (!inhalt) return "";
     if (INNENTEILE.includes(name)) return "";
     const gezeichnet =
-      art === "saum"   ? fassung(inhalt, SAUM.farbe, rand + saum * 2, true, ANTEILE[name])
-      : art === "rand"   ? fassung(inhalt, "#FFFFFF", rand, true, ANTEILE[name])
+      // Saum und weisser Rand bekommen die Angabe aus ANTEILE NICHT.
+      // Begruendung bei `paare`.
+      art === "saum"   ? fassung(inhalt, SAUM.farbe, rand + saum * 2)
+      : art === "rand"   ? fassung(inhalt, "#FFFFFF", rand)
       : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite, false, ANTEILE[name])
       : inhalt;
     return glied(name, gezeichnet, `${art[0]}${i}`);
@@ -386,6 +394,24 @@ export function figurSvg(teile, pose = {}, bau, {
    * Fuellung paarweise in der Zeichenreihenfolge.
    */
   /**
+   * DIE NIEDRIGERE SCHWELLE GILT NUR FUER DIE SCHWARZE KONTUR.
+   *
+   * Erst galt sie fuer alle drei Lagen, und das war falsch: Jede kleine
+   * Flaeche bekam damit auch einen eigenen WEISSEN Sticker-Rand. Der
+   * schiebt sich zwischen benachbarte Flaechen, und aus einem Schuh wurden
+   * ein paar rote und weisse Kiesel, die beim Beugen des Knies einzeln
+   * davonschwammen - "die Beine sehen aus, als bestuenden sie aus
+   * Steinen".
+   *
+   * Die Aufgaben sind verschieden:
+   *
+   *   Weisser Rand und Saum gehoeren an den UMRISS der Figur. Sie trennen
+   *   sie vom Hintergrund. Nach innen haben sie nichts zu suchen.
+   *
+   *   Die schwarze Kontur gehoert an JEDE gezeichnete Flaeche. Genau so
+   *   ist die Vorlage gezeichnet - dicke Striche zwischen den Fingern, um
+   *   den Schuhbesatz, zwischen Rot und Weiss am Trikot.
+   *
    * INNENTEILE BEKOMMEN KEINE EIGENE FASSUNG.
    *
    * Weisser Rand und schwarze Kontur gehoeren an den UMRISS der Figur. Ein

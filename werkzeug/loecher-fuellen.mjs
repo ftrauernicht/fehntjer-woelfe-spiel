@@ -33,6 +33,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
+import { KONTUR } from "../kunst/figur-bau.mjs";
+
 const require = createRequire(import.meta.url);
 const { Resvg } = require("@resvg/resvg-js");
 const { vectorize, ColorMode, Hierarchical, PathSimplifyMode } =
@@ -171,7 +173,8 @@ export async function loecherFuellen(teilePfad, regelnPfad,
                                        /* `ausdehnung` ist AUS, und das ist ein
                                           Ergebnis, kein Versaeumnis - siehe unten
                                           bei `weiter`. */
-                                       schwelle = 0.55, ausdehnung = 0 } = {}) {
+                                       schwelle = 0.55, ausdehnung = 0,
+                                       vorlage = null, dunkel = 70 } = {}) {
   const sharp = require("sharp");
   const regeln = await import(pathToFileURL(regelnPfad).href);
   const namen = regeln.REIHENFOLGE;
@@ -188,6 +191,37 @@ export async function loecherFuellen(teilePfad, regelnPfad,
     const m = new Uint8Array(b * h);
     for (let i = 0; i < b * h; i++) m[i] = data[i * 4 + 3] > 8 ? 1 : 0;
     masken[n] = m;
+  }
+
+  /**
+   * DIE VORLAGE WEISS NOCH, WAS IM LOCH STAND.
+   *
+   * Zwei Anlaeufe haben die Farbe GERATEN - erst die haeufigste in einem
+   * Kasten von +-14 px, dann die des naechsten echten Nachbarn. Beide
+   * ergaben an der Achsel Weiss, weil der weisse Aermelbesatz dort der
+   * naechste Nachbar ist. In der Vorlage steht da ein breiter SCHWARZER
+   * Schattenkeil. Der Betreiber hat die helle Schuerze zweimal gemeldet.
+   *
+   * Raten war die ganze Zeit unnoetig. Das Loch entsteht nicht, weil die
+   * Stelle unbekannt waere, sondern weil beim Zerschneiden die schwarze
+   * Silhouette wegfaellt - der Pfad, der unter allen Farben liegt und aus
+   * dem jeder Strich und jeder Schatten der Zeichnung besteht. Die
+   * Vorlage hat ihn noch.
+   *
+   * Also: nachsehen statt raten. Ist die Stelle in der Vorlage DUNKEL,
+   * war dort Strich oder Schatten, und sie bekommt die Konturfarbe. Nur
+   * wo die Vorlage etwas anderes zeigt - weil dort wirklich ein anderes
+   * Teil davorlag, etwa die Pfote vor dem Schwanz - wird weiter aus der
+   * Nachbarschaft ergaenzt.
+   *
+   * Ohne `vorlage` bleibt es beim Nachbarn; das Werkzeug ist auch so
+   * brauchbar, nur schlechter.
+   */
+  let vorlageRoh = null;
+  if (vorlage) {
+    const png = await maske(vorlage, b, h);
+    vorlageRoh = (await sharp(png).ensureAlpha().raw()
+      .toBuffer({ resolveWithObject: true })).data;
   }
 
   const bericht = [];
@@ -275,27 +309,45 @@ export async function loecherFuellen(teilePfad, regelnPfad,
     const verworfen = alle.length - f.length;
     if (!f.length) { bericht.push([n, 0, 0, verworfen]); continue; }
 
-    // Farbe je Fleck aus der Nachbarschaft im EIGENEN Teil.
+    /**
+     * Ist die Stelle in der Vorlage dunkel, war dort Strich oder Schatten.
+     * Begruendung oben bei `vorlageRoh`.
+     */
+    const istStrich = (idx) => {
+      if (!vorlageRoh) return false;
+      if (vorlageRoh[idx*4+3] < 128) return false;
+      // Hellster Kanal, nicht Helligkeit: Das Vereinsrot gilt sonst als
+      // dunkel und wird schwarz uebermalt. Siehe strichwerk.mjs.
+      return Math.max(vorlageRoh[idx*4], vorlageRoh[idx*4+1],
+                      vorlageRoh[idx*4+2]) < dunkel;
+    };
+    const sr = parseInt(KONTUR.farbe.slice(1, 3), 16);
+    const sg = parseInt(KONTUR.farbe.slice(3, 5), 16);
+    const sb = parseInt(KONTUR.farbe.slice(5, 7), 16);
+
+    const quelle = new Int32Array(b * h).fill(-1);
+    const schlange = [];
+    for (let k = 0; k < b * h; k++) if (m[k]) { quelle[k] = k; schlange.push(k); }
+    for (let kopf = 0; kopf < schlange.length; kopf++) {
+      const i = schlange[kopf], x = i % b, y = (i / b) | 0;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
+        const j = ny * b + nx;
+        if (quelle[j] >= 0) continue;
+        quelle[j] = quelle[i]; schlange.push(j);
+      }
+    }
+
     const bild = Buffer.alloc(b * h * 4);
-    for (const feld of f) {
-      const zaehler = new Map();
-      for (const idx of feld) {
-        const x = idx % b, y = (idx / b) | 0;
-        for (let dy = -14; dy <= 14; dy += 2) for (let dx = -14; dx <= 14; dx += 2) {
-          const nx = x + dx, ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
-          const j = ny * b + nx;
-          if (!masken[n][j]) continue;
-          const s = `${roh[n][j*4]},${roh[n][j*4+1]},${roh[n][j*4+2]}`;
-          zaehler.set(s, (zaehler.get(s) ?? 0) + 1);
-        }
-      }
-      if (!zaehler.size) continue;
-      const [best] = [...zaehler.entries()].sort((a, c) => c[1] - a[1])[0];
-      const [r, g, bl] = best.split(",").map(Number);
-      for (const idx of feld) {
-        bild[idx*4] = r; bild[idx*4+1] = g; bild[idx*4+2] = bl; bild[idx*4+3] = 255;
-      }
+    for (const feld of f) for (const idx of feld) {
+      const q = quelle[idx];
+      if (q < 0) continue;
+      const strichHier = istStrich(idx);
+      bild[idx*4]   = strichHier ? sr : roh[n][q*4];
+      bild[idx*4+1] = strichHier ? sg : roh[n][q*4+1];
+      bild[idx*4+2] = strichHier ? sb : roh[n][q*4+2];
+      bild[idx*4+3] = 255;
     }
 
     // Den Flicken ausdehnen, damit keine Haarfuge zum Teil bleibt. Das
@@ -342,8 +394,9 @@ export async function loecherFuellen(teilePfad, regelnPfad,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [teile, regeln] = process.argv.slice(2);
-  loecherFuellen(teile, regeln).then((b) => {
+  const [teile, regeln, ...rest] = process.argv.slice(2);
+  const vorlage = (rest.find((a) => a.startsWith("--vorlage=")) ?? "").slice(10) || null;
+  loecherFuellen(teile, regeln, { vorlage }).then((b) => {
     console.log(`  Loecher gefuellt in ${teile}`);
     for (const [n, anzahl, px, rand = 0] of b) {
       const nach = rand ? `  (${rand} am Rand, nicht gefuellt)` : "";

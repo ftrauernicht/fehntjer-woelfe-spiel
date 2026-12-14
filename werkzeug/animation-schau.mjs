@@ -26,8 +26,25 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   for (const k of klagen) console.warn(`  ACHTUNG: ${k}`);
 
   const regeln = await import("file://" + ORT + regelPfad);
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {},
-          PUPILLEN = {}, BILD } = regeln;
+  const { REIHENFOLGE, BILD } = regeln;
+
+  /**
+   * DAS RIG WIRD GANZ UEBERNOMMEN, NICHT NACH LISTE.
+   *
+   * Hier stand eine handgepflegte Aufzaehlung der Angaben, die ins HTML
+   * wandern. Dreimal ist dabei eine neue Angabe haengengeblieben - zuletzt
+   * ANTEILE und INNENTEILE. Das Tueckische daran: Die Standbilder benutzen
+   * dasselbe figur-bau.mjs und sehen richtig aus, nur die Schau nicht. Man
+   * sucht den Fehler dann in der Figur statt in der Uebergabe.
+   *
+   * Uebernommen wird jetzt ALLES, was sich in JSON ausdruecken laesst.
+   * Ausgenommen sind nur BILD (steht schon woanders) und REGELN - das sind
+   * die Zuordnungsregeln fuers Zerschneiden, sie enthalten Funktionen und
+   * haben im Browser nichts zu suchen.
+   */
+  const BAU = Object.fromEntries(Object.entries(regeln)
+    .filter(([name, wert]) => !["BILD", "REGELN", "default"].includes(name)
+      && typeof wert !== "function" && wert !== undefined));
   const teile = await teileLaden(teilePfad, REIHENFOLGE);
   const rahmen = await rahmenMessen(teilePfad, REIHENFOLGE, 75);
 
@@ -171,12 +188,7 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
 ${quellen}
 
 const TEILE = ${JSON.stringify(teile)};
-const BAU = { GELENKE: ${JSON.stringify(GELENKE)},
-              REIHENFOLGE: ${JSON.stringify(REIHENFOLGE)},
-              GLIEDER: ${JSON.stringify(GLIEDER)},
-              LIDER: ${JSON.stringify(LIDER)},
-              FOLGT: ${JSON.stringify(FOLGT)},
-              PUPILLEN: ${JSON.stringify(PUPILLEN)} };
+const BAU = ${JSON.stringify(BAU)};
 const RAHMEN = ${JSON.stringify(rahmen)};
 
 const GRUPPEN = {

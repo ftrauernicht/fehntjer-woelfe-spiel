@@ -631,3 +631,111 @@ und gruen, wo man sieht, wo wirklich nichts ist.
 
 Ein benanntes Feld ist mehr als Bequemlichkeit: Es macht zwei Durchlaeufe
 vergleichbar. Ein jedes Mal neu abgemessener Ausschnitt tut das nicht.
+
+## Das Schwarz einer Nachzeichnung ist eine Silhouette, kein Strich
+
+Drei Meldungen des Betreibers hatten dieselbe Ursache, und ich habe sie
+dreimal verschieden und jedes Mal halb falsch behandelt:
+
+> "die finger sind nicht umrandet? Hae?"
+> "Bei den Schuhen ist es aehnlich."
+> "beim oberkoerper stimmt noch was nicht"
+
+Ein ausgestrichelter Comic hat zwischen allen Flaechen dicke schwarze
+Linien. Man erwartet deshalb, in der Nachzeichnung Strichpfade zu finden.
+Es gibt keine. Nachgemessen am Rig: Das Schwarz ist EIN Pfad mit 34
+Unterpfaden, einer davon 608x781 Pixel gross. Es ist eine volle Silhouette,
+die UNTER allen Farbflaechen liegt; sichtbar bleibt davon nur, was die
+Farben freilassen.
+
+Der Nachzeichner stapelt so, weil es billiger ist: eine Grundflaeche, und
+darauf jede Farbe als eigene Flaeche. Die "Linien" sind Zwischenraum.
+
+Daraus folgt dreierlei:
+
+**Beim Zerschneiden faellt das ganze Strichwerk weg.** Eine figurgrosse
+Silhouette kann sich nicht mit einem Glied mitbewegen, also wird sie
+verworfen - und mit ihr jede Linie der Zeichnung.
+
+**Beschneiden hilft nicht.** Den schwarzen Pfad auf ein Teil zu
+beschneiden, ergibt ein schwarzes Rechteck in Teilform. Es ist ja eine
+Flaeche, kein Strich.
+
+**Nachziehen hilft nur halb.** Jeder kleinen Flaeche eine eigene Kontur zu
+geben, brachte die Linien an Fingern und Schuhen zurueck - dort hatte die
+Nachzeichnung Spalten gelassen. Am Oberkoerper half es nicht: Rot und Grau
+beruehren sich dort, es gibt keine Spalte, in der eine Kontur sichtbar
+wuerde. Und es brachte einen eigenen Fehler mit, siehe unten.
+
+Der Weg ist, das Schwarz zu UEBERNEHMEN statt es zu erfinden. Die Vorlage
+weiss an jedem Pixel, ob dort Strich war. `werkzeug/strichwerk.mjs` rendert
+sie, sammelt die dunklen Pixel ein, schlaegt jedes dem naechstgelegenen
+Teil zu (Breitensuche von allen Teilmasken gleichzeitig) und zeichnet den
+Anteil je Teil nach. An der Naht zwischen zwei Teilen teilt sich der
+Strich, und jede Haelfte bewegt sich mit ihrem Teil.
+
+## Der weisse Rand gehoert an den Umriss, die Kontur an jede Flaeche
+
+Der Fehlversuch mit den Einzelkonturen hatte eine Nebenwirkung, die der
+Betreiber sofort sah: "die beine sehen nun aus, als waeren sie doppelt und
+bestuenden aus steinen".
+
+Die Figur hat drei Umrandungen, und ich hatte sie wie eine behandelt:
+
+| Lage | Aufgabe | Reichweite |
+|---|---|---|
+| Saum (blaugrau) | trennt Weiss von hellem Hintergrund | nur Umriss |
+| Weisser Rand | der Sticker-Rand der Marke | nur Umriss |
+| Schwarze Kontur | trennt Flaeche von Flaeche | jede Flaeche |
+
+Als die niedrigere Schwelle fuer alle drei galt, bekam jedes kleine Rot und
+jedes kleine Weiss am Schuh seinen eigenen weissen Rand. Der schiebt sich
+zwischen benachbarte Flaechen - aus einem Schuh wurden Kiesel, die beim
+Beugen des Knies einzeln davonschwammen.
+
+## Schwarz ist nicht dasselbe wie dunkel
+
+Erster Versuch, Strichwerk zu erkennen: Helligkeit nach der ueblichen
+Formel `0.299 R + 0.587 G + 0.114 B`, Schwelle 70.
+
+Das Vereinsrot #BE0B02 kommt damit auf **63**. Rot traegt kaum zur
+empfundenen Helligkeit bei, also gilt es nach dieser Rechnung als dunkler
+als die Schwelle. Trikot, Hose und Schuhe wurden schwarz uebermalt - die
+Figur sah aus wie in Trauerkleidung.
+
+Strichschwarz erkennt man daran, dass KEIN Kanal hell ist. Rot hat einen
+Kanal bei 190 und faellt heraus, Schwarz hat keinen. `Math.max(r,g,b) <
+70` statt einer Helligkeitsformel.
+
+## Ein Loch hat keine Farbe - seine Raender haben welche
+
+Das Loecherfuellen hat die Farbe eines Flickens zweimal GERATEN, und beide
+Male kam an der Achsel Weiss heraus, wo die Vorlage einen schwarzen
+Schattenkeil hat:
+
+- *haeufigste Farbe in einem Kasten von +-14 px* - der weisse Aermelbesatz
+  ist dort die groesste Nachbarflaeche
+- *Farbe des naechsten echten Nachbarn* - derselbe Aermelbesatz
+
+Raten war die ganze Zeit unnoetig. Ein Loch entsteht nicht, weil die Stelle
+unbekannt waere, sondern weil beim Zerschneiden etwas wegfaellt. Die
+Vorlage hat es noch. `loecher-fuellen.mjs --vorlage=...` sieht nach:
+Ist die Stelle dort dunkel, war es Strich oder Schatten und bekommt die
+Konturfarbe; nur wo wirklich ein anderes Teil davorlag, wird weiter aus der
+Nachbarschaft ergaenzt.
+
+## Eine handgepflegte Liste von Angaben rutscht durch
+
+Die Animations-Schau baute ihr HTML mit einer Aufzaehlung der Rig-Angaben,
+die mitwandern sollen - `GELENKE`, `REIHENFOLGE`, `GLIEDER`, `LIDER`,
+`FOLGT`, `PUPILLEN`. Dreimal ist dabei eine neue Angabe haengengeblieben,
+zuletzt `ANTEILE` und `INNENTEILE`.
+
+Das Tueckische: Die Standbilder benutzen dasselbe `figur-bau.mjs` und sehen
+richtig aus. Nur die Schau nicht. Man sucht den Fehler dann in der Figur
+statt in der Uebergabe - und der Betreiber sieht Verbesserungen nicht, die
+laengst eingebaut sind.
+
+Uebernommen wird jetzt alles, was sich in JSON ausdruecken laesst;
+ausgenommen sind nur die beiden Angaben, die im Browser nichts zu suchen
+haben. Eine Liste, die man pflegen muss, wird irgendwann nicht gepflegt.

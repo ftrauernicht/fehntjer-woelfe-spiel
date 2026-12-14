@@ -51,8 +51,16 @@ const KETTE = [
    "kunst/vorlage/regeln-rig.mjs", "kunst/teile-rig"],
 
   ["werkzeug/teile-mischen.mjs", "kunst/vorlage/rezept-rig.mjs"],
+  // --vorlage: woher die Farbe eines Lochs kommt. Ohne sie wird geraten,
+  // mit ihr nachgesehen - siehe loecher-fuellen.mjs.
   ["werkzeug/loecher-fuellen.mjs", "kunst/teile-rig-figur",
-   "kunst/vorlage/regeln-rig.mjs"],
+   "kunst/vorlage/regeln-rig.mjs", "--vorlage=kunst/vorlage/rig.svg"],
+
+  // NACH dem Loecherfuellen: Das Strichwerk gehoert nach oben, die Flicken
+  // nach unten, und das Fuellen soll Loecher am Farbbild erkennen, nicht
+  // am schon aufgetragenen Schwarz.
+  ["werkzeug/strichwerk.mjs", "kunst/teile-rig-figur",
+   "kunst/vorlage/regeln-rig.mjs", "kunst/vorlage/rig.svg"],
 
   ["werkzeug/rig-pruefen.mjs", "kunst/vorlage/regeln-rig.mjs"],
   ["werkzeug/animation-schau.mjs"],

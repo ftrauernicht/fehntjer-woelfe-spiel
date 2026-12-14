@@ -250,6 +250,17 @@ export const AUCH_HINTER = { rumpf: ["arm-hinten"] };
  */
 export const INNENTEILE = ["auge-vorn", "auge-hinten"];
 
+/**
+ * Welche Teile das Strichwerk DIESER Vorlage bekommen.
+ *
+ * Kopf, Augen und Schwanz stehen bewusst nicht dabei: Sie stammen aus
+ * anderen Vorlagen (ADR 0008) und bringen ihr eigenes Schwarz mit. Das
+ * Rig-Strichwerk saesse dort an den falschen Stellen.
+ */
+export const STRICHWERK = [
+  "rumpf", "arm-vorn", "arm-hinten", "bein-vorn", "bein-hinten",
+];
+
 export const LIDER = {
   "auge-vorn":   { x: 313, breite: 73, linie: 239 },
   "auge-hinten": { x: 449, breite: 33, linie: 233 },

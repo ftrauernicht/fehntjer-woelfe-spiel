@@ -21,7 +21,8 @@
  * AUFRUF
  *
  *   node werkzeug/lupe.mjs <feld> [--teile=…] [--regeln=…] [--pose=…]
- *                          [--grund=…] [--zoom=4] [--aus=…]
+ *                          [--grund=…] [--zoom=4] [--rand=9] [--saum=1.5]
+ *                          [--aus=…]
  *
  *   <feld>    Name aus FELDER, oder "x,y,breite,hoehe" in Vorlagenmass.
  *   --pose    Name aus PROBEPOSEN, oder JSON ({"kopf":-6,"auge-vornX":7}).
@@ -63,6 +64,9 @@ const GRUND_GEGEN = "#3AA655";   // Gruen - zeigt, wo wirklich nichts ist
 export async function lupe({
   feld, teile = "teile-rig-figur", regeln = "kunst/vorlage/regeln-rig.mjs",
   pose = {}, grund = "probe", zoom = 4, aus = "ausgabe/lupe.png",
+  // Zum Suchen: Mit rand=0 saum=0 sieht man, ob eine helle Flaeche zur
+  // Zeichnung gehoert oder nur der weisse Sticker-Rand um ein Teil ist.
+  rand = 9, saum = 1.5,
 } = {}) {
   const bau = await import(pathToFileURL(ORT + regeln).href);
   const geladen = await teileLaden(teile, bau.REIHENFOLGE);
@@ -75,7 +79,7 @@ export async function lupe({
 
   // In EINEM Zug rendern und dann schneiden: So ist der Ausschnitt in
   // jedem Durchlauf derselbe, egal wie die Figur steht.
-  const svg = figurSvg(geladen, pose, bau, { breite: 608, hoehe: 780,
+  const svg = figurSvg(geladen, pose, bau, { breite: 608, hoehe: 780, rand, saum,
     rahmen: { x: -40, y: -40, breite: 700, hoehe: 860 } });
   const voll = new Resvg(svg, { fitTo: { mode: "width", value: 700 * zoom } })
     .render().asPng();
@@ -116,6 +120,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     feld, pose,
     teile: opt.teile, regeln: opt.regeln, grund: opt.grund,
     zoom: Number(opt.zoom) || 4, aus: opt.aus,
+    ...(opt.rand === undefined ? {} : { rand: Number(opt.rand) }),
+    ...(opt.saum === undefined ? {} : { saum: Number(opt.saum) }),
   });
   console.log(`ok: ${aus}  ${schnitt.width}x${schnitt.height}`
     + (poseRoh ? `  Pose ${poseRoh}` : ""));
