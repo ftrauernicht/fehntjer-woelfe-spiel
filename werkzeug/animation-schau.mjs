@@ -257,7 +257,25 @@ function bild(jetzt) {
 
   if (document.getElementById("zeitlupe").checked) {
     ms = Number(document.getElementById("bild").value) / 1000 * anim.dauer;
-  } else if (fertig(anim, ms)) {
+  } else if (fertig(anim, ms) || (folgeIndex >= 0 && ms >= anim.dauer)) {
+    /**
+     * IN EINER FOLGE ZAEHLT DIE DAUER, NICHT DIE SCHLEIFE.
+     *
+     * fertig() wird bei einer schleifenden Animation nie wahr - richtig
+     * so, eine Schleife hoert von selbst nicht auf. Der Scheitel des
+     * Sprungs IST eine Schleife: Das Spiel haelt ihn, solange die Figur
+     * oben ist.
+     *
+     * In der Vorfuehrung "Sprung ganz" wurde daraus eine Sackgasse. Die
+     * Folge lief bis zum Scheitel und blieb dort haengen - mit beiden
+     * Armen nach vorn geschwungen, und weil der ferne Arm hinter dem
+     * Rumpf gezeichnet wird, war er dabei nicht mehr zu sehen. Der
+     * Betreiber hat es so gemeldet: "bei Sprung ganz haengt er am Ende
+     * der Animation fest, mit dem Arm hinter dem Ruecken".
+     *
+     * Innerhalb einer Folge wird deshalb nach EINEM Durchlauf
+     * weitergeschaltet, auch wenn die Phase fuer sich schleift.
+     */
     /**
      * Einmalige Animationen: weiter in der Folge, oder zurueck in Idle.
      *

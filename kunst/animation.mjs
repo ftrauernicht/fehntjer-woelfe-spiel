@@ -107,10 +107,41 @@ function feldBei(animation, feld, t) {
   if (!mit.length) return undefined;
   if (mit.length === 1) return mit[0].pose[feld];
 
-  let vor = mit[mit.length - 1], nach = mit[0];
-  for (let i = 0; i < mit.length; i++) {
-    if (mit[i].bei <= t) vor = mit[i];
-    if (mit[i].bei >= t) { nach = mit[i]; break; }
+  let vor = null, nach = null;
+  for (const b of mit) {
+    if (b.bei <= t) vor = b;
+    if (b.bei >= t && nach === null) nach = b;
+  }
+
+  /**
+   * EINE EINMALIGE ANIMATION HAT KEIN SCHLEIFENENDE.
+   *
+   * Hier stand `vor = letztes Bild, nach = erstes Bild` als Vorbelegung -
+   * gedacht fuer die Schleife, wo der Uebergang vom letzten zum ersten
+   * Bild wirklich stattfindet.
+   *
+   * Bei einer einmaligen Animation war das falsch, und zwar still: Ein
+   * Feld, dessen letztes Schluesselbild VOR dem Ende liegt, fand hinter
+   * sich kein `nach` mehr und bekam das erste Bild zugewiesen. Es lief
+   * damit die zweite Haelfte der Animation lang zu seinem ANFANGSWERT
+   * zurueck.
+   *
+   * Zu sehen war es am Sprung. Die Landung setzt die Ellbogen bei 0 auf
+   * -30 und beim tiefsten Punkt auf -18, danach nicht mehr - also wanderte
+   * der Ellbogen von -18 wieder auf -30, waehrend die Schulter auf 0 ging.
+   * Schulter 0 mit Ellbogen -30 heisst: Unterarm hinter dem Ruecken. Der
+   * Betreiber hat die Figur genau so stehen sehen: "bei Sprung ganz haengt
+   * er am Ende der Animation fest, mit dem Arm hinter dem Ruecken".
+   *
+   * Richtig ist: Vor dem ersten Schluesselbild gilt dessen Wert, nach dem
+   * letzten gilt dessen Wert. Gehalten, nicht zurueckgedreht.
+   */
+  if (animation.schleife === false) {
+    if (vor === null) return mit[0].pose[feld];
+    if (nach === null) return vor.pose[feld];
+  } else {
+    if (vor === null) vor = mit[mit.length - 1];
+    if (nach === null) nach = mit[0];
   }
   if (vor === nach) return vor.pose[feld];
 

@@ -21,6 +21,15 @@
 export const RUHE = {
   kopf: 0, rumpf: 0, schwanz: 0,
   "arm-vorn": 0, "arm-hinten": 0, "bein-vorn": 0, "bein-hinten": 0,
+  /**
+   * DIE BEUGEWINKEL GEHOEREN DAZU.
+   *
+   * Sie fehlten, und damit war RUHE keine vollstaendige Haltung mehr: Wer
+   * sie als Schlussbild einsetzte - die Landung tut das - liess Knie und
+   * Ellbogen stehen, wo der letzte Takt sie gelassen hatte. Die Figur
+   * richtete sich auf, behielt aber angewinkelte Arme.
+   */
+  "arm-vorn-u": 0, "arm-hinten-u": 0, "bein-vorn-u": 0, "bein-hinten-u": 0,
   hub: 0, neigung: 0, stauchung: 1,
   /**
    * Grundblick: NACH VORN, dorthin, wo die Figur hingeht.
