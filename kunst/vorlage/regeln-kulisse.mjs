@@ -37,6 +37,10 @@ export const TEILE = {
   spielbaelle: ["ball", "ball-gegner"],
   pokale: ["pokal-bronze", "pokal-silber", "pokal-gold"],
   stadion: ["stadiontor"],
+  // Gegnerische Fuechse (ADR 0018) - die Quelle der Gegnerbaelle.
+  fuechse: ["fuchs", "fuchs-aua"],
+  // Rettungspunkte zum Hinsehen (ADR 0019).
+  eckfahnen: ["eckfahne-aus", "eckfahne-an"],
 };
 
 /**
@@ -85,7 +89,8 @@ export const HOEHE_IN_KACHELN = {
   "pokal-bronze": 1.2, "pokal-silber": 1.5, "pokal-gold": 1.8,
   // Das Tor muss der Wolf durchlaufen koennen - die Oeffnung der Zeichnung
   // ist knapp die halbe Hoehe, bei sechs Kacheln sind das rund drei.
-  stadiontor: 6,
+  stadiontor: 6, fuchs: 2, "fuchs-aua": 1.8,
+  "eckfahne-aus": 2.6, "eckfahne-an": 2.6,
 };
 
 /**
@@ -130,7 +135,8 @@ export const ROLLE = {
   ball: "beute", "pokal-bronze": "beute",
   "pokal-silber": "beute", "pokal-gold": "beute",
   "ball-gegner": "gegner",
-  stadiontor: "ziel",
+  stadiontor: "ziel", fuchs: "gegner", "fuchs-aua": "gegner",
+  "eckfahne-aus": "schmuck", "eckfahne-an": "schmuck",
 };
 
 /**

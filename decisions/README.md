@@ -28,7 +28,9 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0014](0014-phaser-4-statt-phaser-3.md) | Phaser 4 statt Phaser 3 | akzeptiert | 2026-12-14 |
 | [0015](0015-schauplatz-fehn.md) | Das Spiel spielt auf dem Fehn, und eine Plattform braucht einen Grund | Angenommen |
 | [0016](0016-wasser-ist-aus.md) | Wasser ist aus, und die Rettung liegt am Abschnittsanfang | Angenommen |
-| [0017](0017-baelle-pokale-stadion.md) | Bälle öffnen das Stadion, Pokale öffnen das Endspiel | Angenommen |
+| [0017](0017-baelle-pokale-stadion.md) | Bälle öffnen das Stadion, Pokale öffnen das Endspiel | Teils ersetzt |
+| [0018](0018-baelle-sind-hindernisse.md) | Bälle sind Hindernisse, und der Pokal füllt sich | Angenommen |
+| [0019](0019-eckfahnen-als-rettungspunkte.md) | Eckfahnen als Rettungspunkte, und davon wenige | Angenommen |
 
 ## Status-Werte
 

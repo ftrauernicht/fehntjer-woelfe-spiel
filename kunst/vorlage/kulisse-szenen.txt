@@ -47,3 +47,19 @@ spielbaelle | Two separate footballs seen from the side, side by side, each stan
 pokale | Three separate trophies in a row, all seen from the side, each standing completely alone: a two-handled cup on a round stepped base. The FIRST is bronze, the smallest and plainest. The SECOND is silver, taller, with a slim stem between cup and base. The THIRD is gold, the tallest, with a domed lid and a small five-pointed star on the front of the cup. All three share the same shape family and differ only in height and metal. No writing, no letters, no numbers anywhere.
 
 stadion | A single stadium entrance gateway seen from the side, standing completely alone: two broad red brick pillars carrying a simple steel arch between them, with a closed red and white striped barrier bar across the opening and a plain empty cloth banner stretched above the arch. The banner is blank. No writing, no letters, no numbers, no logos, no crowd, no people.
+
+# ---------------------------------------------------------------------------
+# GEGNERISCHE FUECHSE (ADR 0018). Die Quelle der Gegnerbaelle. Kein
+# Raubtier: keine Zaehne, keine Krallen, kein Jagdblick. Ein Gegenspieler
+# in einem anderen Trikot - und einer, dem man ansieht, dass er gleich
+# aufgibt. Das Trikot ist BLAU-WEISS, nie rot: Rot ist unsere Farbe.
+# Kein Verein, kein Wappen, kein Schriftzug.
+
+fuechse | Two separate cartoon fox characters standing side by side in a simple flat cartoon style with clean black outlines, each standing completely alone, both seen from the side facing left, both the same size and the same character. The fox is a friendly round-faced young fox with orange-red fur, a white muzzle and white chest, a big bushy tail with a white tip, small round dark eyes and a small black nose - cute and a little cheeky, never fierce: no visible teeth, no fangs, no claws, no angry eyebrows, no sharp or spiky shapes. It wears a simple royal blue and white football kit, a plain blue shirt with white sleeves and plain blue shorts, and small white football boots. The kit is completely plain - no writing, no letters, no numbers, no crest, no logo, no sponsor. FIRST the fox standing upright and alert on both feet, arms a little away from the body, looking straight ahead. SECOND exactly the same fox now holding both front paws up against the top of its head as if its head hurts, eyes squeezed shut, ears flattened, mouth a small flat line, shoulders hunched, looking sorry for itself and about to run off.
+
+# ---------------------------------------------------------------------------
+# ECKFAHNEN (ADR 0019). Der Rettungspunkt, den man SIEHT. Zwei Zustaende
+# derselben Fahne: erloschen und erreicht. Vereinsrot ist #BF0B02.
+# Kein Wappen, kein Schriftzug, kein Sponsor.
+
+eckfahnen | Two separate corner flags of the same kind standing side by side, both seen from the side, each standing completely alone, both exactly the same height with the pole standing straight up and cut off flat at the bottom. The pole is a slim white post with a small round knob on top. FIRST the flag not yet claimed: a small plain triangular flag in dull washed-out grey hanging limp and straight down close against the pole, the whole pole and flag drained of colour and looking dormant. SECOND the very same flag now claimed: the identical triangular flag in bright strong red flying out stiffly to one side as if in wind, with two or three soft fold lines across it, the pole clean white and bright. The flags are completely plain - no writing, no letters, no numbers, no crest, no logo, no pattern.

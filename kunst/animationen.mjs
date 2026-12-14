@@ -577,43 +577,80 @@ export const landung = {
  */
 export const schuss = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf",
-           offen: "Beim Durchgehen darauf schauen, ob der Treffer als "
-                + "Treffer liest - er ist nur zwei Bilder lang - und ob die "
-                + "Hueften bei -46 und +40 Grad geschlossen bleiben" },
-  dauer: 360, schleife: false,
+  stand: { reife: "abnahme",
+           offen: "Zwei Dinge sind jetzt gemessen statt geraten: die "
+                + "Reichweite der Huefte und die Richtung der Drehung. "
+                + "Beim Durchgehen auf das Standbein schauen - es soll "
+                + "stehen bleiben, nicht mitwandern" },
+  /**
+   * ZWEI MESSUNGEN STECKEN IN DIESEN ZAHLEN, BEIDE NACHGEHOLT.
+   *
+   * ERSTENS die Reichweite. Hier stand -46/+40, weil das die groessten
+   * Werte waren, die irgendeine andere Animation benutzt - niemand wusste,
+   * ob die Hueftscheibe weiter traegt. Der Tritt las deshalb nicht: Der
+   * Wolf hat kurze Beine, bei 40 Grad bewegt sich der Fuss kaum.
+   * `werkzeug/huefte-messen.mjs` sagt: Die Huefte traegt bis mindestens
+   * +-82 Grad, ohne dass am Gelenk etwas aufreisst. -46/+40 war nie eine
+   * Grenze, nur eine Gewohnheit.
+   *
+   * ZWEITENS die RICHTUNG, und das war der eigentliche Fehler. Gemessen,
+   * indem die Flaeche gezaehlt wird, die eine Pose neu belegt:
+   *
+   *     bein-vorn -76  ->  Schwerpunkt x 455, rechts der Huefte (392)
+   *     bein-vorn +76  ->  Schwerpunkt x 330, links  der Huefte
+   *
+   * NEGATIV ist also VORN. Der erste Entwurf holte mit -72 aus und traf
+   * mit +78 - er lief rueckwaerts. Am Standbild faellt das nicht auf,
+   * weil beide Beine aehnlich aussehen; im Lauf sieht man nur, dass es
+   * "nicht gut" ist. Darum steht es hier.
+   *
+   * Dasselbe Messen zeigt noch etwas: Das Bein nach VORN zu schwingen
+   * belegt kaum neue Flaeche (385 px gegen 7612 nach hinten), weil es
+   * dabei hinter dem Rumpf und dem fernen Bein liegt. Der Tritt liest
+   * deshalb nur, wenn das STANDBEIN gegenlaeufig nach hinten geht - erst
+   * dann trennen sich die beiden.
+   */
+  dauer: 400, schleife: false,
   bilder: [
     { bei: 0,    pose: { "bein-vorn": 4, "bein-hinten": -6,
                          "bein-vorn-u": 12, "bein-hinten-u": 4,
                          "arm-vorn": 8, "arm-hinten": -8,
                          "arm-vorn-u": -16, "arm-hinten-u": -12, kopf: 0 } },
-    // Ausholen bis an die geprueften -46 Grad. Weiter geht nicht: Darueber
-    // ist nicht nachgemessen, ob die Hueftscheibe noch deckt.
-    { bei: 0.3,  pose: { "bein-vorn": -46, "bein-hinten": 18,
-                         "bein-vorn-u": 54, "bein-hinten-u": 8,
-                         "arm-vorn": 38, "arm-hinten": -34,
-                         "arm-vorn-u": -34, "arm-hinten-u": -8,
-                         neigung: -7, kopf: 6, schwanz: 26, hub: 3 } },
-    // Treffen. Das STRECKEN ist der Schuss - ein angewinkeltes Bein trifft
-    // nichts. Der ganze Koerper kommt nach, sonst schwingt nur ein Bein.
-    { bei: 0.46, pose: { "bein-vorn": 40, "bein-hinten": -16,
-                         "bein-vorn-u": 0, "bein-hinten-u": 0,
-                         "arm-vorn": -42, "arm-hinten": 34,
-                         "arm-vorn-u": -6, "arm-hinten-u": -30,
-                         neigung: 9, kopf: -8, schwanz: -28, hub: -5,
-                         stauchung: 1.06, blickY: 5 } },
-    // Zwei Bilder lang halten, sonst ist der Treffer im Lauf nicht zu sehen.
-    { bei: 0.58, pose: { "bein-vorn": 38, "bein-hinten": -14,
-                         "bein-vorn-u": 2, "bein-hinten-u": 1,
-                         "arm-vorn": -38, "arm-hinten": 30,
-                         "arm-vorn-u": -8, "arm-hinten-u": -28,
-                         neigung: 8, kopf: -7, schwanz: -24, hub: -4,
-                         stauchung: 1.05, blickY: 4 } },
-    { bei: 0.78, pose: { "bein-vorn": 18, "bein-hinten": -4,
-                         "bein-vorn-u": 16, "bein-hinten-u": 3,
+    // Anlauf: Gewicht aufs Standbein, der Koerper sinkt kurz.
+    { bei: 0.14, pose: { "bein-vorn": 20, "bein-hinten": -14,
+                         "bein-vorn-u": 26, "bein-hinten-u": 8,
                          "arm-vorn": -14, "arm-hinten": 12,
-                         "arm-vorn-u": -18, "arm-hinten-u": -20,
-                         neigung: 3, kopf: -3, schwanz: -8 } },
+                         "arm-vorn-u": -24, "arm-hinten-u": -10,
+                         neigung: 3, kopf: 2, hub: 4, stauchung: 1.03 } },
+    // AUSHOLEN: Bein weit nach HINTEN (+), Ferse an den Hintern (+).
+    { bei: 0.32, pose: { "bein-vorn": 66, "bein-hinten": -20,
+                         "bein-vorn-u": 60, "bein-hinten-u": 4,
+                         "arm-vorn": -42, "arm-hinten": 38,
+                         "arm-vorn-u": -38, "arm-hinten-u": -8,
+                         neigung: 5, kopf: 4, schwanz: 30, hub: 2 } },
+    // TREFFEN: von +66 auf -78 in einem Achtel der Zeit. Das Knie STRECKT
+    // auf null - ein angewinkeltes Bein trifft nichts. Das Standbein geht
+    // gegenlaeufig nach hinten, sonst verschwindet der Tritt hinter dem
+    // Rumpf. Der Koerper lehnt zurueck, sonst zieht das Bein ihn um.
+    { bei: 0.44, pose: { "bein-vorn": -78, "bein-hinten": 26,
+                         "bein-vorn-u": 0, "bein-hinten-u": 0,
+                         "arm-vorn": 48, "arm-hinten": -44,
+                         "arm-vorn-u": -4, "arm-hinten-u": -34,
+                         neigung: -6, kopf: -7, schwanz: -34, hub: -4,
+                         stauchung: 1.04, blickY: 6 } },
+    // Zwei Bilder lang halten, sonst ist der Treffer im Lauf nicht da.
+    { bei: 0.55, pose: { "bein-vorn": -74, "bein-hinten": 24,
+                         "bein-vorn-u": 2, "bein-hinten-u": 1,
+                         "arm-vorn": 44, "arm-hinten": -40,
+                         "arm-vorn-u": -6, "arm-hinten-u": -32,
+                         neigung: -5, kopf: -6, schwanz: -30, hub: -3,
+                         stauchung: 1.03, blickY: 5 } },
+    // Ausschwingen: das Bein faellt, der Koerper kommt ins Lot.
+    { bei: 0.76, pose: { "bein-vorn": -26, "bein-hinten": 6,
+                         "bein-vorn-u": 14, "bein-hinten-u": 3,
+                         "arm-vorn": 18, "arm-hinten": -16,
+                         "arm-vorn-u": -14, "arm-hinten-u": -22,
+                         neigung: -4, kopf: -3, schwanz: -10, hub: 1 } },
     { bei: 1,    pose: { "bein-vorn": 4, "bein-hinten": -6,
                          "bein-vorn-u": 12, "bein-hinten-u": 4,
                          "arm-vorn": 8, "arm-hinten": -8,

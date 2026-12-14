@@ -149,42 +149,95 @@ export const BRUECKE_WINKEL = 72;
  */
 export const KAHN_TEMPO = 55;
 
-// --- Sammeln ------------------------------------------------------------
+// --- Baelle sind Hindernisse, keine Muenzen (ADR 0018) ------------------
 
-/** Wie nah der Wolf einem Ball kommen muss, in px (Mitte zu Mitte). */
-export const AUFSAMMELN = 34;
+/**
+ * Ein Ball LIEGT IM WEG und haelt den Wolf auf. Mitnehmen kann man ihn
+ * nur, indem man ihn WEGTRITT. Wer nicht tritt, bleibt haengen.
+ *
+ * Das macht aus dem Einsammeln eine Entscheidung: Jeder Ball kostet
+ * Schwung, und mancher liegt da, wo Stehenbleiben teuer ist.
+ */
+export const SCHUSS_WEITE = 78;
+export const SCHUSS_HOEHE = 64;
+export const SCHUSS_DAUER = 0.4;
+/** Wann im Tritt der Fuss trifft - der Durchzug liegt bei 0.44. */
+export const SCHUSS_TRIFFT_AB = 0.16;
+export const SCHUSS_TRIFFT_BIS = 0.26;
+export const SCHUSS_WUCHT = 620;
+export const SCHUSS_HUB = 380;
+/** Wie stark ein weggetretener Ball streut, als Anteil der Wucht. */
+export const SCHUSS_STREUUNG = 0.5;
+export const SCHUSS_DRALL = 700;
 
-/** Wie viele Baelle das Stadiontor dieses Levels verlangt. */
-export const BAELLE_NOETIG = 20;
+// --- Der Pokal fuellt sich ----------------------------------------------
+
+/**
+ * JEDER WEGGETRETENE BALL FUELLT DEN POKAL.
+ *
+ * Es gibt nur noch EINE Waehrung, und man sieht sie an einer Stelle: dem
+ * Pokal oben links, der sich von unten fuellt. Welches Metall man am Ende
+ * mitnimmt, steht an den drei Marken.
+ */
+export const POKAL_BRONZE = 6;
+export const POKAL_SILBER = 11;
+export const POKAL_GOLD = 16;
+
+/**
+ * Ein im Level VERSTECKTER Pokal fuellt auf einen Schlag mit.
+ *
+ * Er ist damit die Abkuerzung zum naechsten Metall - und liegt deshalb
+ * dort, wo es weh tut. Gold liegt am Ende der Sprungfolge.
+ */
+export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
+  bronze: 3, silber: 5, gold: 6,
+};
+
+/** Das Stadiontor oeffnet, sobald wenigstens Bronze im Pokal steht. */
+export const TOR_BRAUCHT = POKAL_BRONZE;
 
 // --- Gegnerbaelle --------------------------------------------------------
 
 /**
- * Sie kommen NICHT staendig.
- *
- * Ein Gegner, der im Dauerstrom kommt, ist kein Gegner, sondern Wetter.
- * Darum: Ein Werfer laesst erst los, wenn der Wolf nah genug ist, und dann
- * hoechstens alle paar Sekunden einen.
+ * Sie kommen NICHT staendig, und sie kommen nicht aus dem Nichts: Jeder
+ * Gegnerball hat einen Fuchs, der ihn geschossen hat (ADR 0018).
  */
-export const GEGNER_ABSTAND = 5.5;
-/** Ab welcher Entfernung ein Werfer ueberhaupt aufwacht, in Kacheln. */
-export const GEGNER_SICHT = 15;
-export const GEGNER_TEMPO = 135;
-/** Was eine Beruehrung kostet - in Baellen, nicht in Leben. */
-export const GEGNER_KOSTET = 3;
-/** Wie lange der Wolf nach einer Beruehrung unverwundbar ist. */
+export const GEGNER_TEMPO = 155;
+/** Rollwiderstand - ein Ball rollt aus, er faehrt nicht. */
+export const GEGNER_REIBUNG = 26;
+export const GEGNER_ABPRALL = 0.42;
+/**
+ * WAS EIN TREFFER KOSTET.
+ *
+ * Drei Dinge zusammen, nicht eins - ein Treffer soll weh tun, ohne dass
+ * man von vorn anfaengt:
+ *
+ *   1. FUENF Baelle aus dem Pokal. Das kann einen ganzen Rang kosten.
+ *   2. Sie fliegen SICHTBAR heraus und sind weg. Man sieht, was es
+ *      gekostet hat, statt es an einer Zahl ablesen zu muessen.
+ *   3. Ein halbe Sekunde TAUMELN: keine Steuerung, kein Tritt. In einer
+ *      Sprungfolge ueber Wasser ist das oft das Aus - und genau dort
+ *      stehen die Fuechse.
+ */
+export const GEGNER_KOSTET = 5;
+export const TAUMEL_DAUER = 0.5;
+/** Wie schnell die verlorenen Baelle aus dem Wolf herausspritzen. */
+export const VERLUST_WUCHT = 290;
 export const GEGNER_SCHONFRIST = 1.2;
-export const GEGNER_RUECKSTOSS = 260;
+/** Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt. */
+export const GEGNER_RUECKSTOSS = 520;
+export const GEGNER_RUECKSTOSS_HOCH = 300;
 
-// --- Schuss --------------------------------------------------------------
+// --- Fuechse -------------------------------------------------------------
 
-/** Wie weit der Tritt vor dem Wolf reicht, in px. */
-export const SCHUSS_WEITE = 72;
-export const SCHUSS_HOEHE = 60;
-/** Wie lange der Tritt dauert und wann in dieser Zeit er trifft. */
-export const SCHUSS_DAUER = 0.36;
-export const SCHUSS_TRIFFT_AB = 0.12;
-export const SCHUSS_TRIFFT_BIS = 0.24;
-/** Wie schnell ein getroffener Ball wegfliegt. */
-export const SCHUSS_WUCHT = 560;
-export const SCHUSS_HUB = 320;
+/** Wie schnell ein Fuchs auf seinem Stueck hin und her geht. */
+export const FUCHS_TEMPO = 62;
+/** Ab wann er den Wolf sieht, in Kacheln. */
+export const FUCHS_SICHT = 13;
+/** Sekunden zwischen zwei Schuessen desselben Fuchses. */
+export const FUCHS_WURF = 4.2;
+/** Wie schnell er nach einem Kopfsprung in die Kabine rennt. */
+export const FUCHS_FLUCHT = 300;
+export const FUCHS_WEG_NACH = 2.4;
+/** Wie hoch der Wolf von einem Fuchskopf abprallt. */
+export const KOPFSPRUNG_ABPRALL = 560;

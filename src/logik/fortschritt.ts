@@ -1,56 +1,56 @@
 /**
- * SAMMELN, POKALE UND DAS STADION - ohne Phaser, ohne Zeichnen.
+ * DER POKAL FUELLT SICH - ohne Phaser, ohne Zeichnen.
  *
- * Die Zahlen hier entscheiden, wie sich das ganze Spiel anfuehlt. Sie
- * stehen deshalb an EINER Stelle und nicht verstreut in der Szene
- * ([ADR 0017](../../decisions/0017-baelle-pokale-stadion.md)).
+ * Es gibt nur noch EINE Waehrung ([ADR 0018](../../decisions/0018-baelle-sind-hindernisse.md)):
+ * Jeder weggetretene Ball fuellt den Pokal des Levels. Welches Metall man
+ * mitnimmt, entscheidet sich an drei Marken.
  */
+import * as W from "./werte.js";
 
 export type Pokalart = "bronze" | "silber" | "gold";
 
-/**
- * WAS EIN POKAL WERT IST.
- *
- * Bronze und Silber zaehlen nur einen kleinen Teil von Gold. Das ist der
- * Punkt: Wer ueberall den leichten Weg nimmt, sammelt Bronze und kommt
- * damit nicht ins Endspiel. Gold liegt immer am Ende einer Sprungfolge.
- *
- * Gerechnet mit zwei Pokalen je Level und acht Leveln: lauter Gold gaebe
- * 192 Punkte, lauter Silber 80, lauter Bronze 32. Die Schwelle von 60
- * liegt damit so, dass Bronze allein NIE reicht, eine Mischung aber schon.
- */
-export const POKAL_WERT: Record<Pokalart, number> = {
-  bronze: 2,
-  silber: 5,
-  gold: 12,
-};
-
-/** Wie viele Punkte das Endlevel verlangt. */
-export const ENDSPIEL_PUNKTE = 60;
-
-export function pokalPunkte(gesammelt: readonly Pokalart[]): number {
-  return gesammelt.reduce((summe, art) => summe + POKAL_WERT[art], 0);
+/** Was im Pokal steht - oder null, wenn noch nicht einmal Bronze. */
+export function metall(gefuellt: number): Pokalart | null {
+  if (gefuellt >= W.POKAL_GOLD) return "gold";
+  if (gefuellt >= W.POKAL_SILBER) return "silber";
+  if (gefuellt >= W.POKAL_BRONZE) return "bronze";
+  return null;
 }
 
-export function endspielOffen(gesammelt: readonly Pokalart[]): boolean {
-  return pokalPunkte(gesammelt) >= ENDSPIEL_PUNKTE;
+/** Was fuer den naechsten Rang noch fehlt - oder null, wenn Gold steht. */
+export function bisZumNaechsten(gefuellt: number): { rang: Pokalart; fehlt: number } | null {
+  if (gefuellt < W.POKAL_BRONZE) return { rang: "bronze", fehlt: W.POKAL_BRONZE - gefuellt };
+  if (gefuellt < W.POKAL_SILBER) return { rang: "silber", fehlt: W.POKAL_SILBER - gefuellt };
+  if (gefuellt < W.POKAL_GOLD) return { rang: "gold", fehlt: W.POKAL_GOLD - gefuellt };
+  return null;
 }
 
 /**
- * Steht das Stadiontor offen?
+ * Wie voll der Pokal gezeichnet wird, 0 bis 1.
  *
- * Nicht die Pokale oeffnen es, sondern die BAELLE. Zwei getrennte Waehrungen,
- * und das mit Absicht: Baelle sind die Pflicht eines Levels und liegen auf
- * dem Weg, Pokale sind die Kuer und liegen abseits. Wer nur durchkommen
- * will, soll durchkommen.
+ * Nicht linear ueber die ganze Strecke, sondern in drei gleich hohen
+ * Dritteln zwischen den Marken: So ist jeder Rang gleich weit entfernt,
+ * auch wenn die Zahlen ungleich sind. Sonst saehe der Weg von Silber zu
+ * Gold kuerzer aus, als er ist.
  */
-export function stadionOffen(baelle: number, noetig: number): boolean {
-  return baelle >= noetig;
+export function fuellstand(gefuellt: number): number {
+  const marken = [0, W.POKAL_BRONZE, W.POKAL_SILBER, W.POKAL_GOLD];
+  for (let i = 1; i < marken.length; i++) {
+    if (gefuellt < marken[i]!) {
+      const anteil = (gefuellt - marken[i - 1]!) / (marken[i]! - marken[i - 1]!);
+      return ((i - 1) + anteil) / 3;
+    }
+  }
+  return 1;
 }
 
-/** Was in der Anzeige steht, wenn man vor dem Tor steht. */
-export function torText(baelle: number, noetig: number): string {
-  return stadionOffen(baelle, noetig)
-    ? "Das Tor ist offen!"
-    : `Noch ${noetig - baelle} ${noetig - baelle === 1 ? "Ball" : "Baelle"}`;
+/** Das Stadiontor oeffnet, sobald wenigstens Bronze im Pokal steht. */
+export function stadionOffen(gefuellt: number): boolean {
+  return gefuellt >= W.TOR_BRAUCHT;
+}
+
+export function torText(gefuellt: number): string {
+  if (stadionOffen(gefuellt)) return "Tor offen";
+  const fehlt = W.TOR_BRAUCHT - gefuellt;
+  return `Tor: noch ${fehlt} ${fehlt === 1 ? "Ball" : "Baelle"}`;
 }
