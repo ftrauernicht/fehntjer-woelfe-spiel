@@ -497,3 +497,137 @@ Zwei Dinge daraus:
   gar nicht, und das waere frueher oder spaeter ohnehin aufgefallen. Eine
   Beschwerde, die auf eine Stoerung von mir zurueckgeht, kann an einer
   echten Schwaeche haengen - erst nachsehen, dann entschuldigen.
+
+## Ein Pfad hat zwei Lagen: seine eigene und die im Rig
+
+`teile-mischen` legt einen Transform ueber die uebernommenen Teile. Die
+`d`-Attribute stehen danach weiterhin in TEIL-Koordinaten, die gerenderte
+Lage ist eine voellig andere. Am fernen Auge sind das 87 Pixel.
+
+Daran haengen drei Fehler, die ich in einer Stunde alle gemacht habe:
+
+* Ausschnitte an den Pfadmassen abgemessen - und die Lupe zeigte eine
+  leere Stelle. Richtig ist, das gerenderte Teil zu vermessen (Alphakanal),
+  nicht seine Pfade.
+* `PUPILLEN` steht in Teil-Mass, `LIDER` in Rig-Mass. Beide richtig, beide
+  im selben Rig, 70 Pixel auseinander. Wer das fuer einen Tippfehler haelt,
+  "berichtigt" eins davon kaputt.
+* Ein Clip-Pfad ERBT den Transform seiner Umgebung. Einmal habe ich ihn
+  zusaetzlich hineingeschrieben (Clip lag hundert Pixel daneben, Auge leer),
+  einmal Clip und Versatz an dasselbe Element gehaengt (der Rahmen wanderte
+  mit und begrenzte nichts).
+
+Merksatz: Zu jeder Koordinate gehoert die Frage, in welchem Raum sie steht.
+
+## Eine Nachzeichnung stapelt keine Flaechen, sie legt Ringe nebeneinander
+
+Um die wandernde Pupille im Auge zu halten, wollte ich auf die Lederhaut
+beschneiden. Zwei Anlaeufe loeschten das Auge:
+
+* "der groesste Pfad" ist der Lidrand - ein RING. Beschnitten blieb nur der
+  Ring.
+* "die groesste HELLE Flaeche" ist das Augenweiss - ebenfalls ein Ring,
+  weil die Iris darin ein Loch laesst.
+
+Ein Zeichner stapelt: erst die weisse Scheibe, dann die Iris darauf. Ein
+Nachzeichner tut das nie - er findet Farbgebiete und legt sie
+nebeneinander. Es gibt keinen Pfad, der "das ganze Auge" ist.
+
+Was es gibt, ist ihre VEREINIGUNG, und mehrere Kinder in einem `clipPath`
+vereinigen sich genau so. Genommen werden die Pfade, die NICHT wandern -
+damit begrenzt sich jedes Auge selbst.
+
+Beim fernen Auge trug auch das nicht: Dort IST die Iris fast das ganze
+Auge, es bleibt keine Flaeche zum Begrenzen. Es folgt dem Blick jetzt gar
+nicht mehr. Nicht jede Stelle braucht dieselbe Loesung.
+
+## Gegen eine Ditherwolke hilft kein oertlicher Filter
+
+Der Mehrheitsfilter sieht ein Fenster an und nimmt die haeufigste Farbe
+darin. Gegen verstreute Pixel wirkt er sofort. In der MITTE einer
+Ditherwolke ist die falsche Farbe aber gar nicht in der Minderheit - sie
+ueberlebt und wird zu einem kompakten Block mit Treppenkante. Genau die
+standen als graue Kaestchen im Schwanzfell, und der Betreiber meldete sie
+ein zweites Mal.
+
+Dagegen hilft nur ein Mass, das die GANZE zusammenhaengende Flaeche kennt:
+Flecken unter einer Schwelle bekommen die Farbe, die an ihrem Rand
+ueberwiegt.
+
+**Die Schwelle ist nicht allgemein.** Am Schwanz (Fell, nur grosse Flaechen)
+sind 2500 px richtig. Am Rig kostet schon 250 px die halbe Zeichnung -
+Kopf 50 -> 26 Pfade, Hand 19 -> 8 - und bei 1886 px bleibt von der Hand ein
+einziger Pfad. Je feiner die Vorlage, desto kleiner die Schwelle.
+
+Weil solche Werte sich niemand merkt, stehen sie jetzt in
+`werkzeug/figur-bauen.mjs` (`npm run figur`) und nicht mehr in der
+Kommandozeile.
+
+## Die Vorlage ist ein ausgestrichelter Comic, kein Aquarell
+
+Kontur und weisser Rand bekommt nur, was mindestens 30 Prozent der
+groessten Flaeche seines Teils misst. Die Regel gibt es, weil sonst die
+Zacken der Brustkrause ihre Striche unter dem Kinn zu einem schwarzen
+Balken verschmelzen lassen.
+
+Nur: Die Finger messen 4 bis 11 Prozent des Arms, der Schuhbesatz 6 bis 13
+Prozent des Beins. In der Vorlage sind genau diese Stellen am
+KRAEFTIGSTEN ausgestrichelt - dicke schwarze Linien zwischen allen Fingern,
+um den ganzen Schuh. Bei 0.3 fielen sie durch und blieben als blasse
+Klumpen ohne Kante stehen. Der Betreiber kreiste beide Haende und beide
+Schuhe ein: "der Unterschied zum Hintergrund ist zu gering."
+
+Die Schwelle steht jetzt je Teil: 0.03 fuer Arme, Beine und Rumpf, 0.3 nur
+noch fuer den Kopf.
+
+Merksatz: Eine Schwelle, die aus EINEM Problemfall stammt, gilt nicht fuer
+die ganze Figur. Der Fall gehoert benannt, nicht verallgemeinert.
+
+## Weiss vor Weiss braucht einen Saum, keine Kontur
+
+Die Figur traegt viel Weiss - Pfoten, Schuhe, Aermel - und der Sticker-Rand
+ist ebenfalls weiss. Vor hellem Grund verschwinden beide.
+
+Die schwarze Kontur hilft dort nicht: Sie laeuft je Teil und liegt UNTER
+dem weissen Rand, der sie nach aussen hin zudeckt - genau da, wo die
+Trennung gebraucht wird.
+
+Der Saum ist eine Lage weiter unten und etwas breiter als der Rand, in
+einem hellen Blaugrau. Sichtbar bleibt ringsum ein schmaler Streifen.
+Durchprobiert von 1 bis 3 px: Bei 3 verschmelzen die Finger, bei 1 ist er
+kaum da; 1.5 trennt, ohne zu zeichnen.
+
+## Ein Teil kann hinter einem anderen weitergehen
+
+`loecher-fuellen` rekonstruierte nur, wo ein Teil DAVOR liegt - eine gute
+Vorgabe, sie verhindert Schuerzen, die man dann sieht.
+
+Zwischen fernem Arm und Oberkoerper klaffte trotzdem ein Loch. In der
+Vorlage steht dort ein breiter schwarzer Schattenkeil; der steckt im
+grossen Umrisspfad, den das Zerschneiden verwerfen MUSS, weil er sich nicht
+mit einem Glied mitbewegen kann. Uebrig blieb der Trikotzwickel als
+freischwebende Insel mit eigenem weissem Rand - "zwischen Arm und
+Oberkoerper ist noch etwas".
+
+Dass der Arm hinter dem Rumpf gezeichnet wird, aendert nichts daran, dass
+der Rumpf dort weitergeht. Er wird jetzt auch gegen Teile DAHINTER
+geschlossen - aber nur, wo es im Rig steht (`AUCH_HINTER`), nicht
+allgemein: Sonst wuechse der Kopf dort, wo der Schwanz hinter ihm liegt.
+
+## Selbst nachsehen braucht ein Werkzeug, nicht guten Willen
+
+Der Betreiber hat mich gebeten, selbst zu pruefen. Das scheitert nicht am
+Willen, sondern daran, dass jede Pruefung ein Wegwerfskript war: Ausschnitt
+abmessen, rendern, hinsehen, Skript loeschen - und beim naechsten Mal ein
+anderer Ausschnitt, ein anderer Grund, kein Vergleich.
+
+`werkzeug/lupe.mjs` haelt die Stellen fest, an denen bisher etwas war
+(Augen, Schwanz, Achsel, Haende, Schuhe), rendert sie gross und zeigt sie
+standardmaessig AUF BEIDEN GRUENDEN nebeneinander - hell wie die Schau,
+und gruen, wo man sieht, wo wirklich nichts ist.
+
+    node werkzeug/lupe.mjs achsel --zoom=5
+    node werkzeug/lupe.mjs augen --pose='{"auge-vornX":-7}'
+
+Ein benanntes Feld ist mehr als Bequemlichkeit: Es macht zwei Durchlaeufe
+vergleichbar. Ein jedes Mal neu abgemessener Ausschnitt tut das nicht.

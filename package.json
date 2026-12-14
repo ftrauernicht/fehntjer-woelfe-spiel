@@ -12,7 +12,8 @@
     "freistellen": "node werkzeug/freistellen.mjs",
     "zerschneiden": "node werkzeug/zerschneiden.mjs",
     "teile": "node werkzeug/freistellen.mjs kunst/vorlage/spieler-wolf.png kunst/vorlage/spieler-frei.png 215 420 && node werkzeug/vektorisieren.mjs kunst/vorlage/spieler-frei.png spieler-frei --palette && node werkzeug/zerschneiden.mjs",
-    "teile:vorschau": "node werkzeug/teile-vorschau.mjs"
+    "teile:vorschau": "node werkzeug/teile-vorschau.mjs",
+    "figur": "node werkzeug/figur-bauen.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

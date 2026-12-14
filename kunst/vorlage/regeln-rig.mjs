@@ -188,10 +188,57 @@ export const PUPILLEN = {
   // Ein echtes Auge macht es bei kleinem Blickwechsel genauso - die
   // Pupille verschiebt sich in der Iris, die Iris bleibt stehen.
   "auge-vorn":   { x: 244, y: 206, breite: 38, hoehe: 44 },
-  // Das ferne Auge hat keine eigene Pupille, nur die Iris. Es ist klein
-  // und halb verdeckt, da faellt das Mitwandern nicht auf.
-  "auge-hinten": { x: 358, y: 200, breite: 34, hoehe: 54, aus: ["#BFC3C7"] },
+  // DAS FERNE AUGE FOLGT DEM BLICK NICHT.
+  //
+  // Hier stand "es ist klein und halb verdeckt, da faellt das Mitwandern
+  // nicht auf". Es fiel auf: Das Auge bringt seinen Lidrand nicht mit - der
+  // gehoert zum Umriss des Kopfes - und die Iris schob sich beim Blick zur
+  // Seite sichtbar darueber hinaus.
+  //
+  // Ein Beschnitt half hier nicht (Begruendung in figur-bau.mjs bei
+  // `pupilleTrennen`): Die Iris IST fast das ganze Auge, es bleibt keine
+  // Flaeche uebrig, an der man sie begrenzen koennte. Die Blickrichtung
+  // traegt das nahe Auge - das ferne steht still.
+  "auge-hinten": { x: 358, y: 200, breite: 34, hoehe: 54,
+                   aus: ["#BFC3C7"], starr: true },
 };
+
+/**
+ * Ab welchem Anteil an der groessten Flaeche eines Teils ein Pfad Kontur
+ * und Rand bekommt. Voreinstellung 0.3, Begruendung in figur-bau.mjs bei
+ * `nurGrosse`.
+ *
+ * ALLES AUSSER DEM KOPF BRAUCHT WENIGER. Die Vorlage ist ein kraeftig
+ * ausgestrichelter Comic: dicke schwarze Linien zwischen den Fingern, um
+ * den Schuhbesatz, zwischen Rot und Weiss am Trikot. Gemessen sind diese
+ * Teile aber klein gegen ihr Glied - die Finger 4 bis 11 Prozent der
+ * Armflaeche, der Schuhbesatz 6 bis 13 Prozent des Beins. Bei 0.3 fielen
+ * sie alle durch, und uebrig blieben blasse Klumpen ohne Kante, vor
+ * hellem Grund kaum zu sehen. Der Betreiber hat beide Haende und beide
+ * Schuhe eingekreist.
+ *
+ * Der KOPF behaelt 0.3. Dort haengt an einer kleineren Schwelle die
+ * Brustkrause, deren Zacken ihre Striche unter dem Kinn zu einem
+ * schwarzen Balken verschmelzen lassen - der Grund, aus dem es die
+ * Schwelle ueberhaupt gibt.
+ */
+export const ANTEILE = {
+  "arm-vorn": 0.03, "arm-hinten": 0.03,
+  "bein-vorn": 0.03, "bein-hinten": 0.03,
+  rumpf: 0.03,
+};
+
+/**
+ * Teile, deren Flaeche auch dort rekonstruiert wird, wo ein Teil DAHINTER
+ * liegt. Begruendung steht in loecher-fuellen.mjs bei `auchHinter`.
+ */
+export const AUCH_HINTER = { rumpf: ["arm-hinten"] };
+
+/**
+ * Teile, die INNEN liegen: kein Sticker-Rand, keine zusaetzliche Kontur.
+ * Begruendung steht in figur-bau.mjs bei `paare`.
+ */
+export const INNENTEILE = ["auge-vorn", "auge-hinten"];
 
 export const LIDER = {
   "auge-vorn":   { x: 313, breite: 73, linie: 239 },

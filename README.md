@@ -19,6 +19,7 @@ Die Kette läuft durch:
 |---|---|---|
 | Freistellen | `freistellen.mjs` | Figur ohne Hintergrund, Sticker-Rand erhalten |
 | Nachzeichnen | `vektorisieren.mjs --palette` | Kurven in den Markenfarben, Dithering herausgefiltert |
+| Alles zusammen | `npm run figur` | Kette mit den gemessenen Stellschrauben je Vorlage |
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 
 **Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
@@ -68,6 +69,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  zerschneiden.mjs   Kurven auf Koerperteile verteilen
                  teile-mischen.mjs  Teile aus mehreren Vorlagen zusammensetzen
                  loecher-fuellen.mjs verdeckte Flaechen rekonstruieren
+                 figur-bauen.mjs    die ganze Kette (npm run figur)
+                 lupe.mjs           Ausschnitte gross, auf hellem UND
+                                    farbigem Grund
                  vergleich.mjs      Figur neben und ueber der Vorlage
                  wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
 decisions/       Architecture Decision Records - das Warum

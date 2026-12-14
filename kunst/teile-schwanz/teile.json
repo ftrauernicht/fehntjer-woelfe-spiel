@@ -8,11 +8,11 @@
       "verworfen": true
     },
     "arm": {
-      "pfade": 93,
+      "pfade": 20,
       "verworfen": true
     },
     "schwanz": {
-      "pfade": 10,
+      "pfade": 6,
       "begrenzung": {
         "x": 64.9999875,
         "y": 218.33183125,
@@ -21,7 +21,7 @@
       }
     },
     "rest": {
-      "pfade": 39,
+      "pfade": 10,
       "verworfen": true
     }
   }

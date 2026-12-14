@@ -34,6 +34,24 @@
  */
 export const KONTUR = { farbe: "#1A1A1D", breite: 5 };
 
+/**
+ * DER SAUM: eine feine Linie GANZ aussen, unter dem weissen Sticker-Rand.
+ *
+ * Die Figur traegt viel Weiss - Pfoten, Schuhe, Trikotaermel - und der
+ * Sticker-Rand ist ebenfalls weiss. Vor hellem Grund verschwinden beide:
+ * "der Unterschied zwischen weissem Schuh und Hintergrund ist zu gering."
+ *
+ * Die schwarze Kontur hilft dort nicht. Sie laeuft je TEIL und liegt
+ * deshalb unter dem weissen Rand, der sie nach aussen hin zudeckt - genau
+ * da, wo die Trennung gebraucht wird.
+ *
+ * Der Saum ist breiter als der Rand und liegt darunter: Sichtbar bleibt
+ * ringsum ein schmaler Streifen. Nicht schwarz - das waere eine zweite
+ * Kontur und wuerde die Figur hart einfassen; ein helles Blaugrau aus der
+ * Markenpalette trennt, ohne zu zeichnen.
+ */
+export const SAUM = { farbe: "#AEB4BD", breite: 1.5 };
+
 export const GRUNDPOSE = {
   hub: 0, neigung: 0, stauchung: 1,
   kopf: 0, schwanz: 0,
@@ -98,7 +116,8 @@ export function lage(p) {
  * Deshalb wird am Teil selbst gemessen: Nur Pfade ab `anteil` der groessten
  * Flaeche im Teil tragen dessen Umriss.
  */
-function nurGrosse(inhalt, mindest, anteil = 0.3) {
+function nurGrosse(inhalt, mindest, anteil) {
+  anteil = anteil ?? 0.3;
   const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0]);
   const groesste = Math.max(...pfade.map((p) => masse(p)?.flaeche ?? 0), 1);
   // Die zu kleinen Pfade HERAUSNEHMEN, nicht die grossen neu zusammensetzen.
@@ -136,8 +155,8 @@ function nurGrosse(inhalt, mindest, anteil = 0.3) {
  * 100 % der Flaeche). Ein solcher Pfad kann sich nicht mit einem einzelnen
  * Arm mitbewegen, deshalb wird er beim Zerschneiden verworfen.
  */
-function fassung(inhalt, farbe, breite, fuellen = true) {
-  return nurGrosse(inhalt, breite * 2.5)
+function fassung(inhalt, farbe, breite, fuellen = true, anteil = 0.3) {
+  return nurGrosse(inhalt, breite * 2.5, anteil)
     .replace(/fill="[^"]*"/g, `fill="${fuellen ? farbe : "none"}"`)
     .replace(/<path /g,
       `<path stroke="${farbe}" stroke-width="${breite}" stroke-linejoin="round" `
@@ -150,7 +169,7 @@ function fassung(inhalt, farbe, breite, fuellen = true) {
  */
 export function figurSvg(teile, pose = {}, bau, {
   breite = 530, hoehe = 700, hintergrund = "none",
-  zeigeGelenke = false, rand = 9, rahmen = null,
+  zeigeGelenke = false, rand = 9, saum = SAUM.breite, rahmen = null,
 } = {}) {
   // `rahmen` verschiebt und weitet den Ausschnitt, ohne eine einzige
   // Teilekoordinate anzufassen. Noetig, seit der kanonische Kopf auf dem
@@ -159,7 +178,7 @@ export function figurSvg(teile, pose = {}, bau, {
   // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
   const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
   const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {},
-          PUPILLEN = {} } = bau;
+          PUPILLEN = {}, INNENTEILE = [], ANTEILE = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
 
@@ -223,23 +242,73 @@ export function figurSvg(teile, pose = {}, bau, {
    * Deshalb bekommt die Verschiebung hier nur, was innerhalb des in
    * `PUPILLEN` angegebenen Feldes liegt; die Lederhaut bleibt stehen.
    */
-  const pupilleTrennen = (name, inhalt, vx, vy) => {
+  /**
+   * WAS WANDERT, BLEIBT IM AUGE.
+   *
+   * Das ferne Auge bekommt beim Zerschneiden keinen eigenen Lidrand - der
+   * gehoert zum grossen Umriss des Kopfes und bleibt dort. Da die Augen
+   * ueber dem Kopf liegen, schob sich die Iris beim Blick zur Seite ueber
+   * diesen Rand hinaus: "der blaue Anteil kommt raus".
+   *
+   * Grenzen fuer den Versatz auszurechnen hiesse, sie fuer jedes Auge, jede
+   * Kopfdrehung und jede neue Nachzeichnung neu zu suchen. Ein Beschnitt
+   * gilt dagegen fuer jeden Versatz.
+   *
+   * ALS BESCHNITT TAUGT NUR DIE VEREINIGUNG DER STEHENDEN FLAECHEN.
+   *
+   * Zwei Anlaeufe, die beide das Auge geloescht haben:
+   *
+   *  - "der groesste Pfad" ist beim nahen Auge der Lidrand, und der ist ein
+   *    RING. Beschneidet man darauf, bleibt nur der Ring stehen.
+   *  - "die groesste HELLE Flaeche" ist die Lederhaut - und die ist
+   *    ebenfalls ein Ring, weil die Iris darin ein Loch laesst. Pupille und
+   *    Glanzlicht verschwanden.
+   *
+   * Eine Nachzeichnung stapelt keine vollen Flaechen uebereinander; sie
+   * legt Ringe und Sicheln nebeneinander. Erst ihre VEREINIGUNG ergibt die
+   * Form des Auges. Mehrere Kinder in einem clipPath vereinigen sich genau
+   * so.
+   *
+   * Genommen werden die Pfade, die NICHT wandern. Damit begrenzt sich das
+   * nahe Auge selbst: die Pupille bleibt im Augenweiss.
+   *
+   * Beim fernen Auge trug das nicht - dort IST die Iris fast das ganze
+   * Auge, die stehenden Flaechen sind nur eine Sichel daneben, und der
+   * Beschnitt loeschte das Blau. Es steht deshalb auf `starr` und folgt dem
+   * Blick gar nicht; die Blickrichtung traegt ohnehin das nahe Auge.
+   *
+   * Der Clip-Pfad darf den Transform des Teils NICHT mitbekommen - er steht
+   * schon darin und erbt ihn. Mit Transform lag er hundert Pixel daneben.
+   * Und Clip und Versatz duerfen nicht am SELBEN Element haengen, sonst
+   * wandert der Rahmen mit: aussen der Clip, innen der Schub.
+   */
+  const pupilleTrennen = (name, inhalt, vx, vy, kennung) => {
     const pu = PUPILLEN[name];
-    if (!pu || (!vx && !vy)) return inhalt;
+    if (!pu || pu.starr || (!vx && !vy)) return inhalt;
     const schub = `translate(${vx.toFixed(2)} ${vy.toFixed(2)})`;
-    return inhalt.replace(/<path\b[^>]*>/g, (pfad) => {
+
+    const wandert = (pfad) => {
       const l = lage(pfad);
-      if (!l) return pfad;
-      const drin = l.xi >= pu.x && l.xa <= pu.x + pu.breite
-                && l.yi >= pu.y && l.ya <= pu.y + pu.hoehe
-                && !(pu.aus ?? []).includes(l.farbe);
-      return drin ? `<g transform="${schub}">${pfad}</g>` : pfad;
-    });
+      return !!l && l.xi >= pu.x && l.xa <= pu.x + pu.breite
+        && l.yi >= pu.y && l.ya <= pu.y + pu.hoehe
+        && !(pu.aus ?? []).includes(l.farbe);
+    };
+
+    const stehend = (inhalt.match(/<path\b[^>]*>/g) ?? []).filter((q) => !wandert(q));
+    let fassen = (k) => k;
+    if (stehend.length) {
+      schnitte.push(`<clipPath id="a-${kennung}">${stehend.join("")}</clipPath>`);
+      fassen = (k) => `<g clip-path="url(#a-${kennung})">${k}</g>`;
+    }
+
+    return inhalt.replace(/<path\b[^>]*>/g, (pfad) =>
+      wandert(pfad) ? fassen(`<g transform="${schub}">${pfad}</g>`) : pfad);
   };
 
   const glied = (name, inhalt, kennung) => {
     const bx = p[`${name}X`] ?? 0, by = p[`${name}Y`] ?? 0;
-    const mitBlick = PUPILLEN[name] ? pupilleTrennen(name, inhalt, bx, by) : inhalt;
+    const mitBlick = PUPILLEN[name]
+      ? pupilleTrennen(name, inhalt, bx, by, kennung) : inhalt;
     const koerperteil = GLIEDER[name] ? geteilt(name, mitBlick, kennung) : mitBlick;
     const g = GELENKE[name];
 
@@ -291,9 +360,11 @@ export function figurSvg(teile, pose = {}, bau, {
   const lauf = (art) => REIHENFOLGE.map((name, i) => {
     const inhalt = teile[name];
     if (!inhalt) return "";
+    if (INNENTEILE.includes(name)) return "";
     const gezeichnet =
-      art === "rand"   ? fassung(inhalt, "#FFFFFF", rand)
-      : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite, false)
+      art === "saum"   ? fassung(inhalt, SAUM.farbe, rand + saum * 2, true, ANTEILE[name])
+      : art === "rand"   ? fassung(inhalt, "#FFFFFF", rand, true, ANTEILE[name])
+      : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite, false, ANTEILE[name])
       : inhalt;
     return glied(name, gezeichnet, `${art[0]}${i}`);
   }).join("");
@@ -311,10 +382,24 @@ export function figurSvg(teile, pose = {}, bau, {
    * jedes Glied einen eigenen Umriss hat. Deshalb laufen Kontur und
    * Fuellung paarweise in der Zeichenreihenfolge.
    */
+  /**
+   * INNENTEILE BEKOMMEN KEINE EIGENE FASSUNG.
+   *
+   * Weisser Rand und schwarze Kontur gehoeren an den UMRISS der Figur. Ein
+   * Auge liegt mitten im Kopf; sein Rand ist schon gezeichnet.
+   *
+   * Das nahe Auge bringt seinen Lidrand als eigenen schwarzen Pfad mit. Die
+   * 5 px Kontur legten sich zusaetzlich aussen herum, der Ring wurde halb
+   * so dick wieder - das ferne Auge hat keinen solchen Pfad und blieb
+   * schmal. Daher zwei verschieden dicke Augen: "es sieht aus, als haette
+   * er eine drauf bekommen."
+   */
   const paare = REIHENFOLGE.map((name, i) => {
     const inhalt = teile[name];
     if (!inhalt) return "";
-    return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite, false), `k${i}`)
+    if (INNENTEILE.includes(name)) return glied(name, inhalt, `f${i}`);
+    return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite, false,
+                               ANTEILE[name]), `k${i}`)
          + glied(name, inhalt, `f${i}`);
   }).join("");
 
@@ -341,7 +426,8 @@ export function figurSvg(teile, pose = {}, bau, {
       }).join("")
     + `</g>`;
 
-  const koerper = (rand > 0 ? lauf("rand") : "") + paare + striche;
+  const koerper = (rand > 0 ? lauf("saum") + lauf("rand") : "")
+    + paare + striche;
 
   const marken = zeigeGelenke
     ? [...Object.entries(GELENKE).filter(([n]) => REIHENFOLGE.includes(n)).map(([, g]) => [g, "#FF00AA"]),
