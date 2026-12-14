@@ -290,11 +290,19 @@ export const umsehen = {
                 + "wieder nach vorn. Zeiten geschaetzt" },
   dauer: 2400, schleife: false,
   bilder: [
-    { bei: 0,    pose: { kopf: 0, blickX: 0 } },
+    /**
+     * Anfang und Ende auf dem GRUNDBLICK, nicht auf 0.
+     *
+     * Hier stand blickX 0 - das ist der Blick zum Spieler, und der ist
+     * nach RUHE ausdruecklich die Ausnahme, nicht die Ruhelage. Die
+     * Geste endete also damit, dass der Wolf aus dem Bild schaut und
+     * dort stehen bleibt, bis Idle ihn wieder nach vorn dreht.
+     */
+    { bei: 0,    pose: { kopf: 0, blickX: 7 } },
     { bei: 0.25, pose: { kopf: 7, blickX: -5 } },     // nach hinten schauen
     { bei: 0.5,  pose: { kopf: 7, blickX: -5 } },
     { bei: 0.75, pose: { kopf: -5, blickX: 6 } },     // und nach vorn
-    { bei: 1,    pose: { kopf: 0, blickX: 0 } },
+    { bei: 1,    pose: { kopf: 0, blickX: 7 } },
   ],
 };
 
