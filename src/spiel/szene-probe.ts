@@ -388,18 +388,41 @@ export class SzeneProbe extends Phaser.Scene {
       this.add.image(x0, bildY, "kulisse", "moor-links").setOrigin(0, 0).setScale(masz);
       // Jedes zweite Mittelstueck gespiegelt: dann treffen immer zwei
       // GLEICHE Kanten aufeinander und die Naht verschwindet (SPIEGELN).
+      /**
+       * LIEBER UEBERLAPPEN ALS KLAFFEN.
+       *
+       * Die Stuecke sind nicht ganzzahlig breit - moor-links misst 272,5
+       * Spielpunkte. Reiht man sie an ihrer rechten Kante aneinander,
+       * faellt jede zweite Fuge auf einen halben Punkt, und durch diesen
+       * halben Punkt scheint der HIMMEL. Im Bild ist das ein heller
+       * Strich, der senkrecht durch das ganze Gelaende laeuft.
+       *
+       * Es kommt noch etwas dazu: Die GESPEICHERTE Breite ist gerundet
+       * (273), die gezeichnete nicht (272,5). Wer mit der gespeicherten
+       * weiterrechnet, setzt das naechste Stueck einen halben Punkt zu
+       * weit rechts - abrunden allein hilft dagegen nicht.
+       *
+       * Darum: gerechnet wird wie bisher, gezeichnet wird einen Punkt
+       * WEITER LINKS als die Rechnung sagt. Dann ueberlappen zwei Stuecke
+       * immer, statt manchmal zu klaffen - und weil die Kanten durch
+       * SPIEGELN ohnehin gleich sind, sieht man davon nichts.
+       */
       let mx = x0 + ml.breite, i = 0;
       while (mx + mm.breite <= x1 - mr.breite) {
-        this.add.image(mx, bildY, "kulisse", "moor-mitte")
+        this.add.image(Math.floor(mx) - 1, bildY, "kulisse", "moor-mitte")
           .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
         mx += mm.breite; i++;
       }
       if (mx < x1 - mr.breite) {
-        this.add.image(mx, bildY, "kulisse", "moor-mitte")
+        const links = Math.floor(mx) - 1;
+        this.add.image(links, bildY, "kulisse", "moor-mitte")
           .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1)
-          .setCrop(0, 0, (x1 - mr.breite - mx) * k.zoom, mm.hoehe * k.zoom);
+          // Ein Punkt mehr als noetig: Der Ausschnitt soll unter dem
+          // rechten Abschluss enden, nicht davor.
+          .setCrop(0, 0, Math.ceil((x1 - mr.breite - links) * k.zoom) + 2,
+                   mm.hoehe * k.zoom);
       }
-      this.add.image(x1 - mr.breite, bildY, "kulisse", "moor-rechts")
+      this.add.image(Math.floor(x1 - mr.breite) - 1, bildY, "kulisse", "moor-rechts")
         .setOrigin(0, 0).setScale(masz);
       koerper(x0, y, x1 - x0, unten - y);
     }
