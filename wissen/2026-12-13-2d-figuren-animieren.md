@@ -1194,3 +1194,60 @@ während Film, Lupe und Abgleich scheiterten.
 Dass derselbe Inhalt im Browser lief und im Werkzeug nicht, ist dabei
 der eigentliche Hinweis: Zwei Renderer, zwei Strengegrade. Die
 Vorschau allein beweist nicht, dass die Kette hält.
+
+## Die Tiefenlage gehört zur Pose, nicht zum Aufbau
+
+Eine feste Zeichenreihenfolge beschreibt genau **eine** Haltung. Für das
+Rig war sie aus der Ruhelage abgeleitet: Schwanz, ferner Arm, Beine,
+Rumpf, naher Arm, Kopf. Richtig, solange der ferne Arm hinter dem Körper
+hängt.
+
+Schwingt er nach vorn, stimmt sie nicht mehr. Der Rumpf schnitt die Pfote
+ab — der Arm endete mitten im Trikot. Der Betreiber hat es am Sprung
+gesehen und genau benannt: *„Der Arm ist vor dem Schwanz — richtig, aber
+er müsste auch vor dem Körper sein, wenn er sich nach vorne bewegt."*
+
+Das ist kein Sonderfall, sondern ein Grundzug der Ausschneidetechnik. Wer
+eine Figur aus flachen Teilen baut, bekommt eine Reihenfolge geschenkt
+und muss sie bewirtschaften. In jedem ernsthaften Rig-Werkzeug heißt das
+*draw order keys* oder *z-order swap*.
+
+### Die Schwelle ist messbar
+
+Sie lässt sich ausrechnen statt raten. Gemessen wurde, welcher Anteil des
+fernen Arms vom Rumpf verdeckt wird:
+
+| Schulterwinkel | verdeckt |
+|---:|---:|
+| +20 bis −15 | 21–22 % |
+| −20 | 24 % |
+| −30 | 36 % |
+| −40 | 52 % |
+| −60 | 75 % |
+
+Die 22 Prozent am Anfang sind konstant — das ist die **Schulter**, und
+die *soll* verdeckt sein. Erst ab etwa −18 Grad steigt der Wert: Da
+schiebt sich der Unterarm vor die Brust.
+
+> **Regel.** Der Wechsel gehört an die Stelle, an der die Verdeckung zu
+> steigen beginnt. Dort ist der Sprung in der Tiefenlage am kleinsten —
+> gemessen 1 040 Bildpunkte von 13 000, und das ist die Pfotenspitze.
+> Später gewechselt heißt: eine Weile lang eine abgeschnittene Hand.
+
+Nachgezählt, wie oft jede Animation die Schwelle überquert: Gehen gar
+nicht (es bleibt bei −16), Rennen zweimal je Zyklus, Landung einmal, der
+Rest nie. Die meistgesehene Bewegung wechselt also überhaupt nicht.
+
+### Was dabei mitwandern muss
+
+Die **Wurzelscheibe** an der Schulter darf nicht mit nach vorn. Sie hat
+genau eine Aufgabe: die Lücke zwischen Arm und Rumpf zu füllen. Vor dem
+Rumpf füllt der Rumpf sie selbst — die Scheibe wäre dort ein grauer Fleck
+auf dem Trikot. Genau aus diesem Grund hat der *nahe* Arm von Anfang an
+keine.
+
+### Was es nicht braucht
+
+Das ferne **Bein**. Es schwingt unter der Hose, und dort ist nichts, wovor
+es müsste. Eine Regel, die man nicht braucht, ist eine Regel, die später
+jemand verstehen muss.

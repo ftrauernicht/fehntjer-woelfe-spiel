@@ -435,3 +435,17 @@ export const REIHENFOLGE = [
   "rumpf",
   "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
 ];
+
+/**
+ * Tiefenlagen, die von der Haltung abhaengen.
+ *
+ * `teil` wandert hinter `hinter`, sobald `feld` (voreingestellt: der
+ * Teilname selbst) unter `unter` bzw. ueber `ueber` liegt. Zurueck nach
+ * hinten geht es von selbst, sobald die Bedingung nicht mehr gilt.
+ *
+ * Nur der ferne Arm braucht das. Das ferne BEIN nicht: Es schwingt unter
+ * der Hose, und dort gibt es nichts, wovor es muesste.
+ */
+export const VORRANG = [
+  { teil: "arm-hinten", unter: -18, hinter: "rumpf" },
+];
