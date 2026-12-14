@@ -66,7 +66,7 @@ function masse(p) {
 }
 
 /** Lage eines Pfades im Teil, Verschiebung eingerechnet. */
-function lage(p) {
+export function lage(p) {
   const d = p.match(/\sd="([^"]+)"/)?.[1];
   if (!d) return null;
   const z = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];

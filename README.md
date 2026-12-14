@@ -18,7 +18,7 @@ Die Kette läuft durch:
 | Schritt | Werkzeug | Ergebnis |
 |---|---|---|
 | Freistellen | `freistellen.mjs` | Figur ohne Hintergrund, Sticker-Rand erhalten |
-| Nachzeichnen | `vektorisieren.mjs --palette` | 291 Pfade in genau den Markenfarben |
+| Nachzeichnen | `vektorisieren.mjs --palette` | Kurven in den Markenfarben, Dithering herausgefiltert |
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
 
 **Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
@@ -63,8 +63,11 @@ kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
 kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (liegt vorerst)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
-                 vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette
+                 vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette,
+                                    mit Mehrheitsfilter gegen Dithering
                  zerschneiden.mjs   Kurven auf Koerperteile verteilen
+                 teile-mischen.mjs  Teile aus mehreren Vorlagen zusammensetzen
+                 loecher-fuellen.mjs verdeckte Flaechen rekonstruieren
                  vergleich.mjs      Figur neben und ueber der Vorlage
                  wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
 decisions/       Architecture Decision Records - das Warum

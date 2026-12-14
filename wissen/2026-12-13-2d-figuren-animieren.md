@@ -386,3 +386,98 @@ Ansatz in der Quelle auf seinen ehrlichen Wert.
 21 px, weil der Rumpf im Ziel erst bei x 293 beginnt. Zwei Teile, die
 aneinander stossen, muessen sich UEBERLAPPEN, sonst zeigt sich dazwischen der
 Hintergrund. Der Drehpunkt gehoert INS Teil hinein, nicht an seinen Rand.
+
+## Nachtrag: die Korrektur war beschrieben, aber nicht eingebaut
+
+Der Abschnitt oben stimmt in der Sache und war trotzdem falsch, weil die eine
+Haelfte der Korrektur nie in der Datei ankam. Geaendert wurde nur der Ansatz
+in der QUELLE (`regeln-schwanz.mjs`, von 420 auf 520); der Drehpunkt im ZIEL
+(`regeln-rig.mjs`) stand unveraendert bei (222, 452). Der Commit-Text nennt
+(310, 595) - das Rig kannte diesen Wert nie.
+
+Die Folge war schlimmer als vorher: Der Ansatz in der Quelle war jetzt
+ehrlich, der Drehpunkt immer noch falsch, und nichts hob sich mehr auf. Der
+Schwanz rutschte um 78 px nach oben und wuchs aus dem Ellbogen. Genau so
+meldete es der Betreiber.
+
+Merksatz: Ein Commit-Text ist kein Beleg. Was eine Datei enthaelt, steht in
+der Datei. `git show --stat` haette in einer Zeile gezeigt, dass
+`regeln-rig.mjs` gar nicht angefasst wurde.
+
+## Palettenangleich erzeugt Dithering, und das Nachzeichnen macht Wolken daraus
+
+Der Schwanz hatte ein Pfeffer-und-Salz-Feld aus drei Dutzend winzigen
+Graupfaden. Die Vorlage selbst ist sauber - flache Toene, harte Kanten.
+
+Die Stoerung entsteht beim Angleichen an die Markenpalette. Ein weicher
+Verlauf kreuzt die Entscheidungsgrenze zwischen zwei Palettengrau sehr
+langsam; in dieser Zone entscheidet das Bildrauschen Pixel fuer Pixel, auf
+welche Seite es faellt. Nachgezeichnet wird daraus eine Wolke.
+
+Gemessen an der Schwanzvorlage (698 px breit): ohne Nachbehandlung 153 Farben
+im Ergebnis, mit Mehrheitsfilter Radius 4 noch 42.
+
+Zwei Wege wurden erprobt:
+
+* **Weichzeichnen VOR dem Angleichen** - falsch. Es loest die schwarze Kontur
+  auf; bei Radius 6 ist sie weg. Die Stoerung sitzt nach dem Angleichen.
+* **Mehrheitsfilter NACH dem Angleichen** - richtig. Jedes Pixel bekommt die
+  Farbe, die in seiner Umgebung ueberwiegt. Ausreisser verschwinden, Flaechen
+  bleiben, Grenzen werden glatt.
+
+Der Radius richtet sich nach der Bildbreite (etwa 1/175), nicht nach einer
+festen Zahl: Die Stoerung waechst mit dem Bild mit. Ab etwa 1/85 beginnt die
+Kontur aufzureissen.
+
+## Weiss vor Weiss beurteilt man nicht
+
+Zweimal in einer Stunde habe ich ein Teil fuer zerstoert gehalten - "die
+Schuhe sind in Stuecke zerfallen" - und beide Male war nichts kaputt. Die
+weissen Flaechen standen vor weissem Grund.
+
+Das Tueckische daran: Eine fehlende Flaeche und eine weisse Flaeche sehen
+identisch aus, und beide Male sprach alles Uebrige fuer das Schlimmere (ich
+hatte gerade die Nachzeichnung ausgetauscht).
+
+Regel: Jede Beurteilung einer Figur mit weissen Teilen laeuft auf farbigem
+Grund. Ein Gruen wie `#3aa655` zeigt sofort, wo wirklich nichts ist.
+
+## Eine Zuordnungsregel ohne beidseitige Grenze greift quer durch die Figur
+
+Der Zwickel zwischen fernem Arm und Rumpf gehoert zum Trikot. Die Regel dafuer
+lautete zuerst:
+
+    x > 258 && y > 460 && y < 560 && breite < 70
+
+Sie traf auch die FINGER des nahen Arms - schmal, hell, dieselbe Hoehe, nur
+300 px weiter rechts. Die Hand landete im Rumpf und blieb beim Bewegen des
+Arms stehen.
+
+Eine Zuordnung schreibt man beidseitig begrenzt, in beiden Achsen. Nach oben
+offen zu lassen, weil "da ohnehin nichts mehr kommt", stimmt immer nur fuer
+die eine Vorlage, die man gerade vor Augen hat.
+
+## Der Nachzeichner erfindet Farben, die in der Vorlage nicht vorkommen
+
+Im unteren Drittel der Iris stand ein graues Feld. In der Vorlage ist die
+Iris durchgehend blau. Das Grau ist die Mischfarbe aus dem Uebergang zwischen
+hellem und dunklem Blau, die vtracer zu einer eigenen Flaeche zusammenfasst.
+
+Dasselbe im roten Ohrinneren: graue Inseln mitten im Rot.
+
+Zwei naheliegende Wege wurden gemessen und verworfen:
+
+* **An die Palette angleichen** macht daraus ein anderes Grau. Die Mischfarbe
+  liegt tatsaechlich naeher an Grau als an Blau - die Palette hat recht und
+  trotzdem ist das Ergebnis falsch.
+* **Neu nachzeichnen mit Palette und Mehrheitsfilter** zeigt denselben Fleck,
+  und am Kopf kostet es Schnauze, Zahn und Nasenglanz.
+
+Berichtigt wird deshalb benannt, bei der Uebernahme (`faerben` im Rezept).
+Fuer das Auge reicht die Farbe als Schluessel; fuer das Ohr nicht, denn das
+Grau dort ist zugleich die Fellschattierung am halben Kopf. Dort braucht es
+Farbe UND Feld.
+
+Merksatz: Wo eine Zuordnung ueber die Farbe nicht traegt, traegt sie ueber
+Farbe und Ort. Nie ueber die Farbe allein, wenn die Farbe anderswo richtig
+ist.

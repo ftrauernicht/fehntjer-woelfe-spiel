@@ -56,25 +56,81 @@ export const PALETTE = [
   [0x3C, 0x97, 0xD4], [0xE4, 0x67, 0x5C], [0xC0, 0x8A, 0x8A],
 ];
 
-async function aufPalette(quelle) {
+/**
+ * MEHRHEITSFILTER - was das Quantisieren anrichtet, wieder einsammeln.
+ *
+ * Eine weiche Schattierung laeuft langsam ueber die Entscheidungsgrenze
+ * zwischen zwei Palettenfarben. Wo sie das tut, entscheidet das Rauschen
+ * des Bildes Pixel fuer Pixel, auf welche Seite es faellt - und aus dem
+ * sanften Verlauf wird ein Pfeffer-und-Salz-Feld. Nachgezeichnet wird
+ * daraus eine Wolke aus Dutzenden winziger Flecken in beinahe gleichen
+ * Grautoenen. Am Schwanz war genau das zu sehen.
+ *
+ * Der Filter setzt jedes Pixel auf die Farbe, die in seiner Umgebung am
+ * haeufigsten vorkommt. Einzelne Ausreisser verschwinden darin, grosse
+ * Flaechen bleiben, und die Grenze zwischen zwei Flaechen wird glatt.
+ *
+ * Gemessen an der Schwanzvorlage (698 px breit): ohne Filter 153 Farben im
+ * Nachzeichnen, mit Radius 4 noch 42. Die schwarze Kontur ueberlebt; ab
+ * Radius 8 beginnt sie aufzureissen. Deshalb ein Radius im Verhaeltnis zur
+ * Bildbreite statt einer festen Zahl - die Stoerung waechst mit dem Bild.
+ *
+ * Weichzeichnen VOR dem Quantisieren waere der naheliegende Gedanke und
+ * wurde erprobt: Es loest die Kontur auf, bei Radius 6 ist sie weg. Die
+ * Stoerung sitzt NACH dem Quantisieren, und dort gehoert sie behoben.
+ */
+function mehrheitsfilter(felder, breite, hoehe, radius) {
+  const aus = new Uint8Array(felder.length);
+  const zaehler = new Int32Array(PALETTE.length);
+  for (let y = 0; y < hoehe; y++) {
+    for (let x = 0; x < breite; x++) {
+      zaehler.fill(0);
+      for (let j = Math.max(0, y - radius); j <= Math.min(hoehe - 1, y + radius); j++)
+        for (let i = Math.max(0, x - radius); i <= Math.min(breite - 1, x + radius); i++)
+          zaehler[felder[j * breite + i]]++;
+      // Gleichstand faellt auf die eigene Farbe zurueck, nicht auf die
+      // erste der Palette - sonst wandert eine Flaeche bei jedem Durchlauf.
+      let beste = felder[y * breite + x], meiste = zaehler[beste];
+      for (let k = 0; k < zaehler.length; k++)
+        if (zaehler[k] > meiste) { meiste = zaehler[k]; beste = k; }
+      aus[y * breite + x] = beste;
+    }
+  }
+  return aus;
+}
+
+async function aufPalette(quelle, glaetten = true) {
   const { data, info } = await sharp(quelle).ensureAlpha().raw()
     .toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 4) {
-    let beste = PALETTE[0], abstand = Infinity;
-    for (const [r, g, b] of PALETTE) {
+  const { width: breite, height: hoehe } = info;
+  const felder = new Uint8Array(breite * hoehe);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    let beste = 0, abstand = Infinity;
+    for (let k = 0; k < PALETTE.length; k++) {
+      const [r, g, b] = PALETTE[k];
       // Quadrierter Abstand reicht - die Wurzel aendert die Reihenfolge nicht.
       const d = (data[i] - r) ** 2 + (data[i + 1] - g) ** 2 + (data[i + 2] - b) ** 2;
-      if (d < abstand) { abstand = d; beste = [r, g, b]; }
+      if (d < abstand) { abstand = d; beste = k; }
     }
-    [data[i], data[i + 1], data[i + 2]] = beste;
+    felder[p] = beste;
   }
-  return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+
+  const radius = glaetten === true ? Math.max(2, Math.round(breite / 175))
+    : Number(glaetten) || 0;
+  const gefiltert = radius ? mehrheitsfilter(felder, breite, hoehe, radius) : felder;
+
+  for (let p = 0; p < felder.length; p++) {
+    const [r, g, b] = PALETTE[gefiltert[p]];
+    data[p * 4] = r; data[p * 4 + 1] = g; data[p * 4 + 2] = b;
+  }
+  return sharp(data, { raw: { width: breite, height: hoehe, channels: 4 } })
     .png().toBuffer();
 }
 
-export async function vektorisieren(quelle, name, { palette = false } = {}) {
+export async function vektorisieren(quelle, name,
+  { palette = false, glaetten = true } = {}) {
   const roh = palette
-    ? await aufPalette(quelle)
+    ? await aufPalette(quelle, glaetten)
     : await sharp(quelle).png().toBuffer();
   const svg = await vectorize(roh, EINSTELLUNG);
   await mkdir(ZIEL, { recursive: true });
@@ -106,7 +162,11 @@ if (direkt) {
   }
   const name = process.argv[3] ?? basename(quelle, extname(quelle));
   const palette = process.argv.includes("--palette");
-  vektorisieren(quelle, name, { palette })
+  // --glatt=0 schaltet den Mehrheitsfilter ab, --glatt=6 setzt den Radius
+  // von Hand. Ohne Angabe richtet er sich nach der Bildbreite.
+  const glattArg = process.argv.find((a) => a.startsWith("--glatt="));
+  const glaetten = glattArg ? Number(glattArg.split("=")[1]) : true;
+  vektorisieren(quelle, name, { palette, glaetten })
     .then(({ svg, pfade, leer }) => {
       console.log(`ok: kunst/vorlage/${name}.svg  (${pfade} Pfade`
         + (leer ? `, ${leer} leere` : "") + `, ${Math.round(svg / 1024)} KB)`);

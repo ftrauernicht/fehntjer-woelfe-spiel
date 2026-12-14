@@ -58,6 +58,39 @@ export const REGELN = [
   // landen. Seine Spitze endet bei y~655, x~60-205.
   { teil: "schwanz", farbe: "#4EA8DE", pruef: (x, y) => x < 208 && y > 330 },
 
+  /**
+   * DER ZWICKEL ZWISCHEN ARM UND RUMPF IST TRIKOT, NICHT ARM.
+   *
+   * Zwischen dem fernen Arm und dem Koerper bleibt ein Spalt offen, durch
+   * den man die Rueckseite des Trikots sieht: eine weisse Flaeche mit
+   * einem hellgrauen Schattenfeld darin. In der Vorlage umschliesst sie
+   * eine schwarze Kontur, und sie liest sich als Stoff.
+   *
+   * Die Armregel nahm beide Pfade mit, weil ihr Mittelpunkt im Armfeld
+   * liegt. Damit bekamen sie den weissen Aufkleberrand des Arms und
+   * schwebten als helle Blase im Trikot - der Betreiber hat sie
+   * eingekreist. Beim Bewegen waeren sie zudem mit dem Arm gewandert,
+   * obwohl sie zum Rumpf gehoeren.
+   *
+   * Dieselbe Fehlerklasse wie die Pfote im Schwanz: keine falsche Ebene,
+   * sondern eine falsche ZUORDNUNG.
+   *
+   * Abgegrenzt wird am Mittelpunkt (ab x 258 liegt kein Armpfad mehr),
+   * an der Hoehe und an der Breite - der Arm selbst misst dort ueber
+   * 100 px, der Zwickel 53 und 37. Rot bleibt ausgenommen: die
+   * Aermelblende des fernen Arms faellt sonst mit hinein.
+   *
+   * Die OBERGRENZE bei x 300 ist keine Zierde. Ohne sie reichte die Regel
+   * quer durch die Figur bis in die Faust des NAHEN Arms: deren Finger
+   * sind ebenfalls schmal, hell und liegen in derselben Hoehe. Sie
+   * landeten im Rumpf, und die Hand blieb beim Bewegen des Arms stehen.
+   * Eine Zuordnungsregel ohne beidseitige Grenze greift immer weiter,
+   * als man beim Schreiben hinsieht.
+   */
+  { teil: "rumpf", farbe: "#D9B44A",
+    pruef: (x, y, g, f) => !istRot(f) && x > 258 && x < 300
+      && y > 460 && y < 560 && (g.xMax - g.xMin) < 70 },
+
   // Ferner Arm (hinten links), mit cremefarbener Pfote am Ende.
   { teil: "arm-hinten", farbe: "#A05BD6",
     pruef: (x, y) => x > 160 && x < 296 && y > 400 && y < 596 },
@@ -102,7 +135,26 @@ export const GELENKE = {
   // Diese Vorlage hat sichtbares Bein - das war der ganze Zweck.
   "bein-vorn":   { x: 392, y: 612 },
   "bein-hinten": { x: 318, y: 616 },
-  schwanz:       { x: 222, y: 452 },
+  /**
+   * Der Schwanz sitzt am HINTERN, nicht am Ruecken.
+   *
+   * Hier stand (222, 452) - auf Brusthoehe, neben dem Ellbogen des fernen
+   * Arms. Der Schwanz wuchs damit aus dem Ellbogen heraus.
+   *
+   * Dieser Punkt hat zwei Aufgaben, und beide wollen denselben Ort:
+   * teile-mischen.mjs setzt den uebernommenen Schwanz hier an, und die
+   * Animation dreht ihn um diesen Punkt.
+   *
+   * Am Teil gemessen, nicht geschaetzt:
+   *   Die Schnittnaht des Schwanzes ist in der Quelle 103 px hoch, der
+   *   Ansatz liegt 20 px unter ihrer Oberkante. Mit Massstab 0.78 reicht
+   *   die Naht also von y-16 bis y+65. Bei y=580 liegt sie zwischen 564
+   *   und 645 und damit ganz in der Hoehe des Rumpfes (378 bis 653).
+   *   Der Rumpf beginnt auf dieser Hoehe bei x 293; x=308 schiebt die
+   *   Naht 15 px dahinter. Ein Drehpunkt gehoert INS Teil hinein, nicht
+   *   an seine Kante - sonst klafft dazwischen der Hintergrund.
+   */
+  schwanz:       { x: 308, y: 580 },
 };
 
 export const FOLGT = {

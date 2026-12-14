@@ -19,6 +19,7 @@
 import { createRequire } from "node:module";
 import { mkdir, readFile, writeFile, copyFile, readdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { lage } from "../kunst/figur-bau.mjs";
 
 const require = createRequire(import.meta.url);
 const { Resvg } = require("@resvg/resvg-js");
@@ -105,7 +106,62 @@ export async function mischen(rezept) {
     const sp = u.spiegeln ? " scale(-1 1)" : "";
     const t = `translate(${b.x + (v.x ?? 0)} ${b.y + (v.y ?? 0)})${sp} `
       + `scale(${s}) translate(${-a.x} ${-a.y})`;
-    const roh = await inhalt(`${ORT}${u.teile}/${u.teil}.svg`);
+    /**
+     * `faerben` berichtigt ERFUNDENE Farben des Nachzeichners.
+     *
+     * Beim Nachzeichnen entsteht an jeder weichen Kante ein schmaler
+     * Streifen in einer Mischfarbe, die in der Vorlage nirgends vorkommt.
+     * Meist faellt das nicht auf. Im Auge schon: Der Uebergang vom hellen
+     * zum dunklen Blau der Iris wurde zu einem GRAUEN Feld im unteren
+     * Drittel der Iris, und ein Auge mit grauem Fleck sieht krank aus.
+     * Der Betreiber hat es eingekreist.
+     *
+     * Die Palette hilft hier nicht: Die Mischfarbe liegt tatsaechlich
+     * naeher an Grau als an Blau, sie wird also auch beim Angleichen grau.
+     * Und neu nachzeichnen hilft ebenso wenig - mit Palette gemessen,
+     * derselbe graue Fleck.
+     *
+     * Deshalb hier, bei der Uebernahme, und nur fuer benannte Farben: Was
+     * der Nachzeichner erfunden hat, wird auf die Farbe gesetzt, die an
+     * dieser Stelle in der Vorlage wirklich steht. Nachgemessen an
+     * kunst/vorlage/kopfgross-klein.png - die Iris ist dort durchgehend
+     * blau, ohne jedes Grau.
+     */
+    const faerben = Object.fromEntries(Object.entries(u.faerben ?? {})
+      .map(([von, nach]) => [von.toUpperCase(), nach]));
+    /**
+     * Eine Farbe kann ueberall oder nur in einem FELD berichtigt werden.
+     *
+     * Im Auge reicht die Farbe als Schluessel: Das Grau dort kommt sonst
+     * nirgends im Teil vor. Im Ohr nicht: Die grauen Flecken im Rot sind
+     * #7C838C, und genau dieses Grau traegt auch die Fellschattierung am
+     * halben Kopf. Faerbte man es ueberall, waere der Kopf hin.
+     *
+     * Deshalb darf ein Eintrag statt einer Farbe eine Liste von
+     * `{ nach, feld }` sein. Berichtigt wird dann nur, was GANZ im Feld
+     * liegt - ein Pfad, der halb heraushaengt, gehoert nicht dazu.
+     */
+    let berichtigt = 0;
+    const neueFarbe = (hex, pfad) => {
+      const regel = faerben[hex.toUpperCase()];
+      if (!regel) return null;
+      if (typeof regel === "string") return regel;
+      const l = lage(pfad);
+      if (!l) return null;
+      for (const { nach, feld } of regel) {
+        if (l.xi >= feld.x && l.xa <= feld.x + feld.breite
+          && l.yi >= feld.y && l.ya <= feld.y + feld.hoehe) return nach;
+      }
+      return null;
+    };
+    const roh = (await inhalt(`${ORT}${u.teile}/${u.teil}.svg`))
+      .replace(/<path\b[^>]*\/?>/g, (pfad) =>
+        pfad.replace(/fill="(#[\da-f]{6})"/i, (ganz, hex) => {
+          const n = neueFarbe(hex, pfad);
+          if (!n) return ganz;
+          berichtigt++;
+          return `fill="${n}"`;
+        }));
     const { breite, hoehe } = nachRegeln.BILD;
 
     /**
@@ -133,7 +189,8 @@ export async function mischen(rezept) {
     bericht.push(`${u.teil} aus ${u.teile.split("/").pop()}  Massstab ${s.toFixed(3)}`
       + ((v.x || v.y) ? `  Versatz ${v.x ?? 0},${v.y ?? 0}` : "")
       + (u.spiegeln ? "  gespiegelt" : "")
-      + (b2 ? `  beschnitten unter y=${(b2.y ?? 0) + (b2.hoehe ?? hoehe)}` : ""));
+      + (b2 ? `  beschnitten unter y=${(b2.y ?? 0) + (b2.hoehe ?? hoehe)}` : "")
+      + (berichtigt ? `  ${berichtigt} Pfad(e) umgefaerbt` : ""));
   }
   return bericht;
 }
