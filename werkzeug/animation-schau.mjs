@@ -60,11 +60,54 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   label { display:flex; align-items:center; gap:7px; font-size:13px; margin:7px 0; }
   input[type=range] { width:100%; }
   #rollfeld { width:100%; height:100%; overflow:auto; display:flex;
-              align-items:center; justify-content:center; }
+              align-items:safe center; justify-content:safe center; }
   #buehne { display:flex; align-items:center; justify-content:center;
-            flex:none; }
-  #buehne svg { height:calc(min(86vh,760px) * var(--zoom, 1)); width:auto; }
+            flex:none; width:100%; height:100%; }
+  /*
+    DIE FIGUR MUSS IN DAS PANE PASSEN, NICHT NUR IN DIE HOEHE.
+
+    Vorher war nur die Hoehe gesetzt. In einem schmalen Fenster - und das
+    Browser-Pane neben dem Terminal IST schmal - wuchs die Breite mit und
+    die Figur lief seitlich aus dem Bild. Der Betreiber sah einen halben
+    Wolf, und zwar nicht wegen eines Fehlers an der Figur.
+
+    Zwei Umwege, die beide NICHT funktionieren, damit sie niemand noch
+    einmal geht:
+
+    * "max-width:100%" am SVG tut nichts. Die Buehne ist ein Flex-Element
+      ohne eigene Breite - ihre Breite kommt vom SVG. Eine Prozentangabe
+      darauf ist zirkulaer und wird verworfen.
+    * "max-width" in festen Einheiten staucht nur den KASTEN. Ein inline
+      SVG ist kein ersetztes Element; die Hoehe zieht nicht nach. Man
+      bekommt ein schmales, hohes Rechteck mit einer winzigen Figur in der
+      Mitte.
+
+    Richtig ist, dem SVG die volle Flaeche zu geben und preserveAspectRatio
+    (Voreinstellung xMidYMid meet) passen zu lassen. Der Zoomfaktor steht in
+    beiden Massen, damit ueber 100 % gescrollt werden kann - dann ist das
+    Hinauslaufen ja gewollt.
+
+    "safe center" sorgt dafuer, dass beim Scrollen der linke Rand
+    erreichbar bleibt; mit blossem "center" ist der Ueberhang links nicht
+    zu erreichen.
+  */
+  #buehne svg { width:calc(100% * var(--zoom, 1));
+                height:calc(100% * var(--zoom, 1)); }
   #boden { position:absolute; left:8%; right:8%; border-top:2px dashed #c9c9cf; }
+  /*
+    Im schmalen Pane - und neben einem Terminal ist das Pane schmal - nimmt
+    eine 230px-Leiste fast die halbe Breite. Da die Figur in die Breite
+    passen muss, schrumpft sie dann mit. Also schrumpft die Leiste zuerst.
+  */
+  @media (max-width: 820px) {
+    aside { width:164px; padding:10px 9px; }
+    aside, button { font-size:13px; }
+    button { padding:5px 8px; }
+    h2 { margin:12px 0 5px; }
+    /* Nebeneinander bricht der Text in eine Saeule aus Einzelwoertern. */
+    #stand { max-width:88%; font-size:12px; flex-direction:column;
+             align-items:flex-start; gap:2px; }
+  }
   #marke { position:absolute; bottom:12px; font-size:12px; color:#999; }
   /*
     Reifegrad. Keine Animation gilt als fertig, bevor der Betreiber sie
@@ -248,6 +291,7 @@ function bild(jetzt) {
       rahmen: RAHMEN,
       zeigeGelenke: document.getElementById("gelenke").checked,
     });
+  bodenSetzen();
 
   // Reifegrad der laufenden Animation gross anschreiben.
   const st = anim.stand ?? { reife: "entwurf", offen: "noch nicht bewertet" };
@@ -294,8 +338,25 @@ document.getElementById("zeitlupe").onchange = (e) => {
 
 // Der Boden liegt dort, wo die Figur steht - sichtbar machen, damit
 // Flugphase und Squash pruefbar sind.
+//
+// Die Lage wird an der gerenderten Zeichnung GEMESSEN, nicht aus der
+// Fensterhoehe hergeleitet. Sobald die Breite die Hoehe begrenzt (schmales
+// Pane), ist die Figur kleiner - eine hergeleitete Linie laege daneben.
+// Die 78 px sind am Stand bei 760 px Kastenhoehe abgelesen; 895/760 rechnet
+// sie auf den Massstab der Zeichnung um.
 const b = document.getElementById("boden");
-b.style.top = "calc(50% + " + (Math.min(innerHeight * 0.86, 760) / 2 - 78) + "px)";
+function bodenSetzen() {
+  const s = document.querySelector("#buehne svg");
+  if (!s) return;
+  const r = s.getBoundingClientRect();
+  const m = document.querySelector("main").getBoundingClientRect();
+  // preserveAspectRatio zentriert die Zeichnung im Kasten. Gesucht ist die
+  // Unterkante der ZEICHNUNG, nicht die des Kastens.
+  const mass = Math.min(r.width / RAHMEN.breite, r.height / RAHMEN.hoehe);
+  const unten = r.top + (r.height + RAHMEN.hoehe * mass) / 2;
+  b.style.top = (unten - m.top - 78 * mass * (895 / 760)) + "px";
+}
+addEventListener("resize", bodenSetzen);
 
 /**
  * Tastatur. Die Seite ist zum BEURTEILEN da, nicht zum Klicken - wer eine
