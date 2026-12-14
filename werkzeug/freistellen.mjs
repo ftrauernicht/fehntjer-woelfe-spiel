@@ -14,6 +14,7 @@
  * Ergebnis wird angesehen, nicht geglaubt.
  */
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -160,7 +161,19 @@ export async function freistellen(quelle, ziel, start) {
   return { breite: w, hoehe: h, anteil: behalten / (w * h) };
 }
 
-if (process.argv[1] && import.meta.url.endsWith("freistellen.mjs")) {
+/**
+ * Laeuft diese Datei als Programm, oder wurde sie nur importiert?
+ *
+ * Hier stand `import.meta.url.endsWith("freistellen.mjs")`, und das ist
+ * IMMER wahr - die eigene URL endet natuerlich auf den eigenen Dateinamen,
+ * ganz gleich, wer importiert. Jeder Import hat deshalb das
+ * Kommandozeilenteil mit ausgefuehrt und mit "Aufruf: ..." abgebrochen.
+ * Aufgefallen beim ersten Import aus kulisse-schneiden.mjs.
+ */
+const alsProgramm = process.argv[1]
+  && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (alsProgramm) {
   const argumente = process.argv.slice(2).filter((a) => !a.startsWith("--"));
   const [quelle, ziel, sx, sy] = argumente;
   // --grund: einfarbiger Hintergrund statt Szene mit Sticker-Rand

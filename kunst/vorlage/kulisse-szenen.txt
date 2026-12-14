@@ -13,7 +13,7 @@ plattform-holz | Wooden plank platforms seen from the side, built from three or 
 
 bank-kiste | Three separate objects in a row, all seen from the side: a simple wooden sports bench with a slatted seat and metal legs; a sturdy wooden crate with reinforced corners, closed; a stack of two such crates one on the other.
 
-tor-zaun | Three separate objects in a row, all seen from the side: a football goal frame in white tubing with netting behind it, standing on the ground; a low wooden boundary fence of vertical palings; a tall chain-link ball-stop fence panel in grey.
+tor-zaun | Three separate objects in a row, all seen from the side. FIRST a football goal seen exactly from one side, so that it reads as a closed TRIANGLE of white tubing: one vertical goalpost at the front, the crossbar running horizontally backwards from the top of that post, and a straight sloping back stay running from the far end of the crossbar down to the bottom of the post, with white netting stretched taut over the whole triangle. No tube sticks out beyond the triangle; every end of tubing meets another tube. SECOND a low wooden boundary fence of vertical palings. THIRD a tall chain-link ball-stop fence panel in grey.
 
 huerden | Four separate objects in a row, all seen from the side: a low red and white training hurdle; a stack of three worn car tyres lying flat on top of each other; a single upright training pole stuck in the ground; a round rolled-up goal net.
 
