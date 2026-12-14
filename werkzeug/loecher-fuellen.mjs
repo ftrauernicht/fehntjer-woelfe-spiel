@@ -33,8 +33,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
-import { KONTUR } from "../kunst/figur-bau.mjs";
-
 const require = createRequire(import.meta.url);
 const { Resvg } = require("@resvg/resvg-js");
 const { vectorize, ColorMode, Hierarchical, PathSimplifyMode } =
@@ -174,7 +172,7 @@ export async function loecherFuellen(teilePfad, regelnPfad,
                                           Ergebnis, kein Versaeumnis - siehe unten
                                           bei `weiter`. */
                                        schwelle = 0.55, ausdehnung = 0,
-                                       vorlage = null, dunkel = 70 } = {}) {
+                                       vorlage = null } = {}) {
   const sharp = require("sharp");
   const regeln = await import(pathToFileURL(regelnPfad).href);
   const namen = regeln.REIHENFOLGE;
@@ -194,36 +192,19 @@ export async function loecherFuellen(teilePfad, regelnPfad,
   }
 
   /**
-   * DIE VORLAGE WEISS NOCH, WAS IM LOCH STAND.
+   * SCHWARZ IST NICHT MEHR AUFGABE DIESES WERKZEUGS.
    *
-   * Zwei Anlaeufe haben die Farbe GERATEN - erst die haeufigste in einem
-   * Kasten von +-14 px, dann die des naechsten echten Nachbarn. Beide
-   * ergaben an der Achsel Weiss, weil der weisse Aermelbesatz dort der
-   * naechste Nachbar ist. In der Vorlage steht da ein breiter SCHWARZER
-   * Schattenkeil. Der Betreiber hat die helle Schuerze zweimal gemeldet.
+   * Hier stand eine Regel: Ist die Stelle in der Vorlage dunkel, war dort
+   * Strich oder Schatten, also Konturfarbe statt Nachbarfarbe. Sie war
+   * ein Notbehelf, solange das Strichwerk der Vorlage ueberhaupt fehlte.
    *
-   * Raten war die ganze Zeit unnoetig. Das Loch entsteht nicht, weil die
-   * Stelle unbekannt waere, sondern weil beim Zerschneiden die schwarze
-   * Silhouette wegfaellt - der Pfad, der unter allen Farben liegt und aus
-   * dem jeder Strich und jeder Schatten der Zeichnung besteht. Die
-   * Vorlage hat ihn noch.
+   * Seit werkzeug/strichwerk.mjs das Schwarz Teil fuer Teil auftraegt,
+   * sind zwei Stellen fuer dasselbe zustaendig, und das Ergebnis war
+   * gemessen schlechter: An Achsel und ferner Pfote wuchsen schwarze
+   * Keile weit ueber das hinaus, was die Vorlage zeigt.
    *
-   * Also: nachsehen statt raten. Ist die Stelle in der Vorlage DUNKEL,
-   * war dort Strich oder Schatten, und sie bekommt die Konturfarbe. Nur
-   * wo die Vorlage etwas anderes zeigt - weil dort wirklich ein anderes
-   * Teil davorlag, etwa die Pfote vor dem Schwanz - wird weiter aus der
-   * Nachbarschaft ergaenzt.
-   *
-   * Ohne `vorlage` bleibt es beim Nachbarn; das Werkzeug ist auch so
-   * brauchbar, nur schlechter.
+   * Ein Flicken fuellt wieder nur Farbe. Strich macht das Strichwerk.
    */
-  let vorlageRoh = null;
-  if (vorlage) {
-    const png = await maske(vorlage, b, h);
-    vorlageRoh = (await sharp(png).ensureAlpha().raw()
-      .toBuffer({ resolveWithObject: true })).data;
-  }
-
   const bericht = [];
   for (let i = 0; i < namen.length - 1; i++) {
     const n = namen[i], m = masken[n];
@@ -309,22 +290,6 @@ export async function loecherFuellen(teilePfad, regelnPfad,
     const verworfen = alle.length - f.length;
     if (!f.length) { bericht.push([n, 0, 0, verworfen]); continue; }
 
-    /**
-     * Ist die Stelle in der Vorlage dunkel, war dort Strich oder Schatten.
-     * Begruendung oben bei `vorlageRoh`.
-     */
-    const istStrich = (idx) => {
-      if (!vorlageRoh) return false;
-      if (vorlageRoh[idx*4+3] < 128) return false;
-      // Hellster Kanal, nicht Helligkeit: Das Vereinsrot gilt sonst als
-      // dunkel und wird schwarz uebermalt. Siehe strichwerk.mjs.
-      return Math.max(vorlageRoh[idx*4], vorlageRoh[idx*4+1],
-                      vorlageRoh[idx*4+2]) < dunkel;
-    };
-    const sr = parseInt(KONTUR.farbe.slice(1, 3), 16);
-    const sg = parseInt(KONTUR.farbe.slice(3, 5), 16);
-    const sb = parseInt(KONTUR.farbe.slice(5, 7), 16);
-
     const quelle = new Int32Array(b * h).fill(-1);
     const schlange = [];
     for (let k = 0; k < b * h; k++) if (m[k]) { quelle[k] = k; schlange.push(k); }
@@ -343,10 +308,9 @@ export async function loecherFuellen(teilePfad, regelnPfad,
     for (const feld of f) for (const idx of feld) {
       const q = quelle[idx];
       if (q < 0) continue;
-      const strichHier = istStrich(idx);
-      bild[idx*4]   = strichHier ? sr : roh[n][q*4];
-      bild[idx*4+1] = strichHier ? sg : roh[n][q*4+1];
-      bild[idx*4+2] = strichHier ? sb : roh[n][q*4+2];
+      bild[idx*4]   = roh[n][q*4];
+      bild[idx*4+1] = roh[n][q*4+1];
+      bild[idx*4+2] = roh[n][q*4+2];
       bild[idx*4+3] = 255;
     }
 
@@ -394,9 +358,8 @@ export async function loecherFuellen(teilePfad, regelnPfad,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [teile, regeln, ...rest] = process.argv.slice(2);
-  const vorlage = (rest.find((a) => a.startsWith("--vorlage=")) ?? "").slice(10) || null;
-  loecherFuellen(teile, regeln, { vorlage }).then((b) => {
+  const [teile, regeln] = process.argv.slice(2);
+  loecherFuellen(teile, regeln).then((b) => {
     console.log(`  Loecher gefuellt in ${teile}`);
     for (const [n, anzahl, px, rand = 0] of b) {
       const nach = rand ? `  (${rand} am Rand, nicht gefuellt)` : "";

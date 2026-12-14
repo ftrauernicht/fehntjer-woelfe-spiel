@@ -1,0 +1,42 @@
+{
+  "quelle": "kopfgross.svg",
+  "breite": 470,
+  "hoehe": 760,
+  "teile": {
+    "huelle": {
+      "pfade": 2,
+      "verworfen": true
+    },
+    "auge-vorn": {
+      "pfade": 11,
+      "begrenzung": {
+        "x": 224.99213125,
+        "y": 183.722425,
+        "bis_x": 300.23053125,
+        "bis_y": 260.72182499999997
+      }
+    },
+    "auge-hinten": {
+      "pfade": 5,
+      "begrenzung": {
+        "x": 361.7405,
+        "y": 189.9444,
+        "bis_x": 397.3921,
+        "bis_y": 247
+      }
+    },
+    "kopf": {
+      "pfade": 88,
+      "begrenzung": {
+        "x": 73,
+        "y": 12.8769,
+        "bis_x": 469,
+        "bis_y": 435
+      }
+    },
+    "rest": {
+      "pfade": 144,
+      "verworfen": true
+    }
+  }
+}

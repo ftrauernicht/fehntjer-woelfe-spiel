@@ -739,3 +739,62 @@ laengst eingebaut sind.
 Uebernommen wird jetzt alles, was sich in JSON ausdruecken laesst;
 ausgenommen sind nur die beiden Angaben, die im Browser nichts zu suchen
 haben. Eine Liste, die man pflegen muss, wird irgendwann nicht gepflegt.
+
+## Jede Vorlage traegt ihr eigenes Schwarz bei - vor dem Mischen
+
+Der erste Lauf des Strichwerks setzte auf der fertig gemischten Figur an,
+mit dem Rig als Vorlage. Das Ergebnis war ungleich, und der Betreiber sah
+es sofort:
+
+> "jetzt sind die striche aber deutlich dicker und anders als die des
+> kopfes und des schwanzens"
+
+Nachgezaehlt: Die Schwanzvorlage hat 706 schwarze Pfade, der ausgeschnittene
+Schwanz hat **null**. Der Kopf hat zwei (Maul und Ohr). Was an Kopf und
+Schwanz wie eine Kontur aussah, war die nachgezogene 5-px-Kontur aus
+`figur-bau.mjs`. Nur Rumpf, Arme und Beine hatten zusaetzlich das echte,
+dicke Strichwerk - daher der Unterschied.
+
+Richtig ist, jedes Teil in den Koordinaten SEINER Herkunft zu behandeln,
+bevor `teile-mischen` es verschiebt und skaliert. Drei Laeufe statt einem:
+Rig, Schwanz, Kopfgross.
+
+Und: zwei Zustaendige fuer dasselbe sind einer zu viel. Solange das
+Strichwerk fehlte, hat `loecher-fuellen` dunkle Stellen der Vorlage
+schwarz gefuellt. Mit dem Strichwerk wuchsen daraus an Achsel und Pfote
+schwarze Keile weit ueber die Vorlage hinaus. Ein Flicken fuellt wieder
+nur Farbe.
+
+## Weiss liegt ausserhalb von Schwarz
+
+Als das Strichwerk stand, verschwand der weisse Sticker-Rand. Grund: Er
+wird um die FARBFLAECHEN gelegt, das Strichwerk liegt daneben und deckt
+ihn zu.
+
+Die Reihenfolge der Lagen ist in der Vorlage von aussen nach innen: Saum,
+Weiss, Schwarz, Farbe. Also muessen Saum und weisser Rand das Strichwerk
+mitfassen - nur die schwarze Kontur darf es nicht, sonst bekommt jede
+Linie noch einen Strich darum und wird doppelt so dick.
+
+## Ein Eindruck ist kein Urteil: werkzeug/abgleich.mjs
+
+Vier Runden lang ging es "mal besser, mal schlechter", und keiner von uns
+konnte sagen, ob eine Aenderung insgesamt geholfen hat. Ich habe jeweils
+die eine gemeldete Stelle angesehen und dabei zweimal etwas anderes
+kaputtgemacht.
+
+`npm run abgleich` stellt die Figur in der Grundpose auf dieselbe Flaeche
+wie die Vorlage und misst Pixel fuer Pixel - je Stelle, gegen den zuletzt
+gemerkten Stand:
+
+    MASSGEBLICH    11.93   besser um 0.25
+
+Die Zahl faellt nie auf Null; der weisse Rand, der Saum und jede bewusste
+Abweichung gehen mit ein. Kopf, Augen und Schwanz stammen aus anderen
+Vorlagen und SOLLEN nicht mit dem Rig uebereinstimmen. Ihr Nutzen ist der
+Vergleich zweier Durchlaeufe, nicht der absolute Wert.
+
+Damit liess sich in einem Zug durchmessen, was vorher Runde um Runde
+geraten wurde: Kontur 0 gegen 5 (5 ist besser), Strichwerk-Naehe 2/8/18
+(ab 8 gleichauf, 8 ist sauberer), ANTEILE weg oder behalten (behalten,
+12.95 gegen 11.93).

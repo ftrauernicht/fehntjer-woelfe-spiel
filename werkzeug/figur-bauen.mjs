@@ -50,17 +50,32 @@ const KETTE = [
   ["werkzeug/zerschneiden.mjs", "kunst/vorlage/rig.svg",
    "kunst/vorlage/regeln-rig.mjs", "kunst/teile-rig"],
 
-  ["werkzeug/teile-mischen.mjs", "kunst/vorlage/rezept-rig.mjs"],
-  // --vorlage: woher die Farbe eines Lochs kommt. Ohne sie wird geraten,
-  // mit ihr nachgesehen - siehe loecher-fuellen.mjs.
-  ["werkzeug/loecher-fuellen.mjs", "kunst/teile-rig-figur",
-   "kunst/vorlage/regeln-rig.mjs", "--vorlage=kunst/vorlage/rig.svg"],
+  /**
+   * STRICHWERK VOR DEM MISCHEN, JE VORLAGE EINZELN.
+   *
+   * Jedes Teil bekommt das Schwarz SEINER Herkunft, solange es noch in
+   * deren Koordinaten liegt. Danach traegt das Mischen es mit.
+   *
+   * Erst stand hier ein einziger Lauf auf der fertig gemischten Figur mit
+   * dem Rig als Vorlage. Das Ergebnis war ungleich: Rumpf, Arme und Beine
+   * bekamen das echte, dicke Strichwerk, Kopf und Schwanz behielten die
+   * duenne nachgezogene Kontur. Der Betreiber sah es sofort - "die striche
+   * sind deutlich dicker und anders als die des kopfes und des schwanzes".
+   *
+   * teile-kopfgross wird von dieser Kette nicht neu zerschnitten; der Lauf
+   * ist trotzdem gefahrlos, weil strichwerk.mjs ein schon behandeltes Teil
+   * erkennt und ueberspringt.
+   */
+  ["werkzeug/strichwerk.mjs", "kunst/teile-schwanz",
+   "kunst/vorlage/regeln-schwanz.mjs", "kunst/vorlage/schwanz.svg", "--naehe=8"],
+  ["werkzeug/strichwerk.mjs", "kunst/teile-rig",
+   "kunst/vorlage/regeln-rig.mjs", "kunst/vorlage/rig.svg", "--naehe=8"],
+  ["werkzeug/strichwerk.mjs", "kunst/teile-kopfgross",
+   "kunst/vorlage/regeln-kopfgross.mjs", "kunst/vorlage/kopfgross.svg", "--naehe=8"],
 
-  // NACH dem Loecherfuellen: Das Strichwerk gehoert nach oben, die Flicken
-  // nach unten, und das Fuellen soll Loecher am Farbbild erkennen, nicht
-  // am schon aufgetragenen Schwarz.
-  ["werkzeug/strichwerk.mjs", "kunst/teile-rig-figur",
-   "kunst/vorlage/regeln-rig.mjs", "kunst/vorlage/rig.svg"],
+  ["werkzeug/teile-mischen.mjs", "kunst/vorlage/rezept-rig.mjs"],
+  ["werkzeug/loecher-fuellen.mjs", "kunst/teile-rig-figur",
+   "kunst/vorlage/regeln-rig.mjs"],
 
   ["werkzeug/rig-pruefen.mjs", "kunst/vorlage/regeln-rig.mjs"],
   ["werkzeug/animation-schau.mjs"],

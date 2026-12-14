@@ -20,7 +20,8 @@ Die Kette läuft durch:
 | Freistellen | `freistellen.mjs` | Figur ohne Hintergrund, Sticker-Rand erhalten |
 | Nachzeichnen | `vektorisieren.mjs --palette` | Kurven in den Markenfarben, Dithering herausgefiltert |
 | Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
-| Strichwerk auftragen | `strichwerk.mjs` | das Schwarz der Vorlage, Teil fuer Teil, beweglich |
+| Strichwerk auftragen | `strichwerk.mjs` | das Schwarz JEDER Vorlage, Teil fuer Teil, beweglich |
+| Nachmessen | `npm run abgleich` | Abstand zur Vorlage je Stelle, gegen den letzten Stand |
 | Alles zusammen | `npm run figur` | Kette mit den gemessenen Stellschrauben je Vorlage |
 
 **Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
@@ -72,6 +73,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  loecher-fuellen.mjs verdeckte Flaechen rekonstruieren
                  strichwerk.mjs     das Schwarz der Vorlage auf die Teile
                                     auftragen
+                 abgleich.mjs       Figur gegen Vorlage messen (npm run
+                                    abgleich)
                  figur-bauen.mjs    die ganze Kette (npm run figur)
                  lupe.mjs           Ausschnitte gross, auf hellem UND
                                     farbigem Grund

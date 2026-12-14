@@ -71,7 +71,7 @@ async function rohBild(datei, b, h) {
 }
 
 export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
-                                          { dunkel = 70, reichweite = 26 } = {}) {
+                                          { dunkel = 70, reichweite = 26, naehe = 2 } = {}) {
   const regeln = await import(pathToFileURL(regelnPfad).href);
   const namen = regeln.REIHENFOLGE;
   const wollen = regeln.STRICHWERK ?? [];
@@ -81,11 +81,20 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
   const b = +erste.match(/width="(\d+)"/)[1];
   const h = +erste.match(/height="(\d+)"/)[1];
 
+  /**
+   * Fehlende Teile sind kein Fehler.
+   *
+   * Die REIHENFOLGE des Rigs nennt auch die Augen; die liegen aber in
+   * kunst/teile-kopfgross, nicht in kunst/teile-rig. Ein Satz Teile muss
+   * nicht vollstaendig sein, er muss nur zu seiner Vorlage passen.
+   */
   const masken = {};
   for (const n of namen) {
-    const roh = await rohBild(`${teilePfad}/${n}.svg`, b, h);
     const m = new Uint8Array(b * h);
-    for (let i = 0; i < b * h; i++) m[i] = roh[i * 4 + 3] > 8 ? 1 : 0;
+    try {
+      const roh = await rohBild(`${teilePfad}/${n}.svg`, b, h);
+      for (let i = 0; i < b * h; i++) m[i] = roh[i * 4 + 3] > 8 ? 1 : 0;
+    } catch { /* Teil gehoert zu einer anderen Vorlage */ }
     masken[n] = m;
   }
 
@@ -150,7 +159,10 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
   for (const n of wollen) {
     const k = namen.indexOf(n);
     if (k < 0) { bericht.push([n, -2]); continue; }
-    const alt = await readFile(`${teilePfad}/${n}.svg`, "utf8");
+    let alt0;
+    try { alt0 = await readFile(`${teilePfad}/${n}.svg`, "utf8"); }
+    catch { bericht.push([n, -3]); continue; }
+    const alt = alt0;
     if (alt.includes(MARKE)) { bericht.push([n, -1]); continue; }
 
     /**
@@ -173,7 +185,7 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
     const eigen = masken[n];
     const beruehrt = (i) => {
       const x = i % b, y = (i / b) | 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -naehe; dy <= naehe; dy++) for (let dx = -naehe; dx <= naehe; dx++) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= b || ny >= h) continue;
         if (eigen[ny * b + nx]) return true;
@@ -234,11 +246,17 @@ export async function strichwerkAuftragen(teilePfad, regelnPfad, vorlagePfad,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [teile, regeln, vorlage] = process.argv.slice(2);
-  strichwerkAuftragen(teile, regeln, vorlage).then((b) => {
+  const [teile, regeln, vorlage, ...rest] = process.argv.slice(2);
+  const zahl = (name, fehlt) => {
+    const t = rest.find((a) => a.startsWith(`--${name}=`));
+    return t ? Number(t.slice(name.length + 3)) : fehlt;
+  };
+  strichwerkAuftragen(teile, regeln, vorlage,
+    { naehe: zahl("naehe", 2), reichweite: zahl("reichweite", 26) }).then((b) => {
     console.log(`  Strichwerk aus ${vorlage}`);
     for (const [n, px] of b) {
-      if (px === -2) console.log(`    ${n.padEnd(13)} steht nicht in REIHENFOLGE`);
+      if (px === -3) console.log(`    ${n.padEnd(13)} nicht in diesem Satz`);
+      else if (px === -2) console.log(`    ${n.padEnd(13)} steht nicht in REIHENFOLGE`);
       else if (px === -1) console.log(`    ${n.padEnd(13)} schon aufgetragen`);
       else if (!px) console.log(`    ${n.padEnd(13)} kein Strichwerk`);
       else console.log(`    ${n.padEnd(13)} ${px} px`);

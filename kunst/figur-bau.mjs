@@ -116,12 +116,23 @@ export function lage(p) {
  * Deshalb wird am Teil selbst gemessen: Nur Pfade ab `anteil` der groessten
  * Flaeche im Teil tragen dessen Umriss.
  */
-function nurGrosse(inhalt, mindest, anteil) {
+function nurGrosse(inhalt, mindest, anteil, mitStrich = false) {
   anteil = anteil ?? 0.3;
-  // Das aufgetragene Strichwerk der Vorlage bleibt AUSSEN VOR. Es ist
-  // schon der Strich; bekaeme es selbst eine Kontur und einen weissen
-  // Rand, wuerde jede Linie doppelt so dick und weiss gesaeumt.
-  const istStrich = (p) => / data-strich="1"/.test(p);
+  /**
+   * DAS STRICHWERK GEHOERT IN DEN RAND, ABER NICHT IN DIE KONTUR.
+   *
+   * Beides einmal falsch gehabt:
+   *
+   * Steckt es in der KONTUR, bekommt jede Linie der Vorlage noch einen
+   * schwarzen Strich darum und wird doppelt so dick.
+   *
+   * Fehlt es im weissen RAND, verschwindet der Sticker-Rand: Er wird um
+   * die Farbflaechen gelegt, das Strichwerk liegt daneben und deckt ihn
+   * zu. Die Figur stand ploetzlich ohne weisse Einfassung da. In der
+   * Vorlage liegt Weiss AUSSERHALB des Schwarz, also muss der Rand das
+   * Schwarz mitfassen.
+   */
+  const istStrich = (p) => !mitStrich && / data-strich="1"/.test(p);
   const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0])
     .filter((p) => !istStrich(p));
   const groesste = Math.max(...pfade.map((p) => masse(p)?.flaeche ?? 0), 1);
@@ -161,8 +172,9 @@ function nurGrosse(inhalt, mindest, anteil) {
  * 100 % der Flaeche). Ein solcher Pfad kann sich nicht mit einem einzelnen
  * Arm mitbewegen, deshalb wird er beim Zerschneiden verworfen.
  */
-function fassung(inhalt, farbe, breite, fuellen = true, anteil = 0.3) {
-  return nurGrosse(inhalt, breite * 2.5, anteil)
+function fassung(inhalt, farbe, breite, fuellen = true, anteil = 0.3,
+                 mitStrich = false) {
+  return nurGrosse(inhalt, breite * 2.5, anteil, mitStrich)
     .replace(/fill="[^"]*"/g, `fill="${fuellen ? farbe : "none"}"`)
     .replace(/<path /g,
       `<path stroke="${farbe}" stroke-width="${breite}" stroke-linejoin="round" `
@@ -373,8 +385,8 @@ export function figurSvg(teile, pose = {}, bau, {
     const gezeichnet =
       // Saum und weisser Rand bekommen die Angabe aus ANTEILE NICHT.
       // Begruendung bei `paare`.
-      art === "saum"   ? fassung(inhalt, SAUM.farbe, rand + saum * 2)
-      : art === "rand"   ? fassung(inhalt, "#FFFFFF", rand)
+      art === "saum"   ? fassung(inhalt, SAUM.farbe, rand + saum * 2, true, null, true)
+      : art === "rand"   ? fassung(inhalt, "#FFFFFF", rand, true, null, true)
       : art === "kontur" ? fassung(inhalt, KONTUR.farbe, KONTUR.breite, false, ANTEILE[name])
       : inhalt;
     return glied(name, gezeichnet, `${art[0]}${i}`);

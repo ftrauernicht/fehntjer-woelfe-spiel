@@ -44,6 +44,15 @@ export const REGELN = [
 export const REIHENFOLGE = ["schwanz"];
 
 /**
+ * Welche Teile das Strichwerk DIESER Vorlage bekommen.
+ *
+ * Jede Vorlage traegt ihr eigenes Schwarz bei, und zwar BEVOR gemischt
+ * wird - sonst saesse es in fremden Koordinaten. Begruendung in
+ * werkzeug/strichwerk.mjs.
+ */
+export const STRICHWERK = ["schwanz"];
+
+/**
  * Der Ansatz an der Huefte - der Bezugspunkt fuer die Uebernahme.
  *
  * teile-mischen.mjs setzt ein uebernommenes Teil ueber seinen DREHPUNKT an

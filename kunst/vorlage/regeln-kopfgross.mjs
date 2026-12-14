@@ -62,4 +62,13 @@ export const REGELN = [
 const HALS = { x: 265, y: 390 };
 export const GELENKE = { kopf: HALS, "auge-vorn": HALS, "auge-hinten": HALS };
 export const REIHENFOLGE = ["kopf", "auge-hinten", "auge-vorn"];
+
+/**
+ * Welche Teile das Strichwerk DIESER Vorlage bekommen.
+ *
+ * Jede Vorlage traegt ihr eigenes Schwarz bei, und zwar BEVOR gemischt
+ * wird - sonst saesse es in fremden Koordinaten. Begruendung in
+ * werkzeug/strichwerk.mjs.
+ */
+export const STRICHWERK = ["kopf"];
 export const GLIEDER = {};
