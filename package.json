@@ -18,7 +18,8 @@
     "film": "node werkzeug/film.mjs",
     "schau": "node werkzeug/animation-schau.mjs",
     "scheiben": "node werkzeug/scheiben-messen.mjs",
-    "loecher": "node werkzeug/loecher-zaehlen.mjs"
+    "loecher": "node werkzeug/loecher-zaehlen.mjs",
+    "atlas": "node werkzeug/atlas.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

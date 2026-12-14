@@ -24,6 +24,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0010](0010-mechanik-vor-grafik-grauklotz-zuerst.md) | Mechanik zuerst im Grauklotz, Grafik danach in Reihenfolge der Blickzeit | akzeptiert | 2026-12-13 |
 | [0011](0011-animation-schau-als-verstaendigungswerkzeug.md) | Die Animations-Schau ist das Verständigungswerkzeug | akzeptiert | 2026-12-13 |
 | [0012](0012-jede-animation-wird-einzeln-abgenommen.md) | Jede Animation wird einzeln abgenommen | akzeptiert | 2026-12-13 |
+| [0013](0013-figurenhoehe-96-kachel-48.md) | Der Wolf ist 96 Spielpixel hoch, die Kachel misst 48 | akzeptiert | 2026-12-14 |
 
 ## Status-Werte
 
