@@ -13,7 +13,7 @@
  */
 import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE } from "../kunst/vorlage/regeln-kulisse.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -58,6 +58,53 @@ function tragendeHoehe(data, w, h) {
   return h - pfosten;
 }
 
+/**
+ * Wo faengt die FESTE Oberflaeche an - wie weit unter dem Bildrand?
+ *
+ * Das Bild eines Bodenstueckes hoert oben nicht beim Boden auf, sondern bei
+ * der hoechsten Grasspitze. Wer ein Teil mit seiner Unterkante an den
+ * Bildrand des Bodens setzt, setzt es auf die Spitze des laengsten Halms -
+ * und es schwebt sichtbar ueber der Narbe. Genau das war im ersten
+ * Fehn-Level zu sehen: Torfstapel, Birken und Heide standen alle ein Stueck
+ * zu hoch, und der Wolf lief auf Grashalmen.
+ *
+ * Der erste Versuch suchte die erste Zeile, die 90 % der breitesten Zeile
+ * fuellt. Das traegt fuer Gras und faellt bei allem um, was UNTEN am
+ * breitesten ist: Ein Baumstumpf mit ausladendem Fuss bekam 35 von 48 px,
+ * seine Standflaeche lag damit fast am Boden.
+ *
+ * Das unterscheidende Merkmal ist nicht die Breite, sondern die Zerfaserung.
+ * Grashalme sind viele duenne Striche nebeneinander, eine Schnittflaeche ist
+ * ein Stueck. Gesucht ist also die erste Zeile, die
+ *
+ *   - hoechstens zwei zusammenhaengende Streifen hat (Luecken bis 3 px
+ *     zaehlen nicht als Trennung), und
+ *   - mindestens 35 % der breitesten Zeile fuellt.
+ *
+ * Die zweite Bedingung ueberspringt Spitzen, die zwar ein Stueck sind, aber
+ * nichts tragen - die Bluetenknospe der Seerose etwa.
+ */
+function festeOberkante(data, w, h) {
+  let breiteste = 0;
+  const zeilen = [];
+  for (let y = 0; y < h; y++) {
+    let voll = 0, streifen = 0, luecke = 99;
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 24) {
+        if (luecke > 3) streifen++;
+        luecke = 0; voll++;
+      } else luecke++;
+    }
+    zeilen.push({ voll, streifen });
+    if (voll > breiteste) breiteste = voll;
+  }
+  for (let y = 0; y < h; y++) {
+    const z = zeilen[y];
+    if (z.streifen <= 2 && z.voll >= breiteste * 0.35) return y;
+  }
+  return 0;
+}
+
 await mkdir(pfad(ZIEL), { recursive: true });
 const vorhanden = new Set((await readdir(pfad(QUELLE))).map(d => d.replace(/\.png$/, "")));
 const namen = Object.values(TEILE).flat().filter(n => vorhanden.has(n));
@@ -79,6 +126,9 @@ for (const name of namen) {
   teile.push({ name, bild, breite, hoehe,
     rolle: ROLLE[name] ?? "schmuck",
     // Von Hand gesetzte Werte schlagen die Messung (TRAGEND, in Spielpixeln).
+    oberkante: OBERKANTE[name] !== undefined
+      ? OBERKANTE[name] * ZOOM
+      : festeOberkante(data, breite, hoehe),
     tragend: TRAGEND[name] !== undefined
       ? TRAGEND[name] * ZOOM
       : tragendeHoehe(data, breite, hoehe) });
@@ -119,6 +169,7 @@ for (const t of teile) spiel[t.name] = {
   rolle: t.rolle,
   breite: Math.round(t.breite / ZOOM), hoehe: Math.round(t.hoehe / ZOOM),
   tragend: Math.round(t.tragend / ZOOM),
+  oberkante: Math.round(t.oberkante / ZOOM),
 };
 await writeFile(pfad(new URL("kulisse-teile.json", ZIEL)), JSON.stringify({
   hinweis: "Erzeugt von werkzeug/kulisse-bauen.mjs. Quelle: kunst/kulisse-teile/ und regeln-kulisse.mjs.",
@@ -140,9 +191,10 @@ for (const t of teile.filter(t => SPIEGELN.has(t.name))) {
 }
 
 console.log(`\n  Kulisse: ${teile.length} Teile, Blatt ${blattB}x${blattH} px\n`);
-console.log(`    Teil                Rolle       Spielgroesse   traegt oben`);
+console.log(`    Teil                Rolle       Spielgroesse   traegt oben   Narbe`);
 for (const t of teile)
   console.log(`    ${t.name.padEnd(18)} ${t.rolle.padEnd(10)} `
     + `${String(Math.round(t.breite / ZOOM)).padStart(4)}x${String(Math.round(t.hoehe / ZOOM)).padStart(3)} px`
-    + `     ${String(Math.round(t.tragend / ZOOM)).padStart(3)} px`);
+    + `     ${String(Math.round(t.tragend / ZOOM)).padStart(3)} px`
+    + `   ${String(Math.round(t.oberkante / ZOOM)).padStart(3)} px`);
 console.log(`\n  ausgabe/atlas/kulisse.png + kulisse.json + kulisse-teile.json\n`);

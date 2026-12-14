@@ -97,6 +97,20 @@ stehen, Bohlenweg und Klappbrücke spannen, der Torfkahn schwimmt.
 Die Sportplatz-Teile (Tor, Ballfangzaun, Reifenstapel, Hürden, Kisten) bleiben für eine
 spätere Staffel liegen.
 
+**Wasser ist aus** ([ADR 0016](decisions/0016-wasser-ist-aus.md)). Wer mit den Pfoten
+eintaucht, hat verloren und fängt am Anfang des Abschnitts wieder an — nicht am Anfang
+des Levels. Weil der Preis klein ist, darf die Mechanik gefährlich sein.
+
+**Was sich bewegt:**
+
+| | |
+|---|---|
+| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. |
+| Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
+
+Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
+Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
+
 **Kulisse wird wie die Figur gebaut:** erzeugen → schneiden → messen.
 
 ```bash

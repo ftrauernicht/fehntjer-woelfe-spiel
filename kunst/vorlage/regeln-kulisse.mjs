@@ -31,6 +31,7 @@ export const TEILE = {
   klappbruecke: ["bruecken-klappe", "bruecken-bock"],
   "fehn-schmuck": ["schilfkolben", "wollgras", "heide",
                    "birke", "dalben", "baumstumpf"],
+  "fehn-tritte": ["buelte-klein", "buelte-gross", "torfsode", "pfahl", "seerose"],
 };
 
 /**
@@ -70,6 +71,9 @@ export const HOEHE_IN_KACHELN = {
   "bruecken-klappe": 2, "bruecken-bock": 4,
   schilfkolben: 1.5, wollgras: 1, heide: 0.8,
   birke: 3, dalben: 1.5, baumstumpf: 1,
+  // Trittsteine. Klein genug, dass ein Sprung sitzen muss.
+  "buelte-klein": 1, "buelte-gross": 1.5, torfsode: 0.7,
+  pfahl: 1.5, seerose: 0.9,
 };
 
 /**
@@ -99,7 +103,12 @@ export const ROLLE = {
   "kahn-leer": "plattform", "kahn-beladen": "plattform",
   "bruecken-klappe": "plattform", "bruecken-bock": "hindernis",
   schilfkolben: "schmuck", wollgras: "schmuck", heide: "schmuck",
-  birke: "schmuck", dalben: "schmuck", baumstumpf: "plattform",
+  birke: "schmuck",
+  // Der Dalben stand bisher nur herum. Ein Pfahl im Wasser ist aber genau
+  // das, worauf man springt - und er hat einen Grund, oben zu sein.
+  dalben: "plattform", baumstumpf: "plattform",
+  "buelte-klein": "plattform", "buelte-gross": "plattform",
+  torfsode: "plattform", pfahl: "plattform", seerose: "plattform",
 };
 
 /**
@@ -165,4 +174,25 @@ export const SPIEGELN = new Set(["boden-mitte", "moor-mitte"]);
  */
 export const TRAGEND = {
   "plattform-schmal": 58,
+};
+
+/**
+ * WO DIE OBERFLAECHE VON HAND GESETZT WIRD.
+ *
+ * kulisse-bauen.mjs sucht die erste Zeile, die aus hoechstens zwei
+ * zusammenhaengenden Streifen besteht und mindestens 35 % der breitesten
+ * fuellt. Das ueberspringt Grashalme und Blueten - aber nicht ein GELAENDER.
+ *
+ * Der obere Holm der Bruecke ist ein durchgehender Balken ueber die ganze
+ * Breite: ein Streifen, breit genug, und damit gilt er der Messung als
+ * Oberflaeche. Der Wolf lief auf dem Handlauf, rund 40 px ueber dem Deck.
+ *
+ * Nachgemessen: Die erste Zeile, die fuenfzehn Zeilen lang ueber 90 %
+ * Breite bleibt - das ist die Bohlenlage - liegt bei 43,2 % der Hoehe,
+ * also bei 41 von 96 px.
+ *
+ * In Pixeln der SPIELGROESSE.
+ */
+export const OBERKANTE = {
+  "bruecken-klappe": 41,
 };

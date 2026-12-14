@@ -154,3 +154,43 @@ fast so breit wie das Brett. Statt die Schwelle zu verbiegen, bis sie auch
 diesen Fall trifft und dafuer einen anderen verfehlt, steht die Zahl dort
 von Hand (`TRAGEND`). **Eine Ausnahme ist billiger als eine Regel, die
 niemand mehr versteht.**
+
+## Ein Gelaender sieht aus wie eine Oberflaeche
+
+Die Narbenmessung sucht die erste Zeile, die aus hoechstens zwei
+zusammenhaengenden Streifen besteht und breit genug ist — das ueberspringt
+Grashalme und Blueten zuverlaessig.
+
+Bei der Klappbruecke ging es schief. Der obere Holm des Gelaenders ist ein
+durchgehender Balken ueber die ganze Breite: ein Streifen, breit genug, und
+damit nach der Regel die Oberflaeche. Der Wolf lief auf dem Handlauf, rund
+40 px ueber dem Deck. Im Einzelbild ist das unsichtbar; erst in der
+Nahaufnahme des laufenden Spiels faellt auf, dass die Figur in der Luft
+steht.
+
+Nachgemessen wurde dann anders: die erste Zeile, die **fuenfzehn Zeilen
+lang** ueber 90 % Breite bleibt. Ein Handlauf ist duenn, eine Bohlenlage
+nicht. Ergebnis 43,2 % der Hoehe, also 41 von 96 px — als Handwert in
+`OBERKANTE` eingetragen, nicht als neue Regel. Eine Regel, die Grashalme,
+Blueten UND Gelaender trifft, trifft irgendwann das Falsche.
+
+**Merksatz:** Jede dieser Messungen beantwortet die Frage „wo ist oben?"
+fuer eine Form, die der Messende im Kopf hat. Kommt eine Form dazu, die er
+nicht im Kopf hatte, antwortet die Messung trotzdem — nur falsch. Deshalb
+gehoert zu jeder solchen Regel eine Ausnahmeliste und ein Blick ins
+laufende Spiel.
+
+## Wasser muss ueber den Dingen liegen
+
+Pfahl, Dalben und Buelte standen im Kanal und sahen aus, als lagen sie auf
+dem Wasser: Unterkante sichtbar, weisser Sticker-Rand drumherum, darunter
+Wasser. Kein Teil war falsch gesetzt — es fehlte die Zeichenreihenfolge.
+
+Der Wassersaum wird jetzt ZWEIMAL gezeichnet: einmal hinter allem, damit
+der Kanal einen Grund hat, und einmal darueber. Was in den Kanal hineinragt,
+wird vom zweiten Durchgang abgeschnitten und taucht damit ein. Beim Kahn
+verschwindet der halbe Rumpf, beim Pfahl das untere Drittel — und der Wolf
+liegt eine Stufe darunter, sodass er beim Sturz sichtbar versinkt, statt
+auf dem Wasser zu liegen.
+
+Das kostet nichts und ersetzt jede Sondergrafik fuer „halb im Wasser".

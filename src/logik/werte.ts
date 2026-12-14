@@ -109,3 +109,42 @@ export const GEMESSEN = {
   sprungHoehe: 144, sprungHoeheGetippt: 48,
   sprungWeite: 308, flugzeit: 0.717,
 } as const;
+
+// --- Wasser --------------------------------------------------------------
+
+/**
+ * Wie tief unter der Wasseroberflaeche ein Sturz zaehlt.
+ *
+ * Nicht null. Ein Satz, der dicht ueber dem Wasser entlanggeht, soll
+ * gelingen duerfen; nass wird man erst, wenn die Pfoten wirklich eintauchen.
+ */
+export const WASSER_TIEFE = 14;
+
+/** Wie lange das "Aus" stehen bleibt, bevor es von vorn losgeht. */
+export const AUS_DAUER = 1.1;
+
+// --- Klappbruecke --------------------------------------------------------
+//
+// Der Zyklus misst 8,4 s. Vier Sekunden zu ist genug, um in Ruhe
+// hinueberzukommen: Bei vollem Tempo braucht der Wolf fuer die 5,7 Kacheln
+// der Klappe 0,64 s. Wer wartet, wartet hoechstens 4,4 s - lang genug, dass
+// das Warten eine Entscheidung ist, kurz genug, dass es nicht nervt.
+
+export const BRUECKE_ZU = 4.0;
+export const BRUECKE_SCHWENK = 1.2;
+export const BRUECKE_OFFEN = 2.0;
+/** Bis hierhin ist die Klappe flach genug, um darauf zu stehen. */
+export const BRUECKE_TRAEGT_BIS = 0.08;
+/** Wie weit sich die Klappe hebt, in Grad. */
+export const BRUECKE_WINKEL = 72;
+
+// --- Torfkahn ------------------------------------------------------------
+
+/**
+ * Wie schnell der Kahn treibt, in px/s.
+ *
+ * Langsam. Ein Kahn ist schwer beladen und wird gestakt; und eine
+ * Plattform, die schneller ist als der Spieler denkt, ist keine Mechanik,
+ * sondern ein Zufallsgenerator.
+ */
+export const KAHN_TEMPO = 55;

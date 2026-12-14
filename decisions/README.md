@@ -27,6 +27,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0013](0013-figurenhoehe-96-kachel-48.md) | Der Wolf ist 96 Spielpixel hoch, die Kachel misst 48 | akzeptiert | 2026-12-14 |
 | [0014](0014-phaser-4-statt-phaser-3.md) | Phaser 4 statt Phaser 3 | akzeptiert | 2026-12-14 |
 | [0015](0015-schauplatz-fehn.md) | Das Spiel spielt auf dem Fehn, und eine Plattform braucht einen Grund | Angenommen |
+| [0016](0016-wasser-ist-aus.md) | Wasser ist aus, und die Rettung liegt am Abschnittsanfang | Angenommen |
 
 ## Status-Werte
 
