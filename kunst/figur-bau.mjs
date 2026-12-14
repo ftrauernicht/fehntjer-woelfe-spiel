@@ -269,13 +269,16 @@ export function figurSvg(teile, pose = {}, bau, {
    * Form des Auges. Mehrere Kinder in einem clipPath vereinigen sich genau
    * so.
    *
-   * Genommen werden die Pfade, die NICHT wandern. Damit begrenzt sich das
-   * nahe Auge selbst: die Pupille bleibt im Augenweiss.
+   * Genommen werden ALLE Pfade des Teils, auch die wandernden an ihrer
+   * Ausgangsstelle. "Nur die stehenden" lag naeher und war falsch: Die
+   * Iris ist ein Ring, ihr Loch ist genau die alte Pupillenstelle - der
+   * Beschnitt biss der wandernden Pupille ein Stueck heraus. Die
+   * Ausgangsstelle gehoert zum Auge und muss im Rahmen bleiben.
    *
-   * Beim fernen Auge trug das nicht - dort IST die Iris fast das ganze
-   * Auge, die stehenden Flaechen sind nur eine Sichel daneben, und der
-   * Beschnitt loeschte das Blau. Es steht deshalb auf `starr` und folgt dem
-   * Blick gar nicht; die Blickrichtung traegt ohnehin das nahe Auge.
+   * Beim fernen Auge trug kein Beschnitt - dort IST die Iris fast das
+   * ganze Auge, und ihre Ausgangsstelle reicht bereits bis an den Lidrand
+   * des Kopfes. Es steht deshalb auf `starr` und folgt dem Blick gar
+   * nicht; die Blickrichtung traegt ohnehin das nahe Auge.
    *
    * Der Clip-Pfad darf den Transform des Teils NICHT mitbekommen - er steht
    * schon darin und erbt ihn. Mit Transform lag er hundert Pixel daneben.
@@ -294,10 +297,10 @@ export function figurSvg(teile, pose = {}, bau, {
         && !(pu.aus ?? []).includes(l.farbe);
     };
 
-    const stehend = (inhalt.match(/<path\b[^>]*>/g) ?? []).filter((q) => !wandert(q));
+    const alle = inhalt.match(/<path\b[^>]*>/g) ?? [];
     let fassen = (k) => k;
-    if (stehend.length) {
-      schnitte.push(`<clipPath id="a-${kennung}">${stehend.join("")}</clipPath>`);
+    if (alle.length) {
+      schnitte.push(`<clipPath id="a-${kennung}">${alle.join("")}</clipPath>`);
       fassen = (k) => `<g clip-path="url(#a-${kennung})">${k}</g>`;
     }
 

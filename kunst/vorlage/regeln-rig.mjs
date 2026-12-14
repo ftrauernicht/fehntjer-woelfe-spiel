@@ -187,7 +187,17 @@ export const PUPILLEN = {
   //
   // Ein echtes Auge macht es bei kleinem Blickwechsel genauso - die
   // Pupille verschiebt sich in der Iris, die Iris bleibt stehen.
-  "auge-vorn":   { x: 244, y: 206, breite: 38, hoehe: 44 },
+  //
+  // BLAU WANDERT NIE MIT. Im Feld liegen zwei kleine Irisstuecke
+  // (#4295CD bei 263,230 und #3D97D3 bei 250,243). Solange sie grau waren,
+  // fiel ihr Mitwandern nicht auf; seit sie auf Iris-Blau berichtigt sind,
+  // schwamm sichtbar Blau in der Pupille mit - der Betreiber meldete "der
+  // blaue Anteil wandert leicht raus".
+  //
+  // Wandern soll nur, was WIRKLICH Pupille ist: das Schwarz und sein
+  // Glanzlicht. Alles Blaue steht still.
+  "auge-vorn":   { x: 244, y: 206, breite: 38, hoehe: 44,
+                   aus: ["#4295CD", "#3D97D3", "#4A96CA"] },
   // DAS FERNE AUGE FOLGT DEM BLICK NICHT.
   //
   // Hier stand "es ist klein und halb verdeckt, da faellt das Mitwandern
