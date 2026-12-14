@@ -42,11 +42,23 @@ Was dabei gelernt wurde — und warum am Ellbogen nur der Überstand trägt, am 
 dagegen die Scheibe — steht in
 [wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
 
-**Bildgenerierung steht derzeit nicht zur Verfügung:** Das Gemini-Guthaben ist
-aufgebraucht (HTTP 402). Prompts für Referenzposen liegen fertig in
-`kunst/vorlage/bauteile-szenen.txt`; Einzelheiten in
-[wissen/](wissen/2026-12-13-bildgenerierung-kosten.md). Gebraucht werden sie nicht
-dringend — die neun vorhandenen Bilder liefern genug Material.
+**Bildgenerierung läuft.** Guthaben ist gedeckt, Monatsdeckel 12 € (rund 240 Bilder);
+Einzelheiten in [wissen/](wissen/2026-12-13-bildgenerierung-kosten.md).
+
+Für die Figur liegen Prompts in `kunst/vorlage/bauteile-szenen.txt` — gebraucht werden
+sie nicht dringend, die neun vorhandenen Bilder liefern genug Material. Für **Kulisse**
+(Boden, Plattformen, Hindernisse) gibt es ein eigenes Werkzeug, das **keinen Wolf**
+mitschickt:
+
+```bash
+node werkzeug/kulisse-erzeugen.mjs --trocken       # Prompts prüfen, nichts senden
+node werkzeug/kulisse-erzeugen.mjs --nur boden
+```
+
+Szenen stehen in `kunst/vorlage/kulisse-szenen.txt`, die Stilbausteine in
+`kunst/vorlage/kulisse.md`. Erzeugt wird **nicht die fertige Kachel, sondern eine
+Vorlage** — nachgezeichnet und geschnitten wird danach, wie bei der Figur
+([ADR 0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)).
 
 Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
 erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung

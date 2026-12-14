@@ -45,7 +45,14 @@ bei 0,134 (1K/2K) bis 0,24 (4K). Stapelverarbeitung kostet die Hälfte.
 > **Vorbehalt:** Alle Preise aus Drittquellen vom Oktober/November 2026. Googles
 > offizielle Preisseite wurde **nicht** geprüft. Vor einem größeren Lauf dort nachsehen.
 
-## Stand des Guthabens: **aufgebraucht** (13.12.2026)
+## Stand des Guthabens: **wieder gedeckt** (14.12.2026)
+
+Der Betreiber hat nachgelegt; am 14.12.2026 standen **über 8 €** zur Verfügung. Ein Lauf
+über sechs Kulissenbilder in 2K ging ohne Abbruch durch — **sechs von sechs beim ersten
+Versuch**, rund 0,30 USD. Die unten beschriebenen Verbindungsabbrüche traten dabei nicht
+auf.
+
+### Was am 13.12.2026 geschah (bleibt als Beleg stehen)
 
 Ein Lauf über sechs Bilder wurde vollständig abgelehnt:
 
