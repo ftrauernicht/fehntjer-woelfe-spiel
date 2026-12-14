@@ -33,6 +33,13 @@ Was ein Zeichenprogramm an eigenen Angaben anhaengt (Fensterlage, Zoom,
 Knotentypen), nimmt der Bau beim Laden selbst wieder heraus. Einfach
 speichern genuegt.
 
+Zwei Blöcke in der Datei sind **erzeugt**, nicht gezeichnet:
+
+| Block | was damit geschieht |
+|---|---|
+| `<!--strichwerk-->…` | feine Zeichnung. Gehört dazu, bitte stehen lassen. |
+| `<!--flicken-->…` | Lückenfüller. Wird bei jedem Bau neu berechnet; was hier steht, wird verworfen. Gern löschen. |
+
 Zwei Attribute haben Bedeutung und sollten bleiben, wo sie stehen:
 
 | Attribut            | Bedeutung                                       |

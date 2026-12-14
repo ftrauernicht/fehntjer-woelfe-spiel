@@ -412,8 +412,14 @@ export const SCHEIBEN = {
                    gelenk: { r: 26, farbe: "#9AA1AA" } },
   "bein-hinten": { wurzel: { r: 41, farbe: "#B9BFC7" },
                    gelenk: { r: 15, farbe: "#B9BFC7" } },
-  "arm-hinten":  { wurzel: { r: 38, farbe: "#B9BFC7" },
-                   gelenk: { r: 26, farbe: "#B9BFC7" } },
+  /**
+   * Keine WURZELSCHEIBE mehr, seit der ferne Arm vor dem Rumpf liegt.
+   * Sie sass an der Schulter und hatte eine Aufgabe: die Luecke zwischen
+   * Arm und Rumpf zu fuellen. Vor dem Rumpf fuellt der Rumpf sie selbst -
+   * die Scheibe waere dort ein grauer Fleck auf dem Trikot. Genau deshalb
+   * hat der NAHE Arm von Anfang an keine.
+   */
+  "arm-hinten":  { gelenk: { r: 26, farbe: "#B9BFC7" } },
   "arm-vorn":    { gelenk: { r: 14, farbe: "#B9BFC7" } },
 };
 
@@ -430,22 +436,43 @@ export const SCHEIBEN = {
  * Beinen. Vor dem FERNEN Bein und vor dem Schwanz bleibt das nahe Bein
  * trotzdem - dafuer reicht seine Stelle direkt hinter dem fernen.
  */
-export const REIHENFOLGE = [
-  "schwanz", "arm-hinten", "bein-hinten", "bein-vorn",
-  "rumpf",
-  "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
-];
-
 /**
- * Tiefenlagen, die von der Haltung abhaengen.
+ * DER FERNE ARM LIEGT VOR DEM RUMPF.
  *
- * `teil` wandert hinter `hinter`, sobald `feld` (voreingestellt: der
- * Teilname selbst) unter `unter` bzw. ueber `ueber` liegt. Zurueck nach
- * hinten geht es von selbst, sobald die Bedingung nicht mehr gilt.
+ * Das sieht zunaechst falsch aus - er ist ja der hintere. Nachgemessen
+ * ist es die einzige Lage, die ueber den ganzen Schwung traegt.
  *
- * Nur der ferne Arm braucht das. Das ferne BEIN nicht: Es schwingt unter
- * der Hose, und dort gibt es nichts, wovor es muesste.
+ * Hinter dem Rumpf schnitt das Trikot ihm die Pfote ab, sobald er nach
+ * vorn schwang. Bei -40 Grad war er zur Haelfte weg, bei -60 Grad ganz:
+ * Die Figur sah einarmig aus. Der Betreiber hat es benannt - "er muesste
+ * auch vor dem Koerper sein, wenn er sich nach vorne bewegt".
+ *
+ * Zwei Anlaeufe davor haben NICHT getragen, beide aus demselben Grund:
+ *
+ *   Ein harter Wechsel bei einer gemessenen Schwelle sprang um 1663
+ *   Bildpunkte, und zwar an der SCHULTER. Die ist in jeder Haltung vom
+ *   Trikot verdeckt - es gibt keinen Winkel, bei dem ein Wechsel nichts
+ *   kostet. "Jetzt ploppt der Arm hoch."
+ *
+ *   Ein wandernder Beschnitt, der den Arm allmaehlich nach vorn holt,
+ *   zog eine gerade Linie quer durch die Pfote, sobald die Schnittkante
+ *   ueber dem Trikot lag. Gleitend, aber sichtbar.
+ *
+ * Beides scheiterte am Uebergang. Also kein Uebergang: Was immer vorn
+ * liegt, kann nicht springen.
+ *
+ * Der Preis ist gemessen und klein. Gegenueber "hinten" unterscheiden
+ * sich in Ruhe 1305 Bildpunkte, beim weitesten Rueckschwung (+60 Grad)
+ * 2603 - der zurueckgeschwungene Arm steht ohnehin neben dem Koerper,
+ * nicht dahinter. Dem gegenueber stehen 7763 Bildpunkte, die beim
+ * Vorschwung ueberhaupt erst sichtbar werden.
+ *
+ * Die Tiefe traegt weiterhin die Farbe: Der ferne Arm ist eine
+ * abgedunkelte Kopie des nahen (siehe rezept-rig.mjs). Das unterscheidet
+ * ihn deutlicher als jede Zeichenreihenfolge.
  */
-export const VORRANG = [
-  { teil: "arm-hinten", unter: -18, hinter: "rumpf" },
+export const REIHENFOLGE = [
+  "schwanz", "bein-hinten", "bein-vorn",
+  "rumpf",
+  "arm-hinten", "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
 ];

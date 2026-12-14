@@ -1195,27 +1195,21 @@ Dass derselbe Inhalt im Browser lief und im Werkzeug nicht, ist dabei
 der eigentliche Hinweis: Zwei Renderer, zwei Strengegrade. Die
 Vorschau allein beweist nicht, dass die Kette hält.
 
-## Die Tiefenlage gehört zur Pose, nicht zum Aufbau
+## Die Tiefenlage des fernen Arms — drei Anläufe, und warum nur einer trägt
 
 Eine feste Zeichenreihenfolge beschreibt genau **eine** Haltung. Für das
 Rig war sie aus der Ruhelage abgeleitet: Schwanz, ferner Arm, Beine,
 Rumpf, naher Arm, Kopf. Richtig, solange der ferne Arm hinter dem Körper
-hängt.
+hängt — und falsch, sobald er nach vorn schwingt: Der Rumpf schnitt ihm
+die Pfote ab. Bei −40° war er zur Hälfte weg, bei −60° ganz.
 
-Schwingt er nach vorn, stimmt sie nicht mehr. Der Rumpf schnitt die Pfote
-ab — der Arm endete mitten im Trikot. Der Betreiber hat es am Sprung
-gesehen und genau benannt: *„Der Arm ist vor dem Schwanz — richtig, aber
-er müsste auch vor dem Körper sein, wenn er sich nach vorne bewegt."*
+Dieser Abschnitt steht hier vollständig, auch die zwei Anläufe, die
+gescheitert sind. Sie sind der eigentliche Ertrag: Beide sind die
+naheliegende Lösung, und beide gehen aus demselben Grund schief.
 
-Das ist kein Sonderfall, sondern ein Grundzug der Ausschneidetechnik. Wer
-eine Figur aus flachen Teilen baut, bekommt eine Reihenfolge geschenkt
-und muss sie bewirtschaften. In jedem ernsthaften Rig-Werkzeug heißt das
-*draw order keys* oder *z-order swap*.
+### Anlauf 1: harter Wechsel bei einer gemessenen Schwelle
 
-### Die Schwelle ist messbar
-
-Sie lässt sich ausrechnen statt raten. Gemessen wurde, welcher Anteil des
-fernen Arms vom Rumpf verdeckt wird:
+Gemessen wurde, welcher Anteil des fernen Arms vom Rumpf verdeckt wird:
 
 | Schulterwinkel | verdeckt |
 |---:|---:|
@@ -1225,29 +1219,74 @@ fernen Arms vom Rumpf verdeckt wird:
 | −40 | 52 % |
 | −60 | 75 % |
 
-Die 22 Prozent am Anfang sind konstant — das ist die **Schulter**, und
-die *soll* verdeckt sein. Erst ab etwa −18 Grad steigt der Wert: Da
-schiebt sich der Unterarm vor die Brust.
+Die 22 % am Anfang sind konstant — das ist die **Schulter**. Erst ab etwa
+−18° steigt der Wert: Da schiebt sich der Unterarm vor die Brust. Also
+dort wechseln, wo die Verdeckung zu steigen beginnt.
 
-> **Regel.** Der Wechsel gehört an die Stelle, an der die Verdeckung zu
-> steigen beginnt. Dort ist der Sprung in der Tiefenlage am kleinsten —
-> gemessen 1 040 Bildpunkte von 13 000, und das ist die Pfotenspitze.
-> Später gewechselt heißt: eine Weile lang eine abgeschnittene Hand.
+Falsch. Der Wechsel sprang um 1 663 Bildpunkte, und zwar **an der
+Schulter** (x 248–321, y 397–589), nicht an der Pfote. Der Betreiber sah
+es sofort: *„jetzt ploppt der Arm hoch."*
 
-Nachgezählt, wie oft jede Animation die Schwelle überquert: Gehen gar
-nicht (es bleibt bei −16), Rennen zweimal je Zyklus, Landung einmal, der
-Rest nie. Die meistgesehene Bewegung wechselt also überhaupt nicht.
+> **Warum die Schwelle nicht hilft.** Die Schulter ist in *jeder* Haltung
+> vom Trikot verdeckt — auch in Ruhe, auch beim Rückschwung. Es gibt
+> keinen Winkel, bei dem ein harter Wechsel nichts kostet. Eine Schwelle
+> kann nur bestimmen, *wann* es springt, nicht *ob*.
 
-### Was dabei mitwandern muss
+### Anlauf 2: ein Beschnitt, der mitwandert
 
-Die **Wurzelscheibe** an der Schulter darf nicht mit nach vorn. Sie hat
-genau eine Aufgabe: die Lücke zwischen Arm und Rumpf zu füllen. Vor dem
-Rumpf füllt der Rumpf sie selbst — die Scheibe wäre dort ein grauer Fleck
-auf dem Trikot. Genau aus diesem Grund hat der *nahe* Arm von Anfang an
-keine.
+Dann eben gleitend: Der Arm wird ein zweites Mal vor dem Rumpf
+gezeichnet, beschnitten auf alles jenseits einer Linie quer zur
+Armachse. Bei der Schwelle liegt die Linie hinter den Fingerspitzen —
+der zweite Durchgang ist leer und kann nicht springen. Mit wachsendem
+Schwung wandert sie die Achse hinauf.
 
-### Was es nicht braucht
+Gemessen stimmte es: Die Änderung je Grad blieb bei 2 600–4 000
+Bildpunkten, ohne jeden Ausschlag an der Schwelle. Kein Ploppen.
 
-Das ferne **Bein**. Es schwingt unter der Hose, und dort ist nichts, wovor
-es müsste. Eine Regel, die man nicht braucht, ist eine Regel, die später
-jemand verstehen muss.
+Angesehen stimmte es nicht. Die Schnittlinie zog eine **gerade Kante quer
+durch die Pfote**, sobald sie über dem Trikot lag.
+
+> **Warum ein wandernder Schnitt nicht hilft.** Ein Schnitt ist unsichtbar
+> nur dort, wo das Teil ohnehin frei liegt. Das Verdeckungsprofil längs
+> der Armachse zeigt, dass es ein solches Fenster nur bis etwa −30° gibt
+> (40–80 px von der Schulter, 0 % verdeckt); bei −40° sind es schon 16 bis
+> 20 %, bei −60° überall über 60 %. Genau dann, wenn man den Schnitt
+> braucht, gibt es keine Stelle mehr für ihn.
+
+Hier wäre die Messung allein in die Irre gegangen: Sie sagte „glatt", und
+glatt war es auch — mit einer Kante mitten im Bild.
+
+### Was trägt: gar kein Übergang
+
+Der ferne Arm liegt **immer** vor dem Rumpf. Was immer vorn liegt, kann
+nicht springen, und es braucht keine Schnittlinie.
+
+Der Preis ist gemessen und klein:
+
+| Haltung | Unterschied zu „hinten" |
+|---|---:|
+| Ruhe | 1 305 px |
+| Rückschwung +60° | 2 603 px |
+| Vorschwung −60° | **+7 763 px**, die überhaupt erst sichtbar werden |
+
+Der zurückgeschwungene Arm steht ohnehin *neben* dem Körper, nicht
+dahinter — deshalb kostet die Lage auch dort fast nichts.
+
+> **Regel.** Wenn ein Übergang in jeder Variante sichtbar ist, ist der
+> Übergang das Problem, nicht seine Abstimmung. Dann lieber eine Lage,
+> die immer gilt — auch wenn sie an einer Stelle theoretisch falsch ist.
+
+Die Tiefe trägt hier ohnehin nicht die Reihenfolge, sondern die **Farbe**:
+Der ferne Arm ist eine abgedunkelte Kopie des nahen. Das unterscheidet
+ihn deutlicher, als jede Zeichenreihenfolge es könnte — und es wirkt in
+jeder Haltung gleich.
+
+### Was dabei entfällt
+
+Die **Wurzelscheibe** an der Schulter. Sie füllte die Lücke zwischen Arm
+und Rumpf; vor dem Rumpf füllt der Rumpf sie selbst, und die Scheibe wäre
+dort ein grauer Fleck auf dem Trikot. Genau deshalb hatte der *nahe* Arm
+von Anfang an keine.
+
+Das ferne **Bein** bekommt nichts dergleichen. Es schwingt unter der Hose,
+und dort ist nichts, wovor es müsste.

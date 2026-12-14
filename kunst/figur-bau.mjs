@@ -242,47 +242,9 @@ export function figurSvg(teile, pose = {}, bau, {
   // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
   const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
   const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {}, SCHEIBEN = {},
-          PUPILLEN = {}, INNENTEILE = [], ANTEILE = {}, VORRANG = [] } = bau;
+          PUPILLEN = {}, INNENTEILE = [], ANTEILE = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
-
-  /**
-   * DIE ZEICHENREIHENFOLGE HAENGT VON DER HALTUNG AB.
-   *
-   * Eine feste Reihenfolge beschreibt eine einzige Haltung. Der ferne Arm
-   * gehoert hinter den Rumpf, solange er hinter dem Koerper ist - schwingt
-   * er nach vorn, gehoert er davor. Mit einer festen Reihenfolge wurde die
-   * Pfote vom Trikot abgeschnitten; der Betreiber hat es am Sprung
-   * gesehen: "er muesste auch vor dem Koerper sein, wenn er sich nach
-   * vorne bewegt".
-   *
-   * Das ist kein Kunstgriff, sondern Handwerk der Ausschneidetechnik: Die
-   * Tiefenlage ist Teil der Pose, nicht des Aufbaus.
-   *
-   * Die Schwelle ist gemessen, nicht geraten. Bis -18 Grad verdeckt der
-   * Rumpf immer dieselben 22 Prozent des fernen Arms - das ist die
-   * Schulter, und die SOLL verdeckt sein. Danach steigt die Verdeckung
-   * (24 % bei -20, 36 % bei -30, 52 % bei -40): Da schiebt sich der
-   * Unterarm vor die Brust. Genau dort wird gewechselt, damit der Sprung
-   * in der Tiefenlage auf den Moment faellt, in dem er am wenigsten
-   * ausmacht.
-   */
-  const umgezogen = new Set();
-  const folge = (() => {
-    let f = [...REIHENFOLGE];
-    for (const v of VORRANG) {
-      const wert = p[v.feld ?? v.teil] ?? 0;
-      const greift = (v.unter !== undefined && wert < v.unter)
-                  || (v.ueber !== undefined && wert > v.ueber);
-      if (!greift) continue;
-      const i = f.indexOf(v.teil), ziel = f.indexOf(v.hinter);
-      if (i < 0 || ziel < 0 || i > ziel) continue;
-      f.splice(i, 1);
-      f.splice(f.indexOf(v.hinter) + 1, 0, v.teil);
-      umgezogen.add(v.teil);
-    }
-    return f;
-  })();
 
   /**
    * Ein Glied mit Ober- und Unterteil.
@@ -485,21 +447,14 @@ export function figurSvg(teile, pose = {}, bau, {
     const s = SCHEIBEN[name];
     if (!s) return inhalt;
     let vorn = "";
-    /**
-     * Die WURZELSCHEIBE entfaellt, wenn das Teil vor den Rumpf gezogen
-     * wurde. Sie sitzt an der Schulter und hat genau eine Aufgabe: die
-     * Luecke zwischen Arm und Rumpf zu fuellen. Vor dem Rumpf fuellt der
-     * Rumpf diese Luecke selbst - die Scheibe waere dort ein grauer Fleck
-     * auf dem Trikot.
-     */
-    if (s.wurzel && GELENKE[name] && !umgezogen.has(name))
+    if (s.wurzel && GELENKE[name])
       vorn += scheibePfad(GELENKE[name], s.wurzel.r, s.wurzel.farbe);
     if (s.gelenk && GLIEDER[name])
       vorn += scheibePfad(GLIEDER[name].gelenk, s.gelenk.r, s.gelenk.farbe);
     return vorn + inhalt;
   };
 
-  const lauf = (art) => folge.map((name, i) => {
+  const lauf = (art) => REIHENFOLGE.map((name, i) => {
     const roh = teile[name];
     if (!roh) return "";
     if (INNENTEILE.includes(name)) return "";
@@ -557,7 +512,7 @@ export function figurSvg(teile, pose = {}, bau, {
    * schmal. Daher zwei verschieden dicke Augen: "es sieht aus, als haette
    * er eine drauf bekommen."
    */
-  const paare = folge.map((name, i) => {
+  const paare = REIHENFOLGE.map((name, i) => {
     const roh = teile[name];
     if (!roh) return "";
     // Auch hier die Scheiben: paare zeichnet Kontur UND Fuellung. Ohne
