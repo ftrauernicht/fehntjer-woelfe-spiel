@@ -244,6 +244,7 @@ const KLAPPE = { x: 56, zeile: 11 };
  * Seine Standzeile liegt UNTER der Wasseroberflaeche - ein Boot, das
  * obenauf sitzt statt einzutauchen, sieht aus wie ein Schlitten.
  */
+/** Der Kahn SCHWIMMT - er sinkt mit dem Wasserspiegel mit. */
 const KAHN = { von: 65, bis: 68, zeile: 13.6 };
 
 /** Was nur dasteht: x, Standzeile, Name. */
@@ -314,12 +315,16 @@ export class SzeneProbe extends Phaser.Scene {
   private fuechse!: Phaser.Physics.Arcade.Group;
   private pokalVoll!: Phaser.GameObjects.Image;
   private pokalHoehe = 1;
-  private tor!: Phaser.GameObjects.Image;
   private torSchranke!: Phaser.GameObjects.Rectangle;
   private geschafft = false;
+  private schranke!: Phaser.GameObjects.Image;
+  private schrankeAuf = 0;
   private seitSchuss: number | null = null;
   private schonfrist = 0;
   private taumel = 0;
+  private seitAutsch: number | null = null;
+  private treffer_zahl = 0;
+  private karten: Phaser.GameObjects.Rectangle[] = [];
   private fahnen: Array<{ bild: Phaser.GameObjects.Image; x: number }> = [];
   private letzteRettung = 0;
   private masz = 0.5;
@@ -364,12 +369,31 @@ export class SzeneProbe extends Phaser.Scene {
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
     };
 
-    // --- Wasser zuerst, es liegt hinter allem.
+    /**
+     * --- WASSER ZUERST, es liegt hinter allem.
+     *
+     * Zwei Dinge, die vorher falsch waren und beide erst in der
+     * Nahaufnahme auffielen:
+     *
+     * ERSTENS lag die Wasserkante genau auf der Lauflinie. Das Wasser
+     * stand damit NEBEN dem Land, nicht darunter: Die Torfkante hatte
+     * keine sichtbare Boeschung. Jetzt liegt der Spiegel ein Drittel
+     * Kachel tiefer, und man sieht die Kante als Kante.
+     *
+     * ZWEITENS endete das Wasser genau an der Kanalgrenze - und das
+     * Gelaendebild endet einen Punkt davor, mit seinem weissen
+     * Stickerrand. Dazwischen schien der HIMMEL durch, ein heller Spalt
+     * zwischen Ufer und Wasser. Darum reicht das hintere Wasser jetzt
+     * UNTER das Land hinein.
+     */
     const unten = W.k(16);
+    const wasserY = W.k(BODEN_ZEILE) + W.WASSER_UNTER_KANTE;
+    const UNTERGRIFF = 10;
     for (const [von, bis] of KANAL) {
-      const y = W.k(BODEN_ZEILE);
-      this.add.rectangle(W.k(von), y, W.k(bis - von), unten - y, WASSER).setOrigin(0, 0);
-      this.add.rectangle(W.k(von), y, W.k(bis - von), 5, WASSER_OBEN).setOrigin(0, 0);
+      this.add.rectangle(W.k(von) - UNTERGRIFF, wasserY,
+        W.k(bis - von) + UNTERGRIFF * 2, unten - wasserY, WASSER).setOrigin(0, 0);
+      this.add.rectangle(W.k(von) - UNTERGRIFF, wasserY,
+        W.k(bis - von) + UNTERGRIFF * 2, 5, WASSER_OBEN).setOrigin(0, 0);
     }
 
     // --- Gelaende. Jeder Lauf: linker Abschluss, Mittelstuecke, rechter
@@ -427,13 +451,27 @@ export class SzeneProbe extends Phaser.Scene {
       koerper(x0, y, x1 - x0, unten - y);
     }
 
+    /**
+     * WAS IM KANAL STEHT, STEHT IM WASSER - und zwar gleich tief, egal
+     * wo der Wasserspiegel liegt.
+     *
+     * Als der Spiegel um ein Drittel Kachel sank, tauchten die Pfaehle
+     * nur noch 13 statt 29 Punkte ein und sahen aus, als lagen sie oben
+     * auf. Das hier mitzusenken ist eine REGEL und keine zwanzig
+     * nachgezogenen Zahlen - sonst geht beim naechsten Mal die Haelfte
+     * vergessen.
+     */
+    const imKanal = (x: number) => KANAL.some(([von, bis]) => x > von && x < bis);
+    const tiefer = (x: number, zeile: number) =>
+      W.k(zeile) + (imKanal(x) ? W.WASSER_UNTER_KANTE : 0);
+
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
     //     Pfahl wie an eine Wand oder staende auf einem Grashalm.
     for (const [x, standzeile, name] of DINGE) {
       const t = k.teile[name];
       if (!t) continue;
-      const fuss = W.k(standzeile);
+      const fuss = tiefer(x, standzeile);
       this.add.image(W.k(x), fuss, "kulisse", name).setOrigin(0, 1).setScale(masz);
       // Nur was TRAEGT bekommt einen Koerper. Ein Hindernis traegt nicht
       // (siehe ROLLE): Der Bock der Bruecke ist ein A, und ein Koerper ueber
@@ -459,10 +497,10 @@ export class SzeneProbe extends Phaser.Scene {
     // --- Der Kahn. Sein Koerper wird jeden Takt mitgezogen; wer darauf
     //     steht, wird mitgenommen (siehe update).
     const kh = k.teile["kahn-beladen"]!;
-    this.kahn = this.add.image(W.k(KAHN.von), W.k(KAHN.zeile), "kulisse", "kahn-beladen")
+    this.kahn = this.add.image(W.k(KAHN.von), (W.k(KAHN.zeile) + W.WASSER_UNTER_KANTE), "kulisse", "kahn-beladen")
       .setOrigin(0, 1).setScale(masz);
     this.kahnKoerper = this.add.rectangle(
-      W.k(KAHN.von), W.k(KAHN.zeile) - kh.hoehe + kh.oberkante,
+      W.k(KAHN.von), (W.k(KAHN.zeile) + W.WASSER_UNTER_KANTE) - kh.hoehe + kh.oberkante,
       kh.breite, kh.tragend - kh.oberkante).setOrigin(0, 0).setVisible(false);
     tragend.add(this.kahnKoerper);
     (this.kahnKoerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
@@ -472,10 +510,25 @@ export class SzeneProbe extends Phaser.Scene {
     // --- Das Stadiontor. Die Schranke ist ein echter Koerper, solange
     //     nicht genug Baelle da sind: Das Tor haelt, es taeuscht nicht.
     const st = k.teile["stadiontor"]!;
-    this.tor = this.add.image(W.k(STADION.x), W.k(STADION.zeile), "kulisse", "stadiontor")
+    // Das Tor selbst aendert sich nie - es braucht kein Feld. Was sich
+    // aendert, ist die Schranke davor.
+    this.add.image(W.k(STADION.x), W.k(STADION.zeile), "kulisse", "stadiontor")
       .setOrigin(0, 1).setScale(masz);
+    /**
+     * DIE SCHRANKE GEHT AUF, sie wird nicht hell.
+     *
+     * Vorher steckte sie im Bild des Tores fest: Beim Oeffnen wurde das
+     * ganze Tor nur etwas heller, und der Wolf jubelte vor einer
+     * geschlossenen Schranke. Jetzt ist es ein eigenes Teil, das sich um
+     * sein linkes Ende dreht - dort sitzt im Bild der runde Beschlag.
+     */
+    const ks = k.teile["schranke"]!;
+    this.schranke = this.add.image(
+      W.k(STADION.x) + st.breite * 0.21, W.k(STADION.zeile) - W.k(1.9),
+      "kulisse", "schranke")
+      .setOrigin(0.04, 0.5).setScale(masz).setDepth(TIEFE_WOLF + 1);
     this.torSchranke = this.add.rectangle(
-      W.k(STADION.x) + st.breite * 0.3, W.k(STADION.zeile) - W.k(4),
+      this.schranke.x + ks.breite * 0.45, W.k(STADION.zeile) - W.k(4),
       10, W.k(4)).setOrigin(0, 0).setVisible(false);
     this.physics.add.existing(this.torSchranke, true);
 
@@ -484,7 +537,7 @@ export class SzeneProbe extends Phaser.Scene {
     //     Mitnehmen kann man ihn nur, indem man ihn wegtritt.
     this.beute = this.physics.add.group({ allowGravity: false, immovable: true });
     for (const [x, z] of BAELLE) {
-      const b = this.beute.create(W.k(x), W.k(z) - kb.hoehe / 2, "kulisse", "ball") as
+      const b = this.beute.create(W.k(x), tiefer(x, z) - kb.hoehe / 2, "kulisse", "ball") as
         Phaser.Physics.Arcade.Image;
       b.setScale(masz).setDepth(TIEFE_WOLF - 1);
       (b.body as Phaser.Physics.Arcade.Body)
@@ -492,7 +545,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
     for (const [x, z, art] of POKALE) {
       const t = k.teile[`pokal-${art}`]!;
-      this.pokale.push({ art, bild: this.add.image(W.k(x), W.k(z) + t.oberkante,
+      this.pokale.push({ art, bild: this.add.image(W.k(x), tiefer(x, z) + t.oberkante,
         "kulisse", `pokal-${art}`).setOrigin(0, 1).setScale(masz) });
     }
 
@@ -534,10 +587,11 @@ export class SzeneProbe extends Phaser.Scene {
     //     und der Rumpf des Kahns verschwindet zur Haelfte. Der Wolf liegt
     //     eine Stufe darunter: Wer hineinfaellt, versinkt sichtbar.
     for (const [von, bis] of KANAL) {
-      const y = W.k(BODEN_ZEILE);
-      this.add.rectangle(W.k(von), y, W.k(bis - von), unten - y, WASSER)
+      // Der obere Saum bleibt INNERHALB des Kanals: Er soll ueber dem
+      // liegen, was im Wasser steht, nicht ueber dem Ufer.
+      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), unten - wasserY, WASSER)
         .setOrigin(0, 0).setDepth(TIEFE_WASSER);
-      this.add.rectangle(W.k(von), y, W.k(bis - von), 5, WASSER_OBEN)
+      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), 5, WASSER_OBEN)
         .setOrigin(0, 0).setDepth(TIEFE_WASSER);
     }
 
@@ -570,8 +624,18 @@ export class SzeneProbe extends Phaser.Scene {
     this.physics.add.overlap(this.wolf, this.gegner, (_w, g) => {
       this.getroffen(g as Phaser.Physics.Arcade.Image);
     });
-    // Baelle HALTEN den Wolf auf - das ist ihr Zweck.
-    this.physics.add.collider(this.wolf, this.beute);
+    // Baelle HALTEN den Wolf auf - das ist ihr Zweck. Aber nur, solange
+    // sie liegen: Ein getretener Ball soll nicht am eigenen Schienbein
+    // abprallen.
+    this.physics.add.collider(this.wolf, this.beute, undefined,
+      (_w, b) => !(b as Phaser.GameObjects.GameObject).getData("weg"));
+    this.physics.add.collider(this.beute, tragend);
+    // EIN GETRETENER BALL HAUT FUECHSE UM. Damit sind die eigenen Baelle
+    // zugleich die Munition.
+    this.physics.add.overlap(this.beute, this.fuechse, (b, f) => {
+      this.ballTrifftFuchs(b as Phaser.Physics.Arcade.Image,
+                           f as Phaser.Physics.Arcade.Sprite);
+    });
     this.physics.add.overlap(this.wolf, this.fuechse, (_w, f) => {
       this.fuchsBeruehrt(f as Phaser.Physics.Arcade.Sprite);
     });
@@ -633,6 +697,19 @@ export class SzeneProbe extends Phaser.Scene {
         .setOrigin(0, 0.5).setScrollFactor(0).setDepth(102);
     }
 
+    /**
+     * DIE KARTEN. Zwei gelbe, dann die rote.
+     *
+     * Kein Herz, kein Balken, keine Zahl - auf einem Fussballplatz heisst
+     * "du bist gleich draussen" GELBE KARTE. Das muss niemandem erklaert
+     * werden, und man sieht von Anfang an, wie viele man noch hat.
+     */
+    for (let i = 0; i < W.TREFFER_BIS_AUS; i++)
+      this.karten.push(this.add.rectangle(px + i * 20, py + 16, 14, 20, 0x30343c)
+        .setOrigin(0, 0).setAlpha(0.4).setStrokeStyle(1.5, 0x18181b)
+        .setScrollFactor(0).setDepth(102));
+    this.karteZeigen();
+
     this.ausText = this.add.text(W.BILD.breite / 2, W.BILD.hoehe / 2 - 40, "", {
       fontFamily: "system-ui, sans-serif", fontSize: "64px", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 8,
@@ -646,11 +723,18 @@ export class SzeneProbe extends Phaser.Scene {
    * ist - nicht an den Levelanfang. Wer am letzten Kanal scheitert, soll den
    * Kanal noch einmal versuchen duerfen und nicht das ganze Level.
    */
-  private aus(): void {
+  /**
+   * Raus - und WARUM, steht dabei.
+   *
+   * "Aus!" nach einem Sturz und "Platzverweis!" nach der dritten Karte
+   * sind zwei verschiedene Dinge, und wer gerade spielt, soll nicht raten
+   * muessen, welches davon ihn erwischt hat.
+   */
+  private aus(grund = "Aus!"): void {
     this.lebt = false;
     this.seitAus = 0;
     this.stuerze++;
-    this.ausText.setText("Aus!").setVisible(true);
+    this.ausText.setText(grund).setVisible(true);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     koerper.setVelocity(0, 0);
     koerper.setAllowGravity(false);
@@ -673,6 +757,17 @@ export class SzeneProbe extends Phaser.Scene {
     if (!this.lebt || this.schonfrist > 0) return false;
     this.schonfrist = W.GEGNER_SCHONFRIST;
     this.taumel = W.TAUMEL_DAUER;
+
+    this.seitAutsch = 0;
+    this.treffer_zahl++;
+    this.karteZeigen();
+
+    // Der Fuchs, der es war, freut sich - sichtbar und kurz.
+    for (const f of this.fuechse.getChildren() as Phaser.Physics.Arcade.Sprite[]) {
+      if (f.getData("heim") || Math.abs(f.x - vonX) > 80) continue;
+      f.setTexture("kulisse", "fuchs-freut");
+      f.setData("freut", this.uhr);
+    }
 
     const verloren = Math.min(this.gefuellt, W.GEGNER_KOSTET);
     this.gefuellt -= verloren;
@@ -698,7 +793,20 @@ export class SzeneProbe extends Phaser.Scene {
     koerper.setVelocity(weg * W.GEGNER_RUECKSTOSS, -W.GEGNER_RUECKSTOSS_HOCH);
     this.wolf.setTint(0xff9a8a);
     this.time.delayedCall(W.GEGNER_SCHONFRIST * 1000, () => this.wolf.clearTint());
+
+    // Die dritte Karte ist rot.
+    if (this.treffer_zahl >= W.TREFFER_BIS_AUS) this.aus("Platzverweis!");
     return true;
+  }
+
+  /** Karten einfaerben: zwei gelbe, dann die rote. */
+  private karteZeigen(): void {
+    for (const [i, karte] of this.karten.entries()) {
+      const dran = i < this.treffer_zahl;
+      const rot = i === W.TREFFER_BIS_AUS - 1;
+      karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c);
+      karte.setAlpha(dran ? 1 : 0.4);
+    }
   }
 
   /**
@@ -729,9 +837,18 @@ export class SzeneProbe extends Phaser.Scene {
       if (!inReichweite(b.x, b.y)) continue;
       b.setData("weg", true);
       this.gefuellt++;
+      /**
+       * Ein getretener Ball ist kein Zaehler, der wegfliegt - er ist ein
+       * BALL. Er springt, rollt aus, faellt ins Wasser, und wenn er einen
+       * Fuchs trifft, haut er ihn um. Darum bleibt die Kollision AN; nur
+       * der Wolf selbst laesst ihn durch, sonst tritt man sich den
+       * eigenen Ball sofort wieder vor die Fuesse.
+       */
       const koerper = b.body as Phaser.Physics.Arcade.Body;
       koerper.setImmovable(false).setAllowGravity(true);
-      koerper.checkCollision.none = true;
+      koerper.setBounce(W.BALL_ABPRALL, W.BALL_ABPRALL);
+      koerper.setDragX(W.BALL_REIBUNG);
+      b.setData("seit", this.uhr);
       const streu = () => 1 + (Math.random() * 2 - 1) * W.SCHUSS_STREUUNG;
       koerper.setVelocity(this.blick * W.SCHUSS_WUCHT * streu(),
                           -W.SCHUSS_HUB * streu());
@@ -747,6 +864,21 @@ export class SzeneProbe extends Phaser.Scene {
       koerper.setAngularVelocity(this.blick * W.SCHUSS_DRALL);
       g.setData("weg", true);
     }
+  }
+
+  /** Ein weggetretener Ball erwischt einen Fuchs. */
+  private ballTrifftFuchs(ball: Phaser.Physics.Arcade.Image,
+                          fuchs: Phaser.Physics.Arcade.Sprite): void {
+    if (!ball.getData("weg") || fuchs.getData("heim")) return;
+    const bk = ball.body as Phaser.Physics.Arcade.Body;
+    // Ein ausgerollter Ball haut niemanden mehr um.
+    if (Math.hypot(bk.velocity.x, bk.velocity.y) < W.BALL_HAUT_UM_AB) return;
+    this.gefuellt += W.FUCHS_WERT;
+    fuchs.setData("heim", this.uhr).setData("freut", 0);
+    fuchs.setTexture("kulisse", "fuchs-aua");
+    fuchs.setFlipX(bk.velocity.x > 0);
+    (fuchs.body as Phaser.Physics.Arcade.Body)
+      .setVelocityX(Math.sign(bk.velocity.x) * W.FUCHS_FLUCHT);
   }
 
   /**
@@ -765,6 +897,9 @@ export class SzeneProbe extends Phaser.Scene {
     // Fallen als Treffer.
     const vonOben = w.velocity.y > 40 && w.bottom < f.top + f.height * 0.5;
     if (vonOben) {
+      // EIN BESIEGTER FUCHS BRINGT VIER BAELLE. Ein Treffer kostet fuenf.
+      // Die Rechnung sagt damit klar, was sich lohnt: angreifen.
+      this.gefuellt += W.FUCHS_WERT;
       fuchs.setData("heim", this.uhr);
       fuchs.setTexture("kulisse", "fuchs-aua");
       f.setVelocityX(W.FUCHS_FLUCHT);
@@ -790,6 +925,12 @@ export class SzeneProbe extends Phaser.Scene {
     this.lebt = true;
     this.seitBoden = 99;
     this.seitAbsprung = null;
+    // Die Karten gelten fuer einen Anlauf, nicht fuers ganze Spiel -
+    // sonst waere der dritte Treffer das Ende statt ein Rueckschritt.
+    this.treffer_zahl = 0;
+    this.taumel = 0;
+    this.schonfrist = 0;
+    this.karteZeigen();
   }
 
   private gedrueckt(k: Taste): boolean {
@@ -832,14 +973,15 @@ export class SzeneProbe extends Phaser.Scene {
       if (this.seitAus >= W.AUS_DAUER) this.zurueck();
       return;
     }
-    if (imWasser(this.wolf.x, koerper.bottom, KANAELE, W.k(BODEN_ZEILE))) {
+    if (imWasser(this.wolf.x, koerper.bottom, KANAELE,
+                 W.k(BODEN_ZEILE) + W.WASSER_UNTER_KANTE)) {
       this.aus();
       return;
     }
 
     // --- Kojotenzeit und Sprungpuffer
     this.seitBoden = amBoden ? 0 : this.seitBoden + dt;
-    this.seitSprungtaste = this.gedrueckt("springen") ? 0 : this.seitSprungtaste + dt;
+    this.seitSprungtaste = (this.gedrueckt("springen") && !this.geschafft) ? 0 : this.seitSprungtaste + dt;
     if (amBoden && !this.warAmBoden) this.seitAufsetzen = 0;
     else if (this.seitAufsetzen !== null) this.seitAufsetzen += dt;
     if (this.seitAbsprung !== null) this.seitAbsprung += dt;
@@ -874,7 +1016,7 @@ export class SzeneProbe extends Phaser.Scene {
      * das Aus - und genau dort stehen die Fuechse.
      */
     this.taumel = Math.max(0, this.taumel - dt);
-    const richtung = (hockt || this.taumel > 0) ? 0
+    const richtung = (hockt || this.taumel > 0 || this.geschafft) ? 0
       : (this.gedrueckt("rechts") ? 1 : 0) - (this.gedrueckt("links") ? 1 : 0);
     const anteil = amBoden ? 1 : W.LUFT_ANTEIL;
     let vx = koerper.velocity.x;
@@ -913,6 +1055,17 @@ export class SzeneProbe extends Phaser.Scene {
         // Er laeuft weiter - bis er aus dem Bild ist oder die Zeit um ist.
         fk.setVelocityX(W.FUCHS_FLUCHT);
         if (this.uhr - heim > W.FUCHS_WEG_NACH) f.destroy();
+        continue;
+      }
+      const freut = f.getData("freut") as number;
+      if (freut) {
+        // Waehrend er sich freut, bleibt er stehen - sonst sieht man das
+        // Gesicht nicht, auf das es ankommt.
+        fk.setVelocityX(0);
+        if (this.uhr - freut > W.FUCHS_FREUT_DAUER) {
+          f.setData("freut", 0);
+          f.setTexture("kulisse", "fuchs");
+        }
         continue;
       }
       /**
@@ -965,8 +1118,16 @@ export class SzeneProbe extends Phaser.Scene {
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       if (!b.getData("weg")) continue;
       if (b.y > W.k(16) || b.x < -80 || b.x > W.k(LEVEL_BREITE) + 80) { b.destroy(); continue; }
-      b.setAlpha(Math.max(0, b.alpha - dt * 0.55));
-      if (b.alpha <= 0.02) b.destroy();
+      const bk = b.body as Phaser.Physics.Arcade.Body;
+      // Rollen: die Drehung kommt vom zurueckgelegten Weg, nicht von einer
+      // festen Zahl. Ein liegender Ball dreht sich nicht.
+      if (bk.onFloor()) b.rotation += (bk.velocity.x / (b.width / 2)) * dt;
+      // Erst liegen lassen, dann ausblenden - sonst sieht man das Springen
+      // gar nicht, auf das es ankommt.
+      if (this.uhr - (b.getData("seit") as number) > W.BALL_BLEIBT) {
+        b.setAlpha(Math.max(0, b.alpha - dt * 0.9));
+        if (b.alpha <= 0.02) b.destroy();
+      }
     }
 
     // --- Schuss
@@ -976,7 +1137,8 @@ export class SzeneProbe extends Phaser.Scene {
       this.seitSchuss += dt;
       if (vorher < W.SCHUSS_TRIFFT_AB && this.seitSchuss >= W.SCHUSS_TRIFFT_AB) this.tritt();
       if (this.seitSchuss >= W.SCHUSS_DAUER) this.seitSchuss = null;
-    } else if (this.gedrueckt("schiessen") && amBoden && this.taumel <= 0) {
+    } else if (this.gedrueckt("schiessen") && amBoden && this.taumel <= 0
+               && !this.geschafft) {
       this.seitSchuss = 0;
     }
 
@@ -999,12 +1161,23 @@ export class SzeneProbe extends Phaser.Scene {
     const offen = stadionOffen(this.gefuellt);
     const sb = this.torSchranke.body as Phaser.Physics.Arcade.StaticBody;
     if (sb.enable === offen) sb.enable = !offen;
-    this.tor.setAlpha(offen ? 1 : 0.82);
+    // Der Balken schwenkt hoch, statt dass das Bild heller wird.
+    this.schrankeAuf = Phaser.Math.Clamp(
+      this.schrankeAuf + (offen ? 1 : -1) * dt / W.SCHRANKE_DAUER, 0, 1);
+    this.schranke.setAngle(W.SCHRANKE_WINKEL * this.schrankeAuf);
+    /**
+     * DURCHS TOR IST SCHLUSS.
+     *
+     * Vorher konnte man durchlaufen und wieder zurueckspazieren. Ein
+     * Ziel, das man verlassen kann, ist kein Ziel. Jetzt bleibt der Wolf
+     * stehen, die Steuerung ist aus, und er tanzt.
+     */
     if (offen && !this.geschafft && this.wolf.x > W.k(STADION.x) + 160) {
       this.geschafft = true;
       const m = metall(this.gefuellt);
       this.ausText.setText(m ? `Geschafft - ${m.toUpperCase()}!` : "Geschafft!")
         .setVisible(true);
+      koerper.setVelocityX(0);
     }
 
     // --- DIE POKALANZEIGE. Sie fuellt sich von unten.
@@ -1018,7 +1191,21 @@ export class SzeneProbe extends Phaser.Scene {
       amBoden, tempo: vx, steigen: koerper.velocity.y,
       seitAbsprung: this.seitAbsprung, seitAufsetzen: this.seitAufsetzen, hockt,
     };
-    const soll = this.seitSchuss !== null ? "schuss" : animationFuer(lage);
+    /**
+     * WAS GERADE WICHTIGER IST.
+     *
+     * Die Reihenfolge ist keine Geschmacksfrage: Jubel schlaegt alles
+     * (das Spiel ist vorbei), Autsch schlaegt den Schuss (man kann nicht
+     * treten, waehrend man taumelt), und beides schlaegt das Laufen.
+     */
+    if (this.seitAutsch !== null) {
+      this.seitAutsch += dt;
+      if (this.seitAutsch >= W.TAUMEL_DAUER) this.seitAutsch = null;
+    }
+    const soll = this.geschafft ? "jubel"
+      : this.seitAutsch !== null ? "autsch"
+      : this.seitSchuss !== null ? "schuss"
+      : animationFuer(lage);
     if (this.wolf.anims.currentAnim?.key !== soll) this.wolf.anims.play(soll, true);
     this.blick = blickFuer(vx, this.blick);
     this.wolf.setFlipX(this.blick === -1);

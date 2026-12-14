@@ -118,6 +118,17 @@ export const GEMESSEN = {
  * Nicht null. Ein Satz, der dicht ueber dem Wasser entlanggeht, soll
  * gelingen duerfen; nass wird man erst, wenn die Pfoten wirklich eintauchen.
  */
+/**
+ * WIE TIEF DER WASSERSPIEGEL UNTER DER LAUFLINIE LIEGT.
+ *
+ * Hier lag er auf null: Die Wasserkante war genau die Lauflinie, und
+ * damit lag das Wasser NEBEN dem Land statt darunter - die Torfkante
+ * hatte keine sichtbare Boeschung, der Kanal sah aus wie ein Loch mit
+ * gruenem Grund. Ein Drittel Kachel darunter, und man sieht die Kante
+ * als Kante.
+ */
+export const WASSER_UNTER_KANTE = 16;
+
 export const WASSER_TIEFE = 14;
 
 /** Wie lange das "Aus" stehen bleibt, bevor es von vorn losgeht. */
@@ -196,6 +207,17 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
 /** Das Stadiontor oeffnet, sobald wenigstens Bronze im Pokal steht. */
 export const TOR_BRAUCHT = POKAL_BRONZE;
 
+/**
+ * Die Schranke am Stadiontor - sie GEHT AUF, sie wird nicht hell.
+ *
+ * Vorher steckte sie im Bild des Tores fest: Beim Oeffnen wurde das
+ * ganze Tor nur etwas heller, und der Wolf jubelte vor einer
+ * geschlossenen Schranke. Jetzt ist sie ein eigenes Teil mit Drehpunkt
+ * am linken Ende.
+ */
+export const SCHRANKE_WINKEL = -74;
+export const SCHRANKE_DAUER = 0.9;
+
 // --- Gegnerbaelle --------------------------------------------------------
 
 /**
@@ -220,6 +242,19 @@ export const GEGNER_ABPRALL = 0.42;
  *      stehen die Fuechse.
  */
 export const GEGNER_KOSTET = 5;
+
+/**
+ * DREI TREFFER UND MAN IST DRAUSSEN.
+ *
+ * Fussballrichtig und ohne Erklaerung lesbar: Zwei gelbe Karten, dann
+ * die rote. Die Karten stehen oben links unter dem Pokal, und man sieht
+ * von Anfang an, wie viele man noch hat.
+ *
+ * Mit dem Rettungspunkt zusammen ergibt das die Strafe: Platzverweis
+ * heisst zurueck zur letzten Eckfahne - und bei nur einer Fahne im Level
+ * ist das weit.
+ */
+export const TREFFER_BIS_AUS = 3;
 export const TAUMEL_DAUER = 0.5;
 /** Wie schnell die verlorenen Baelle aus dem Wolf herausspritzen. */
 export const VERLUST_WUCHT = 290;
@@ -241,3 +276,33 @@ export const FUCHS_FLUCHT = 300;
 export const FUCHS_WEG_NACH = 2.4;
 /** Wie hoch der Wolf von einem Fuchskopf abprallt. */
 export const KOPFSPRUNG_ABPRALL = 560;
+
+/**
+ * WAS EIN BESIEGTER FUCHS EINBRINGT.
+ *
+ * Vier Baelle, und das ist mit Absicht viel: Ein Treffer kostet fuenf,
+ * ein Fuchs bringt vier. Die Rechnung sagt damit klar, was sich lohnt -
+ * angreifen, nicht ausweichen. Drei Fuechse sind zwoelf Baelle, also
+ * drei Viertel des Weges zu Gold; wer alle drei besiegt, braucht nur noch
+ * eine Handvoll Baelle.
+ */
+export const FUCHS_WERT = 4;
+
+/** Wie lange der Fuchs sein Siegergesicht zeigt. */
+export const FUCHS_FREUT_DAUER = 1.4;
+
+// --- Was ein getretener Ball danach tut --------------------------------
+
+/**
+ * Ein getretener Ball ist kein Zaehler, der wegfliegt - er ist ein BALL.
+ *
+ * Er springt, rollt aus, faellt ins Wasser, und wenn er einen Fuchs
+ * trifft, haut er ihn um. Damit sind die eigenen Baelle zugleich die
+ * Munition, und das Wegtreten lohnt sich doppelt.
+ */
+export const BALL_ABPRALL = 0.58;
+export const BALL_REIBUNG = 34;
+/** Ab welchem Tempo ein Ball noch einen Fuchs umhaut. */
+export const BALL_HAUT_UM_AB = 190;
+/** Wie lange ein getretener Ball liegen bleibt, bevor er ausblendet. */
+export const BALL_BLEIBT = 2.6;

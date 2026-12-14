@@ -36,12 +36,16 @@ stehen zusammen; daraus lassen sich keine Bauteile schneiden.
 Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
 (`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
 
-**Vierzehn Animationen**, alle auf 🔵 `abnahme`
+**Sechzehn Animationen**, alle auf 🔵 `abnahme`
 ([ADR 0012](decisions/0012-animationen-abnehmen.md)). Der Tritt steckte lange fest, bis
 zwei Messungen nachgeholt waren: `werkzeug/huefte-messen.mjs` zeigt, dass die Hüfte bis
 **±82°** trägt (−46/+40 war nie eine Grenze, nur eine Gewohnheit), und das Zählen der
 neu belegten Fläche zeigt, dass **negativ vorn ist** — der erste Entwurf holte nach vorn
 aus und traf nach hinten, er lief rückwärts.
+
+Dasselbe Werkzeug misst jedes Gelenk: `--gelenk arm-vorn --weit` zeigt, dass die
+Schulter bis **−100°** deckt. Weiter wäre möglich, aber darüber verschwindet die Pfote
+hinter dem Kopf, und der Jubel ist nicht mehr zu sehen.
 
 **Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
 geteilt und drehen sich getrennt; Gelenkscheiben und Überstände schließen die Nähte.
@@ -107,6 +111,12 @@ spätere Staffel liegen.
 **Wasser ist aus** ([ADR 0016](decisions/0016-wasser-ist-aus.md)). Wer mit den Pfoten
 eintaucht, hat verloren und fängt am Anfang des Abschnitts wieder an — nicht am Anfang
 des Levels. Weil der Preis klein ist, darf die Mechanik gefährlich sein.
+
+Der Spiegel liegt **ein Drittel Kachel unter der Lauflinie** und reicht unter das Land
+hinein. Beides war nötig: Lag er genau auf der Kante, stand das Wasser *neben* dem Land
+statt darunter und die Torfkante hatte keine Böschung; endete er genau an der
+Kanalgrenze, schien zwischen Ufer und Wasser der **Himmel** durch. Was im Kanal steht,
+sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
 
 **Was sich bewegt:**
 
@@ -149,108 +159,25 @@ grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie
 ein Level verträgt, hängt an seiner Länge: 130 Kacheln, also der Start und **ein**
 Zwischenstopp. Er liegt hinter dem großen Kanal, nicht darin.
 
-**Vierzehn Animationen**, alle auf 🔵 `abnahme`
-([ADR 0012](decisions/0012-animationen-abnehmen.md)). Der Tritt steckte lange fest, bis
-zwei Messungen nachgeholt waren: `werkzeug/huefte-messen.mjs` zeigt, dass die Hüfte bis
-**±82°** trägt (−46/+40 war nie eine Grenze, nur eine Gewohnheit), und das Zählen der
-neu belegten Fläche zeigt, dass **negativ vorn ist** — der erste Entwurf holte nach vorn
-aus und traf nach hinten, er lief rückwärts.
 
-**Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
-geteilt und drehen sich getrennt; Gelenkscheiben und Überstände schließen die Nähte.
-Was dabei gelernt wurde — und warum am Ellbogen nur der Überstand trägt, am Knie
-dagegen die Scheibe — steht in
-[wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
+**Gegner schlagen lohnt sich** ([ADR 0020](decisions/0020-gegner-schlagen-lohnt-sich.md)).
+Ein Fuchs bringt **vier Bälle**, ein Treffer kostet **fünf** — die Rechnung sagt damit
+klar, was sich lohnt. Besiegen geht auf zwei Wegen: auf den Kopf springen, oder **einen
+Ball hineintreten.** Damit sind die eigenen Bälle zugleich die Munition.
 
-**Bildgenerierung läuft.** Guthaben ist gedeckt, Monatsdeckel 12 € (rund 240 Bilder);
-Einzelheiten in [wissen/](wissen/2026-12-13-bildgenerierung-kosten.md).
+Denn ein getretener Ball ist ein Ball: Er springt, rollt aus, fällt ins Wasser und haut
+Füchse um. Er bleibt 2,6 s liegen, bevor er verschwindet — sonst sieht man das Springen
+gar nicht, auf das es ankommt.
 
-Für die Figur liegen Prompts in `kunst/vorlage/bauteile-szenen.txt` — gebraucht werden
-sie nicht dringend, die neun vorhandenen Bilder liefern genug Material. Für **Kulisse**
-(Boden, Plattformen, Hindernisse) gibt es ein eigenes Werkzeug, das **keinen Wolf**
-mitschickt:
+**Drei Treffer sind ein Platzverweis.** Zwei gelbe Karten unter dem Pokal, dann die
+rote. Die Karten gelten für **einen Anlauf**: Ein Platzverweis schickt an die letzte
+Eckfahne, und dort fängt man mit drei Karten neu an. Beide machen dabei ein Gesicht —
+der Wolf kneift die Augen zu (`autsch`), der Fuchs stellt sich hin und freut sich.
 
-```bash
-node werkzeug/kulisse-erzeugen.mjs --trocken       # Prompts prüfen, nichts senden
-node werkzeug/kulisse-erzeugen.mjs --nur boden
-```
-
-Szenen stehen in `kunst/vorlage/kulisse-szenen.txt`, die Stilbausteine in
-`kunst/vorlage/kulisse.md`. Was das Modell dabei liefert und was es grundsätzlich
-nicht kann, steht in [wissen/](wissen/2026-12-14-spielgrafik-erzeugen.md).
-
-Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
-erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung
-nicht trägt.
-
-**Das Spiel läuft als vertikaler Schnitt.** Phaser 4 mit TypeScript, ein Probelevel mit
-Laufen und Springen, Kojotenzeit, Sprungpuffer und variabler Sprunghöhe.
-Die Spiellogik kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)):
-Spielwerte und die Zuordnung Zustand → Animation liegen frameworkfrei in `src/logik/`.
-
-Der Maßstab steht und ist gemessen, nicht geschätzt
-([ADR 0013](decisions/0013-figurenhoehe-96-kachel-48.md)):
-
-| | |
-|---|---|
-| Wolf im Stand | 96 px = zwei Kacheln |
-| Kachel | 48 px, Bild zeigt 27 × 15 Kacheln |
-| Sprung gehalten | 144 px = **drei Kacheln** |
-| Sprung getippt | 48 px = eine Kachel |
-| Sprungweite bei vollem Tempo | 308 px = **6,4 Kacheln** bei 0,72 s Flugzeit |
-
-Diese Zahlen sind die Entwurfsgrenzen des Levelbaus: höchstens drei Kacheln hoch,
-höchstens fünf Kacheln weit (eine Kachel Rand, damit kein Sprung auf den Pixel sitzen
-muss).
-
-**Gespielt wird auf dem Fehn** ([ADR 0015](decisions/0015-schauplatz-fehn.md)) — dem
-Kanal- und Moorland um Großefehn, nicht auf dem Sportplatz. Dahinter steht ein
-Grundsatz, der jede weitere Kulisse bindet:
-
-> **Eine Plattform braucht einen Grund, oben zu sein.** Sie steht auf dem Boden, sie
-> spannt oder schwimmt, oder sie *ist* der Boden. Etwas anderes gibt es nicht.
-
-Den Großteil eines Levels trägt das Gelände; Gegenstände sind Akzente. Auf dem Fehn
-kommt beides aus dem Ort: Hochmoorkante und Torfstich sind Gelände, Torfsodenstapel
-stehen, Bohlenweg und Klappbrücke spannen, der Torfkahn schwimmt.
-
-Die Sportplatz-Teile (Tor, Ballfangzaun, Reifenstapel, Hürden, Kisten) bleiben für eine
-spätere Staffel liegen.
-
-**Wasser ist aus** ([ADR 0016](decisions/0016-wasser-ist-aus.md)). Wer mit den Pfoten
-eintaucht, hat verloren und fängt am Anfang des Abschnitts wieder an — nicht am Anfang
-des Levels. Weil der Preis klein ist, darf die Mechanik gefährlich sein.
-
-**Was sich bewegt:**
-
-| | |
-|---|---|
-| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. |
-| Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
-
-Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
-Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
-
-**Zwei Währungen** ([ADR 0017](decisions/0017-baelle-pokale-stadion.md)), und sie sind
-getrennt:
-
-| | wofür | wo |
-|---|---|---|
-| **Bälle** | öffnen das Stadiontor am Levelende (20 von 28) | auf dem Weg |
-| **Pokale** | öffnen das Endlevel (60 Punkte) | abseits |
-
-Das Metall eines Pokals **ist** die Schwierigkeit seines Verstecks: Bronze 2 Punkte
-(fast auf dem Weg), Silber 5 (ein Umweg mit einer echten Aufgabe), Gold 12 (am Ende
-einer Sprungfolge über Wasser). Bei zwei Pokalen je Level und acht Leveln gäbe lauter
-Gold 192 Punkte, lauter Bronze 32 — **Bronze allein reicht nie.**
-
-Daraus folgt für den Levelbau: Jeder Kanal hat **zwei Wege** — unten sicher, oben
-lohnend. Am Ende des oberen liegt das Gold.
-
-**Gegnerbälle** kommen nicht ständig: Ein Werfer lässt erst los, wenn der Wolf in
-Sichtweite ist, und dann höchstens alle 5,5 s einen. Eine Berührung kostet drei Bälle,
-kein Leben. Weggeschossen wird mit **X** oder **K** — kein Geschoss, sondern Reichweite:
-Der Wolf tritt, und was vor ihm liegt, fliegt weg.
+**Durchs Tor ist Schluss.** Die Schranke am Stadiontor **schwenkt hoch**, sobald Bronze
+steht — sie ist ein eigenes Teil mit Drehpunkt, nicht ein Bild, das heller wird. Dahinter
+bleibt der Wolf stehen, die Steuerung ist aus, und er tanzt. Ein Ziel, das man verlassen
+kann, ist kein Ziel.
 
 **Kulisse wird wie die Figur gebaut:** erzeugen → schneiden → messen.
 

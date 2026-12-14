@@ -658,14 +658,138 @@ export const schuss = {
   ],
 };
 
+export const autsch = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "abnahme",
+           offen: "Das Gesicht ist alles, was das Rig an Mimik hergibt: "
+                + "zugekniffene Augen und ein zurueckgeworfener Kopf. Einen "
+                + "zweiten Mund gibt es nicht, und erzeugt wird an dieser "
+                + "Figur nichts (ADR 0001). Beim Durchgehen pruefen, ob es "
+                + "trotzdem als Schmerz liest" },
+  /**
+   * WAS WEH TUT, MUSS MAN SEHEN.
+   *
+   * Der Treffer kostete bisher nur Zahlen. Jetzt macht der Wolf ein
+   * Gesicht dazu - und zwar mit dem, was da ist: `lid` zieht das Augenteil
+   * senkrecht zusammen (0 offen, 1 zu), der Kopf geht zurueck, der Blick
+   * rollt nach oben. Einen anderen Mund hat diese Figur nicht, und einen
+   * neuen zu ERZEUGEN ist ausgeschlossen - die Figur wird nachgezeichnet,
+   * nicht gewuerfelt.
+   *
+   * Die Dauer ist kein Geschmack: Sie ist so lang wie das TAUMELN
+   * (W.TAUMEL_DAUER = 0,5 s). Das Bild soll genau so lange dauern wie der
+   * Zustand, den es zeigt.
+   */
+  dauer: 500, schleife: false,
+  bilder: [
+    // Der Schlag. Alles auf einmal, ohne Anlauf - ein Treffer kuendigt
+    // sich nicht an.
+    { bei: 0,    pose: { lid: 0.88, kopf: 16, blickY: -7, blickX: -3,
+                         neigung: -16, hub: -5, stauchung: 1.05,
+                         "arm-vorn": -54, "arm-hinten": 50,
+                         "arm-vorn-u": -46, "arm-hinten-u": -44,
+                         "bein-vorn": -30, "bein-hinten": 22,
+                         "bein-vorn-u": 26, "bein-hinten-u": 14,
+                         schwanz: -36 } },
+    { bei: 0.3,  pose: { lid: 0.92, kopf: 13, blickY: -6, blickX: -2,
+                         neigung: -12, hub: 2,
+                         "arm-vorn": -42, "arm-hinten": 38,
+                         "arm-vorn-u": -40, "arm-hinten-u": -38,
+                         "bein-vorn": -20, "bein-hinten": 16,
+                         "bein-vorn-u": 20, "bein-hinten-u": 10,
+                         schwanz: -26 } },
+    // Die Augen gehen zuerst wieder auf - daran sieht man, dass es vorbei
+    // ist, noch bevor der Koerper im Lot steht.
+    { bei: 0.66, pose: { lid: 0.45, kopf: 7, blickY: -3,
+                         neigung: -6, hub: 0,
+                         "arm-vorn": -22, "arm-hinten": 20,
+                         "arm-vorn-u": -26, "arm-hinten-u": -24,
+                         "bein-vorn": -8, "bein-hinten": 6,
+                         "bein-vorn-u": 14, "bein-hinten-u": 6,
+                         schwanz: -12 } },
+    { bei: 1,    pose: { lid: 0, kopf: 0,
+                         "bein-vorn": 4, "bein-hinten": -6,
+                         "bein-vorn-u": 12, "bein-hinten-u": 4,
+                         "arm-vorn": 8, "arm-hinten": -8,
+                         "arm-vorn-u": -16, "arm-hinten-u": -12 } },
+  ],
+};
+
+export const jubel = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "abnahme",
+           offen: "Laeuft im Kreis, solange das Spiel steht. Beim "
+                + "Durchgehen darauf achten, ob die Naht am Uebergang von "
+                + "1 zurueck auf 0 zu sehen ist - eine Schleife verzeiht "
+                + "dort nichts" },
+  /**
+   * GESCHAFFT - und dann?
+   *
+   * Vorher lief der Wolf durchs Tor und konnte einfach wieder
+   * zurueckspazieren. Ein Ziel, das man verlassen kann, ist kein Ziel.
+   * Jetzt bleibt er stehen und tanzt, und die Steuerung ist aus.
+   *
+   * Die Arme gehen auf -95 Grad, also bis ueber die Schnauze. Das ist
+   * gemessen, nicht geraten: `werkzeug/huefte-messen.mjs --gelenk
+   * arm-vorn --weit` zeigt, dass die Schulter dort noch deckt. Weiter
+   * waere moeglich, aber darueber verschwindet die Pfote hinter dem Kopf
+   * und der Jubel ist nicht mehr zu sehen.
+   */
+  dauer: 880, schleife: true,
+  bilder: [
+    { bei: 0,    pose: { "bein-vorn": 4, "bein-hinten": -6,
+                         "bein-vorn-u": 12, "bein-hinten-u": 4,
+                         "arm-vorn": -20, "arm-hinten": -16,
+                         "arm-vorn-u": -30, "arm-hinten-u": -28,
+                         kopf: 0, schwanz: 0 } },
+    // Absprung: in die Knie, Arme holen unten Schwung.
+    { bei: 0.12, pose: { "bein-vorn": 16, "bein-hinten": -18,
+                         "bein-vorn-u": 34, "bein-hinten-u": 30,
+                         "arm-vorn": 26, "arm-hinten": 22,
+                         "arm-vorn-u": -14, "arm-hinten-u": -12,
+                         hub: 9, stauchung: 1.07, kopf: -3, schwanz: -12 } },
+    // Oben: beide Arme hoch, Beine angezogen, Schwanz steil.
+    { bei: 0.3,  pose: { "bein-vorn": -16, "bein-hinten": 14,
+                         "bein-vorn-u": 30, "bein-hinten-u": 26,
+                         "arm-vorn": -95, "arm-hinten": -88,
+                         "arm-vorn-u": -22, "arm-hinten-u": -18,
+                         hub: -22, streckung: 1.05, kopf: 9,
+                         blickY: -3, schwanz: 26 } },
+    { bei: 0.46, pose: { "bein-vorn": 14, "bein-hinten": -14,
+                         "bein-vorn-u": 30, "bein-hinten-u": 26,
+                         "arm-vorn": 18, "arm-hinten": 14,
+                         "arm-vorn-u": -18, "arm-hinten-u": -16,
+                         hub: 8, stauchung: 1.06, kopf: -2, schwanz: -10 } },
+    // Zweiter Sprung, andere Seite betont - sonst sieht es aus wie
+    // zweimal dasselbe und nicht wie ein Tanz.
+    { bei: 0.64, pose: { "bein-vorn": 18, "bein-hinten": -20,
+                         "bein-vorn-u": 28, "bein-hinten-u": 24,
+                         "arm-vorn": -88, "arm-hinten": -96,
+                         "arm-vorn-u": -16, "arm-hinten-u": -26,
+                         hub: -20, streckung: 1.04, kopf: -8,
+                         blickY: -2, schwanz: -24, neigung: 5 } },
+    { bei: 0.82, pose: { "bein-vorn": 10, "bein-hinten": -12,
+                         "bein-vorn-u": 24, "bein-hinten-u": 18,
+                         "arm-vorn": 8, "arm-hinten": 4,
+                         "arm-vorn-u": -24, "arm-hinten-u": -22,
+                         hub: 5, stauchung: 1.03, kopf: 2, schwanz: 8 } },
+    // Zurueck auf exakt Bild 0 - sonst ruckt die Schleife.
+    { bei: 1,    pose: { "bein-vorn": 4, "bein-hinten": -6,
+                         "bein-vorn-u": 12, "bein-hinten-u": 4,
+                         "arm-vorn": -20, "arm-hinten": -16,
+                         "arm-vorn-u": -30, "arm-hinten-u": -28,
+                         kopf: 0, schwanz: 0 } },
+  ],
+};
+
 export const ANIMATIONEN = {
   idle, gehen, rennen,
   hocke, abdruck, scheitel, fallen, landung,
   fragen, uhr, strecken, "fuss-wippen": fussWippen, umsehen,
-  schuss,
+  schuss, autsch, jubel,
 };
 
 /** Reihenfolge fuer die Vorschau. */
 export const SCHAU = ["idle", "gehen", "rennen", "hocke", "abdruck", "scheitel",
-                      "fallen", "landung", "schuss",
+                      "fallen", "landung", "schuss", "autsch", "jubel",
                       "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];

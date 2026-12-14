@@ -31,6 +31,8 @@ const ORT = new URL("../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "
 const SPAEHKREIS = 115;
 const SCHRITTE = [-34, -40, -46, -52, -58, -64, -70, -76, -82,
                    34, 40, 46, 52, 58, 64, 70, 76, 82];
+/** Weiter als die Huefte je muss - fuer Arme ueber dem Kopf. */
+const WEIT = [-60, -80, -100, -120, -140, -160, 60, 80, 100, 120, 140, 160];
 
 async function bild(bau, geladen, pose) {
   const { breite: b, hoehe: h } = bau.BILD;
@@ -42,15 +44,18 @@ async function bild(bau, geladen, pose) {
 }
 
 export async function huefteMessen({ regeln = "kunst/vorlage/regeln-rig.mjs",
-                                     teile = "teile-rig-figur", bogen = false } = {}) {
+                                     teile = "teile-rig-figur", bogen = false,
+                                     gelenk = "bein-vorn", weit = false } = {}) {
   const bau = await import(pathToFileURL(ORT + regeln).href);
   const geladen = await teileLaden(teile, bau.REIHENFOLGE);
-  const drehpunkt = bau.GELENKE["bein-vorn"];
+  const drehpunkt = bau.GELENKE[gelenk];
+  const schritte = weit ? WEIT : SCHRITTE;
   const zeilen = [];
   const kacheln = [];
 
-  for (const w of SCHRITTE) {
-    const pose = { "bein-vorn": w, "bein-vorn-u": w < 0 ? 50 : 0 };
+  for (const w of schritte) {
+    const unten = `${gelenk}-u`;
+    const pose = { [gelenk]: w, [unten]: w < 0 ? 50 : 0 };
     const { png, b, h } = await bild(bau, geladen, pose);
     const roh = await sharp(png).ensureAlpha().raw().toBuffer();
 
@@ -83,14 +88,18 @@ export async function huefteMessen({ regeln = "kunst/vorlage/regeln-rig.mjs",
     zeilen.push({ winkel: w, gruen, loch: eingeschlossen });
 
     if (bogen) {
+      // Der Ausschnitt muss im Bild bleiben - die Schulter liegt naeher
+      // am Rand als die Huefte.
+      const links = Math.max(0, Math.min(bau.BILD.breite - 300, drehpunkt.x - 150));
+      const oben = Math.max(0, Math.min(bau.BILD.hoehe - 300, drehpunkt.y - 150));
       kacheln.push(await sharp(png)
-        .extract({ left: drehpunkt.x - 150, top: drehpunkt.y - 150, width: 300, height: 300 })
+        .extract({ left: links, top: oben, width: 300, height: 300 })
         .flatten({ background: "#00d000" }).resize(220).toBuffer());
     }
   }
 
   if (bogen) {
-    const K = 220, proZeile = 9;
+    const K = 220, proZeile = 6;
     const zeilenZahl = Math.ceil(kacheln.length / proZeile);
     await sharp({ create: { width: K * proZeile, height: K * zeilenZahl,
                             channels: 4, background: "#ffffff" } })
@@ -102,7 +111,11 @@ export async function huefteMessen({ regeln = "kunst/vorlage/regeln-rig.mjs",
 }
 
 if (process.argv[1]?.endsWith("huefte-messen.mjs")) {
-  const zeilen = await huefteMessen({ bogen: process.argv.includes("--bogen") });
+  const i = process.argv.indexOf("--gelenk");
+  const zeilen = await huefteMessen({
+    bogen: process.argv.includes("--bogen"),
+    weit: process.argv.includes("--weit"),
+    gelenk: i >= 0 ? process.argv[i + 1] : "bein-vorn" });
   console.log("Winkel  gruen  davon eingeschlossen (= Loch)");
   for (const z of zeilen)
     console.log(String(z.winkel).padStart(5), String(z.gruen).padStart(7),

@@ -31,6 +31,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0017](0017-baelle-pokale-stadion.md) | Bälle öffnen das Stadion, Pokale öffnen das Endspiel | Teils ersetzt |
 | [0018](0018-baelle-sind-hindernisse.md) | Bälle sind Hindernisse, und der Pokal füllt sich | Angenommen |
 | [0019](0019-eckfahnen-als-rettungspunkte.md) | Eckfahnen als Rettungspunkte, und davon wenige | Angenommen |
+| [0020](0020-gegner-schlagen-lohnt-sich.md) | Gegner schlagen lohnt sich, drei Treffer sind ein Platzverweis | Angenommen |
 
 ## Status-Werte
 
