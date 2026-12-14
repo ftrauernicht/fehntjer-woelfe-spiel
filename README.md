@@ -163,6 +163,23 @@ Alles Gestalterische liegt in `kunst/`:
 Ein neuer freispielbarer Look ist ein Satz Farbwerte, kein neues Bild. Das ist der ganze
 Zweck des Aufbaus.
 
+### Ein einzelnes Teil von Hand nachziehen
+
+Die Teile des Rigs sind normale SVGs im gemeinsamen Feld 608 × 780 und dürfen in jedem
+Zeichenprogramm aufgemacht werden. Nur nicht in `kunst/teile-rig-figur/` — das Verzeichnis
+schreibt `npm run figur` jedes Mal neu.
+
+Stattdessen nach **`kunst/teile-hand/`** kopieren und dort bearbeiten. Was dort liegt,
+legt der Bau ganz zum Schluss über das erzeugte Teil; es überlebt jeden Neubau.
+Einzelheiten und die zwei Attribute, die Bedeutung tragen, stehen in
+[`kunst/teile-hand/LIESMICH.md`](kunst/teile-hand/LIESMICH.md).
+
+```bash
+cp kunst/teile-rig-figur/rumpf.svg kunst/teile-hand/   # einmalig
+# bearbeiten
+npm run schau                                          # ansehen
+```
+
 ## Regeln
 
 Verbindlich für Mitarbeit — auch für KI-Agenten: [CLAUDE.md](CLAUDE.md).

@@ -120,4 +120,12 @@ export const REZEPT = {
   ],
   kopien: [],
   ziel: "kunst/teile-rig-figur",
+
+  /**
+   * Teile, die von Hand nachgearbeitet wurden, gewinnen ueber alles.
+   *
+   * Siehe kunst/teile-hand/LIESMICH.md. Das Verzeichnis darf leer sein
+   * oder ganz fehlen - dann aendert dieser Eintrag nichts.
+   */
+  handarbeit: "kunst/teile-hand",
 };

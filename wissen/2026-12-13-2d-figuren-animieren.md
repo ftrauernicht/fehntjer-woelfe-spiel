@@ -1107,3 +1107,90 @@ richtig so: Die Vorlage HAT dort das weisse Band, weil der Zeichner es
 gezeichnet hat. Eine Ausschneidefigur braucht ihren Rand aber um die
 bewegten Teile, nicht als festes Band mitten im Koerper. Der Abgleich misst
 Aehnlichkeit mit einem Bild, in dem sich nichts bewegt.
+
+## Eine einmalige Animation hat kein Schleifenende
+
+Die Abtastung suchte zu jedem Zeitpunkt die beiden umgebenden
+Schlüsselbilder und belegte sie vorsorglich mit *letztes* und *erstes*
+vor. Für eine Schleife ist das genau richtig: Zwischen dem letzten und
+dem ersten Bild liegt dort wirklich ein Übergang.
+
+Für eine einmalige Animation war es falsch, und zwar still. Ein Feld,
+dessen letztes Schlüsselbild **vor** dem Ende liegt, fand hinter sich
+kein nächstes und bekam das erste zugewiesen. Es lief damit die zweite
+Hälfte der Animation lang zu seinem **Anfangswert zurück** — rückwärts,
+über eine Naht, die es gar nicht gibt.
+
+Zu sehen war es am Sprung. Die Landung setzt den Ellbogen bei 0 auf −30
+und beim tiefsten Punkt auf −18, danach nicht mehr. Also wanderte er von
+−18 wieder auf −30, während die Schulter nach 0 ging. Schulter 0 mit
+Ellbogen −30 heißt: Unterarm hinter dem Rücken.
+
+> **Regel.** Vor dem ersten Schlüsselbild gilt dessen Wert, nach dem
+> letzten gilt dessen Wert. Gehalten, nicht zurückgedreht. Die
+> Vorbelegung über die Naht hinweg gilt nur, wenn es eine Naht gibt.
+
+Das ist kein Sonderfall einer Bibliothek, sondern die übliche
+Unterscheidung zwischen *loop* und *clamp* am Ende einer Kurve. Wer
+beides durch denselben Code schickt, muss sie irgendwo treffen.
+
+## Eine Ruhepose, die nicht vollständig ist, ist keine
+
+`RUHE` nannte Schultern, Hüften, Kopf, Rumpf, Schwanz, Hub, Neigung,
+Stauchung und Blick — aber nicht die vier Beugewinkel an Knie und
+Ellbogen. Wer `{ ...RUHE }` als Schlussbild einsetzte, richtete die
+Figur also auf und ließ die Arme angewinkelt.
+
+Das fällt nicht auf, solange man die Ruhepose nur als *Ausgangs*pose
+benutzt: Da ist ohnehin alles null. Als *Schluss*pose ist jedes
+ungenannte Feld ein offenes Ende.
+
+> **Regel.** Eine Pose, die „alles steht still" bedeuten soll, muss jedes
+> Feld nennen, das irgendeine Animation bewegt. Sonst ist sie keine
+> Haltung, sondern eine Teilmenge.
+
+## Eine Folge endet nicht an einem schleifenden Takt
+
+Der Sprung ist bewusst keine Animation, sondern fünf: Hocke, Abdruck,
+Scheitel, Fall, Landung. Der Scheitel schleift, und das ist richtig —
+das Spiel hält ihn, solange die Figur oben ist.
+
+In der Vorführung wurde daraus eine Sackgasse. Weitergeschaltet wurde,
+wenn eine Animation *fertig* war; eine Schleife wird nie fertig. Die
+Folge lief bis zum Scheitel und blieb dort stehen.
+
+> **Regel.** In einer Folge zählt die Dauer eines Taktes, nicht seine
+> Schleifeneigenschaft. Ein Takt, der für sich schleift, läuft in der
+> Folge einmal durch.
+
+## Erzeugte Dateien von Hand zu bearbeiten ist richtig — und geht verloren
+
+Der Betreiber hat `rumpf.svg` in Inkscape aufgemacht, einen grauen Rest
+an der Schulter entfernt und die Kontur umgeformt. Das war der kürzeste
+Weg zum Ziel und schneller als jede Regel, die dasselbe automatisch
+treffen soll.
+
+Zwei Dinge standen dem im Weg, beide behebbar:
+
+**Das Verzeichnis wird neu geschrieben.** `kunst/teile-rig-figur/`
+entsteht bei jedem Bau aus den Regeln. Handarbeit dort ist beim nächsten
+`npm run figur` weg, ohne Warnung und ohne Konflikt. Dafür gibt es jetzt
+`kunst/teile-hand/`: ein Verzeichnis, das der Bau liest und nie
+schreibt, und das zum Schluss gewinnt.
+
+**Ein Zeichenprogramm hängt eigene Angaben an.** Inkscape schreibt
+Fensterlage, Zoomstufe und Knotentypen in eigene Namensräume. Für die
+Zeichnung bedeuten sie nichts — aber resvg bricht die ganze Kette ab
+(`unknown namespace prefix 'inkscape'`), weil Inkscape ein Attribut vor
+die zugehörige `xmlns`-Zeile setzt und sein Parser die Reihenfolge ernst
+nimmt. Der Browser ist nachsichtiger: Die Animationsschau lief weiter,
+während Film, Lupe und Abgleich scheiterten.
+
+> **Regel.** Wer von Hand bearbeitete Dateien einliest, putzt sie beim
+> Einlesen. An der einen Stelle, durch die alles hereinkommt. Niemand
+> soll wissen müssen, was ein Namensraum ist, um eine Datei zu
+> speichern.
+
+Dass derselbe Inhalt im Browser lief und im Werkzeug nicht, ist dabei
+der eigentliche Hinweis: Zwei Renderer, zwei Strengegrade. Die
+Vorschau allein beweist nicht, dass die Kette hält.

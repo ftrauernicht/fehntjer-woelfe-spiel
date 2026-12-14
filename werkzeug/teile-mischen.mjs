@@ -192,6 +192,34 @@ export async function mischen(rezept) {
       + (b2 ? `  beschnitten unter y=${(b2.y ?? 0) + (b2.hoehe ?? hoehe)}` : "")
       + (berichtigt ? `  ${berichtigt} Pfad(e) umgefaerbt` : ""));
   }
+
+  /**
+   * ZULETZT: WAS VON HAND GEMACHT WURDE, GEWINNT.
+   *
+   * Die Teiledateien sind SVGs, und es ist richtig, dass der Betreiber sie
+   * selbst aufmacht und etwas geradezieht - schneller als jede Regel, die
+   * dasselbe automatisch treffen soll.
+   *
+   * Nur: Das Zielverzeichnis wird bei jedem Bau neu geschrieben. Eine
+   * Aenderung dort war beim naechsten `npm run figur` weg, ohne Warnung.
+   * Genau das ist passiert, nachdem der Betreiber gefragt hatte, ob er die
+   * Teile selbst anpassen kann.
+   *
+   * Deshalb dieser Schritt: Ein eigenes Verzeichnis, das der Bau LIEST und
+   * nie schreibt, und das ganz zum Schluss gewinnt - nach der Grundlage,
+   * nach den Kopien, nach den Uebernahmen.
+   */
+  if (rezept.handarbeit) {
+    const hand = ORT + rezept.handarbeit;
+    let dateien = [];
+    try { dateien = await readdir(hand); } catch { /* Verzeichnis fehlt: nichts zu tun */ }
+    for (const datei of dateien) {
+      if (!datei.endsWith(".svg")) continue;
+      await copyFile(`${hand}/${datei}`, `${ZIEL}/${datei}`);
+      bericht.push(`${datei.replace(/\.svg$/, "")} VON HAND aus ${rezept.handarbeit}`);
+    }
+  }
+
   return bericht;
 }
 

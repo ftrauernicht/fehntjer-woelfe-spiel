@@ -16,6 +16,8 @@
     "figur": "node werkzeug/figur-bauen.mjs",
     "abgleich": "node werkzeug/abgleich.mjs",
     "film": "node werkzeug/film.mjs",
+    "schau": "node werkzeug/animation-schau.mjs",
+    "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs"
   },
   "devDependencies": {

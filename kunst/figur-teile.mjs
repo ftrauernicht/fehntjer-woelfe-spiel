@@ -11,6 +11,37 @@ export { KONTUR, GRUNDPOSE, figurSvg } from "./figur-bau.mjs";
 
 const ORT = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
+/**
+ * NIMMT HERAUS, WAS EIN ZEICHENPROGRAMM ANHAENGT.
+ *
+ * Die Teiledateien sind normale SVGs, und sie sind ausdruecklich dafuer
+ * da, von Hand bearbeitet zu werden. Inkscape, Affinity und Illustrator
+ * schreiben dabei eigene Angaben mit hinein: Fensterlage, Zoomstufe,
+ * aktive Ebene, Knotentypen. Fuer die Zeichnung bedeuten sie nichts.
+ *
+ * Der Renderer stolpert trotzdem darueber. resvg bricht die ganze Kette
+ * ab - "unknown namespace prefix 'inkscape'" - weil Inkscape ein Attribut
+ * wie sodipodi:docname VOR die zugehoerige xmlns-Zeile setzt und sein
+ * Parser die Reihenfolge ernst nimmt. Im Browser faellt das nicht auf,
+ * der ist nachsichtiger; die Animationsschau lief weiter, waehrend film,
+ * lupe und abgleich scheiterten.
+ *
+ * Deshalb wird hier geputzt, an der einen Stelle, durch die jedes Teil
+ * hereinkommt. Wer ein Teil bearbeitet, soll es einfach speichern
+ * koennen und nicht erst wissen muessen, was ein Namensraum ist.
+ *
+ * Was NICHT angefasst wird: Pfade, Farben, Koordinaten, das Attribut
+ * data-strich. Nur fremde Namensraeume und die Beschreibungsbloecke, die
+ * nichts zeichnen.
+ */
+function aufraeumen(inhalt) {
+  return inhalt
+    .replace(/<sodipodi:namedview\b[\s\S]*?(?:\/>|<\/sodipodi:namedview>)/g, "")
+    .replace(/<metadata\b[\s\S]*?<\/metadata>/g, "")
+    .replace(/<defs\b[^>]*\/>/g, "")
+    .replace(/\s(?:inkscape|sodipodi):[\w-]+="[^"]*"/g, "");
+}
+
 /** Liest die Teil-SVGs ein und behaelt nur ihren Inhalt. */
 export async function teileLaden(verzeichnis, namen) {
   // Beide Schreibweisen zulassen. zerschneiden.mjs rechnet ab der Wurzel
@@ -19,7 +50,8 @@ export async function teileLaden(verzeichnis, namen) {
   verzeichnis = verzeichnis.replace(/^(\.\/)?kunst\//, "");
   const paare = await Promise.all(namen.map(async (name) => {
     const roh = await readFile(`${ORT}${verzeichnis}/${name}.svg`, "utf8");
-    const inhalt = roh.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
+    const inhalt = aufraeumen(
+      roh.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, ""));
     return [name, inhalt];
   }));
   return Object.fromEntries(paare);
