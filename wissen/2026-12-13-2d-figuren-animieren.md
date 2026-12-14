@@ -932,3 +932,52 @@ Koerper, und er liest sich nicht mehr als buschiger Schwanz.
 **Eine Messzahl, die weiter besser wird, nachdem das Gemessene aus dem Bild
 verschwindet, misst nicht mehr das Gemeinte.** Deshalb am Ende immer
 hinsehen, und zwar an der ganzen Figur, nicht am Ausschnitt.
+
+## Was der Streifen am ersten Tag gefunden hat
+
+`film.mjs` war eine Stunde alt, als damit alle dreizehn Animationen
+durchgesehen wurden. Zwei davon waren kaputt, und zwar so, dass es am
+Standbild nicht auffallen KONNTE:
+
+**`strecken` hatte in der halben Animation ueberhaupt keine Arme.** Die
+Winkel lauteten -150 und -140 Grad. Zwei Ursachen zugleich:
+
+* Der ferne Arm haengt nach unten LINKS. Ein negativer Winkel dreht ihn
+  deshalb nicht hoch, sondern quer in den Koerper hinein. Fuer ihn zeigt
+  nach oben das POSITIVE Vorzeichen - gespiegelt zum nahen Arm. In `gehen`
+  und `rennen` steht es seit jeher richtig, in den Gesten war es geraten.
+* Der nahe Arm wird VOR dem Kopf gezeichnet, also hinter ihm sichtbar. Ab
+  etwa -100 Grad liegt seine Pfote im Umriss des Kopfes und verschwindet.
+
+Daraus folgt eine Grenze des Rigs, die man kennen muss: **ein Arm ueber
+dem Kopf geht nicht**, solange die Zeichenreihenfolge fest ist. Die Geste
+wurde umgebaut statt die Maschinerie - Oberarme zur Seite hoch, Ellbogen
+weit auf, Brust raus, Kopf in den Nacken.
+
+**`uhr` zeigte gar keine Geste.** Es stand nur `"arm-vorn": -62`. Die
+Schulter hebt den ganzen Arm an, die Pfote bleibt dabei auf Brusthoehe und
+weit vom Gesicht weg. Zum Handgelenk schaut man, indem sich der UNTERARM
+hebt. Dasselbe galt fuer das Achselzucken in `fragen` und fuer
+`fuss-wippen`, wo das Tippen in der Huefte sass statt im Knie - die Figur
+sah aus, als wolle sie losgehen.
+
+Das Muster ist immer dasselbe: **Nach einem Rigumbau erbt keine
+Animation die neuen Gelenke von selbst.** Wer einen Freiheitsgrad
+hinzufuegt, muss jede Animation daraufhin durchgehen - oder sie nutzen die
+neue Moeglichkeit einfach nie und sehen weiter aus wie vorher.
+
+## Winkel abtasten statt herleiten
+
+Fuer `strecken` und `uhr` wurden die Winkel nicht gerechnet, sondern
+nebeneinandergelegt: fuenf Posen in einem Bild, beschriftet, und dann
+hingesehen. Das kostet einen Durchlauf und ist jedes Mal schneller als die
+Herleitung ueber `rotate(w)`, weil bei der Herleitung die Frage offen
+bleibt, die wirklich zaehlt - ob die Pfote hinter dem Kopf landet.
+
+    -30 E-70   Pfote auf Brusthoehe
+    -50 E-95   Pfote auf Kinnhoehe, frei          <- genommen
+    -70 E-95   Pfote halb hinter der Schnauze
+    -70 E-120  Pfote an der Wange
+
+Die Zahlen gehoeren zu DIESEM Rig und sind in der jeweiligen Animation
+vermerkt. Nach einem Umbau sind sie neu abzutasten.

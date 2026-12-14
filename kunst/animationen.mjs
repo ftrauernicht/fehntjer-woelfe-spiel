@@ -50,7 +50,9 @@ export const RUHE = {
  */
 export const idle = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Stillstand behoben, Schwanztakt ueber laengere Zeit ungeprueft" },
+  stand: { reife: "abnahme",
+           offen: "Als Film ueber einen ganzen Zyklus gesehen: Atmung und "
+                + "Schwanztakt laufen auseinander, kein Stillstand" },
   dauer: 3600, schleife: true,
   // Kosinuswelle statt Smootherstep: siehe animation.mjs. Mit sehrGlatt
   // blieb die Figur zweimal je Zyklus messbar stehen.
@@ -113,15 +115,21 @@ export const idle = {
  */
 export const fragen = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "neu, noch gar nicht bewertet" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen; Achselzucken hat jetzt Ellbogen. "
+                + "Zeiten geschaetzt" },
   dauer: 2400, schleife: false,
   bilder: [
     { bei: 0,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0 } },
     { bei: 0.18, pose: { blickX: 0, kopf: 4, blickY: -1 } },        // herausschauen
     { bei: 0.3,  pose: { blickX: 0, kopf: 7 } },                     // Kopf schief legen
     { bei: 0.62, pose: { blickX: 0, kopf: 7 } },                     // halten: und jetzt?
-    { bei: 0.78, pose: { blickX: 3, kopf: 2, "arm-vorn": -12 } },    // kleines Achselzucken
-    { bei: 1,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0, blickY: 0 } },
+    // Ein Achselzucken ohne Ellbogen ist nur eine wandernde Faust.
+    { bei: 0.78, pose: { blickX: 3, kopf: 2,
+                         "arm-vorn": -18, "arm-vorn-u": -30,
+                         "arm-hinten": 14, "arm-hinten-u": -22 } },   // kleines Achselzucken
+    { bei: 1,    pose: { blickX: 7, kopf: 0, "arm-vorn": 0, "arm-vorn-u": 0,
+                         "arm-hinten": 0, "arm-hinten-u": 0, blickY: 0 } },
   ],
 };
 
@@ -133,56 +141,120 @@ export const fragen = {
  */
 export const uhr = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Zeiten geschaetzt, Armweg zum Handgelenk nicht am Modell geprueft" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen; Armweg am Bild abgetastet. Zeiten "
+                + "geschaetzt" },
   dauer: 3800, schleife: false,
+  /**
+   * DIESE GESTE BRAUCHT DEN ELLBOGEN, sonst findet sie nicht statt.
+   *
+   * Hier stand nur "arm-vorn": -62. Die Schulter hebt den ganzen Arm an,
+   * die Pfote bleibt dabei aber auf Brusthoehe und weit vom Gesicht weg -
+   * im Streifen war ueberhaupt keine Geste zu sehen, nur eine Faust, die
+   * ein Stueck hochrutscht. Zum Handgelenk schaut man, indem sich der
+   * UNTERARM hebt.
+   *
+   * Winkel abgetastet, nicht hergeleitet: -30/-50/-70 Schulter gegen
+   * -70/-95/-120 Ellbogen nebeneinandergestellt. Bei -50/-95 steht die
+   * Pfote auf Kinnhoehe und bleibt frei; weiter oben verschwindet sie
+   * hinter der Schnauze.
+   */
   bilder: [
     { bei: 0,    pose: { "arm-vorn": 0, kopf: 0, blickX: 7, blickY: 0 } },
     // 1. zum Spieler
     { bei: 0.14, pose: { blickX: 0, kopf: 5 } },
     { bei: 0.3,  pose: { blickX: 0, kopf: 5 } },
     // 2. aufs Handgelenk
-    { bei: 0.46, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
-    { bei: 0.68, pose: { "arm-vorn": -62, kopf: -9, blickX: -2, blickY: 3 } },
-    // 3. Schulterzucken: Es ist keine Uhr da.
-    { bei: 0.82, pose: { "arm-vorn": -48, kopf: 6, blickX: 0, blickY: -2 } },
-    { bei: 1,    pose: { "arm-vorn": 0, kopf: 0, blickX: 7, blickY: 0 } },
+    { bei: 0.46, pose: { "arm-vorn": -50, "arm-vorn-u": -95,
+                         kopf: -9, blickX: -2, blickY: 3 } },
+    { bei: 0.68, pose: { "arm-vorn": -50, "arm-vorn-u": -95,
+                         kopf: -9, blickX: -2, blickY: 3 } },
+    // 3. Schulterzucken: Es ist keine Uhr da. Zucken geht mit BEIDEN
+    //    Schultern - mit einer sieht es aus, als zeige er auf etwas.
+    { bei: 0.82, pose: { "arm-vorn": -26, "arm-vorn-u": -38,
+                         "arm-hinten": 22, "arm-hinten-u": -30,
+                         kopf: 6, blickX: 0, blickY: -2 } },
+    { bei: 1,    pose: { "arm-vorn": 0, "arm-vorn-u": 0,
+                         "arm-hinten": 0, "arm-hinten-u": 0,
+                         kopf: 0, blickX: 7, blickY: 0 } },
   ],
 };
 
 /** Strecken - Arme hoch, Ruecken durch. */
 export const strecken = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "starke Armwinkel - am neuen Rig noch nicht geprueft" },
+  stand: { reife: "abnahme",
+           offen: "Die Pfoten kommen auf Kinnhoehe, nicht ueber den Kopf - "
+                + "Grund steht unten. Zeiten geschaetzt" },
   dauer: 2200, schleife: false,
+  /**
+   * DIE ARME GINGEN UEBER DEN KOPF UND WAREN DANN WEG.
+   *
+   * Hier stand -150 und -140. Im Streifen hatte der Wolf in der halben
+   * Animation UEBERHAUPT KEINE ARME. Zwei Ursachen, beide erst in der
+   * Folge sichtbar:
+   *
+   *   Der ferne Arm haengt nach unten LINKS. Ein negativer Winkel dreht
+   *   ihn deshalb nicht hoch, sondern quer in den Koerper hinein. Fuer
+   *   ihn zeigt nach oben das POSITIVE Vorzeichen - gespiegelt zum nahen
+   *   Arm, genau wie in gehen und rennen.
+   *
+   *   Der nahe Arm wird VOR dem Kopf gezeichnet (REIHENFOLGE), also
+   *   dahinter sichtbar. Ueber etwa -100 Grad liegt seine Pfote im
+   *   Umriss des Kopfes und verschwindet. Ein Arm ueber dem Kopf
+   *   braeuchte eine andere Ebene fuer diese eine Geste - das waere
+   *   Maschinerie fuer einen Einzelfall.
+   *
+   * Statt dessen reckt sich der Wolf, wie er es mit diesem Rig kann:
+   * Oberarme zur Seite hoch, Ellbogen weit auf, Brust raus, Kopf in den
+   * Nacken. Abgetastet und nebeneinandergestellt - -60/+60 bei Ellbogen
+   * 60 traegt, die Pfoten stehen frei neben Brust und Kinn.
+   */
   bilder: [
     { bei: 0,    pose: { "arm-vorn": 0, "arm-hinten": 0, kopf: 0, hub: 0, stauchung: 1 } },
-    { bei: 0.1,  pose: { hub: 3, stauchung: 0.97 } },          // Anticipation: erst sacken
-    { bei: 0.42, pose: { "arm-vorn": -150, "arm-hinten": -140, kopf: -14, hub: -6, stauchung: 1.05, blickY: -3 } },
-    { bei: 0.68, pose: { "arm-vorn": -150, "arm-hinten": -140, kopf: -14, hub: -6, stauchung: 1.05 } },
-    { bei: 1,    pose: { "arm-vorn": 0, "arm-hinten": 0, kopf: 0, hub: 0, stauchung: 1, blickY: 0 } },
+    { bei: 0.1,  pose: { hub: 3, stauchung: 0.97,
+                         "arm-vorn": 10, "arm-hinten": -8 } },  // Anticipation: erst sacken
+    { bei: 0.42, pose: { "arm-vorn": -60, "arm-hinten": 60,
+                         "arm-vorn-u": 60, "arm-hinten-u": -60,
+                         kopf: -14, neigung: -5, hub: -6, stauchung: 1.06, blickY: -3 } },
+    { bei: 0.68, pose: { "arm-vorn": -58, "arm-hinten": 58,
+                         "arm-vorn-u": 62, "arm-hinten-u": -62,
+                         kopf: -14, neigung: -5, hub: -6, stauchung: 1.06 } },
+    { bei: 1,    pose: { "arm-vorn": 0, "arm-hinten": 0,
+                         "arm-vorn-u": 0, "arm-hinten-u": 0,
+                         kopf: 0, neigung: 0, hub: 0, stauchung: 1, blickY: 0 } },
   ],
 };
 
 /** Mit dem Fuss wippen. */
 export const fussWippen = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Takt geschaetzt" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen; das Wippen sitzt jetzt im Knie. "
+                + "Takt geschaetzt" },
   dauer: 2000, schleife: false,
+  /**
+   * Das Tippen sitzt im KNIE, nicht in der Huefte. Mit der Huefte allein
+   * wandert das ganze Bein nach vorn und die Figur sieht aus, als wolle
+   * sie losgehen; mit dem Knie bleibt sie stehen und wippt.
+   */
   bilder: [
-    { bei: 0,    pose: { "bein-vorn": 0, kopf: 0 } },
-    { bei: 0.15, pose: { "bein-vorn": -16, kopf: -3 } },
-    { bei: 0.3,  pose: { "bein-vorn": 0 } },
-    { bei: 0.45, pose: { "bein-vorn": -16 } },
-    { bei: 0.6,  pose: { "bein-vorn": 0 } },
-    { bei: 0.75, pose: { "bein-vorn": -16 } },
-    { bei: 1,    pose: { "bein-vorn": 0, kopf: 0 } },
+    { bei: 0,    pose: { "bein-vorn": 0, "bein-vorn-u": 0, kopf: 0 } },
+    { bei: 0.15, pose: { "bein-vorn": -9, "bein-vorn-u": 26, kopf: -3 } },
+    { bei: 0.3,  pose: { "bein-vorn": 0, "bein-vorn-u": 0 } },
+    { bei: 0.45, pose: { "bein-vorn": -9, "bein-vorn-u": 26 } },
+    { bei: 0.6,  pose: { "bein-vorn": 0, "bein-vorn-u": 0 } },
+    { bei: 0.75, pose: { "bein-vorn": -9, "bein-vorn-u": 26 } },
+    { bei: 1,    pose: { "bein-vorn": 0, "bein-vorn-u": 0, kopf: 0 } },
   ],
 };
 
 /** Ohren spitzen und umsehen. */
 export const umsehen = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Kopfwinkel nach hinten ungeprueft" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen: Kopf und Blick gehen nach hinten und "
+                + "wieder nach vorn. Zeiten geschaetzt" },
   dauer: 2400, schleife: false,
   bilder: [
     { bei: 0,    pose: { kopf: 0, blickX: 0 } },
@@ -205,7 +277,9 @@ export const GESTEN = [fragen, uhr, fussWippen, umsehen, strecken];
  * eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
  */
 export const gehen = {
-  stand: { reife: "entwurf", offen: "Knie und Ellbogen neu eingebaut, Zeiten weiter geschaetzt" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen, 16 Bilder. Zeiten geschaetzt - sie "
+                + "haengen an der Laufgeschwindigkeit des Spiels" },
   dauer: 900, schleife: true,
   /**
    * VORZEICHEN DER BEUGUNG, hergeleitet statt geraten:
@@ -289,8 +363,9 @@ export const gehen = {
  * unbelegt vermerkt. Falls die Bewegung falsch wirkt, hier zuerst nachsehen.
  */
 export const rennen = {
-  stand: { reife: "entwurf",
-           offen: "FLUGPHASE in wissen/ als unbelegt vermerkt; Kniebeugung neu" },
+  stand: { reife: "abnahme",
+           offen: "Als Film gesehen. FLUGPHASE in wissen/ als unbelegt "
+                + "vermerkt; Zeiten haengen am Spiel" },
   dauer: 520, schleife: true,
   bilder: [
     { bei: 0,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
@@ -333,7 +408,9 @@ export const rennen = {
 /** 1. Vorbereitung: in die Knie. Das ist Anticipation. */
 export const hocke = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Dauer muss zur Sprungphysik des Spiels passen" },
+  stand: { reife: "abnahme",
+           offen: "Posen am Bild geprueft. Die Dauer muss zur Sprungphysik "
+                + "des Spiels passen - die gibt es noch nicht" },
   dauer: 160, schleife: false,
   bilder: [
     { bei: 0, pose: { ...RUHE } },
@@ -352,7 +429,9 @@ export const hocke = {
 /** 2. Abdruck: Streckung, die Figur verlaesst den Boden. */
 export const abdruck = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Dauer muss zur Sprungphysik des Spiels passen" },
+  stand: { reife: "abnahme",
+           offen: "Posen am Bild geprueft. Die Dauer muss zur Sprungphysik "
+                + "des Spiels passen - die gibt es noch nicht" },
   dauer: 130, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5,
@@ -371,7 +450,9 @@ export const abdruck = {
 /** 3. Scheitel: kurzer Moment ohne senkrechte Bewegung. Wird gehalten. */
 export const scheitel = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "wird vom Spiel gehalten - Dauer hier nur ein Platzhalter" },
+  stand: { reife: "abnahme",
+           offen: "Posen am Bild geprueft. Wird vom Spiel gehalten - die "
+                + "Dauer hier ist nur ein Platzhalter" },
   dauer: 300, schleife: true,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
@@ -395,7 +476,9 @@ export const scheitel = {
 /** 4. Fall: Beine ziehen an, Blick nach unten. Wird gehalten. */
 export const fallen = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "wird vom Spiel gehalten - Dauer hier nur ein Platzhalter" },
+  stand: { reife: "abnahme",
+           offen: "Posen am Bild geprueft. Wird vom Spiel gehalten - die "
+                + "Dauer hier ist nur ein Platzhalter" },
   dauer: 400, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
