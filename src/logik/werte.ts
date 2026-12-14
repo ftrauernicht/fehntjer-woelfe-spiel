@@ -148,3 +148,43 @@ export const BRUECKE_WINKEL = 72;
  * sondern ein Zufallsgenerator.
  */
 export const KAHN_TEMPO = 55;
+
+// --- Sammeln ------------------------------------------------------------
+
+/** Wie nah der Wolf einem Ball kommen muss, in px (Mitte zu Mitte). */
+export const AUFSAMMELN = 34;
+
+/** Wie viele Baelle das Stadiontor dieses Levels verlangt. */
+export const BAELLE_NOETIG = 20;
+
+// --- Gegnerbaelle --------------------------------------------------------
+
+/**
+ * Sie kommen NICHT staendig.
+ *
+ * Ein Gegner, der im Dauerstrom kommt, ist kein Gegner, sondern Wetter.
+ * Darum: Ein Werfer laesst erst los, wenn der Wolf nah genug ist, und dann
+ * hoechstens alle paar Sekunden einen.
+ */
+export const GEGNER_ABSTAND = 5.5;
+/** Ab welcher Entfernung ein Werfer ueberhaupt aufwacht, in Kacheln. */
+export const GEGNER_SICHT = 15;
+export const GEGNER_TEMPO = 135;
+/** Was eine Beruehrung kostet - in Baellen, nicht in Leben. */
+export const GEGNER_KOSTET = 3;
+/** Wie lange der Wolf nach einer Beruehrung unverwundbar ist. */
+export const GEGNER_SCHONFRIST = 1.2;
+export const GEGNER_RUECKSTOSS = 260;
+
+// --- Schuss --------------------------------------------------------------
+
+/** Wie weit der Tritt vor dem Wolf reicht, in px. */
+export const SCHUSS_WEITE = 72;
+export const SCHUSS_HOEHE = 60;
+/** Wie lange der Tritt dauert und wann in dieser Zeit er trifft. */
+export const SCHUSS_DAUER = 0.36;
+export const SCHUSS_TRIFFT_AB = 0.12;
+export const SCHUSS_TRIFFT_BIS = 0.24;
+/** Wie schnell ein getroffener Ball wegfliegt. */
+export const SCHUSS_WUCHT = 560;
+export const SCHUSS_HUB = 320;

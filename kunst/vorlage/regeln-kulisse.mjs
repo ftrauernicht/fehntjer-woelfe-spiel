@@ -32,6 +32,11 @@ export const TEILE = {
   "fehn-schmuck": ["schilfkolben", "wollgras", "heide",
                    "birke", "dalben", "baumstumpf"],
   "fehn-tritte": ["buelte-klein", "buelte-gross", "torfsode", "pfahl", "seerose"],
+
+  // --- Sammeln und Ziel (ADR 0017) ---------------------------------------
+  spielbaelle: ["ball", "ball-gegner"],
+  pokale: ["pokal-bronze", "pokal-silber", "pokal-gold"],
+  stadion: ["stadiontor"],
 };
 
 /**
@@ -74,6 +79,13 @@ export const HOEHE_IN_KACHELN = {
   // Trittsteine. Klein genug, dass ein Sprung sitzen muss.
   "buelte-klein": 1, "buelte-gross": 1.5, torfsode: 0.7,
   pfahl: 1.5, seerose: 0.9,
+  // Ein echter Ball waere bei dieser Figur 18 px gross. Das ist richtig und
+  // unbrauchbar: Was man einsammeln soll, muss man sehen. 34 px.
+  ball: 0.7, "ball-gegner": 0.7,
+  "pokal-bronze": 1.2, "pokal-silber": 1.5, "pokal-gold": 1.8,
+  // Das Tor muss der Wolf durchlaufen koennen - die Oeffnung der Zeichnung
+  // ist knapp die halbe Hoehe, bei sechs Kacheln sind das rund drei.
+  stadiontor: 6,
 };
 
 /**
@@ -83,6 +95,9 @@ export const HOEHE_IN_KACHELN = {
  *   plattform  steht einzeln, traegt oben
  *   hindernis  steht einzeln, traegt nicht (noch keine Wirkung)
  *   schmuck    steht einzeln, traegt nicht, keine Kollision
+ *   beute      wird eingesammelt und verschwindet dabei
+ *   gegner     bewegt sich auf den Wolf zu und laesst sich wegschiessen
+ *   ziel       das Stadiontor - offen erst ab genug Baellen
  */
 export const ROLLE = {
   "boden-links": "boden", "boden-mitte": "boden", "boden-rechts": "boden",
@@ -109,6 +124,13 @@ export const ROLLE = {
   dalben: "plattform", baumstumpf: "plattform",
   "buelte-klein": "plattform", "buelte-gross": "plattform",
   torfsode: "plattform", pfahl: "plattform", seerose: "plattform",
+
+  // --- Sammeln und Ziel. Keins davon traegt; die Szene behandelt sie
+  //     einzeln (Koerper bekommen nur "plattform" und "boden").
+  ball: "beute", "pokal-bronze": "beute",
+  "pokal-silber": "beute", "pokal-gold": "beute",
+  "ball-gegner": "gegner",
+  stadiontor: "ziel",
 };
 
 /**

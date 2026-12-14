@@ -36,6 +36,11 @@ stehen zusammen; daraus lassen sich keine Bauteile schneiden.
 Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
 (`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
 
+**Vierzehn Animationen.** Dreizehn stehen auf 🔵 `abnahme`, `schuss` ist noch
+🟠 `entwurf` ([ADR 0012](decisions/0012-animationen-abnehmen.md)) — der Tritt liest bei
+dieser kurzbeinigen Figur schwach, und die Hüftwinkel sind nur bis −46°/+40°
+nachgemessen.
+
 **Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
 geteilt und drehen sich getrennt; Gelenkscheiben und Überstände schließen die Nähte.
 Was dabei gelernt wurde — und warum am Ellbogen nur der Überstand trägt, am Knie
@@ -110,6 +115,27 @@ des Levels. Weil der Preis klein ist, darf die Mechanik gefährlich sein.
 
 Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
 Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
+
+**Zwei Währungen** ([ADR 0017](decisions/0017-baelle-pokale-stadion.md)), und sie sind
+getrennt:
+
+| | wofür | wo |
+|---|---|---|
+| **Bälle** | öffnen das Stadiontor am Levelende (20 von 28) | auf dem Weg |
+| **Pokale** | öffnen das Endlevel (60 Punkte) | abseits |
+
+Das Metall eines Pokals **ist** die Schwierigkeit seines Verstecks: Bronze 2 Punkte
+(fast auf dem Weg), Silber 5 (ein Umweg mit einer echten Aufgabe), Gold 12 (am Ende
+einer Sprungfolge über Wasser). Bei zwei Pokalen je Level und acht Leveln gäbe lauter
+Gold 192 Punkte, lauter Bronze 32 — **Bronze allein reicht nie.**
+
+Daraus folgt für den Levelbau: Jeder Kanal hat **zwei Wege** — unten sicher, oben
+lohnend. Am Ende des oberen liegt das Gold.
+
+**Gegnerbälle** kommen nicht ständig: Ein Werfer lässt erst los, wenn der Wolf in
+Sichtweite ist, und dann höchstens alle 5,5 s einen. Eine Berührung kostet drei Bälle,
+kein Leben. Weggeschossen wird mit **X** oder **K** — kein Geschoss, sondern Reichweite:
+Der Wolf tritt, und was vor ihm liegt, fliegt weg.
 
 **Kulisse wird wie die Figur gebaut:** erzeugen → schneiden → messen.
 

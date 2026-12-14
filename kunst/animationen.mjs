@@ -563,12 +563,72 @@ export const landung = {
   ],
 };
 
+/**
+ * SCHUSS - der Wolf tritt einen Ball weg.
+ *
+ * Drei Takte, und der mittlere ist der kuerzeste: Ausholen, Treffen,
+ * Ausschwingen. Ein Tritt, bei dem alle drei gleich lang dauern, sieht aus
+ * wie Waten. Der Treffer braucht die Haelfte der Zeit der beiden anderen.
+ *
+ * Getreten wird mit dem VORDEREN Bein, damit der Tritt nicht hinter dem
+ * Rumpf verschwindet. Das hintere Bein bleibt Standbein und streckt sich,
+ * der Oberkoerper lehnt beim Ausholen zurueck und kommt beim Treffen nach.
+ * Die Arme gehen gegen das Bein - sonst dreht sich die Figur mit.
+ */
+export const schuss = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "entwurf",
+           offen: "Beim Durchgehen darauf schauen, ob der Treffer als "
+                + "Treffer liest - er ist nur zwei Bilder lang - und ob die "
+                + "Hueften bei -46 und +40 Grad geschlossen bleiben" },
+  dauer: 360, schleife: false,
+  bilder: [
+    { bei: 0,    pose: { "bein-vorn": 4, "bein-hinten": -6,
+                         "bein-vorn-u": 12, "bein-hinten-u": 4,
+                         "arm-vorn": 8, "arm-hinten": -8,
+                         "arm-vorn-u": -16, "arm-hinten-u": -12, kopf: 0 } },
+    // Ausholen bis an die geprueften -46 Grad. Weiter geht nicht: Darueber
+    // ist nicht nachgemessen, ob die Hueftscheibe noch deckt.
+    { bei: 0.3,  pose: { "bein-vorn": -46, "bein-hinten": 18,
+                         "bein-vorn-u": 54, "bein-hinten-u": 8,
+                         "arm-vorn": 38, "arm-hinten": -34,
+                         "arm-vorn-u": -34, "arm-hinten-u": -8,
+                         neigung: -7, kopf: 6, schwanz: 26, hub: 3 } },
+    // Treffen. Das STRECKEN ist der Schuss - ein angewinkeltes Bein trifft
+    // nichts. Der ganze Koerper kommt nach, sonst schwingt nur ein Bein.
+    { bei: 0.46, pose: { "bein-vorn": 40, "bein-hinten": -16,
+                         "bein-vorn-u": 0, "bein-hinten-u": 0,
+                         "arm-vorn": -42, "arm-hinten": 34,
+                         "arm-vorn-u": -6, "arm-hinten-u": -30,
+                         neigung: 9, kopf: -8, schwanz: -28, hub: -5,
+                         stauchung: 1.06, blickY: 5 } },
+    // Zwei Bilder lang halten, sonst ist der Treffer im Lauf nicht zu sehen.
+    { bei: 0.58, pose: { "bein-vorn": 38, "bein-hinten": -14,
+                         "bein-vorn-u": 2, "bein-hinten-u": 1,
+                         "arm-vorn": -38, "arm-hinten": 30,
+                         "arm-vorn-u": -8, "arm-hinten-u": -28,
+                         neigung: 8, kopf: -7, schwanz: -24, hub: -4,
+                         stauchung: 1.05, blickY: 4 } },
+    { bei: 0.78, pose: { "bein-vorn": 18, "bein-hinten": -4,
+                         "bein-vorn-u": 16, "bein-hinten-u": 3,
+                         "arm-vorn": -14, "arm-hinten": 12,
+                         "arm-vorn-u": -18, "arm-hinten-u": -20,
+                         neigung: 3, kopf: -3, schwanz: -8 } },
+    { bei: 1,    pose: { "bein-vorn": 4, "bein-hinten": -6,
+                         "bein-vorn-u": 12, "bein-hinten-u": 4,
+                         "arm-vorn": 8, "arm-hinten": -8,
+                         "arm-vorn-u": -16, "arm-hinten-u": -12, kopf: 0 } },
+  ],
+};
+
 export const ANIMATIONEN = {
   idle, gehen, rennen,
   hocke, abdruck, scheitel, fallen, landung,
   fragen, uhr, strecken, "fuss-wippen": fussWippen, umsehen,
+  schuss,
 };
 
 /** Reihenfolge fuer die Vorschau. */
 export const SCHAU = ["idle", "gehen", "rennen", "hocke", "abdruck", "scheitel",
-                      "fallen", "landung", "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];
+                      "fallen", "landung", "schuss",
+                      "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];

@@ -67,7 +67,7 @@ const SOHLE_X = 363;
  */
 const BILDER = {
   idle: 16, gehen: 12, rennen: 10,
-  hocke: 4, abdruck: 3, scheitel: 4, fallen: 5, landung: 4,
+  hocke: 4, abdruck: 3, scheitel: 4, fallen: 5, landung: 4, schuss: 11,
   fragen: 20, uhr: 28, strecken: 20, "fuss-wippen": 16, umsehen: 18,
 };
 
