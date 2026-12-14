@@ -338,6 +338,13 @@ export const hocke = {
   bilder: [
     { bei: 0, pose: { ...RUHE } },
     { bei: 1, pose: { "bein-vorn": -20, "bein-hinten": 20, "arm-vorn": 26, "arm-hinten": 22,
+                      // Die Hocke STECKT in den Knien, nicht im Hueftwinkel.
+                      // Ohne sie sank die Figur nur in sich zusammen.
+                      // Das ferne Knie beugt WENIGER als das nahe: Sonst
+                      // fliegt seine Ferse hoch, und die Figur hockt nicht,
+                      // sondern kniet ab. Beide Fuesse bleiben am Boden.
+                      "bein-vorn-u": 46, "bein-hinten-u": 30,
+                      "arm-vorn-u": -18, "arm-hinten-u": -14,
                       hub: 16, stauchung: 0.9, kopf: 5, neigung: -3, blickY: -3 } },
   ],
 };
@@ -348,8 +355,15 @@ export const abdruck = {
   stand: { reife: "entwurf", offen: "Dauer muss zur Sprungphysik des Spiels passen" },
   dauer: 130, schleife: false,
   bilder: [
-    { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5 } },
+    { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5,
+                      "bein-vorn-u": 46, "bein-hinten-u": 30,
+                      "arm-vorn-u": -18, "arm-hinten-u": -14 } },
     { bei: 1, pose: { "bein-vorn": 14, "bein-hinten": -10, "arm-vorn": -70, "arm-hinten": -60,
+                      // Der Abdruck IST die Streckung: Knie und Ellbogen
+                      // gehen auf null. Das ist der Gegensatz zur Hocke,
+                      // und nur daraus entsteht Schwung.
+                      "bein-vorn-u": 6, "bein-hinten-u": 4,
+                      "arm-vorn-u": -12, "arm-hinten-u": -10,
                       hub: -10, stauchung: 1.1, kopf: -8, schwanz: -16, blickY: -5 } },
   ],
 };
@@ -361,10 +375,19 @@ export const scheitel = {
   dauer: 300, schleife: true,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
+                        // Oben haengen die Beine leicht angezogen, nicht
+                        // gestreckt - sonst sieht der Scheitel aus wie ein
+                        // Standbild im Sprungbrett.
+                        "bein-vorn-u": 22, "bein-hinten-u": 18,
+                        "arm-vorn-u": -26, "arm-hinten-u": -22,
                         stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
     { bei: 0.5, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
+                        "bein-vorn-u": 16, "bein-hinten-u": 13,
+                        "arm-vorn-u": -22, "arm-hinten-u": -18,
                         schwanz: -14, hub: -2 } },
     { bei: 1,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
+                        "bein-vorn-u": 22, "bein-hinten-u": 18,
+                        "arm-vorn-u": -26, "arm-hinten-u": -22,
                         stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
   ],
 };
@@ -376,8 +399,15 @@ export const fallen = {
   dauer: 400, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
+                      "bein-vorn-u": 16, "bein-hinten-u": 13,
+                      "arm-vorn-u": -22, "arm-hinten-u": -18,
                       kopf: -4, stauchung: 1.02 } },
     { bei: 1, pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
+                      // Im Fall STRECKT sich das Bein dem Boden entgegen,
+                      // die Arme kommen herunter und beugen sich zum
+                      // Ausbalancieren.
+                      "bein-vorn-u": 14, "bein-hinten-u": 10,
+                      "arm-vorn-u": -36, "arm-hinten-u": -30,
                       kopf: 4, stauchung: 1.06, schwanz: 14, neigung: 2, blickY: 5 } },
   ],
 };
@@ -385,12 +415,20 @@ export const fallen = {
 /** 5. Landung: Squash. Kurz und hart - hier kommt das Gewicht an. */
 export const landung = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
-  stand: { reife: "entwurf", offen: "Squash-Staerke am neuen Rig noch nicht geprueft" },
+  stand: { reife: "abnahme",
+           offen: "Squash am neuen Rig geprueft: Knie beugen bis 50/32 Grad, "
+                + "beide Fuesse bleiben am Boden. Dauer 200 ms ist ein Vorschlag" },
   dauer: 200, schleife: false,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
+                        "bein-vorn-u": 14, "bein-hinten-u": 10,
+                        "arm-vorn-u": -36, "arm-hinten-u": -30,
                         hub: 0, stauchung: 1.06, kopf: 4 } },
     { bei: 0.3, pose: { "bein-vorn": -26, "bein-hinten": 26, "arm-vorn": 30, "arm-hinten": 26,
+                        // Das Gewicht kommt in den KNIEN an. Die Stauchung
+                        // allein macht daraus nur eine gequetschte Figur.
+                        "bein-vorn-u": 50, "bein-hinten-u": 32,
+                        "arm-vorn-u": -22, "arm-hinten-u": -18,
                         hub: 20, stauchung: 0.85, kopf: 8, schwanz: 10, blickY: 4 } },  // tiefster Punkt
     { bei: 1,   pose: { ...RUHE } },                                                     // 6. Aufrichten
   ],

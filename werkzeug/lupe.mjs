@@ -108,7 +108,7 @@ export async function lupe({
   return { aus, schnitt };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const feld = args.find((a) => !a.startsWith("--")) ?? "ganz";
   const opt = Object.fromEntries(args.filter((a) => a.startsWith("--"))
