@@ -78,6 +78,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     abgleich)
                  loecher-zaehlen.mjs wo fehlt Flaeche, die die Vorlage hat
                                     (npm run loecher)
+                 scheiben-messen.mjs wie gross eine Gelenkscheibe sein darf,
+                                    ohne beim Drehen hervorzustehen
                  figur-bauen.mjs    die ganze Kette (npm run figur)
                  film.mjs           eine Animation als FOLGE ansehen: GIF
                                     und nummerierter Streifen (npm run film)

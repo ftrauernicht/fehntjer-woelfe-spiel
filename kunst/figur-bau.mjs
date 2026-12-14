@@ -133,8 +133,18 @@ function nurGrosse(inhalt, mindest, anteil, mitStrich = false) {
    * Schwarz mitfassen.
    */
   const istStrich = (p) => !mitStrich && / data-strich="1"/.test(p);
+  /**
+   * EINE GELENKSCHEIBE IST WIE DAS STRICHWERK: in den Rand, nicht in die
+   * Kontur - und sie darf NIE am Groessenfilter scheitern.
+   *
+   * Bekaeme sie eine schwarze Kontur, zoege sich ein schwarzer Kreisbogen
+   * durch die Luecke, die sie gerade fuellen soll. Fiele sie aus dem
+   * weissen Rand, saesse an der Huefte ein Stueck Figur ohne
+   * Sticker-Einfassung.
+   */
+  const istScheibe = (p) => / data-scheibe="/.test(p);
   const pfade = [...inhalt.matchAll(/<path\b[^>]*>/g)].map((m) => m[0])
-    .filter((p) => !istStrich(p));
+    .filter((p) => !istStrich(p) && !istScheibe(p));
   const groesste = Math.max(...pfade.map((p) => masse(p)?.flaeche ?? 0), 1);
   // Die zu kleinen Pfade HERAUSNEHMEN, nicht die grossen neu zusammensetzen.
   //
@@ -146,11 +156,47 @@ function nurGrosse(inhalt, mindest, anteil, mitStrich = false) {
   // Boegen quer ueber das Trikot.
   return inhalt.replace(/<path\b[^>]*>/g, (p) => {
     if (istStrich(p)) return "";
+    if (istScheibe(p)) return mitStrich ? p : "";
     const m = masse(p);
     if (!m) return "";
     return (m.b >= mindest && m.h >= mindest && m.flaeche >= anteil * groesste)
       ? p : "";
   });
+}
+
+/**
+ * EINE GELENKSCHEIBE - der aelteste Kniff der Ausschneidefigur.
+ *
+ * Ein ausgeschnittenes Glied dreht sich um einen Punkt, der an seinem RAND
+ * liegt. Jede Drehung schwenkt seine gerade Schnittkante weg, und dahinter
+ * klafft der Grund: Am Bein riss die Naht zur Hose auf, sobald die Huefte
+ * 20 Grad drehte, und der Betreiber sah den Schuh "sich von der Hose
+ * trennen".
+ *
+ * Der uebliche Ausweg - das Glied ueber die Schnittlinie hinaus stehen
+ * lassen - erzeugt den zweiten Fehler statt den ersten zu beheben: Dieser
+ * Ueberstand dreht MIT und steht bei starker Beugung seitlich hervor. Der
+ * Betreiber nannte es "der linke Fuss nimmt ein Stueck Schienbein mit".
+ *
+ * Eine KREISSCHEIBE um den Drehpunkt hat keine der beiden Eigenschaften:
+ * Sie bildet sich beim Drehen auf sich selbst ab. Was sie deckt, deckt sie
+ * in jeder Stellung, und ueber ihren Radius hinaus ragt sie nie. Sie liegt
+ * hinter dem Glied und wird vom Koerperteil davor verdeckt - deshalb muss
+ * das Glied HINTER dem Rumpf liegen, sonst sieht man die Scheibe auf der
+ * Hose.
+ *
+ * Als Vieleck und nicht als <circle>: Dann greifen Masse, Rand und Kontur
+ * ohne Sonderweg.
+ */
+function scheibePfad(mitte, r, farbe) {
+  const ecken = 28;
+  let d = "";
+  for (let i = 0; i < ecken; i++) {
+    const w = (2 * Math.PI * i) / ecken;
+    d += `${i ? "L" : "M"}${(mitte.x + r * Math.cos(w)).toFixed(1)} `
+       + `${(mitte.y + r * Math.sin(w)).toFixed(1)}`;
+  }
+  return `<path data-scheibe="1" fill="${farbe}" d="${d}Z"/>`;
 }
 
 /**
@@ -195,7 +241,7 @@ export function figurSvg(teile, pose = {}, bau, {
   // seitlich aus der Flaeche der Herkunftsvorlage heraus. Den Kopf dafuer
   // zu verkleinern waere falsch - sein Anteil an der Figur ist Markenregister.
   const r = rahmen ?? { x: 0, y: 0, breite, hoehe };
-  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {},
+  const { GELENKE, REIHENFOLGE, GLIEDER = {}, LIDER = {}, FOLGT = {}, SCHEIBEN = {},
           PUPILLEN = {}, INNENTEILE = [], ANTEILE = {} } = bau;
   const p = { ...GRUNDPOSE, ...pose };
   const schnitte = [];
@@ -208,6 +254,19 @@ export function figurSvg(teile, pose = {}, bau, {
   const geteilt = (name, inhalt, kennung) => {
     const t = GLIEDER[name];
     const j = t.gelenk;
+
+    /**
+     * Die Gelenkscheiben werden NICHT geschnitten.
+     *
+     * Eine Scheibe um den Drehpunkt bildet sich beim Drehen auf sich
+     * selbst ab - geschnitten verliert sie genau diese Eigenschaft: Die
+     * obere Haelfte bliebe stehen, die untere schwenkte weg, und zwischen
+     * beiden entstuende der Keil wieder, den die Scheibe schliessen soll.
+     */
+    let scheiben = "";
+    inhalt = inhalt.replace(/<path\b[^>]*data-scheibe="1"[^>]*>/g, (pf) => {
+      scheiben += pf; return "";
+    });
 
     /**
      * DIE BEIDEN HAELFTEN BRAUCHEN VERSCHIEDENE UEBERSTAENDE.
@@ -243,8 +302,9 @@ export function figurSvg(teile, pose = {}, bau, {
     const unten = `<g transform="rotate(${beugung.toFixed(2)} ${j.x} ${j.y})">`
       + `<g clip-path="url(#u-${kennung})">${inhalt}</g></g>`;
     const oben = `<g clip-path="url(#o-${kennung})">${inhalt}</g>`;
-    // Unterteil zuerst, damit das Oberteil die Naht ueberdeckt
-    return unten + oben;
+    // Scheiben ganz nach hinten, Unterteil davor, damit das Oberteil die
+    // Naht ueberdeckt
+    return scheiben + unten + oben;
   };
 
   /**
@@ -378,10 +438,27 @@ export function figurSvg(teile, pose = {}, bau, {
    * `art` waehlt die Lage: "rand" weiss und fett, "kontur" schwarz und
    * schmal, "fuell" das Teil selbst.
    */
+  /**
+   * Die Scheiben kommen VOR die Fassung - sonst bekaemen sie keinen
+   * weissen Rand, und an der Huefte saesse ein Stueck Figur ohne
+   * Sticker-Einfassung.
+   */
+  const mitScheiben = (name, inhalt) => {
+    const s = SCHEIBEN[name];
+    if (!s) return inhalt;
+    let vorn = "";
+    if (s.wurzel && GELENKE[name])
+      vorn += scheibePfad(GELENKE[name], s.wurzel.r, s.wurzel.farbe);
+    if (s.gelenk && GLIEDER[name])
+      vorn += scheibePfad(GLIEDER[name].gelenk, s.gelenk.r, s.gelenk.farbe);
+    return vorn + inhalt;
+  };
+
   const lauf = (art) => REIHENFOLGE.map((name, i) => {
-    const inhalt = teile[name];
-    if (!inhalt) return "";
+    const roh = teile[name];
+    if (!roh) return "";
     if (INNENTEILE.includes(name)) return "";
+    const inhalt = mitScheiben(name, roh);
     const gezeichnet =
       // Saum und weisser Rand bekommen die Angabe aus ANTEILE NICHT.
       // Begruendung bei `paare`.
@@ -436,8 +513,12 @@ export function figurSvg(teile, pose = {}, bau, {
    * er eine drauf bekommen."
    */
   const paare = REIHENFOLGE.map((name, i) => {
-    const inhalt = teile[name];
-    if (!inhalt) return "";
+    const roh = teile[name];
+    if (!roh) return "";
+    // Auch hier die Scheiben: paare zeichnet Kontur UND Fuellung. Ohne
+    // diese Zeile landeten sie nur im weissen Rand - die Luecke an der
+    // Huefte blieb weiss statt grau, und das sah schlimmer aus als vorher.
+    const inhalt = mitScheiben(name, roh);
     if (INNENTEILE.includes(name)) return glied(name, inhalt, `f${i}`);
     return glied(name, fassung(inhalt, KONTUR.farbe, KONTUR.breite, false,
                                ANTEILE[name]), `k${i}`)

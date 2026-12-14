@@ -51,8 +51,9 @@ export const RUHE = {
 export const idle = {
   /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
   stand: { reife: "abnahme",
-           offen: "Als Film ueber einen ganzen Zyklus gesehen: Atmung und "
-                + "Schwanztakt laufen auseinander, kein Stillstand" },
+           offen: "Steht jetzt wirklich: Beine aus der Schrittstellung der "
+                + "Vorlage zusammengenommen. Atmung und Schwanztakt laufen "
+                + "weiter auseinander, kein Stillstand" },
   dauer: 3600, schleife: true,
   // Kosinuswelle statt Smootherstep: siehe animation.mjs. Mit sehrGlatt
   // blieb die Figur zweimal je Zyklus messbar stehen.
@@ -91,6 +92,29 @@ export const idle = {
      * Atemzuege. Der Kanon sagt es ausdruecklich: nie synchron zur Atmung.
      * Ein gemeinsamer Takt faellt sofort als Mechanik auf.
      */
+    /**
+     * DER STAND IST KEIN SCHRITT.
+     *
+     * Hier standen keine Beinwinkel - also galt die Grundpose, und die
+     * ist die Haltung der VORLAGE: ein Bein vorn, eins hinten, mitten im
+     * Gehen. Der Betreiber hat die Leerlaufschleife deshalb so gesehen:
+     * "die idle animation ist quasi mitten gestoppt IM laufen und nicht
+     * im stehen".
+     *
+     * Abgetastet in Schritten von 10 Grad: Bei 10/-8 bleibt der Schritt
+     * erkennbar, bei 28/-20 kreuzen sich die Schuhe. Bei 18/-12 stehen
+     * beide Fuesse unter der Huefte, und ein Rest Asymmetrie bleibt -
+     * eine stehende Figur stellt die Fuesse nicht auf den Millimeter
+     * nebeneinander.
+     *
+     * Das Gewicht wandert dabei langsam von einem Bein aufs andere: ein
+     * Grad hin und her, gegenlaeufig, auf dem Takt der Atmung. Ohne das
+     * steht die Figur auf zwei Stelzen.
+     */
+    { bei: 0,    pose: { "bein-vorn": 18,   "bein-hinten": -12 } },
+    { bei: 0.5,  pose: { "bein-vorn": 19,   "bein-hinten": -11 } },
+    { bei: 1,    pose: { "bein-vorn": 18,   "bein-hinten": -12 } },
+
     { bei: 0,     pose: { schwanz: 0 } },
     { bei: 0.167, pose: { schwanz: -5 } },
     { bei: 0.333, pose: { schwanz: 0 } },
@@ -299,40 +323,40 @@ export const gehen = {
     { bei: 0,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
                           hub: 0, kopf: 0, neigung: 1, schwanz: 4, blickX: 8,
                           // aufgesetzt, fast gestreckt / abdrueckend
-                          "bein-vorn-u": 6, "bein-hinten-u": 14,
+                          "bein-vorn-u": 6, "bein-hinten-u": 7,
                           "arm-vorn-u": -10, "arm-hinten-u": -26 } },           // Contact
     { bei: 0.125, pose: { "bein-vorn": -16, "bein-hinten": 18, "arm-vorn": 10, "arm-hinten": -10,
                           hub: 4, kopf: 2,
                           // Das Standbein faengt das Gewicht ab - DAS ist Down
-                          "bein-vorn-u": 16, "bein-hinten-u": 40 } },            // Down
+                          "bein-vorn-u": 16, "bein-hinten-u": 14 } },            // Down
     { bei: 0.25,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
                           hub: 1, kopf: 0, schwanz: 0,
                           // Das Schwungbein zieht das Knie hoch, um den Boden
                           // zu raeumen. Ohne das schleift der Fuss - der
                           // haeufigste Fehler in einem Laufzyklus.
-                          "bein-vorn-u": 8, "bein-hinten-u": 48,
+                          "bein-vorn-u": 8, "bein-hinten-u": 14,
                           "arm-vorn-u": -18, "arm-hinten-u": -18 } },            // Passing
     { bei: 0.375, pose: { "bein-vorn": 13, "bein-hinten": -13, "arm-vorn": -9, "arm-hinten": 9,
                           hub: -4, kopf: -2,
-                          "bein-vorn-u": 4, "bein-hinten-u": 22 } },             // Up
+                          "bein-vorn-u": 4, "bein-hinten-u": 11 } },             // Up
     // --- zweite Haelfte: gespiegelt
     { bei: 0.5,   pose: { "bein-vorn": 24, "bein-hinten": -26, "arm-vorn": -16, "arm-hinten": 16,
                           hub: 0, kopf: 0, neigung: 1, schwanz: -4,
-                          "bein-vorn-u": 14, "bein-hinten-u": 6,
+                          "bein-vorn-u": 14, "bein-hinten-u": 3,
                           "arm-vorn-u": -26, "arm-hinten-u": -10 } },            // Contact
     { bei: 0.625, pose: { "bein-vorn": 18, "bein-hinten": -16, "arm-vorn": -10, "arm-hinten": 10,
                           hub: 4, kopf: 2,
-                          "bein-vorn-u": 40, "bein-hinten-u": 16 } },            // Down
+                          "bein-vorn-u": 40, "bein-hinten-u": 8 } },            // Down
     { bei: 0.75,  pose: { "bein-vorn": 0, "bein-hinten": 0, "arm-vorn": 0, "arm-hinten": 0,
                           hub: 1, kopf: 0, schwanz: 0,
-                          "bein-vorn-u": 48, "bein-hinten-u": 8,
+                          "bein-vorn-u": 48, "bein-hinten-u": 4,
                           "arm-vorn-u": -18, "arm-hinten-u": -18 } },            // Passing
     { bei: 0.875, pose: { "bein-vorn": -13, "bein-hinten": 13, "arm-vorn": 9, "arm-hinten": -9,
                           hub: -4, kopf: -2,
-                          "bein-vorn-u": 22, "bein-hinten-u": 4 } },             // Up
+                          "bein-vorn-u": 22, "bein-hinten-u": 2 } },             // Up
     { bei: 1,     pose: { "bein-vorn": -26, "bein-hinten": 24, "arm-vorn": 16, "arm-hinten": -16,
                           hub: 0, kopf: 0, neigung: 1, schwanz: 4,
-                          "bein-vorn-u": 6, "bein-hinten-u": 14,
+                          "bein-vorn-u": 6, "bein-hinten-u": 7,
                           "arm-vorn-u": -10, "arm-hinten-u": -26 } },
   ],
 };
@@ -370,29 +394,29 @@ export const rennen = {
   bilder: [
     { bei: 0,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
                          hub: 2, neigung: -7, kopf: -4, schwanz: 10, blickX: 9,
-                         "bein-vorn-u": 18, "bein-hinten-u": 30,
+                         "bein-vorn-u": 18, "bein-hinten-u": 14,
                          // Arme nahe am rechten Winkel - nicht pendelnd
                          "arm-vorn-u": -62, "arm-hinten-u": -82 } },   // Contact
     { bei: 0.15, pose: { "bein-vorn": -20, "bein-hinten": 30, hub: 7, neigung: -6,
-                         "bein-vorn-u": 38, "bein-hinten-u": 58 } },    // Down, tief
+                         "bein-vorn-u": 38, "bein-hinten-u": 14 } },    // Down, tief
     { bei: 0.3,  pose: { "bein-vorn": 10, "bein-hinten": -20, "arm-vorn": 8, "arm-hinten": -8,
                          hub: -9, neigung: -8,
                          // Ferse bis unter das Gesaess - das macht den Lauf
-                         "bein-vorn-u": 25, "bein-hinten-u": 62,
+                         "bein-vorn-u": 25, "bein-hinten-u": 14,
                          "arm-vorn-u": -74, "arm-hinten-u": -74 } },    // FLUG
     { bei: 0.5,  pose: { "bein-vorn": 38, "bein-hinten": -42, "arm-vorn": -34, "arm-hinten": 34,
                          hub: 2, neigung: -7, kopf: -4, schwanz: -10,
-                         "bein-vorn-u": 30, "bein-hinten-u": 18,
+                         "bein-vorn-u": 30, "bein-hinten-u": 9,
                          "arm-vorn-u": -82, "arm-hinten-u": -62 } },    // Contact
     { bei: 0.65, pose: { "bein-vorn": 30, "bein-hinten": -20, hub: 7, neigung: -6,
-                         "bein-vorn-u": 58, "bein-hinten-u": 38 } },    // Down
+                         "bein-vorn-u": 58, "bein-hinten-u": 14 } },    // Down
     { bei: 0.8,  pose: { "bein-vorn": -20, "bein-hinten": 10, "arm-vorn": -8, "arm-hinten": 8,
                          hub: -9, neigung: -8,
-                         "bein-vorn-u": 62, "bein-hinten-u": 25,
+                         "bein-vorn-u": 62, "bein-hinten-u": 12,
                          "arm-vorn-u": -74, "arm-hinten-u": -74 } },    // FLUG
     { bei: 1,    pose: { "bein-vorn": -42, "bein-hinten": 38, "arm-vorn": 34, "arm-hinten": -34,
                          hub: 2, neigung: -7, kopf: -4, schwanz: 10,
-                         "bein-vorn-u": 18, "bein-hinten-u": 30,
+                         "bein-vorn-u": 18, "bein-hinten-u": 14,
                          "arm-vorn-u": -62, "arm-hinten-u": -82 } },
   ],
 };
@@ -420,7 +444,7 @@ export const hocke = {
                       // Das ferne Knie beugt WENIGER als das nahe: Sonst
                       // fliegt seine Ferse hoch, und die Figur hockt nicht,
                       // sondern kniet ab. Beide Fuesse bleiben am Boden.
-                      "bein-vorn-u": 46, "bein-hinten-u": 30,
+                      "bein-vorn-u": 46, "bein-hinten-u": 14,
                       "arm-vorn-u": -18, "arm-hinten-u": -14,
                       hub: 16, stauchung: 0.9, kopf: 5, neigung: -3, blickY: -3 } },
   ],
@@ -435,13 +459,13 @@ export const abdruck = {
   dauer: 130, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": -20, "bein-hinten": 20, hub: 16, stauchung: 0.9, kopf: 5,
-                      "bein-vorn-u": 46, "bein-hinten-u": 30,
+                      "bein-vorn-u": 46, "bein-hinten-u": 14,
                       "arm-vorn-u": -18, "arm-hinten-u": -14 } },
     { bei: 1, pose: { "bein-vorn": 14, "bein-hinten": -10, "arm-vorn": -70, "arm-hinten": -60,
                       // Der Abdruck IST die Streckung: Knie und Ellbogen
                       // gehen auf null. Das ist der Gegensatz zur Hocke,
                       // und nur daraus entsteht Schwung.
-                      "bein-vorn-u": 6, "bein-hinten-u": 4,
+                      "bein-vorn-u": 6, "bein-hinten-u": 2,
                       "arm-vorn-u": -12, "arm-hinten-u": -10,
                       hub: -10, stauchung: 1.1, kopf: -8, schwanz: -16, blickY: -5 } },
   ],
@@ -459,15 +483,15 @@ export const scheitel = {
                         // Oben haengen die Beine leicht angezogen, nicht
                         // gestreckt - sonst sieht der Scheitel aus wie ein
                         // Standbild im Sprungbrett.
-                        "bein-vorn-u": 22, "bein-hinten-u": 18,
+                        "bein-vorn-u": 22, "bein-hinten-u": 9,
                         "arm-vorn-u": -26, "arm-hinten-u": -22,
                         stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
     { bei: 0.5, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
-                        "bein-vorn-u": 16, "bein-hinten-u": 13,
+                        "bein-vorn-u": 16, "bein-hinten-u": 6,
                         "arm-vorn-u": -22, "arm-hinten-u": -18,
                         schwanz: -14, hub: -2 } },
     { bei: 1,   pose: { "bein-vorn": 10, "bein-hinten": -14, "arm-vorn": -58, "arm-hinten": -48,
-                        "bein-vorn-u": 22, "bein-hinten-u": 18,
+                        "bein-vorn-u": 22, "bein-hinten-u": 9,
                         "arm-vorn-u": -26, "arm-hinten-u": -22,
                         stauchung: 1.02, kopf: -4, schwanz: -10, hub: 0 } },
   ],
@@ -482,14 +506,14 @@ export const fallen = {
   dauer: 400, schleife: false,
   bilder: [
     { bei: 0, pose: { "bein-vorn": 6, "bein-hinten": -10, "arm-vorn": -52, "arm-hinten": -44,
-                      "bein-vorn-u": 16, "bein-hinten-u": 13,
+                      "bein-vorn-u": 16, "bein-hinten-u": 6,
                       "arm-vorn-u": -22, "arm-hinten-u": -18,
                       kopf: -4, stauchung: 1.02 } },
     { bei: 1, pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
                       // Im Fall STRECKT sich das Bein dem Boden entgegen,
                       // die Arme kommen herunter und beugen sich zum
                       // Ausbalancieren.
-                      "bein-vorn-u": 14, "bein-hinten-u": 10,
+                      "bein-vorn-u": 14, "bein-hinten-u": 5,
                       "arm-vorn-u": -36, "arm-hinten-u": -30,
                       kopf: 4, stauchung: 1.06, schwanz: 14, neigung: 2, blickY: 5 } },
   ],
@@ -504,13 +528,13 @@ export const landung = {
   dauer: 200, schleife: false,
   bilder: [
     { bei: 0,   pose: { "bein-vorn": -24, "bein-hinten": 12, "arm-vorn": -30, "arm-hinten": -20,
-                        "bein-vorn-u": 14, "bein-hinten-u": 10,
+                        "bein-vorn-u": 14, "bein-hinten-u": 5,
                         "arm-vorn-u": -36, "arm-hinten-u": -30,
                         hub: 0, stauchung: 1.06, kopf: 4 } },
     { bei: 0.3, pose: { "bein-vorn": -26, "bein-hinten": 26, "arm-vorn": 30, "arm-hinten": 26,
                         // Das Gewicht kommt in den KNIEN an. Die Stauchung
                         // allein macht daraus nur eine gequetschte Figur.
-                        "bein-vorn-u": 50, "bein-hinten-u": 32,
+                        "bein-vorn-u": 50, "bein-hinten-u": 14,
                         "arm-vorn-u": -22, "arm-hinten-u": -18,
                         hub: 20, stauchung: 0.85, kopf: 8, schwanz: 10, blickY: 4 } },  // tiefster Punkt
     { bei: 1,   pose: { ...RUHE } },                                                     // 6. Aufrichten

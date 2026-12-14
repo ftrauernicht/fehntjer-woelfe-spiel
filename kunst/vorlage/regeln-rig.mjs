@@ -122,11 +122,17 @@ export const REGELN = [
   { teil: "rumpf", farbe: "#D9B44A", pruef: () => true },
 ];
 
+/**
+ * Die Werte fuer kopf und die Augen fuehren den Versatz des kanonischen
+ * Kopfes mit (rezept-rig.mjs, versatz y 20). Sie beschreiben Stellen IM
+ * Kopf; ruecke der Kopf, ohne dass sie mitruecken, draehte er um einen
+ * Punkt ueber seinem Hals.
+ */
 export const GELENKE = {
   rumpf:         { x: 360, y: 600 },
-  kopf:          { x: 352, y: 398 },
-  "auge-vorn":   { x: 352, y: 398 },
-  "auge-hinten": { x: 352, y: 398 },
+  kopf:          { x: 352, y: 418 },
+  "auge-vorn":   { x: 352, y: 418 },
+  "auge-hinten": { x: 352, y: 418 },
   // Schultern am oberen Aermelansatz, nicht in der Aermelmitte - sonst
   // legt jede Drehung die Schulter frei.
   "arm-vorn":    { x: 462, y: 438 },
@@ -216,7 +222,7 @@ export const PUPILLEN = {
   //
   // Wandern soll nur, was WIRKLICH Pupille ist: das Schwarz und sein
   // Glanzlicht. Alles Blaue steht still.
-  "auge-vorn":   { x: 244, y: 206, breite: 38, hoehe: 44,
+  "auge-vorn":   { x: 244, y: 226, breite: 38, hoehe: 44,
                    aus: ["#4295CD", "#3D97D3", "#4A96CA"] },
   // DAS FERNE AUGE FOLGT DEM BLICK NICHT.
   //
@@ -229,7 +235,7 @@ export const PUPILLEN = {
   // `pupilleTrennen`): Die Iris IST fast das ganze Auge, es bleibt keine
   // Flaeche uebrig, an der man sie begrenzen koennte. Die Blickrichtung
   // traegt das nahe Auge - das ferne steht still.
-  "auge-hinten": { x: 358, y: 200, breite: 34, hoehe: 54,
+  "auge-hinten": { x: 358, y: 220, breite: 34, hoehe: 54,
                    aus: ["#BFC3C7"], starr: true },
 };
 
@@ -300,8 +306,8 @@ export const STRICHWERK = [
 ];
 
 export const LIDER = {
-  "auge-vorn":   { x: 313, breite: 73, linie: 239 },
-  "auge-hinten": { x: 449, breite: 33, linie: 233 },
+  "auge-vorn":   { x: 313, breite: 73, linie: 259 },
+  "auge-hinten": { x: 449, breite: 33, linie: 253 },
 };
 
 /**
@@ -338,14 +344,63 @@ const glied = (gelenk, ende, ueberstand) =>
  */
 export const GLIEDER = {
   // Endlich echte Knie: Die Vorlage zeigt Bein zwischen Hose und Socke.
-  "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, { oben: 5, unten: 28 }),
-  "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, { oben: 5, unten: 28 }),
-  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, { oben: 4, unten: 22 }),
-  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, { oben: 4, unten: 22 }),
+  //
+  // Der UEBERSTAND des Unterteils ist von 28 auf 8 zurueckgenommen, seit
+  // die Gelenkscheibe das Gelenk deckt. Er war genau der Grund, warum der
+  // Fuss "ein Stueck Schienbein mitnahm": 28 px ueber der Schnittlinie,
+  // mitgedreht, stehen bei 48 Grad Beugung 21 px seitlich hervor.
+  "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, { oben: 5, unten: 8 }),
+  "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, { oben: 5, unten: 8 }),
+  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, { oben: 4, unten: 6 }),
+  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, { oben: 4, unten: 6 }),
 };
 
+/**
+ * GELENKSCHEIBEN - was die Drehung aufreisst, deckt ein Kreis.
+ *
+ * Begruendung und Wirkungsweise stehen in figur-bau.mjs bei scheibePfad.
+ * Hier stehen nur die Masse, und die sind am Bild abgetastet.
+ *
+ *   wurzel  sitzt im GELENKE-Punkt des Teils (Huefte, Schulter)
+ *   gelenk  sitzt im GLIEDER-Punkt (Knie, Ellbogen)
+ *
+ * Kein `wurzel` fuer arm-vorn: Der nahe Arm liegt VOR dem Trikot, seine
+ * Schulterscheibe laege als grauer Fleck auf der Brust. Seine Schulter
+ * sitzt ausserdem am oberen Aermelansatz und reisst beim Drehen nicht auf.
+ *
+ * Farben am Gelenk aus der Vorlage gemessen, nicht geschaetzt.
+ *
+ * DIE RADIEN AUCH. `node werkzeug/scheiben-messen.mjs` tastet fuer jeden
+ * Punkt ab, wie weit die Deckung reicht; was darueber hinausgeht, steht
+ * hervor, sobald sich das Glied dreht. Geraten war das ferne Knie bei 24
+ * - gemessen sind dort nur 16 moeglich, und genau die 8 px Unterschied
+ * waren der graue Zipfel am fernen Fuss.
+ */
+export const SCHEIBEN = {
+  "bein-vorn":   { wurzel: { r: 44, farbe: "#9AA1AA" },
+                   gelenk: { r: 26, farbe: "#9AA1AA" } },
+  "bein-hinten": { wurzel: { r: 41, farbe: "#B9BFC7" },
+                   gelenk: { r: 15, farbe: "#B9BFC7" } },
+  "arm-hinten":  { wurzel: { r: 34, farbe: "#B9BFC7" },
+                   gelenk: { r: 26, farbe: "#B9BFC7" } },
+  "arm-vorn":    { gelenk: { r: 14, farbe: "#B9BFC7" } },
+};
+
+/**
+ * DAS NAHE BEIN GEHOERT HINTER DIE HOSE, nicht davor.
+ *
+ * Hier stand es hinter dem Rumpf in der Liste, also DAVOR im Bild. Das
+ * war falsch und fiel erst in Bewegung auf: Ein Bein, das vor der Hose
+ * liegt, kann von ihr nicht verdeckt werden - und damit kann auch keine
+ * Gelenkscheibe an der Huefte liegen, ohne als grauer Kreis auf dem roten
+ * Hosenbein zu erscheinen.
+ *
+ * In der Vorlage ueberdeckt der Hosensaum den Oberschenkel, bei beiden
+ * Beinen. Vor dem FERNEN Bein und vor dem Schwanz bleibt das nahe Bein
+ * trotzdem - dafuer reicht seine Stelle direkt hinter dem fernen.
+ */
 export const REIHENFOLGE = [
-  "schwanz", "arm-hinten", "bein-hinten",
+  "schwanz", "arm-hinten", "bein-hinten", "bein-vorn",
   "rumpf",
-  "bein-vorn", "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
+  "arm-vorn", "kopf", "auge-hinten", "auge-vorn",
 ];

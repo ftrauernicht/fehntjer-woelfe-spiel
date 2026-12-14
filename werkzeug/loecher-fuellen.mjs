@@ -180,7 +180,8 @@ async function maske(datei, b, h) {
 }
 
 export async function loecherFuellen(teilePfad, regelnPfad,
-                                     { radius = 95, mindest = 300,
+                                     { ausgetauscht = ["kopf", "auge-vorn", "auge-hinten"],
+                                       radius = 95, mindest = 300,
                                        randLuft = 12, fuge = 4,
                                        /* `ausdehnung` ist AUS, und das ist ein
                                           Ergebnis, kein Versaeumnis - siehe unten
@@ -232,9 +233,30 @@ export async function loecherFuellen(teilePfad, regelnPfad,
      * steht in kunst/vorlage/regeln-rig.mjs an der Stelle, wo die
      * Angabe stand.
      */
+    /**
+     * EIN AUSGETAUSCHTES TEIL DARF NICHT FLICKEN.
+     *
+     * Der Kopf dieser Figur kommt nicht aus dem zerschnittenen Rig, er
+     * kommt aus der kanonischen Kopfvorlage und wird beim Bauen an die
+     * Stelle gesetzt. Die Maske hier stammt aber vom Rig-Kopf. Beide
+     * decken nicht dasselbe.
+     *
+     * Die Folge war am Hals zu sehen und der Betreiber hat sie gemeldet:
+     * "der kragen am hals ist quasi doppelt da, am kopf und am
+     * oberkoerper". Der Rumpf bekam 27 Flicken ueber x 306-455, y
+     * 386-502 - die ganze Halskrause, zugeschnitten auf den RIG-Kopf.
+     * Der kanonische Kopf deckt davon nur den oberen Teil; der Rest
+     * stand als zweite Krause darunter, mit eigener schwarzer Kontur
+     * und eigenem weissen Rand.
+     *
+     * Deshalb zaehlt ein ausgetauschtes Teil hier nicht als "davor".
+     * Besser ein Loch, das der Kopf wirklich deckt, als ein Flicken,
+     * der neben ihm steht.
+     */
     const obenRoh = new Uint8Array(b * h);
     for (let j = 0; j < namen.length; j++) {
       if (j <= i) continue;
+      if (ausgetauscht.includes(namen[j])) continue;
       const o = masken[namen[j]];
       for (let k = 0; k < b * h; k++) if (o[k]) obenRoh[k] = 1;
     }

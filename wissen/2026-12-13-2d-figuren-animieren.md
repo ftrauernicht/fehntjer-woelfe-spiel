@@ -981,3 +981,96 @@ bleibt, die wirklich zaehlt - ob die Pfote hinter dem Kopf landet.
 
 Die Zahlen gehoeren zu DIESEM Rig und sind in der jeweiligen Animation
 vermerkt. Nach einem Umbau sind sie neu abzutasten.
+
+## Die Gelenkscheibe, und warum ihr Radius messbar ist
+
+Ein ausgeschnittenes Glied dreht sich um einen Punkt, der an seinem RAND
+liegt. Jede Drehung schwenkt seine gerade Schnittkante weg, und dahinter
+klafft der Grund. Der uebliche Ausweg - das Glied ueber die Schnittlinie
+hinaus stehen lassen - tauscht den Fehler nur aus: Dieser Ueberstand dreht
+MIT und steht bei starker Beugung seitlich hervor. Beide Fehler hat der
+Betreiber gesehen und benannt:
+
+> "der rechte fuss trennt sich von der hose" (die Luecke)
+> "der linke fuss nimmt ein teil des schienbeins mit sich" (der Ueberstand)
+
+Die Loesung ist eine KREISSCHEIBE um den Drehpunkt, hinter dem Glied
+gezeichnet. Sie bildet sich beim Drehen auf sich selbst ab: Was sie deckt,
+deckt sie in jeder Stellung, und ueber ihren Radius hinaus ragt sie nie.
+
+**Ihr Radius ist keine Geschmacksfrage.** Er ist der groesste Kreis um den
+Drehpunkt, der noch ganz unter dem liegt, was ihn decken soll. Geraten
+waren am fernen Knie 24 px; gemessen sind dort nur 16 moeglich, und genau
+diese 8 px Unterschied waren der graue Zipfel am fernen Fuss. Das Werkzeug
+dafuer ist `werkzeug/scheiben-messen.mjs`; es tastet vom Drehpunkt aus in
+72 Richtungen ab.
+
+Gemessen wird gegen drei verschiedene Deckungen, weil die Gelenke
+verschieden sind:
+
+| Deckung | gilt fuer | warum |
+|---|---|---|
+| das Glied selbst | Knie, Ellbogen | der Drehpunkt liegt MITTEN im Glied |
+| das Teil davor | ferne Schulter | im Ruhestand ganz verdeckt |
+| die ganze Silhouette | Huefte | was darueber hinausgeht, steht aus der Figur |
+
+An der Huefte liegt der Drehpunkt NICHT im Bein - das Bein beginnt erst
+unter dem Hosensaum. Dort bildet die Scheibe den Oberschenkel, den die
+Vorlage nicht als eigenes Teil hergibt. Sie darf deshalb aus dem Bein
+herausragen, aber nicht aus der Figur.
+
+**Die Zeichenreihenfolge muss mitspielen.** Eine Huefscheibe funktioniert
+nur, wenn das Bein HINTER der Hose liegt. Lag es davor, erschien die
+Scheibe als grauer Kreis auf dem roten Hosenbein. Beim nahen Arm, der vor
+dem Trikot liegt, gibt es deshalb bewusst KEINE Schulterscheibe.
+
+## Was die Vorlage nicht hergibt, kann kein Winkel erzwingen
+
+Das ferne Bein dieser Figur ist zwischen Hosensaum und Schuh nur ein
+schmaler Streifen. Gemessen: Am fernen Knie passt ein Kreis von 16 px
+Radius, am nahen einer von 28. Entsprechend vertraegt das nahe Knie
+Beugungen bis 48 Grad sauber, das ferne reisst schon bei 18 auf.
+
+Die ehrliche Folge ist nicht mehr Mechanik, sondern ein kleinerer Winkel:
+Die Beugung des fernen Knies ist auf hoechstens 14 Grad begrenzt. Eine
+Figur darf unterschiedlich bewegliche Seiten haben - das ferne Bein ist
+ohnehin kleiner und dunkler, dort faellt weniger Spiel nicht auf.
+
+## Ein geteilter Kragen wird zu zwei Kragen
+
+Die Fellkrause am Hals ist in der Vorlage EINE durchgehende Form. Beim
+Zerschneiden fiel ihr oberer Teil an den Kopf, ihr unterer an den Rumpf -
+und beim Bauen bekommt jedes Teil seine eigene schwarze Kontur und seinen
+eigenen weissen Aufkleberrand. Am Hals standen damit zwei gezackte Kragen
+uebereinander.
+
+> "der kragen am halz ist quasi doppelt da, am kopf und ab oberkörper"
+
+Zwei Ursachen, beide behoben:
+
+1. **27 Flicken aus dem falschen Kopf.** `loecher-fuellen` hatte den Hals
+   des Rumpfes mit Material gefuellt, das es aus der Maske des RIG-Kopfes
+   zugeschnitten hat. Der kanonische Kopf, der beim Bauen an die Stelle
+   tritt, deckt davon nur den oberen Teil. Ein ausgetauschtes Teil darf
+   deshalb nicht als "davor" zaehlen - besser ein Loch, das der Kopf
+   wirklich deckt, als ein Flicken, der neben ihm steht.
+
+2. **Der Kopf sass zu hoch.** Abgetastet in Schritten von 10 px: Bei +0 und
+   +10 bleiben beide Kragen sichtbar, ab +20 deckt die Krause des
+   kanonischen Kopfes die Rumpfkante vollstaendig. Der Preis sind 0,5
+   Punkte im Zahlenabgleich gegen die Vorlage - der Kopf steht jetzt
+   messbar tiefer als dort. Das ist bewusst: Der Abgleich misst die
+   Aehnlichkeit mit einem Bild, in dem es diese Naht gar nicht gibt.
+
+## Ein Standbild der Vorlage ist nicht die Haltung einer stehenden Figur
+
+Die Leerlaufschleife hatte keine Beinwinkel - also galt die Grundpose, und
+die ist die Haltung der VORLAGE: ein Bein vorn, eins hinten, mitten im
+Gehen.
+
+> "die idle animation ist quasi mitten gestoppt IM laufen und nicht im stehen"
+
+Die Grundpose ist eine Zeichenhaltung, keine Ruhehaltung. Jede Animation,
+die Stillstand zeigen soll, braucht ihre eigene Standhaltung. Hier:
+bein-vorn 18, bein-hinten -12, dazu ein Grad Gewichtsverlagerung auf dem
+Takt der Atmung.

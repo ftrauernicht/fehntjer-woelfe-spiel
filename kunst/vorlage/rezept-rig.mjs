@@ -42,6 +42,27 @@ export const REZEPT = {
      */
     { teil: "kopf", teile: "kunst/teile-kopfgross",
       regeln: "kunst/vorlage/regeln-kopfgross.mjs", massstab: 1,
+      /**
+       * DER KOPF SITZT 20 PX TIEFER ALS DIE AUSRICHTUNG IHN SETZT.
+       *
+       * Die Fellkrause ist in der Vorlage EINE durchgehende Form. Beim
+       * Zerschneiden fiel ihr oberer Teil an den Kopf, ihr unterer an
+       * den Rumpf - und beide Haelften bekommen beim Bauen ihre eigene
+       * schwarze Kontur und ihren eigenen weissen Aufkleberrand. Am Hals
+       * standen damit ZWEI gezackte Kragen uebereinander; der Betreiber
+       * hat es so gemeldet: "der kragen am hals ist quasi doppelt da, am
+       * kopf und am oberkoerper".
+       *
+       * Abgetastet in Schritten von 10: Bei +0 und +10 bleiben beide
+       * Kragen sichtbar, ab +20 deckt die Krause des kanonischen Kopfes
+       * die Rumpfkante vollstaendig, und am Hals steht genau ein Kragen -
+       * wie in der Vorlage. Bei +30 sitzt der Kopf sichtbar zu tief.
+       *
+       * Wer diesen Wert aendert, muss GELENKE.kopf, GELENKE.auge-*,
+       * LIDER.linie und die PUPILLEN-Felder in regeln-rig.mjs um
+       * denselben Betrag mitfuehren - sie beschreiben Stellen IM Kopf.
+       */
+      versatz: { x: 0, y: 20 },
       faerben: {
         "#7C838C": [
           { nach: "#D96960", feld: { x: 130, y: 28, breite: 75, hoehe: 150 } },
@@ -77,9 +98,11 @@ export const REZEPT = {
      */
     { teil: "auge-vorn", teile: "kunst/teile-kopfgross",
       regeln: "kunst/vorlage/regeln-kopfgross.mjs", massstab: 1,
+      versatz: { x: 0, y: 20 },   // siehe Kopf
       faerben: { "#AAB3BD": "#4295CD", "#B2B8C0": "#4295CD" } },
     { teil: "auge-hinten", teile: "kunst/teile-kopfgross",
       regeln: "kunst/vorlage/regeln-kopfgross.mjs", massstab: 1,
+      versatz: { x: 0, y: 20 },   // siehe Kopf
       faerben: { "#A9B0BA": "#4895CA" } },
     /**
      * Massstab am Bild abgeglichen, nicht gerechnet.
