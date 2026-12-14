@@ -194,3 +194,54 @@ liegt eine Stufe darunter, sodass er beim Sturz sichtbar versinkt, statt
 auf dem Wasser zu liegen.
 
 Das kostet nichts und ersetzt jede Sondergrafik fuer „halb im Wasser".
+
+## Eine Wasserkante genau auf der Lauflinie ist keine Kante
+
+Der Wasserspiegel lag auf derselben Höhe wie der Boden, auf dem man geht.
+Das klingt richtig und ist es nicht: Dann steht das Wasser **neben** dem
+Land, nicht darunter. Die Torfkante hat keine Böschung, und der Kanal
+sieht aus wie ein Loch mit grünem Grund.
+
+Ein Drittel Kachel tiefer, und man sieht die Kante als Kante — dreißig
+Punkte Torf stehen über dem Wasser. Mehr braucht es nicht.
+
+## Zwei Flächen, die sich exakt berühren, berühren sich nicht
+
+Das Wasser endete genau an der Kanalgrenze, das Geländebild endete genau
+dort — und dazwischen schien der **Himmel** durch, ein heller Spalt über
+die ganze Länge des Ufers.
+
+Zwei Gründe stapelten sich: Das Bild wird einen Punkt weiter links
+gezeichnet (wegen der Fugen zwischen den Geländestücken, siehe oben), und
+sein weißer Sticker-Rand gehört nicht zur Fläche, die er darstellt. Exakte
+Grenzen treffen sich darum nie.
+
+**Flächen, die aneinanderstoßen sollen, müssen überlappen.** Zehn Punkte
+reichen. Das gilt für jedes Paar aus Bild und Rechteck in dieser Kulisse.
+
+## Wer eine Bezugslinie verschiebt, braucht eine Regel
+
+Als der Spiegel um ein Drittel Kachel sank, tauchten Pfähle und Bülten nur
+noch halb so tief ein und sahen aus, als lägen sie obenauf. Die Verlockung
+ist, zwanzig Standzeilen nachzuziehen.
+
+Stattdessen eine Regel: *Was im Kanal steht, bekommt den Versatz des
+Wasserspiegels dazu.* Drei Zeilen Code, und beim nächsten Mal geht nichts
+vergessen — bei zwanzig nachgezogenen Zahlen geht immer etwas vergessen.
+Gemessen: Eintauchtiefen 24–29 px vorher wie nachher.
+
+## Was sich ändern soll, darf nicht im Bild festkleben
+
+Die Schranke am Stadiontor war Teil des Torbildes. „Tor öffnet sich" hieß
+darum: das ganze Bild wird etwas heller. Der Wolf jubelte vor einer
+geschlossenen Schranke.
+
+Der Prompt erzeugt jetzt **zwei Objekte nebeneinander** — das Tor mit leerer
+Durchfahrt und den Schrankenbalken allein, mit einem runden Beschlag am
+linken Ende als Drehpunkt. Das Modell liefert das zuverlässig, wenn man
+„both standing completely alone with clear empty space between them"
+dazuschreibt. Im Spiel ist die Schranke ein eigenes Bild mit
+`setOrigin(0.04, 0.5)`, das in 0,9 s auf −74° schwenkt.
+
+**Regel für jeden weiteren Prompt:** Was im Spiel einen Zustand hat, wird
+getrennt erzeugt. Zusammensetzen kann man immer, herauslösen nicht.
