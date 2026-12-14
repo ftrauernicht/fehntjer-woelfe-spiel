@@ -382,8 +382,33 @@ export const GLIEDER = {
   // mitgedreht, stehen bei 48 Grad Beugung 21 px seitlich hervor.
   "bein-vorn":   glied({ x: 418, y: 652 }, { x: 492, y: 706 }, { oben: 5, unten: 8 }),
   "bein-hinten": glied({ x: 256, y: 658 }, { x: 248, y: 712 }, { oben: 5, unten: 8 }),
-  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, { oben: 4, unten: 6 }),
-  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, { oben: 4, unten: 6 }),
+  /**
+   * AM ELLBOGEN TRAEGT NUR DER UEBERSTAND, NICHT DIE SCHEIBE.
+   *
+   * Hier stand 4/6, und das riss bei jeder staerkeren Beugung eine
+   * KERBE in die Unterseite des Unterarms - ein spitzer Keil mitsamt
+   * weissem Rand, am deutlichsten in `fragen` und `uhr`. Als Folge
+   * angesehen fiel er sofort auf, am Standbild nicht.
+   *
+   * Eine groessere Gelenkscheibe hilft dort NICHT, und das ist gemessen:
+   * Der Drehpunkt sitzt nah an der Oberkante des Arms - 17 px nach oben,
+   * aber 42 px nach unten. Eine Scheibe, die die Unterkante erreicht,
+   * staende oben als grauer Buckel heraus. Deshalb ist sie auf 14
+   * begrenzt, und deshalb muss die Deckung vom Ueberstand kommen.
+   *
+   * Durchgefahren mit Beugungen von -30 bis -95 Grad:
+   *
+   *   o4/u6    tiefe Kerbe bei jedem Winkel
+   *   o12/u18  kleiner, immer noch da
+   *   o20/u30  bei -30 zu, bei -50 nur noch eine flache Delle
+   *   o36/u48  zu, aber der Stummel steht als Beule unter dem Ellbogen
+   *
+   * 20/30 ist der Punkt, an dem die Kerbe weg ist, bevor die Beule
+   * anfaengt. Der gestreckte Arm (0 Grad) bleibt bei allen Werten gleich
+   * - der Ueberstand kostet dort nichts.
+   */
+  "arm-vorn":    glied({ x: 516, y: 478 }, { x: 548, y: 508 }, { oben: 20, unten: 30 }),
+  "arm-hinten":  glied({ x: 218, y: 488 }, { x: 202, y: 544 }, { oben: 20, unten: 30 }),
 };
 
 /**

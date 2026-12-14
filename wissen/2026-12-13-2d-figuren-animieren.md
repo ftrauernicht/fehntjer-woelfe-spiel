@@ -1290,3 +1290,67 @@ von Anfang an keine.
 
 Das ferne **Bein** bekommt nichts dergleichen. Es schwingt unter der Hose,
 und dort ist nichts, wovor es müsste.
+
+## Am Gelenk trägt entweder die Scheibe oder der Überstand — je nachdem, wo der Drehpunkt sitzt
+
+Beim Durchsehen aller dreizehn Animationen als Film fiel eine **Kerbe an
+der Unterseite des Unterarms** auf: ein spitzer Keil samt weißem Rand,
+der bei jeder Beugung über etwa 30° aufging. Am deutlichsten in `fragen`
+und `uhr`, am Standbild kaum zu sehen, in der Folge sofort.
+
+Der erste Reflex — größere Gelenkscheibe — hilft dort **nicht**, und das
+ist messbar. Vom Ellbogen aus gemessen reicht der Arm:
+
+| Richtung | Abstand |
+|---|---:|
+| nach oben | 17 px |
+| nach unten | 42 px |
+| nach rechts | 85 px |
+
+Der Drehpunkt sitzt also **nah an der Oberkante**. Eine Scheibe, die die
+Unterkante erreicht (r ≈ 42), stünde oben als grauer Buckel heraus; sie
+ist deshalb auf 14 begrenzt. Am Knie ist das anders — dort liegt der
+Drehpunkt mittig, die Scheibe deckt, und es gibt keine Kerbe.
+
+> **Regel.** Eine Gelenkscheibe taugt nur, wenn der Drehpunkt ungefähr in
+> der Mitte des Glieds liegt. Sitzt er außermittig, ist ihr Radius durch
+> die *kürzeste* Richtung begrenzt und die *längste* bleibt offen. Dann
+> muss die Deckung vom Überstand kommen.
+
+Durchgefahren mit Beugungen von −30 bis −95°:
+
+| oben/unten | Ergebnis |
+|---|---|
+| 4 / 6 | tiefe Kerbe bei jedem Winkel |
+| 12 / 18 | kleiner, immer noch da |
+| **20 / 30** | **bei −30 zu, bei −50 nur eine flache Delle** |
+| 36 / 48 | zu, aber der Stummel steht als Beule unter dem Ellbogen |
+
+20/30 ist der Punkt, an dem die Kerbe weg ist, bevor die Beule anfängt.
+Der gestreckte Arm bleibt bei allen Werten gleich — der Überstand kostet
+dort nichts.
+
+Wichtig war auch die Seite: Die Kerbe liegt auf der **Außenseite** der
+Beugung, und die füllt der Überstand **oben** (der Stummel des Oberteils,
+der über die Schnittlinie hinaussteht). Ein erster Durchgang drehte nur
+an `unten` und half kaum.
+
+## Ein Messwerkzeug, das nicht weiß, wofür ein Teil da ist
+
+`scheiben-messen` meldete nebenbei die beiden Hüftscheiben als „ZU
+GROSS" (44 gesetzt, 14 gedeckt). Nachgeprüft: Die Meldung kommt mit der
+alten wie mit der neuen Zeichenreihenfolge, hat also mit der Änderung
+nichts zu tun — und im Bild sind die Hüften bei jedem Winkel geschlossen,
+auch bei den äußersten (−46°/+40°).
+
+Der Grund ist, dass das Werkzeug *Deckung* misst und daraus ein Urteil
+macht. Für eine **Gelenk**scheibe stimmt das: Sie soll gedeckt sein, und
+was heraussteht, ist ein grauer Keil. Für eine **Wurzel**scheibe an der
+Hüfte stimmt es nicht — die soll ja gerade sichtbar sein und die Lücke
+zwischen Hose und Bein füllen.
+
+> **Regel.** Ein Werkzeug, das ein Urteil ausspricht, muss sagen, wovon
+> das Urteil gilt. Sonst „repariert" später jemand etwas, das die
+> Messung nur nicht einordnen konnte.
+
+Die Ausgabe sagt es jetzt selbst.

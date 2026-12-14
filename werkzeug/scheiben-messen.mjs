@@ -107,4 +107,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       + `   ${String(z.ist ?? "-").padStart(7)}${urteil}`);
   }
   console.log("");
+  console.log("  ZU GROSS heisst: nicht gedeckt - nicht automatisch falsch.");
+  console.log("  Eine GELENKscheibe soll gedeckt sein; steht sie heraus, ist sie");
+  console.log("  ein grauer Keil. Eine WURZELscheibe an der Huefte soll dagegen");
+  console.log("  zu sehen sein - sie fuellt die Luecke zwischen Hose und Bein.");
+  console.log("  Bei ihr entscheidet das Bild, nicht diese Zahl.");
+  console.log("");
 }
