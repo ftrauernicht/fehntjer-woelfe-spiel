@@ -846,3 +846,89 @@ worden waere.
 
 `--ohne=schwanz` nimmt ihn als Besitzer heraus; sein Schwarz faellt dem
 naechsten Teil zu, das bleibt.
+
+## Ein Standbild zeigt einen Zustand, ein Fehler ist ein VERLAUF
+
+Vier Runden lang wurden Posen geprueft, die einzeln stimmten, und der
+Betreiber sah trotzdem jedes Mal etwas Falsches. Der Grund ist banal und
+teuer: Er sah die laufende Animation, geprueft wurden Einzelbilder.
+
+Ein Arm, der in zwei Schluesselposen richtig steht, kann auf dem Weg
+dazwischen durch den Koerper wandern. Ein Loch, das im Stand hinter einem
+anderen Teil liegt, kommt bei 20 Grad Drehung zum Vorschein. Beides ist am
+Standbild unsichtbar und in Bewegung das Erste, was auffaellt - weil das
+Auge auf Veraenderung anspringt, nicht auf Form.
+
+`werkzeug/film.mjs` rendert eine Animation als Folge: ein laufendes GIF mit
+den echten Zeiten und einen nummerierten Streifen. Der Streifen ist das
+Werkzeug zum Draufschauen, das GIF das zum Vorzeigen. Mit `--feld` laesst
+sich eng beschneiden - Ueberschneidungen, die in der Gesamtansicht
+untergehen, stehen dort gross da.
+
+Regel daraus: **Was sich bewegt, wird als Bewegung geprueft.** Ein
+Einzelbild beweist nur, dass dieser eine Takt stimmt.
+
+## Gruen zeigt, was Weiss verbirgt
+
+Die Figur auf GRUEN rendern, mit abgeschaltetem Sticker-Rand
+(`lupe --rand=0 --saum=0`). Was gruen durchscheint, ist nicht hell
+gezeichnet, sondern gar nicht da.
+
+Das klingt nach einer Spielerei und hat zwei Fehler gefunden, die auf
+weissem Grund wie Zeichnung aussahen: einen Keil unter der fernen Pfote und
+eine Luecke an der fernen Schulter. Auf weiss waren beide "ein helles
+Stueck Trikot". Auf gruen waren sie Loecher.
+
+`werkzeug/loecher-zaehlen.mjs` macht denselben Test in Zahlen, fuer die
+ganze Figur auf einmal, gegen die Vorlage. Ein Kniff war noetig: Um die
+Figur laeuft ein zusammenhaengender Saum von ein bis drei Pixeln, weil die
+geschnittenen Teile minimal kleiner sind als die Vorlage. In der Summe ist
+dieser Saum der groesste "Fleck" von allen und verdeckt jedes echte Loch.
+Flaeche trennt die beiden nicht, **Erodieren** schon: Was nach dem Abtragen
+von zwei Pixeln von jedem Rand noch steht, ist dicker als der Saum.
+
+## Eine Luecke fuellen heisst nicht, sie zudecken zu lassen
+
+`AUCH_HINTER` liess den Rumpf auch dort wachsen, wo ein Teil DAHINTER liegt
+- gedacht fuer den schwarzen Schattenkeil an der Achsel, der im verworfenen
+Umrisspfad steckte. Die Angabe hat mehr genommen als gegeben: Der Rumpf
+wuchs weiter, als der Keil breit ist, und deckte die rote Aermelblende der
+fernen Schulter zu. Das auffaelligste Stueck Farbe in dieser Ecke war weg.
+
+Am Lochzaehler war das NICHT zu sehen - es fehlte ja nichts, es lag etwas
+Falsches darueber. Gefunden wurde es erst beim Nebeneinanderlegen von
+Vorlage und Figur am selben Ausschnitt, gross genug, dass die Blende
+sichtbar wird.
+
+    mit    { rumpf: ["arm-hinten"] }   achsel 22.68   MASSGEBLICH 10.83
+    ohne                               achsel 11.61   MASSGEBLICH  8.79
+
+Die Angabe ist samt Mechanik ausgebaut. Eine Stellschraube, die leer
+dasteht, wird irgendwann wieder angefasst.
+
+Allgemeiner: **Ein Reparaturwerkzeug, das Flaeche HINZUFUEGT, braucht eine
+Grenze, die nicht aus ihm selbst kommt.** Ohne sie waechst es bis zum
+naechsten Hindernis - und das naechste Hindernis ist hier nicht der Rand
+des Lochs, sondern der Rand der Figur.
+
+## Ein Ansatzpunkt gehoert zur NAHT, nicht zum Rumpf
+
+Der uebernommene Schwanz sass bei x=308, hergeleitet aus "die Naht liegt
+15 px hinter der Rumpfkante". Fuer den Rumpf stimmte das. Fuer den fernen
+ARM nicht: Zwischen Schwanzwurzel und Hose blieb ein Keil offen, genau
+unter der Pfote, und er leuchtete in der Bewegung weiss auf.
+
+Der uebernommene Schwanz hat eine andere Wurzelform als der des Rigs. Ein
+Ansatzpunkt, der fuer die eine passt, laesst bei der anderen den Grund
+durch. Gemessen statt geschaetzt, Loch in px:
+
+    x=308: 597   x=316: 451   x=328: 252   x=334: 0   x=346: 0
+
+Genommen wurde 334, der erste Wert ohne Loch - und NICHT 346, obwohl die
+Zahl dort weiter faellt. Dort faellt sie nur, weil der Schwanz aus den
+gemessenen Feldern herausrutscht; seine untere Keule steckt dann im
+Koerper, und er liest sich nicht mehr als buschiger Schwanz.
+
+**Eine Messzahl, die weiter besser wird, nachdem das Gemessene aus dem Bild
+verschwindet, misst nicht mehr das Gemeinte.** Deshalb am Ende immer
+hinsehen, und zwar an der ganzen Figur, nicht am Ausschnitt.

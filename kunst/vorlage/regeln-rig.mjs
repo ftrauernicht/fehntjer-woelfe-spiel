@@ -154,7 +154,27 @@ export const GELENKE = {
    *   Naht 15 px dahinter. Ein Drehpunkt gehoert INS Teil hinein, nicht
    *   an seine Kante - sonst klafft dazwischen der Hintergrund.
    */
-  schwanz:       { x: 308, y: 580 },
+  /**
+   * NACHGEMESSEN AM NAHTSPALT, nicht mehr am Rumpfrand.
+   *
+   * Hier stand x=308, hergeleitet aus "die Naht liegt 15 px hinter der
+   * Rumpfkante". Das reicht fuer den Rumpf - aber nicht fuer den ARM:
+   * Zwischen Schwanzwurzel und Hose blieb ein Keil von 597 px offen,
+   * genau unter der fernen Pfote, und er leuchtete in der laufenden
+   * Animation weiss auf. Der uebernommene Schwanz hat eine andere
+   * Wurzelform als der des Rigs; ein Ansatzpunkt, der fuer den einen
+   * passt, laesst beim anderen den Grund durch.
+   *
+   * Gemessen statt geschaetzt - Loch in px bei Massstab 0.80:
+   *   x=308: 597    x=316: 451    x=328: 252    x=334: 0    x=346: 0
+   *
+   * Genommen wird 334, der erste Wert ohne Loch. Weiter rechts wird die
+   * Zahl zwar noch besser, aber nur, weil der Schwanz aus den gemessenen
+   * Feldern herausrutscht: Bei 346 steckt seine untere Keule im Koerper
+   * und er liest sich nicht mehr als buschiger Schwanz. Das sieht man,
+   * man misst es nicht.
+   */
+  schwanz:       { x: 334, y: 580 },
 };
 
 export const FOLGT = {
@@ -239,10 +259,28 @@ export const ANTEILE = {
 };
 
 /**
- * Teile, deren Flaeche auch dort rekonstruiert wird, wo ein Teil DAHINTER
- * liegt. Begruendung steht in loecher-fuellen.mjs bei `auchHinter`.
+ * AUCH_HINTER GAB ES HIER - VERSUCHT UND WIEDER AUSGEBAUT.
+ *
+ * Die Angabe liess loecher-fuellen.mjs die Flaeche des Rumpfes auch dort
+ * wiederherstellen, wo ein Teil DAHINTER liegt. Gedacht war sie fuer den
+ * schwarzen Schattenkeil an der Achsel, der im verworfenen Umrisspfad
+ * steckte.
+ *
+ * Sie hat mehr genommen als gegeben. Der Rumpf wuchs hinter dem fernen
+ * Arm weiter, als der Keil breit ist, und deckte dabei die ROTE
+ * AERMELBLENDE der fernen Schulter zu - das auffaelligste Stueck Farbe
+ * in dieser Ecke der Figur. Der Betreiber sah es als "der Koerper sieht
+ * komisch aus"; am Standbild war es nicht zu erkennen, weil dort nichts
+ * fehlte, sondern etwas Falsches lag.
+ *
+ * Nachgemessen, nachdem das Strichwerk das Schwarz ohnehin wieder
+ * auftraegt:
+ *   mit    { rumpf: ["arm-hinten"] }   achsel 22.68   MASSGEBLICH 10.83
+ *   ohne                               achsel 11.61   MASSGEBLICH  8.79
+ *
+ * Das Werkzeug kennt die Angabe nicht mehr. Eine Stellschraube, die
+ * leer dasteht, wird irgendwann wieder angefasst.
  */
-export const AUCH_HINTER = { rumpf: ["arm-hinten"] };
 
 /**
  * Teile, die INNEN liegen: kein Sticker-Rand, keine zusaetzliche Kontur.

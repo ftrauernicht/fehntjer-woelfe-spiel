@@ -223,33 +223,18 @@ export async function loecherFuellen(teilePfad, regelnPfad,
   for (let i = 0; i < namen.length - 1; i++) {
     const n = namen[i], m = masken[n];
     /**
-     * MANCHMAL LIEGT DAS VERDECKENDE TEIL DAHINTER.
+     * NUR FUELLEN, WO EIN ANDERES TEIL DAVOR LIEGT.
      *
-     * Die Regel "nur fuellen, wo ein anderes Teil DAVOR liegt" ist die
-     * richtige Vorgabe - sie verhindert, dass irgendwo eine Schuerze
-     * waechst, die man dann sieht. Eine Stelle an dieser Figur bricht sie:
-     *
-     * Der Rumpf hoert an der Achsel nicht auf. Er geht hinter dem fernen
-     * Arm weiter; in der Vorlage steht dort ein breiter schwarzer
-     * Schattenkeil, wo Arm und Trikot aneinanderstossen. Dieser Keil
-     * steckt im grossen Umrisspfad, den das Zerschneiden verwirft (er
-     * kann sich nicht mit einem Glied mitbewegen) - uebrig blieb ein
-     * Loch zwischen Arm und Oberkoerper, in dem der Zwickel des Trikots
-     * als freischwebende Insel mit eigenem weissen Rand hing.
-     *
-     * Dass der Arm HINTER dem Rumpf gezeichnet wird, aendert nichts
-     * daran, dass der Rumpf dort weitergeht. Wird er geschlossen, deckt
-     * er den Arm an der Achsel ab - genau wie in der Vorlage - und beim
-     * Ausschwingen kommt eine saubere Rumpfkante zum Vorschein.
-     *
-     * Nicht allgemein auf "alle anderen Teile" erweitert: Dann wuerde
-     * zum Beispiel der Kopf dort wachsen, wo der Schwanz hinter ihm
-     * liegt. Es steht Teil fuer Teil im Rig.
+     * Was dahinter liegt, zaehlt nicht. Die Ausnahme hat es gegeben -
+     * AUCH_HINTER, fuer den Schattenkeil an der Achsel - und sie ist
+     * wieder ausgebaut: Der Rumpf wuchs damit hinter dem fernen Arm
+     * weiter und deckte dessen rote Aermelblende zu. Die Begruendung
+     * steht in kunst/vorlage/regeln-rig.mjs an der Stelle, wo die
+     * Angabe stand.
      */
-    const auchHinter = (regeln.AUCH_HINTER ?? {})[n] ?? [];
     const obenRoh = new Uint8Array(b * h);
     for (let j = 0; j < namen.length; j++) {
-      if (j === i || (j < i && !auchHinter.includes(namen[j]))) continue;
+      if (j <= i) continue;
       const o = masken[namen[j]];
       for (let k = 0; k < b * h; k++) if (o[k]) obenRoh[k] = 1;
     }

@@ -93,7 +93,7 @@ export const REZEPT = {
      * 0.75 und 0.85 nebeneinander gestellt: 0.85 traegt.
      */
     { teil: "schwanz", teile: "kunst/teile-schwanz",
-      regeln: "kunst/vorlage/regeln-schwanz.mjs", massstab: 0.78 },
+      regeln: "kunst/vorlage/regeln-schwanz.mjs", massstab: 0.80 },
   ],
   kopien: [],
   ziel: "kunst/teile-rig-figur",
