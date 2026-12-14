@@ -76,7 +76,11 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     auftragen
                  abgleich.mjs       Figur gegen Vorlage messen (npm run
                                     abgleich)
+                 loecher-zaehlen.mjs wo fehlt Flaeche, die die Vorlage hat
+                                    (npm run loecher)
                  figur-bauen.mjs    die ganze Kette (npm run figur)
+                 film.mjs           eine Animation als FOLGE ansehen: GIF
+                                    und nummerierter Streifen (npm run film)
                  lupe.mjs           Ausschnitte gross, auf hellem UND
                                     farbigem Grund
                  vergleich.mjs      Figur neben und ueber der Vorlage
