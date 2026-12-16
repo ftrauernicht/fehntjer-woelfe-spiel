@@ -76,3 +76,30 @@ neue Bedingung Bild für Bild **nebeneinander** gezählt wurden — und
 bewiesen wurde er erst, als die Klemme absichtlich hergestellt war.
 
 **Einen seltenen Fehler stellt man her, statt auf ihn zu warten.**
+
+## Wer in derselben Gruppe steht, muss überall unterschieden werden
+
+Füchse und Keiler liegen mit Absicht in derselben Physikgruppe: Damit
+gelten Patrouille, Schwerkraft und Kollision für beide, und es gibt
+keinen zweiten Satz derselben Logik. Der Preis steht im Kleingedruckten —
+**jede** Stelle, die sie unterscheidet, muss es auch wirklich tun.
+
+Zweimal ging das schief, beim zweiten Mal sichtbar im Spiel: Der Jubel
+nach einem Treffer lief über alle Gegner der Gruppe. Ein Keiler in der
+Nähe bekam damit `fuchs-freut` und wurde nach dem Jubel auf `fuchs`
+zurückgesetzt — aus dem Torwart wurde dauerhaft ein Fuchs. Der Spieler
+sah genau das: *„der animationswechsel beim keiler passt nicht, dann
+erscheint der fuchs?"*
+
+Die Ursache war nicht die eine vergessene Abfrage, sondern dass **acht
+Stellen im Verhaltenscode ihre Bildnamen selbst kannten**. Eine davon
+falsch zu haben, ist keine Frage der Sorgfalt, sondern der Zeit.
+
+Jetzt steht einmal eine Artentabelle da — welche Bilder eine Art hat und
+wie breit ihr Körper ist —, und der Verhaltenscode fragt sie. Dem Keiler
+**fehlt** dort ein Jubelbild, absichtlich: Ein Torwart hat keines, und
+eines zu erfinden wäre der falsche Weg herum. Wer keines hat, jubelt
+eben nicht — und das steht als Bedingung im Code, nicht als Kommentar.
+
+**Regel: Wenn zwei Arten sich eine Logik teilen, gehört der Unterschied
+an eine Stelle, nicht an jede.**

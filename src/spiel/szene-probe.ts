@@ -267,6 +267,39 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
  * zu grosszuegige Pruefschwelle hatte sie durchgehen lassen; ab sechs
  * Punkten faellt es auf.
  */
+/**
+ * WAS JEDE GEGNERART AN BILDERN HAT - UND WIE BREIT IHR KOERPER IST.
+ *
+ * Hier stand nichts: Jede Stelle im Verhaltenscode nannte ihre
+ * Bildnamen selbst. Das ging zweimal schief, beim zweiten Mal sichtbar
+ * im Spiel - der Jubel nach einem Treffer lief ueber ALLE Gegner, nicht
+ * nur ueber Fuechse. Ein Keiler in der Naehe bekam damit das Fuchsbild
+ * "fuchs-freut" und wurde danach auf "fuchs" zurueckgesetzt: Aus dem
+ * Torwart wurde ein Fuchs, dauerhaft.
+ *
+ * Fuechse und Keiler stehen mit Absicht in derselben Gruppe - damit
+ * Patrouille, Schwerkraft und Kollision fuer beide gelten. Dann muss
+ * aber jede Stelle, die sie UNTERSCHEIDET, es auch wirklich tun. Statt
+ * das an acht Stellen von Hand richtig zu machen, steht es einmal hier.
+ *
+ * `freut` fehlt dem Keiler absichtlich: Ein Torwart hat kein Bild zum
+ * Hohnlachen, und eines zu erfinden waere der falsche Weg herum. Wer
+ * keines hat, jubelt eben nicht.
+ */
+const GEGNER_ART = {
+  fuchs: { ruhe: "fuchs", aua: "fuchs-aua", freut: "fuchs-freut",
+           fang: null as string | null, breite: 0.52 },
+  keiler: { ruhe: "keiler", aua: "keiler-aua", freut: null as string | null,
+            fang: "keiler-fang" as string | null, breite: 0.6 },
+} as const;
+
+/** Die Bilder der Art, zu der dieser Gegner gehoert. */
+function artVon(
+  g: Phaser.GameObjects.GameObject,
+): (typeof GEGNER_ART)["fuchs"] | (typeof GEGNER_ART)["keiler"] {
+  return g.getData("art") === "keiler" ? GEGNER_ART.keiler : GEGNER_ART.fuchs;
+}
+
 const BAELLE: Array<[x: number, standzeile: number]> = [
   // Zum Anfangen zwei auf festem Boden - damit man den Tritt lernt,
   // bevor er etwas kostet. Das sind die EINZIGEN beiden, die einfach
@@ -1118,10 +1151,14 @@ export class SzeneProbe extends Phaser.Scene {
     this.treffer_zahl++;
     this.karteZeigen();
 
-    // Der Fuchs, der es war, freut sich - sichtbar und kurz.
+    // Der Fuchs, der es war, freut sich - sichtbar und kurz. Ein Keiler
+    // hat kein Bild dafuer und jubelt deshalb nicht; vorher bekam er das
+    // des Fuchses und blieb danach einer.
     for (const f of this.fuechse.getChildren() as Phaser.Physics.Arcade.Sprite[]) {
       if (f.getData("heim") || Math.abs(f.x - vonX) > 80) continue;
-      bildWechseln(f, "kulisse", "fuchs-freut", 0.52);
+      const art = artVon(f);
+      if (!art.freut) continue;
+      bildWechseln(f, "kulisse", art.freut, art.breite);
       f.setData("freut", this.uhr);
     }
 
@@ -1414,13 +1451,13 @@ export class SzeneProbe extends Phaser.Scene {
       if (fuchs.getData("faengt")) return;          // haelt schon einen
       ball.destroy();
       fuchs.setData("faengt", this.uhr);
-      bildWechseln(fuchs, "kulisse", "keiler-fang");
+      bildWechseln(fuchs, "kulisse", artVon(fuchs).fang!, artVon(fuchs).breite);
       fuchs.setFlipX(this.wolf.x < fuchs.x);        // Vorlage schaut rechts
       return;
     }
     this.gefuellt += W.FUCHS_WERT;
     fuchs.setData("heim", this.uhr).setData("freut", 0);
-    bildWechseln(fuchs, "kulisse", "fuchs-aua", 0.52);
+    bildWechseln(fuchs, "kulisse", artVon(fuchs).aua, artVon(fuchs).breite);
     fuchs.setFlipX(bk.velocity.x > 0);
     this.baelleEinsammeln(fuchs);
     (fuchs.body as Phaser.Physics.Arcade.Body)
@@ -1464,7 +1501,7 @@ export class SzeneProbe extends Phaser.Scene {
         if (schon < W.KEILER_TREFFER) {
           fuchs.setData("sauer", true).setData("faengt", 0)
                .setData("stutzt", 0);
-          bildWechseln(fuchs, "kulisse", "keiler-aua");
+          bildWechseln(fuchs, "kulisse", artVon(fuchs).aua, artVon(fuchs).breite);
           fuchs.setData("rappeltBis", this.uhr + 0.5);
           this.gefuellt += W.KEILER_ANSTOSS;
           this.baelleEinsammeln(fuchs);
@@ -1476,8 +1513,7 @@ export class SzeneProbe extends Phaser.Scene {
       // Die Rechnung sagt damit klar, was sich lohnt: angreifen.
       this.gefuellt += keiler ? W.KEILER_WERT : W.FUCHS_WERT;
       fuchs.setData("heim", this.uhr).setData("faengt", 0);
-      bildWechseln(fuchs, "kulisse", keiler ? "keiler-aua" : "fuchs-aua",
-        keiler ? 0.6 : 0.52);
+      bildWechseln(fuchs, "kulisse", artVon(fuchs).aua, artVon(fuchs).breite);
       f.setVelocityX(W.FUCHS_FLUCHT);
       // NICHT die Kollision abschalten - sonst faellt er durch den Boden,
       // statt in die Kabine zu laufen. Dass er den Wolf nicht mehr
@@ -1645,7 +1681,7 @@ export class SzeneProbe extends Phaser.Scene {
         fk.setVelocityX(0);
         if (this.uhr - freut > W.FUCHS_FREUT_DAUER) {
           f.setData("freut", 0);
-          bildWechseln(f, "kulisse", "fuchs", 0.52);
+          bildWechseln(f, "kulisse", artVon(f).ruhe, artVon(f).breite);
         }
         continue;
       }
@@ -1805,7 +1841,7 @@ export class SzeneProbe extends Phaser.Scene {
           fk.setVelocityX(0);
           if (this.uhr >= rappelt) {
             f.setData("rappeltBis", 0);
-            bildWechseln(f, "kulisse", "keiler");
+            bildWechseln(f, "kulisse", artVon(f).ruhe, artVon(f).breite);
             f.setTint(0xffb8ab);
           }
           continue;
@@ -1815,7 +1851,7 @@ export class SzeneProbe extends Phaser.Scene {
           fk.setVelocityX(0);                       // mit Ball bleibt er stehen
           if (this.uhr - faengt >= W.KEILER_FANG_DAUER) {
             f.setData("faengt", 0);
-            bildWechseln(f, "kulisse", "keiler");
+            bildWechseln(f, "kulisse", artVon(f).ruhe, artVon(f).breite);
             this.keilerWirft(f);
           }
           continue;
