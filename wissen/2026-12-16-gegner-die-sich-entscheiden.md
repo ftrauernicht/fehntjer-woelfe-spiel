@@ -1,0 +1,78 @@
+# Gegner, die sich entscheiden — und wie sie ins Zappeln geraten
+
+*16.12.2026 — aus dem Fuchs-Patrouillenfehler im Fehntjer-Wölfe-Spiel*
+
+## Der Befund
+
+Gemeldet: „es kommt vor, dass die Gegner fest an einer Stelle bleiben und
+sich unfassbar schnell einfach links und rechts bewegen."
+
+Nachgestellt zwischen zwei drei Kacheln hohen Wänden: Der Fuchs bewegte
+sich **15 Punkte** und drehte sich dabei **jedes Bild** um — bei 60 Bildern
+je Sekunde also sechzig Kehrtwenden. Das Bild steht still, die Figur
+flackert.
+
+## Die Ursache: eine Abfrage, die die Absicht nicht kennt
+
+```js
+if (fk.blocked.left || fk.blocked.right) { ... umkehren ... }
+```
+
+Diese Zeile fragt, **ob** etwas im Weg ist — nicht, ob es in der
+Laufrichtung im Weg ist. Zwischen zwei Hindernissen ist immer eine der
+beiden Seiten blockiert. Also:
+
+1. Fuchs läuft nach rechts, stößt an → `blocked.right` → kehrt um.
+2. Nächstes Bild: Er läuft nach links, berührt aber **noch immer** die
+   rechte Wand → `blocked.right` ist weiterhin wahr → kehrt um.
+3. Zurück zu 1.
+
+Die Bedingung war nie erfüllt *worden*, sie war einfach dauerhaft wahr.
+
+**Die Regel daraus:** Eine Zustandsabfrage, die eine Entscheidung
+auslöst, muss die Absicht kennen, über die sie entscheidet. `blocked`
+allein ist kein Grund umzukehren — `blocked in Laufrichtung` ist einer.
+
+## Warum ein Richtungsfix allein nicht reicht
+
+Mit `richtung > 0 ? blocked.right : blocked.left` fiel das Zappeln von 60
+auf **2,91** Kehrtwenden je Sekunde. Besser, aber immer noch nervös: Die
+Lage selbst gibt in beide Richtungen einen Grund her, und der Fuchs
+pendelt nun eben im Takt der Physik statt im Takt der Bilder.
+
+Zwei Netze dahinter haben es gelöst:
+
+**Eine Kehrt-Sperre.** Wer gerade gekehrt hat, kehrt 0,35 s nicht wieder.
+Das deckelt die Frequenz hart.
+
+**Eine Klemm-Erkennung.** Wer zweimal kehrt, ohne dazwischen eine halbe
+Körperbreite voranzukommen, *steckt fest* — und bleibt dann 1,2 s stehen,
+statt gegen die Wand weiterzurudern. Danach versucht er es neu.
+
+Gemessen in derselben Klemme: **0,80** Kehrtwenden je Sekunde, 83 % der
+Zeit stehend. Und bei den acht freien Füchsen im Level ändert sich
+nichts — alle laufen 1,7 bis 14,3 Kacheln in 11 Sekunden, keiner steht
+länger als ein Drittel der Zeit.
+
+## Was das über Zustandsmaschinen sagt
+
+Ein Gegner, der jedes Bild neu entscheidet, braucht **Hysterese**. Ohne
+sie ist jede Entscheidung so instabil wie die Lage, aus der sie stammt —
+und eine Lage, die zwei Gründe gleichzeitig hergibt, erzeugt dann
+Flackern statt Verhalten.
+
+Drei Mittel, in dieser Reihenfolge:
+
+1. **Die Abfrage schärfen**, bis sie nur noch das meint, was gemeint ist.
+2. **Eine Sperre**, damit dieselbe Entscheidung nicht sofort wieder fällt.
+3. **Einen Zustand für „geht nicht"**, damit die Figur aufhören darf, es
+   zu versuchen. Stillstand ist ein gültiges Verhalten; Rudern nicht.
+
+## Was das über Messen sagt
+
+Im ruhigen Level feuerte der Fehler **einmal in 2293 Fuchs-Bildern**. Wer
+nur zuschaut, sieht ihn nie. Gefunden wurde er, indem die alte und die
+neue Bedingung Bild für Bild **nebeneinander** gezählt wurden — und
+bewiesen wurde er erst, als die Klemme absichtlich hergestellt war.
+
+**Einen seltenen Fehler stellt man her, statt auf ihn zu warten.**

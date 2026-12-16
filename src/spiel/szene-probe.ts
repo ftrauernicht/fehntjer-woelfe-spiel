@@ -1399,6 +1399,14 @@ export class SzeneProbe extends Phaser.Scene {
        */
       let richtung = f.getData("richtung") as number;
       /**
+       * Wer festsitzt, bleibt stehen. Siehe FUCHS_KLEMM_PAUSE: Zwei
+       * Kehrtwenden ohne Fortschritt dazwischen heissen Klemme, und
+       * gegen eine Wand weiterzurudern sieht schlechter aus, als sie
+       * anzuschauen.
+       */
+      const inKlemme =
+        this.uhr - (((f.getData("klemmt") as number) ?? 0)) < W.FUCHS_KLEMM_PAUSE;
+      /**
        * EIN FUCHS NIMMT GELAENDE.
        *
        * Vorher lief er stur zwischen zwei x-Werten auf einer Ebene hin
@@ -1412,21 +1420,50 @@ export class SzeneProbe extends Phaser.Scene {
        * nicht verlassen, sonst steht am Ende das halbe Level voller
        * Fuechse an einer Stelle.
        */
-      if (f.x <= (f.getData("von") as number)) richtung = 1;
+      if (inKlemme) {
+        // steht - die Richtung bleibt, wie sie war
+      } else if (f.x <= (f.getData("von") as number)) richtung = 1;
       else if (f.x >= (f.getData("bis") as number)) richtung = -1;
       else if (fk.onFloor()) {
         const vorn = f.x + richtung * (f.displayWidth * 0.6);
-        if (fk.blocked.left || fk.blocked.right) {
+        /**
+         * NUR DAS ZAEHLT, WAS IN LAUFRICHTUNG IM WEG STEHT.
+         *
+         * Hier stand `blocked.left || blocked.right`, ohne zu fragen,
+         * wohin der Fuchs ueberhaupt will. Zwischen zwei Heuballen war
+         * immer eine der beiden Seiten blockiert - also kehrte er um,
+         * und im naechsten Bild aus demselben Grund wieder zurueck.
+         * Sechzig Kehrtwenden je Sekunde am selben Fleck.
+         */
+        const imWeg = richtung > 0 ? fk.blocked.right : fk.blocked.left;
+        /**
+         * Und eine Sperre dahinter, als zweites Netz: Wer gerade gekehrt
+         * hat, kehrt so bald nicht wieder. Sonst genuegt eine Lage, die
+         * in BEIDE Richtungen einen Grund hergibt - ein Ball vorn, eine
+         * Wand hinten - und das Zappeln ist zurueck.
+         */
+        const seitKehrt = (f.getData("seitKehrt") as number) ?? 0;
+        const kehren = () => {
+          if (this.uhr - seitKehrt < W.FUCHS_KEHRT_PAUSE) return;
+          const kehrtX = (f.getData("kehrtX") as number) ?? f.x;
+          if (seitKehrt > 0 && Math.abs(f.x - kehrtX) < f.displayWidth * 0.5) {
+            f.setData("klemmt", this.uhr);   // zweimal gekehrt, nichts gewonnen
+          }
+          richtung = -richtung;
+          f.setData("seitKehrt", this.uhr);
+          f.setData("kehrtX", f.x);
+        };
+        if (imWeg) {
           // Stufe im Weg - hinauf, wenn sie zu schaffen ist, sonst umkehren.
           const stufe = this.kanteBei(vorn, fk.bottom - W.k(W.FUCHS_STUFE), fk.bottom - 3);
           if (stufe !== null) fk.setVelocityY(-W.FUCHS_SPRUNG);
-          else richtung = -richtung;
+          else kehren();
         } else if (this.kanteBei(vorn, fk.bottom - 3, fk.bottom + W.k(W.FUCHS_ABSATZ)) === null) {
-          richtung = -richtung;          // Kante, und darunter nur Wasser
+          kehren();                      // Kante, und darunter nur Wasser
         }
       }
       f.setData("richtung", richtung);
-      fk.setVelocityX(richtung * W.FUCHS_TEMPO);
+      fk.setVelocityX(inKlemme ? 0 : richtung * W.FUCHS_TEMPO);
       f.setFlipX(richtung > 0);
 
       const weit = Math.abs(f.x - this.wolf.x) / W.KACHEL;

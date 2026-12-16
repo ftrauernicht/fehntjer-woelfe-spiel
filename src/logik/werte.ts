@@ -312,7 +312,36 @@ export const FUCHS_WERT = 4;
  */
 export const FUCHS_SPRUNG = 620;
 export const FUCHS_STUFE = 1.6;        // Kacheln, die er hinaufhuepft
-export const FUCHS_ABSATZ = 2.4;       // Kacheln, die er hinunterlaeuft
+export const FUCHS_ABSATZ = 2.4;
+
+/**
+ * WIE LANGE EIN FUCHS NACH DEM UMKEHREN NICHT WIEDER UMKEHREN DARF.
+ *
+ * Ohne diese Sperre zappelt ein eingeklemmter Fuchs: Steht er zwischen
+ * zwei Hindernissen, findet er in jeder Richtung einen Grund umzudrehen
+ * und tut es jedes Bild - sechzig Kehrtwenden je Sekunde, am selben
+ * Fleck. Gemeldet als "bleiben fest an einer Stelle und bewegen sich
+ * unfassbar schnell links und rechts".
+ *
+ * Mit der Sperre wird daraus ein Hin und Her im Schritttempo. Das sieht
+ * aus wie ein Fuchs, der nicht weiterweiss - und das ist er ja auch.
+ */
+export const FUCHS_KEHRT_PAUSE = 0.35;
+
+/**
+ * WIE LANGE EIN FESTSITZENDER FUCHS STEHENBLEIBT.
+ *
+ * Die Kehrt-Sperre allein macht aus sechzig Wenden je Sekunde noch immer
+ * knapp drei - gemessen 2,91 bei einem Fuchs zwischen zwei Waenden, der
+ * sich dabei ganze 15 Punkte bewegte. Besser als Zappeln, aber immer
+ * noch nervoes.
+ *
+ * Wer zweimal kehrt, ohne dazwischen eine halbe Koerperbreite
+ * voranzukommen, steckt fest. Dann bleibt er stehen statt weiterzurudern
+ * und versucht es danach neu. Das liest sich als Fuchs, der nicht
+ * weiterweiss - und genau das ist er.
+ */
+export const FUCHS_KLEMM_PAUSE = 1.2;       // Kacheln, die er hinunterlaeuft
 
 /**
  * DIE FLANKE. Der zweite Schuss des Fuchses.
