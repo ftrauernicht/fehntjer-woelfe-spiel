@@ -2,6 +2,8 @@
 /**
  * IST DIESE STELLE UEBERHAUPT ZU SCHAFFEN - und mit wieviel Spielraum?
  *
+ * Aufruf: stelle-pruefen.mjs <startKachel> <zielKachel> [haltedauer]
+ *
  * Der Bot denkt hier NICHT mit: er spielt eine feste Tastenfolge ab.
  * Scheitert auch die, liegt es am Level. Klappt sie, lag es am Bot.
  *
@@ -10,26 +12,14 @@
  * verschoben, bis es bricht: diese Breite in Millisekunden ist die Zahl,
  * die ein Mensch treffen muss.
  */
-const PORT = Number(process.argv[2] ?? 9323);
-const START = Number(process.argv[3] ?? 176);
-const HALTEN = Number(process.argv[4] ?? 0.22);
+import { messChrome } from "./mess-chrome.mjs";
 
-const liste = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-const seite = liste.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
-if (!seite) { console.error("Keine Seite auf diesem Port."); process.exit(2); }
-const ws = new WebSocket(seite.webSocketDebuggerUrl);
-await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
-let id = 0; const offen = new Map();
-ws.onmessage = (e) => { const n = JSON.parse(e.data);
-  if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); } };
-const werten = (a, frist = 600_000) => new Promise((r, f) => {
-  const i = ++id;
-  offen.set(i, (x) => { const e = x.result?.exceptionDetails;
-    if (e) f(new Error(e.exception?.description ?? e.text));
-    else r(x.result?.result?.value); });
-  ws.send(JSON.stringify({ id: i, method: "Runtime.evaluate",
-    params: { expression: a, awaitPromise: true, returnByValue: true, timeout: frist } }));
-});
+const START = Number(process.argv[2] ?? 176);
+const ZIEL = Number(process.argv[3] ?? 188);
+const HALTEN = Number(process.argv[4] ?? 0.22);
+const SEK = Math.max(4, Math.ceil((ZIEL - START) / 6) + 2);
+
+const { werten, schliessen } = await messChrome({ port: 9343 });
 
 /** Eine Reihe von Folgen fahren. `drucke` ist je Folge eine Liste von Zeiten. */
 async function fahren(folgen, sekunden = 4) {
@@ -90,7 +80,7 @@ if (schonDurch.length) {
 
 // --- Stufe 2 und 3: auf dem besten ersten Sprung aufbauen
 const bester = [...ziele].sort((a, b) => b[1].length - a[1].length)[0];
-if (!bester) { console.log("Kein erster Sprung landet - hier ist nichts zu holen."); ws.close(); process.exit(0); }
+if (!bester) { console.log("Kein erster Sprung landet - hier ist nichts zu holen."); schliessen(); process.exit(0); }
 const mitte = bester[1].sort((a, b) => a - b)[Math.floor(bester[1].length / 2)];
 console.log(`\nWeiter mit erstem Druck ${mitte} s (Landung ${bester[0]}).`);
 
@@ -116,4 +106,5 @@ for (const stufe of [2, 3, 4]) {
   console.log(`Stufe ${stufe}: weiter bis ${beste2.weitestens}`
     + ` (Landungen ${JSON.stringify(beste2.landungen)}), Druck ${folge[stufe - 1]} s`);
 }
-ws.close();
+
+schliessen();

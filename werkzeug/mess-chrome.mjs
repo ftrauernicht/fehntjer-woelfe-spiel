@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+/**
+ * EINE CHROME-INSTANZ ZUM MESSEN - die sich selbst wieder abraeumt.
+ *
+ * Jedes Messwerkzeug hat sich vorher seine eigene Instanz gesucht oder auf
+ * eine vom Treiber offengelassene gehofft. Dabei blieben Fenster stehen,
+ * und nach ein paar Laeufen wusste niemand mehr, welches wozu gehoerte.
+ * Darum hier an einer Stelle: starten, benutzen, schliessen - und das
+ * Schliessen auch bei Abbruch.
+ *
+ * Standard ist KOPFLOS. Wer zusehen will, setzt sichtbar: true.
+ */
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const CHROME = process.env.CHROME_PFAD
+  ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function messChrome({ url = "http://localhost:5180/",
+                                   port = 9340, sichtbar = false } = {}) {
+  const profil = mkdtempSync(join(tmpdir(), `wolf-probe-${port}-`));
+  const kind = spawn(CHROME, [
+    ...(sichtbar ? [] : ["--headless=new"]),
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profil}`,
+    "--no-first-run", "--no-default-browser-check",
+    "--disable-background-timer-throttling",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--window-size=640,480",
+    url,
+  ], { stdio: "ignore" });
+
+  let zu = false;
+  const schliessen = () => {
+    if (zu) return; zu = true;
+    try { kind.kill(); } catch { /* egal */ }
+    setTimeout(() => {
+      try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ }
+    }, 400);
+  };
+  for (const z of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"])
+    process.on(z, () => { schliessen(); process.exit(0); });
+  process.on("exit", schliessen);
+
+  let ziel = null;
+  for (let i = 0; i < 80 && !ziel; i++) {
+    await schlaf(250);
+    try {
+      const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      ziel = l.find((t) => t.type === "page" && t.webSocketDebuggerUrl
+                        && t.url !== "about:blank");
+    } catch { /* noch nicht da */ }
+  }
+  if (!ziel) { schliessen(); throw new Error(`Chrome auf ${port} kam nicht hoch.`); }
+
+  const ws = new WebSocket(ziel.webSocketDebuggerUrl);
+  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
+  let nr = 0; const offen = new Map();
+  ws.onmessage = (e) => { const n = JSON.parse(e.data);
+    if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); } };
+
+  const werten = (ausdruck, frist = 900_000) => new Promise((r, f) => {
+    const i = ++nr;
+    offen.set(i, (x) => { const e = x.result?.exceptionDetails;
+      if (e) f(new Error(e.exception?.description ?? e.text ?? "Fehler in der Seite"));
+      else r(x.result?.result?.value); });
+    ws.send(JSON.stringify({ id: i, method: "Runtime.evaluate",
+      params: { expression: ausdruck, awaitPromise: true,
+                returnByValue: true, timeout: frist } }));
+  });
+
+  // Warten, bis das Spiel wirklich steht - nicht nur die Seite geladen ist.
+  for (let i = 0; i < 80; i++) {
+    const da = await werten(`(() => { const g = globalThis.messhaken;
+      if (!g) return false; const s = g.scene.getScene("probe");
+      return !!(s && s.wolf && typeof s.botKampagne === "function"); })()`);
+    if (da) return { werten, schliessen, ws };
+    await schlaf(250);
+  }
+  schliessen();
+  throw new Error("Das Spiel kam nicht hoch.");
+}

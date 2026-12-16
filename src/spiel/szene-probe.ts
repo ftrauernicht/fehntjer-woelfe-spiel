@@ -1551,7 +1551,24 @@ export class SzeneProbe extends Phaser.Scene {
    */
   private einsetzen(kachel: number): void {
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
-    this.wolf.setPosition(W.k(kachel), W.k(BODEN_ZEILE) - 4);
+    /**
+     * AUF DEN TRITT SETZEN, DER DORT WIRKLICH LIEGT.
+     *
+     * Vorher ging es immer auf BODEN_ZEILE. Bei jeder Kachel, deren Tritt
+     * hoeher liegt, landete der Wolf damit im Leeren und starb im selben
+     * Augenblick - gemessen wurde dann nicht die Stelle, sondern das
+     * Einsetzen. Aufgefallen ist es, weil eine Messung ab Kachel 56,73
+     * (Tritt auf Zeile 11,85) fuer jede Tastenfolge "gestorben, weitestens
+     * 56,73, keine Landung" meldete.
+     */
+    const x = W.k(kachel);
+    let oben: number | null = null;
+    for (const b of this.physics.world.staticBodies) {
+      if (!b.enable) continue;
+      if (x < b.x || x > b.x + b.width) continue;
+      if (oben === null || b.y < oben) oben = b.y;
+    }
+    this.wolf.setPosition(x, (oben ?? W.k(BODEN_ZEILE)) - 4);
     koerper.setVelocity(0, 0);
     koerper.setAllowGravity(true);
     this.wolf.setAlpha(1);
@@ -1657,13 +1674,15 @@ export class SzeneProbe extends Phaser.Scene {
    * an dieser Stelle hat.
    */
   async botDrehbuch(kachel: number, schritte: Array<{ ab: number; tasten: string[] }>,
-                    sekunden = 4): Promise<Record<string, unknown>> {
+                    sekunden = 4, zielKachel = 188,
+                    echtzeit = false): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();
     this.bot.buchLeeren();
     this.einsetzen(kachel);
     this.schonfrist = 99;
     const SCHRITT = 1 / 60;
-    for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
+    if (!echtzeit)
+      for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
     const w0 = this.botWelt();
     this.bot.starten(w0, STANDARD);
     this.bot.drehbuchSetzen(schritte);
@@ -1672,8 +1691,17 @@ export class SzeneProbe extends Phaser.Scene {
     let warBoden = true, ende = "laeuft", weitestens = kachel;
     const n = Math.round(sekunden / SCHRITT);
     for (let i = 0; i < n; i++) {
-      this.botTakt += SCHRITT * 1000;
-      this.sys.step(this.botTakt, SCHRITT * 1000);
+      /**
+       * ECHTZEIT heisst: NICHT selbst takten. Das Spiel laeuft dann mit
+       * seinem eigenen Bildtakt weiter, und man kann zusehen. Gemessen
+       * wird so nicht (dafuer ist der Schnelllauf da) - vorgefuehrt schon.
+       */
+      if (echtzeit) {
+        await new Promise<void>((r) => setTimeout(r, SCHRITT * 1000));
+      } else {
+        this.botTakt += SCHRITT * 1000;
+        this.sys.step(this.botTakt, SCHRITT * 1000);
+      }
       const w = this.botWelt();
       const k = w.wolf.body as Phaser.Physics.Arcade.Body;
       const boden = k.blocked.down || k.touching.down;
@@ -1682,7 +1710,7 @@ export class SzeneProbe extends Phaser.Scene {
       if (boden && !warBoden) landungen.push(x);
       warBoden = boden;
       if (w.stuerze > stuerzeVorher) { ende = "gestorben"; break; }
-      if (x >= 188) { ende = "geschafft"; break; }
+      if (x >= zielKachel) { ende = "geschafft"; break; }
       await new Promise<void>((r) => setTimeout(r, 0));
     }
     this.bot.drehbuchSetzen(null);

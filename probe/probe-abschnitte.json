@@ -1,0 +1,113 @@
+{
+  "szene": "probe",
+  "stand": "2026-12-16",
+  "schwellen": {
+    "sehrEngUnter": 60,
+    "engUnter": 120,
+    "gutUnter": 400
+  },
+  "luecken": [
+    {
+      "von": 15,
+      "bis": 16.3,
+      "breite": 1.3,
+      "geht": true,
+      "start": 10,
+      "ziel": 16.87,
+      "generation": 1,
+      "spruenge": 1,
+      "spielraumMs": 567,
+      "trefferAusserhalb": 1,
+      "urteil": "LASCH",
+      "mitAnlauf": false,
+      "fehlschlagEndetBei": 15.9,
+      "misstEtwasAnderes": false,
+      "folge": [
+        0.5
+      ]
+    },
+    {
+      "von": 17.07,
+      "bis": 18.6,
+      "breite": 1.53,
+      "geht": true,
+      "start": 12.07,
+      "ziel": 19.6,
+      "generation": 1,
+      "spruenge": 1,
+      "spielraumMs": 292,
+      "trefferAusserhalb": 1,
+      "urteil": "GUT",
+      "mitAnlauf": false,
+      "fehlschlagEndetBei": 18.18,
+      "misstEtwasAnderes": false,
+      "folge": [
+        0.3
+      ]
+    },
+    {
+      "von": 20.6,
+      "bis": 21.5,
+      "breite": 0.9,
+      "geht": true,
+      "start": 14.6,
+      "ziel": 22.07,
+      "generation": 1,
+      "spruenge": 1,
+      "spielraumMs": 250,
+      "trefferAusserhalb": 0,
+      "urteil": "GUT",
+      "mitAnlauf": false,
+      "fehlschlagEndetBei": 15.9,
+      "misstEtwasAnderes": true,
+      "folge": [
+        0.167
+      ]
+    },
+    {
+      "von": 22.27,
+      "bis": 24,
+      "breite": 1.73,
+      "geht": true,
+      "start": 19,
+      "ziel": 25,
+      "generation": 0,
+      "spruenge": 0,
+      "spielraumMs": null,
+      "urteil": "KEINE HUERDE",
+      "hinweis": "Der naechste Tritt liegt tief genug, dass der Lauf allein hinuebertraegt."
+    },
+    {
+      "von": 37,
+      "bis": 38.3,
+      "breite": 1.3,
+      "geht": true,
+      "start": 32,
+      "ziel": 39.3,
+      "generation": 1,
+      "spruenge": 1,
+      "spielraumMs": 700,
+      "trefferAusserhalb": 0,
+      "urteil": "LASCH",
+      "mitAnlauf": false,
+      "fehlschlagEndetBei": null,
+      "misstEtwasAnderes": false,
+      "folge": [
+        0.967
+      ]
+    },
+    {
+      "von": 39.8,
+      "bis": 41,
+      "breite": 1.2,
+      "geht": true,
+      "start": 34.8,
+      "ziel": 42,
+      "generation": 0,
+      "spruenge": 0,
+      "spielraumMs": null,
+      "urteil": "KEINE HUERDE",
+      "hinweis": "Der naechste Tritt liegt tief genug, dass der Lauf allein hinuebertraegt."
+    }
+  ]
+}
