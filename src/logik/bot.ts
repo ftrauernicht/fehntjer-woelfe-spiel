@@ -147,21 +147,39 @@ export const KOENNEN = {
  * keiten gibt es an einem Sprung nicht.
  */
 export const VARIANTEN = [
-  { name: "wie gehabt",            halten: 1.0,  absprung: 1.0,  ziel: 0 },
-  { name: "spaeter abspringen",    halten: 1.0,  absprung: 0.35, ziel: 0 },
-  { name: "laenger halten",        halten: 1.35, absprung: 1.0,  ziel: 0 },
-  { name: "kuerzer halten",        halten: 0.7,  absprung: 1.0,  ziel: 0 },
-  { name: "frueher abspringen",    halten: 1.0,  absprung: 2.0,  ziel: 0 },
-  // Die vier naechsten stellen nicht die Ausfuehrung in Frage, sondern
-  // die ENTSCHEIDUNG: Sie peilen nicht den naechsten Tritt an, sondern
-  // den uebernaechsten. Ein Trittchen, das aussieht wie der Weg, aber in
-  // eine Sackgasse fuehrt, ist nur so zu ueberwinden - mit feinerem
-  // Timing kommt man da nie heraus.
-  { name: "Tritt auslassen",       halten: 1.0,  absprung: 1.0,  ziel: 1 },
-  { name: "auslassen, lang",       halten: 1.35, absprung: 1.0,  ziel: 1 },
-  { name: "auslassen, spaet",      halten: 1.2,  absprung: 0.35, ziel: 1 },
-  { name: "lang und spaet",        halten: 1.35, absprung: 0.35, ziel: 0 },
-  { name: "kurz und frueh",        halten: 0.7,  absprung: 2.0,  ziel: 0 },
+  //                            halten absprung ziel anstossen puffer
+  { name: "wie gehabt",         halten: 1.0,  absprung: 1.0,  ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "spaeter abspringen", halten: 1.0,  absprung: 0.35, ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "laenger halten",     halten: 1.35, absprung: 1.0,  ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "kuerzer halten",     halten: 0.7,  absprung: 1.0,  ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "frueher abspringen", halten: 1.0,  absprung: 2.0,  ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "Tritt auslassen",    halten: 1.0,  absprung: 1.0,  ziel: 1, anstossen: 0, puffer: 0 },
+  { name: "auslassen, lang",    halten: 1.35, absprung: 1.0,  ziel: 1, anstossen: 0, puffer: 0 },
+  { name: "auslassen, spaet",   halten: 1.2,  absprung: 0.35, ziel: 1, anstossen: 0, puffer: 0 },
+  { name: "lang und spaet",     halten: 1.35, absprung: 0.35, ziel: 0, anstossen: 0, puffer: 0 },
+  { name: "kurz und frueh",     halten: 0.7,  absprung: 2.0,  ziel: 0, anstossen: 0, puffer: 0 },
+  /**
+   * ANSTOSSEN - gar nicht springen, sondern drauflaufen.
+   *
+   * Am 16.12.2026 gemessen: Bei Kachel 182 ist genau das der Weg. Dort
+   * liegt hinter einer schmalen Luecke ein HOEHERER Tritt; wer weiterlaeuft,
+   * stoesst an dessen Seite, bleibt stehen und springt dann in aller Ruhe.
+   * Der Bot sprang stattdessen vor der Luecke ab und starb - ein Mensch
+   * laeuft stumpf nach rechts und kommt durch. Der naive Weg war der
+   * richtige, und er fehlte dem Bot im Vorrat.
+   */
+  { name: "anstossen",          halten: 1.0,  absprung: 1.0,  ziel: 0, anstossen: 1, puffer: 0 },
+  { name: "anstossen, lang",    halten: 1.35, absprung: 1.0,  ziel: 0, anstossen: 1, puffer: 0 },
+  /**
+   * PUFFERN - die Sprungtaste im Flug gedrueckt halten.
+   *
+   * Das Spiel gibt 0,12 s Sprungpuffer: Wer kurz VOR dem Aufsetzen drueckt,
+   * springt beim Aufsetzen. Wer erst drueckt, wenn er sich schon stehen
+   * sieht, verschenkt das - und auf einem schmalen Tritt steht man keine
+   * 0,12 s. So verkettet er zwei Spruenge ohne Pause.
+   */
+  { name: "puffern",            halten: 1.0,  absprung: 1.0,  ziel: 0, anstossen: 0, puffer: 1 },
+  { name: "puffern, auslassen", halten: 1.0,  absprung: 1.0,  ziel: 1, anstossen: 0, puffer: 1 },
 ] as const;
 
 /** Was an einer Stelle schon probiert wurde. */
@@ -230,6 +248,8 @@ export interface BotKopf {
   offen: { kachel: number; variante: number } | null;
   /** Wo er zuletzt auf dem Boden stand - fuer Stuerze ohne Absprung. */
   letzteBodenKachel: number;
+  /** Ist der laufende Tod schon verbucht? Sonst zaehlt er je Bild. */
+  todGebucht: boolean;
   /** Ab wo der offene Absprung als geglueckt gilt. */
   gelungenAb: number;
   schrauben: Stellschrauben;
@@ -258,6 +278,7 @@ export interface BotKopf {
 export function neuerKopf(_x = 0, schrauben = STANDARD,
                           buch: Stellenbuch = {}): BotKopf {
   return { schrauben, buch, offen: null, gelungenAb: 0, letzteBodenKachel: 0,
+           todGebucht: false,
            sprungRest: 0, ohneFortschritt: 0,
            besterAbstand: Number.POSITIVE_INFINITY,
            anlaufRest: 0, anlaufRichtung: -1, trittSperre: 0,
@@ -337,33 +358,43 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
   k.trittSperre = Math.max(0, k.trittSperre - dt);
   k.sprungRest = Math.max(0, k.sprungRest - dt);
   k.anlaufRest = Math.max(0, k.anlaufRest - dt);
-  if (!l.lebt || l.geschafft) { k.ohneFortschritt = 0; return t; }
-
-  if (l.amBoden) k.letzteBodenKachel = Math.round(l.x / W.KACHEL);
+  if (l.amBoden && l.lebt) k.letzteBodenKachel = Math.round(l.x / W.KACHEL);
 
   /**
-   * Ein Sturz OHNE vorherigen Absprung - er ist einfach von der Kante
-   * gelaufen. Auch das ist eine Entscheidung an einer Stelle, und ohne
-   * Eintrag wiederholt er sie endlos.
+   * EIN TOD WIRD DORT VERBUCHT, WO ER PASSIERT IST.
+   *
+   * Das stand frueher UNTER dem Ausstieg `if (!l.lebt) return` und konnte
+   * deshalb nie greifen. Verbucht wurde dann nur das Versetzen - und das
+   * geschieht am START eines Versuchs. Ergebnis: Im Lauf ueber das ganze
+   * Level landeten alle Fehlschlaege auf der Startkachel, waehrend die
+   * Stelle, an der er wirklich starb, nie ins Buch kam. Bei Messungen, die
+   * direkt an der Huerde beginnen, fiel das nicht auf, weil Startkachel
+   * und Entscheidungskachel dieselbe waren.
+   *
+   * Versetzen ist KEIN Fehlschlag - es ist der Anfang eines Versuchs.
    */
-  if (!k.offen && (l.neuGesetzt || !l.lebt) && k.letzteBodenKachel > 0) {
-    const ka = k.letzteBodenKachel;
-    k.buch[ka] ??= leereStelle(ka);
-    k.buch[ka]!.versuche[naechsteVariante(k.buch[ka])]!++;
+  if (!l.lebt && !k.todGebucht) {
+    k.todGebucht = true;
+    const ka = k.offen ? k.offen.kachel : k.letzteBodenKachel;
+    if (ka > 0) {
+      k.buch[ka] ??= leereStelle(ka);
+      const nr = k.offen ? k.offen.variante : naechsteVariante(k.buch[ka]);
+      k.buch[ka]!.versuche[nr]!++;
+    }
+    k.offen = null;
   }
+  if (l.lebt) k.todGebucht = false;
+  if (l.neuGesetzt) k.offen = null;   // der alte Sprung wird nicht mehr bewertet
+
+  if (!l.lebt || l.geschafft) { k.ohneFortschritt = 0; return t; }
 
   // --- Buchfuehrung: Hat der letzte Absprung etwas gebracht?
-  if (k.offen) {
+  if (k.offen && l.amBoden
+      && Math.abs(l.x - W.k(k.offen.kachel)) > GELUNGEN_NACH) {
     const st = k.buch[k.offen.kachel]!;
-    if (l.neuGesetzt || !l.lebt) {
-      // Versetzt oder gestorben - dieser Versuch ist gescheitert.
-      st.versuche[k.offen.variante]!++;
-      k.offen = null;
-    } else if (l.amBoden && Math.abs(l.x - W.k(k.offen.kachel)) > GELUNGEN_NACH) {
-      st.versuche[k.offen.variante]!++;
-      st.geschafft[k.offen.variante]!++;
-      k.offen = null;
-    }
+    st.versuche[k.offen.variante]!++;
+    st.geschafft[k.offen.variante]!++;
+    k.offen = null;
   }
 
   if (l.neuGesetzt) {
@@ -422,6 +453,16 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
     if (richtung > 0) t.rechts = true; else t.links = true;
   }
 
+  /**
+   * PUFFERN IM FLUG - die Taste gedrueckt halten, damit der naechste
+   * Sprung beim Aufsetzen sofort feuert. Das Spiel gibt dafuer 0,12 s.
+   * Nur wenn die laufende Variante es vorsieht, sonst huepfte er dauernd.
+   */
+  if (!l.amBoden && k.offen && VARIANTEN[k.offen.variante]!.puffer) {
+    t.springen = true;
+    return t;
+  }
+
   // --- Springen: vor einer Wand, vor einer Stufe, vor einem Abgrund.
   if (l.amBoden) {
     if (blick.wand) springen();
@@ -445,6 +486,19 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
       const v = VARIANTEN[nr]!;
       const halten = k.schrauben.haltedauer * v.halten;
       const absprung = k.schrauben.absprungVor * v.absprung;
+
+      /**
+       * ANSTOSSEN: hier wird bewusst NICHT gesprungen. Entweder laeuft er
+       * gegen die Seite des naechsten Tritts und springt von dort aus dem
+       * Stand (der Zweig `blick.wand` oben), oder er faellt - und dann
+       * steht genau das im Buch. Gemerkt wird trotzdem, sonst lernt er
+       * ueber diese Variante nie etwas.
+       */
+      if (v.anstossen) {
+        if (!k.offen) k.offen = { kachel, variante: nr };
+        if (k.sprungRest > 0) t.springen = true;
+        return t;
+      }
 
       // Die Variante entscheidet auch, WORAUF er zielt - nicht nur wie.
       const ziel = blick.landungen[v.ziel] ?? blick.landungen[0];

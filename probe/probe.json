@@ -332,6 +332,32 @@
       "regel": "Eine Wand spuert man, man sieht sie nicht. Bodenkontakt und Anstossen duerfen nicht durch die Reaktionszeit laufen - Reaktionszeit gilt fuer das, was man erst erkennen muss.",
       "nochOffen": "Dem Bot fehlen zwei Dinge: aus dem Stand an einer Wand springen, und den Sprungpuffer nutzen (druecken, bevor er aufsetzt). Beides ist gemessen noetig, aber noch nicht gebaut.",
       "werkzeug": "werkzeug/stelle-pruefen.mjs - spielt feste Tastenfolgen ab und misst den Spielraum je Druck in Millisekunden. Der Bot entscheidet dabei nichts."
+    },
+    {
+      "stand": "2026-12-16",
+      "schwere": "hoch",
+      "titel": "Der Bot buchte jeden Fehlschlag auf die Startkachel statt auf die Todesstelle",
+      "befund": "Die Buchung eines Fehlschlags stand UNTER dem Ausstieg 'if (!l.lebt) return' und konnte deshalb nie greifen. Verbucht wurde nur das Versetzen - und das geschieht am START eines Versuchs. Im Lauf ueber das ganze Level landeten dadurch alle drei Fehlschlaege auf Kachel 2, waehrend die Stellen, an denen er wirklich starb (15,9 und 57,7), nie ins Buch kamen.",
+      "warumEsZaehlt": "Bei Messungen, die direkt an der Huerde beginnen, faellt das nicht auf, weil Startkachel und Entscheidungskachel dieselbe sind. Genau solche Messungen hatte ich gefahren. Jedes 'er lernt an Kachel 178' aus frueheren Laeufen heisst also nur 'er lernt an seiner Startkachel'. Fuer einen Lauf durchs ganze Level war das Buch wertlos.",
+      "behobenAm": "2026-12-16",
+      "behoben": "Ein Tod wird jetzt VOR dem Ausstieg verbucht, genau einmal je Tod (todGebucht), und an der Kachel des offenen Sprungs bzw. der letzten Bodenkachel. Versetzen gilt nicht mehr als Fehlschlag - es ist der Anfang eines Versuchs. Nachgemessen: Das Buch nennt jetzt die Kacheln 14, 19, 55, 60, 139 und 177 statt nur die Startkachel."
+    },
+    {
+      "stand": "2026-12-16",
+      "kachel": 14,
+      "schwere": "mittel",
+      "titel": "Bei Kachel 14 und 19 ist 'Tritt auslassen' die Loesung, nicht die Zeit",
+      "befund": "Erstes brauchbares Lernen im vollen Lauf (8 Versuche, durchgehend lernend). Kachel 14 mit Reaktion 0,16: die fuenf Zeitvarianten alle 0/1, aber 'Tritt auslassen' 1/1 und 'auslassen, lang' 1/1. Kachel 19 mit Reaktion 0: 'spaeter abspringen', 'laenger halten', 'Tritt auslassen' und 'auslassen, lang' je 1/1, waehrend 'wie gehabt', 'kuerzer halten' und 'frueher abspringen' scheitern.",
+      "warumEsZaehlt": "An beiden Stellen liegt ein Tritt, der aussieht wie der Weg, aber keiner ist - dasselbe Muster wie beim Kanal bei 40. Der Bot findet das jetzt selbst, weil die Varianten auch das ZIEL verstellen und nicht nur den Zeitpunkt. Das ist der Befundtyp, der auch fuer Menschen gilt: der naheliegende Weg ist der schlechtere."
+    },
+    {
+      "stand": "2026-12-16",
+      "kachel": 57,
+      "schwere": "hoch",
+      "titel": "Die eigentliche Wand des Bots liegt bei 55-61, nicht bei 183",
+      "befund": "Mit berichtigter Buchfuehrung, je 8 Versuchen und 120 s Frist je Versuch: Reaktion 0,16 kommt bis 57,0 und stirbt bei 57,2; Reaktion 0 kommt bis 61,3. Keiner der beiden schafft das Level. Frueher gemessen (300 s Lauf) war der weiteste Punkt 60,8 - dieselbe Stelle.",
+      "warumEsZaehlt": "Ich habe viel Zeit mit Kachel 183 verbracht, obwohl der Bot dort im normalen Lauf nie ankommt. Die Stelle, die ihn wirklich aufhaelt, ist 55-61 und bisher ungeprueft. Erst nachsehen, wo er haengt, dann messen - nicht umgekehrt.",
+      "nochOffen": "Was bei 55-61 liegt, ist noch nicht ausgelesen."
     }
   ],
   "werkzeug": {

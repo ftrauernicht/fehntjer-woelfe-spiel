@@ -158,8 +158,18 @@ export class BotFahrer {
       while (this.verzoegerung.length > 2
              && this.verzoegerung[1]!.zeit <= w.uhr - r) this.verzoegerung.shift();
       const alt = this.verzoegerung[0]!.lage;
+      /**
+       * EINE WAND SPUERT MAN, MAN SIEHT SIE NICHT.
+       *
+       * Bodenkontakt und Anstossen duerfen nicht durch die Reaktionszeit
+       * laufen - niemand merkt erst eine Dreizehntelsekunde spaeter, dass
+       * er aufgesetzt hat oder gegen etwas gelaufen ist. Verzoegert wird
+       * nur, was man erkennen MUSS: Entfernungen, Kanten, Tritte.
+       */
       lage = { ...alt, lebt: jetzt.lebt, geschafft: jetzt.geschafft,
-               neuGesetzt: jetzt.neuGesetzt };
+               neuGesetzt: jetzt.neuGesetzt, amBoden: jetzt.amBoden,
+               rechts: { ...alt.rechts, wand: jetzt.rechts.wand },
+               links: { ...alt.links, wand: jetzt.links.wand } };
       if (jetzt.neuGesetzt) this.verzoegerung = [{ zeit: w.uhr, lage: jetzt }];
     }
 

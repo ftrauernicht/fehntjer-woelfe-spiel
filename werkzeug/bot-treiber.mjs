@@ -80,7 +80,10 @@ async function chromeStarten(port, nr) {
     "--disable-renderer-backgrounding",
     `--window-size=${breite},${hoehe}`,
     `--window-position=${x},${y}`,
-    "about:blank",
+    // Gleich das Spiel laden, nicht about:blank. Sonst steht neben jeder
+    // Messung ein leeres Fenster herum, und nach ein paar Laeufen weiss
+    // niemand mehr, welches wozu gehoert.
+    ADRESSE,
   ], { stdio: "ignore" });
 
   for (let i = 0; i < 60; i++) {
@@ -94,10 +97,8 @@ async function chromeStarten(port, nr) {
 }
 
 /** Eine Seite oeffnen und das DevTools-WebSocket aufmachen. */
-async function seiteOeffnen(port, url) {
-  const a = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`,
-    { method: "PUT" });
-  const ziel = await a.json();
+/** Das DevTools-WebSocket zu einem Ziel aufmachen. */
+async function verbinden(ziel) {
   const ws = new WebSocket(ziel.webSocketDebuggerUrl);
   await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
 
@@ -113,6 +114,24 @@ async function seiteOeffnen(port, url) {
     ws.send(JSON.stringify({ id, method, params }));
   });
   return { ws, sende };
+}
+
+async function seiteOeffnen(port, url) {
+  // Das Fenster, das Chrome beim Start schon geoeffnet hat, zeigt bereits
+  // die richtige Seite - dann keinen zweiten Tab aufmachen. Sonst bleibt
+  // neben jeder Messung ein leeres Fenster stehen.
+  for (let i = 0; i < 40; i++) {
+    try {
+      const da = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const schon = da.find((t) => t.type === "page" && t.webSocketDebuggerUrl
+                               && t.url !== "about:blank");
+      if (schon) return verbinden(schon);
+    } catch { /* noch nicht da */ }
+    await schlaf(250);
+  }
+  const a = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`,
+    { method: "PUT" });
+  return verbinden(await a.json());
 }
 
 /**
@@ -153,6 +172,10 @@ async function auftragFahren(seite, auftrag) {
     const s2 = globalThis.messhaken.scene.getScene("probe");
     const a = ${JSON.stringify(auftrag)};
     const e = await s2.botKampagne(a.kampagne, "schnelllauf");
+    // Den Bericht gleich mitnehmen: wo er haengenblieb, was er gelernt hat.
+    // Sonst muesste das Fenster offen bleiben, nur um ihn abzufragen - und
+    // dann stehen nach ein paar Laeufen Dutzende davon herum.
+    try { e.bericht = s2.botBericht(); } catch { e.bericht = null; }
     return JSON.parse(JSON.stringify(e));
   })()`;
   return werten(seite, quelle);
@@ -169,6 +192,25 @@ async function main() {
 
   const instanzen = [];
   const ergebnisse = [];
+  /**
+   * Beim Abbruch aufraeumen.
+   *
+   * Mit --offenlassen wartet das Programm auf genau diesen Abbruch. Ohne
+   * Aufraeumen bleiben dann Chrome-Fenster und Profilordner liegen - nach
+   * ein paar Laeufen sind das Dutzende, und niemand weiss mehr, welches
+   * Fenster wozu gehoert.
+   */
+  const aufraeumen = () => {
+    for (const inst of instanzen) {
+      try { inst.kind.kill(); } catch { /* egal */ }
+      try { rmSync(inst.profil, { recursive: true, force: true }); } catch { /* egal */ }
+    }
+    instanzen.length = 0;
+  };
+  for (const zeichen of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) {
+    process.on(zeichen, () => { aufraeumen(); process.exit(0); });
+  }
+  process.on("exit", aufraeumen);
   let naechster = 0;
   const sichern = () => {
     try { writeFileSync(ERGEBNISDATEI, JSON.stringify(ergebnisse, null, 2)); }
@@ -216,10 +258,7 @@ async function main() {
         + "Zum Schliessen dieses Programm beenden.");
       await new Promise(() => {});
     }
-    for (const inst of instanzen) {
-      try { inst.kind.kill(); } catch { /* egal */ }
-      try { rmSync(inst.profil, { recursive: true, force: true }); } catch { /* egal */ }
-    }
+    aufraeumen();
   }
 
   console.log(`\n=== ${ergebnisse.length} Ergebnisse ===`);

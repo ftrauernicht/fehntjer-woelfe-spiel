@@ -277,3 +277,81 @@ duerfen nicht durch die Reaktionszeit laufen; Reaktionszeit gilt fuer das,
 was man erst erkennen muss. Beim Menschen ist der naive Weg hier der
 richtige — stumpf nach rechts laufen, anstossen, springen. Genau den hatte
 der Bot nicht.
+
+## Was der Bot aus dem Anstossen gelernt hat — und was dabei auffiel
+
+Eingebaut wurden drei Dinge, alle aus Messungen abgeleitet:
+
+- **Anstossen** — zwei Varianten, die an einer Kante bewusst *nicht* springen,
+  sondern drauflaufen. Trifft er auf die Seite des naechsten Tritts, greift
+  der vorhandene Wand-Zweig und er springt aus dem Stand.
+- **Puffern** — zwei Varianten, die die Sprungtaste im Flug gedrueckt halten.
+  Die 0,12 s Sprungpuffer feuern den naechsten Sprung dann beim Aufsetzen.
+- **Kontakt ohne Verzoegerung** — `amBoden` und `wand` laufen nicht mehr durch
+  die Reaktionszeit.
+
+### Die groesste Wirkung hatte die kleinste Aenderung
+
+Gegenprobe bei Kachel 183, nur Variante 0 (die neuen Varianten kommen dabei
+gar nicht vor, es wirkt also allein der Kontakt):
+
+| Koennen | vorher | nachher |
+|---|---|---|
+| Maschine (0) | 63 % | 71 % |
+| Geuebt (0,08) | 100 % | 88 % |
+| Normal (0,16) | 100 % | 67 % |
+| **Anfaenger (0,28)** | **0 %** | **63 %** |
+
+Mit verzoegertem `amBoden` wusste ein langsamer Bot nicht, dass er aufgesetzt
+hat — auf einem 0,77 Kacheln schmalen Tritt steht man keine 0,28 Sekunden, er
+lief also hinten herunter, ohne je gesprungen zu sein. **Reaktionszeit darf
+auf die Welt wirken, nicht auf den eigenen Zustand.**
+
+Dass Geuebt und Normal dabei von 100 % auf 88 % und 67 % fallen, gehoert zur
+Wahrheit dazu: Der alte Fehler hat ihnen genutzt. Ein stehengebliebenes
+`amBoden` liess kurz nach dem Absprung ein zweites Mal `springen()` greifen
+und verlaengerte so den Sprung. Die 100 % waren teilweise ein Nebeneffekt des
+Fehlers. Einheitliche 63–88 % ueber alle Stufen sind das ehrlichere Bild.
+
+## Ein Tod gehoert dorthin verbucht, wo er passiert ist
+
+Der Lauf ueber das ganze Level zeigte dann etwas Schlimmeres. Der Bericht
+nannte als gelernte Stelle **nur Kachel 2** — die Startkachel —, obwohl er bei
+15,9 und 57,7 gestorben war.
+
+Die Buchung stand unter dem Ausstieg `if (!l.lebt) return` und konnte deshalb
+nie greifen. Verbucht wurde ausschliesslich das *Versetzen*, und das geschieht
+am Anfang eines Versuchs.
+
+**Warum es so lange unbemerkt blieb:** Alle meine Messungen begannen direkt an
+der Huerde. Startkachel und Entscheidungskachel waren dieselbe, das Buch sah
+also richtig aus. Jedes frühere „er lernt an Kachel 178" heisst in Wahrheit
+nur „er lernt an seiner Startkachel".
+
+Berichtigt verbucht er einmal je Tod, an der Kachel des offenen Sprungs oder
+der letzten Bodenkachel; Versetzen ist kein Fehlschlag mehr. Danach nennt das
+Buch die Kacheln 14, 19, 55, 60, 139 und 177 — und liefert zum ersten Mal
+einen brauchbaren Befund:
+
+| Kachel | was traegt | was nicht |
+|---|---|---|
+| 14 (Reaktion 0,16) | „Tritt auslassen" 1/1, „auslassen, lang" 1/1 | alle fuenf Zeitvarianten 0/1 |
+| 19 (Reaktion 0) | spaeter abspringen, laenger halten, Tritt auslassen, auslassen lang | wie gehabt, kuerzer halten, frueher abspringen |
+
+Zweimal dasselbe Muster wie beim Kanal bei 40: **ein Tritt, der aussieht wie
+der Weg, aber keiner ist.** Das findet der Bot jetzt selbst, weil die
+Varianten auch das Ziel verstellen und nicht nur den Zeitpunkt — und dieser
+Befundtyp gilt fuer Menschen genauso.
+
+**Eine Messreihe am Hindernis verdeckt Fehler, die ein Lauf von vorn
+aufdeckt.** Beides braucht es.
+
+## Erst nachsehen, wo er haengt, dann messen
+
+Der Bot kommt im vollen Lauf bis **57 bis 61** und nicht weiter — mit Reaktion
+0,16 stirbt er bei 57,2, mit Reaktion 0 erreicht er 61,3. Ein frueherer
+300-Sekunden-Lauf endete bei 60,8, also an derselben Stelle.
+
+Bei Kachel 183 kommt er im normalen Lauf nie an. Ich habe trotzdem Stunden
+dort gemessen, weil die Stelle in einer *Einzelmessung* auffiel. Die
+Reihenfolge war falsch herum.
