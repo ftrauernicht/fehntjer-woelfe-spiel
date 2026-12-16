@@ -333,6 +333,21 @@ const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "
  * Wo sie stehen, ist keine Geschmacksfrage: Jeder steht so, dass seine
  * Baelle UFERWAERTS rollen. Wer getroffen wird, fliegt ins Wasser.
  */
+/**
+ * DIE TORWARTE (ADR 0024). x, Standzeile, Revier - wie bei den Fuechsen.
+ *
+ * Es sind zwei, und das ist Absicht: Ein Gegner, den man nicht
+ * wegschiessen kann, ist ein Tor. Zu viele Tore sind eine Mauer.
+ *
+ * Der erste steht im Feld, wo Heuballen daneben stehen - dort lernt man,
+ * dass man ihn von oben nehmen muss. Der zweite steht auf der offenen
+ * Strecke, ganz ohne Hilfe.
+ */
+const KEILER: Array<[x: number, zeile: number, von: number, bis: number]> = [
+  [133, 13, 128, 138],
+  [205, 13, 198, 212],
+];
+
 const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]> = [
   // OBEN AUF DER MOORTREPPE, neben dem Bronzepokal, den er damit bewacht.
   // Der erste Fuchs steht erst hier: Die ersten zwei Baelle soll man in
@@ -785,7 +800,32 @@ export class SzeneProbe extends Phaser.Scene {
       (f.body as Phaser.Physics.Arcade.Body)
         .setSize(f.width * 0.52, f.height * 0.96, true);
       f.setData("von", W.k(von)).setData("bis", W.k(bis))
-       .setData("letzter", -99).setData("heim", 0).setData("richtung", -1);
+       .setData("letzter", -99).setData("heim", 0).setData("richtung", -1)
+       // Die Vorlage zeigt den Fuchs nach LINKS - ungespiegelt laeuft er
+       // also nach links. Beim Keiler ist es umgekehrt, siehe unten.
+       .setData("art", "fuchs").setData("blickLinks", true);
+    }
+
+    /**
+     * --- DIE TORWARTE. Sie stehen in derselben Gruppe wie die Fuechse,
+     *     damit Patrouille, Schwerkraft und Kollision gelten - und
+     *     verzweigen ueberall dort, wo sie anders sind: Sie schiessen
+     *     nicht von sich aus, sie fangen (ballTrifftGegner), und sie
+     *     fallen nur durch einen Kopfsprung (gegnerBeruehrt).
+     */
+    const kk = k.teile["keiler"]!;
+    for (const [x, z, von, bis] of KEILER) {
+      const g = this.fuechse.create(W.k(x), W.k(z) - kk.hoehe / 2, "kulisse", "keiler") as
+        Phaser.Physics.Arcade.Sprite;
+      g.setScale(masz).setDepth(TIEFE_WOLF - 1);
+      (g.body as Phaser.Physics.Arcade.Body)
+        .setSize(g.width * 0.6, g.height * 0.96, true);
+      g.setData("von", W.k(von)).setData("bis", W.k(bis))
+       .setData("letzter", -99).setData("heim", 0).setData("richtung", -1)
+       // Die Keiler-Vorlage zeigt nach RECHTS. Ohne dieses Flag liefe er
+       // rueckwaerts durch sein Revier.
+       .setData("art", "keiler").setData("blickLinks", false)
+       .setData("faengt", 0);
     }
 
     // --- Der Wassersaum kommt ZULETZT und liegt ueber allem, was im Kanal
@@ -1145,6 +1185,62 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /**
+   * DER TORWART WIRFT DEN GEFANGENEN BALL ZURUECK.
+   *
+   * Kein Schuss, ein Wurf: hoeher und langsamer als eine Flanke (400
+   * statt 700, dazu kraeftiger Hub). Damit bleiben beide Antworten
+   * gueltig, die es im Spiel gibt - unterlaufen (ADR 0021) oder
+   * volleyen (ADR 0023). Ein Wurf, den man nur erdulden kann, waere
+   * kein Gegner, sondern eine Steuer.
+   */
+  private keilerWirft(keiler: Phaser.Physics.Arcade.Sprite): void {
+    const zum = Math.sign(this.wolf.x - keiler.x) || 1;
+    const ball = this.gegner.create(keiler.x + zum * 30, keiler.y - W.k(0.6),
+      "kulisse", "ball-gegner") as Phaser.Physics.Arcade.Image;
+    ball.setScale(this.masz).setDepth(TIEFE_WOLF).setData("vater", keiler);
+    const b = ball.body as Phaser.Physics.Arcade.Body;
+    b.setCircle(ball.width / 2);
+    b.setBounce(W.BALL_ABPRALL, W.BALL_ABPRALL);
+    b.setDragX(W.BALL_REIBUNG);
+    /**
+     * GEZIELT, NICHT GESCHLEUDERT - und zwar aus demselben Grund, aus dem
+     * es die Flanke tut.
+     *
+     * Hier stand erst ein fester Hub. Gemessen aus 3,5 Kacheln: Der Ball
+     * kam 98 bis 123 Punkte ueber der Sohle an, der Wolf ist stehend 96 -
+     * der Wurf flog also ueber ihn hinweg und war gar keine Bedrohung.
+     * Dieselbe Falle, vor der weiter unten schon die Flanke warnt, nur an
+     * neuer Stelle.
+     *
+     * ER ZIELT AUF DEN RUMPF - AUCH AUF EINEN SPRINGENDEN.
+     *
+     * Ein Fuchs schiesst eine Flanke in den Raum, in dem man STUENDE:
+     * Er zielt auf eine feste Standhoehe, und darum ist Ducken dort die
+     * Antwort. Ein Torwart haelt den Ball erst 0,75 s in den Haenden -
+     * in der Zeit SCHAUT er hin. Dorthin zu werfen, wo man gestanden
+     * hat, waere der duemmere Gegner.
+     *
+     * Darum zielt er auf `wk.center.y`, den tatsaechlichen Rumpf im
+     * Augenblick des Wurfs: steht man, kommt der Ball auf Brusthoehe;
+     * duckt man sich, kommt er tief; springt man, kommt er hinterher.
+     *
+     * Das nimmt dem Ducken nichts, es verschiebt nur den Zeitpunkt. Die
+     * Haltezeit ist die Ansage, die Flugzeit das Fenster: Wer sich erst
+     * bewegt, NACHDEM der Ball fliegt, entkommt ihm - wer vorher zappelt,
+     * wirft sich selbst in die Bahn.
+     *
+     * Ueber den KOERPER, nicht ueber das Bild (der Atlas beschneidet),
+     * und KEILER_WURF_HUB bleibt die Obergrenze.
+     */
+    const wk = this.wolf.body as Phaser.Physics.Arcade.Body;
+    const versatz = b.center.y - ball.y;
+    b.setVelocity(zum * W.KEILER_WURF_TEMPO, flankenHub(
+      this.wolf.x - ball.x, wk.center.y - (ball.y + versatz),
+      W.KEILER_WURF_TEMPO, W.SCHWERKRAFT, W.KEILER_WURF_HUB));
+    b.setAngularVelocity(zum * W.SCHUSS_DRALL);
+  }
+
+  /**
    * EIN GEGNER, DER WEG IST, WIRKT NICHT WEITER.
    *
    * Die Baelle eines besiegten Fuchses rollten vorher munter weiter und
@@ -1188,6 +1284,23 @@ export class SzeneProbe extends Phaser.Scene {
     const bk = ball.body as Phaser.Physics.Arcade.Body;
     // Ein ausgerollter Ball haut niemanden mehr um.
     if (Math.hypot(bk.velocity.x, bk.velocity.y) < W.BALL_HAUT_UM_AB) return;
+    /**
+     * EIN TORWART FAELLT NICHT UM - ER FAENGT.
+     *
+     * Das ist sein ganzer Zweck: Wer ihn nur beschiesst, kommt nicht an
+     * ihm vorbei. Der Ball kostet dabei KEINE Punkte, denn gezaehlt wird
+     * beim Tritt (siehe tritt). Der Fang kostet Stellung, nicht
+     * Waehrung - sonst waere er doppelt bestrafend und man wuerde ihn
+     * einfach meiden, statt ihn anzugehen.
+     */
+    if (fuchs.getData("art") === "keiler") {
+      if (fuchs.getData("faengt")) return;          // haelt schon einen
+      ball.destroy();
+      fuchs.setData("faengt", this.uhr);
+      fuchs.setTexture("kulisse", "keiler-fang");
+      fuchs.setFlipX(this.wolf.x < fuchs.x);        // Vorlage schaut rechts
+      return;
+    }
     this.gefuellt += W.FUCHS_WERT;
     fuchs.setData("heim", this.uhr).setData("freut", 0);
     fuchs.setTexture("kulisse", "fuchs-aua");
@@ -1215,9 +1328,10 @@ export class SzeneProbe extends Phaser.Scene {
     if (vonOben) {
       // EIN BESIEGTER FUCHS BRINGT VIER BAELLE. Ein Treffer kostet fuenf.
       // Die Rechnung sagt damit klar, was sich lohnt: angreifen.
-      this.gefuellt += W.FUCHS_WERT;
-      fuchs.setData("heim", this.uhr);
-      fuchs.setTexture("kulisse", "fuchs-aua");
+      const keiler = fuchs.getData("art") === "keiler";
+      this.gefuellt += keiler ? W.KEILER_WERT : W.FUCHS_WERT;
+      fuchs.setData("heim", this.uhr).setData("faengt", 0);
+      fuchs.setTexture("kulisse", keiler ? "keiler-aua" : "fuchs-aua");
       f.setVelocityX(W.FUCHS_FLUCHT);
       // NICHT die Kollision abschalten - sonst faellt er durch den Boden,
       // statt in die Kabine zu laufen. Dass er den Wolf nicht mehr
@@ -1463,9 +1577,28 @@ export class SzeneProbe extends Phaser.Scene {
         }
       }
       f.setData("richtung", richtung);
-      fk.setVelocityX(inKlemme ? 0 : richtung * W.FUCHS_TEMPO);
-      f.setFlipX(richtung > 0);
+      const keiler = f.getData("art") === "keiler";
+      fk.setVelocityX(inKlemme ? 0
+        : richtung * (keiler ? W.KEILER_TEMPO : W.FUCHS_TEMPO));
+      f.setFlipX(f.getData("blickLinks") ? richtung > 0 : richtung < 0);
 
+      /**
+       * Ein Torwart schiesst NICHT von sich aus. Er antwortet nur auf
+       * das, was man ihm entgegenschiesst - und bis dahin steht er im
+       * Weg. Das macht ihn zum Tor statt zur zweiten Fuchsart.
+       */
+      if (keiler) {
+        const faengt = f.getData("faengt") as number;
+        if (faengt) {
+          fk.setVelocityX(0);                       // mit Ball bleibt er stehen
+          if (this.uhr - faengt >= W.KEILER_FANG_DAUER) {
+            f.setData("faengt", 0);
+            f.setTexture("kulisse", "keiler");
+            this.keilerWirft(f);
+          }
+        }
+        continue;
+      }
       const weit = Math.abs(f.x - this.wolf.x) / W.KACHEL;
       if (weit > W.FUCHS_SICHT || weit < 1.6) continue;
       if (this.uhr - (f.getData("letzter") as number) < W.FUCHS_WURF) continue;

@@ -341,7 +341,33 @@ export const FUCHS_KEHRT_PAUSE = 0.35;
  * und versucht es danach neu. Das liest sich als Fuchs, der nicht
  * weiterweiss - und genau das ist er.
  */
-export const FUCHS_KLEMM_PAUSE = 1.2;       // Kacheln, die er hinunterlaeuft
+export const FUCHS_KLEMM_PAUSE = 1.2;
+
+/**
+ * DER GEGNERISCHE TORWART - ein Keiler mit Handschuhen (ADR 0024).
+ *
+ * Er ist der erste Gegner, den man NICHT wegschiessen kann: Er faengt den
+ * Ball und wirft ihn zurueck. Besiegen geht nur mit einem Kopfsprung.
+ * Damit ist er ein Tor und kein Hindernis - man muss ueber ihn hinweg,
+ * nicht an ihm vorbei.
+ */
+export const KEILER_TEMPO = 95;          // schwerer als ein Fuchs (155)
+export const KEILER_WERT = 9;            // ein Fuchs bringt 4
+/** Wie lange er den gefangenen Ball haelt, bevor er ihn zurueckwirft. */
+export const KEILER_FANG_DAUER = 0.75;
+/**
+ * Der WURF ist kein Schuss: hoeher und langsamer als eine Flanke, damit
+ * beide Antworten aus ADR 0021 und 0023 gelten - unterlaufen oder
+ * volleyen. Eine Flanke kommt mit 700; hiermit hat man Zeit.
+ */
+export const KEILER_WURF_TEMPO = 400;
+/**
+ * Obergrenze fuer den Hub. Hoch genug, dass er einen SPRINGENDEN Wolf
+ * noch erreicht: Der Wolf steigt mit der Sohle 144 Punkte, sein Rumpf
+ * steht im Scheitel also rund 190 ueber dem Boden. Wer darueber hinaus
+ * ist, ist ihm davon - und das darf auch so sein.
+ */
+export const KEILER_WURF_HUB = 640;       // Kacheln, die er hinunterlaeuft
 
 /**
  * DIE FLANKE. Der zweite Schuss des Fuchses.

@@ -39,6 +39,7 @@ export const TEILE = {
   stadion: ["stadiontor", "schranke"],
   // Gegnerische Fuechse (ADR 0018) - die Quelle der Gegnerbaelle.
   fuechse: ["fuchs", "fuchs-aua", "fuchs-freut"],
+  keiler: ["keiler", "keiler-fang", "keiler-aua"],
   // Rettungspunkte zum Hinsehen (ADR 0019).
   eckfahnen: ["eckfahne-aus", "eckfahne-an"],
   // Was auf dem Feld steht und auf das man springt. Die Lore bringt
@@ -94,6 +95,9 @@ export const HOEHE_IN_KACHELN = {
   // Das Tor muss der Wolf durchlaufen koennen - die Oeffnung der Zeichnung
   // ist knapp die halbe Hoehe, bei sechs Kacheln sind das rund drei.
   stadiontor: 6, schranke: 0.55, fuchs: 2, "fuchs-aua": 1.8, "fuchs-freut": 2,
+  // Der Torwart ist schwerer und hoeher als ein Fuchs - das soll man sehen,
+  // bevor man es spuert.
+  keiler: 2.5, "keiler-fang": 2.5, "keiler-aua": 2.3,
   "eckfahne-aus": 2.6, "eckfahne-an": 2.6,
   // Ein Heuballen ist eine Kachel hoch - zwei uebereinander sind zwei,
   // und damit genau die Hoehe des Wolfs. Man springt hinauf, nicht
@@ -144,6 +148,7 @@ export const ROLLE = {
   "pokal-silber": "beute", "pokal-gold": "beute",
   "ball-gegner": "gegner",
   stadiontor: "ziel", schranke: "ziel", fuchs: "gegner", "fuchs-aua": "gegner", "fuchs-freut": "gegner",
+  keiler: "gegner", "keiler-fang": "gegner", "keiler-aua": "gegner",
   "eckfahne-aus": "schmuck", "eckfahne-an": "schmuck",
   heuballen: "plattform", "heuballen-stapel": "plattform", torflore: "plattform",
 };

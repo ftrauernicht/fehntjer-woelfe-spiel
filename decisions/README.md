@@ -35,6 +35,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0021](0021-schwerkraft-ducken-und-ein-langes-level.md) | Schwerkraft für alle, Ducken als Mechanik, und ein Level, das dauert | Angenommen |
 | [0022](0022-ein-bohlenweg-ist-ein-weg.md) | Ein Bohlenweg ist ein Weg — oben begehbar, unten Decke | Angenommen |
 | [0023](0023-der-volley.md) | Der Volley: treten geht auch in der Luft | Angenommen |
+| [0024](0024-der-torwart.md) | Der Torwart: ein Gegner, den man nicht wegschießen kann | Angenommen |
 
 ## Status-Werte
 

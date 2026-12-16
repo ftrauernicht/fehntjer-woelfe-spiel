@@ -148,6 +148,14 @@ entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mi
 damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge. Das **Stadiontor**
 öffnet ab Bronze.
 
+**Zwei Torwarte stehen im Weg** ([ADR 0024](decisions/0024-der-torwart.md)) —
+Keiler mit Handschuhen. Sie **fangen** jeden Ball, den man ihnen
+entgegenschießt, und werfen ihn zurück; besiegen geht nur mit einem
+Kopfsprung. Der Fang kostet keine Punkte, denn gezählt wird beim Tritt. Ihr
+Wurf zielt auf den **tatsächlichen Rumpf im Augenblick des Wurfs** — auch auf
+einen springenden: gemessen Rumpf 166, Ball kommt 161–165. Wer blind über ihn
+springt, bekommt den Ball hinterher. Nah ducken, weit wegtreten. Ein Kopfsprung bringt 9 Bälle, ein Fuchs 4.
+
 **Ein Fuchs nimmt Gelände.** Er schaut voraus statt zwischen zwei x-Werten zu
 pendeln: Boden da — weiter, auch eine Stufe tiefer; Kante ins Wasser — umdrehen;
 Stufe im Weg — hinaufhüpfen. Gemessen: Alle acht bleiben im Revier, und zwei
