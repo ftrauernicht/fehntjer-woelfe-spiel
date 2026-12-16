@@ -1,44 +1,51 @@
 [
   {
     "kampagne": {
-      "name": "183 Koennen maschine, je-versuch",
+      "name": "183 Absprung-Achse bei Reaktion 0.28",
       "startKachel": 178,
       "zielKachel": 188,
       "versuche": 8,
       "schrauben": [
         {
-          "haltedauer": 0.14,
-          "absprungVor": 0.5,
+          "haltedauer": 0.22,
+          "absprungVor": 0.25,
           "modus": "durchkommen",
-          "reaktion": 0,
-          "zittern": 0
-        },
-        {
-          "haltedauer": 0.18,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0,
+          "reaktion": 0.28,
           "zittern": 0
         },
         {
           "haltedauer": 0.22,
           "absprungVor": 0.5,
           "modus": "durchkommen",
-          "reaktion": 0,
+          "reaktion": 0.28,
           "zittern": 0
         },
         {
-          "haltedauer": 0.26,
-          "absprungVor": 0.5,
+          "haltedauer": 0.22,
+          "absprungVor": 1.0,
           "modus": "durchkommen",
-          "reaktion": 0,
+          "reaktion": 0.28,
           "zittern": 0
         },
         {
-          "haltedauer": 0.3,
-          "absprungVor": 0.5,
+          "haltedauer": 0.22,
+          "absprungVor": 1.5,
           "modus": "durchkommen",
-          "reaktion": 0,
+          "reaktion": 0.28,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 2.0,
+          "modus": "durchkommen",
+          "reaktion": 0.28,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 3.0,
+          "modus": "durchkommen",
+          "reaktion": 0.28,
           "zittern": 0
         }
       ],
@@ -48,207 +55,52 @@
   },
   {
     "kampagne": {
-      "name": "183 Koennen geuebt, je-versuch",
-      "startKachel": 178,
-      "zielKachel": 188,
-      "versuche": 8,
-      "schrauben": [
-        {
-          "haltedauer": 0.14,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.02
-        },
-        {
-          "haltedauer": 0.18,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.02
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.02
-        },
-        {
-          "haltedauer": 0.26,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.02
-        },
-        {
-          "haltedauer": 0.3,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.02
-        }
-      ],
-      "frist": 9,
-      "lernen": "je-versuch"
-    }
-  },
-  {
-    "kampagne": {
-      "name": "183 Koennen normal, je-versuch",
-      "startKachel": 178,
-      "zielKachel": 188,
-      "versuche": 8,
-      "schrauben": [
-        {
-          "haltedauer": 0.14,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.05
-        },
-        {
-          "haltedauer": 0.18,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.05
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.05
-        },
-        {
-          "haltedauer": 0.26,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.05
-        },
-        {
-          "haltedauer": 0.3,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.05
-        }
-      ],
-      "frist": 9,
-      "lernen": "je-versuch"
-    }
-  },
-  {
-    "kampagne": {
-      "name": "183 Koennen anfaenger, je-versuch",
-      "startKachel": 178,
-      "zielKachel": 188,
-      "versuche": 8,
-      "schrauben": [
-        {
-          "haltedauer": 0.14,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.09
-        },
-        {
-          "haltedauer": 0.18,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.09
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.09
-        },
-        {
-          "haltedauer": 0.26,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.09
-        },
-        {
-          "haltedauer": 0.3,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.09
-        }
-      ],
-      "frist": 9,
-      "lernen": "je-versuch"
-    }
-  },
-  {
-    "kampagne": {
-      "name": "183 nur Reaktion (halten 0.22), je-versuch",
+      "name": "183 Absprung-Achse bei Reaktion 0.2",
       "startKachel": 178,
       "zielKachel": 188,
       "versuche": 8,
       "schrauben": [
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 0.25,
           "modus": "durchkommen",
-          "reaktion": 0.0,
-          "zittern": 0.0
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.04,
-          "zittern": 0.0
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.08,
-          "zittern": 0.0
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.12,
-          "zittern": 0.0
-        },
-        {
-          "haltedauer": 0.22,
-          "absprungVor": 0.5,
-          "modus": "durchkommen",
-          "reaktion": 0.16,
-          "zittern": 0.0
+          "reaktion": 0.2,
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
           "absprungVor": 0.5,
           "modus": "durchkommen",
           "reaktion": 0.2,
-          "zittern": 0.0
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 1.0,
           "modus": "durchkommen",
-          "reaktion": 0.24,
-          "zittern": 0.0
+          "reaktion": 0.2,
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 1.5,
           "modus": "durchkommen",
-          "reaktion": 0.28,
-          "zittern": 0.0
+          "reaktion": 0.2,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 2.0,
+          "modus": "durchkommen",
+          "reaktion": 0.2,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 3.0,
+          "modus": "durchkommen",
+          "reaktion": 0.2,
+          "zittern": 0
         }
       ],
       "frist": 9,
@@ -257,14 +109,68 @@
   },
   {
     "kampagne": {
-      "name": "183 nur Zittern (halten 0.22), je-versuch",
+      "name": "183 Absprung-Achse bei Reaktion 0.16",
       "startKachel": 178,
       "zielKachel": 188,
       "versuche": 8,
       "schrauben": [
         {
           "haltedauer": 0.22,
+          "absprungVor": 0.25,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
           "absprungVor": 0.5,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 1.0,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 1.5,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 2.0,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 3.0,
+          "modus": "durchkommen",
+          "reaktion": 0.16,
+          "zittern": 0
+        }
+      ],
+      "frist": 9,
+      "lernen": "je-versuch"
+    }
+  },
+  {
+    "kampagne": {
+      "name": "183 Absprung-Achse bei Reaktion 0.0",
+      "startKachel": 178,
+      "zielKachel": 188,
+      "versuche": 8,
+      "schrauben": [
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 0.25,
           "modus": "durchkommen",
           "reaktion": 0.0,
           "zittern": 0
@@ -274,28 +180,35 @@
           "absprungVor": 0.5,
           "modus": "durchkommen",
           "reaktion": 0.0,
-          "zittern": 0.02
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 1.0,
           "modus": "durchkommen",
           "reaktion": 0.0,
-          "zittern": 0.05
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 1.5,
           "modus": "durchkommen",
           "reaktion": 0.0,
-          "zittern": 0.09
+          "zittern": 0
         },
         {
           "haltedauer": 0.22,
-          "absprungVor": 0.5,
+          "absprungVor": 2.0,
           "modus": "durchkommen",
           "reaktion": 0.0,
-          "zittern": 0.14
+          "zittern": 0
+        },
+        {
+          "haltedauer": 0.22,
+          "absprungVor": 3.0,
+          "modus": "durchkommen",
+          "reaktion": 0.0,
+          "zittern": 0
         }
       ],
       "frist": 9,

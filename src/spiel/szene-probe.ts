@@ -1648,6 +1648,49 @@ export class SzeneProbe extends Phaser.Scene {
    * jede Landung: so sieht man, ob er auf dem Trittchen aufsetzt oder
    * darueber hinwegfliegt.
    */
+  /**
+   * EIN DREHBUCH ABSPIELEN - ist die Stelle ueberhaupt zu schaffen?
+   *
+   * Der Bot entscheidet hier nichts; er drueckt eine feste Folge. Scheitert
+   * auch das, liegt es am Level. Klappt es, liegt es am Bot - und dann sagt
+   * die Streuung ueber verschobene Zeitpunkte, wieviel Spielraum ein Mensch
+   * an dieser Stelle hat.
+   */
+  async botDrehbuch(kachel: number, schritte: Array<{ ab: number; tasten: string[] }>,
+                    sekunden = 4): Promise<Record<string, unknown>> {
+    this.bot ??= new BotFahrer();
+    this.bot.buchLeeren();
+    this.einsetzen(kachel);
+    this.schonfrist = 99;
+    const SCHRITT = 1 / 60;
+    for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
+    const w0 = this.botWelt();
+    this.bot.starten(w0, STANDARD);
+    this.bot.drehbuchSetzen(schritte);
+    const stuerzeVorher = w0.stuerze;
+    const landungen: number[] = [];
+    let warBoden = true, ende = "laeuft", weitestens = kachel;
+    const n = Math.round(sekunden / SCHRITT);
+    for (let i = 0; i < n; i++) {
+      this.botTakt += SCHRITT * 1000;
+      this.sys.step(this.botTakt, SCHRITT * 1000);
+      const w = this.botWelt();
+      const k = w.wolf.body as Phaser.Physics.Arcade.Body;
+      const boden = k.blocked.down || k.touching.down;
+      const x = +(w.wolf.x / W.KACHEL).toFixed(2);
+      if (x > weitestens) weitestens = x;
+      if (boden && !warBoden) landungen.push(x);
+      warBoden = boden;
+      if (w.stuerze > stuerzeVorher) { ende = "gestorben"; break; }
+      if (x >= 188) { ende = "geschafft"; break; }
+      await new Promise<void>((r) => setTimeout(r, 0));
+    }
+    this.bot.drehbuchSetzen(null);
+    this.bot.anhalten();
+    this.schonfrist = 0;
+    return { ende, landungen, weitestens };
+  }
+
   async botSpur(kachel: number, schrauben: Stellschrauben,
                 sekunden = 4): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();

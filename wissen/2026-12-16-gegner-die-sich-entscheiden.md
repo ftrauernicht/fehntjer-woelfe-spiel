@@ -202,8 +202,10 @@ Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit. Darum 0 von
 Reaktionszeiten liegen bei 0,2 bis 0,3 s.
 
 **Breite eines Tritts geteilt durch Anlauftempo ist eine Zeit, und die muss
-groesser sein als die Reaktionszeit des Spielers.** Das ist die Regel, nach
-der sich enge Level bauen lassen, ohne sie erst durchzuspielen:
+groesser sein als die Reaktionszeit des Spielers** — aber nur, wenn man auf
+dem Tritt tatsaechlich aufsetzen und von dort abspringen MUSS. Bei Kachel 183
+war genau das nicht der Fall, siehe den Nachtrag unten. Die Rechnung gilt
+also fuer Tritte, an denen kein Weg vorbeifuehrt:
 
 | Trittbreite | Standzeit bei 9 Kacheln/s |
 |---|---|
@@ -217,3 +219,61 @@ Dieselbe Stelle, dieselbe Haltedauer, nur das Zittern verstellt: 63 %, 63 %,
 88 %, 50 %, 88 % — ohne Trend. Von den beiden Koennens-Schrauben traegt also
 nur eine. Wer „Koennen" messen will und beide zusammen verstellt, erfaehrt
 nicht, welche gewirkt hat.
+
+
+## Nachtrag: Die Rechnung oben war richtig und die Folgerung falsch
+
+Frank hat gefragt, warum er selbst ueber die Luecke kam und der Bot nicht —
+und wer eigentlich empfohlen habe, das Level zu aendern. Beides zu Recht. Die
+Empfehlung kam von mir, und sie war falsch.
+
+Nachgemessen mit einer **festen Tastenfolge**, bei der der Bot nichts
+entscheidet:
+
+```
+148 .. 178      Zeile 13      fester Boden, endet bei 178
+   Luecke 2,50
+180.5 .. 182.46 Zeile 13.17   Zwischentritt, 1,96 breit
+   Luecke 0,54
+183 .. 183.77   Zeile 12.43   das Trittchen, 0,77 breit, HOEHER
+   Luecke 2,23
+186 .. 214      Zeile 13      Ufer
+```
+
+Ein Sprung bringt auf den Zwischentritt. Dort laeuft man gegen die **Seite**
+des hoeher liegenden Trittchens und **bleibt stehen** — acht Sekunden lang
+mit gehaltener Rechts-Taste gemessen, er rutscht nicht. Aus diesem Stand
+kommt der zweite Sprung **jederzeit** durch: bei 1,5 s, bei 3 s und noch bei
+6 s Wartezeit landet er bei 186 auf dem Ufer, ueber das Trittchen hinweg,
+ohne es zu beruehren.
+
+Der Spielraum des zweiten Drucks ist nicht 85 Millisekunden. Er ist
+unbegrenzt. Das Trittchen muss man gar nicht betreten.
+
+### Drei Gruende, warum der Bot trotzdem starb
+
+1. **Das Spiel hat einen Sprungpuffer von 0,12 s und 0,10 s Kojotenzeit.**
+   Wer kurz *vor* dem Aufsetzen drueckt, springt beim Aufsetzen. Der Bot
+   drueckt erst, wenn er sich schon stehen *sieht* — und verschenkt beides.
+2. **Die Reaktionszeit verzoegert bei ihm auch die Entfernung zum Abgrund.**
+   Deshalb hebt sie frueheres Festlegen genau wieder auf: Absprung drei
+   Kacheln vorher half bei Reaktion 0,28 s kein einziges Mal (0 von 48).
+3. **Anstossen kommt in seinem Vorrat nicht vor.** Gegen eine Stufe laufen,
+   stehenbleiben, in Ruhe springen — diese Moeglichkeit hat er nicht.
+
+### Was daraus folgt
+
+**Jedes „UNMOEGLICH" des Bots heisst nur „unmoeglich fuer einen reinen
+Reagierer ohne Anstossen".** Als Aussage ueber das Level taugt es erst, wenn
+auch eine feste Tastenfolge scheitert. Dafuer gibt es jetzt
+`werkzeug/stelle-pruefen.mjs`: es spielt Tastenfolgen ab und misst den
+Spielraum je Druck in Millisekunden.
+
+Umgekehrt bleibt ein Botbefund sofort brauchbar, wenn er lautet **„hier ist
+der naheliegende Weg der schlechtere"** — das trifft Menschen genauso.
+
+**Eine Wand spuert man, man sieht sie nicht.** Bodenkontakt und Anstossen
+duerfen nicht durch die Reaktionszeit laufen; Reaktionszeit gilt fuer das,
+was man erst erkennen muss. Beim Menschen ist der naive Weg hier der
+richtige — stumpf nach rechts laufen, anstossen, springen. Genau den hatte
+der Bot nicht.

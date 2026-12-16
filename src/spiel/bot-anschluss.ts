@@ -111,8 +111,35 @@ export class BotFahrer {
   /** Lagen der letzten Augenblicke - fuer die Reaktionszeit. */
   private verzoegerung: Array<{ zeit: number; lage: Lage }> = [];
 
+  /**
+   * EIN DREHBUCH STATT EINER ENTSCHEIDUNG.
+   *
+   * Ist eines gesetzt, denkt der Fahrer nicht - er spielt eine feste Folge
+   * von Tastendruecken ab. Damit laesst sich pruefen, ob eine Stelle
+   * UEBERHAUPT zu schaffen ist, ohne dass die Klugheit des Bots mitredet.
+   * Genau das braucht man, wenn ein Mensch durchgekommen ist und der Bot
+   * nicht: Scheitert auch das Drehbuch, liegt es am Level. Schafft es das
+   * Drehbuch, liegt es am Bot.
+   */
+  private drehbuch: Array<{ ab: number; tasten: string[] }> | null = null;
+  private drehzeit = 0;
+
+  drehbuchSetzen(d: Array<{ ab: number; tasten: string[] }> | null): void {
+    this.drehbuch = d ? [...d].sort((a, b) => a.ab - b.ab) : null;
+    this.drehzeit = 0;
+  }
+
   schritt(w: BotWelt, dt: number): void {
     if (!this.laeuft) return;
+    if (this.drehbuch) {
+      this.drehzeit += dt;
+      let gilt: string[] = [];
+      for (const s of this.drehbuch) if (s.ab <= this.drehzeit) gilt = s.tasten;
+      this.tasten = { links: gilt.includes("links"), rechts: gilt.includes("rechts"),
+                      springen: gilt.includes("springen"), hocken: gilt.includes("hocken"),
+                      schiessen: gilt.includes("schiessen") };
+      return;
+    }
     const jetzt = this.lageLesen(w);
 
     /**

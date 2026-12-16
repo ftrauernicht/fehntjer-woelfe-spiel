@@ -305,10 +305,13 @@
       "stand": "2026-12-16",
       "kachel": 183,
       "schwere": "hoch",
-      "titel": "Das Trittchen bei 183 verlangt eine Reaktion unter 0,09 s - das kann kein Mensch",
+      "titel": "WIDERLEGT: Das Trittchen bei 183 ist gar keine Huerde - der Bot nimmt nur den falschen Weg",
       "befund": "Reaktionsachse bei Kachel 183 (Haltedauer 0,22 s, kein Zittern, Stellenbuch vor JEDEM Versuch geleert, je 8 Versuche): 0,00 s -> 63 % | 0,04 bis 0,16 s -> 100 % | 0,20 s -> 38 % | 0,24 s -> 0 % | 0,28 s -> 0 %. Die Spur zeigt drei verschiedene Tode: Mit Reaktion 0 springt er zu frueh an und FLIEGT UEBER das Trittchen hinweg (Zeile 11,1 ueber einem Tritt auf Zeile 12,43), landet in der 2,23-Kachel-Luecke dahinter und kommt bis 185,53. Mit 0,04 bis 0,16 s setzt er auf dem Trittchen auf (182,96 bzw. 184,08 / Zeile 12,43), springt von dort ab und landet bei 189 auf dem Ufer - er laeuft danach bis 214. Mit 0,28 s setzt er ebenfalls auf, reagiert aber nicht mehr rechtzeitig und LAEUFT HINTEN HERUNTER.",
       "warumEsZaehlt": "Das Trittchen ist 0,77 Kacheln breit. Bei vollem Tempo (rund 9 Kacheln je Sekunde) steht man darauf etwa 0,085 Sekunden. Eine Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit - deshalb 0 von 40, und zwar nicht 'sehr schwer', sondern mechanisch unmoeglich. Menschliche Reaktionszeiten liegen bei 0,2 bis 0,3 s. Wer im vollen Lauf ankommt, kann diese Stelle nicht nehmen. Wer langsam ankommt, hat Zeit auf dem Tritt - schafft dann aber die 2,23 Kacheln dahinter nicht aus dem Stand.",
-      "entwurfsfrage": "Bleibt es dabei, ist 183 keine Falle, sondern eine Wand. Denkbare Antworten: (a) Trittchen auf 1,5 Kacheln verbreitern - dann sind es 0,17 s Standzeit, (b) die Luecke dahinter auf unter 2 Kacheln kuerzen, damit der Weg darueber hinweg traegt, (c) das Trittchen tiefer legen, damit man es nicht ueberfliegen KANN."
+      "entwurfsfrage": "Entfaellt. Am Level ist nichts zu aendern. Die frueher vorgeschlagene Verbreiterung des Trittchens ist zurueckgezogen.",
+      "widerlegtAm": "2026-12-16",
+      "widerlegt": "Die Rechnung 'Trittbreite 0,77 Kacheln / 9 Kacheln je Sekunde = 0,085 s Standzeit, also unmoeglich' beantwortet die falsche Frage. Man muss auf dem Trittchen gar nicht aufsetzen. Mit einer festen Tastenfolge gemessen (der Bot entscheidet dabei nichts): Ein Sprung von Kachel 176 bringt ihn auf den Zwischentritt 180,5-182,46. Dort laeuft er gegen die SEITE des hoeher liegenden Trittchens (Zeile 12,43 gegen 13,17) und bleibt stehen - 8 Sekunden lang mit gehaltener Rechts-Taste gemessen, er rutscht nicht. Von diesem Stand aus kommt der zweite Sprung JEDERZEIT durch: bei 1,5 s, bei 3 s und noch bei 6 s Wartezeit landet er bei 186 auf dem Ufer - ueber das Trittchen hinweg, ohne es zu beruehren. Der Spielraum des zweiten Drucks ist nicht 85 Millisekunden, sondern unbegrenzt.",
+      "warumDerBotScheiterte": "Der Bot parkt nie. Er sieht einen Abgrund und springt - und zwar mit verzoegerter Wahrnehmung, weshalb auch frueheres Festlegen nicht hilft (Absprung 3 Kacheln vorher, Reaktion 0,28 s: 0 von 8). Ein Mensch laeuft stumpf nach rechts, stoesst an und springt in Ruhe. Der naive Weg ist hier der richtige, und genau den hat der Bot nicht im Vorrat."
     },
     {
       "stand": "2026-12-16",
@@ -319,6 +322,16 @@
       "behobenAm": "2026-12-16",
       "behoben": "Kampagnen kennen jetzt eine Lernregel: 'je-versuch' (Standard, misst die Stelle), 'je-stellung' (misst, wie schnell er lernt) und 'durchgehend' (so spielt er im Betrieb). Jede Kampagne faengt ausserdem bei leerem Buch an. Jede Messreihe haelt jetzt alle vier Schrauben fest, nicht nur zwei. ALLE frueher gemeldeten Fensterbreiten stehen unter Vorbehalt.",
       "nochOffen": "Dass eine Stelle nur nach der Kachel gefuehrt wird, bleibt auch im Spiel ein Mangel: Wer dieselbe Kante einmal langsam und einmal schnell erreicht, braucht dort verschiedene Varianten. Das Buch sollte den Anlauf mitfuehren."
+    },
+    {
+      "stand": "2026-12-16",
+      "schwere": "hoch",
+      "titel": "Ein Bot, der nur reagiert, misst den schwersten denkbaren Spieler - nicht einen Menschen",
+      "befund": "Bei Kachel 183 meldete der Bot 0 von 40 und ich habe daraus 'mechanisch unmoeglich' gemacht. Ein Mensch kommt dort durch. Drei Gruende, warum der Bot nicht: (1) Das Spiel hat einen Sprungpuffer von 0,12 s und eine Kojotenzeit von 0,10 s - wer kurz VOR dem Aufsetzen drueckt, springt beim Aufsetzen. Der Bot drueckt erst, wenn er sich schon stehen SIEHT, und verschenkt beides. (2) Die Reaktionszeit verzoegert bei ihm auch die Entfernung zum Abgrund, deshalb hebt sie frueheres Festlegen genau wieder auf - Absprung 3 Kacheln vorher half bei Reaktion 0,28 s kein einziges Mal. (3) Er hat kein Anstossen im Vorrat: Dass man gegen eine Stufe laeuft, stehen bleibt und dann in Ruhe springt, kommt in seinen Varianten nicht vor.",
+      "warumEsZaehlt": "Jedes 'UNMOEGLICH' des Bots heisst nur 'unmoeglich fuer einen reinen Reagierer ohne Anstossen'. Als Aussage ueber das Level ist es erst brauchbar, wenn auch eine feste Tastenfolge scheitert. Umgekehrt ist ein Befund des Bots sofort belastbar, wenn er lautet 'hier ist der naheliegende Weg der schlechtere' - das trifft Menschen genauso.",
+      "regel": "Eine Wand spuert man, man sieht sie nicht. Bodenkontakt und Anstossen duerfen nicht durch die Reaktionszeit laufen - Reaktionszeit gilt fuer das, was man erst erkennen muss.",
+      "nochOffen": "Dem Bot fehlen zwei Dinge: aus dem Stand an einer Wand springen, und den Sprungpuffer nutzen (druecken, bevor er aufsetzt). Beides ist gemessen noetig, aber noch nicht gebaut.",
+      "werkzeug": "werkzeug/stelle-pruefen.mjs - spielt feste Tastenfolgen ab und misst den Spielraum je Druck in Millisekunden. Der Bot entscheidet dabei nichts."
     }
   ],
   "werkzeug": {
