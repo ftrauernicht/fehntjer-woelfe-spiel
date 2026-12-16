@@ -237,21 +237,28 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
  * kurz vor einem Absprung, auf dem fahrenden Kahn, auf der Bruecke, die
  * gleich aufgeht. Genau dort liegen sie.
  */
+/*
+ * Die Standzeilen sind NACHGEMESSEN, nicht gerechnet: Jede Trittflaeche
+ * hat ihre eigene Narbe im Bild, und sechs Baelle sassen bis zu einem
+ * Drittel Kachel daneben - teils schwebend, teils halb eingegraben. Eine
+ * zu grosszuegige Pruefschwelle hatte sie durchgehen lassen; ab sechs
+ * Punkten faellt es auf.
+ */
 const BAELLE: Array<[x: number, standzeile: number]> = [
   // Zum Anfangen zwei auf festem Boden - damit man den Tritt lernt,
   // bevor er etwas kostet. Das sind die EINZIGEN beiden, die einfach
   // so im Weg liegen.
   [6, 13], [11, 13],
   // Auf den Trittsteinen des ersten Kanals.
-  [18.9, 12.47], [21.8, 12.07],
+  [18.9, 12.16], [21.8, 12.07],
   // Oben auf der Moortreppe, auf der schmalsten Stufe.
   [33.5, 10.1],
   // Auf der Torfsode mitten im Stich.
   [38.6, 12.6],
   // Auf dem Baumstumpf und der grossen Buelte.
-  [44.6, 11.95], [51, 11.45],
+  [44.6, 11.95], [51, 11.66],
   // AUF DER KLAPPBRUECKE. Sie geht alle vier Sekunden auf.
-  [58.5, 11.85],
+  [58.5, 11.52],
   // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt.
   [66.4, 12.2],
   // Auf dem Pfahl kurz vor dem anderen Ufer.
@@ -266,12 +273,12 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   //     muss hinauf; wer unten durchlaeuft, kommt an keinen.
   [118, 11.8], [122.5, 10.6], [127, 11.8], [131.5, 10.6],
   // --- Torfstich 3, auf der Buelte mitten im Wasser.
-  [145, 12.47],
+  [145, 12.62],
   // --- UNTER DEM BALKEN. Nur geduckt zu erreichen - und geduckt kann man
   //     nicht treten, man muss also wieder aufstehen, wo Platz ist.
   [157, 13], [159.5, 13],
   // --- Auf der Lore.
-  [151, 10.5],
+  [151, 10.65],
   // --- Oben auf der zweiten Kante, am Rand.
   [169, 10], [173.5, 10],
   // --- Flacher Lauf: nur auf den Ballen.
@@ -279,7 +286,7 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   // --- SPRUNGFOLGE 2: auf den Seerosen, den kleinsten Tritten. Hier
   //     kostet ein Ball genau den Schwung, der zum naechsten fehlt.
   // Seerosen liegen flacher als Pfaehle - gemessen 0,73 Kacheln tiefer.
-  [218, 12.83], [225.5, 12.83], [223, 12.47],
+  [218, 12.83], [225.5, 12.83], [223, 12.62],
   // --- Fuchsgasse: oben auf der hohen Kante, zwischen zwei Fuechsen.
   [242, 9], [246, 9], [252, 9], [255, 9],
   // --- Letzter Kanal: auf der Seerose.
