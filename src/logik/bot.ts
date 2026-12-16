@@ -147,13 +147,21 @@ export const KOENNEN = {
  * keiten gibt es an einem Sprung nicht.
  */
 export const VARIANTEN = [
-  { name: "wie gehabt",        halten: 1.0,  absprung: 1.0 },
-  { name: "spaeter abspringen", halten: 1.0,  absprung: 0.35 },
-  { name: "laenger halten",    halten: 1.35, absprung: 1.0 },
-  { name: "kuerzer halten",    halten: 0.7,  absprung: 1.0 },
-  { name: "frueher abspringen", halten: 1.0,  absprung: 2.0 },
-  { name: "lang und spaet",    halten: 1.35, absprung: 0.35 },
-  { name: "kurz und frueh",    halten: 0.7,  absprung: 2.0 },
+  { name: "wie gehabt",            halten: 1.0,  absprung: 1.0,  ziel: 0 },
+  { name: "spaeter abspringen",    halten: 1.0,  absprung: 0.35, ziel: 0 },
+  { name: "laenger halten",        halten: 1.35, absprung: 1.0,  ziel: 0 },
+  { name: "kuerzer halten",        halten: 0.7,  absprung: 1.0,  ziel: 0 },
+  { name: "frueher abspringen",    halten: 1.0,  absprung: 2.0,  ziel: 0 },
+  // Die vier naechsten stellen nicht die Ausfuehrung in Frage, sondern
+  // die ENTSCHEIDUNG: Sie peilen nicht den naechsten Tritt an, sondern
+  // den uebernaechsten. Ein Trittchen, das aussieht wie der Weg, aber in
+  // eine Sackgasse fuehrt, ist nur so zu ueberwinden - mit feinerem
+  // Timing kommt man da nie heraus.
+  { name: "Tritt auslassen",       halten: 1.0,  absprung: 1.0,  ziel: 1 },
+  { name: "auslassen, lang",       halten: 1.35, absprung: 1.0,  ziel: 1 },
+  { name: "auslassen, spaet",      halten: 1.2,  absprung: 0.35, ziel: 1 },
+  { name: "lang und spaet",        halten: 1.35, absprung: 0.35, ziel: 0 },
+  { name: "kurz und frueh",        halten: 0.7,  absprung: 2.0,  ziel: 0 },
 ] as const;
 
 /** Was an einer Stelle schon probiert wurde. */
@@ -175,13 +183,33 @@ export type Stellenbuch = Record<number, Stelle>;
  */
 export function naechsteVariante(st: Stelle | undefined): number {
   if (!st) return 0;
+  // Erst alles einmal.
   for (let i = 0; i < VARIANTEN.length; i++) if (st.versuche[i]! === 0) return i;
-  let beste = 0, besteQuote = -1;
-  for (let i = 0; i < VARIANTEN.length; i++) {
-    const q = st.geschafft[i]! / st.versuche[i]!;
-    if (q > besteQuote + 1e-9) { besteQuote = q; beste = i; }
+
+  const beste = st.geschafft.reduce((a, b) => Math.max(a, b), 0);
+  if (beste > 0) {
+    // Etwas funktioniert - das Beste nehmen.
+    let wahl = 0, quote = -1;
+    for (let i = 0; i < VARIANTEN.length; i++) {
+      const q = st.geschafft[i]! / st.versuche[i]!;
+      if (q > quote + 1e-9) { quote = q; wahl = i; }
+    }
+    return wahl;
   }
-  return beste;
+
+  /**
+   * NICHTS HAT FUNKTIONIERT. Dann darf er nicht in die erste Variante
+   * zurueckfallen und sie fuer immer wiederholen - genau das sah beim
+   * Zusehen aus wie "er lernt nicht". Stattdessen reihum weiter: Die am
+   * seltensten probierte kommt dran, bei Gleichstand die kleinste
+   * Nummer. Das ist kein Zufall, sondern eine Reihenfolge - derselbe
+   * Stand fuehrt zu derselben Wahl.
+   */
+  let wahl = 0, wenigste = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < VARIANTEN.length; i++) {
+    if (st.versuche[i]! < wenigste) { wenigste = st.versuche[i]!; wahl = i; }
+  }
+  return wahl;
 }
 
 export function leereStelle(kachel: number): Stelle {
@@ -200,6 +228,8 @@ export interface BotKopf {
   buch: Stellenbuch;
   /** Der letzte Absprung, der noch kein Ergebnis hat. */
   offen: { kachel: number; variante: number } | null;
+  /** Wo er zuletzt auf dem Boden stand - fuer Stuerze ohne Absprung. */
+  letzteBodenKachel: number;
   /** Ab wo der offene Absprung als geglueckt gilt. */
   gelungenAb: number;
   schrauben: Stellschrauben;
@@ -227,7 +257,7 @@ export interface BotKopf {
 
 export function neuerKopf(_x = 0, schrauben = STANDARD,
                           buch: Stellenbuch = {}): BotKopf {
-  return { schrauben, buch, offen: null, gelungenAb: 0,
+  return { schrauben, buch, offen: null, gelungenAb: 0, letzteBodenKachel: 0,
            sprungRest: 0, ohneFortschritt: 0,
            besterAbstand: Number.POSITIVE_INFINITY,
            anlaufRest: 0, anlaufRichtung: -1, trittSperre: 0,
@@ -308,6 +338,19 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
   k.sprungRest = Math.max(0, k.sprungRest - dt);
   k.anlaufRest = Math.max(0, k.anlaufRest - dt);
   if (!l.lebt || l.geschafft) { k.ohneFortschritt = 0; return t; }
+
+  if (l.amBoden) k.letzteBodenKachel = Math.round(l.x / W.KACHEL);
+
+  /**
+   * Ein Sturz OHNE vorherigen Absprung - er ist einfach von der Kante
+   * gelaufen. Auch das ist eine Entscheidung an einer Stelle, und ohne
+   * Eintrag wiederholt er sie endlos.
+   */
+  if (!k.offen && (l.neuGesetzt || !l.lebt) && k.letzteBodenKachel > 0) {
+    const ka = k.letzteBodenKachel;
+    k.buch[ka] ??= leereStelle(ka);
+    k.buch[ka]!.versuche[naechsteVariante(k.buch[ka])]!++;
+  }
 
   // --- Buchfuehrung: Hat der letzte Absprung etwas gebracht?
   if (k.offen) {
@@ -398,14 +441,14 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
        */
       const kachel = Math.round(l.x / W.KACHEL);
       k.buch[kachel] ??= leereStelle(kachel);
-      const v = VARIANTEN[naechsteVariante(k.buch[kachel])]!;
+      const nr = naechsteVariante(k.buch[kachel]);
+      const v = VARIANTEN[nr]!;
       const halten = k.schrauben.haltedauer * v.halten;
       const absprung = k.schrauben.absprungVor * v.absprung;
 
-      const ziel = blick.landungen[0];
-      const merken = () => {
-        if (!k.offen) k.offen = { kachel, variante: naechsteVariante(k.buch[kachel]) };
-      };
+      // Die Variante entscheidet auch, WORAUF er zielt - nicht nur wie.
+      const ziel = blick.landungen[v.ziel] ?? blick.landungen[0];
+      const merken = () => { if (!k.offen) k.offen = { kachel, variante: nr }; };
       if (ziel) {
         const mitte = (ziel.linksX + ziel.rechtsX) / 2;
         const weit = Math.abs(mitte - l.x) / W.KACHEL;

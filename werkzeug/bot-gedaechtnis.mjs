@@ -55,16 +55,46 @@ const eingabe = JSON.parse(readFileSync(0, "utf8"));
 if (was === "stelle") {
   const k = schluessel(eingabe.name);
   const alt = g.stellen[k];
+
+  /**
+   * ZUSAMMENFUEHREN, NICHT ERSETZEN.
+   *
+   * Messen mehrere Panes dieselbe Stelle, muessen ihre Versuche sich
+   * ADDIEREN - sonst zaehlt nur, wer zuletzt geschrieben hat, und aus
+   * vier mal zwoelf Versuchen werden zwoelf. Zusammengefuehrt wird nur
+   * innerhalb eines Tages: Nach einer Aenderung am Level ist die alte
+   * Messung kein Teil derselben Stichprobe mehr.
+   */
+  const selberTag = alt?.zuletzt === heute;
+  const reihenZusammen = (a = [], b = []) => {
+    const karte = new Map();
+    for (const r of [...a, ...b]) {
+      const s = `${r.haltedauer}|${r.absprungVor}`;
+      const v = karte.get(s);
+      if (v) { v.versuche += r.versuche; v.geschafft += r.geschafft; }
+      else karte.set(s, { ...r });
+    }
+    return [...karte.values()].map((r) => ({ ...r,
+      quote: +(r.geschafft / r.versuche).toFixed(2) }))
+      .sort((x, y) => x.haltedauer - y.haltedauer);
+  };
+  const reihen = selberTag ? reihenZusammen(alt.reihen, eingabe.reihen)
+                           : eingabe.reihen;
+  const versuche = reihen.reduce((n, r) => n + r.versuche, 0);
+  const geschafft = reihen.reduce((n, r) => n + r.geschafft, 0);
+  const gut = reihen.filter((r) => r.quote >= 0.5).map((r) => r.haltedauer)
+    .sort((x, y) => x - y);
+
   g.stellen[k] = {
     name: eingabe.name,
     von: eingabe.stelle?.von, bis: eingabe.stelle?.bis,
-    versuche: eingabe.versucheGesamt, geschafft: eingabe.geschafftGesamt,
-    quote: eingabe.quote, fenster: eingabe.fenster, urteil: eingabe.urteil,
-    reihen: eingabe.reihen,
+    versuche, geschafft, quote: +(geschafft / versuche).toFixed(2),
+    fenster: gut.length ? { von: gut[0], bis: gut[gut.length - 1] } : null,
+    urteil: eingabe.urteil, reihen,
     kostenBeiFehler: eingabe.kostenBeiFehler ?? alt?.kostenBeiFehler,
     zuletzt: heute,
     verlauf: [...(alt?.verlauf ?? []), { stand: heute, quote: eingabe.quote,
-      fenster: eingabe.fenster }],
+      fenster: eingabe.fenster, pane: eingabe.pane ?? null }],
   };
   console.log(`${eingabe.name}: ${eingabe.urteil}`);
 } else {

@@ -134,3 +134,86 @@ Gemessen: Bei Kachel 178 probierte er jede der sieben Varianten einmal,
 sechs scheiterten, dann traf er „kürzer halten" und nutzte sie sechzehnmal
 mit sechzehn Erfolgen. Das weiteste Vorankommen stieg von Kachel 66 auf
 185, und der Kanal bei 40 kam in den Todesorten gar nicht mehr vor.
+
+## Eine Messreihe, die weiterlernt, misst den Lernenden
+
+Der Bot probiert fuenf Haltedauern durch, acht Versuche je Stellung, und
+meldet am Ende, wie breit das Fenster war. Das Stellenbuch wurde dabei
+zwischen den Stellungen nicht geleert — Reihe 5 lief also mit allem, was die
+Reihen 1 bis 4 gelernt hatten.
+
+Aufgefallen ist es an einer Zahl, die nicht sein kann: Der Bot ohne
+Reaktionszeit und ohne Zittern war **schlechter** als der mit. Eine Maschine
+darf nicht hinter einem Menschen liegen, also stimmte etwas an der Messung
+nicht.
+
+Die Gegenprobe dazu ist billig und eindeutig: **dieselbe Achse vorwaerts und
+rueckwaerts fahren.** Haengt das Ergebnis an der Schraube, kommt zweimal
+dasselbe heraus. Haengt es an der Reihenfolge, gewinnen beide Male die
+spaeten Reihen. Bei Kachel 183, Haltedauer 0,18 s:
+
+| | aufsteigend | absteigend |
+|---|---|---|
+| Buch mitgeschleppt | 25 % | 50 % |
+| Buch je Versuch geleert | 88 % | 63 % |
+
+Ueberraschend war die Richtung: Das mitgeschleppte Buch macht die spaeteren
+Reihen **schlechter**. Eine Stelle wird naemlich nur nach ihrer Kachel
+gefuehrt, nicht nach der Stellung, unter der probiert wurde. Was unter einer
+aussichtslosen Stellung als „alles probiert, nichts klappt" eingetragen
+wurde, gilt dann auch fuer die naechste, brauchbare — und dort faengt er
+nicht mehr bei der einfachen Variante an, sondern reihum bei irgendeiner.
+
+Daraus wurde eine ausdrueckliche Lernregel je Messung:
+
+- `je-versuch` — vor jedem Versuch leer. **So misst man die Stelle.** Standard.
+- `je-stellung` — die acht Versuche einer Stellung lernen voneinander. So
+  misst man, wie schnell er lernt.
+- `durchgehend` — nie geleert. So spielt er im Betrieb, aber so darf man
+  keine Achse vermessen.
+
+Und: Eine Messreihe haelt jetzt **alle vier** Schrauben fest, nicht nur zwei.
+Eine Zahl ohne die Bedingungen, unter denen sie entstand, ist stumm.
+
+## Die Reaktionszeit ist keine Begabung, sondern eine Breite in Kacheln
+
+Bei Kachel 183 liegt ein 0,77 Kacheln breites Trittchen. Was es verlangt,
+laesst sich ausrechnen, sobald man die Reaktionszeit als Schraube hat
+(Haltedauer 0,22 s, kein Zittern, Buch je Versuch geleert, je 8 Versuche):
+
+| Reaktion | 0,00 | 0,04 | 0,08 | 0,12 | 0,16 | 0,20 | 0,24 | 0,28 |
+|---|---|---|---|---|---|---|---|---|
+| geschafft | 63 % | 100 % | 100 % | 100 % | 100 % | 38 % | **0 %** | **0 %** |
+
+Die Spur sagt, warum es **drei verschiedene** Tode sind:
+
+- **Reaktion 0** springt zu frueh an und fliegt ueber das Trittchen hinweg
+  (Zeile 11,1 ueber einem Tritt auf Zeile 12,43). Er landet in der Luecke
+  dahinter und kommt bis 185,53 — 0,47 Kacheln vor dem Ufer.
+- **0,04 bis 0,16 s** setzt auf dem Trittchen auf, springt von dort ab,
+  landet bei 189 auf dem Ufer und laeuft bis 214 weiter.
+- **0,28 s** setzt ebenfalls auf, reagiert aber nicht mehr — und laeuft
+  hinten herunter.
+
+Der letzte Fall ist der lehrreiche. Bei vollem Tempo, rund 9 Kacheln je
+Sekunde, steht man auf 0,77 Kacheln **etwa 0,085 Sekunden**. Eine
+Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit. Darum 0 von
+40 — das ist nicht „sehr schwer", das ist mechanisch unmoeglich. Menschliche
+Reaktionszeiten liegen bei 0,2 bis 0,3 s.
+
+**Breite eines Tritts geteilt durch Anlauftempo ist eine Zeit, und die muss
+groesser sein als die Reaktionszeit des Spielers.** Das ist die Regel, nach
+der sich enge Level bauen lassen, ohne sie erst durchzuspielen:
+
+| Trittbreite | Standzeit bei 9 Kacheln/s |
+|---|---|
+| 0,77 Kacheln | 0,085 s — unmoeglich |
+| 1,5 Kacheln | 0,17 s — nur fuer Geuebte |
+| 2,7 Kacheln | 0,30 s — fuer jeden |
+
+## Zittern allein entscheidet nichts
+
+Dieselbe Stelle, dieselbe Haltedauer, nur das Zittern verstellt: 63 %, 63 %,
+88 %, 50 %, 88 % — ohne Trend. Von den beiden Koennens-Schrauben traegt also
+nur eine. Wer „Koennen" messen will und beide zusammen verstellt, erfaehrt
+nicht, welche gewirkt hat.

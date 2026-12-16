@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { erdKachel, flaecheKacheln, stegBauen } from "./kulisse-bauen";
 import { bildWechseln } from "./sprite-hilfen";
 import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
-import { KOENNEN, STANDARD, type Modus } from "../logik/bot";
+import { KOENNEN, STANDARD, type Modus, type Stellschrauben } from "../logik/bot";
 import * as W from "../logik/werte.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
@@ -1639,6 +1639,57 @@ export class SzeneProbe extends Phaser.Scene {
    * damit nicht ein Gegner das Ergebnis macht, den es bei der naechsten
    * Stellung nicht gibt. Gemessen werden soll die STELLE, nicht der Tag.
    */
+  /**
+   * EINE EINZELNE STELLE NACHFAHREN UND AUFSCHREIBEN, WO ER LANDET.
+   *
+   * Die Kampagne zaehlt nur, wie oft es klappte. Warum es klappte, steht
+   * nicht darin - und ohne das bleibt jede Erklaerung eine Behauptung.
+   * Diese Spur schreibt Bild fuer Bild mit, wo der Wolf war, und meldet
+   * jede Landung: so sieht man, ob er auf dem Trittchen aufsetzt oder
+   * darueber hinwegfliegt.
+   */
+  async botSpur(kachel: number, schrauben: Stellschrauben,
+                sekunden = 4): Promise<Record<string, unknown>> {
+    this.bot ??= new BotFahrer();
+    this.bot.buchLeeren();
+    this.einsetzen(kachel);
+    this.schonfrist = 99;
+    const SCHRITT = 1 / 60;
+    for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
+    const w0 = this.botWelt();
+    this.bot.starten(w0, schrauben);
+    const stuerzeVorher = w0.stuerze;
+    const spur: Array<{ t: number; x: number; y: number; boden: boolean }> = [];
+    const landungen: number[] = [];
+    const abspruenge: number[] = [];
+    let warBoden = true, ende = "laeuft";
+    const n = Math.round(sekunden / SCHRITT);
+    for (let i = 0; i < n; i++) {
+      this.botTakt += SCHRITT * 1000;
+      this.sys.step(this.botTakt, SCHRITT * 1000);
+      const w = this.botWelt();
+      const k = w.wolf.body as Phaser.Physics.Arcade.Body;
+      const boden = k.blocked.down || k.touching.down;
+      const x = +(w.wolf.x / W.KACHEL).toFixed(2);
+      spur.push({ t: +(i * SCHRITT).toFixed(2), x,
+                  y: +(w.wolf.y / W.KACHEL).toFixed(2), boden });
+      if (boden && !warBoden) landungen.push(x);
+      if (!boden && warBoden) abspruenge.push(x);
+      warBoden = boden;
+      if (w.stuerze > stuerzeVorher) { ende = "gestorben"; break; }
+      await new Promise<void>((r) => setTimeout(r, 0));
+    }
+    this.bot.anhalten();
+    this.schonfrist = 0;
+    const letzte = spur[spur.length - 1];
+    return { start: kachel, schrauben: { ...schrauben }, ende,
+             abspruenge, landungen,
+             weitestens: Math.max(...spur.map((p) => p.x)),
+             zuletzt: letzte ? letzte.x : kachel, bilder: spur.length,
+             // Jedes sechste Bild - genug, um Flug von Lauf zu unterscheiden.
+             spur: spur.filter((_, i) => i % 6 === 0) };
+  }
+
   async botKampagne(auftrag: ProbeAuftrag,
                     art: "echtzeit" | "schnelllauf" = "schnelllauf"): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();

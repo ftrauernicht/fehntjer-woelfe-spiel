@@ -75,6 +75,15 @@ export class BotFahrer {
   /** Gelerntes von einem frueheren Lauf uebernehmen. */
   buchEinlesen(b: Stellenbuch): void { this.buch = b; }
 
+  /**
+   * Alles Gelernte vergessen.
+   *
+   * Noetig beim MESSEN: wer waehrend einer Messreihe weiterlernt, misst den
+   * Lernenden und nicht die Stelle. Dann faellt Reihe 5 besser aus als Reihe
+   * 1, weil sie spaeter kam - und nicht, weil ihre Stellung besser war.
+   */
+  buchLeeren(): void { this.buch = {}; }
+
   starten(w: BotWelt, schrauben: Stellschrauben = STANDARD): void {
     this.kopf = neuerKopf(w.wolf.x, schrauben, this.buch);
     this.vorfaelle = [];
@@ -85,6 +94,7 @@ export class BotFahrer {
     this.letztesGefuellt = w.gefuellt;
     this.festSeit = null;
     this.verloren = [];
+    this.verzoegerung = [];
     this.platinWarMoeglich = w.platinMoeglich;
     this.start = w.uhr;
     this.laeuft = true;
@@ -98,9 +108,34 @@ export class BotFahrer {
 
   get aktiv(): boolean { return this.laeuft; }
 
+  /** Lagen der letzten Augenblicke - fuer die Reaktionszeit. */
+  private verzoegerung: Array<{ zeit: number; lage: Lage }> = [];
+
   schritt(w: BotWelt, dt: number): void {
     if (!this.laeuft) return;
-    const lage = this.lageLesen(w);
+    const jetzt = this.lageLesen(w);
+
+    /**
+     * REAKTIONSZEIT: Er entscheidet auf eine Lage, die schon ein paar
+     * Hundertstel alt ist - so wie ein Mensch, der erst sieht, dann
+     * drueckt.
+     *
+     * Das "neuGesetzt"-Zeichen darf dabei NICHT verzoegert werden: Wer
+     * nach einem Sturz erst eine Sechzehntelsekunde spaeter merkt, dass
+     * er woanders steht, lernt die falsche Stelle.
+     */
+    let lage = jetzt;
+    const r = this.kopf.schrauben.reaktion;
+    if (r > 0) {
+      this.verzoegerung.push({ zeit: w.uhr, lage: jetzt });
+      while (this.verzoegerung.length > 2
+             && this.verzoegerung[1]!.zeit <= w.uhr - r) this.verzoegerung.shift();
+      const alt = this.verzoegerung[0]!.lage;
+      lage = { ...alt, lebt: jetzt.lebt, geschafft: jetzt.geschafft,
+               neuGesetzt: jetzt.neuGesetzt };
+      if (jetzt.neuGesetzt) this.verzoegerung = [{ zeit: w.uhr, lage: jetzt }];
+    }
+
     this.tasten = botEntscheidet(lage, this.kopf, dt);
     this.mitschreiben(w, dt);
   }
@@ -349,6 +384,18 @@ export interface ProbeAuftrag {
   schrauben: Stellschrauben[];
   /** Nach so vielen Sekunden gilt ein Versuch als gescheitert. */
   frist?: number;
+  /**
+   * Wann das Stellenbuch geleert wird.
+   *
+   * "je-versuch" - vor JEDEM Versuch leer. So misst man die Stelle: jeder
+   *   Versuch beginnt gleich, die Reihenfolge der Stellungen wirkt nicht mit.
+   *   Das ist der Standard beim Messen.
+   * "je-stellung" - leer vor jeder Schraubenstellung, aber die acht Versuche
+   *   einer Stellung lernen voneinander. So misst man, wie schnell er lernt.
+   * "durchgehend" - nie geleert. So spielt er im Betrieb, aber so darf man
+   *   keine Achse vermessen.
+   */
+  lernen?: "je-versuch" | "je-stellung" | "durchgehend";
 }
 
 export interface Erkenntnis {
@@ -359,6 +406,7 @@ export interface Erkenntnis {
   quote: number;
   /** Die Stellungen, die durchkamen - daraus liest man das Fenster. */
   reihen: Array<{ haltedauer: number; absprungVor: number;
+                  reaktion: number; zittern: number;
                   versuche: number; geschafft: number; quote: number }>;
   /** Das zusammenhaengende Fenster der Haltedauer, in dem es klappt. */
   fenster: { von: number; bis: number } | null;
@@ -366,6 +414,8 @@ export interface Erkenntnis {
   /** Falsch, wenn gedrosselt gemessen wurde - dann zaehlt nichts davon. */
   gueltig: boolean;
   art: "echtzeit" | "schnelllauf";
+  /** Unter welcher Lernregel gemessen wurde. Ohne das ist die Zahl stumm. */
+  lernen: "je-versuch" | "je-stellung" | "durchgehend";
   /** Spielzeit je Wanduhrsekunde. Unter 1 war das Fenster gedrosselt. */
   takt: number;
   spielzeit: number;
@@ -413,9 +463,16 @@ export async function kampagne(
   const reihen: Erkenntnis["reihen"] = [];
   let spielzeit = 0, wandzeit = 0;
 
+  const lernen = a.lernen ?? "je-versuch";
+  // Eine Kampagne faengt IMMER bei leerem Buch an, auch bei "durchgehend".
+  // Sonst erbt sie, was der vorige Auftrag auf derselben Seite gelernt hat,
+  // und die Reihenfolge der Auftraege faerbt das Ergebnis.
+  fahrer.buchLeeren();
   for (const sch of a.schrauben) {
+    if (lernen === "je-stellung") fahrer.buchLeeren();
     let geschafft = 0;
     for (let i = 0; i < a.versuche; i++) {
+      if (lernen === "je-versuch") fahrer.buchLeeren();
       versetzen(a.startKachel);
       await voran(0.15);
       const w0 = welt();
@@ -435,6 +492,7 @@ export async function kampagne(
       if (ergebnis === "geschafft") geschafft++;
     }
     reihen.push({ haltedauer: sch.haltedauer, absprungVor: sch.absprungVor,
+                  reaktion: sch.reaktion, zittern: sch.zittern,
                   versuche: a.versuche, geschafft,
                   quote: +(geschafft / a.versuche).toFixed(2) });
   }
@@ -463,6 +521,6 @@ export async function kampagne(
   return { name: a.name, stelle: { von: a.startKachel, bis: a.zielKachel },
            versucheGesamt, geschafftGesamt,
            quote: +(geschafftGesamt / versucheGesamt).toFixed(2),
-           reihen, fenster, urteil, gueltig, art,
+           reihen, fenster, urteil, gueltig, art, lernen,
            takt: +takt.toFixed(2), spielzeit: +spielzeit.toFixed(1) };
 }

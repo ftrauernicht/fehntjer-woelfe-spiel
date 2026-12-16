@@ -13,7 +13,7 @@
         "von": 0.08,
         "bis": 0.3
       },
-      "urteil": "BEQUEM aus dem Stand (0.22 s Spielraum) - ABER im vollen Lauf stirbt er hier 18 von 20 Malen. Siehe hinweis.",
+      "urteil": "ACHTUNG, unter alter Messregel entstanden (das Stellenbuch wurde zwischen den Reihen nicht geleert, spaetere Reihen liefen also mit frueher Gelerntem). Das Fenster ist dadurch verfaelscht. BEQUEM aus dem Stand (0.22 s Spielraum) - ABER im vollen Lauf stirbt er hier 18 von 20 Malen. Siehe hinweis.",
       "reihen": [
         {
           "haltedauer": 0.08,
@@ -108,7 +108,101 @@
             "bis": 0.3
           }
         }
-      ]
+      ],
+      "lernregel": "durchgehend (ALT)"
+    },
+    "kanal-36-41-je-versuch": {
+      "name": "Kanal 36-41, ohne Lernverzerrung",
+      "von": 30,
+      "bis": 42,
+      "versuche": 80,
+      "geschafft": 80,
+      "quote": 1.0,
+      "lernregel": "je-versuch",
+      "fenster": {
+        "von": 0.14,
+        "bis": 0.3
+      },
+      "urteil": "BEQUEM und zwar wirklich. 40/40 aufsteigend und 40/40 absteigend gemessen, jede Haltedauer von 0,14 bis 0,30 s zu 100 %. Die Stelle ist gegen die Haltedauer voellig unempfindlich - daran kann man nichts falsch machen."
+    },
+    "trittchen-183-je-versuch": {
+      "name": "Trittchen 183, ohne Lernverzerrung",
+      "von": 178,
+      "bis": 188,
+      "versuche": 184,
+      "geschafft": 101,
+      "quote": 0.55,
+      "lernregel": "je-versuch",
+      "fenster": {
+        "von": 0.18,
+        "bis": 0.3
+      },
+      "urteil": "Haltedauer ab 0,18 s traegt (0,14 s nie: 0/8 vor- wie rueckwaerts). Die Haltedauer ist hier aber NICHT die entscheidende Schraube - die Reaktionszeit ist es. Siehe hinweis zu Kachel 183.",
+      "reaktionsachse": {
+        "haltedauer": 0.22,
+        "zittern": 0,
+        "reihen": [
+          {
+            "reaktion": 0.0,
+            "quote": 0.63
+          },
+          {
+            "reaktion": 0.04,
+            "quote": 1.0
+          },
+          {
+            "reaktion": 0.08,
+            "quote": 1.0
+          },
+          {
+            "reaktion": 0.12,
+            "quote": 1.0
+          },
+          {
+            "reaktion": 0.16,
+            "quote": 1.0
+          },
+          {
+            "reaktion": 0.2,
+            "quote": 0.38
+          },
+          {
+            "reaktion": 0.24,
+            "quote": 0.0
+          },
+          {
+            "reaktion": 0.28,
+            "quote": 0.0
+          }
+        ]
+      },
+      "zitterachse": {
+        "haltedauer": 0.22,
+        "reaktion": 0,
+        "reihen": [
+          {
+            "zittern": 0.0,
+            "quote": 0.63
+          },
+          {
+            "zittern": 0.02,
+            "quote": 0.63
+          },
+          {
+            "zittern": 0.05,
+            "quote": 0.88
+          },
+          {
+            "zittern": 0.09,
+            "quote": 0.5
+          },
+          {
+            "zittern": 0.14,
+            "quote": 0.88
+          }
+        ],
+        "deutung": "Ohne Trend. Zittern allein entscheidet hier nichts."
+      }
     }
   },
   "durchlaeufe": [
@@ -174,7 +268,9 @@
       "titel": "Der schmalste Tritt des Levels ist 0,77 Kacheln breit - und eine Falle",
       "befund": "Folge bei 182-186: Kante endet 182,46 · 0,54 Luecke · Tritt 183,00-183,77 (0,77 Kacheln breit, Zeile 12,43) · 2,23 Kacheln Luecke · Ufer ab 186. Der Wolfskoerper ist rund 0,6 Kacheln breit - es bleiben keine 0,2 Kacheln Spielraum. Der Bot stirbt dort 2026-12-16 wiederholt bei 184,2-185,6, also in der Luecke HINTER dem Trittchen.",
       "warumEsZaehlt": "Der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen. Das kleine Trittchen dazwischen sieht aber aus wie der vorgesehene Weg, und wer es nimmt, steht danach aus dem Stand vor 2,23 Kacheln. Der naheliegende Weg ist der schlechtere - wie beim Kanal bei 40.",
-      "entwurfsfrage": "Soll das Trittchen eine Falle sein (dann ist es gut so), oder soll es tragen? Im zweiten Fall muss es breiter werden oder die Luecke dahinter kuerzer."
+      "entwurfsfrage": "Soll das Trittchen eine Falle sein (dann ist es gut so), oder soll es tragen? Im zweiten Fall muss es breiter werden oder die Luecke dahinter kuerzer.",
+      "widerlegtAm": "2026-12-16",
+      "widerlegt": "Die Annahme 'der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen' stimmt nicht. Gemessen: Wer ueber das Trittchen hinwegfliegt, kommt bis 185,53 - und stirbt 0,47 Kacheln vor dem Ufer. Das Trittchen ist kein Umweg, sondern Pflicht."
     },
     {
       "stand": "2026-12-16",
@@ -204,6 +300,25 @@
       "befund": "Rettungspunkte auf 2, 114, 234 bei 310 Kacheln Gesamtlaenge.",
       "warumEsZaehlt": "Jeder Sturz vor Kachel 114 wirft auf Kachel 2 zurueck. Der Bot hat in 300 Sekunden Spielzeit zwanzigmal dieselben 38 Kacheln wiederholt.",
       "nochOffen": "Ist das Absicht? Mit der Verfolgung durch Gegner ist die Strecke teurer geworden als beim Festlegen der Punkte."
+    },
+    {
+      "stand": "2026-12-16",
+      "kachel": 183,
+      "schwere": "hoch",
+      "titel": "Das Trittchen bei 183 verlangt eine Reaktion unter 0,09 s - das kann kein Mensch",
+      "befund": "Reaktionsachse bei Kachel 183 (Haltedauer 0,22 s, kein Zittern, Stellenbuch vor JEDEM Versuch geleert, je 8 Versuche): 0,00 s -> 63 % | 0,04 bis 0,16 s -> 100 % | 0,20 s -> 38 % | 0,24 s -> 0 % | 0,28 s -> 0 %. Die Spur zeigt drei verschiedene Tode: Mit Reaktion 0 springt er zu frueh an und FLIEGT UEBER das Trittchen hinweg (Zeile 11,1 ueber einem Tritt auf Zeile 12,43), landet in der 2,23-Kachel-Luecke dahinter und kommt bis 185,53. Mit 0,04 bis 0,16 s setzt er auf dem Trittchen auf (182,96 bzw. 184,08 / Zeile 12,43), springt von dort ab und landet bei 189 auf dem Ufer - er laeuft danach bis 214. Mit 0,28 s setzt er ebenfalls auf, reagiert aber nicht mehr rechtzeitig und LAEUFT HINTEN HERUNTER.",
+      "warumEsZaehlt": "Das Trittchen ist 0,77 Kacheln breit. Bei vollem Tempo (rund 9 Kacheln je Sekunde) steht man darauf etwa 0,085 Sekunden. Eine Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit - deshalb 0 von 40, und zwar nicht 'sehr schwer', sondern mechanisch unmoeglich. Menschliche Reaktionszeiten liegen bei 0,2 bis 0,3 s. Wer im vollen Lauf ankommt, kann diese Stelle nicht nehmen. Wer langsam ankommt, hat Zeit auf dem Tritt - schafft dann aber die 2,23 Kacheln dahinter nicht aus dem Stand.",
+      "entwurfsfrage": "Bleibt es dabei, ist 183 keine Falle, sondern eine Wand. Denkbare Antworten: (a) Trittchen auf 1,5 Kacheln verbreitern - dann sind es 0,17 s Standzeit, (b) die Luecke dahinter auf unter 2 Kacheln kuerzen, damit der Weg darueber hinweg traegt, (c) das Trittchen tiefer legen, damit man es nicht ueberfliegen KANN."
+    },
+    {
+      "stand": "2026-12-16",
+      "schwere": "hoch",
+      "titel": "Wer waehrend der Messreihe weiterlernt, misst den Lernenden und nicht die Stelle",
+      "befund": "Das Stellenbuch wurde zwischen den Schraubenstellungen einer Kampagne nie geleert. Reihe 5 lief also mit allem, was die Reihen 1 bis 4 gelernt hatten. Gegenprobe: dieselbe Achse vorwaerts und rueckwaerts gefahren. Bei Kachel 183 mit Haltedauer 0,18 s ergab das durchgehende Lernen 25 % (aufsteigend) bzw. 50 % (absteigend) - mit geleertem Buch dagegen 88 % und 63 %. Die Richtung der Achse aenderte das Ergebnis also um bis zu 63 Prozentpunkte.",
+      "warumEsZaehlt": "Ueberraschend war die RICHTUNG des Fehlers: Das mitgeschleppte Buch macht spaetere Reihen SCHLECHTER, nicht besser. Grund: Eine Stelle wird nur nach ihrer Kachel gefuehrt, nicht nach der Stellung, unter der probiert wurde. Was unter einer aussichtslosen Stellung als 'alles schon probiert, nichts klappt' eingetragen wurde, gilt dann auch fuer die naechste, brauchbare Stellung - und er faengt dort nicht mehr bei der einfachen Variante an.",
+      "behobenAm": "2026-12-16",
+      "behoben": "Kampagnen kennen jetzt eine Lernregel: 'je-versuch' (Standard, misst die Stelle), 'je-stellung' (misst, wie schnell er lernt) und 'durchgehend' (so spielt er im Betrieb). Jede Kampagne faengt ausserdem bei leerem Buch an. Jede Messreihe haelt jetzt alle vier Schrauben fest, nicht nur zwei. ALLE frueher gemeldeten Fensterbreiten stehen unter Vorbehalt.",
+      "nochOffen": "Dass eine Stelle nur nach der Kachel gefuehrt wird, bleibt auch im Spiel ein Mangel: Wer dieselbe Kante einmal langsam und einmal schnell erreicht, braucht dort verschiedene Varianten. Das Buch sollte den Anlauf mitfuehren."
     }
   ],
   "werkzeug": {
