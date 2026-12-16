@@ -109,3 +109,93 @@ eigenem Bildtakt. Messen und Zusehen sind zwei Betriebsarten derselben Folge.
 Geschrieben wird `probe/<szene>-abschnitte.json` — je Level eine Datei, damit
 sich vergleichen laesst, ob eine Stelle nach einer Aenderung leichter oder
 schwerer geworden ist.
+
+## Nachgemessen: hilft das Gedächtnis, oder macht es nur „einfacher"?
+
+Die Frage kam so gestellt, und sie ist die richtige: Ein Werkzeug schneller
+zu machen ist kein Fortschritt, wenn die Aussage dabei dünner wird. Also
+wurde derselbe Abschnitt zweimal gefahren, Lücke 0 bis 45, einmal mit und
+einmal ohne Gedächtnis.
+
+| | ohne Gedächtnis | mit Gedächtnis |
+|---|---|---|
+| Gesamtzeit | 66 s | **48 s** |
+| Lücke 15–16,3 | 28 s | 20 s |
+| Lücke 17,07–18,6 | 26 s | 19 s |
+| Urteile | LASCH, GUT, 4× keine Hürde | **identisch** |
+
+**27 Prozent schneller, und keine Aussage verändert.** Mehr als 27 Prozent
+sind auch nicht zu holen, und das ist der Teil, der vorher nicht klar war:
+Eine Lücke kostet zwei Dinge. Das *Finden* einer tragenden Tastenfolge sind
+34 Versuche. Das *Ausmessen* des Spielraums darum herum sind 85, immer.
+Das Gedächtnis spart nur das Finden — also 34 von 119 Versuchen, und genau
+diese 29 Prozent kommen auch heraus. Wer das Ausmessen mitspart, bekommt
+einen Bericht, der „geht noch" sagt und keine Zahl nennt; schneller, aber
+leer.
+
+**27 Prozent allein würden den Einbau nicht rechtfertigen.** Was ihn
+rechtfertigt, ist der zweite Nutzen, und der wurde eigens geprüft: Ein
+Tritt des Levels wurde um eine Kachel nach rechts versetzt, aus Lücke
+15–16,3 wurde damit 15–17,3. Der Bericht sagte von selbst:
+
+```
+Luecke 15-17.3 (2.3) ... GEAENDERT (alte Folge faellt durch) - suche neu ...
+   >>> VERAENDERT: alte Folge faellt durch - hier wurde etwas geaendert
+```
+
+Das ist die Betriebsart, um die es geht: nach einer Leveländerung sagt das
+Werkzeug, **welche Lücke** die Änderung getroffen hat, statt eine zweite
+Tabelle zum Selbstvergleichen hinzulegen. Danach wurde die Änderung wieder
+zurückgenommen.
+
+## Die Messung rauscht, und zwar um genau einen Rasterschritt
+
+Beim Vergleich fiel etwas auf, das nichts mit dem Gedächtnis zu tun hat:
+Dieselbe Tastenfolge, dasselbe Raster, zwei Läufe — 283 ms und 292 ms. Der
+Unterschied ist 9 ms, und ein Rasterschritt sind 1/120 s = 8,3 ms. Die
+Physik liefert also bei gleicher Eingabe nicht jedes Mal dasselbe.
+
+Deutlicher noch bei Lücke 15–16,3, über vier Läufe: **567, 500, 550, 450 ms.**
+Das sind ±12 Prozent.
+
+Für eine Kategorie ist das belanglos — 450 und 567 ms sind beide LASCH. Für
+die Bauentscheidung auch: „diese Lücke ist zu großzügig" steht so oder so
+fest. Aber es hat eine Folge, die man kennen muss:
+
+> **Ein Spielraum in der Größe eines Rasterschritts ist keine Zahl, sondern
+> die Auskunft „unterhalb der Auflösung".**
+
+Lücke 264,77–267 kam im Gesamtbericht mit 0 ms heraus, bei der Nachmessung
+mit 8 ms — beides heißt dasselbe: Von 85 gerasterten Absprungzeitpunkten
+trägt genau einer, und das Raster kann nicht feiner sagen, wie schmal das
+Fenster wirklich ist. Für so eine Stelle braucht es ein eigenes, feineres
+Raster, bevor man „SEHR ENG" als Messwert ausgibt und nicht nur als
+Verdachtsmeldung.
+
+### Was „Plateau 1 von 4" bedeutet
+
+Mit der Plateau-Wahl nachgemessen, meldete Lücke 264,77–267:
+
+```
+[Gen 1: 34 Folgen] (Plateau 1 von 4 Treffern) ... 8 ms - SEHR ENG (+5 ausserhalb)
+```
+
+Vier von 34 Absprungzeiten tragen — aber **keine zwei benachbart**. Im
+feinen Raster dasselbe Bild: sechs tragende Zeitpunkte, alle einzeln, bei
+8,3 ms Abstand. Die Berichtigung half hier also nicht, weil es nichts zu
+finden gab: Es gibt kein Plateau.
+
+Und genau das ist die Aussage. Ein schmales *Fenster* wäre ein
+zusammenhängendes Stück — eng, aber treffbar, wenn man es kennt. Verstreute
+Einzelpunkte bei gleichzeitig ±1 Rasterschritt Rauschen sind etwas anderes:
+**An dieser Stelle entscheidet nicht das Timing, sondern der Zufall.** Das
+ist für einen Spieler die schlimmste Sorte Schwierigkeit, weil Üben nicht
+hilft.
+
+Offen bleibt, ob ein *anderer Ansatz* die Stelle entschärft — zwei Sprünge
+statt einem, oder erst zurück für Anlauf. Das ist nicht nebenbei zu messen,
+und zwar aus einem Grund, der schon einmal zu einer falschen Zahl geführt
+hat: Wer an einen bereits gelungenen Versuch einen zweiten Tastendruck
+anhängt, misst, *wann ein Druck nicht schadet* — der Wolf ist längst
+angekommen. Ein zweiter Sprung muss den ersten ERSETZEN, nicht ergänzen.
+Solange das nicht gebaut ist, gilt für diese Stelle: Verdacht, kein Urteil.

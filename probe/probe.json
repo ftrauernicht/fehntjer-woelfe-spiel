@@ -1,411 +1,456 @@
 {
-  "level": "probe",
-  "stand": "2026-12-16",
-  "stellen": {
-    "kanal-36-41-torfsode-als-einziger-tritt": {
-      "name": "Kanal 36-41 (Torfsode als einziger Tritt)",
-      "von": 33,
-      "bis": 42,
-      "versuche": 52,
-      "geschafft": 44,
-      "quote": 0.85,
-      "fenster": {
-        "von": 0.08,
-        "bis": 0.3
-      },
-      "urteil": "ACHTUNG, unter alter Messregel entstanden (das Stellenbuch wurde zwischen den Reihen nicht geleert, spaetere Reihen liefen also mit frueher Gelerntem). Das Fenster ist dadurch verfaelscht. BEQUEM aus dem Stand (0.22 s Spielraum) - ABER im vollen Lauf stirbt er hier 18 von 20 Malen. Siehe hinweis.",
-      "reihen": [
-        {
-          "haltedauer": 0.08,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.1,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.12,
-          "versuche": 4,
-          "geschafft": 0,
-          "quote": 0
-        },
-        {
-          "haltedauer": 0.14,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.16,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.18,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.2,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.22,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.24,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.26,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.28,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.3,
-          "versuche": 4,
-          "geschafft": 4,
-          "quote": 1
-        },
-        {
-          "haltedauer": 0.32,
-          "versuche": 4,
-          "geschafft": 0,
-          "quote": 0
-        }
-      ],
-      "kostenBeiFehler": {
-        "zurueckZuKachel": 2,
-        "verloreneKacheln": 38
-      },
-      "zuletzt": "2026-12-16",
-      "verlauf": [
-        {
-          "stand": "2026-12-16",
-          "quote": 0.85,
-          "fenster": {
-            "von": 0.08,
-            "bis": 0.3
-          }
-        }
-      ],
-      "lernregel": "durchgehend (ALT)"
+ "level": "probe",
+ "stand": "2026-12-16",
+ "stellen": {
+  "kanal-36-41-torfsode-als-einziger-tritt": {
+   "name": "Kanal 36-41 (Torfsode als einziger Tritt)",
+   "von": 33,
+   "bis": 42,
+   "versuche": 52,
+   "geschafft": 44,
+   "quote": 0.85,
+   "fenster": {
+    "von": 0.08,
+    "bis": 0.3
+   },
+   "urteil": "ACHTUNG, unter alter Messregel entstanden (das Stellenbuch wurde zwischen den Reihen nicht geleert, spaetere Reihen liefen also mit frueher Gelerntem). Das Fenster ist dadurch verfaelscht. BEQUEM aus dem Stand (0.22 s Spielraum) - ABER im vollen Lauf stirbt er hier 18 von 20 Malen. Siehe hinweis.",
+   "reihen": [
+    {
+     "haltedauer": 0.08,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
     },
-    "kanal-36-41-je-versuch": {
-      "name": "Kanal 36-41, ohne Lernverzerrung",
-      "von": 30,
-      "bis": 42,
-      "versuche": 80,
-      "geschafft": 80,
-      "quote": 1.0,
-      "lernregel": "je-versuch",
-      "fenster": {
-        "von": 0.14,
-        "bis": 0.3
-      },
-      "urteil": "BEQUEM und zwar wirklich. 40/40 aufsteigend und 40/40 absteigend gemessen, jede Haltedauer von 0,14 bis 0,30 s zu 100 %. Die Stelle ist gegen die Haltedauer voellig unempfindlich - daran kann man nichts falsch machen."
+    {
+     "haltedauer": 0.1,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
     },
-    "trittchen-183-je-versuch": {
-      "name": "Trittchen 183, ohne Lernverzerrung",
-      "von": 178,
-      "bis": 188,
-      "versuche": 184,
-      "geschafft": 101,
-      "quote": 0.55,
-      "lernregel": "je-versuch",
-      "fenster": {
-        "von": 0.18,
-        "bis": 0.3
-      },
-      "urteil": "Haltedauer ab 0,18 s traegt (0,14 s nie: 0/8 vor- wie rueckwaerts). Die Haltedauer ist hier aber NICHT die entscheidende Schraube - die Reaktionszeit ist es. Siehe hinweis zu Kachel 183.",
-      "reaktionsachse": {
-        "haltedauer": 0.22,
-        "zittern": 0,
-        "reihen": [
-          {
-            "reaktion": 0.0,
-            "quote": 0.63
-          },
-          {
-            "reaktion": 0.04,
-            "quote": 1.0
-          },
-          {
-            "reaktion": 0.08,
-            "quote": 1.0
-          },
-          {
-            "reaktion": 0.12,
-            "quote": 1.0
-          },
-          {
-            "reaktion": 0.16,
-            "quote": 1.0
-          },
-          {
-            "reaktion": 0.2,
-            "quote": 0.38
-          },
-          {
-            "reaktion": 0.24,
-            "quote": 0.0
-          },
-          {
-            "reaktion": 0.28,
-            "quote": 0.0
-          }
-        ]
-      },
-      "zitterachse": {
-        "haltedauer": 0.22,
-        "reaktion": 0,
-        "reihen": [
-          {
-            "zittern": 0.0,
-            "quote": 0.63
-          },
-          {
-            "zittern": 0.02,
-            "quote": 0.63
-          },
-          {
-            "zittern": 0.05,
-            "quote": 0.88
-          },
-          {
-            "zittern": 0.09,
-            "quote": 0.5
-          },
-          {
-            "zittern": 0.14,
-            "quote": 0.88
-          }
-        ],
-        "deutung": "Ohne Trend. Zittern allein entscheidet hier nichts."
-      }
+    {
+     "haltedauer": 0.12,
+     "versuche": 4,
+     "geschafft": 0,
+     "quote": 0
+    },
+    {
+     "haltedauer": 0.14,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.16,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.18,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.2,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.22,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.24,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.26,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.28,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.3,
+     "versuche": 4,
+     "geschafft": 4,
+     "quote": 1
+    },
+    {
+     "haltedauer": 0.32,
+     "versuche": 4,
+     "geschafft": 0,
+     "quote": 0
     }
+   ],
+   "kostenBeiFehler": {
+    "zurueckZuKachel": 2,
+    "verloreneKacheln": 38
+   },
+   "zuletzt": "2026-12-16",
+   "verlauf": [
+    {
+     "stand": "2026-12-16",
+     "quote": 0.85,
+     "fenster": {
+      "von": 0.08,
+      "bis": 0.3
+     }
+    }
+   ],
+   "lernregel": "durchgehend (ALT)"
   },
-  "durchlaeufe": [
-    {
-      "stand": "2026-12-16",
-      "weitestens": 60.8,
-      "dauer": 300.1,
-      "art": "schnelllauf",
-      "gueltig": true,
-      "tode": [
-        40.2,
-        60.8,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3,
-        40.3
-      ],
-      "treffer": [
-        29.1,
-        41.2
-      ],
-      "tritte": 6,
-      "ziel": null,
-      "zaehsteAbschnitte": [
-        {
-          "abKachel": 20,
-          "sekunden": 110.9
-        },
-        {
-          "abKachel": 30,
-          "sekunden": 75.3
-        },
-        {
-          "abKachel": 10,
-          "sekunden": 53.7
-        },
-        {
-          "abKachel": 40,
-          "sekunden": 36.6
-        }
-      ]
-    }
-  ],
-  "hinweise": [
-    {
-      "stand": "2026-12-16",
-      "kachel": 183,
-      "schwere": "hoch",
-      "titel": "Der schmalste Tritt des Levels ist 0,77 Kacheln breit - und eine Falle",
-      "befund": "Folge bei 182-186: Kante endet 182,46 · 0,54 Luecke · Tritt 183,00-183,77 (0,77 Kacheln breit, Zeile 12,43) · 2,23 Kacheln Luecke · Ufer ab 186. Der Wolfskoerper ist rund 0,6 Kacheln breit - es bleiben keine 0,2 Kacheln Spielraum. Der Bot stirbt dort 2026-12-16 wiederholt bei 184,2-185,6, also in der Luecke HINTER dem Trittchen.",
-      "warumEsZaehlt": "Der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen. Das kleine Trittchen dazwischen sieht aber aus wie der vorgesehene Weg, und wer es nimmt, steht danach aus dem Stand vor 2,23 Kacheln. Der naheliegende Weg ist der schlechtere - wie beim Kanal bei 40.",
-      "entwurfsfrage": "Soll das Trittchen eine Falle sein (dann ist es gut so), oder soll es tragen? Im zweiten Fall muss es breiter werden oder die Luecke dahinter kuerzer.",
-      "widerlegtAm": "2026-12-16",
-      "widerlegt": "Die Annahme 'der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen' stimmt nicht. Gemessen: Wer ueber das Trittchen hinwegfliegt, kommt bis 185,53 - und stirbt 0,47 Kacheln vor dem Ufer. Das Trittchen ist kein Umweg, sondern Pflicht."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 20.8,
-      "schwere": "hoch",
-      "titel": "Platin ist nach 2,2 Sekunden verloren - und man spielt 290 Kacheln weiter",
-      "befund": "Im Modus vollstaendig (der ausdruecklich JEDEN Ball holen will) faellt platinMoeglich nach 2,17 Sekunden bei Kachel 20,75. Kette: Ein Ball haelt den Wolf auf (er ist unverrueckbar), die Beruehrung stoesst ihn mit Tempo 170 weg, er landet im Kanal und wird zerstoert - ballVerloren() setzt Platin auf unmoeglich. Die 1,6 Sekunden BALL_GNADE helfen nicht, weil der Ball in dieser Zeit schon im Wasser ist.",
-      "warumEsZaehlt": "Baelle halten den Wolf auf - das ist die Regel. Wer an einen Ball heranlaeuft, BERUEHRT ihn also fast zwangslaeufig. Liegt er in Wassernaehe, kostet eine einzige Beruehrung das Platin des GANZEN Levels. Danach laeuft man 290 Kacheln weiter und weiss, dass es weg ist.",
-      "entwurfsfrage": "Soll ein angestossener Ball, der im Wasser landet, das Platin des ganzen Levels beenden? Denkbare Antworten: (a) Platin je Abschnitt statt je Level, (b) ein verlorener Ball kommt an seinen Platz zurueck, (c) Baelle nicht in Wassernaehe legen, (d) so lassen - dann ist Platin bewusst etwas fuer einen makellosen Lauf.",
-      "nochOffen": "Welcher Ball genau es war - die Nummer wird erst seit heute mitgefuehrt."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 40.3,
-      "schwere": "hoch",
-      "titel": "Der natuerliche Sprung ueber den Kanal landet im Wasser",
-      "befund": "Aus dem vollen Lauf ist der Absprung JEDES MAL gleich: Kachel 35.5, Zeile 10.1 (erhoehte Kante), Tempo 430. In sieben aufgezeichneten Anlaeufen endeten sechs bei 40.3 im Wasser und nur einer sicher bei 41.3 auf dem Ufer. Die Torfsode (38.3-39.8) ist der einzige Tritt; zwischen ihr und dem Ufer (ab 41) liegen 1.2 Kacheln Wasser. Der Bogen aus vollem Lauf endet genau in dieser Luecke.",
-      "warumEsZaehlt": "Wer von der erhoehten Kante einfach weiterlaeuft und springt, stirbt. Man muss entweder kuerzer springen (auf die Sode) oder laenger (ganz hinueber) - der mittlere, naheliegende Sprung ist der toedliche.",
-      "kosten": "Der letzte Rettungspunkt liegt auf Kachel 2. Ein Fehlschlag kostet 38 Kacheln.",
-      "nochOffen": "Wie breit ist das Band an Haltedauern, das von 35.5 aus sicher landet? Aus dem Stand (ab 24-33) gelingt es zu 83-100 %, aus vollem Lauf fast nie."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 2,
-      "schwere": "mittel",
-      "titel": "Der erste Rettungspunkt liegt 112 Kacheln vom Start entfernt",
-      "befund": "Rettungspunkte auf 2, 114, 234 bei 310 Kacheln Gesamtlaenge.",
-      "warumEsZaehlt": "Jeder Sturz vor Kachel 114 wirft auf Kachel 2 zurueck. Der Bot hat in 300 Sekunden Spielzeit zwanzigmal dieselben 38 Kacheln wiederholt.",
-      "nochOffen": "Ist das Absicht? Mit der Verfolgung durch Gegner ist die Strecke teurer geworden als beim Festlegen der Punkte."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 183,
-      "schwere": "hoch",
-      "titel": "WIDERLEGT: Das Trittchen bei 183 ist gar keine Huerde - der Bot nimmt nur den falschen Weg",
-      "befund": "Reaktionsachse bei Kachel 183 (Haltedauer 0,22 s, kein Zittern, Stellenbuch vor JEDEM Versuch geleert, je 8 Versuche): 0,00 s -> 63 % | 0,04 bis 0,16 s -> 100 % | 0,20 s -> 38 % | 0,24 s -> 0 % | 0,28 s -> 0 %. Die Spur zeigt drei verschiedene Tode: Mit Reaktion 0 springt er zu frueh an und FLIEGT UEBER das Trittchen hinweg (Zeile 11,1 ueber einem Tritt auf Zeile 12,43), landet in der 2,23-Kachel-Luecke dahinter und kommt bis 185,53. Mit 0,04 bis 0,16 s setzt er auf dem Trittchen auf (182,96 bzw. 184,08 / Zeile 12,43), springt von dort ab und landet bei 189 auf dem Ufer - er laeuft danach bis 214. Mit 0,28 s setzt er ebenfalls auf, reagiert aber nicht mehr rechtzeitig und LAEUFT HINTEN HERUNTER.",
-      "warumEsZaehlt": "Das Trittchen ist 0,77 Kacheln breit. Bei vollem Tempo (rund 9 Kacheln je Sekunde) steht man darauf etwa 0,085 Sekunden. Eine Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit - deshalb 0 von 40, und zwar nicht 'sehr schwer', sondern mechanisch unmoeglich. Menschliche Reaktionszeiten liegen bei 0,2 bis 0,3 s. Wer im vollen Lauf ankommt, kann diese Stelle nicht nehmen. Wer langsam ankommt, hat Zeit auf dem Tritt - schafft dann aber die 2,23 Kacheln dahinter nicht aus dem Stand.",
-      "entwurfsfrage": "Entfaellt. Am Level ist nichts zu aendern. Die frueher vorgeschlagene Verbreiterung des Trittchens ist zurueckgezogen.",
-      "widerlegtAm": "2026-12-16",
-      "widerlegt": "Die Rechnung 'Trittbreite 0,77 Kacheln / 9 Kacheln je Sekunde = 0,085 s Standzeit, also unmoeglich' beantwortet die falsche Frage. Man muss auf dem Trittchen gar nicht aufsetzen. Mit einer festen Tastenfolge gemessen (der Bot entscheidet dabei nichts): Ein Sprung von Kachel 176 bringt ihn auf den Zwischentritt 180,5-182,46. Dort laeuft er gegen die SEITE des hoeher liegenden Trittchens (Zeile 12,43 gegen 13,17) und bleibt stehen - 8 Sekunden lang mit gehaltener Rechts-Taste gemessen, er rutscht nicht. Von diesem Stand aus kommt der zweite Sprung JEDERZEIT durch: bei 1,5 s, bei 3 s und noch bei 6 s Wartezeit landet er bei 186 auf dem Ufer - ueber das Trittchen hinweg, ohne es zu beruehren. Der Spielraum des zweiten Drucks ist nicht 85 Millisekunden, sondern unbegrenzt.",
-      "warumDerBotScheiterte": "Der Bot parkt nie. Er sieht einen Abgrund und springt - und zwar mit verzoegerter Wahrnehmung, weshalb auch frueheres Festlegen nicht hilft (Absprung 3 Kacheln vorher, Reaktion 0,28 s: 0 von 8). Ein Mensch laeuft stumpf nach rechts, stoesst an und springt in Ruhe. Der naive Weg ist hier der richtige, und genau den hat der Bot nicht im Vorrat."
-    },
-    {
-      "stand": "2026-12-16",
-      "schwere": "hoch",
-      "titel": "Wer waehrend der Messreihe weiterlernt, misst den Lernenden und nicht die Stelle",
-      "befund": "Das Stellenbuch wurde zwischen den Schraubenstellungen einer Kampagne nie geleert. Reihe 5 lief also mit allem, was die Reihen 1 bis 4 gelernt hatten. Gegenprobe: dieselbe Achse vorwaerts und rueckwaerts gefahren. Bei Kachel 183 mit Haltedauer 0,18 s ergab das durchgehende Lernen 25 % (aufsteigend) bzw. 50 % (absteigend) - mit geleertem Buch dagegen 88 % und 63 %. Die Richtung der Achse aenderte das Ergebnis also um bis zu 63 Prozentpunkte.",
-      "warumEsZaehlt": "Ueberraschend war die RICHTUNG des Fehlers: Das mitgeschleppte Buch macht spaetere Reihen SCHLECHTER, nicht besser. Grund: Eine Stelle wird nur nach ihrer Kachel gefuehrt, nicht nach der Stellung, unter der probiert wurde. Was unter einer aussichtslosen Stellung als 'alles schon probiert, nichts klappt' eingetragen wurde, gilt dann auch fuer die naechste, brauchbare Stellung - und er faengt dort nicht mehr bei der einfachen Variante an.",
-      "behobenAm": "2026-12-16",
-      "behoben": "Kampagnen kennen jetzt eine Lernregel: 'je-versuch' (Standard, misst die Stelle), 'je-stellung' (misst, wie schnell er lernt) und 'durchgehend' (so spielt er im Betrieb). Jede Kampagne faengt ausserdem bei leerem Buch an. Jede Messreihe haelt jetzt alle vier Schrauben fest, nicht nur zwei. ALLE frueher gemeldeten Fensterbreiten stehen unter Vorbehalt.",
-      "nochOffen": "Dass eine Stelle nur nach der Kachel gefuehrt wird, bleibt auch im Spiel ein Mangel: Wer dieselbe Kante einmal langsam und einmal schnell erreicht, braucht dort verschiedene Varianten. Das Buch sollte den Anlauf mitfuehren."
-    },
-    {
-      "stand": "2026-12-16",
-      "schwere": "hoch",
-      "titel": "Ein Bot, der nur reagiert, misst den schwersten denkbaren Spieler - nicht einen Menschen",
-      "befund": "Bei Kachel 183 meldete der Bot 0 von 40 und ich habe daraus 'mechanisch unmoeglich' gemacht. Ein Mensch kommt dort durch. Drei Gruende, warum der Bot nicht: (1) Das Spiel hat einen Sprungpuffer von 0,12 s und eine Kojotenzeit von 0,10 s - wer kurz VOR dem Aufsetzen drueckt, springt beim Aufsetzen. Der Bot drueckt erst, wenn er sich schon stehen SIEHT, und verschenkt beides. (2) Die Reaktionszeit verzoegert bei ihm auch die Entfernung zum Abgrund, deshalb hebt sie frueheres Festlegen genau wieder auf - Absprung 3 Kacheln vorher half bei Reaktion 0,28 s kein einziges Mal. (3) Er hat kein Anstossen im Vorrat: Dass man gegen eine Stufe laeuft, stehen bleibt und dann in Ruhe springt, kommt in seinen Varianten nicht vor.",
-      "warumEsZaehlt": "Jedes 'UNMOEGLICH' des Bots heisst nur 'unmoeglich fuer einen reinen Reagierer ohne Anstossen'. Als Aussage ueber das Level ist es erst brauchbar, wenn auch eine feste Tastenfolge scheitert. Umgekehrt ist ein Befund des Bots sofort belastbar, wenn er lautet 'hier ist der naheliegende Weg der schlechtere' - das trifft Menschen genauso.",
-      "regel": "Eine Wand spuert man, man sieht sie nicht. Bodenkontakt und Anstossen duerfen nicht durch die Reaktionszeit laufen - Reaktionszeit gilt fuer das, was man erst erkennen muss.",
-      "nochOffen": "Dem Bot fehlen zwei Dinge: aus dem Stand an einer Wand springen, und den Sprungpuffer nutzen (druecken, bevor er aufsetzt). Beides ist gemessen noetig, aber noch nicht gebaut.",
-      "werkzeug": "werkzeug/stelle-pruefen.mjs - spielt feste Tastenfolgen ab und misst den Spielraum je Druck in Millisekunden. Der Bot entscheidet dabei nichts."
-    },
-    {
-      "stand": "2026-12-16",
-      "schwere": "hoch",
-      "titel": "Der Bot buchte jeden Fehlschlag auf die Startkachel statt auf die Todesstelle",
-      "befund": "Die Buchung eines Fehlschlags stand UNTER dem Ausstieg 'if (!l.lebt) return' und konnte deshalb nie greifen. Verbucht wurde nur das Versetzen - und das geschieht am START eines Versuchs. Im Lauf ueber das ganze Level landeten dadurch alle drei Fehlschlaege auf Kachel 2, waehrend die Stellen, an denen er wirklich starb (15,9 und 57,7), nie ins Buch kamen.",
-      "warumEsZaehlt": "Bei Messungen, die direkt an der Huerde beginnen, faellt das nicht auf, weil Startkachel und Entscheidungskachel dieselbe sind. Genau solche Messungen hatte ich gefahren. Jedes 'er lernt an Kachel 178' aus frueheren Laeufen heisst also nur 'er lernt an seiner Startkachel'. Fuer einen Lauf durchs ganze Level war das Buch wertlos.",
-      "behobenAm": "2026-12-16",
-      "behoben": "Ein Tod wird jetzt VOR dem Ausstieg verbucht, genau einmal je Tod (todGebucht), und an der Kachel des offenen Sprungs bzw. der letzten Bodenkachel. Versetzen gilt nicht mehr als Fehlschlag - es ist der Anfang eines Versuchs. Nachgemessen: Das Buch nennt jetzt die Kacheln 14, 19, 55, 60, 139 und 177 statt nur die Startkachel."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 14,
-      "schwere": "mittel",
-      "titel": "Bei Kachel 14 und 19 ist 'Tritt auslassen' die Loesung, nicht die Zeit",
-      "befund": "Erstes brauchbares Lernen im vollen Lauf (8 Versuche, durchgehend lernend). Kachel 14 mit Reaktion 0,16: die fuenf Zeitvarianten alle 0/1, aber 'Tritt auslassen' 1/1 und 'auslassen, lang' 1/1. Kachel 19 mit Reaktion 0: 'spaeter abspringen', 'laenger halten', 'Tritt auslassen' und 'auslassen, lang' je 1/1, waehrend 'wie gehabt', 'kuerzer halten' und 'frueher abspringen' scheitern.",
-      "warumEsZaehlt": "An beiden Stellen liegt ein Tritt, der aussieht wie der Weg, aber keiner ist - dasselbe Muster wie beim Kanal bei 40. Der Bot findet das jetzt selbst, weil die Varianten auch das ZIEL verstellen und nicht nur den Zeitpunkt. Das ist der Befundtyp, der auch fuer Menschen gilt: der naheliegende Weg ist der schlechtere."
-    },
-    {
-      "stand": "2026-12-16",
-      "kachel": 57,
-      "schwere": "hoch",
-      "titel": "Die eigentliche Wand des Bots liegt bei 55-61, nicht bei 183",
-      "befund": "Mit berichtigter Buchfuehrung, je 8 Versuchen und 120 s Frist je Versuch: Reaktion 0,16 kommt bis 57,0 und stirbt bei 57,2; Reaktion 0 kommt bis 61,3. Keiner der beiden schafft das Level. Frueher gemessen (300 s Lauf) war der weiteste Punkt 60,8 - dieselbe Stelle.",
-      "warumEsZaehlt": "Ich habe viel Zeit mit Kachel 183 verbracht, obwohl der Bot dort im normalen Lauf nie ankommt. Die Stelle, die ihn wirklich aufhaelt, ist 55-61 und bisher ungeprueft. Erst nachsehen, wo er haengt, dann messen - nicht umgekehrt.",
-      "nochOffen": "Was bei 55-61 liegt, ist noch nicht ausgelesen."
-    }
-  ],
-  "werkzeug": {
-    "bot": "src/logik/bot.ts (Entscheidung, ohne Phaser)",
-    "anschluss": "src/spiel/bot-anschluss.ts (Lage lesen, Kampagne fahren)",
-    "naht": "szene-probe.ts gedrueckt() - die einzige Stelle, an der das Spiel nach einer Taste fragt",
-    "messart": "schnelllauf - die Szene wird selbst Schritt fuer Schritt getrieben, unabhaengig vom Bildtakt. Echtzeit nur zum Zuschauen."
+  "kanal-36-41-je-versuch": {
+   "name": "Kanal 36-41, ohne Lernverzerrung",
+   "von": 30,
+   "bis": 42,
+   "versuche": 80,
+   "geschafft": 80,
+   "quote": 1.0,
+   "lernregel": "je-versuch",
+   "fenster": {
+    "von": 0.14,
+    "bis": 0.3
+   },
+   "urteil": "BEQUEM und zwar wirklich. 40/40 aufsteigend und 40/40 absteigend gemessen, jede Haltedauer von 0,14 bis 0,30 s zu 100 %. Die Stelle ist gegen die Haltedauer voellig unempfindlich - daran kann man nichts falsch machen."
   },
-  "modi": {
-    "durchkommen": {
-      "stand": "2026-12-16",
-      "weitestens": 184.7,
-      "dauer": 243.2,
-      "tode": 19,
-      "tritte": 16,
-      "ziel": null,
-      "anteilRueckwaerts": 0.002,
-      "bemerkung": "Kommt bis Kachel 184 von 310. Ziel in 240 s Spielzeit nicht erreicht."
-    },
-    "vollstaendig": {
-      "stand": "2026-12-16",
-      "weitestens": 65.6,
-      "dauer": 420,
-      "tode": 47,
-      "getreten": 7,
-      "platinVerlorenBei": 20.75,
-      "aufgegebeneBaelle": 19,
-      "bemerkung": "ACHTUNG: Die 19 aufgegebenen Baelle sind KEIN Beweis, dass sie unerreichbar sind - dem Bot lief nur die Geduld (14 s je Ball) ab, waehrend er 47-mal starb. Als Platin-Urteil taugt bisher nur der Verlustmoment."
-    }
-  },
-  "lernen": {
-    "stand": "2026-12-16",
-    "wie": "Stellenbuch: je Absprungstelle wird festgehalten, welche der sieben Varianten probiert wurde und was dabei herauskam. Erst alles einmal, dann das Beste. Kein Zufall - bei gleichem Buch faellt dieselbe Wahl.",
-    "belegKachel178": {
-      "versuche": 22,
-      "geschafft": 17,
-      "verlauf": "Jede Variante einmal (sechs Fehlschlaege), dann 'kuerzer halten' 16-mal mit 16 Erfolgen.",
-      "bedeutung": "Genau das soll passieren: aus Fehlschlaegen wird eine Wahl."
-    },
-    "wirkung": {
-      "vorher": {
-        "weitestens": 66.3,
-        "todeAmKanal40": 18
-      },
-      "nachher": {
-        "weitestens": 185.6,
-        "todeAmKanal40": 0
-      }
-    }
+  "trittchen-183-je-versuch": {
+   "name": "Trittchen 183, ohne Lernverzerrung",
+   "von": 178,
+   "bis": 188,
+   "versuche": 184,
+   "geschafft": 101,
+   "quote": 0.55,
+   "lernregel": "je-versuch",
+   "fenster": {
+    "von": 0.18,
+    "bis": 0.3
+   },
+   "urteil": "Haltedauer ab 0,18 s traegt (0,14 s nie: 0/8 vor- wie rueckwaerts). Die Haltedauer ist hier aber NICHT die entscheidende Schraube - die Reaktionszeit ist es. Siehe hinweis zu Kachel 183.",
+   "reaktionsachse": {
+    "haltedauer": 0.22,
+    "zittern": 0,
+    "reihen": [
+     {
+      "reaktion": 0.0,
+      "quote": 0.63
+     },
+     {
+      "reaktion": 0.04,
+      "quote": 1.0
+     },
+     {
+      "reaktion": 0.08,
+      "quote": 1.0
+     },
+     {
+      "reaktion": 0.12,
+      "quote": 1.0
+     },
+     {
+      "reaktion": 0.16,
+      "quote": 1.0
+     },
+     {
+      "reaktion": 0.2,
+      "quote": 0.38
+     },
+     {
+      "reaktion": 0.24,
+      "quote": 0.0
+     },
+     {
+      "reaktion": 0.28,
+      "quote": 0.0
+     }
+    ]
+   },
+   "zitterachse": {
+    "haltedauer": 0.22,
+    "reaktion": 0,
+    "reihen": [
+     {
+      "zittern": 0.0,
+      "quote": 0.63
+     },
+     {
+      "zittern": 0.02,
+      "quote": 0.63
+     },
+     {
+      "zittern": 0.05,
+      "quote": 0.88
+     },
+     {
+      "zittern": 0.09,
+      "quote": 0.5
+     },
+     {
+      "zittern": 0.14,
+      "quote": 0.88
+     }
+    ],
+    "deutung": "Ohne Trend. Zittern allein entscheidet hier nichts."
+   }
   }
+ },
+ "durchlaeufe": [
+  {
+   "stand": "2026-12-16",
+   "weitestens": 60.8,
+   "dauer": 300.1,
+   "art": "schnelllauf",
+   "gueltig": true,
+   "tode": [
+    40.2,
+    60.8,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3,
+    40.3
+   ],
+   "treffer": [
+    29.1,
+    41.2
+   ],
+   "tritte": 6,
+   "ziel": null,
+   "zaehsteAbschnitte": [
+    {
+     "abKachel": 20,
+     "sekunden": 110.9
+    },
+    {
+     "abKachel": 30,
+     "sekunden": 75.3
+    },
+    {
+     "abKachel": 10,
+     "sekunden": 53.7
+    },
+    {
+     "abKachel": 40,
+     "sekunden": 36.6
+    }
+   ]
+  }
+ ],
+ "hinweise": [
+  {
+   "stand": "2026-12-16",
+   "kachel": 183,
+   "schwere": "hoch",
+   "titel": "Der schmalste Tritt des Levels ist 0,77 Kacheln breit - und eine Falle",
+   "befund": "Folge bei 182-186: Kante endet 182,46 · 0,54 Luecke · Tritt 183,00-183,77 (0,77 Kacheln breit, Zeile 12,43) · 2,23 Kacheln Luecke · Ufer ab 186. Der Wolfskoerper ist rund 0,6 Kacheln breit - es bleiben keine 0,2 Kacheln Spielraum. Der Bot stirbt dort 2026-12-16 wiederholt bei 184,2-185,6, also in der Luecke HINTER dem Trittchen.",
+   "warumEsZaehlt": "Der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen. Das kleine Trittchen dazwischen sieht aber aus wie der vorgesehene Weg, und wer es nimmt, steht danach aus dem Stand vor 2,23 Kacheln. Der naheliegende Weg ist der schlechtere - wie beim Kanal bei 40.",
+   "entwurfsfrage": "Soll das Trittchen eine Falle sein (dann ist es gut so), oder soll es tragen? Im zweiten Fall muss es breiter werden oder die Luecke dahinter kuerzer.",
+   "widerlegtAm": "2026-12-16",
+   "widerlegt": "Die Annahme 'der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen' stimmt nicht. Gemessen: Wer ueber das Trittchen hinwegfliegt, kommt bis 185,53 - und stirbt 0,47 Kacheln vor dem Ufer. Das Trittchen ist kein Umweg, sondern Pflicht."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 20.8,
+   "schwere": "hoch",
+   "titel": "Platin ist nach 2,2 Sekunden verloren - und man spielt 290 Kacheln weiter",
+   "befund": "Im Modus vollstaendig (der ausdruecklich JEDEN Ball holen will) faellt platinMoeglich nach 2,17 Sekunden bei Kachel 20,75. Kette: Ein Ball haelt den Wolf auf (er ist unverrueckbar), die Beruehrung stoesst ihn mit Tempo 170 weg, er landet im Kanal und wird zerstoert - ballVerloren() setzt Platin auf unmoeglich. Die 1,6 Sekunden BALL_GNADE helfen nicht, weil der Ball in dieser Zeit schon im Wasser ist.",
+   "warumEsZaehlt": "Baelle halten den Wolf auf - das ist die Regel. Wer an einen Ball heranlaeuft, BERUEHRT ihn also fast zwangslaeufig. Liegt er in Wassernaehe, kostet eine einzige Beruehrung das Platin des GANZEN Levels. Danach laeuft man 290 Kacheln weiter und weiss, dass es weg ist.",
+   "entwurfsfrage": "Soll ein angestossener Ball, der im Wasser landet, das Platin des ganzen Levels beenden? Denkbare Antworten: (a) Platin je Abschnitt statt je Level, (b) ein verlorener Ball kommt an seinen Platz zurueck, (c) Baelle nicht in Wassernaehe legen, (d) so lassen - dann ist Platin bewusst etwas fuer einen makellosen Lauf.",
+   "nochOffen": "Welcher Ball genau es war - die Nummer wird erst seit heute mitgefuehrt."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 40.3,
+   "schwere": "hoch",
+   "titel": "Der natuerliche Sprung ueber den Kanal landet im Wasser",
+   "befund": "Aus dem vollen Lauf ist der Absprung JEDES MAL gleich: Kachel 35.5, Zeile 10.1 (erhoehte Kante), Tempo 430. In sieben aufgezeichneten Anlaeufen endeten sechs bei 40.3 im Wasser und nur einer sicher bei 41.3 auf dem Ufer. Die Torfsode (38.3-39.8) ist der einzige Tritt; zwischen ihr und dem Ufer (ab 41) liegen 1.2 Kacheln Wasser. Der Bogen aus vollem Lauf endet genau in dieser Luecke.",
+   "warumEsZaehlt": "Wer von der erhoehten Kante einfach weiterlaeuft und springt, stirbt. Man muss entweder kuerzer springen (auf die Sode) oder laenger (ganz hinueber) - der mittlere, naheliegende Sprung ist der toedliche.",
+   "kosten": "Der letzte Rettungspunkt liegt auf Kachel 2. Ein Fehlschlag kostet 38 Kacheln.",
+   "nochOffen": "Wie breit ist das Band an Haltedauern, das von 35.5 aus sicher landet? Aus dem Stand (ab 24-33) gelingt es zu 83-100 %, aus vollem Lauf fast nie."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 2,
+   "schwere": "mittel",
+   "titel": "Der erste Rettungspunkt liegt 112 Kacheln vom Start entfernt",
+   "befund": "Rettungspunkte auf 2, 114, 234 bei 310 Kacheln Gesamtlaenge.",
+   "warumEsZaehlt": "Jeder Sturz vor Kachel 114 wirft auf Kachel 2 zurueck. Der Bot hat in 300 Sekunden Spielzeit zwanzigmal dieselben 38 Kacheln wiederholt.",
+   "nochOffen": "Ist das Absicht? Mit der Verfolgung durch Gegner ist die Strecke teurer geworden als beim Festlegen der Punkte."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 183,
+   "schwere": "hoch",
+   "titel": "WIDERLEGT: Das Trittchen bei 183 ist gar keine Huerde - der Bot nimmt nur den falschen Weg",
+   "befund": "Reaktionsachse bei Kachel 183 (Haltedauer 0,22 s, kein Zittern, Stellenbuch vor JEDEM Versuch geleert, je 8 Versuche): 0,00 s -> 63 % | 0,04 bis 0,16 s -> 100 % | 0,20 s -> 38 % | 0,24 s -> 0 % | 0,28 s -> 0 %. Die Spur zeigt drei verschiedene Tode: Mit Reaktion 0 springt er zu frueh an und FLIEGT UEBER das Trittchen hinweg (Zeile 11,1 ueber einem Tritt auf Zeile 12,43), landet in der 2,23-Kachel-Luecke dahinter und kommt bis 185,53. Mit 0,04 bis 0,16 s setzt er auf dem Trittchen auf (182,96 bzw. 184,08 / Zeile 12,43), springt von dort ab und landet bei 189 auf dem Ufer - er laeuft danach bis 214. Mit 0,28 s setzt er ebenfalls auf, reagiert aber nicht mehr rechtzeitig und LAEUFT HINTEN HERUNTER.",
+   "warumEsZaehlt": "Das Trittchen ist 0,77 Kacheln breit. Bei vollem Tempo (rund 9 Kacheln je Sekunde) steht man darauf etwa 0,085 Sekunden. Eine Reaktionszeit von 0,24 s ist laenger als die gesamte Standzeit - deshalb 0 von 40, und zwar nicht 'sehr schwer', sondern mechanisch unmoeglich. Menschliche Reaktionszeiten liegen bei 0,2 bis 0,3 s. Wer im vollen Lauf ankommt, kann diese Stelle nicht nehmen. Wer langsam ankommt, hat Zeit auf dem Tritt - schafft dann aber die 2,23 Kacheln dahinter nicht aus dem Stand.",
+   "entwurfsfrage": "Entfaellt. Am Level ist nichts zu aendern. Die frueher vorgeschlagene Verbreiterung des Trittchens ist zurueckgezogen.",
+   "widerlegtAm": "2026-12-16",
+   "widerlegt": "Die Rechnung 'Trittbreite 0,77 Kacheln / 9 Kacheln je Sekunde = 0,085 s Standzeit, also unmoeglich' beantwortet die falsche Frage. Man muss auf dem Trittchen gar nicht aufsetzen. Mit einer festen Tastenfolge gemessen (der Bot entscheidet dabei nichts): Ein Sprung von Kachel 176 bringt ihn auf den Zwischentritt 180,5-182,46. Dort laeuft er gegen die SEITE des hoeher liegenden Trittchens (Zeile 12,43 gegen 13,17) und bleibt stehen - 8 Sekunden lang mit gehaltener Rechts-Taste gemessen, er rutscht nicht. Von diesem Stand aus kommt der zweite Sprung JEDERZEIT durch: bei 1,5 s, bei 3 s und noch bei 6 s Wartezeit landet er bei 186 auf dem Ufer - ueber das Trittchen hinweg, ohne es zu beruehren. Der Spielraum des zweiten Drucks ist nicht 85 Millisekunden, sondern unbegrenzt.",
+   "warumDerBotScheiterte": "Der Bot parkt nie. Er sieht einen Abgrund und springt - und zwar mit verzoegerter Wahrnehmung, weshalb auch frueheres Festlegen nicht hilft (Absprung 3 Kacheln vorher, Reaktion 0,28 s: 0 von 8). Ein Mensch laeuft stumpf nach rechts, stoesst an und springt in Ruhe. Der naive Weg ist hier der richtige, und genau den hat der Bot nicht im Vorrat."
+  },
+  {
+   "stand": "2026-12-16",
+   "schwere": "hoch",
+   "titel": "Wer waehrend der Messreihe weiterlernt, misst den Lernenden und nicht die Stelle",
+   "befund": "Das Stellenbuch wurde zwischen den Schraubenstellungen einer Kampagne nie geleert. Reihe 5 lief also mit allem, was die Reihen 1 bis 4 gelernt hatten. Gegenprobe: dieselbe Achse vorwaerts und rueckwaerts gefahren. Bei Kachel 183 mit Haltedauer 0,18 s ergab das durchgehende Lernen 25 % (aufsteigend) bzw. 50 % (absteigend) - mit geleertem Buch dagegen 88 % und 63 %. Die Richtung der Achse aenderte das Ergebnis also um bis zu 63 Prozentpunkte.",
+   "warumEsZaehlt": "Ueberraschend war die RICHTUNG des Fehlers: Das mitgeschleppte Buch macht spaetere Reihen SCHLECHTER, nicht besser. Grund: Eine Stelle wird nur nach ihrer Kachel gefuehrt, nicht nach der Stellung, unter der probiert wurde. Was unter einer aussichtslosen Stellung als 'alles schon probiert, nichts klappt' eingetragen wurde, gilt dann auch fuer die naechste, brauchbare Stellung - und er faengt dort nicht mehr bei der einfachen Variante an.",
+   "behobenAm": "2026-12-16",
+   "behoben": "Kampagnen kennen jetzt eine Lernregel: 'je-versuch' (Standard, misst die Stelle), 'je-stellung' (misst, wie schnell er lernt) und 'durchgehend' (so spielt er im Betrieb). Jede Kampagne faengt ausserdem bei leerem Buch an. Jede Messreihe haelt jetzt alle vier Schrauben fest, nicht nur zwei. ALLE frueher gemeldeten Fensterbreiten stehen unter Vorbehalt.",
+   "nochOffen": "Dass eine Stelle nur nach der Kachel gefuehrt wird, bleibt auch im Spiel ein Mangel: Wer dieselbe Kante einmal langsam und einmal schnell erreicht, braucht dort verschiedene Varianten. Das Buch sollte den Anlauf mitfuehren."
+  },
+  {
+   "stand": "2026-12-16",
+   "schwere": "hoch",
+   "titel": "Ein Bot, der nur reagiert, misst den schwersten denkbaren Spieler - nicht einen Menschen",
+   "befund": "Bei Kachel 183 meldete der Bot 0 von 40 und ich habe daraus 'mechanisch unmoeglich' gemacht. Ein Mensch kommt dort durch. Drei Gruende, warum der Bot nicht: (1) Das Spiel hat einen Sprungpuffer von 0,12 s und eine Kojotenzeit von 0,10 s - wer kurz VOR dem Aufsetzen drueckt, springt beim Aufsetzen. Der Bot drueckt erst, wenn er sich schon stehen SIEHT, und verschenkt beides. (2) Die Reaktionszeit verzoegert bei ihm auch die Entfernung zum Abgrund, deshalb hebt sie frueheres Festlegen genau wieder auf - Absprung 3 Kacheln vorher half bei Reaktion 0,28 s kein einziges Mal. (3) Er hat kein Anstossen im Vorrat: Dass man gegen eine Stufe laeuft, stehen bleibt und dann in Ruhe springt, kommt in seinen Varianten nicht vor.",
+   "warumEsZaehlt": "Jedes 'UNMOEGLICH' des Bots heisst nur 'unmoeglich fuer einen reinen Reagierer ohne Anstossen'. Als Aussage ueber das Level ist es erst brauchbar, wenn auch eine feste Tastenfolge scheitert. Umgekehrt ist ein Befund des Bots sofort belastbar, wenn er lautet 'hier ist der naheliegende Weg der schlechtere' - das trifft Menschen genauso.",
+   "regel": "Eine Wand spuert man, man sieht sie nicht. Bodenkontakt und Anstossen duerfen nicht durch die Reaktionszeit laufen - Reaktionszeit gilt fuer das, was man erst erkennen muss.",
+   "nochOffen": "Dem Bot fehlen zwei Dinge: aus dem Stand an einer Wand springen, und den Sprungpuffer nutzen (druecken, bevor er aufsetzt). Beides ist gemessen noetig, aber noch nicht gebaut.",
+   "werkzeug": "werkzeug/stelle-pruefen.mjs - spielt feste Tastenfolgen ab und misst den Spielraum je Druck in Millisekunden. Der Bot entscheidet dabei nichts."
+  },
+  {
+   "stand": "2026-12-16",
+   "schwere": "hoch",
+   "titel": "Der Bot buchte jeden Fehlschlag auf die Startkachel statt auf die Todesstelle",
+   "befund": "Die Buchung eines Fehlschlags stand UNTER dem Ausstieg 'if (!l.lebt) return' und konnte deshalb nie greifen. Verbucht wurde nur das Versetzen - und das geschieht am START eines Versuchs. Im Lauf ueber das ganze Level landeten dadurch alle drei Fehlschlaege auf Kachel 2, waehrend die Stellen, an denen er wirklich starb (15,9 und 57,7), nie ins Buch kamen.",
+   "warumEsZaehlt": "Bei Messungen, die direkt an der Huerde beginnen, faellt das nicht auf, weil Startkachel und Entscheidungskachel dieselbe sind. Genau solche Messungen hatte ich gefahren. Jedes 'er lernt an Kachel 178' aus frueheren Laeufen heisst also nur 'er lernt an seiner Startkachel'. Fuer einen Lauf durchs ganze Level war das Buch wertlos.",
+   "behobenAm": "2026-12-16",
+   "behoben": "Ein Tod wird jetzt VOR dem Ausstieg verbucht, genau einmal je Tod (todGebucht), und an der Kachel des offenen Sprungs bzw. der letzten Bodenkachel. Versetzen gilt nicht mehr als Fehlschlag - es ist der Anfang eines Versuchs. Nachgemessen: Das Buch nennt jetzt die Kacheln 14, 19, 55, 60, 139 und 177 statt nur die Startkachel."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 14,
+   "schwere": "mittel",
+   "titel": "Bei Kachel 14 und 19 ist 'Tritt auslassen' die Loesung, nicht die Zeit",
+   "befund": "Erstes brauchbares Lernen im vollen Lauf (8 Versuche, durchgehend lernend). Kachel 14 mit Reaktion 0,16: die fuenf Zeitvarianten alle 0/1, aber 'Tritt auslassen' 1/1 und 'auslassen, lang' 1/1. Kachel 19 mit Reaktion 0: 'spaeter abspringen', 'laenger halten', 'Tritt auslassen' und 'auslassen, lang' je 1/1, waehrend 'wie gehabt', 'kuerzer halten' und 'frueher abspringen' scheitern.",
+   "warumEsZaehlt": "An beiden Stellen liegt ein Tritt, der aussieht wie der Weg, aber keiner ist - dasselbe Muster wie beim Kanal bei 40. Der Bot findet das jetzt selbst, weil die Varianten auch das ZIEL verstellen und nicht nur den Zeitpunkt. Das ist der Befundtyp, der auch fuer Menschen gilt: der naheliegende Weg ist der schlechtere."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 57,
+   "schwere": "hoch",
+   "titel": "Die eigentliche Wand des Bots liegt bei 55-61, nicht bei 183",
+   "befund": "Mit berichtigter Buchfuehrung, je 8 Versuchen und 120 s Frist je Versuch: Reaktion 0,16 kommt bis 57,0 und stirbt bei 57,2; Reaktion 0 kommt bis 61,3. Keiner der beiden schafft das Level. Frueher gemessen (300 s Lauf) war der weiteste Punkt 60,8 - dieselbe Stelle.",
+   "warumEsZaehlt": "Ich habe viel Zeit mit Kachel 183 verbracht, obwohl der Bot dort im normalen Lauf nie ankommt. Die Stelle, die ihn wirklich aufhaelt, ist 55-61 und bisher ungeprueft. Erst nachsehen, wo er haengt, dann messen - nicht umgekehrt.",
+   "nochOffen": "Was bei 55-61 liegt, ist noch nicht ausgelesen."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": null,
+   "schwere": "hoch",
+   "titel": "Elf von 28 Luecken dieses Levels sind gar keine Huerden",
+   "befund": "Entwurfsbericht ueber Kachel 0 bis 320: 28 Luecken, davon 11 allein durch Rechtslaufen zu schaffen - auch die 2,5 Kacheln breite bei 178-180,5. 9 weitere haben 400 bis 700 ms Spielraum. Genau 1 ist eng. 0 gehen nicht.",
+   "warumEsZaehlt": "Breite ist nicht Schwierigkeit. Wo der naechste Tritt tief genug liegt, traegt der Lauf hinueber, egal wie breit die Luecke ist. Wer Hindernisse ueber die Breite entwirft, baut Dekoration. Die Hoehendifferenz zum naechsten Tritt entscheidet, ob ein Sprung noetig ist.",
+   "nochOffen": "Ob das Level enger werden soll, ist eine Entwurfsfrage - der Bericht sagt nur, dass es derzeit nicht fordert."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": 264,
+   "schwere": "mittel",
+   "titel": "264,77-267 ist die einzige wirklich scharfe Stelle - und die Zahl ist unterhalb der Aufloesung",
+   "befund": "Drei Messungen: 0 ms, 8 ms, 0 ms zusammenhaengend, dabei je 2 bis 6 verstreute Treffer ausserhalb. Ein Rasterschritt ist 8,3 ms (1/120 s). Die Stelle ist also hoechstens einen Rasterschritt breit, und feiner kann dieses Raster nicht aufloesen. Mit Plateau-Wahl nachgemessen: 'Plateau 1 von 4 Treffern' - vier tragende Absprungzeiten im groben Raster, keine zwei benachbart; im feinen Raster sechs, ebenfalls alle einzeln.",
+   "warumEsZaehlt": "Eine Zahl in der Groesse eines Rasterschritts ist keine Messung, sondern die Auskunft 'unterhalb der Aufloesung'. Sie taugt als Verdachtsmeldung, nicht als Messwert. Fuer so eine Stelle braucht es ein eigenes, feineres Raster. Verstreute Einzelpunkte sind kein schmales Fenster, sondern Zufall: Ueben hilft dort nicht.",
+   "nochOffen": "Ob ein ANDERER Ansatz (zwei Spruenge statt einem) die Stelle entschaerft, ist ungeprueft. Dafuer muss der zweite Sprung den ersten ERSETZEN, nicht ergaenzen - sonst misst man, wann ein Druck nicht schadet."
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": null,
+   "schwere": "hoch",
+   "titel": "a.sort() sortierte die Versuchsliste selbst um - die Folgenwahl griff danach ins Leere",
+   "befund": "Im Entwurfsbericht stand `a.sort((p,q) => q.weit - p.weit)` beim Aussortieren der gescheiterten Versuche. sort arbeitet auf der Liste selbst. Danach stand sie nach Flugweite statt nach Absprungzeit, und die anschliessende Wahl 'nimm den mittleren Treffer' traf die mittlere FLUGWEITE. Behoben mit [...a].sort(), und gewaehlt wird jetzt die Mitte des breitesten zusammenhaengenden Plateaus statt die Mitte aller Treffer.",
+   "warumEsZaehlt": "Derselbe Denkfehler wie bei Kachel 183: aus EINEM Ansatz auf die Stelle schliessen. Liegt ein einzelner frueher Treffer vor einem breiten Band, misst der Feinraster den Spielraum der einsamen Insel und meldet SEHR ENG, obwohl daneben ein bequemer Weg liegt. Ein Werkzeug, das so irrt, ist schlimmer als keines.",
+   "nochOffen": null
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": null,
+   "schwere": "mittel",
+   "titel": "Die Messung rauscht um einen Rasterschritt, die Kategorie bleibt",
+   "befund": "Dieselbe Folge, dasselbe Raster, zwei Laeufe: 283 und 292 ms. Luecke 15-16,3 ueber vier Laeufe: 567, 500, 550, 450 ms - plus/minus 12 Prozent.",
+   "warumEsZaehlt": "Fuer Entwurfsaussagen ('zu grosszuegig', 'gut', 'eng') ist das belanglos, alle vier Werte sind LASCH. Fuer einen Vergleich zweier Laeufe auf wenige Millisekunden genau ist es zu viel. Darum vergleicht das Gedaechtnis Kategorien, nicht Zahlen.",
+   "nochOffen": null
+  },
+  {
+   "stand": "2026-12-16",
+   "kachel": null,
+   "schwere": "mittel",
+   "titel": "Das Gedaechtnis spart 27 Prozent - und das allein wuerde es nicht rechtfertigen",
+   "befund": "A/B ueber Kachel 0 bis 45: ohne Gedaechtnis 66 s, mit 48 s, Urteile identisch. Die Ersparnis ist genau das Suchen (34 von 119 Versuchen je Luecke); das Ausmessen des Spielraums (85) bleibt. Belegt wurde auch der Veraenderungsmelder: ein Tritt um eine Kachel versetzt, und der Bericht meldete von selbst 'GEAENDERT (alte Folge faellt durch)'.",
+   "warumEsZaehlt": "Der Nutzen ist nicht das Tempo, sondern dass das Werkzeug nach einer Leveländerung sagt, WELCHE Luecke sie getroffen hat. Ein Gedaechtnis, das auch das Ausmessen ueberspringt, liefert 'geht noch' ohne Zahl - schneller, aber leer.",
+   "nochOffen": null
+  }
+ ],
+ "werkzeug": {
+  "bot": "src/logik/bot.ts (Entscheidung, ohne Phaser)",
+  "anschluss": "src/spiel/bot-anschluss.ts (Lage lesen, Kampagne fahren)",
+  "naht": "szene-probe.ts gedrueckt() - die einzige Stelle, an der das Spiel nach einer Taste fragt",
+  "messart": "schnelllauf - die Szene wird selbst Schritt fuer Schritt getrieben, unabhaengig vom Bildtakt. Echtzeit nur zum Zuschauen."
+ },
+ "modi": {
+  "durchkommen": {
+   "stand": "2026-12-16",
+   "weitestens": 184.7,
+   "dauer": 243.2,
+   "tode": 19,
+   "tritte": 16,
+   "ziel": null,
+   "anteilRueckwaerts": 0.002,
+   "bemerkung": "Kommt bis Kachel 184 von 310. Ziel in 240 s Spielzeit nicht erreicht."
+  },
+  "vollstaendig": {
+   "stand": "2026-12-16",
+   "weitestens": 65.6,
+   "dauer": 420,
+   "tode": 47,
+   "getreten": 7,
+   "platinVerlorenBei": 20.75,
+   "aufgegebeneBaelle": 19,
+   "bemerkung": "ACHTUNG: Die 19 aufgegebenen Baelle sind KEIN Beweis, dass sie unerreichbar sind - dem Bot lief nur die Geduld (14 s je Ball) ab, waehrend er 47-mal starb. Als Platin-Urteil taugt bisher nur der Verlustmoment."
+  }
+ },
+ "lernen": {
+  "stand": "2026-12-16",
+  "wie": "Stellenbuch: je Absprungstelle wird festgehalten, welche der sieben Varianten probiert wurde und was dabei herauskam. Erst alles einmal, dann das Beste. Kein Zufall - bei gleichem Buch faellt dieselbe Wahl.",
+  "belegKachel178": {
+   "versuche": 22,
+   "geschafft": 17,
+   "verlauf": "Jede Variante einmal (sechs Fehlschlaege), dann 'kuerzer halten' 16-mal mit 16 Erfolgen.",
+   "bedeutung": "Genau das soll passieren: aus Fehlschlaegen wird eine Wahl."
+  },
+  "wirkung": {
+   "vorher": {
+    "weitestens": 66.3,
+    "todeAmKanal40": 18
+   },
+   "nachher": {
+    "weitestens": 185.6,
+    "todeAmKanal40": 0
+   }
+  }
+ }
 }

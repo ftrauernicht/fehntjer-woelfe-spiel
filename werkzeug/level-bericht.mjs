@@ -56,16 +56,37 @@
  * Bleibt es dabei, ist die Luecke ein Entwurfsfehler - oder sie verlangt
  * etwas, das in diesem Vorrat nicht vorkommt. Dann gehoert sie angesehen.
  */
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 import { frageBauen, fragenPerApi, frageAblegen, antwortLesen }
   from "./luecke-fragen.mjs";
 
-const SZENE = process.argv[2] ?? "probe";
-/** Mit --sichtbar laeuft das Fenster offen mit. Gemessen wird gleich. */
-const SICHTBAR = process.argv.includes("--sichtbar");
-const VON = Number(process.argv[3] ?? 0);
-const BIS = Number(process.argv[4] ?? 320);
+/** Stellungen zaehlen nur die, die keine Schalter sind. */
+const ARG = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const schalter = (n, vor) => {
+  const i = process.argv.indexOf(n);
+  return i < 0 ? vor : (process.argv[i + 1] ?? vor);
+};
+const SZENE = ARG[0] ?? "probe";
+/**
+ * SICHTBAR IST DER STANDARD.
+ *
+ * Nicht zur Unterhaltung: Wenn das Werkzeug irgendwo haengt und ich es
+ * nicht erkenne, soll man es SEHEN koennen. Kopflos nur auf Verlangen.
+ */
+const SICHTBAR = !process.argv.includes("--kopflos");
+/**
+ * Hoechstzeit je Luecke. Laeuft eine laenger, wird sie abgebrochen und als
+ * abgebrochen GEMELDET - ein Werkzeug, das stumm haengt, ist schlimmer als
+ * eines, das aufgibt und sagt warum.
+ */
+const FRIST_JE_LUECKE = 180_000;
+const VON = Number(ARG[1] ?? 0);
+const BIS = Number(ARG[2] ?? 320);
+/** Eigener Port, damit zwei Messungen nebeneinander laufen koennen. */
+const PORT = Number(schalter("--port", 9344));
+/** Mit --nicht-speichern bleibt das Gedaechtnis unveraendert (fuer Vergleiche). */
+const SPEICHERN = !process.argv.includes("--nicht-speichern");
 const HALTEN = 0.22;
 
 /** Die Schwellen aus dem Kopf dieser Datei, an einer Stelle. */
@@ -73,7 +94,7 @@ function urteilen(ms) {
   return ms < 60 ? "SEHR ENG" : ms < 120 ? "ENG" : ms < 400 ? "GUT" : "LASCH";
 }
 
-const { werten, schliessen } = await messChrome({ port: 9344, sichtbar: SICHTBAR });
+const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
 
 try {
   const koerper = await werten(`(() => {
@@ -169,7 +190,7 @@ try {
       aus.push({ f, ende: e.ende, weit: e.weitestens, landungen: e.landungen });
     }
     return aus;
-  })()`);
+  })()`, 120_000);
 
   const fahren = (folgen, start, ziel, sek) =>
     inHaeppchen(folgen, (t) => fahrenTeil(t, start, ziel, sek));
@@ -204,8 +225,38 @@ try {
     };
   })()`);
 
+  /**
+   * DAS GEDAECHTNIS - und wofuer es NICHT gut ist.
+   *
+   * Gespeichert wird je Luecke die Folge, die beim letzten Mal durchkam.
+   * Sie ersetzt die SUCHE (Generation 0 bis 6), nicht die MESSUNG: Der
+   * Spielraum wird danach genauso fein ausgerastert wie ohne Gedaechtnis,
+   * sonst stuende am Ende eine Aussage ohne Zahl - schneller, aber leerer.
+   *
+   * Der eigentliche Gewinn ist nicht das Tempo, sondern dies: Wenn eine
+   * Folge, die gestern durchkam, heute scheitert, hat sich an GENAU DIESER
+   * Stelle etwas geaendert. Das Werkzeug sagt dann, welche Luecke die
+   * Leveländerung getroffen hat - und rastert sie neu.
+   */
+  const GEDAECHTNIS = process.argv.includes("--ohne-gedaechtnis") ? {} : (() => {
+    const pf = `probe/${SZENE}-abschnitte.json`;
+    if (!existsSync(pf)) return {};
+    try {
+      const alt = JSON.parse(readFileSync(pf, "utf8"));
+      const m = {};
+      for (const e of alt.luecken ?? [])
+        if (e.geht && e.folge) m[e.von.toFixed(2)] =
+          { drucke: e.folge, zurueck: e.zurueck ?? 0, urteil: e.urteil,
+            ms: e.spielraumMs };
+      return m;
+    } catch { return {}; }
+  })();
+  const merk = Object.keys(GEDAECHTNIS).length;
+  if (merk) console.log(`Gedaechtnis: ${merk} Luecken mit bekannter Folge.`);
+
   console.log(`${luecken.length} Luecken zwischen Kachel ${VON} und ${BIS}.\n`);
   const ergebnisse = [];
+  let ausGedaechtnis = 0, neuGesucht = 0;
 
   for (const l of luecken) {
     const start = bodenVor(l.von, 5);
@@ -246,6 +297,45 @@ try {
 
     let treffer = null, gen = 0, folge = null;
     const gescheitert = [];
+    const angefangen = Date.now();
+
+    /**
+     * STARTPROBE - traegt der Boden, und kommt er vom Fleck?
+     *
+     * Der haeufigste stille Fehler dieses Werkzeugs war, von einem Punkt zu
+     * messen, an dem die Figur gar nicht steht: Dann scheitern 100 Versuche
+     * aus demselben Grund, und am Ende steht eine plausible Zahl, die
+     * nichts bedeutet. Das faellt von aussen nur auf, wenn jemand zusieht -
+     * also prueft das Werkzeug es jetzt selbst und sagt es laut.
+     */
+    const probe = await fahren([{ drucke: [], zurueck: 0 }], start,
+                               start + 200, 1.6);
+    const gelaufen = +(((probe[0]?.weit ?? start) - start)).toFixed(2);
+    if (gelaufen < 0.3) {
+      console.log(`STARTPUNKT TRAEGT NICHT - bei ${start} kommt die Figur `
+        + `nur ${gelaufen} Kacheln weit. Hier wird NICHT gemessen.`);
+      ergebnisse.push({ ...l, geht: false, start, ziel, anlauf,
+                        fehler: "Startpunkt traegt nicht",
+                        gelaufenAbStart: gelaufen });
+      continue;
+    }
+
+    // Zuerst das Gedaechtnis: klappt die Folge von letztem Mal noch?
+    const bekannt = GEDAECHTNIS[l.von.toFixed(2)];
+    let gedaechtnisBrach = false;
+    if (bekannt) {
+      const pr = await fahren([{ drucke: bekannt.drucke,
+                                 zurueck: bekannt.zurueck }], start, ziel, sek + 1);
+      if (pr[0]?.ende === "geschafft") {
+        treffer = pr[0]; folge = { drucke: bekannt.drucke,
+                                   zurueck: bekannt.zurueck };
+        gen = "Gedaechtnis"; ausGedaechtnis++;
+        process.stdout.write("aus dem Gedaechtnis ... ");
+      } else {
+        gedaechtnisBrach = true;
+        process.stdout.write("GEAENDERT (alte Folge faellt durch) - suche neu ... ");
+      }
+    }
 
     // Generation 0: nur laufen. Wer hier durchkommt, hat keine Huerde vor sich.
     const ohne = await fahren([{ drucke: [], zurueck: 0 }], start, ziel, sek);
@@ -258,18 +348,53 @@ try {
       continue;
     }
     // Generationen 1 bis 3: ein, zwei, drei Spruenge.
+    let abgebrochen = false;
     for (let n = 1; n <= 3 && !treffer; n++) {
+      if (Date.now() - angefangen > FRIST_JE_LUECKE) { abgebrochen = true; break; }
       gen = n;
       const vorher = folge?.drucke ?? [];
       const ab = n === 1 ? 0 : vorher[vorher.length - 1] + 0.08;
       const kand = reihe(ab, ab + 1.1, 1 / 30)
         .map((t) => ({ drucke: [...vorher, t], zurueck: 0 }));
+      process.stdout.write(`[Gen ${n}: ${kand.length} Folgen] `);
       const a = await fahren(kand, start, ziel, sek);
-      for (const x of a.sort((p, q) => q.weit - p.weit).slice(0, 4))
+      /**
+       * NICHT a.sort() - das sortiert a SELBST um.
+       *
+       * Danach stand `a` nicht mehr in der Reihenfolge der Absprungzeiten,
+       * sondern nach Flugweite. Die Wahl der Folge weiter unten griff
+       * damit in eine umsortierte Liste und traf nicht die mittlere
+       * ABSPRUNGZEIT, sondern die mittlere FLUGWEITE - etwas voellig
+       * anderes, und still falsch.
+       */
+      for (const x of [...a].sort((p, q) => q.weit - p.weit).slice(0, 4))
         gescheitert.push({ drucke: x.f.drucke, ende: x.ende, weit: x.weit,
                            landungen: x.landungen });
       const gut = a.filter((x) => x.ende === "geschafft");
-      if (gut.length) { treffer = gut; folge = gut[Math.floor(gut.length / 2)].f; break; }
+      if (gut.length) {
+        treffer = gut;
+        /**
+         * DIE MITTE DES BREITESTEN PLATEAUS, nicht die Mitte aller Treffer.
+         *
+         * Wenn von 34 Absprungzeiten eine einzelne frueh traegt und
+         * danach ein breites Band, dann liegt die Mitte ALLER Treffer
+         * irgendwo dazwischen - moeglicherweise auf der einsamen Insel.
+         * Der Feinraster misst dann den Spielraum dieser Insel und meldet
+         * "SEHR ENG", obwohl zwei Kacheln weiter ein bequemer Weg liegt.
+         * Genau dieser Fehler liess mich bei Kachel 183 "unmoeglich"
+         * sagen: aus EINEM Ansatz auf die Stelle geschlossen.
+         */
+        let bL = 0, bAb = 0, lf = 0;
+        for (let m = 0; m < a.length; m++) {
+          if (a[m].ende === "geschafft") {
+            lf++; if (lf > bL) { bL = lf; bAb = m - lf + 1; }
+          } else lf = 0;
+        }
+        folge = a[bAb + Math.floor(bL / 2)].f;
+        if (bL < gut.length)
+          process.stdout.write(`(Plateau ${bL} von ${gut.length} Treffern) `);
+        break;
+      }
       /**
        * Angeknuepft wird an den Versuch, der am weitesten GELANDET ist -
        * nicht an den, der am weitesten FLOG. Wer im Sturz noch zwei
@@ -287,7 +412,8 @@ try {
       folge = weiter.f;
     }
     // Generation 4: erst zurueck fuer mehr Anlauf.
-    if (!treffer) {
+    if (!treffer && !abgebrochen
+        && Date.now() - angefangen < FRIST_JE_LUECKE) {
       gen = 4;
       const kand = [];
       for (const z of [0.2, 0.4, 0.6])
@@ -298,7 +424,8 @@ try {
       if (gut.length) { treffer = gut; folge = gut[Math.floor(gut.length / 2)].f; }
     }
     // Generation 5: gar nicht springen, sondern anstossen und dann springen.
-    if (!treffer) {
+    if (!treffer && !abgebrochen
+        && Date.now() - angefangen < FRIST_JE_LUECKE) {
       gen = 5;
       const kand = reihe(0.4, 2.4, 1 / 20).map((t) => ({ drucke: [t], zurueck: 0 }));
       const a = await fahren(kand, start, ziel, sek + 2);
@@ -313,6 +440,14 @@ try {
      * ist meist ein anderer Ansatz - und den schlaegt ein Modell vor.
      */
     let ueberlegung = "";
+    if (abgebrochen) {
+      const dauer = Math.round((Date.now() - angefangen) / 1000);
+      console.log(`ABGEBROCHEN nach ${dauer} s - Frist je Luecke `
+        + `(${FRIST_JE_LUECKE / 1000} s) ueberschritten. Keine Aussage.`);
+      ergebnisse.push({ ...l, geht: false, start, ziel, anlauf,
+                        fehler: `abgebrochen nach ${dauer} s` });
+      continue;
+    }
     if (!treffer) {
       gen = 6;
       const nah = koerper.filter((b) => b.bis > l.von - 8 && b.von < l.bis + 8);
@@ -356,7 +491,10 @@ try {
       continue;
     }
 
-    // Spielraum des LETZTEN Drucks fein ausmessen.
+    if (gen !== "Gedaechtnis") neuGesucht++;
+
+    // Spielraum des LETZTEN Drucks fein ausmessen - IMMER, auch aus dem
+    // Gedaechtnis. Eine Folge sagt nur "geht", der Raster sagt "wie eng".
     const i = folge.drucke.length - 1;
     const vorher = folge.drucke.slice(0, i);
     const fein = reihe(folge.drucke[i] - 0.35, folge.drucke[i] + 0.35, 1 / 120)
@@ -388,9 +526,21 @@ try {
     const loch = alle - bestL;
     const ms = Math.round((bisT - vonT) * 1000);
     const urteil = urteilen(ms);
+    const dauer = Math.round((Date.now() - angefangen) / 1000);
+    /**
+     * HAT SICH DIE STELLE VERAENDERT? Das ist die Frage, fuer die das
+     * Gedaechtnis ueberhaupt da ist - nicht das Tempo.
+     */
+    let verschoben = null;
+    if (bekannt && bekannt.urteil && bekannt.urteil !== urteil)
+      verschoben = `war ${bekannt.ms} ms ${bekannt.urteil}, ist jetzt ${ms} ms ${urteil}`;
+    else if (gedaechtnisBrach)
+      verschoben = "alte Folge faellt durch - hier wurde etwas geaendert";
     console.log(`${folge.drucke.length} Spruenge, ${ms} ms zusammenhaengend - ${urteil}`
+      + ` [${dauer} s]`
       + (folge.zurueck ? " (mit Anlauf)" : "")
       + (loch ? ` (+${loch} ausserhalb)` : "")
+      + (verschoben ? `\n   >>> VERAENDERT: ${verschoben}` : "")
       + (vorDerLuecke ? `  ACHTUNG: scheitert meist schon bei ${hing}, `
                         + "also VOR der Luecke - die Zahl misst etwas anderes"
                       : hing !== null ? `  (Fehlschlaege enden bei ${hing})` : ""));
@@ -400,18 +550,22 @@ try {
                       ueberlegung: ueberlegung || undefined,
                       fehlschlagEndetBei: hing,
                       misstEtwasAnderes: vorDerLuecke,
-                      folge: folge.drucke.map((t) => +t.toFixed(3)) });
+                      verschoben: verschoben ?? undefined,
+                      folge: folge.drucke.map((t) => +t.toFixed(3)),
+                      zurueck: folge.zurueck ?? 0 });
   }
 
   if (!existsSync("probe")) mkdirSync("probe");
   const pfad = `probe/${SZENE}-abschnitte.json`;
-  writeFileSync(pfad, JSON.stringify({
+  if (SPEICHERN) writeFileSync(pfad, JSON.stringify({
     szene: SZENE, stand: new Date().toISOString().slice(0, 10),
     schwellen: { sehrEngUnter: 60, engUnter: 120, gutUnter: 400 },
     luecken: ergebnisse,
   }, null, 2));
 
   console.log(`\n=== ENTWURFSBERICHT ${SZENE} ===`);
+  if (merk) console.log(`(${ausGedaechtnis} aus dem Gedaechtnis, `
+    + `${neuGesucht} neu gesucht)`);
   console.log("Luecke           breite  Spr.  Spielraum  Urteil");
   for (const e of ergebnisse)
     console.log(`${String(e.von + "-" + e.bis).padEnd(16)} `
@@ -427,5 +581,6 @@ try {
   console.log(`\n${ergebnisse.length} Luecken: ${kaputt.length} geht nicht, `
     + `${frei.length} ohne Sprung zu schaffen, ${eng.length} eng, `
     + `${lasch.length} lasch.`);
-  console.log(`Geschrieben nach ${pfad}.`);
+  console.log(SPEICHERN ? `Geschrieben nach ${pfad}.`
+                        : "NICHT gespeichert (--nicht-speichern).");
 } finally { schliessen(); }

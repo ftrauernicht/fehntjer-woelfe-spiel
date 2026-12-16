@@ -385,10 +385,17 @@ darf man den entscheidenden Tastendruck verschieben, bevor es bricht. Abgespielt
 wird eine feste Tastenfolge, der Bot entscheidet nichts.
 
 ```bash
-node werkzeug/level-bericht.mjs probe              # messen
-node werkzeug/level-bericht.mjs probe 0 320 --sichtbar
+node werkzeug/level-bericht.mjs probe              # messen, Fenster sichtbar
+node werkzeug/level-bericht.mjs probe 0 320 --kopflos
 node werkzeug/vorfuehren.mjs probe                 # in Echtzeit ansehen
 ```
+
+Das Fenster läuft **sichtbar mit**, damit man sieht, wenn etwas hängt.
+Zusätzlich meldet das Werkzeug einen Hänger selbst: eine **Startprobe** vor
+jeder Lücke prüft, ob die Figur dort überhaupt vom Fleck kommt, ein
+**Zeitwächter** bricht nach 180 s ab und schreibt „keine Aussage" statt stumm
+weiterzumahlen, und jede Generation nennt ihre Versuchszahl, jede Lücke ihre
+Dauer.
 
 | Spielraum | Urteil |
 |---|---|
@@ -403,6 +410,14 @@ Stand · und zuletzt **fragen** — ein Modell bekommt Gelände, Spielregeln und
 gescheiterten Versuche und schlägt einen anderen *Ansatz* vor, keinen anderen
 Zeitpunkt. Mit `ANTHROPIC_API_KEY` fragt es selbst, sonst legt es die Frage
 unter `ausgabe/fragen/` ab.
+
+Ein zweiter Lauf liest die Folgen des ersten aus `probe/<szene>-abschnitte.json`
+und probiert sie zuerst. Das spart das Suchen, nicht das Ausmessen — der
+Spielraum wird weiterhin vollständig gerastert, sonst stünde dort „geht noch"
+ohne Zahl. Der eigentliche Zweck ist ein anderer: Fällt eine Folge durch, die
+vorher trug, meldet der Bericht **welche Lücke deine Leveländerung getroffen
+hat** und misst sie neu. Mit `--ohne-gedaechtnis` bleibt es aus,
+mit `--nicht-speichern` unverändert.
 
 Hilfswerkzeuge: `gelaende-lesen.mjs` (Tritte, Lücken, Höhen), `stand-pruefen.mjs`
 (trägt dieser Startpunkt?), `mess-fenster-zu.mjs` (Notbremse für
