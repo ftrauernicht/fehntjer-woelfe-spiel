@@ -33,6 +33,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0019](0019-eckfahnen-als-rettungspunkte.md) | Eckfahnen als Rettungspunkte, und davon wenige | Angenommen |
 | [0020](0020-gegner-schlagen-lohnt-sich.md) | Gegner schlagen lohnt sich, drei Treffer sind ein Platzverweis | Angenommen |
 | [0021](0021-schwerkraft-ducken-und-ein-langes-level.md) | Schwerkraft für alle, Ducken als Mechanik, und ein Level, das dauert | Angenommen |
+| [0022](0022-ein-bohlenweg-ist-ein-weg.md) | Ein Bohlenweg ist ein Weg — oben begehbar, unten Decke | Angenommen |
 
 ## Status-Werte
 

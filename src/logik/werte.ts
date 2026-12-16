@@ -207,9 +207,15 @@ export const POKAL_GOLD = 42;
  *
  * Er ist damit die Abkuerzung zum naechsten Metall - und liegt deshalb
  * dort, wo es weh tut. Gold liegt am Ende der Sprungfolge.
+ *
+ * Diese Werte MUESSEN mit den Schwellen darueber mitwachsen. Als das
+ * Level von 130 auf 310 Kacheln ging, wurden die Schwellen auf 14/27/42
+ * gezogen, diese Zahlen aber nicht - ein Goldpokal fuellte danach 6 von
+ * 42, also ein Siebtel, statt der gedachten Abkuerzung. Gemessen beim
+ * Einsammeln, nicht beim Lesen.
  */
 export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
-  bronze: 3, silber: 5, gold: 6,
+  bronze: 5, silber: 9, gold: 14,
 };
 
 /** Das Stadiontor oeffnet, sobald wenigstens Bronze im Pokal steht. */

@@ -96,8 +96,11 @@ const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   // --- Langer flacher Lauf: hier stehen die Fuechse frei.
   [186, 214, 13],
   // --- Die Fuchsgasse mit der hohen Kante. Gold liegt ganz oben.
+  //     Die Kante endet bei 247, weil dort der Bohlensteg sie fortsetzt -
+  //     buendig auf Zeile 8,8, der Oberkante des Bretts. Vorher lief sie
+  //     bis 256 UNTER dem Steg hindurch, und der Wolf stand in der Decke.
   [232, 262, 13],
-  [240, 256, 9],
+  [240, 247, 8.8],
   // --- Das Stadionfeld.
   [278, 310, 13],
 ];
@@ -188,6 +191,10 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
 
   // ================== LOREGLEIS UND KANTE 2 (148-178) ===================
   [151, 13, "torflore"],
+  // Die Treppe auf den ersten Bohlensteg: Stapel (Oberkante 10,6), dann
+  // ein Satz von 1,8 Kacheln hinauf auf das Brett (8,8). Ohne ihn waere
+  // der Steg sichtbar und unerreichbar - eine Verheissung ohne Weg.
+  [153.4, 13, "heuballen-stapel"],
   // Der Aufstieg auf die zweite Kante: Ballen, Stapel, dann die Kante.
   [162, 13, "heuballen"], [162.9, 13, "torf-2"],
   [167, 10, "wollgras"], [175, 10, "schilfkolben"],
@@ -213,7 +220,7 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   // Kacheln sind mehr, als ein Sprung schafft.
   [235, 13, "heuballen"], [237.5, 13, "heuballen-stapel"],
   [258, 13, "heuballen"],
-  [244, 9, "wollgras"], [254, 9, "heide"],
+  [244, 8.8, "wollgras"], [254, 13, "heide"],
   [261, 13, "torflore"],
 
   // ================ DER LETZTE KANAL (262-278) ==========================
@@ -277,6 +284,9 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   // --- UNTER DEM BALKEN. Nur geduckt zu erreichen - und geduckt kann man
   //     nicht treten, man muss also wieder aufstehen, wo Platz ist.
   [157, 13], [159.5, 13],
+  // Oben auf dem Steg - wer die hohe Route nimmt, bekommt mehr als den,
+  // der sich unten durchduckt.
+  [158, 8.8],
   // --- Auf der Lore.
   [151, 10.65],
   // --- Oben auf der zweiten Kante, am Rand.
@@ -288,7 +298,12 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   // Seerosen liegen flacher als Pfaehle - gemessen 0,73 Kacheln tiefer.
   [218, 12.83], [225.5, 12.83], [223, 12.62],
   // --- Fuchsgasse: oben auf der hohen Kante, zwischen zwei Fuechsen.
-  [242, 9], [246, 9], [252, 9], [255, 9],
+  // Kante (bis 247) und Steg (247-252) liegen beide auf Zeile 8,8.
+  [242, 8.8], [246, 8.8], [251, 8.8],
+  // Dieser lag auf dem abgeschnittenen Stueck der alten Kante und hing
+  // danach 192 px in der Luft. Jetzt liegt er UNTER dem Steg - die tiefe
+  // Route bekommt damit auch ihren Lohn.
+  [249.5, 13],
   // --- Letzter Kanal: auf der Seerose.
   [270, 12.83],
 ];
@@ -305,7 +320,7 @@ const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "
   // von unten, und man kommt nur ueber Ballen und Torfsoden hin.
   [176.5, 10, "silber"],
   // Gold liegt ganz oben in der Fuchsgasse, zwischen den Fuechsen.
-  [249, 8.83, "gold"],
+  [249, 8.8, "gold"],
 ];
 
 /**
@@ -339,7 +354,7 @@ const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]> = [
   [196, 13, 188, 212],
   // --- ZWEI in der Fuchsgasse, oben und unten. Oben bewachen sie das
   //     Gold, unten den Rueckweg.
-  [245, 9, 241, 255],
+  [245, 8.8, 241, 252],
   [258, 13, 234, 260],
 ];
 
@@ -572,8 +587,25 @@ export class SzeneProbe extends Phaser.Scene {
     for (const [von, bis, zeile] of GELAENDE) {
       const x0 = W.k(von), x1 = W.k(bis), y = W.k(zeile);
       const bildY = y - ml.oberkante;
-      this.add.rectangle(x0, bildY + ml.hoehe, x1 - x0, unten - bildY - ml.hoehe, TORF_TIEF)
-        .setOrigin(0, 0);
+      /**
+       * Die Torffarbe fuellt nur bis zum NAECHSTEN Boden darunter.
+       *
+       * Vorher lief sie bei jedem Lauf bis zum Bildrand. Unter einer
+       * Hochkante, die auf einem Boden steht, malte sie damit einen
+       * schwarzen Block ueber dessen Gras - und ueber alles, was dort
+       * lag. Die Fuchsgasse sah aus, als klaffe ein Loch im Level.
+       *
+       * Gemeint war nur: Unter einer hohen Kante soll kein Himmel
+       * durchscheinen. Dafuer genuegt es, bis zur Grasspitze des Laufs
+       * darunter zu fuellen - zwei Punkte darueber hinaus gegen die
+       * Haarlinie.
+       */
+      const drunter = GELAENDE
+        .filter(([v, b2, z]) => z > zeile && b2 > von && v < bis)
+        .map(([, , z]) => W.k(z) - ml.oberkante);
+      const bisY = drunter.length ? Math.min(...drunter) + 2 : unten;
+      this.add.rectangle(x0, bildY + ml.hoehe, x1 - x0,
+        Math.max(0, bisY - bildY - ml.hoehe), TORF_TIEF).setOrigin(0, 0);
       this.add.image(x0, bildY, "kulisse", "moor-links").setOrigin(0, 0).setScale(masz);
       // Jedes zweite Mittelstueck gespiegelt: dann treffen immer zwei
       // GLEICHE Kanten aufeinander und die Naht verschwindet (SPIEGELN).
@@ -773,10 +805,25 @@ export class SzeneProbe extends Phaser.Scene {
      * --- NIEDRIGE BALKEN. Hier zahlt sich das Ducken aus.
      *
      * Ein Bohlenweg quer ueber dem Pfad, so tief haengend, dass nur der
-     * geduckte Wolf darunter durchkommt. Der Koerper ist die UNTERKANTE
-     * des Balkens und reicht von dort bis ueber den Bildrand: Der Balken
-     * ist eine Decke, kein Brett zum Drauftreten - wer darauf springen
-     * koennte, braeuchte sich nicht zu ducken.
+     * geduckte Wolf darunter durchkommt.
+     *
+     * Der Koerper war einmal eine sechs Kacheln hohe Wand ab der
+     * Unterkante - eine reine Decke, auf die man nicht treten konnte.
+     * Das war falsch, und zwar auf zwei Weisen.
+     *
+     * Erstens widerspricht es dem Bild. Ein Bohlenweg IST ein Weg; im
+     * Fehn laufen sie quer ueber das Moor. Wer ihn malt und dann
+     * verbietet, darauf zu laufen, belügt den Spieler mit seiner eigenen
+     * Kulisse.
+     *
+     * Zweitens frass die hohe Wand die Hochmoorkante darunter: Bei Kachel
+     * 247 lag die Kante auf Zeile 9, die Decke reichte von 5,3 bis 11,3 -
+     * der Wolf lief auf der Kante in eine unsichtbare Wand und blieb bei
+     * 245,3 stehen.
+     *
+     * Jetzt ist der Koerper genau das Brett: oben begehbar, unten immer
+     * noch Decke. Der Steg wird damit zur zweiten Route - unten ducken,
+     * oben laufen - statt zu einem Hindernis, das aussieht wie ein Weg.
      */
     const kbo = k.teile["bohlen-lang"]!;
     for (const [von, bis, unten] of NIEDRIG) {
@@ -786,8 +833,8 @@ export class SzeneProbe extends Phaser.Scene {
           .setOrigin(0, 1).setScale(masz).setDepth(TIEFE_WOLF + 2);
         bx += kbo.breite;
       }
-      const r = this.add.rectangle(W.k(von), W.k(unten) - W.k(6),
-        W.k(bis - von), W.k(6)).setOrigin(0, 0).setVisible(false);
+      const r = this.add.rectangle(W.k(von), W.k(unten) - kbo.hoehe,
+        W.k(bis - von), kbo.hoehe).setOrigin(0, 0).setVisible(false);
       tragend.add(r);
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
     }

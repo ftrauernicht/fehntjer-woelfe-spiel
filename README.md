@@ -174,7 +174,14 @@ Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt.
 **Von 38 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
 denen man den Tritt lernt. Alle anderen liegen auf etwas, auf das man springen
 muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
-über Wasser. Die Schwellen wachsen mit: Bronze 14, Silber 27, Gold 42.
+über Wasser. Die Schwellen wachsen mit: Bronze 14, Silber 27, Gold 42 — und die Pokale mit
+ihnen: 5/9/14. Zahlen, die aufeinander zeigen, muessen zusammen wachsen.
+
+**Die Bohlenstege sind zwei Routen, nicht ein Hindernis**
+([ADR 0022](decisions/0022-ein-bohlenweg-ist-ein-weg.md)). Oben laufen,
+unten ducken — der Körper ist genau das Brett. Auf den ersten Steg führt ein
+Heuballenstapel (Oberkante 10,6; von dort 1,8 Kacheln hinauf), der zweite setzt
+die Hochmoorkante fort und trägt das Gold.
 
 **Ducken ist eine Mechanik.** Der Körper schrumpft von 96 auf 70 px, die Sohle
 bleibt stehen, gekrochen wird mit 130 statt 430 px/s, und aufstehen geht nur,

@@ -282,3 +282,38 @@ auf: Der Rig-Rahmen **schneidet unterhalb der Standpose ab**, gemessene
 Höhen aus dem Rig sind also nur bis zur Standhöhe gültig. Wer tiefer
 messen will, muss den Rahmen vergrößern — oder im Spiel messen, wo der
 Atlas-Ausschnitt ein anderer ist.
+
+## Was eine Kulisse zeigt, ist ein Versprechen
+
+Der niedrige Balken war ein Bohlenweg-Bild mit einer sechs Kacheln hohen
+Sperre dahinter. Technisch genau das Gewollte: eine Decke, unter der man
+sich ducken muss. Als Bild aber ein Weg — und im Fehn laufen Bohlenwege
+quer über das Moor, dafür sind sie da.
+
+Die Rückmeldung kam prompt: „als ob man auf den Stegen nicht laufen
+kann? Hier komme ich nicht drauf." Der Spieler sucht den Fehler bei
+sich, wenn das Bild etwas anderes sagt als die Physik.
+
+Dazu kam ein handfester Fehler, den dieselbe Sperre verursachte: Sie
+reichte von Zeile 5,3 bis 11,3 und verschluckte die Hochmoorkante auf
+Zeile 9. Gemessen blieb der Wolf bei Kachel 245,3 vor einer unsichtbaren
+Wand stehen.
+
+**Die Regel geht in beide Richtungen.** Eine Plattform braucht einen
+Grund, oben zu sein — und was wie ein Weg aussieht, muss einer sein.
+Jetzt ist der Körper genau das Brett: oben begehbar, unten weiterhin
+Decke mit gemessenen 82 px lichter Höhe. Aus einem Hindernis, das wie
+ein Weg aussah, sind zwei Routen geworden.
+
+## Zahlen, die aufeinander zeigen, müssen zusammen wachsen
+
+Als das Level von 130 auf 310 Kacheln ging, wurden die Pokalschwellen auf
+14/27/42 gezogen. Was ein gefundener Pokal einfüllt, blieb bei 3/5/6 —
+ein Goldpokal füllte danach ein Siebtel statt der gedachten Abkürzung.
+
+Beim Lesen fällt so etwas nicht auf: Beide Zahlenblöcke stehen für sich
+und sehen jeder richtig aus. Aufgefallen ist es erst, als ein Test den
+Pokal wirklich einsammelte und die Differenz mitzählte — 3 statt 5.
+
+**Wer eine Zahl skaliert, muss die suchen, die auf sie zeigen.** Und sie
+dort prüfen, wo sie wirken, nicht dort, wo sie stehen.
