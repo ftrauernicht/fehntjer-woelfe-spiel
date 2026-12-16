@@ -317,3 +317,92 @@ Pokal wirklich einsammelte und die Differenz mitzählte — 3 statt 5.
 
 **Wer eine Zahl skaliert, muss die suchen, die auf sie zeigen.** Und sie
 dort prüfen, wo sie wirken, nicht dort, wo sie stehen.
+
+## Eine kachelnde Flaeche ist ein TileSprite, keine Reihe Sticker
+
+Ein durchgehender Boden aus drei Teilen - Abschluss links, Mittelstueck,
+Abschluss rechts - verfuehrt dazu, die Mittelstuecke nebeneinander zu
+setzen. Das geht in drei Anlaeufen schief, und die ersten zwei sind
+dieselbe Falle:
+
+| Versuch | Was man sieht |
+|---|---|
+| Stoss an Stoss | Gemessen **0 Punkte Ueberlappung** - und dazwischen scheint der Himmel durch. Zwei Flaechen, die sich genau beruehren, beruehren sich nicht. |
+| Zwei Punkte Ueberlappung | Die Fuge ist zu, dafuer sieht man die Ueberlappung: Das Profil springt, der Stoss wird als Strich sichtbar. |
+
+Der Grund ist derselbe: Die **gespeicherte** Breite eines Teils und die
+**gezeichnete** sind nicht dieselbe Zahl (gemessen 273 gegen 272,5), und
+jede Rundung dazwischen entscheidet, ob es klafft oder doppelt. Das kann
+man nicht ausrechnen - man darf es gar nicht erst entstehen lassen.
+
+Ein `TileSprite` wiederholt die Textur in der Grafikkarte. Da gibt es
+keine Fuge, weil es keine zwei Objekte gibt - bei jeder Breite, in jedem
+Level, ohne eine einzige Zahl von Hand.
+
+**Regel: Was sich horizontal wiederholt, wird gekachelt, nicht gereiht.
+Gereiht wird nur, was einen Anfang und ein Ende hat.**
+
+## Der Rand gehoert nach aussen, also gehoert der Abschluss nach unten
+
+Der dritte Anlauf scheiterte an der Reihenfolge. Die Abschlussstuecke
+haben einen weissen Stickerrand rundherum - aussen gewollt, innen nicht.
+Lagen sie obenauf, zog ihr **Innenrand** einen weissen Strich senkrecht
+durch die ganze Flaeche.
+
+Also: erst die Abschluesse, dann die Kachelflaeche **darueber**. Sie
+deckt beide Innenraender zu; sichtbar bleibt von jedem Abschluss nur,
+was aussen vor ihr liegt - seine Schnittflaeche.
+
+Die Voraussetzung ist pruefbar und muss geprueft werden: Das
+Mittelstueck darf an seinen **Seitenkanten** keinen Rand haben. Fuer
+`moor-mitte` nachgemessen - die Randpunkte sind dunkle Erde (31/25/25
+links, 29/25/24 rechts).
+
+## Eine Messung an der falschen Stelle beweist nichts
+
+Die erste Suche nach diesem weissen Rand tastete die Teile auf **60 %
+der Hoehe** ab, also im Erdreich. Dort ist kein Rand, und die Messung
+meldete pflichtschuldig `randRechts: 0` fuer alle drei Teile. Im Gras
+ist er da. Gefunden hat ihn erst die Nahaufnahme mit dreifachem Zoom.
+
+Eine Messung, die nur eine Zeile abtastet, beantwortet eine Frage ueber
+diese Zeile - nicht ueber das Bild. Wo ein Fehler sein koennte, muss man
+abtasten, nicht wo es bequem ist.
+
+## Wo ein Bild aufhoert, hoert die Welt nicht auf
+
+Ein Bohlensteg ist so breit, wie er gemalt wurde, und seine Pfosten sind
+so lang, wie sie gemalt wurden. Beides hat mit dem Level nichts zu tun:
+
+* Die **Spanne** kommt aus den Leveldaten - also wird das Bild auf die
+  Spanne gezogen, nicht beschnitten. (Ein beschnittenes Bild meldet
+  weiterhin seine volle Breite; dort ist jede Messung blind.)
+* Die **lichte Hoehe** darunter kommt aus der Mechanik - hier 82 Punkte,
+  damit ein geduckter Wolf durchpasst. Genau so viele Punkte Pfosten
+  endeten vorher im Nichts. Also werden die Pfosten mit eigenen
+  Pfahlstuecken bis auf den Boden darunter verlaengert.
+
+Und der Pfahl uebernimmt den **ganzen** Pfosten, nicht nur das Stueck
+darunter: Nur verlaengert sieht man die Naht, wo der gemalte Pfosten
+aufhoert und der eigene anfaengt.
+
+## Bauregeln gehoeren nicht in die Levelszene
+
+Alles oben steht jetzt in `src/spiel/kulisse-bauen.ts`, nicht in der
+Szene. Dort steht das **Wie** - wie aus Kulissenteilen eine Flaeche oder
+ein Steg wird -, in den Leveldaten das **Wo**. Sonst macht jedes weitere
+Level dieselben drei Anlaeufe noch einmal.
+
+## Eine Vorlage zeigt nicht, was im Auftrag stand
+
+Der Fuchs lief nach rechts und schaute nach links. Die Ursache war
+nicht der Code, sondern mein Glaube an den eigenen Auftrag: Im Auftrag
+an das Bildmodell stand "alle drei nach links gewandt", also stand im
+Code `blickLinks: true`. Das Modell hatte sich nicht daran gehalten.
+
+Nachgewiesen wurde es, indem zwei Fuechse nebeneinander gesetzt wurden,
+einer gespiegelt, einer nicht - der **nicht** gespiegelte hat die Rute
+links und die Schnauze rechts. Danach 375 Proben ueber beide Arten und
+beide Richtungen: null falsch herum.
+
+Wie eine Figur gewandt ist, liest man am Bild ab, nicht am Auftrag.

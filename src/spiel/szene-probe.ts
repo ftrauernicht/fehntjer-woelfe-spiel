@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { flaecheKacheln, stegBauen } from "./kulisse-bauen";
 import * as W from "../logik/werte.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
@@ -173,8 +174,10 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   [96.5, 13.6, "pfahl"], [99, 13.6, "pfahl"], [101.5, 13.5, "buelte-klein"],
   [104, 13.6, "pfahl"], [106.5, 13, "seerose"], [109, 13.6, "pfahl"],
   [111, 13.3, "torfsode"],
-  [97, 12.5, "bohlen-kurz"], [102.5, 12.5, "bohlen-kurz"],
-  [108, 12.5, "bohlen-kurz"],
+  // 12,5 liess die Pfosten acht Punkte UEBER dem Wasserspiegel enden -
+  // sie schwebten ueber dem Kanal. 12,8 setzt sie hinein.
+  [97, 12.8, "bohlen-kurz"], [102.5, 12.8, "bohlen-kurz"],
+  [108, 12.8, "bohlen-kurz"],
 
   // ====================== DAS FELD (113-140) ============================
   //
@@ -196,7 +199,14 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   // der Steg sichtbar und unerreichbar - eine Verheissung ohne Weg.
   [153.4, 13, "heuballen-stapel"],
   // Der Aufstieg auf die zweite Kante: Ballen, Stapel, dann die Kante.
-  [162, 13, "heuballen"], [162.9, 13, "torf-2"],
+  /*
+   * Hier stand zusaetzlich ein torf-2. Es ist 4,2 Kacheln breit und ragte
+   * damit von 162,9 bis 167,1 - also 3,1 Kacheln IN die Hochmoorkante,
+   * die bei 164 beginnt. Im Bild sah es aus, als schwebe ein Ziegelblock
+   * vor der Kante. Weiter links haette es den Duckgang unter dem Steg
+   * zugestellt; die Stufe auf die Kante macht der Heuballen allein.
+   */
+  [162, 13, "heuballen"],
   [167, 10, "wollgras"], [175, 10, "schilfkolben"],
   // --- Torfstich 4.
   [180.5, 13, "seerose"], [183, 13.6, "pfahl"],
@@ -274,7 +284,10 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   [85, 10], [91, 10],
   // Sprungfolge 1, unterer und oberer Weg.
   [99.3, 12.08], [101.9, 12.57], [109.3, 12.08],
-  [99.5, 10.02], [105, 10.02],
+  // Mit den Kanalbohlen abgesenkt: Die lagen acht Punkte ueber dem
+  // Wasser und sind um 0,3 Kacheln tiefer gesetzt worden - gemessen
+  // schwebten diese beiden danach 15 Punkte.
+  [99.5, 10.33], [105, 10.33],
 
   // --- DAS FELD: nur auf den Ballen, keiner dazwischen. Wer sie will,
   //     muss hinauf; wer unten durchlaeuft, kommt an keinen.
@@ -597,8 +610,9 @@ export class SzeneProbe extends Phaser.Scene {
     //
     //     Das BILD sitzt um die Narbe hoeher als die Oberflaeche: Es hoert
     //     oben bei der hoechsten Grasspitze auf, nicht beim Boden.
-    const ml = k.teile["moor-links"]!, mm = k.teile["moor-mitte"]!;
-    const mr = k.teile["moor-rechts"]!;
+    // Nur noch fuer Narbe und Hoehe gebraucht - die BREITEN kommen jetzt
+    // von den gezeichneten Bildern selbst, siehe unten.
+    const ml = k.teile["moor-links"]!;
     for (const [von, bis, zeile] of GELAENDE) {
       const x0 = W.k(von), x1 = W.k(bis), y = W.k(zeile);
       const bildY = y - ml.oberkante;
@@ -621,54 +635,12 @@ export class SzeneProbe extends Phaser.Scene {
       const bisY = drunter.length ? Math.min(...drunter) + 2 : unten;
       this.add.rectangle(x0, bildY + ml.hoehe, x1 - x0,
         Math.max(0, bisY - bildY - ml.hoehe), TORF_TIEF).setOrigin(0, 0);
-      this.add.image(x0, bildY, "kulisse", "moor-links").setOrigin(0, 0).setScale(masz);
-      // Jedes zweite Mittelstueck gespiegelt: dann treffen immer zwei
-      // GLEICHE Kanten aufeinander und die Naht verschwindet (SPIEGELN).
-      /**
-       * LIEBER UEBERLAPPEN ALS KLAFFEN.
-       *
-       * Die Stuecke sind nicht ganzzahlig breit - moor-links misst 272,5
-       * Spielpunkte. Reiht man sie an ihrer rechten Kante aneinander,
-       * faellt jede zweite Fuge auf einen halben Punkt, und durch diesen
-       * halben Punkt scheint der HIMMEL. Im Bild ist das ein heller
-       * Strich, der senkrecht durch das ganze Gelaende laeuft.
-       *
-       * Es kommt noch etwas dazu: Die GESPEICHERTE Breite ist gerundet
-       * (273), die gezeichnete nicht (272,5). Wer mit der gespeicherten
-       * weiterrechnet, setzt das naechste Stueck einen halben Punkt zu
-       * weit rechts - abrunden allein hilft dagegen nicht.
-       *
-       * Darum: gerechnet wird wie bisher, gezeichnet wird einen Punkt
-       * WEITER LINKS als die Rechnung sagt. Dann ueberlappen zwei Stuecke
-       * immer, statt manchmal zu klaffen - und weil die Kanten durch
-       * SPIEGELN ohnehin gleich sind, sieht man davon nichts.
-       */
-      let mx = x0 + ml.breite, i = 0;
-      while (mx + mm.breite <= x1 - mr.breite) {
-        this.add.image(Math.floor(mx) - 1, bildY, "kulisse", "moor-mitte")
-          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
-        mx += mm.breite; i++;
-      }
-      /**
-       * DAS LETZTE MITTELSTUECK WIRD GESCHOBEN, NICHT BESCHNITTEN.
-       *
-       * Hier stand ein setCrop auf die Restbreite. Es riss ein
-       * handbreites Loch in den Boden, kurz vor dem rechten Abschluss -
-       * und KEINE Messung fand es: Ein beschnittenes Bild meldet
-       * weiterhin seine volle displayWidth, der Spaltentest sah also
-       * lauter dichte Stoesse. Gesehen hat es erst die Nahaufnahme.
-       *
-       * Jetzt wird das Stueck so weit nach links gerueckt, dass seine
-       * rechte Kante am Abschluss sitzt. Es ueberlappt dann das vorige -
-       * egal, die Stuecke sind deckend.
-       */
-      if (mx < x1 - mr.breite) {
-        this.add.image(Math.floor(x1 - mr.breite - mm.breite) - 1, bildY,
-          "kulisse", "moor-mitte")
-          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
-      }
-      this.add.image(Math.floor(x1 - mr.breite) - 1, bildY, "kulisse", "moor-rechts")
-        .setOrigin(0, 0).setScale(masz);
+      // Wie eine durchgehende Flaeche gebaut wird, steht in
+      // kulisse-bauen.ts - mitsamt der Begruendung. KAPPE sagt nur, wie
+      // viel von der Schnittflaeche jedes Abschlusses sichtbar bleibt.
+      flaecheKacheln(this, "kulisse",
+        { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
+        x0, x1, bildY, masz, W.k(1.6));
       koerper(x0, y, x1 - x0, unten - y);
     }
 
@@ -801,9 +773,20 @@ export class SzeneProbe extends Phaser.Scene {
         .setSize(f.width * 0.52, f.height * 0.96, true);
       f.setData("von", W.k(von)).setData("bis", W.k(bis))
        .setData("letzter", -99).setData("heim", 0).setData("richtung", -1)
-       // Die Vorlage zeigt den Fuchs nach LINKS - ungespiegelt laeuft er
-       // also nach links. Beim Keiler ist es umgekehrt, siehe unten.
-       .setData("art", "fuchs").setData("blickLinks", true);
+       /**
+        * DIE VORLAGE ZEIGT DEN FUCHS NACH RECHTS.
+        *
+        * Hier stand `true`, weil der Prompt "all three facing left"
+        * verlangt hatte. Das Bildmodell hat sich nicht daran gehalten,
+        * und niemand hat nachgesehen: Der Fuchs lief nach rechts und
+        * schaute dabei nach links. Aufgefallen ist es erst, als der
+        * Keiler daneben stand und es richtig machte.
+        *
+        * Nachgesehen wurde dann so: zwei Fuechse nebeneinander, einer
+        * gespiegelt, einer nicht, und hingeschaut. Der ungespiegelte
+        * hat den Schwanz LINKS und die Schnauze rechts.
+        */
+       .setData("art", "fuchs").setData("blickLinks", false);
     }
 
     /**
@@ -865,16 +848,19 @@ export class SzeneProbe extends Phaser.Scene {
      * noch Decke. Der Steg wird damit zur zweiten Route - unten ducken,
      * oben laufen - statt zu einem Hindernis, das aussieht wie ein Weg.
      */
-    const kbo = k.teile["bohlen-lang"]!;
+    // Wie ein Steg gebaut wird - auf die Spanne gezogen, Pfosten bis
+    // auf den Boden - steht in kulisse-bauen.ts, mitsamt der Begruendung.
+    const kbm = k.teile["bohlen-mittel"]!;
     for (const [von, bis, unten] of NIEDRIG) {
-      let bx = W.k(von);
-      while (bx < W.k(bis)) {
-        this.add.image(bx, W.k(unten), "kulisse", "bohlen-lang")
-          .setOrigin(0, 1).setScale(masz).setDepth(TIEFE_WOLF + 2);
-        bx += kbo.breite;
-      }
-      const r = this.add.rectangle(W.k(von), W.k(unten) - kbo.hoehe,
-        W.k(bis - von), kbo.hoehe).setOrigin(0, 0).setVisible(false);
+      // Der naechste Boden UNTER dem Steg - dorthin reichen die Pfosten.
+      const drunter = GELAENDE
+        .filter(([v, b2, z]) => z > unten && b2 > von && v < bis)
+        .map(([, , z]) => W.k(z));
+      const r = stegBauen(this, "kulisse",
+        { bohle: "bohlen-mittel", pfahl: "pfahl" },
+        W.k(von), W.k(bis), W.k(unten),
+        drunter.length ? Math.min(...drunter) : W.k(BODEN_ZEILE),
+        kbm.hoehe, TIEFE_WOLF);
       tragend.add(r);
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
     }
