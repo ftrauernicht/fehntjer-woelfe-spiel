@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { erdKachel, flaecheKacheln, stegBauen } from "./kulisse-bauen";
 import { bildWechseln } from "./sprite-hilfen";
+import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
 import * as W from "../logik/werte.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
@@ -501,6 +502,10 @@ export class SzeneProbe extends Phaser.Scene {
   private wolf!: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
   private tasten!: Record<Taste, Phaser.Input.Keyboard.Key[]>;
+  /** Spielt das Spiel selbst, um Reibung zu finden. Siehe bot-anschluss.ts. */
+  private bot?: BotFahrer;
+  /** Eigene Uhr fuer den Schnelllauf, unabhaengig vom Bildtakt. */
+  private botTakt = 0;
   private blick: 1 | -1 = 1;
   private seitBoden = 99;      // Sekunden seit dem letzten Bodenkontakt
   private seitSprungtaste = 99;
@@ -1526,11 +1531,22 @@ export class SzeneProbe extends Phaser.Scene {
     this.treffer(fuchs.x);
   }
 
-  private zurueck(): void {
-    // Zurueck an die zuletzt GEHOLTE Fahne - nicht an die naechstgelegene.
-    const punkt = RETTUNG[this.letzteRettung]!;
+  /**
+   * DER WOLF KOMMT NUR AN EINER STELLE INS SPIEL.
+   *
+   * Das war erst zweimal verteilt - einmal hier fuer den Rettungspunkt,
+   * einmal in der Botprobe fuer den Anlaufpunkt. Die zweite Fassung
+   * vergass, die SCHWERKRAFT wieder einzuschalten, die `aus()` beim
+   * Ausscheiden abgeschaltet hatte: Der Wolf stand in der Luft.
+   *
+   * Aufgefallen ist es nicht einer Messung, sondern dem Zuschauen. Eine
+   * Probe, die unter anderen Regeln startet als ein Mensch, misst nicht
+   * das Spiel - sie misst sich selbst. Darum gibt es dafuer jetzt genau
+   * eine Stelle.
+   */
+  private einsetzen(kachel: number): void {
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
-    this.wolf.setPosition(W.k(punkt), W.k(BODEN_ZEILE) - 4);
+    this.wolf.setPosition(W.k(kachel), W.k(BODEN_ZEILE) - 4);
     koerper.setVelocity(0, 0);
     koerper.setAllowGravity(true);
     this.wolf.setAlpha(1);
@@ -1538,20 +1554,113 @@ export class SzeneProbe extends Phaser.Scene {
     this.lebt = true;
     this.seitBoden = 99;
     this.seitAbsprung = null;
+    this.seitAus = 0;
     // Die Karten gelten fuer einen Anlauf, nicht fuers ganze Spiel -
     // sonst waere der dritte Treffer das Ende statt ein Rueckschritt.
     this.treffer_zahl = 0;
     this.taumel = 0;
     this.schonfrist = 0;
+    this.hocken(false);
     this.karteZeigen();
   }
 
+  private zurueck(): void {
+    // Zurueck an die zuletzt GEHOLTE Fahne - nicht an die naechstgelegene.
+    this.einsetzen(RETTUNG[this.letzteRettung]!);
+  }
+
+  /**
+   * DIE EINZIGE STELLE, AN DER DAS SPIEL NACH EINER TASTE FRAGT.
+   *
+   * Genau darum laesst sich hier ein Bot anschliessen, ohne irgendwo
+   * sonst etwas zu aendern: Laeuft er, antwortet er; laeuft er nicht,
+   * antwortet die Tastatur. Das Spiel merkt den Unterschied nicht - und
+   * das ist die Voraussetzung dafuer, dass gilt, was der Bot findet.
+   */
   private gedrueckt(k: Taste): boolean {
+    if (this.bot?.aktiv) return this.bot.tasten[k === "nochmal" ? "springen" : k]
+      && k !== "nochmal";
     return this.tasten[k].some(t => t.isDown);
+  }
+
+  /** Die Welt, wie der Bot sie braucht. */
+  private botWelt() {
+    return {
+      wolf: this.wolf,
+      statisch: [...this.physics.world.staticBodies] as Phaser.Physics.Arcade.StaticBody[],
+      baelle: this.beute.getChildren() as Phaser.Physics.Arcade.Image[],
+      gegner: this.fuechse.getChildren() as Phaser.Physics.Arcade.Sprite[],
+      zielX: W.k(STADION.x) + 200,
+      lebt: this.lebt, geschafft: this.geschafft,
+      gefuellt: this.gefuellt, treffer: this.treffer_zahl,
+      stuerze: this.stuerze, uhr: this.uhr,
+    };
+  }
+
+  /** Bot anwerfen. Nur fuer die Probe gedacht, nicht fuers Spielen. */
+  botStarten(): string {
+    this.bot ??= new BotFahrer();
+    this.bot.starten(this.botWelt());
+    return "Bot laeuft";
+  }
+
+  botAnhalten(): Record<string, unknown> | string {
+    if (!this.bot) return "kein Bot";
+    const b = this.bot.bericht();
+    this.bot.anhalten();
+    return b;
+  }
+
+  botBericht(): Record<string, unknown> | string {
+    return this.bot ? this.bot.bericht() : "kein Bot";
+  }
+
+  /**
+   * Eine Stelle so oft anfahren, bis klar ist, wie eng sie ist.
+   *
+   * Der Wolf wird dafuer an den Anlaufpunkt versetzt - mit Schonfrist,
+   * damit nicht ein Gegner das Ergebnis macht, den es bei der naechsten
+   * Stellung nicht gibt. Gemessen werden soll die STELLE, nicht der Tag.
+   */
+  async botKampagne(auftrag: ProbeAuftrag,
+                    art: "echtzeit" | "schnelllauf" = "schnelllauf"): Promise<Record<string, unknown>> {
+    this.bot ??= new BotFahrer();
+    const versetzen = (kachel: number) => {
+      // Derselbe Weg ins Spiel wie nach einem Sturz - nur die Schonfrist
+      // ist laenger, damit nicht ein Gegner das Ergebnis macht, den es
+      // bei der naechsten Stellung nicht gibt. Gemessen werden soll die
+      // STELLE, nicht der Tag.
+      this.einsetzen(kachel);
+      this.schonfrist = 99;
+    };
+    /**
+     * Im Schnelllauf treibt die Probe die Szene SELBST - ein fester
+     * Schritt nach dem anderen. Sonst haengt sie am Bildtakt des
+     * Fensters, und ein Fenster, das gerade nicht gemalt wird, rechnet
+     * ein Bild je Sekunde. Dann misst man nicht das Level.
+     */
+    const SCHRITT = 1 / 60;
+    const voran = async (sekunden: number) => {
+      if (art === "echtzeit") { await new Promise<void>(r => setTimeout(r, sekunden * 1000)); return; }
+      const n = Math.max(1, Math.round(sekunden / SCHRITT));
+      for (let i = 0; i < n; i++) {
+        this.botTakt += SCHRITT * 1000;
+        this.sys.step(this.botTakt, SCHRITT * 1000);
+      }
+      // Dem Fenster Luft zum Malen geben, damit man zusehen kann.
+      await new Promise<void>(r => setTimeout(r, 0));
+    };
+    const e = await kampagne(auftrag, this.bot, () => this.botWelt(),
+                             versetzen, voran, art);
+    this.schonfrist = 0;
+    return e as unknown as Record<string, unknown>;
   }
 
   update(_zeit: number, deltaMs: number): void {
     const dt = Math.min(deltaMs, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
+    // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
+    // druecken wie ein Mensch, nicht auf das Ergebnis reagieren.
+    if (this.bot?.aktiv) this.bot.schritt(this.botWelt(), dt);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     const amBoden = koerper.blocked.down || koerper.touching.down;
     this.uhr += dt;

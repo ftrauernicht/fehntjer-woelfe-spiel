@@ -487,3 +487,66 @@ gesehen.
 
 Eine Messung gegen die falsche Bezugslinie ist nicht ungenau, sie ist
 **falsch** — und sie klingt dabei genauso zuversichtlich wie eine richtige.
+
+## Eine Messung muss wissen, ob sie gelaufen ist
+
+Die erste Kampagne des Spielbots meldete für eine Kanalquerung
+„UNMÖGLICH — keine Stellung kam durch". Das Urteil war formal richtig
+gerechnet: zweiundfünfzig Versuche, kein einziger geschafft.
+
+Es war trotzdem falsch. Das Browserfenster wurde gerade nicht gemalt und
+rechnete **ein Bild je Sekunde**. Gemessen wurde der Bildtakt, nicht das
+Level. Dieselbe Stelle, gültig gemessen: achtzig Prozent Erfolg, Urteil
+„bequem".
+
+Der Fehler ist nicht, dass die Drosselung auftrat — die ist normal, wenn
+man nebenher arbeitet. Der Fehler ist, dass das Ergebnis **aussah wie ein
+Befund**. Eine Zahl ohne Gültigkeitsprüfung ist gefährlicher als gar
+keine Zahl, weil man ihr glaubt und danach handelt.
+
+Zwei Konsequenzen, die für jede automatische Messung gelten:
+
+- **Gemessen wird Spielzeit, nie Wanduhrzeit.** Wer in Sekunden rechnet,
+  die am Fenster hängen, misst das Fenster.
+- **Jede Messung prüft sich selbst mit.** Spielzeit geteilt durch
+  Wanduhrzeit ist der Takt. Unter der Hälfte lautet das Ergebnis
+  „ungültig" statt einer Zahl — und kommt nicht in die Ablage.
+
+Und ein dritter Punkt, der erst beim Umbauen klar wurde: Wenn man die
+Szene **selbst Schritt für Schritt treibt**, statt auf Bilder zu warten,
+ist man das Problem los und nebenbei achtmal so schnell. Zum Zusehen
+braucht es Echtzeit. Zum Messen braucht es das Gegenteil.
+
+## Zusehen findet, was Messen nicht sucht
+
+Während der Bot lief, fiel dem Zuschauer sofort auf: Der Wolf steht in
+der Luft. Keine meiner Messungen hatte danach gesucht, denn ich prüfte
+Erfolgsquoten, nicht Schwerkraft.
+
+Die Ursache: Beim Versetzen an den Anlaufpunkt hatte ich `lebt` wieder
+auf wahr gesetzt und die Deckkraft zurückgedreht — aber nicht die
+Schwerkraft, die das Ausscheiden abgeschaltet hatte. Die Probe startete
+damit unter anderen Regeln als ein Mensch. Jede Zahl daraus hätte etwas
+gemessen, das es im Spiel nicht gibt.
+
+Die Lehre ist nicht „besser aufpassen", sondern: **Es darf nur eine
+Stelle geben, die den Spieler ins Spiel setzt.** Rettungspunkt und
+Probenanlauf gehen jetzt beide durch dieselbe Methode. Eine zweite
+Fassung desselben Vorgangs vergisst früher oder später etwas, das die
+erste kann.
+
+## Derselbe Anlauf, zweierlei Ausgang — dann liegt es nicht am Anlauf
+
+Am Kanal starb der Bot achtzehn von zwanzig Malen auf derselben Kachel.
+Naheliegend war: Er kommt zu schnell. Gemessen: Bei längerem Anlauf wird
+es **besser**, nicht schlechter. Nächste Vermutung: der Ball, der dort
+liegt. Weggenommen — nichts ändert sich.
+
+Erst die Aufzeichnung der letzten Bodenberührung brachte es: Absprung
+jedes Mal identisch, gleiche Kachel, gleiche Zeile, gleiches Tempo —
+sechsmal Wasser, einmal Ufer. Wenn gleicher Anlauf verschieden ausgeht,
+liegt es nicht am Anlauf, sondern an dem, was danach entschieden wird.
+
+Das ist ein brauchbares Ausschlussverfahren: Erst festhalten, was beim
+Scheitern und beim Gelingen **gleich** war. Was gleich ist, kann die
+Ursache nicht sein — und der Rest ist überschaubar.

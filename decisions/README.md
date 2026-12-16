@@ -39,6 +39,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0025](0025-bauregeln-statt-einzelfaelle.md) | Bauregeln statt Einzelfällen — das Wie gehört ins Modul, das Wo ins Level | Angenommen |
 | [0026](0026-platin-ist-vollstaendigkeit.md) | Platin ist Vollständigkeit, nicht Menge | Angenommen |
 | [0027](0027-gegner-die-reagieren.md) | Gegner, die reagieren — Verfolgung auf der eigenen Strecke | Angenommen |
+| [0028](0028-der-bot-spielt-selbst.md) | Der Bot spielt selbst, und was er lernt, bleibt | Angenommen |
 
 ## Status-Werte
 

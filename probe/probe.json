@@ -1,0 +1,196 @@
+{
+  "level": "probe",
+  "stand": "2026-12-16",
+  "stellen": {
+    "kanal-36-41-torfsode-als-einziger-tritt": {
+      "name": "Kanal 36-41 (Torfsode als einziger Tritt)",
+      "von": 33,
+      "bis": 42,
+      "versuche": 52,
+      "geschafft": 44,
+      "quote": 0.85,
+      "fenster": {
+        "von": 0.08,
+        "bis": 0.3
+      },
+      "urteil": "BEQUEM aus dem Stand (0.22 s Spielraum) - ABER im vollen Lauf stirbt er hier 18 von 20 Malen. Siehe hinweis.",
+      "reihen": [
+        {
+          "haltedauer": 0.08,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.1,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.12,
+          "versuche": 4,
+          "geschafft": 0,
+          "quote": 0
+        },
+        {
+          "haltedauer": 0.14,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.16,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.18,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.2,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.22,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.24,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.26,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.28,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.3,
+          "versuche": 4,
+          "geschafft": 4,
+          "quote": 1
+        },
+        {
+          "haltedauer": 0.32,
+          "versuche": 4,
+          "geschafft": 0,
+          "quote": 0
+        }
+      ],
+      "kostenBeiFehler": {
+        "zurueckZuKachel": 2,
+        "verloreneKacheln": 38
+      },
+      "zuletzt": "2026-12-16",
+      "verlauf": [
+        {
+          "stand": "2026-12-16",
+          "quote": 0.85,
+          "fenster": {
+            "von": 0.08,
+            "bis": 0.3
+          }
+        }
+      ]
+    }
+  },
+  "durchlaeufe": [
+    {
+      "stand": "2026-12-16",
+      "weitestens": 60.8,
+      "dauer": 300.1,
+      "art": "schnelllauf",
+      "gueltig": true,
+      "tode": [
+        40.2,
+        60.8,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3,
+        40.3
+      ],
+      "treffer": [
+        29.1,
+        41.2
+      ],
+      "tritte": 6,
+      "ziel": null,
+      "zaehsteAbschnitte": [
+        {
+          "abKachel": 20,
+          "sekunden": 110.9
+        },
+        {
+          "abKachel": 30,
+          "sekunden": 75.3
+        },
+        {
+          "abKachel": 10,
+          "sekunden": 53.7
+        },
+        {
+          "abKachel": 40,
+          "sekunden": 36.6
+        }
+      ]
+    }
+  ],
+  "hinweise": [
+    {
+      "stand": "2026-12-16",
+      "kachel": 40.3,
+      "schwere": "hoch",
+      "titel": "Der natuerliche Sprung ueber den Kanal landet im Wasser",
+      "befund": "Aus dem vollen Lauf ist der Absprung JEDES MAL gleich: Kachel 35.5, Zeile 10.1 (erhoehte Kante), Tempo 430. In sieben aufgezeichneten Anlaeufen endeten sechs bei 40.3 im Wasser und nur einer sicher bei 41.3 auf dem Ufer. Die Torfsode (38.3-39.8) ist der einzige Tritt; zwischen ihr und dem Ufer (ab 41) liegen 1.2 Kacheln Wasser. Der Bogen aus vollem Lauf endet genau in dieser Luecke.",
+      "warumEsZaehlt": "Wer von der erhoehten Kante einfach weiterlaeuft und springt, stirbt. Man muss entweder kuerzer springen (auf die Sode) oder laenger (ganz hinueber) - der mittlere, naheliegende Sprung ist der toedliche.",
+      "kosten": "Der letzte Rettungspunkt liegt auf Kachel 2. Ein Fehlschlag kostet 38 Kacheln.",
+      "nochOffen": "Wie breit ist das Band an Haltedauern, das von 35.5 aus sicher landet? Aus dem Stand (ab 24-33) gelingt es zu 83-100 %, aus vollem Lauf fast nie."
+    },
+    {
+      "stand": "2026-12-16",
+      "kachel": 2,
+      "schwere": "mittel",
+      "titel": "Der erste Rettungspunkt liegt 112 Kacheln vom Start entfernt",
+      "befund": "Rettungspunkte auf 2, 114, 234 bei 310 Kacheln Gesamtlaenge.",
+      "warumEsZaehlt": "Jeder Sturz vor Kachel 114 wirft auf Kachel 2 zurueck. Der Bot hat in 300 Sekunden Spielzeit zwanzigmal dieselben 38 Kacheln wiederholt.",
+      "nochOffen": "Ist das Absicht? Mit der Verfolgung durch Gegner ist die Strecke teurer geworden als beim Festlegen der Punkte."
+    }
+  ],
+  "werkzeug": {
+    "bot": "src/logik/bot.ts (Entscheidung, ohne Phaser)",
+    "anschluss": "src/spiel/bot-anschluss.ts (Lage lesen, Kampagne fahren)",
+    "naht": "szene-probe.ts gedrueckt() - die einzige Stelle, an der das Spiel nach einer Taste fragt",
+    "messart": "schnelllauf - die Szene wird selbst Schritt fuer Schritt getrieben, unabhaengig vom Bildtakt. Echtzeit nur zum Zuschauen."
+  }
+}

@@ -342,6 +342,38 @@ erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der An
 bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
 wird in der Animations-Schau ([ADR 0011](decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).
 
+## Der Bot, der selbst spielt
+
+Das Spiel kann sich selbst spielen — über dieselben Tasten wie ein Mensch,
+angeschlossen an der einzigen Stelle, an der das Spiel nach einer Taste fragt.
+Er findet, was keine Standmessung findet: wo man hängenbleibt, wo der
+naheliegende Sprung der tödliche ist, was ein Fehlschlag kostet.
+
+Gesteuert wird er über den Messhaken auf der laufenden Seite:
+
+```js
+const s = messhaken.scene.getScene("probe");
+s.botStarten();                 // zusehen, in Echtzeit
+s.botBericht();                 // Tode, Treffer, zäheste Abschnitte
+
+// Eine Stelle so oft anfahren, bis klar ist, wie eng sie ist:
+await s.botKampagne({ name: "Kanal 36-41", startKachel: 33, zielKachel: 42,
+  versuche: 4, schrauben: [{ haltedauer: 0.1, absprungVor: 0.5 },
+                           { haltedauer: 0.2, absprungVor: 0.5 }] });
+```
+
+**Gemessen wird im Schnelllauf**, der die Szene selbst Schritt für Schritt
+treibt — rund achtmal so schnell wie Echtzeit und unabhängig vom Bildtakt des
+Fensters. Echtzeit ist zum Zusehen da. Eine Messung, bei der das Spiel
+gedrosselt lief, meldet sich selbst als `MESSUNG UNGÜLTIG`
+([ADR 0028](decisions/0028-der-bot-spielt-selbst.md)).
+
+Was dabei herauskommt, liegt **pro Level** in [`probe/`](probe/README.md):
+
+```bash
+node werkzeug/bot-gedaechtnis.mjs probe lesen
+```
+
 ## Ansehen
 
 ```bash
