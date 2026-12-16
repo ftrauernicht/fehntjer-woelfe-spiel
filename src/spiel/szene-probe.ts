@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
-import { imWasser, klappeAuf, klappeTraegt, kahnX } from "../logik/welt.js";
+import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
@@ -47,7 +47,7 @@ type KulisseInfo = {
  * hoechstens fuenf Kacheln Luecke, jeweils von Rand zu Rand.
  */
 const BODEN_ZEILE = 13;
-const LEVEL_BREITE = 130;
+const LEVEL_BREITE = 310;
 
 /**
  * DIE GEMESSENEN BREITEN, in Kacheln - aus ausgabe/atlas/kulisse-teile.json.
@@ -79,6 +79,7 @@ const WASSER_OBEN = 0x4e6f5c;
 
 /** Gelaendelaeufe: von, bis, Oberflaeche - alles in Kacheln. */
 const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
+  // --- Erster Teil: das Lehrstueck. Kanal, Torfstich, Klappbruecke, Kahn.
   [0, 15, 13],
   [24, 36, 13],
   [41, 56, 13],
@@ -86,7 +87,19 @@ const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   // Die Hochmoorkante liegt AUF dem Lauf darunter und zeigt ihre eigenen
   // Schnittflaechen. Deshalb kommt sie nach ihm.
   [82, 95, 10],
-  [113, 130, 13],
+  // --- Das Feld. Heuballen stehen herum, auf die man springt.
+  [113, 140, 13],
+  // --- Das Loregleis, mit dem niedrigen Durchgang (siehe NIEDRIG) und der
+  //     zweiten Hochmoorkante, auf der Silber liegt.
+  [148, 178, 13],
+  [164, 178, 10],
+  // --- Langer flacher Lauf: hier stehen die Fuechse frei.
+  [186, 214, 13],
+  // --- Die Fuchsgasse mit der hohen Kante. Gold liegt ganz oben.
+  [232, 262, 13],
+  [240, 256, 9],
+  // --- Das Stadionfeld.
+  [278, 310, 13],
 ];
 
 /**
@@ -98,8 +111,33 @@ const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
  */
 const KANAL: Array<[von: number, bis: number]> = [
   [15, 24], [36, 41], [56, 77],
-  // Der lange Kanal am Ende ist die Sprungfolge - siehe DINGE.
+  // Der lange Kanal - die erste Sprungfolge, mit zwei Wegen.
   [95, 113],
+  // Zwei schmale Torfstiche mitten im Land. Sie unterbrechen den Lauf,
+  // ohne eine ganze Mechanik zu brauchen.
+  [140, 148], [178, 186],
+  // Die ZWEITE Sprungfolge - laenger, kleinere Tritte, kein oberer Weg.
+  [214, 232],
+  // Der letzte Kanal vor dem Stadion. Wer hier faellt, faellt weit zurueck.
+  [262, 278],
+];
+
+/**
+ * NIEDRIGE DURCHGAENGE. von, bis und die UNTERKANTE in Kacheln.
+ *
+ * Ein Balken, unter dem nur durchkommt, wer sich duckt. Gemessen: Der Wolf
+ * ist stehend 96 px hoch und geduckt 70 - eine Unterkante 1,7 Kacheln ueber
+ * dem Boden laesst 82 px, also genau den Geduckten durch und den Stehenden
+ * nicht.
+ *
+ * Erst hierdurch ist das Ducken eine Mechanik und keine Zierde. Und erst
+ * hierdurch verdient sich die Abfrage `platzZumAufstehen` ihr Dasein: Wer
+ * unter dem Balken die Taste loslaesst, soll nicht durch ihn hindurch
+ * aufstehen.
+ */
+const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
+  [155, 161, 11.3],
+  [247, 252, 11.3],
 ];
 
 /**
@@ -122,30 +160,68 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   //     sich (siehe KLAPPE und KAHN).
   [54.6, 13, "bruecken-bock"],
   [63, 13, "seerose"],
-  // Letzter Tritt vor dem anderen Ufer. Hier war nichts, und ein Ball lag
-  // ueber offenem Wasser - gemeldet hat es erst das Nachmessen, nicht das
-  // Hinsehen: Ein schwebender Ball sieht aus wie ein Ball.
   [76, 13.6, "pfahl"],
   // --- Aufstieg auf die Hochmoorkante.
   [79, 13, "torf-2"],
 
-  // --- DIE SPRUNGFOLGE ueber den letzten Kanal, 18 Kacheln lang.
-  //
-  //     Zwei Wege, und der Unterschied ist der ganze Sinn der Sache:
-  //
-  //     UNTEN sieben Tritte dicht ueber dem Wasser. Jeder Sprung ist kurz,
-  //     keiner ist schwer, aber es sind sieben hintereinander und unter
-  //     jedem ist Wasser. Das ist der Weg zum Stadion.
-  //
-  //     OBEN drei Bohlenstuecke auf Hoehe der Hochmoorkante. Der Einstieg
-  //     geht nur von der Kante aus, die Abstaende sind groesser, und oben
-  //     liegt der Goldpokal. Wer unten laeuft, kommt durch; wer oben
-  //     laeuft, kommt weiter.
+  // --- SPRUNGFOLGE 1 ueber den langen Kanal, 18 Kacheln.
+  //     Unten sieben kurze Tritte zum Durchkommen, oben drei Bohlen auf
+  //     Kantenhoehe zum Weiterkommen.
   [96.5, 13.6, "pfahl"], [99, 13.6, "pfahl"], [101.5, 13.5, "buelte-klein"],
   [104, 13.6, "pfahl"], [106.5, 13, "seerose"], [109, 13.6, "pfahl"],
   [111, 13.3, "torfsode"],
   [97, 12.5, "bohlen-kurz"], [102.5, 12.5, "bohlen-kurz"],
   [108, 12.5, "bohlen-kurz"],
+
+  // ====================== DAS FELD (113-140) ============================
+  //
+  // Heuballen sind das, was auf einem Fehn-Feld herumsteht, und sie sind
+  // genau so hoch, wie man springt. Ein Ballen ist eine Stufe, ein Stapel
+  // zwei - zusammen eine Treppe, die man sich selbst legt.
+  [118, 13, "heuballen"], [122.5, 13, "heuballen-stapel"],
+  [127, 13, "heuballen"], [131.5, 13, "heuballen-stapel"],
+  [136, 13, "heuballen"],
+  [120.5, 13, "wollgras"], [133.5, 13, "heide"],
+
+  // --- Torfstich 3: zwei Tritte, schmal.
+  [142.5, 13.6, "pfahl"], [145, 13.5, "buelte-klein"],
+
+  // ================== LOREGLEIS UND KANTE 2 (148-178) ===================
+  [151, 13, "torflore"],
+  // Der Aufstieg auf die zweite Kante: Ballen, Stapel, dann die Kante.
+  [162, 13, "heuballen"], [162.9, 13, "torf-2"],
+  [167, 10, "wollgras"], [175, 10, "schilfkolben"],
+  // --- Torfstich 4.
+  [180.5, 13, "seerose"], [183, 13.6, "pfahl"],
+
+  // ====================== DER FLACHE LAUF (186-214) ======================
+  [190, 13, "baumstumpf"], [194, 13, "buelte-gross"],
+  [205, 13, "heuballen"], [208.5, 13, "heuballen-stapel"],
+  [199, 13, "birke"], [212, 13, "heide"],
+
+  // ============ SPRUNGFOLGE 2 (214-232): die haertere =================
+  //
+  // Achtzehn Kacheln wie die erste, aber ohne oberen Weg und mit mehr
+  // Seerosen - die sind die kleinsten Tritte, die es gibt.
+  [215.5, 13.6, "pfahl"], [218, 13, "seerose"], [220.5, 13.6, "pfahl"],
+  [223, 13.5, "buelte-klein"], [225.5, 13, "seerose"], [228, 13.6, "pfahl"],
+  [230.5, 13.3, "torfsode"],
+
+  // ===================== DIE FUCHSGASSE (232-262) =======================
+  //
+  // Der Aufstieg auf die hohe Kante geht nur ueber die Ballen: Vier
+  // Kacheln sind mehr, als ein Sprung schafft.
+  [235, 13, "heuballen"], [237.5, 13, "heuballen-stapel"],
+  [258, 13, "heuballen"],
+  [244, 9, "wollgras"], [254, 9, "heide"],
+  [261, 13, "torflore"],
+
+  // ================ DER LETZTE KANAL (262-278) ==========================
+  [264, 13.6, "pfahl"], [267, 13.5, "buelte-gross"], [270, 13, "seerose"],
+  [273, 13.6, "pfahl"], [276, 13.3, "torfsode"],
+
+  // ========================= STADIONFELD ================================
+  [282, 13, "birke"], [288, 13, "heide"], [303, 13, "schilfkolben"],
 ];
 
 /**
@@ -163,10 +239,10 @@ const DINGE: Array<[x: number, standzeile: number, name: string]> = [
  */
 const BAELLE: Array<[x: number, standzeile: number]> = [
   // Zum Anfangen zwei auf festem Boden - damit man den Tritt lernt,
-  // bevor er etwas kostet.
+  // bevor er etwas kostet. Das sind die EINZIGEN beiden, die einfach
+  // so im Weg liegen.
   [6, 13], [11, 13],
-  // Auf den Trittsteinen des ersten Kanals. Hier kostet jeder Ball den
-  // Schwung, den man fuer den naechsten Sprung gebraucht haette.
+  // Auf den Trittsteinen des ersten Kanals.
   [18.9, 12.47], [21.8, 12.07],
   // Oben auf der Moortreppe, auf der schmalsten Stufe.
   [33.5, 10.1],
@@ -182,10 +258,32 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
   [76, 12.08],
   // Auf der Hochmoorkante.
   [85, 10], [91, 10],
-  // In der unteren Sprungfolge, auf drei der sieben Tritte.
+  // Sprungfolge 1, unterer und oberer Weg.
   [99.3, 12.08], [101.9, 12.57], [109.3, 12.08],
-  // In der OBEREN Sprungfolge - wer das Gold will, muss auch hier treten.
   [99.5, 10.02], [105, 10.02],
+
+  // --- DAS FELD: nur auf den Ballen, keiner dazwischen. Wer sie will,
+  //     muss hinauf; wer unten durchlaeuft, kommt an keinen.
+  [118, 11.8], [122.5, 10.6], [127, 11.8], [131.5, 10.6],
+  // --- Torfstich 3, auf der Buelte mitten im Wasser.
+  [145, 12.47],
+  // --- UNTER DEM BALKEN. Nur geduckt zu erreichen - und geduckt kann man
+  //     nicht treten, man muss also wieder aufstehen, wo Platz ist.
+  [157, 13], [159.5, 13],
+  // --- Auf der Lore.
+  [151, 10.5],
+  // --- Oben auf der zweiten Kante, am Rand.
+  [169, 10], [173.5, 10],
+  // --- Flacher Lauf: nur auf den Ballen.
+  [205, 11.8], [208.5, 10.6],
+  // --- SPRUNGFOLGE 2: auf den Seerosen, den kleinsten Tritten. Hier
+  //     kostet ein Ball genau den Schwung, der zum naechsten fehlt.
+  // Seerosen liegen flacher als Pfaehle - gemessen 0,73 Kacheln tiefer.
+  [218, 12.83], [225.5, 12.83], [223, 12.47],
+  // --- Fuchsgasse: oben auf der hohen Kante, zwischen zwei Fuechsen.
+  [242, 9], [246, 9], [252, 9], [255, 9],
+  // --- Letzter Kanal: auf der Seerose.
+  [270, 12.83],
 ];
 
 /**
@@ -196,7 +294,11 @@ const BAELLE: Array<[x: number, standzeile: number]> = [
  */
 const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "gold"]> = [
   [34.3, 10.1, "bronze"],
-  [110.6, 10.02, "gold"],
+  // Silber liegt am aeussersten Ende der zweiten Kante - man sieht es
+  // von unten, und man kommt nur ueber Ballen und Torfsoden hin.
+  [176.5, 10, "silber"],
+  // Gold liegt ganz oben in der Fuchsgasse, zwischen den Fuechsen.
+  [249, 8.83, "gold"],
 ];
 
 /**
@@ -211,15 +313,27 @@ const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "
  */
 const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]> = [
   // OBEN AUF DER MOORTREPPE, neben dem Bronzepokal, den er damit bewacht.
-  // Wer hier getroffen wird, faellt drei Stufen tief oder gleich in den
-  // Torfstich. Der erste Fuchs steht erst hier und nicht frueher: Die
-  // ersten zwei Baelle soll man in Ruhe wegtreten lernen.
+  // Der erste Fuchs steht erst hier: Die ersten zwei Baelle soll man in
+  // Ruhe wegtreten lernen.
   [35, 10.1, 33.5, 36.5],
-  // Direkt hinter der Landung aus dem Torfstich. Ein Treffer wirft zurueck
-  // ins Wasser, aus dem man gerade gekommen ist.
+  // Direkt hinter der Landung aus dem Torfstich.
   [42.5, 13, 41.5, 43.5],
   // Auf der Hochmoorkante, unmittelbar vor der Sprungfolge.
   [90, 10, 86, 93.5],
+  // --- AUF DEM FELD. Er kann jetzt Stufen nehmen und huepft auf die
+  //     Ballen, auf denen die Baelle liegen - man ist dort oben nicht
+  //     allein.
+  [125, 13, 116, 138],
+  // --- Am Loregleis, vor dem niedrigen Balken. Geduckt kann man nicht
+  //     treten: Wer unter dem Balken Baelle holt, muss zwischen seinen
+  //     Schuessen auf- und wieder abtauchen.
+  [164, 13, 152, 172],
+  // --- Im flachen Lauf, mit viel Strecke.
+  [196, 13, 188, 212],
+  // --- ZWEI in der Fuchsgasse, oben und unten. Oben bewachen sie das
+  //     Gold, unten den Rueckweg.
+  [245, 9, 241, 255],
+  [258, 13, 234, 260],
 ];
 
 /**
@@ -232,9 +346,9 @@ const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]> = [
  */
 
 /** Das Stadiontor - das Ziel. Offen erst ab W.BAELLE_NOETIG Baellen. */
-const STADION = { x: 117, zeile: 13 };
+const STADION = { x: 292, zeile: 13 };
 
-type Taste = "links" | "rechts" | "springen" | "hocken" | "schiessen";
+type Taste = "links" | "rechts" | "springen" | "hocken" | "schiessen" | "nochmal";
 
 /** Die Klappe der Bruecke: Scharnier links, Deck im geschlossenen Zustand. */
 const KLAPPE = { x: 56, zeile: 11 };
@@ -269,21 +383,27 @@ const SCHMUCK: Array<[x: number, zeile: number, name: string]> = [
  *
  * Wie viele ein Level vertraegt, haengt an seiner LAENGE, nicht am
  * Bauchgefuehl: hundertdreissig Kacheln, also der Start und EIN
- * Zwischenstopp ([ADR 0019](../../decisions/0019-eckfahnen-als-rettungspunkte.md)).
+ * Zwischenstoppen ([ADR 0019](../../decisions/0019-eckfahnen-als-rettungspunkte.md)).
  *
- * Der Zwischenstopp liegt bei 78, gleich hinter der Landung aus dem
- * grossen Kanal. Das teilt das Level an seiner schwersten Stelle:
+ * Das Level ist auf 310 Kacheln gewachsen, also durften es mehr werden -
+ * aber nicht viele. Einer je rund hundert Kacheln, und beide liegen
+ * HINTER einer schweren Stelle, nicht davor:
  *
- *   Bis 78  - Kanal eins, die Moortreppe, der Torfstich, die Klappbruecke
- *             und der Kahn. Ein Sturz irgendwo darin kostet alles. Das ist
- *             die lange Strecke, und sie soll weh tun.
- *   Ab 78   - Hochmoorkante und Sprungfolge. Wer hier faellt, faellt oft,
- *             und darf es gleich noch einmal versuchen.
+ *   2    - Start.
+ *   114  - gleich hinter der ersten Sprungfolge. Alles davor - Kanal,
+ *          Moortreppe, Torfstich, Klappbruecke, Kahn, Sprungfolge - ist
+ *          EIN Anlauf. Das ist die lange Strecke, und sie soll weh tun.
+ *   234  - gleich hinter der zweiten Sprungfolge. Dazwischen liegen das
+ *          Feld, der niedrige Balken, die zweite Kante mit Silber und die
+ *          haertere Sprungfolge.
+ *
+ * Ab 234 bis ins Stadion gibt es keinen mehr: Die Fuchsgasse mit dem Gold
+ * und der letzte Kanal sind ein Stueck, oder gar nicht.
  *
  * Man SIEHT sie: An jedem steht eine Eckfahne. Erloschen und grau, solange
  * sie nicht erreicht ist - rot und im Wind, sobald sie es ist.
  */
-const RETTUNG = [2, 78];
+const RETTUNG = [2, 114, 234];
 
 /** Dieselben Kanaele, in der Form, die die frameworkfreie Logik erwartet. */
 const KANAELE = KANAL.map(([von, bis]) => ({ von, bis }));
@@ -312,11 +432,17 @@ export class SzeneProbe extends Phaser.Scene {
   private pokale: Array<{ bild: Phaser.GameObjects.Image; art: Pokalart }> = [];
   private gefuellt = 0;
   private gegner!: Phaser.Physics.Arcade.Group;
+  private tragend!: Phaser.Physics.Arcade.StaticGroup;
   private fuechse!: Phaser.Physics.Arcade.Group;
   private pokalVoll!: Phaser.GameObjects.Image;
   private pokalHoehe = 1;
   private torSchranke!: Phaser.GameObjects.Rectangle;
   private geschafft = false;
+  private koerperH = 0;
+  private koerperB = 0;
+  private ankerX = 0;
+  private ankerY = 0;
+  private geduckt = false;
   private schranke!: Phaser.GameObjects.Image;
   private schrankeAuf = 0;
   private seitSchuss: number | null = null;
@@ -339,6 +465,23 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   create(): void {
+    /**
+     * ZURUECK AUF NULL.
+     *
+     * Phaser verwendet beim Neustart DIESELBE Szeneninstanz wieder -
+     * create() laeuft noch einmal, die Feldinitialisierungen oben aber
+     * nicht. Ohne diesen Block faengt ein Neustart mit dem Punktestand,
+     * den Karten und dem "geschafft" des letzten Laufs an.
+     */
+    this.seitBoden = 99; this.seitSprungtaste = 99; this.warAmBoden = true;
+    this.seitAbsprung = null; this.seitAufsetzen = null; this.seitSchuss = null;
+    this.seitAutsch = null; this.blick = 1;
+    this.uhr = 0; this.lebt = true; this.seitAus = 0; this.stuerze = 0;
+    this.gefuellt = 0; this.geschafft = false; this.geduckt = false;
+    this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
+    this.treffer_zahl = 0; this.letzteRettung = 0;
+    this.pokale = []; this.karten = []; this.fahnen = [];
+
     this.info = this.cache.json.get("wolf-info") as AtlasInfo;
 
     // --- Animationen aus den Daten, nicht von Hand. Aendert sich eine
@@ -360,7 +503,22 @@ export class SzeneProbe extends Phaser.Scene {
     const k = this.cache.json.get("kulisse-info") as KulisseInfo;
     const masz = 1 / k.zoom;
     this.masz = masz;
+    /**
+     * SCHWERKRAFT GILT FUER ALLE, nicht nur fuer den Wolf.
+     *
+     * Hier war sie null, und jeder Koerper trug sie selbst - der Wolf tat
+     * das von Hand, alle anderen gar nicht. Ein weggetretener Ball stieg
+     * darum ewig weiter, ein Gegnerball flog kerzengerade durch die Luft,
+     * auch ueber dem Wasser. Gemessen: vy blieb konstant bei -553 bzw. 0.
+     *
+     * Die Zeile im Wolf rechnet die Weltschwerkraft bereits heraus
+     * (`g - world.gravity.y`), die Sprunghoehe bleibt also auf den Punkt.
+     * Alle Plattformen sind statisch und faellt nichts davon.
+     */
+    this.physics.world.gravity.y = W.SCHWERKRAFT;
+
     const tragend = this.physics.add.staticGroup();
+    this.tragend = tragend;
 
     /** Ein unsichtbarer Koerper. Die Grafik traegt nicht, der Kasten traegt. */
     const koerper = (x: number, y: number, b: number, h: number) => {
@@ -437,14 +595,23 @@ export class SzeneProbe extends Phaser.Scene {
           .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
         mx += mm.breite; i++;
       }
+      /**
+       * DAS LETZTE MITTELSTUECK WIRD GESCHOBEN, NICHT BESCHNITTEN.
+       *
+       * Hier stand ein setCrop auf die Restbreite. Es riss ein
+       * handbreites Loch in den Boden, kurz vor dem rechten Abschluss -
+       * und KEINE Messung fand es: Ein beschnittenes Bild meldet
+       * weiterhin seine volle displayWidth, der Spaltentest sah also
+       * lauter dichte Stoesse. Gesehen hat es erst die Nahaufnahme.
+       *
+       * Jetzt wird das Stueck so weit nach links gerueckt, dass seine
+       * rechte Kante am Abschluss sitzt. Es ueberlappt dann das vorige -
+       * egal, die Stuecke sind deckend.
+       */
       if (mx < x1 - mr.breite) {
-        const links = Math.floor(mx) - 1;
-        this.add.image(links, bildY, "kulisse", "moor-mitte")
-          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1)
-          // Ein Punkt mehr als noetig: Der Ausschnitt soll unter dem
-          // rechten Abschluss enden, nicht davor.
-          .setCrop(0, 0, Math.ceil((x1 - mr.breite - links) * k.zoom) + 2,
-                   mm.hoehe * k.zoom);
+        this.add.image(Math.floor(x1 - mr.breite - mm.breite) - 1, bildY,
+          "kulisse", "moor-mitte")
+          .setOrigin(0, 0).setScale(masz).setFlipX(i % 2 === 1);
       }
       this.add.image(Math.floor(x1 - mr.breite) - 1, bildY, "kulisse", "moor-rechts")
         .setOrigin(0, 0).setScale(masz);
@@ -595,6 +762,29 @@ export class SzeneProbe extends Phaser.Scene {
         .setOrigin(0, 0).setDepth(TIEFE_WASSER);
     }
 
+    /**
+     * --- NIEDRIGE BALKEN. Hier zahlt sich das Ducken aus.
+     *
+     * Ein Bohlenweg quer ueber dem Pfad, so tief haengend, dass nur der
+     * geduckte Wolf darunter durchkommt. Der Koerper ist die UNTERKANTE
+     * des Balkens und reicht von dort bis ueber den Bildrand: Der Balken
+     * ist eine Decke, kein Brett zum Drauftreten - wer darauf springen
+     * koennte, braeuchte sich nicht zu ducken.
+     */
+    const kbo = k.teile["bohlen-lang"]!;
+    for (const [von, bis, unten] of NIEDRIG) {
+      let bx = W.k(von);
+      while (bx < W.k(bis)) {
+        this.add.image(bx, W.k(unten), "kulisse", "bohlen-lang")
+          .setOrigin(0, 1).setScale(masz).setDepth(TIEFE_WOLF + 2);
+        bx += kbo.breite;
+      }
+      const r = this.add.rectangle(W.k(von), W.k(unten) - W.k(6),
+        W.k(bis - von), W.k(6)).setOrigin(0, 0).setVisible(false);
+      tragend.add(r);
+      (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
+    }
+
     // --- Schmuck steht nur da und wirkt nicht mit.
     for (const [x, z, name] of SCHMUCK) {
       if (!k.teile[name]) continue;
@@ -614,9 +804,9 @@ export class SzeneProbe extends Phaser.Scene {
     const koerperH = this.info.hoeheImStand / masz;
     const ankerX = this.info.anker.x * this.info.bild.breite;
     const ankerY = this.info.anker.y * this.info.bild.hoehe;
-    this.wolf.body!.setSize(koerperB, koerperH);
-    (this.wolf.body as Phaser.Physics.Arcade.Body)
-      .setOffset(ankerX - koerperB / 2, ankerY - koerperH);
+    this.koerperB = koerperB; this.koerperH = koerperH;
+    this.ankerX = ankerX; this.ankerY = ankerY;
+    this.hocken(false);
     this.wolf.setCollideWorldBounds(true);
     this.physics.add.collider(this.wolf, tragend);
     // Die Schranke faellt, sobald genug Baelle beisammen sind (update).
@@ -652,6 +842,8 @@ export class SzeneProbe extends Phaser.Scene {
       // Eine eigene Taste fuer den Tritt, nicht auf den Sprung gelegt:
       // Schiessen und Springen muessen gleichzeitig gehen.
       schiessen: [T("X"), T("K")],
+      // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
+      nochmal:  [T("R"), T("ENTER")],
     };
 
     this.anzeige = this.add.text(10, 8, "", {
@@ -799,6 +991,38 @@ export class SzeneProbe extends Phaser.Scene {
     return true;
   }
 
+  /**
+   * DUCKEN HEISST KLEINER WERDEN, nicht nur anders aussehen.
+   *
+   * Vorher hielt "hocken" den Wolf bloss an - der Koerper blieb zwei
+   * Kacheln hoch, und eine Flanke traf ihn trotzdem. Jetzt schrumpft der
+   * Koerper auf 56 %, die Sohle bleibt dabei stehen, wo sie ist.
+   *
+   * AUFSTEHEN GEHT NUR, WENN PLATZ IST. Ohne diese Abfrage steht man
+   * sich durch eine Decke hindurch - heute gibt es keine, aber die
+   * Abfrage kostet nichts und die Decke kommt bestimmt.
+   */
+  private hocken(tief: boolean): void {
+    const h = this.koerperH * (tief ? W.HOCKE_ANTEIL : 1);
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    b.setSize(this.koerperB, h);
+    b.setOffset(this.ankerX - this.koerperB / 2, this.ankerY - h);
+    this.geduckt = tief;
+  }
+
+  /** Ist ueber dem Kopf Platz zum Aufstehen? */
+  private platzZumAufstehen(): boolean {
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    const volleHoehe = this.koerperH * this.masz;
+    const kopf = b.bottom - volleHoehe;
+    for (const k of this.tragend.getChildren()) {
+      const t = k.body as Phaser.Physics.Arcade.StaticBody;
+      if (!t.enable || b.right < t.left || b.left > t.right) continue;
+      if (t.bottom > kopf && t.bottom <= b.top + 2) return false;
+    }
+    return true;
+  }
+
   /** Karten einfaerben: zwei gelbe, dann die rote. */
   private karteZeigen(): void {
     for (const [i, karte] of this.karten.entries()) {
@@ -866,6 +1090,43 @@ export class SzeneProbe extends Phaser.Scene {
     }
   }
 
+  /**
+   * EIN GEGNER, DER WEG IST, WIRKT NICHT WEITER.
+   *
+   * Die Baelle eines besiegten Fuchses rollten vorher munter weiter und
+   * trafen noch, als er laengst in der Kabine war. Sie gehen jetzt mit
+   * ihm - und zwar sichtbar: Sie schrumpfen weg, statt zu verschwinden,
+   * sonst wirkt es wie ein Aussetzer.
+   */
+  private baelleEinsammeln(fuchs: Phaser.Physics.Arcade.Sprite): void {
+    for (const g of this.gegner.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      if (g.getData("vater") !== fuchs) continue;
+      (g.body as Phaser.Physics.Arcade.Body).checkCollision.none = true;
+      this.tweens.add({ targets: g, scale: 0, alpha: 0, duration: 220,
+                        onComplete: () => g.destroy() });
+    }
+  }
+
+  /**
+   * Die oberste tragende Kante bei x, deren Oberkante zwischen vonY und
+   * bisY liegt - oder null, wenn in dem Fenster nichts ist.
+   *
+   * Ein Fenster und keine Richtung, weil beide Faelle gebraucht werden:
+   * nach UNTEN suchen heisst "kann ich da weiterlaufen?", nach OBEN
+   * suchen heisst "ist das eine Stufe, die ich schaffe?". Mit nur einer
+   * Suchrichtung fand der Fuchs die Stufe nie, vor der er stand.
+   */
+  private kanteBei(x: number, vonY: number, bisY: number): number | null {
+    let beste: number | null = null;
+    for (const k of this.tragend.getChildren()) {
+      const b = k.body as Phaser.Physics.Arcade.StaticBody;
+      if (!b.enable || x < b.left || x > b.right) continue;
+      if (b.top < vonY || b.top > bisY) continue;
+      if (beste === null || b.top < beste) beste = b.top;
+    }
+    return beste;
+  }
+
   /** Ein weggetretener Ball erwischt einen Fuchs. */
   private ballTrifftFuchs(ball: Phaser.Physics.Arcade.Image,
                           fuchs: Phaser.Physics.Arcade.Sprite): void {
@@ -877,6 +1138,7 @@ export class SzeneProbe extends Phaser.Scene {
     fuchs.setData("heim", this.uhr).setData("freut", 0);
     fuchs.setTexture("kulisse", "fuchs-aua");
     fuchs.setFlipX(bk.velocity.x > 0);
+    this.baelleEinsammeln(fuchs);
     (fuchs.body as Phaser.Physics.Arcade.Body)
       .setVelocityX(Math.sign(bk.velocity.x) * W.FUCHS_FLUCHT);
   }
@@ -907,6 +1169,7 @@ export class SzeneProbe extends Phaser.Scene {
       // statt in die Kabine zu laufen. Dass er den Wolf nicht mehr
       // beruehrt, erledigt die Abfrage auf "heim" am Anfang.
       fuchs.setFlipX(true);
+      this.baelleEinsammeln(fuchs);
       w.setVelocityY(-W.KOPFSPRUNG_ABPRALL);
       return;
     }
@@ -1006,7 +1269,9 @@ export class SzeneProbe extends Phaser.Scene {
     if (koerper.velocity.y > W.FALL_HOECHST) koerper.setVelocityY(W.FALL_HOECHST);
 
     // --- Waagerecht
-    const hockt = amBoden && this.gedrueckt("hocken");
+    const hockt = amBoden && this.gedrueckt("hocken") && !this.geschafft;
+    // Hinhocken sofort, Aufstehen nur mit Platz ueber dem Kopf.
+    if (hockt !== this.geduckt && (hockt || this.platzZumAufstehen())) this.hocken(hockt);
     /**
      * TAUMELN. Eine halbe Sekunde ohne Steuerung nach einem Treffer.
      *
@@ -1016,13 +1281,15 @@ export class SzeneProbe extends Phaser.Scene {
      * das Aus - und genau dort stehen die Fuechse.
      */
     this.taumel = Math.max(0, this.taumel - dt);
-    const richtung = (hockt || this.taumel > 0 || this.geschafft) ? 0
+    const richtung = (this.taumel > 0 || this.geschafft) ? 0
       : (this.gedrueckt("rechts") ? 1 : 0) - (this.gedrueckt("links") ? 1 : 0);
     const anteil = amBoden ? 1 : W.LUFT_ANTEIL;
     let vx = koerper.velocity.x;
     if (richtung !== 0) {
       vx += richtung * W.BESCHLEUNIGUNG * anteil * dt;
-      vx = Phaser.Math.Clamp(vx, -W.RENN_TEMPO, W.RENN_TEMPO);
+      // Geduckt wird gekrochen, nicht gerannt.
+      const hoechst = hockt ? W.HOCKE_TEMPO : W.RENN_TEMPO;
+      vx = Phaser.Math.Clamp(vx, -hoechst, hoechst);
     } else {
       const ab = W.BREMSUNG * anteil * dt;
       vx = Math.abs(vx) <= ab ? 0 : vx - Math.sign(vx) * ab;
@@ -1077,8 +1344,33 @@ export class SzeneProbe extends Phaser.Scene {
        * irgendetwas sie anfasst.
        */
       let richtung = f.getData("richtung") as number;
+      /**
+       * EIN FUCHS NIMMT GELAENDE.
+       *
+       * Vorher lief er stur zwischen zwei x-Werten auf einer Ebene hin
+       * und her - ein Fuchs auf Schienen. Jetzt schaut er voraus:
+       *
+       *   Boden da, auch eine Stufe tiefer  -> weiter
+       *   Kante, und darunter nichts        -> umdrehen (Wasser)
+       *   Stufe im Weg                      -> hinaufhuepfen
+       *
+       * von/bis bleiben als aeussere Leine: Ein Fuchs soll sein Revier
+       * nicht verlassen, sonst steht am Ende das halbe Level voller
+       * Fuechse an einer Stelle.
+       */
       if (f.x <= (f.getData("von") as number)) richtung = 1;
       else if (f.x >= (f.getData("bis") as number)) richtung = -1;
+      else if (fk.onFloor()) {
+        const vorn = f.x + richtung * (f.displayWidth * 0.6);
+        if (fk.blocked.left || fk.blocked.right) {
+          // Stufe im Weg - hinauf, wenn sie zu schaffen ist, sonst umkehren.
+          const stufe = this.kanteBei(vorn, fk.bottom - W.k(W.FUCHS_STUFE), fk.bottom - 3);
+          if (stufe !== null) fk.setVelocityY(-W.FUCHS_SPRUNG);
+          else richtung = -richtung;
+        } else if (this.kanteBei(vorn, fk.bottom - 3, fk.bottom + W.k(W.FUCHS_ABSATZ)) === null) {
+          richtung = -richtung;          // Kante, und darunter nur Wasser
+        }
+      }
       f.setData("richtung", richtung);
       fk.setVelocityX(richtung * W.FUCHS_TEMPO);
       f.setFlipX(richtung > 0);
@@ -1090,10 +1382,49 @@ export class SzeneProbe extends Phaser.Scene {
       const zum = Math.sign(this.wolf.x - f.x) || 1;
       const ball = this.gegner.create(f.x + zum * 26, f.y - W.k(0.5),
         "kulisse", "ball-gegner") as Phaser.Physics.Arcade.Image;
-      ball.setScale(this.masz).setDepth(TIEFE_WOLF);
+      // DER BALL WEISS, VON WEM ER KOMMT. Ohne das ueberlebt er seinen
+      // Fuchs, und das Besiegen lohnt sich weniger, als es soll.
+      ball.setScale(this.masz).setDepth(TIEFE_WOLF).setData("vater", f);
       const b = ball.body as Phaser.Physics.Arcade.Body;
       b.setCircle(ball.width / 2);
-      b.setVelocityX(zum * W.GEGNER_TEMPO);
+      /**
+       * Zwei Schuesse, zwei Antworten: Der Flachschuss rollt und will
+       * weggetreten werden, die Flanke fliegt auf Kopfhoehe und will
+       * unterlaufen werden.
+       */
+      if (weit <= W.FLANKE_WEITE && Math.random() < W.FLANKE_ANTEIL) {
+        /**
+         * DIE FLANKE ZIELT. Sie kommt dort, wo der Wolf steht, auf
+         * Kopfhoehe an - nicht auf gut Glueck. Wer stehen bleibt, kriegt
+         * sie; wer sich duckt, laesst sie durch. Erst dadurch ist das
+         * Ducken eine Antwort und keine Zierde.
+         */
+        ball.setData("flanke", true);
+        const wk = this.wolf.body as Phaser.Physics.Arcade.Body;
+        /**
+         * AUF DIE STANDHOEHE ZIELEN, nicht auf die jetzige.
+         *
+         * Zuerst stand hier wk.height - und damit zielte der Fuchs genau
+         * auf den geduckten Kopf. Gemessen: Ducken half bei 3, 5 und 6,5
+         * Kacheln kein einziges Mal. Der Ball muss dorthin, wo der Kopf
+         * STUENDE; nur dann ist Ducken eine Antwort.
+         */
+        const kopf = wk.bottom - this.koerperH * this.masz * W.FLANKE_ZIEL;
+        /**
+         * UEBER DEN KOERPER ZIELEN, nicht ueber das Bild.
+         *
+         * Der Atlas beschneidet jedes Bild auf seine deckende Flaeche;
+         * der Kreiskoerper sitzt darum nicht in der Bildmitte. Gemessen:
+         * Eine aufs Bild gezielte Flanke kam 14 px zu hoch an und flog
+         * auch ueber den STEHENDEN Wolf hinweg - sie traf nie jemanden.
+         */
+        const versatz = b.center.y - ball.y;
+        b.setVelocity(zum * W.FLANKE_TEMPO, flankenHub(
+          this.wolf.x - ball.x, kopf - (ball.y + versatz),
+          W.FLANKE_TEMPO, W.SCHWERKRAFT, W.FLANKE_HUB));
+      } else {
+        b.setVelocityX(zum * W.GEGNER_TEMPO);
+      }
       // Ein Ball ROLLT: Abprall, Rollwiderstand, und er dreht sich dabei.
       b.setBounce(W.GEGNER_ABPRALL, W.GEGNER_ABPRALL);
       b.setDragX(W.GEGNER_REIBUNG);
@@ -1175,10 +1506,17 @@ export class SzeneProbe extends Phaser.Scene {
     if (offen && !this.geschafft && this.wolf.x > W.k(STADION.x) + 160) {
       this.geschafft = true;
       const m = metall(this.gefuellt);
-      this.ausText.setText(m ? `Geschafft - ${m.toUpperCase()}!` : "Geschafft!")
-        .setVisible(true);
+      this.ausText.setText((m ? `Geschafft - ${m.toUpperCase()}!` : "Geschafft!")
+        + "\n\nR oder Enter: nochmal").setVisible(true);
       koerper.setVelocityX(0);
     }
+
+    /**
+     * NOCHMAL. Vorher war nach dem Tor Schluss im Wortsinn - es half nur
+     * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
+     * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
+     */
+    if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
 
     // --- DIE POKALANZEIGE. Sie fuellt sich von unten.
     const voll = fuellstand(this.gefuellt);

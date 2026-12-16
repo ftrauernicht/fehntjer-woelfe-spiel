@@ -443,6 +443,58 @@ export const rennen = {
   ],
 };
 
+// ----------------------------------------------------------------- Ducken
+
+/**
+ * DUCKEN - und zwar richtig.
+ *
+ * Das Spiel benutzte dafuer lange `hocke`. Das ist aber die ANSPRUNG-
+ * Hocke: 160 ms Anticipation, die sofort in den Abdruck uebergeht. Als
+ * gehaltenes Ducken taugt sie nicht, und das liess sich messen: Die
+ * hocke-Bilder sind 172-193 px hoch, die idle-Bilder 196-199. Das sind
+ * 13 % weniger - der Koerper im Spiel war aber auf 56 % gesetzt. Der
+ * Wolf haette weit ueber seiner eigenen Trefferflaeche gestanden, und
+ * ein Ball waere sichtbar durch den Kopf geflogen.
+ *
+ * Diese Pose geht tief genug, dass eine Flanke darueber passt. Wie tief
+ * genau, sagt die Messung nach dem Bauen - nicht diese Zahl hier.
+ *
+ * Sie laeuft nicht in einer Schleife: Das Spiel haelt das letzte Bild,
+ * solange die Taste liegt, genau wie beim Scheitel.
+ */
+export const ducken = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "abnahme" },
+  dauer: 150, schleife: false,
+  bilder: [
+    { bei: 0, pose: { ...RUHE } },
+    { bei: 0.45, pose: { "bein-vorn": -24, "bein-hinten": 20,
+                         "bein-vorn-u": 54, "bein-hinten-u": 40,
+                         "arm-vorn": 30, "arm-hinten": 24,
+                         "arm-vorn-u": -42, "arm-hinten-u": -36,
+                         hub: 20, stauchung: 0.86, neigung: -12, kopf: 13,
+                         blickY: 4, schwanz: 18 } },
+    // Tief. Die Knie tragen das Ducken, nicht der Hueftwinkel - sonst
+    // kniet die Figur ab, statt zu hocken. Der Kopf geht MIT nach vorn
+    // und unten, sonst steht er als Einziges noch oben und der ganze
+    // Gewinn an Hoehe ist dahin.
+    /**
+     * hub und Kniebeugung ziehen GEGENEINANDER: hub senkt die Huefte,
+     * die Kniebeugung hebt den Fuss zur Huefte hin. Als beide hochgedreht
+     * waren, zog der Wolf die Beine an und hockte in der Luft - auf dem
+     * Bild deutlich zu sehen. Diese Werte halten die Sohle am Boden.
+     * Mehr gibt das Rig nicht her; die Flanke zielt darum auf den KOPF
+     * und nicht auf die Brust, siehe werte.ts.
+     */
+    { bei: 1, pose: { "bein-vorn": -34, "bein-hinten": 28,
+                      "bein-vorn-u": 72, "bein-hinten-u": 56,
+                      "arm-vorn": 42, "arm-hinten": 34,
+                      "arm-vorn-u": -56, "arm-hinten-u": -48,
+                      hub: 30, stauchung: 0.82, neigung: -19, kopf: 20,
+                      blickY: 5, schwanz: 26 } },
+  ],
+};
+
 // ----------------------------------------------------------------- Sprung
 
 /**
@@ -784,12 +836,12 @@ export const jubel = {
 
 export const ANIMATIONEN = {
   idle, gehen, rennen,
-  hocke, abdruck, scheitel, fallen, landung,
+  hocke, ducken, abdruck, scheitel, fallen, landung,
   fragen, uhr, strecken, "fuss-wippen": fussWippen, umsehen,
   schuss, autsch, jubel,
 };
 
 /** Reihenfolge fuer die Vorschau. */
-export const SCHAU = ["idle", "gehen", "rennen", "hocke", "abdruck", "scheitel",
+export const SCHAU = ["idle", "gehen", "rennen", "hocke", "ducken", "abdruck", "scheitel",
                       "fallen", "landung", "schuss", "autsch", "jubel",
                       "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];

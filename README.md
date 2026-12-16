@@ -36,7 +36,7 @@ stehen zusammen; daraus lassen sich keine Bauteile schneiden.
 Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
 (`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
 
-**Sechzehn Animationen**, alle auf 🔵 `abnahme`
+**Siebzehn Animationen**, alle auf 🔵 `abnahme`
 ([ADR 0012](decisions/0012-animationen-abnehmen.md)). Der Tritt steckte lange fest, bis
 zwei Messungen nachgeholt waren: `werkzeug/huefte-messen.mjs` zeigt, dass die Hüfte bis
 **±82°** trägt (−46/+40 war nie eine Grenze, nur eine Gewohnheit), und das Zählen der
@@ -44,7 +44,10 @@ neu belegten Fläche zeigt, dass **negativ vorn ist** — der erste Entwurf holt
 aus und traf nach hinten, er lief rückwärts.
 
 Dasselbe Werkzeug misst jedes Gelenk: `--gelenk arm-vorn --weit` zeigt, dass die
-Schulter bis **−100°** deckt. Weiter wäre möglich, aber darüber verschwindet die Pfote
+Schulter bis **−100°** deckt. Und `werkzeug/hocke-messen.mjs` fährt ein Raster aus
+Hüftsenkung × Kniebeugung ab — es zeigt, dass die beiden **gegeneinander ziehen**:
+`hub` senkt die Hüfte, die Kniebeugung hebt den Fuß zur Hüfte hin. Wer beides
+hochdreht, bekommt einen Wolf, der die Beine anzieht und in der Luft hockt. Weiter wäre möglich, aber darüber verschwindet die Pfote
 hinter dem Kopf, und der Jubel ist nicht mehr zu sehen.
 
 **Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
@@ -145,6 +148,14 @@ entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mi
 damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge. Das **Stadiontor**
 öffnet ab Bronze.
 
+**Ein Fuchs nimmt Gelände.** Er schaut voraus statt zwischen zwei x-Werten zu
+pendeln: Boden da — weiter, auch eine Stufe tiefer; Kante ins Wasser — umdrehen;
+Stufe im Weg — hinaufhüpfen. Gemessen: Alle acht bleiben im Revier, und zwei
+steigen von selbst auf eine Hochmoorkante.
+
+**Seine Bälle gehen mit ihm.** Vorher rollten sie weiter und trafen noch, als er
+längst in der Kabine war.
+
 **Füchse sind die Quelle.** Gegnerbälle kommen nicht aus dem Nichts: Jeder hat einen
 Fuchs im blauen Trikot, der auf seinem Stück hin und her geht und schießt, wenn der Wolf
 in Sicht ist. Springt man ihm **auf den Kopf**, hält er sich den Kopf, läuft in die
@@ -154,10 +165,37 @@ steht so, dass ein Treffer **uferwärts** wirft.
 Ein Treffer kostet drei Dinge auf einmal: fünf Bälle, die **sichtbar herausfliegen**,
 und eine halbe Sekunde **Taumeln** ohne Steuerung. Kein Leben.
 
+**Das Level ist 310 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md)) —
+Kanal, Moortreppe, Klappbrücke und Kahn, dann die erste Sprungfolge, das
+**Feld** mit Heuballen zum Draufspringen, das **Loregleis** mit einem niedrigen
+Balken, eine **zweite Hochmoorkante** mit Silber, eine härtere zweite
+Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt.
+
+**Von 38 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
+denen man den Tritt lernt. Alle anderen liegen auf etwas, auf das man springen
+muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
+über Wasser. Die Schwellen wachsen mit: Bronze 14, Silber 27, Gold 42.
+
+**Ducken ist eine Mechanik.** Der Körper schrumpft von 96 auf 70 px, die Sohle
+bleibt stehen, gekrochen wird mit 130 statt 430 px/s, und aufstehen geht nur,
+wo über dem Kopf Platz ist. Zwei Balken mit **82 px lichter Höhe** lassen den
+Geduckten durch und den Stehenden nicht; darunter liegen Bälle.
+
+**Zwei Schüsse, zwei Antworten:** Der Flachschuss rollt und will weggetreten
+werden, die Flanke fliegt auf Kopfhöhe und will unterlaufen werden. Gemessen,
+warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
+Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
+
+**R oder Enter startet neu**, überall. Dabei ein Fallstrick: Phaser verwendet
+beim Neustart dieselbe Szeneninstanz wieder, die Feldinitialisierungen der
+Klasse laufen also **nicht** erneut.
+
 **Eckfahnen zeigen die Rettungspunkte** ([ADR 0019](decisions/0019-eckfahnen-als-rettungspunkte.md)) —
 grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie viele
-ein Level verträgt, hängt an seiner Länge: 130 Kacheln, also der Start und **ein**
-Zwischenstopp. Er liegt hinter dem großen Kanal, nicht darin.
+ein Level verträgt, hängt an seiner Länge: bei 310 Kacheln der Start und **zwei**
+Zwischenstopps, beide **hinter** einer Sprungfolge. Ab Kachel 234 bis ins Stadion
+gibt es keinen mehr — die Fuchsgasse und der letzte Kanal sind ein Stück, oder
+gar nicht.
 
 
 **Gegner schlagen lohnt sich** ([ADR 0020](decisions/0020-gegner-schlagen-lohnt-sich.md)).

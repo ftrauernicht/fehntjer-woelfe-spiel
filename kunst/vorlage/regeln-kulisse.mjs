@@ -41,6 +41,10 @@ export const TEILE = {
   fuechse: ["fuchs", "fuchs-aua", "fuchs-freut"],
   // Rettungspunkte zum Hinsehen (ADR 0019).
   eckfahnen: ["eckfahne-aus", "eckfahne-an"],
+  // Was auf dem Feld steht und auf das man springt. Die Lore bringt
+  // ausserdem die einzige NIEDRIGE Stelle des Levels mit - unter ihrem
+  // Kasten kommt nur durch, wer sich duckt.
+  feldzeug: ["heuballen", "heuballen-stapel", "torflore"],
 };
 
 /**
@@ -91,6 +95,10 @@ export const HOEHE_IN_KACHELN = {
   // ist knapp die halbe Hoehe, bei sechs Kacheln sind das rund drei.
   stadiontor: 6, schranke: 0.55, fuchs: 2, "fuchs-aua": 1.8, "fuchs-freut": 2,
   "eckfahne-aus": 2.6, "eckfahne-an": 2.6,
+  // Ein Heuballen ist eine Kachel hoch - zwei uebereinander sind zwei,
+  // und damit genau die Hoehe des Wolfs. Man springt hinauf, nicht
+  // darueber. Die Lore steht auf ihrem Gleis und ist zweieinhalb hoch.
+  heuballen: 1.2, "heuballen-stapel": 2.4, torflore: 2.5,
 };
 
 /**
@@ -137,6 +145,7 @@ export const ROLLE = {
   "ball-gegner": "gegner",
   stadiontor: "ziel", schranke: "ziel", fuchs: "gegner", "fuchs-aua": "gegner", "fuchs-freut": "gegner",
   "eckfahne-aus": "schmuck", "eckfahne-an": "schmuck",
+  heuballen: "plattform", "heuballen-stapel": "plattform", torflore: "plattform",
 };
 
 /**

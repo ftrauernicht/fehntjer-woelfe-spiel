@@ -50,7 +50,7 @@ export function animationFuer(l: Lage): string {
   if (l.seitAbsprung !== null && l.seitAbsprung < ABDRUCK_DAUER) return "abdruck";
   if (!l.amBoden) return l.steigen < 0 ? "scheitel" : "fallen";
   if (l.seitAufsetzen !== null && l.seitAufsetzen < LANDUNG_DAUER) return "landung";
-  if (l.hockt) return "hocke";
+  if (l.hockt) return "ducken";
   const t = Math.abs(l.tempo);
   if (t < 12) return "idle";
   return t < RENN_SCHWELLE ? "gehen" : "rennen";

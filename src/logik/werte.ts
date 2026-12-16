@@ -190,9 +190,17 @@ export const SCHUSS_DRALL = 700;
  * Pokal oben links, der sich von unten fuellt. Welches Metall man am Ende
  * mitnimmt, steht an den drei Marken.
  */
-export const POKAL_BRONZE = 6;
-export const POKAL_SILBER = 11;
-export const POKAL_GOLD = 16;
+/**
+ * DIE SCHWELLEN WACHSEN MIT DEM LEVEL.
+ *
+ * Bei 130 Kacheln waren 6/11/16 richtig. Bei 310 Kacheln liegen rund 36
+ * Baelle im Level, dazu acht Fuechse zu je vier und drei Pokale - wer
+ * alles mitnimmt, kaeme auf knapp achtzig. Mit den alten Schwellen waere
+ * Gold im ersten Viertel voll und die Anzeige danach tot.
+ */
+export const POKAL_BRONZE = 14;
+export const POKAL_SILBER = 27;
+export const POKAL_GOLD = 42;
 
 /**
  * Ein im Level VERSTECKTER Pokal fuellt auf einen Schlag mit.
@@ -288,6 +296,57 @@ export const KOPFSPRUNG_ABPRALL = 560;
  */
 export const FUCHS_WERT = 4;
 
+/**
+ * WAS EIN FUCHS AN GELAENDE SCHAFFT.
+ *
+ * Vorher lief er stur zwischen zwei x-Werten auf einer Ebene. Jetzt
+ * schaut er voraus: Liegt Boden da, geht er weiter - auch eine Stufe
+ * tiefer. Ist eine Kante ins Wasser, dreht er um. Steht eine Stufe im
+ * Weg, huepft er hinauf.
+ */
+export const FUCHS_SPRUNG = 620;
+export const FUCHS_STUFE = 1.6;        // Kacheln, die er hinaufhuepft
+export const FUCHS_ABSATZ = 2.4;       // Kacheln, die er hinunterlaeuft
+
+/**
+ * DIE FLANKE. Der zweite Schuss des Fuchses.
+ *
+ * Ein Flachschuss rollt und will weggetreten werden. Eine Flanke fliegt
+ * auf Kopfhoehe und will UNTERLAUFEN werden - dafuer gibt es das Ducken.
+ * Zwei Schuesse, zwei Antworten; ein Gegner, der nur eine Sache kann,
+ * ist nach zweimal durchschaut.
+ */
+export const FLANKE_ANTEIL = 0.85;
+/**
+ * Warum die Flanke SCHNELL und KURZ ist, und beides gerechnet:
+ *
+ * Der Ball soll beim Wolf auf Kopfhoehe ankommen und dort moeglichst
+ * WAAGERECHT fliegen - nur dann kann man ihn unterlaufen. Bei 2000 px/s²
+ * faellt ein Ball in der Flugzeit t um g·t²/2. Also:
+ *
+ *   260 px/s ueber 6 Kacheln -> t 1,11 s -> Scheitel 1228 px hoch
+ *       = Mondschuss, kommt steil von oben, nicht unterlaufbar
+ *   700 px/s ueber 6 Kacheln -> t 0,41 s -> Scheitel   42 px hoch
+ *       = flacher Fernschuss, und 42 px ist genau das, was der Wolf
+ *         beim Ducken an Kopfhoehe verliert
+ *
+ * Darum 700 - und darum nur bis 2,4 Kacheln. Denn flach ist der Ball nur
+ * NAHE AM SCHEITEL. Weiter draussen faellt er auf dem Weg durch die
+ * Duckhoehe hindurch und trifft auch den Geduckten. Gemessen, Treffer
+ * bei stehendem und geducktem Wolf:
+ *
+ *   1,6 Kacheln  stehend getroffen · geduckt vorbei   <- das ist es
+ *   2,2 Kacheln  stehend getroffen · geduckt vorbei
+ *   2,8 Kacheln  stehend getroffen · geduckt GETROFFEN
+ *   3,4 Kacheln  stehend getroffen · geduckt GETROFFEN
+ *
+ * Das Fenster ist schmal, aber es ist ein echtes: Nahkampf heisst
+ * ducken, Distanz heisst wegtreten.
+ */
+export const FLANKE_TEMPO = 700;
+export const FLANKE_HUB = 520;        // Hoechstwert, damit nichts entgleist
+export const FLANKE_WEITE = 2.4;      // Kacheln; weiter weg gibt es Flachschuss
+
 /** Wie lange der Fuchs sein Siegergesicht zeigt. */
 export const FUCHS_FREUT_DAUER = 1.4;
 
@@ -306,3 +365,37 @@ export const BALL_REIBUNG = 34;
 export const BALL_HAUT_UM_AB = 190;
 /** Wie lange ein getretener Ball liegen bleibt, bevor er ausblendet. */
 export const BALL_BLEIBT = 2.6;
+
+/**
+ * DUCKEN. Wie klein der Wolf wird, wenn er sich hinhockt.
+ *
+ * Gemessen statt geraten: Der Koerper muss unter die Flanke passen,
+ * sonst ist das Ducken Zierde. Aufstehen geht nur, wenn ueber dem Kopf
+ * Platz ist - sonst steht man sich durch die Decke.
+ */
+export const HOCKE_ANTEIL = 0.73;
+
+/**
+ * GEDUCKT KRIECHEN. Vorher hielt Hocken den Wolf vollstaendig an.
+ *
+ * Das war richtig, solange Ducken nur eine Pose war. Sobald es einen
+ * niedrigen Balken gibt, unter dem man DURCH muss, ist Stillstand das
+ * Ende der Mechanik - gemessen: geduckt null Kacheln weit. Langsam ist
+ * dabei der Punkt: Unter dem Balken soll man sich muehen.
+ */
+export const HOCKE_TEMPO = 130;
+
+/**
+ * WOHIN DIE FLANKE ZIELT - auf den KOPF, nicht auf die Brust.
+ *
+ * Gemessen: Die Duckpose kommt auf 73 % der Standhoehe, tiefer gibt das
+ * Rig nicht her (hub und Kniebeugung ziehen gegeneinander, siehe
+ * animationen.mjs). Der Ball hat 17 px Radius. Zielt die Flanke auf die
+ * Brustmitte, bleiben zwischen Ballunterkante und geducktem Kopf -2 px -
+ * sie trifft also auch den Geduckten. Gemessen und bestaetigt.
+ *
+ * Auf die Kopfoberkante gezielt sind es +9 px: Der Stehende wird noch
+ * voll getroffen (Ueberdeckung 17 px), der Geduckte nicht mehr. Ein Ball
+ * auf Kopfhoehe ist ausserdem genau das, was man im Fussball koepft.
+ */
+export const FLANKE_ZIEL = 0.95;

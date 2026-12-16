@@ -245,3 +245,40 @@ dazuschreibt. Im Spiel ist die Schranke ein eigenes Bild mit
 
 **Regel für jeden weiteren Prompt:** Was im Spiel einen Zustand hat, wird
 getrennt erzeugt. Zusammensetzen kann man immer, herauslösen nicht.
+
+## Was man zur Anzeige beschneidet, ist für jede Messung unsichtbar
+
+Im Gelände wurde das letzte Mittelstück eines Laufs mit `setCrop` auf die
+Restbreite gestutzt. Das riss ein handbreites Loch in den Boden, kurz vor
+jedem rechten Abschluss.
+
+Der Spaltentest fand nichts — denn `displayWidth` kennt die Beschneidung
+nicht. Ein beschnittenes Bild meldet weiterhin seine volle Breite, und
+die Messung sah lauter dichte Stöße. Gesehen hat es erst die
+Nahaufnahme bei vierfachem Zoom.
+
+**Lieber überlappen als beschneiden.** Das Stück wird jetzt so weit nach
+links gerückt, dass seine rechte Kante am Abschluss sitzt. Es überlappt
+das vorige — egal, die Stücke sind deckend. Kein Crop, keine blinde
+Stelle.
+
+Und als Regel für jede Messung: *Prüfe, ob das, was du misst, die Sache
+überhaupt erfassen kann.* Eine Messung, die systematisch blind ist,
+ist schlimmer als keine — sie gibt Sicherheit, wo keine ist.
+
+## Hüftsenkung und Kniebeugung ziehen gegeneinander
+
+Die Duckpose sollte tiefer werden. Naheliegend: `hub` hoch UND die Knie
+stärker beugen. Ergebnis: ein Wolf, der die Beine anzieht und in der Luft
+hockt — die Füße weit über dem Gras.
+
+Denn `hub` senkt die Hüfte und mit ihr den ganzen Körper, die Kniebeugung
+dagegen **hebt den Fuß zur Hüfte hin**. Wer beides hochdreht, hebt die
+Figur vom Boden ab, statt sie zu ducken.
+
+`werkzeug/hocke-messen.mjs` fährt dafür ein Raster ab und zeigt je Paar,
+wo die Sohle steht und wie hoch die Figur bleibt. Dabei fiel noch etwas
+auf: Der Rig-Rahmen **schneidet unterhalb der Standpose ab**, gemessene
+Höhen aus dem Rig sind also nur bis zur Standhöhe gültig. Wer tiefer
+messen will, muss den Rahmen vergrößern — oder im Spiel messen, wo der
+Atlas-Ausschnitt ein anderer ist.

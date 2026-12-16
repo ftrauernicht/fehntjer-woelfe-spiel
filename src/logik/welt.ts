@@ -80,3 +80,28 @@ export function kahnX(t: number, von: number, bis: number): number {
   const p = (t % (dauer * 2)) / dauer;
   return von + strecke * (p < 1 ? weich(p) : weich(2 - p));
 }
+
+// --- Die Flanke ------------------------------------------------------------
+
+/**
+ * MIT WELCHEM AUFWAERTSSTOSS KOMMT DER BALL AUF KOPFHOEHE AN?
+ *
+ * Eine Flanke mit festem Hub ist ein Lupfer: 430 px/s Stoss ergeben bei
+ * 2000 px/s² Schwerkraft ganze 46 Punkte Scheitelhoehe - der Ball ist
+ * nach zwei Kacheln wieder unten. Darunter kann sich niemand ducken.
+ *
+ * Statt die Zahl groesser zu raten, wird sie ausgerechnet: Bei fester
+ * Waagerechtgeschwindigkeit steht die Flugzeit fest, und damit auch der
+ * Stoss, der den Ball genau am Ziel auf der gewuenschten Hoehe ankommen
+ * laesst. Der Fuchs zielt also - und wer stehen bleibt, kriegt ihn.
+ *
+ * Negativ ist nach oben, wie ueberall hier.
+ */
+export function flankenHub(
+  dx: number, dy: number, tempo: number, schwerkraft: number, hoechstens: number,
+): number {
+  const t = Math.max(0.12, Math.abs(dx) / tempo);
+  const hub = -(dy - 0.5 * schwerkraft * t * t) / t;
+  // Nach oben begrenzt, damit aus grosser Ferne kein Mondschuss wird.
+  return Math.max(-hoechstens, Math.min(0, -hub));
+}
