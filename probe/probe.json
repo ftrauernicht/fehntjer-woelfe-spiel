@@ -169,6 +169,16 @@
   "hinweise": [
     {
       "stand": "2026-12-16",
+      "kachel": 20.8,
+      "schwere": "hoch",
+      "titel": "Platin ist nach 2,2 Sekunden verloren - und man spielt 290 Kacheln weiter",
+      "befund": "Im Modus vollstaendig (der ausdruecklich JEDEN Ball holen will) faellt platinMoeglich nach 2,17 Sekunden bei Kachel 20,75. Kette: Ein Ball haelt den Wolf auf (er ist unverrueckbar), die Beruehrung stoesst ihn mit Tempo 170 weg, er landet im Kanal und wird zerstoert - ballVerloren() setzt Platin auf unmoeglich. Die 1,6 Sekunden BALL_GNADE helfen nicht, weil der Ball in dieser Zeit schon im Wasser ist.",
+      "warumEsZaehlt": "Baelle halten den Wolf auf - das ist die Regel. Wer an einen Ball heranlaeuft, BERUEHRT ihn also fast zwangslaeufig. Liegt er in Wassernaehe, kostet eine einzige Beruehrung das Platin des GANZEN Levels. Danach laeuft man 290 Kacheln weiter und weiss, dass es weg ist.",
+      "entwurfsfrage": "Soll ein angestossener Ball, der im Wasser landet, das Platin des ganzen Levels beenden? Denkbare Antworten: (a) Platin je Abschnitt statt je Level, (b) ein verlorener Ball kommt an seinen Platz zurueck, (c) Baelle nicht in Wassernaehe legen, (d) so lassen - dann ist Platin bewusst etwas fuer einen makellosen Lauf.",
+      "nochOffen": "Welcher Ball genau es war - die Nummer wird erst seit heute mitgefuehrt."
+    },
+    {
+      "stand": "2026-12-16",
       "kachel": 40.3,
       "schwere": "hoch",
       "titel": "Der natuerliche Sprung ueber den Kanal landet im Wasser",
@@ -192,5 +202,27 @@
     "anschluss": "src/spiel/bot-anschluss.ts (Lage lesen, Kampagne fahren)",
     "naht": "szene-probe.ts gedrueckt() - die einzige Stelle, an der das Spiel nach einer Taste fragt",
     "messart": "schnelllauf - die Szene wird selbst Schritt fuer Schritt getrieben, unabhaengig vom Bildtakt. Echtzeit nur zum Zuschauen."
+  },
+  "modi": {
+    "durchkommen": {
+      "stand": "2026-12-16",
+      "weitestens": 184.7,
+      "dauer": 243.2,
+      "tode": 19,
+      "tritte": 16,
+      "ziel": null,
+      "anteilRueckwaerts": 0.002,
+      "bemerkung": "Kommt bis Kachel 184 von 310. Ziel in 240 s Spielzeit nicht erreicht."
+    },
+    "vollstaendig": {
+      "stand": "2026-12-16",
+      "weitestens": 65.6,
+      "dauer": 420,
+      "tode": 47,
+      "getreten": 7,
+      "platinVerlorenBei": 20.75,
+      "aufgegebeneBaelle": 19,
+      "bemerkung": "ACHTUNG: Die 19 aufgegebenen Baelle sind KEIN Beweis, dass sie unerreichbar sind - dem Bot lief nur die Geduld (14 s je Ball) ab, waehrend er 47-mal starb. Als Platin-Urteil taugt bisher nur der Verlustmoment."
+    }
   }
 }

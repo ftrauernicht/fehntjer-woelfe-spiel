@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { botEntscheidet, neuerKopf, STANDARD, FESTGEFAHREN_AB,
-         type BotKopf, type Lage, type Stellschrauben,
+         type BotKopf, type Lage, type Richtungsblick, type Stellschrauben,
          type Tastendruck } from "../logik/bot.js";
 
 /** Was der Anschluss aus der Szene braucht. */
@@ -17,6 +17,10 @@ export interface BotWelt {
   treffer: number;
   stuerze: number;
   uhr: number;
+  /** Fuer die Platin-Probe. */
+  baelleGesamt: number;
+  getreten: number;
+  platinMoeglich: boolean;
 }
 
 export interface Vorfall {
@@ -45,8 +49,16 @@ export class BotFahrer {
   private letzteStuerze = 0;
   private letztesGefuellt = 0;
   private festSeit: number | null = null;
+  private verloren: Array<{ kachel: number; zeit: number }> = [];
+  private platinWarMoeglich = true;
+  private kopfZugriff(): BotKopf { return this.kopf; }
   private start = 0;
   private laeuft = false;
+  /** Wird gesetzt, wenn der Wolf versetzt wurde - siehe Lage.neuGesetzt. */
+  private neuGesetzt = false;
+
+  /** Die Szene meldet hiermit, dass der Wolf eben versetzt wurde. */
+  versetzt(): void { this.neuGesetzt = true; }
 
   starten(w: BotWelt, schrauben: Stellschrauben = STANDARD): void {
     this.kopf = neuerKopf(w.wolf.x, schrauben);
@@ -57,6 +69,8 @@ export class BotFahrer {
     this.letzteStuerze = w.stuerze;
     this.letztesGefuellt = w.gefuellt;
     this.festSeit = null;
+    this.verloren = [];
+    this.platinWarMoeglich = w.platinMoeglich;
     this.start = w.uhr;
     this.laeuft = true;
   }
@@ -90,33 +104,39 @@ export class BotFahrer {
     return beste;
   }
 
-  private lageLesen(w: BotWelt): Lage {
-    const k = w.wolf.body as Phaser.Physics.Arcade.Body;
-    const amBoden = k.blocked.down || k.touching.down;
-    const vorn = k.right + 6;
-
-    // Eine Wand ist, was den Koerper gerade aufhaelt.
-    const wandVoraus = k.blocked.right;
+  /** Was in EINE Richtung zu sehen ist. Beide Seiten, weil er beide geht. */
+  private blickIn(w: BotWelt, k: Phaser.Physics.Arcade.Body,
+                  richtung: 1 | -1): Richtungsblick {
+    const vorn = richtung > 0 ? k.right + 6 : k.left - 6;
+    const wand = richtung > 0 ? k.blocked.right : k.blocked.left;
 
     // Eine Stufe ist eine Kante VOR uns, hoeher als wir stehen, aber
     // niedrig genug, um sie zu springen (gemessen steigt der Wolf 144).
-    const stufe = this.kante(w, vorn, k.bottom - W.k(2.9), k.bottom - 6);
-    const stufeVoraus = stufe === null ? null : k.bottom - stufe;
+    const stufeOben = this.kante(w, vorn, k.bottom - W.k(2.9), k.bottom - 6);
+    const stufe = stufeOben === null ? null : k.bottom - stufeOben;
 
     /**
      * Ein Abgrund ist dort, wo in Laufrichtung KEIN Boden mehr in
      * Schritthoehe liegt. Abgetastet wird in Vierteln einer Kachel bis
-     * drei Kacheln voraus - feiner lohnt nicht, groeber uebersieht
-     * schmale Luecken.
+     * drei Kacheln weit - feiner lohnt nicht, groeber uebersieht schmale
+     * Luecken.
      */
     let abgrundIn: number | null = null;
-    if (amBoden) {
+    if (k.blocked.down || k.touching.down) {
       for (let d = 0; d <= W.k(3); d += W.k(0.25)) {
-        const boden = this.kante(w, vorn + d, k.bottom - 8,
+        const boden = this.kante(w, vorn + richtung * d, k.bottom - 8,
                                  k.bottom + W.k(W.FUCHS_ABSATZ));
         if (boden === null) { abgrundIn = d; break; }
       }
     }
+
+    return { wand, stufe, abgrundIn,
+             landungen: this.landungenVoraus(w, k, richtung) };
+  }
+
+  private lageLesen(w: BotWelt): Lage {
+    const k = w.wolf.body as Phaser.Physics.Arcade.Body;
+    const amBoden = k.blocked.down || k.touching.down;
 
     /**
      * Eine niedrige Decke ist ein Tritt UEBER uns, der tiefer haengt als
@@ -125,53 +145,61 @@ export class BotFahrer {
      */
     let deckeNiedrig = false;
     for (let d = 0; d <= W.k(1.6); d += W.k(0.4)) {
-      const decke = this.kante(w, vorn + d, k.bottom - W.k(2.6), k.bottom - W.k(1.1));
+      const decke = this.kante(w, k.right + 6 + d, k.bottom - W.k(2.6),
+                               k.bottom - W.k(1.1));
       if (decke !== null && k.bottom - decke < W.k(2.0)) { deckeNiedrig = true; break; }
     }
 
-    const naechstes = <T extends { x: number; y: number }>(
-      liste: T[], nurVoraus: boolean,
-    ): { dx: number; dy: number } | null => {
-      let beste: { dx: number; dy: number } | null = null;
-      for (const o of liste) {
-        const dx = o.x - w.wolf.x, dy = o.y - w.wolf.y;
-        if (nurVoraus && dx < -W.k(1)) continue;
-        if (Math.abs(dx) > W.k(6)) continue;
-        if (!beste || Math.abs(dx) < Math.abs(beste.dx)) beste = { dx, dy };
-      }
-      return beste;
-    };
+    let gegner: { dx: number; dy: number } | null = null;
+    for (const g of w.gegner) {
+      if (!g.active) continue;
+      const dx = g.x - w.wolf.x, dy = g.y - w.wolf.y;
+      if (dx < -W.k(1) || Math.abs(dx) > W.k(6)) continue;
+      if (!gegner || Math.abs(dx) < Math.abs(gegner.dx)) gegner = { dx, dy };
+    }
+
+    const neuGesetzt = this.neuGesetzt;
+    this.neuGesetzt = false;
 
     return {
       x: w.wolf.x, y: w.wolf.y, vx: k.velocity.x, vy: k.velocity.y,
-      amBoden, lebt: w.lebt, geschafft: w.geschafft,
-      wandVoraus, stufeVoraus, abgrundIn, deckeNiedrig,
-      landungen: this.landungenVoraus(w, k),
-      ball: naechstes(w.baelle.filter(b => b.active), true),
-      gegner: naechstes(w.gegner.filter(g => g.active), true),
-      zielX: w.zielX,
+      amBoden, lebt: w.lebt, geschafft: w.geschafft, deckeNiedrig,
+      rechts: this.blickIn(w, k, 1),
+      links: this.blickIn(w, k, -1),
+      offeneBaelle: w.baelle.filter(b => b.active).map(b => ({
+        dx: b.x - w.wolf.x, dy: b.y - w.wolf.y,
+        nr: (b.getData("nr") as number) ?? -1 })),
+      gegner, torX: w.zielX, neuGesetzt,
     };
   }
 
   /**
-   * Die Tritte voraus, auf denen man landen kann.
+   * Die Tritte in Laufrichtung, auf denen man landen kann.
    *
    * Nur solche, die nicht hoeher liegen als der Wolf springt (gemessen
    * 144 Punkte) und nicht weiter als ein voller Sprung traegt. Sortiert
-   * von nah nach fern, damit der Bot den NAECHSTEN nimmt - nicht den
-   * bequemsten.
+   * von NAH nach fern aus Sicht der Laufrichtung - der Bot nimmt den
+   * naechsten, nicht den bequemsten.
    */
-  private landungenVoraus(w: BotWelt, k: Phaser.Physics.Arcade.Body) {
+  private landungenVoraus(w: BotWelt, k: Phaser.Physics.Arcade.Body,
+                          richtung: 1 | -1) {
     const treffer: Array<{ linksX: number; rechtsX: number; obenY: number }> = [];
     for (const b of w.statisch) {
       if (!b.enable) continue;
-      if (b.x + b.width < k.right) continue;
-      if (b.x > k.right + W.k(7)) continue;
+      if (richtung > 0) {
+        if (b.x + b.width < k.right) continue;
+        if (b.x > k.right + W.k(7)) continue;
+      } else {
+        if (b.x > k.left) continue;
+        if (b.x + b.width < k.left - W.k(7)) continue;
+      }
       if (b.y < k.bottom - 140) continue;              // zu hoch zum Springen
       if (b.y > k.bottom + W.k(4)) continue;           // zu tief, das ist ein Sturz
       treffer.push({ linksX: b.x, rechtsX: b.x + b.width, obenY: b.y });
     }
-    return treffer.sort((a, b2) => a.linksX - b2.linksX);
+    // Von NAH nach fern, aus Sicht der Laufrichtung.
+    return treffer.sort((a, b2) => richtung > 0 ? a.linksX - b2.linksX
+                                               : b2.rechtsX - a.rechtsX);
   }
 
   // ----------------------------------------------------------- Mitschrift
@@ -191,6 +219,15 @@ export class BotFahrer {
       this.letzteStuerze = w.stuerze;
       this.letzteTreffer = w.treffer;
     }
+    // WO Platin verloren geht, ist die Zahl, auf die es ankommt. "Platin
+    // nicht erreicht" sagt nichts; "bei Kachel 29 angerempelt statt
+    // getreten" sagt, welche Stelle die Regel unfair macht.
+    if (this.platinWarMoeglich && !w.platinMoeglich) {
+      this.verloren.push({ kachel, zeit: +t.toFixed(1) });
+      this.platinWarMoeglich = false;
+    }
+    this.platinStand = { gesamt: w.baelleGesamt, getreten: w.getreten,
+                         moeglich: w.platinMoeglich };
     if (w.gefuellt > this.letztesGefuellt) {
       this.vorfaelle.push({ was: "tritt", kachel, zeit: +t.toFixed(1) });
       this.letztesGefuellt = w.gefuellt;
@@ -213,6 +250,9 @@ export class BotFahrer {
 
   private kopfOhneFortschritt(): number { return this.kopf.ohneFortschritt; }
 
+  /** Letzter gesehener Platin-Stand, fuer den Bericht. */
+  private platinStand = { gesamt: 0, getreten: 0, moeglich: true };
+
   /**
    * Der Bericht. Er sagt, WO es klemmte - nicht, ob es Spass machte.
    */
@@ -228,7 +268,10 @@ export class BotFahrer {
     const zaeh = Object.entries(abschnitte)
       .map(([k, v]) => ({ abKachel: +k, sekunden: +v.toFixed(1) }))
       .sort((a, b) => b.sekunden - a.sekunden).slice(0, 6);
+    const k = this.kopfZugriff();
     return {
+      modus: k.schrauben.modus,
+      koennen: { reaktion: k.schrauben.reaktion, zittern: k.schrauben.zittern },
       weitestens: this.spur.length ? Math.max(...this.spur.map(s => s.kachel)) : 0,
       dauer: this.spur.length ? this.spur[this.spur.length - 1]!.zeit : 0,
       tode: nach("tod").map(v => v.kachel),
@@ -238,6 +281,19 @@ export class BotFahrer {
       tritte: nach("tritt").length,
       ziel: nach("ziel")[0] ?? null,
       zaehsteAbschnitte: zaeh,
+      /**
+       * DER PLATIN-BEFUND. Nicht "Platin nicht erreicht" - sondern
+       * welcher Ball daran schuld war. Ein Ball, den der Bot nach
+       * vierzehn Sekunden Nachgehen nicht erreicht hat, ist entweder
+       * nicht zu holen oder nur unter Lebensgefahr.
+       */
+      platin: {
+        gesamt: this.platinStand.gesamt,
+        getreten: this.platinStand.getreten,
+        nochMoeglich: this.platinStand.moeglich,
+        aufgegeben: k.aufgegeben,
+        verlorenBei: this.verloren,
+      },
     };
   }
 }

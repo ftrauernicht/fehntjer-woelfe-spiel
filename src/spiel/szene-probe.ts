@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { erdKachel, flaecheKacheln, stegBauen } from "./kulisse-bauen";
 import { bildWechseln } from "./sprite-hilfen";
 import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
+import { KOENNEN, STANDARD, type Modus } from "../logik/bot";
 import * as W from "../logik/werte.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
@@ -820,13 +821,17 @@ export class SzeneProbe extends Phaser.Scene {
     //     Koerper, er ist unverrueckbar, und er haelt den Wolf auf.
     //     Mitnehmen kann man ihn nur, indem man ihn wegtritt.
     this.beute = this.physics.add.group({ allowGravity: false, immovable: true });
-    for (const [x, z] of BAELLE) {
+    BAELLE.forEach(([x, z], nr) => {
       const b = this.beute.create(W.k(x), tiefer(x, z) - kb.hoehe / 2, "kulisse", "ball") as
         Phaser.Physics.Arcade.Image;
+      // Die Nummer ist die Zeile in BAELLE. Nur damit kann die Probe
+      // sagen, WELCHER Ball das Platin gekostet hat - "einer fehlt" ist
+      // kein Befund, "Ball 17 bei Kachel 105 ist nicht zu holen" schon.
+      b.setData("nr", nr).setData("heimKachel", x);
       b.setScale(masz).setDepth(TIEFE_WOLF - 1);
       (b.body as Phaser.Physics.Arcade.Body)
         .setCircle(b.width / 2).setImmovable(true).setAllowGravity(false);
-    }
+    });
     for (const [x, z, art] of POKALE) {
       const t = k.teile[`pokal-${art}`]!;
       this.pokale.push({ art, bild: this.add.image(W.k(x), tiefer(x, z) + t.oberkante,
@@ -1562,6 +1567,9 @@ export class SzeneProbe extends Phaser.Scene {
     this.schonfrist = 0;
     this.hocken(false);
     this.karteZeigen();
+    // Dem Bot sagen, dass er neu steht - sonst haelt er den ganzen Weg
+    // zurueck fuer Stillstand und zuckt rueckwaerts.
+    this.bot?.versetzt();
   }
 
   private zurueck(): void {
@@ -1594,14 +1602,23 @@ export class SzeneProbe extends Phaser.Scene {
       lebt: this.lebt, geschafft: this.geschafft,
       gefuellt: this.gefuellt, treffer: this.treffer_zahl,
       stuerze: this.stuerze, uhr: this.uhr,
+      baelleGesamt: this.baelleGesamt, getreten: this.getreten,
+      platinMoeglich: this.platinMoeglich,
     };
   }
 
-  /** Bot anwerfen. Nur fuer die Probe gedacht, nicht fuers Spielen. */
-  botStarten(): string {
+  /**
+   * Bot anwerfen. Nur fuer die Probe gedacht, nicht fuers Spielen.
+   *
+   * `modus` sagt, WAS er will; `koennen` sagt, wie gut er es trifft.
+   * Beides getrennt, damit man hinterher unterscheiden kann, ob eine
+   * Stelle unklar war oder nur schwer.
+   */
+  botStarten(modus: Modus = "durchkommen",
+             koennen: keyof typeof KOENNEN = "maschine"): string {
     this.bot ??= new BotFahrer();
-    this.bot.starten(this.botWelt());
-    return "Bot laeuft";
+    this.bot.starten(this.botWelt(), { ...STANDARD, modus, ...KOENNEN[koennen] });
+    return `Bot laeuft - ${modus}, Koennen ${koennen}`;
   }
 
   botAnhalten(): Record<string, unknown> | string {
