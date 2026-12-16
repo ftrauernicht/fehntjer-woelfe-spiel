@@ -169,6 +169,15 @@
   "hinweise": [
     {
       "stand": "2026-12-16",
+      "kachel": 183,
+      "schwere": "hoch",
+      "titel": "Der schmalste Tritt des Levels ist 0,77 Kacheln breit - und eine Falle",
+      "befund": "Folge bei 182-186: Kante endet 182,46 · 0,54 Luecke · Tritt 183,00-183,77 (0,77 Kacheln breit, Zeile 12,43) · 2,23 Kacheln Luecke · Ufer ab 186. Der Wolfskoerper ist rund 0,6 Kacheln breit - es bleiben keine 0,2 Kacheln Spielraum. Der Bot stirbt dort 2026-12-16 wiederholt bei 184,2-185,6, also in der Luecke HINTER dem Trittchen.",
+      "warumEsZaehlt": "Der Sprung 182,46 -> 186 waere mit 3,54 Kacheln bequem in einem Zug zu schaffen. Das kleine Trittchen dazwischen sieht aber aus wie der vorgesehene Weg, und wer es nimmt, steht danach aus dem Stand vor 2,23 Kacheln. Der naheliegende Weg ist der schlechtere - wie beim Kanal bei 40.",
+      "entwurfsfrage": "Soll das Trittchen eine Falle sein (dann ist es gut so), oder soll es tragen? Im zweiten Fall muss es breiter werden oder die Luecke dahinter kuerzer."
+    },
+    {
+      "stand": "2026-12-16",
       "kachel": 20.8,
       "schwere": "hoch",
       "titel": "Platin ist nach 2,2 Sekunden verloren - und man spielt 290 Kacheln weiter",
@@ -223,6 +232,26 @@
       "platinVerlorenBei": 20.75,
       "aufgegebeneBaelle": 19,
       "bemerkung": "ACHTUNG: Die 19 aufgegebenen Baelle sind KEIN Beweis, dass sie unerreichbar sind - dem Bot lief nur die Geduld (14 s je Ball) ab, waehrend er 47-mal starb. Als Platin-Urteil taugt bisher nur der Verlustmoment."
+    }
+  },
+  "lernen": {
+    "stand": "2026-12-16",
+    "wie": "Stellenbuch: je Absprungstelle wird festgehalten, welche der sieben Varianten probiert wurde und was dabei herauskam. Erst alles einmal, dann das Beste. Kein Zufall - bei gleichem Buch faellt dieselbe Wahl.",
+    "belegKachel178": {
+      "versuche": 22,
+      "geschafft": 17,
+      "verlauf": "Jede Variante einmal (sechs Fehlschlaege), dann 'kuerzer halten' 16-mal mit 16 Erfolgen.",
+      "bedeutung": "Genau das soll passieren: aus Fehlschlaegen wird eine Wahl."
+    },
+    "wirkung": {
+      "vorher": {
+        "weitestens": 66.3,
+        "todeAmKanal40": 18
+      },
+      "nachher": {
+        "weitestens": 185.6,
+        "todeAmKanal40": 0
+      }
     }
   }
 }

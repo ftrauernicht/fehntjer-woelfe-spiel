@@ -1,8 +1,8 @@
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
-import { botEntscheidet, neuerKopf, STANDARD, FESTGEFAHREN_AB,
-         type BotKopf, type Lage, type Richtungsblick, type Stellschrauben,
-         type Tastendruck } from "../logik/bot.js";
+import { botEntscheidet, neuerKopf, STANDARD, FESTGEFAHREN_AB, VARIANTEN,
+         type BotKopf, type Lage, type Richtungsblick, type Stellenbuch,
+         type Stellschrauben, type Tastendruck } from "../logik/bot.js";
 
 /** Was der Anschluss aus der Szene braucht. */
 export interface BotWelt {
@@ -60,8 +60,23 @@ export class BotFahrer {
   /** Die Szene meldet hiermit, dass der Wolf eben versetzt wurde. */
   versetzt(): void { this.neuGesetzt = true; }
 
+  /**
+   * Das Stellenbuch ueberlebt Tod und Neustart.
+   *
+   * Sonst lernt er je Leben neu - und stirbt an derselben Kante wieder
+   * mit derselben Variante. Gelernt wird ueber den Lauf hinweg, nicht
+   * innerhalb eines Lebens.
+   */
+  private buch: Stellenbuch = {};
+
+  /** Das Gelernte herausgeben, um es in probe/ abzulegen. */
+  buchAusgeben(): Stellenbuch { return this.buch; }
+
+  /** Gelerntes von einem frueheren Lauf uebernehmen. */
+  buchEinlesen(b: Stellenbuch): void { this.buch = b; }
+
   starten(w: BotWelt, schrauben: Stellschrauben = STANDARD): void {
-    this.kopf = neuerKopf(w.wolf.x, schrauben);
+    this.kopf = neuerKopf(w.wolf.x, schrauben, this.buch);
     this.vorfaelle = [];
     this.spur = [];
     this.seitProbe = 0;
@@ -281,6 +296,23 @@ export class BotFahrer {
       tritte: nach("tritt").length,
       ziel: nach("ziel")[0] ?? null,
       zaehsteAbschnitte: zaeh,
+      /**
+       * WAS ER GELERNT HAT. Nur die Stellen, an denen ueberhaupt etwas
+       * schiefging - eine Kante, die beim ersten Mal klappt, braucht
+       * keinen Eintrag.
+       */
+      gelernt: Object.values(this.buch)
+        .map(st => {
+          const gesamt = st.versuche.reduce((a, b) => a + b, 0);
+          const hin = st.geschafft.reduce((a, b) => a + b, 0);
+          return { kachel: st.kachel, versuche: gesamt, geschafft: hin,
+            varianten: st.versuche.map((n, i) => n === 0 ? null : ({
+              was: VARIANTEN[i]!.name, versuche: n,
+              geschafft: st.geschafft[i]! })).filter(Boolean) };
+        })
+        .filter(e => e.versuche > e.geschafft)
+        .sort((a, b) => (b.versuche - b.geschafft) - (a.versuche - a.geschafft))
+        .slice(0, 8),
       /**
        * DER PLATIN-BEFUND. Nicht "Platin nicht erreicht" - sondern
        * welcher Ball daran schuld war. Ein Ball, den der Bot nach

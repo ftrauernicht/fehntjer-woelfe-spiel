@@ -135,7 +135,73 @@ export const KOENNEN = {
   anfaenger:{ reaktion: 0.28, zittern: 0.09 },
 } as const;
 
+/**
+ * WAS MAN AN EINER STELLE ANDERS MACHEN KANN.
+ *
+ * Eine feste, aufgezaehlte Liste - kein Zufall. Zufall probiert beliebig
+ * oft dasselbe und merkt es nicht; eine Liste wird abgearbeitet, und was
+ * nicht ging, kommt nicht wieder an die Reihe, bis alles andere dran war.
+ *
+ * Die Varianten sind das, was ein Mensch an einer Stelle variiert: frueher
+ * oder spaeter abspringen, kuerzer oder laenger halten. Mehr Moeglich-
+ * keiten gibt es an einem Sprung nicht.
+ */
+export const VARIANTEN = [
+  { name: "wie gehabt",        halten: 1.0,  absprung: 1.0 },
+  { name: "spaeter abspringen", halten: 1.0,  absprung: 0.35 },
+  { name: "laenger halten",    halten: 1.35, absprung: 1.0 },
+  { name: "kuerzer halten",    halten: 0.7,  absprung: 1.0 },
+  { name: "frueher abspringen", halten: 1.0,  absprung: 2.0 },
+  { name: "lang und spaet",    halten: 1.35, absprung: 0.35 },
+  { name: "kurz und frueh",    halten: 0.7,  absprung: 2.0 },
+] as const;
+
+/** Was an einer Stelle schon probiert wurde. */
+export interface Stelle {
+  kachel: number;
+  versuche: number[];      // je Variante: wie oft probiert
+  geschafft: number[];     // je Variante: wie oft geklappt
+}
+
+export type Stellenbuch = Record<number, Stelle>;
+
+/**
+ * Welche Variante an dieser Stelle als naechstes drankommt.
+ *
+ * Erst alles einmal probieren, dann das Beste nehmen. Das ist der ganze
+ * Lernvorgang - und er ist absichtlich nachvollziehbar: Bei gleichem
+ * Stellenbuch faellt immer dieselbe Wahl, sonst koennte man einen Befund
+ * nicht nachstellen.
+ */
+export function naechsteVariante(st: Stelle | undefined): number {
+  if (!st) return 0;
+  for (let i = 0; i < VARIANTEN.length; i++) if (st.versuche[i]! === 0) return i;
+  let beste = 0, besteQuote = -1;
+  for (let i = 0; i < VARIANTEN.length; i++) {
+    const q = st.geschafft[i]! / st.versuche[i]!;
+    if (q > besteQuote + 1e-9) { besteQuote = q; beste = i; }
+  }
+  return beste;
+}
+
+export function leereStelle(kachel: number): Stelle {
+  return { kachel, versuche: VARIANTEN.map(() => 0),
+           geschafft: VARIANTEN.map(() => 0) };
+}
+
 export interface BotKopf {
+  /**
+   * WAS ER AN WELCHER STELLE SCHON PROBIERT HAT.
+   *
+   * Ohne das macht er an derselben Kante zwanzigmal dasselbe und stirbt
+   * zwanzigmal gleich. Das ist kein Befund ueber das Level, sondern eine
+   * Schleife - und beim Zusehen genau das, was einen wahnsinnig macht.
+   */
+  buch: Stellenbuch;
+  /** Der letzte Absprung, der noch kein Ergebnis hat. */
+  offen: { kachel: number; variante: number } | null;
+  /** Ab wo der offene Absprung als geglueckt gilt. */
+  gelungenAb: number;
   schrauben: Stellschrauben;
   /** Restliche Sekunden, die der Sprung gehalten wird. */
   sprungRest: number;
@@ -159,13 +225,22 @@ export interface BotKopf {
   kehrtSeit: number;
 }
 
-export function neuerKopf(_x = 0, schrauben = STANDARD): BotKopf {
-  return { schrauben, sprungRest: 0, ohneFortschritt: 0,
+export function neuerKopf(_x = 0, schrauben = STANDARD,
+                          buch: Stellenbuch = {}): BotKopf {
+  return { schrauben, buch, offen: null, gelungenAb: 0,
+           sprungRest: 0, ohneFortschritt: 0,
            besterAbstand: Number.POSITIVE_INFINITY,
            anlaufRest: 0, anlaufRichtung: -1, trittSperre: 0,
            zielBall: null, zielBallSeit: 0, aufgegeben: [],
            kehrt: 1, kehrtSeit: 0 };
 }
+
+/**
+ * Der Absprung ist gelungen, wenn er so weit dahinter wieder steht.
+ * Drei Kacheln: weit genug, dass er wirklich drueben ist, nah genug,
+ * dass nicht ein spaeterer Fehler dem Absprung angelastet wird.
+ */
+const GELUNGEN_NACH = W.KACHEL * 3;
 
 /** Ab wann gilt "er kommt nicht weiter". */
 export const FESTGEFAHREN_AB = 1.6;
@@ -234,6 +309,20 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
   k.anlaufRest = Math.max(0, k.anlaufRest - dt);
   if (!l.lebt || l.geschafft) { k.ohneFortschritt = 0; return t; }
 
+  // --- Buchfuehrung: Hat der letzte Absprung etwas gebracht?
+  if (k.offen) {
+    const st = k.buch[k.offen.kachel]!;
+    if (l.neuGesetzt || !l.lebt) {
+      // Versetzt oder gestorben - dieser Versuch ist gescheitert.
+      st.versuche[k.offen.variante]!++;
+      k.offen = null;
+    } else if (l.amBoden && Math.abs(l.x - W.k(k.offen.kachel)) > GELUNGEN_NACH) {
+      st.versuche[k.offen.variante]!++;
+      st.geschafft[k.offen.variante]!++;
+      k.offen = null;
+    }
+  }
+
   if (l.neuGesetzt) {
     k.besterAbstand = Number.POSITIVE_INFINITY;
     k.ohneFortschritt = 0;
@@ -301,18 +390,36 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
        * schmalen Tritt hinweg ins Wasser - und das waere ein Befund ueber
        * den Bot, nicht ueber das Level.
        */
+      /**
+       * HIER WIRD GELERNT. Vor jedem Absprung ueber einen Abgrund wird
+       * nachgesehen, was an dieser Stelle schon probiert wurde, und die
+       * naechste Variante genommen. Beim zwanzigsten Anlauf an dieselbe
+       * Kante macht er damit nicht zum zwanzigsten Mal dasselbe.
+       */
+      const kachel = Math.round(l.x / W.KACHEL);
+      k.buch[kachel] ??= leereStelle(kachel);
+      const v = VARIANTEN[naechsteVariante(k.buch[kachel])]!;
+      const halten = k.schrauben.haltedauer * v.halten;
+      const absprung = k.schrauben.absprungVor * v.absprung;
+
       const ziel = blick.landungen[0];
+      const merken = () => {
+        if (!k.offen) k.offen = { kachel, variante: naechsteVariante(k.buch[kachel]) };
+      };
       if (ziel) {
         const mitte = (ziel.linksX + ziel.rechtsX) / 2;
         const weit = Math.abs(mitte - l.x) / W.KACHEL;
         if (weit <= ZIEL_WEIT
-            && blick.abgrundIn < W.k(k.schrauben.absprungVor) + W.KACHEL * 0.7) {
+            && blick.abgrundIn < W.k(absprung) + W.KACHEL * 0.7) {
           const anteil = Math.min(1, Math.max(0.42,
             (weit - ZIEL_NAH) / (ZIEL_WEIT - ZIEL_NAH)));
-          k.sprungRest = Math.max(0.05,
-            k.schrauben.haltedauer * anteil + 0.06 + zittern);
+          k.sprungRest = Math.max(0.05, halten * anteil + 0.06 + zittern);
+          merken();
         }
-      } else if (blick.abgrundIn < W.k(k.schrauben.absprungVor)) springen();
+      } else if (blick.abgrundIn < W.k(absprung)) {
+        k.sprungRest = Math.max(0.05, halten + zittern);
+        merken();
+      }
     }
   }
   if (k.sprungRest > 0) t.springen = true;

@@ -103,3 +103,34 @@ eben nicht — und das steht als Bedingung im Code, nicht als Kommentar.
 
 **Regel: Wenn zwei Arten sich eine Logik teilen, gehört der Unterschied
 an eine Stelle, nicht an jede.**
+
+## Zwanzigmal dasselbe ist kein Befund, sondern eine Schleife
+
+Beim Zusehen fiel sofort auf, was in keiner meiner Zahlen stand: Der Bot
+scheiterte „perfekt an der immer gleichen Stelle" — zwanzigmal derselbe
+Anlauf, derselbe Absprung, derselbe Tod.
+
+Mein Bericht nannte das einen Befund über das Level. Er war keiner. Er
+war ein Befund über einen Bot ohne Gedächtnis: Er kam an die Kante, traf
+dieselbe Entscheidung und wusste beim nächsten Mal nichts davon.
+
+Die Abhilfe ist **kein Zufall**. Zufall probiert beliebig oft dasselbe
+und merkt es nicht einmal. Was hilft, ist ein **Stellenbuch**: je
+Absprungstelle eine feste, aufgezählte Liste von Varianten — später
+abspringen, länger halten, kürzer halten, früher abspringen — und die
+Notiz, welche davon schon dran war und was herauskam. Erst alles einmal
+probieren, dann das Beste nehmen.
+
+Zwei Dinge daran sind wichtiger, als sie aussehen:
+
+- **Die Stelle des Scheiterns ist nicht die Stelle der Entscheidung.** Er
+  stirbt bei 40,3, aber entschieden hat er bei 35,5. Wer den Todesort ins
+  Buch schreibt, lernt über eine Stelle, an der es nichts zu entscheiden
+  gab.
+- **Das Buch muss den Tod überleben.** Lernt er je Leben neu, macht er an
+  derselben Kante wieder denselben Fehler — nur mit mehr Aufwand.
+
+Gemessen: Bei Kachel 178 probierte er jede der sieben Varianten einmal,
+sechs scheiterten, dann traf er „kürzer halten" und nutzte sie sechzehnmal
+mit sechzehn Erfolgen. Das weiteste Vorankommen stieg von Kachel 66 auf
+185, und der Kanal bei 40 kam in den Todesorten gar nicht mehr vor.
