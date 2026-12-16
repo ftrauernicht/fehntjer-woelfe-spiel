@@ -23,6 +23,113 @@ export interface Dreiteiler {
 }
 
 /**
+ * EINE KACHEL MUSS SICH SELBST VERTRAGEN - SONST SIEHT MAN JEDE WIEDERHOLUNG.
+ *
+ * Das Kacheln hat den Spalt beseitigt und dafuer etwas anderes sichtbar
+ * gemacht: Das gemalte Mittelstueck ist nicht wiederholbar. Seine linke
+ * Kante passt nicht zu seiner rechten, also springt bei JEDER
+ * Wiederholung das Grasprofil. Vorher fiel das nicht auf, weil jedes
+ * zweite Stueck gespiegelt gesetzt wurde - dadurch trafen immer zwei
+ * GLEICHE Kanten aufeinander.
+ *
+ * Genau das macht diese Funktion, nur nicht mehr Stueck fuer Stueck,
+ * sondern ein fuer alle Mal: Sie baut aus dem Bild A die Kachel
+ * `A + gespiegeltes A`. Deren linke Randspalte ist A's Spalte 0 - und
+ * ihre rechte Randspalte ist, weil gespiegelt, EBENFALLS A's Spalte 0.
+ * Eine solche Kachel stoesst beim Wiederholen immer auf sich selbst.
+ * Nahtlos per Bauart, nicht per Zahl.
+ *
+ * Der Preis ist eine Spiegelsymmetrie alle zwei Stueckbreiten. Bei
+ * unruhigem Gras und Erdreich faellt sie nicht auf; bei einem Motiv mit
+ * klarer Richtung waere sie das falsche Mittel.
+ *
+ * REGEL FUER WEITERE KULISSENTEILE: Ein Bild, das sich wiederholen soll,
+ * muss entweder von Hand nahtlos gebaut sein - oder es wird hier
+ * gespiegelt verdoppelt. Hoffen, dass es passt, ist keine der beiden
+ * Moeglichkeiten.
+ */
+export function spiegelKachel(
+  szene: Phaser.Scene,
+  bild: string,
+  teil: string,
+): string {
+  const schluessel = `kachel:${bild}:${teil}`;
+  if (szene.textures.exists(schluessel)) return schluessel;
+  const f = szene.textures.getFrame(bild, teil);
+  // Gebaut wird auf einer Leinwand, nicht in einer RenderTexture: Die
+  // RenderTexture von Phaser 4 lieferte eine leere Flaeche (das Gelaende
+  // verschwand), und sie laesst sich auch nicht nachmessen, weil sie nur
+  // in der Grafikkarte liegt. Die Leinwand kann man auslesen - und das
+  // tut die Probe unten auch.
+  const leinwand = szene.textures.createCanvas(
+    schluessel, f.width * 2, f.height);
+  if (!leinwand) return teil;
+  const ctx = leinwand.getContext();
+  const quelle = szene.textures.get(bild).getSourceImage() as CanvasImageSource;
+  ctx.clearRect(0, 0, f.width * 2, f.height);
+  ctx.drawImage(quelle, f.cutX, f.cutY, f.width, f.height,
+    0, 0, f.width, f.height);
+  ctx.save();
+  ctx.translate(f.width * 2, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(quelle, f.cutX, f.cutY, f.width, f.height,
+    0, 0, f.width, f.height);
+  ctx.restore();
+  leinwand.refresh();
+  return schluessel;
+}
+
+/**
+ * DIE ERDE UNTER EINER HOCHKANTE IST ERDE, KEIN SCHWARZES RECHTECK.
+ *
+ * Steht ein Lauf hoeher als das Bild hoch ist, bleibt darunter eine
+ * Luecke bis zum naechsten Boden. Die war mit der Torffarbe gefuellt -
+ * einfarbig, und im Bild sah man genau das: einen schwarzen Kasten,
+ * auf dem eine Grasscholle liegt.
+ *
+ * Gefuellt wird jetzt mit der Erde des Gelaendes selbst, als Kachel.
+ * Ausgeschnitten wird ein Streifen aus der MITTE des Erdreichs
+ * (Vorgabe 74 % bis 95 % der Bildhoehe): oben waere Gras darin, unten
+ * der weisse Stickerrand des Bildes - beides wuerde sich bei jeder
+ * Wiederholung zeigen. Am Bild abgetastet: Der Rand unten ist 7 von 288
+ * Punkten hoch, die Erde reicht also bis 97,6 %. Und sie wird nach
+ * unten dunkler - bei 55 % misst sie 51/44/38, bei 82 % nur noch
+ * 29/29/29. Darum wird UNTEN ausgeschnitten: Dort passt sie zu der
+ * Kante, an die sie ansetzt. Aus der Mitte geschnitten gab es an der
+ * Ansatzstelle einen sichtbaren Tonsprung. Gespiegelt verdoppelt wird sie aus demselben
+ * Grund wie jede andere Kachel.
+ */
+export function erdKachel(
+  szene: Phaser.Scene,
+  bild: string,
+  teil: string,
+  vonAnteil = 0.74,
+  bisAnteil = 0.95,
+): string {
+  const schluessel = `erde:${bild}:${teil}`;
+  if (szene.textures.exists(schluessel)) return schluessel;
+  const f = szene.textures.getFrame(bild, teil);
+  const oben = Math.round(f.height * vonAnteil);
+  const hoehe = Math.round(f.height * bisAnteil) - oben;
+  const leinwand = szene.textures.createCanvas(
+    schluessel, f.width * 2, hoehe);
+  if (!leinwand) return teil;
+  const ctx = leinwand.getContext();
+  const quelle = szene.textures.get(bild).getSourceImage() as CanvasImageSource;
+  ctx.clearRect(0, 0, f.width * 2, hoehe);
+  ctx.drawImage(quelle, f.cutX, f.cutY + oben, f.width, hoehe,
+    0, 0, f.width, hoehe);
+  ctx.save();
+  ctx.translate(f.width * 2, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(quelle, f.cutX, f.cutY + oben, f.width, hoehe,
+    0, 0, f.width, hoehe);
+  ctx.restore();
+  leinwand.refresh();
+  return schluessel;
+}
+
+/**
  * EINE KACHELNDE FLAECHE IST EIN TileSprite, KEINE REIHE STICKER.
  *
  * Das hat drei Anlaeufe gebraucht, und die ersten zwei waren beide
@@ -85,7 +192,7 @@ export function flaecheKacheln(
   const sb = Math.round(x1 - kappe) - sx;
   if (sb <= 0) return;
   const mitte = szene.add.tileSprite(sx, obenY, sb, li.displayHeight,
-    bild, teile.mitte).setOrigin(0, 0);
+    spiegelKachel(szene, bild, teile.mitte)).setOrigin(0, 0);
   mitte.tileScaleX = masz;
   mitte.tileScaleY = masz;
 }

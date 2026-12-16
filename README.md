@@ -133,20 +133,29 @@ Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
 
 **Ein Ball liegt im Weg** ([ADR 0018](decisions/0018-baelle-sind-hindernisse.md)). Er
 hält den Wolf auf; mitnehmen kann man ihn nur, indem man ihn **wegtritt** (X oder K).
-Wer nicht tritt, bleibt hängen. Damit ist der Tritt die Hauptmechanik, und jeder Ball
-ist eine Entscheidung — er kostet Schwung.
+Wer nur anrempelt, **stößt den Ball an**: Er rollt weg und ist noch kurz zu treten,
+danach ist er verloren. Wegdrücken bringt nichts, Wegschießen bringt den Punkt — und auf
+einem Ball stehen kann man nicht, er ist ein Risiko und keine Trittstufe. Damit ist der
+Tritt die Hauptmechanik, und jeder Ball ist eine Entscheidung — er kostet Schwung.
 
-Daraus folgt die Platzierung: achtzehn Bälle, keiner in der Luft, und die teuren liegen
+Daraus folgt die Platzierung: sechsundzwanzig Bälle, keiner in der Luft, und die teuren liegen
 da, wo **Stehenbleiben selbst das Risiko ist** — auf einem Pfahl über dem Wasser, auf
 dem fahrenden Kahn, auf der Klappbrücke, die gleich aufgeht. Die ersten beiden liegen
 auf festem Boden: Man soll den Tritt lernen, bevor er etwas kostet.
 
 **Der Pokal füllt sich.** Eine Währung, eine Anzeige — oben links ein Pokal, der sich
-von unten füllt, mit drei Marken: Bronze 6 Bälle, Silber 11, Gold 16. Gezeichnet in drei
+von unten füllt, mit drei Marken: Bronze 26, Silber 58, Gold 90. Gezeichnet in drei
 gleich hohen Dritteln, nicht linear über die Zahlen, damit jeder Rang gleich weit
 entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mit und ist
 damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge. Das **Stadiontor**
 öffnet ab Bronze.
+
+**Platin misst etwas anderes** ([ADR 0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
+Bronze, Silber und Gold sagen, *wie viel* man getan hat, und dafür gibt es mehrere Wege.
+Platin sagt, ob es **vollständig** war: Es gibt es nur, wenn jeder Ball des Levels
+weggetreten wurde. Die Platinmarke über dem Pokal leuchtet von Beginn an und **erlischt
+beim ersten verlorenen Ball** — Platin ist nichts, das man sammelt, sondern etwas, das
+man behält.
 
 **Zwei Torwarte stehen im Weg** ([ADR 0024](decisions/0024-der-torwart.md)) —
 Keiler mit Handschuhen. Sie **fangen** jeden Ball, den man ihnen
@@ -179,11 +188,13 @@ Kanal, Moortreppe, Klappbrücke und Kahn, dann die erste Sprungfolge, das
 Balken, eine **zweite Hochmoorkante** mit Silber, eine härtere zweite
 Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt.
 
-**Von 38 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
+**Von 26 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
 denen man den Tritt lernt. Alle anderen liegen auf etwas, auf das man springen
 muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
-über Wasser. Die Schwellen wachsen mit: Bronze 14, Silber 27, Gold 42 — und die Pokale mit
-ihnen: 5/9/14. Zahlen, die aufeinander zeigen, muessen zusammen wachsen.
+über Wasser. Die Schwellen sind so gesetzt, dass **Gold ohne Bälle nicht geht**:
+Gegner und gefundene Pokale ergeben zusammen 84, Gold steht bei 90. Nachgerechnet
+wird das in [`werte.ts`](src/logik/werte.ts) — wer eine Stelle ändert, rechnet die
+Tabelle dort neu.
 
 **Die Bohlenstege sind zwei Routen, nicht ein Hindernis**
 ([ADR 0022](decisions/0022-ein-bohlenweg-ist-ein-weg.md)). Oben laufen,

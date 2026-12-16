@@ -198,9 +198,49 @@ export const SCHUSS_DRALL = 700;
  * alles mitnimmt, kaeme auf knapp achtzig. Mit den alten Schwellen waere
  * Gold im ersten Viertel voll und die Anzeige danach tot.
  */
-export const POKAL_BRONZE = 14;
-export const POKAL_SILBER = 27;
-export const POKAL_GOLD = 42;
+/**
+ * DIE SCHWELLEN - UND WARUM SIE GEWACHSEN SIND.
+ *
+ * Nachgerechnet im fertigen Level: Ohne einen einzigen Ball zu treten
+ * kam man auf 84 Punkte (56 aus Gegnern, 28 aus gefundenen Pokalen).
+ * Gold stand bei 42. Man erreichte Gold also DOPPELT, ohne je einen
+ * Ball zu beruehren - und damit waren die Baelle fuer das Ergebnis
+ * ohne Bedeutung.
+ *
+ * Jetzt liegt Gold UEBER dem, was ohne Baelle erreichbar ist: 84 < 90.
+ * Wer Gold will, muss mindestens sechs Baelle treten. Die Rechnung im
+ * jetzigen Level:
+ *
+ * | Quelle          | Punkte |
+ * |---|---|
+ * | 26 Baelle       | 26  |
+ * | 8 Fuechse a 4   | 32  |
+ * | 2 Keiler a 12   | 24  |
+ * | 3 Fundpokale    | 28  |
+ * | **hoechstens**  | **110** |
+ *
+ * Wer eine Stelle aendert, rechnet diese Tabelle neu - sonst stimmt die
+ * Aussage "Gold geht nicht ohne Baelle" beim naechsten Level nicht mehr.
+ */
+export const POKAL_BRONZE = 26;
+export const POKAL_SILBER = 58;
+export const POKAL_GOLD = 90;
+
+/**
+ * PLATIN IST KEINE SCHWELLE, SONDERN EINE BEDINGUNG.
+ *
+ * Bronze, Silber und Gold messen, WIE VIEL man getan hat - und dafuer
+ * gibt es mehrere Wege. Platin misst etwas anderes: VOLLSTAENDIGKEIT.
+ * Es gibt es nur, wenn JEDER Ball des Levels weggetreten wurde.
+ *
+ * Damit bekommen die Baelle eine Aufgabe, die keine andere Quelle
+ * uebernehmen kann - und das Anrempeln bekommt sein Gewicht: Der erste
+ * verlorene Ball kostet Platin fuer diesen Anlauf, sofort und
+ * endgueltig. Darum wird es angezeigt, solange es noch moeglich ist.
+ *
+ * Platin ist nichts, das man sammelt. Es ist etwas, das man BEHAELT.
+ */
+export const PLATIN_FARBE = 0xe5e4e2;
 
 /**
  * Ein im Level VERSTECKTER Pokal fuellt auf einen Schlag mit.
@@ -460,3 +500,46 @@ export const HOCKE_TEMPO = 130;
  * auf Kopfhoehe ist ausserdem genau das, was man im Fussball koepft.
  */
 export const FLANKE_ZIEL = 0.95;
+
+/**
+ * Wie lange ein ANGESTOSSENER Ball noch zu holen ist, in Sekunden.
+ *
+ * Baelle waren feste Hindernisse: Man blieb an ihnen haengen - und man
+ * konnte auf ihnen STEHEN, also mit ihnen huepfen. Das war nicht
+ * gemeint. Jetzt rollen sie weg, wenn man sie nur anrempelt, und sind
+ * danach noch kurz zu treten. Wegdruecken bringt nichts, Wegschiessen
+ * bringt den Punkt.
+ */
+export const BALL_GNADE = 1.6;
+/** Wie hart ein Rempler den Ball wegschiebt. Ein Schuss ist viel haerter. */
+export const BALL_REMPLER = 170;
+export const BALL_REMPLER_HUB = 130;
+
+/**
+ * Wie oft ein Keiler getroffen werden muss, bis er umfaellt.
+ *
+ * Er ist der staerkere Gegner, und das soll man merken: Der erste
+ * Kopfsprung bringt ihn nur aus der Fassung. Danach ist er SAUER -
+ * schneller, mit groesserer Reichweite, und er wirft von sich aus.
+ */
+export const KEILER_TREFFER = 2;
+/** Wie viel schneller ein sauerer Keiler ist. */
+export const KEILER_SAUER_TEMPO = 1.7;
+/** Wie weit ein sauerer Keiler den Wolf verfolgt, in Kacheln. */
+export const KEILER_SAUER_SICHT = 9;
+/** Was der erste Treffer schon einbringt. */
+export const KEILER_ANSTOSS = 3;
+
+/**
+ * VERFOLGUNG. Wie weit ein Gegner den Wolf bemerkt, in Kacheln.
+ *
+ * Kuerzer als die Wurfweite: Erst sieht man den Gegner schiessen, dann
+ * erst kommt er. Und er verlaesst dabei NIE seine Strecke - ein Gegner,
+ * der dem Wolf durchs ganze Level folgt, faellt ins Wasser oder nimmt
+ * einer anderen Stelle ihren Charakter.
+ */
+export const GEGNER_MERKT = 7;
+/** Wie lange ein Gegner stutzt, bevor er losrennt. Das ist das Zeichen. */
+export const GEGNER_STUTZT = 0.45;
+/** Wie viel schneller ein verfolgender Gegner ist. */
+export const GEGNER_JAGD_TEMPO = 1.8;

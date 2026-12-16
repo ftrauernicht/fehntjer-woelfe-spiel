@@ -406,3 +406,84 @@ links und die Schnauze rechts. Danach 375 Proben ueber beide Arten und
 beide Richtungen: null falsch herum.
 
 Wie eine Figur gewandt ist, liest man am Bild ab, nicht am Auftrag.
+
+## Eine Kachel muss sich selbst vertragen
+
+Das Kacheln beseitigte den Spalt und machte dafür etwas anderes sichtbar:
+Das gemalte Mittelstück ist **nicht wiederholbar**. Seine linke Kante
+passt nicht zu seiner rechten, also springt bei jeder Wiederholung das
+Profil. Vorher fiel das nicht auf, weil jedes zweite Stück gespiegelt
+gesetzt wurde — dadurch trafen immer zwei gleiche Kanten aufeinander.
+
+Nachgemessen an den Randspalten:
+
+| Kachel | größter Unterschied | mittlerer |
+|---|---|---|
+| Einzelbild `moor-mitte` | **255** | 23,9 |
+| `A + gespiegeltes A` | **0** | 0 |
+
+`A + gespiegeltes A` ist nahtlos **per Bauart**: Die linke Randspalte ist
+A's Spalte 0 — und die rechte ist, weil gespiegelt, ebenfalls A's
+Spalte 0. Eine solche Kachel stößt beim Wiederholen immer auf sich
+selbst. Der Preis ist eine Spiegelsymmetrie alle zwei Stückbreiten; bei
+unruhigem Gras fällt sie nicht auf, bei einem Motiv mit klarer Richtung
+wäre sie das falsche Mittel.
+
+**Regel: Ein Bild, das sich wiederholen soll, muss entweder von Hand
+nahtlos gebaut sein — oder gespiegelt verdoppelt werden. Hoffen, dass es
+passt, ist keine der beiden Möglichkeiten.**
+
+Nebenbei: Phasers `RenderTexture` lieferte in Phaser 4 eine leere Fläche
+(das ganze Gelände verschwand) und lässt sich auch nicht nachmessen, weil
+sie nur in der Grafikkarte liegt. Eine `CanvasTexture` kann beides.
+
+## Ein Bildwechsel verschiebt den Körper — und das kann tödlich sein
+
+Ein Keiler fiel nach dem ersten Kopfsprung durch die Welt. Isoliert
+nachgemessen, ohne Kopfsprung, nur mit `setTexture`:
+
+| Zeitpunkt | Bildhöhe | Körperunterkante | steht auf dem Boden |
+|---|---|---|---|
+| vorher | 240 | 624 | ja |
+| nach `setTexture` | 221 | 634 | **nein** |
+| 700 ms später | 221 | 1229 | nein |
+
+Der Körper eines Arcade-Sprites sitzt mit festem Versatz im **Bild**.
+Wechselt das Bild seine Höhe, wandert der Körper mit — hier zehn Punkte
+nach unten, mitten in den statischen Boden. Arcade kennt keine
+Durchdringungsprüfung, es schiebt nur auseinander, und von innen heraus
+geht das genauso gut nach **unten**. Danach ist der Körper schnell genug,
+um durch jede weitere Kachel zu rutschen.
+
+Der erste Berichtigungsversuch wirkte nicht, und zwar aus einem lehrreichen
+Grund: Nach `setSize` steht in `body.bottom` noch die **alte** Lage —
+Arcade übernimmt die Lage des Bildes erst im nächsten Physikschritt. Wer
+dort sofort nachliest und die Differenz ausgleicht, rechnet mit sich
+selbst und gleicht null aus. Es braucht **zwei** `reset`: eines, damit die
+Lage neu berechnet wird, dann die Messung, dann eines an die berichtigte
+Stelle.
+
+**Regel: Wer bei einer Figur das Bild wechselt, setzt sie danach wieder
+auf ihre Füße. Bilder aus einem Satz sind selten gleich hoch.**
+
+## Wer eine Entscheidung später trifft, muss ihre Prüfung mitnehmen
+
+Die Patrouille prüft vor jedem Schritt, ob vorn noch Boden ist. Die neu
+eingebaute Verfolgung setzte die Laufrichtung **danach** — und damit lief
+ein jagender Gegner an der Prüfung vorbei über die Kante.
+
+Das ist dieselbe Form von Fehler wie das Zappeln der Füchse: Eine Abfrage
+und die Entscheidung, die sie auslöst, waren nicht mehr beieinander. Wenn
+eine spätere Regel eine frühere überschreibt, erbt sie deren Bedingungen
+nicht automatisch.
+
+## Gegen welche Linie man misst, entscheidet das Ergebnis
+
+Die Kanalbrücken standen zweimal falsch. Beim ersten Mal maß ich gegen
+Zeile 13 (= 624) und bekam „reicht ins Wasser: ja". Die Wasseroberfläche
+liegt aber bei Zeile 13 **plus** `WASSER_UNTER_KANTE`, also 640 — die
+Brücken hingen zehn Punkte darüber, und genau das hatte der Spieler
+gesehen.
+
+Eine Messung gegen die falsche Bezugslinie ist nicht ungenau, sie ist
+**falsch** — und sie klingt dabei genauso zuversichtlich wie eine richtige.
