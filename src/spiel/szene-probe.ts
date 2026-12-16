@@ -1515,15 +1515,27 @@ export class SzeneProbe extends Phaser.Scene {
       }
     }
 
-    // --- Schuss
-    // --- Schuss
+    /**
+     * --- SCHUSS. Auch in der Luft - der Volley.
+     *
+     * Der Tritt verlangte frueher Bodenkontakt. Das kostete mehr, als es
+     * einbrachte: Ein Ball auf einem Heuballen liess sich nur holen,
+     * indem man danebensprang, landete und dann trat; eine Flanke auf
+     * Kopfhoehe konnte man im Sprung nur erdulden. Beides fuehlt sich
+     * falsch an bei einer Figur, deren ganzer Zweck das Treten ist.
+     *
+     * SCHUSS_DAUER (0,4 s) bleibt die Bremse - ein Tritt je 0,4 s, am
+     * Boden wie in der Luft. Das Ducken verliert dadurch nichts: Wer
+     * springt, um eine Flanke zu volleyen, ist waehrenddessen in der
+     * Luft und kann nicht ausweichen. Die Entscheidung wird dadurch
+     * interessanter, nicht leichter.
+     */
     if (this.seitSchuss !== null) {
       const vorher = this.seitSchuss;
       this.seitSchuss += dt;
       if (vorher < W.SCHUSS_TRIFFT_AB && this.seitSchuss >= W.SCHUSS_TRIFFT_AB) this.tritt();
       if (this.seitSchuss >= W.SCHUSS_DAUER) this.seitSchuss = null;
-    } else if (this.gedrueckt("schiessen") && amBoden && this.taumel <= 0
-               && !this.geschafft) {
+    } else if (this.gedrueckt("schiessen") && this.taumel <= 0 && !this.geschafft) {
       this.seitSchuss = 0;
     }
 

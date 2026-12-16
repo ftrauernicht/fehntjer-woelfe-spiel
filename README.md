@@ -188,6 +188,12 @@ bleibt stehen, gekrochen wird mit 130 statt 430 px/s, und aufstehen geht nur,
 wo über dem Kopf Platz ist. Zwei Balken mit **82 px lichter Höhe** lassen den
 Geduckten durch und den Stehenden nicht; darunter liegen Bälle.
 
+**Getreten wird auch in der Luft** ([ADR 0023](decisions/0023-der-volley.md)).
+Ein Ball auf einem Heuballen oder auf dem Steg lässt sich im Vorbeispringen
+nehmen; eine Flanke lässt sich volleyen statt nur unterlaufen. Gemessen:
+`seitSchuss` startet, während `onFloor()` noch `false` meldet. Durch einen Ball
+zu springen holt ihn weiterhin **nicht** — nur der Tritt sammelt ein.
+
 **Zwei Schüsse, zwei Antworten:** Der Flachschuss rollt und will weggetreten
 werden, die Flanke fliegt auf Kopfhöhe und will unterlaufen werden. Gemessen,
 warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
