@@ -374,6 +374,42 @@ Was dabei herauskommt, liegt **pro Level** in [`probe/`](probe/README.md):
 node werkzeug/bot-gedaechtnis.mjs probe lesen
 ```
 
+**Für Entwurfsfragen taugt der Bot aber nicht.** Wer reagiert, misst sich
+selbst: Dieselbe Stelle, an der er 0 % meldete, hat in Wahrheit unbegrenzten
+Spielraum. Dafür gibt es den Entwurfsbericht.
+
+## Der Entwurfsbericht — wie eng ist jede Lücke
+
+Nicht „schafft der Bot das Level", sondern **je Lücke eine Zahl**: wie weit
+darf man den entscheidenden Tastendruck verschieben, bevor es bricht. Abgespielt
+wird eine feste Tastenfolge, der Bot entscheidet nichts.
+
+```bash
+node werkzeug/level-bericht.mjs probe              # messen
+node werkzeug/level-bericht.mjs probe 0 320 --sichtbar
+node werkzeug/vorfuehren.mjs probe                 # in Echtzeit ansehen
+```
+
+| Spielraum | Urteil |
+|---|---|
+| unter 60 ms | SEHR ENG — Glückssache, auch für Geübte |
+| 60–120 ms | ENG — für Geübte, nicht für Gelegenheitsspieler |
+| 120–400 ms | GUT — spürbar, aber fair |
+| über 400 ms | LASCH — niemand merkt, dass da eine Hürde war |
+
+Findet eine Generation keine Folge, kommt die nächste mit größerem Vorrat: nur
+laufen · ein bis drei Sprünge · erst zurück für Anlauf · anstoßen und aus dem
+Stand · und zuletzt **fragen** — ein Modell bekommt Gelände, Spielregeln und die
+gescheiterten Versuche und schlägt einen anderen *Ansatz* vor, keinen anderen
+Zeitpunkt. Mit `ANTHROPIC_API_KEY` fragt es selbst, sonst legt es die Frage
+unter `ausgabe/fragen/` ab.
+
+Hilfswerkzeuge: `gelaende-lesen.mjs` (Tritte, Lücken, Höhen), `stand-pruefen.mjs`
+(trägt dieser Startpunkt?), `mess-fenster-zu.mjs` (Notbremse für
+stehengebliebene Messfenster). Wie die Zahlen zustande kommen und welche fünf
+Fehler ein Messwerkzeug unglaubwürdig machen, steht in
+[wissen/2026-12-16-ein-level-vermessen.md](wissen/2026-12-16-ein-level-vermessen.md).
+
 ## Ansehen
 
 ```bash

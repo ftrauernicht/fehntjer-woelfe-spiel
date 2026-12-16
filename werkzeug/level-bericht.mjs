@@ -105,11 +105,27 @@ try {
    * so entsteht ein Werkzeug, dem man nicht glauben kann.
    */
   const bodenVor = (x, abstand) => {
+    /**
+     * Gesucht ist der Tritt, AN DEM DIESE LUECKE ANFAENGT - nicht
+     * irgendeiner fuenf Kacheln weiter hinten. Lag der Startpunkt vor
+     * einer FRUEHEREN Luecke, musste der Versuch erst die ueberqueren:
+     * Bei Luecke 20,6-21,5 endeten die Fehlschlaege dadurch bei 15,9, und
+     * gemessen wurde die Luecke davor. Jede Luecke fuer sich heisst: der
+     * Anlauf beginnt auf ihrem eigenen Tritt.
+     */
+    const eigen = koerper.filter((b) => Math.abs(b.bis - x) < 0.02
+                                     && b.bis - b.von >= 0.8)
+                         .sort((a, b) => a.von - b.von)[0];
+    if (eigen) {
+      const stelle = Math.max(eigen.von + 0.4, Math.min(x - abstand, eigen.bis - 0.4));
+      return +stelle.toFixed(2);
+    }
+    // Kein eigener Tritt (etwa am Levelanfang) - dann der naechstbeste.
     const ziel = x - abstand;
     let beste = null;
     for (const b of koerper) {
-      if (b.bis > x + 0.01) continue;              // nicht hinter der Luecke
-      if (b.bis - b.von < 0.8) continue;           // zu schmal zum Stehen
+      if (b.bis > x + 0.01) continue;
+      if (b.bis - b.von < 0.8) continue;
       const stelle = Math.min(Math.max(ziel, b.von + 0.4), b.bis - 0.4);
       if (beste === null || Math.abs(stelle - ziel) < Math.abs(beste - ziel))
         beste = stelle;
@@ -224,7 +240,9 @@ try {
       await new Promise(r => setTimeout(r, 700));
       return true;
     })()`);
-    process.stdout.write(`Luecke ${l.von}-${l.bis} (${l.breite}, ab ${start}) ... `);
+    const anlauf = +(l.von - start).toFixed(2);
+    process.stdout.write(`Luecke ${l.von}-${l.bis} (${l.breite}, `
+      + `${anlauf} Anlauf ab ${start}) ... `);
 
     let treffer = null, gen = 0, folge = null;
     const gescheitert = [];
@@ -233,7 +251,7 @@ try {
     const ohne = await fahren([{ drucke: [], zurueck: 0 }], start, ziel, sek);
     if (ohne[0]?.ende === "geschafft") {
       console.log("KEIN SPRUNG NOETIG - blosses Laufen traegt hinueber");
-      ergebnisse.push({ ...l, geht: true, start, ziel, generation: 0,
+      ergebnisse.push({ ...l, geht: true, start, ziel, anlauf, generation: 0,
                         spruenge: 0, spielraumMs: null, urteil: "KEINE HUERDE",
                         hinweis: "Der naechste Tritt liegt tief genug, dass "
                           + "der Lauf allein hinuebertraegt." });
@@ -376,7 +394,7 @@ try {
       + (vorDerLuecke ? `  ACHTUNG: scheitert meist schon bei ${hing}, `
                         + "also VOR der Luecke - die Zahl misst etwas anderes"
                       : hing !== null ? `  (Fehlschlaege enden bei ${hing})` : ""));
-    ergebnisse.push({ ...l, geht: true, start, ziel, generation: gen,
+    ergebnisse.push({ ...l, geht: true, start, ziel, anlauf, generation: gen,
                       spruenge: folge.drucke.length, spielraumMs: ms,
                       trefferAusserhalb: loch, urteil, mitAnlauf: !!folge.zurueck,
                       ueberlegung: ueberlegung || undefined,
