@@ -635,6 +635,18 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
     if (z.bilder <= ziel.bilder && (k === zielK || istAnfang(z.folge, ziel.folge)))
       pruef.push([z.bilder, k]);
   pruef.sort((a, b) => a[0] - b[0]);
+  /*
+   * WAS NACHGESPIELT WIRD, WIRD HIER FESTGEHALTEN - wie in runde(). Waehrend
+   * die Seite rechnet, kann ein anderer Arbeiter eine dieser Zellen durch
+   * einen besseren Weg ersetzen, mit eigenem Stand. Wer danach blind den
+   * Stand DIESES Laufs unter den Schluessel legt, paart den neuen Weg mit dem
+   * alten Stand; was von dort gefunden wird, steht dann mit einer Folge im
+   * Archiv, die woanders hinfuehrt. So geschehen in Sitzung 4: 171|19|l|5,
+   * nachgespielt bei 170,85 statt 171,22. Darum gilt ein Ergebnis nur fuer
+   * die Zelle, die beim Losschicken unter dem Schluessel stand.
+   */
+  const damals = new Map(pruef.map(([, k]) => [k, A.zellen.get(k)]));
+  const nochDieselbe = (k) => A.zellen.get(k) === damals.get(k);
   const sichern = [ziel.bilder, ...pruef.filter(([, k]) => !gueltig.has(k))
     .slice(-STAENDE_JE_NACHSPIEL).map((p) => p[0])];
   const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
@@ -646,7 +658,7 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
   // 1. Wo weicht der Weg zum ersten Mal von dem ab, was beim Finden galt?
   let genau = null, letzteGleiche = null;
   for (const [b, k] of pruef) {
-    const z = A.zellen.get(k), e = ist.get(b);
+    const z = damals.get(k), e = ist.get(b);
     // Der Zufall gehoert dazu: Ein Tritt mehr verbraucht ihn (Streuung des
     // Schusses), und ein Fuchs entscheidet hundert Kacheln spaeter anders.
     // Ohne ihn zeigte sich der Ball auf der Klappe (55) erst am Fuchs bei 160.
@@ -681,6 +693,7 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
   for (const [b, k] of pruef) {
     const e = ist.get(b), z = A.zellen.get(k);
     if (e && e[2]) {
+      if (!nochDieselbe(k)) continue;
       if (z) {
         z.geprueft = zeit; gueltig.add(k);
         // Die genaue Lage gilt ab jetzt so, wie sie in dieser Welt ist.
@@ -694,7 +707,7 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
   }
   if (!erste) return standHolen(zielK);
 
-  const ungueltig = pruef.filter(([b]) => b >= erste.b).map(([, k]) => k);
+  const ungueltig = pruef.filter(([b, k]) => b >= erste.b && nochDieselbe(k)).map(([, k]) => k);
   const v = {
     zelle: erste.k, war: "erreicht",
     ist: erste.e ? `landet in ${erste.e[1]}` : `nicht erreicht (Lauf endet ${r.ende} bei ${r.x})`,
@@ -921,13 +934,18 @@ async function stichprobe(arb) {
   const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
     folge: z.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
     pruefen: [[z.bilder, k]], sichern: [] })})`, 900_000);
-  const ok = !!r.ergebnis[0]?.[2];
+  // Genau, nicht nur im Schluessel: Ein vertauschter Stand faellt oft erst
+  // an Ort oder Zufall auf, und die Zelle stimmt noch zufaellig.
+  const e = r.ergebnis[0];
+  const ok = !!e?.[2] && e[3] === z.x && e[4] === z.y && e[5] === z.gefuellt && e[6] === z.karten
+    && (z.zufall == null || e[7] === z.zufall);
   A.stichproben[ok ? "gut" : "schlecht"]++;
   A.stichproben.letzte = [...A.stichproben.letzte.slice(-9),
-    { zelle: k, bilder: z.bilder, ok, ist: r.ergebnis[0]?.[1] ?? `${r.ende} bei ${r.x}`, zeit: jetztText() }];
+    { zelle: k, bilder: z.bilder, ok, ist: e ? `${e[1]} x ${e[3]}` : `${r.ende} bei ${r.x}`,
+      soll: `x ${z.x}`, zeit: jetztText() }];
   if (ok) z.geprueft = jetztText();
-  else console.log(`STICHPROBE ROT: ${k} (${z.bilder} Bilder) landet am Stueck in `
-    + `${r.ergebnis[0]?.[1] ?? r.ende + " bei " + r.x} - Laden und Weiterspielen ist NICHT dasselbe.`);
+  else console.log(`STICHPROBE ROT: ${k} (${z.bilder} Bilder, x ${z.x}) landet am Stueck in `
+    + `${e ? `${e[1]} x ${e[3]}` : r.ende + " bei " + r.x} - Laden und Weiterspielen ist NICHT dasselbe.`);
 }
 
 // ------------------------------------------------------------ Bestweg --
