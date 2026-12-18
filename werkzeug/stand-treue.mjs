@@ -7,6 +7,7 @@
  *        [--port 9421] [--startwert 7] [--bilder 24000] [--abstand 120]
  *        [--sichtbar] [--ohne-zeit] [--nur-weg] [--vergessen <pfad>]
  *        [--tritt-alle 45] [--regel-ab 150] [--marken '[[x, sek, "J"], ...]']
+ *        [--folge probe/probe-archiv-durchkommer.json]
  *
  * Ein Spielstand, dem ein Feld fehlt, laedt ohne Fehler - der Lauf danach
  * ist nur ein anderer. Darum wird hier nicht geprueft, OB geladen wird,
@@ -39,15 +40,54 @@
  * nichts veraendert; und die Zeit fuer Laden gegen Abspielen vom
  * Levelanfang bis zu Kachel ~150 und ~250.
  */
+import { readFileSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
+import { folgenAufloesen } from "./lern-level.mjs";
 
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
   return i < 0 ? vor : (process.argv[i + 1] ?? vor);
 };
 const PORT = Number(schalter("--port", 9421));
-const STARTWERT = Number(schalter("--startwert", 7));
-const BILDER = Number(schalter("--bilder", 24000));
+/**
+ * DIE TASTEN AUS DEM LERNER-ARCHIV (`--folge <archiv>`).
+ *
+ * Die Regel unten ist ein Fahrer, und ein Fahrer bleibt haengen, wenn das
+ * Level sich aendert: Nach dem Platzieren (S8) ertrank er hinter der Klappe
+ * bei 62,6, und alles dahinter war nicht mehr geprueft - ein Botbefund,
+ * kein Levelbefund. Der Lerner hat dagegen einen Weg, der nachweislich
+ * durchkommt (Zielweg, sonst der Weg zum Bestwert). Mit `--folge` wird
+ * DIESE Folge der Referenzlauf: dieselben Tasten, derselbe Anfang wie beim
+ * Lerner (ohne Einsetzen, ohne Vorlauf, Startwert aus dem Archiv), und
+ * gefahren ueber denselben Anschluss wie botFolge - sonst liefe ein anderer
+ * Lauf als der, den der Lerner gefunden hat. Kein Tritt nebenher: Die Folge
+ * tritt selbst, wo sie treten muss.
+ *
+ * Der Weg ist kuerzer als 24000 Bilder (gut 2700). Damit trotzdem genug
+ * Stellen geprueft werden, liegen sie hier dichter.
+ */
+const FOLGE_ARCHIV = schalter("--folge", null);
+const FOLGE = (() => {
+  if (!FOLGE_ARCHIV) return null;
+  const a = folgenAufloesen(JSON.parse(readFileSync(FOLGE_ARCHIV, "utf8")));
+  const weg = a.ziel?.folge ?? (a.bestwert ? a.zellen[a.bestwert.zelle]?.folge : null);
+  if (!weg) throw new Error(`${FOLGE_ARCHIV}: kein Zielweg und kein Bestwert-Weg.`);
+  if (a.startKachel !== null && a.startKachel !== undefined)
+    throw new Error(`${FOLGE_ARCHIV}: startKachel ${a.startKachel} - hier nur Laeufe vom Levelanfang.`);
+  const BIT = { R: 1, L: 2, J: 4, D: 8, S: 16 };
+  const masken = [];
+  for (const { t, n } of weg) {
+    let m = 0;
+    for (const z of t) { if (!(z in BIT)) throw new Error(`Tastenzeichen "${z}"`); m |= BIT[z]; }
+    for (let i = 0; i < n; i++) masken.push(m);
+  }
+  return { masken, startwert: a.startwert ?? 7, was: a.ziel ? "Zielweg" : "Weg zum Bestwert" };
+})();
+const STARTWERT = FOLGE ? FOLGE.startwert : Number(schalter("--startwert", 7));
+const BILDER = FOLGE ? FOLGE.masken.length : Number(schalter("--bilder", 24000));
+/** Wie oft dieselbe Lage hoechstens eine Stelle bekommt, und wann eine regelmaessige faellig ist. */
+const LAGE_ALLE = FOLGE ? 150 : 600;
+const REGEL_ALLE = FOLGE ? 120 : 500;
 const ABSTAND = Number(schalter("--abstand", 120));
 const SICHTBAR = process.argv.includes("--sichtbar");
 const MIT_ZEIT = !process.argv.includes("--ohne-zeit");
@@ -94,9 +134,25 @@ globalThis.__treue = (() => {
   const SCHRITT_MS = (1 / 60) * 1000;   // genau wie botLaufKern
   const KACHEL = ${KACHEL};
   const hol = () => globalThis.messhaken.scene.getScene("probe");
+  const FOLGE_MODUS = ${!!FOLGE};
+  // Der Anschluss liegt NEBEN der Szene, nicht an ihr: standSichern weist
+  // jedes Szenenfeld ab, das spielstand.ts nicht kennt - zu Recht.
+  const anschluss = new WeakMap();
+  const anschlussVon = (s) => {
+    if (!anschluss.has(s)) anschluss.set(s, s.folgeAnschluss());
+    return anschluss.get(s);
+  };
   const tasten = (m) => ({ rechts: !!(m & 1), links: !!(m & 2), springen: !!(m & 4),
                            hocken: !!(m & 8), schiessen: !!(m & 16) });
   async function neustart(startwert) {
+    if (FOLGE_MODUS) {
+      // Wie abspielen() in bot-folge.ts: Neustart, verwundbar, Buch leer.
+      await hol().folgeAnschluss().neustart(startwert);
+      const s = hol();
+      anschlussVon(s).verwundbar(true);
+      anschlussVon(s).ereignisbuchLeeren();
+      return s;
+    }
     let s = hol();
     s.messungAnkuendigen(startwert);
     s.scene.restart();
@@ -119,6 +175,12 @@ globalThis.__treue = (() => {
     return s;
   }
   function schritt(s, m) {
+    if (FOLGE_MODUS) {
+      const a = anschlussVon(s);
+      a.tasten(tasten(m));
+      a.schritt(SCHRITT_MS, false);
+      return;
+    }
     s.bot.tastenSetzen(tasten(m));
     s.botTakt += SCHRITT_MS;
     s.sys.step(s.botTakt, SCHRITT_MS);
@@ -170,7 +232,8 @@ const kurz = (v) => { const t = JSON.stringify(v); return t && t.length > 80 ? t
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 console.log(`Stand-Treue: ${BILDER} Bilder, Startwert ${STARTWERT}, Pruefung je ${ABSTAND} Bilder `
-  + `nach dem Sichern, Port ${PORT}`);
+  + `nach dem Sichern, Port ${PORT}`
+  + (FOLGE ? `, Tasten: ${FOLGE.was} aus ${FOLGE_ARCHIV}` : ""));
 
 const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
 let rot = 0;
@@ -180,6 +243,7 @@ try {
   // --- 1. Der Referenzlauf: Tasten mitschreiben, Stellen aussuchen, sichern.
   const ref = await werten(`(async () => {
     const T = __treue;
+    const FOLGE_MASKEN = ${FOLGE ? JSON.stringify(FOLGE.masken) : "null"};
     const s = await T.neustart(${STARTWERT});
     const marken = ${JSON.stringify([...MARKEN, ...ZUSATZ])}.sort((a, b) => a[0] - b[0])
       .map(([beiX, halten, art]) => ({ beiX, n: Math.round(halten * 60), art, rest: 0, benutzt: false }));
@@ -199,37 +263,41 @@ try {
       const x = s.wolf.x / ${KACHEL};
       const b = s.wolf.body, boden = b.blocked.down || b.touching.down;
       let m = f < 9 ? 0 : zurueck > 0 ? 2 : 1;           // rechts halten
-      // Wie botLauf: jede Marke einmal - nach einem Sturz wieder scharf.
-      for (const mk of marken) {
-        if (f >= 9 && !mk.benutzt && x >= mk.beiX) { mk.benutzt = true; mk.rest = mk.n; }
-        if (mk.benutzt && x < mk.beiX - 3) mk.benutzt = false;
-        if (mk.rest > 0) { mk.rest--; m |= mk.art === "D" ? 8 : mk.art === "S" ? 16 : 4; }
-      }
-      if (lebte && !s.lebt && s.ausText.text === "Aus!") {
-        const ort = Math.round(x);
-        const n = tode[ort] = (tode[ort] ?? 0) + 1;
-        const vor = [0.8, 1.3, 1.8, 2.3, 2.8, 3.3][(n - 1) % 6];
-        marken.push({ beiX: x - vor, n: n > 6 ? 12 : 20, art: "J", rest: 0, benutzt: true });
-      }
-      lebte = s.lebt;
-      if (Math.abs(x - stehX) < 0.3) steht++; else { stehX = x; steht = 0; }
-      if (!s.lebt) { steht = 0; versuch = 0; }
-      const regel = x >= ${REGEL_AB} || steht > 0 && versuch > 0;
-      if (regel && boden && b.blocked.right && sprung === 0 && duck === 0) sprung = 21;
-      if (f >= 9 && steht === 90) {
-        versuch++;
-        if (versuch % 3 === 1) duck = 70;
-        else {
-          zurueck = 30 + 15 * (versuch % 4);
-          const vor = [0.5, 1, 1.5, 2, 2.5, 3][versuch % 6];
-          marken.push({ beiX: x - vor, n: 20, art: "J", rest: 0, benutzt: true });
+      if (FOLGE_MASKEN) {
+        m = FOLGE_MASKEN[f];
+      } else {
+        // Wie botLauf: jede Marke einmal - nach einem Sturz wieder scharf.
+        for (const mk of marken) {
+          if (f >= 9 && !mk.benutzt && x >= mk.beiX) { mk.benutzt = true; mk.rest = mk.n; }
+          if (mk.benutzt && x < mk.beiX - 3) mk.benutzt = false;
+          if (mk.rest > 0) { mk.rest--; m |= mk.art === "D" ? 8 : mk.art === "S" ? 16 : 4; }
         }
-        steht = 0;
+        if (lebte && !s.lebt && s.ausText.text === "Aus!") {
+          const ort = Math.round(x);
+          const n = tode[ort] = (tode[ort] ?? 0) + 1;
+          const vor = [0.8, 1.3, 1.8, 2.3, 2.8, 3.3][(n - 1) % 6];
+          marken.push({ beiX: x - vor, n: n > 6 ? 12 : 20, art: "J", rest: 0, benutzt: true });
+        }
+        lebte = s.lebt;
+        if (Math.abs(x - stehX) < 0.3) steht++; else { stehX = x; steht = 0; }
+        if (!s.lebt) { steht = 0; versuch = 0; }
+        const regel = x >= ${REGEL_AB} || steht > 0 && versuch > 0;
+        if (regel && boden && b.blocked.right && sprung === 0 && duck === 0) sprung = 21;
+        if (f >= 9 && steht === 90) {
+          versuch++;
+          if (versuch % 3 === 1) duck = 70;
+          else {
+            zurueck = 30 + 15 * (versuch % 4);
+            const vor = [0.5, 1, 1.5, 2, 2.5, 3][versuch % 6];
+            marken.push({ beiX: x - vor, n: 20, art: "J", rest: 0, benutzt: true });
+          }
+          steht = 0;
+        }
+        if (sprung > 0) { sprung--; if (sprung > 0) m |= 4; }
+        if (duck > 0) { duck--; m |= 8; m &= ~4; }
+        if (zurueck > 0) zurueck--;
+        if (${TRITT_ALLE} > 0 && f >= 9 && f % ${TRITT_ALLE} < 3) m |= 16;   // kurzer Tritt
       }
-      if (sprung > 0) { sprung--; if (sprung > 0) m |= 4; }
-      if (duck > 0) { duck--; m |= 8; m &= ~4; }
-      if (zurueck > 0) zurueck--;
-      if (${TRITT_ALLE} > 0 && f >= 9 && f % ${TRITT_ALLE} < 3) m |= 16;   // kurzer Tritt
       prevX = x;
       masken.push(m);
       T.schritt(s, m);
@@ -247,8 +315,8 @@ try {
       if (t + ${ABSTAND} > ${BILDER}) continue;
       // Stellen: jede Lage hoechstens alle 600 Bilder, dazu alle 500 Bilder eine.
       let grund = null;
-      for (const n of NAMEN) if (l[n] && t - (zuletzt[n] ?? -1e9) >= 600) { grund = n; break; }
-      if (!grund && t % 500 === 0) grund = "regelmaessig";
+      for (const n of NAMEN) if (l[n] && t - (zuletzt[n] ?? -1e9) >= ${LAGE_ALLE}) { grund = n; break; }
+      if (!grund && t % ${REGEL_ALLE} === 0) grund = "regelmaessig";
       if (grund && offen.length < 6) {
         zuletzt[grund] = t;
         const merk = NAMEN.filter((n) => l[n]);
@@ -256,11 +324,12 @@ try {
                      stand1: s.standSichern() });
       }
     }
-    return { masken, stellen, weitestens: +weitestens.toFixed(2),
+    return { masken, stellen, weitestens: +weitestens.toFixed(2), geschafft: !!s.geschafft,
              buch: s.ereignisbuch().map((e) => e.art + ":" + e.grund + "@" + e.x) };
   })()`, 900_000);
   const masken = ref.masken;
-  console.log(`Referenzlauf: weitestens Kachel ${ref.weitestens}, ${ref.stellen.length} Stellen.`);
+  console.log(`Referenzlauf: weitestens Kachel ${ref.weitestens}${ref.geschafft ? ", Stadion geschafft" : ""}, `
+    + `${ref.stellen.length} Stellen.`);
   console.log(`  Ereignisse im Lauf: ${ref.buch.join(", ") || "-"}`);
   if (NUR_WEG) { await schliessen(); process.exit(0); }
 

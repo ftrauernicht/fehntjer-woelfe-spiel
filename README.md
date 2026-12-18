@@ -490,6 +490,9 @@ ergeben.
 ```bash
 node werkzeug/stand-treue.mjs --bilder 24000         # sichern, laden, gleiche Tasten: gleiche Welt?
 node werkzeug/stand-treue.mjs --vergessen letzteRettung --ohne-zeit   # Gegenprobe: muss ROT werden
+node werkzeug/stand-treue.mjs --folge probe/probe-archiv-durchkommer.json --ohne-zeit
+#   Tasten = Zielweg des Lerners statt der Fahrregel: deckt das ganze Level ab,
+#   auch wenn die Regel nach einer Levelaenderung irgendwo ertrinkt.
 ```
 
 Geprüft wird nicht nur die Prüfsumme, sondern auch das Ereignisbuch und der
