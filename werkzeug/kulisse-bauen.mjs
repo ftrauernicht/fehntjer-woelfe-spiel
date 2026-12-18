@@ -13,7 +13,8 @@
  */
 import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, FUSS, AUFLAGE }
+import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, GELAENDER, FUSS,
+         AUFLAGE }
   from "../kunst/vorlage/regeln-kulisse.mjs";
 import { LEISTE } from "../src/logik/mitfahren.ts";
 
@@ -164,9 +165,9 @@ function fussMessen(data, w, h) {
  * ist fuer die Ladung bemessen - am Bug liegt die Bordwand 14 px tiefer,
  * und dort lag der Ball 13,5 px in der Luft (probe/schweben-vorher.json).
  *
- * Nur fuer Plattformen, und nicht, wo OBERKANTE von Hand gesetzt ist: Dort
- * steht vor dem Deck etwas Dichtes (das Gelaender der Klappe), die oberste
- * Reihe waere der Handlauf. Dafuer siehe bohlenMessen.
+ * Nur fuer Plattformen, und nicht, wo ein GELAENDER vor dem Deck steht
+ * (die Klappe): Die oberste deckende Reihe waere der Handlauf. Dafuer
+ * siehe bohlenMessen.
  */
 function oberflaecheMessen(data, w, h) {
   const spalten = [];
@@ -240,7 +241,7 @@ function narbeMessen(data, w, h, gespiegelt) {
 /**
  * WO SIND DIE BOHLEN, wenn ein Gelaender davorsteht?
  *
- * Die von Hand gesetzte OBERKANTE der Klappe (41) ist nicht die Bohlenlage.
+ * Die frueher von Hand gesetzte OBERKANTE der Klappe (41) war nicht die Bohlenlage.
  * Zwischen den Holmen ist das Gelaender keine Luft, sondern weisser und
  * grauer Aufkleber-Grund, deckend. Die Regel "fuenfzehn Zeilen ueber 90 %
  * Breite" (regeln-kulisse.mjs) traf darum das weisse Band UNTER dem
@@ -248,14 +249,17 @@ function narbeMessen(data, w, h, gespiegelt) {
  * die dunkle Umrisslinie ueber 84 % der Breite, darueber keine Zeile ueber
  * 16 % (nachgemessen am 18.12.).
  *
- * Gesucht wird darum je Spalte, ab OBERKANTE abwaerts, die erste WAAGERECHTE
+ * Gesucht wird darum je Spalte, ab GELAENDER abwaerts, die erste WAAGERECHTE
  * dunkle Linie: dunkel in der Spalte und drei Atlaspixel links und rechts
  * davon. Eine senkrechte - die Flanke eines Pfostens - faellt dabei heraus,
  * denn neben ihr ist Holz oder Weiss. Am Scharnier findet sie die Oberkante
  * des Gehaeuses, und das ist richtig: Dort liegt ein Ball darauf.
  *
- * Der Koerper bleibt bei OBERKANTE; was das fuer den Wolf heisst, steht im
- * Plan "nichts schwebt" (offen). Hier geht es um das, was mitfaehrt.
+ * Daraus kommen zwei Werte: `oberflaeche` je Spalte fuer das, was auf dem
+ * Deck liegt (R6), und `oberkante` - der Median dieser Linie - fuer den
+ * Koerper, auf dem der Wolf laeuft. Der Median, weil Pfosten (0,5 px hoeher)
+ * und das Scharniergehaeuse nur wenige Spalten sind; die Bohlen sind fast
+ * alle.
  */
 function bohlenMessen(data, w, h, abZeile) {
   const dunkel = (x, y) => {
@@ -272,6 +276,8 @@ function bohlenMessen(data, w, h, abZeile) {
   }
   return spalten;
 }
+
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 /** Auflage-Arten nach R1 - was sonst in AUFLAGE steht, ist ein Tippfehler. */
 const ARTEN = new Set(["steht", "schwimmt", "steckt", "haengt", "frei"]);
@@ -320,20 +326,24 @@ for (const name of namen) {
   for (const f of ["fussUnten", "fussVon", "fussBis"])
     fuss[f] = FUSS[name]?.[f] !== undefined ? FUSS[name][f] * ZOOM : fussGemessen[f];
   const rolle = ROLLE[name] ?? "schmuck";
+  // Hinter einem Gelaender traegt das Deck darunter, gemessen (bohlenMessen).
+  const bohlen = GELAENDER[name] !== undefined
+    ? bohlenMessen(data, breite, hoehe, GELAENDER[name] * ZOOM) : null;
+  const bohlenlage = bohlen && median(bohlen.filter((o) => o < hoehe / ZOOM)) * ZOOM;
   teile.push({ name, bild, breite, hoehe, fuss, fussVonHand: FUSS[name] !== undefined,
     narbe: rolle === "boden" ? narbeMessen(data, breite, hoehe, SPIEGELN.has(name)) : null,
     auflage: AUFLAGE[name] ?? { auflage: "steht" },
     rolle,
     // Von Hand gesetzte Werte schlagen die Messung (TRAGEND, in Spielpixeln).
-    oberkante: OBERKANTE[name] !== undefined
-      ? OBERKANTE[name] * ZOOM
+    oberkante: OBERKANTE[name] !== undefined ? OBERKANTE[name] * ZOOM
+      : bohlen ? bohlenlage
       : festeOberkante(data, breite, hoehe),
+    drehpunkt: GELAENDER[name] !== undefined ? GELAENDER[name] * ZOOM : null,
     tragend: TRAGEND[name] !== undefined
       ? TRAGEND[name] * ZOOM
       : tragendeHoehe(data, breite, hoehe),
-    oberflaeche: ROLLE[name] !== "plattform" ? null
-      : OBERKANTE[name] === undefined ? oberflaecheMessen(data, breite, hoehe)
-      : bohlenMessen(data, breite, hoehe, OBERKANTE[name] * ZOOM) });
+    oberflaeche: ROLLE[name] !== "plattform" || OBERKANTE[name] !== undefined ? null
+      : bohlen ?? oberflaecheMessen(data, breite, hoehe) });
 }
 
 teile.push(await leisteBauen());
@@ -425,6 +435,8 @@ for (const t of teile) spiel[t.name] = {
   fussBis: t.fuss.fussBis / ZOOM,
   auflage: t.auflage.auflage,
   ...(t.oberflaeche ? { oberflaeche: t.oberflaeche } : {}),
+  // Um diese Zeile dreht sich ein Teil, das gelagert ist (GELAENDER).
+  ...(t.drehpunkt !== null && t.drehpunkt !== undefined ? { drehpunkt: t.drehpunkt / ZOOM } : {}),
   ...(t.auflage.eintauchen !== undefined ? { eintauchen: t.auflage.eintauchen } : {}),
   ...(t.narbe ? { narbe: t.narbe } : {}),
 };

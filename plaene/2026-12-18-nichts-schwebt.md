@@ -117,8 +117,22 @@ um 4,4 px, mit 16 px um 0,3 px. Gerechnet wird dieser Ruck im Spiel nicht; die H
 ist so gewählt, dass es nicht nötig ist. **Dabei aufgefallen:** Die von Hand
 gesetzte OBERKANTE der Klappe (41) liegt auf dem weißen Band unter dem unteren Holm,
 die Bohlen beginnen 11 px tiefer (52). Der Ball liegt jetzt auf den Bohlen
-(`bohlenMessen` in `kulisse-bauen.mjs`); **der Wolf läuft weiter auf dem Körper bei
-41 und schwebt damit sichtbar über dem Deck** — offen, nicht in diesem Strang.
+(`bohlenMessen` in `kulisse-bauen.mjs`); der Wolf lief zunächst weiter auf dem
+Körper bei 41 und schwebte sichtbar über dem Deck.
+
+*Klappenkörper auf die Bohlen, 18.12. (Koordinator):* Die Ursache war die getippte
+OBERKANTE 41. Sie ist weg; die Klappe hat jetzt `GELAENDER` (41, von Hand: Unterkante
+des Geländers, Start der Bohlensuche und — unverändert — Drehpunkt), und ihre
+`oberkante` ist der Median der gemessenen Bohlenlinie: 52. Körper, `auflage()`,
+`schweben-messen` und Bälle folgen daraus; die Klappe schwenkt um denselben Punkt wie
+vorher. Ball 58,5 bekam dafür in `BAELLE` die Standzeile 11,75 statt 11,52 (getippt
+gegen den alten Körper; Strang s8 setzt Bälle ohnehin nach der Auflage-Regel).
+Gemessen aus den Bildpixeln: Die Sohle des Wolfs liegt im Median 1,9 px unter der
+Bohlenlinie (Laufzyklus −5,9 bis +5,1 px), vorher rund 9 px darüber. Das Anheben
+beim Anstoß greift auf der Klappe nicht mehr; am Kahn bleibt es nötig, solange dessen
+Körper auf Ladungshöhe liegt (dort steht auch der Wolf 14 px über dem Bug — offen).
+Die Stufe vom Ufer auf die Brücke ist jetzt 44 statt 55 px; ohne Sprung kommt der
+Wolf weiterhin nicht hinauf.
 
 **R7 — Geprüft wird bei jedem Bau.** `werkzeug/schweben-pruefen.mjs` wendet
 dieselbe `auflage()` auf alle Leveldaten an — ohne Browser — und hängt in

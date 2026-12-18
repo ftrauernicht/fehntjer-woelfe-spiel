@@ -71,7 +71,7 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { messChrome } from "./mess-chrome.mjs";
 import * as L from "../src/logik/level-probe.ts";
-import { OBERKANTE } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { OBERKANTE, GELAENDER } from "../kunst/vorlage/regeln-kulisse.mjs";
 // levelPlatzieren erst, wenn gemessen wird (siehe NUR AUSSCHNITTE oben).
 
 const require = createRequire(import.meta.url);
@@ -302,10 +302,13 @@ try {
      * Grund wie im Atlasbau: Das Gelaender der Klappe ist von oben bis zum
      * Deck dicht, die Messung findet nur den Handlauf (ein Ball auf dem Deck
      * kam so 40 px "eingesunken" heraus). OBERKANTE steht in Spielgroesse,
-     * das Bild hier im Atlasmass.
+     * das Bild hier im Atlasmass. Hinter einem GELAENDER gilt die im
+     * Atlasbau gemessene Bohlenlage (`oberkante` in kulisse-teile.json).
      */
-    if (OBERKANTE[o.frame] !== undefined) {
-      if (spalteIm(o, gx) !== null) erg.push(obenVon(o) + OBERKANTE[o.frame] * teileInfo.zoom * syVon(o));
+    const vonHand = OBERKANTE[o.frame] ?? (GELAENDER[o.frame] !== undefined
+      ? teileInfo.teile[o.frame]?.oberkante : undefined);
+    if (vonHand !== undefined) {
+      if (spalteIm(o, gx) !== null) erg.push(obenVon(o) + vonHand * teileInfo.zoom * syVon(o));
     } else if (spalteIm(o, gx) !== null) {
       const sy = syVon(o), sx = sxVon(o);
       const spalten = [];

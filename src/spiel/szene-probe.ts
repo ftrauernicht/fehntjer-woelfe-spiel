@@ -537,13 +537,18 @@ export class SzeneProbe extends Phaser.Scene {
         koerper(W.k(p.xLinks), unterkante(p) - t.hoehe + t.oberkante, t.breite, t.tragend - t.oberkante);
     }
 
-    // --- Die Klappe der Bruecke. Der Drehpunkt ist das linke Ende der
-    //     BOHLENLAGE, nicht die untere Bildecke: Ein Klapptor haengt an der
-    //     Fahrbahn, nicht 55 px darunter am Beschlag.
+    // --- Die Klappe der Bruecke. Der Drehpunkt sitzt oben an der Fahrbahn,
+    //     nicht an der unteren Bildecke: Ein Klapptor haengt an der Fahrbahn,
+    //     nicht 55 px darunter am Beschlag. Genauer: an der Unterkante des
+    //     Gelaenders (drehpunkt, regeln-kulisse.mjs GELAENDER) - dort ist der
+    //     Schwenk abgenommen. Der KOERPER beginnt 11 px tiefer auf den
+    //     Bohlen (oberkante, gemessen): Dort laeuft der Wolf, nicht auf dem
+    //     weissen Band unter dem Holm. Die Bildoberkante steht bei der Zeile.
     const kl = k.teile["bruecken-klappe"]!;
-    this.klappe = this.add.image(W.k(KLAPPE.x), W.k(KLAPPE.zeile) + kl.oberkante,
+    const drehpunkt = kl.drehpunkt ?? kl.oberkante;
+    this.klappe = this.add.image(W.k(KLAPPE.x), W.k(KLAPPE.zeile) + drehpunkt,
       "kulisse", "bruecken-klappe")
-      .setOrigin(0, kl.oberkante / kl.hoehe).setScale(masz);
+      .setOrigin(0, drehpunkt / kl.hoehe).setScale(masz);
     this.klappeKoerper = this.add.rectangle(
       W.k(KLAPPE.x), W.k(KLAPPE.zeile) + kl.oberkante,
       kl.breite, kl.tragend - kl.oberkante).setOrigin(0, 0).setVisible(false);
@@ -908,9 +913,8 @@ export class SzeneProbe extends Phaser.Scene {
    * stehen nur x und Zeile, und ein Ball, den jemand auf einen anderen
    * Kahn legt, soll ohne Eintrag mitfahren. Wer aufliegt, kommt sofort auf
    * die SICHTBARE Oberflaeche - am Bug des Kahns 14,5 px tiefer, als die
-   * Zeile ihn hinlegte, auf der Klappe 11 px tiefer auf die Bohlen (der
-   * Koerper der Klappe liegt auf dem weissen Band unter dem Gelaender,
-   * siehe bohlenMessen in kulisse-bauen.mjs).
+   * Zeile ihn hinlegte, auf der Klappe auf die Bohlen (dort beginnt auch
+   * ihr Koerper; bis auf die Pfosten, die 0,5 px hoeher stehen).
    *
    * Das Deck kommt aus denselben Atlasdaten wie die Koerper: Bildoberkante
    * plus `oberkante` fuer den Koerper, plus `oberflaeche` (je Spalte
@@ -1039,8 +1043,15 @@ export class SzeneProbe extends Phaser.Scene {
    * OVERLAP_BIAS (4 px) gilt als eingebettet und wird uebergangen - ein
    * angestossener Ball (130 px/s Hub, 4 px Scheitel) fiele durch den Kahn
    * ins Wasser. Darum kommt er vorher auf den Koerper. Das ist ein Sprung
-   * von 14 px (auf der Klappe 11 px) im Augenblick des Stosses; im Stoss
-   * selbst geht er unter.
+   * von 14 px im Augenblick des Stosses; im Stoss selbst geht er unter.
+   *
+   * Nur noch der Kahn braucht das. Auf der Klappe lag der Koerper bis zum
+   * 18.12. 11 px ueber den Bohlen, und der Ball sprang genauso; seit der
+   * Koerper auf den Bohlen beginnt (GELAENDER in regeln-kulisse.mjs), liegt
+   * der Ball auf ihm, und die Bedingung unten greift dort nicht mehr. Beim
+   * Kahn waere dasselbe zu tun - ein Koerper, der der Bordwand folgt statt
+   * der Ladung -, aber dort steht auch der Wolf auf der Ladungshoehe, und
+   * das ist eine eigene Entscheidung.
    */
   private absteigen(b: Phaser.Physics.Arcade.Image): void {
     const name = b.getData("traeger") as string | undefined;

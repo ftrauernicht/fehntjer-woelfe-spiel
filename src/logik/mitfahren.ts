@@ -57,9 +57,9 @@ export type Lage = { x: number; y: number; winkel: number };
  * `oben` ist die SICHTBARE Oberflaeche, je Spielspalte ab `links` - eine
  * Zahl, wenn das Deck flach ist. `koerper` ist die Oberkante des
  * Arcade-Koerpers. Die beiden sind nicht dasselbe: Am Bug des Kahns liegt
- * die Bordwand 14 px unter dem Koerper, der fuer die Ladung bemessen ist;
- * auf der Klappe liegen die Bohlen 11 px unter ihm. Was liegt, liegt auf
- * dem, was man sieht.
+ * die Bordwand 14 px unter dem Koerper, der fuer die Ladung bemessen ist.
+ * (Auf der Klappe lagen die Bohlen bis zum 18.12. 11 px darunter; seitdem
+ * beginnt ihr Koerper auf ihnen.) Was liegt, liegt auf dem, was man sieht.
  */
 export type Deck = {
   links: number;

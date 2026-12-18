@@ -58,6 +58,8 @@ export interface TeilMasse {
   narbe?: ReadonlyArray<number | null>;
   /** Nur Plattformen: sichtbare Oberflaeche je Spielspalte (R6, Mitfahren). */
   oberflaeche?: number[];
+  /** Um diese Zeile dreht sich ein gelagertes Teil (die Klappe). */
+  drehpunkt?: number;
 }
 
 /** Was auflage() von einem Teil wissen muss. */

@@ -230,12 +230,34 @@ export const TRAGEND = {
  * Oberflaeche. Der Wolf lief auf dem Handlauf, rund 40 px ueber dem Deck.
  *
  * Nachgemessen: Die erste Zeile, die fuenfzehn Zeilen lang ueber 90 %
- * Breite bleibt - das ist die Bohlenlage - liegt bei 43,2 % der Hoehe,
- * also bei 41 von 96 px.
+ * Breite bleibt, liegt bei 43,2 % der Hoehe, also bei 41 von 96 px. Das
+ * hielt man fuer die Bohlenlage - es ist aber das weisse Band UNTER dem
+ * unteren Holm: Zwischen den Holmen ist das Gelaender deckender
+ * Aufkleber-Grund. Die Bohlen fangen 11 px tiefer an (18.12., GELAENDER).
+ * Der Wolf lief seitdem 11 px ueber dem Deck.
+ *
+ * Darum steht die Klappe hier nicht mehr. Die Tabelle bleibt fuer ein Teil,
+ * dessen Oberflaeche wirklich nur von Hand zu fassen ist.
  *
  * In Pixeln der SPIELGROESSE.
  */
-export const OBERKANTE = {
+export const OBERKANTE = {};
+
+/**
+ * WO EIN GELAENDER VOR DEM DECK STEHT - seine Unterkante, von Hand.
+ *
+ * Die Klappe traegt auf ihren BOHLEN, und die misst kulisse-bauen.mjs
+ * (bohlenMessen): die erste waagerechte dunkle Linie unter dieser Zeile.
+ * Darueber suchen hiesse, den Handlauf oder einen Holm zu finden.
+ *
+ * Dieselbe Zeile ist der DREHPUNKT der Klappe. Das ist kein Mass, sondern
+ * ein Bestand: Schwenk und Gegengewicht sind mit dem Drehpunkt hier
+ * abgenommen worden (er lag auf der alten OBERKANTE 41), und sie sollen
+ * aussehen wie bisher. Nur der Koerper ruht jetzt auf den Bohlen.
+ *
+ * In Pixeln der SPIELGROESSE.
+ */
+export const GELAENDER = {
   "bruecken-klappe": 41,
 };
 
