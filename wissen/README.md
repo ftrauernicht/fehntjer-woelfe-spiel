@@ -23,4 +23,8 @@ nicht neu gesucht.
 |---|---|
 | [2026-12-13-2d-figuren-animieren.md](2026-12-13-2d-figuren-animieren.md) | Wie bekannte 2D-Spiele ihre Figuren animieren; Regeln fürs Zerschneiden |
 | [2026-12-13-bildgenerierung-kosten.md](2026-12-13-bildgenerierung-kosten.md) | Gemini-Anbindung, Preise je Bild, warum das Guthaben nicht abfragbar ist |
-- [Gegner, die sich entscheiden](2026-12-16-gegner-die-sich-entscheiden.md) — warum eine Patrouille ins Flackern gerät, und die drei Mittel dagegen
+| [2026-12-13-animations-kanon.md](2026-12-13-animations-kanon.md) | Der feste Kanon der Figurenanimation |
+| [2026-12-14-spielgrafik-erzeugen.md](2026-12-14-spielgrafik-erzeugen.md) | Kulisse erzeugen: was den Unterschied macht |
+| [2026-12-16-ein-level-vermessen.md](2026-12-16-ein-level-vermessen.md) | Ein Level vermessen, statt einen Bot gewinnen zu lassen |
+| [2026-12-16-gegner-die-sich-entscheiden.md](2026-12-16-gegner-die-sich-entscheiden.md) | Warum eine Patrouille ins Flackern gerät, und die drei Mittel dagegen |
+| [2026-12-18-selbstlernende-testbots.md](2026-12-18-selbstlernende-testbots.md) | Go-Explore, A*, Personas, MAP-Elites: was es für lernende Testbots gibt und was zu uns passt; Zufall im Spiel |

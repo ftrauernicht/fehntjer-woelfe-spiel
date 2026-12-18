@@ -1,0 +1,162 @@
+# Plan: Was steht, steht auf etwas
+
+*Arbeitsplan vom 18.12.2026. Wenn umgesetzt, wird die Regel ADR 0029 und dieser
+Plan wird gelöscht. Baut auf [ADR 0025 — Bauregeln statt Einzelfälle](../decisions/0025-bauregeln-statt-einzelfaelle.md) auf.*
+
+## 1. Durchdacht: Warum etwas schwebt
+
+„Schweben" heißt im Bild: **Die unterste deckende Pixelreihe eines Teils berührt
+nicht die sichtbare Oberfläche dessen, worauf es stehen soll.** Das hat bei uns
+nicht eine Ursache, sondern fünf — und eine Regel, die nur eine davon abdeckt,
+lässt die anderen vier durch:
+
+| # | Ursache | Beispiel / Stand im Code |
+|---|---|---|
+| U1 | **Von Hand getippte Standzeile** passt nicht zum Gelände, oder das Gelände wurde später geändert | `SCHMUCK` und `DINGE` in `szene-probe.ts` tragen je eine Zeile, die vom Gelände nichts weiß |
+| U2 | **Überhang an einer Kante**: Die Zeile stimmt, aber der Fuß reicht über das Ende des Bodens hinaus | Verdacht (nicht geprüft): `wollgras` bei 55,9 auf Boden bis 56; `schilfkolben` bei 94,8 auf der Kante bis 95 |
+| U3 | **Durchsichtiger Rand unter dem Fuß** im Bild: Das Teil sitzt mit der Bildunterkante richtig, der sichtbare Fuß aber höher | `wollgras` ist 48 px hoch, gemessen deckend bis 46 px; Schmuck wird mit `setOrigin(0, 1)` an die Bildunterkante gesetzt |
+| U4 | **Sichtbare Oberfläche ≠ Kollisionsoberfläche**: Grasspitzen, Narbe, Wasserspiegel | Für Böden schon einmal passiert und gelöst (`festeOberkante` in `kulisse-bauen.mjs`: „Torfstapel, Birken und Heide standen alle ein Stück zu hoch"). Für Wasser: Schmuck im Kanal wird **nicht** abgesenkt, `DINGE` schon (`tiefer()`) |
+| U5 | **Bewegliche Unterlagen**: Was auf Kahn, Klappe oder Schranke steht, muss mitfahren | Heute steht nichts darauf; die Regel muss es trotzdem verbieten oder abdecken, sonst ist es der nächste Fehler |
+
+Dass das Thema schon einmal aufkam (U4, Pfosten in der Luft vor ADR 0025), zeigt:
+**Einzelkorrekturen halten nicht.** Es braucht eine Regel, die die Zahl gar nicht
+erst von Hand entstehen lässt, und eine Prüfung, die jeden Bau anhält.
+
+## 2. Was andere machen (Recherche)
+
+- **Snap to floor / ground** ist in jeder großen Engine ein Werkzeugbefehl
+  (Godot: „Snap Object to Floor", CryEngine: „Snap to Terrain", Unity-Toolkits:
+  `SnapToGround`). Bekannte Falle dort: Gemessen wird vom Ursprungspunkt statt vom
+  sichtbaren Fuß → halb eingesunken oder schwebend. Genau unsere U3.
+- **Prüfwerkzeuge gegen Schwebendes** gibt es als Level-Validatoren: BeamNG
+  „Level Validator" (findet *floating objects*, mit Fehlalarmen), Arma Reforger
+  „Floaters Finder" (vergleicht Eckpunkte der Hülle mit der Bodenhöhe, eigens für
+  Vegetation).
+- **Regelbasierte Deko** in Tile-Editoren: LDtk-Auto-Layer dürfen Bewuchs nur auf
+  eine Gruppe „feste Wand" setzen, nicht auf Wasser; Tiled-Automapping legt Ausgabe
+  nur, wo die Eingabeschicht passt. Gedanke: **Wo etwas stehen darf, ergibt sich
+  aus dem Untergrund**, nicht aus einer Koordinate.
+
+Quellen:
+https://documentation.beamng.com/world_editor/windows/level_validator ·
+https://community.bistudio.com/wiki/Arma_Reforger:Floaters_Finder_Plugin ·
+https://ldtk.io/docs/general/auto-layers/auto-layer-rules ·
+https://doc.mapeditor.org/en/latest/manual/automapping/ ·
+https://forum.godotengine.org/t/how-to-make-3d-object-snap-to-surface-of-another-3d-object-when-placing-in-scene/46075
+
+## 3. Die Regel
+
+**R1 — Jedes Teil hat eine Auflage-Art**, festgelegt in
+`kunst/vorlage/regeln-kulisse.mjs` neben der Rolle:
+
+| Auflage | heißt | Beispiele |
+|---|---|---|
+| `steht` | Fuß liegt auf festem Boden oder einer Plattform | birke, heide, wollgras, heuballen, baumstumpf, eckfahne |
+| `schwimmt` | Fuß liegt auf dem Wasserspiegel | seerose, kahn |
+| `steckt` | taucht um eine festgelegte Tiefe in Wasser bzw. Boden ein | pfahl, dalben, bülte, torfsode im Kanal |
+| `haengt` | hängt an etwas darüber | (heute keins) |
+| `frei` | darf frei im Raum sein — **muss im Regelwerk begründet sein** | Pokale (entschieden 18.12.: „die dürfen schweben, damit man vielleicht auch mal einen schwierigen Sprung wagen muss“) |
+
+Ohne Eintrag gilt `steht`. Damit kann nichts aus Versehen `frei` sein.
+
+**R2 — Der Fuß wird gemessen, nicht getippt.** `kulisse-bauen.mjs` misst aus dem
+Alphakanal je Teil: `fussUnten` (durchsichtige Reihen unter der untersten
+deckenden Reihe) und `fussVon`/`fussBis` (deckende Spalten in den untersten
+Reihen). Das gehört neben `oberkante` und `tragend`, die dort schon gemessen
+werden. Von Hand überschreibbar wie diese, mit Begründung.
+
+**R3 — Die Höhe wird gerechnet, nicht getippt.** In den Leveldaten stehen für
+`steht` und `schwimmt` nur noch **x** und — wo es zwei Ebenen gibt — `"oben"`
+oder `"unten"`. Die Höhe ergibt sich aus einer framework-freien Funktion
+`auflage()` in `src/logik/auflage.ts`:
+
+```text
+auflage(teil, x, gelaende, dinge, stege, kanaele, wahl)
+  → { y, getragenAnteil, unterlage }   oder   Fehler
+```
+
+Sie sucht unter der Fußspanne die höchste (bzw. gewählte) Oberfläche — sichtbare
+Oberkante, nicht Grasspitze — und meldet, welcher Anteil der Fußspanne aufliegt.
+
+**R4 — Mindestauflage.** Ein `steht`-Teil muss mit **mindestens 80 %** seiner
+Fußspanne aufliegen (entschieden 18.12.) und darf höchstens **2 Spielpixel** Luft haben.
+
+**R5 — Laut scheitern, nicht still.** Verstößt ein Teil gegen R4, bricht der
+Szenenaufbau im Entwicklungsbau mit einer Meldung ab, die Teil, x und Anteil
+nennt: *„wollgras bei 55,9: nur 12 % des Fußes haben Boden (Boden endet bei
+56,0)"*. Ein schwebender Halm soll nicht im Spiel auftauchen, sondern den Bau
+anhalten.
+
+**R6 — Bewegliche Unterlagen.** Was auf Kahn, Klappe oder Schranke stehen soll,
+wird deren Kind und bewegt sich mit — oder es ist verboten. Bis es gebraucht wird:
+verboten, und die Prüfung kennt die beweglichen Flächen.
+
+**R7 — Geprüft wird bei jedem Bau.** `werkzeug/schweben-pruefen.mjs` wendet
+dieselbe `auflage()` auf alle Leveldaten an — ohne Browser — und hängt in
+`spiel:bauen` vor Vite. **Geprüft am 18.12.:** Node 25 lädt `src/logik/werte.ts`
+direkt, scheitert aber an `bot.ts`, weil dieses `./werte.js` importiert und Node
+die Endung nicht umschreibt. Darum importieren `level-probe.ts` und `auflage.ts`
+ihre Nachbarn mit `.ts`-Endung (`allowImportingTsExtensions` in `tsconfig.json`;
+geht, weil `noEmit` gesetzt ist und Vite `.ts`-Importe versteht).
+Dieselbe Funktion für Platzieren und Prüfen: **eine Wahrheit**, nicht zwei.
+
+## 4. Arbeitspakete
+
+### B0 — Bestandsaufnahme (Messung vorher)
+
+Im laufenden Spiel: Für jedes gezeichnete Teil die unterste deckende Reihe gegen
+die Oberfläche darunter messen (Spielpixel Luft, Anteil Fußauflage). Ergebnis als
+Tabelle `probe/schweben-vorher.json`. Für jeden Fund einen **Ausschnitt in voller
+Größe** (Regel: jedes Bild einzeln ansehen, kein Kontaktbogen), den ich einzeln
+prüfe, bevor ich ihn „Fund" nenne.
+
+Nachweis: Liste mit Teil, x, Luft in px, Auflageanteil, Ausschnitt.
+
+### B1 — Fuß messen (Atlasbau)
+
+`werkzeug/kulisse-bauen.mjs`: `fussUnten`, `fussVon`, `fussBis` je Teil;
+`kunst/vorlage/regeln-kulisse.mjs`: `AUFLAGE`-Tabelle; Ausgabe in
+`kulisse-teile.json`. Prüfausgabe in der Tabelle, die das Werkzeug schon druckt.
+
+Nachweis: Für drei Teile von Hand am Bild nachgemessen = Werkzeugwert.
+
+### B2 — `auflage()` und die Leveldaten als Daten
+
+- Die Tabellen `GELAENDE`, `KANAL`, `NIEDRIG`, `DINGE`, `SCHMUCK`, `POKALE`,
+  `BAELLE` aus `szene-probe.ts` nach `src/logik/level-probe.ts` (reine Daten, kein
+  Phaser) — das ist ohnehin, was ADR 0005 „Level als Daten" verlangt, und die
+  Voraussetzung dafür, dass ein Prüfwerkzeug sie ohne Browser lesen kann.
+- `src/logik/auflage.ts` mit `auflage()`.
+- Kleine Prüfdatei mit festen Fällen: Mitte eines Bodens, Überhang 30 %, Kante,
+  Kanal, Steg oben/unten.
+
+Nachweis: alle Fälle grün; `tsc` sauber; Spiel unverändert (Bildvergleich
+vorher/nachher an fünf Stellen — die Daten sind nur umgezogen).
+
+### B3 — Platzieren nach der Regel
+
+Die Szene setzt `steht`/`schwimmt`-Teile über `auflage()` statt über die getippte
+Zeile; Verstöße brechen ab (R5). Die Leveldaten verlieren ihre Standzeilen für
+diese Teile. Funde aus B0 werden **im Level** behoben (Teil verschieben oder
+entfernen), nicht durch Lockern der Regel.
+
+Nachweis: Messung B0 wiederholen → 0 Verstöße; jeder geänderte Fund einzeln als
+Ausschnitt vorher/nachher; Spiel startet.
+
+### B4 — Prüfung im Bau und ADR
+
+`werkzeug/schweben-pruefen.mjs`, eingehängt in `spiel:bauen`; ADR 0029 „Was
+steht, steht auf etwas"; README-Abschnitt (Stand, nicht Geschichte).
+
+Nachweis: absichtlich einen Halm 1 Kachel über eine Kante schieben → Bau scheitert
+mit lesbarer Meldung; zurücknehmen → Bau läuft; `git diff` leer.
+
+### B5 — Abnahme durch dich
+
+Spiel starten, die geänderten Stellen anspringen. Du entscheidest, ob es
+natürlich aussieht — insbesondere ob 60 % Mindestauflage passt.
+
+## 5. Entschieden am 18.12.2026
+
+- Pokale sind `frei` — sie dürfen schweben.
+- Mindestauflage 80 %.
