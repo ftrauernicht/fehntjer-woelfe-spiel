@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<!--
+  DIE LERNKARTE - wird von werkzeug/lernkarte.mjs ausgeliefert, nicht
+  direkt geoeffnet (sie holt /archiv und /level vom selben Server).
+
+  Kein Framework, kein CDN, keine Schrift aus dem Netz: Die Karte soll
+  auch offline und ohne npm laufen, solange Node laeuft.
+
+  Sie laedt das Archiv alle 2 s neu, ohne die Seite neu zu laden: Ein
+  Seiten-Reload flackert und vergisst, wohin man gescrollt hat - beides
+  stoert genau dann, wenn man eine Stelle beobachten will.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lernkarte</title>
+<style>
+  :root {
+    --rot: #BF0B02; --grau: #8A9099; --schwarz: #18181B;
+    --flaeche: #ffffff; --ebene: #f5f5f3; --tinte: #18181B; --tinte2: #5f636b;
+    --linie: #e3e3e0; --warn: #fbb315;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--tinte); background: var(--ebene);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; min-height: 600px; }
+
+  header { display: flex; align-items: center; gap: 28px; padding: 10px 18px;
+           background: var(--flaeche); border-bottom: 1px solid var(--linie); flex-wrap: wrap; }
+  .titel { display: flex; flex-direction: column; line-height: 1.2; }
+  .titel b { font-size: 17px; }
+  .titel span { font-size: 13px; color: var(--tinte2); }
+  .marke { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px;
+           font-weight: 600; letter-spacing: .02em; }
+  .marke.beispiel { background: var(--schwarz); color: #fff; }
+  .marke.laeuft { background: #e8f3ea; color: #1d5e2a; }
+  .marke.fertig { background: #ececec; color: #444; }
+  .zahlen { display: flex; gap: 26px; align-items: baseline; }
+  .zahl { display: flex; flex-direction: column; }
+  .zahl small { font-size: 11px; color: var(--tinte2); text-transform: uppercase; letter-spacing: .05em; }
+  .zahl b { font-size: 20px; font-weight: 600; }
+  .zahl.best b { font-size: 26px; color: var(--rot); }
+  .zeit { margin-left: auto; min-width: 200px; text-align: right; font-size: 13px; color: var(--tinte2); line-height: 1.45; }
+  .zeit b { color: var(--tinte); font-variant-numeric: tabular-nums; }
+
+  #warnung { display: none; padding: 9px 18px; background: #fff4d6; border-bottom: 1px solid #f0d58a;
+             font-size: 14px; }
+  #warnung.an { display: block; }
+  #warnung.ernst { background: #fde8e7; border-color: #f1b4b0; }
+  #warnung b::before { content: "⚠ "; }
+
+  .leiste { display: flex; align-items: center; gap: 14px; padding: 6px 18px; font-size: 13px;
+            background: var(--flaeche); border-bottom: 1px solid var(--linie); flex-wrap: wrap; }
+  .leiste button { font: inherit; padding: 3px 10px; border: 1px solid #cfcfcb; background: #fff;
+                   border-radius: 4px; cursor: pointer; }
+  .leiste button:hover { background: #f2f2ef; }
+  .leiste label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .leiste select { font: inherit; }
+  .leiste .trenner { width: 1px; height: 18px; background: var(--linie); }
+
+  #uebersichtRahmen { padding: 8px 18px 4px; background: var(--flaeche); }
+  #detailRahmen { position: relative; flex: 1 1 auto; min-height: 220px; background: var(--flaeche);
+                  border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); }
+  canvas { display: block; width: 100%; }
+  #detail { position: absolute; inset: 0; height: 100%; cursor: grab; }
+  #detail.zieht { cursor: grabbing; }
+  #leer { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
+          background: rgba(255,255,255,.92); padding: 14px 20px; border: 1px solid var(--linie);
+          border-radius: 6px; font-size: 14px; display: none; text-align: center; }
+  #tipp { position: absolute; pointer-events: none; background: var(--schwarz); color: #fff;
+          font-size: 12px; padding: 6px 9px; border-radius: 4px; display: none; white-space: pre;
+          line-height: 1.45; z-index: 5; }
+
+  .unten { display: grid; grid-template-columns: 1.15fr 1fr 1.35fr 1fr; gap: 0;
+           height: 210px; flex: 0 0 auto; background: var(--flaeche); }
+  .feld { padding: 10px 16px; overflow: auto; border-right: 1px solid var(--linie); font-size: 13px; }
+  .feld:last-child { border-right: 0; }
+  .feld h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+             color: var(--tinte2); font-weight: 600; }
+  .legende { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; }
+  .legende div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legende canvas { width: 14px; height: 14px; }
+  .formen { margin-top: 8px; color: var(--tinte2); }
+  .verlauf { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--tinte2); }
+  .verlauf { white-space: nowrap; }
+  .verlauf i { display: inline-block; width: 60px; height: 9px; border-radius: 2px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 6px 2px 0; vertical-align: top; font-variant-numeric: tabular-nums; }
+  td.r { text-align: right; }
+  .steht { color: #8a4b00; font-weight: 600; }
+  .gedaempft { color: var(--tinte2); }
+  @media (max-width: 1100px) {
+    .unten { grid-template-columns: 1fr 1fr; height: auto; }
+    .feld { max-height: 200px; border-bottom: 1px solid var(--linie); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="titel"><b>Lernkarte</b><span id="wer">–</span></div>
+  <div><span id="markeBeispiel" class="marke beispiel" hidden>BEISPIELDATEN</span>
+       <span id="markeLauf" class="marke fertig">–</span></div>
+  <div class="zahlen">
+    <div class="zahl best"><small>Bestwert</small><b id="zBest">–</b></div>
+    <div class="zahl"><small>Versuche</small><b id="zVersuche">–</b></div>
+    <div class="zahl"><small>Zellen</small><b id="zZellen">–</b></div>
+    <div class="zahl"><small>Ereignisse</small><b id="zEreignisse">–</b></div>
+    <div class="zahl"><small>Grund unbekannt</small><b id="zUnbekannt">–</b></div>
+  </div>
+  <div class="zeit" id="zeitBlock">Stand vor <b id="zStand">–</b><br>Datei geschrieben vor <b id="zDatei">–</b></div>
+</header>
+<div id="warnung"></div>
+
+<div class="leiste">
+  <button id="kleiner" title="herauszoomen">−</button>
+  <button id="groesser" title="hineinzoomen">+</button>
+  <button id="ganz">Ganzes Level</button>
+  <label><input type="checkbox" id="folgen" checked> Bestwert folgen</label>
+  <span class="trenner"></span>
+  <label>Zellen nach <select id="faerbung">
+    <option value="alter">Alter (neu = dunkel)</option>
+    <option value="gewaehlt">gewählt (oft = dunkel)</option>
+  </select></label>
+  <span class="trenner"></span>
+  <label><input type="checkbox" data-art="tod" checked> Tode</label>
+  <label><input type="checkbox" data-art="treffer" checked> Treffer</label>
+  <label><input type="checkbox" data-art="steckt" checked> steckt</label>
+  <label><input type="checkbox" data-art="fortschritt"> Fortschritt</label>
+  <span class="gedaempft" style="margin-left:auto">Ziehen: verschieben · Mausrad: seitwärts · Strg+Rad: Zoom</span>
+</div>
+
+<div id="uebersichtRahmen"><canvas id="uebersicht"></canvas></div>
+<div id="detailRahmen"><canvas id="detail"></canvas><div id="leer"></div><div id="tipp"></div></div>
+
+<div class="unten">
+  <div class="feld"><h3>Legende</h3><div class="legende" id="legende"></div>
+    <div class="formen">● Tod &nbsp; ▲ Treffer &nbsp; ■ steckt &nbsp; ◇ Fortschritt</div>
+    <div class="verlauf" id="verlauf"></div></div>
+  <div class="feld"><h3>Arbeiter</h3><div id="arbeiter" class="gedaempft">–</div></div>
+  <div class="feld"><h3>Letzte Ereignisse</h3><div id="letzte" class="gedaempft">–</div></div>
+  <div class="feld"><h3>Verändert</h3><div id="veraendert" class="gedaempft">–</div></div>
+</div>
+
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search);
+const LEVEL = Q.get("level") || "probe";
+const PERSONA = Q.get("persona") || "durchkommer";
+const ALLE_MS = 2000;
+const VERALTET_S = 60;
+const ARBEITER_STEHT_S = 90;
+const OBEN = 5.5, UNTEN = 15;        // senkrechter Ausschnitt in Kacheln
+
+/**
+ * FARBE NACH GRUND, FORM NACH ART. Die Farben sind die ersten sieben
+ * Plaetze einer gegen Farbfehlsichtigkeit geprueften Reihe, in deren
+ * Reihenfolge; dazu traegt jede Art ihre eigene Form - so haengt nichts
+ * an der Farbe allein. "unbekannt" ist schwarz mit Fragezeichen: Es ist
+ * ein Mangel (Ziel Z3) und soll auffallen, ohne das Vereinsrot zu
+ * verbrauchen, das dem Bestwert gehoert.
+ */
+const GRUPPEN = [
+  { name: "Wasser", farbe: "#257de0", gruende: ["wasser"] },
+  { name: "Gegner", farbe: "#f47230", gruende: ["gegner", "fuchs", "keiler"] },
+  { name: "Wand / Kante", farbe: "#00b894", gruende: ["wand", "kante"] },
+  { name: "Ball", farbe: "#f2a600", gruende: ["ball-flach", "ball-flanke"] },
+  { name: "Decke", farbe: "#ee7fac", gruende: ["decke"] },
+  { name: "Fortschritt", farbe: "#008a17", gruende: ["rettung", "ball-getreten", "ball-verloren", "pokal", "ziel"] },
+  { name: "Loch", farbe: "#6a4ce2", gruende: ["loch"] },
+  { name: "unbekannt", farbe: "#18181B", gruende: ["unbekannt"] },
+];
+const FARBE = {};
+for (const g of GRUPPEN) for (const r of g.gruende) FARBE[r] = g.farbe;
+const GRUND = { wasser: "ins Wasser", loch: "Loch", gegner: "dritter Treffer", zeit: "Zeit",
+  unbekannt: "UNBEKANNT", fuchs: "Fuchs", keiler: "Keiler", "ball-flach": "Ball flach",
+  "ball-flanke": "Ball als Flanke", wand: "Wand", decke: "Decke", kante: "Kante (springt nicht)",
+  rettung: "Eckfahne", "ball-getreten": "Ball getreten", "ball-verloren": "Ball verloren",
+  pokal: "Pokal", ziel: "Ziel" };
+const ART = { tod: "Tod", treffer: "Treffer", steckt: "steckt", fortschritt: "Fortschritt" };
+
+let geo = null, archiv = null, kennung = "", fehlerSeit = null, fehlerText = "";
+let geaendert = null, uhrVersatz = 0, dateiName = "";
+let zellen = [], minGef = 0, maxGef = 1, maxGew = 1;
+let massstab = null, links = 0, folgen = true;
+const artAn = { tod: true, treffer: true, steckt: true, fortschritt: false };
+
+const $ = (id) => document.getElementById(id);
+const zahl = (x, n = 1) => String(+Number(x).toFixed(n)).replace(".", ",");
+const tausend = (n) => Number(n).toLocaleString("de-DE");
+function dauer(s) {
+  s = Math.max(0, Math.round(s));
+  if (s < 90) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  return `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
+}
+const jetztServer = () => Date.now() + uhrVersatz;
+const zelleLesen = (k) => { const [a, h, b] = k.split("|");
+  return { kachel: +a, hoehe: +h, boden: b === "b", y: +h / 2 }; };
+
+// ------------------------------------------------------------ Laden --
+
+async function levelHolen() {
+  const r = await fetch(`/level?level=${LEVEL}`);
+  if (!r.ok) throw new Error((await r.json()).fehler);
+  geo = await r.json();
+}
+
+async function archivHolen() {
+  try {
+    const r = await fetch(`/archiv?level=${LEVEL}&persona=${PERSONA}`, { cache: "no-store" });
+    if (r.status === 404) {
+      const j = await r.json();
+      archiv = null; kennung = ""; fehlerSeit = null;
+      $("markeBeispiel").hidden = true;
+      $("markeLauf").textContent = "kein Archiv"; $("markeLauf").className = "marke fertig";
+      zeigeLeer(`${j.fehler}<br><span class="gedaempft">${j.tipp ?? ""}</span>`);
+      zeichnen(); tick(); return;
+    }
+    if (!r.ok) throw new Error((await r.json()).fehler ?? `HTTP ${r.status}`);
+    const text = await r.text();
+    geaendert = Number(r.headers.get("X-Geaendert"));
+    uhrVersatz = Number(r.headers.get("X-Jetzt")) - Date.now();
+    dateiName = r.headers.get("X-Datei") ?? "";
+    fehlerSeit = null;
+    // Nur neu zeichnen, wenn sich wirklich etwas geaendert hat - sonst
+    // springt die Karte bei jedem Takt, waehrend man sie ansieht.
+    const neu = `${geaendert}|${text.length}`;
+    if (neu !== kennung) {
+      kennung = neu;
+      archiv = JSON.parse(text);
+      aufbereiten();
+      zeigeLeer(null);
+      tafeln();
+      if (folgen) bestwertZeigen();
+      zeichnen();
+    }
+  } catch (f) {
+    fehlerSeit ??= Date.now();
+    fehlerText = String(f.message ?? f);
+  }
+  tick();
+}
+
+function aufbereiten() {
+  zellen = Object.entries(archiv.zellen ?? {}).map(([k, z]) => ({
+    k, ...zelleLesen(k), gew: z.gewaehlt ?? 0, neu: z.neuDaraus ?? 0,
+    gef: z.gefunden ? Date.parse(z.gefunden) : NaN, bilder: z.bilder,
+    folge: (z.folge ?? []).length }));
+  const g = zellen.map((z) => z.gef).filter(Number.isFinite);
+  minGef = g.length ? Math.min(...g) : 0; maxGef = g.length ? Math.max(...g) : 1;
+  maxGew = Math.max(1, ...zellen.map((z) => z.gew));
+}
+
+// ----------------------------------------------------------- Kopf, Tafeln --
+
+function tick() {
+  if (!archiv) {
+    $("warnung").className = fehlerSeit ? "an ernst" : "";
+    if (fehlerSeit) $("warnung").innerHTML =
+      `<b>Keine Verbindung zur Lernkarte</b> seit ${dauer((Date.now() - fehlerSeit) / 1000)}: ${fehlerText}`;
+    return;
+  }
+  const standMs = Date.parse(archiv.stand);
+  const standAlter = (jetztServer() - standMs) / 1000;
+  const dateiAlter = (jetztServer() - geaendert) / 1000;
+  $("zStand").textContent = Number.isFinite(standAlter) ? dauer(standAlter) : "?";
+  $("zDatei").textContent = Number.isFinite(dateiAlter) ? dauer(dateiAlter) : "?";
+
+  // Das Juengere zaehlt: Schreibt der Lerner, ist die Datei frisch, auch
+  // wenn er "stand" nicht nachfuehrt.
+  const frisch = Math.min(standAlter, dateiAlter);
+  const w = $("warnung");
+  if (fehlerSeit) {
+    w.className = "an ernst";
+    w.innerHTML = `<b>Keine Verbindung zur Lernkarte</b> seit ${dauer((Date.now() - fehlerSeit) / 1000)} `
+      + `(${fehlerText}). Angezeigt wird der letzte Stand.`;
+  } else if (archiv.laeuft && frisch > VERALTET_S) {
+    w.className = "an ernst";
+    w.innerHTML = `<b>Seit ${dauer(frisch)} nichts Neues</b> - das Archiv sagt „läuft", `
+      + `aber ${dateiName || "die Datei"} wurde nicht mehr geschrieben. Hängt der Lerner?`;
+  } else {
+    const steht = (archiv.arbeiter ?? []).filter((a) => (jetztServer() - Date.parse(a.seit)) / 1000 > ARBEITER_STEHT_S);
+    if (archiv.laeuft && steht.length) {
+      w.className = "an";
+      w.innerHTML = `<b>${steht.map((a) => `Arbeiter ${a.port}`).join(", ")}</b> `
+        + `${steht.length === 1 ? "sitzt" : "sitzen"} seit über ${dauer(ARBEITER_STEHT_S)} an derselben Zelle.`;
+    } else { w.className = ""; w.textContent = ""; }
+  }
+  arbeiterTafel();
+}
+
+function tafeln() {
+  $("wer").textContent = `${archiv.level ?? LEVEL} · ${archiv.persona ?? PERSONA}`;
+  // Der Pfad ist lang und stuende im Kopf nur im Weg; er steht im Tipp.
+  $("wer").title = $("zeitBlock").title = dateiName;
+  document.title = `Lernkarte ${archiv.level ?? LEVEL} · ${archiv.persona ?? PERSONA}`
+    + (archiv.beispiel ? " (Beispiel)" : "");
+  $("markeBeispiel").hidden = !archiv.beispiel;
+  const lauf = $("markeLauf");
+  lauf.textContent = archiv.laeuft ? "läuft" : "fertig";
+  lauf.className = `marke ${archiv.laeuft ? "laeuft" : "fertig"}`;
+  const b = archiv.bestwert;
+  $("zBest").textContent = b ? zahl(b.x, 2) : "–";
+  $("zBest").title = b ? `Zelle ${b.zelle}, Ende: ${b.ende ?? "?"} · ${GRUND[b.grund] ?? b.grund ?? "?"}` : "";
+  $("zVersuche").textContent = tausend(archiv.versuche ?? 0);
+  $("zZellen").textContent = tausend(zellen.length);
+  const ev = archiv.ereignisse ?? [];
+  const zaehl = Object.values(archiv.ereignisZaehler ?? {});
+  let n = 0, unb = 0;
+  for (const e of ev) if (e.art !== "fortschritt") { n++; if (e.grund === "unbekannt") unb++; }
+  for (const z of zaehl) for (const [ag, c] of Object.entries(z))
+    if (!ag.startsWith("fortschritt")) { n += c; if (ag.endsWith(":unbekannt")) unb += c; }
+  $("zEreignisse").textContent = tausend(ev.length);
+  const zu = $("zUnbekannt");
+  zu.textContent = n ? `${zahl(100 * unb / n)} %` : "–";
+  zu.style.color = unb ? "var(--tinte)" : "#1d5e2a";
+  zu.title = `${unb} von ${n} Toden, Treffern und Halten - Ziel Z3 ist 0`;
+
+  // Letzte Ereignisse
+  const letzte = [...ev].sort((a, b) => (b.versuch ?? 0) - (a.versuch ?? 0) || b.bild - a.bild).slice(0, 14);
+  $("letzte").innerHTML = letzte.length ? "<table>" + letzte.map((e) =>
+    `<tr><td>${punktHtml(e)}</td><td class="r">${e.versuch ?? "–"}</td><td>${ART[e.art] ?? e.art}</td>`
+    + `<td>${GRUND[e.grund] ?? e.grund}</td><td class="r">${zahl(e.x)}</td></tr>`).join("")
+    + "</table>" : "keine";
+
+  const v = archiv.veraendert ?? [];
+  $("veraendert").innerHTML = v.length ? "<table>" + v.map((z) =>
+    `<tr><td><code>${z.zelle}</code></td><td>war ${z.war}, ist <b>${z.ist}</b></td>`
+    + `<td class="gedaempft">${z.erkannt ?? ""}</td></tr>`).join("") + "</table>"
+    : "Nichts. Alle nachgeprüften Zellen werden noch erreicht.";
+}
+
+function arbeiterTafel() {
+  const a = archiv?.arbeiter ?? [];
+  if (!a.length) { $("arbeiter").innerHTML = archiv?.laeuft
+    ? "Kein Arbeiter eingetragen." : "Keiner - der Lerner ist fertig."; return; }
+  $("arbeiter").innerHTML = `<table><tr class="gedaempft"><td>Port</td><td>Zelle</td><td class="r">an ihr seit</td></tr>`
+    + a.map((x) => {
+      const s = (jetztServer() - Date.parse(x.seit)) / 1000;
+      const steht = s > ARBEITER_STEHT_S;
+      return `<tr${steht ? ' class="steht"' : ""}><td>${x.port}</td><td><code>${x.zelle}</code></td>`
+        + `<td class="r">${steht ? "⚠ " : ""}${dauer(s)}</td></tr>`;
+    }).join("") + "</table>";
+}
+
+function zeigeLeer(html) {
+  const l = $("leer");
+  l.style.display = html ? "block" : "none";
+  if (html) l.innerHTML = html;
+}
+
+// ----------------------------------------------------------- Zeichnen --
+
+function leinwand(c, hoehe) {
+  const v = devicePixelRatio || 1;
+  const b = c.clientWidth, h = hoehe ?? c.clientHeight;
+  if (c.width !== Math.round(b * v) || c.height !== Math.round(h * v)) {
+    c.width = Math.round(b * v); c.height = Math.round(h * v);
+    if (hoehe) c.style.height = hoehe + "px";
+  }
+  const g = c.getContext("2d");
+  g.setTransform(v, 0, 0, v, 0, 0);
+  return { g, b, h };
+}
+
+/** Zellfarbe: Wolfsgrau-Verlauf, hell = alt/selten, dunkel = neu/oft. */
+const HELL = [222, 224, 227], DUNKEL = [52, 56, 64];
+function zellFarbe(z) {
+  let t;
+  if ($("faerbung").value === "gewaehlt") t = Math.log1p(z.gew) / Math.log1p(maxGew);
+  else t = maxGef > minGef ? (z.gef - minGef) / (maxGef - minGef) : 1;
+  if (!Number.isFinite(t)) t = 0.5;
+  t = 0.12 + 0.88 * Math.min(1, Math.max(0, t));
+  const c = HELL.map((h, i) => Math.round(h + (DUNKEL[i] - h) * t));
+  return `rgb(${c})`;
+}
+
+function rettungErreicht(x) {
+  if (!archiv) return false;
+  return zellen.some((z) => z.kachel >= x)
+    || (archiv.ereignisse ?? []).some((e) => e.grund === "rettung" && Math.abs(e.x - x) < 2);
+}
+
+/** Das Level selbst - fuer beide Leinwaende, mit eigener Abbildung. */
+function levelZeichnen(g, X, Y, s, fein) {
+  const tief = UNTEN + 40;      // bis weit unter den Rand, auch bei hohen Fenstern
+  const wasserY = geo.bodenZeile + geo.wasserUnterKante;
+  g.fillStyle = "#d6e7f2";
+  for (const k of geo.kanal) g.fillRect(X(k.von), Y(wasserY), (k.bis - k.von) * s, (tief - wasserY) * s);
+  g.fillStyle = "#a9cbe0";
+  for (const k of geo.kanal) g.fillRect(X(k.von), Y(wasserY), (k.bis - k.von) * s, Math.max(1, 0.06 * s));
+
+  // Gelaende: zuerst die tiefen Laeufe, dann die Kanten darauf.
+  const lauf = [...geo.gelaende].sort((a, b) => b.zeile - a.zeile);
+  for (const l of lauf) {
+    g.fillStyle = l.zeile < geo.bodenZeile ? "#d9d1c3" : "#e7e1d6";
+    g.fillRect(X(l.von), Y(l.zeile), (l.bis - l.von) * s, (tief - l.zeile) * s);
+    g.fillStyle = "#857a68";
+    g.fillRect(X(l.von), Y(l.zeile), (l.bis - l.von) * s, Math.max(1, 0.07 * s));
+  }
+
+  // Was traegt: Pfaehle, Buelten, Ballen, Soden.
+  for (const d of geo.dinge) {
+    const traegt = d.rolle === "plattform" || d.rolle === "boden";
+    if (!traegt && d.rolle !== "hindernis") continue;
+    g.fillStyle = traegt ? "#cbbfa9" : "rgba(160,150,130,.25)";
+    g.fillRect(X(d.von), Y(d.oben), (d.bis - d.von) * s, (d.fuss - d.oben) * s);
+    if (traegt) { g.fillStyle = "#6e6352"; g.fillRect(X(d.von), Y(d.oben), (d.bis - d.von) * s, Math.max(1, 0.06 * s)); }
+  }
+  // Stege: oben begehbar, unten Decke.
+  for (const n of geo.niedrig) {
+    g.fillStyle = "#b59d7c";
+    g.fillRect(X(n.von), Y(n.oben), (n.bis - n.von) * s, (n.unterkante - n.oben) * s);
+    g.fillStyle = "#6e5a3e";
+    g.fillRect(X(n.von), Y(n.oben), (n.bis - n.von) * s, Math.max(1, 0.07 * s));
+    g.fillRect(X(n.von), Y(n.unterkante) - Math.max(1, 0.05 * s), (n.bis - n.von) * s, Math.max(1, 0.05 * s));
+  }
+  // Klappbruecke (geschlossen) und Kahn (Fahrbereich gestrichelt).
+  g.fillStyle = "#b59d7c";
+  g.fillRect(X(geo.klappe.von), Y(geo.klappe.oben), (geo.klappe.bis - geo.klappe.von) * s, 0.3 * s);
+  const k = geo.kahn;
+  g.fillStyle = "rgba(160,130,95,.55)";
+  g.fillRect(X((k.von + k.bis) / 2), Y(k.oben), k.breite * s, (k.fuss - k.oben) * s);
+  if (fein) {
+    g.setLineDash([4, 3]); g.strokeStyle = "#8a7660"; g.lineWidth = 1;
+    g.strokeRect(X(k.von), Y(k.oben), (k.bis + k.breite - k.von) * s, (k.fuss - k.oben) * s);
+    g.setLineDash([]);
+  }
+
+  // Stadion
+  const st = geo.stadion;
+  g.strokeStyle = "#5f636b"; g.lineWidth = Math.max(1, 0.12 * s);
+  g.strokeRect(X(st.x + 0.8), Y(st.zeile - 4), (st.breite - 1.6) * s, 4 * s);
+  if (fein && s > 6) {
+    g.fillStyle = "#5f636b"; g.font = "12px system-ui"; g.textAlign = "center";
+    g.fillText("Stadion", X(st.x + st.breite / 2), Y(st.zeile - 4.4));
+  }
+
+  // Gegner: ihr Revier als feine Linie ueber dem Boden.
+  if (fein) {
+    g.font = "11px system-ui"; g.textAlign = "center";
+    for (const [liste, kurz] of [[geo.fuechse, "Fuchs"], [geo.keiler, "Keiler"]]) for (const f of liste) {
+      g.strokeStyle = "rgba(95,99,107,.55)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(X(f.von), Y(f.zeile - 2.3)); g.lineTo(X(f.bis), Y(f.zeile - 2.3)); g.stroke();
+      g.beginPath(); g.moveTo(X(f.von), Y(f.zeile - 2.15)); g.lineTo(X(f.von), Y(f.zeile - 2.45));
+      g.moveTo(X(f.bis), Y(f.zeile - 2.15)); g.lineTo(X(f.bis), Y(f.zeile - 2.45)); g.stroke();
+      if (s > 9) { g.fillStyle = "#5f636b"; g.fillText(`${kurz} ${zahl(f.x)}`, X(f.x), Y(f.zeile - 2.5)); }
+    }
+    // Baelle und Pokale nur als Umriss - sie sind Kulisse, nicht Befund.
+    g.strokeStyle = "rgba(95,99,107,.6)"; g.lineWidth = 1;
+    for (const b of geo.baelle) { g.beginPath(); g.arc(X(b.x), Y(b.zeile - 0.35), 0.3 * s, 0, 7); g.stroke(); }
+    for (const p of geo.pokale) { g.strokeRect(X(p.x), Y(p.zeile - 1.1), 1.1 * s, 1.1 * s); }
+  }
+
+  // Rettungsfahnen: grau, bis erreicht - dann rot, wie im Spiel.
+  for (const x of geo.rettung) {
+    const an = rettungErreicht(x);
+    g.strokeStyle = "#5f636b"; g.lineWidth = Math.max(1, 0.07 * s);
+    g.beginPath(); g.moveTo(X(x), Y(geo.bodenZeile)); g.lineTo(X(x), Y(geo.bodenZeile - 2.6)); g.stroke();
+    g.fillStyle = an ? "#BF0B02" : "#8A9099";
+    g.beginPath(); g.moveTo(X(x), Y(geo.bodenZeile - 2.6)); g.lineTo(X(x + 1.1), Y(geo.bodenZeile - 2.25));
+    g.lineTo(X(x), Y(geo.bodenZeile - 1.9)); g.fill();
+  }
+}
+
+function zellenZeichnen(g, X, Y, s, von, bis) {
+  const luecke = s > 6 ? 1 : 0;
+  for (const z of zellen) {
+    if (z.kachel + 1 < von || z.kachel > bis) continue;
+    g.globalAlpha = z.boden ? 0.95 : 0.5;
+    g.fillStyle = zellFarbe(z);
+    g.fillRect(X(z.kachel) + luecke / 2, Y(z.y - 0.5), Math.max(1, s - luecke), 0.5 * s);
+  }
+  g.globalAlpha = 1;
+}
+
+function formZeichnen(g, art, x, y, r, farbe, fragezeichen) {
+  g.fillStyle = farbe; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
+  g.beginPath();
+  if (art === "tod") g.arc(x, y, r, 0, 7);
+  else if (art === "treffer") { g.moveTo(x, y - r * 1.15); g.lineTo(x + r * 1.1, y + r * 0.8); g.lineTo(x - r * 1.1, y + r * 0.8); g.closePath(); }
+  else if (art === "steckt") g.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
+  else { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); }
+  if (art === "fortschritt") { g.stroke(); g.strokeStyle = farbe; g.lineWidth = 2; g.stroke(); }
+  else { g.stroke(); g.fill(); }
+  if (fragezeichen && r >= 4) {
+    g.fillStyle = "#fff"; g.font = `bold ${Math.round(r * 1.5)}px system-ui`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", x, y + 0.5);
+    g.textBaseline = "alphabetic";
+  }
+}
+
+function punktHtml(e) {
+  const c = document.createElement("canvas");
+  c.width = 14; c.height = 14;
+  formZeichnen(c.getContext("2d"), e.art, 7, 7, 4.5, FARBE[e.grund] ?? "#18181B", e.grund === "unbekannt");
+  return `<img src="${c.toDataURL()}" width="14" height="14" alt="">`;
+}
+
+let sichtbarePunkte = [];
+function ereignisseZeichnen(g, X, Y, s, von, bis, r) {
+  const ev = (archiv?.ereignisse ?? []).filter((e) => artAn[e.art] && e.x >= von - 1 && e.x <= bis + 1);
+  // "unbekannt" zuletzt, damit es oben liegt.
+  ev.sort((a, b) => (a.grund === "unbekannt") - (b.grund === "unbekannt"));
+  const punkte = [];
+  g.globalAlpha = 0.85;
+  for (const e of ev) {
+    const px = X(e.x), py = Y(e.y - 0.45);
+    formZeichnen(g, e.art, px, py, r, FARBE[e.grund] ?? "#18181B", e.grund === "unbekannt");
+    punkte.push({ px, py, e });
+  }
+  g.globalAlpha = 1;
+  return punkte;
+}
+
+function bestwertZeichnen(g, X, h, mitText) {
+  const b = archiv?.bestwert;
+  if (!b) return;
+  g.strokeStyle = "#BF0B02"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(X(b.x), 0); g.lineTo(X(b.x), h); g.stroke();
+  if (mitText) {
+    g.font = "600 13px system-ui"; g.textAlign = "left";
+    const t = `Bestwert ${zahl(b.x, 2)}`;
+    const w = g.measureText(t).width;
+    g.fillStyle = "#BF0B02"; g.fillRect(X(b.x), 0, w + 12, 20);
+    g.fillStyle = "#fff"; g.fillText(t, X(b.x) + 6, 14);
+  }
+}
+
+function arbeiterZeichnen(g, X, Y, s) {
+  for (const a of archiv?.arbeiter ?? []) {
+    if (!a.zelle) continue;
+    const z = zelleLesen(a.zelle);
+    const px = X(z.kachel + 0.5), py = Y(z.y - 0.5) - 6;
+    const steht = (jetztServer() - Date.parse(a.seit)) / 1000 > ARBEITER_STEHT_S;
+    g.fillStyle = steht ? "#8a4b00" : "#18181B";
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px - 6, py - 10); g.lineTo(px + 6, py - 10); g.closePath(); g.fill();
+    g.font = "11px system-ui"; g.textAlign = "center";
+    g.fillText(String(a.port), px, py - 14);
+  }
+}
+
+function zeichnen() {
+  if (!geo) return;
+  // Uebersicht: ganzes Level, wahrer Massstab.
+  const uc = $("uebersicht");
+  const ub = uc.clientWidth;
+  const us = ub / geo.breite;
+  const uh = Math.round((UNTEN - OBEN) * us) + 4;
+  const U = leinwand(uc, uh);
+  U.g.clearRect(0, 0, U.b, U.h);
+  const UX = (x) => x * us, UY = (y) => (y - OBEN) * us + 2;
+  levelZeichnen(U.g, UX, UY, us, false);
+  if (archiv) {
+    zellenZeichnen(U.g, UX, UY, us, 0, geo.breite);
+    ereignisseZeichnen(U.g, UX, UY, us, 0, geo.breite, 1.6);
+    bestwertZeichnen(U.g, UX, U.h, false);
+  }
+
+  // Detail
+  const dc = $("detail");
+  const D = leinwand(dc);
+  // Anfangs rund siebzig Kacheln breit: genug, um eine Stelle samt
+  // Anlauf zu sehen, und hoch genug, dass Punkte nicht verschmelzen.
+  if (!massstab) massstab = Math.min(D.h / (UNTEN - OBEN), Math.max(8, D.b / 70));
+  const s = massstab;
+  const sicht = D.b / s;
+  links = Math.min(Math.max(links, -2), geo.breite - sicht + 2);
+  // Senkrecht: den Ausschnitt OBEN..UNTEN mittig halten.
+  const mitte = (OBEN + UNTEN) / 2;
+  const X = (x) => (x - links) * s, Y = (y) => (y - mitte) * s + D.h / 2;
+  D.g.clearRect(0, 0, D.b, D.h);
+  D.g.fillStyle = "#fbfbfa"; D.g.fillRect(0, 0, D.b, D.h);
+  // Kachelraster alle 10, beschriftet - damit man Bericht und Karte
+  // nebeneinanderlegen kann.
+  D.g.font = "11px system-ui"; D.g.textAlign = "left";
+  const schritt = s > 14 ? 5 : s > 5 ? 10 : 50;
+  for (let x = Math.ceil(links / schritt) * schritt; x < links + sicht; x += schritt) {
+    D.g.fillStyle = x % (schritt * 2) === 0 ? "#ececea" : "#f3f3f1";
+    D.g.fillRect(X(x), 0, 1, D.h);
+    D.g.fillStyle = "#9a9ea6"; D.g.fillText(String(x), X(x) + 3, D.h - 6);
+  }
+  levelZeichnen(D.g, X, Y, s, true);
+  if (archiv) {
+    zellenZeichnen(D.g, X, Y, s, links, links + sicht);
+    sichtbarePunkte = ereignisseZeichnen(D.g, X, Y, s, links, links + sicht, Math.max(3.5, Math.min(6, s * 0.2)));
+    arbeiterZeichnen(D.g, X, Y, s);
+    bestwertZeichnen(D.g, X, D.h, true);
+  }
+
+  // Sichtfenster in der Uebersicht
+  U.g.strokeStyle = "#18181B"; U.g.lineWidth = 1.5;
+  U.g.strokeRect(UX(links) + 0.75, 0.75, sicht * us - 1.5, U.h - 1.5);
+}
+
+function bestwertZeigen() {
+  const b = archiv?.bestwert;
+  if (!b || !massstab) return;
+  const sicht = $("detail").clientWidth / massstab;
+  links = b.x - sicht * 0.7;
+}
+
+// ---------------------------------------------------------- Bedienung --
+
+function legende() {
+  $("legende").innerHTML = GRUPPEN.map((g) => {
+    const c = document.createElement("canvas"); c.width = 14; c.height = 14;
+    formZeichnen(c.getContext("2d"), g.name === "Fortschritt" ? "fortschritt" : "tod", 7, 7, 5, g.farbe, g.name === "unbekannt");
+    return `<div><img src="${c.toDataURL()}" width="14" height="14" alt=""> ${g.name}</div>`;
+  }).join("");
+  const nach = $("faerbung").value === "gewaehlt" ? ["selten", "oft gewählt"] : ["alt", "neu"];
+  const a = `rgb(${HELL.map((h, i) => Math.round(h + (DUNKEL[i] - h) * 0.12))})`;
+  $("verlauf").innerHTML = `Zellen ${nach[0]} <i style="background:linear-gradient(90deg, ${a}, rgb(${DUNKEL}))"></i> ${nach[1]}`
+    + ` · blass = Luft`;
+}
+
+function zoomen(faktor, umX) {
+  const dc = $("detail");
+  const alt = massstab;
+  massstab = Math.min(80, Math.max(dc.clientWidth / (geo.breite + 4), massstab * faktor));
+  const mx = umX ?? dc.clientWidth / 2;
+  links = links + mx / alt - mx / massstab;
+  zeichnen();
+}
+
+$("groesser").onclick = () => zoomen(1.4);
+$("kleiner").onclick = () => zoomen(1 / 1.4);
+$("ganz").onclick = () => { massstab = $("detail").clientWidth / (geo.breite + 4); links = -2;
+  folgen = false; $("folgen").checked = false; zeichnen(); };
+$("folgen").onchange = (e) => { folgen = e.target.checked; if (folgen) { bestwertZeigen(); zeichnen(); } };
+$("faerbung").onchange = () => { legende(); zeichnen(); };
+for (const c of document.querySelectorAll("[data-art]"))
+  c.onchange = () => { artAn[c.dataset.art] = c.checked; zeichnen(); };
+
+const det = $("detail");
+let zug = null;
+const folgenAus = () => { folgen = false; $("folgen").checked = false; };
+det.addEventListener("pointerdown", (e) => { zug = { x: e.clientX, links }; det.classList.add("zieht");
+  det.setPointerCapture(e.pointerId); });
+det.addEventListener("pointerup", () => { zug = null; det.classList.remove("zieht"); });
+det.addEventListener("pointermove", (e) => {
+  if (zug) { links = zug.links - (e.clientX - zug.x) / massstab; folgenAus(); zeichnen(); $("tipp").style.display = "none"; return; }
+  tippZeigen(e);
+});
+det.addEventListener("pointerleave", () => { $("tipp").style.display = "none"; });
+det.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (e.ctrlKey) zoomen(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.offsetX);
+  else { links += (e.deltaX || e.deltaY) / massstab * 0.6; folgenAus(); zeichnen(); }
+}, { passive: false });
+$("uebersicht").addEventListener("click", (e) => {
+  const x = e.offsetX / $("uebersicht").clientWidth * geo.breite;
+  links = x - $("detail").clientWidth / massstab / 2; folgenAus(); zeichnen();
+});
+
+function tippZeigen(e) {
+  const t = $("tipp");
+  if (!archiv) { t.style.display = "none"; return; }
+  const mx = e.offsetX, my = e.offsetY;
+  let text = null, best = 9;
+  for (const p of sichtbarePunkte) {
+    const d = Math.hypot(p.px - mx, p.py - my);
+    if (d < best) { best = d; const x = p.e;
+      text = `${ART[x.art]} · ${GRUND[x.grund] ?? x.grund}\nKachel ${zahl(x.x, 2)}, Höhe ${zahl(x.y, 2)}`
+        + `\nVersuch ${x.versuch ?? "–"}, Bild ${x.bild}\nZelle ${x.zelle ?? "–"}`; }
+  }
+  if (!text) {
+    const s = massstab, D = det.clientHeight, mitte = (OBEN + UNTEN) / 2;
+    const wx = links + mx / s, wy = (my - D / 2) / s + mitte;
+    const z = zellen.find((z) => wx >= z.kachel && wx < z.kachel + 1 && wy >= z.y - 0.5 && wy < z.y);
+    if (z) text = `Zelle ${z.k}${z.boden ? " (am Boden)" : " (in der Luft)"}\n${z.gew}× gewählt, ${z.neu}× Neues daraus`
+      + `\nerreicht nach ${z.bilder ?? "?"} Bildern (${zahl((z.bilder ?? 0) / 60)} s)`
+      + `\ngefunden ${archiv.zellen[z.k]?.gefunden?.replace("T", " ") ?? "?"}`;
+  }
+  if (!text) { t.style.display = "none"; return; }
+  t.textContent = text;
+  t.style.display = "block";
+  const r = det.getBoundingClientRect();
+  t.style.left = Math.min(mx + 14, r.width - t.offsetWidth - 6) + "px";
+  t.style.top = Math.max(4, my - t.offsetHeight - 10) + "px";
+}
+
+addEventListener("resize", () => { const alt = massstab; massstab = null; zeichnen();
+  if (alt && folgen) { bestwertZeigen(); zeichnen(); } });
+
+(async () => {
+  legende();
+  try { await levelHolen(); }
+  catch (f) { zeigeLeer(`Level nicht ladbar: ${f.message}`); return; }
+  zeichnen();
+  await archivHolen();
+  setInterval(archivHolen, ALLE_MS);
+  // Die Altersanzeige laeuft jede Sekunde - auch wenn sich nichts aendert,
+  // soll man sehen, dass die Zeit vergeht.
+  setInterval(() => { tick(); }, 1000);
+})();
+</script>
+</body>
+</html>
