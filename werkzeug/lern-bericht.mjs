@@ -1,0 +1,471 @@
+#!/usr/bin/env node
+/**
+ * WAS DER LERNER UEBER EIN LEVEL HERAUSGEFUNDEN HAT - je Stelle, lesbar.
+ *
+ * Aufruf: node werkzeug/lern-bericht.mjs <level> [persona] [--beispiel]
+ *         z.B. lern-bericht.mjs probe              -> probe/probe-erkenntnisse.md
+ *              lern-bericht.mjs probe sammler      -> probe/probe-erkenntnisse-sammler.md
+ *              lern-bericht.mjs probe --beispiel   -> probe/beispiel/probe-erkenntnisse.md
+ *
+ * Liest probe/<level>-archiv-<persona>.json (Schema: probe/archiv-schema.md)
+ * und den Lueckenbericht probe/<level>-abschnitte.json.
+ *
+ * WOFUER DAS DA IST
+ *
+ * Das Archiv ist fuer den Lerner gemacht: Zellen, Folgen, Zaehler. Wer das
+ * Level BAUT, fragt anders - "wo haengt es, warum, wie oft, auf wie viele
+ * Arten kommt man durch, und hat meine letzte Aenderung das verschoben?"
+ * Dieser Bericht uebersetzt das eine in das andere, Stelle fuer Stelle.
+ *
+ * WAS EINE STELLE IST
+ *
+ * Nicht eine Zelle - die ist eine Kachel breit, und eine Huerde ist
+ * breiter. Stellen werden aus dem Level selbst gebildet, nicht aus dem
+ * Archiv: jeder Kanal (mit anderthalb Kacheln Ufer davor, denn wer an der
+ * Kante stehen bleibt, scheitert am Kanal), jeder niedrige Steg, jede
+ * Gelaendekante ab anderthalb Kacheln Hoehe. Was dann noch an Toden und
+ * Treffern uebrig ist und sich haeuft, wird eine eigene Stelle - meist ein
+ * Fuchs. So bleibt eine Stelle von Bericht zu Bericht dieselbe, und die
+ * Veraenderung ist vergleichbar.
+ *
+ * DIE VIER ZAHLEN JE STELLE
+ *
+ *   Grund        der haeufigste Tod oder Halt, wie ihn die Szene meldet
+ *   Loesungen    wie viele VERSCHIEDENE Wege durchkamen (MAP-Elites-
+ *                Gedanke): Eine Stelle mit einem Weg ist eine andere
+ *                Aussage als eine mit fuenf
+ *   Suchaufwand  wie oft der Lerner hier ansetzen musste (Summe "gewaehlt")
+ *                und wie lange es bis zur ersten Zelle dahinter dauerte -
+ *                Schwierigkeit als Suchaufwand, nach der A*-Arbeit
+ *   Spielraum    aus dem Lueckenbericht, bis Paket A6 eigene Werte liefert
+ *
+ * WIE "LOESUNGEN" GEZAEHLT WERDEN
+ *
+ * In einer wiederholbaren Welt gilt: Beginnt die Folge einer Zelle B mit
+ * der vollstaendigen Folge einer Zelle A, dann ist der Weg nach B durch A
+ * gegangen. Fuer jede Zelle gleich hinter der Stelle sammle ich so die
+ * Zellen IN der Stelle, durch die ihr Weg fuehrte, und daraus die Tritte
+ * (auf welchem Pfahl, welcher Bohle stand er). Gleiche Tritte = gleiche
+ * Loesung. Das ist streng, aber unvollstaendig: Ist eine Zelle unterwegs
+ * spaeter auf einem KUERZEREN Weg erreicht worden, steht im Archiv dieser,
+ * und sie faellt aus der Spur. Eine Loesung kann dann weniger Tritte
+ * zeigen, als sie hatte - gezaehlt wird sie trotzdem.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+import { gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } from "./lern-level.mjs";
+
+// ------------------------------------------------------------ Wortschatz --
+
+const GRUND = {
+  wasser: "ins Wasser", loch: "durch ein Loch", gegner: "dritter Treffer",
+  zeit: "Zeit abgelaufen", unbekannt: "UNBEKANNT",
+  fuchs: "Fuchs", keiler: "Keiler", "ball-flach": "Ball flach", "ball-flanke": "Ball als Flanke",
+  wand: "Wand", decke: "Decke", kante: "an der Kante stehen geblieben",
+  rettung: "Eckfahne", "ball-getreten": "Ball getreten", "ball-verloren": "Ball verloren",
+  pokal: "Pokal", ziel: "Ziel",
+};
+const ART = { tod: "Tod", treffer: "Treffer", steckt: "steckt", fortschritt: "Fortschritt" };
+const TASTE = { J: "Springen", D: "Ducken", L: "Zurück", S: "Schießen" };
+/** Deutsch, ohne nachlaufende Nullen: 238,4 statt 238,40. */
+const zahl = (x, n = 1) => String(+Number(x).toFixed(n)).replace(".", ",");
+const prozent = (a, b) => (b ? (100 * a / b).toFixed(1).replace(".", ",") : "0") + " %";
+const minuten = (ms) => ms < 90_000 ? `${Math.round(ms / 1000)} s`
+  : ms < 5_400_000 ? `${Math.round(ms / 60_000)} min` : `${zahl(ms / 3_600_000)} h`;
+
+// ------------------------------------------------------------- Folgen --
+
+const laenge = (folge) => folge.reduce((s, a) => s + a.n, 0);
+/** Ist a der Anfang von b? Dann ging der Weg nach b durch die Zelle von a. */
+function istAnfang(a, b) {
+  if (a.length > b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].t !== b[i].t) return false;
+    if (i < a.length - 1 ? a[i].n !== b[i].n : a[i].n > b[i].n) return false;
+  }
+  return true;
+}
+/**
+ * Welche Tasten kommen zwischen Bild `von` und Bild `bis` vor - und zwar
+ * mindestens MINDEST Bilder lang? Ohne die Schwelle meldete die Kante bei
+ * 164 "Ducken in allen Loesungen": Der Weg duckte sich noch zwei Bilder
+ * lang unter dem Steg davor, und die lagen schon in der Stelle.
+ */
+const MINDEST = 6;
+function tastenIn(folge, von, bis) {
+  const bilder = {};
+  let t = 0;
+  for (const a of folge) {
+    const n = Math.min(t + a.n, bis) - Math.max(t, von);
+    if (n > 0) for (const z of a.t) bilder[z] = (bilder[z] ?? 0) + n;
+    t += a.n;
+    if (t >= bis) break;
+  }
+  return new Set(Object.keys(bilder).filter((z) => bilder[z] >= MINDEST));
+}
+
+// ------------------------------------------------------------- Stellen --
+
+function stellenBilden(geo, ereignisse) {
+  const st = [];
+  for (const k of geo.kanal) {
+    const tritte = geo.dinge.filter((d) => d.x > k.von && d.x < k.bis
+      && (d.rolle === "plattform" || d.rolle === "boden"));
+    st.push({ id: `kanal-${k.von}-${k.bis}`, art: "kanal", von: k.von - 1.5, bis: k.bis,
+      titel: `Kanal ${zahl(k.von)}–${zahl(k.bis)}`,
+      info: `${zahl(k.bis - k.von)} Kacheln Wasser, ${tritte.length} Tritt${tritte.length === 1 ? "" : "e"}`
+        + (tritte.length ? ` (${[...new Set(tritte.map((d) => d.name))].join(", ")})` : "") });
+  }
+  for (const n of geo.niedrig)
+    st.push({ id: `steg-${n.von}-${n.bis}`, art: "steg", von: n.von - 1, bis: n.bis,
+      titel: `Niedriger Steg ${zahl(n.von)}–${zahl(n.bis)}`,
+      info: `unten nur geduckt (Unterkante ${zahl(n.unterkante)}), oben begehbar (${zahl(n.oben)})` });
+  let vorher = null;
+  for (let i = 0; i <= geo.breite * 10; i++) {
+    const x = i / 10, oben = gelaendeOben(geo, x);
+    if (vorher !== null && oben !== null && vorher - oben >= 1.5)
+      st.push({ id: `kante-${zahl(x)}`, art: "kante", von: x - 3, bis: x + 0.5,
+        titel: `Kante bei ${zahl(x)}`, info: `${zahl(vorher - oben)} Kacheln hoch` });
+    vorher = oben;
+  }
+
+  // Haeufungen ausserhalb: Tode, Treffer, Halte in 4-Kachel-Faechern.
+  const drin = (x) => st.some((s) => x >= s.von && x < s.bis);
+  const frei = ereignisse.filter((e) => e.art !== "fortschritt" && !drin(e.x));
+  // 1,5 % aller Tode und Treffer, mindestens acht. Bei 3 % verschwand der
+  // Fuchs auf der Hochmoorkante (25 Treffer auf sieben Kacheln) im Rauschen.
+  const schwelle = Math.max(8, 0.015 * ereignisse.filter((e) => e.art !== "fortschritt").length);
+  const fach = new Map();
+  for (const e of frei) { const f = Math.floor(e.x / 4); fach.set(f, (fach.get(f) ?? 0) + 1); }
+  const voll = [...fach].filter(([, n]) => n >= schwelle).map(([f]) => f).sort((a, b) => a - b);
+  for (let i = 0; i < voll.length;) {
+    let j = i;
+    while (j + 1 < voll.length && voll[j + 1] === voll[j] + 1) j++;
+    const von = voll[i] * 4, bis = voll[j] * 4 + 4;
+    const wer = [
+      ...geo.fuechse.filter((f) => f.bis >= von - 1 && f.von <= bis + 1).map((f) => `Fuchs ${zahl(f.x)}`),
+      ...geo.keiler.filter((f) => f.bis >= von - 1 && f.von <= bis + 1).map((f) => `Keiler ${zahl(f.x)}`),
+    ];
+    st.push({ id: `haeufung-${von}-${bis}`, art: "haeufung", von, bis,
+      titel: `Häufung ${von}–${bis}` + (wer.length ? ` (${wer.join(", ")})` : ""),
+      info: wer.length ? `Revier von ${wer.join(" und ")}` : "kein Gegner in der Nähe" });
+    i = j + 1;
+  }
+  return st.sort((a, b) => a.von - b.von);
+}
+
+/** Auf welcher Flaeche steht eine Bodenzelle? Fuer die Tritte einer Loesung. */
+function trittName(geo, z) {
+  const passt = geo.flaechen.filter((f) => f.von < z.kachel + 1 && f.bis > z.kachel
+    && Math.abs(f.oben - z.y) <= 0.3);
+  if (!passt.length) return `Höhe ${zahl(z.y)}`;
+  const f = passt.sort((a, b) => Math.abs(a.oben - z.y) - Math.abs(b.oben - z.y))[0];
+  if (f.art === "gelaende") return f.oben < geo.bodenZeile - 0.5 ? `Kante ${zahl(f.von)}` : "Boden";
+  if (f.art === "ding") return `${f.name} ${zahl(f.von)}`;
+  return f.name === "Steg" ? "Steg oben" : f.name;
+}
+
+// ---------------------------------------------------------- Auswertung --
+
+export function auswerten(archiv, geo, abschnitte, alt) {
+  const zellen = Object.entries(archiv.zellen ?? {}).map(([k, z]) => ({
+    k, ...zelleLesen(k), ...z, lang: laenge(z.folge ?? []),
+    gef: z.gefunden ? Date.parse(z.gefunden) : NaN }));
+  const ereignisse = archiv.ereignisse ?? [];
+  // Verdichtete Zaehler wie Ereignisse behandeln - ohne Ort im Detail,
+  // aber mit der Kachel ihrer Zelle.
+  const gezaehlt = [];
+  for (const [k, z] of Object.entries(archiv.ereignisZaehler ?? {}))
+    for (const [ag, n] of Object.entries(z)) {
+      const [art, grund] = ag.split(":");
+      gezaehlt.push({ x: zelleLesen(k).kachel + 0.5, art, grund, n });
+    }
+  const alle = [...ereignisse.map((e) => ({ ...e, n: 1 })), ...gezaehlt];
+  const stellen = stellenBilden(geo, ereignisse);
+  // Ohne Bestwert im Archiv: die weiteste Zelle - ausdruecklich als Ersatz.
+  const weiteste = [...zellen].sort((a, b) => b.kachel - a.kachel)[0];
+  const best = archiv.bestwert ?? { x: weiteste?.kachel ?? 0, zelle: weiteste?.k,
+                                    ende: "kein Bestwert im Archiv, weiteste Zelle" };
+  const altStellen = alt?.stellen ?? {};
+
+  for (const s of stellen) {
+    const innen = zellen.filter((z) => z.kachel + 0.5 >= s.von && z.kachel + 0.5 < s.bis);
+    const dahinter = zellen.filter((z) => z.kachel >= s.bis);
+    s.erreicht = innen.length > 0 || best.x >= s.von;
+    s.durch = dahinter.length > 0;
+    s.zellen = innen.length;
+
+    // Grund
+    const g = {};
+    for (const e of alle.filter((e) => e.x >= s.von && e.x < s.bis && e.art !== "fortschritt"))
+      g[`${e.art}:${e.grund}`] = (g[`${e.art}:${e.grund}`] ?? 0) + e.n;
+    s.gruende = Object.entries(g).sort((a, b) => b[1] - a[1]);
+    s.fehlschlaege = s.gruende.filter(([ag]) => !ag.startsWith("treffer"))
+      .reduce((n, [, c]) => n + c, 0);
+    s.treffer = s.gruende.filter(([ag]) => ag.startsWith("treffer")).reduce((n, [, c]) => n + c, 0);
+
+    // Suchaufwand
+    s.gewaehlt = innen.reduce((n, z) => n + (z.gewaehlt ?? 0), 0);
+    const ersteInnen = Math.min(...innen.map((z) => z.gef).filter(Number.isFinite));
+    const ersteDahinter = Math.min(...dahinter.map((z) => z.gef).filter(Number.isFinite));
+    s.dauer = Number.isFinite(ersteInnen) && Number.isFinite(ersteDahinter)
+      ? Math.max(0, ersteDahinter - ersteInnen) : null;
+
+    // Loesungen
+    const vorn = Math.ceil(s.bis);
+    const ziele = dahinter.filter((z) => z.kachel < vorn + 3);
+    const loesungen = new Map();
+    for (const h of ziele) {
+      const spur = innen.filter((z) => z.lang <= h.lang && istAnfang(z.folge, h.folge))
+        .sort((a, b) => a.lang - b.lang);
+      const tritte = [];
+      for (const z of spur.filter((z) => z.boden)) {
+        const n = trittName(geo, z);
+        if (tritte.at(-1) !== n) tritte.push(n);
+      }
+      const sig = tritte.length ? tritte.join(" → ") : "ohne Tritt in der Stelle";
+      const ab = spur.length ? spur[0].lang : Math.max(0, h.lang - 120);
+      const tasten = tastenIn(h.folge, ab, h.lang);
+      const l = loesungen.get(sig);
+      if (l) { l.ziele++; for (const t of tasten) l.tasten.add(t); }
+      else loesungen.set(sig, { sig, ziele: 1, tasten, spur: spur.length });
+    }
+    s.loesungen = [...loesungen.values()].sort((a, b) => b.ziele - a.ziele);
+    const alleTasten = s.loesungen.map((l) => l.tasten);
+    s.erzwungen = Object.keys(TASTE).filter((t) => alleTasten.length
+      && alleTasten.every((m) => m.has(t)));
+    s.verzichtbar = Object.keys(TASTE).filter((t) => alleTasten.some((m) => m.has(t))
+      && !s.erzwungen.includes(t));
+
+    // Spielraum aus dem Lueckenbericht
+    s.luecken = (abschnitte?.luecken ?? []).filter((l) => l.von < s.bis && l.bis > s.von);
+
+    // Veraenderung
+    s.veraendert = (archiv.veraendert ?? []).filter((v) => {
+      const k = zelleLesen(v.zelle).kachel + 0.5; return k >= s.von && k < s.bis; });
+    s.vorher = altStellen[s.id] ?? null;
+
+    s.duenn = s.erreicht && (s.zellen < 3 || s.fehlschlaege + s.treffer + s.gewaehlt < 15);
+    s.schwere = !s.erreicht ? -1 : (!s.durch ? 1e9 : 0) + s.gewaehlt + s.fehlschlaege;
+  }
+
+  const zaehlbar = alle.filter((e) => ["tod", "treffer", "steckt"].includes(e.art));
+  const unbekannt = zaehlbar.filter((e) => e.grund === "unbekannt");
+  const ziel = geo.stadion.x;
+  const erreicht = best.ende === "ziel"
+    || ereignisse.some((e) => e.art === "fortschritt" && e.grund === "ziel");
+
+  return {
+    archiv, zellen, ereignisse, gezaehlt, stellen, best, ziel, erreicht,
+    zaehlbar: zaehlbar.reduce((n, e) => n + e.n, 0),
+    unbekannt: unbekannt.reduce((n, e) => n + e.n, 0), unbekanntListe: unbekannt,
+    schwerste: stellen.filter((s) => s.erreicht).sort((a, b) => b.schwere - a.schwere).slice(0, 3),
+  };
+}
+
+// ------------------------------------------------------------ Schreiben --
+
+function grundText(gruende, nurTreffer) {
+  const g = gruende.filter(([ag]) => ag.startsWith("treffer") === nurTreffer);
+  if (!g.length) return "—";
+  return g.slice(0, 3).map(([ag, n]) => {
+    const [art, grund] = ag.split(":");
+    return `${GRUND[grund] ?? grund}${nurTreffer ? "" : ` (${ART[art]})`} ${n}×`;
+  }).join(", ") + (g.length > 3 ? `, +${g.length - 3} weitere` : "");
+}
+
+function spielraumKurz(s) {
+  const mit = s.luecken.filter((l) => l.spielraumMs != null);
+  if (!s.luecken.length) return "—";
+  if (!mit.length) return "keine Hürde";
+  const eng = mit.sort((a, b) => a.spielraumMs - b.spielraumMs)[0];
+  return `${eng.urteil} ${eng.spielraumMs} ms`;
+}
+
+function veraenderungKurz(s, vergleichbar) {
+  const t = [];
+  if (s.veraendert.length) t.push(`${s.veraendert.length} Zelle(n) nicht mehr erreicht`);
+  const v = s.vorher;
+  if (!v || !vergleichbar) return t.join("; ") || (v ? "—" : "neu");
+  if (!v.durch && s.durch) t.push("neu durch");
+  if (v.durch && !s.durch) t.push("NICHT MEHR DURCH");
+  if (v.loesungen !== s.loesungen.length) t.push(`Lösungen ${v.loesungen} → ${s.loesungen.length}`);
+  const df = s.fehlschlaege - v.fehlschlaege;
+  if (df) t.push(`Fehlschläge ${df > 0 ? "+" : ""}${df}`);
+  return t.join("; ") || "unverändert";
+}
+
+export function berichtSchreiben(a, quelle, alt) {
+  const ar = a.archiv;
+  const vergleichbar = !!alt && alt.beispiel === !!ar.beispiel
+    && (alt.versuche ?? 0) <= (ar.versuche ?? 0);
+  const L = [];
+  L.push(`# Erkenntnisse des Lerners: ${ar.level} · ${ar.persona}`, "");
+  if (ar.beispiel) L.push("> **BEISPIELDATEN.** Das Archiv ist erfunden (`werkzeug/archiv-beispiel.mjs`)."
+    + " Es dient zum Bauen dieses Berichts und der Lernkarte. **Keine Zahl hier sagt etwas über das Level.**", "");
+  L.push(`*Erzeugt von \`werkzeug/lern-bericht.mjs\` aus \`${quelle}\`, Stand des Archivs`
+    + ` ${ar.stand ?? "?"} (${ar.laeuft ? "Lerner lief noch" : "Lerner war fertig"}).`
+    + ` Wie man ihn liest: Kopf von \`werkzeug/lern-bericht.mjs\`.*`, "");
+
+  // Zusammenfassung
+  const b = a.best;
+  const bestStelle = a.stellen.find((s) => b.x >= s.von && b.x < s.bis);
+  L.push("## Zusammenfassung", "", "| | |", "|---|---|");
+  L.push(`| Bestwert | **Kachel ${zahl(b.x, 2)}** (Zelle \`${b.zelle ?? "?"}\`)`
+    + (b.ende ? `, Ende: ${b.ende}${b.grund ? ` · ${GRUND[b.grund] ?? b.grund}` : ""}` : "")
+    + (bestStelle ? ` — an der Stelle „${bestStelle.titel}"` : "") + " |");
+  L.push(`| Stadion erreicht | ${a.erreicht ? "**ja**" : `**nein** — das Tor steht bei ${a.ziel}, es fehlen ${zahl(Math.max(0, a.ziel - b.x))} Kacheln`} |`);
+  L.push(`| Gründe „unbekannt" | ${a.unbekannt} von ${a.zaehlbar} Toden, Treffern und Halten = **${prozent(a.unbekannt, a.zaehlbar)}**`
+    + ` — Ziel Z3 ist 0 ${a.unbekannt ? "(**verfehlt**, siehe unten)"
+      : a.zaehlbar ? "(erfüllt)" : "(ohne Ereignisse nicht prüfbar)"} |`);
+  L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel}${s.durch ? "" : " (noch nicht durch)"}`).join(" · ") || "—"} |`);
+  L.push(`| Umfang | ${ar.versuche ?? "?"} Versuche, ${a.zellen.length} Zellen, ${a.ereignisse.length} Ereignisse`
+    + (a.gezaehlt.length ? ` plus ${a.gezaehlt.reduce((n, e) => n + e.n, 0)} verdichtete` : "") + " |");
+  L.push(`| Seit dem letzten Bericht | ${!alt ? "erster Bericht — nichts zu vergleichen"
+    : !vergleichbar ? `nicht vergleichbar (${alt.beispiel !== !!ar.beispiel ? "einmal Beispiel, einmal echt" : "Archiv neu begonnen"})`
+    : `Bestwert ${zahl(alt.bestwert ?? 0, 2)} → ${zahl(b.x, 2)}, Versuche ${alt.versuche} → ${ar.versuche}`
+      + `, Stand vorher ${alt.stand}`} |`, "");
+  L.push("Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Lerner"
+    + " dort ansetzen musste, plus Fehlschläge. Eine Stelle, an der er noch nicht vorbei ist, steht vorn.", "");
+
+  // Uebersicht
+  const erreicht = a.stellen.filter((s) => s.erreicht);
+  L.push("## Alle erreichten Stellen", "",
+    "| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum (Lückenbericht) | Veränderung |",
+    "|---|---|---|---|---|---|---|---|");
+  for (const s of erreicht)
+    L.push(`| ${s.titel} | ${zahl(s.von)}–${zahl(s.bis)} | ${s.durch ? "ja" : "**nein**"} | ${grundText(s.gruende, false).split(", ")[0]}`
+      + ` | ${s.durch ? s.loesungen.length : "—"} | ${s.gewaehlt}× gewählt, ${s.fehlschlaege} Fehlschl.`
+      + ` | ${spielraumKurz(s)} | ${veraenderungKurz(s, vergleichbar)} |`);
+  L.push("");
+
+  // Einzeln
+  L.push("## Die Stellen einzeln", "");
+  for (const s of erreicht) {
+    L.push(`### ${s.titel}`, "", `*Kachel ${zahl(s.von)}–${zahl(s.bis)} · ${s.info}*`, "");
+    if (s.duenn) L.push(`> **Datenlage dünn:** ${s.zellen} Zellen, ${s.fehlschlaege + s.treffer} Ereignisse,`
+      + ` ${s.gewaehlt}× gewählt. Was hier steht, ist vorläufig.`, "");
+    L.push(`- **Grund:** ${grundText(s.gruende, false)}`);
+    if (s.treffer) L.push(`- **Treffer:** ${grundText(s.gruende, true)}`);
+    if (!s.durch) {
+      L.push("- **Lösungen:** noch keine — der Lerner ist hier noch nicht vorbeigekommen.");
+    } else if (!s.loesungen.length) {
+      L.push("- **Lösungen:** dahinter liegen Zellen, aber keine Folge führt nachweisbar durch diese Stelle"
+        + " (siehe „Wie Lösungen gezählt werden\" im Kopf des Werkzeugs).");
+    } else {
+      L.push(`- **Lösungen:** ${s.loesungen.length === 1 ? "eine — nur ein Weg bekannt"
+        : `${s.loesungen.length} verschiedene`}`);
+      for (const l of s.loesungen)
+        L.push(`  - ${l.sig} *(${l.ziele} Zelle${l.ziele === 1 ? "" : "n"} dahinter, Tasten: ${[...l.tasten].map((t) => TASTE[t] ?? (t === "R" ? null : t)).filter(Boolean).join(", ") || "nur laufen"})*`);
+      const mech = [];
+      if (s.erzwungen.length) mech.push(`in allen Lösungen: ${s.erzwungen.map((t) => TASTE[t]).join(", ")}`);
+      if (s.verzichtbar.length) mech.push(`verzichtbar: ${s.verzichtbar.map((t) => TASTE[t]).join(", ")} (mindestens eine Lösung ohne)`);
+      if (mech.length) L.push(`- **Mechanik:** ${mech.join("; ")}`);
+    }
+    L.push(`- **Suchaufwand:** ${s.gewaehlt}× gewählt in ${s.zellen} Zellen, ${s.fehlschlaege} Fehlschläge`
+      + (s.dauer != null ? `, ${minuten(s.dauer)} von der ersten Zelle hier bis zur ersten dahinter` : ""));
+    if (s.luecken.length) {
+      const mit = s.luecken.filter((l) => l.spielraumMs != null);
+      const ohne = s.luecken.length - mit.length;
+      L.push(`- **Spielraum** (Lückenbericht ${a.abschnitteStand ?? ""}): `
+        + (mit.map((l) => `${zahl(l.von, 2)}–${zahl(l.bis, 2)} ${l.urteil} ${l.spielraumMs} ms`).join(" · ") || "")
+        + (ohne ? `${mit.length ? " · " : ""}${ohne} Lücke${ohne === 1 ? "" : "n"} ohne Hürde` : ""));
+    } else L.push("- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.");
+    const v = veraenderungKurz(s, vergleichbar);
+    L.push(`- **Veränderung:** ${v === "neu" ? "im letzten Bericht noch nicht erreicht" : v}`);
+    for (const z of s.veraendert)
+      L.push(`  - Zelle \`${z.zelle}\`: war ${z.war}, ist ${z.ist} (erkannt ${z.erkannt ?? "?"})`);
+    L.push("");
+  }
+
+  const offen = a.stellen.filter((s) => !s.erreicht);
+  if (offen.length) L.push("## Noch nicht erreicht", "",
+    offen.map((s) => `${s.titel} (${zahl(s.von)}–${zahl(s.bis)})`).join(" · "), "");
+
+  // Unbekannt
+  L.push("## Wo die Szene keinen Grund kennt", "");
+  if (!a.unbekannt) L.push("Nirgends. Ziel Z3 ist erfüllt.", "");
+  else {
+    const je = new Map();
+    for (const e of a.unbekanntListe) {
+      const s = a.stellen.find((s) => e.x >= s.von && e.x < s.bis);
+      const k = `${s ? s.titel : `Kachel ${Math.floor(e.x)}`} · ${ART[e.art]}`;
+      const w = je.get(k) ?? { n: 0, xs: [] };
+      w.n += e.n; w.xs.push(e.x); je.set(k, w);
+    }
+    L.push("Jeder Eintrag hier ist ein Mangel der Szene, nicht des Levels: Dort weiß das Spiel nicht,"
+      + " warum es endete, und der Lerner kann nicht gezielt anders probieren.", "");
+    for (const [k, w] of [...je].sort((p, q) => q[1].n - p[1].n))
+      L.push(`- ${k}: ${w.n}× (Kachel ${zahl(Math.min(...w.xs))}–${zahl(Math.max(...w.xs))})`);
+    L.push("");
+  }
+
+  const ohneStelle = (ar.veraendert ?? []).filter((v) =>
+    !a.stellen.some((s) => { const k = zelleLesen(v.zelle).kachel + 0.5; return k >= s.von && k < s.bis; }));
+  if (ar.veraendert?.length) {
+    L.push("## Veränderte Zellen (Nachprüfung beim Start)", "");
+    for (const v of ar.veraendert) L.push(`- \`${v.zelle}\`: war ${v.war}, ist ${v.ist} (erkannt ${v.erkannt ?? "?"})`
+      + (ohneStelle.includes(v) ? " — außerhalb jeder Stelle" : ""));
+    L.push("");
+  }
+
+  L.push("## Was dieser Bericht nicht weiß", "",
+    "- **Spielraum** stammt aus dem Lückenbericht (feste Tastenfolge des Messbots), nicht aus den Wegen des Lerners."
+      + " Eigene Werte je Lösung liefert erst Paket A6.",
+    "- **Suchaufwand** ist „gewählt\" plus Zeit. Eine Versuchsnummer je Zelle sieht das Schema nicht vor;"
+      + " „Versuche bis zur ersten Lösung\" lässt sich darum nur über die Zeit annähern.",
+    "- **Lösungen** werden über gemeinsame Folgenanfänge gezählt. Wurde eine Zelle unterwegs später auf"
+      + " kürzerem Weg erreicht, fehlt sie in der Spur — die Lösung zählt, zeigt aber weniger Tritte.",
+    "", "");
+
+  // Maschinenlesbar fuer den naechsten Bericht
+  const daten = {
+    stand: ar.stand, versuche: ar.versuche, beispiel: !!ar.beispiel, bestwert: b.x,
+    stellen: Object.fromEntries(a.stellen.filter((s) => s.erreicht).map((s) => [s.id, {
+      durch: s.durch, loesungen: s.loesungen.length, fehlschlaege: s.fehlschlaege,
+      gewaehlt: s.gewaehlt }])),
+  };
+  L.push(`<!-- lern-bericht-daten\n${JSON.stringify(daten)}\n-->`, "");
+  return L.join("\n");
+}
+
+/** Die Zahlen des vorigen Berichts - aus seinem Datenblock am Ende. */
+export function altLesen(pfad) {
+  if (!existsSync(pfad)) return null;
+  const m = readFileSync(pfad, "utf8").match(/<!-- lern-bericht-daten\n([\s\S]*?)\n-->/);
+  try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
+}
+
+// --------------------------------------------------------------- Aufruf --
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const ARG = process.argv.slice(2).filter((x) => !x.startsWith("--"));
+  const LEVEL = ARG[0] ?? "probe";
+  const PERSONA = ARG[1] ?? "durchkommer";
+  if (!NAME_OK.test(LEVEL) || !NAME_OK.test(PERSONA)) {
+    console.error("Aufruf: lern-bericht.mjs <level> [persona] [--beispiel]"); process.exit(2);
+  }
+  const ordner = join(ORT, "probe", process.argv.includes("--beispiel") ? "beispiel" : "");
+  const archivPfad = join(ordner, `${LEVEL}-archiv-${PERSONA}.json`);
+  const ausPfad = join(ordner, PERSONA === "durchkommer"
+    ? `${LEVEL}-erkenntnisse.md` : `${LEVEL}-erkenntnisse-${PERSONA}.md`);
+  if (!existsSync(archivPfad)) {
+    console.error(`Kein Archiv unter ${archivPfad}.\nDer Lerner schreibt es; zum Ausprobieren:`
+      + ` node werkzeug/archiv-beispiel.mjs, dann mit --beispiel.`);
+    process.exit(1);
+  }
+  const archiv = JSON.parse(readFileSync(archivPfad, "utf8"));
+  const geo = await levelLaden(LEVEL);
+  const abPfad = join(ORT, "probe", `${LEVEL}-abschnitte.json`);
+  const abschnitte = existsSync(abPfad) ? JSON.parse(readFileSync(abPfad, "utf8")) : null;
+  const alt = altLesen(ausPfad);
+  const a = auswerten(archiv, geo, abschnitte, alt);
+  a.abschnitteStand = abschnitte?.stand ?? "";
+  const md = berichtSchreiben(a, relative(ORT, archivPfad).replaceAll("\\", "/"), alt);
+  mkdirSync(dirname(ausPfad), { recursive: true });
+  writeFileSync(ausPfad, md);
+  console.log(`${ausPfad}\nBestwert ${a.best.x}, ${a.stellen.filter((s) => s.erreicht).length} Stellen erreicht,`
+    + ` unbekannt ${prozent(a.unbekannt, a.zaehlbar)}, schwerste: ${a.schwerste.map((s) => s.titel).join(" · ")}`);
+  if (geo.massQuelle !== "atlas") console.log("Achtung: ohne ausgabe/atlas - Tritte nach geschaetzten Massen.");
+}
