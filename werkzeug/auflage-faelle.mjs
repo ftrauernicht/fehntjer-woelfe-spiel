@@ -4,6 +4,9 @@
  *
  * Aufruf: node werkzeug/auflage-faelle.mjs
  *
+ * Laeuft auch in jedem Bau mit: werkzeug/schweben-pruefen.mjs importiert
+ * faelleRechnen() und haelt `npm run spiel:bauen` an, sobald ein Fall rot ist.
+ *
  * Jeder Fall nennt, was herauskommen MUSS. Zwei Sorten:
  *
  *   - gegen die ECHTEN Flaechen des Probelevels (oberflaechen() aus
@@ -223,26 +226,43 @@ const faelle = [
     r: () => auflage(klotz("steht", { fussUnten: 3 }), 5, LAUF), ok: true, y: 627 },
 ];
 
-let rot = 0;
 const nah = (a, b) => Math.abs(a - b) < 1e-6;
-console.log(`auflage() - ${faelle.length} feste Faelle `
-  + `(Mindestauflage ${MINDEST_AUFLAGE * 100} %, hoechstens ${HOECHSTE_LUFT} px Luft)`);
-for (const f of faelle) {
-  const e = f.r();
-  const fehler = [];
-  if (e.ok !== f.ok) fehler.push(`ok ${e.ok} statt ${f.ok}`);
-  if ("y" in f && !(f.y === null ? e.y === null : e.y !== null && nah(e.y, f.y)))
-    fehler.push(`y ${e.y} statt ${f.y}`);
-  if ("anteil" in f && !nah(e.getragenAnteil, f.anteil))
-    fehler.push(`Anteil ${e.getragenAnteil} statt ${f.anteil}`);
-  if ("luft" in f && !nah(e.luftPx, f.luft)) fehler.push(`Luft ${e.luftPx} statt ${f.luft}`);
-  for (const t of f.enthaelt ?? [])
-    if (!(e.grund ?? "").includes(t)) fehler.push(`Grund ohne "${t}"`);
-  if (f.gleich && e.grund !== f.gleich) fehler.push(`Grund weicht ab`);
-  if (fehler.length) rot++;
-  console.log(`  ${fehler.length ? "ROT  " : "GRUEN"}  ${f.name}`);
-  if (e.grund) console.log(`           -> ${e.grund}`);
-  for (const x of fehler) console.log(`           !! ${x}`);
+
+/**
+ * Alle Faelle rechnen, ohne zu drucken. Exportiert, weil die Bauprobe
+ * (werkzeug/schweben-pruefen.mjs) dieselben Faelle im selben Prozess
+ * braucht: Ein zweiter Node-Start kostete mehr als alle Faelle zusammen,
+ * und eine zweite Liste waere eine zweite Wahrheit.
+ *
+ * @returns {Array<{ name: string, grund: string | undefined, fehler: string[] }>}
+ */
+export function faelleRechnen() {
+  return faelle.map((f) => {
+    const e = f.r();
+    const fehler = [];
+    if (e.ok !== f.ok) fehler.push(`ok ${e.ok} statt ${f.ok}`);
+    if ("y" in f && !(f.y === null ? e.y === null : e.y !== null && nah(e.y, f.y)))
+      fehler.push(`y ${e.y} statt ${f.y}`);
+    if ("anteil" in f && !nah(e.getragenAnteil, f.anteil))
+      fehler.push(`Anteil ${e.getragenAnteil} statt ${f.anteil}`);
+    if ("luft" in f && !nah(e.luftPx, f.luft)) fehler.push(`Luft ${e.luftPx} statt ${f.luft}`);
+    for (const t of f.enthaelt ?? [])
+      if (!(e.grund ?? "").includes(t)) fehler.push(`Grund ohne "${t}"`);
+    if (f.gleich && e.grund !== f.gleich) fehler.push(`Grund weicht ab`);
+    return { name: f.name, grund: e.grund, fehler };
+  });
 }
-console.log(rot ? `ROT: ${rot} von ${faelle.length} Faellen.` : `GRUEN: alle ${faelle.length} Faelle.`);
-process.exit(rot ? 1 : 0);
+
+if (import.meta.main) {
+  console.log(`auflage() - ${faelle.length} feste Faelle `
+    + `(Mindestauflage ${MINDEST_AUFLAGE * 100} %, hoechstens ${HOECHSTE_LUFT} px Luft)`);
+  const ergebnisse = faelleRechnen();
+  for (const { name, grund, fehler } of ergebnisse) {
+    console.log(`  ${fehler.length ? "ROT  " : "GRUEN"}  ${name}`);
+    if (grund) console.log(`           -> ${grund}`);
+    for (const x of fehler) console.log(`           !! ${x}`);
+  }
+  const rot = ergebnisse.filter((r) => r.fehler.length).length;
+  console.log(rot ? `ROT: ${rot} von ${faelle.length} Faellen.` : `GRUEN: alle ${faelle.length} Faelle.`);
+  process.exit(rot ? 1 : 0);
+}

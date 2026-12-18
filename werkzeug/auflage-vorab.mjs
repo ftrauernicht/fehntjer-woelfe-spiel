@@ -13,6 +13,10 @@
  * kulisse-teile.json - Spalte fuer Spalte, aber am Bild des Atlas, nicht am
  * Bildschirm.
  *
+ * Den Bau haelt werkzeug/schweben-pruefen.mjs an - dieselbe Rechnung, nur
+ * knapper, und dazu die festen Faelle der Regel. Dies hier ist die Liste
+ * zum Nachsehen: mit --alle jedes Teil samt Hoehe und Unterlage.
+ *
  * Bekannte Ausnahmen (AUSNAHMEN in den Leveldaten) und Baelle, die auf
  * Klappe oder Kahn mitfahren (R6), werden immer mit aufgezaehlt, halten
  * den Lauf aber nicht an. Exit 1 bei einem Verstoss.
