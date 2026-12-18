@@ -11,3 +11,8 @@ ausgabe/
 kunst/vorlage/*-frei.png
 !kunst/vorlage/anstoss-frei.png
 !kunst/vorlage/spieler-frei.png
+
+# Erfundene Beispieldaten fuer Lernbericht und Lernkarte - jederzeit mit
+# werkzeug/archiv-beispiel.mjs neu erzeugt. Sie gehoeren nicht ins Repo,
+# weil ein erfundener Befund sonst neben den echten liegt.
+probe/beispiel/
