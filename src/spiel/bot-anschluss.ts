@@ -129,8 +129,31 @@ export class BotFahrer {
     this.drehzeit = 0;
   }
 
+  /**
+   * TASTEN VON AUSSEN - fuer Ausloeser, die an der STELLE haengen statt an
+   * der Zeit.
+   *
+   * Ein Drehbuch sagt "nach 0,5 Sekunden springen". In einem
+   * Gesamtdurchlauf taugt das nicht: Der Wolf kommt nach einem Sturz, einem
+   * Prellbock oder einem Ball Zehntelsekunden spaeter an derselben Kachel
+   * an, und jeder weitere Sprung verschiebt sich mit. Ein Ausloeser bei
+   * "Kachel 16,1" bleibt dagegen richtig, egal wann er dort ankommt. Die
+   * Entscheidung faellt dann draussen, Takt fuer Takt, und wird hier nur
+   * noch eingelegt.
+   */
+  private fremd = false;
+  tastenSetzen(t: { rechts?: boolean; links?: boolean; springen?: boolean;
+                    hocken?: boolean; schiessen?: boolean } | null): void {
+    if (!t) { this.fremd = false; return; }
+    this.fremd = true;
+    this.tasten = { links: !!t.links, rechts: !!t.rechts,
+                    springen: !!t.springen, hocken: !!t.hocken,
+                    schiessen: !!t.schiessen };
+  }
+
   schritt(w: BotWelt, dt: number): void {
     if (!this.laeuft) return;
+    if (this.fremd) return;   // die Tasten kommen von aussen
     if (this.drehbuch) {
       this.drehzeit += dt;
       let gilt: string[] = [];

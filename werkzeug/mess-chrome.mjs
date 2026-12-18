@@ -21,6 +21,30 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function messChrome({ url = "http://localhost:5180/",
                                    port = 9340, sichtbar = false } = {}) {
+  /**
+   * SITZT DA SCHON JEMAND? Dann nicht danebensetzen.
+   *
+   * Chrome kann den Debug-Port nicht belegen, wenn ihn ein anderes Chrome
+   * schon haelt - aber /json/list antwortet dann vom ALTEN. Ein
+   * abgewuergter Lauf hinterliess so ein Fenster, dessen Seite meine
+   * Quelländerungen per HMR halb eingespielt bekommen hatte. Der neue
+   * Prozess haengte sich daran und mass einen anderen Level: derselbe
+   * Markensatz kam einmal bis 131,1 und einmal bis 78,6. Stundenlang
+   * haette ich die Physik verdaechtigt.
+   */
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/json/version`,
+                          { signal: AbortSignal.timeout(1200) });
+    if (r.ok) throw new Error(
+      `Auf Port ${port} laeuft schon ein Chrome. Ein neues koennte den Port `
+      + `nicht belegen und wuerde sich an das alte haengen - dessen Seite `
+      + `kann durch HMR veraendert sein. Erst 'node werkzeug/mess-fenster-zu.mjs' `
+      + `oder einen anderen --port waehlen.`);
+  } catch (e) {
+    if (String(e.message).startsWith("Auf Port")) throw e;
+    /* nichts da - gut so */
+  }
+
   const profil = mkdtempSync(join(tmpdir(), `wolf-probe-${port}-`));
   const kind = spawn(CHROME, [
     ...(sichtbar ? [] : ["--headless=new"]),
@@ -37,7 +61,17 @@ export async function messChrome({ url = "http://localhost:5180/",
   let zu = false;
   const schliessen = () => {
     if (zu) return; zu = true;
+    /**
+     * DEN GANZEN BAUM, nicht nur den Starter. Chrome startet Kindprozesse;
+     * `kind.kill()` erwischt nur den, der sie gestartet hat, und der
+     * eigentliche Browser lebt weiter - genau so blieb das Fenster auf
+     * Port 9362 stehen.
+     */
     try { kind.kill(); } catch { /* egal */ }
+    try {
+      spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"],
+            { stdio: "ignore", shell: false });
+    } catch { /* egal */ }
     setTimeout(() => {
       try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ }
     }, 400);

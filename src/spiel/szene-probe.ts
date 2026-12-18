@@ -1550,6 +1550,9 @@ export class SzeneProbe extends Phaser.Scene {
    * eine Stelle.
    */
   private einsetzen(kachel: number): void {
+    // Notbremse: Ein abgestuerzter Schnelllauf darf die Schleife nicht
+    // schlafend zuruecklassen - der naechste Lauf weckt sie.
+    this.schleifeWecken();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     /**
      * AUF DEN TRITT SETZEN, DER DORT WIRKLICH LIEGT.
@@ -1681,6 +1684,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.einsetzen(kachel);
     this.schonfrist = 99;
     const SCHRITT = 1 / 60;
+    // Nur beim Schnelllauf. In Echtzeit SOLL die Schleife takten.
+    if (!echtzeit) this.schleifeSchlafen();
     if (!echtzeit)
       for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
     const w0 = this.botWelt();
@@ -1716,7 +1721,183 @@ export class SzeneProbe extends Phaser.Scene {
     this.bot.drehbuchSetzen(null);
     this.bot.anhalten();
     this.schonfrist = 0;
+    this.schleifeWecken();
     return { ende, landungen, weitestens };
+  }
+
+  /**
+   * DIE SPIELSCHLEIFE ANHALTEN, SOLANGE ICH SELBST TAKTE.
+   *
+   * Beim Schnelllauf ruft die Messung `sys.step` auf - aber die Schleife
+   * des Browsers taktet dieselbe Szene weiter. Die Szene bekam also beide
+   * Takte, und wie viele echte Bilder dazwischenrutschen, haengt an der
+   * Wanduhr: an der Rechnerlast, am Kopfloslaufen, am Zufall.
+   *
+   * Das war nicht nur Rauschen. Im Gesamtdurchlauf kam derselbe
+   * Markensatz einmal bis Kachel 81,6 und einmal nur bis 21,1 - der Kahn
+   * stand woanders, die Klappe hing anders, die Gegner hatten sich anders
+   * entschieden. Eine Messung, die sich so widerspricht, sagt nichts.
+   *
+   * Geweckt wird IMMER, auch wenn der Lauf abstuerzt - eine schlafende
+   * Schleife laesst das Spiel sonst eingefroren zurueck.
+   */
+  private schleifeSchlaeft = false;
+  private schleifeSchlafen(): void {
+    const l = (this.game as unknown as { loop?: { sleep?: () => void } }).loop;
+    if (l?.sleep && !this.schleifeSchlaeft) { l.sleep(); this.schleifeSchlaeft = true; }
+  }
+  private schleifeWecken(): void {
+    const l = (this.game as unknown as { loop?: { wake?: () => void } }).loop;
+    if (l?.wake && this.schleifeSchlaeft) { l.wake(); this.schleifeSchlaeft = false; }
+  }
+
+  /**
+   * EIN DURCHLAUF DURCH DAS GANZE LEVEL, mit Ausloesern an Stellen.
+   *
+   * Rechts wird gehalten, und wo eine Kachelmarke ueberschritten wird,
+   * faellt der Sprung - genau einmal je Marke. Das ist der Unterschied zum
+   * Drehbuch: Eine Zeitmarke verschiebt sich, sobald irgendetwas den Lauf
+   * aufhaelt, und danach sitzt jeder folgende Sprung falsch. Eine
+   * Stellenmarke bleibt richtig.
+   *
+   * Zurueckgegeben wird nicht nur, OB er ankam, sondern WO er stecken
+   * blieb und welche Marken bis dahin gegriffen haben - daraus sucht der
+   * naechste Durchlauf weiter.
+   */
+  async botLauf(kachel: number,
+                marken: Array<{ beiX: number; halten: number; art?: string }>,
+                sekunden = 90, zielKachel = LEVEL_BREITE - 4,
+                echtzeit = false, tempo = 1): Promise<Record<string, unknown>> {
+    this.bot ??= new BotFahrer();
+    this.bot.buchLeeren();
+    this.einsetzen(kachel);
+    this.schonfrist = 99;
+    const SCHRITT = 1 / 60;
+    /**
+     * DIE SCHLEIFE SCHLAEFT IMMER - auch wenn zugesehen wird.
+     *
+     * Gezeichnet wird trotzdem, naemlich selbst: `game.step` fuehrt die
+     * Aktualisierung UND das Bild aus. Damit ist auch der sichtbare Lauf
+     * wiederholbar, und `tempo` sagt, wie viele Spielschritte auf ein
+     * Bild kommen - tempo 1 ist Normalgeschwindigkeit, tempo 4 ist
+     * viermal so schnell, bei denselben 60 Bildern je Sekunde.
+     */
+    this.schleifeSchlafen();
+    for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
+    let seitBild = 0;
+    const w0 = this.botWelt();
+    this.bot.starten(w0, STANDARD);
+    const sort = [...marken].sort((a, b) => a.beiX - b.beiX)
+                            .map((m) => ({ ...m, art: m.art ?? "springen",
+                                           rest: 0, benutzt: false }));
+    const stuerzeVorher = w0.stuerze;
+    const landungen: number[] = [];
+    let warBoden = true, ende = "laeuft", weitestens = kachel;
+    /** Wo er zuletzt FESTEN BODEN hatte - nicht wo er zuletzt in der Luft war. */
+    let letzterBoden = kachel, steht = 0;
+    const n = Math.round(sekunden / SCHRITT);
+    for (let i = 0; i < n; i++) {
+      const w = this.botWelt();
+      const k = w.wolf.body as Phaser.Physics.Arcade.Body;
+      const boden = k.blocked.down || k.touching.down;
+      const x = +(w.wolf.x / W.KACHEL).toFixed(2);
+
+      /**
+       * Die Tasten fuer diesen Takt: rechts halten, Marken abarbeiten.
+       *
+       * NICHT NUR SPRINGEN. Bei 136 haengt ein Tritt 1,17 Kacheln ueber
+       * dem Boden, und darunter bleibt zu wenig Luft fuer einen stehenden
+       * Wolf - er lief von unten dagegen und blieb bei 135,6 stehen. Mit
+       * nur einer Taste im Vorrat war das nicht zu loesen, und das
+       * Werkzeug haette "geht nicht" gemeldet, wo ein Mensch sich einfach
+       * duckt. Geduckt laeuft er weiter, nur langsamer (HOCKE_TEMPO).
+       */
+      let springen = false, hocken = false;
+      for (const m of sort) {
+        if (!m.benutzt && x >= m.beiX) { m.benutzt = true; m.rest = m.halten; }
+        if (m.rest > 0) {
+          m.rest -= SCHRITT;
+          if (m.art === "hocken") hocken = true; else springen = true;
+        }
+      }
+      this.bot.tastenSetzen({ rechts: true, springen, hocken });
+
+      this.botTakt += SCHRITT * 1000;
+      if (echtzeit && ++seitBild >= tempo) {
+        // Ein Bild, dann die Uhr abwarten. Je groesser tempo, desto mehr
+        // Spielschritte liegen zwischen zwei Bildern.
+        seitBild = 0;
+        this.game.step(this.botTakt, SCHRITT * 1000);
+        await new Promise<void>((r) => setTimeout(r, SCHRITT * 1000));
+      } else {
+        this.sys.step(this.botTakt, SCHRITT * 1000);
+      }
+      const w2 = this.botWelt();
+      const x2 = +(w2.wolf.x / W.KACHEL).toFixed(2);
+      if (x2 > weitestens) weitestens = x2;
+      if (boden) { letzterBoden = x2; if (Math.abs(x2 - x) < 0.01) steht += SCHRITT; else steht = 0; }
+      if (boden && !warBoden) landungen.push(x2);
+      warBoden = boden;
+      if (w2.stuerze > stuerzeVorher) { ende = "gestorben"; break; }
+      if (w2.geschafft || x2 >= zielKachel) { ende = "geschafft"; break; }
+      /**
+       * FESTGEFAHREN IST AUCH EIN ENDE. Wer drei Sekunden lang rechts
+       * haelt und sich nicht bewegt, steht vor einer Wand - das als
+       * "laeuft noch" zu zaehlen kostet nur Zeit und sagt nichts.
+       */
+      if (steht > 3) { ende = "steckt"; break; }
+      await new Promise<void>((r) => setTimeout(r, 0));
+    }
+    this.bot.tastenSetzen(null);
+    this.bot.anhalten();
+    this.schonfrist = 0;
+    this.schleifeWecken();
+    return { ende, weitestens, letzterBoden: +letzterBoden.toFixed(2),
+             landungen, gegriffen: sort.filter((m) => m.benutzt).length };
+  }
+
+  /**
+   * SCHNELLER TAKTEN, WEITER ZUSEHEN - fuer den reagierenden Bot.
+   *
+   * Der entscheidet selbst, Takt fuer Takt, und lebt darum in der
+   * Spielschleife statt in einem Drehbuch. Wer ihm beim Lernen zusehen
+   * will, ohne ihm in Echtzeit beim Sterben zuzuschauen, laesst ihn hier
+   * takten: Die Browserschleife schlaeft, getaktet wird selbst, und auf je
+   * `tempo` Spielschritte kommt ein gezeichnetes Bild.
+   *
+   * Zurueckgegeben wird, wie weit er kam und wie oft er dabei gestorben
+   * ist - der Rest steht in seinem Stellenbuch.
+   */
+  async botTakten(sekunden: number, tempo = 4): Promise<Record<string, unknown>> {
+    const SCHRITT = 1 / 60;
+    this.schleifeSchlafen();
+    let seitBild = 0, weitestens = 0;
+    const stuerzeVorher = this.botWelt().stuerze;
+    const n = Math.round(sekunden / SCHRITT) * tempo;
+    try {
+      for (let i = 0; i < n; i++) {
+        this.botTakt += SCHRITT * 1000;
+        if (++seitBild >= tempo) {
+          seitBild = 0;
+          this.game.step(this.botTakt, SCHRITT * 1000);
+          await new Promise<void>((r) => setTimeout(r, SCHRITT * 1000));
+        } else {
+          this.sys.step(this.botTakt, SCHRITT * 1000);
+        }
+        const w = this.botWelt();
+        const x = w.wolf.x / W.KACHEL;
+        if (x > weitestens) weitestens = x;
+        if (w.geschafft) return { ende: "geschafft",
+                                  weitestens: +weitestens.toFixed(2),
+                                  stuerze: w.stuerze - stuerzeVorher };
+      }
+    } finally {
+      this.schleifeWecken();
+    }
+    const w = this.botWelt();
+    return { ende: "zeit um", weitestens: +weitestens.toFixed(2),
+             jetzt: +(w.wolf.x / W.KACHEL).toFixed(2),
+             stuerze: w.stuerze - stuerzeVorher };
   }
 
   async botSpur(kachel: number, schrauben: Stellschrauben,
