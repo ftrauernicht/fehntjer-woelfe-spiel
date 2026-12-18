@@ -136,11 +136,15 @@ liegender Ball merkt sich nicht seine Weltlage, sondern seinen Platz am Deck; wo
 ist, folgt jeden Takt aus der Lage der Unterlage (`src/logik/mitfahren.ts`). Wer
 mitfährt, wird beim Start aus der Lage erkannt, nicht aus den Leveldaten, und liegt
 auf der **sichtbaren** Oberfläche — am Bug des Kahns auf der Bordwand, nicht 14 px
-darüber auf dem Körper, der für die Ladung bemessen ist. Hebt sich die Klappe, **rollt
-der Ball zum Scharnier** und bleibt dort am Bock liegen; er rollt nicht ins Wasser,
-denn die Klappe geht zum ersten Mal nach 4 s auf, bevor ein Spieler da sein kann.
-Treten und Anstoßen gehen wie überall. `werkzeug/mitfahren-pruefen.mjs` misst die
-Luft zwischen Ball und Deck über zwei Klappenzyklen und drei Kahnfahrten.
+darüber auf dem Körper, der für die Ladung bemessen ist; auf der Klappe auf den
+Bohlen, 11 px unter ihrem Körper. Neigt sich ein Deck, rollt der Ball bergab bis an
+den nächsten **Anschlag** und prallt dort ab wie jeder Ball. Auf der Klappe ist das
+eine **Leiste** an seiner Talseite (Eigner, 18.12.): 16 px hoch, aus dem Holz eines
+Geländerpfostens geschnitten, ohne Körper — der Wolf geht darüber hinweg. Der Ball
+lehnt schon bei geschlossener Klappe an ihr und bleibt, wo er liegt. Treten und
+Anstoßen gehen wie überall. `werkzeug/mitfahren-pruefen.mjs` misst die Luft zwischen
+Ball und Deck über zwei Klappenzyklen und drei Kahnfahrten, ob er an seinem Platz und
+an der Leiste bleibt, und schickt den Wolf über die geschlossene Brücke.
 
 **Ein Ball liegt im Weg** ([ADR 0018](decisions/0018-baelle-sind-hindernisse.md)). Er
 hält den Wolf auf; mitnehmen kann man ihn nur, indem man ihn **wegtritt** (X oder K).

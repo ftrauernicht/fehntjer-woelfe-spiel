@@ -105,6 +105,21 @@ Offen: Dinge (Schmuck, Pokale) auf beweglichen Flächen sind weiterhin nur verbo
 nicht geprüft; geweckte Bälle, die auf dem Kahn zur Ruhe kommen, fahren nicht mit
 (Arcade, Schwerkraft an — sie schweben nicht, sie fallen).
 
+*Leiste statt Scharnier, 18.12. (Eigner: „eine Leiste am Deck, an der er festhängen
+bleibt“):* Das gelagerte Ende ist jetzt ein **Anschlag** wie jeder andere
+(`anschlaege` am Deck); wo ein Ball auf einem drehenden Deck liegt, sitzt an seiner
+Talseite eine Leiste, die ihn schon berührt. Höhe 16 px bei r = 16,8: Ruhig betrachtet
+hielte ab 11,6 px (Kippwinkel acos((r − h)/r) ≥ 72°), aber `weich()` bremst den
+Schwenk am Ende mit 5,2 rad/s² ab — 120 px vom Scharnier hebt das den Ball fast vom
+Deck (628 px/s² gegen 618 px/s² Schwerkraft senkrecht zum Deck). Als starre Hohlkugel
+um die Leistenkante gerechnet, rollt er mit 12–14 px darüber, hebt sich mit 15 px
+um 4,4 px, mit 16 px um 0,3 px. Gerechnet wird dieser Ruck im Spiel nicht; die Höhe
+ist so gewählt, dass es nicht nötig ist. **Dabei aufgefallen:** Die von Hand
+gesetzte OBERKANTE der Klappe (41) liegt auf dem weißen Band unter dem unteren Holm,
+die Bohlen beginnen 11 px tiefer (52). Der Ball liegt jetzt auf den Bohlen
+(`bohlenMessen` in `kulisse-bauen.mjs`); **der Wolf läuft weiter auf dem Körper bei
+41 und schwebt damit sichtbar über dem Deck** — offen, nicht in diesem Strang.
+
 **R7 — Geprüft wird bei jedem Bau.** `werkzeug/schweben-pruefen.mjs` wendet
 dieselbe `auflage()` auf alle Leveldaten an — ohne Browser — und hängt in
 `spiel:bauen` vor Vite. **Geprüft am 18.12.:** Node 25 lädt `src/logik/werte.ts`

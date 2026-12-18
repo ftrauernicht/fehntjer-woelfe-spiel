@@ -21,8 +21,9 @@ import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/w
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
-import { type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf, rollen,
-         abgerollt, abwurf } from "../logik/mitfahren.js";
+import { type Anschlag, type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf,
+         rollen, abgerollt, abwurf, deckOben, endAnschlag, leisteAn }
+  from "../logik/mitfahren.js";
 import { spielstandSichern, spielstandLaden, type Spielstand, type SzeneIntern }
   from "./spielstand.js";
 import { Ereignisbuch, Steckwaechter, sturzGrund, beruehrGrund, ballGrund, steckGrund,
@@ -146,9 +147,12 @@ export class SzeneProbe extends Phaser.Scene {
    * (logik/mitfahren.ts). Ein Ball, der auf einem davon liegt, traegt in
    * seinen Daten den Namen ("traeger") und seinen Platz am Deck ("u") -
    * damit ist er im Spielstand, ohne dass die Szene ein Feld dafuer braucht.
+   * `leisten` sind die Bilder der Leisten am Deck, mit ihrem Platz darauf.
    */
   private traeger: Array<{ name: string; bild: Phaser.GameObjects.Image;
-                           koerper: Phaser.GameObjects.Rectangle; deck: Deck }> = [];
+                           koerper: Phaser.GameObjects.Rectangle; deck: Deck;
+                           leisten: Array<{ bild: Phaser.GameObjects.Image; u: number; v: number }>
+                         }> = [];
   private uhr = 0;
   private lebt = true;
   private seitAus = 0;
@@ -904,7 +908,9 @@ export class SzeneProbe extends Phaser.Scene {
    * stehen nur x und Zeile, und ein Ball, den jemand auf einen anderen
    * Kahn legt, soll ohne Eintrag mitfahren. Wer aufliegt, kommt sofort auf
    * die SICHTBARE Oberflaeche - am Bug des Kahns 14,5 px tiefer, als die
-   * Zeile ihn hinlegte, auf der Klappe auf den Punkt dieselbe Hoehe.
+   * Zeile ihn hinlegte, auf der Klappe 11 px tiefer auf die Bohlen (der
+   * Koerper der Klappe liegt auf dem weissen Band unter dem Gelaender,
+   * siehe bohlenMessen in kulisse-bauen.mjs).
    *
    * Das Deck kommt aus denselben Atlasdaten wie die Koerper: Bildoberkante
    * plus `oberkante` fuer den Koerper, plus `oberflaeche` (je Spalte
@@ -913,26 +919,38 @@ export class SzeneProbe extends Phaser.Scene {
    * Was sich DREHT, ist an seinem Drehpunkt gelagert, und Phaser dreht um
    * den Bildursprung: Das gelagerte Ende ist das, an dem der Ursprung
    * sitzt - bei der Klappe das Scharnier links ("Der Drehpunkt ist das
-   * linke Ende der BOHLENLAGE", oben). Der Kahn wird nur geschoben.
+   * linke Ende der BOHLENLAGE", oben). Dort ist ein Anschlag. Der Kahn wird
+   * nur geschoben und hat keinen.
+   *
+   * WO EIN BALL AUF EINEM DREHENDEN DECK LIEGT, SITZT EINE LEISTE an seiner
+   * Talseite (Eigner, 18.12.; Masse und Gruende in mitfahren.ts, LEISTE).
+   * Auch das folgt aus der Lage, nicht aus einer Liste: Wer einen zweiten
+   * Ball auf die Klappe legt, bekommt seine Leiste mit. Sie ist ein Bild
+   * ohne Koerper - der Wolf geht ueber die Bruecke, nicht ueber die Leiste;
+   * aufhalten soll sie nur den Ball.
    */
   private mitfahrerSuchen(): void {
     const k = this.cache.json.get("kulisse-info") as KulisseInfo;
-    const deckVon = (bild: Phaser.GameObjects.Image, dreht: boolean): Deck => {
+    const deckVon = (bild: Phaser.GameObjects.Image, anschlaege: Anschlag[]): Deck => {
       const t = k.teile[bild.frame.name]!;
       const bildOben = -bild.originY * bild.displayHeight;
       return {
         links: -bild.originX * bild.displayWidth, breite: bild.displayWidth,
         oben: t.oberflaeche ? t.oberflaeche.map((o) => bildOben + o) : bildOben + t.oberkante,
         koerper: bildOben + t.oberkante,
-        gelagert: !dreht ? null : bild.originX < 0.5 ? "links" : "rechts",
+        anschlaege,
       };
     };
+    const tal = this.klappe.originX < 0.5 ? "links" : "rechts";
+    const klappeAnschlaege: Anschlag[] = [];
     this.traeger = [
       { name: "klappe", bild: this.klappe, koerper: this.klappeKoerper,
-        deck: deckVon(this.klappe, true) },
+        deck: deckVon(this.klappe, klappeAnschlaege), leisten: [] },
       { name: "kahn", bild: this.kahn, koerper: this.kahnKoerper,
-        deck: deckVon(this.kahn, false) },
+        deck: deckVon(this.kahn, []), leisten: [] },
     ];
+    const klappe = this.traeger[0]!;
+    klappeAnschlaege.push(endAnschlag(klappe.deck, tal));
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
       for (const t of this.traeger) {
@@ -941,7 +959,30 @@ export class SzeneProbe extends Phaser.Scene {
         const p = inWelt(this.lageVon(t.bild), u, ruhelage(t.deck, u, r));
         b.setPosition(p.x, p.y);
         b.setData("traeger", t.name).setData("u", u).setData("vu", 0);
+        if (t === klappe) {
+          const a = leisteAn(u, r, tal);
+          klappeAnschlaege.push(a);
+          // Unterkante eine Zeile IN der Bohlen-Umrisslinie, wie im Atlas
+          // gebaut (kulisse-bauen.mjs, leisteBauen).
+          const mitte = (a.von + a.bis) / 2;
+          const bild = this.add.image(0, 0, "kulisse", "klappen-leiste")
+            .setOrigin(0.5, 1).setScale(this.masz);
+          this.children.moveAbove(bild, this.klappe);
+          t.leisten.push({ bild, u: mitte, v: deckOben(t.deck, mitte) + 1 });
+        }
         break;
+      }
+    }
+    this.leistenSetzen();
+  }
+
+  /** Die Leisten dorthin, wo ihr Deck gerade steht - und so gedreht. */
+  private leistenSetzen(): void {
+    for (const t of this.traeger) {
+      const lage = this.lageVon(t.bild);
+      for (const l of t.leisten) {
+        const p = inWelt(lage, l.u, l.v);
+        l.bild.setPosition(p.x, p.y).setRotation(lage.winkel);
       }
     }
   }
@@ -962,6 +1003,7 @@ export class SzeneProbe extends Phaser.Scene {
    * andersherum dreht, soll nicht einen Ball in der Luft halten.
    */
   private mitfahren(vorher: Map<string, TraegerLage>, dt: number): void {
+    this.leistenSetzen();
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const name = b.getData("traeger") as string | undefined;
       if (!name) continue;
@@ -997,7 +1039,8 @@ export class SzeneProbe extends Phaser.Scene {
    * OVERLAP_BIAS (4 px) gilt als eingebettet und wird uebergangen - ein
    * angestossener Ball (130 px/s Hub, 4 px Scheitel) fiele durch den Kahn
    * ins Wasser. Darum kommt er vorher auf den Koerper. Das ist ein Sprung
-   * von 14 px im Augenblick des Stosses; im Stoss selbst geht er unter.
+   * von 14 px (auf der Klappe 11 px) im Augenblick des Stosses; im Stoss
+   * selbst geht er unter.
    */
   private absteigen(b: Phaser.Physics.Arcade.Image): void {
     const name = b.getData("traeger") as string | undefined;

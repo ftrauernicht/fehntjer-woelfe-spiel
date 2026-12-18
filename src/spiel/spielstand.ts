@@ -109,7 +109,8 @@ const NICHT_IM_STAND: Record<string, string> = {
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
   mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
     + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",
-  traeger: "Verweise auf Klappe und Kahn samt Deck aus den Atlasdaten, in create() "
+  traeger: "Verweise auf Klappe und Kahn samt Deck aus den Atlasdaten, dazu die Bilder "
+    + "der Leisten mit ihrem Platz am Deck - in create() aus den Startlagen der Baelle "
     + "gebaut und in jedem Lauf gleich. Was sich daran aendert, steht anderswo im "
     + "Stand: die Lage der Unterlagen in klappe/kahn, wer mitfaehrt und wo am Deck "
     + "(traeger, u, vu) in den Daten der Baelle.",

@@ -15,9 +15,10 @@
  * Rechnung fuer jede Unterlage, keine zwei Sonderfaelle.
  *
  * Dazu genau EIN Stueck Physik, weil es ohne nicht glaubhaft ist: Neigt
- * sich das Deck, rollt der Ball bergab (`rollen`) - bis an das gelagerte
- * Ende, nicht darueber hinaus. Ein Ball, der auf einer 72 Grad steilen
- * Klappe liegen bleibt, klebt; das sieht jeder.
+ * sich das Deck, rollt der Ball bergab (`rollen`) - bis an den naechsten
+ * ANSCHLAG, nicht darueber hinaus. Ein Ball, der auf einer 72 Grad steilen
+ * Klappe frei liegen bleibt, klebt; das sieht jeder. Einer, der an einer
+ * Leiste lehnt, nicht (LEISTE).
  *
  * Bewusst NICHT gerechnet - und warum es nicht fehlt:
  *
@@ -31,6 +32,10 @@
  *   1,2 s, weich) und 120 px Abstand zum Scharnier sind das 296 px/s^2,
  *   und nur in der Mitte des Schwenks; sie verzoegert das Abrollen um ein
  *   paar Bilder, aendert aber nicht, DASS und WOHIN der Ball rollt.
+ *   Der Ruck, mit dem die Klappe ihren Schwenk beendet. Der ist NICHT
+ *   klein - 120 px vom Scharnier hebt er den Ball fast vom Deck. Darum ist
+ *   die Leiste so hoch, dass er nichts ausmacht; die Rechnung steht bei
+ *   LEISTE.
  *
  * Rahmen einer Unterlage: Ursprung ist ihr Bezugspunkt (der Ursprung des
  * Bildes - beim Kahn die linke Unterkante, bei der Klappe das Scharnier),
@@ -52,20 +57,108 @@ export type Lage = { x: number; y: number; winkel: number };
  * `oben` ist die SICHTBARE Oberflaeche, je Spielspalte ab `links` - eine
  * Zahl, wenn das Deck flach ist. `koerper` ist die Oberkante des
  * Arcade-Koerpers. Die beiden sind nicht dasselbe: Am Bug des Kahns liegt
- * die Bordwand 14 px unter dem Koerper, der fuer die Ladung bemessen ist.
- * Was liegt, liegt auf dem, was man sieht.
+ * die Bordwand 14 px unter dem Koerper, der fuer die Ladung bemessen ist;
+ * auf der Klappe liegen die Bohlen 11 px unter ihm. Was liegt, liegt auf
+ * dem, was man sieht.
  */
 export type Deck = {
   links: number;
   breite: number;
   oben: number | readonly number[];
   koerper: number;
-  /**
-   * Das Ende, an dem die Unterlage GELAGERT ist - null, wenn sie nur
-   * geschoben wird. Siehe `rollen`.
-   */
-  gelagert: "links" | "rechts" | null;
+  /** Woran ein rollender Ball haltmacht. Siehe `rollen`. */
+  anschlaege: readonly Anschlag[];
 };
+
+/**
+ * EIN ANSCHLAG AM DECK: etwas, das von u = von bis u = bis aufragt, `hoehe`
+ * Pixel ueber die sichtbare Oberflaeche. Unendlich hoch ist eine Wand -
+ * so das gelagerte Ende einer Klappe, das am Bock haengt.
+ */
+export type Anschlag = { von: number; bis: number; hoehe: number };
+
+/**
+ * Das gelagerte Ende als Anschlag: Ein Deck, das sich dreht, haengt an
+ * seinem Drehpunkt an etwas - bei der Klappe am Bock, dessen Bein und
+ * Querholz genau dort stehen.
+ */
+export function endAnschlag(deck: { links: number; breite: number },
+                            seite: "links" | "rechts"): Anschlag {
+  return seite === "links"
+    ? { von: -Infinity, bis: deck.links, hoehe: Infinity }
+    : { von: deck.links + deck.breite, bis: Infinity, hoehe: Infinity };
+}
+
+/**
+ * WIE WEIT DIE BALLMITTE VOM ANSCHLAG BLEIBT, waagerecht am Deck gemessen.
+ *
+ * Ist der Anschlag mindestens so hoch wie der Ball dick bis zur Mitte,
+ * beruehrt er ihn mit der Flanke: r. Ist er niedriger, beruehrt er ihn mit
+ * seiner oberen Kante, und die sitzt naeher an der Mitte: Die Mitte liegt
+ * r ueber dem Deck, die Kante `hoehe` - der Rest ist Pythagoras.
+ */
+export function abstand(r: number, hoehe: number): number {
+  return hoehe >= r ? r : Math.sqrt(2 * r * hoehe - hoehe * hoehe);
+}
+
+/**
+ * BIS ZU WELCHER NEIGUNG HAELT EIN ANSCHLAG den Ball, der an ihm lehnt?
+ *
+ * Der Ball kippt ueber die Kante, sobald die Schwerkraft durch seine Mitte
+ * an der Kante vorbeizeigt: wenn tan(Neigung) groesser wird als
+ * abstand / (r - hoehe). Das ist acos((r - hoehe) / r). Ab hoehe = r ist es
+ * eine Wand: 90 Grad.
+ */
+export function kippWinkel(r: number, hoehe: number): number {
+  return hoehe >= r ? Math.PI / 2 : Math.acos((r - hoehe) / r);
+}
+
+/**
+ * DIE LEISTE, die einen Ball auf einem drehenden Deck haelt.
+ *
+ * Entschieden am 18.12. (Eigner): Ball 58,5 soll nicht zum Scharnier
+ * rollen, wenn die Klappe aufgeht, sondern bleiben, wo er liegt - "eine
+ * Leiste am Deck, an der er festhaengen bleibt". Die Leiste sitzt an der
+ * TALSEITE des Balls, also zum gelagerten Ende hin, und beruehrt ihn
+ * schon, wenn die Klappe zu ist: Er hat keinen Anlauf, nichts prallt.
+ *
+ * WARUM 16 PX HOCH (der Ball hat r = 16,8):
+ *   Ruhig betrachtet haelt eine Leiste bis kippWinkel. Die Klappe steht
+ *   offen 72 Grad (BRUECKE_WINKEL); das schafft ab 11,6 px Hoehe
+ *   (r (1 - cos 72)), mit 12 px bis 73,4 Grad - knapp.
+ *   Aber die Klappe steht nicht ruhig. weich() bremst den Schwenk am Ende
+ *   mit 6 * 72 Grad / 1,2 s^2 = 5,2 rad/s^2 ab; 120 px vom Scharnier sind
+ *   das 628 px/s^2 vom Deck weg, und senkrecht drueckt die Schwerkraft bei
+ *   72 Grad nur noch mit 2000 cos 72 = 618 px/s^2 aufs Deck. Im Augenblick
+ *   des Anschlags (und noch einmal, wenn die Klappe zu fallen beginnt) ist
+ *   der Ball also fast gewichtslos gegen das Deck - und eine niedrige
+ *   Leiste haelt ihn dann nicht. Durchgerechnet als starre Hohlkugel, die
+ *   um die Leistenkante kippt, einen ganzen Zyklus lang: Mit 12, 13 und
+ *   14 px rollt er darueber, mit 15 px hebt er sich 4,4 px, mit 16 px
+ *   0,3 px, mit 16,8 (= r) gar nicht. 16 ist die niedrigste ganze Hoehe,
+ *   bei der ein echter Ball dort bliebe, ohne sichtbar zu wackeln.
+ *   Gerechnet wird dieser Ruck hier NICHT (siehe oben, "Bewusst nicht
+ *   gerechnet") - die Hoehe ist so gewaehlt, dass es nicht noetig ist.
+ *
+ * 10 px breit, gut so breit wie ein Gelaenderpfosten der Klappe, aus dessen
+ * Holz sie im Atlas geschnitten ist (kulisse-bauen.mjs).
+ *
+ * Gemessen wird bis zur AUSSENKANTE DES DUNKLEN UMRISSES, nicht bis zum
+ * weissen Aufkleberrand darum. Der Rand steht vor dem weissen Grund des
+ * Gelaenders und ist dort unsichtbar; zaehlte er mit, laege der Ball fuer
+ * das Auge 3 px vor der Leiste in der Luft - ausprobiert am 18.12., bei
+ * offener Klappe sah er aus, als schwebe er ueber ihr. Der Ball dagegen
+ * zaehlt mit seinem Rand, der ist 0,8 px schmal.
+ */
+export const LEISTE = { hoehe: 16, breite: 10 } as const;
+
+/** Die Leiste fuer einen Ball, der bei u liegt, zur Seite `tal` hin. */
+export function leisteAn(u: number, r: number, tal: "links" | "rechts"): Anschlag {
+  const d = abstand(r, LEISTE.hoehe);
+  return tal === "links"
+    ? { von: u - d - LEISTE.breite, bis: u - d, hoehe: LEISTE.hoehe }
+    : { von: u + d, bis: u + d + LEISTE.breite, hoehe: LEISTE.hoehe };
+}
 
 /**
  * Wie stark ein Ball am Gefaelle beschleunigt, als Anteil von g sin(Winkel).
@@ -156,14 +249,14 @@ export function liegtAuf(deck: Deck, lage: Lage, x: number, y: number, r: number
  * Klappe - ist sin 0 = 0, und es rollt nichts. Erst die Geschwindigkeit,
  * dann der Ort (semi-implizit), wie Arcade es auch tut.
  *
- * AM GELAGERTEN ENDE IST SCHLUSS. Ein Deck, das sich dreht, haengt an
- * seinem Drehpunkt an etwas - bei der Klappe am Bock, dessen Bein und
- * Querholz genau dort stehen. Der Ball rollt bis dorthin (u = Ende + r, er
- * beruehrt das Ende mit seinem Rand) und prallt ab wie jeder Ball im
- * Spiel, mit BALL_ABPRALL: Ball 58,5 kommt mit rund 400 px/s an, springt
- * 27 px zurueck den Hang hinauf, dann 9, dann 3 - und liegt. Ohne Abprall
- * blieb er aus vollem Lauf auf den Pixel stehen; das sah aus wie ein
- * Magnet, nicht wie ein Ball.
+ * AN EINEM ANSCHLAG IST SCHLUSS - am gelagerten Ende wie an einer Leiste,
+ * dieselbe Regel. Der Ball rollt, bis er ihn beruehrt (`abstand`), und
+ * prallt ab wie jeder Ball im Spiel, mit BALL_ABPRALL. Ohne Leiste kam
+ * Ball 58,5 mit rund 400 px/s am Scharnier an, sprang 27 px zurueck den
+ * Hang hinauf, dann 9, dann 3 - und lag. Ohne Abprall blieb er aus vollem
+ * Lauf auf den Pixel stehen; das sah aus wie ein Magnet, nicht wie ein
+ * Ball. Ueber einen Anschlag hinweg kippt er hier nie: Wo einer steht, muss
+ * er hoch genug sein (kippWinkel, LEISTE).
  *
  * Warum nicht einfach herunterrollen lassen, wie es die Schwerkraft
  * wollte? Ausprobiert am 18.12.: Ball 58,5 erreicht das Scharnier 0,9 s
@@ -180,11 +273,15 @@ export function rollen(deck: Deck, u: number, vu: number, winkel: number, dt: nu
                        r: number): { u: number; vu: number } {
   let vu2 = vu + ROLL_ANTEIL * SCHWERKRAFT * Math.sin(winkel) * dt;
   let u2 = u + vu2 * dt;
-  if (deck.gelagert === "links" && u2 < deck.links + r) {
-    u2 = deck.links + r; vu2 = abprall(vu2);
-  }
-  if (deck.gelagert === "rechts" && u2 > deck.links + deck.breite - r) {
-    u2 = deck.links + deck.breite - r; vu2 = -abprall(vu2);
+  // Gefragt wird, auf welcher Seite er VOR dem Takt lag: Ein Anschlag
+  // haelt von beiden Seiten, aber nur gegen den, der von dort kommt. Ein
+  // Hauch Spiel, weil ein Ball, der genau anliegt (leisteAn), sonst durch
+  // eine Rundung von 1e-14 auf der falschen Seite stuende.
+  const SPIEL = 1e-6;
+  for (const a of deck.anschlaege) {
+    const d = abstand(r, a.hoehe);
+    if (u >= a.bis + d - SPIEL && u2 < a.bis + d) { u2 = a.bis + d; vu2 = abprall(vu2); }
+    if (u <= a.von - d + SPIEL && u2 > a.von - d) { u2 = a.von - d; vu2 = -abprall(vu2); }
   }
   return { u: u2, vu: vu2 };
 }
