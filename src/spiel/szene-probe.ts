@@ -12,6 +12,8 @@ import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/w
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
+import { spielstandSichern, spielstandLaden, type Spielstand, type SzeneIntern }
+  from "./spielstand.js";
 import { Ereignisbuch, Steckwaechter, sturzGrund, beruehrGrund, ballGrund, steckGrund,
          type Ereignis, type Was, type TodGrund, type TrefferGrund, type SteckLage }
   from "../logik/ereignisse.js";
@@ -237,6 +239,21 @@ export class SzeneProbe extends Phaser.Scene {
       `schonfrist:${this.schonfrist}`, `taumel:${this.taumel}`,
       `zufall:${this.zufall.zustand()}`);
     return teile;
+  }
+
+  /**
+   * SPIELSTAND - an eine Stelle zurueckkehren, ohne den Weg dorthin
+   * nachzuspielen. Was dazugehoert und warum, steht in spielstand.ts;
+   * dass ein geladener Lauf derselbe Lauf ist, prueft
+   * werkzeug/stand-treue.mjs. Reines JSON, damit er ueber CDP hinaus und
+   * wieder hinein kann.
+   */
+  standSichern(): Spielstand {
+    return spielstandSichern(this as unknown as SzeneIntern);
+  }
+
+  standLaden(s: Spielstand): void {
+    spielstandLaden(this as unknown as SzeneIntern, s);
   }
 
   /** Alle wie viele Bilder botLauf eine Pruefsumme mitschreibt; 0 = nie. */

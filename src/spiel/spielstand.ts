@@ -1,0 +1,680 @@
+import Phaser from "phaser";
+import type { Zufall } from "../logik/zufall.js";
+
+/**
+ * SPIELSTAND SICHERN UND LADEN - zurueckkehren, ohne den Weg nachzuspielen.
+ *
+ * Der Lerner (Go-Explore) kehrt immer wieder zu Stellen aus seinem Archiv
+ * zurueck. Den Weg dorthin vom Levelanfang abzuspielen ist korrekt, aber es
+ * kostet bei Kachel 250 Tausende Bilder - jedes Mal. Ein Spielstand kostet
+ * einen Aufruf.
+ *
+ * DAS RISIKO IST EIN VERGESSENES FELD. Ein Stand, dem etwas fehlt, laedt
+ * ohne Fehler - und der Lauf danach ist ein anderer Lauf, ohne dass es
+ * jemand merkt. Darum ist hier dreierlei anders, als man es zuerst
+ * schreiben wuerde:
+ *
+ * 1. Die Szene wird VOLLSTAENDIG eingeordnet. Jedes Feld der Szene steht
+ *    in genau einer Liste unten - gesichert, Inhalt, nur Anzeige, oder
+ *    bewusst nicht. Kommt ein neues Feld dazu, weigert sich `sichern` mit
+ *    seinem Namen, statt es still zu uebergehen.
+ * 2. Die Phaser-Koerper werden NICHT Feld fuer Feld von Hand gesichert,
+ *    sondern ALLE ihre einfachen Felder. Was Arcade sich zwischen zwei
+ *    Bildern merkt (blocked, touching, wasTouching, Groesse, Versatz,
+ *    Schwerkraft, Drall ...), kann so nicht fehlen. Ein Feld, das kein
+ *    einfacher Wert ist und nicht ausdruecklich uebersprungen wird, bricht
+ *    das Sichern ab.
+ * 3. Auch die REIHENFOLGEN werden gesichert: welcher Koerper in der Welt
+ *    vor welchem steht, und der Suchbaum der festen Koerper. Arcade loest
+ *    Kollisionen in dieser Reihenfolge auf; zwei Laeufe mit denselben
+ *    Koerpern in anderer Folge gehen in der zwoelften Stelle auseinander.
+ *
+ * Nachgewiesen wird die Treue mit werkzeug/stand-treue.mjs.
+ *
+ * Was NICHT dazugehoert: der Bot (BotFahrer), die Tastatur des Menschen und
+ * die Schalter einer Messung (`verwundbar`, `pruefTakt`). Ein Stand ist die
+ * WELT, nicht der, der in ihr spielt.
+ */
+
+/** Was dieses Modul von der Szene braucht - deren Felder sind sonst privat. */
+export interface SzeneIntern {
+  sys: Phaser.Scenes.Systems;
+  physics: Phaser.Physics.Arcade.ArcadePhysics;
+  time: Phaser.Time.Clock;
+  tweens: Phaser.Tweens.TweenManager;
+  cameras: Phaser.Cameras.Scene2D.CameraManager;
+  anims: Phaser.Animations.AnimationManager;
+  wolf: Phaser.Physics.Arcade.Sprite;
+  beute: Phaser.Physics.Arcade.Group;
+  gegner: Phaser.Physics.Arcade.Group;
+  fuechse: Phaser.Physics.Arcade.Group;
+  klappe: Phaser.GameObjects.Image;
+  kahn: Phaser.GameObjects.Image;
+  schranke: Phaser.GameObjects.Image;
+  pokale: Array<{ bild: Phaser.GameObjects.Image }>;
+  fahnen: Array<{ bild: Phaser.GameObjects.Image }>;
+  ausText: Phaser.GameObjects.Text;
+  zufall: Zufall;
+  /** Ereignisbuch und Steckwaechter (logik/ereignisse.ts) - reine Daten. */
+  buch: object;
+  steckWache: object;
+  bot?: { versetzt(): void };
+  karteZeigen(): void;
+}
+
+/**
+ * EINFACHE FELDER DER SZENE, die gesichert und geladen werden.
+ *
+ * `baelleGesamt` aendert sich nie, steht aber hier statt bei den
+ * Festwerten: Ein anderes Level mit anderer Ballzahl soll seinen Wert
+ * mitbringen, nicht an der Pruefung scheitern.
+ */
+const FELDER = [
+  "blick", "seitBoden", "seitSprungtaste", "seitAbsprung", "seitAufsetzen",
+  "warAmBoden", "uhr", "lebt", "seitAus", "stuerze", "gefuellt", "baelleGesamt",
+  "getreten", "platinMoeglich", "geschafft", "geduckt", "schrankeAuf",
+  "seitSchuss", "schonfrist", "taumel", "seitAutsch", "treffer_zahl",
+  "letzteRettung", "startwert",
+] as const;
+
+/**
+ * Werte, die create() aus den Atlasdaten rechnet und die sich danach nie
+ * aendern. Sie werden nicht geladen, sondern VERGLICHEN: Weichen sie ab,
+ * stammt der Stand aus einem anderen Bau, und Laden waere Raten.
+ */
+const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoehe"] as const;
+
+/** Felder, deren INHALT unten gesichert wird (Koerper, Bilder, Gruppen). */
+const INHALT = new Set([
+  "wolf", "beute", "gegner", "fuechse", "tragend", "klappe", "klappeKoerper",
+  "kahn", "kahnKoerper", "schranke", "torSchranke", "pokale", "fahnen",
+  "ausText", "zufall", "buch", "steckWache",
+]);
+
+/**
+ * Nur Anzeige: Jedes Bild wird aus den gesicherten Feldern neu gezeichnet
+ * (Pokalfuellung, Platinmarke, Textzeile) oder nach dem Laden neu
+ * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
+ */
+const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten"]);
+
+/** Bewusst NICHT im Stand - mit Grund. */
+const NICHT_IM_STAND: Record<string, string> = {
+  info: "Atlasdaten, in jedem Lauf gleich",
+  tasten: "Tastatur des Menschen",
+  bot: "der Spieler, nicht die Welt",
+  botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
+  pruefTakt: "Schalter der Messung",
+  schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
+  verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
+};
+
+/** Was Arcade-Koerper an Verweisen tragen - die gehoeren nicht in einen Stand. */
+const KOERPER_VERWEISE = new Set([
+  "world", "gameObject", "customBoundsRectangle", "_bounds", "physicsType", "isBody",
+]);
+
+/** Verweise in Phasers AnimationState; der Rest sind Zahlen und Schalter. */
+const ANIM_VERWEISE = new Set([
+  "parent", "animationManager", "textureManager", "anims", "currentAnim",
+  "currentFrame", "nextAnim", "nextAnimsQueue",
+]);
+
+type Einfach = number | boolean | string | null;
+type Flach = Record<string, Einfach>;
+type KoerperStand = Record<string, Einfach | Flach>;
+type DatenWert = Einfach | { feind: number } | { feindWeg: true };
+
+interface BildStand {
+  x: number; y: number; r: number; sx: number; sy: number;
+  alpha: number; sicht: boolean; aktiv: boolean; fx: boolean; fy: boolean;
+  tiefe: number; ox: number; oy: number;
+  tex: string; bild: string | number;
+  tint: [number, number, number, number]; tintModus: number;
+}
+interface AnimStand { key: string | null; bild: number; werte: Flach }
+interface ObjektStand {
+  bild: BildStand; koerper: KoerperStand;
+  daten: Array<[string, DatenWert]> | null; anim: AnimStand | null;
+}
+interface BaumKnoten { h: number; blatt: boolean; r: number[]; k: Array<BaumKnoten | number> }
+
+interface Inhalt {
+  felder: Record<string, Einfach>;
+  festwerte: Record<string, number>;
+  zufall: number;
+  wolf: ObjektStand;
+  gruppen: Record<GruppenName, ObjektStand[]>;
+  /** Die Folge der Koerper in world.bodies: "wolf" oder "gruppe:index". */
+  koerperFolge: string[];
+  statisch: {
+    koerper: KoerperStand[];
+    lage: Array<[number, number]>;
+    baum: BaumKnoten;
+  };
+  feste: {
+    klappe: BildStand; kahn: BildStand; schranke: BildStand;
+    pokale: BildStand[]; fahnen: BildStand[];
+    ausText: { text: string; sicht: boolean };
+  };
+  welt: { elapsed: number; stepsLastFrame: number };
+  zeitereignisse: Array<{ delay: number; elapsed: number }>;
+  /** Ereignisbuch samt Bildzaehler, Steckwaechter samt Haltezeit. */
+  buecher: { buch: Record<string, unknown>; steckWache: Record<string, unknown> };
+  kamera: { sx: number; sy: number; mx: number; my: number;
+            dx: number | null; dy: number | null; fd: number };
+}
+
+/**
+ * Der Stand, wie er ueber CDP aus dem Browser kommt und wieder hinein geht.
+ *
+ * Reines JSON. Zahlen, die JSON nicht kennt (-0, Unendlich, NaN), stehen
+ * als `{"§": "-0"}` darin - JSON.stringify machte aus -0 still eine 0 und
+ * aus Unendlich still null, und das waere genau die Sorte Abweichung, nach
+ * der man tagelang sucht.
+ */
+export interface Spielstand {
+  art: "spielstand";
+  fassung: 1;
+  inhalt: unknown;
+}
+
+type GruppenName = "beute" | "gegner" | "fuechse";
+const GRUPPEN: GruppenName[] = ["beute", "gegner", "fuechse"];
+
+/** Ein Fehler, der sagt, was fehlt - statt still falsch zu laden. */
+function nein(was: string): never {
+  throw new Error(`Spielstand: ${was}`);
+}
+
+// --- Die Szene vollstaendig einordnen ----------------------------------------
+
+function felderPruefen(s: SzeneIntern): void {
+  const roh = s as unknown as Record<string, unknown>;
+  const phaser = new Set<string>(["sys", ...Object.values(
+    s.sys.settings.map as Record<string, string>)]);
+  const bekannt = new Set<string>([...FELDER, ...FESTWERTE, ...INHALT,
+                                   ...NUR_ANZEIGE, ...Object.keys(NICHT_IM_STAND)]);
+  const fremd = Object.keys(roh).filter((k) => !bekannt.has(k) && !phaser.has(k));
+  if (fremd.length)
+    nein(`Die Szene hat Felder, die hier nicht eingeordnet sind: ${fremd.join(", ")}. `
+      + "In src/spiel/spielstand.ts entscheiden, ob sie in den Stand gehoeren.");
+  const fehlt = [...FELDER, ...FESTWERTE, ...INHALT].filter((k) => !(k in roh));
+  if (fehlt.length) nein(`Felder fehlen in der Szene (umbenannt?): ${fehlt.join(", ")}`);
+}
+
+// --- Einzelteile ---------------------------------------------------------------
+
+function istEinfach(v: unknown): v is Einfach {
+  return v === null || ["number", "boolean", "string"].includes(typeof v);
+}
+
+/**
+ * ALLE einfachen Felder eines Arcade-Koerpers, eine Ebene tief.
+ *
+ * Absichtlich nicht von Hand aufgezaehlt: Was Arcade sich ueber ein Bild
+ * hinweg merkt, steht in Feldern, die man beim Aufzaehlen vergisst -
+ * `wasTouching` etwa, oder `_sx`, an dem Arcade erkennt, dass sich die
+ * Groesse geaendert hat.
+ */
+function koerperSichern(b: object): KoerperStand {
+  const aus: KoerperStand = {};
+  for (const [k, v] of Object.entries(b)) {
+    if (KOERPER_VERWEISE.has(k) || typeof v === "function") continue;
+    if (v === undefined) nein(`Koerperfeld ${k} ist undefined`);
+    if (istEinfach(v)) { aus[k] = v; continue; }
+    const flach: Flach = {};
+    for (const [k2, v2] of Object.entries(v as object)) {
+      if (!istEinfach(v2)) nein(`Koerperfeld ${k}.${k2} ist kein einfacher Wert`);
+      flach[k2] = v2;
+    }
+    aus[k] = flach;
+  }
+  return aus;
+}
+
+function koerperLaden(b: object, st: KoerperStand): void {
+  const ziel = b as Record<string, unknown>;
+  for (const [k, v] of Object.entries(st)) {
+    if (istEinfach(v)) { ziel[k] = v; continue; }
+    const z = ziel[k];
+    if (z === null || typeof z !== "object") nein(`Koerperfeld ${k} ist kein Objekt mehr`);
+    Object.assign(z as object, v);
+  }
+}
+
+type MitBild = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+
+function bildSichern(o: MitBild): BildStand {
+  return {
+    x: o.x, y: o.y,
+    // Der Rohwert: Der Setter von `rotation` wickelt den Winkel neu, und
+    // das ist in der letzten Stelle nicht dieselbe Zahl.
+    r: (o as unknown as { _rotation: number })._rotation,
+    sx: o.scaleX, sy: o.scaleY, alpha: o.alpha, sicht: o.visible,
+    aktiv: o.active, fx: o.flipX, fy: o.flipY, tiefe: o.depth,
+    ox: o.originX, oy: o.originY,
+    tex: o.texture.key, bild: o.frame.name,
+    tint: [o.tintTopLeft, o.tintTopRight, o.tintBottomLeft, o.tintBottomRight],
+    tintModus: o.tintMode,
+  };
+}
+
+function bildLaden(o: MitBild, b: BildStand): void {
+  if (o.texture.key !== b.tex || o.frame.name !== b.bild) o.setTexture(b.tex, b.bild);
+  // Nach dem Bild: setTexture rechnet den Ursprung aus der Bildgroesse neu.
+  o.setOrigin(b.ox, b.oy);
+  o.x = b.x; o.y = b.y;
+  (o as unknown as { _rotation: number })._rotation = b.r;
+  o.scaleX = b.sx; o.scaleY = b.sy;
+  o.alpha = b.alpha; o.visible = b.sicht; o.active = b.aktiv;
+  o.flipX = b.fx; o.flipY = b.fy; o.depth = b.tiefe;
+  [o.tintTopLeft, o.tintTopRight, o.tintBottomLeft, o.tintBottomRight] = b.tint;
+  o.tintMode = b.tintModus as Phaser.TintModes;
+}
+
+type AnimIntern = Record<string, unknown> & {
+  currentAnim: Phaser.Animations.Animation | null;
+  currentFrame: Phaser.Animations.AnimationFrame | null;
+  nextAnim: unknown; nextAnimsQueue: unknown[]; anims: unknown;
+  setCurrentFrame(f: Phaser.Animations.AnimationFrame): unknown;
+};
+
+/**
+ * Die Animation zaehlt mit: Ihr Bild bestimmt Groesse und Ursprung des
+ * Sprites, und Arcade rechnet die Koerperlage aus dem Ursprung.
+ */
+function animSichern(o: MitBild): AnimStand | null {
+  const a = (o as Phaser.GameObjects.Sprite).anims as unknown as AnimIntern | undefined;
+  if (!a) return null;
+  if (a.nextAnim || a.nextAnimsQueue.length || a.anims)
+    nein("Animation mit Warteschlange oder eigener Animationsliste - nicht vorgesehen");
+  const werte: Flach = {};
+  for (const [k, v] of Object.entries(a)) {
+    if (ANIM_VERWEISE.has(k) || typeof v === "function") continue;
+    if (!istEinfach(v)) nein(`Animationsfeld ${k} ist kein einfacher Wert`);
+    werte[k] = v;
+  }
+  const anim = a.currentAnim;
+  return { key: anim ? anim.key : null,
+           bild: anim && a.currentFrame ? anim.frames.indexOf(a.currentFrame) : -1, werte };
+}
+
+function animLaden(s: SzeneIntern, o: MitBild, st: AnimStand): void {
+  const a = (o as Phaser.GameObjects.Sprite).anims as unknown as AnimIntern;
+  // Ein ausstehendes Anhalten wuerde sonst beim Bildsetzen ausgeloest.
+  a["_pendingStop"] = 0;
+  if (st.key === null) {
+    a.currentAnim = null; a.currentFrame = null;
+  } else {
+    const anim = s.anims.get(st.key);
+    const bild = anim?.frames[st.bild];
+    if (!anim || !bild) nein(`Animation ${st.key} Bild ${st.bild} gibt es nicht`);
+    a.currentAnim = anim;
+    a.setCurrentFrame(bild);
+  }
+  Object.assign(a, st.werte);
+}
+
+/** Ein Gegner, der laengst weg ist - ihm kann kein lebender mehr gleichen. */
+const VERSCHWUNDEN = Object.freeze({ verschwunden: true });
+
+function datenSichern(o: Phaser.GameObjects.GameObject,
+                      feinde: Map<unknown, number>): Array<[string, DatenWert]> | null {
+  if (!o.data) return null;
+  return Object.entries(o.data.list as Record<string, unknown>).map(([k, v]) => {
+    if (istEinfach(v)) return [k, v];
+    // Der Vater eines Gegnerballs ist ein Objekt - ueber seinen Platz in der
+    // Gruppe abgebildet. Ist er schon geloescht, gleicht er keinem mehr.
+    if (k === "vater" && v && typeof v === "object")
+      return [k, feinde.has(v) ? { feind: feinde.get(v)! } : { feindWeg: true }];
+    return nein(`Datenwert ${k} ist kein einfacher Wert`);
+  });
+}
+
+function datenWert(v: DatenWert, feinde: Phaser.GameObjects.GameObject[]): unknown {
+  if (istEinfach(v)) return v;
+  if ("feind" in v) return feinde[v.feind] ?? nein(`Feind ${v.feind} fehlt`);
+  return VERSCHWUNDEN;
+}
+
+function objektSichern(o: MitBild, feinde: Map<unknown, number>): ObjektStand {
+  const b = o.body;
+  if (!b) nein("Objekt ohne Koerper");
+  return { bild: bildSichern(o), koerper: koerperSichern(b),
+           daten: datenSichern(o, feinde), anim: animSichern(o) };
+}
+
+/**
+ * EIN OBJEKT AUS REINEN DATEN, ganz - nicht Feld fuer Feld.
+ *
+ * Ereignisbuch und Steckwaechter merken sich, was zwischen zwei Bildern
+ * weiterwirkt: den Bildzaehler (er steht in jedem neuen Eintrag), die
+ * Haltezeit des Waechters und ob er schon gemeldet hat. Fehlte davon etwas,
+ * stuende nach dem Laden ein anderes Ereignis im Buch als im Original -
+ * und die Pruefsumme saehe es nicht. Wer den Klassen ein Feld gibt, das
+ * keine reinen Daten sind, bekommt hier einen Fehler statt eines Stands.
+ */
+function reineDaten(x: unknown, wo: string): unknown {
+  if (x === undefined || istEinfach(x)) return x;
+  if (Array.isArray(x)) return x.map((v, i) => reineDaten(v, `${wo}[${i}]`));
+  if (typeof x === "object" && Object.getPrototypeOf(x) === Object.prototype) {
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(x)) o[k] = reineDaten(v, `${wo}.${k}`);
+    return o;
+  }
+  return nein(`${wo} ist keine reine Daten`);
+}
+
+function datenObjektSichern(o: object, wo: string): Record<string, unknown> {
+  const aus: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === "function") continue;
+    aus[k] = reineDaten(v, `${wo}.${k}`);
+  }
+  return aus;
+}
+
+function datenObjektPruefen(o: object, st: Record<string, unknown>, wo: string): void {
+  const ziel = o as Record<string, unknown>;
+  const fehlt = Object.keys(ziel).filter((k) => typeof ziel[k] !== "function" && !(k in st));
+  if (fehlt.length) nein(`${wo}: der Stand kennt ${fehlt.join(", ")} nicht - aelterer Stand?`);
+}
+
+function datenObjektLaden(o: object, st: Record<string, unknown>): void {
+  // Kopien, damit derselbe Stand mehrmals geladen werden kann.
+  for (const [k, v] of Object.entries(st)) (o as Record<string, unknown>)[k] = structuredClone(v);
+}
+
+// --- Der Suchbaum der festen Koerper -----------------------------------------
+
+type RKnoten = { children: unknown[]; height: number; leaf: boolean;
+                 minX: number; minY: number; maxX: number; maxY: number };
+
+/**
+ * Der Baum, in dem Arcade die festen Koerper sucht, haengt an seiner
+ * GESCHICHTE: Der Kahn wird jedes Bild herausgenommen und neu eingefuegt.
+ * Welcher Koerper bei einer Ecke zuerst trennt, folgt der Reihenfolge der
+ * Suchtreffer - also diesem Baum. Darum wird er mitgesichert, so wie er ist.
+ */
+function baumSichern(k: RKnoten, nr: Map<unknown, number>): BaumKnoten {
+  return {
+    h: k.height, blatt: k.leaf, r: [k.minX, k.minY, k.maxX, k.maxY],
+    k: k.children.map((c) => k.leaf
+      ? (nr.get(c) ?? nein("Suchbaum enthaelt einen unbekannten Koerper"))
+      : baumSichern(c as RKnoten, nr)),
+  };
+}
+
+function baumLaden(k: BaumKnoten, koerper: unknown[]): RKnoten {
+  return {
+    children: k.k.map((c) => typeof c === "number"
+      ? (koerper[c] ?? nein(`fester Koerper ${c} fehlt`)) : baumLaden(c, koerper)),
+    height: k.h, leaf: k.blatt,
+    minX: k.r[0]!, minY: k.r[1]!, maxX: k.r[2]!, maxY: k.r[3]!,
+  };
+}
+
+// --- JSON, das wirklich zurueckkommt -------------------------------------------
+
+function kodieren(x: unknown): unknown {
+  if (typeof x === "number") {
+    if (Object.is(x, -0)) return { "§": "-0" };
+    if (!Number.isFinite(x)) return { "§": String(x) };
+    return x;
+  }
+  if (x === undefined) return { "§": "undefined" };
+  if (Array.isArray(x)) return x.map(kodieren);
+  if (x && typeof x === "object") {
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(x)) o[k] = kodieren(v);
+    return o;
+  }
+  return x;
+}
+
+function dekodieren(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(dekodieren);
+  if (x && typeof x === "object") {
+    const e = Object.entries(x);
+    if (e.length === 1 && e[0]![0] === "§") {
+      const m = e[0]![1];
+      if (m === "-0") return -0;
+      if (m === "undefined") return undefined;
+      return Number(m);   // Infinity, -Infinity, NaN
+    }
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of e) o[k] = dekodieren(v);
+    return o;
+  }
+  return x;
+}
+
+// --- Sichern -------------------------------------------------------------------
+
+type WeltIntern = Phaser.Physics.Arcade.World & {
+  _elapsed: number; _treeDirty: boolean; useTree: boolean;
+  bodies: Set<Phaser.Physics.Arcade.Body>;
+  staticBodies: Set<Phaser.Physics.Arcade.StaticBody>;
+  pendingDestroy: Set<unknown>;
+  staticTree: { data: RKnoten };
+};
+type UhrIntern = { _active: TimerIntern[]; _pendingInsertion: TimerIntern[];
+                   _pendingRemoval: TimerIntern[] };
+type TimerIntern = Phaser.Time.TimerEvent & { callback?: unknown };
+type KameraIntern = Phaser.Cameras.Scene2D.Camera & { _followDelta: number };
+
+function kinder(g: Phaser.Physics.Arcade.Group): MitBild[] {
+  return g.getChildren() as MitBild[];
+}
+
+export function spielstandSichern(s: SzeneIntern): Spielstand {
+  felderPruefen(s);
+  const roh = s as unknown as Record<string, unknown>;
+  const welt = s.physics.world as WeltIntern;
+
+  /**
+   * Ein laufender Tween liesse sich nicht treu sichern: Phasers Tweens
+   * rechnen mit der Wanduhr (TweenManager.getDelta, Date.now), nicht mit
+   * dem Bildabstand. Die Szene hat darum keine mehr - kommt einer dazu,
+   * soll es hier auffallen, nicht im Lauf danach.
+   */
+  if (s.tweens.getTweens().length) nein("Es laeuft ein Tween - der ist nicht sicherbar");
+
+  const feinde = new Map<unknown, number>();
+  kinder(s.fuechse).forEach((f, i) => feinde.set(f, i));
+
+  const felder: Record<string, Einfach> = {};
+  for (const k of FELDER) {
+    const v = roh[k];
+    if (!istEinfach(v)) nein(`Feld ${k} ist kein einfacher Wert`);
+    felder[k] = v;
+  }
+  const festwerte: Record<string, number> = {};
+  for (const k of FESTWERTE) festwerte[k] = roh[k] as number;
+
+  const gruppen = {} as Record<GruppenName, ObjektStand[]>;
+  const marke = new Map<unknown, string>([[s.wolf.body, "wolf"]]);
+  for (const name of GRUPPEN) {
+    const g = roh[name] as Phaser.Physics.Arcade.Group;
+    gruppen[name] = kinder(g).map((o, i) => {
+      marke.set(o.body, `${name}:${i}`);
+      return objektSichern(o, feinde);
+    });
+  }
+  const koerperFolge: string[] = [];
+  for (const b of welt.bodies) {
+    // Was schon zum Loeschen vorgemerkt ist, faellt beim naechsten Bild weg.
+    if (welt.pendingDestroy.has(b)) continue;
+    koerperFolge.push(marke.get(b) ?? nein("Ein Koerper in der Welt gehoert zu nichts Bekanntem"));
+  }
+
+  const statische = [...welt.staticBodies];
+  const nr = new Map<unknown, number>(statische.map((b, i) => [b, i]));
+  const statisch = {
+    koerper: statische.map((b) => koerperSichern(b)),
+    lage: statische.map((b): [number, number] => {
+      const o = b.gameObject as Phaser.GameObjects.Rectangle;
+      return [o.x, o.y];
+    }),
+    baum: baumSichern(welt.staticTree.data, nr),
+  };
+
+  const uhr = s.time as unknown as UhrIntern;
+  const erledigt = new Set(uhr._pendingRemoval);
+  const zeitereignisse = [...uhr._active, ...uhr._pendingInsertion]
+    .filter((e) => !erledigt.has(e))
+    .map((e) => {
+      /**
+       * Den Rueckruf kann kein Stand tragen. Die Szene hat genau einen
+       * Zeitgeber - das Ende der roten Toenung nach einem Treffer -, und nur
+       * den kann `laden` neu anlegen. Alles andere bricht ab.
+       */
+      if (!String(e.callback).includes("clearTint") || e.repeatCount !== 0
+          || e.loop || e.paused || e.timeScale !== 1)
+        nein("Unbekanntes Zeitereignis - in spielstand.ts nachtragen");
+      return { delay: e.delay, elapsed: e.elapsed };
+    });
+
+  const k = s.cameras.main as KameraIntern;
+  const inhalt: Inhalt = {
+    felder, festwerte, zufall: s.zufall.zustand(),
+    wolf: objektSichern(s.wolf, feinde),
+    gruppen, koerperFolge, statisch,
+    feste: {
+      klappe: bildSichern(s.klappe), kahn: bildSichern(s.kahn),
+      schranke: bildSichern(s.schranke),
+      pokale: s.pokale.map((p) => bildSichern(p.bild)),
+      fahnen: s.fahnen.map((f) => bildSichern(f.bild)),
+      ausText: { text: s.ausText.text, sicht: s.ausText.visible },
+    },
+    welt: { elapsed: welt._elapsed, stepsLastFrame: welt.stepsLastFrame },
+    zeitereignisse,
+    buecher: { buch: datenObjektSichern(s.buch, "buch"),
+               steckWache: datenObjektSichern(s.steckWache, "steckWache") },
+    kamera: { sx: k.scrollX, sy: k.scrollY, mx: k.midPoint.x, my: k.midPoint.y,
+              dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
+              fd: k._followDelta },
+  };
+  return { art: "spielstand", fassung: 1, inhalt: kodieren(inhalt) };
+}
+
+// --- Laden ---------------------------------------------------------------------
+
+export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
+  if (!stand || stand.art !== "spielstand" || stand.fassung !== 1)
+    nein("Das ist kein Spielstand dieser Fassung");
+  felderPruefen(s);
+  const st = dekodieren(stand.inhalt) as Inhalt;
+  const roh = s as unknown as Record<string, unknown>;
+  const welt = s.physics.world as WeltIntern;
+
+  // --- Erst pruefen, dann aendern: Ein halb geladener Stand ist schlimmer
+  //     als keiner.
+  for (const k of FESTWERTE)
+    if (!Object.is(roh[k], st.festwerte[k]))
+      nein(`${k} ist ${String(roh[k])}, der Stand sagt ${st.festwerte[k]} - anderer Bau?`);
+  const statische = [...welt.staticBodies];
+  if (statische.length !== st.statisch.koerper.length)
+    nein(`${statische.length} feste Koerper, der Stand kennt ${st.statisch.koerper.length} - anderes Level?`);
+  statische.forEach((b, i) => {
+    const g = st.statisch.koerper[i]!;
+    if (b.width !== g["width"] || b.height !== g["height"])
+      nein(`fester Koerper ${i} hat eine andere Groesse - anderes Level?`);
+  });
+  datenObjektPruefen(s.buch, st.buecher.buch, "buch");
+  datenObjektPruefen(s.steckWache, st.buecher.steckWache, "steckWache");
+
+  for (const k of FELDER) roh[k] = st.felder[k];
+  s.zufall.setzen(st.zufall);
+
+  // --- Feste Koerper: Lage, Schalter (Klappe, Schranke), dann der Suchbaum.
+  statische.forEach((b, i) => {
+    koerperLaden(b, st.statisch.koerper[i]!);
+    const o = b.gameObject as Phaser.GameObjects.Rectangle;
+    const [x, y] = st.statisch.lage[i]!;
+    o.x = x; o.y = y;
+  });
+  welt.staticTree.data = baumLaden(st.statisch.baum, statische);
+
+  /**
+   * GEGNER UND BAELLE WERDEN NEU ANGELEGT, alle - auch die, die es noch gibt.
+   *
+   * Nur so stimmt die Reihenfolge in jeder Gruppe, und nach ihr richtet
+   * sich die Pruefsumme genauso wie die Kollisionsfolge. Wer einzelne
+   * Objekte wiederverwenden wollte, muesste geloeschte an der richtigen
+   * Stelle wieder einschieben - das kann eine Phaser-Gruppe nicht.
+   */
+  s.tweens.killAll();
+  const neu = {} as Record<GruppenName, MitBild[]>;
+  for (const name of GRUPPEN) (roh[name] as Phaser.Physics.Arcade.Group).clear(true, true);
+  // Fuechse zuerst: Die Gegnerbaelle verweisen auf sie.
+  for (const name of ["fuechse", "beute", "gegner"] as GruppenName[]) {
+    const g = roh[name] as Phaser.Physics.Arcade.Group;
+    neu[name] = st.gruppen[name].map((o) => {
+      const x = g.create(o.bild.x, o.bild.y, o.bild.tex, o.bild.bild) as Phaser.Physics.Arcade.Sprite;
+      bildLaden(x, o.bild);
+      if (o.daten) for (const [k, v] of o.daten) x.setData(k, datenWert(v, neu.fuechse ?? []));
+      if (o.anim) animLaden(s, x, o.anim);
+      koerperLaden(x.body!, o.koerper);
+      return x;
+    });
+  }
+
+  // --- Der Wolf bleibt derselbe; die Animation vor dem Bild, weil sie das
+  //     Bild und dessen Ursprung setzt.
+  if (st.wolf.anim) animLaden(s, s.wolf, st.wolf.anim);
+  bildLaden(s.wolf, st.wolf.bild);
+  koerperLaden(s.wolf.body!, st.wolf.koerper);
+
+  // --- Die Folge der Koerper in der Welt, wie sie war.
+  welt.bodies.clear();
+  for (const m of st.koerperFolge) {
+    let o: MitBild | undefined;
+    if (m === "wolf") o = s.wolf;
+    else {
+      const [name, i] = m.split(":") as [GruppenName, string];
+      o = neu[name]?.[Number(i)];
+    }
+    const b = o?.body as Phaser.Physics.Arcade.Body | undefined;
+    if (!b) nein(`Koerper ${m} fehlt`);
+    welt.bodies.add(b);
+  }
+  welt._elapsed = st.welt.elapsed;
+  (welt as unknown as { stepsLastFrame: number }).stepsLastFrame = st.welt.stepsLastFrame;
+  welt._treeDirty = welt.useTree;
+
+  bildLaden(s.klappe, st.feste.klappe);
+  bildLaden(s.kahn, st.feste.kahn);
+  bildLaden(s.schranke, st.feste.schranke);
+  s.pokale.forEach((p, i) => bildLaden(p.bild, st.feste.pokale[i]!));
+  s.fahnen.forEach((f, i) => bildLaden(f.bild, st.feste.fahnen[i]!));
+  s.ausText.setText(st.feste.ausText.text).setVisible(st.feste.ausText.sicht);
+
+  // --- Zeitgeber: alte weg, gesicherte mit ihrem Fortschritt neu.
+  const uhr = s.time as unknown as UhrIntern;
+  for (const e of [...uhr._active, ...uhr._pendingInsertion]) e.destroy();
+  uhr._active.length = 0; uhr._pendingInsertion.length = 0; uhr._pendingRemoval.length = 0;
+  const wolf = s.wolf;
+  for (const z of st.zeitereignisse) {
+    const e = s.time.addEvent({ delay: z.delay, callback: () => wolf.clearTint() });
+    e.elapsed = z.elapsed;
+  }
+
+  // --- Kamera: wirkt nicht aufs Spiel, aber wer zusieht, soll den Ort sehen.
+  const k = s.cameras.main as KameraIntern;
+  k.scrollX = st.kamera.sx; k.scrollY = st.kamera.sy;
+  k.midPoint.set(st.kamera.mx, st.kamera.my);
+  if (k.deadzone && st.kamera.dx !== null && st.kamera.dy !== null) {
+    k.deadzone.x = st.kamera.dx; k.deadzone.y = st.kamera.dy;
+  }
+  k._followDelta = st.kamera.fd;
+
+  datenObjektLaden(s.buch, st.buecher.buch);
+  datenObjektLaden(s.steckWache, st.buecher.steckWache);
+
+  s.karteZeigen();
+  // Der Bot gehoert nicht zum Stand - er soll aber wissen, dass der Wolf
+  // eben versetzt wurde, wie nach einem Sturz.
+  s.bot?.versetzt();
+}

@@ -453,6 +453,32 @@ gleichzeitig brauchen getrennte Debug-Ports (`--port`) und, wenn am Code
 gearbeitet wird, einen eigenen Spielserver (`SPIEL_URL=http://localhost:5190/`),
 damit kein Neuladen per HMR in eine laufende Messung fährt.
 
+### Spielstand: zurückkehren statt nachspielen
+
+`szene.standSichern()` liefert die ganze Welt als reines JSON (Wolf, Gegner,
+Bälle samt der zur Laufzeit erzeugten, feste Körper, Zähler, Zufall,
+Ereignisbuch, Zeitgeber, Kamera), `szene.standLaden(stand)` setzt sie wieder
+ein — in dieselbe oder in eine frisch gestartete Szene. Was dazugehört und
+warum, steht in `src/spiel/spielstand.ts`. Bekommt die Szene ein neues Feld,
+das dort nicht eingeordnet ist, **verweigert `standSichern` den Dienst** und
+nennt es: Ein vergessenes Feld soll auffallen, nicht still einen anderen Lauf
+ergeben.
+
+```bash
+node werkzeug/stand-treue.mjs --bilder 24000         # sichern, laden, gleiche Tasten: gleiche Welt?
+node werkzeug/stand-treue.mjs --vergessen letzteRettung --ohne-zeit   # Gegenprobe: muss ROT werden
+```
+
+Geprüft wird nicht nur die Prüfsumme, sondern auch das Ereignisbuch und der
+volle Stand 120 Bilder nach dem Laden — die Gegenprobe zeigt, dass ein
+vergessener Haltezeit- oder Bildzähler **nur** dort auffällt. Laden kostet
+rund 3 ms, Abspielen bis Kachel 250 rund 1 s in enger Schleife und über 40 s
+so, wie `botLauf` heute taktet (`setTimeout` je Bild).
+
+Gegnerbälle eines besiegten Gegners schrumpfen im Spieltakt, nicht mit einem
+Phaser-Tween: Tweens rechnen mit der Wanduhr (`Date.now`) und waren im
+Schnelllauf weder wiederholbar noch sicherbar.
+
 ## Ansehen
 
 ```bash
