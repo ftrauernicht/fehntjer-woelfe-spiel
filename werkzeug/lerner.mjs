@@ -997,7 +997,13 @@ try {
               versuche: A.versuche - sitzung.versucheBeiBeginn };
             schluss = true;
           }
-          if (BIS_GESCHAFFT && A.ziel) schluss = true;
+          if (BIS_GESCHAFFT && A.ziel && !schluss) {
+            console.log(`BIS-GESCHAFFT: Zielweg liegt vor nach ${sekunden().toFixed(1)} s, `
+              + `${A.versuche - sitzung.versucheBeiBeginn} Versuchen dieser Sitzung`
+              + `${A.ziel.geprueft ? ` (nachgespielt ${A.ziel.geprueft})` : " (in dieser Sitzung gefunden)"}.`);
+            sitzung.bisGeschafft = { s: +sekunden().toFixed(1), versuche: A.versuche - sitzung.versucheBeiBeginn };
+            schluss = true;
+          }
         }
       }));
       clearInterval(schreibTakt); clearInterval(logTakt);
