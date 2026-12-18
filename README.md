@@ -354,7 +354,8 @@ npm run spielen     # baut den Atlas und startet den Entwicklungsserver
 
 Pfeiltasten oder WASD, Leertaste springt, unten hockt. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
-fertige Spiel.
+fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
+öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
@@ -576,7 +577,9 @@ Schnelllauf weder wiederholbar noch sicherbar.
   Bild 1 zurück. Mit `startwert` in den Optionen kündigt es selbst an und startet
   neu; `startKachel: null` heißt: nicht einsetzen, kein Vorlauf (Levelanfang, wie
   `create()` ihn stellt). Weitere Optionen: `pruefAlle`, `nachEnde`,
-  `echtzeit`/`tempo`, `verwundbar`, `abbrechenBeiTod`, `spur`, `vorlauf`.
+  `echtzeit`/`tempo` (auch als Funktion, unter 1 Zeitlupe), `echtzeitAb` (bis dahin
+  ungezeichnet vorspulen), `halt` (Abbruch, Ende `abgebrochen`), `verwundbar`,
+  `abbrechenBeiTod`, `spur`, `vorlauf`.
   Logik in `src/spiel/bot-folge.ts`, ohne Phaser — der Lerner kann `zelleVon` &
   Co. direkt aus Node laden.
 - **Der Mitschnitt** (Taste M) schreibt je Bild die Tasten **und die tatsächliche
@@ -626,7 +629,68 @@ node werkzeug/lern-bericht.mjs probe   # probe/probe-erkenntnisse.md
   Nur wenn das stimmt, beweisen die Folgen etwas.
 - Sanft anhalten: Datei `probe/probe-archiv-durchkommer.json.halt` anlegen
   (Strg+C beendet sofort; geschrieben ist dann der Stand von vor höchstens 2 s).
+  Der Lerner verbraucht die Datei und löscht sie. Solange er läuft, liegt daneben
+  `….json.lauf` mit seiner pid — ein zweiter Lerner auf dasselbe Archiv startet
+  dann nicht (Code 4).
 - Schema und alle Erweiterungen: [`probe/archiv-schema.md`](probe/archiv-schema.md).
+
+### Das Debug-Menü
+
+Den Lerner aus dem laufenden Spiel starten, ihm zusehen und seine Wege im Spiel
+abspielen — **nur im Entwicklungsbau** (`npm run spielen` oder `npx vite`); im
+gebauten Spiel gibt es weder Menü noch Schnittstelle
+([ADR 0031](decisions/0031-debug-menue-im-spiel.md)).
+
+| Taste | |
+|---|---|
+| **F2** | Menü auf / zu. Solange es offen ist, gehen keine Tasten ins Spiel |
+| **^** | Einblendung oben links aus / ein (Taste links der 1; gemerkt über den Neustart, nicht im Spielstand) |
+| **Esc** | einen Bot-Lauf im Spiel anhalten |
+
+Oben die **Lernkarte** (dieselbe wie `lernkarte.mjs`, eingebettet): Level als Streifen,
+Zellen, Ereignisse, Bestwert, Arbeiter. Ein Klick ohne Ziehen wählt die Stelle für
+„Lauf ab hier". Darunter vier Spalten:
+
+- **Lerner starten** — Persona, *Aus Archiv weiterlernen* oder *Frisch anfangen*,
+  Arbeiter 1–3, Minuten (0 = ohne Grenze), Startwert (gilt nur frisch — ein Archiv
+  bringt seinen mit), *bis geschafft*, *Arbeiter sichtbar* (Chrome-Fenster),
+  *nur nachprüfen* (nach einer Leveländerung), erster Debug-Port (Standard 9490).
+  **Frisch schreibt in eine eigene Datei** `probe/<level>-archiv-<persona>-frisch.json`
+  (in `.gitignore`) und überschreibt nur einen früheren Frisch-Lauf, nie das
+  gewachsene Archiv. *Anhalten* legt die Halt-Datei an; der Lerner beendet seine
+  Runde, schreibt das Archiv mit `laeuft: false` und schließt seine Chromes. Wirkt
+  das nach 90 s nicht, wird der Prozessbaum beendet und das Archiv auf
+  `laeuft: false` gesetzt (Stand des letzten Zwei-Sekunden-Schreibens).
+  Es läuft immer nur ein Lerner; einer aus dem Terminal wird erkannt
+  (Sperrdatei oder frisch geschriebenes `laeuft: true`) und kann von hier
+  angehalten werden.
+- **Stand** — Bestwert, durchs Stadiontor ja/nein, Pokal des Bestwegs gegen die
+  Torgrenze, Versuche, Zellen, „Stand vor N s", Arbeiter mit Zelle und Dauer. Eine
+  rote Warnung erscheint, wenn der Lerner läuft, das Archiv sich aber über 60 s
+  nicht geändert hat (dann mit seiner letzten Ausgabezeile), oder wenn ein Archiv
+  „läuft" sagt, aber niemand mehr schreibt.
+- **Letzte Ereignisse** (mit Grund) und die **Ausgabe des Lerners**.
+- **Im Spiel ansehen** — Tempo 0,5× / 1× / 2× / 4× (auch während des Laufs),
+  *Bestlauf ansehen* (Zielweg, sonst der Weg zum Bestwert, vom Levelanfang),
+  *Neueste Entdeckung ansehen* (Weg zur zuletzt gefundenen Zelle), *Lauf ab hier*
+  (Weg zur gewählten Zelle; bis 3 s davor vorgespult, danach gehört die Tastatur
+  dir — dort weiterspielen). Das Menü geht dabei zu, oben rechts zeigt eine
+  Plakette „Bot spielt" mit Tempo und Stopp. Dazu der **Mitschnitt** (wie Taste M)
+  starten/beenden und den letzten abspielen.
+
+Die Schnittstelle (`werkzeug/debug-schnittstelle.mjs`, nur von diesem Rechner,
+Starten/Anhalten nur als JSON ohne fremden Origin):
+
+```text
+GET  /__debug/lerner/stand?persona=&quelle=archiv|frisch
+POST /__debug/lerner/start   {persona, quelle, arbeiter, minuten, startwert, bisGeschafft, sichtbar, nurPruefen, port}
+POST /__debug/lerner/stop    {persona, quelle}
+GET  /__debug/lerner/weg?persona=&quelle=&art=best|neueste|zelle[&zelle=|&x=]
+GET  /__debug/lernkarte/?level=probe&persona=&quelle=&eingebettet=1
+```
+
+Zum Ausprobieren ohne das echte Archiv: `DEBUG_ARCHIV_ORDNER=<ordner mit einer Kopie>`
+und `DEBUG_LERNER_PORT=<erster Port>` beim Start von Vite setzen.
 
 ## Ansehen
 

@@ -42,6 +42,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0028](0028-der-bot-spielt-selbst.md) | Der Bot spielt selbst, und was er lernt, bleibt | Angenommen |
 | [0029](0029-der-lerner-kehrt-zurueck.md) | Der Lerner kehrt zurück, statt von vorn zu spielen | Angenommen |
 | [0030](0030-was-steht-steht-auf-etwas.md) | Was steht, steht auf etwas — die Höhe wird gerechnet, jeder Bau prüft sie | Angenommen | 2026-12-18 |
+| [0031](0031-debug-menue-im-spiel.md) | Das Debug-Menü startet den Lerner aus dem Spiel | Angenommen | 2026-12-18 |
 
 ## Status-Werte
 
