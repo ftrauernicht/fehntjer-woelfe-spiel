@@ -273,17 +273,20 @@ export interface BotKopf {
   /** Beim Erkunden: Richtung des aktuellen Durchgangs. */
   kehrt: number;
   kehrtSeit: number;
+  /** Zufallsquelle der Szene - sonst zittert er bei jedem Lauf anders. */
+  zufall: () => number;
 }
 
 export function neuerKopf(_x = 0, schrauben = STANDARD,
-                          buch: Stellenbuch = {}): BotKopf {
+                          buch: Stellenbuch = {},
+                          zufall: () => number = Math.random): BotKopf {
   return { schrauben, buch, offen: null, gelungenAb: 0, letzteBodenKachel: 0,
            todGebucht: false,
            sprungRest: 0, ohneFortschritt: 0,
            besterAbstand: Number.POSITIVE_INFINITY,
            anlaufRest: 0, anlaufRichtung: -1, trittSperre: 0,
            zielBall: null, zielBallSeit: 0, aufgegeben: [],
-           kehrt: 1, kehrtSeit: 0 };
+           kehrt: 1, kehrtSeit: 0, zufall };
 }
 
 /**
@@ -415,7 +418,7 @@ export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
   else k.ohneFortschritt += dt;
 
   const zittern = k.schrauben.zittern
-    ? (Math.random() * 2 - 1) * k.schrauben.zittern : 0;
+    ? (k.zufall() * 2 - 1) * k.schrauben.zittern : 0;
   const springen = () => {
     if (l.amBoden) k.sprungRest = Math.max(0.05, k.schrauben.haltedauer + zittern);
   };

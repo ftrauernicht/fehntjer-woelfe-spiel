@@ -287,6 +287,7 @@ try {
      */
     await werten(`(async () => {
       const s = globalThis.messhaken.scene.getScene(${JSON.stringify(SZENE)});
+      s.messungAnkuendigen(7);   // fester Zufall, Schleife schlaeft ab create()
       s.scene.restart();
       await new Promise(r => setTimeout(r, 700));
       return true;

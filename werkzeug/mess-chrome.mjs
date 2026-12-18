@@ -19,7 +19,14 @@ const CHROME = process.env.CHROME_PFAD
   ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function messChrome({ url = "http://localhost:5180/",
+/**
+ * WELCHES SPIEL? Standard ist der Entwicklungsserver auf 5180. Ein paralleler
+ * Arbeitsstrang hat seinen EIGENEN Vite auf eigenem Port - sonst spielt ein
+ * HMR-Neuladen aus einem Strang in die Messung eines anderen hinein.
+ */
+const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
+
+export async function messChrome({ url = SPIEL_URL,
                                    port = 9340, sichtbar = false } = {}) {
   /**
    * SITZT DA SCHON JEMAND? Dann nicht danebensetzen.

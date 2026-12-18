@@ -11,11 +11,31 @@ import { readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/**
+ * NUR DIE EIGENEN - wenn mehrere Arbeitsstraenge gleichzeitig messen.
+ *
+ * Ohne Angabe schliesst das Werkzeug ALLE Messfenster, auch die eines
+ * anderen Strangs mitten in dessen Messung. Mit `--ports 9410-9419` (oder
+ * einer Liste `--ports 9410,9411`) nur die mit diesen Debug-Ports. Das
+ * Profil eines Messfensters heisst wolf-probe-<port>-..., daran werden sie
+ * erkannt.
+ */
+const iP = process.argv.indexOf("--ports");
+const PORTS = iP < 0 ? null : (() => {
+  const t = String(process.argv[iP + 1] ?? "");
+  const m = t.match(/^(\d+)-(\d+)$/);
+  if (m) { const a = []; for (let p = +m[1]; p <= +m[2]; p++) a.push(p); return a; }
+  return t.split(",").map(Number).filter((n) => n > 0);
+})();
+if (PORTS && !PORTS.length) { console.error("--ports ohne gueltige Ports"); process.exit(2); }
+const muster = PORTS ? PORTS.map((p) => `wolf-probe-${p}-`) : ["wolf-probe-"];
+
 // Eine Zeile je Befehl - eine umgebrochene Pipe ist in PowerShell ein
 // Syntaxfehler ("Ein leeres Pipeelement ist nicht zulaessig").
 const ps = [
   "$p = @(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\""
-    + " | Where-Object { $_.CommandLine -like '*wolf-probe-*' })",
+    + " | Where-Object { $c = $_.CommandLine; "
+    + muster.map((m) => `$c -like '*${m}*'`).join(" -or ") + " })",
   "$p.Count",
   "$p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
 ].join("; ");
@@ -29,7 +49,7 @@ console.log(`${zahl} Chrome-Prozesse aus Messlaeufen beendet.`);
 
 let ordner = 0;
 for (const n of readdirSync(tmpdir())) {
-  if (!n.startsWith("wolf-probe-")) continue;
+  if (!muster.some((m) => n.startsWith(m))) continue;
   try { rmSync(join(tmpdir(), n), { recursive: true, force: true }); ordner++; }
   catch { /* laeuft noch, beim naechsten Mal */ }
 }

@@ -89,6 +89,7 @@ const startVor = (x, abstand = 10) => {
 
 const lauf = (marken, sekunden = 60, abKachel = START) => werten(`(async () => {
   const hol = () => globalThis.messhaken.scene.getScene(${JSON.stringify(SZENE)});
+  hol().messungAnkuendigen(7);   // fester Zufall, Schleife schlaeft ab create()
   hol().scene.restart();
   for (let i = 0; i < 200; i++) {
     await new Promise(r => setTimeout(r, 20));

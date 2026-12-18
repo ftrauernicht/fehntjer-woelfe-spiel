@@ -4,6 +4,7 @@ import { bildWechseln } from "./sprite-hilfen";
 import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
 import { KOENNEN, STANDARD, type Modus, type Stellschrauben } from "../logik/bot";
 import * as W from "../logik/werte.js";
+import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
@@ -499,6 +500,19 @@ const RETTUNG = [2, 114, 234];
 /** Dieselben Kanaele, in der Form, die die frameworkfreie Logik erwartet. */
 const KANAELE = KANAL.map(([von, bis]) => ({ von, bis }));
 
+/**
+ * EINE MESSUNG KUENDIGT SICH AN, BEVOR DIE SZENE NEU STARTET.
+ *
+ * Zwei Dinge muessen schon in create() feststehen, nicht erst im Botlauf:
+ * der Startwert des Zufalls, und dass die Browserschleife nicht
+ * weiterlaeuft. Sonst tickt sie zwischen `scene.restart()` und dem ersten
+ * Bot-Schritt eine Handvoll Bilder - wie viele, haengt an der Rechnerlast -,
+ * und die Fuechse stehen beim Start jedes Mal woanders.
+ *
+ * Gilt fuer genau EINEN Neustart; danach spielt das Spiel wieder frei.
+ */
+let ANGEKUENDIGT: { startwert: number } | null = null;
+
 export class SzeneProbe extends Phaser.Scene {
   private wolf!: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
@@ -559,8 +573,86 @@ export class SzeneProbe extends Phaser.Scene {
   private fahnen: Array<{ bild: Phaser.GameObjects.Image; x: number }> = [];
   private letzteRettung = 0;
   private masz = 0.5;
+  /** Die EINE Zufallsquelle des Spiels. Siehe logik/zufall.ts. */
+  private zufall: Zufall = zufallAus(1);
+  private startwert = 1;
+  /** Treffer durch Gegner zaehlen - fuer Durchlaeufe an, fuer Stellenmessungen aus. */
+  private verwundbar = true;
 
   constructor() { super("probe"); }
+
+  /**
+   * Vor `scene.restart()` aufrufen. Legt den Zufall fest und laesst die
+   * Browserschleife schon ab create() schlafen.
+   */
+  messungAnkuendigen(startwert = 1): string {
+    ANGEKUENDIGT = { startwert: startwert >>> 0 };
+    // Schlaeft die Schleife noch von einem abgebrochenen Lauf, wuerde der
+    // Neustart nie bearbeitet. Geweckt wird VOR dem Neustart - das Bild,
+    // das `wake()` dabei rechnet, gehoert noch zur alten Szene.
+    this.schleifeWecken();
+    return `Messung angekuendigt, Startwert ${startwert >>> 0}`;
+  }
+
+  /**
+   * EINE PRUEFSUMME UEBER DIE GANZE WELT.
+   *
+   * Nicht nur der Wolf: Fuechse, Keiler, deren Baelle, die eigenen Baelle,
+   * Kahn, Klappe, Uhr, Zaehler, Zufall - und die Daten, in denen die Gegner
+   * ihre Entscheidungen merken. Weicht ein Lauf vom anderen ab, zeigt das
+   * die erste abweichende Summe, und zwar auch dann, wenn der Wolf zufaellig
+   * am selben Ort ankommt.
+   *
+   * Gerechnet wird mit den vollen Gleitkommazahlen, nicht gerundet: Ein
+   * Unterschied in der zwoelften Stelle ist ein echter Unterschied.
+   */
+  zustandsPruefsumme(): string {
+    const teile = this.zustandsTeile();
+    // FNV-1a, 32 Bit - fuer einen Vergleich, nicht fuer Sicherheit.
+    let h = 0x811c9dc5;
+    const t = teile.join("|");
+    for (let i = 0; i < t.length; i++) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+  }
+
+  /** Die Einzelteile der Pruefsumme - um zu sehen, WAS abweicht. */
+  zustandsTeile(): string[] {
+    const teile: string[] = [];
+    const koerper = (o: Phaser.GameObjects.GameObject) => {
+      const b = o.body as Phaser.Physics.Arcade.Body | null;
+      return b ? `${b.x},${b.y},${b.velocity.x},${b.velocity.y}` : "-";
+    };
+    const daten = (o: Phaser.GameObjects.GameObject) => {
+      const l = (o.data?.list ?? {}) as Record<string, unknown>;
+      return Object.keys(l).sort()
+        .filter((k) => ["number", "boolean", "string"].includes(typeof l[k]))
+        .map((k) => `${k}=${String(l[k])}`).join(";");
+    };
+    const gruppe = (name: string, g: Phaser.Physics.Arcade.Group) => {
+      for (const o of g.getChildren())
+        teile.push(`${name}:${o.active ? 1 : 0}:${koerper(o)}:${daten(o)}`);
+    };
+    teile.push(`wolf:${koerper(this.wolf)}:${this.lebt}:${this.geduckt}`);
+    gruppe("feind", this.fuechse);
+    gruppe("feindball", this.gegner);
+    gruppe("ball", this.beute);
+    teile.push(`kahn:${this.kahn.x}`, `klappe:${this.klappe.angle}`,
+      `uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
+      `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
+      `schonfrist:${this.schonfrist}`, `taumel:${this.taumel}`,
+      `zufall:${this.zufall.zustand()}`);
+    return teile;
+  }
+
+  /** Alle wie viele Bilder botLauf eine Pruefsumme mitschreibt; 0 = nie. */
+  private pruefTakt = 0;
+  pruefsummenAlle(bilder: number): string {
+    this.pruefTakt = Math.max(0, Math.floor(bilder));
+    return `Pruefsumme alle ${this.pruefTakt} Bilder`;
+  }
 
   preload(): void {
     this.load.atlas("wolf", "wolf.png", "wolf.json");
@@ -588,6 +680,10 @@ export class SzeneProbe extends Phaser.Scene {
     this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
     this.treffer_zahl = 0; this.letzteRettung = 0;
     this.pokale = []; this.karten = []; this.fahnen = [];
+    const messung = ANGEKUENDIGT;
+    ANGEKUENDIGT = null;
+    this.startwert = messung ? messung.startwert : freierStartwert();
+    this.zufall = zufallAus(this.startwert);
 
     this.info = this.cache.json.get("wolf-info") as AtlasInfo;
 
@@ -1113,6 +1209,9 @@ export class SzeneProbe extends Phaser.Scene {
       fontFamily: "system-ui, sans-serif", fontSize: "64px", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 8,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(100).setVisible(false);
+
+    // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
+    if (messung) this.schleifeSchlafen();
   }
 
   /**
@@ -1153,7 +1252,7 @@ export class SzeneProbe extends Phaser.Scene {
    * tut - darum fliegen die verlorenen Baelle sichtbar heraus.
    */
   private treffer(vonX: number): boolean {
-    if (!this.lebt || this.schonfrist > 0) return false;
+    if (!this.lebt || this.schonfrist > 0 || !this.verwundbar) return false;
     this.schonfrist = W.GEGNER_SCHONFRIST;
     this.taumel = W.TAUMEL_DAUER;
 
@@ -1185,9 +1284,9 @@ export class SzeneProbe extends Phaser.Scene {
       bk.setImmovable(false).setAllowGravity(true);
       bk.checkCollision.none = true;
       const winkel = -Math.PI * (0.25 + 0.5 * (i + 0.5) / verloren);
-      bk.setVelocity(Math.cos(winkel) * W.VERLUST_WUCHT * (0.7 + Math.random() * 0.6),
-                     Math.sin(winkel) * W.VERLUST_WUCHT * (0.7 + Math.random() * 0.6));
-      bk.setAngularVelocity((Math.random() * 2 - 1) * W.SCHUSS_DRALL);
+      bk.setVelocity(Math.cos(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6),
+                     Math.sin(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6));
+      bk.setAngularVelocity((this.zufall() * 2 - 1) * W.SCHUSS_DRALL);
     }
 
     // Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt -
@@ -1331,7 +1430,7 @@ export class SzeneProbe extends Phaser.Scene {
       koerper.setBounce(W.BALL_ABPRALL, W.BALL_ABPRALL);
       koerper.setDragX(W.BALL_REIBUNG);
       b.setData("seit", this.uhr);
-      const streu = () => 1 + (Math.random() * 2 - 1) * W.SCHUSS_STREUUNG;
+      const streu = () => 1 + (this.zufall() * 2 - 1) * W.SCHUSS_STREUUNG;
       koerper.setVelocity(this.blick * W.SCHUSS_WUCHT * streu(),
                           -W.SCHUSS_HUB * streu());
       koerper.setAngularVelocity(this.blick * W.SCHUSS_DRALL * streu());
@@ -1550,9 +1649,19 @@ export class SzeneProbe extends Phaser.Scene {
    * eine Stelle.
    */
   private einsetzen(kachel: number): void {
-    // Notbremse: Ein abgestuerzter Schnelllauf darf die Schleife nicht
-    // schlafend zuruecklassen - der naechste Lauf weckt sie.
-    this.schleifeWecken();
+    /*
+     * Hier stand einmal `schleifeWecken()` als Notbremse. Das war selbst ein
+     * Fehler: Phasers `wake()` fuehrt SOFORT einen Schritt mit Browserzeit
+     * aus (TimeStep.wake -> tick). Jeder Botlauf begann damit mit einem Bild
+     * unbestimmter Laenge - die Uhr, der Kahn und die Klappe liefen bei
+     * jedem Lauf um ein paar Millisekunden anders. Und nach jedem Sturz, der
+     * ueber `zurueck()` hierher fuehrt, lief die Browserschleife mitten im
+     * Schnelllauf wieder mit: doppelt geschaltet, wie vor dem 17.12.
+     *
+     * Gefunden am 18.12. mit der Gleichlauf-Pruefung: Wolf und Physik
+     * bitgleich, Uhr nicht. Die Notbremse sitzt jetzt am ENDE jedes
+     * Messlaufs (`messlauf`, finally) und vor jeder angekuendigten Messung.
+     */
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     /**
      * AUF DEN TRITT SETZEN, DER DORT WIRKLICH LIEGT.
@@ -1624,6 +1733,7 @@ export class SzeneProbe extends Phaser.Scene {
       stuerze: this.stuerze, uhr: this.uhr,
       baelleGesamt: this.baelleGesamt, getreten: this.getreten,
       platinMoeglich: this.platinMoeglich,
+      zufall: this.zufall,
     };
   }
 
@@ -1676,7 +1786,7 @@ export class SzeneProbe extends Phaser.Scene {
    * die Streuung ueber verschobene Zeitpunkte, wieviel Spielraum ein Mensch
    * an dieser Stelle hat.
    */
-  async botDrehbuch(kachel: number, schritte: Array<{ ab: number; tasten: string[] }>,
+  private async botDrehbuchKern(kachel: number, schritte: Array<{ ab: number; tasten: string[] }>,
                     sekunden = 4, zielKachel = 188,
                     echtzeit = false): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();
@@ -1764,14 +1874,24 @@ export class SzeneProbe extends Phaser.Scene {
    * blieb und welche Marken bis dahin gegriffen haben - daraus sucht der
    * naechste Durchlauf weiter.
    */
-  async botLauf(kachel: number,
+  private async botLaufKern(kachel: number,
                 marken: Array<{ beiX: number; halten: number; art?: string }>,
                 sekunden = 90, zielKachel = LEVEL_BREITE - 4,
-                echtzeit = false, tempo = 1): Promise<Record<string, unknown>> {
+                echtzeit = false, tempo = 1,
+                verwundbar = true): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();
     this.bot.buchLeeren();
     this.einsetzen(kachel);
-    this.schonfrist = 99;
+    /**
+     * VERWUNDBAR, ausser es wird ausdruecklich anders verlangt.
+     *
+     * Hier stand `schonfrist = 99` - uebernommen aus der Stellenmessung,
+     * wo es richtig ist. In einem Durchlauf hiess es: kein einziger
+     * Gegnertreffer, das ganze Level lang. Der Bot spielte ein anderes
+     * Spiel als ein Mensch, und jede Weite war nur fuer das Gelaende wahr.
+     */
+    this.verwundbar = verwundbar;
+    this.schonfrist = 0;
     const SCHRITT = 1 / 60;
     /**
      * DIE SCHLEIFE SCHLAEFT IMMER - auch wenn zugesehen wird.
@@ -1791,6 +1911,8 @@ export class SzeneProbe extends Phaser.Scene {
                             .map((m) => ({ ...m, art: m.art ?? "springen",
                                            rest: 0, benutzt: false }));
     const stuerzeVorher = w0.stuerze;
+    const pruefsummen: string[] = [];
+    let trefferBisher = w0.treffer, trefferZahl = 0;
     const landungen: number[] = [];
     let warBoden = true, ende = "laeuft", weitestens = kachel;
     /** Wo er zuletzt FESTEN BODEN hatte - nicht wo er zuletzt in der Luft war. */
@@ -1835,6 +1957,10 @@ export class SzeneProbe extends Phaser.Scene {
       const w2 = this.botWelt();
       const x2 = +(w2.wolf.x / W.KACHEL).toFixed(2);
       if (x2 > weitestens) weitestens = x2;
+      if (this.pruefTakt > 0 && (i + 1) % this.pruefTakt === 0)
+        pruefsummen.push(this.zustandsPruefsumme());
+      if (w2.treffer > trefferBisher) trefferZahl += w2.treffer - trefferBisher;
+      trefferBisher = w2.treffer;
       if (boden) { letzterBoden = x2; if (Math.abs(x2 - x) < 0.01) steht += SCHRITT; else steht = 0; }
       if (boden && !warBoden) landungen.push(x2);
       warBoden = boden;
@@ -1851,9 +1977,12 @@ export class SzeneProbe extends Phaser.Scene {
     this.bot.tastenSetzen(null);
     this.bot.anhalten();
     this.schonfrist = 0;
+    this.verwundbar = true;
     this.schleifeWecken();
     return { ende, weitestens, letzterBoden: +letzterBoden.toFixed(2),
-             landungen, gegriffen: sort.filter((m) => m.benutzt).length };
+             landungen, gegriffen: sort.filter((m) => m.benutzt).length,
+             treffer: trefferZahl, startwert: this.startwert,
+             ...(pruefsummen.length ? { pruefsummen } : {}) };
   }
 
   /**
@@ -1900,7 +2029,7 @@ export class SzeneProbe extends Phaser.Scene {
              stuerze: w.stuerze - stuerzeVorher };
   }
 
-  async botSpur(kachel: number, schrauben: Stellschrauben,
+  private async botSpurKern(kachel: number, schrauben: Stellschrauben,
                 sekunden = 4): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();
     this.bot.buchLeeren();
@@ -1942,7 +2071,7 @@ export class SzeneProbe extends Phaser.Scene {
              spur: spur.filter((_, i) => i % 6 === 0) };
   }
 
-  async botKampagne(auftrag: ProbeAuftrag,
+  private async botKampagneKern(auftrag: ProbeAuftrag,
                     art: "echtzeit" | "schnelllauf" = "schnelllauf"): Promise<Record<string, unknown>> {
     this.bot ??= new BotFahrer();
     const versetzen = (kachel: number) => {
@@ -1974,6 +2103,36 @@ export class SzeneProbe extends Phaser.Scene {
                              versetzen, voran, art);
     this.schonfrist = 0;
     return e as unknown as Record<string, unknown>;
+  }
+
+  /**
+   * JEDER MESSLAUF WACHT AM ENDE SICHER WIEDER AUF.
+   *
+   * Auch wenn er mit einer Ausnahme abbricht - sonst bliebe das Spiel
+   * stehen, und der naechste Neustart wuerde nie bearbeitet. `schlafen`
+   * sagt, ob der Lauf die Szene selbst taktet; ein Lauf in Echtzeit
+   * braucht die Browserschleife und darf sie nicht anhalten.
+   *
+   * botSpur und botKampagne takteten die Szene selbst, OHNE die Schleife
+   * anzuhalten - dort wurde bis zum 18.12. doppelt geschaltet.
+   */
+  private async messlauf<T>(schlafen: boolean, f: () => Promise<T>): Promise<T> {
+    if (schlafen) this.schleifeSchlafen();
+    try { return await f(); } finally { this.schleifeWecken(); }
+  }
+
+  botDrehbuch(...a: Parameters<SzeneProbe["botDrehbuchKern"]>) {
+    return this.messlauf(!a[4], () => this.botDrehbuchKern(...a));
+  }
+  botLauf(...a: Parameters<SzeneProbe["botLaufKern"]>) {
+    return this.messlauf(true, () => this.botLaufKern(...a));
+  }
+  botSpur(...a: Parameters<SzeneProbe["botSpurKern"]>) {
+    return this.messlauf(true, () => this.botSpurKern(...a));
+  }
+  botKampagne(...a: Parameters<SzeneProbe["botKampagneKern"]>) {
+    return this.messlauf((a[1] ?? "schnelllauf") === "schnelllauf",
+                         () => this.botKampagneKern(...a));
   }
 
   update(_zeit: number, deltaMs: number): void {
@@ -2315,7 +2474,7 @@ export class SzeneProbe extends Phaser.Scene {
        * weggetreten werden, die Flanke fliegt auf Kopfhoehe und will
        * unterlaufen werden.
        */
-      if (weit <= W.FLANKE_WEITE && Math.random() < W.FLANKE_ANTEIL) {
+      if (weit <= W.FLANKE_WEITE && this.zufall() < W.FLANKE_ANTEIL) {
         /**
          * DIE FLANKE ZIELT. Sie kommt dort, wo der Wolf steht, auf
          * Kopfhoehe an - nicht auf gut Glueck. Wer stehen bleibt, kriegt

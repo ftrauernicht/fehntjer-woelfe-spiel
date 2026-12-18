@@ -27,6 +27,7 @@ const werten = (a) => new Promise((r, f) => { const i = ++id;
 
 const e = await werten(`(async () => {
   const s = globalThis.messhaken.scene.getScene("probe");
+  s.messungAnkuendigen(7);   // fester Zufall, Schleife schlaeft ab create()
   s.scene.restart();
   await new Promise(r => setTimeout(r, 700));
   const s2 = globalThis.messhaken.scene.getScene("probe");

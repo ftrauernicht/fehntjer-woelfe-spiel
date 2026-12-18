@@ -421,9 +421,37 @@ mit `--nicht-speichern` unverändert.
 
 Hilfswerkzeuge: `gelaende-lesen.mjs` (Tritte, Lücken, Höhen), `stand-pruefen.mjs`
 (trägt dieser Startpunkt?), `mess-fenster-zu.mjs` (Notbremse für
-stehengebliebene Messfenster). Wie die Zahlen zustande kommen und welche fünf
+stehengebliebene Messfenster; mit `--ports 9410-9419` nur die eines Strangs).
+Wie die Zahlen zustande kommen und welche fünf
 Fehler ein Messwerkzeug unglaubwürdig machen, steht in
 [wissen/2026-12-16-ein-level-vermessen.md](wissen/2026-12-16-ein-level-vermessen.md).
+
+## Wiederholbar messen
+
+Jede Messung beruht darauf, dass dieselben Tasten ab demselben Anfang denselben
+Lauf ergeben. Dafür gilt:
+
+- **Messung ankündigen** vor dem Neustart: `szene.messungAnkuendigen(startwert)`.
+  Das legt den Zufall fest (ob ein Fuchs flach schießt oder flankt, wohin Bälle
+  fliegen) und hält die Browserschleife ab dem Aufbau an — sonst laufen zwischen
+  Neustart und Messung Bilder unbestimmter Zahl und Länge.
+- **Messläufe takten die Szene selbst** und wecken die Schleife erst am Ende
+  wieder (`messlauf`, auch bei einem Fehler).
+- **Durchläufe sind verwundbar.** `botLauf` zählt Gegnertreffer wie im Spiel;
+  nur Stellenmessungen (`botDrehbuch`, `botSpur`, `botKampagne`) schalten
+  Gegner ab, damit die Stelle gemessen wird und nicht der Zufall.
+
+```bash
+node werkzeug/gleichlauf-pruefen.mjs probe                 # 3 Läufe, Prüfsumme über die ganze Welt
+node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne
+node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: der alte Weg
+```
+
+Die Prüfung vergleicht alle 60 Bilder eine Prüfsumme über Wolf, Gegner, Bälle,
+Kahn, Klappe, Uhr und Zufall und meldet die erste Abweichung. Mehrere Messungen
+gleichzeitig brauchen getrennte Debug-Ports (`--port`) und, wenn am Code
+gearbeitet wird, einen eigenen Spielserver (`SPIEL_URL=http://localhost:5190/`),
+damit kein Neuladen per HMR in eine laufende Messung fährt.
 
 ## Ansehen
 

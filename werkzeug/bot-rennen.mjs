@@ -51,6 +51,7 @@ const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: true });
 /** Die Szene neu aufbauen und WARTEN, bis der Wolf wirklich da ist. */
 const frisch = () => `(async () => {
   const hol = () => globalThis.messhaken.scene.getScene(${JSON.stringify(SZENE)});
+  hol().messungAnkuendigen(7);   // fester Zufall, Schleife schlaeft ab create()
   hol().scene.restart();
   for (let i = 0; i < 200; i++) {
     await new Promise(r => setTimeout(r, 20));

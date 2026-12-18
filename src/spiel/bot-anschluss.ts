@@ -21,6 +21,8 @@ export interface BotWelt {
   baelleGesamt: number;
   getreten: number;
   platinMoeglich: boolean;
+  /** Die Zufallsquelle der Szene. */
+  zufall?: () => number;
 }
 
 export interface Vorfall {
@@ -85,7 +87,7 @@ export class BotFahrer {
   buchLeeren(): void { this.buch = {}; }
 
   starten(w: BotWelt, schrauben: Stellschrauben = STANDARD): void {
-    this.kopf = neuerKopf(w.wolf.x, schrauben, this.buch);
+    this.kopf = neuerKopf(w.wolf.x, schrauben, this.buch, w.zufall);
     this.vorfaelle = [];
     this.spur = [];
     this.seitProbe = 0;

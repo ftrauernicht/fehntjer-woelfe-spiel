@@ -1,6 +1,6 @@
 {
  "level": "probe",
- "stand": "2026-12-16",
+ "stand": "2026-12-18",
  "stellen": {
   "kanal-36-41-torfsode-als-einziger-tritt": {
    "name": "Kanal 36-41 (Torfsode als einziger Tritt)",
@@ -393,7 +393,7 @@
    "titel": "Die Messung rauscht um einen Rasterschritt, die Kategorie bleibt",
    "befund": "Dieselbe Folge, dasselbe Raster, zwei Laeufe: 283 und 292 ms. Luecke 15-16,3 ueber vier Laeufe: 567, 500, 550, 450 ms - plus/minus 12 Prozent.",
    "warumEsZaehlt": "Fuer Entwurfsaussagen ('zu grosszuegig', 'gut', 'eng') ist das belanglos, alle vier Werte sind LASCH. Fuer einen Vergleich zweier Laeufe auf wenige Millisekunden genau ist es zu viel. Darum vergleicht das Gedaechtnis Kategorien, nicht Zahlen.",
-   "nochOffen": null
+   "nochOffen": "Widerlegt am 18.12.2026: Es war nicht die Physik, sondern der Messaufbau - siehe 'Das Rauschen war der Messaufbau'."
   },
   {
    "stand": "2026-12-16",
@@ -403,6 +403,15 @@
    "befund": "A/B ueber Kachel 0 bis 45: ohne Gedaechtnis 66 s, mit 48 s, Urteile identisch. Die Ersparnis ist genau das Suchen (34 von 119 Versuchen je Luecke); das Ausmessen des Spielraums (85) bleibt. Belegt wurde auch der Veraenderungsmelder: ein Tritt um eine Kachel versetzt, und der Bericht meldete von selbst 'GEAENDERT (alte Folge faellt durch)'.",
    "warumEsZaehlt": "Der Nutzen ist nicht das Tempo, sondern dass das Werkzeug nach einer Leveländerung sagt, WELCHE Luecke sie getroffen hat. Ein Gedaechtnis, das auch das Ausmessen ueberspringt, liefert 'geht noch' ohne Zahl - schneller, aber leer.",
    "nochOffen": null
+  },
+  {
+   "stand": "2026-12-18",
+   "kachel": 264.77,
+   "schwere": "hoch",
+   "titel": "Das Rauschen war der Messaufbau: Luecke 264,77 ist nicht SEHR ENG, sondern LASCH",
+   "befund": "einsetzen() weckte die Browserschleife, und Phasers wake() rechnet sofort einen Schritt mit echter Browserzeit. Jeder Messlauf begann so mit einem Bild unbestimmter Laenge (11-13 ms statt 16,67). Behoben: kein Wecken in einsetzen(), Wecken nur am Ende eines Messlaufs. Danach misst Luecke 264,77-267 dreimal identisch 458 ms mit 2 Spruengen (vorher 0/8 ms mit 1 Sprung). Die Gleichlauf-Pruefung (Pruefsumme ueber die ganze Welt) ist mit angekuendigter Messung 3/3 bitgleich, auch mit Gegnertreffern.",
+   "warumEsZaehlt": "Ein falsches Urteil ('sehr eng') haette zu einer Umbauempfehlung an einer gesunden Stelle gefuehrt. Und: vereinzelte, nie benachbarte Treffer in einem Raster sind ein Zeichen fuer Rauschen im Aufbau, nicht fuer eine schmale Stelle.",
+   "nochOffen": "Gesamtbericht nachmessen: alle Urteile vom 16.12. stehen unter Vorbehalt."
   }
  ],
  "werkzeug": {

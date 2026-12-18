@@ -172,6 +172,42 @@ Fenster wirklich ist. Für so eine Stelle braucht es ein eigenes, feineres
 Raster, bevor man „SEHR ENG" als Messwert ausgibt und nicht nur als
 Verdachtsmeldung.
 
+### Nachtrag 18.12.2026: Es war nicht die Physik
+
+Die Physik rauscht nicht. Das Rauschen kam aus dem Messaufbau, und zwar aus
+zwei Stellen:
+
+1. **Doppeltakt** (gefunden am 17.12.): Während die Messung die Szene selbst
+   schaltete, schaltete die Browserschleife sie zusätzlich. Behoben, indem die
+   Schleife während eines Messlaufs schläft.
+2. **Ein verirrter Browserschritt beim Einsetzen** (gefunden am 18.12.):
+   `einsetzen()` weckte die Schleife als „Notbremse", und Phasers `wake()`
+   rechnet dabei *sofort* einen Schritt mit echter Browserzeit (11–13 ms statt
+   16,67). Jeder Messlauf begann so mit einem Bild unbestimmter Länge. Die
+   Physik des Wolfs war danach bitgleich, aber Uhr, Kahn und Klappe liefen um
+   Millisekunden versetzt — und bei einem Sprung, der auf ein Bild genau sitzen
+   muss, entscheidet das.
+
+Gefunden hat beides die Gleichlauf-Prüfung (`werkzeug/gleichlauf-pruefen.mjs`),
+die eine Prüfsumme über die ganze Welt vergleicht, nicht nur die Weite.
+
+| Messung | vorher | nachher (3 parallele Läufe) |
+|---|---|---|
+| Lücke 264,77–267 | 0 / 8 / 0 / 8 ms, 1 Sprung, SEHR ENG, „Plateau 1 von 4" | **458 / 458 / 458 ms, 2 Sprünge, LASCH** |
+| Gleichlauf ab Kachel 2, 60 s, verwundbar | — | angekündigt: 3/3 bitgleich; alter Weg: ungleich ab 1 s, Weite 29,72 / 29,57 / 29,72 |
+| Gleichlauf ab Kachel 114, mit 2 Treffern | — | 3/3 bitgleich |
+
+Was daraus folgt:
+
+- **Die einzelnen, nie benachbarten Treffer bei 264,77 waren Rauschen.** Mit
+  einem Sprung kommt man dort überhaupt nicht hinüber; mit zwei Sprüngen
+  (über den Pfahl) bequem. Das Urteil „SEHR ENG" war falsch, nicht nur ungenau.
+- **Vereinzelte Treffer in einem Raster sind ein Warnzeichen.** Liegen die
+  Treffer nicht zusammen, misst man vermutlich den Messaufbau, nicht die Stelle.
+- Die Aussage oben, „Ein Spielraum in der Größe eines Rasterschritts ist keine
+  Zahl", bleibt richtig. Ihre Begründung (rauschende Physik) war falsch.
+- Alle Urteile des Gesamtberichts vom 16.12. sind darum nachzumessen.
+
 ### Was „Plateau 1 von 4" bedeutet
 
 Mit der Plateau-Wahl nachgemessen, meldete Lücke 264,77–267:
