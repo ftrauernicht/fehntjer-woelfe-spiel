@@ -160,3 +160,27 @@ natürlich aussieht — insbesondere ob 60 % Mindestauflage passt.
 
 - Pokale sind `frei` — sie dürfen schweben.
 - Mindestauflage 80 %.
+- Überlappungen, die nur in der Tiefe aufgehen (Heide vor torf-1, Moortreppe
+  torf-2/torf-3 …), werden **im Level aufgelöst** — keine Auflage-Art „vorne".
+- Bülten **stecken auch an Land** ein Stück im Boden, wie im Wasser.
+- Bälle auf Klappe und Kahn **fahren mit** (R6 wird gebaut, nicht umgangen).
+
+## 6. Befunde der Bestandsaufnahme (B0, 18.12.)
+
+Gemessen auf `a0848e4`, Ausschnitte von mir einzeln angesehen
+(`probe/schweben-vorher.json`, Feld `gesehen`).
+
+- **U3 gibt es nicht:** `fussUnten` ist bei allen 64 Teilen 0.
+- **Bälle sitzen mit der Mitte auf x**, Dinge mit der linken Kante — neun Bälle
+  hängen halb neben ihrem Tritt. Ein Fehler, viele Folgen.
+- **Überhang (U2)** bestätigt und schlimmer als vermutet: schilfkolben 94,8 hängt
+  160 px über dem Wasser, wollgras 55,9 16 px; torflore 261 zu zwei Dritteln über
+  dem Kanal; bruecken-bock 54,6; torf-3 32,5.
+- **Laufanfänge:** Vier Schilfkolben stehen auf dem abgerundeten Anfang eines
+  Bodenstücks, der tiefer liegt als die Narbe.
+- **U5 ist schon da:** Öffnet die Klappe, hängt Ball 58,5 in der Luft; fährt der
+  Kahn weg, schwebt Ball 66,4.
+- **Narbe ≠ Körper:** Die sichtbare Grasnarbe liegt im Median 2–3,5 px über der
+  Körperoberkante, nur 27–41 % der Spalten liegen innerhalb ±2 px. Kerben im
+  Stickerrand lassen Himmel durch (buelte-klein 47, birke 6 und 129). Die Regel
+  muss deshalb an der Narbe prüfen, nicht nur am Körper.
