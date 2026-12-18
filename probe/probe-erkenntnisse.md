@@ -1,6 +1,6 @@
 # Erkenntnisse des Lerners: probe · durchkommer
 
-*Erzeugt von `werkzeug/lern-bericht.mjs` aus `probe/probe-archiv-durchkommer.json`, Stand des Archivs 2026-12-18T11:08:15 (Lerner war fertig). Wie man ihn liest: Kopf von `werkzeug/lern-bericht.mjs`.*
+*Erzeugt von `werkzeug/lern-bericht.mjs` aus `probe/probe-archiv-durchkommer.json`, Stand des Archivs 2026-12-18T11:14:12 (Lerner war fertig). Wie man ihn liest: Kopf von `werkzeug/lern-bericht.mjs`.*
 
 ## Zusammenfassung
 
@@ -8,13 +8,13 @@
 |---|---|
 | Bestwert | **Kachel 295,58** (Zelle `291|23|l|5`), Ende: ziel · Ziel |
 | Stadion erreicht | **ja** |
-| Pokal am Tor | 28 (Tor braucht 26) — Zielweg 2735 Bilder = 45,6 s Spielzeit, nachgespielt 2026-12-18T10:53:55 |
-| Gründe „unbekannt" | 0 von 8019 Toden, Treffern und Halten = **0,0 %** — Ziel Z3 ist 0 (erfüllt) |
-| Schwerste Stellen | 1. Kanal 214–232 · 2. Kanal 262–278 · 3. Häufung 196–212 (Fuchs 196, Keiler 205) |
-| Sitzungen | 3: #1 frisch, 17476 Versuche in 8 min · #2 aus Archiv, 12 Versuche in 27 s · #3 aus Archiv, 0 Versuche in 14 min |
-| Stichproben „geladen = am Stück" | 7 gut, 0 schlecht |
-| Umfang | 17488 Versuche, 9636 Zellen, 5000 Ereignisse plus 10239 verdichtete |
-| Seit dem letzten Bericht | erster Bericht — nichts zu vergleichen |
+| Pokal am Tor | 28 (Tor braucht 26) — Zielweg 2735 Bilder = 45,6 s Spielzeit, nachgespielt 2026-12-18T11:09:16 |
+| Gründe „unbekannt" | 1 von 10298 Toden, Treffern und Halten = **0,0 %** — Ziel Z3 ist 0 (**verfehlt**, siehe unten) |
+| Schwerste Stellen | 1. Kanal 262–278 · 2. Kanal 214–232 · 3. Häufung 196–212 (Fuchs 196, Keiler 205) |
+| Sitzungen | 4: #1 frisch, 17476 Versuche in 8 min · #2 aus Archiv, 12 Versuche in 27 s · #3 aus Archiv, 0 Versuche in 14 min · #4 aus Archiv, 4780 Versuche in 5 min |
+| Stichproben „geladen = am Stück" | 11 gut, 0 schlecht |
+| Umfang | 22268 Versuche, 10862 Zellen, 5000 Ereignisse plus 14684 verdichtete |
+| Seit dem letzten Bericht | Bestwert 295,58 → 295,58, Versuche 17488 → 22268, Stand vorher 2026-12-18T11:08:15 |
 
 Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Lerner dort ansetzen musste, plus Fehlschläge. Eine Stelle, an der er noch nicht vorbei ist, steht vorn.
 
@@ -22,8 +22,8 @@ Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Le
 
 Das Tor geht erst bei **26 im Pokal** auf (`TOR_BRAUCHT`). Ein Lerner, der nur nach rechts belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).
 
-- **Auf dem Stadionfeld** (ab Kachel 278): 350 Zellen, nach Stufe 3: 92, 4: 113, 5: 145 — 205 davon mit geschlossenem Tor (weiteste bei 294,85): Sackgassen, hinter dem letzten Ball füllt nichts mehr.
-- **Woher der Pokal auf dem Zielweg kam** (71 Archivzellen auf dem Weg, 2735 Bilder):
+- **Auf dem Stadionfeld** (ab Kachel 278): 447 Zellen, nach Stufe 2: 62, 3: 119, 4: 121, 5: 145 — 302 davon mit geschlossenem Tor (weiteste bei 294,85): Sackgassen, hinter dem letzten Ball füllt nichts mehr.
+- **Woher der Pokal auf dem Zielweg kam** (58 Archivzellen auf dem Weg, 2735 Bilder):
 
 | bei Kachel | Bild | Pokal | Karten |
 |---|---|---|---|
@@ -33,10 +33,8 @@ Das Tor geht erst bei **26 im Pokal** auf (`TOR_BRAUCHT`). Ein Lerner, der nur n
 | 86,5 | 852 | 13 → 14 | 0 |
 | 88,3 | 864 | 14 → 18 | 0 |
 | 103,8 | 990 | 18 → 19 | 0 |
-| 131 | 1260 | 19 → 22 | 0 |
-| 141,8 | 1332 | 22 → 23 | 0 |
-| 202,4 | 1878 | 23 → 25 | 1 |
-| 253,9 | 2412 | 25 → 24 | 2 |
+| 141,8 | 1332 | 19 → 23 | 0 |
+| 204,2 | 1890 | 23 → 25 | 1 |
 
 Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geändert hat — auf sechs Bilder genau, nicht auf das Bild. Ein Sprung nach unten ist ein Treffer (fünf Bälle).
 
@@ -44,22 +42,22 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 | Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum (Lückenbericht) | Veränderung |
 |---|---|---|---|---|---|---|---|
-| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 25× | 3 | 52× gewählt, 25 Fehlschl. | GUT 317 ms | neu |
-| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 27× | 8 | 104× gewählt, 27 Fehlschl. | keine Hürde | neu |
-| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 130× | 7 | 232× gewählt, 130 Fehlschl. | LASCH 408 ms | 30 Zelle(n) nicht mehr erreicht |
-| Kante bei 82 | 79–82,5 | ja | — | 3 | 24× gewählt, 0 Fehlschl. | — | neu |
-| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 13× | 10 | 512× gewählt, 15 Fehlschl. | keine Hürde | 53 Zelle(n) nicht mehr erreicht |
-| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 82× | 7 | 356× gewählt, 82 Fehlschl. | — | 24 Zelle(n) nicht mehr erreicht |
-| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 632× | 4 | 540× gewählt, 636 Fehlschl. | GUT 183 ms | 49 Zelle(n) nicht mehr erreicht |
-| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 23× | 5 | 408× gewählt, 31 Fehlschl. | — | 22 Zelle(n) nicht mehr erreicht |
-| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 43× | 5 | 280× gewählt, 43 Fehlschl. | — | 14 Zelle(n) nicht mehr erreicht |
-| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 495× | 5 | 772× gewählt, 495 Fehlschl. | LASCH 650 ms | 28 Zelle(n) nicht mehr erreicht |
-| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 309× | 21 | 1996× gewählt, 310 Fehlschl. | — | 40 Zelle(n) nicht mehr erreicht |
-| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 816× | 18 | 1852× gewählt, 828 Fehlschl. | GUT 317 ms | neu |
-| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 41× | 3 | 448× gewählt, 41 Fehlschl. | — | neu |
-| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 122× | 14 | 836× gewählt, 139 Fehlschl. | — | neu |
-| Häufung 252–260 (Fuchs 249,5, Fuchs 258) | 252–260 | ja | dritter Treffer (Tod) 444× | 14 | 1300× gewählt, 444 Fehlschl. | — | neu |
-| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 903× | 10 | 1480× gewählt, 941 Fehlschl. | GUT 267 ms | neu |
+| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 28× | 3 | 60× gewählt, 28 Fehlschl. | GUT 317 ms | Fehlschläge +3 |
+| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 30× | 9 | 116× gewählt, 30 Fehlschl. | keine Hürde | Lösungen 8 → 9; Fehlschläge +3 |
+| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 143× | 7 | 252× gewählt, 143 Fehlschl. | LASCH 408 ms | 30 Zelle(n) nicht mehr erreicht; Fehlschläge +13 |
+| Kante bei 82 | 79–82,5 | ja | — | 3 | 28× gewählt, 0 Fehlschl. | — | unverändert |
+| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 17× | 14 | 636× gewählt, 19 Fehlschl. | keine Hürde | 53 Zelle(n) nicht mehr erreicht; Lösungen 10 → 14; Fehlschläge +4 |
+| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 82× | 13 | 420× gewählt, 82 Fehlschl. | — | 24 Zelle(n) nicht mehr erreicht; Lösungen 7 → 13 |
+| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 689× | 6 | 608× gewählt, 695 Fehlschl. | GUT 183 ms | 49 Zelle(n) nicht mehr erreicht; Lösungen 4 → 6; Fehlschläge +59 |
+| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 29× | 6 | 492× gewählt, 37 Fehlschl. | — | 22 Zelle(n) nicht mehr erreicht; Lösungen 5 → 6; Fehlschläge +6 |
+| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 46× | 6 | 392× gewählt, 46 Fehlschl. | — | 14 Zelle(n) nicht mehr erreicht; Lösungen 5 → 6; Fehlschläge +3 |
+| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 582× | 5 | 988× gewählt, 582 Fehlschl. | LASCH 650 ms | 28 Zelle(n) nicht mehr erreicht; Fehlschläge +87 |
+| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 378× | 27 | 2600× gewählt, 379 Fehlschl. | — | 40 Zelle(n) nicht mehr erreicht; Lösungen 21 → 27; Fehlschläge +69 |
+| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 1047× | 17 | 2276× gewählt, 1063 Fehlschl. | GUT 317 ms | Lösungen 18 → 17; Fehlschläge +235 |
+| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 51× | 3 | 580× gewählt, 52 Fehlschl. | — | Fehlschläge +11 |
+| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 157× | 15 | 1168× gewählt, 184 Fehlschl. | — | Lösungen 14 → 15; Fehlschläge +45 |
+| Häufung 252–260 (Fuchs 249,5, Fuchs 258) | 252–260 | ja | dritter Treffer (Tod) 641× | 16 | 2000× gewählt, 641 Fehlschl. | — | Lösungen 14 → 16; Fehlschläge +197 |
+| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 1336× | 14 | 2176× gewählt, 1387 Fehlschl. | GUT 267 ms | Lösungen 10 → 14; Fehlschläge +446 |
 
 ## Die Stellen einzeln
 
@@ -67,53 +65,54 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 13,5–24 · 9 Kacheln Wasser, 3 Tritte (dalben, buelte-gross, pfahl)*
 
-- **Grund:** ins Wasser (Tod) 25×
+- **Grund:** ins Wasser (Tod) 28×
 - **Lösungen:** 3 verschiedene
-  - buelte-gross 18,6 *(12 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - ohne Tritt in der Stelle *(11 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
-  - pfahl 21,5 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
-- **Mechanik:** in allen Lösungen: Springen, Schießen; verzichtbar: Zurück (mindestens eine Lösung ohne)
-- **Suchaufwand:** 52× gewählt in 85 Zellen, 25 Fehlschläge, 21 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
+  - ohne Tritt in der Stelle *(12 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
+  - pfahl 21,5 *(7 Zellen dahinter, Tasten: Springen, Schießen, Ducken)*
+  - buelte-gross 18,6 *(7 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
+- **Mechanik:** in allen Lösungen: Springen, Schießen; verzichtbar: Ducken, Zurück (mindestens eine Lösung ohne)
+- **Suchaufwand:** 60× gewählt in 86 Zellen, 28 Fehlschläge, 21 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 15–16,3 LASCH 483 ms · 17,07–18,6 GUT 317 ms · 2 Lücken ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Fehlschläge +3
 
 ### Kanal 36–41
 
 *Kachel 34,5–41 · 5 Kacheln Wasser, 1 Tritt (torfsode)*
 
-- **Grund:** ins Wasser (Tod) 27×
+- **Grund:** ins Wasser (Tod) 30×
 - **Treffer:** Fuchs 13×, Ball als Flanke 3×, Ball flach 1×
-- **Lösungen:** 8 verschiedene
+- **Lösungen:** 9 verschiedene
   - Höhe 8,8 *(49 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
   - ohne Tritt in der Stelle *(19 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
   - Höhe 9,9 → Höhe 11,7 *(10 Zellen dahinter, Tasten: Springen, Ducken)*
-  - Höhe 8,8 → torf-3 32,5 *(9 Zellen dahinter, Tasten: Zurück, Springen, Schießen, Ducken)*
+  - Höhe 8,8 → torf-3 32,5 *(10 Zellen dahinter, Tasten: Zurück, Springen, Schießen, Ducken)*
   - Höhe 8,8 → torfsode 38,3 *(6 Zellen dahinter, Tasten: Zurück, Springen, Schießen)*
   - Höhe 8,8 → torf-3 32,5 → Höhe 10,1 *(6 Zellen dahinter, Tasten: Zurück, Springen, Schießen)*
-  - Höhe 8,8 → torf-3 32,5 → Höhe 13 *(5 Zellen dahinter, Tasten: Zurück, Springen, Schießen)*
+  - Höhe 8,8 → torf-3 32,5 → Höhe 13 *(4 Zellen dahinter, Tasten: Zurück, Springen, Schießen)*
   - Höhe 8,2 → Höhe 9,1 → Höhe 10,6 *(2 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Höhe 12,6 → torfsode 38,3 *(1 Zelle dahinter, Tasten: Schießen, Springen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 104× gewählt in 155 Zellen, 27 Fehlschläge, 18 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 116× gewählt in 156 Zellen, 30 Fehlschläge, 18 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 2 Lücken ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Lösungen 8 → 9; Fehlschläge +3
 
 ### Kanal 56–77
 
 *Kachel 54,5–77 · 21 Kacheln Wasser, 2 Tritte (seerose, pfahl)*
 
-- **Grund:** ins Wasser (Tod) 130×
+- **Grund:** ins Wasser (Tod) 143×
 - **Lösungen:** 7 verschiedene
   - Kahn *(20 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
+  - Höhe 12,5 → Kahn *(14 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
   - ohne Tritt in der Stelle *(12 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - Höhe 12,5 → Kahn *(12 Zellen dahinter, Tasten: Springen, Schießen, Ducken)*
-  - Höhe 12,5 → Kahn → Höhe 12,1 → pfahl 76 *(10 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - Höhe 12,5 → Kahn → Höhe 12,1 → pfahl 76 *(8 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
   - Klappbruecke → seerose 63 → Kahn *(5 Zellen dahinter, Tasten: Springen)*
   - Höhe 12,5 → Kahn → Höhe 12,1 *(1 Zelle dahinter, Tasten: Springen)*
   - Höhe 11,9 *(1 Zelle dahinter, Tasten: Ducken)*
 - **Mechanik:** verzichtbar: Springen, Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 232× gewählt in 452 Zellen, 130 Fehlschläge, 160 Versuche bzw. 5 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 252× gewählt in 502 Zellen, 143 Fehlschläge, 160 Versuche bzw. 5 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 73,77–76 LASCH 408 ms · 1 Lücke ohne Hürde
-- **Veränderung:** 30 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 30 Zelle(n) nicht mehr erreicht; Fehlschläge +13
   - bei 59,67: fortschritt:ball-getreten (Pokal 4 → 5) — erste ungültige Zelle `59|23|l|0` landet in 59|23|l|1, 15 Zellen dahinter (erkannt 2026-12-18T10:59:08)
   - bei 60,15: fortschritt:ball-verloren (Pokal 8 → 8) — erste ungültige Zelle `60|20|l|1` landet in 60|21|l|1, 11 Zellen dahinter (erkannt 2026-12-18T11:07:41)
   - bei 60,15: fortschritt:ball-verloren (Pokal 8 → 8) — erste ungültige Zelle `80|22|l|1` landet in 80|21|l|1, 9 Zellen dahinter (erkannt 2026-12-18T11:07:42)
@@ -152,34 +151,38 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 - **Grund:** —
 - **Treffer:** Ball flach 2×
 - **Lösungen:** 3 verschiedene
-  - ohne Tritt in der Stelle *(53 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
+  - ohne Tritt in der Stelle *(55 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
   - torf-2 79 *(6 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - Höhe 10 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 10 *(5 Zellen dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 24× gewählt in 52 Zellen, 0 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 28× gewählt in 52 Zellen, 0 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Kanal 95–113
 
 *Kachel 93,5–113 · 18 Kacheln Wasser, 10 Tritte (pfahl, buelte-klein, seerose, torfsode, bohlen-kurz)*
 
-- **Grund:** ins Wasser (Tod) 13×, Wand (steckt) 2×
-- **Lösungen:** 10 verschiedene
+- **Grund:** ins Wasser (Tod) 17×, Wand (steckt) 2×
+- **Lösungen:** 14 verschiedene
   - ohne Tritt in der Stelle *(42 Zellen dahinter, Tasten: Ducken, Springen, Schießen, Zurück)*
-  - bohlen-kurz 102,5 *(28 Zellen dahinter, Tasten: Schießen, Springen, Zurück, Ducken)*
-  - bohlen-kurz 102,5 → bohlen-kurz 108 *(17 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
-  - Höhe 9,6 → bohlen-kurz 102,5 → bohlen-kurz 108 *(7 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - bohlen-kurz 108 *(6 Zellen dahinter, Tasten: Springen, Schießen, Ducken)*
+  - bohlen-kurz 102,5 *(35 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - bohlen-kurz 102,5 → bohlen-kurz 108 *(14 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
+  - Höhe 9,6 → bohlen-kurz 102,5 *(13 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - bohlen-kurz 108 *(8 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
+  - Höhe 9,6 → bohlen-kurz 97 → Höhe 10,7 → bohlen-kurz 102,5 → bohlen-kurz 108 *(4 Zellen dahinter, Tasten: Springen, Schießen)*
+  - bohlen-kurz 97 *(4 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
+  - bohlen-kurz 102,5 → torfsode 111 *(3 Zellen dahinter, Tasten: Springen, Zurück, Schießen, Ducken)*
   - bohlen-kurz 97 → bohlen-kurz 102,5 → bohlen-kurz 108 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
   - bohlen-kurz 97 → buelte-klein 101,5 *(2 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
   - Höhe 9,5 → Höhe 11,4 *(2 Zellen dahinter, Tasten: Ducken, Springen, Schießen)*
+  - Höhe 9,6 → bohlen-kurz 102,5 → bohlen-kurz 108 *(1 Zelle dahinter, Tasten: Springen)*
   - Höhe 9,6 → bohlen-kurz 102,5 → Höhe 11,1 *(1 Zelle dahinter, Tasten: Springen, Schießen, Zurück)*
-  - bohlen-kurz 102,5 → torfsode 111 *(1 Zelle dahinter, Tasten: Schießen, Springen, Zurück)*
-- **Mechanik:** in allen Lösungen: Springen, Schießen; verzichtbar: Ducken, Zurück (mindestens eine Lösung ohne)
-- **Suchaufwand:** 512× gewählt in 716 Zellen, 15 Fehlschläge, 33 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
+  - buelte-klein 101,5 *(1 Zelle dahinter, Tasten: Springen, Schießen, Ducken)*
+- **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
+- **Suchaufwand:** 636× gewählt in 794 Zellen, 19 Fehlschläge, 33 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 2 Lücken ohne Hürde
-- **Veränderung:** 53 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 53 Zelle(n) nicht mehr erreicht; Lösungen 10 → 14; Fehlschläge +4
   - bei 95,26: fortschritt:ball-getreten (Pokal 10 → 11) — erste ungültige Zelle `128|19|l|2` landet in 128|19|l|3, 9 Zellen dahinter (erkannt 2026-12-18T11:05:31)
   - bei 101,98: fortschritt:rettung (Pokal 4 → 5) — erste ungültige Zelle `101|18|l|0` landet in 101|18|l|1, 5 Zellen dahinter (erkannt 2026-12-18T11:05:38)
   - bei 112,78: fortschritt:rettung (Pokal 4 → 5) — erste ungültige Zelle `112|21|l|0` landet in 112|21|l|1, 12 Zellen dahinter (erkannt 2026-12-18T11:05:38)
@@ -239,19 +242,25 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 *Kachel 128–132 · Revier von Fuchs 125 und Keiler 133*
 
 - **Grund:** dritter Treffer (Tod) 82×
-- **Treffer:** Keiler 242×, Ball als Flanke 78×, Fuchs 11×
-- **Lösungen:** 7 verschiedene
-  - ohne Tritt in der Stelle *(84 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - Boden *(13 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
-  - Höhe 10,6 *(10 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - heuballen-stapel 131,5 *(9 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
-  - heuballen 127 *(7 Zellen dahinter, Tasten: Ducken, Springen, Schießen)*
+- **Treffer:** Keiler 266×, Ball als Flanke 91×, Fuchs 13×
+- **Lösungen:** 13 verschiedene
+  - ohne Tritt in der Stelle *(82 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - Boden *(13 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
+  - heuballen-stapel 131,5 *(9 Zellen dahinter, Tasten: Springen, Zurück)*
+  - Höhe 10,6 *(7 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
+  - Höhe 11,2 → Höhe 12 → Boden → Höhe 11,2 *(7 Zellen dahinter, Tasten: Zurück, Springen, Schießen)*
+  - heuballen 127 *(6 Zellen dahinter, Tasten: Ducken, Springen)*
+  - Höhe 10 *(4 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Boden → Höhe 12 → Höhe 12,4 *(3 Zellen dahinter, Tasten: Springen, Zurück)*
   - Höhe 12,1 *(3 Zellen dahinter, Tasten: Springen)*
+  - Höhe 10,1 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 11,3 *(1 Zelle dahinter, Tasten: Springen)*
   - Höhe 11,1 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 11,1 → Höhe 10,9 → Höhe 11,4 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 356× gewählt in 279 Zellen, 82 Fehlschläge, 24 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 420× gewählt in 304 Zellen, 82 Fehlschläge, 24 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** 24 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 24 Zelle(n) nicht mehr erreicht; Lösungen 7 → 13
   - bei 131,18: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `131|20|b|2` landet in 131|20|b|3, 24 Zellen dahinter (erkannt 2026-12-18T11:05:10)
   - bei 128,5: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `128|16|l|2` landet in 128|16|l|3, 18 Zellen dahinter (erkannt 2026-12-18T11:05:34)
   - bei 129,38: fortschritt:rettung (Pokal 4 → 5) — erste ungültige Zelle `129|18|l|0` landet in 129|18|l|1, 2 Zellen dahinter (erkannt 2026-12-18T11:05:38)
@@ -281,17 +290,19 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 138,5–148 · 8 Kacheln Wasser, 2 Tritte (pfahl, buelte-klein)*
 
-- **Grund:** ins Wasser (Tod) 632×, dritter Treffer (Tod) 4×
-- **Treffer:** Ball als Flanke 4×
-- **Lösungen:** 4 verschiedene
-  - ohne Tritt in der Stelle *(96 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - buelte-klein 145 *(14 Zellen dahinter, Tasten: Springen, Schießen)*
-  - pfahl 142,5 *(2 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
+- **Grund:** ins Wasser (Tod) 689×, dritter Treffer (Tod) 6×
+- **Treffer:** Ball als Flanke 6×
+- **Lösungen:** 6 verschiedene
+  - ohne Tritt in der Stelle *(95 Zellen dahinter, Tasten: Schießen, Springen, Zurück, Ducken)*
+  - buelte-klein 145 *(13 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12,9 *(9 Zellen dahinter, Tasten: Springen, Schießen)*
+  - pfahl 142,5 *(3 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
+  - Höhe 12,3 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
   - Höhe 12,4 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 540× gewählt in 330 Zellen, 636 Fehlschläge, 57 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 608× gewählt in 359 Zellen, 695 Fehlschläge, 57 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 140–142,5 GUT 342 ms · 143,27–145 GUT 183 ms · 146,13–148 GUT 308 ms
-- **Veränderung:** 49 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 49 Zelle(n) nicht mehr erreicht; Lösungen 4 → 6; Fehlschläge +59
   - bei 139,45: fortschritt:ball-getreten (Pokal 13 → 14) — erste ungültige Zelle `145|23|l|2` landet in 145|23|l|3, 38 Zellen dahinter (erkannt 2026-12-18T10:59:40)
   - bei 147,6: treffer:keiler (Pokal 11 → ?) — erste ungültige Zelle `163|12|l|2` nicht erreicht (Lauf endet gestorben bei 147.6), 3 Zellen dahinter (erkannt 2026-12-18T11:01:44)
   - bei 147,6: treffer:keiler (Pokal 16 → ?) — erste ungültige Zelle `188|26|l|3` nicht erreicht (Lauf endet gestorben bei 147.6), 1 Zellen dahinter (erkannt 2026-12-18T11:02:19)
@@ -346,18 +357,19 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 154–161 · unten nur geduckt (Unterkante 11,3), oben begehbar (8,8)*
 
-- **Grund:** dritter Treffer (Tod) 23×, Wand (steckt) 6×, Decke (steckt) 2×
-- **Treffer:** Ball flach 42×, Fuchs 38×, Ball als Flanke 1×
-- **Lösungen:** 5 verschiedene
-  - ohne Tritt in der Stelle *(114 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
-  - Steg oben *(56 Zellen dahinter, Tasten: Ducken, Schießen, Springen, Zurück)*
-  - Boden *(9 Zellen dahinter, Tasten: Ducken, Springen, Schießen)*
-  - Höhe 8,8 *(4 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+- **Grund:** dritter Treffer (Tod) 29×, Wand (steckt) 6×, Decke (steckt) 2×
+- **Treffer:** Fuchs 49×, Ball flach 48×, Ball als Flanke 1×
+- **Lösungen:** 6 verschiedene
+  - ohne Tritt in der Stelle *(147 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
+  - Steg oben *(67 Zellen dahinter, Tasten: Ducken, Schießen, Springen, Zurück)*
+  - Boden *(13 Zellen dahinter, Tasten: Ducken, Springen, Schießen)*
+  - Höhe 8,2 *(5 Zellen dahinter, Tasten: Springen)*
   - Höhe 12,5 → Boden *(4 Zellen dahinter, Tasten: Springen, Ducken)*
+  - Höhe 8,8 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 408× gewählt in 265 Zellen, 31 Fehlschläge, 582 Versuche bzw. 15 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 492× gewählt in 319 Zellen, 37 Fehlschläge, 582 Versuche bzw. 15 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** 22 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 22 Zelle(n) nicht mehr erreicht; Lösungen 5 → 6; Fehlschläge +6
   - bei 157,68: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `157|17|l|2` landet in 157|17|l|3, 27 Zellen dahinter (erkannt 2026-12-18T11:00:07)
   - bei 155,74: fortschritt:ball-verloren (Pokal 8 → 9) — erste ungültige Zelle `174|20|b|1` landet in 174|20|b|2, 15 Zellen dahinter (erkannt 2026-12-18T11:01:50)
   - bei 156,78: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `156|18|l|2` landet in 156|18|l|3, 18 Zellen dahinter (erkannt 2026-12-18T11:02:52)
@@ -385,18 +397,19 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 161–164,5 · 3 Kacheln hoch*
 
-- **Grund:** dritter Treffer (Tod) 43×
-- **Treffer:** Fuchs 102×, Ball als Flanke 13×
-- **Lösungen:** 5 verschiedene
-  - ohne Tritt in der Stelle *(64 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - Boden *(8 Zellen dahinter, Tasten: Springen, Schießen)*
-  - Höhe 10,4 → Höhe 11,3 *(6 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
-  - Höhe 10 *(6 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
+- **Grund:** dritter Treffer (Tod) 46×
+- **Treffer:** Fuchs 131×, Ball als Flanke 15×
+- **Lösungen:** 6 verschiedene
+  - ohne Tritt in der Stelle *(97 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
+  - Höhe 10,4 → Höhe 11,3 *(5 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Höhe 10 *(4 Zellen dahinter, Tasten: Springen, Zurück, Schießen, Ducken)*
   - heuballen 162 *(3 Zellen dahinter, Tasten: Springen)*
+  - Höhe 10,3 → Höhe 11,2 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 8,8 *(1 Zelle dahinter, Tasten: Schießen, Springen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 280× gewählt in 187 Zellen, 43 Fehlschläge, 38 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 392× gewählt in 237 Zellen, 46 Fehlschläge, 38 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** 14 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 14 Zelle(n) nicht mehr erreicht; Lösungen 5 → 6; Fehlschläge +3
   - bei 163,6: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `163|22|l|1` landet in 163|22|l|2, 7 Zellen dahinter (erkannt 2026-12-18T11:00:44)
   - bei 163,6: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `163|24|l|1` landet in 163|24|l|2, 5 Zellen dahinter (erkannt 2026-12-18T11:03:25)
   - bei 163,6: treffer:fuchs (Pokal 14 → 15) — erste ungültige Zelle `163|21|b|2` landet in 163|21|b|3, 1 Zellen dahinter (erkannt 2026-12-18T11:03:30)
@@ -416,17 +429,17 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 176,5–186 · 8 Kacheln Wasser, 2 Tritte (seerose, pfahl)*
 
-- **Grund:** ins Wasser (Tod) 495×
+- **Grund:** ins Wasser (Tod) 582×
 - **Lösungen:** 5 verschiedene
-  - ohne Tritt in der Stelle *(48 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - Kante 164 *(20 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - seerose 180,5 *(12 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
-  - Höhe 10 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
-  - seerose 180,5 → Höhe 13 *(1 Zelle dahinter, Tasten: Springen, Zurück)*
+  - ohne Tritt in der Stelle *(79 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
+  - seerose 180,5 *(18 Zellen dahinter, Tasten: Springen, Zurück, Schießen, Ducken)*
+  - Höhe 13 *(6 Zellen dahinter, Tasten: Springen)*
+  - seerose 180,5 → Höhe 13 *(1 Zelle dahinter, Tasten: Springen, Schießen, Ducken)*
+  - Höhe 10 → pfahl 183 → Höhe 12,4 *(1 Zelle dahinter, Tasten: Springen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 772× gewählt in 347 Zellen, 495 Fehlschläge, 261 Versuche bzw. 7 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 988× gewählt in 434 Zellen, 582 Fehlschläge, 261 Versuche bzw. 7 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 182,46–183 LASCH 700 ms · 183,77–186 LASCH 650 ms · 1 Lücke ohne Hürde
-- **Veränderung:** 28 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 28 Zelle(n) nicht mehr erreicht; Fehlschläge +87
   - bei 184,06: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `184|24|l|2` landet in 184|24|l|3, 1 Zellen dahinter (erkannt 2026-12-18T11:02:09)
   - bei 183,6: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `183|19|l|2` landet in 183|19|l|3, 1 Zellen dahinter (erkannt 2026-12-18T11:02:12)
   - bei 184,04: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `184|25|b|2` landet in 184|25|b|3, 1 Zellen dahinter (erkannt 2026-12-18T11:02:18)
@@ -460,34 +473,40 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 196–212 · Revier von Fuchs 196 und Keiler 205*
 
-- **Grund:** dritter Treffer (Tod) 309×, Wand (steckt) 1×
-- **Treffer:** Keiler 878×, Ball als Flanke 271×, Fuchs 208×, +1 weitere
-- **Lösungen:** 21 verschiedene
-  - ohne Tritt in der Stelle *(50 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - Höhe 12,6 *(15 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 12,3 → Höhe 11,2 → Höhe 11,1 → Boden *(11 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
-  - Höhe 12,5 *(10 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 12,3 → Höhe 11,2 → Höhe 11,1 *(10 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
-  - Höhe 9,7 → Höhe 10,5 → Boden *(10 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
-  - Höhe 11,8 → Höhe 12,2 *(8 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - Boden *(7 Zellen dahinter, Tasten: Springen, Zurück)*
-  - Boden → heuballen-stapel 208,5 → Höhe 10,7 *(7 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 12,1 *(5 Zellen dahinter, Tasten: Springen, Zurück, Schießen, Ducken)*
-  - Höhe 12,6 → Höhe 10,1 *(5 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
-  - Höhe 9,7 → Höhe 10,5 *(5 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
-  - Höhe 11,8 → Höhe 12,6 → Boden *(4 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
-  - Höhe 9,7 → Höhe 10,5 → Boden → Höhe 10,7 *(4 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
+- **Grund:** dritter Treffer (Tod) 378×, Wand (steckt) 1×
+- **Treffer:** Keiler 1078×, Ball als Flanke 331×, Fuchs 246×, +1 weitere
+- **Lösungen:** 27 verschiedene
+  - ohne Tritt in der Stelle *(67 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
+  - Höhe 12,3 → Höhe 11,1 *(19 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
+  - Höhe 11,8 *(12 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+  - heuballen-stapel 208,5 *(9 Zellen dahinter, Tasten: Springen)*
+  - Höhe 11,8 → heuballen-stapel 208,5 *(9 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12,5 *(7 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+  - Höhe 9,7 → Höhe 10,5 *(7 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
+  - Höhe 12,3 → Höhe 11,1 → Boden *(4 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
+  - Höhe 10,8 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12,1 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 11,8 → Höhe 10,7 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 9,7 → Höhe 10,5 → Boden *(3 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
+  - heuballen-stapel 208,5 → Höhe 10,7 *(2 Zellen dahinter, Tasten: Springen, Ducken)*
+  - Höhe 10,8 → Boden *(2 Zellen dahinter, Tasten: Springen, Zurück)*
+  - heuballen 205 → Boden → Höhe 12,1 *(2 Zellen dahinter, Tasten: Zurück, Springen)*
+  - Boden *(2 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - Höhe 11,8 → Höhe 9,6 → Höhe 10,7 → heuballen 205 → Höhe 12,1 *(2 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
+  - Höhe 12,6 *(1 Zelle dahinter, Tasten: Schießen, Springen)*
   - Höhe 9,9 *(1 Zelle dahinter, Tasten: Springen)*
-  - Boden → Höhe 10,8 → Boden *(1 Zelle dahinter, Tasten: Springen, Ducken)*
-  - heuballen-stapel 208,5 *(1 Zelle dahinter, Tasten: Springen, Ducken)*
+  - Höhe 11,1 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 11,7 → Boden → Höhe 10,7 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
   - Höhe 10,7 *(1 Zelle dahinter, Tasten: Zurück, Schießen, Springen)*
-  - Höhe 12,6 → Höhe 12,2 *(1 Zelle dahinter, Tasten: Springen)*
-  - Höhe 11,8 → Höhe 12,2 → Höhe 9,6 → Höhe 10,7 → heuballen 205 → Höhe 11,8 *(1 Zelle dahinter, Tasten: Springen, Zurück)*
-  - Höhe 11,9 *(1 Zelle dahinter, Tasten: Springen, Ducken, Zurück)*
+  - Höhe 11,5 → Höhe 12,6 *(1 Zelle dahinter, Tasten: Ducken, Schießen, Springen)*
+  - Höhe 12,2 → Höhe 9,7 → Höhe 10 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12,6 → Höhe 10,1 *(1 Zelle dahinter, Tasten: Springen, Ducken, Schießen)*
+  - Höhe 10,6 → heuballen 205 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 11,8 → Boden *(1 Zelle dahinter, Tasten: Springen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 1996× gewählt in 931 Zellen, 310 Fehlschläge, 333 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 2600× gewählt in 1063 Zellen, 379 Fehlschläge, 333 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** 40 Zelle(n) nicht mehr erreicht
+- **Veränderung:** 40 Zelle(n) nicht mehr erreicht; Lösungen 21 → 27; Fehlschläge +69
   - bei 200,69: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `200|24|l|2` landet in 200|24|l|3, 5 Zellen dahinter (erkannt 2026-12-18T10:59:58)
   - bei 201,67: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `201|23|l|1` landet in 201|23|l|2, 1 Zellen dahinter (erkannt 2026-12-18T11:00:13)
   - bei 204,84: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `204|22|l|2` landet in 204|22|l|3, 3 Zellen dahinter (erkannt 2026-12-18T11:00:14)
@@ -533,266 +552,162 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 *Kachel 212,5–232 · 18 Kacheln Wasser, 7 Tritte (pfahl, seerose, buelte-klein, torfsode)*
 
-- **Grund:** ins Wasser (Tod) 816×, dritter Treffer (Tod) 10×, Wand (steckt) 2×
-- **Treffer:** Ball als Flanke 52×
-- **Lösungen:** 18 verschiedene
-  - ohne Tritt in der Stelle *(45 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - Höhe 13 → seerose 218 *(17 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 12,9 → buelte-klein 223 *(9 Zellen dahinter, Tasten: Springen, Ducken, Zurück, Schießen)*
-  - Höhe 12,4 *(8 Zellen dahinter, Tasten: Schießen, Springen)*
-  - seerose 218 → seerose 225,5 *(5 Zellen dahinter, Tasten: Springen, Schießen)*
-  - pfahl 220,5 *(4 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
-  - seerose 218 → torfsode 230,5 *(3 Zellen dahinter, Tasten: Springen)*
-  - seerose 218 → buelte-klein 223 → pfahl 228 *(3 Zellen dahinter, Tasten: Springen)*
-  - Höhe 13 → seerose 218 → pfahl 228 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+- **Grund:** ins Wasser (Tod) 1047×, dritter Treffer (Tod) 14×, Wand (steckt) 2×
+- **Treffer:** Ball als Flanke 69×
+- **Lösungen:** 17 verschiedene
+  - ohne Tritt in der Stelle *(37 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
+  - buelte-klein 223 *(14 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
+  - torfsode 230,5 *(11 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+  - seerose 218 *(10 Zellen dahinter, Tasten: Springen, Zurück, Ducken)*
+  - seerose 218 → torfsode 230,5 *(9 Zellen dahinter, Tasten: Springen)*
+  - Höhe 13 → pfahl 220,5 *(6 Zellen dahinter, Tasten: Springen, Ducken)*
+  - Höhe 13 → seerose 218 *(6 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+  - seerose 218 → buelte-klein 223 → pfahl 228 *(4 Zellen dahinter, Tasten: Springen, Schießen)*
+  - seerose 218 → seerose 225,5 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Boden *(3 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
+  - Höhe 13 → pfahl 220,5 → torfsode 230,5 *(3 Zellen dahinter, Tasten: Springen, Ducken)*
   - buelte-klein 223 → torfsode 230,5 *(3 Zellen dahinter, Tasten: Schießen, Springen)*
-  - Höhe 12,9 → buelte-klein 223 → seerose 225,5 *(3 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 13 → pfahl 220,5 → torfsode 230,5 *(2 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
-  - torfsode 230,5 *(2 Zellen dahinter, Tasten: Springen, Schießen)*
-  - Höhe 12,9 → buelte-klein 223 → Höhe 12,4 → torfsode 230,5 *(2 Zellen dahinter, Tasten: Springen)*
+  - Höhe 13 → pfahl 220,5 → pfahl 228 *(2 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
+  - Boden → torfsode 230,5 *(2 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Höhe 13 → pfahl 220,5 → Höhe 12,9 → seerose 225,5 *(2 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
+  - buelte-klein 223 → seerose 225,5 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
   - Höhe 13 → seerose 218 → Höhe 13,2 *(1 Zelle dahinter, Tasten: Springen)*
-  - buelte-klein 223 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
-  - Höhe 12,5 *(1 Zelle dahinter, Tasten: Schießen, Springen, Zurück)*
-  - Höhe 12,9 → buelte-klein 223 → torfsode 230,5 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 1852× gewählt in 775 Zellen, 828 Fehlschläge, 611 Versuche bzw. 16 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 2276× gewählt in 808 Zellen, 1063 Fehlschläge, 611 Versuche bzw. 16 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 214–215,5 LASCH 408 ms · 216,27–218 GUT 317 ms · 219,96–220,5 LASCH 700 ms · 221,27–223 LASCH 617 ms · 227,46–228 LASCH 700 ms · 228,77–230,5 LASCH 700 ms · 1 Lücke ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Lösungen 18 → 17; Fehlschläge +235
 
 ### Kante bei 240
 
 *Kachel 237–240,5 · 4,2 Kacheln hoch*
 
-- **Grund:** Wand (steckt) 41×
+- **Grund:** Wand (steckt) 51×, UNBEKANNT (steckt) 1×
 - **Lösungen:** 3 verschiedene
-  - ohne Tritt in der Stelle *(78 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - heuballen-stapel 237,5 *(8 Zellen dahinter, Tasten: Zurück, Springen, Ducken)*
-  - Höhe 8,8 *(5 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
-- **Mechanik:** in allen Lösungen: Springen, Zurück; verzichtbar: Ducken, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 448× gewählt in 146 Zellen, 41 Fehlschläge, 425 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
+  - ohne Tritt in der Stelle *(92 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - heuballen-stapel 237,5 *(7 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+  - Höhe 8,8 *(1 Zelle dahinter, Tasten: Schießen)*
+- **Mechanik:** in allen Lösungen: Schießen; verzichtbar: Springen, Ducken, Zurück (mindestens eine Lösung ohne)
+- **Suchaufwand:** 580× gewählt in 151 Zellen, 52 Fehlschläge, 425 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Fehlschläge +11
 
 ### Niedriger Steg 247–252
 
 *Kachel 246–252 · unten nur geduckt (Unterkante 11,3), oben begehbar (8,8)*
 
-- **Grund:** dritter Treffer (Tod) 122×, Wand (steckt) 13×, Decke (steckt) 4×
-- **Treffer:** Ball flach 160×, Fuchs 151×
-- **Lösungen:** 14 verschiedene
-  - ohne Tritt in der Stelle *(157 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - Steg oben *(39 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
-  - Boden *(16 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
-  - Höhe 7,1 *(12 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
+- **Grund:** dritter Treffer (Tod) 157×, Wand (steckt) 19×, Decke (steckt) 8×
+- **Treffer:** Ball flach 216×, Fuchs 216×
+- **Lösungen:** 15 verschiedene
+  - ohne Tritt in der Stelle *(217 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
+  - Boden *(14 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
+  - Steg oben *(12 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
+  - Höhe 8,1 *(9 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
   - Höhe 7,8 *(7 Zellen dahinter, Tasten: Ducken, Springen, Schießen)*
-  - Höhe 6,9 → Höhe 8,3 *(5 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 7,5 *(5 Zellen dahinter, Tasten: Springen)*
-  - Höhe 7,7 *(5 Zellen dahinter, Tasten: Springen, Ducken, Schießen, Zurück)*
+  - Höhe 6,9 → Höhe 8,3 *(4 Zellen dahinter, Tasten: Springen, Zurück)*
   - Höhe 8,3 *(4 Zellen dahinter, Tasten: Springen, Zurück, Schießen)*
-  - Höhe 7,2 → Höhe 7,6 *(2 Zellen dahinter, Tasten: Springen)*
-  - Höhe 7,3 → Höhe 7,2 *(2 Zellen dahinter, Tasten: Schießen, Springen)*
-  - Höhe 8,8 *(1 Zelle dahinter, Tasten: Ducken, Springen, Schießen)*
-  - Höhe 7,3 *(1 Zelle dahinter, Tasten: nur laufen)*
-  - Höhe 8,1 *(1 Zelle dahinter, Tasten: Springen)*
-- **Mechanik:** verzichtbar: Springen, Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 836× gewählt in 343 Zellen, 139 Fehlschläge, 442 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
+  - Höhe 7,7 *(4 Zellen dahinter, Tasten: Schießen, Zurück, Springen, Ducken)*
+  - Höhe 7,3 → Höhe 7,2 *(4 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Höhe 7,4 → Höhe 8,3 → Steg oben *(4 Zellen dahinter, Tasten: Springen)*
+  - Höhe 8,2 *(3 Zellen dahinter, Tasten: Springen)*
+  - Höhe 7,3 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 7,2 → Höhe 7,6 *(2 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 7,5 *(1 Zelle dahinter, Tasten: Springen)*
+  - Steg oben → Höhe 8,8 → Boden *(1 Zelle dahinter, Tasten: Springen, Ducken, Schießen)*
+- **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
+- **Suchaufwand:** 1168× gewählt in 360 Zellen, 184 Fehlschläge, 442 Versuche bzw. 9 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Lösungen 14 → 15; Fehlschläge +45
 
 ### Häufung 252–260 (Fuchs 249,5, Fuchs 258)
 
 *Kachel 252–260 · Revier von Fuchs 249,5 und Fuchs 258*
 
-- **Grund:** dritter Treffer (Tod) 444×
-- **Treffer:** Fuchs 467×, Ball flach 228×, Ball als Flanke 24×
-- **Lösungen:** 14 verschiedene
-  - ohne Tritt in der Stelle *(51 Zellen dahinter, Tasten: Springen, Schießen, Zurück, Ducken)*
-  - Höhe 7,9 *(16 Zellen dahinter, Tasten: Springen, Schießen, Ducken, Zurück)*
-  - heuballen 258 *(13 Zellen dahinter, Tasten: Zurück, Springen)*
-  - Höhe 8,8 *(11 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
-  - Höhe 10,3 *(8 Zellen dahinter, Tasten: Springen, Schießen)*
-  - Höhe 11,9 *(7 Zellen dahinter, Tasten: Springen, Zurück)*
-  - Boden *(5 Zellen dahinter, Tasten: Schießen, Springen, Ducken)*
-  - Höhe 11,5 *(4 Zellen dahinter, Tasten: Springen, Schießen, Zurück)*
+- **Grund:** dritter Treffer (Tod) 641×
+- **Treffer:** Fuchs 757×, Ball flach 353×, Ball als Flanke 34×
+- **Lösungen:** 16 verschiedene
+  - ohne Tritt in der Stelle *(81 Zellen dahinter, Tasten: Zurück, Springen, Ducken, Schießen)*
+  - Höhe 7,9 *(16 Zellen dahinter, Tasten: Springen, Schießen, Ducken)*
+  - heuballen 258 *(8 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 11,5 *(7 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
+  - Boden *(5 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
+  - Höhe 10,3 *(4 Zellen dahinter, Tasten: Springen)*
+  - Höhe 11,6 *(4 Zellen dahinter, Tasten: Springen, Zurück)*
+  - Höhe 9,5 *(3 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 7,9 → Höhe 11,5 *(2 Zellen dahinter, Tasten: Springen, Schießen)*
+  - Höhe 8,8 *(2 Zellen dahinter, Tasten: Springen)*
   - Höhe 10,2 *(2 Zellen dahinter, Tasten: Springen)*
-  - Höhe 12 *(2 Zellen dahinter, Tasten: Springen, Ducken, Schießen)*
-  - Höhe 11,5 → heuballen 258 *(2 Zellen dahinter, Tasten: Springen, Zurück)*
-  - Höhe 7,9 → Höhe 9,9 *(1 Zelle dahinter, Tasten: Springen)*
-  - Höhe 7,2 → Höhe 10,4 *(1 Zelle dahinter, Tasten: Springen)*
-  - Höhe 10,3 → Boden *(1 Zelle dahinter, Tasten: Springen, Schießen, Zurück)*
+  - Höhe 11,9 *(2 Zellen dahinter, Tasten: Springen, Zurück)*
+  - Höhe 10,8 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 7,2 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 10,6 → Höhe 10 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 1300× gewählt in 588 Zellen, 444 Fehlschläge, 269 Versuche bzw. 6 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 2000× gewählt in 660 Zellen, 641 Fehlschläge, 269 Versuche bzw. 6 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Lösungen 14 → 16; Fehlschläge +197
 
 ### Kanal 262–278
 
 *Kachel 260,5–278 · 16 Kacheln Wasser, 5 Tritte (pfahl, buelte-gross, seerose, torfsode)*
 
-- **Grund:** ins Wasser (Tod) 903×, dritter Treffer (Tod) 38×
-- **Treffer:** Fuchs 40×, Ball als Flanke 2×, Ball flach 1×
-- **Lösungen:** 10 verschiedene
-  - ohne Tritt in der Stelle *(38 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
-  - Höhe 12,5 → torfsode 276 *(16 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
-  - Höhe 11,1 → Höhe 12,3 *(4 Zellen dahinter, Tasten: Springen, Schießen, Ducken)*
+- **Grund:** ins Wasser (Tod) 1336×, dritter Treffer (Tod) 50×, Wand (steckt) 1×
+- **Treffer:** Fuchs 72×, Ball als Flanke 2×, Ball flach 1×
+- **Lösungen:** 14 verschiedene
+  - ohne Tritt in der Stelle *(44 Zellen dahinter, Tasten: Schießen, Springen, Zurück, Ducken)*
+  - Höhe 12,5 *(12 Zellen dahinter, Tasten: Schießen, Springen, Zurück)*
+  - Höhe 12,5 → torfsode 276 *(11 Zellen dahinter, Tasten: Schießen, Springen)*
   - seerose 270 → pfahl 273 *(4 Zellen dahinter, Tasten: Springen, Zurück)*
-  - Höhe 12,5 *(3 Zellen dahinter, Tasten: Schießen, Springen)*
-  - torfsode 276 *(2 Zellen dahinter, Tasten: Schießen, Springen)*
-  - Höhe 13,2 *(2 Zellen dahinter, Tasten: Schießen, Springen, Ducken, Zurück)*
-  - Höhe 12,4 *(2 Zellen dahinter, Tasten: Springen)*
-  - Höhe 12,9 → torfsode 276 *(1 Zelle dahinter, Tasten: Springen, Schießen, Ducken)*
-  - Höhe 12,5 → Höhe 12,9 *(1 Zelle dahinter, Tasten: Schießen, Springen)*
+  - torfsode 276 *(4 Zellen dahinter, Tasten: Springen)*
+  - Höhe 12,5 → Höhe 12,4 *(3 Zellen dahinter, Tasten: Schießen, Springen)*
+  - seerose 270 *(3 Zellen dahinter, Tasten: Schießen, Springen)*
+  - Höhe 13,2 *(2 Zellen dahinter, Tasten: Springen, Ducken)*
+  - buelte-gross 267 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 12,4 → torfsode 276 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
+  - Höhe 12,9 *(1 Zelle dahinter, Tasten: Springen, Schießen, Ducken)*
+  - Höhe 11,1 → Höhe 12,3 *(1 Zelle dahinter, Tasten: Springen, Schießen, Ducken)*
+  - Höhe 12,4 *(1 Zelle dahinter, Tasten: Springen)*
+  - Höhe 12,5 → Höhe 13,2 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
-- **Suchaufwand:** 1480× gewählt in 650 Zellen, 941 Fehlschläge, 400 Versuche bzw. 8 s von der ersten Zelle hier bis zur ersten dahinter
+- **Suchaufwand:** 2176× gewählt in 745 Zellen, 1387 Fehlschläge, 400 Versuche bzw. 8 s von der ersten Zelle hier bis zur ersten dahinter
 - **Spielraum** (Lückenbericht 2026-12-18): 264,77–267 LASCH 458 ms · 271,96–273 GUT 392 ms · 273,77–276 GUT 267 ms · 2 Lücken ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** Lösungen 10 → 14; Fehlschläge +446
 
 ## Wo die Szene keinen Grund kennt
 
-Nirgends. Ziel Z3 ist erfüllt.
+Jeder Eintrag hier ist ein Mangel der Szene, nicht des Levels: Dort weiß das Spiel nicht, warum es endete, und der Lerner kann nicht gezielt anders probieren.
+
+- Kante bei 240 · steckt: 1× (Kachel 239,6–239,6)
 
 ## Was sich am Level geändert hat (Nachprüfung)
 
 Jeder Weg im Archiv wird vom Levelanfang nachgespielt. Die **Stelle** ist, wo er zuerst von der Lage abweicht, die beim Finden galt (Ort, Pokal, Karten); die Zellen dahinter, die nicht mehr erreicht werden, fliegen aus dem Archiv und werden neu erschlossen.
 
-| Sitzung | bei Kachel | Wege | Zellen ungültig | häufigster Grund dort | Beispiel |
-|---|---|---|---|---|---|
-| 3 | 55 | 1 | 2 | fortschritt:ball-getreten (1×) | Zelle `55|23|l|1`: Pokal 9 → 10, x 55.69 → 55.69 |
-| 3 | 56 | 1 | 1 | anderer Weg (1×) | Zelle `56|24|b|1`: Pokal 8 → 8, x 56.35 → 56.46 |
-| 3 | 57 | 2 | 8 | anderer Weg (1×) | Zelle `57|22|b|2`: Pokal 13 → 13, x 57.98 → 57.98 |
-| 3 | 58 | 3 | 16 | anderer Weg (2×) | Zelle `58|20|l|0`: Pokal 4 → 4, x 58.53 → 58.52 |
-| 3 | 59 | 4 | 25 | fortschritt:ball-getreten (2×) | Zelle `59|23|l|0`: Pokal 4 → 5, x 59.67 → 59.67 |
-| 3 | 60 | 6 | 43 | fortschritt:ball-verloren (3×) | Zelle `60|20|l|1`: Pokal 8 → 8, x 60.15 → 60.15 |
-| 3 | 61 | 1 | 2 | fortschritt:ball-verloren (1×) | Zelle `61|17|l|1`: Pokal 8 → 8, x 61.94 → 61.94 |
-| 3 | 62 | 1 | 1 | anderer Weg (1×) | Zelle `62|26|l|1`: Pokal 8 → 8, x 62.84 → 62.84 |
-| 3 | 64 | 1 | 4 | anderer Weg (1×) | Zelle `64|26|l|1`: Pokal 9 → 8, x 64.09 → 64.45 |
-| 3 | 65 | 2 | 3 | anderer Weg (1×) | Zelle `64|23|l|1`: Pokal 9 → 8, x 64.98 → 65.35 |
-| 3 | 66 | 2 | 3 | fortschritt:ball-verloren (1×) | Zelle `66|22|l|1`: Pokal 8 → 8, x 66.48 → 66.36 |
-| 3 | 67 | 1 | 28 | fortschritt:ball-verloren (1×) | Zelle `67|25|l|1`: Pokal 9 → 9, x 67.23 → 67.23 |
-| 3 | 70 | 1 | 1 | anderer Weg (1×) | Zelle `70|25|l|0`: Pokal 0 → 0, x 70.37 → 70.61 |
-| 3 | 71 | 1 | 2 | fortschritt:ball-verloren (1×) | Zelle `71|19|l|1`: Pokal 9 → 9, x 71.6 → 71.54 |
-| 3 | 73 | 1 | 1 | fortschritt:ball-verloren (1×) | Zelle `72|24|l|1`: Pokal 8 → 8, x 72.93 → 73.53 |
-| 3 | 74 | 1 | 15 | fortschritt:ball-verloren (1×) | Zelle `74|22|l|1`: Pokal 8 → 8, x 74.52 → 74.46 |
-| 3 | 76 | 1 | 4 | fortschritt:ball-getreten (1×) | Zelle `76|25|b|1`: Pokal 9 → 9, x 76.31 → 76.26 |
-| 3 | 77 | 1 | 1 | fortschritt:ball-getreten (1×) | Zelle `77|23|l|1`: Pokal 5 → 6, x 77.35 → 77.35 |
-| 3 | 78 | 1 | 2 | fortschritt:ball-getreten (1×) | Zelle `79|21|l|1`: Pokal 9 → 9, x 79 → 78.94 |
-| 3 | 83 | 3 | 19 | treffer:ball-flach (3×) | Zelle `83|19|b|0`: Pokal 0 → 1, x 83.95 → 83.95 |
-| 3 | 85 | 1 | 5 | anderer Weg (1×) | Zelle `85|18|b|0`: Pokal 4 → 5, x 85.34 → 85.34 |
-| 3 | 86 | 1 | 5 | anderer Weg (1×) | Zelle `86|13|l|0`: Pokal 4 → 5, x 86.82 → 86.82 |
-| 3 | 87 | 4 | 23 | fortschritt:ball-getreten (2×) | Zelle `87|14|l|1`: Pokal 9 → 10, x 87.23 → 87.23 |
-| 3 | 88 | 4 | 54 | fortschritt:ball-getreten (4×) | Zelle `88|14|l|1`: Pokal 9 → 10, x 88.12 → 88.12 |
-| 3 | 89 | 5 | 14 | fortschritt:ball-getreten (3×) | Zelle `89|18|l|0`: Pokal 4 → 5, x 89.83 → 89.83 |
-| 3 | 90 | 5 | 13 | fortschritt:ball-getreten (3×) | Zelle `90|15|l|0`: Pokal 4 → 5, x 90.4 → 90.4 |
-| 3 | 91 | 5 | 9 | anderer Weg (3×) | Zelle `91|20|l|0`: Pokal 4 → 5, x 91.81 → 91.81 |
-| 3 | 92 | 1 | 2 | fortschritt:ball-getreten (1×) | Zelle `92|18|l|1`: Pokal 9 → 10, x 92.26 → 92.26 |
-| 3 | 93 | 2 | 6 | fortschritt:ball-getreten (1×) | Zelle `93|12|l|1`: Pokal 9 → 10, x 93.5 → 93.5 |
-| 3 | 94 | 3 | 6 | fortschritt:ball-getreten (3×) | Zelle `94|18|b|1`: Pokal 9 → 10, x 94.65 → 94.65 |
-| 3 | 95 | 4 | 13 | fortschritt:ball-getreten (4×) | Zelle `95|17|b|2`: Pokal 10 → 11, x 95.26 → 95.26 |
-| 3 | 96 | 4 | 6 | fortschritt:ball-getreten (3×) | Zelle `96|20|b|1`: Pokal 9 → 10, x 96.44 → 96.44 |
-| 3 | 97 | 2 | 2 | fortschritt:ball-getreten (2×) | Zelle `97|20|b|1`: Pokal 9 → 10, x 97.33 → 97.33 |
-| 3 | 98 | 2 | 3 | anderer Weg (1×) | Zelle `98|20|b|0`: Pokal 4 → 5, x 98.08 → 98.08 |
-| 3 | 99 | 2 | 6 | fortschritt:ball-getreten (2×) | Zelle `99|15|l|1`: Pokal 9 → 10, x 99.13 → 99.13 |
-| 3 | 100 | 4 | 8 | fortschritt:ball-getreten (3×) | Zelle `100|14|l|1`: Pokal 9 → 10, x 100.7 → 100.7 |
-| 3 | 101 | 5 | 12 | fortschritt:ball-getreten (4×) | Zelle `101|18|l|0`: Pokal 4 → 5, x 101.98 → 101.98 |
-| 3 | 102 | 3 | 3 | fortschritt:ball-getreten (3×) | Zelle `102|21|l|1`: Pokal 9 → 10, x 102.32 → 102.32 |
-| 3 | 106 | 3 | 4 | fortschritt:ball-getreten (2×) | Zelle `106|16|l|1`: Pokal 9 → 10, x 106.39 → 106.39 |
-| 3 | 107 | 5 | 9 | fortschritt:ball-getreten (3×) | Zelle `107|16|l|0`: Pokal 4 → 5, x 107.41 → 107.41 |
-| 3 | 108 | 1 | 5 | fortschritt:rettung (1×) | Zelle `108|17|l|0`: Pokal 4 → 5, x 108.5 → 108.5 |
-| 3 | 109 | 3 | 6 | fortschritt:ball-getreten (2×) | Zelle `109|16|l|0`: Pokal 4 → 5, x 109.38 → 109.38 |
-| 3 | 110 | 4 | 12 | fortschritt:ball-getreten (2×) | Zelle `110|16|l|1`: Pokal 9 → 10, x 110.02 → 110.02 |
-| 3 | 111 | 1 | 4 | fortschritt:rettung (1×) | Zelle `111|20|l|0`: Pokal 4 → 5, x 111.89 → 111.89 |
-| 3 | 112 | 6 | 34 | fortschritt:ball-getreten (4×) | Zelle `112|21|l|0`: Pokal 4 → 5, x 112.78 → 112.78 |
-| 3 | 113 | 5 | 10 | fortschritt:ball-getreten (4×) | Zelle `113|26|l|2`: Pokal 10 → 11, x 113.17 → 113.17 |
-| 3 | 114 | 6 | 45 | fortschritt:ball-getreten (4×) | Zelle `114|20|l|1`: Pokal 9 → 10, x 114 → 114 |
-| 3 | 115 | 5 | 9 | fortschritt:ball-getreten (5×) | Zelle `115|23|l|1`: Pokal 9 → 10, x 115.25 → 115.25 |
-| 3 | 116 | 5 | 20 | fortschritt:ball-getreten (5×) | Zelle `116|19|l|1`: Pokal 9 → 10, x 116.95 → 116.95 |
-| 3 | 117 | 2 | 7 | fortschritt:ball-getreten (2×) | Zelle `117|24|l|1`: Pokal 9 → 10, x 117.06 → 117.06 |
-| 3 | 118 | 1 | 2 | fortschritt:ball-getreten (1×) | Zelle `118|19|l|2`: Pokal 10 → 11, x 118.94 → 118.94 |
-| 3 | 119 | 3 | 12 | fortschritt:ball-getreten (2×) | Zelle `119|19|l|0`: Pokal 4 → 5, x 119.25 → 119.25 |
-| 3 | 120 | 2 | 15 | fortschritt:ball-getreten (2×) | Zelle `120|24|l|1`: Pokal 9 → 10, x 120.27 → 120.27 |
-| 3 | 121 | 2 | 7 | fortschritt:ball-getreten (2×) | Zelle `121|17|l|2`: Pokal 11 → 12, x 121.34 → 121.34 |
-| 3 | 122 | 5 | 17 | fortschritt:ball-getreten (3×) | Zelle `122|17|l|0`: Pokal 4 → 5, x 122.83 → 122.83 |
-| 3 | 123 | 5 | 21 | fortschritt:rettung (3×) | Zelle `123|16|l|0`: Pokal 4 → 5, x 123.61 → 123.61 |
-| 3 | 124 | 5 | 11 | fortschritt:ball-getreten (3×) | Zelle `124|21|l|2`: Pokal 14 → 15, x 124.57 → 124.57 |
-| 3 | 125 | 7 | 20 | fortschritt:ball-getreten (3×) | Zelle `125|20|l|1`: Pokal 9 → 10, x 125.82 → 125.82 |
-| 3 | 126 | 8 | 47 | fortschritt:ball-getreten (5×) | Zelle `126|21|b|2`: Pokal 14 → 15, x 126.85 → 126.85 |
-| 3 | 127 | 8 | 20 | fortschritt:ball-getreten (3×) | Zelle `127|19|l|1`: Pokal 9 → 10, x 127.28 → 127.28 |
-| 3 | 128 | 9 | 41 | fortschritt:ball-getreten (4×) | Zelle `128|16|l|2`: Pokal 14 → 15, x 128.5 → 128.5 |
-| 3 | 129 | 8 | 16 | treffer:keiler (3×) | Zelle `129|18|l|0`: Pokal 4 → 5, x 129.38 → 129.38 |
-| 3 | 130 | 4 | 12 | fortschritt:ball-getreten (4×) | Zelle `130|19|l|1`: Pokal 9 → 10, x 130.87 → 130.87 |
-| 3 | 131 | 3 | 27 | fortschritt:ball-getreten (1×) | Zelle `131|20|b|2`: Pokal 14 → 15, x 131.18 → 131.18 |
-| 3 | 132 | 2 | 7 | treffer:keiler (1×) | Zelle `132|20|l|0`: Pokal 4 → 5, x 132.81 → 132.81 |
-| 3 | 133 | 6 | 44 | treffer:keiler (5×) | Zelle `133|22|l|0`: Pokal 4 → 5, x 133.7 → 133.7 |
-| 3 | 134 | 6 | 19 | fortschritt:ball-verloren (3×) | Zelle `134|23|l|1`: Pokal 9 → 10, x 134.66 → 134.66 |
-| 3 | 135 | 5 | 12 | treffer:keiler (4×) | Zelle `135|22|l|0`: Pokal 4 → 5, x 135.84 → 135.84 |
-| 3 | 136 | 8 | 22 | treffer:keiler (5×) | Zelle `136|23|l|0`: Pokal 4 → 5, x 136.42 → 136.42 |
-| 3 | 137 | 9 | 19 | treffer:keiler (5×) | Zelle `137|23|l|0`: Pokal 4 → 5, x 137.06 → 137.06 |
-| 3 | 138 | 2 | 7 | treffer:keiler (1×) | Zelle `138|22|l|1`: Pokal 9 → 10, x 138.89 → 138.89 |
-| 3 | 139 | 6 | 50 | fortschritt:ball-verloren (4×) | Zelle `139|18|l|2`: Pokal 13 → 14, x 139.45 → 139.45 |
-| 3 | 140 | 5 | 21 | fortschritt:ball-verloren (3×) | Zelle `140|18|l|1`: Pokal 8 → 9, x 140.07 → 140.07 |
-| 3 | 142 | 2 | 4 | treffer:keiler (1×) | Zelle `142|22|l|1`: Pokal 9 → 10, x 142.05 → 142.05 |
-| 3 | 144 | 2 | 2 | fortschritt:ball-getreten (1×) | Zelle `144|22|l|2`: Pokal 14 → 15, x 144.64 → 144.64 |
-| 3 | 145 | 1 | 9 | fortschritt:ball-getreten (1×) | Zelle `145|24|l|2`: Pokal 14 → 15, x 145.72 → 145.72 |
-| 3 | 146 | 3 | 22 | fortschritt:ball-getreten (3×) | Zelle `146|25|l|2`: Pokal 14 → 15, x 146.61 → 146.61 |
-| 3 | 147 | 28 | 53 | treffer:keiler (26×) | Zelle `163|12|l|2`: Pokal 11 → ?, x 163.09 → 147.6 |
-| 3 | 148 | 2 | 2 | fortschritt:ball-getreten (2×) | Zelle `148|24|l|2`: Pokal 14 → 15, x 148.4 → 148.4 |
-| 3 | 149 | 4 | 8 | fortschritt:ball-getreten (3×) | Zelle `149|25|l|2`: Pokal 14 → 15, x 149.09 → 149.09 |
-| 3 | 150 | 1 | 4 | fortschritt:ball-getreten (1×) | Zelle `150|23|l|1`: Pokal 9 → 10, x 150.1 → 150.1 |
-| 3 | 151 | 3 | 9 | fortschritt:ball-getreten (3×) | Zelle `151|20|l|2`: Pokal 13 → 14, x 151.09 → 151.09 |
-| 3 | 152 | 6 | 33 | fortschritt:ball-getreten (6×) | Zelle `152|19|l|1`: Pokal 8 → 9, x 152.18 → 152.18 |
-| 3 | 153 | 4 | 7 | fortschritt:ball-getreten (3×) | Zelle `153|26|b|2`: Pokal 14 → 15, x 153.89 → 153.89 |
-| 3 | 154 | 5 | 18 | fortschritt:ball-getreten (5×) | Zelle `154|16|l|1`: Pokal 8 → 9, x 154.84 → 154.84 |
-| 3 | 155 | 5 | 40 | fortschritt:ball-getreten (4×) | Zelle `155|18|b|1`: Pokal 8 → 9, x 155.74 → 155.74 |
-| 3 | 156 | 4 | 32 | fortschritt:ball-getreten (4×) | Zelle `156|18|l|2`: Pokal 14 → 15, x 156.78 → 156.78 |
-| 3 | 157 | 4 | 37 | fortschritt:ball-getreten (4×) | Zelle `157|17|l|2`: Pokal 14 → 15, x 157.68 → 157.68 |
-| 3 | 158 | 2 | 14 | fortschritt:ball-getreten (2×) | Zelle `158|18|b|1`: Pokal 9 → 10, x 158.33 → 158.33 |
-| 3 | 159 | 2 | 7 | treffer:fuchs (1×) | Zelle `161|22|l|3`: Pokal 18 → 10, x 161.84 → 159.77 |
-| 3 | 161 | 2 | 4 | treffer:fuchs (1×) | Zelle `162|23|b|3`: Pokal 18 → 10, x 162.38 → 161.12 |
-| 3 | 162 | 5 | 14 | fortschritt:ball-getreten (5×) | Zelle `162|12|l|2`: Pokal 14 → 15, x 162.15 → 162.15 |
-| 3 | 163 | 6 | 22 | treffer:fuchs (4×) | Zelle `163|22|l|1`: Pokal 9 → 10, x 163.6 → 163.6 |
-| 3 | 164 | 6 | 31 | fortschritt:ball-getreten (4×) | Zelle `164|19|l|2`: Pokal 14 → 15, x 164.82 → 164.82 |
-| 3 | 165 | 2 | 17 | fortschritt:ball-getreten (2×) | Zelle `165|19|l|1`: Pokal 9 → 10, x 165.63 → 165.63 |
-| 3 | 166 | 6 | 21 | fortschritt:ball-getreten (5×) | Zelle `166|19|l|2`: Pokal 14 → 15, x 166.53 → 166.53 |
-| 3 | 167 | 2 | 7 | fortschritt:ball-getreten (2×) | Zelle `167|18|l|2`: Pokal 14 → 15, x 167.44 → 167.44 |
-| 3 | 168 | 1 | 1 | fortschritt:ball-getreten (1×) | Zelle `168|14|l|2`: Pokal 14 → 15, x 168.06 → 168.06 |
-| 3 | 169 | 2 | 10 | fortschritt:ball-getreten (2×) | Zelle `169|19|l|2`: Pokal 14 → 15, x 169.33 → 169.33 |
-| 3 | 170 | 3 | 13 | fortschritt:ball-getreten (3×) | Zelle `170|17|l|2`: Pokal 14 → 15, x 170.13 → 170.13 |
-| 3 | 171 | 4 | 11 | fortschritt:ball-getreten (3×) | Zelle `171|20|l|2`: Pokal 14 → 15, x 171.78 → 171.78 |
-| 3 | 172 | 3 | 14 | fortschritt:ball-getreten (2×) | Zelle `172|18|l|1`: Pokal 9 → 10, x 172.22 → 172.22 |
-| 3 | 173 | 1 | 3 | treffer:fuchs (1×) | Zelle `173|16|l|1`: Pokal 9 → 10, x 173.12 → 173.12 |
-| 3 | 174 | 2 | 10 | fortschritt:ball-getreten (2×) | Zelle `174|19|l|2`: Pokal 14 → 15, x 174.78 → 174.78 |
-| 3 | 175 | 4 | 23 | fortschritt:ball-verloren (2×) | Zelle `175|20|b|1`: Pokal 9 → 10, x 175.73 → 175.73 |
-| 3 | 176 | 2 | 4 | fortschritt:ball-getreten (1×) | Zelle `176|19|l|2`: Pokal 14 → 15, x 176.32 → 176.32 |
-| 3 | 177 | 2 | 4 | treffer:fuchs (1×) | Zelle `177|20|b|3`: Pokal 19 → 20, x 177.03 → 177.03 |
-| 3 | 178 | 2 | 10 | fortschritt:ball-getreten (1×) | Zelle `178|19|l|2`: Pokal 14 → 15, x 178.34 → 178.34 |
-| 3 | 179 | 2 | 3 | fortschritt:ball-getreten (2×) | Zelle `179|21|l|2`: Pokal 14 → 15, x 179.26 → 179.26 |
-| 3 | 180 | 3 | 3 | fortschritt:ball-getreten (2×) | Zelle `180|21|l|2`: Pokal 14 → 15, x 180.13 → 180.13 |
-| 3 | 181 | 4 | 19 | fortschritt:ball-getreten (3×) | Zelle `181|26|l|2`: Pokal 14 → 15, x 181.05 → 181.05 |
-| 3 | 182 | 4 | 14 | fortschritt:ball-getreten (4×) | Zelle `182|25|b|2`: Pokal 14 → 15, x 182.61 → 182.61 |
-| 3 | 183 | 5 | 14 | fortschritt:ball-getreten (3×) | Zelle `183|19|l|2`: Pokal 14 → 15, x 183.6 → 183.6 |
-| 3 | 184 | 3 | 3 | fortschritt:ball-getreten (3×) | Zelle `184|24|l|2`: Pokal 14 → 15, x 184.06 → 184.06 |
-| 3 | 185 | 2 | 9 | fortschritt:ball-getreten (2×) | Zelle `185|25|l|2`: Pokal 14 → 15, x 185.85 → 185.85 |
-| 3 | 186 | 2 | 5 | fortschritt:ball-getreten (1×) | Zelle `186|21|l|2`: Pokal 14 → 15, x 186.4 → 186.4 |
-| 3 | 187 | 4 | 22 | fortschritt:ball-getreten (3×) | Zelle `187|24|l|2`: Pokal 14 → 15, x 187.29 → 187.29 |
-| 3 | 188 | 5 | 19 | fortschritt:ball-getreten (4×) | Zelle `188|22|l|2`: Pokal 14 → 15, x 188.03 → 188.03 |
-| 3 | 189 | 1 | 7 | fortschritt:ball-getreten (1×) | Zelle `189|19|l|2`: Pokal 14 → 15, x 189.86 → 189.86 |
-| 3 | 190 | 2 | 4 | fortschritt:ball-getreten (2×) | Zelle `190|19|l|2`: Pokal 14 → 15, x 190.65 → 190.65 |
-| 3 | 191 | 4 | 14 | fortschritt:ball-getreten (3×) | Zelle `191|24|l|2`: Pokal 14 → 15, x 191.36 → 191.36 |
-| 3 | 192 | 9 | 33 | fortschritt:ball-getreten (4×) | Zelle `192|24|b|4`: Pokal 22 → 19, x 192.83 → 192.83 |
-| 3 | 193 | 11 | 38 | fortschritt:ball-getreten (7×) | Zelle `193|24|b|2`: Pokal 13 → ?, x 193.19 → 193.1 |
-| 3 | 194 | 3 | 16 | fortschritt:ball-getreten (3×) | Zelle `194|18|l|2`: Pokal 14 → 15, x 194.46 → 194.46 |
-| 3 | 195 | 6 | 11 | treffer:fuchs (2×) | Zelle `195|17|l|1`: Pokal 9 → 10, x 195.6 → 195.6 |
-| 3 | 196 | 10 | 28 | fortschritt:ball-getreten (5×) | Zelle `196|19|l|1`: Pokal 9 → 10, x 196.94 → 196.94 |
-| 3 | 197 | 7 | 20 | treffer:ball-flach (4×) | Zelle `197|25|l|1`: Pokal 9 → 10, x 197.49 → 197.49 |
-| 3 | 198 | 8 | 17 | treffer:ball-flach (4×) | Zelle `198|21|l|2`: Pokal 14 → 15, x 198.2 → 198.2 |
-| 3 | 199 | 2 | 7 | treffer:fuchs (2×) | Zelle `199|19|l|2`: Pokal 14 → 15, x 199.11 → 199.11 |
-| 3 | 200 | 3 | 10 | fortschritt:ball-getreten (2×) | Zelle `200|24|l|2`: Pokal 14 → 15, x 200.69 → 200.69 |
-| 3 | 201 | 3 | 17 | fortschritt:ball-getreten (2×) | Zelle `201|23|l|1`: Pokal 9 → 10, x 201.67 → 201.67 |
-| 3 | 203 | 3 | 6 | fortschritt:ball-getreten (3×) | Zelle `203|23|l|2`: Pokal 14 → 15, x 203.38 → 203.38 |
-| 3 | 204 | 3 | 8 | fortschritt:ball-getreten (3×) | Zelle `204|22|l|2`: Pokal 14 → 15, x 204.84 → 204.84 |
-| 3 | 207 | 1 | 1 | anderer Weg (1×) | Zelle `207|23|l|4`: Pokal 25 → 25, x 207.97 → 207.97 |
+Gruppiert nach Stelle; was in keiner Stelle liegt, je zehn Kacheln.
 
-Erste genaue Abweichung je nachgespieltem Weg in Sitzung 3, nach Kachel (auch Wege, die trotzdem noch in ihrer Zelle landen): 55: 2, 56: 1, 57: 3, 58: 3, 59: 6, 60: 6, 61: 1, 62: 1, 64: 1, 65: 3, 66: 2, 67: 2, 68: 2, 70: 4, 71: 5, 72: 2, 73: 2, 74: 3, 75: 2, 76: 2, 77: 2, 78: 1, 80: 1, 82: 1, 83: 3, 84: 1, 85: 1, 86: 1, 87: 5, 88: 4, 89: 5, 90: 5, 91: 7, 92: 2, 93: 3, 94: 4, 95: 7, 96: 7, 97: 3, 98: 3, 99: 3, 100: 4, 101: 6, 102: 4, 105: 1, 106: 3, 107: 5, 108: 1, 109: 3, 110: 4, 111: 1, 112: 7, 113: 5, 114: 6, 115: 5, 116: 5, 117: 4, 118: 2, 119: 4, 120: 4, 121: 2, 122: 6, 123: 5, 124: 7, 125: 8, 126: 9, 127: 12, 128: 12, 129: 11, 130: 10, 131: 9, 132: 3, 133: 11, 134: 8, 135: 10, 136: 9, 137: 9, 138: 2, 139: 6, 140: 8, 141: 1, 142: 4, 143: 2, 144: 5, 145: 6, 146: 3, 147: 31, 148: 3, 149: 6, 150: 2, 151: 6, 152: 10, 153: 7, 154: 11, 155: 10, 156: 8, 157: 6, 158: 4, 159: 6, 160: 2, 161: 4, 162: 8, 163: 9, 164: 9, 165: 5, 166: 7, 167: 4, 168: 3, 169: 3, 170: 6, 171: 5, 172: 8, 173: 4, 174: 3, 175: 5, 176: 3, 177: 4, 178: 5, 179: 6, 180: 12, 181: 11, 182: 7, 183: 7, 184: 7, 185: 3, 186: 2, 187: 5, 188: 7, 189: 2, 190: 3, 191: 6, 192: 9, 193: 11, 194: 3, 195: 7, 196: 11, 197: 11, 198: 11, 199: 3, 200: 3, 201: 6, 202: 3, 203: 4, 204: 4, 206: 1, 207: 2, 208: 1
+| Sitzung | wo | Kacheln | Wege | Zellen ungültig | häufigster Grund dort | Beispiel |
+|---|---|---|---|---|---|---|
+| 3 | Kanal 56–77 | 55,69–76,26 | 30 | 159 | fortschritt:ball-verloren (12×) | Zelle `59|23|l|0`: Pokal 4 → 5, x 59.67 → 59.67 |
+| 3 | Kachel 70–80 | 77,35–78,94 | 2 | 3 | fortschritt:ball-getreten (2×) | Zelle `77|23|l|1`: Pokal 5 → 6, x 77.35 → 77.35 |
+| 3 | Kachel 80–90 | 83,66–89,83 | 18 | 120 | fortschritt:ball-getreten (9×) | Zelle `83|19|b|0`: Pokal 0 → 1, x 83.95 → 83.95 |
+| 3 | Kachel 90–100 | 90,22–93,22 | 12 | 25 | fortschritt:ball-getreten (6×) | Zelle `90|15|l|0`: Pokal 4 → 5, x 90.4 → 90.4 |
+| 3 | Kanal 95–113 | 93,5–112,94 | 53 | 138 | fortschritt:ball-getreten (39×) | Zelle `95|17|b|2`: Pokal 10 → 11, x 95.26 → 95.26 |
+| 3 | Kachel 110–120 | 113,11–119,81 | 27 | 105 | fortschritt:ball-getreten (23×) | Zelle `113|26|l|2`: Pokal 10 → 11, x 113.17 → 113.17 |
+| 3 | Kachel 120–130 | 120,27–127,88 | 42 | 158 | fortschritt:ball-getreten (23×) | Zelle `126|21|b|2`: Pokal 14 → 15, x 126.85 → 126.85 |
+| 3 | Häufung 128–132 (Fuchs 125, Keiler 133) | 128,04–131,54 | 24 | 96 | fortschritt:ball-getreten (11×) | Zelle `131|20|b|2`: Pokal 14 → 15, x 131.18 → 131.18 |
+| 3 | Kachel 130–140 | 132,51–137,84 | 36 | 123 | treffer:keiler (21×) | Zelle `133|22|l|0`: Pokal 4 → 5, x 133.7 → 133.7 |
+| 3 | Kanal 140–148 | 138,89–147,6 | 49 | 168 | treffer:keiler (31×) | Zelle `139|18|l|2`: Pokal 13 → 14, x 139.45 → 139.45 |
+| 3 | Kachel 140–150 | 148,4–149,3 | 6 | 10 | fortschritt:ball-getreten (5×) | Zelle `149|25|l|2`: Pokal 14 → 15, x 149.09 → 149.09 |
+| 3 | Kachel 150–160 | 150,1–153,98 | 14 | 53 | fortschritt:ball-getreten (13×) | Zelle `151|20|l|2`: Pokal 13 → 14, x 151.09 → 151.09 |
+| 3 | Niedriger Steg 155–161 | 154,26–159,77 | 22 | 148 | fortschritt:ball-getreten (20×) | Zelle `157|17|l|2`: Pokal 14 → 15, x 157.68 → 157.68 |
+| 3 | Kante bei 164 | 161,12–164,15 | 14 | 44 | fortschritt:ball-getreten (9×) | Zelle `163|22|l|1`: Pokal 9 → 10, x 163.6 → 163.6 |
+| 3 | Kachel 160–170 | 164,5–169,42 | 18 | 83 | fortschritt:ball-getreten (15×) | Zelle `164|19|l|2`: Pokal 14 → 15, x 164.82 → 164.82 |
+| 3 | Kachel 170–180 | 170,11–176,32 | 18 | 76 | fortschritt:ball-getreten (13×) | Zelle `171|20|l|2`: Pokal 14 → 15, x 171.78 → 171.78 |
+| 3 | Kanal 178–186 | 176,81–185,85 | 28 | 81 | fortschritt:ball-getreten (21×) | Zelle `184|24|l|2`: Pokal 14 → 15, x 184.06 → 184.06 |
+| 3 | Kachel 180–190 | 186,01–189,86 | 12 | 53 | fortschritt:ball-getreten (9×) | Zelle `186|21|l|2`: Pokal 14 → 15, x 186.4 → 186.4 |
+| 3 | Kachel 190–200 | 190,38–195,9 | 35 | 116 | fortschritt:ball-getreten (21×) | Zelle `193|24|b|2`: Pokal 13 → ?, x 193.19 → 193.1 |
+| 3 | Häufung 196–212 (Fuchs 196, Keiler 205) | 196,12–207,97 | 40 | 114 | fortschritt:ball-getreten (20×) | Zelle `200|24|l|2`: Pokal 14 → 15, x 200.69 → 200.69 |
+
+Erste genaue Abweichung je nachgespieltem Weg in Sitzung 4, nach Kachel (auch Wege, die trotzdem noch in ihrer Zelle landen): 10: 1, 104: 1, 121: 1, 169: 1, 175: 1, 203: 2, 205: 1, 242: 1
 
 ## Was dieser Bericht nicht weiß
 
@@ -803,5 +718,5 @@ Erste genaue Abweichung je nachgespieltem Weg in Sitzung 3, nach Kachel (auch We
 
 
 <!-- lern-bericht-daten
-{"stand":"2026-12-18T11:08:15","versuche":17488,"beispiel":false,"bestwert":295.58,"stellen":{"kanal-15-24":{"durch":true,"loesungen":3,"fehlschlaege":25,"gewaehlt":52},"kanal-36-41":{"durch":true,"loesungen":8,"fehlschlaege":27,"gewaehlt":104},"kanal-56-77":{"durch":true,"loesungen":7,"fehlschlaege":130,"gewaehlt":232},"kante-82":{"durch":true,"loesungen":3,"fehlschlaege":0,"gewaehlt":24},"kanal-95-113":{"durch":true,"loesungen":10,"fehlschlaege":15,"gewaehlt":512},"haeufung-128-132":{"durch":true,"loesungen":7,"fehlschlaege":82,"gewaehlt":356},"kanal-140-148":{"durch":true,"loesungen":4,"fehlschlaege":636,"gewaehlt":540},"steg-155-161":{"durch":true,"loesungen":5,"fehlschlaege":31,"gewaehlt":408},"kante-164":{"durch":true,"loesungen":5,"fehlschlaege":43,"gewaehlt":280},"kanal-178-186":{"durch":true,"loesungen":5,"fehlschlaege":495,"gewaehlt":772},"haeufung-196-212":{"durch":true,"loesungen":21,"fehlschlaege":310,"gewaehlt":1996},"kanal-214-232":{"durch":true,"loesungen":18,"fehlschlaege":828,"gewaehlt":1852},"kante-240":{"durch":true,"loesungen":3,"fehlschlaege":41,"gewaehlt":448},"steg-247-252":{"durch":true,"loesungen":14,"fehlschlaege":139,"gewaehlt":836},"haeufung-252-260":{"durch":true,"loesungen":14,"fehlschlaege":444,"gewaehlt":1300},"kanal-262-278":{"durch":true,"loesungen":10,"fehlschlaege":941,"gewaehlt":1480}}}
+{"stand":"2026-12-18T11:14:12","versuche":22268,"beispiel":false,"bestwert":295.58,"stellen":{"kanal-15-24":{"durch":true,"loesungen":3,"fehlschlaege":28,"gewaehlt":60},"kanal-36-41":{"durch":true,"loesungen":9,"fehlschlaege":30,"gewaehlt":116},"kanal-56-77":{"durch":true,"loesungen":7,"fehlschlaege":143,"gewaehlt":252},"kante-82":{"durch":true,"loesungen":3,"fehlschlaege":0,"gewaehlt":28},"kanal-95-113":{"durch":true,"loesungen":14,"fehlschlaege":19,"gewaehlt":636},"haeufung-128-132":{"durch":true,"loesungen":13,"fehlschlaege":82,"gewaehlt":420},"kanal-140-148":{"durch":true,"loesungen":6,"fehlschlaege":695,"gewaehlt":608},"steg-155-161":{"durch":true,"loesungen":6,"fehlschlaege":37,"gewaehlt":492},"kante-164":{"durch":true,"loesungen":6,"fehlschlaege":46,"gewaehlt":392},"kanal-178-186":{"durch":true,"loesungen":5,"fehlschlaege":582,"gewaehlt":988},"haeufung-196-212":{"durch":true,"loesungen":27,"fehlschlaege":379,"gewaehlt":2600},"kanal-214-232":{"durch":true,"loesungen":17,"fehlschlaege":1063,"gewaehlt":2276},"kante-240":{"durch":true,"loesungen":3,"fehlschlaege":52,"gewaehlt":580},"steg-247-252":{"durch":true,"loesungen":15,"fehlschlaege":184,"gewaehlt":1168},"haeufung-252-260":{"durch":true,"loesungen":16,"fehlschlaege":641,"gewaehlt":2000},"kanal-262-278":{"durch":true,"loesungen":14,"fehlschlaege":1387,"gewaehlt":2176}}}
 -->

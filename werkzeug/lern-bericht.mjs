@@ -485,19 +485,23 @@ export function berichtSchreiben(a, quelle, alt) {
       "Jeder Weg im Archiv wird vom Levelanfang nachgespielt. Die **Stelle** ist, wo er zuerst von der Lage"
       + " abweicht, die beim Finden galt (Ort, Pokal, Karten); die Zellen dahinter, die nicht mehr erreicht"
       + " werden, fliegen aus dem Archiv und werden neu erschlossen.", "",
-      "| Sitzung | bei Kachel | Wege | Zellen ungültig | häufigster Grund dort | Beispiel |", "|---|---|---|---|---|---|");
+      "Gruppiert nach Stelle; was in keiner Stelle liegt, je zehn Kacheln.", "",
+      "| Sitzung | wo | Kacheln | Wege | Zellen ungültig | häufigster Grund dort | Beispiel |", "|---|---|---|---|---|---|---|");
     const gruppen = new Map();
     for (const v of ar.veraendert) {
-      const k = `${v.sitzung ?? "?"}|${Math.floor(veraendertOrt(v))}`;
-      const g = gruppen.get(k) ?? { sitzung: v.sitzung ?? "?", x: Math.floor(veraendertOrt(v)), n: 0, folgend: 0, gruende: {}, bsp: v };
-      g.n++; g.folgend += v.folgend ?? 0;
+      const x = veraendertOrt(v);
+      const st = a.stellen.find((s) => x >= s.von && x < s.bis);
+      const wo = st ? st.titel : `Kachel ${Math.floor(x / 10) * 10}–${Math.floor(x / 10) * 10 + 10}`;
+      const k = `${v.sitzung ?? "?"}|${wo}`;
+      const g = gruppen.get(k) ?? { sitzung: v.sitzung ?? "?", wo, von: x, bis: x, n: 0, folgend: 0, gruende: {}, bsp: v };
+      g.n++; g.folgend += v.folgend ?? 0; g.von = Math.min(g.von, x); g.bis = Math.max(g.bis, x);
       g.gruende[v.grund ?? "?"] = (g.gruende[v.grund ?? "?"] ?? 0) + 1;
       gruppen.set(k, g);
     }
-    for (const g of [...gruppen.values()].sort((p, q) => p.sitzung - q.sitzung || p.x - q.x)) {
+    for (const g of [...gruppen.values()].sort((p, q) => p.sitzung - q.sitzung || p.von - q.von)) {
       const gr = Object.entries(g.gruende).sort((p, q) => q[1] - p[1])[0];
       const b = g.bsp.abweichung;
-      L.push(`| ${g.sitzung} | ${g.x} | ${g.n} | ${g.folgend} | ${gr[0]} (${gr[1]}×) | `
+      L.push(`| ${g.sitzung} | ${g.wo} | ${zahl(g.von, 2)}–${zahl(g.bis, 2)} | ${g.n} | ${g.folgend} | ${gr[0]} (${gr[1]}×) | `
         + (b ? `Zelle \`${b.zelle}\`: Pokal ${b.war?.gefuellt} → ${b.ist?.gefuellt ?? "?"}, x ${b.war?.x} → ${b.ist?.x}` : `\`${g.bsp.zelle}\` ${g.bsp.ist}`) + " |");
     }
     const letzte = ar.sitzungen?.filter((x) => x.abweichungen && Object.keys(x.abweichungen).length).at(-1);
