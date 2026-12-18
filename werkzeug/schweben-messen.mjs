@@ -465,11 +465,27 @@ try {
             if (gx + 0.5 >= kp.x && gx + 0.5 < kp.x + kp.w && !eigenerKoerper(kp))
               kand.push({ y: kp.y, was: koerperName(kp) });
         } else {
+          const boden = [];
           for (const t of traeger) {
             if (t.i === o.i) continue;
             for (const y of narbenIn(t, gx + 0.5, speicher))
-              kand.push({ y, was: traegerName(t, gx + 0.5) });
+              (istBoden(t) ? boden : kand).push({ y, was: traegerName(t, gx + 0.5) });
           }
+          /*
+           * BODENBILDER EINES LAUFS liegen uebereinander - Abschluss unter
+           * der Kachelflaeche -, und sichtbar ist die HOEHERE Narbe: Beide
+           * decken unterhalb ihrer Narbe. Bis zum 18.12.2026 (B3) galt auch
+           * hier "die dem Fuss naechste", und am Laufende zaehlte so die
+           * Kachelflaeche 2,5 px unter dem Fuss, obwohl der Abschluss 4 px
+           * darueber zu sehen war (heide 211,5: 73 % statt 94 %). Narben,
+           * die weniger als 12 px auseinanderliegen, sind eine Flaeche; die
+           * Hochkante liegt 144 px ueber dem Lauf darunter und bleibt eine
+           * eigene Ebene.
+           */
+          boden.sort((a, b) => a.y - b.y);
+          for (let i = 0; i < boden.length; i++)
+            if (i === 0 || boden[i].y - boden[i - 1].y >= 12) kand.push(boden[i]);
+            else boden[i].y = boden[i - 1].y;
         }
         if (!kand.length) return null;
         kand.sort((a, b) => Math.abs(a.y - fussY) - Math.abs(b.y - fussY));
@@ -618,6 +634,19 @@ try {
   await bisZeit(6.9);
   const szene2 = await werten(ERFASSEN);
   const bewegt = messen(szene2, aufBewegtem).ergebnisse;
+  /*
+   * Eine GEDREHTE Klappe zaehlt hier nicht als Unterlage (siehe messen:
+   * "Eine gedrehte Klappe traegt nichts") - gemessen wird senkrecht nach
+   * unten, und das Deck liegt schraeg. Was darauf mitfaehrt, misst
+   * werkzeug/mitfahren-pruefen.mjs im Rahmen der Klappe (Strang s8b). Hier
+   * stand bis zum 18.12. "VERSTOSS, 63 px Luft" - das war der Boden unter
+   * der Klappe, nicht die Klappe.
+   */
+  const aufKlappe = new Set(ergebnisse.filter((e) => /bruecken-klappe/.test(e.unterlage)).map((e) => e.i));
+  if (Math.abs(szene2.klappeWinkel) >= 1)
+    for (const e of bewegt)
+      if (aufKlappe.has(e.i) && e.urteil === "VERSTOSS")
+        e.urteil = "gedreht, siehe mitfahren-pruefen.mjs";
   if (MIT_BILDERN)
     for (const e of bewegt) if (AUSSCHNEIDEN.includes(e.urteil)) await teilAusschnitt(e, "-bewegt");
 
