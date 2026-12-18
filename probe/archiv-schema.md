@@ -156,7 +156,9 @@ gesetzt wurde), `gefuellt`, `karten` (Gelbe/Rote bis dahin), `versuch`
 (Nummer des Versuchs, der sie fand — Suchaufwand in Versuchen statt nur in
 Zeit), `grund` (der zuletzt an ihr gemeldete Grund als `art:grund`; danach
 gewichtet der Lerner seine Bausteine), `zuletztNeu` (Versuch, in dem aus ihr
-zuletzt eine neue Zelle kam), `verbessert` (wann ein besserer Weg kam).
+zuletzt eine neue Zelle kam), `verbessert` (wann ein besserer Weg kam),
+`zufall` (Zustand des Szenen-Zufalls beim Erreichen; fehlt bei Zellen von
+vor dem 18.12. mittags und wird beim ersten Nachprüfen nachgetragen).
 `geprueft` ist `null`, bis die Folge in einer Sitzung vom Levelanfang
 nachgespielt wurde und dort landete.
 
@@ -171,19 +173,26 @@ der Wolf zuletzt gemeldet wurde. `fortschritt:ball-getreten` und
 `fortschritt:ball-verloren` gehen gleich in `ereignisZaehler` — sie kommen in
 fast jedem Versuch vor und verdrängten sonst die Tode aus der Liste.
 
-**`veraendert`** je Eintrag zusätzlich: `x`, `y` (wo der Weg jetzt ist),
-`sollX`, `grund` (erstes Ereignis nach der letzten noch passenden Zelle,
-z. B. `tod:wasser`, sonst `anderer Weg`), `grundBei` (`x`, `y`, `bild` dieses
-Ereignisses), `letzteGute` (letzte Zelle des Weges, die noch stimmte),
-`folgend` (wie viele Zellen dieses Weges dadurch ungültig wurden und aus dem
-Archiv flogen), `sitzung`, `anlass` (`start` = Nachprüfung beim Start,
-`rueckkehr` = beim ersten Gebrauch, `zielweg`). Die Zelle in `zelle` ist die
-ERSTE Abweichung auf dem Weg — die Stelle, nicht ihre Folgen.
+**`veraendert`** je Eintrag zusätzlich: `x`, `y` (die STELLE: wo der Weg
+zuerst von der Lage abwich, die beim Finden galt — Ort, Pokal, Karten,
+Zufallszustand), `sollX`, `grund` (erstes Ereignis zwischen der letzten
+genau gleichen Zelle und der Abweichung, sonst `anderer Weg`), `grundBei`
+(`x`, `y`, `bild` dieses Ereignisses), `abweichung` (`zelle`, `bild`,
+`letzteGleiche`, `war` und `ist` je mit `x`, `y`, `gefuellt`, `karten`,
+`zufall`), `folgend` (wie viele Zellen dieses Weges ungültig wurden und aus
+dem Archiv flogen), `sitzung`, `anlass` (`start` = Nachprüfung beim Start,
+`rueckkehr` = beim ersten Gebrauch, `zielweg`). `zelle` ist die erste Zelle,
+die nicht mehr erreicht wird — oft weit hinter der Stelle, denn ein Ball
+mehr im Pokal zeigt sich am Schlüssel erst an der nächsten Füllstufe.
+Einträge von vor dem 18.12. mittags haben kein `abweichung`; dort ist `x`
+der Ort der ersten ungültigen Zelle.
 
 **`sitzungen`**: je Sitzung `nr`, `beginn`, `ende`, `sekunden`, `arbeiter`,
 `ohneArchiv`, `versuche`, `bestBeiBeginn`, `bestBeiEnde`, `verlauf` (jede
 Verbesserung des Bestwerts mit Sekunde und Versuch — daraus die A/B-Messung
-Z4), `bisX`.
+Z4), `bisX`, `abweichungen` (Kachel → Zahl der nachgespielten Wege, die
+dort zuerst von ihrer alten Lage abwichen — auch solche, die trotzdem noch in
+ihrer Zelle landen; nur in Sitzungen mit Nachprüfung).
 
 **`stichproben`**: `gut`, `schlecht`, `letzte` — in dieser Sitzung aus einem
 geladenen Stand gefundene Zellen, vom Levelanfang am Stück nachgespielt.

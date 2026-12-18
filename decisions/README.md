@@ -40,6 +40,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0026](0026-platin-ist-vollstaendigkeit.md) | Platin ist Vollständigkeit, nicht Menge | Angenommen |
 | [0027](0027-gegner-die-reagieren.md) | Gegner, die reagieren — Verfolgung auf der eigenen Strecke | Angenommen |
 | [0028](0028-der-bot-spielt-selbst.md) | Der Bot spielt selbst, und was er lernt, bleibt | Angenommen |
+| [0029](0029-der-lerner-kehrt-zurueck.md) | Der Lerner kehrt zurück, statt von vorn zu spielen | Angenommen |
 
 ## Status-Werte
 
