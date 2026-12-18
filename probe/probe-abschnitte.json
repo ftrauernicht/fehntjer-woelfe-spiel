@@ -1,6 +1,6 @@
 {
   "szene": "probe",
-  "stand": "2026-12-16",
+  "stand": "2026-12-18",
   "schwellen": {
     "sehrEngUnter": 60,
     "engUnter": 120,
@@ -15,17 +15,18 @@
       "start": 10,
       "ziel": 16.87,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 450,
-      "trefferAusserhalb": 2,
+      "spielraumMs": 483,
+      "trefferAusserhalb": 0,
       "urteil": "LASCH",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 15.9,
       "misstEtwasAnderes": false,
       "folge": [
         0.333
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 17.07,
@@ -35,17 +36,18 @@
       "start": 12.07,
       "ziel": 19.6,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 283,
-      "trefferAusserhalb": 1,
+      "spielraumMs": 317,
+      "trefferAusserhalb": 0,
       "urteil": "GUT",
       "mitAnlauf": false,
-      "fehlschlagEndetBei": 18.12,
+      "fehlschlagEndetBei": 18.2,
       "misstEtwasAnderes": false,
       "folge": [
         0.3
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 20.6,
@@ -125,17 +127,18 @@
       "start": 68.77,
       "ziel": 76.57,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 458,
-      "trefferAusserhalb": 17,
+      "spielraumMs": 408,
+      "trefferAusserhalb": 20,
       "urteil": "LASCH",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 75.6,
       "misstEtwasAnderes": false,
       "folge": [
         0.567
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 95,
@@ -173,18 +176,19 @@
       "start": 135,
       "ziel": 143.07,
       "anlauf": 5,
-      "generation": 2,
+      "generation": "Gedaechtnis",
       "spruenge": 2,
       "spielraumMs": 342,
       "trefferAusserhalb": 2,
       "urteil": "GUT",
       "mitAnlauf": false,
-      "fehlschlagEndetBei": 141.69,
+      "fehlschlagEndetBei": 141.6,
       "misstEtwasAnderes": false,
       "folge": [
         0.033,
         0.68
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 143.27,
@@ -194,17 +198,18 @@
       "start": 138.27,
       "ziel": 145.93,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 167,
+      "spielraumMs": 183,
       "trefferAusserhalb": 17,
       "urteil": "GUT",
       "mitAnlauf": false,
-      "fehlschlagEndetBei": 141.71,
+      "fehlschlagEndetBei": 141.66,
       "misstEtwasAnderes": true,
       "folge": [
         0.133
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 146.13,
@@ -214,7 +219,7 @@
       "start": 145.4,
       "ziel": 149,
       "anlauf": 0.73,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
       "spielraumMs": 308,
       "trefferAusserhalb": 0,
@@ -224,7 +229,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.3
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 178,
@@ -248,7 +254,7 @@
       "start": 180.9,
       "ziel": 183.57,
       "anlauf": 1.56,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
       "spielraumMs": 700,
       "trefferAusserhalb": 0,
@@ -258,7 +264,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.767
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 183.77,
@@ -268,17 +275,18 @@
       "start": 177.6,
       "ziel": 187,
       "anlauf": 6.17,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 633,
+      "spielraumMs": 650,
       "trefferAusserhalb": 0,
       "urteil": "LASCH",
       "mitAnlauf": false,
-      "fehlschlagEndetBei": 185.51,
+      "fehlschlagEndetBei": 185.47,
       "misstEtwasAnderes": false,
       "folge": [
         0.733
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 214,
@@ -288,17 +296,18 @@
       "start": 209,
       "ziel": 216.07,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 417,
-      "trefferAusserhalb": 13,
+      "spielraumMs": 408,
+      "trefferAusserhalb": 14,
       "urteil": "LASCH",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 215.1,
       "misstEtwasAnderes": false,
       "folge": [
         0.567
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 216.27,
@@ -308,17 +317,18 @@
       "start": 211.27,
       "ziel": 219,
       "anlauf": 5,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 300,
-      "trefferAusserhalb": 2,
+      "spielraumMs": 317,
+      "trefferAusserhalb": 1,
       "urteil": "GUT",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 215.1,
       "misstEtwasAnderes": true,
       "folge": [
         0.5
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 219.96,
@@ -328,7 +338,7 @@
       "start": 218.4,
       "ziel": 221.07,
       "anlauf": 1.56,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
       "spielraumMs": 700,
       "trefferAusserhalb": 0,
@@ -338,7 +348,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.433
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 221.27,
@@ -348,9 +359,9 @@
       "start": 218.4,
       "ziel": 223.93,
       "anlauf": 2.87,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 608,
+      "spielraumMs": 617,
       "trefferAusserhalb": 0,
       "urteil": "LASCH",
       "mitAnlauf": false,
@@ -358,7 +369,8 @@
       "misstEtwasAnderes": true,
       "folge": [
         0.3
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 224.13,
@@ -382,7 +394,7 @@
       "start": 225.9,
       "ziel": 228.57,
       "anlauf": 1.56,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
       "spielraumMs": 700,
       "trefferAusserhalb": 0,
@@ -392,7 +404,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.467
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 228.77,
@@ -402,7 +415,7 @@
       "start": 223.73,
       "ziel": 231.5,
       "anlauf": 5.04,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
       "spielraumMs": 700,
       "trefferAusserhalb": 0,
@@ -412,7 +425,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.733
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 264.77,
@@ -422,17 +436,20 @@
       "start": 259.77,
       "ziel": 268,
       "anlauf": 5,
-      "generation": 1,
-      "spruenge": 1,
-      "spielraumMs": 0,
-      "trefferAusserhalb": 9,
-      "urteil": "SEHR ENG",
+      "generation": 2,
+      "spruenge": 2,
+      "spielraumMs": 458,
+      "trefferAusserhalb": 0,
+      "urteil": "LASCH",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 266.6,
       "misstEtwasAnderes": false,
+      "verschoben": "war 0 ms SEHR ENG, ist jetzt 458 ms LASCH",
       "folge": [
-        0.3
-      ]
+        0,
+        0.513
+      ],
+      "zurueck": 0
     },
     {
       "von": 269,
@@ -456,9 +473,9 @@
       "start": 270.4,
       "ziel": 273.57,
       "anlauf": 1.56,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 383,
+      "spielraumMs": 392,
       "trefferAusserhalb": 0,
       "urteil": "GUT",
       "mitAnlauf": false,
@@ -466,7 +483,8 @@
       "misstEtwasAnderes": false,
       "folge": [
         0.3
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 273.77,
@@ -476,17 +494,18 @@
       "start": 268.6,
       "ziel": 277,
       "anlauf": 5.17,
-      "generation": 1,
+      "generation": "Gedaechtnis",
       "spruenge": 1,
-      "spielraumMs": 183,
-      "trefferAusserhalb": 8,
+      "spielraumMs": 267,
+      "trefferAusserhalb": 1,
       "urteil": "GUT",
       "mitAnlauf": false,
       "fehlschlagEndetBei": 272.6,
       "misstEtwasAnderes": true,
       "folge": [
         0.5
-      ]
+      ],
+      "zurueck": 0
     },
     {
       "von": 277.5,
