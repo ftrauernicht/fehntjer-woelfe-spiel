@@ -27,3 +27,11 @@ const spiel = new Phaser.Game({
 // NICHT "spiel" nennen: Der Browser legt fuer jedes id-Attribut ein
 // gleichnamiges globales Objekt an, und <div id="spiel"> war schneller.
 if (import.meta.env.DEV) (globalThis as unknown as { messhaken: Phaser.Game }).messhaken = spiel;
+
+/**
+ * Das Debug-Menue (F2) - ebenfalls nur im Entwicklungsbau. Dynamisch
+ * geladen: Im Bau ist die Bedingung falsch, der Zweig faellt weg und mit
+ * ihm das ganze Modul samt seinem Chunk.
+ */
+if (import.meta.env.DEV)
+  void import("./spiel/debug-menue.js").then((m) => m.debugMenueEinbauen(spiel));

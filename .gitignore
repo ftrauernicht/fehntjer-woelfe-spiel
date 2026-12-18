@@ -16,3 +16,11 @@ kunst/vorlage/*-frei.png
 # werkzeug/archiv-beispiel.mjs neu erzeugt. Sie gehoeren nicht ins Repo,
 # weil ein erfundener Befund sonst neben den echten liegt.
 probe/beispiel/
+
+# Lerner: ein Frisch-Lauf aus dem Debug-Menue (eigene Datei, damit er nie das
+# gewachsene Archiv ueberschreibt), dazu Sperr- und Halt-Datei eines laufenden
+# Lerners und sein halb geschriebenes Archiv. Alles Laufzeit, nichts davon Ergebnis.
+probe/*-frisch.json
+probe/*.lauf
+probe/*.halt
+probe/*.json.tmp
