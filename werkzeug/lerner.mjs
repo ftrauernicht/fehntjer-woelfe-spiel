@@ -16,6 +16,15 @@
  *   --nur-pruefen   nachpruefen, Archiv schreiben, fertig (Leveldaten geaendert?)
  *   --bestweg <n>   den besten Weg n-mal vom Levelanfang abspielen und vergleichen
  *
+ * ANHALTEN UND SPERRE (fuer das Debug-Menue, gilt aber fuer jeden Start):
+ *   <archiv>.halt   anlegen = sanft anhalten. Geprueft zwischen zwei Runden
+ *                   und beim Nachpruefen; der Lerner schreibt das Archiv mit
+ *                   laeuft:false, schliesst seine Chromes und loescht die Datei.
+ *   <archiv>.lauf   legt der Lerner beim Start an (pid, Ports, Spiel-URL) und
+ *                   loescht sie am Ende. Lebt der Prozess darin noch, startet
+ *                   kein zweiter Lerner auf dasselbe Archiv - zwei Schreiber
+ *                   ueberschrieben sich alle zwei Sekunden gegenseitig.
+ *
  * WARUM SO (Hintergrund: wissen/2026-12-18-selbstlernende-testbots.md, Plan
  * plaene/2026-12-18-lernender-bot.md, Paket A2)
  *
@@ -44,7 +53,7 @@
  * dabei faellt der Stand gleich mit ab.
  */
 import { deflateRawSync, inflateRawSync } from "node:zlib";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { messChrome } from "./mess-chrome.mjs";
@@ -827,6 +836,8 @@ async function nachpruefen(arbeiter) {
   await Promise.all(arbeiter.map(async (arb) => {
     if (arb.nr === 0) await zielPruefen(arb);
     for (;;) {
+      // Mit vielen Zellen dauert das Minuten - anhalten muss auch hier gehen.
+      if (schluss || existsSync(HALT)) break;
       const k = ziele().find((x) => !inArbeit.has(x));
       if (!k) break;
       inArbeit.add(k);
@@ -1025,6 +1036,34 @@ function verlaufMerken() {
   }
 }
 
+const HALT = ARCHIV + ".halt";
+const SPERRE = ARCHIV + ".lauf";
+/** Lebt der Prozess noch? kill(pid, 0) prueft nur, es beendet nichts. */
+const lebt = (pid) => { try { process.kill(pid, 0); return true; } catch (f) { return f.code === "EPERM"; } };
+if (!BESTWEG) {
+  if (existsSync(SPERRE)) {
+    let alt = null;
+    try { alt = JSON.parse(readFileSync(SPERRE, "utf8")); } catch { /* halb geschrieben: wie keine */ }
+    if (alt?.pid && alt.pid !== process.pid && lebt(alt.pid)) {
+      console.error(`Auf ${ARCHIV} lernt schon ein Lerner (pid ${alt.pid}, seit ${alt.beginn}). `
+        + `Anhalten: Datei ${HALT} anlegen.`);
+      process.exit(4);
+    }
+  }
+  mkdirSync(dirname(SPERRE), { recursive: true });
+  writeFileSync(SPERRE, JSON.stringify({ pid: process.pid, beginn: jetztText(), port: PORT,
+    arbeiter: ARBEITER, url: URL_SPIEL, archiv: ARCHIV }) + "\n");
+}
+const sperreLoesen = () => {
+  if (BESTWEG) return;
+  try {
+    const s = JSON.parse(readFileSync(SPERRE, "utf8"));
+    if (s.pid === process.pid) rmSync(SPERRE, { force: true });
+  } catch { /* schon weg */ }
+};
+// Auch bei Strg+C: mess-chrome beendet dann mit process.exit, und "exit" laeuft noch.
+process.on("exit", sperreLoesen);
+
 const gelesen = archivLesen();
 sitzungNr = (A.sitzungen.at(-1)?.nr ?? 0) + 1;
 sitzung.nr = sitzungNr;
@@ -1070,7 +1109,7 @@ try {
           if (MINUTEN > 0 && sekunden() > MINUTEN * 60) { schluss = true; break; }
           // Sanft anhalten von aussen (Strg+C beendet sofort, weil mess-chrome
           // dann die Fenster schliesst): eine Datei <archiv>.halt anlegen.
-          if (existsSync(ARCHIV + ".halt")) { console.log("Halt-Datei gefunden."); schluss = true; break; }
+          if (existsSync(HALT)) { console.log("Halt-Datei gefunden."); schluss = true; break; }
           try {
             if (arb.nr === 0 && Date.now() - letzteStichprobe > 60_000) {
               letzteStichprobe = Date.now();
@@ -1115,5 +1154,8 @@ try {
   }
 } finally {
   await aufraeumen();
+  // Die Halt-Datei ist verbraucht - liegen gelassen, hielte sie den naechsten Start sofort an.
+  if (!BESTWEG) rmSync(HALT, { force: true });
+  sperreLoesen();
 }
 process.exit(ergebnisCode);
