@@ -144,3 +144,41 @@ export function zelleLesen(schluessel) {
   const [k, h, b] = String(schluessel).split("|");
   return { kachel: Number(k), hoehe: Number(h), boden: b === "b", y: Number(h) / 2 };
 }
+
+/**
+ * DIE FOLGEN EINES ARCHIVS AUSSCHREIBEN (Schema Abschnitt 4, "wege").
+ *
+ * Der Lerner schreibt nicht je Zelle die ganze Folge, sondern einen Baum
+ * aus Wegen: Weg = erste `ab` Bilder von Weg `von`, dann `rest`; Zelle =
+ * erste `bilder` Bilder von Weg `weg`. Wer Folgen braucht (Bericht,
+ * Bestlauf), ruft das hier einmal auf und hat danach `z.folge` wie frueher.
+ * Archive, die schon `folge` tragen (Beispielarchiv), bleiben, wie sie sind.
+ */
+export function folgenAufloesen(archiv) {
+  const wege = archiv.wege ?? {};
+  const merk = new Map();
+  const anfang = (f, n) => {
+    const aus = [];
+    for (const a of f) { if (n <= 0) break; const k = Math.min(a.n, n); aus.push({ t: a.t, n: k }); n -= k; }
+    return aus;
+  };
+  const verketten = (a, b) => {
+    const aus = a.map((x) => ({ ...x }));
+    for (const x of b) { const l = aus.at(-1); if (l && l.t === x.t) l.n += x.n; else aus.push({ ...x }); }
+    return aus;
+  };
+  // Je Weg einmal voll ausgeschrieben; eine Zelle schneidet davon ab.
+  const voll = (id) => {
+    if (merk.has(id)) return merk.get(id);
+    const w = wege[id];
+    if (!w) throw new Error(`Weg ${id} fehlt im Archiv`);
+    const f = w.von == null ? w.rest : verketten(anfang(voll(w.von), w.ab), w.rest);
+    merk.set(id, f);
+    return f;
+  };
+  for (const z of Object.values(archiv.zellen ?? {}))
+    if (!z.folge && z.weg != null) z.folge = anfang(voll(z.weg), z.bilder);
+  if (archiv.ziel && !archiv.ziel.folge && archiv.ziel.weg != null)
+    archiv.ziel.folge = anfang(voll(archiv.ziel.weg), archiv.ziel.bilder);
+  return archiv;
+}

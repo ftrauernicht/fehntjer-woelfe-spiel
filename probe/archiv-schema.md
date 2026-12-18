@@ -61,7 +61,19 @@ Schlüssel als Zeichenkette `"<kachel>|<hoehe>|<boden>"`:
 - `hoehe` = `round(y * 2)` (halbe Kacheln)
 - `boden` = `b` am Boden, `l` in der Luft
 
-Persona `sammler` hängt `|<baelleGeholt>|<pokaleGeholt>` an.
+Persona `durchkommer` hängt `|<fuellstufe>` an (seit 18.12., Strang S7):
+`0`–`4` je fünf Bälle im Pokal (`floor(gefuellt / 5)`, höchstens 4), `5` = Tor
+offen (`gefuellt >= TOR_BRAUCHT`). Beispiel `151|26|b|3`. Grund: Das Stadiontor
+geht erst bei `TOR_BRAUCHT` auf; eine Zelle nur nach Ort hielte je Ort den
+kürzesten Weg, und der hat fast nichts im Pokal — vor dem Tor stünde ein
+Archiv voller Wege, die nicht hindurchkommen. Fünf ist ein Treffer
+(`GEGNER_KOSTET`). Gerechnet in `fuellStufe()` (`src/spiel/bot-folge.ts`).
+
+Persona `sammler` hängt `|<baelleGeholt>|<pokaleGeholt>` an. Andere Personas:
+nur die drei Teile.
+
+Wer Zellen liest, nimmt die ersten drei Teile für den Ort
+(`zelleLesen` in `werkzeug/lern-level.mjs`) und darf den Rest übergehen.
 
 ## 4. Archiv (`probe/<level>-archiv-<persona>.json`)
 
@@ -100,6 +112,7 @@ Persona `sammler` hängt `|<baelleGeholt>|<pokaleGeholt>` an.
 ```
 
 - `startKachel`: Zahl oder `null` (Levelanfang wie `create()`, siehe Abschnitt 1).
+  Der Lerner (`werkzeug/lerner.mjs`) beginnt mit `null`.
 - `levelPruefsumme`: `levelPruefsumme()` aus `src/logik/level-pruefsumme.ts`
   über die Leveldaten (`src/logik/level-probe.ts`). Weicht
   sie ab, wird das Archiv beim Start **nachgeprüft**, nicht verworfen.
@@ -108,3 +121,82 @@ Persona `sammler` hängt `|<baelleGeholt>|<pokaleGeholt>` an.
 - Das Archiv wird **nach jedem Durchgang** geschrieben (atomar: erst
   `.tmp`, dann umbenennen), damit Lernkarte und Bestlauf-Anzeige jederzeit lesen
   können.
+
+### Erweiterungen durch den Lerner (18.12., Strang S7)
+
+Was der Lerner zusätzlich schreibt und warum. Leser, die ein Feld nicht
+kennen, übergehen es.
+
+**Wege statt Folgen.** Eine Zelle trägt `weg` und `bilder` statt `folge`:
+Ihre Folge sind die ersten `bilder` Bilder von Weg `weg`. Die Wege stehen
+in `wege`:
+
+```json
+"wege": {
+  "1":  { "von": null, "ab": 0,   "rest": [{ "t": "", "n": 6 }] },
+  "17": { "von": 1,    "ab": 6,   "rest": [{ "t": "R", "n": 40 }, { "t": "RJ", "n": 12 }] }
+}
+```
+
+Weg = erste `ab` Bilder von Weg `von`, dann `rest`. Ein Weg wird nie
+geändert; wird eine Zelle besser erreicht, zeigt sie auf einen neuen.
+Geschrieben werden nur Wege, die eine Zelle oder `ziel` (mittelbar) braucht.
+Grund: Ausgeschrieben je Zelle waren es nach zwei Minuten 13 MB für 8000
+Zellen, als Baum 1,5 MB für 5000. Auflösen: `folgenAufloesen(archiv)` in
+`werkzeug/lern-level.mjs` setzt danach `z.folge` wie vorher. Ein Archiv mit
+`folge` je Zelle (Beispielarchiv, ältere Stände) bleibt gültig.
+
+**Welcher Weg in der Zelle steht.** Nicht mehr der kürzeste, sondern der
+beste: höhere Güte `gefuellt - 5 * karten`, bei gleicher Güte der kürzere.
+Für den Durchkommer ist innerhalb einer Füllstufe der Weg mit mehr im Pokal
+der bessere; eine Karte wiegt einen Treffer.
+
+**Felder je Zelle** zusätzlich: `x`, `y` (Kacheln, als die Zelle zuletzt
+gesetzt wurde), `gefuellt`, `karten` (Gelbe/Rote bis dahin), `versuch`
+(Nummer des Versuchs, der sie fand — Suchaufwand in Versuchen statt nur in
+Zeit), `grund` (der zuletzt an ihr gemeldete Grund als `art:grund`; danach
+gewichtet der Lerner seine Bausteine), `zuletztNeu` (Versuch, in dem aus ihr
+zuletzt eine neue Zelle kam), `verbessert` (wann ein besserer Weg kam).
+`geprueft` ist `null`, bis die Folge in einer Sitzung vom Levelanfang
+nachgespielt wurde und dort landete.
+
+**`ziel`**: der kürzeste bekannte Weg durchs Stadiontor (`ende` geschafft):
+`{ weg, bilder, x, y, zelle, gefuellt, gefunden, versuch, geprueft }`.
+`bestwert.ende` ist dann `"ziel"`.
+
+**Ereignisse.** `bild` zählt ab Bild 1 der Folge der Zelle, von der aus
+erkundet wurde (der Lerner setzt das Ereignisbuch eines geladenen Standes
+fort, `botFolge(..., { buchWeiter: true })`). `zelle` ist die Zelle, in der
+der Wolf zuletzt gemeldet wurde. `fortschritt:ball-getreten` und
+`fortschritt:ball-verloren` gehen gleich in `ereignisZaehler` — sie kommen in
+fast jedem Versuch vor und verdrängten sonst die Tode aus der Liste.
+
+**`veraendert`** je Eintrag zusätzlich: `x`, `y` (wo der Weg jetzt ist),
+`sollX`, `grund` (erstes Ereignis nach der letzten noch passenden Zelle,
+z. B. `tod:wasser`, sonst `anderer Weg`), `grundBei` (`x`, `y`, `bild` dieses
+Ereignisses), `letzteGute` (letzte Zelle des Weges, die noch stimmte),
+`folgend` (wie viele Zellen dieses Weges dadurch ungültig wurden und aus dem
+Archiv flogen), `sitzung`, `anlass` (`start` = Nachprüfung beim Start,
+`rueckkehr` = beim ersten Gebrauch, `zielweg`). Die Zelle in `zelle` ist die
+ERSTE Abweichung auf dem Weg — die Stelle, nicht ihre Folgen.
+
+**`sitzungen`**: je Sitzung `nr`, `beginn`, `ende`, `sekunden`, `arbeiter`,
+`ohneArchiv`, `versuche`, `bestBeiBeginn`, `bestBeiEnde`, `verlauf` (jede
+Verbesserung des Bestwerts mit Sekunde und Versuch — daraus die A/B-Messung
+Z4), `bisX`.
+
+**`stichproben`**: `gut`, `schlecht`, `letzte` — in dieser Sitzung aus einem
+geladenen Stand gefundene Zellen, vom Levelanfang am Stück nachgespielt.
+Ist eine schlecht, sind Laden und Durchspielen nicht dasselbe, und die
+Folgen im Archiv beweisen nichts.
+
+**`arbeiter[].versuche`**: wie viele Versuche dieser Arbeiter schon gemacht hat.
+
+### `botFolge`-Optionen für den Lerner
+
+- `beiZelle(bild, zelle, lage)`: bei jeder gemeldeten Zelle, mitten im Lauf
+  (die Schleife schläft noch — nach dem Lauf rechnet das Wecken sofort ein
+  Bild nach Browseruhr). Dort sichert der Lerner den Stand.
+- `buchWeiter: true`: Ereignisbuch und Steckwächter nicht leeren (sie gehören
+  zum geladenen Stand).
+- `FolgeLage` trägt `gefuellt` und `torOffen`.

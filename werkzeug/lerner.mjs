@@ -222,9 +222,17 @@ function bausteinWaehlen(w) {
   for (const [k, x] of Object.entries(w)) { r -= x; if (r <= 0) return k; }
   return "laufen";
 }
-/** Eine Erkundung: 30-120 Bilder, Bausteine aneinander. */
+/**
+ * Eine Erkundung: 30-120 Bilder, Bausteine aneinander - und jede siebte
+ * 180-240 Bilder lang. Warum die Ausnahme: Die Szene meldet "steckt" erst
+ * nach drei Sekunden ohne Fortschritt (STECKT_NACH, logik/ereignisse.ts),
+ * und eine Zelle wird bei ihrer ERSTEN Ankunft gesichert, die Haltezeit
+ * steht dann fast bei null. Mit hoechstens 120 Bildern sah der Lerner nie
+ * eine Wand oder Decke - im ersten echten Archiv stand kein einziges
+ * "steckt" -, und die Gewichte fuer Wand und Decke liefen ins Leere.
+ */
 function erkundungsFolge(grund) {
-  const ziel = ganz(30, 120);
+  const ziel = zufall() < 1 / 7 ? ganz(180, 240) : ganz(30, 120);
   const w = grundGewichte(grund);
   const namen = [];
   let f = [];
@@ -273,6 +281,34 @@ const aenderungen = [];
 /** In dieser Sitzung gefunden oder nachgeprueft - nur von solchen Zellen wird erkundet. */
 const gueltig = new Set();
 
+/**
+ * WEGE STATT VOLLER FOLGEN IM ARCHIV.
+ *
+ * Jede Zelle hat ihre Folge vom Levelanfang. Ausgeschrieben je Zelle waren
+ * das nach zwei Minuten 13 MB fuer 8000 Zellen - fast alles Wiederholung,
+ * denn die Zellen einer Erkundung teilen sich ihren ganzen Weg bis auf die
+ * letzten Bilder. Darum steht im Archiv ein Baum: Ein Weg ist "die ersten
+ * `ab` Bilder von Weg `von`, dann `rest`", eine Zelle ist "die ersten
+ * `bilder` Bilder von Weg `weg`". Ein Weg wird nie geaendert - wird eine
+ * Zelle spaeter besser erreicht, zeigt sie auf einen neuen Weg, und der alte
+ * bleibt fuer alle, die auf ihm aufbauen. Geschrieben werden nur Wege, die
+ * noch jemand braucht. Im Speicher steht die Folge je Zelle ausgeschrieben.
+ */
+const wege = new Map();
+let naechsterWeg = 1;
+function wegAnlegen(von, ab, rest) {
+  const id = naechsterWeg++;
+  wege.set(id, { von, ab, rest });
+  return id;
+}
+function wegFolge(id, n) {
+  const w = wege.get(id);
+  if (!w) throw new Error(`Weg ${id} fehlt im Archiv`);
+  if (w.von === null || w.von === undefined) return anfang(w.rest, n);
+  if (n <= w.ab) return wegFolge(w.von, n);
+  return verketten(wegFolge(w.von, w.ab), anfang(w.rest, n - w.ab));
+}
+
 function standSetzen(k, json) {
   staende.delete(k);
   staende.set(k, deflateRawSync(Buffer.from(json), { level: 1 }));
@@ -308,9 +344,17 @@ function archivLesen() {
     ziel: roh.ziel ?? null, veraendert: roh.veraendert ?? [], sitzungen: roh.sitzungen ?? [],
     stichproben: roh.stichproben ?? A.stichproben, altePruefsumme: roh.levelPruefsumme,
   });
+  for (const [id, w] of Object.entries(roh.wege ?? {})) wege.set(Number(id), w);
+  naechsterWeg = Math.max(0, ...wege.keys()) + 1;
+  // Aeltere Archive (oder fremde) tragen die Folge je Zelle aus: dann wird sie ein eigener Weg.
+  const wegVon = (o) => {
+    if (o.weg != null) return { weg: o.weg, folge: wegFolge(o.weg, o.bilder) };
+    return { weg: wegAnlegen(null, 0, o.folge), folge: o.folge };
+  };
+  if (A.ziel) Object.assign(A.ziel, wegVon(A.ziel));
   for (const [k, z] of Object.entries(roh.zellen ?? {})) {
     const t = zelleTeile(k);
-    A.zellen.set(k, { ...z, x: z.x ?? t.kachel + 0.5, y: z.y ?? t.y,
+    A.zellen.set(k, { ...z, ...wegVon(z), x: z.x ?? t.kachel + 0.5, y: z.y ?? t.y,
       gefuellt: z.gefuellt ?? 0, karten: z.karten ?? 0,
       g: guete(z.gefuellt ?? 0, z.karten ?? 0), stufe: t.stufe });
   }
@@ -341,20 +385,28 @@ function bestwertRechnen() {
 function archivText(laeuft) {
   const zellen = {};
   for (const [k, z] of [...A.zellen].sort((a, b) => a[1].bilder - b[1].bilder)) {
-    zellen[k] = { folge: z.folge, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
+    zellen[k] = { weg: z.weg, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
       gefunden: z.gefunden, geprueft: z.geprueft ?? null, versuch: z.versuch,
       x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, grund: z.grund ?? null,
       zuletztNeu: z.zuletztNeu ?? null };
   }
+  // Nur die Wege, die eine Zelle oder das Ziel noch braucht - samt ihren Vorgaengern.
+  const noetig = new Set();
+  const merken = (id) => { while (id != null && !noetig.has(id)) { noetig.add(id); id = wege.get(id)?.von; } };
+  for (const z of A.zellen.values()) merken(z.weg);
+  if (A.ziel) merken(A.ziel.weg);
+  const wegeAus = {};
+  for (const id of [...noetig].sort((a, b) => a - b)) wegeAus[id] = wege.get(id);
+  const ziel = A.ziel ? { ...A.ziel, folge: undefined } : null;
   const o = {
     level: A.level, levelPruefsumme: LEVEL_SUMME, persona: A.persona, startwert: A.startwert,
     startKachel: A.startKachel, stand: jetztText(), laeuft, versuche: A.versuche,
-    zellen, ereignisse: A.ereignisse, ereignisZaehler: A.ereignisZaehler,
-    bestwert: A.bestwert, ziel: A.ziel, veraendert: A.veraendert,
+    zellen, wege: wegeAus, ereignisse: A.ereignisse, ereignisZaehler: A.ereignisZaehler,
+    bestwert: A.bestwert, ziel, veraendert: A.veraendert,
     arbeiter: laeuft ? A.arbeiter : [], sitzungen: A.sitzungen, stichproben: A.stichproben,
   };
   const teile = Object.entries(o).map(([k, v]) => {
-    if (k === "zellen") return `"zellen": {\n` + Object.entries(v)
+    if (k === "zellen" || k === "wege") return `${JSON.stringify(k)}: {\n` + Object.entries(v)
       .map(([zk, z]) => `  ${JSON.stringify(zk)}: ${JSON.stringify(z)}`).join(",\n") + "\n }";
     if (Array.isArray(v) && v.length && typeof v[0] === "object")
       return `${JSON.stringify(k)}: [\n` + v.map((e) => "  " + JSON.stringify(e)).join(",\n") + "\n ]";
@@ -646,7 +698,7 @@ async function wurzelAnlegen(arb) {
     pruefen: [[6, k]], sichern: [6] })})`);
   const e = r2.ergebnis[0];
   if (!e?.[2]) throw new Error(`Die Wurzel landet nicht reproduzierbar in ${k}: ${JSON.stringify(e)}`);
-  zelleSetzen(k, { folge, bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
+  zelleSetzen(k, { folge, weg: wegAnlegen(null, 0, folge), bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
     geprueft: jetztText(), versuch: A.versuche, x: e[3], y: e[4], gefuellt: e[5], karten: e[6],
     g: guete(e[5], e[6]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
   gueltig.add(k);
@@ -725,7 +777,7 @@ async function runde(arb) {
    * zuerst nicht da: Der Zielweg kam geladen ans Tor und am Stueck nur bis
    * Kachel 131 (gefunden mit --bestweg).
    */
-  const basis = { folge: z.folge, bilder: z.bilder };
+  const basis = { folge: z.folge, bilder: z.bilder, weg: z.weg };
   const r = await arb.werten(`__lerner.erkunden(${JSON.stringify(auftrag)}, ${stand})`, 300_000);
   arb.gesehen = auftrag.bis;
   for (let i = 0; i < r.length; i++) einarbeiten(k, basis, versuche[i], r[i], arb);
@@ -739,6 +791,8 @@ function einarbeiten(k, basis, versuch, r, arb) {
   quelle.gewaehlt = (quelle.gewaehlt ?? 0) + 1;
   const zeit = jetztText();
   let neu = 0;
+  let weg = null;
+  const meinWeg = () => weg ??= wegAnlegen(basis.weg, basis.bilder, anfang(versuch.folge, r.bilder));
   const info = new Map(r.zellen.map((e) => [e[1] + "@" + e[0], e]));
   for (const [zk, { bild, stand }] of Object.entries(r.staende)) {
     const e = info.get(zk + "@" + bild);
@@ -748,7 +802,7 @@ function einarbeiten(k, basis, versuch, r, arb) {
     const alt = A.zellen.get(zk);
     if (!besser(g, bilder, alt)) continue;
     const z = {
-      folge: verketten(basis.folge, anfang(versuch.folge, bild)), bilder,
+      folge: verketten(basis.folge, anfang(versuch.folge, bild)), weg: meinWeg(), bilder,
       gewaehlt: alt?.gewaehlt ?? 0, neuDaraus: alt?.neuDaraus ?? 0,
       gefunden: alt?.gefunden ?? zeit, geprueft: null, versuch: alt?.versuch ?? V,
       x: e[2], y: e[3], gefuellt: e[4], karten: e[5], g, stufe: zelleTeile(zk).stufe,
@@ -783,7 +837,7 @@ function einarbeiten(k, basis, versuch, r, arb) {
   if (r.ende === "geschafft") {
     const bilder = basis.bilder + r.bilder;
     if (!A.ziel || bilder < A.ziel.bilder) {
-      A.ziel = { folge: verketten(basis.folge, anfang(versuch.folge, r.bilder)), bilder,
+      A.ziel = { folge: verketten(basis.folge, anfang(versuch.folge, r.bilder)), weg: meinWeg(), bilder,
                  x: r.x, y: r.y, zelle: k, gefuellt: r.zellen.at(-1)?.[4] ?? quelle.gefuellt,
                  gefunden: zeit, versuch: V, geprueft: null };
       console.log(`GESCHAFFT in Versuch ${V} nach ${sekunden().toFixed(0)} s: ${bilder} Bilder, `
@@ -877,6 +931,7 @@ function verlaufMerken() {
 const gelesen = archivLesen();
 sitzungNr = (A.sitzungen.at(-1)?.nr ?? 0) + 1;
 sitzung.nr = sitzungNr;
+sitzung.ohneArchiv = !gelesen;
 bestwertRechnen();
 sitzung.versucheBeiBeginn = A.versuche;
 sitzung.bestBeiBeginn = A.bestwert ? { x: A.bestwert.x, zelle: A.bestwert.zelle, ende: A.bestwert.ende } : null;

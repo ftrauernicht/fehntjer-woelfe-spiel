@@ -54,7 +54,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } from "./lern-level.mjs";
+import { folgenAufloesen, gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } from "./lern-level.mjs";
+
+/** Wie viel im Pokal stehen muss, damit das Stadiontor aufgeht. */
+const { TOR_BRAUCHT } = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
 
 // ------------------------------------------------------------ Wortschatz --
 
@@ -211,6 +214,13 @@ export function auswerten(archiv, geo, abschnitte, alt) {
     const ersteDahinter = Math.min(...dahinter.map((z) => z.gef).filter(Number.isFinite));
     s.dauer = Number.isFinite(ersteInnen) && Number.isFinite(ersteDahinter)
       ? Math.max(0, ersteDahinter - ersteInnen) : null;
+    // Seit der Lerner je Zelle den Versuch ihres Fundes mitschreibt, geht es
+    // auch in Versuchen statt nur in Zeit - die A*-Idee "Schwierigkeit =
+    // Suchaufwand" ohne den Umweg ueber die Uhr.
+    const vInnen = Math.min(...innen.map((z) => z.versuch).filter(Number.isFinite));
+    const vDahinter = Math.min(...dahinter.map((z) => z.versuch).filter(Number.isFinite));
+    s.versucheBis = Number.isFinite(vInnen) && Number.isFinite(vDahinter)
+      ? Math.max(0, vDahinter - vInnen) : null;
 
     // Loesungen
     const vorn = Math.ceil(s.bis);
@@ -250,6 +260,31 @@ export function auswerten(archiv, geo, abschnitte, alt) {
     s.schwere = !s.erreicht ? -1 : (!s.durch ? 1e9 : 0) + s.gewaehlt + s.fehlschlaege;
   }
 
+  // --- Das Tor: Woher kam der Pokal auf dem Zielweg, und wer stand davor?
+  const tor = { braucht: TOR_BRAUCHT, weg: null, davor: null, feldAb: geo.stadion.x - 14 };
+  if (archiv.ziel?.folge) {
+    const spur = zellen.filter((z) => z.folge && istAnfang(z.folge, archiv.ziel.folge))
+      .sort((a, b) => a.lang - b.lang);
+    const schritte = [];
+    let vorher = { gefuellt: 0, karten: 0 };
+    for (const z of spur) {
+      if ((z.gefuellt ?? 0) !== vorher.gefuellt || (z.karten ?? 0) !== vorher.karten)
+        schritte.push({ x: z.x ?? z.kachel, bild: z.lang, von: vorher.gefuellt, auf: z.gefuellt ?? 0,
+                        karten: z.karten ?? 0 });
+      vorher = { gefuellt: z.gefuellt ?? 0, karten: z.karten ?? 0 };
+    }
+    tor.weg = { bilder: archiv.ziel.bilder, gefuellt: archiv.ziel.gefuellt, schritte,
+                zellen: spur.length };
+  }
+  const feld = zellen.filter((z) => z.kachel >= geo.stadion.x - 14);
+  if (feld.length) {
+    const stufen = {};
+    for (const z of feld) { const f = String(z.k).split("|")[3] ?? "?"; stufen[f] = (stufen[f] ?? 0) + 1; }
+    const zu = feld.filter((z) => (z.gefuellt ?? 0) < TOR_BRAUCHT);
+    tor.davor = { zellen: feld.length, stufen, zu: zu.length,
+                  weitesteZu: zu.length ? Math.max(...zu.map((z) => z.x ?? z.kachel)) : null };
+  }
+
   const zaehlbar = alle.filter((e) => ["tod", "treffer", "steckt"].includes(e.art));
   const unbekannt = zaehlbar.filter((e) => e.grund === "unbekannt");
   const ziel = geo.stadion.x;
@@ -261,6 +296,7 @@ export function auswerten(archiv, geo, abschnitte, alt) {
     zaehlbar: zaehlbar.reduce((n, e) => n + e.n, 0),
     unbekannt: unbekannt.reduce((n, e) => n + e.n, 0), unbekanntListe: unbekannt,
     schwerste: stellen.filter((s) => s.erreicht).sort((a, b) => b.schwere - a.schwere).slice(0, 3),
+    tor,
   };
 }
 
@@ -316,10 +352,19 @@ export function berichtSchreiben(a, quelle, alt) {
     + (b.ende ? `, Ende: ${b.ende}${b.grund ? ` · ${GRUND[b.grund] ?? b.grund}` : ""}` : "")
     + (bestStelle ? ` — an der Stelle „${bestStelle.titel}"` : "") + " |");
   L.push(`| Stadion erreicht | ${a.erreicht ? "**ja**" : `**nein** — das Tor steht bei ${a.ziel}, es fehlen ${zahl(Math.max(0, a.ziel - b.x))} Kacheln`} |`);
+  if (ar.ziel) L.push(`| Pokal am Tor | ${ar.ziel.gefuellt ?? "?"} (Tor braucht ${a.tor.braucht})`
+    + ` — Zielweg ${ar.ziel.bilder} Bilder = ${zahl(ar.ziel.bilder / 60)} s Spielzeit`
+    + `${ar.ziel.geprueft ? `, nachgespielt ${ar.ziel.geprueft}` : ", noch nicht vom Levelanfang nachgespielt"} |`);
+  else if (b.gefuellt != null) L.push(`| Pokal am Bestwert | ${b.gefuellt} (Tor braucht ${a.tor.braucht}) |`);
   L.push(`| Gründe „unbekannt" | ${a.unbekannt} von ${a.zaehlbar} Toden, Treffern und Halten = **${prozent(a.unbekannt, a.zaehlbar)}**`
     + ` — Ziel Z3 ist 0 ${a.unbekannt ? "(**verfehlt**, siehe unten)"
       : a.zaehlbar ? "(erfüllt)" : "(ohne Ereignisse nicht prüfbar)"} |`);
   L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel}${s.durch ? "" : " (noch nicht durch)"}`).join(" · ") || "—"} |`);
+  if (ar.sitzungen?.length) L.push(`| Sitzungen | ${ar.sitzungen.length}: `
+    + ar.sitzungen.map((x) => `#${x.nr ?? "?"} ${x.ohneArchiv ? "frisch" : "aus Archiv"}, ${x.versuche ?? "?"} Versuche`
+      + `${x.sekunden != null ? ` in ${minuten(x.sekunden * 1000)}` : ""}`).join(" · ") + " |");
+  if (ar.stichproben) L.push(`| Stichproben „geladen = am Stück" | ${ar.stichproben.gut} gut, `
+    + `${ar.stichproben.schlecht} schlecht${ar.stichproben.schlecht ? " — **dann sind Folgen keine Beweise**" : ""} |`);
   L.push(`| Umfang | ${ar.versuche ?? "?"} Versuche, ${a.zellen.length} Zellen, ${a.ereignisse.length} Ereignisse`
     + (a.gezaehlt.length ? ` plus ${a.gezaehlt.reduce((n, e) => n + e.n, 0)} verdichtete` : "") + " |");
   L.push(`| Seit dem letzten Bericht | ${!alt ? "erster Bericht — nichts zu vergleichen"
@@ -328,6 +373,26 @@ export function berichtSchreiben(a, quelle, alt) {
       + `, Stand vorher ${alt.stand}`} |`, "");
   L.push("Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Lerner"
     + " dort ansetzen musste, plus Fehlschläge. Eine Stelle, an der er noch nicht vorbei ist, steht vorn.", "");
+
+  // Das Tor
+  const t = a.tor;
+  if (t.weg || t.davor) {
+    L.push("## Das Stadiontor", "",
+      `Das Tor geht erst bei **${t.braucht} im Pokal** auf (\`TOR_BRAUCHT\`). Ein Lerner, der nur nach rechts`
+      + " belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).", "");
+    if (t.davor) L.push(`- **Auf dem Stadionfeld** (ab Kachel ${zahl(t.feldAb)}): ${t.davor.zellen} Zellen, nach Stufe `
+      + Object.entries(t.davor.stufen).sort().map(([f, n]) => `${f}: ${n}`).join(", ")
+      + (t.davor.zu ? ` — ${t.davor.zu} davon mit geschlossenem Tor (weiteste bei ${zahl(t.davor.weitesteZu, 2)}): Sackgassen, hinter dem letzten Ball füllt nichts mehr.` : "."));
+    if (t.weg) {
+      L.push(`- **Woher der Pokal auf dem Zielweg kam** (${t.weg.zellen} Archivzellen auf dem Weg, ${t.weg.bilder} Bilder):`, "",
+        "| bei Kachel | Bild | Pokal | Karten |", "|---|---|---|---|");
+      for (const x of t.weg.schritte)
+        L.push(`| ${zahl(x.x, 1)} | ${x.bild} | ${x.von} → ${x.auf} | ${x.karten} |`);
+      L.push("", "Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geändert hat — auf"
+        + " sechs Bilder genau, nicht auf das Bild. Ein Sprung nach unten ist ein Treffer (fünf Bälle).");
+    }
+    L.push("");
+  }
 
   // Uebersicht
   const erreicht = a.stellen.filter((s) => s.erreicht);
@@ -364,7 +429,9 @@ export function berichtSchreiben(a, quelle, alt) {
       if (mech.length) L.push(`- **Mechanik:** ${mech.join("; ")}`);
     }
     L.push(`- **Suchaufwand:** ${s.gewaehlt}× gewählt in ${s.zellen} Zellen, ${s.fehlschlaege} Fehlschläge`
-      + (s.dauer != null ? `, ${minuten(s.dauer)} von der ersten Zelle hier bis zur ersten dahinter` : ""));
+      + (s.versucheBis != null ? `, ${s.versucheBis} Versuche` : "")
+      + (s.dauer != null ? `${s.versucheBis != null ? " bzw. " : ", "}${minuten(s.dauer)}` : "")
+      + (s.versucheBis != null || s.dauer != null ? " von der ersten Zelle hier bis zur ersten dahinter" : ""));
     if (s.luecken.length) {
       const mit = s.luecken.filter((l) => l.spielraumMs != null);
       const ohne = s.luecken.length - mit.length;
@@ -413,8 +480,11 @@ export function berichtSchreiben(a, quelle, alt) {
   L.push("## Was dieser Bericht nicht weiß", "",
     "- **Spielraum** stammt aus dem Lückenbericht (feste Tastenfolge des Messbots), nicht aus den Wegen des Lerners."
       + " Eigene Werte je Lösung liefert erst Paket A6.",
-    "- **Suchaufwand** ist „gewählt\" plus Zeit. Eine Versuchsnummer je Zelle sieht das Schema nicht vor;"
-      + " „Versuche bis zur ersten Lösung\" lässt sich darum nur über die Zeit annähern.",
+    "- **Suchaufwand** ist „gewählt\" plus die Versuche (oder, bei älteren Archiven ohne `versuch` je Zelle,"
+      + " die Zeit) bis zur ersten Zelle dahinter. Über mehrere Sitzungen zählt der Versuch weiter; ein Wert"
+      + " aus einer späteren Sitzung enthält also die Versuche davor.",
+    "- **Stecken** sieht der Lerner nur in jeder siebten Erkundung (180–240 Bilder): Die Szene meldet es"
+      + " erst nach drei Sekunden ohne Fortschritt. Eine Stelle ohne „Wand\" kann trotzdem eine Wand haben.",
     "- **Lösungen** werden über gemeinsame Folgenanfänge gezählt. Wurde eine Zelle unterwegs später auf"
       + " kürzerem Weg erreicht, fehlt sie in der Spur — die Lösung zählt, zeigt aber weniger Tritte.",
     "", "");
@@ -455,7 +525,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       + ` node werkzeug/archiv-beispiel.mjs, dann mit --beispiel.`);
     process.exit(1);
   }
-  const archiv = JSON.parse(readFileSync(archivPfad, "utf8"));
+  const archiv = folgenAufloesen(JSON.parse(readFileSync(archivPfad, "utf8")));
   const geo = await levelLaden(LEVEL);
   const abPfad = join(ORT, "probe", `${LEVEL}-abschnitte.json`);
   const abschnitte = existsSync(abPfad) ? JSON.parse(readFileSync(abPfad, "utf8")) : null;
