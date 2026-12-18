@@ -123,6 +123,12 @@ let ANGEKUENDIGT: { startwert: number } | null = null;
 /** Fuer Mitschnitt und Archiv: fuer welche Leveldaten ein Weg galt. */
 const LEVEL_SUMME = levelPruefsumme(LEVEL);
 
+/** Ob die Einblendung oben links zu sehen ist - siehe `anzeigeSichtbar`. */
+const ANZEIGE_MERKER = "fehntjer-woelfe:einblendung";
+function anzeigeGemerkt(): boolean {
+  try { return localStorage.getItem(ANZEIGE_MERKER) !== "aus"; } catch { return true; }
+}
+
 export class SzeneProbe extends Phaser.Scene {
   private wolf!: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
@@ -826,6 +832,8 @@ export class SzeneProbe extends Phaser.Scene {
       fontFamily: "monospace", fontSize: "15px", color: "#10243a",
       backgroundColor: "#ffffffcc", padding: { x: 7, y: 4 },
     }).setScrollFactor(0).setDepth(100);
+    // Taste ^ (Debug-Menue) blendet sie aus; das gilt ueber den Neustart hinweg.
+    if (import.meta.env.DEV) this.anzeige.setVisible(anzeigeGemerkt());
 
     /**
      * DIE POKALANZEIGE.
@@ -2106,6 +2114,25 @@ export class SzeneProbe extends Phaser.Scene {
                          () => this.botKampagneKern(...a));
   }
 
+  /**
+   * DIE EINBLENDUNG OBEN LINKS zeigen oder verbergen (Taste ^ im
+   * Entwicklungsbau, siehe spiel/debug-menue.ts). Gemerkt im localStorage,
+   * nicht in der Szene: Sie ist Anzeige (NUR_ANZEIGE in spielstand.ts),
+   * gehoert weder in einen Spielstand noch in die Pruefsumme, soll aber
+   * einen Neustart ueberleben.
+   */
+  anzeigeSichtbar(an?: boolean): boolean {
+    // Im gebauten Spiel gibt es Taste und Menue nicht; die Einblendung bleibt, wie sie ist.
+    if (!import.meta.env.DEV) return true;
+    // Vor dem ersten create() gibt es die Einblendung noch nicht - dann zaehlt, was gemerkt ist.
+    const da = this.anzeige as Phaser.GameObjects.Text | undefined;
+    if (an !== undefined) {
+      try { localStorage.setItem(ANZEIGE_MERKER, an ? "an" : "aus"); } catch { /* privat: dann nur bis zum Neuladen */ }
+      da?.setVisible(an);
+    }
+    return da ? da.visible : anzeigeGemerkt();
+  }
+
   /** Der Startwert des Zufalls in diesem Lauf - beim freien Spiel waehlt create() ihn. */
   startwertAbfragen(): number { return this.startwert; }
 
@@ -2127,6 +2154,8 @@ export class SzeneProbe extends Phaser.Scene {
   mitschnittBeenden(herunterladen = false): MitschnittDaten | null {
     return this.mitschnitt?.beenden("abruf", herunterladen) ?? null;
   }
+  /** Nimmt der Mitschnitt gerade auf? (Debug-Menue: Knopf "Aufnahme beenden" statt "starten".) */
+  mitschnittLaeuft(): boolean { return !!this.mitschnitt?.aktiv; }
   /** Den zuletzt beendeten Mitschnitt abrufen - fuer Werkzeuge statt Download. */
   mitschnittHolen(): MitschnittDaten | null { return this.mitschnitt?.letzter() ?? null; }
 

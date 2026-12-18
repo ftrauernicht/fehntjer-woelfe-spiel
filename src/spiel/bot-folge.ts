@@ -173,8 +173,23 @@ export interface FolgeOptionen {
   nachEnde?: number;
   /** Zum Zusehen: zeichnen und auf die Uhr warten. */
   echtzeit?: boolean;
-  /** Spielschritte je gezeichnetem Bild (nur mit echtzeit). */
-  tempo?: number;
+  /**
+   * Spielschritte je gezeichnetem Bild (nur mit echtzeit). Unter 1 ist
+   * Zeitlupe: jedes Bild gezeichnet, aber laenger gewartet (0,5 = halb so
+   * schnell). Als Funktion je Bild neu gelesen - so kann das Debug-Menue das
+   * Tempo mitten im Lauf aendern. Am Lauf selbst aendert das Tempo nichts:
+   * Es entscheidet nur, welche Bilder gezeichnet werden und wie lange
+   * dazwischen gewartet wird.
+   */
+  tempo?: number | (() => number);
+  /**
+   * Erst ab diesem Bild zusehen (nur mit echtzeit): Die Bilder davor werden
+   * ohne Zeichnen und ohne Warten gerechnet - "Lauf ab hier" spult so bis
+   * kurz vor die gewaehlte Stelle vor.
+   */
+  echtzeitAb?: number;
+  /** Wird je Bild gefragt; true bricht ab (Ende "abgebrochen"). Stopp-Knopf des Debug-Menues. */
+  halt?: () => boolean;
   verwundbar?: boolean;
   abbrechenBeiTod?: boolean;
   abbrechenBeiZiel?: boolean;
@@ -207,7 +222,7 @@ export interface FolgeOptionen {
 }
 
 export interface FolgeErgebnis {
-  ende: "fertig" | "gestorben" | "geschafft";
+  ende: "fertig" | "gestorben" | "geschafft" | "abgebrochen";
   bilder: number;
   x: number; y: number; amBoden: boolean;
   zelle: string;
@@ -247,7 +262,9 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
                                 opt: FolgeOptionen = {}): Promise<FolgeErgebnis> {
   const zellenAlle = Math.max(0, Math.floor(opt.zellenAlle ?? 6));
   const pruefAlle = Math.max(0, Math.floor(opt.pruefAlle ?? 0));
-  const tempo = Math.max(1, Math.floor(opt.tempo ?? 1));
+  const tempoLesen = typeof opt.tempo === "function" ? opt.tempo : () => opt.tempo as number | undefined;
+  const echtzeitAb = Math.max(0, Math.floor(opt.echtzeitAb ?? 0));
+  let seitGezeichnet = 0;
   const abbrechenBeiTod = opt.abbrechenBeiTod ?? true;
   const abbrechenBeiZiel = opt.abbrechenBeiZiel ?? true;
   const persona = opt.persona ?? "durchkommer";
@@ -297,14 +314,18 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
   let bild = 0;
   try {
     for (let i = 0; i < quelle.bilder; i++) {
+      if (opt.halt?.()) { ende = "abgebrochen"; break; }
       a.tasten(quelle.tasten(i));
       const ms = quelle.deltaMs(i);
-      const zeichnen = !!opt.echtzeit && (i + 1) % tempo === 0;
+      const t = tempoLesen() ?? 1;
+      const tempo = t >= 1 ? Math.floor(t) : 1;
+      const zeichnen = !!opt.echtzeit && i >= echtzeitAb && ++seitGezeichnet >= tempo;
+      if (zeichnen) seitGezeichnet = 0;
       a.schritt(ms, zeichnen);
       bild = i + 1;
       // Das Fenster atmen lassen. Fuer das Ergebnis egal - die Schleife
       // schlaeft, getaktet wird nur hier -, fuer den Zuschauer nicht.
-      if (zeichnen) await warten(ms);
+      if (zeichnen) await warten(t >= 1 ? ms : ms / Math.max(0.1, t));
       else if (bild % 30 === 0) await warten(0);
 
       const l = a.lage();
