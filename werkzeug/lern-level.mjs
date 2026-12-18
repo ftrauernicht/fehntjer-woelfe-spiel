@@ -30,6 +30,16 @@ export const ORT = new URL("..", import.meta.url).pathname
 /** Nur Kleinbuchstaben, Ziffern, Bindestrich - der Name wird zum Pfad. */
 export const NAME_OK = /^[a-z0-9-]+$/;
 
+/**
+ * WO DAS ARCHIV EINER PERSONA LIEGT. `quelle` "frisch" ist ein Lauf ohne
+ * Archiv (--ohne-archiv): Er bekommt eine eigene Datei daneben, damit ein
+ * Neuanfang nie das gewachsene Archiv ueberschreibt (Debug-Menue, README).
+ */
+export function archivDatei(ordner, level, persona, quelle = "archiv") {
+  if (!NAME_OK.test(level) || !NAME_OK.test(persona)) throw new Error("level/persona: nur a-z, 0-9, -");
+  return join(ordner, `${level}-archiv-${persona}${quelle === "frisch" ? "-frisch" : ""}.json`);
+}
+
 export async function levelLaden(level = "probe") {
   if (!NAME_OK.test(level)) throw new Error(`Unzulaessiger Levelname: ${level}`);
   const datei = join(ORT, "src", "logik", `level-${level}.ts`);

@@ -6,9 +6,10 @@
  *         dann http://localhost:5199/?level=probe&persona=durchkommer
  *
  *   /                 werkzeug/lernkarte.html
- *   /archiv?level=probe&persona=durchkommer
+ *   /archiv?level=probe&persona=durchkommer[&quelle=frisch]
  *                     probe/<level>-archiv-<persona>.json, bei jeder Anfrage
- *                     FRISCH von der Platte (mit --beispiel aus probe/beispiel/)
+ *                     FRISCH von der Platte (mit --beispiel aus probe/beispiel/);
+ *                     quelle=frisch liest <...>-frisch.json (Lauf ohne Archiv)
  *   /level?level=probe
  *                     die Geometrie aus src/logik/level-<level>.ts
  *
@@ -27,24 +28,26 @@
  * Stand, der gerade auf der Platte liegt. Wann die Datei zuletzt geaendert
  * wurde, steht im Kopf X-Geaendert - daran erkennt die Seite, ob der Lerner
  * noch schreibt, auch wenn "stand" in der Datei etwas anderes behauptet.
+ *
+ * DIESELBE KARTE IM SPIEL: `lernkarteBeantworten` ist der ganze Server ohne
+ * den Port. Das Debug-Menue (werkzeug/debug-schnittstelle.mjs) haengt ihn
+ * unter /__debug/lernkarte/ in den Vite-Server - eine Karte, nicht zwei.
  */
 import { createServer } from "node:http";
 import { readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
-import { levelLaden, NAME_OK, ORT } from "./lern-level.mjs";
+import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { archivDatei, levelLaden, NAME_OK, ORT } from "./lern-level.mjs";
 
-const schalter = (n, vor) => {
-  const i = process.argv.indexOf(n);
-  return i < 0 ? vor : (process.argv[i + 1] ?? vor);
-};
-const PORT = Number(schalter("--port", 5199));
-const BEISPIEL = process.argv.includes("--beispiel");
-const ORDNER = join(ORT, "probe", BEISPIEL ? "beispiel" : "");
 const SEITE = join(ORT, "werkzeug", "lernkarte.html");
 
 const levelSpeicher = new Map();
 /** Pfad relativ zum Repo, mit Schraegstrichen - fuer Meldungen und X-Datei. */
-const kurz = (pfad) => relative(ORT, pfad).replaceAll("\\", "/");
+const kurz = (pfad) => {
+  const r = relative(ORT, pfad);
+  // Ausserhalb des Repos (Testkopie) der volle Pfad - "../../.." sagt niemandem etwas.
+  return (r.startsWith("..") ? pfad : r).replaceAll("\\", "/");
+};
 
 function senden(antwort, code, inhalt, typ = "application/json; charset=utf-8", koepfe = {}) {
   antwort.writeHead(code, { "Content-Type": typ, "Cache-Control": "no-store", ...koepfe });
@@ -68,26 +71,29 @@ function lesen(pfad) {
   }
 }
 
-const server = createServer(async (anfrage, antwort) => {
-  const url = new URL(anfrage.url ?? "/", `http://localhost:${PORT}`);
+/**
+ * Eine Anfrage beantworten. `pfad` ist der Teil hinter dem Praefix
+ * ("/", "/archiv", "/level"), `ordner` der Archivordner.
+ */
+export async function lernkarteBeantworten(pfad, url, antwort, { ordner, beispiel = false }) {
   const level = url.searchParams.get("level") ?? "probe";
   const persona = url.searchParams.get("persona") ?? "durchkommer";
   try {
-    if (url.pathname === "/" || url.pathname === "/lernkarte.html") {
+    if (pfad === "/" || pfad === "/lernkarte.html") {
       // Auch die Seite frisch: wer an ihr baut, will nur neu laden.
       return senden(antwort, 200, readFileSync(SEITE), "text/html; charset=utf-8");
     }
     if (!NAME_OK.test(level) || !NAME_OK.test(persona))
       return senden(antwort, 400, { fehler: "level und persona: nur a-z, 0-9, -" });
 
-    if (url.pathname === "/archiv") {
-      const pfad = join(ORDNER, `${level}-archiv-${persona}.json`);
+    if (pfad === "/archiv") {
+      const datei = archivDatei(ordner, level, persona, url.searchParams.get("quelle") ?? "archiv");
       let roh;
-      try { roh = lesen(pfad); }
+      try { roh = lesen(datei); }
       catch (f) {
         if (f.code === "ENOENT") return senden(antwort, 404, {
-          fehler: `Noch kein Archiv unter ${kurz(pfad)}`,
-          tipp: BEISPIEL ? "node werkzeug/archiv-beispiel.mjs" : "Laeuft der Lerner? Sonst --beispiel" });
+          fehler: `Noch kein Archiv unter ${kurz(datei)}`,
+          tipp: beispiel ? "node werkzeug/archiv-beispiel.mjs" : "Laeuft der Lerner? Sonst --beispiel" });
         throw f;
       }
       // Pruefen, dass es JSON ist - ein halbes Archiv soll als Fehler
@@ -97,11 +103,11 @@ const server = createServer(async (anfrage, antwort) => {
       return senden(antwort, 200, roh.text, undefined, {
         "X-Geaendert": String(Math.round(roh.geaendert)),
         "X-Jetzt": String(Date.now()),
-        "X-Datei": kurz(pfad),
+        "X-Datei": kurz(datei),
       });
     }
 
-    if (url.pathname === "/level") {
+    if (pfad === "/level") {
       if (!levelSpeicher.has(level)) levelSpeicher.set(level, await levelLaden(level));
       return senden(antwort, 200, levelSpeicher.get(level));
     }
@@ -109,15 +115,32 @@ const server = createServer(async (anfrage, antwort) => {
   } catch (f) {
     senden(antwort, 500, { fehler: String(f.message ?? f) });
   }
-});
+}
 
-server.on("error", (f) => {
-  console.error(f.code === "EADDRINUSE"
-    ? `Port ${PORT} ist belegt - laeuft die Lernkarte schon? Sonst --port waehlen.`
-    : String(f));
-  process.exit(1);
-});
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Lernkarte: http://localhost:${PORT}/?level=probe&persona=durchkommer`
-    + (BEISPIEL ? "   (BEISPIELDATEN aus probe/beispiel/)" : ""));
-});
+// Nur als eigenes Programm einen Server aufmachen - nicht, wenn das Debug-Menue importiert.
+const alsProgramm = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (alsProgramm) {
+  const schalter = (n, vor) => {
+    const i = process.argv.indexOf(n);
+    return i < 0 ? vor : (process.argv[i + 1] ?? vor);
+  };
+  const PORT = Number(schalter("--port", 5199));
+  const BEISPIEL = process.argv.includes("--beispiel");
+  const ORDNER = join(ORT, "probe", BEISPIEL ? "beispiel" : "");
+
+  const server = createServer((anfrage, antwort) => {
+    const url = new URL(anfrage.url ?? "/", `http://localhost:${PORT}`);
+    lernkarteBeantworten(url.pathname, url, antwort, { ordner: ORDNER, beispiel: BEISPIEL });
+  });
+
+  server.on("error", (f) => {
+    console.error(f.code === "EADDRINUSE"
+      ? `Port ${PORT} ist belegt - laeuft die Lernkarte schon? Sonst --port waehlen.`
+      : String(f));
+    process.exit(1);
+  });
+  server.listen(PORT, "127.0.0.1", () => {
+    console.log(`Lernkarte: http://localhost:${PORT}/?level=probe&persona=durchkommer`
+      + (BEISPIEL ? "   (BEISPIELDATEN aus probe/beispiel/)" : ""));
+  });
+}

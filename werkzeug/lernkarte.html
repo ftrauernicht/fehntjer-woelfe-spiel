@@ -9,6 +9,13 @@
   Sie laedt das Archiv alle 2 s neu, ohne die Seite neu zu laden: Ein
   Seiten-Reload flackert und vergisst, wohin man gescrollt hat - beides
   stoert genau dann, wenn man eine Stelle beobachten will.
+
+  Dieselbe Seite steckt im Debug-Menue des Spiels (F2), ausgeliefert vom
+  Vite-Plugin unter /__debug/lernkarte/. Darum holt sie /archiv und /level
+  RELATIV. Mit ?eingebettet=1 zeigt sie nur Leiste und Streifen, und ein
+  Klick (ohne Ziehen) waehlt eine Stelle fuer "Lauf ab hier" - die Seite
+  meldet sie per postMessage an das Spiel. Eine zweite Zeichnung des Levels
+  im Menue waere eine zweite Wahrheit, die irgendwann abweicht.
 -->
 <html lang="de">
 <head>
@@ -92,6 +99,13 @@
   td.r { text-align: right; }
   .steht { color: #8a4b00; font-weight: 600; }
   .gedaempft { color: var(--tinte2); }
+  body.eingebettet { min-height: 0; }
+  body.eingebettet #detailRahmen { min-height: 120px; }
+  body.eingebettet header, body.eingebettet #warnung, body.eingebettet .unten { display: none; }
+  body.eingebettet .leiste { padding: 4px 10px; }
+  body.eingebettet #uebersichtRahmen { padding: 6px 10px 2px; }
+  #hinweisWahl { display: none; }
+  body.eingebettet #hinweisWahl { display: inline; }
   @media (max-width: 1100px) {
     .unten { grid-template-columns: 1fr 1fr; height: auto; }
     .feld { max-height: 200px; border-bottom: 1px solid var(--linie); }
@@ -129,7 +143,7 @@
   <label><input type="checkbox" data-art="treffer" checked> Treffer</label>
   <label><input type="checkbox" data-art="steckt" checked> steckt</label>
   <label><input type="checkbox" data-art="fortschritt"> Fortschritt</label>
-  <span class="gedaempft" style="margin-left:auto">Ziehen: verschieben · Mausrad: seitwärts · Strg+Rad: Zoom</span>
+  <span class="gedaempft" style="margin-left:auto"><span id="hinweisWahl">Klick: Stelle für „Lauf ab hier" · </span>Ziehen: verschieben · Mausrad: seitwärts · Strg+Rad: Zoom</span>
 </div>
 
 <div id="uebersichtRahmen"><canvas id="uebersicht"></canvas></div>
@@ -149,6 +163,11 @@
 const Q = new URLSearchParams(location.search);
 const LEVEL = Q.get("level") || "probe";
 const PERSONA = Q.get("persona") || "durchkommer";
+const QUELLE = Q.get("quelle") === "frisch" ? "frisch" : "archiv";
+const EINGEBETTET = Q.has("eingebettet");
+if (EINGEBETTET) document.body.classList.add("eingebettet");
+/** Die im Debug-Menue gewaehlte Stelle fuer "Lauf ab hier": { x, zelle } oder null. */
+let wahl = null;
 const ALLE_MS = 2000;
 const VERALTET_S = 60;
 const ARBEITER_STEHT_S = 90;
@@ -203,14 +222,14 @@ const zelleLesen = (k) => { const [a, h, b] = k.split("|");
 // ------------------------------------------------------------ Laden --
 
 async function levelHolen() {
-  const r = await fetch(`/level?level=${LEVEL}`);
+  const r = await fetch(`level?level=${LEVEL}`);
   if (!r.ok) throw new Error((await r.json()).fehler);
   geo = await r.json();
 }
 
 async function archivHolen() {
   try {
-    const r = await fetch(`/archiv?level=${LEVEL}&persona=${PERSONA}`, { cache: "no-store" });
+    const r = await fetch(`archiv?level=${LEVEL}&persona=${PERSONA}&quelle=${QUELLE}`, { cache: "no-store" });
     if (r.status === 404) {
       const j = await r.json();
       archiv = null; kennung = ""; fehlerSeit = null;
@@ -593,6 +612,15 @@ function zeichnen() {
     arbeiterZeichnen(D.g, X, Y, s);
     bestwertZeichnen(D.g, X, D.h, true);
   }
+  if (wahl) {
+    D.g.strokeStyle = "#18181B"; D.g.lineWidth = 1.5; D.g.setLineDash([5, 4]);
+    D.g.beginPath(); D.g.moveTo(X(wahl.x), 0); D.g.lineTo(X(wahl.x), D.h); D.g.stroke();
+    D.g.setLineDash([]);
+    D.g.font = "600 12px system-ui"; D.g.textAlign = "left";
+    const t = `Lauf ab hier ${zahl(wahl.x, 1)}`;
+    D.g.fillStyle = "#18181B"; D.g.fillRect(X(wahl.x), D.h - 40, D.g.measureText(t).width + 12, 18);
+    D.g.fillStyle = "#fff"; D.g.fillText(t, X(wahl.x) + 6, D.h - 27);
+  }
 
   // Sichtfenster in der Uebersicht
   U.g.strokeStyle = "#18181B"; U.g.lineWidth = 1.5;
@@ -641,9 +669,12 @@ for (const c of document.querySelectorAll("[data-art]"))
 const det = $("detail");
 let zug = null;
 const folgenAus = () => { folgen = false; $("folgen").checked = false; };
-det.addEventListener("pointerdown", (e) => { zug = { x: e.clientX, links }; det.classList.add("zieht");
+det.addEventListener("pointerdown", (e) => { zug = { x: e.clientX, y: e.clientY, links }; det.classList.add("zieht");
   det.setPointerCapture(e.pointerId); });
-det.addEventListener("pointerup", () => { zug = null; det.classList.remove("zieht"); });
+det.addEventListener("pointerup", (e) => {
+  // Ein Klick ohne Ziehen waehlt im Debug-Menue die Stelle fuer "Lauf ab hier".
+  if (EINGEBETTET && zug && Math.hypot(e.clientX - zug.x, e.clientY - zug.y) < 4) stelleWaehlen(e);
+  zug = null; det.classList.remove("zieht"); });
 det.addEventListener("pointermove", (e) => {
   if (zug) { links = zug.links - (e.clientX - zug.x) / massstab; folgenAus(); zeichnen(); $("tipp").style.display = "none"; return; }
   tippZeigen(e);
@@ -659,6 +690,28 @@ $("uebersicht").addEventListener("click", (e) => {
   links = x - $("detail").clientWidth / massstab / 2; folgenAus(); zeichnen();
 });
 
+/** Zelle unter dem Zeiger (oder null) - fuer Tipp und Wahl. */
+function zelleUnter(mx, my) {
+  const s = massstab, D = det.clientHeight, mitte = (OBEN + UNTEN) / 2;
+  const wx = links + mx / s, wy = (my - D / 2) / s + mitte;
+  return { wx, z: zellen.find((z) => wx >= z.kachel && wx < z.kachel + 1 && wy >= z.y - 0.5 && wy < z.y) };
+}
+
+// Eingebettet liegt nach einem Klick der Fokus hier - F2, ^ und Esc gehoeren aber dem Spiel.
+if (EINGEBETTET) addEventListener("keydown", (e) => {
+  if (!["F2", "Backquote", "Escape"].includes(e.code)) return;
+  e.preventDefault();
+  parent.postMessage({ lernkarte: "taste", code: e.code, wiederholt: e.repeat }, location.origin);
+});
+
+function stelleWaehlen(e) {
+  if (!geo) return;
+  const { wx, z } = zelleUnter(e.offsetX, e.offsetY);
+  wahl = { x: Math.max(0, Math.min(geo.breite, wx)), zelle: z?.k ?? null };
+  zeichnen();
+  parent.postMessage({ lernkarte: "wahl", ...wahl }, location.origin);
+}
+
 function tippZeigen(e) {
   const t = $("tipp");
   if (!archiv) { t.style.display = "none"; return; }
@@ -671,9 +724,7 @@ function tippZeigen(e) {
         + `\nVersuch ${x.versuch ?? "–"}, Bild ${x.bild}\nZelle ${x.zelle ?? "–"}`; }
   }
   if (!text) {
-    const s = massstab, D = det.clientHeight, mitte = (OBEN + UNTEN) / 2;
-    const wx = links + mx / s, wy = (my - D / 2) / s + mitte;
-    const z = zellen.find((z) => wx >= z.kachel && wx < z.kachel + 1 && wy >= z.y - 0.5 && wy < z.y);
+    const { z } = zelleUnter(mx, my);
     if (z) text = `Zelle ${z.k}${z.boden ? " (am Boden)" : " (in der Luft)"}\n${z.gew}× gewählt, ${z.neu}× Neues daraus`
       + `\nerreicht nach ${z.bilder ?? "?"} Bildern (${zahl((z.bilder ?? 0) / 60)} s)`
       + `\ngefunden ${archiv.zellen[z.k]?.gefunden?.replace("T", " ") ?? "?"}`;
