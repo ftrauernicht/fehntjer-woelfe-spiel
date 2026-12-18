@@ -326,10 +326,13 @@ function tafeln() {
     + `<td>${GRUND[e.grund] ?? e.grund}</td><td class="r">${zahl(e.x)}</td></tr>`).join("")
     + "</table>" : "keine";
 
-  const v = archiv.veraendert ?? [];
+  // Neueste zuerst, und vorn die STELLE (wo der Weg zuerst abwich) - die
+  // erste ungueltige Zelle liegt oft weit dahinter, siehe archiv-schema.md.
+  const v = [...(archiv.veraendert ?? [])].reverse();
   $("veraendert").innerHTML = v.length ? "<table>" + v.map((z) =>
-    `<tr><td><code>${z.zelle}</code></td><td>war ${z.war}, ist <b>${z.ist}</b></td>`
-    + `<td class="gedaempft">${z.erkannt ?? ""}</td></tr>`).join("") + "</table>"
+    `<tr><td class="r">${typeof z.x === "number" ? zahl(z.x) : "–"}</td>`
+    + `<td>${z.grund ?? ""}</td><td><code>${z.zelle}</code> ${z.ist}</td>`
+    + `<td class="gedaempft">S${z.sitzung ?? "?"} ${z.erkannt ?? ""}</td></tr>`).join("") + "</table>"
     : "Nichts. Alle nachgeprüften Zellen werden noch erreicht.";
 }
 
