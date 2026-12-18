@@ -15,6 +15,7 @@ import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, FUSS, AUFLAGE }
   from "../kunst/vorlage/regeln-kulisse.mjs";
+import { LEISTE } from "../src/logik/mitfahren.ts";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -165,7 +166,7 @@ function fussMessen(data, w, h) {
  *
  * Nur fuer Plattformen, und nicht, wo OBERKANTE von Hand gesetzt ist: Dort
  * steht vor dem Deck etwas Dichtes (das Gelaender der Klappe), die oberste
- * Reihe waere der Handlauf, und die Hand hat das schon entschieden.
+ * Reihe waere der Handlauf. Dafuer siehe bohlenMessen.
  */
 function oberflaecheMessen(data, w, h) {
   const spalten = [];
@@ -236,6 +237,42 @@ function narbeMessen(data, w, h, gespiegelt) {
   return aus;
 }
 
+/**
+ * WO SIND DIE BOHLEN, wenn ein Gelaender davorsteht?
+ *
+ * Die von Hand gesetzte OBERKANTE der Klappe (41) ist nicht die Bohlenlage.
+ * Zwischen den Holmen ist das Gelaender keine Luft, sondern weisser und
+ * grauer Aufkleber-Grund, deckend. Die Regel "fuenfzehn Zeilen ueber 90 %
+ * Breite" (regeln-kulisse.mjs) traf darum das weisse Band UNTER dem
+ * unteren Holm. Die Bohlen fangen 11 px tiefer an, bei 52: Dort laeuft
+ * die dunkle Umrisslinie ueber 84 % der Breite, darueber keine Zeile ueber
+ * 16 % (nachgemessen am 18.12.).
+ *
+ * Gesucht wird darum je Spalte, ab OBERKANTE abwaerts, die erste WAAGERECHTE
+ * dunkle Linie: dunkel in der Spalte und drei Atlaspixel links und rechts
+ * davon. Eine senkrechte - die Flanke eines Pfostens - faellt dabei heraus,
+ * denn neben ihr ist Holz oder Weiss. Am Scharnier findet sie die Oberkante
+ * des Gehaeuses, und das ist richtig: Dort liegt ein Ball darauf.
+ *
+ * Der Koerper bleibt bei OBERKANTE; was das fuer den Wolf heisst, steht im
+ * Plan "nichts schwebt" (offen). Hier geht es um das, was mitfaehrt.
+ */
+function bohlenMessen(data, w, h, abZeile) {
+  const dunkel = (x, y) => {
+    const i = (y * w + Math.min(w - 1, Math.max(0, x))) * 4;
+    return data[i + 3] > 128 && data[i] + data[i + 1] + data[i + 2] < 200;
+  };
+  const spalten = [];
+  for (let c = 0; c < Math.ceil(w / ZOOM); c++) {
+    let oben = h;
+    for (let x = c * ZOOM; x < Math.min(w, (c + 1) * ZOOM); x++)
+      for (let y = abZeile; y < oben; y++)
+        if (dunkel(x - 3, y) && dunkel(x, y) && dunkel(x + 3, y)) { oben = y; break; }
+    spalten.push(oben / ZOOM);
+  }
+  return spalten;
+}
+
 /** Auflage-Arten nach R1 - was sonst in AUFLAGE steht, ist ein Tippfehler. */
 const ARTEN = new Set(["steht", "schwimmt", "steckt", "haengt", "frei"]);
 /** Worin ein Teil stecken kann - je Untergrund eine eigene Tiefe. */
@@ -294,8 +331,55 @@ for (const name of namen) {
     tragend: TRAGEND[name] !== undefined
       ? TRAGEND[name] * ZOOM
       : tragendeHoehe(data, breite, hoehe),
-    oberflaeche: ROLLE[name] === "plattform" && OBERKANTE[name] === undefined
-      ? oberflaecheMessen(data, breite, hoehe) : null });
+    oberflaeche: ROLLE[name] !== "plattform" ? null
+      : OBERKANTE[name] === undefined ? oberflaecheMessen(data, breite, hoehe)
+      : bohlenMessen(data, breite, hoehe, OBERKANTE[name] * ZOOM) });
+}
+
+teile.push(await leisteBauen());
+
+/**
+ * DIE LEISTE AUF DER KLAPPE - kein neues Bild, ein Stueck der Klappe.
+ *
+ * Eigner, 18.12.: Ball 58,5 bleibt an einer Leiste am Deck haengen, statt
+ * zum Scharnier zu rollen. Sie soll aussehen wie ein Teil der Bruecke, und
+ * das ist sie: Ihr Holz ist aus einem Gelaenderpfosten der Klappe
+ * geschnitten (Laengsmaserung, dieselben Toene), darum der dunkle Umriss
+ * und oben und an den Seiten der weisse Aufkleberrand wie bei jedem Teil.
+ * Unten hat sie keinen Rand: Sie steht auf den Bohlen, und ihr unterer
+ * Umriss liegt auf deren Umrisslinie - wie bei den Pfosten im Bild.
+ *
+ * Masse aus logik/mitfahren.ts (LEISTE), weil sie Physik sind: Hoehe und
+ * Breite bis zur Aussenkante des dunklen Umrisses (warum nicht samt
+ * weissem Rand, steht dort). Der Rand kommt aussen dazu, das Bild ist
+ * darum 6 px breiter und 3 px hoeher - und noch eine Spielzeile, weil die
+ * in der Umrisslinie der Bohlen steckt. Rand 3 px, Umriss 1,5 px (die
+ * Klappe: 4 und 1,3 - etwas schmaler, weil das Teil klein ist), Holz 7 px.
+ */
+async function leisteBauen() {
+  const RAND = 6, UMRISS = 3;
+  const B = LEISTE.breite * ZOOM + 2 * RAND, H = (LEISTE.hoehe + 1) * ZOOM + RAND;
+  const holzB = B - 2 * (RAND + UMRISS), holzH = H - RAND - 2 * UMRISS;
+  // Ein Pfosten der Klappe, innerhalb seines Umrisses, zwischen den Holmen.
+  const holz = await sharp(pfad(new URL("bruecken-klappe.png", QUELLE)))
+    .extract({ left: 187, top: 90, width: 26, height: 48 })
+    .resize(holzB, holzH, { fit: "fill" }).png().toBuffer();
+  const flaeche = (x, y, b, h, rund, farbe) =>
+    `<path d="M${x},${y + h} V${y + rund} Q${x},${y} ${x + rund},${y} H${x + b - rund} `
+    + `Q${x + b},${y} ${x + b},${y + rund} V${y + h} Z" fill="${farbe}"/>`;
+  // Der Umriss bekommt fast scharfe Ecken: An seiner oberen Ecke lehnt der
+  // Ball, und eine Rundung von 1,5 px liess ihn bei offener Klappe sichtbar
+  // vor der Leiste haengen.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${B}" height="${H}">`
+    + flaeche(0, 0, B, H, 5, "#fefefe")
+    + flaeche(RAND, RAND, B - 2 * RAND, H - RAND, 1, "#000000") + `</svg>`;
+  const bild = await sharp(Buffer.from(svg))
+    .composite([{ input: holz, left: RAND + UMRISS, top: RAND + UMRISS }])
+    .png().toBuffer();
+  return { name: "klappen-leiste", bild, breite: B, hoehe: H,
+    fuss: { fussUnten: H, fussVon: RAND, fussBis: B - RAND }, fussVonHand: false,
+    auflage: { auflage: "steht" }, rolle: "schmuck", oberkante: 0, tragend: H,
+    oberflaeche: null };
 }
 
 // Einfaches Regalpacken: nach Hoehe sortiert, Zeile fuer Zeile.
