@@ -532,6 +532,37 @@ node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wi
 nicht mit der Bildlänge (siehe oben). Folge und Mitschnitt melden in `warnungen`, wenn
 während eines Laufs ein Tween lief — heute läuft im Spiel keiner, ein neuer fiele so auf.
 
+### Der Lerner: zurückkehren, erkunden, merken
+
+`werkzeug/lerner.mjs` sucht wie Go-Explore: ein **Archiv aus Zellen** (Ort, Höhe,
+Boden — beim Durchkommer dazu die **Füllstufe** des Pokals, sonst stünde er vor dem
+geschlossenen Stadiontor), aus dem er eine Zelle wählt, ihren **Spielstand lädt**
+und von dort 30–120 Bilder aus **Bausteinen** probiert (laufen, warten, kurz/lang
+springen, Absprung verschieben, ducken, Anlauf nehmen, schießen …) — gewichtet nach
+dem Grund, den die Szene dort zuletzt gemeldet hat. Der Wolf ist dabei verwundbar.
+
+```bash
+# Spielserver eines Strangs: npx vite --port 5191 --strictPort
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --bestweg 3    # Zielweg 3x vom Levelanfang
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --nur-pruefen  # jede Zelle nachspielen
+node werkzeug/lernkarte.mjs        # zusehen: http://localhost:5199/
+node werkzeug/lern-bericht.mjs probe   # probe/probe-erkenntnisse.md
+```
+
+- **Das Archiv** `probe/probe-archiv-durchkommer.json` bleibt über Sitzungen und
+  wird alle zwei Sekunden geschrieben (`laeuft`, Arbeiter, Versuche — die Lernkarte
+  zeigt, wenn es steht). Es enthält **Folgen, keine Spielstände**: Ein Stand ist an
+  den Bau gebunden; die Folge ist der Beweis. Beim Start und beim ersten Gebrauch
+  einer Zelle wird ihre Folge vom Levelanfang nachgespielt — landet sie woanders,
+  steht die **erste Abweichung** in `veraendert`, und alles dahinter auf diesem Weg
+  fliegt aus dem Archiv und wird neu erschlossen.
+- **Stichprobe** jede Minute: eine geladen gefundene Zelle am Stück nachspielen.
+  Nur wenn das stimmt, beweisen die Folgen etwas.
+- Sanft anhalten: Datei `probe/probe-archiv-durchkommer.json.halt` anlegen
+  (Strg+C beendet sofort; geschrieben ist dann der Stand von vor höchstens 2 s).
+- Schema und alle Erweiterungen: [`probe/archiv-schema.md`](probe/archiv-schema.md).
+
 ## Ansehen
 
 ```bash
