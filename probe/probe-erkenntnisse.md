@@ -11,6 +11,7 @@
 | Pokal am Tor | 68 (Tor braucht 26) — Zielweg 2584 Bilder = 43,1 s Spielzeit, noch nicht vom Levelanfang nachgespielt |
 | Gründe „unbekannt" | 1 von 20088 Toden, Treffern und Halten = **0,0 %** — Ziel Z3 ist 0 (**verfehlt**, siehe unten) |
 | Schwerste Stellen | 1. Kanal 262–278 · 2. Kanal 214–232 · 3. Häufung 196–212 (Fuchs 196, Keiler 205) |
+| Für ein Kind am schwersten (A6) | 1. Kanal 15–24 (Erw. 88 % · Kind 68 %) · 2. Kanal 214–232 (Erw. 89 % · Kind 74 %) · 3. Kanal 262–278 (Erw. 98 % · Kind 76 %) — beste gemessene Lösung, σ sind Annahmen |
 | Sitzungen | 8: #1 frisch, 17476 Versuche in 8 min · #2 aus Archiv, 12 Versuche in 27 s · #3 aus Archiv, 0 Versuche in 14 min · #4 aus Archiv, 4780 Versuche in 5 min · #5 aus Archiv, 0 Versuche in 14 min · #6 aus Archiv, 5160 Versuche in 6 min · #7 aus Archiv, 0 Versuche in 11 min · #8 aus Archiv, 17324 Versuche in 8 min |
 | Stichproben „geladen = am Stück" | 23 gut, 0 schlecht |
 | Umfang | 44752 Versuche, 10997 Zellen, 5000 Ereignisse plus 34682 verdichtete |
@@ -41,24 +42,24 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 ## Alle erreichten Stellen
 
-| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum (Lückenbericht) | Veränderung |
+| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum: Mensch (Lückenbericht) | Veränderung |
 |---|---|---|---|---|---|---|---|
-| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 58× | 3 | 112× gewählt, 58 Fehlschl. | GUT 317 ms | 15 Zelle(n) nicht mehr erreicht |
-| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 58× | 11 | 72× gewählt, 59 Fehlschl. | keine Hürde | 1 Zelle(n) nicht mehr erreicht |
-| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 236× | 6 | 336× gewählt, 236 Fehlschl. | LASCH 417 ms | 30 Zelle(n) nicht mehr erreicht |
-| Kante bei 82 | 79–82,5 | ja | — | 4 | 88× gewählt, 0 Fehlschl. | — | neu |
-| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 39× | 17 | 572× gewählt, 41 Fehlschl. | keine Hürde | 53 Zelle(n) nicht mehr erreicht |
-| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 132× | 14 | 328× gewählt, 132 Fehlschl. | — | 24 Zelle(n) nicht mehr erreicht |
-| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 1263× | 8 | 536× gewählt, 1271 Fehlschl. | GUT 183 ms | 49 Zelle(n) nicht mehr erreicht |
-| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 34× | 4 | 368× gewählt, 47 Fehlschl. | — | 22 Zelle(n) nicht mehr erreicht |
-| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 64× | 13 | 348× gewählt, 66 Fehlschl. | — | 14 Zelle(n) nicht mehr erreicht |
-| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 1029× | 8 | 740× gewählt, 1029 Fehlschl. | LASCH 650 ms | 28 Zelle(n) nicht mehr erreicht |
-| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 778× | 24 | 2196× gewählt, 779 Fehlschl. | — | 40 Zelle(n) nicht mehr erreicht |
-| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 2203× | 15 | 1896× gewählt, 2232 Fehlschl. | GUT 317 ms | neu |
-| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 78× | 3 | 400× gewählt, 79 Fehlschl. | — | neu |
-| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 325× | 15 | 804× gewählt, 365 Fehlschl. | — | neu |
-| Häufung 252–260 (Fuchs 249,5, Fuchs 257,8) | 252–260 | ja | dritter Treffer (Tod) 992× | 11 | 1416× gewählt, 993 Fehlschl. | — | neu |
-| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 2988× | 13 | 1560× gewählt, 3062 Fehlschl. | GUT 267 ms | neu |
+| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 58× | 3 | 112× gewählt, 58 Fehlschl. | GUT 150 ms · Erw. 88 % · Kind 68 % (Lücke: GUT 317 ms) | 15 Zelle(n) nicht mehr erreicht |
+| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 58× | 11 | 72× gewählt, 59 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 1 Zelle(n) nicht mehr erreicht |
+| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 236× | 6 | 336× gewählt, 236 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 89 % (Lücke: LASCH 417 ms) | 30 Zelle(n) nicht mehr erreicht |
+| Kante bei 82 | 79–82,5 | ja | — | 4 | 88× gewählt, 0 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
+| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 39× | 17 | 572× gewählt, 41 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 53 Zelle(n) nicht mehr erreicht |
+| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 132× | 14 | 328× gewählt, 132 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % | 24 Zelle(n) nicht mehr erreicht |
+| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 1263× | 8 | 536× gewählt, 1271 Fehlschl. | GUT 167 ms · Erw. 84 % · Kind 86 % (Lücke: GUT 183 ms) | 49 Zelle(n) nicht mehr erreicht |
+| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 34× | 4 | 368× gewählt, 47 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 22 Zelle(n) nicht mehr erreicht |
+| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 64× | 13 | 348× gewählt, 66 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % | 14 Zelle(n) nicht mehr erreicht |
+| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 1029× | 8 | 740× gewählt, 1029 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 99 % (Lücke: LASCH 650 ms) | 28 Zelle(n) nicht mehr erreicht |
+| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 778× | 24 | 2196× gewählt, 779 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 40 Zelle(n) nicht mehr erreicht |
+| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 2203× | 15 | 1896× gewählt, 2232 Fehlschl. | GUT 133 ms · Erw. 89 % · Kind 74 % (Lücke: GUT 317 ms) | neu |
+| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 78× | 3 | 400× gewählt, 79 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
+| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 325× | 15 | 804× gewählt, 365 Fehlschl. | GUT 217 ms · Erw. 99 % · Kind 91 % | neu |
+| Häufung 252–260 (Fuchs 249,5, Fuchs 257,8) | 252–260 | ja | dritter Treffer (Tod) 992× | 11 | 1416× gewählt, 993 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
+| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 2988× | 13 | 1560× gewählt, 3062 Fehlschl. | GUT 317 ms · Erw. 98 % · Kind 76 % (Lücke: GUT 267 ms) | neu |
 
 ## Die Stellen einzeln
 
@@ -73,7 +74,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - ohne Tritt in der Stelle *(2 Zellen dahinter, Tasten: Springen, Zurück, Ducken, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen, Schießen; verzichtbar: Ducken, Zurück (mindestens eine Lösung ohne)
 - **Suchaufwand:** 112× gewählt in 90 Zellen, 58 Fehlschläge, 21 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 15–16,3 LASCH 483 ms · 17,07–18,6 GUT 317 ms · 2 Lücken ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „ohne Tritt in der Stelle" (geglättet) — Fenster GUT 150 ms (Druck J bei Bild 67), Erw. 88 % · Kind 68 %
+  - Zielweg: Fenster SEHR ENG 17 ms (Richtung R→stehen bei Bild 108), Erw. 44 % · Kind 36 %; Kind scheitert meist tot bei 18 (43×), tot bei 23 (38×) · geglättet (8 Tasten weg): ENG 100 ms, Erw. 90 % · Kind 65 %; Kind scheitert meist tot bei 18 (29×), tot bei 15 (26×)
+  - dalben 16,3: Fenster GUT 167 ms (Druck J bei Bild 65), Erw. 93 % · Kind 55 %; Kind scheitert meist tot bei 18 (41×), tot bei 15 (26×) · geglättet (3 Tasten weg): GUT 167 ms, Erw. 92 % · Kind 64 %; Kind scheitert meist tot bei 18 (32×), tot bei 15 (26×)
+  - dalben 16,3 → pfahl 21,5: Fenster GUT 167 ms (Druck J bei Bild 65), Erw. 92 % · Kind 63 %; Kind scheitert meist tot bei 18 (42×), tot bei 15 (22×) · geglättet (3 Tasten weg): ENG 100 ms, Erw. 89 % · Kind 63 %; Kind scheitert meist tot bei 18 (36×), tot bei 15 (27×)
+  - ohne Tritt in der Stelle: Fenster ENG 100 ms (Richtung R→L bei Bild 132), Erw. 84 % · Kind 64 %; Kind scheitert meist tot bei 15 (27×), tot bei 18 (19×) · geglättet (3 Tasten weg): GUT 150 ms, Erw. 88 % · Kind 68 %; Kind scheitert meist tot bei 15 (27×), tot bei 18 (21×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 15–16,3 LASCH 483 ms · 17,07–18,6 GUT 317 ms · 2 Lücken ohne Hürde
 - **Veränderung:** 15 Zelle(n) nicht mehr erreicht
   - bei 21,02: fortschritt:ball-getreten (Pokal 1 → 1) — erste ungültige Zelle `21|23|l|0` landet in 21|25|l|0, 11 Zellen dahinter (erkannt 2026-12-18T12:20:41)
   - bei 20,12: tod:wasser (Pokal 0 → 0) — erste ungültige Zelle `20|22|l|0` landet in 20|24|l|0, 5 Zellen dahinter (erkannt 2026-12-18T12:20:41)
@@ -111,7 +117,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - torfsode 38,3 → Höhe 12,9 *(1 Zelle dahinter, Tasten: Schießen)*
 - **Mechanik:** verzichtbar: Springen, Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 72× gewählt in 217 Zellen, 59 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 2 Lücken ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „ohne Tritt in der Stelle" (geglättet) — Fenster KEINE HUERDE (keine Taste in der Passage), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Loslassen S bei Bild 380), Erw. 100 % · Kind 99 %; Kind scheitert meist tot bei 40 (2×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 331), Erw. 100 % · Kind 99 %; Kind scheitert meist tot bei 40 (2×) · geglättet (2 Tasten weg): KEINE HUERDE, Erw. 100 % · Kind 100 %
+  - torf-3 30,4: Fenster LASCH ≥400 ms (Druck J bei Bild 337), Erw. 100 % · Kind 100 % · geglättet (1 Taste weg): KEINE HUERDE, Erw. 100 % · Kind 100 %
+  - torfsode 38,3: Fenster LASCH ≥400 ms (Loslassen S bei Bild 380), Erw. 100 % · Kind 100 % · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 2 Lücken ohne Hürde
 - **Veränderung:** 1 Zelle(n) nicht mehr erreicht
   - bei 40,6: treffer:ball-flach (Pokal 0 → ?) — erste ungültige Zelle `48|23|l|0` nicht erreicht (Lauf endet gestorben bei 40.6), 1 Zellen dahinter (erkannt 2026-12-18T12:20:39)
 
@@ -129,7 +140,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - seerose 63 → Höhe 12,5 *(2 Zellen dahinter, Tasten: Springen, Ducken)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 336× gewählt in 673 Zellen, 236 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 73,77–76 LASCH 417 ms · 1 Lücke ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „seerose 63 → Kahn" — Fenster LASCH ≥400 ms (Druck J bei Bild 548), Erw. 100 % · Kind 89 %
+  - Zielweg: Fenster SEHR ENG 50 ms (Druck J bei Bild 506), Erw. 84 % · Kind 67 %; Kind scheitert meist tot bei 76 (21×), tot bei 66 (14×) · geglättet (10 Tasten weg): LASCH ≥400 ms, Erw. 94 % · Kind 74 %; Kind scheitert meist tot bei 65 (50×), tot bei 62 (2×)
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 452), Erw. 96 % · Kind 78 %; Kind scheitert meist tot bei 65 (31×), tot bei 56 (11×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 98 % · Kind 80 %; Kind scheitert meist tot bei 65 (40×), tot bei 76 (1×)
+  - Kahn: Fenster GUT 200 ms (Richtung R→L bei Bild 607), Erw. 62 % · Kind 40 %; Kind scheitert meist tot bei 75 (46×), tot bei 65 (37×) · geglättet (2 Tasten weg): GUT 200 ms, Erw. 70 % · Kind 52 %; Kind scheitert meist tot bei 75 (41×), tot bei 65 (30×)
+  - seerose 63 → Kahn: Fenster LASCH ≥400 ms (Druck J bei Bild 548), Erw. 100 % · Kind 89 %; Kind scheitert meist tot bei 76 (11×), tot bei 65 (11×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 97 % · Kind 83 %; Kind scheitert meist tot bei 65 (31×), tot bei 76 (3×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 73,77–76 LASCH 417 ms · 1 Lücke ohne Hürde
 - **Veränderung:** 30 Zelle(n) nicht mehr erreicht
   - bei 59,67: fortschritt:ball-getreten (Pokal 4 → 5) — erste ungültige Zelle `59|23|l|0` landet in 59|23|l|1, 15 Zellen dahinter (erkannt 2026-12-18T10:59:08)
   - bei 60,15: fortschritt:ball-verloren (Pokal 8 → 8) — erste ungültige Zelle `60|20|l|1` landet in 60|21|l|1, 11 Zellen dahinter (erkannt 2026-12-18T11:07:41)
@@ -175,7 +191,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 11,4 *(5 Zellen dahinter, Tasten: Springen, Ducken)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 88× gewählt in 88 Zellen, 0 Fehlschläge, 27330 Versuche bzw. 1,9 h von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Zielweg" — Fenster LASCH ≥400 ms (Loslassen J bei Bild 791), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Loslassen J bei Bild 791), Erw. 100 % · Kind 100 % · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 653), Erw. 100 % · Kind 100 %
+  - torf-1 78,5: Fenster LASCH ≥400 ms (Loslassen S bei Bild 655), Erw. 100 % · Kind 96 %; Kind scheitert meist hängt bei 81 (8×) · geglättet (2 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %; Kind scheitert meist hängt bei 81 (1×)
+  - Höhe 10: Fenster LASCH ≥400 ms (Druck S bei Bild 636), Erw. 100 % · Kind 94 %; Kind scheitert meist hängt bei 81 (13×) · geglättet (5 Tasten weg): LASCH ≥400 ms, Erw. 99 % · Kind 89 %; Kind scheitert meist hängt bei 81 (23×)
 - **Veränderung:** im letzten Bericht noch nicht erreicht
 
 ### Kanal 95–113
@@ -203,7 +223,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - torfsode 111 *(1 Zelle dahinter, Tasten: Springen, Zurück, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 572× gewählt in 848 Zellen, 41 Fehlschläge, 97 Versuche bzw. 4 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 2 Lücken ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Zielweg" (geglättet) — Fenster KEINE HUERDE (keine Taste in der Passage), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Druck J bei Bild 945), Erw. 91 % · Kind 92 %; Kind scheitert meist hängt bei 110 (16×) · geglättet (4 Tasten weg): KEINE HUERDE, Erw. 100 % · Kind 100 %
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 833), Erw. 100 % · Kind 100 %; Kind scheitert meist hängt bei 107 (1×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %; Kind scheitert meist hängt bei 107 (1×)
+  - Höhe 10 → Höhe 10,4 → bohlen-kurz 102,5 → Höhe 11,1: Fenster LASCH ≥400 ms (Druck J bei Bild 817), Erw. 98 % · Kind 92 %; Kind scheitert meist hängt bei 107 (14×), hängt bei 102 (3×) · geglättet (7 Tasten weg): KEINE HUERDE, Erw. 100 % · Kind 100 %
+  - Kante 82 → bohlen-kurz 97 → bohlen-kurz 102,5 → Höhe 11,1: Fenster LASCH ≥400 ms (Loslassen S bei Bild 827), Erw. 100 % · Kind 95 %; Kind scheitert meist hängt bei 107 (10×) · geglättet (8 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 2 Lücken ohne Hürde
 - **Veränderung:** 53 Zelle(n) nicht mehr erreicht
   - bei 95,26: fortschritt:ball-getreten (Pokal 10 → 11) — erste ungültige Zelle `128|19|l|2` landet in 128|19|l|3, 9 Zellen dahinter (erkannt 2026-12-18T11:05:31)
   - bei 101,98: fortschritt:rettung (Pokal 4 → 5) — erste ungültige Zelle `101|18|l|0` landet in 101|18|l|1, 5 Zellen dahinter (erkannt 2026-12-18T11:05:38)
@@ -282,7 +307,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 10,9 → Höhe 11,5 → Höhe 11,9 *(1 Zelle dahinter, Tasten: Zurück, Springen, Ducken, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 328× gewählt in 327 Zellen, 132 Fehlschläge, 23 Versuche bzw. 1 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „heuballen-stapel 131,5" — Fenster KEINE HUERDE (keine Taste in der Passage), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Druck J bei Bild 1198), Erw. 98 % · Kind 96 %; Kind scheitert meist hängt bei 130 (3×), hängt bei 126 (2×) · geglättet (7 Tasten weg): LASCH ≥400 ms, Erw. 96 % · Kind 71 %; Kind scheitert meist tot bei 131 (58×)
+  - ohne Tritt in der Stelle: Fenster GUT 183 ms (Druck J bei Bild 1082), Erw. 91 % · Kind 78 %; Kind scheitert meist tot bei 129 (23×), tot bei 131 (22×) · geglättet (1 Taste weg): GUT 183 ms, Erw. 92 % · Kind 75 %; Kind scheitert meist tot bei 129 (26×), tot bei 131 (25×)
+  - heuballen-stapel 131,5: Fenster KEINE HUERDE (keine Taste in der Passage), Erw. 100 % · Kind 100 %
+  - Höhe 9,5: Fenster SEHR ENG 33 ms (Loslassen J bei Bild 1209), Erw. 64 % · Kind 36 %; Kind scheitert meist hängt bei 131 (80×), hängt bei 125 (48×)
 - **Veränderung:** 24 Zelle(n) nicht mehr erreicht
   - bei 131,18: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `131|20|b|2` landet in 131|20|b|3, 24 Zellen dahinter (erkannt 2026-12-18T11:05:10)
   - bei 128,5: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `128|16|l|2` landet in 128|16|l|3, 18 Zellen dahinter (erkannt 2026-12-18T11:05:34)
@@ -326,7 +355,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - pfahl 142,5 *(1 Zelle dahinter, Tasten: Springen, Schießen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 536× gewählt in 369 Zellen, 1271 Fehlschläge, 70 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 140–142,5 GUT 342 ms · 143,27–145 GUT 183 ms · 146,13–148 GUT 308 ms
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „buelte-klein 145" — Fenster GUT 167 ms (Druck J bei Bild 1364), Erw. 84 % · Kind 86 %
+  - Zielweg: Fenster ENG 117 ms (Richtung R→L bei Bild 1387), Erw. 42 % · Kind 27 %; Kind scheitert meist tot bei 144 (92×), tot bei 147 (20×)
+  - ohne Tritt in der Stelle: Fenster GUT 200 ms (Druck J bei Bild 1271), Erw. 97 % · Kind 71 %; Kind scheitert meist tot bei 147 (21×), tot bei 144 (15×) · geglättet (1 Taste weg): GUT 200 ms, Erw. 98 % · Kind 73 %; Kind scheitert meist tot bei 147 (19×), tot bei 140 (15×)
+  - Höhe 12,3: Fenster ENG 67 ms (Loslassen J bei Bild 1362), Erw. 52 % · Kind 45 %; Kind scheitert meist tot bei 144 (68×), tot bei 147 (29×) · geglättet (2 Tasten weg): GUT 133 ms, Erw. 71 % · Kind 56 %; Kind scheitert meist tot bei 144 (55×), tot bei 142 (23×)
+  - buelte-klein 145: Fenster GUT 167 ms (Druck J bei Bild 1364), Erw. 84 % · Kind 86 %; Kind scheitert meist tot bei 144 (21×), tot bei 141 (3×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 140–142,5 GUT 342 ms · 143,27–145 GUT 183 ms · 146,13–148 GUT 308 ms
 - **Veränderung:** 49 Zelle(n) nicht mehr erreicht
   - bei 139,45: fortschritt:ball-getreten (Pokal 13 → 14) — erste ungültige Zelle `145|23|l|2` landet in 145|23|l|3, 38 Zellen dahinter (erkannt 2026-12-18T10:59:40)
   - bei 147,6: treffer:keiler (Pokal 11 → ?) — erste ungültige Zelle `163|12|l|2` nicht erreicht (Lauf endet gestorben bei 147.6), 3 Zellen dahinter (erkannt 2026-12-18T11:01:44)
@@ -391,7 +425,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 11,8 *(1 Zelle dahinter, Tasten: Ducken, Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 368× gewählt in 296 Zellen, 47 Fehlschläge, 73 Versuche bzw. 3 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Zielweg" — Fenster LASCH ≥400 ms (Druck J bei Bild 1459), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Druck J bei Bild 1459), Erw. 100 % · Kind 100 % · geglättet (2 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 1366), Erw. 99 % · Kind 84 %; Kind scheitert meist hängt bei 154 (33×) · geglättet (2 Tasten weg): LASCH ≥400 ms, Erw. 98 % · Kind 84 %; Kind scheitert meist hängt bei 154 (33×)
+  - Steg oben: Fenster LASCH ≥400 ms (Druck J bei Bild 1366), Erw. 99 % · Kind 83 %; Kind scheitert meist hängt bei 153 (34×) · geglättet (3 Tasten weg): GUT 383 ms, Erw. 94 % · Kind 73 %; Kind scheitert meist hängt bei 153 (55×)
+  - Boden: Fenster LASCH ≥400 ms (Druck D bei Bild 1416), Erw. 100 % · Kind 97 %; Kind scheitert meist hängt bei 154 (6×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 97 %; Kind scheitert meist hängt bei 154 (6×)
 - **Veränderung:** 22 Zelle(n) nicht mehr erreicht
   - bei 157,68: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `157|17|l|2` landet in 157|17|l|3, 27 Zellen dahinter (erkannt 2026-12-18T11:00:07)
   - bei 155,74: fortschritt:ball-verloren (Pokal 8 → 9) — erste ungültige Zelle `174|20|b|1` landet in 174|20|b|2, 15 Zellen dahinter (erkannt 2026-12-18T11:01:50)
@@ -438,7 +476,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 11,1 → Höhe 11,7 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 348× gewählt in 224 Zellen, 66 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „ohne Tritt in der Stelle" (geglättet) — Fenster KEINE HUERDE (keine Taste in der Passage), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Druck J bei Bild 1510), Erw. 100 % · Kind 99 %; Kind scheitert meist hängt bei 163 (3×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 1423), Erw. 100 % · Kind 100 % · geglättet (2 Tasten weg): KEINE HUERDE, Erw. 100 % · Kind 100 %
+  - Höhe 10,1: Fenster LASCH ≥400 ms (Druck J bei Bild 1465), Erw. 90 % · Kind 76 %; Kind scheitert meist hängt bei 163 (49×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 77 % · Kind 67 %; Kind scheitert meist hängt bei 163 (66×)
+  - Höhe 8,8: Fenster LASCH ≥400 ms (Druck J bei Bild 1492), Erw. 96 % · Kind 84 %; Kind scheitert meist hängt bei 163 (33×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 93 % · Kind 88 %; Kind scheitert meist hängt bei 163 (25×)
 - **Veränderung:** 14 Zelle(n) nicht mehr erreicht
   - bei 163,6: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `163|22|l|1` landet in 163|22|l|2, 7 Zellen dahinter (erkannt 2026-12-18T11:00:44)
   - bei 163,6: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `163|24|l|1` landet in 163|24|l|2, 5 Zellen dahinter (erkannt 2026-12-18T11:03:25)
@@ -471,7 +513,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 13 *(1 Zelle dahinter, Tasten: Ducken, Springen, Zurück)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 740× gewählt in 397 Zellen, 1029 Fehlschläge, 133 Versuche bzw. 3 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 182,46–183 LASCH 700 ms · 183,77–186 LASCH 650 ms · 1 Lücke ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Kante 164 → Höhe 10" — Fenster LASCH ≥400 ms (Druck J bei Bild 1795), Erw. 100 % · Kind 99 %
+  - Zielweg: Fenster ENG 67 ms (Loslassen J bei Bild 1638), Erw. 78 % · Kind 67 %; Kind scheitert meist tot bei 185 (53×), tot bei 184 (14×) · geglättet (3 Tasten weg): SEHR ENG 33 ms, Erw. 42 % · Kind 43 %; Kind scheitert meist tot bei 185 (108×), tot bei 184 (7×)
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 1534), Erw. 79 % · Kind 63 %; Kind scheitert meist tot bei 185 (57×), hängt bei 182 (10×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 82 % · Kind 82 %; Kind scheitert meist tot bei 185 (36×), hängt bei 182 (1×)
+  - Kante 164 → Höhe 10: Fenster LASCH ≥400 ms (Druck J bei Bild 1795), Erw. 100 % · Kind 99 %; Kind scheitert meist tot bei 185 (2×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 100 % · Kind 98 %; Kind scheitert meist tot bei 185 (5×)
+  - seerose 180,5: Fenster LASCH ≥400 ms (Druck J bei Bild 1534), Erw. 93 % · Kind 74 %; Kind scheitert meist tot bei 185 (34×), tot bei 184 (13×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 82 % · Kind 72 %; Kind scheitert meist tot bei 185 (41×), tot bei 184 (16×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 182,46–183 LASCH 700 ms · 183,77–186 LASCH 650 ms · 1 Lücke ohne Hürde
 - **Veränderung:** 28 Zelle(n) nicht mehr erreicht
   - bei 184,06: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `184|24|l|2` landet in 184|24|l|3, 1 Zellen dahinter (erkannt 2026-12-18T11:02:09)
   - bei 183,6: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `183|19|l|2` landet in 183|19|l|3, 1 Zellen dahinter (erkannt 2026-12-18T11:02:12)
@@ -535,7 +582,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 11,4 → Höhe 11,6 → Höhe 12,5 *(1 Zelle dahinter, Tasten: Zurück, Springen, Schießen, Ducken)*
 - **Mechanik:** verzichtbar: Springen, Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 2196× gewählt in 1075 Zellen, 779 Fehlschläge, 75 Versuche bzw. 2 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Zielweg" (geglättet) — Fenster LASCH ≥400 ms (Druck J bei Bild 1811), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster LASCH ≥400 ms (Richtung R→stehen bei Bild 1779), Erw. 96 % · Kind 89 %; Kind scheitert meist tot bei 204 (16×), tot bei 208 (5×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %; Kind scheitert meist tot bei 204 (1×)
+  - Höhe 10,7: Fenster GUT 267 ms (Loslassen J bei Bild 1778), Erw. 91 % · Kind 80 %; Kind scheitert meist tot bei 208 (29×), tot bei 215 (4×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 97 %; Kind scheitert meist tot bei 208 (4×), tot bei 217 (2×)
+  - Höhe 9,2: Fenster ENG 67 ms (Richtung R→L bei Bild 1929), Erw. 71 % · Kind 56 %; Kind scheitert meist hängt bei 208 (24×), tot bei 208 (15×) · geglättet (3 Tasten weg): SEHR ENG 0 ms, Erw. 43 % · Kind 37 %; Kind scheitert meist tot bei 208 (97×), tot bei 204 (17×)
+  - ohne Tritt in der Stelle: Fenster GUT 167 ms (Druck J bei Bild 1744), Erw. 69 % · Kind 58 %; Kind scheitert meist hängt bei 208 (23×), tot bei 215 (17×) · geglättet (2 Tasten weg): ENG 117 ms, Erw. 73 % · Kind 40 %; Kind scheitert meist tot bei 204 (38×), tot bei 208 (33×)
 - **Veränderung:** 40 Zelle(n) nicht mehr erreicht
   - bei 200,69: fortschritt:ball-getreten (Pokal 14 → 15) — erste ungültige Zelle `200|24|l|2` landet in 200|24|l|3, 5 Zellen dahinter (erkannt 2026-12-18T10:59:58)
   - bei 201,67: treffer:fuchs (Pokal 9 → 10) — erste ungültige Zelle `201|23|l|1` landet in 201|23|l|2, 1 Zellen dahinter (erkannt 2026-12-18T11:00:13)
@@ -602,7 +653,12 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - seerose 218 → torfsode 230,5 *(1 Zelle dahinter, Tasten: Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 1896× gewählt in 777 Zellen, 2232 Fehlschläge, 856 Versuche bzw. 24 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 214–215,5 LASCH 408 ms · 216,27–218 GUT 317 ms · 219,96–220,5 LASCH 700 ms · 221,27–223 LASCH 617 ms · 227,46–228 LASCH 700 ms · 228,77–230,5 LASCH 700 ms · 1 Lücke ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „ohne Tritt in der Stelle" — Fenster GUT 133 ms (Druck J bei Bild 1927), Erw. 89 % · Kind 74 %
+  - Zielweg: Fenster SEHR ENG 50 ms (Druck J bei Bild 1924), Erw. 48 % · Kind 43 %; Kind scheitert meist tot bei 225 (69×), tot bei 224 (25×) · geglättet (1 Taste weg): SEHR ENG 50 ms, Erw. 56 % · Kind 46 %; Kind scheitert meist tot bei 225 (74×), tot bei 224 (23×)
+  - ohne Tritt in der Stelle: Fenster GUT 133 ms (Druck J bei Bild 1927), Erw. 89 % · Kind 74 %; Kind scheitert meist tot bei 225 (11×), tot bei 224 (11×) · geglättet (3 Tasten weg): GUT 133 ms, Erw. 88 % · Kind 70 %; Kind scheitert meist tot bei 225 (23×), hängt bei 227 (13×)
+  - pfahl 215,5: Fenster GUT 133 ms (Loslassen J bei Bild 1891), Erw. 54 % · Kind 36 %; Kind scheitert meist tot bei 215 (50×), tot bei 217 (32×) · geglättet (2 Tasten weg): GUT 133 ms, Erw. 62 % · Kind 36 %; Kind scheitert meist tot bei 215 (36×), tot bei 217 (36×)
+  - pfahl 215,5 → seerose 218 → seerose 225,5: Fenster ENG 100 ms (Loslassen J bei Bild 2048), Erw. 57 % · Kind 35 %; Kind scheitert meist tot bei 215 (83×), tot bei 217 (23×) · geglättet (4 Tasten weg): ENG 100 ms, Erw. 56 % · Kind 31 %; Kind scheitert meist tot bei 215 (103×), tot bei 225 (18×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 214–215,5 LASCH 408 ms · 216,27–218 GUT 317 ms · 219,96–220,5 LASCH 700 ms · 221,27–223 LASCH 617 ms · 227,46–228 LASCH 700 ms · 228,77–230,5 LASCH 700 ms · 1 Lücke ohne Hürde
 - **Veränderung:** im letzten Bericht noch nicht erreicht
 
 ### Kante bei 240
@@ -616,7 +672,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - heuballen-stapel 236,7 *(1 Zelle dahinter, Tasten: Ducken, Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 400× gewählt in 144 Zellen, 79 Fehlschläge, 333 Versuche bzw. 8 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Höhe 8,8" (geglättet) — Fenster LASCH ≥400 ms (Loslassen J bei Bild 2147), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster GUT 317 ms (Druck J bei Bild 2118), Erw. 87 % · Kind 57 %; Kind scheitert meist hängt bei 239 (86×) · geglättet (1 Taste weg): GUT 317 ms, Erw. 88 % · Kind 62 %; Kind scheitert meist hängt bei 239 (76×)
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Loslassen S bei Bild 2051), Erw. 100 % · Kind 93 %; Kind scheitert meist hängt bei 239 (15×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 100 % · Kind 93 %; Kind scheitert meist hängt bei 239 (15×)
+  - Höhe 8,8: Fenster LASCH ≥400 ms (Loslassen J bei Bild 2147), Erw. 80 % · Kind 67 %; Kind scheitert meist hängt bei 239 (67×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
+  - heuballen-stapel 236,7: Fenster GUT 233 ms (Loslassen J bei Bild 2270), Erw. 81 % · Kind 61 %; Kind scheitert meist hängt bei 239 (78×), hängt bei 236 (1×) · geglättet (1 Taste weg): GUT 233 ms, Erw. 62 % · Kind 48 %; Kind scheitert meist hängt bei 239 (105×)
 - **Veränderung:** im letzten Bericht noch nicht erreicht
 
 ### Niedriger Steg 247–252
@@ -643,7 +703,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Steg oben → Höhe 8,8 *(1 Zelle dahinter, Tasten: Springen, Schießen)*
 - **Mechanik:** verzichtbar: Springen, Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 804× gewählt in 335 Zellen, 365 Fehlschläge, 0 Versuche bzw. 0 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Boden" — Fenster GUT 217 ms (Druck S bei Bild 2439), Erw. 99 % · Kind 91 %
+  - Zielweg: Fenster LASCH ≥400 ms (Loslassen D bei Bild 2217), Erw. 99 % · Kind 87 %; Kind scheitert meist hängt bei 246 (27×) · geglättet (2 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 81 %; Kind scheitert meist hängt bei 246 (38×)
+  - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 2128), Erw. 82 % · Kind 67 %; Kind scheitert meist tot bei 249 (48×), hängt bei 246 (10×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 83 % · Kind 70 %; Kind scheitert meist hängt bei 246 (58×), tot bei 250 (3×)
+  - Steg oben: Fenster ENG 83 ms (Loslassen J bei Bild 2190), Erw. 81 % · Kind 71 %; Kind scheitert meist hängt bei 246 (37×), tot bei 250 (18×) · geglättet (4 Tasten weg): GUT 150 ms, Erw. 74 % · Kind 56 %; Kind scheitert meist hängt bei 246 (44×), tot bei 250 (41×)
+  - Boden: Fenster GUT 217 ms (Druck S bei Bild 2439), Erw. 99 % · Kind 91 %; Kind scheitert meist hängt bei 246 (19×) · geglättet (4 Tasten weg): GUT 217 ms, Erw. 100 % · Kind 85 %; Kind scheitert meist hängt bei 246 (30×)
 - **Veränderung:** im letzten Bericht noch nicht erreicht
 
 ### Häufung 252–260 (Fuchs 249,5, Fuchs 257,8)
@@ -666,7 +730,11 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 11,7 *(1 Zelle dahinter, Tasten: Springen, Ducken, Schießen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 1416× gewählt in 536 Zellen, 993 Fehlschläge, 413 Versuche bzw. 10 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Boden" (geglättet) — Fenster LASCH ≥400 ms (Loslassen J bei Bild 2363), Erw. 100 % · Kind 100 %
+  - Zielweg: Fenster ENG 117 ms (Richtung R→L bei Bild 2281), Erw. 81 % · Kind 75 %; Kind scheitert meist tot bei 263 (17×), tot bei 257 (13×) · geglättet (1 Taste weg): ENG 117 ms, Erw. 82 % · Kind 70 %; Kind scheitert meist tot bei 263 (27×), hängt bei 257 (10×)
+  - ohne Tritt in der Stelle: Fenster GUT 150 ms (Druck J bei Bild 2256), Erw. 92 % · Kind 65 %; Kind scheitert meist tot bei 257 (25×), tot bei 263 (23×) · geglättet (2 Tasten weg): GUT 317 ms, Erw. 66 % · Kind 52 %; Kind scheitert meist tot bei 255 (75×), tot bei 257 (22×)
+  - Höhe 11,3 → Höhe 11,9: Fenster SEHR ENG 33 ms (Richtung R→L bei Bild 2413), Erw. 68 % · Kind 54 %; Kind scheitert meist hängt bei 257 (67×), tot bei 263 (23×) · geglättet (1 Taste weg): ENG 83 ms, Erw. 71 % · Kind 47 %; Kind scheitert meist hängt bei 257 (83×), tot bei 263 (15×)
+  - Boden: Fenster LASCH ≥400 ms (Loslassen J bei Bild 2363), Erw. 89 % · Kind 82 %; Kind scheitert meist tot bei 265 (15×), tot bei 263 (11×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
 - **Veränderung:** im letzten Bericht noch nicht erreicht
 
 ### Kanal 262–278
@@ -691,8 +759,55 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - Höhe 13,2 *(1 Zelle dahinter, Tasten: Schießen, Springen)*
 - **Mechanik:** in allen Lösungen: Springen; verzichtbar: Ducken, Zurück, Schießen (mindestens eine Lösung ohne)
 - **Suchaufwand:** 1560× gewählt in 614 Zellen, 3062 Fehlschläge, 180 Versuche bzw. 4 s von der ersten Zelle hier bis zur ersten dahinter
-- **Spielraum** (Lückenbericht 2026-12-18): 262–264 LASCH 700 ms · 264,77–267 GUT 342 ms · 271,96–273 GUT 392 ms · 273,77–276 GUT 267 ms · 2 Lücken ohne Hürde
+- **Spielraum für Menschen** (A6; erwachsen σ 2 Bilder, kind σ 4 Bilder — Annahmen): beste Lösung „Zielweg" (geglättet) — Fenster GUT 317 ms (Druck J bei Bild 2365), Erw. 98 % · Kind 76 %
+  - Zielweg: Fenster GUT 250 ms (Druck J bei Bild 2419), Erw. 71 % · Kind 72 %; Kind scheitert meist tot bei 272 (42×), tot bei 266 (10×) · geglättet (5 Tasten weg): GUT 317 ms, Erw. 98 % · Kind 76 %; Kind scheitert meist tot bei 272 (37×), tot bei 266 (12×)
+  - ohne Tritt in der Stelle: Fenster SEHR ENG 0 ms (Druck J bei Bild 2455), Erw. 26 % · Kind 21 %; Kind scheitert meist tot bei 266 (55×), tot bei 272 (33×) · geglättet (1 Taste weg): SEHR ENG 0 ms, Erw. 20 % · Kind 26 %; Kind scheitert meist tot bei 266 (45×), tot bei 275 (31×)
+  - torflore 258,4 → seerose 270: Fenster GUT 167 ms (Richtung R→stehen bei Bild 2559), Erw. 76 % · Kind 48 %; Kind scheitert meist tot bei 275 (44×), tot bei 272 (32×) · geglättet (4 Tasten weg): ENG 117 ms, Erw. 72 % · Kind 51 %; Kind scheitert meist tot bei 275 (46×), tot bei 272 (22×)
+  - torflore 258,4 → seerose 270 → torfsode 276: Fenster GUT 167 ms (Richtung R→stehen bei Bild 2559), Erw. 77 % · Kind 55 %; Kind scheitert meist tot bei 275 (41×), tot bei 272 (23×) · geglättet (3 Tasten weg): ENG 117 ms, Erw. 69 % · Kind 44 %; Kind scheitert meist tot bei 275 (55×), tot bei 272 (21×)
+- **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 262–264 LASCH 700 ms · 264,77–267 GUT 342 ms · 271,96–273 GUT 392 ms · 273,77–276 GUT 267 ms · 2 Lücken ohne Hürde
 - **Veränderung:** im letzten Bericht noch nicht erreicht
+
+## Spielraum: Abgleich mit dem Lückenbericht
+
+**Methodenprobe** = die feste Folge des Lückenberichts, mit dem Fenster von A6 gemessen (in Klammern ±21 Bilder wie dort). Stimmt sie, misst A6 dasselbe. **Zielweg** = der Sprung des Lerners über diese Lücke — eine andere Lösung, ein Unterschied dort ist ein Befund über die Lösung, nicht über die Messung.
+
+**Nachbau** = die Rechnung des Lückenberichts selbst (1/120-s-Raster, längstes Stück irgendwo) auf dem heutigen Spiel.
+
+| Lücke | Lückenbericht | Methodenprobe | gleich | Nachbau | Zielweg | gleich | Sprung des Lerners |
+|---|---|---|---|---|---|---|---|
+| 15–16,3 | LASCH 483 ms | LASCH 400 ms (LASCH 483 ms) | ja | LASCH 483 ms | LASCH 400 ms | ja | hält 20 Bilder, 9 Kacheln/s beim Absprung |
+| 17,07–18,6 | GUT 317 ms | GUT 317 ms (GUT 317 ms) | ja | GUT 317 ms | GUT 250 ms | ja | hält 7 Bilder, 9 Kacheln/s beim Absprung, 6 Bilder ohne „rechts" in der Luft |
+| 20,6–21,5 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | über die Lücke gelaufen (der Körper überbrückt sie) |
+| 22,27–24 | KEINE HUERDE | KEINE HUERDE | ja | — | GUT 383 ms | **nein** | hält 7 Bilder, 0 Kacheln/s beim Absprung, 12 Bilder ohne „rechts" in der Luft, 13 Bilder Stand davor |
+| 36–38,3 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | kein Sprung - von der Kante gefallen oder gelaufen |
+| 39,8–41 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | hält 16 Bilder, 9 Kacheln/s beim Absprung |
+| 61,73–63 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | hält 20 Bilder, 8,2 Kacheln/s beim Absprung |
+| 73,77–76 | LASCH 417 ms | LASCH 400 ms (LASCH 450 ms) | ja | LASCH 458 ms | KEINE HUERDE | **nein** | kein Sprung - von der Kante gefallen oder gelaufen |
+| 95–96,5 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | hält 4 Bilder, 8,9 Kacheln/s beim Absprung |
+| 112,5–113 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | kein Sprung - von der Kante gefallen oder gelaufen |
+| 140–142,5 | GUT 342 ms | GUT 317 ms (GUT 317 ms) | ja | GUT 325 ms | LASCH 400 ms | **nein** | hält 17 Bilder, 3,2 Kacheln/s beim Absprung |
+| 143,27–145 | GUT 183 ms ¹ | ENG 100 ms (ENG 100 ms) | **nein** | GUT 183 ms ² | KEINE HUERDE | **nein** | kein Sprung - von der Kante gefallen oder gelaufen |
+| 146,13–148 | GUT 308 ms | GUT 283 ms (GUT 283 ms) ³ | ja | GUT 300 ms | LASCH 400 ms | **nein** | hält 22 Bilder, 8,9 Kacheln/s beim Absprung |
+| 178–180,5 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | hält 6 Bilder, 9 Kacheln/s beim Absprung |
+| 182,46–183 | LASCH 700 ms | LASCH 400 ms (LASCH 700 ms) | ja | LASCH 700 ms | LASCH 400 ms | ja | hält 6 Bilder, 9 Kacheln/s beim Absprung |
+| 183,77–186 | LASCH 650 ms | LASCH 400 ms (LASCH 650 ms) | ja | LASCH 650 ms | LASCH 400 ms | ja | hält 11 Bilder, 9 Kacheln/s beim Absprung |
+| 214–215,5 | LASCH 408 ms | LASCH 400 ms (LASCH 400 ms) | ja | LASCH 408 ms | LASCH 400 ms | ja | hält 21 Bilder, 9 Kacheln/s beim Absprung |
+| 216,27–218 | GUT 317 ms ¹ | GUT 300 ms (GUT 300 ms) | ja | GUT 317 ms | LASCH 400 ms | **nein** | hält 21 Bilder, 9 Kacheln/s beim Absprung |
+| 219,96–220,5 | LASCH 700 ms | LASCH 400 ms (LASCH 700 ms) | ja | LASCH 700 ms | LASCH 400 ms | ja | hält 21 Bilder, 9 Kacheln/s beim Absprung |
+| 221,27–223 | LASCH 617 ms ¹ | LASCH 400 ms (LASCH 617 ms) | ja | LASCH 617 ms | KEINE HUERDE | **nein** | kein Sprung - von der Kante gefallen oder gelaufen |
+| 224,13–225,5 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | kein Sprung - von der Kante gefallen oder gelaufen |
+| 227,46–228 | LASCH 700 ms | LASCH 400 ms (LASCH 700 ms) | ja | LASCH 700 ms | LASCH 400 ms | ja | hält 22 Bilder, 0 Kacheln/s beim Absprung |
+| 228,77–230,5 | LASCH 700 ms | LASCH 400 ms (LASCH 700 ms) | ja | LASCH 700 ms | LASCH 400 ms | ja | hält 22 Bilder, 0 Kacheln/s beim Absprung |
+| 262–264 | LASCH 700 ms | LASCH 400 ms (LASCH 700 ms) | ja | LASCH 700 ms | KEINE HUERDE | **nein** | kein Sprung - von der Kante gefallen oder gelaufen |
+| 264,77–267 | GUT 342 ms | GUT 333 ms (GUT 333 ms) | ja | GUT 342 ms | LASCH 400 ms | **nein** | hält 8 Bilder, 9 Kacheln/s beim Absprung |
+| 269–270 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | kein Sprung - von der Kante gefallen oder gelaufen |
+| 271,96–273 | GUT 392 ms | GUT 383 ms (GUT 383 ms) ³ | ja | GUT 392 ms | KEINE HUERDE | **nein** | kein Sprung - von der Kante gefallen oder gelaufen |
+| 273,77–276 | GUT 267 ms ¹ | GUT 250 ms (GUT 250 ms) | ja | GUT 267 ms | GUT 250 ms | ja | hält 23 Bilder, 9 Kacheln/s beim Absprung |
+| 277,5–278 | KEINE HUERDE | KEINE HUERDE | ja | — | KEINE HUERDE | ja | hält 20 Bilder, 9 Kacheln/s beim Absprung |
+
+¹ Der Lückenbericht sagt selbst, dass seine Fehlschläge hier meist schon vor der Lücke enden — seine Zahl misst dort etwas anderes. LASCH heißt bei A6 „mindestens 400 ms“ (weiter wird nicht gemessen).
+² Sein längstes Stück enthält seinen eigenen Druck nicht — die Zahl gilt für einen anderen Zeitpunkt.
+³ Am Einsetzen abgeschnitten: Früher drücken lässt die Folge nicht zu, das wahre Fenster ist mindestens so breit.
 
 ## Wo die Szene keinen Grund kennt
 
@@ -739,12 +854,12 @@ Erste genaue Abweichung je nachgespieltem Weg in Sitzung 7, nach Kachel (auch We
 
 ## Was dieser Bericht nicht weiß
 
-- **Spielraum** stammt aus dem Lückenbericht (feste Tastenfolge des Messbots), nicht aus den Wegen des Lerners. Eigene Werte je Lösung liefert erst Paket A6.
+- **Spielraum für Menschen** (A6) ist ein Modell: Jeder Tastendruck der Passage streut normalverteilt (σ erwachsen 2 Bilder, kind 4 Bilder — **Annahmen**, nicht gemessen), und der Mensch drückt blind nach der Uhr: Er gleicht einen verpatzten Sprung nicht beim nächsten aus. Wo der Lerner anhält oder wendet, unterschätzt das den Menschen; darum wird jede Lösung auch geglättet gemessen. Gemessen am Archivstand 2026-12-18T12:29:33.
 - **Suchaufwand** ist „gewählt" plus die Versuche (oder, bei älteren Archiven ohne `versuch` je Zelle, die Zeit) bis zur ersten Zelle dahinter. Über mehrere Sitzungen zählt der Versuch weiter; ein Wert aus einer späteren Sitzung enthält also die Versuche davor.
 - **Stecken** sieht der Lerner nur in jeder siebten Erkundung (180–240 Bilder): Die Szene meldet es erst nach drei Sekunden ohne Fortschritt. Eine Stelle ohne „Wand" kann trotzdem eine Wand haben.
 - **Lösungen** werden über gemeinsame Folgenanfänge gezählt. Wurde eine Zelle unterwegs später auf kürzerem Weg erreicht, fehlt sie in der Spur — die Lösung zählt, zeigt aber weniger Tritte.
 
 
 <!-- lern-bericht-daten
-{"stand":"2026-12-18T12:29:33","versuche":44752,"beispiel":false,"bestwert":295.56,"stellen":{"kanal-15-24":{"durch":true,"loesungen":3,"fehlschlaege":58,"gewaehlt":112},"kanal-36-41":{"durch":true,"loesungen":11,"fehlschlaege":59,"gewaehlt":72},"kanal-56-77":{"durch":true,"loesungen":6,"fehlschlaege":236,"gewaehlt":336},"kante-82":{"durch":true,"loesungen":4,"fehlschlaege":0,"gewaehlt":88},"kanal-95-113":{"durch":true,"loesungen":17,"fehlschlaege":41,"gewaehlt":572},"haeufung-128-132":{"durch":true,"loesungen":14,"fehlschlaege":132,"gewaehlt":328},"kanal-140-148":{"durch":true,"loesungen":8,"fehlschlaege":1271,"gewaehlt":536},"steg-155-161":{"durch":true,"loesungen":4,"fehlschlaege":47,"gewaehlt":368},"kante-164":{"durch":true,"loesungen":13,"fehlschlaege":66,"gewaehlt":348},"kanal-178-186":{"durch":true,"loesungen":8,"fehlschlaege":1029,"gewaehlt":740},"haeufung-196-212":{"durch":true,"loesungen":24,"fehlschlaege":779,"gewaehlt":2196},"kanal-214-232":{"durch":true,"loesungen":15,"fehlschlaege":2232,"gewaehlt":1896},"kante-240":{"durch":true,"loesungen":3,"fehlschlaege":79,"gewaehlt":400},"steg-247-252":{"durch":true,"loesungen":15,"fehlschlaege":365,"gewaehlt":804},"haeufung-252-260":{"durch":true,"loesungen":11,"fehlschlaege":993,"gewaehlt":1416},"kanal-262-278":{"durch":true,"loesungen":13,"fehlschlaege":3062,"gewaehlt":1560}}}
+{"stand":"2026-12-18T12:29:33","versuche":44752,"beispiel":false,"bestwert":295.56,"stellen":{"kanal-15-24":{"durch":true,"loesungen":3,"fehlschlaege":58,"gewaehlt":112,"mensch":{"erwachsen":0.88,"kind":0.675}},"kanal-36-41":{"durch":true,"loesungen":11,"fehlschlaege":59,"gewaehlt":72,"mensch":{"erwachsen":1,"kind":1}},"kanal-56-77":{"durch":true,"loesungen":6,"fehlschlaege":236,"gewaehlt":336,"mensch":{"erwachsen":0.995,"kind":0.89}},"kante-82":{"durch":true,"loesungen":4,"fehlschlaege":0,"gewaehlt":88,"mensch":{"erwachsen":1,"kind":1}},"kanal-95-113":{"durch":true,"loesungen":17,"fehlschlaege":41,"gewaehlt":572,"mensch":{"erwachsen":1,"kind":1}},"haeufung-128-132":{"durch":true,"loesungen":14,"fehlschlaege":132,"gewaehlt":328,"mensch":{"erwachsen":1,"kind":1}},"kanal-140-148":{"durch":true,"loesungen":8,"fehlschlaege":1271,"gewaehlt":536,"mensch":{"erwachsen":0.835,"kind":0.855}},"steg-155-161":{"durch":true,"loesungen":4,"fehlschlaege":47,"gewaehlt":368,"mensch":{"erwachsen":1,"kind":1}},"kante-164":{"durch":true,"loesungen":13,"fehlschlaege":66,"gewaehlt":348,"mensch":{"erwachsen":1,"kind":1}},"kanal-178-186":{"durch":true,"loesungen":8,"fehlschlaege":1029,"gewaehlt":740,"mensch":{"erwachsen":1,"kind":0.99}},"haeufung-196-212":{"durch":true,"loesungen":24,"fehlschlaege":779,"gewaehlt":2196,"mensch":{"erwachsen":1,"kind":0.995}},"kanal-214-232":{"durch":true,"loesungen":15,"fehlschlaege":2232,"gewaehlt":1896,"mensch":{"erwachsen":0.885,"kind":0.735}},"kante-240":{"durch":true,"loesungen":3,"fehlschlaege":79,"gewaehlt":400,"mensch":{"erwachsen":1,"kind":1}},"steg-247-252":{"durch":true,"loesungen":15,"fehlschlaege":365,"gewaehlt":804,"mensch":{"erwachsen":0.99,"kind":0.905}},"haeufung-252-260":{"durch":true,"loesungen":11,"fehlschlaege":993,"gewaehlt":1416,"mensch":{"erwachsen":1,"kind":1}},"kanal-262-278":{"durch":true,"loesungen":13,"fehlschlaege":3062,"gewaehlt":1560,"mensch":{"erwachsen":0.975,"kind":0.755}}}}
 -->
