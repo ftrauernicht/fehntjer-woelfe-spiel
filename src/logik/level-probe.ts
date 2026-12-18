@@ -214,7 +214,10 @@ export const DINGE: TeilEintrag[] = [
    */
   [53, "bruecken-bock"],
   [63, "seerose"],
-  [76, "pfahl"],
+  // Kein Pfahl vor dem Ufer: Er stand bei 76,0-76,77 genau dort, wohin der
+  // Kahn ganz rechts faehrt (bis 76,77), und das Ufer beginnt bei 77 - es
+  // war kein Platz fuer ihn. Den Fahrweg zu kuerzen haette die Ueberfahrt
+  // veraendert; der Pfahl war entbehrlich (entschieden am 18.12.).
   /*
    * --- Aufstieg auf die Hochmoorkante. Hier stand torf-2 bei 79 und
    *     ragte mit 1,2 Kacheln IN die Kante (ab 82). torf-1 (3,5 Kacheln)
@@ -356,8 +359,9 @@ export const BAELLE: BallEintrag[] = [
   // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt, und der Ball mit
   // ihm. Alte Mitte 66,4.
   [66.051],
-  // Auf dem Pfahl kurz vor dem anderen Ufer, mittig.
-  [76.04],
+  // Oben auf torf-1, der ersten Stufe hinter dem Kanal (lag auf dem Pfahl
+  // vor dem Ufer, der weggefallen ist). Mittig: 78,45 + (3,5 - 0,7) / 2.
+  [79.85],
   // Auf der Hochmoorkante.
   [84.65],
   /*
@@ -571,17 +575,6 @@ export const RETTUNG = [2, 114, 234];
  * sichtbar (auflage-vorab, Konsole der Szene). Er haelt nur den Bau nicht an.
  */
 export const AUSNAHMEN: Ausnahme[] = [
-  /*
-   * Der Pfahl vor dem Ufer steht im Fahrbereich des Kahns: Ganz rechts
-   * reicht der Kahn bis 76,77, der Pfahl steht bei 76,0-76,77, und das Ufer
-   * beginnt bei 77. Zwischen Fahrbereich und Ufer ist kein Platz fuer ihn.
-   * Aufloesen hiesse, den Fahrweg des Kahns zu kuerzen (KAHN.bis) oder
-   * den Pfahl samt Ball 9 wegzunehmen - beides aendert das Spiel und ist
-   * nicht Sache der Platzierung. Offen fuer den Betreiber.
-   *
-   * (Die Baelle auf Klappe und Kahn standen hier bis zur Mitfahrt aus
-   * Strang s8b; sie sind keine Ausnahme mehr, sondern fahren mit.)
-   */
-  { tabelle: "DINGE", x: 76,
-    grund: "Kahn faehrt ganz rechts vor den Pfahl - Fahrweg kuerzen oder Pfahl weg, offen" },
+  // Zur Zeit keine. Die letzte war der Pfahl vor dem Ufer im Fahrweg des
+  // Kahns; er ist weg. Die Baelle auf Klappe und Kahn fahren mit (R6).
 ];

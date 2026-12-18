@@ -152,9 +152,11 @@ const faelle = [
   { name: "Steg-Pfosten 155,8 in der Platzierung: steckt 3 px, steht",
     r: () => levelPlatzieren(L, T).teile.find((t) => t.tabelle === "NIEDRIG" && t.nr === 0).ergebnis,
     ok: true, y: 627 },
+  // Der Pfahl ist seit dem 18.12. aus dem Level genommen - gerade darum:
+  // Wer ihn wieder hinsetzt, muss genau diese Meldung bekommen.
   { name: "pfahl bei 76 - der Kahn faehrt hinein",
-    r: () => auflage(ausAtlas("pfahl", "steckt", { eintauchen: { wasser: 28.8 } }), 76,
-      ohne("pfahl bei 76,0")), ok: false, enthaelt: ["ragt in Kahn", "beweglich"] },
+    r: () => auflage(ausAtlas("pfahl", "steckt", { eintauchen: { wasser: 28.8 } }), 76, F),
+    ok: false, enthaelt: ["ragt in Kahn", "beweglich"] },
 
   // --- Zwei Ebenen am echten Level ----------------------------------------
   { name: "Steg 155-161 ohne Wahl: oben auf dem Brett (Zeile 8,8)",
