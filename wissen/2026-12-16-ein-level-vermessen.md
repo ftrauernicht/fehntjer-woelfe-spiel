@@ -235,3 +235,99 @@ hat: Wer an einen bereits gelungenen Versuch einen zweiten Tastendruck
 anhängt, misst, *wann ein Druck nicht schadet* — der Wolf ist längst
 angekommen. Ein zweiter Sprung muss den ersten ERSETZEN, nicht ergänzen.
 Solange das nicht gebaut ist, gilt für diese Stelle: Verdacht, kein Urteil.
+
+## Spielraum für Menschen (A6, 18.12.2026)
+
+Der Lückenbericht misst **eine feste Folge** — immer rechts, Sprung 0,22 s
+gehalten, nur der letzte Druck wird verschoben. Der Lerner findet andere
+Lösungen und drückt dabei aufs Bild genau. `werkzeug/spielraum.mjs` fragt für
+jede Stelle und mehrere Lösungen des Archivs: Wie viel Ungenauigkeit verträgt
+das? Ergebnis in `probe/probe-spielraum.json`, gelesen vom Lernbericht.
+
+### Erst nachweisen, dass dasselbe gemessen wird
+
+Bevor eine Zahl über den Lerner etwas sagt, muss das Verfahren an der Folge des
+Lückenberichts dasselbe ergeben wie der Lückenbericht. Dafür misst die
+**Methodenprobe** genau dessen Folge mit dem Fenster von A6 — und ein
+**Nachbau** rechnet sogar seine eigene Rechnung nach (1/120-s-Raster, längstes
+Stück irgendwo). Stand nach dem dritten Anlauf: **28 von 29 Lücken gleiche
+Kategorie**. Der Nachbau trifft seine Millisekunden genau oder bis auf ±17 ms —
+bis auf 73,77–76 (458 statt 417 ms, beides LASCH). Das liegt im Kanal mit Kahn
+und Klappe, an denen nach dem Lückenbericht (10:57) noch gearbeitet wurde
+(Klappe auf den Bohlen, Pfahl aus dem Fahrweg, 11:46–11:51) — vermutlich ist
+das die Ursache, nachgeprüft ist es nicht.
+
+Drei Dinge mussten dafür gefunden werden, jedes hätte eine Kategorie gekippt:
+
+1. **Ein Druck vor dem Einsetzen ist kein früher Sprung, sondern gar keiner.**
+   Bei 146,13 und 271,96 setzt der Lückenbericht den Wolf 0,7 bzw. 1,6 Kacheln
+   vor der Lücke ein und drückt nach 0,3 s. 0,35 s früher liegt *vor* dem
+   Einsetzen: `botDrehbuch` sortiert den Druck vor „rechts ab 0", es wird nicht
+   gesprungen, der Versuch zählt als Fehlschlag. Sein Fenster ist dort also
+   **am Einsetzen abgeschnitten** — das wahre Fenster ist mindestens so breit,
+   wie breit, kann die Folge nicht sagen. A6 hatte solche unmöglichen
+   Verschiebungen erst als „offen" gezählt und kam auf LASCH statt GUT. Jetzt
+   zählen sie wie dort als nicht durch und werden vermerkt.
+2. **Die Haltedauer springt mit dem Raster.** Der Lückenbericht verschiebt in
+   1/120 s, das Spiel rechnet in 1/60 s. Das Loslassen (+0,22 s, auf drei
+   Stellen gerundet) fällt dabei mal auf das 13., mal auf das 14. Bild. Eine
+   Probe, die die Folge mit einer eigenen Rundung in Bilder übersetzt, misst
+   einen *anderen* Sprung. Die Methodenprobe übersetzt darum genau so wie
+   `botDrehbuch` (`drehbuchMasken`).
+3. **Das längste Stück muss nicht den eigenen Druck enthalten.** Bei
+   143,27–145 meldet der Lückenbericht GUT 183 ms, und der Nachbau bestätigt
+   das — aber dieses Stück liegt *neben* seinem Druck (17 tragende Zeitpunkte
+   außerhalb). Um den Druck selbst herum trägt es nur −6…0 Bilder = ENG 100 ms.
+   Das ist die eine verbleibende Abweichung, und beide Zahlen sind richtig für
+   ihre Frage: 183 ms hat, wer weiß, wann er springen muss; 100 ms, wer so
+   springt wie die Folge. Der Lückenbericht kennzeichnet die Stelle selbst
+   („misst etwas vor der Lücke"). Und der Lerner geht dort von der Kante —
+   auf seinem Weg ist die Lücke keine Hürde.
+
+### Der Lerner springt anders — das ist ein Befund, kein Messfehler
+
+Mit dem Sprung des Lerners statt der festen Folge stimmen 19 von 29 Lücken.
+Die zehn Abweichungen haben drei Ursachen, alle an den Sprungmerkmalen
+(`luecken[].sprung`) ablesbar:
+
+- **Er braucht keinen Sprung** (73,77 · 221,27 · 262 · 271,96 · 143,27): Er
+  fällt oder läuft von einer Kante, weil er von höher oben kommt oder die
+  Lücke an einer Stelle quert, wo der Körper sie überbrückt. Die feste Folge
+  läuft immer am Boden an.
+- **Er springt früher und weiter** (140 · 146,13 · 216,27 · 264,77): Ein
+  gehaltener Sprung (17–22 Bilder) von weiter vorn trägt über die Lücke
+  hinweg; das Fenster ist dann ≥400 ms statt 300 ms. Bei 216,27 springt er
+  von 214,07 in einem Zug über zwei Lücken.
+- **Er steht vorher** (22,27–24): Standsprung mit 0 Kacheln/s, 13 von 30
+  Bildern Stillstand davor. Für den Lerner GUT 383 ms, für die laufende feste
+  Folge keine Hürde — die feste Folge hat recht, wer läuft, braucht dort nicht
+  zu springen.
+
+### Das blinde Modell und die Tasten, die ein Mensch nicht drückt
+
+Die Ungenauigkeit wird *blind* modelliert: Jede Taste verrutscht
+normalverteilt, niemand gleicht aus. Bei einer Folge, die stur „rechts" hält,
+ist das gleichgültig. Der Lerner aber bremst in der Luft, tippt kurz links,
+schießt ins Leere — und jede dieser Tasten verrutscht mit. Am Zielweg Kanal
+15–24 entschied ein Halt „rechts → stehen" bei Bild 108 über ein Fenster von
+17 ms (Erw. 44 %). Darum wird jede Lösung zusätzlich **geglättet** gemessen:
+Tasten nacheinander weglassen, solange die Stelle genauso früh und ohne
+zusätzlichen Treffer erreicht wird. Dieselbe Stelle geglättet: ENG 100 ms,
+Erw. 90 %. Das „genauso früh" ist nötig — die erste Glättung warf bei 227 den
+Hüpfer aus einer Kerbe weg, der Wolf kam trotzdem an, nur später, und die
+Variante war zerbrechlicher als das Original.
+
+Was dieses Modell **nicht** kann: einen Menschen, der sieht, dass er zu früh
+war, und nachkorrigiert. Wo die Lösung anhalten oder wenden muss, unterschätzt
+es ihn. Und „hängt" (an einer Wand stehen geblieben, Zeit um) ist kein Tod —
+ein Mensch springt einfach noch einmal. An Kante 240 und Steg 247 sind fast
+alle Fehlschläge des Kindes von dieser Sorte.
+
+### Die Annahmen
+
+σ = 2 Bilder (33 ms) für Erwachsene und 4 Bilder (67 ms) für Kinder sind
+**gesetzt, nicht gemessen**. Wer einen Mitschnitt hat (Taste M), kann die
+Streuung der eigenen Drücke um die des Lerners herum ausrechnen und mit
+`--personen` einsetzen. Bei 200 Wiederholungen ist eine Quote auf etwa ±3
+Prozentpunkte genau; dass ein Kind an zwei Stellen besser abschneidet als ein
+Erwachsener (Kanal 140–148, 262–278 roh), liegt innerhalb dieses Rauschens.

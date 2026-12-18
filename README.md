@@ -282,6 +282,15 @@ npm run kulisse                                       # schneiden und Atlas baue
 `kulisse-teile.json`. Eine **Nahtprobe** zeigt aneinandergereihte Bodenstücke, damit
 sich beurteilen lässt, was man am Einzelstück nicht sieht.
 
+**Wie eng es für einen Menschen ist, steht jetzt je Stelle im Lernbericht**
+(`werkzeug/spielraum.mjs`, A6): Fenster in ms und Erfolgsquote für Erwachsene und
+Kinder, deren Ungenauigkeit (σ 2 bzw. 4 Bilder) **angenommen** ist. Die Messung
+ergibt an der Folge des Lückenberichts in 28 von 29 Lücken dieselbe Kategorie wie
+er. Für ein Kind am schwersten sind die Kanäle 15–24, 214–232 und 262–278 — mit der
+besten gemessenen Lösung kommt es dort in rund 70 % der Versuche durch, ein
+Erwachsener in 88–98 %. Befunde und die eine Abweichung:
+[`wissen/2026-12-16-ein-level-vermessen.md`](wissen/2026-12-16-ein-level-vermessen.md#spielraum-für-menschen-a6-18122026).
+
 **Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
 existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
 stehen in [`decisions/`](decisions/).
@@ -691,6 +700,45 @@ GET  /__debug/lernkarte/?level=probe&persona=&quelle=&eingebettet=1
 
 Zum Ausprobieren ohne das echte Archiv: `DEBUG_ARCHIV_ORDNER=<ordner mit einer Kopie>`
 und `DEBUG_LERNER_PORT=<erster Port>` beim Start von Vite setzen.
+
+### Wie eng ist es für einen Menschen?
+
+Der Lerner drückt aufs Bild genau. `werkzeug/spielraum.mjs` fragt an jeder Stelle
+des Berichts (Kanal, Steg, Kante, Gegnerhäufung) und an mehreren Lösungen des
+Archivs (Zielweg plus die drei häufigsten), wie viel Ungenauigkeit sie verträgt:
+
+- **Fenster:** Jedes Ereignis der Passage (Druck und Loslassen von Springen,
+  Ducken, Schießen; jeder Richtungswechsel) wird allein um ±1…±12 Bilder
+  verschoben. Das zusammenhängende Stück um 0 in ms, mit den Schwellen des
+  Lückenberichts; das engste Ereignis ist das Fenster der Lösung. LASCH heißt
+  „mindestens 400 ms".
+- **Ungenauigkeit:** alle Ereignisse zugleich, normalverteilt, 200-mal je Persona
+  mit fester Saat. σ = 2 Bilder (Erwachsener) und 4 Bilder (Kind) sind
+  **Annahmen**, nicht gemessen (`--personen erwachsen:2,kind:4`).
+- **Geglättet:** jede Lösung zusätzlich ohne die Tasten, die sie nicht braucht
+  (Anhalten, kurzes Links, Schüsse ins Leere …) — der Lerner drückt sie, ein
+  Mensch nicht, und im Modell wiegen sie schwer.
+- **Methodenprobe:** die feste Folge des Lückenberichts, mit derselben Messung,
+  dazu ein Nachbau seiner eigenen Rechnung. Sie muss dieselbe Kategorie ergeben,
+  sonst misst A6 etwas anderes (`--nur-probe` rechnet nur sie neu, ~1 min).
+
+```bash
+# Spielserver eines Strangs: npx vite --port 5193 --strictPort
+node werkzeug/spielraum.mjs --url http://localhost:5193/          # alles, 3 Chromes, ~25 min
+node werkzeug/spielraum.mjs --url http://localhost:5193/ --nur-ziel --stellen kanal-214-232
+node werkzeug/lern-bericht.mjs probe   # Spalte "Spielraum: Mensch (Lückenbericht)"
+```
+
+Gespielt wird aus Spielständen: Jeder Weg einmal vom Levelanfang, dann ein Stand
+kurz vor der Stelle, und jede Variante lädt ihn. Vorher muss die unveränderte
+Passage aus dem Stand im selben Bild ankommen wie am Stück. Ergebnis:
+`probe/probe-spielraum.json`.
+
+**Was das Modell nicht kann:** Der Mensch darin drückt blind nach der Uhr. Wer
+einen Sprung verpatzt, gleicht beim nächsten nicht aus; solange er „rechts" hält,
+ist das gleichgültig, bei Anhalten und Wenden unterschätzt es ihn. Die σ prüft erst
+ein Mitschnitt (Taste M). Und gemessen werden Lösungen des Lerners — gibt es einen
+bequemeren Weg, den er nicht kennt, kennt ihn auch diese Messung nicht.
 
 ## Ansehen
 
