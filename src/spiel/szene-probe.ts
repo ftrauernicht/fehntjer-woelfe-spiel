@@ -1934,7 +1934,6 @@ export class SzeneProbe extends Phaser.Scene {
    * bei `botLauf`, und `gedrueckt()` merkt keinen Unterschied.
    */
   private folgeAnschluss(): FolgeAnschluss {
-    const mitBuch = this as unknown as { ereignisbuch?: () => unknown };
     return {
       neustart: async (startwert) => {
         const alt = this.wolf;
@@ -1971,10 +1970,8 @@ export class SzeneProbe extends Phaser.Scene {
         return w._elapsed;
       },
       tweensLaufen: () => this.tweens.getTweens().length > 0,
-      // Das Ereignisbuch baut Strang s1. Gibt es die Methode, kommt ihr
-      // Inhalt ins Ergebnis; gibt es sie nicht, fehlt das Feld.
-      ...(typeof mitBuch.ereignisbuch === "function"
-        ? { ereignisbuch: () => mitBuch.ereignisbuch!.call(this) } : {}),
+      ereignisbuch: () => this.ereignisbuch(),
+      ereignisbuchLeeren: () => { this.ereignisbuchLeeren(); },
     };
   }
 
@@ -1995,6 +1992,7 @@ export class SzeneProbe extends Phaser.Scene {
       physikRest: () => f.physikRest(),
       lage: () => this.folgeLage(),
       pruefsumme: () => this.zustandsPruefsumme(),
+      ereignisbuch: () => this.ereignisbuch(),
       level: this.scene.key,
       levelPruefsumme: LEVEL_SUMME,
     };

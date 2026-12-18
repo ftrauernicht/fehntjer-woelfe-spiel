@@ -16,7 +16,13 @@
  *    (`echtzeit`, das nimmt game.step statt sys.step) - Pruefsummen alle 30
  *    Bilder muessen gleich sein. Dazu ein langer Lauf ueber das Feld mit den
  *    Fuechsen, verwundbar, ebenfalls dreimal: Ohne Gegnertreffer bewiese er
- *    fuer die Gegnerstellen nichts, darum werden sie mitgezaehlt.
+ *    fuer die Gegnerstellen nichts, darum werden sie mitgezaehlt. Das
+ *    Ereignisbuch muss dabei ebenfalls gleich sein.
+ *
+ * 3. VORLAUF. botFolge setzt wie botLauf neun Bilder ohne Taste vor Bild 1.
+ *    Nur rechts halten muss darum in beiden dieselbe Welt ergeben: gleiche
+ *    Pruefsumme nach 60 Bildern, gleicher Tod (im Kanal bei 15) mit
+ *    derselben Bildnummer im Ereignisbuch.
  */
 import { messChrome } from "./mess-chrome.mjs";
 
@@ -108,17 +114,52 @@ try {
 
   console.log(`Gleichlauf mit Gegnern: ab Kachel 114, ${FELD.length / 2} Spruenge, verwundbar, 3x`);
   const feld = [];
+  const buchKurz = (b) => {
+    const z = {};
+    for (const e of b) z[`${e.art}:${e.grund}`] = (z[`${e.art}:${e.grund}`] ?? 0) + 1;
+    return Object.entries(z).map(([k, v]) => `${k} ${v}`).join(", ") || "leer";
+  };
   for (let n = 1; n <= 3; n++) {
     const w = await lauf(114, FELD, { startwert: STARTWERT, pruefAlle: 60,
                                       abbrechenBeiTod: false });
     console.log(`  Lauf ${n}: ${w.ende}, ${w.bilder} Bilder, x ${w.x}, ${w.treffer} Treffer, `
-      + `${w.tode} Tode, Ende ${w.endPruefsumme}`
+      + `${w.tode} Tode, Ende ${w.endPruefsumme}\n    Buch: ${buchKurz(w.ereignisse)}`
       + (w.warnungen ? `\n    Warnung: ${w.warnungen.join(" / ")}` : ""));
     feld.push(w);
   }
-  const fs = feld.map((w) => w.pruefsummen.join(",") + "|" + w.endPruefsumme);
-  pruefe(fs.every((s) => s === fs[0]), `alle 3 Laeufe gleich (${feld[0].pruefsummen.length} Zwischensummen)`);
+  const fs = feld.map((w) => w.pruefsummen.join(",") + "|" + w.endPruefsumme
+                            + "|" + JSON.stringify(w.ereignisse));
+  pruefe(fs.every((s) => s === fs[0]), `alle 3 Laeufe gleich (${feld[0].pruefsummen.length} `
+    + `Zwischensummen, ${feld[0].ereignisse.length} Ereignisse)`);
   pruefe(feld[0].treffer > 0, `mit Gegnertreffern (${feld[0].treffer})`);
+  pruefe(feld[0].ereignisse.some((e) => e.art === "treffer")
+         && feld[0].ereignisse.every((e) => e.bild >= 1 && e.bild <= feld[0].bilder),
+         "Buch nennt die Treffer, Bildnummern ab 1 wie die Folge");
+
+  // --- 3. Vorlauf wie botLauf
+  console.log("Vorlauf: botFolge(2, R x 120) gegen botLauf(2, keine Marken, 2 s)");
+  const bf = await lauf(2, [{ t: "R", n: 120 }], { startwert: STARTWERT, zellenAlle: 0,
+                                                    pruefAlle: 60 });
+  const bl = await werten(`(async () => {
+    const s = globalThis.messhaken.scene.getScene("probe");
+    s.messungAnkuendigen(${STARTWERT}); s.scene.restart();
+    for (let i = 0; i < 200; i++) { await new Promise(r => setTimeout(r, 20));
+      const t = globalThis.messhaken.scene.getScene("probe");
+      if (t.wolf && t.wolf.body && t.uhr === 0) break; }
+    s.pruefsummenAlle(60);
+    const e = await s.botLauf(2, [], 2);
+    s.pruefsummenAlle(0);
+    // NICHT danach selbst rechnen: Das Wecken der Schleife am Ende jedes
+    // Messlaufs rechnet sofort ein Bild nach Browseruhr (Phaser wake -> tick).
+    // Verglichen wird die Summe, die der Lauf nach Bild 60 selbst nahm.
+    return { ...e, summe: e.pruefsummen[0] };
+  })()`, 600_000);
+  const tod = (e) => JSON.stringify(e.ereignisse.filter((x) => x.art === "tod"));
+  console.log(`  botFolge ${bf.ende}, x ${bf.x}, Summe@60 ${bf.pruefsummen[0]}, ${tod(bf)}`);
+  console.log(`  botLauf  ${bl.ende}, x ${bl.weitestens}, Summe@60 ${bl.summe}, ${tod(bl)}`);
+  pruefe(bf.ende === bl.ende && bf.x === bl.weitestens && bf.pruefsummen[0] === bl.summe
+         && tod(bf) === tod(bl),
+         "botFolge und botLauf kommen gleich an (Ort und ganze Welt)");
 } finally {
   await schliessen();
 }

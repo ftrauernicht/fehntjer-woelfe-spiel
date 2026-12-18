@@ -18,6 +18,8 @@
  * Derselbe Ablauf spielt auch einen Mitschnitt ab (mitschnitt.ts) - nur
  * dass dort jedes Bild seine eigene, aufgezeichnete Laenge hat.
  */
+// Nur ein Typ - faellt beim Laden weg, Node braucht dafuer keinen Pfad.
+import type { Ereignis } from "../logik/ereignisse";
 
 /** Ein Abschnitt der Folge: diese Tasten, n Bilder lang. */
 export interface Abschnitt { t: string; n: number }
@@ -124,9 +126,14 @@ export interface FolgeAnschluss {
   physikRest(neu?: number): number;
   /** Laeuft gerade ein Tween? Die laufen nach Wanduhr - siehe `warnungen`. */
   tweensLaufen(): boolean;
-  /** Nur, wenn die Szene ein Ereignisbuch fuehrt (Strang s1). */
-  ereignisbuch?: () => unknown;
+  /** Das Ereignisbuch der Szene (logik/ereignisse.ts). */
+  ereignisbuch(): Ereignis[];
+  /** Leeren: Bild 1 des Buchs ist danach das naechste gerechnete Bild. */
+  ereignisbuchLeeren(): void;
 }
+
+/** Wie botLaufKern: so viele Bilder ohne Taste nach dem Einsetzen. */
+export const VORLAUF_BILDER = 9;
 
 export interface FolgeOptionen {
   /** Alle wie viele Bilder eine Zelle gemeldet wird (Standard 6, 0 = nie). */
@@ -148,6 +155,11 @@ export interface FolgeOptionen {
   persona?: string;
   /** Jedes Bild mitschreiben (fuer Vergleiche; gross). */
   spur?: boolean;
+  /**
+   * Bilder ohne Taste vor Bild 1. Standard: 9 nach dem Einsetzen (wie
+   * botLauf), 0 ohne Einsetzen (startKachel null, Mitschnitt).
+   */
+  vorlauf?: number;
 }
 
 export interface FolgeErgebnis {
@@ -163,7 +175,8 @@ export interface FolgeErgebnis {
   startwert: number;
   startKachel: number | null;
   warnungen?: string[];
-  ereignisse?: unknown;
+  /** Ereignisbuch ab Bild 1 (nach dem Vorlauf), `bild` wie `zellen`. */
+  ereignisse: Ereignis[];
   /** Je Bild: Spielzeit, Ort, am Boden, geduckt, Schuss laeuft. */
   spur?: Array<{ bild: number; uhr: number; x: number; y: number; b: boolean;
                  d: boolean; s: boolean }>;
@@ -199,6 +212,26 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
   if (start.kachel !== null) a.einsetzen(start.kachel);
   const verwundbarVorher = a.verwundbar();
   a.verwundbar(opt.verwundbar ?? true);
+  /**
+   * DERSELBE VORLAUF WIE IN botLauf: neun Bilder ohne Taste, damit der
+   * eingesetzte Wolf (4 px ueber dem Tritt) aufsetzt, bevor die Folge
+   * zaehlt. Sonst begaenne dieselbe Stelle in botFolge und botLauf mit
+   * einem anderen Zustand, und der Lerner verglieche Unvergleichbares.
+   *
+   * Ohne Einsetzen (startKachel null) kein Vorlauf: Ein Mitschnitt und
+   * seine Folge beginnen mit dem ersten Bild nach create(), wie der Mensch.
+   * Die Tasten sind dabei ausdruecklich leer (Bot an, nichts gedrueckt) -
+   * botLaufKern liest im Vorlauf die Tastatur, was nur gleich ist, solange
+   * niemand im Fenster tippt.
+   */
+  const vorlauf = Math.max(0, Math.floor(opt.vorlauf
+    ?? (start.kachel !== null ? VORLAUF_BILDER : 0)));
+  if (vorlauf > 0) {
+    a.tasten(tastenAus(""));
+    for (let i = 0; i < vorlauf; i++) a.schritt(BILD_MS, false);
+  }
+  // Bild 1 des Buchs = Bild 1 der Folge, wie in botLaufKern.
+  a.ereignisbuchLeeren();
   /**
    * DER PHYSIKREST GEHOERT ZUM ANFANG.
    *
@@ -256,18 +289,25 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
   const l = a.lage();
   if (ende === "fertig" && l.geschafft) ende = "geschafft";
   const warnungen: string[] = [];
+  /*
+   * WACHE GEGEN TWEENS. Der einzige Tween im Spiel (Baelle besiegter
+   * Gegner) rechnet seit 0ba6d53 im Spieltakt. Die Pruefung bleibt
+   * trotzdem: Phasers Tweens laufen nach Wanduhr (TweenManager.getDelta,
+   * Date.now), und ein neuer, der etwas Spielwirksames tut, machte jeden
+   * Lauf still unwiederholbar. Sie kostet eine Abfrage je Bild.
+   */
   if (tweenBilder > 0)
     warnungen.push(`In ${tweenBilder} Bildern lief ein Tween. Tweens rechnen in Phaser nach `
-      + `Wanduhr (TweenManager.getDelta: Date.now), nicht nach Bildlaenge - was sie am Ende `
-      + `zerstoeren, verschwindet je nach Rechnertempo frueher oder spaeter.`);
+      + `Wanduhr (TweenManager.getDelta: Date.now), nicht nach Bildlaenge - wirkt er auf `
+      + `das Spiel, ist dieser Lauf nicht wiederholbar.`);
   const e: FolgeErgebnis = {
     ende, bilder: bild, x: runden(l.x), y: runden(l.y), amBoden: l.amBoden,
     zelle: zelleVon(l, persona), zellen, treffer, tode,
     endPruefsumme: a.pruefsumme(), startwert: a.startwert(), startKachel: start.kachel,
+    ereignisse: a.ereignisbuch(),
   };
   if (pruefAlle > 0) e.pruefsummen = pruefsummen;
   if (warnungen.length) e.warnungen = warnungen;
-  if (a.ereignisbuch) e.ereignisse = a.ereignisbuch();
   if (opt.spur) e.spur = spur;
   return e;
 }

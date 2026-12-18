@@ -25,7 +25,15 @@ keine Taste. `n ≥ 1`. In einer wiederholbaren Welt (Gleichlauf-Prüfung grün)
 führt dieselbe Folge ab demselben Anfang immer zum selben Zustand.
 
 **Anfang** eines Laufs ist immer: angekündigte Messung mit `startwert`,
-Neustart der Szene, Wolf an `startKachel` eingesetzt.
+Neustart der Szene, Wolf an `startKachel` eingesetzt, dann **9 Bilder ohne
+Taste** (derselbe Vorlauf wie `botLauf`, damit der eingesetzte Wolf aufsetzt).
+Bild 1 der Folge ist das erste Bild danach; das Ereignisbuch zählt ab dort.
+
+`startKachel` darf `null` sein: **Levelanfang, wie `create()` ihn stellt** —
+nicht eingesetzt, kein Vorlauf, Bild 1 ist das erste Bild nach `create()`.
+So beginnt ein Mitschnitt (Taste M), und so beginnt die Folge, die
+`mitschnittAlsFolge` daraus macht. Ein Weg mit `startKachel: null` und einer
+mit `startKachel: 3` beginnen **nicht** im selben Zustand.
 
 ## 2. Ereignis (`Ereignis`)
 
@@ -91,7 +99,9 @@ Persona `sammler` hängt `|<baelleGeholt>|<pokaleGeholt>` an.
 }
 ```
 
-- `levelPruefsumme`: über die Leveldaten (`src/logik/level-probe.ts`). Weicht
+- `startKachel`: Zahl oder `null` (Levelanfang wie `create()`, siehe Abschnitt 1).
+- `levelPruefsumme`: `levelPruefsumme()` aus `src/logik/level-pruefsumme.ts`
+  über die Leveldaten (`src/logik/level-probe.ts`). Weicht
   sie ab, wird das Archiv beim Start **nachgeprüft**, nicht verworfen.
 - `ereignisse`: höchstens die letzten 5000; ältere werden je Zelle und Grund
   zu Zählern verdichtet (`ereignisZaehler: { "154|26|b": { "tod:gegner": 31 } }`).

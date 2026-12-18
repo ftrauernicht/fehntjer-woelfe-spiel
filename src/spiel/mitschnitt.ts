@@ -36,6 +36,7 @@
 import { type Folge, type Tasten, type FolgeAnschluss, type FolgeErgebnis,
          type FolgeOptionen, type FolgeLage, BILD_MS, abspielen, folgeAbspielen,
          folgeLeser, folgeVerdichten, folgeLaenge, tastenZeichen, zelleVon } from "./bot-folge";
+import type { Ereignis } from "../logik/ereignisse";
 
 export const MITSCHNITT_ART = "fehntjer-woelfe-mitschnitt";
 
@@ -73,6 +74,8 @@ export interface MitschnittDaten {
     karten: number | null;
     geschafft: boolean | null;
   };
+  /** Das Ereignisbuch der Szene am Ende: wo du gestorben bist, getroffen wurdest, steckst. */
+  ereignisse: Ereignis[];
   warnungen: string[];
 }
 
@@ -93,6 +96,7 @@ export interface MitschnittAnschluss {
   physikRest(): number;
   lage(): FolgeLage;
   pruefsumme(): string;
+  ereignisbuch(): Ereignis[];
   level: string;
   levelPruefsumme: string;
 }
@@ -113,6 +117,7 @@ export class Mitschnitt {
   private nochmalImBild = false;
   /** Zustand nach einem Bild mit "nochmal" - falls die Szene daraufhin neu startet. */
   private endeVorgemerkt: MitschnittDaten["ende"] | null = null;
+  private buchVorgemerkt: Ereignis[] | null = null;
 
   constructor(private a: MitschnittAnschluss,
               private beiEnde: (d: MitschnittDaten) => void = () => {}) {}
@@ -149,6 +154,7 @@ export class Mitschnitt {
       pruefAlle: PRUEF_ALLE, pruefsummen: [],
       ende: { grund: "abruf", x: null, y: null, amBoden: null, zelle: null,
               pruefsumme: null, uhr: null, stuerze: null, karten: null, geschafft: null },
+      ereignisse: [],
       warnungen: [],
     };
     this.a.ereignisse.on("preupdate", this.vorBild);
@@ -166,6 +172,7 @@ export class Mitschnitt {
     const t = this.a.tasten();
     this.nochmalImBild = t.nochmal;
     this.endeVorgemerkt = null;
+    this.buchVorgemerkt = null;
     const i = d.deltaMs.length;
     // Der Zustand NACH Bild i-1 - dieselbe Stelle, an der das Abspielen
     // nach seinem Bild i-1 nachsieht.
@@ -190,8 +197,10 @@ export class Mitschnitt {
    * Pruefsumme, und danach kommt nichts mehr.
    */
   private nachBild = (): void => {
-    if (this.zustand === "laeuft" && this.nochmalImBild)
+    if (this.zustand === "laeuft" && this.nochmalImBild) {
       this.endeVorgemerkt = this.endeLesen("nochmal");
+      this.buchVorgemerkt = this.a.ereignisbuch().map((e) => ({ ...e }));
+    }
   };
 
   private beiShutdown = (): void => {
@@ -227,13 +236,21 @@ export class Mitschnitt {
     d.dauerMs = d.deltaMs.reduce((s, x) => s + x, 0);
     // Beim fremden Neustart steht die Welt schon halb abgebaut - dann wird
     // nichts mehr abgelesen, statt etwas Falsches abzulesen.
-    if (grund === "nochmal" && this.endeVorgemerkt) d.ende = this.endeVorgemerkt;
-    else if (grund !== "neustart" && grund !== "nochmal") d.ende = this.endeLesen(grund);
-    else {
+    if (grund === "nochmal" && this.endeVorgemerkt) {
+      d.ende = this.endeVorgemerkt;
+      d.ereignisse = this.buchVorgemerkt ?? [];
+    } else if (grund !== "neustart" && grund !== "nochmal") {
+      d.ende = this.endeLesen(grund);
+      d.ereignisse = this.a.ereignisbuch().map((e) => ({ ...e }));
+    } else {
+      // Das Buch ist beim Abbau noch heil (create() leert es erst danach) -
+      // es kommt mit, auch wenn der Ort nicht mehr abzulesen ist.
       d.ende.grund = "neustart";
+      d.ereignisse = this.a.ereignisbuch().map((e) => ({ ...e }));
       d.warnungen.push("Aufnahme durch einen fremden Neustart beendet - keine Endpruefsumme.");
     }
     this.endeVorgemerkt = null;
+    this.buchVorgemerkt = null;
     if (this.fremdBilder > 0)
       d.warnungen.push(`In ${this.fremdBilder} Bildern war ein Bot aktiv - aufgezeichnet `
         + `sind die Tasten, die er im Bild davor gesetzt hatte.`);
@@ -278,6 +295,8 @@ export interface MitschnittErgebnis extends FolgeErgebnis {
     erwartet: string | null;
     /** Erste abweichende Zwischenpruefsumme (Bild), null = keine. */
     ersteAbweichungBild: number | null;
+    /** Ereignisbuch wie bei der Aufnahme (Bild, Ort, Art, Grund)? */
+    ereignisseGleich: boolean;
     levelGleich: boolean;
   };
 }
@@ -311,7 +330,8 @@ export async function mitschnittAbspielen(a: FolgeAnschluss, d: MitschnittDaten,
       + `jetzt ${levelPruefsumme}) - Abweichungen sind dann erwartbar.`);
   return { ...e, vergleich: {
     gleich: d.ende.pruefsumme === null ? null : e.endPruefsumme === d.ende.pruefsumme,
-    erwartet: d.ende.pruefsumme, ersteAbweichungBild: ab, levelGleich } };
+    erwartet: d.ende.pruefsumme, ersteAbweichungBild: ab, levelGleich,
+    ereignisseGleich: JSON.stringify(e.ereignisse) === JSON.stringify(d.ereignisse ?? []) } };
 }
 
 /**

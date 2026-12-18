@@ -212,6 +212,8 @@ try {
     + `${d.tasten.length} Abschnitte`);
   console.log(`  Ende der Aufnahme: x ${d.ende.x}, y ${d.ende.y}, ${d.ende.stuerze} Stuerze, `
     + `${d.ende.karten} Karten, Pruefsumme ${d.ende.pruefsumme}`);
+  console.log(`  Ereignisbuch: ${d.ereignisse.length} Eintraege - `
+    + (d.ereignisse.map((e) => `${e.bild}:${e.art}/${e.grund}@${e.x}`).join(" ") || "leer"));
   if (d.warnungen.length) console.log(`  Warnungen: ${d.warnungen.join(" / ")}`);
   pruefe(["R", "L", "J", "D", "S"].every((c) => zeichen[c] > 0), "alle fuenf Tasten kamen an");
   pruefe(new Set(ms).size > 20 && schritte[0] + schritte[2] + schritte[3] > 0,
@@ -237,15 +239,17 @@ try {
       .mitschnittAbspielen(${JSON.stringify(d)}))()`, 600_000);
     console.log(`  Wiedergabe ${n}: ${e.bilder} Bilder, x ${e.x}, y ${e.y}, ${e.tode} Tode, `
       + `${e.treffer} Treffer, Pruefsumme ${e.endPruefsumme}, erste Abweichung `
-      + `${e.vergleich.ersteAbweichungBild ?? "keine"}`
+      + `${e.vergleich.ersteAbweichungBild ?? "keine"}, Buch gleich ${e.vergleich.ereignisseGleich}`
       + (e.warnungen ? `\n    Warnung: ${e.warnungen.join(" / ")}` : ""));
     aus.push(e);
   }
   for (const [n, e] of aus.entries()) {
     pruefe(e.vergleich.gleich === true && e.x === d.ende.x && e.y === d.ende.y
-           && e.bilder === d.bilder && e.vergleich.ersteAbweichungBild === null,
+           && e.bilder === d.bilder && e.vergleich.ersteAbweichungBild === null
+           && e.vergleich.ereignisseGleich,
            `Wiedergabe ${n + 1} = Aufnahme (Pruefsumme ${e.endPruefsumme} / ${d.ende.pruefsumme}, `
-           + `Ort ${e.x},${e.y} / ${d.ende.x},${d.ende.y}, ${d.pruefsummen.length} Zwischensummen)`);
+           + `Ort ${e.x},${e.y} / ${d.ende.x},${d.ende.y}, ${d.pruefsummen.length} Zwischensummen, `
+           + `${d.ereignisse.length} Ereignisse)`);
   }
 
   // --- Als Folge mit festen Bildern

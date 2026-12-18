@@ -487,17 +487,20 @@ Schnelllauf weder wiederholbar noch sicherbar.
 
 - **`szene.botFolge(startKachel, folge, optionen)`** spielt eine Folge nach
   [`probe/archiv-schema.md`](probe/archiv-schema.md) (`[{t:"RJ", n:12}, …]`) Bild für
-  Bild mit festen 1/60 s und meldet alle 6 Bilder die Zelle. Mit `startwert` in den
-  Optionen kündigt es selbst an und startet neu; `startKachel: null` heißt: nicht
-  einsetzen (Levelanfang, wie `create()` ihn stellt). Weitere Optionen: `pruefAlle`,
-  `nachEnde`, `echtzeit`/`tempo`, `verwundbar`, `abbrechenBeiTod`, `spur`.
+  Bild mit festen 1/60 s, nach demselben Vorlauf wie `botLauf` (9 Bilder ohne Taste
+  nach dem Einsetzen), meldet alle 6 Bilder die Zelle und gibt das Ereignisbuch ab
+  Bild 1 zurück. Mit `startwert` in den Optionen kündigt es selbst an und startet
+  neu; `startKachel: null` heißt: nicht einsetzen, kein Vorlauf (Levelanfang, wie
+  `create()` ihn stellt). Weitere Optionen: `pruefAlle`, `nachEnde`,
+  `echtzeit`/`tempo`, `verwundbar`, `abbrechenBeiTod`, `spur`, `vorlauf`.
   Logik in `src/spiel/bot-folge.ts`, ohne Phaser — der Lerner kann `zelleVon` &
   Co. direkt aus Node laden.
 - **Der Mitschnitt** (Taste M) schreibt je Bild die Tasten **und die tatsächliche
   Bildlänge** mit, dazu Startwert, Physikrest und `levelPruefsumme`
   (`src/logik/level-pruefsumme.ts`). Ein Mensch spielt mit ungleich langen Bildern;
   dieselben Tasten mit festen 1/60 s wären ein anderer Lauf.
-  `mitschnittAbspielen(daten)` spielt bitgenau nach, `mitschnittAlsFolge(daten)` macht
+  Das Ereignisbuch am Ende kommt mit (wo du gestorben bist, getroffen wurdest).
+  `mitschnittAbspielen(daten)` spielt bitgenau nach, samt Ereignisbuch, `mitschnittAlsFolge(daten)` macht
   daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
   wann sie dem Original davonläuft (bisher nach 1–6 s, Toleranz 0,25 Kacheln).
 
