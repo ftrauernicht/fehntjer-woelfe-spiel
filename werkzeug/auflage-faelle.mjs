@@ -198,7 +198,9 @@ const faelle = [
   { name: "Ball ganz auf der Klappe - auflage() bietet Mitfahren an",
     r: () => { const e = auflage(ausAtlas("ball", "steht"), 58.151, F);
                return { ...e, ok: e.aufBeweglichem !== undefined }; },
-    ok: true, y: 569 },
+    // 580: Die Klappe traegt auf den Bohlen (gemessene Bohlenlage 52 unter
+    // der Bildoberkante), nicht mehr auf dem weissen Band bei 41 (569).
+    ok: true, y: 580 },
   { name: "haengt gibt es noch nicht",
     r: () => auflage(klotz("haengt"), 5, F), ok: false, enthaelt: ["noch nicht gebaut"] },
 
