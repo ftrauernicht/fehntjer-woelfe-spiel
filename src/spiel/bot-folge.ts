@@ -1,0 +1,287 @@
+/**
+ * DER FOLGE-ABSPIELER - Eingaben Bild fuer Bild, ohne dass jemand denkt.
+ *
+ * Schnittstelle: probe/archiv-schema.md, Abschnitte 1 (Folge) und 3 (Zelle).
+ *
+ * Ein Drehbuch nach Zeitmarken und ein Durchlauf nach Stellenmarken waren
+ * Kruecken gegen eine Welt, die rauschte. Seit derselbe Anfang mit
+ * denselben Tasten denselben Lauf ergibt (Gleichlauf-Pruefung), ist die
+ * ehrlichste Beschreibung eines Laufs die Liste der Tasten je Bild - und
+ * das Abspielen dieser Liste der einzige Weg, ihn zu wiederholen.
+ *
+ * Hier steht nur der Ablauf. Was die Szene dafuer hergeben muss, steht im
+ * `FolgeAnschluss`; die Szene baut ihn als duennen Adapter. Darum kommt
+ * diese Datei ohne Phaser aus und importiert zur Laufzeit nichts: Der
+ * Lerner (Node) kann `folgeLaenge`, `zelleVon` und `folgeVerdichten`
+ * direkt benutzen.
+ *
+ * Derselbe Ablauf spielt auch einen Mitschnitt ab (mitschnitt.ts) - nur
+ * dass dort jedes Bild seine eigene, aufgezeichnete Laenge hat.
+ */
+
+/** Ein Abschnitt der Folge: diese Tasten, n Bilder lang. */
+export interface Abschnitt { t: string; n: number }
+export type Folge = Abschnitt[];
+
+/** Dieselben fuenf Tasten wie `Tastendruck` in logik/bot.ts. */
+export interface Tasten {
+  links: boolean; rechts: boolean; springen: boolean;
+  hocken: boolean; schiessen: boolean;
+}
+
+/** Ein festes Bild: 1/60 s, wie im Schema. */
+export const BILD_MS = 1000 / 60;
+
+/** Zeichen -> Taste, in der Reihenfolge, in der `tastenZeichen` sie schreibt. */
+const ZEICHEN: ReadonlyArray<[string, keyof Tasten]> = [
+  ["R", "rechts"], ["L", "links"], ["J", "springen"], ["D", "hocken"], ["S", "schiessen"],
+];
+
+export function tastenAus(t: string): Tasten {
+  const k: Tasten = { links: false, rechts: false, springen: false,
+                      hocken: false, schiessen: false };
+  for (const z of t) {
+    const e = ZEICHEN.find(([c]) => c === z);
+    // Ein Tippfehler in einer Folge ist kein "keine Taste" - er waere ein
+    // stiller Unterschied zwischen dem, was gemeint war, und dem, was lief.
+    if (!e) throw new Error(`Unbekanntes Tastenzeichen "${z}" in "${t}" (erlaubt: RLJDS)`);
+    k[e[1]] = true;
+  }
+  return k;
+}
+
+/** Tasten -> Zeichen in fester Reihenfolge, damit gleiche Zustaende gleich aussehen. */
+export function tastenZeichen(k: Tasten): string {
+  return ZEICHEN.filter(([, n]) => k[n]).map(([c]) => c).join("");
+}
+
+export function folgeLaenge(folge: Folge): number {
+  return folge.reduce((s, a) => s + a.n, 0);
+}
+
+/** Eine Liste von Tastenzeichen je Bild zu Abschnitten verdichten. */
+export function folgeVerdichten(jeBild: readonly string[]): Folge {
+  const f: Folge = [];
+  for (const t of jeBild) {
+    const letzter = f[f.length - 1];
+    if (letzter && letzter.t === t) letzter.n++;
+    else f.push({ t, n: 1 });
+  }
+  return f;
+}
+
+/** Folge pruefen und als "Tasten fuer Bild i" lesbar machen (fortlaufend gelesen). */
+export function folgeLeser(folge: Folge): (i: number) => Tasten {
+  const teile = folge.map((a, nr) => {
+    if (!Number.isInteger(a.n) || a.n < 1)
+      throw new Error(`Abschnitt ${nr}: n muss eine ganze Zahl >= 1 sein, ist ${a.n}`);
+    return { bis: 0, tasten: tastenAus(a.t), n: a.n };
+  });
+  let summe = 0;
+  for (const t of teile) { summe += t.n; t.bis = summe; }
+  let j = 0;
+  const leer = tastenAus("");
+  return (i: number) => {
+    if (j > 0 && i < teile[j - 1]!.bis) j = 0;   // rueckwaerts gelesen: von vorn
+    while (j < teile.length && i >= teile[j]!.bis) j++;
+    return teile[j]?.tasten ?? leer;
+  };
+}
+
+/** Was die Szene je Bild ueber den Wolf verraet. x, y in Kacheln. */
+export interface FolgeLage {
+  x: number; y: number; amBoden: boolean; lebt: boolean;
+  stuerze: number; treffer: number; geschafft: boolean;
+  getreten: number; pokale: number; uhr: number;
+  geduckt: boolean; schiesst: boolean;
+}
+
+/**
+ * ZELLE nach Schema Abschnitt 3: "<kachel>|<hoehe>|<boden>", Sammler mit
+ * "|<baelle>|<pokale>".
+ */
+export function zelleVon(l: Pick<FolgeLage, "x" | "y" | "amBoden" | "getreten" | "pokale">,
+                         persona: string = "durchkommer"): string {
+  const z = `${Math.floor(l.x)}|${Math.round(l.y * 2)}|${l.amBoden ? "b" : "l"}`;
+  return persona === "sammler" ? `${z}|${l.getreten}|${l.pokale}` : z;
+}
+
+/** Was die Szene fuer das Abspielen hergeben muss. */
+export interface FolgeAnschluss {
+  /** Angekuendigte Messung mit Startwert, Neustart, warten bis create() durch ist. */
+  neustart(startwert: number): Promise<void>;
+  einsetzen(kachel: number): void;
+  /** Setzt den Schalter, wenn angegeben, und gibt den gueltigen Wert zurueck. */
+  verwundbar(neu?: boolean): boolean;
+  /** Tasten fuer das naechste Bild; null gibt die Steuerung zurueck. */
+  tasten(t: Tasten | null): void;
+  /** Ein Bild rechnen; `zeichnen` heisst: mit Bild, zum Zusehen. */
+  schritt(deltaMs: number, zeichnen: boolean): void;
+  lage(): FolgeLage;
+  pruefsumme(): string;
+  startwert(): number;
+  /** Der angesparte Rest der festen Physikschritte (Arcade `_elapsed`). */
+  physikRest(neu?: number): number;
+  /** Laeuft gerade ein Tween? Die laufen nach Wanduhr - siehe `warnungen`. */
+  tweensLaufen(): boolean;
+  /** Nur, wenn die Szene ein Ereignisbuch fuehrt (Strang s1). */
+  ereignisbuch?: () => unknown;
+}
+
+export interface FolgeOptionen {
+  /** Alle wie viele Bilder eine Zelle gemeldet wird (Standard 6, 0 = nie). */
+  zellenAlle?: number;
+  /** Alle wie viele Bilder eine Pruefsumme (Standard 0 = nie). */
+  pruefAlle?: number;
+  /** Bilder ohne Taste nach dem Ende der Folge. */
+  nachEnde?: number;
+  /** Zum Zusehen: zeichnen und auf die Uhr warten. */
+  echtzeit?: boolean;
+  /** Spielschritte je gezeichnetem Bild (nur mit echtzeit). */
+  tempo?: number;
+  verwundbar?: boolean;
+  abbrechenBeiTod?: boolean;
+  abbrechenBeiZiel?: boolean;
+  /** Wenn gesetzt: Messung ankuendigen und neu starten, bevor es losgeht. */
+  startwert?: number;
+  /** "sammler" haengt Baelle und Pokale an den Zellschluessel. */
+  persona?: string;
+  /** Jedes Bild mitschreiben (fuer Vergleiche; gross). */
+  spur?: boolean;
+}
+
+export interface FolgeErgebnis {
+  ende: "fertig" | "gestorben" | "geschafft";
+  bilder: number;
+  x: number; y: number; amBoden: boolean;
+  zelle: string;
+  zellen: Array<{ bild: number; zelle: string }>;
+  treffer: number;
+  tode: number;
+  pruefsummen?: string[];
+  endPruefsumme: string;
+  startwert: number;
+  startKachel: number | null;
+  warnungen?: string[];
+  ereignisse?: unknown;
+  /** Je Bild: Spielzeit, Ort, am Boden, geduckt, Schuss laeuft. */
+  spur?: Array<{ bild: number; uhr: number; x: number; y: number; b: boolean;
+                 d: boolean; s: boolean }>;
+}
+
+/** Wo die Tasten und die Bildlaengen herkommen. */
+export interface Bildquelle {
+  bilder: number;
+  tasten(i: number): Tasten;
+  deltaMs(i: number): number;
+}
+
+const runden = (v: number) => +v.toFixed(2);
+const warten = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * DER EINE ABLAUF, fuer Folge und Mitschnitt.
+ *
+ * `start` sagt, wie der Lauf beginnt: wo eingesetzt wird (null = dort, wo
+ * create() den Wolf hinstellt) und ob der Physikrest vorgegeben ist.
+ */
+export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
+                                start: { kachel: number | null; physikRest?: number },
+                                opt: FolgeOptionen = {}): Promise<FolgeErgebnis> {
+  const zellenAlle = Math.max(0, Math.floor(opt.zellenAlle ?? 6));
+  const pruefAlle = Math.max(0, Math.floor(opt.pruefAlle ?? 0));
+  const tempo = Math.max(1, Math.floor(opt.tempo ?? 1));
+  const abbrechenBeiTod = opt.abbrechenBeiTod ?? true;
+  const abbrechenBeiZiel = opt.abbrechenBeiZiel ?? true;
+  const persona = opt.persona ?? "durchkommer";
+
+  if (opt.startwert !== undefined) await a.neustart(opt.startwert);
+  if (start.kachel !== null) a.einsetzen(start.kachel);
+  const verwundbarVorher = a.verwundbar();
+  a.verwundbar(opt.verwundbar ?? true);
+  /**
+   * DER PHYSIKREST GEHOERT ZUM ANFANG.
+   *
+   * Arcade rechnet feste 1/60-s-Schritte und spart die Zeit dazwischen an.
+   * Bei festen Bildern ist der Rest immer derselbe. Bei einem Mitschnitt
+   * mit schwankenden Bildlaengen entscheidet er, in welchem Bild ein
+   * Physikschritt faellt und in welchem keiner - ein anderer Rest ist ein
+   * anderer Lauf.
+   */
+  if (start.physikRest !== undefined) a.physikRest(start.physikRest);
+
+  const l0 = a.lage();
+  let stuerzeBisher = l0.stuerze, trefferBisher = l0.treffer;
+  let treffer = 0, tode = 0, tweenBilder = 0;
+  let ende: FolgeErgebnis["ende"] = "fertig";
+  const zellen: FolgeErgebnis["zellen"] = [];
+  const pruefsummen: string[] = [];
+  const spur: NonNullable<FolgeErgebnis["spur"]> = [];
+  let bild = 0;
+  try {
+    for (let i = 0; i < quelle.bilder; i++) {
+      a.tasten(quelle.tasten(i));
+      const ms = quelle.deltaMs(i);
+      const zeichnen = !!opt.echtzeit && (i + 1) % tempo === 0;
+      a.schritt(ms, zeichnen);
+      bild = i + 1;
+      // Das Fenster atmen lassen. Fuer das Ergebnis egal - die Schleife
+      // schlaeft, getaktet wird nur hier -, fuer den Zuschauer nicht.
+      if (zeichnen) await warten(ms);
+      else if (bild % 30 === 0) await warten(0);
+
+      const l = a.lage();
+      if (a.tweensLaufen()) tweenBilder++;
+      if (zellenAlle > 0 && bild % zellenAlle === 0)
+        zellen.push({ bild, zelle: zelleVon(l, persona) });
+      if (pruefAlle > 0 && bild % pruefAlle === 0) pruefsummen.push(a.pruefsumme());
+      if (opt.spur) spur.push({ bild, uhr: l.uhr, x: l.x, y: l.y, b: l.amBoden,
+                                d: l.geduckt, s: l.schiesst });
+      // Treffer setzt das Einsetzen nach einem Sturz auf null - darum der
+      // Zuwachs, nicht der Stand.
+      if (l.treffer > trefferBisher) treffer += l.treffer - trefferBisher;
+      trefferBisher = l.treffer;
+      if (l.stuerze > stuerzeBisher) {
+        tode += l.stuerze - stuerzeBisher;
+        stuerzeBisher = l.stuerze;
+        if (abbrechenBeiTod) { ende = "gestorben"; break; }
+      }
+      if (l.geschafft && abbrechenBeiZiel) { ende = "geschafft"; break; }
+    }
+  } finally {
+    a.tasten(null);
+    a.verwundbar(verwundbarVorher);
+  }
+
+  const l = a.lage();
+  if (ende === "fertig" && l.geschafft) ende = "geschafft";
+  const warnungen: string[] = [];
+  if (tweenBilder > 0)
+    warnungen.push(`In ${tweenBilder} Bildern lief ein Tween. Tweens rechnen in Phaser nach `
+      + `Wanduhr (TweenManager.getDelta: Date.now), nicht nach Bildlaenge - was sie am Ende `
+      + `zerstoeren, verschwindet je nach Rechnertempo frueher oder spaeter.`);
+  const e: FolgeErgebnis = {
+    ende, bilder: bild, x: runden(l.x), y: runden(l.y), amBoden: l.amBoden,
+    zelle: zelleVon(l, persona), zellen, treffer, tode,
+    endPruefsumme: a.pruefsumme(), startwert: a.startwert(), startKachel: start.kachel,
+  };
+  if (pruefAlle > 0) e.pruefsummen = pruefsummen;
+  if (warnungen.length) e.warnungen = warnungen;
+  if (a.ereignisbuch) e.ereignisse = a.ereignisbuch();
+  if (opt.spur) e.spur = spur;
+  return e;
+}
+
+/** Eine Folge abspielen: feste Bilder zu 1/60 s, danach `nachEnde` Bilder ohne Taste. */
+export function folgeAbspielen(a: FolgeAnschluss, startKachel: number | null,
+                               folge: Folge, opt: FolgeOptionen = {}): Promise<FolgeErgebnis> {
+  const lesen = folgeLeser(folge);
+  const n = folgeLaenge(folge);
+  const leer = tastenAus("");
+  const quelle: Bildquelle = {
+    bilder: n + Math.max(0, Math.floor(opt.nachEnde ?? 0)),
+    tasten: (i) => (i < n ? lesen(i) : leer),
+    deltaMs: () => BILD_MS,
+  };
+  return abspielen(a, quelle, { kachel: startKachel }, opt);
+}

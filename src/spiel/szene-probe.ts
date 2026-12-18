@@ -8,6 +8,8 @@ import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import { BODEN_ZEILE, LEVEL_BREITE, GELAENDE, KANAL, NIEDRIG, DINGE, BAELLE,
          POKALE, KEILER, FUECHSE, STADION, KLAPPE, KAHN, SCHMUCK, RETTUNG }
   from "../logik/level-probe.js";
+import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
+         type FolgeOptionen } from "./bot-folge";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
@@ -1852,6 +1854,80 @@ export class SzeneProbe extends Phaser.Scene {
   botKampagne(...a: Parameters<SzeneProbe["botKampagneKern"]>) {
     return this.messlauf((a[1] ?? "schnelllauf") === "schnelllauf",
                          () => this.botKampagneKern(...a));
+  }
+
+  /** Der Startwert des Zufalls in diesem Lauf - beim freien Spiel waehlt create() ihn. */
+  startwertAbfragen(): number { return this.startwert; }
+
+  /**
+   * EINE EINGABEFOLGE ABSPIELEN (Schema Abschnitt 1). Logik: bot-folge.ts.
+   * `startKachel` null heisst: nicht einsetzen, dort weiter, wo der Wolf steht.
+   */
+  botFolge(startKachel: number | null, folge: Folge, optionen: FolgeOptionen = {}) {
+    return this.messlauf(true, () =>
+      folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen));
+  }
+
+  /** Die Lage des Wolfs, wie Folge und Mitschnitt sie lesen. x, y in Kacheln. */
+  private folgeLage(): FolgeLage {
+    const k = this.wolf.body as Phaser.Physics.Arcade.Body;
+    return { x: this.wolf.x / W.KACHEL, y: this.wolf.y / W.KACHEL,
+             amBoden: k.blocked.down || k.touching.down, lebt: this.lebt,
+             stuerze: this.stuerze, treffer: this.treffer_zahl, geschafft: this.geschafft,
+             getreten: this.getreten,
+             pokale: this.pokale.filter((p) => !p.bild.visible).length,
+             uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null };
+  }
+
+  /**
+   * DER DUENNE ANSCHLUSS fuer bot-folge.ts: nur Zugriffe, keine Entscheidung.
+   *
+   * Die Tasten gehen ueber `tastenSetzen` des BotFahrers - derselbe Weg wie
+   * bei `botLauf`, und `gedrueckt()` merkt keinen Unterschied.
+   */
+  private folgeAnschluss(): FolgeAnschluss {
+    const mitBuch = this as unknown as { ereignisbuch?: () => unknown };
+    return {
+      neustart: async (startwert) => {
+        const alt = this.wolf;
+        this.messungAnkuendigen(startwert);
+        this.scene.restart();
+        for (let i = 0; i < 500; i++) {
+          await new Promise<void>((r) => setTimeout(r, 10));
+          if (this.wolf !== alt && this.wolf?.body && this.schleifeSchlaeft) return;
+        }
+        throw new Error("Die Szene kam nach dem Neustart nicht hoch.");
+      },
+      einsetzen: (kachel) => this.einsetzen(kachel),
+      verwundbar: (neu) => {
+        if (neu !== undefined) this.verwundbar = neu;
+        return this.verwundbar;
+      },
+      tasten: (t) => {
+        this.bot ??= new BotFahrer();
+        if (!t) { this.bot.tastenSetzen(null); this.bot.anhalten(); return; }
+        if (!this.bot.aktiv) this.bot.starten(this.botWelt(), STANDARD);
+        this.bot.tastenSetzen(t);
+      },
+      schritt: (ms, zeichnen) => {
+        this.botTakt += ms;
+        if (zeichnen) this.game.step(this.botTakt, ms);
+        else this.sys.step(this.botTakt, ms);
+      },
+      lage: () => this.folgeLage(),
+      pruefsumme: () => this.zustandsPruefsumme(),
+      startwert: () => this.startwert,
+      physikRest: (neu) => {
+        const w = this.physics.world as unknown as { _elapsed: number };
+        if (neu !== undefined) w._elapsed = neu;
+        return w._elapsed;
+      },
+      tweensLaufen: () => this.tweens.getTweens().length > 0,
+      // Das Ereignisbuch baut Strang s1. Gibt es die Methode, kommt ihr
+      // Inhalt ins Ergebnis; gibt es sie nicht, fehlt das Feld.
+      ...(typeof mitBuch.ereignisbuch === "function"
+        ? { ereignisbuch: () => mitBuch.ereignisbuch!.call(this) } : {}),
+    };
   }
 
   update(_zeit: number, deltaMs: number): void {
