@@ -91,6 +91,20 @@ anhalten.
 wird deren Kind und bewegt sich mit — oder es ist verboten. Bis es gebraucht wird:
 verboten, und die Prüfung kennt die beweglichen Flächen.
 
+*Für Bälle gebaut am 18.12. (Strang s8b, `src/logik/mitfahren.ts`):* Ein liegender
+Ball merkt sich seinen Platz am Deck (u), nicht seine Weltlage; wer mitfährt, wird
+beim Start aus der Lage erkannt (Fuß zwischen Körperoberkante und sichtbarer
+Oberfläche, ±2 px). Er liegt auf der **sichtbaren** Oberfläche — dafür misst
+`kulisse-bauen.mjs` je Plattform `oberflaeche` (oberste deckende Reihe je Spalte).
+Neigt sich das Deck, rollt er (a = 3/5 · g · sin α, Hohlkugel) zum **gelagerten**
+Ende und bleibt dort liegen. Ausprobiert und verworfen: frei über das Scharnier
+abrollen lassen. Der Ball fiel aufs Ufer, prallte an der Bülte ab und lag 7,5 s nach
+Levelstart im Kanal — in jedem Lauf, bevor ein Spieler da sein kann (die Klappe geht
+nach 4 s zum ersten Mal auf). Das Level baute sich selbst ab, Platin war immer weg.
+Offen: Dinge (Schmuck, Pokale) auf beweglichen Flächen sind weiterhin nur verboten,
+nicht geprüft; geweckte Bälle, die auf dem Kahn zur Ruhe kommen, fahren nicht mit
+(Arcade, Schwerkraft an — sie schweben nicht, sie fallen).
+
 **R7 — Geprüft wird bei jedem Bau.** `werkzeug/schweben-pruefen.mjs` wendet
 dieselbe `auflage()` auf alle Leveldaten an — ohne Browser — und hängt in
 `spiel:bauen` vor Vite. **Geprüft am 18.12.:** Node 25 lädt `src/logik/werte.ts`

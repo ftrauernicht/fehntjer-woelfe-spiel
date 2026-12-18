@@ -131,6 +131,17 @@ sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
 Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
 Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
 
+**Was auf Klappe oder Kahn liegt, fährt mit** (Plan „nichts schwebt“, R6). Ein
+liegender Ball merkt sich nicht seine Weltlage, sondern seinen Platz am Deck; wo er
+ist, folgt jeden Takt aus der Lage der Unterlage (`src/logik/mitfahren.ts`). Wer
+mitfährt, wird beim Start aus der Lage erkannt, nicht aus den Leveldaten, und liegt
+auf der **sichtbaren** Oberfläche — am Bug des Kahns auf der Bordwand, nicht 14 px
+darüber auf dem Körper, der für die Ladung bemessen ist. Hebt sich die Klappe, **rollt
+der Ball zum Scharnier** und bleibt dort am Bock liegen; er rollt nicht ins Wasser,
+denn die Klappe geht zum ersten Mal nach 4 s auf, bevor ein Spieler da sein kann.
+Treten und Anstoßen gehen wie überall. `werkzeug/mitfahren-pruefen.mjs` misst die
+Luft zwischen Ball und Deck über zwei Klappenzyklen und drei Kahnfahrten.
+
 **Ein Ball liegt im Weg** ([ADR 0018](decisions/0018-baelle-sind-hindernisse.md)). Er
 hält den Wolf auf; mitnehmen kann man ihn nur, indem man ihn **wegtritt** (X oder K).
 Wer nur anrempelt, **stößt den Ball an**: Er rollt weg und ist noch kurz zu treten,

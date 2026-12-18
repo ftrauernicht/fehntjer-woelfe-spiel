@@ -19,6 +19,8 @@ import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/w
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
+import { type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf, rollen,
+         abgerollt, abwurf } from "../logik/mitfahren.js";
 import { spielstandSichern, spielstandLaden, type Spielstand, type SzeneIntern }
   from "./spielstand.js";
 import { Ereignisbuch, Steckwaechter, sturzGrund, beruehrGrund, ballGrund, steckGrund,
@@ -43,6 +45,8 @@ type KulisseInfo = {
     tragend: number;
     /** Wie weit unter dem Bildrand die feste Oberflaeche anfaengt. */
     oberkante: number;
+    /** Sichtbare Oberflaeche je Spielspalte, nur bei Plattformen (R6). */
+    oberflaeche?: number[];
   }>;
 };
 
@@ -133,6 +137,14 @@ export class SzeneProbe extends Phaser.Scene {
   private klappeKoerper!: Phaser.GameObjects.Rectangle;
   private kahn!: Phaser.GameObjects.Image;
   private kahnKoerper!: Phaser.GameObjects.Rectangle;
+  /**
+   * WAS SICH BEWEGT UND TRAGEN KANN, mit seinem Deck im eigenen Rahmen
+   * (logik/mitfahren.ts). Ein Ball, der auf einem davon liegt, traegt in
+   * seinen Daten den Namen ("traeger") und seinen Platz am Deck ("u") -
+   * damit ist er im Spielstand, ohne dass die Szene ein Feld dafuer braucht.
+   */
+  private traeger: Array<{ name: string; bild: Phaser.GameObjects.Image;
+                           koerper: Phaser.GameObjects.Rectangle; deck: Deck }> = [];
   private uhr = 0;
   private lebt = true;
   private seitAus = 0;
@@ -867,8 +879,127 @@ export class SzeneProbe extends Phaser.Scene {
       stroke: "#18181b", strokeThickness: 8,
     }).setOrigin(0.5).setScrollFactor(0).setDepth(100).setVisible(false);
 
+    this.mitfahrerSuchen();
+
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
     if (messung) this.schleifeSchlafen();
+  }
+
+  /** Wo eine Unterlage steht: ihr Bildursprung und ihre Drehung. */
+  private lageVon(bild: Phaser.GameObjects.Image): TraegerLage {
+    return { x: bild.x, y: bild.y, winkel: bild.rotation };
+  }
+
+  /**
+   * WER LIEGT AUF ETWAS, DAS SICH BEWEGT? (R6)
+   *
+   * Aus der Lage beim Start abgeleitet, nicht aus den Leveldaten: Dort
+   * stehen nur x und Zeile, und ein Ball, den jemand auf einen anderen
+   * Kahn legt, soll ohne Eintrag mitfahren. Wer aufliegt, kommt sofort auf
+   * die SICHTBARE Oberflaeche - am Bug des Kahns 14,5 px tiefer, als die
+   * Zeile ihn hinlegte, auf der Klappe auf den Punkt dieselbe Hoehe.
+   *
+   * Das Deck kommt aus denselben Atlasdaten wie die Koerper: Bildoberkante
+   * plus `oberkante` fuer den Koerper, plus `oberflaeche` (je Spalte
+   * gemessen, kulisse-bauen.mjs) fuer das, was man sieht.
+   *
+   * Was sich DREHT, ist an seinem Drehpunkt gelagert, und Phaser dreht um
+   * den Bildursprung: Das gelagerte Ende ist das, an dem der Ursprung
+   * sitzt - bei der Klappe das Scharnier links ("Der Drehpunkt ist das
+   * linke Ende der BOHLENLAGE", oben). Der Kahn wird nur geschoben.
+   */
+  private mitfahrerSuchen(): void {
+    const k = this.cache.json.get("kulisse-info") as KulisseInfo;
+    const deckVon = (bild: Phaser.GameObjects.Image, dreht: boolean): Deck => {
+      const t = k.teile[bild.frame.name]!;
+      const bildOben = -bild.originY * bild.displayHeight;
+      return {
+        links: -bild.originX * bild.displayWidth, breite: bild.displayWidth,
+        oben: t.oberflaeche ? t.oberflaeche.map((o) => bildOben + o) : bildOben + t.oberkante,
+        koerper: bildOben + t.oberkante,
+        gelagert: !dreht ? null : bild.originX < 0.5 ? "links" : "rechts",
+      };
+    };
+    this.traeger = [
+      { name: "klappe", bild: this.klappe, koerper: this.klappeKoerper,
+        deck: deckVon(this.klappe, true) },
+      { name: "kahn", bild: this.kahn, koerper: this.kahnKoerper,
+        deck: deckVon(this.kahn, false) },
+    ];
+    for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      const r = b.displayHeight / 2;
+      for (const t of this.traeger) {
+        const u = liegtAuf(t.deck, this.lageVon(t.bild), b.x, b.y, r);
+        if (u === null) continue;
+        const p = inWelt(this.lageVon(t.bild), u, ruhelage(t.deck, u, r));
+        b.setPosition(p.x, p.y);
+        b.setData("traeger", t.name).setData("u", u).setData("vu", 0);
+        break;
+      }
+    }
+  }
+
+  /**
+   * MITFAHREN (R6) - jeder liegende Ball auf Klappe oder Kahn, jeden Takt.
+   *
+   * Er merkt sich nur, wo am Deck er liegt (u) und wie schnell er dort
+   * rollt (vu); seine Weltlage folgt aus der Lage der Unterlage. Dreht er
+   * sich, dann mit dem Deck UND um das, was er rollt - ein Ball, der
+   * rutscht statt rollt, sieht aus wie ein Bild, das verschoben wird.
+   *
+   * Zum gelagerten Ende rollt er nur bis an den Anschlag (rollen). Rollt
+   * er ueber ein FREIES Ende, ist er kein Kind mehr: Er wird geweckt wie
+   * von einem Stoss und bekommt die Geschwindigkeit mit, die er hatte. Ab
+   * da rechnet Arcade. Heute kommt das nicht vor - der Kahn neigt sich
+   * nie, die Klappe hebt ihr freies Ende -, aber ein Deck, das sich
+   * andersherum dreht, soll nicht einen Ball in der Luft halten.
+   */
+  private mitfahren(vorher: Map<string, TraegerLage>, dt: number): void {
+    for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      const name = b.getData("traeger") as string | undefined;
+      if (!name) continue;
+      const t = this.traeger.find((x) => x.name === name)!;
+      const jetzt = this.lageVon(t.bild), alt = vorher.get(name)!;
+      const r = b.displayHeight / 2;
+      const uAlt = b.getData("u") as number;
+      const { u, vu } = rollen(t.deck, uAlt, b.getData("vu") as number, jetzt.winkel, dt, r);
+      if (abgerollt(t.deck, u)) {
+        const kante = Math.min(Math.max(u, t.deck.links), t.deck.links + t.deck.breite);
+        const v = ruhelage(t.deck, kante, r);
+        const p = inWelt(jetzt, kante, v);
+        b.setPosition(p.x, p.y);
+        const w = abwurf(alt, jetzt, kante, v, vu, dt);
+        this.ballWecken(b);
+        (b.body as Phaser.Physics.Arcade.Body).setVelocity(w.vx, w.vy);
+        continue;
+      }
+      const p = inWelt(jetzt, u, ruhelage(t.deck, u, r));
+      b.setPosition(p.x, p.y);
+      b.rotation += (u - uAlt) / r + (jetzt.winkel - alt.winkel);
+      b.setData("u", u).setData("vu", vu);
+    }
+  }
+
+  /**
+   * EIN BALL VERLAESST SEINE UNTERLAGE - geweckt, angestossen, getreten.
+   *
+   * Ab hier rechnet Arcade, und Arcade kennt nur den KOERPER der Unterlage,
+   * nicht ihr Bild. Am Bug des Kahns liegt der Ball auf der Bordwand, 14 px
+   * unter dem Koerper, der fuer die Ladung bemessen ist. So tief darin
+   * trennt Arcade nicht mehr: Mehr Ueberlappung als Bewegung plus
+   * OVERLAP_BIAS (4 px) gilt als eingebettet und wird uebergangen - ein
+   * angestossener Ball (130 px/s Hub, 4 px Scheitel) fiele durch den Kahn
+   * ins Wasser. Darum kommt er vorher auf den Koerper. Das ist ein Sprung
+   * von 14 px im Augenblick des Stosses; im Stoss selbst geht er unter.
+   */
+  private absteigen(b: Phaser.Physics.Arcade.Image): void {
+    const name = b.getData("traeger") as string | undefined;
+    if (!name) return;
+    b.data.remove(["traeger", "u", "vu"]);
+    const kb = this.traeger.find((t) => t.name === name)!.koerper.body as
+      Phaser.Physics.Arcade.StaticBody;
+    const r = b.displayHeight / 2;
+    if (kb.enable && b.x > kb.x && b.x < kb.right && b.y + r > kb.y) b.y = kb.y - r;
   }
 
   /**
@@ -1081,6 +1212,7 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   private ballWecken(b: Phaser.Physics.Arcade.Image): void {
+    this.absteigen(b);
     const k = b.body as Phaser.Physics.Arcade.Body;
     k.setImmovable(false).setAllowGravity(true);
     k.setBounce(W.BALL_ABPRALL, W.BALL_ABPRALL);
@@ -1122,6 +1254,7 @@ export class SzeneProbe extends Phaser.Scene {
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       if (!b.active || b.getData("weg")) continue;
       if (!inReichweite(b.x, b.y)) continue;
+      this.absteigen(b);
       b.setData("weg", true).setData("angestossen", 0);
       this.gefuellt++;
       this.getreten++;
@@ -2006,6 +2139,9 @@ export class SzeneProbe extends Phaser.Scene {
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     const amBoden = koerper.blocked.down || koerper.touching.down;
     this.uhr += dt;
+    // Wo Klappe und Kahn eben noch standen - daraus die Geschwindigkeit
+    // eines Balls, der gerade von ihnen herunterrollt (mitfahren).
+    const traegerVorher = new Map(this.traeger.map((t) => [t.name, this.lageVon(t.bild)]));
 
     // --- Die Klappbruecke. Gedreht wird um das Scharnier; der Koerper ist
     //     nur da, solange sie flach genug zum Stehen ist.
@@ -2029,6 +2165,9 @@ export class SzeneProbe extends Phaser.Scene {
         && koerper.left < this.kahnKoerper.x + this.kahnKoerper.width) {
       this.wolf.x += kdx;
     }
+    // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
+    // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
+    this.mitfahren(traegerVorher, dt);
 
     // --- Aus und zurueck
     if (!this.lebt) {
