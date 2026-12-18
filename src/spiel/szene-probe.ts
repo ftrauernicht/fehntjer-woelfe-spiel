@@ -41,6 +41,9 @@ type KulisseInfo = {
 /** Punkte, die die Erde ueber die Bildunterkante greift (deckt den Rand). */
 const UNTERKANTE_DECKEN = 16;
 
+/** Wie lange die Baelle eines besiegten Gegners wegschrumpfen, in Sekunden. */
+const SCHWINDEN_DAUER = 0.22;
+
 /** Zeichenreihenfolge. Der Wolf liegt unter dem Wassersaum, nicht darueber. */
 const TIEFE_WOLF = 4;
 const TIEFE_WASSER = 5;
@@ -1181,13 +1184,21 @@ export class SzeneProbe extends Phaser.Scene {
    * trafen noch, als er laengst in der Kabine war. Sie gehen jetzt mit
    * ihm - und zwar sichtbar: Sie schrumpfen weg, statt zu verschwinden,
    * sonst wirkt es wie ein Aussetzer.
+   *
+   * GESCHRUMPFT WIRD IM SPIELTAKT, nicht mit einem Tween. Phasers Tweens
+   * rechnen mit der Wanduhr (TweenManager.getDelta liest Date.now), nicht
+   * mit dem Bildabstand: Im Schnelllauf schrumpfte ein Ball darum je nach
+   * Rechnerlast ueber hundert Bilder oder ueber drei - und solange er
+   * schrumpft, aendert sich mit der Groesse auch sein Koerper. Derselbe
+   * Lauf war damit nicht derselbe Lauf, und ein Spielstand haette den
+   * halben Tween nicht treu sichern koennen. Jetzt steht der Beginn in den
+   * Daten des Balls und laeuft mit `uhr` - beim Spielen sieht es gleich aus.
    */
   private baelleEinsammeln(fuchs: Phaser.Physics.Arcade.Sprite): void {
     for (const g of this.gegner.getChildren() as Phaser.Physics.Arcade.Image[]) {
-      if (g.getData("vater") !== fuchs) continue;
+      if (g.getData("vater") !== fuchs || g.getData("schwindet") !== undefined) continue;
       (g.body as Phaser.Physics.Arcade.Body).checkCollision.none = true;
-      this.tweens.add({ targets: g, scale: 0, alpha: 0, duration: 220,
-                        onComplete: () => g.destroy() });
+      g.setData("schwindet", this.uhr);
     }
   }
 
@@ -2216,6 +2227,12 @@ export class SzeneProbe extends Phaser.Scene {
     for (const g of this.gegner.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const gk = g.body as Phaser.Physics.Arcade.Body;
       if (g.y > W.k(16) || g.x < -80 || g.x > W.k(LEVEL_BREITE) + 80) { g.destroy(); continue; }
+      const schwindet = g.getData("schwindet") as number | undefined;
+      if (schwindet !== undefined) {
+        const p = (this.uhr - schwindet) / SCHWINDEN_DAUER;
+        if (p >= 1) { g.destroy(); continue; }
+        g.setScale(this.masz * (1 - p)).setAlpha(1 - p);
+      }
       if (!g.getData("weg")) g.rotation += (gk.velocity.x / (g.width / 2)) * dt;
       // Ein ausgerollter Ball liegt nur noch im Weg; weg damit.
       if (gk.onFloor() && Math.abs(gk.velocity.x) < 12) g.destroy();
