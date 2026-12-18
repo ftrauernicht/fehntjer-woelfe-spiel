@@ -7,8 +7,9 @@
  *              lern-bericht.mjs probe sammler      -> probe/probe-erkenntnisse-sammler.md
  *              lern-bericht.mjs probe --beispiel   -> probe/beispiel/probe-erkenntnisse.md
  *
- * Liest probe/<level>-archiv-<persona>.json (Schema: probe/archiv-schema.md)
- * und den Lueckenbericht probe/<level>-abschnitte.json.
+ * Liest probe/<level>-archiv-<persona>.json (Schema: probe/archiv-schema.md),
+ * den Lueckenbericht probe/<level>-abschnitte.json und, wenn vorhanden, den
+ * menschlichen Spielraum probe/<level>-spielraum.json (werkzeug/spielraum.mjs).
  *
  * WOFUER DAS DA IST
  *
@@ -37,7 +38,11 @@
  *   Suchaufwand  wie oft der Lerner hier ansetzen musste (Summe "gewaehlt")
  *                und wie lange es bis zur ersten Zelle dahinter dauerte -
  *                Schwierigkeit als Suchaufwand, nach der A*-Arbeit
- *   Spielraum    aus dem Lueckenbericht, bis Paket A6 eigene Werte liefert
+ *   Spielraum    wie eng es fuer einen MENSCHEN ist (Paket A6,
+ *                werkzeug/spielraum.mjs): Fenster in ms und Erfolgsquote
+ *                bei Ungenauigkeit je Persona, an der besten gemessenen
+ *                Loesung. Daneben der Wert des Lueckenberichts - er misst
+ *                nur Wasserluecken und mit seiner eigenen festen Folge
  *
  * WIE "LOESUNGEN" GEZAEHLT WERDEN
  *
@@ -181,7 +186,7 @@ function trittName(geo, z) {
 const veraendertOrt = (v) => (typeof v.x === "number" ? v.x : zelleLesen(v.zelle).kachel + 0.5);
 
 
-export function auswerten(archiv, geo, abschnitte, alt) {
+export function auswerten(archiv, geo, abschnitte, alt, spielraum = null) {
   const zellen = Object.entries(archiv.zellen ?? {}).map(([k, z]) => ({
     k, ...zelleLesen(k), ...z, lang: laenge(z.folge ?? []),
     gef: z.gefunden ? Date.parse(z.gefunden) : NaN }));
@@ -248,8 +253,12 @@ export function auswerten(archiv, geo, abschnitte, alt) {
       const ab = spur.length ? spur[0].lang : Math.max(0, h.lang - 120);
       const tasten = tastenIn(h.folge, ab, h.lang);
       const l = loesungen.get(sig);
-      if (l) { l.ziele++; for (const t of tasten) l.tasten.add(t); }
-      else loesungen.set(sig, { sig, ziele: 1, tasten, spur: spur.length });
+      // `bsp`: die Zelle mit dem kuerzesten Weg dieser Loesung - an ihr misst
+      // werkzeug/spielraum.mjs, wie eng die Loesung fuer einen Menschen ist.
+      if (l) {
+        l.ziele++; for (const t of tasten) l.tasten.add(t);
+        if (h.lang < l.bspLang) { l.bsp = h.k; l.bspLang = h.lang; }
+      } else loesungen.set(sig, { sig, ziele: 1, tasten, spur: spur.length, bsp: h.k, bspLang: h.lang });
     }
     s.loesungen = [...loesungen.values()].sort((a, b) => b.ziele - a.ziele);
     const alleTasten = s.loesungen.map((l) => l.tasten);
@@ -258,8 +267,9 @@ export function auswerten(archiv, geo, abschnitte, alt) {
     s.verzichtbar = Object.keys(TASTE).filter((t) => alleTasten.some((m) => m.has(t))
       && !s.erzwungen.includes(t));
 
-    // Spielraum aus dem Lueckenbericht
+    // Spielraum aus dem Lueckenbericht, und fuer Menschen aus A6
     s.luecken = (abschnitte?.luecken ?? []).filter((l) => l.von < s.bis && l.bis > s.von);
+    s.mensch = spielraum?.stellen?.[s.id] ?? null;
 
     // Veraenderung
     s.veraendert = (archiv.veraendert ?? []).filter((v) => {
@@ -306,6 +316,11 @@ export function auswerten(archiv, geo, abschnitte, alt) {
     zaehlbar: zaehlbar.reduce((n, e) => n + e.n, 0),
     unbekannt: unbekannt.reduce((n, e) => n + e.n, 0), unbekanntListe: unbekannt,
     schwerste: stellen.filter((s) => s.erreicht).sort((a, b) => b.schwere - a.schwere).slice(0, 3),
+    spielraum,
+    // Fuer ein Kind: die niedrigste Quote der BESTEN gemessenen Loesung - nicht
+    // die des Zielwegs, denn ein Mensch nimmt nicht den Weg des Lerners.
+    kindSchwerste: spielraum ? stellen.filter((s) => s.mensch?.beste)
+      .sort((a, b) => kindQuote(a) - kindQuote(b)).slice(0, 3) : [],
     tor,
   };
 }
@@ -321,12 +336,25 @@ function grundText(gruende, nurTreffer) {
   }).join(", ") + (g.length > 3 ? `, +${g.length - 3} weitere` : "");
 }
 
-function spielraumKurz(s) {
+/** Die Persona, nach der "am schwersten" geht: die letzte, die unsicherste (Kind). */
+const KIND = (sp) => Object.keys(sp?.annahmen?.personen ?? { kind: 4 }).at(-1);
+const kindQuote = (s) => s.mensch?.beste?.quoten?.[Object.keys(s.mensch.beste.quoten).at(-1)] ?? 1;
+const PERSONA_KURZ = { erwachsen: "Erw.", kind: "Kind" };
+const quotenText = (q) => Object.entries(q ?? {}).map(([n, x]) => `${PERSONA_KURZ[n] ?? n} ${Math.round(100 * x)} %`).join(" · ");
+const fensterText = (f) => f ? `${f.urteil}${f.ms != null ? ` ${f.urteil === "LASCH" ? "≥" : ""}${f.ms} ms` : ""}` : "—";
+
+function lueckeKurz(s) {
   const mit = s.luecken.filter((l) => l.spielraumMs != null);
-  if (!s.luecken.length) return "—";
+  if (!s.luecken.length) return null;
   if (!mit.length) return "keine Hürde";
-  const eng = mit.sort((a, b) => a.spielraumMs - b.spielraumMs)[0];
+  const eng = [...mit].sort((a, b) => a.spielraumMs - b.spielraumMs)[0];
   return `${eng.urteil} ${eng.spielraumMs} ms`;
+}
+function spielraumKurz(s) {
+  const lk = lueckeKurz(s);
+  const b = s.mensch?.beste;
+  if (!b) return lk ?? "—";
+  return `${fensterText(b.fenster)} · ${quotenText(b.quoten)}` + (lk ? ` (Lücke: ${lk})` : "");
 }
 
 function veraenderungKurz(s, vergleichbar) {
@@ -340,6 +368,24 @@ function veraenderungKurz(s, vergleichbar) {
   const df = s.fehlschlaege - v.fehlschlaege;
   if (df) t.push(`Fehlschläge ${df > 0 ? "+" : ""}${df}`);
   return t.join("; ") || "unverändert";
+}
+
+/** Der A6-Abschnitt einer Stelle: beste Loesung, Zielweg, je Loesung eine Zeile. */
+function spielraumZeilen(L, s, sp) {
+  const m = s.mensch, b = m.beste;
+  const kind = KIND(sp);
+  const sig = Object.entries(sp.annahmen.personen).map(([n, x]) => `${n} σ ${x} Bilder`).join(", ");
+  if (!b) { L.push(`- **Spielraum für Menschen:** keine Lösung messbar (${m.loesungen.map((l) => l.fehler).filter(Boolean).join("; ")})`); return; }
+  L.push(`- **Spielraum für Menschen** (A6; ${sig} — Annahmen): beste Lösung „${b.loesung}"${b.art === "roh" ? "" : " (geglättet)"}`
+    + ` — Fenster ${fensterText(b.fenster)} (${b.fenster.ereignis}), ${quotenText(b.quoten)}`);
+  for (const l of m.loesungen) {
+    if (l.fehler) { L.push(`  - ${l.loesung}: nicht gemessen — ${l.fehler}`); continue; }
+    const enden = (v) => { const e = Object.entries(v.quoten[kind]?.enden ?? {}).slice(0, 2);
+      return e.length ? `; Kind scheitert meist ${e.map(([k, n]) => `${k.startsWith("tod") ? "tot" : "hängt"} bei ${k.split("@")[1]} (${n}×)`).join(", ")}` : ""; };
+    const q = (v) => quotenText(Object.fromEntries(Object.entries(v.quoten).map(([n, x]) => [n, x.quote])));
+    L.push(`  - ${l.loesung}: Fenster ${fensterText(l.fenster)} (${l.fenster.ereignis}), ${q(l)}${enden(l)}`
+      + (l.glatt ? ` · geglättet (${l.glatt.entfernt.length} ${l.glatt.entfernt.length === 1 ? "Taste" : "Tasten"} weg): ${fensterText(l.glatt.fenster)}, ${q(l.glatt)}${enden(l.glatt)}` : ""));
+  }
 }
 
 export function berichtSchreiben(a, quelle, alt) {
@@ -370,6 +416,8 @@ export function berichtSchreiben(a, quelle, alt) {
     + ` — Ziel Z3 ist 0 ${a.unbekannt ? "(**verfehlt**, siehe unten)"
       : a.zaehlbar ? "(erfüllt)" : "(ohne Ereignisse nicht prüfbar)"} |`);
   L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel}${s.durch ? "" : " (noch nicht durch)"}`).join(" · ") || "—"} |`);
+  if (a.kindSchwerste.length) L.push(`| Für ein Kind am schwersten (A6) | ${a.kindSchwerste.map((s, i) =>
+    `${i + 1}. ${s.titel} (${quotenText(s.mensch.beste.quoten)})`).join(" · ")} — beste gemessene Lösung, σ sind Annahmen |`);
   if (ar.sitzungen?.length) L.push(`| Sitzungen | ${ar.sitzungen.length}: `
     + ar.sitzungen.map((x) => `#${x.nr ?? "?"} ${x.ohneArchiv ? "frisch" : "aus Archiv"}, ${x.versuche ?? "?"} Versuche`
       + `${x.sekunden != null ? ` in ${minuten(x.sekunden * 1000)}` : ""}`).join(" · ") + " |");
@@ -407,7 +455,7 @@ export function berichtSchreiben(a, quelle, alt) {
   // Uebersicht
   const erreicht = a.stellen.filter((s) => s.erreicht);
   L.push("## Alle erreichten Stellen", "",
-    "| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum (Lückenbericht) | Veränderung |",
+    "| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum: Mensch (Lückenbericht) | Veränderung |",
     "|---|---|---|---|---|---|---|---|");
   for (const s of erreicht)
     L.push(`| ${s.titel} | ${zahl(s.von)}–${zahl(s.bis)} | ${s.durch ? "ja" : "**nein**"} | ${grundText(s.gruende, false).split(", ")[0]}`
@@ -442,13 +490,15 @@ export function berichtSchreiben(a, quelle, alt) {
       + (s.versucheBis != null ? `, ${s.versucheBis} Versuche` : "")
       + (s.dauer != null ? `${s.versucheBis != null ? " bzw. " : ", "}${minuten(s.dauer)}` : "")
       + (s.versucheBis != null || s.dauer != null ? " von der ersten Zelle hier bis zur ersten dahinter" : ""));
+    if (s.mensch) spielraumZeilen(L, s, a.spielraum);
+    else if (a.spielraum) L.push("- **Spielraum für Menschen:** an dieser Stelle nicht gemessen.");
     if (s.luecken.length) {
       const mit = s.luecken.filter((l) => l.spielraumMs != null);
       const ohne = s.luecken.length - mit.length;
-      L.push(`- **Spielraum** (Lückenbericht ${a.abschnitteStand ?? ""}): `
+      L.push(`- **Spielraum laut Lückenbericht** (${a.abschnitteStand ?? ""}, feste Folge, nur Wasserlücken): `
         + (mit.map((l) => `${zahl(l.von, 2)}–${zahl(l.bis, 2)} ${l.urteil} ${l.spielraumMs} ms`).join(" · ") || "")
         + (ohne ? `${mit.length ? " · " : ""}${ohne} Lücke${ohne === 1 ? "" : "n"} ohne Hürde` : ""));
-    } else L.push("- **Spielraum:** keine Lücke im Lückenbericht — hier misst erst A6 etwas.");
+    } else if (!s.mensch) L.push("- **Spielraum:** keine Lücke im Lückenbericht und keine A6-Messung.");
     const v = veraenderungKurz(s, vergleichbar);
     L.push(`- **Veränderung:** ${v === "neu" ? "im letzten Bericht noch nicht erreicht" : v}`);
     for (const z of s.veraendert)
@@ -456,6 +506,31 @@ export function berichtSchreiben(a, quelle, alt) {
         + ` → ${z.abweichung.ist?.gefuellt ?? "?"})` : ""} — erste ungültige Zelle \`${z.zelle}\` ${z.ist},`
         + ` ${z.folgend ?? "?"} Zellen dahinter (erkannt ${z.erkannt ?? "?"})`);
     L.push("");
+  }
+
+  // Der Nachweis von A6: dieselbe Kategorie wie der Lueckenbericht?
+  if (a.spielraum?.luecken?.length) {
+    const T = (u, ms) => (u ? `${u}${ms != null ? ` ${ms} ms` : ""}` : "—");
+    const ja = (g) => (g == null ? "—" : g ? "ja" : "**nein**");
+    L.push("## Spielraum: Abgleich mit dem Lückenbericht", "",
+      "**Methodenprobe** = die feste Folge des Lückenberichts, mit dem Fenster von A6 gemessen (in Klammern ±21 Bilder"
+      + " wie dort). Stimmt sie, misst A6 dasselbe. **Zielweg** = der Sprung des Lerners über diese Lücke —"
+      + " eine andere Lösung, ein Unterschied dort ist ein Befund über die Lösung, nicht über die Messung.", "",
+      "**Nachbau** = die Rechnung des Lückenberichts selbst (1/120-s-Raster, längstes Stück irgendwo) auf dem heutigen Spiel.", "",
+      "| Lücke | Lückenbericht | Methodenprobe | gleich | Nachbau | Zielweg | gleich | Sprung des Lerners |", "|---|---|---|---|---|---|---|---|");
+    for (const l of a.spielraum.luecken) {
+      const p = l.probe;
+      const sp = l.sprung ? `hält ${l.sprung.haltenBilder} Bilder, ${zahl(l.sprung.tempoAbsprung, 1)} Kacheln/s beim Absprung`
+        + (l.sprung.ohneRechtsInDerLuft ? `, ${l.sprung.ohneRechtsInDerLuft} Bilder ohne „rechts" in der Luft` : "")
+        + (l.sprung.stehenIn30Davor ? `, ${l.sprung.stehenIn30Davor} Bilder Stand davor` : "") : (l.zielweg?.grund ?? "");
+      L.push(`| ${zahl(l.von, 2)}–${zahl(l.bis, 2)} | ${T(l.lueckenbericht.urteil, l.lueckenbericht.ms)}${l.lueckenbericht.misstEtwasAnderes ? " ¹" : ""}`
+        + ` | ${p ? (p.urteil ? T(p.urteil, p.ms) + (p.weit && p.urteil !== "KEINE HUERDE" ? ` (${T(p.weit.urteil, p.weit.ms)})` : "") + (p.abgeschnitten ? " ³" : "") : `— ${p.grund}`) : "—"}`
+        + ` | ${ja(l.gleichProbe)} | ${p?.nachbau?.urteil ? T(p.nachbau.urteil, p.nachbau.ms) + (p.nachbau.enthaeltDruck ? "" : " ²") : "—"} | ${l.zielweg?.urteil ? T(l.zielweg.urteil, l.zielweg.ms) : `— ${l.zielweg?.grund ?? ""}`} | ${ja(l.gleichZielweg)} | ${sp} |`);
+    }
+    L.push("", "¹ Der Lückenbericht sagt selbst, dass seine Fehlschläge hier meist schon vor der Lücke enden — seine Zahl"
+      + " misst dort etwas anderes. LASCH heißt bei A6 „mindestens 400 ms“ (weiter wird nicht gemessen).",
+      "² Sein längstes Stück enthält seinen eigenen Druck nicht — die Zahl gilt für einen anderen Zeitpunkt.",
+      "³ Am Einsetzen abgeschnitten: Früher drücken lässt die Folge nicht zu, das wahre Fenster ist mindestens so breit.", "");
   }
 
   const offen = a.stellen.filter((s) => !s.erreicht);
@@ -511,9 +586,15 @@ export function berichtSchreiben(a, quelle, alt) {
     L.push("");
   }
 
+  const sp = a.spielraum;
   L.push("## Was dieser Bericht nicht weiß", "",
-    "- **Spielraum** stammt aus dem Lückenbericht (feste Tastenfolge des Messbots), nicht aus den Wegen des Lerners."
-      + " Eigene Werte je Lösung liefert erst Paket A6.",
+    sp ? `- **Spielraum für Menschen** (A6) ist ein Modell: Jeder Tastendruck der Passage streut normalverteilt`
+      + ` (σ ${Object.entries(sp.annahmen.personen).map(([n, x]) => `${n} ${x} Bilder`).join(", ")} — **Annahmen**, nicht gemessen),`
+      + " und der Mensch drückt blind nach der Uhr: Er gleicht einen verpatzten Sprung nicht beim nächsten aus. Wo der"
+      + " Lerner anhält oder wendet, unterschätzt das den Menschen; darum wird jede Lösung auch geglättet gemessen."
+      + ` Gemessen am Archivstand ${sp.archivStand}${sp.archivStand !== ar.stand ? ` — **das Archiv ist inzwischen ${ar.stand}, die Werte können veraltet sein**` : ""}.`
+      : "- **Spielraum** stammt aus dem Lückenbericht (feste Tastenfolge des Messbots), nicht aus den Wegen des Lerners."
+      + " Eigene Werte je Lösung liefert `werkzeug/spielraum.mjs` (A6) — noch nicht gelaufen.",
     "- **Suchaufwand** ist „gewählt\" plus die Versuche (oder, bei älteren Archiven ohne `versuch` je Zelle,"
       + " die Zeit) bis zur ersten Zelle dahinter. Über mehrere Sitzungen zählt der Versuch weiter; ein Wert"
       + " aus einer späteren Sitzung enthält also die Versuche davor.",
@@ -528,7 +609,7 @@ export function berichtSchreiben(a, quelle, alt) {
     stand: ar.stand, versuche: ar.versuche, beispiel: !!ar.beispiel, bestwert: b.x,
     stellen: Object.fromEntries(a.stellen.filter((s) => s.erreicht).map((s) => [s.id, {
       durch: s.durch, loesungen: s.loesungen.length, fehlschlaege: s.fehlschlaege,
-      gewaehlt: s.gewaehlt }])),
+      gewaehlt: s.gewaehlt, ...(s.mensch?.beste ? { mensch: s.mensch.beste.quoten } : {}) }])),
   };
   L.push(`<!-- lern-bericht-daten\n${JSON.stringify(daten)}\n-->`, "");
   return L.join("\n");
@@ -564,7 +645,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const abPfad = join(ORT, "probe", `${LEVEL}-abschnitte.json`);
   const abschnitte = existsSync(abPfad) ? JSON.parse(readFileSync(abPfad, "utf8")) : null;
   const alt = altLesen(ausPfad);
-  const a = auswerten(archiv, geo, abschnitte, alt);
+  const spPfad = join(ORT, "probe", `${LEVEL}-spielraum.json`);
+  const spielraum = PERSONA === "durchkommer" && existsSync(spPfad) ? JSON.parse(readFileSync(spPfad, "utf8")) : null;
+  const a = auswerten(archiv, geo, abschnitte, alt, spielraum);
   a.abschnitteStand = abschnitte?.stand ?? "";
   const md = berichtSchreiben(a, relative(ORT, archivPfad).replaceAll("\\", "/"), alt);
   mkdirSync(dirname(ausPfad), { recursive: true });
