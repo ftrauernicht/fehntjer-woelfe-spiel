@@ -198,3 +198,28 @@ Gemessen auf `a0848e4`, Ausschnitte von mir einzeln angesehen
   Körperoberkante, nur 27–41 % der Spalten liegen innerhalb ±2 px. Kerben im
   Stickerrand lassen Himmel durch (buelte-klein 47, birke 6 und 129). Die Regel
   muss deshalb an der Narbe prüfen, nicht nur am Körper.
+
+## 7. B3 umgesetzt (Strang s8-platzieren, 18.12.)
+
+- **Zwei Durchgänge** in `levelPlatzieren` (logik/auflage.ts): erst DINGE und
+  Stadion auf den Boden, dann prüfen sich die Dinge gegeneinander (findet
+  Überlappungen); danach SCHMUCK, BAELLE, Fahnen und die Steg-Pfosten auf alle
+  Flächen. Pokale bleiben `frei`. Die Daten tragen nur noch x und, wo zwei Ebenen
+  übereinanderliegen, `wahl` ("oben"/"unten"; ohne Wahl gilt die obere).
+- **Eine x-Konvention: linke Bildkante**, auch für Bälle. Die Fahne ist ein
+  Punkt; ihr Stock steht darauf. Füchse und Keiler bleiben Mittelpunkte (keine
+  Teile, die auf etwas stehen).
+- **Verstöße sind laut**: im Dev-Bau `console.error` und ein roter Rahmen am
+  Teil; Ausnahmen (`AUSNAHMEN`, genaues x) als Warnung, verwaiste als Fehler.
+- **Die Bildmessung hatte selbst einen Fehler:** Sie nahm je Spalte die Narbe,
+  die dem Fuß am nächsten liegt. Wo Abschluss und Kachelfläche eines Laufs sich
+  überdecken, ist aber die **höhere** sichtbar. Ergebnis war ein Scheinverstoß
+  (heide 211,5, torflore 258,35). Jetzt gelten Narben unter 12 px Abstand als
+  eine Fläche.
+- **Die Regel reicht nicht ganz ans Auge:** torf-2 bei 26,85 und Steg-Pfosten
+  155,8 mit 2 px bestanden die Regel, im Ausschnitt schien trotzdem ein
+  Himmelsstreifen durch. Erst der Ausschnitt in voller Größe hat das gezeigt.
+- **Offen:** pfahl 76 steht im Fahrweg des Kahns (einzige Ausnahme). Pfahl 109
+  und torfsode 111 stehen hinter den Pfosten der Bohlen 103/108 (zwei Wege,
+  älter als B3; nur Tiefe, kein Schweben). Die gedrehte Klappe misst
+  schweben-messen nicht (das macht mitfahren-pruefen).
