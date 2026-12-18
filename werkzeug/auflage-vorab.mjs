@@ -1,65 +1,50 @@
 #!/usr/bin/env node
 /**
- * VORAB-BEFUND: Welche Teile des Probelevels verstossen gegen die Auflage-
- * Regel, gerechnet aus den Daten - ohne Browser, ohne Bild.
+ * DIE AUFLAGE-PRUEFUNG DES PROBELEVELS - aus den Daten, ohne Browser.
  *
  * Aufruf: node werkzeug/auflage-vorab.mjs [--alle]
  *
- * Das ist NICHT die Bestandsaufnahme B0: Die misst im gerenderten Bild,
- * wo die unterste deckende Reihe wirklich sitzt. Hier zaehlt das Bild nur
- * mit seinem Rahmen, solange der Atlasbau `fussUnten`/`fussVon`/`fussBis`
- * nicht liefert - ein Teil mit durchsichtigem Rand unter dem Fuss faellt
- * hier also NICHT auf (U3).
+ * Wendet levelPlatzieren() aus src/logik/auflage.ts auf die Leveldaten an -
+ * dieselbe Rechnung, nach der die Szene platziert. Was hier rot ist, zeigt
+ * die Szene im Entwicklungsbau als roten Rahmen.
  *
- * Die Auflage-Art gehoert nach R1 in kunst/vorlage/regeln-kulisse.mjs und
- * kommt dann ueber kulisse-teile.json herein. Solange sie dort fehlt, gilt
- * die VORLAEUFIGE Tabelle unten - nach R1 im Plan, die Eintauchtiefen aus
- * den heutigen Standzeilen abgelesen (z. B. Pfahl 13,6 im Kanal = 0,6
- * Kacheln unter dem Spiegel). Damit prueft dieser Lauf fuer `steckt` nur,
- * ob die Daten in sich einig sind, nicht ob die Tiefe gut aussieht.
+ * Das ist NICHT die Bildmessung (werkzeug/schweben-messen.mjs): Die misst im
+ * gerenderten Bild. Hier zaehlen die gemessenen Fusswerte und Narben aus
+ * kulisse-teile.json - Spalte fuer Spalte, aber am Bild des Atlas, nicht am
+ * Bildschirm.
+ *
+ * Bekannte Ausnahmen (AUSNAHMEN in den Leveldaten) werden immer mit
+ * aufgezaehlt, halten den Lauf aber nicht an. Exit 1 bei einem Verstoss.
  */
 import { readFileSync } from "node:fs";
-import { befundeLevel } from "../src/logik/auflage.ts";
+import { befundeLevel, sperrend } from "../src/logik/auflage.ts";
 import * as L from "../src/logik/level-probe.ts";
 
 const ALLE = process.argv.includes("--alle");
-const atlas = JSON.parse(readFileSync(
+const teile = JSON.parse(readFileSync(
   new URL("../ausgabe/atlas/kulisse-teile.json", import.meta.url), "utf8")).teile;
 
-const VORLAEUFIG = {
-  "pokal-bronze": { auflage: "frei" }, "pokal-silber": { auflage: "frei" },
-  "pokal-gold": { auflage: "frei" },
-  seerose: { auflage: "schwimmt" },
-  pfahl: { auflage: "steckt", eintauchen: 28.8 },
-  dalben: { auflage: "steckt", eintauchen: 28.8 },
-  "buelte-klein": { auflage: "steckt", eintauchen: 24 },
-  "buelte-gross": { auflage: "steckt", eintauchen: 24 },
-  torfsode: { auflage: "steckt", eintauchen: 14.4 },
-  "bohlen-kurz": { auflage: "steckt", eintauchen: 9.6 },
-};
-const teile = {};
-let ausAtlas = 0;
-for (const [name, t] of Object.entries(atlas)) {
-  if (t.auflage) { teile[name] = t; ausAtlas++; continue; }
-  teile[name] = { ...t, ...(VORLAEUFIG[name] ?? {}) };
-}
-
 const befunde = befundeLevel(L, teile);
-const verstoesse = befunde.filter((b) => b.verstoss);
-console.log(`Auflage-Vorab fuer das Probelevel: ${befunde.length} Teile geprueft, `
-  + `${verstoesse.length} Verstoesse.`);
-console.log(ausAtlas
-  ? `  Auflage-Art aus kulisse-teile.json fuer ${ausAtlas} Teile, sonst vorlaeufig.`
-  : "  Auflage-Art VORLAEUFIG (kulisse-teile.json hat noch keine), Fuss = ganze Bildbreite.");
-for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION"]) {
+const verstoesse = sperrend(befunde);
+const ausnahmen = befunde.filter((b) => b.verstoss && b.ausnahme);
+console.log(`Auflage fuer das Probelevel: ${befunde.length} Teile geprueft, `
+  + `${verstoesse.length} Verstoesse, ${ausnahmen.length} bekannte Ausnahmen.`);
+const z = (n) => n === null ? "-" : n.toFixed(1);
+for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION", "AUSNAHMEN"]) {
   const alle = befunde.filter((b) => b.tabelle === tabelle);
+  if (!alle.length) continue;
   const hier = ALLE ? alle : alle.filter((b) => b.verstoss);
-  console.log(`\n${tabelle}: ${alle.filter((b) => b.verstoss).length} von ${alle.length}`);
+  console.log(`\n${tabelle}: ${alle.filter((b) => b.verstoss && !b.ausnahme).length} Verstoesse, `
+    + `${alle.filter((b) => b.ausnahme).length} Ausnahmen, ${alle.length} Teile`);
   for (const b of hier) {
-    const z = (n) => n === null ? "-" : n.toFixed(1);
-    console.log(`  ${b.verstoss ? "!!" : "ok"} [${b.nr}] ${b.name} x ${b.x} z ${b.zeile} `
-      + `(${b.auflage}${b.wahl ? `, ${b.wahl}` : ""}) heute ${z(b.heuteY)} Regel ${z(b.regelY)}`);
-    if (b.verstoss) console.log(`       ${b.verstoss}`);
+    const e = b.ergebnis;
+    const marke = !b.verstoss ? "ok" : b.ausnahme ? "AUSNAHME" : "!!";
+    console.log(`  ${marke.padEnd(8)} [${b.nr}] ${b.name} x ${b.x} (${b.auflage}`
+      + `${b.wahl ? `, ${b.wahl}` : ""}) Unterkante ${z(b.y)}`
+      + (e.unterlage ? `  ${Math.round(e.getragenAnteil * 100)} % auf ${e.unterlage}` : "")
+      + (e.steckt ? `  steckt ${e.steckt.px} px im ${e.steckt.in}` : ""));
+    if (b.verstoss) console.log(`           ${b.verstoss}`);
+    if (b.ausnahme) console.log(`           Ausnahme: ${b.ausnahme}`);
   }
 }
 process.exit(verstoesse.length ? 1 : 0);

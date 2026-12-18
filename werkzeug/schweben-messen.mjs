@@ -42,9 +42,29 @@
  *   Auflage     = Anteil der Fussspalten, unter denen die Oberflaeche
  *                 hoechstens 2 px unter dem Fuss liegt (R4).
  *
+ * WELCHER EINTRAG ein Bild gesetzt hat, sagt seit dem 18.12.2026 die
+ * Platzierung (levelPlatzieren in src/logik/auflage.ts): Die Leveldaten
+ * tragen keine Hoehe mehr, nur noch x. Zugeordnet wird ueber Name und linke
+ * Bildkante - die Hoehe kommt aus dem Bild, nicht aus der Rechnung.
+ *
+ * Die Messung wird ANGEKUENDIGT (messungAnkuendigen) und von Hand getaktet:
+ * Neustart, dann sys.step in festen 1/60 s bis zur Spielzeit, dann Pause.
+ * Bis zum 18.12. lief die Szene in Echtzeit bis zur Zeit und hielt dann an -
+ * wo genau, hing an der Wanduhr.
+ *
  *   SPIEL_URL=http://localhost:5185/ node werkzeug/schweben-messen.mjs
  *        [--aus probe/schweben-vorher.json] [--bilder ausgabe/schweben]
  *        [--port 9450] [--ohne-bilder]
+ *
+ * NUR AUSSCHNITTE, fuer Vorher/Nachher-Paare an denselben Weltstellen:
+ *
+ *   node werkzeug/schweben-messen.mjs --ausschnitte stellen.json
+ *        --bilder ausgabe/schweben-nachher --zusatz -nachher [--port 9450]
+ *
+ * stellen.json: [{ "name": "moortreppe", "von": 23.5, "bis": 37,
+ * "oben": 380, "unten": 690 }, ...] - von/bis in Kacheln, oben/unten in
+ * Spielpixeln. Dieser Weg braucht die Platzierung nicht und laeuft deshalb
+ * auch gegen einen alten Stand (git stash der Quellen), fuer das Vorher.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -52,6 +72,7 @@ import { execFileSync } from "node:child_process";
 import { messChrome } from "./mess-chrome.mjs";
 import * as L from "../src/logik/level-probe.ts";
 import { OBERKANTE } from "../kunst/vorlage/regeln-kulisse.mjs";
+// levelPlatzieren erst, wenn gemessen wird (siehe NUR AUSSCHNITTE oben).
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -66,6 +87,8 @@ const AUS = arg("--aus", "probe/schweben-vorher.json");
 const BILDER = arg("--bilder", "ausgabe/schweben");
 const PORT = Number(arg("--port", 9450));
 const MIT_BILDERN = !process.argv.includes("--ohne-bilder");
+const STELLEN = arg("--ausschnitte", null);
+const ZUSATZ = arg("--zusatz", "");
 
 const KACHEL = 48;
 const k = (n) => n * KACHEL;
@@ -160,19 +183,22 @@ const ERFASSEN = `(() => {
            kahnX: s.kahn.x, leinwand: [r.x, r.y, r.width, r.height] };
 })()`;
 
-/** Laufen lassen bis zur Spielzeit t (Sekunden seit create), dann anhalten. */
-const bisZeit = (t, neustart = false) => werten(`new Promise((fertig) => {
+/**
+ * Angekuendigt neu starten und von Hand bis zur Spielzeit t (Sekunden seit
+ * create) takten, dann anhalten. Getaktet wird im create-Ereignis selbst,
+ * in einem Zug - dazwischen kommt kein Bild der Browserschleife. Danach
+ * wird die Schleife geweckt, damit sie die angehaltene Szene zeichnet.
+ */
+const bisZeit = (t) => werten(`new Promise((fertig) => {
   const s = globalThis.messhaken.scene.getScene("probe");
-  // Nach einem Neustart erst zaehlen, wenn create() wirklich gelaufen ist -
-  // vorher steht in s.uhr noch die Zeit des alten Laufs.
-  let bereit = ${!neustart};
-  if (${neustart}) { s.sys.events.once("create", () => { bereit = true; }); s.scene.restart(); }
-  else s.scene.resume();
-  const warten = () => {
-    if (bereit && s.uhr >= ${t}) { s.scene.pause(); fertig(s.uhr); }
-    else setTimeout(warten, 4);
-  };
-  warten();
+  s.sys.events.once("create", () => {
+    let zeit = 0; const dt = 1000 / 60;
+    while (s.uhr < ${t}) { zeit += dt; s.sys.step(zeit, dt); }
+    s.scene.pause(); s.schleifeWecken();
+    setTimeout(() => fertig(s.uhr), 300);
+  });
+  s.messungAnkuendigen(1);
+  s.scene.restart();
 })`);
 
 try {
@@ -193,11 +219,48 @@ try {
    * rund 100 px von seinem Start weg. Gemessen wird dann nur, was zum Start
    * auf Klappe oder Kahn lag.
    */
-  await bisZeit(0.5, true);
+  await bisZeit(0.5);
   const szene = await werten(ERFASSEN);
   const [lx, ly, lb, lh] = szene.leinwand;
   if (lx !== 0 || ly !== 0 || lb !== 1280 || lh !== 720)
     throw new Error(`Leinwand nicht 1:1 (${szene.leinwand}) - Ausschnitte waeren verzerrt.`);
+
+  // --- Ausschnitte. ----------------------------------------------------------
+  const ausschnitt = async (mitteX, clipWelt, datei, linien = null) => {
+    const scrollX = Math.max(0, Math.min(k(L.LEVEL_BREITE) - 1280, Math.round(mitteX - 640)));
+    await werten(`(() => {
+      const s = globalThis.messhaken.scene.getScene("probe");
+      const c = s.cameras.main; c.stopFollow(); c.setScroll(${scrollX}, 0);
+      if (s.__schwebenLinien) { s.__schwebenLinien.destroy(); s.__schwebenLinien = null; }
+      const L = ${JSON.stringify(linien)};
+      if (L) {
+        const g = s.add.graphics().setDepth(1000);
+        for (const l of L) {
+          g.lineStyle(1, l.farbe, 1); g.beginPath();
+          l.punkte.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+          g.strokePath();
+        }
+        s.__schwebenLinien = g;
+      }
+      return new Promise(r => setTimeout(r, 150));
+    })()`);
+    const x0 = Math.max(0, Math.floor(clipWelt.x - scrollX));
+    const x1 = Math.min(1280, Math.ceil(clipWelt.x + clipWelt.w - scrollX));
+    const y0 = Math.max(0, Math.floor(clipWelt.y)), y1 = Math.min(720, Math.ceil(clipWelt.y + clipWelt.h));
+    const r = await cdp("Page.captureScreenshot", { format: "png",
+      clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0, scale: 2 } });
+    await writeFile(pfad(datei), Buffer.from(r.data, "base64"));
+  };
+  if (STELLEN) {
+    await mkdir(pfad(BILDER + "/"), { recursive: true });
+    for (const st of JSON.parse(await readFile(STELLEN, "utf8"))) {
+      const datei = `${BILDER}/${st.name}${ZUSATZ}.png`;
+      await ausschnitt(k((st.von + st.bis) / 2),
+        { x: k(st.von), y: st.oben, w: k(st.bis - st.von), h: st.unten - st.oben }, datei);
+      console.log(`  ${datei}`);
+    }
+    process.exitCode = 0;
+  } else {
 
   // --- Was ein Bild an einer Spielspalte deckt. ------------------------------
 
@@ -273,28 +336,29 @@ try {
   const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
   const rolle = (name) => teileInfo.teile[name]?.rolle;
 
-  /** Welcher Tabelleneintrag hat dieses Bild gesetzt? */
+  /**
+   * Welcher Tabelleneintrag hat dieses Bild gesetzt? Ueber die Platzierung:
+   * gleicher Name, gleiche linke Bildkante. `zeile` ist die Unterkante, die
+   * die Regel gerechnet hat (in Kacheln) - nur zum Lesen, gemessen wird am
+   * Bild.
+   */
+  const { levelPlatzieren } = await import("../src/logik/auflage.ts");
+  const platz = levelPlatzieren(L, teileInfo.teile).teile;
+  const ausPlatz = (p) => ({ tabelle: p.tabelle, nr: p.nr, x: p.x,
+    zeile: p.y === null ? null : +(p.y / KACHEL).toFixed(3) });
   function eintrag(o) {
     const links = o.x - o.ox * o.dw;
     const n = o.frame;
     if (n === "ball" && o.nr !== undefined && o.nr !== null) {
-      const [x, z] = L.BAELLE[o.nr];
-      return { tabelle: "BAELLE", nr: o.nr, x, zeile: z };
+      const p = platz.find((q) => q.tabelle === "BAELLE" && q.nr === o.nr);
+      if (p) return ausPlatz(p);
     }
-    const s = L.SCHMUCK.findIndex(([x, z, nm]) => nm === n && gleich(k(x), o.x) && gleich(k(z), o.y));
-    if (s >= 0) return { tabelle: "SCHMUCK", nr: s, x: L.SCHMUCK[s][0], zeile: L.SCHMUCK[s][1] };
-    const d = L.DINGE.findIndex(([x, , nm]) => nm === n && gleich(k(x), o.x));
-    if (d >= 0) return { tabelle: "DINGE", nr: d, x: L.DINGE[d][0], zeile: L.DINGE[d][1] };
-    if (n.startsWith("pokal-")) {
-      const p = L.POKALE.findIndex(([x]) => gleich(k(x), o.x));
-      if (p >= 0) return { tabelle: "POKALE", nr: p, x: L.POKALE[p][0], zeile: L.POKALE[p][1] };
-    }
-    if (n.startsWith("eckfahne-")) {
-      const r = L.RETTUNG.findIndex((x) => gleich(k(x), o.x));
-      if (r >= 0) return { tabelle: "RETTUNG", nr: r, x: L.RETTUNG[r], zeile: L.BODEN_ZEILE };
-    }
-    if (n === "stadiontor" || n === "schranke")
-      return { tabelle: "STADION", nr: 0, x: L.STADION.x, zeile: L.STADION.zeile };
+    // Eine Eckfahne wechselt beim Erreichen ihr Bild - der Name zaehlt dort nicht.
+    const p = platz.find((q) => (q.name === n || (q.tabelle === "RETTUNG" && n.startsWith("eckfahne-")))
+      && Math.abs(k(q.xLinks) - links) < 0.6);
+    if (p) return ausPlatz(p);
+    if (n === "schranke")
+      return { tabelle: "STADION", nr: 0, x: L.STADION.x, zeile: null };
     if (n === "bruecken-klappe") return { tabelle: "KLAPPE", nr: 0, x: L.KLAPPE.x, zeile: L.KLAPPE.zeile };
     if (n.startsWith("kahn-"))
       return { tabelle: "KAHN", nr: 0, x: +(o.x / KACHEL).toFixed(2), zeile: L.KAHN.zeile };
@@ -333,7 +397,7 @@ try {
       const g = L.GELAENDE.find(([v, , z]) => gleich(k(v), kp.x) && gleich(k(z), kp.y));
       if (g) return `boden ${g[0]}-${g[1]} Z${fmt(g[2])}`;
       const d = L.DINGE.find(([x]) => gleich(k(x), kp.x));
-      if (d) return `${d[2]}@${fmt(d[0])}`;
+      if (d) return `${d[1]}@${fmt(d[0])}`;
       if (gleich(kp.x, k(L.KLAPPE.x))) return "bruecken-klappe";
       if (Math.abs(kp.x - szene.kahnX) < 0.5) return "kahn-beladen";
       const n = L.NIEDRIG.find(([v]) => gleich(k(v), kp.x));
@@ -499,32 +563,6 @@ try {
       innerhalb2px: ds.length ? Math.round(ds.filter((d) => Math.abs(d) <= 2).length / ds.length * 100) / 100 : null });
   }
 
-  // --- Ausschnitte. ----------------------------------------------------------
-  const ausschnitt = async (mitteX, clipWelt, datei, linien = null) => {
-    const scrollX = Math.max(0, Math.min(k(L.LEVEL_BREITE) - 1280, Math.round(mitteX - 640)));
-    await werten(`(() => {
-      const s = globalThis.messhaken.scene.getScene("probe");
-      const c = s.cameras.main; c.stopFollow(); c.setScroll(${scrollX}, 0);
-      if (s.__schwebenLinien) { s.__schwebenLinien.destroy(); s.__schwebenLinien = null; }
-      const L = ${JSON.stringify(linien)};
-      if (L) {
-        const g = s.add.graphics().setDepth(1000);
-        for (const l of L) {
-          g.lineStyle(1, l.farbe, 1); g.beginPath();
-          l.punkte.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-          g.strokePath();
-        }
-        s.__schwebenLinien = g;
-      }
-      return new Promise(r => setTimeout(r, 150));
-    })()`);
-    const x0 = Math.max(0, Math.floor(clipWelt.x - scrollX));
-    const x1 = Math.min(1280, Math.ceil(clipWelt.x + clipWelt.w - scrollX));
-    const y0 = Math.max(0, Math.floor(clipWelt.y)), y1 = Math.min(720, Math.ceil(clipWelt.y + clipWelt.h));
-    const r = await cdp("Page.captureScreenshot", { format: "png",
-      clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0, scale: 2 } });
-    await writeFile(pfad(datei), Buffer.from(r.data, "base64"));
-  };
   /** Ein Teil mit Umgebung: 60 px zu den Seiten, 56 px unter den Fuss. */
   const teilAusschnitt = async (e, zusatz = "") => {
     const s = e.spiel;
@@ -537,12 +575,12 @@ try {
   const AUSSCHNEIDEN = ["VERSTOSS", "knapp", "eingesunken"];
   /**
    * Auch ohne Befund ansehen: Schmuck, der nicht auf Zeile 13 steht, und
-   * Schmuck, dessen Fuss ueber einen Kanal reicht - Schmuck wird nicht wie
-   * DINGE per tiefer() abgesenkt, dort waere ein Fehler zu erwarten.
+   * Schmuck, dessen Fuss ueber einen Kanal reicht - dort lagen im Vorher
+   * (B0) die Fehler, und dort koennte die Regel sich irren.
    */
   const ansehen = (e) => AUSSCHNEIDEN.includes(e.urteil)
     || (rolle(e.name) === "schmuck" && ["SCHMUCK", "DINGE"].includes(e.tabelle)
-        && (e.zeile !== L.BODEN_ZEILE
+        && ((e.zeile !== null && Math.abs(e.zeile - L.BODEN_ZEILE) > 0.01)
             || L.KANAL.some(([v, b]) => e.spiel.fussBis >= k(v) && e.spiel.fussVon < k(b))));
 
   if (MIT_BILDERN) {
@@ -622,6 +660,7 @@ try {
     console.log(`\n  Fuss gegen kulisse-teile.json: ${gegenprobeOk} gleich, ${gegenprobe.length} abweichend`
       + gegenprobe.map((g) => `\n    ${g}`).join(""));
   console.log(`\n  ${AUS}${MIT_BILDERN ? ` + Ausschnitte in ${BILDER}/` : ""}\n`);
+  }
 } finally {
   schliessen();
 }
