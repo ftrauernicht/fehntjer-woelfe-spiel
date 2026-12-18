@@ -15,29 +15,41 @@
  * zwischen Ball und Deck rechnet dieses Werkzeug selbst, aus den Pixeln
  * des Atlas und der Lage, die Phaser den Bildern gegeben hat - nicht aus
  * logik/mitfahren.ts. Das Deck ist dabei die oberste deckende Reihe
- * (Alpha > 24) je Spielspalte; wo OBERKANTE von Hand gesetzt ist (das
- * Gelaender der Klappe verdeckt sonst das Deck), diese Linie - wie
- * schweben-messen.mjs. Luft = kleinster senkrechter Abstand (im Rahmen der
- * Unterlage) zwischen Kreisrand und Deck ueber die Spalten unter dem Ball:
- * positiv schwebt er, negativ steckt er drin.
+ * (Alpha > 24) je Spielspalte. Wo OBERKANTE von Hand gesetzt ist, steht ein
+ * Gelaender vor dem Deck, und deckend ist schon dessen weisser Grund; dort
+ * gilt die Bohlenlage: die erste Zeile ab OBERKANTE, in der die dunkle
+ * Umrisslinie ueber 80 % der Bildbreite laeuft. (Anders gemessen als in
+ * kulisse-bauen.mjs, das je Spalte sucht - mit Absicht.) Luft = kleinster
+ * senkrechter Abstand (im Rahmen der Unterlage) zwischen Kreisrand und Deck
+ * ueber die Spalten unter dem Ball: positiv schwebt er, negativ steckt er.
  *
- * Fuenf Laeufe, alle angekuendigt und mit festem Bildtakt (1/60 s, der
- * Wolf steht fern bei Kachel 2 und ruehrt sich nicht):
+ * Sechs Laeufe, alle angekuendigt und mit festem Bildtakt (1/60 s, der
+ * Wolf steht fern bei Kachel 2 und ruehrt sich nicht, ausser in B, C, F):
  *
  *   A  ungestoert bis `--bis` Sekunden - zwei Klappenzyklen (8,4 s) und
  *      gut drei Kahnfahrten hin und zurueck (5,24 s). Alle `--alle` Bilder
  *      jede getragene Kugel messen. GRUEN, wenn |Luft| <= 2 px (R4), solange
- *      sie getragen wird, und wenn keine unterwegs verloren geht.
+ *      sie getragen wird, und wenn keine unterwegs verloren geht. Auf der
+ *      Klappe dazu: Er bleibt auf 2 px an seinem Platz am Deck (die Leiste
+ *      haelt ihn, Eigner 18.12.), und er beruehrt die Leiste - Abstand
+ *      seiner Mitte zur oberen Leistenkante gleich r, auf 1 px; auch das aus
+ *      der Lage des Leistenbildes gerechnet, nicht aus der Logik.
  *   B  der Wolf steht rechts vom Ball auf dem Kahn, dreht sich um, tritt.
  *      GRUEN, wenn der Ball weggetreten zaehlt und davonfliegt.
  *   C  der Wolf laeuft von links in den Ball auf dem Kahn (Anstoss). GRUEN,
  *      wenn der Ball danach auf dem Kahn rollt, statt hindurchzufallen.
- *   D  Spielstand mitten in der Fahrt sichern (Ball rollt gerade die
- *      Klappe hinab), weiterspielen; denselben Stand in eine frisch
- *      gestartete Szene mit anderem Startwert laden, gleich weit spielen.
- *      GRUEN, wenn die Pruefsummen gleich sind.
+ *   D  Spielstand mitten in der Fahrt sichern (die Klappe schwenkt
+ *      gerade), weiterspielen; denselben Stand in eine frisch gestartete
+ *      Szene mit anderem Startwert laden, gleich weit spielen. GRUEN, wenn
+ *      die Pruefsummen gleich sind.
+ *   F  der Wolf laeuft ueber die geschlossene Klappe, von Kachel 56,2
+ *      (gleich hinter dem Scharnier; das Ufer davor liegt 55 px tiefer,
+ *      hinauf geht es nur im Sprung) bis 60. GRUEN, wenn er ankommt, ohne stehenzubleiben oder zu fallen - die
+ *      Leiste ist nur ein Bild, sie darf ihn nicht aufhalten. Ball 58,5
+ *      liegt ihm dabei im Weg; dass er ihn anstoesst, ist gewollt.
  *   E  Bilder fuer das Auge (nicht gewertet): Klappe zu, im Schwenk, offen,
- *      wieder zu; Kahn links, Mitte, rechts.
+ *      wieder zu, Leiste und Ball aus der Naehe (zu und offen, vierfach),
+ *      der Wolf auf der Bruecke; Kahn links, Mitte, rechts.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -70,9 +82,26 @@ const ZOOM = teile.zoom;
 const { data: px, info: blatt } = await sharp(pfad("ausgabe/atlas/kulisse.png"))
   .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const deckSpeicher = new Map();
+const dunkel = (f, c, r) => {
+  const i = ((f.y + r) * blatt.width + f.x + c) * 4;
+  return px[i + 3] > 128 && px[i] + px[i + 1] + px[i + 2] < 200;
+};
+/** Die Bohlenlage hinter einem Gelaender: erste Zeile ab OBERKANTE mit 80 % dunkler Linie. */
+function bohlen(bild) {
+  const f = atlas.frames[bild].frame;
+  for (let r = OBERKANTE[bild] * ZOOM; r < f.h; r++) {
+    let n = 0;
+    for (let c = 0; c < f.w; c++) if (dunkel(f, c, r)) n++;
+    if (n >= 0.8 * f.w) return r / ZOOM;
+  }
+  return f.h / ZOOM;
+}
 /** Sichtbares Deck an Spielspalte `sp` eines Bildes, in Spielpixeln vom oberen Bildrand. */
 function deckOben(bild, sp) {
-  if (OBERKANTE[bild] !== undefined) return OBERKANTE[bild];
+  if (OBERKANTE[bild] !== undefined) {
+    if (!deckSpeicher.has(bild)) deckSpeicher.set(bild, bohlen(bild));
+    return deckSpeicher.get(bild);
+  }
   const schluessel = `${bild}:${sp}`;
   if (deckSpeicher.has(schluessel)) return deckSpeicher.get(schluessel);
   const f = atlas.frames[bild].frame;
@@ -99,6 +128,37 @@ function luft(t, b) {
     am = Math.min(am, oben + deckOben(t.bild, sp) - (cv + Math.sqrt(b.r * b.r - du * du)));
   }
   return { luft: am, u: cu - links };
+}
+
+/**
+ * Wo im Leistenbild der dunkle Umriss aussen liegt - links, rechts, oben,
+ * in Spielpixeln vom Bildrand. Gemessen an den Pixeln: Das Auge sieht die
+ * Leiste dort, wo sie dunkel wird; der weisse Rand steht vor weissem Grund.
+ */
+function umriss(bild) {
+  const f = atlas.frames[bild].frame;
+  let l = f.w, r = -1, o = f.h;
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++)
+    if (dunkel(f, x, y)) { l = Math.min(l, x); r = Math.max(r, x); o = Math.min(o, y); }
+  return { links: l / ZOOM, rechts: (r + 1) / ZOOM, oben: o / ZOOM, b: f.w / ZOOM, h: f.h / ZOOM };
+}
+
+/**
+ * Beruehrt der Ball die Leiste? Abstand seiner Mitte zur oberen Ecke ihres
+ * Umrisses auf der Seite, die ihm zugewandt ist (ohne Rundung), minus r.
+ * Und wie weit steht ihre Unterkante vom Deck ab.
+ */
+function leisteAnBall(t, l, b) {
+  const um = umriss(l.bild);
+  const c = Math.cos(t.winkel), s = Math.sin(t.winkel);
+  const imRahmen = (x, y) => ({ u: c * (x - t.x) + s * (y - t.y), v: -s * (x - t.x) + c * (y - t.y) });
+  const ball = imRahmen(b.x, b.y), fuss = imRahmen(l.x, l.y);   // Ursprung der Leiste: Mitte unten
+  const kanteU = fuss.u + (ball.u > fuss.u ? um.rechts : um.links) - um.b / 2;
+  const kanteV = fuss.v - um.h + um.oben;
+  const links = -t.ox * t.dw, oben = -t.oy * t.dh;
+  return { beruehrt: Math.hypot(ball.u - kanteU, ball.v - kanteV) - b.r,
+           unterkante: fuss.v - (oben + deckOben(t.bild, Math.floor(fuss.u - links))),
+           hoehe: oben + deckOben(t.bild, Math.floor(fuss.u - links)) - kanteV };
 }
 
 // --- In der Seite. -------------------------------------------------------------
@@ -134,7 +194,8 @@ globalThis.__mit = (() => {
       x: b.x, y: b.y, r: b.displayHeight / 2, aktiv: b.active,
       weg: !!b.getData("weg"), wach: !!b.body.allowGravity,
       unten: b.body.bottom }));
-    return { uhr: s.uhr, klappe: bild(s.klappe), kahn: bild(s.kahn),
+    const leisten = s.traeger.flatMap((t) => t.leisten.map((l) => ({ traeger: t.name, ...bild(l.bild) })));
+    return { uhr: s.uhr, klappe: bild(s.klappe), kahn: bild(s.kahn), leisten,
              kahnOben: s.kahnKoerper.body.y, baelle,
              getreten: s.getreten, platin: s.platinMoeglich };
   }
@@ -198,9 +259,28 @@ try {
         if (g.length) console.log(`           ${ph.padEnd(8)} ${String(g.length).padStart(3)} Proben, `
           + `groesste |Luft| ${fmt(g.reduce((m, r) => Math.max(m, Math.abs(r.luft)), 0))} px`);
       }
-      const anschlag = getragen.find((r) => r.u < getragen[0].u - 1 && Math.abs(r.u - b0.r) < 0.5);
-      console.log(`           am Deck: u ${fmt(getragen[0].u, 1)} -> ${fmt(getragen.at(-1).u, 1)} px`
-        + (anschlag ? `, am Anschlag (Scharnier) ab ${fmt(anschlag.uhr)} s` : ""));
+      const us = getragen.map((r) => r.u);
+      const weg = Math.max(...us.map((u) => Math.abs(u - us[0])));
+      urteil(weg <= ERLAUBT && getragen.length === reihe.length,
+        `Ball ${b0.nr} bleibt an seinem Platz: u ${fmt(us[0], 1)} px beim Start, `
+        + `${fmt(Math.min(...us), 1)} bis ${fmt(Math.max(...us), 1)} px ueber ${fmt(BIS / 8.4, 1)} Klappenzyklen, `
+        + `hoechstens ${fmt(weg)} px daneben (erlaubt ${ERLAUBT})`);
+      // Welche Leiste gehoert zu ihm? Die naechste.
+      const anLeiste = getragen.map((r) => {
+        const p = proben.find((q) => q.uhr === r.uhr);
+        const l = p.leisten.filter((x) => x.traeger === "klappe")
+          .map((x) => ({ x, d: Math.hypot(x.x - r.b.x, x.y - r.b.y) })).sort((a, b) => a.d - b.d)[0]?.x;
+        return l ? leisteAnBall(r.t, l, r.b) : null;
+      });
+      if (anLeiste.some((a) => !a)) urteil(false, `Ball ${b0.nr}: keine Leiste auf der Klappe`);
+      else {
+        const lo2 = Math.min(...anLeiste.map((a) => a.beruehrt)), hi2 = Math.max(...anLeiste.map((a) => a.beruehrt));
+        const unt = Math.max(...anLeiste.map((a) => Math.abs(a.unterkante)));
+        urteil(Math.max(-lo2, hi2) <= 1 && unt <= 1.5,
+          `Ball ${b0.nr} lehnt an der Leiste (${fmt(anLeiste[0].hoehe, 1)} px ueber den Bohlen): `
+          + `Mitte zur Leistenkante r ${lo2 >= 0 ? "+" : ""}${fmt(lo2)} bis +${fmt(hi2)} px (erlaubt 1), `
+          + `Leiste steckt ${fmt(unt, 1)} px in der Bohlenlinie (gebaut: 1)`);
+      }
     } else {
       const xs = getragen.map((r) => r.t.x / 48);
       const us = getragen.map((r) => r.u);
@@ -287,18 +367,59 @@ try {
       + `90 Bilder weiter: ${a.p} / geladen in frische Szene ${b.p}`);
   }
 
+  // --- F: der Wolf ueber die geschlossene Klappe -------------------------------
+  const quer = await werten(`(async () => {
+    const M = globalThis.__mit; const s = await M.neustart(${STARTWERT}, 56.2);
+    for (let i = 0; i < 10; i++) M.schritt(s);            // ankommen, stehen
+    const spur = []; let n = 0;
+    while (s.wolf.x / 48 < 60 && n++ < 240) {
+      M.schritt(s, { rechts: true });
+      spur.push({ x: s.wolf.x / 48, unten: s.wolf.body.bottom, lebt: s.lebt,
+                  steht: s.wolf.body.blocked.right || s.wolf.body.touching.right,
+                  klappe: s.klappe.angle });
+    }
+    const b7 = s.beute.getChildren().find((b) => b.getData("nr") === 7);
+    return { spur, bilder: n, ball7: b7 ? { angestossen: !!b7.getData("angestossen"),
+      traeger: b7.getData("traeger") ?? null } : null,
+      klappeOben: s.klappeKoerper.body.y };
+  })()`);
+  {
+    const sp = quer.spur;
+    const an = sp.at(-1).x >= 60;
+    // Nach dem Anlaufen (12 Bilder) darf er nie mehr langsamer als halb so schnell werden.
+    const tempo = sp.slice(1).map((p, i) => (p.x - sp[i].x) * 48 * 60);
+    const voll = Math.max(...tempo);
+    const lahm = tempo.slice(12).filter((v) => v < voll / 2).length;
+    const gestossen = sp.filter((p) => p.steht).map((p) => fmt(p.x));
+    const hoehen = sp.map((p) => p.unten - quer.klappeOben);
+    urteil(an && lahm === 0 && sp.every((p) => p.lebt) && sp.every((p) => Math.abs(p.klappe) < 0.01),
+      `Wolf ueber die Klappe: Kachel ${fmt(sp[0].x)} -> ${fmt(sp.at(-1).x)} in ${quer.bilder} Bildern, `
+      + `Tempo bis ${fmt(voll, 0)} px/s, ${lahm} Bilder unter halbem Tempo, `
+      + `${gestossen.length} Bilder an etwas gestossen${gestossen.length ? ` (bei Kachel ${gestossen.join(", ")})` : ""}, `
+      + `Fuesse ${fmt(Math.min(...hoehen), 1)} bis ${fmt(Math.max(...hoehen), 1)} px zur Klappenoberkante; `
+      + `Ball 7 ${quer.ball7?.angestossen ? "angestossen" : "nicht beruehrt"}`);
+  }
+
   // --- E: Bilder -----------------------------------------------------------------
   if (MIT_BILDERN) {
     await mkdir(pfad(BILDER + "/"), { recursive: true });
     await cdp("Emulation.setDeviceMetricsOverride",
       { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
     await werten(`(async () => { globalThis.__mitS = await globalThis.__mit.neustart(${STARTWERT}); return 1; })()`);
+    // Ausschnitte in Weltpixeln und Vergroesserung. Die Klappe zu: das Deck
+    // mit Leiste und Ball, so eng, wie es geht. Offen und im Schwenk: der
+    // ganze Bogen bis zum freien Ende. Nah: Leiste und Ball, vierfach.
+    const ZU = { x: 2662, y: 505, w: 320, h: 130, s: 2 };
+    const AUF = { x: 2600, y: 290, w: 300, h: 345, s: 2 };
     const BILD = [
-      [0.5, "klappe-zu"], [1.31, "kahn-mitte"], [2.62, "kahn-rechts"], [4.5, "klappe-schwenkt"],
-      [4.75, "klappe-schwenkt-spaet"], [5.24, "kahn-links"], [6.0, "klappe-offen"], [9.0, "klappe-wieder-zu"],
+      [0.5, "klappe-zu", ZU], [0.5, "nah-zu", { x: 2760, y: 522, w: 90, h: 60, s: 4 }],
+      [1.31, "kahn-mitte"], [2.62, "kahn-rechts"],
+      [4.5, "klappe-schwenkt", AUF], [4.75, "klappe-schwenkt-spaet", AUF], [5.24, "kahn-links"],
+      [6.0, "klappe-offen", AUF], [6.0, "nah-offen", { x: 2678, y: 415, w: 90, h: 95, s: 4 }],
+      [9.0, "klappe-wieder-zu", ZU],
     ];
     console.log("");
-    for (const [t, name] of BILD) {
+    for (const [t, name, aus] of BILD) {
       const lage = await werten(`(() => {
         const M = globalThis.__mit, s = globalThis.__mitS;
         while (s.uhr < ${t}) M.schritt(s);
@@ -308,12 +429,26 @@ try {
         return { uhr: s.uhr };
       })()`);
       await werten(`new Promise((r) => setTimeout(r, 120))`);
-      const welt = name.startsWith("klappe")
-        ? { x: 2610, y: 420, w: 380, h: 230 }
-        : { x: 3060, y: 540, w: 680, h: 140 };   // fest: man soll die Fahrt sehen
+      const welt = aus ?? { x: 3060, y: 540, w: 680, h: 140, s: 2 };   // Kahn fest: man soll die Fahrt sehen
       const r = await cdp("Page.captureScreenshot", { format: "png",
-        clip: { x: welt.x - 2560, y: welt.y, width: welt.w, height: welt.h, scale: 2 } });
+        clip: { x: welt.x - 2560, y: welt.y, width: welt.w, height: welt.h, scale: welt.s } });
       const datei = `${BILDER}/${name}-${fmt(lage.uhr)}s.png`;
+      await writeFile(pfad(datei), Buffer.from(r.data, "base64"));
+      console.log(`  Bild ${datei}`);
+    }
+    // Der Wolf auf der geschlossenen Bruecke, an der Leiste vorbei.
+    for (const [bis, name] of [[56.9, "wolf-an-der-leiste"], [58.0, "wolf-am-ball"]]) {
+      await werten(`(async () => {
+        const M = globalThis.__mit; const s = await M.neustart(${STARTWERT}, 56.2);
+        for (let i = 0; i < 10; i++) M.schritt(s);
+        let n = 0; while (s.wolf.x / 48 < ${bis} && n++ < 240) M.schritt(s, { rechts: true });
+        const c = s.cameras.main; c.stopFollow(); c.setScroll(2560, 0);
+        s.game.step(s.botTakt, 0); return 1;
+      })()`);
+      await werten(`new Promise((r) => setTimeout(r, 120))`);
+      const r = await cdp("Page.captureScreenshot", { format: "png",
+        clip: { x: ZU.x - 2560, y: ZU.y - 40, width: ZU.w, height: ZU.h + 40, scale: 2 } });
+      const datei = `${BILDER}/${name}.png`;
       await writeFile(pfad(datei), Buffer.from(r.data, "base64"));
       console.log(`  Bild ${datei}`);
     }
