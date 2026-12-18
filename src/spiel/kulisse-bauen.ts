@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { flaechenLage } from "../logik/flaeche-lage.ts";
+import { flaechenLage, stegPfosten } from "../logik/flaeche-lage.ts";
 
 /**
  * BAUREGELN FUER KULISSE - LEVELUNABHAENGIG.
@@ -200,13 +200,11 @@ export function flaecheKacheln(
 }
 
 /**
- * Am Bohlenbild gemessen (Alphakanal abgetastet, unterste Zeile,
- * bohlen-mittel 551x240): Die Pfostenmitten liegen bei 13,34 % und
- * 86,3 % der Breite, jeder gut 10 % breit. Das durchgehende Brettband
- * oben nimmt 84 von 240 Bildpunkten ein.
+ * Am Bohlenbild gemessen (bohlen-mittel 551x240): Das durchgehende
+ * Brettband oben nimmt 84 von 240 Bildpunkten ein. Wo die Pfosten sitzen,
+ * steht in logik/flaeche-lage.ts (stegPfosten) - die Auflage-Regel prueft
+ * sie mit.
  */
-const PFOSTEN_MITTE = [0.1334, 0.863];
-const PFOSTEN_BREITE = 0.1034;
 const BRETTBAND = 84 / 240;
 
 /**
@@ -241,8 +239,12 @@ export function stegBauen(
   bisX: number,
   /** Unterkante des Stegs - darunter ist die lichte Hoehe. */
   untenY: number,
-  /** Boden unter dem Steg: Dorthin reichen die Pfosten. */
-  bodenY: number,
+  /**
+   * Unterkante jedes Pfostens (stegPfosten-Reihenfolge) - der Boden unter
+   * dem Steg, plus wie tief der Pfosten darin steckt. Rechnet die
+   * Auflage-Regel (levelPlatzieren, Tabelle NIEDRIG).
+   */
+  bodenY: readonly number[],
   /** Hoehe des Bohlenbildes in Punkten. */
   bohleHoehe: number,
   tiefe: number,
@@ -252,10 +254,11 @@ export function stegBauen(
     .setOrigin(0, 1).setDisplaySize(breite, bohleHoehe)
     .setDepth(tiefe + 2);
   const brettY = untenY - bohleHoehe * (1 - BRETTBAND);
-  for (const anteil of PFOSTEN_MITTE) {
-    szene.add.image(vonX + breite * anteil, bodenY, bild, teile.pfahl)
-      .setOrigin(0.5, 1)
-      .setDisplaySize(breite * PFOSTEN_BREITE * 1.18, bodenY - brettY)
+  for (const [i, p] of stegPfosten(vonX, bisX).entries()) {
+    const y = bodenY[i]!;
+    szene.add.image(p.links, y, bild, teile.pfahl)
+      .setOrigin(0, 1)
+      .setDisplaySize(p.breite, y - brettY)
       .setDepth(tiefe + 3);
   }
   // Der tragende Koerper ist GENAU das Brett. Lag er einmal ueber die

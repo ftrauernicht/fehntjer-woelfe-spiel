@@ -15,7 +15,7 @@
  * Importe die Endung `.ts`: Node schreibt `.js` nicht um.
  */
 import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
-import { flaechenLage } from "./flaeche-lage.ts";
+import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -91,7 +91,7 @@ export type TeilEintrag = readonly [x: number, name: string, wahl?: Wahl];
 export type BallEintrag = readonly [x: number, wahl?: Wahl];
 
 export type Tabelle =
-  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "AUSNAHMEN";
+  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "NIEDRIG" | "AUSNAHMEN";
 
 /**
  * Ein Verstoss, den das Level KENNT und bewusst stehen laesst - mit Grund.
@@ -776,6 +776,34 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     return setzen("RETTUNG", i, name, x, x - mast / KACHEL, alle);
   });
 
+  /*
+   * DIE PFOSTEN DER STEGE stehen auf dem Boden unter dem Steg - auch sie
+   * sind Teile, die auf etwas stehen, und auch unter ihnen hat die Narbe
+   * Kerben (Pfosten 155,8 stand 2,5 px ueber einer, B0). Wo sie sitzen,
+   * bestimmt der Steg (stegPfosten); hier wird nur ihre Unterkante
+   * gerechnet: Sie stecken wie ein Pfahl im Boden (AUFLAGE "pfahl", land).
+   * Ihr Bild wird bis ans Brett gezogen - geprueft wird darum nur der Fuss,
+   * mit einer Hoehe von einem Pixel, sonst "ragte" jeder Pfosten in seinen
+   * eigenen Steg. Die Wahl ist "unten": Ueber dem Pfosten liegt der Steg.
+   */
+  const pfahl = teile["pfahl"];
+  const pfosten = L.NIEDRIG.flatMap(([von, bis], i) =>
+    stegPfosten(k(von), k(bis)).map((p, j): Platz => {
+      const x = p.links / KACHEL;
+      if (!pfahl) {
+        return { tabelle: "NIEDRIG", nr: i * 2 + j, name: "pfahl", x, xLinks: x,
+          auflage: "steckt", y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,
+          verstoss: "pfahl fehlt in kulisse-teile.json" };
+      }
+      const at: AuflageTeil = { name: "Steg-Pfosten", breite: p.breite, hoehe: 1,
+        auflage: "steckt", oberkante: 0, tragend: 1,
+        ...(pfahl.eintauchen ? { eintauchen: pfahl.eintauchen } : {}) };
+      const e = auflage(at, x, alle, "unten");
+      return { tabelle: "NIEDRIG", nr: i * 2 + j, name: "pfahl", x, xLinks: x,
+        wahl: "unten", auflage: "steckt", y: e.y, ergebnis: e, ausnahme: null, faehrtMit: null,
+        verstoss: e.ok ? null : (e.grund ?? "Verstoss ohne Grund") };
+    }));
+
   // --- Frei: getippte Hoehe.
   const imKanal = (x: number) => L.KANAL.some(([von, bis]) => x > von && x < bis);
   const pokale = L.POKALE.map(([x, z, art], i): Platz => {
@@ -786,7 +814,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     return p;
   });
 
-  aus.push(...schmuck, ...dinge, ...baelle, ...pokale, ...fahnen, tor);
+  aus.push(...schmuck, ...dinge, ...baelle, ...pokale, ...fahnen, ...pfosten, tor);
   for (const p of aus) {
     if (!p.verstoss) continue;
     const a = ausnahmen.find((n) => n.tabelle === p.tabelle && n.x === p.x);

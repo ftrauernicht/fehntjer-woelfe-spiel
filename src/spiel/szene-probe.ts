@@ -718,15 +718,14 @@ export class SzeneProbe extends Phaser.Scene {
     // Wie ein Steg gebaut wird - auf die Spanne gezogen, Pfosten bis
     // auf den Boden - steht in kulisse-bauen.ts, mitsamt der Begruendung.
     const kbm = k.teile["bohlen-mittel"]!;
-    for (const [von, bis, unten] of NIEDRIG) {
-      // Der naechste Boden UNTER dem Steg - dorthin reichen die Pfosten.
-      const drunter = GELAENDE
-        .filter(([v, b2, z]) => z > unten && b2 > von && v < bis)
-        .map(([, , z]) => W.k(z));
+    // Wie tief die Pfosten reichen, rechnet die Auflage-Regel (Tabelle
+    // NIEDRIG): bis auf den Boden darunter und ein Stueck hinein.
+    const pfosten = teileVon("NIEDRIG");
+    for (const [i, [von, bis, unten]] of NIEDRIG.entries()) {
       const r = stegBauen(this, "kulisse",
         { bohle: "bohlen-mittel", pfahl: "pfahl" },
         W.k(von), W.k(bis), W.k(unten),
-        drunter.length ? Math.min(...drunter) : W.k(BODEN_ZEILE),
+        [0, 1].map((j) => unterkante(pfosten.find((p) => p.nr === i * 2 + j)!)),
         kbm.hoehe, TIEFE_WOLF);
       tragend.add(r);
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();

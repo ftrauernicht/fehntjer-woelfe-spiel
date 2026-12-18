@@ -36,3 +36,22 @@ export function flaechenLage(x0: number, x1: number, breiteRechts: number): Flae
     mitteBis: Math.round(x1 - k(KAPPE)),
   };
 }
+
+/**
+ * DIE PFOSTEN EINES STEGS (NIEDRIG) - wo sie stehen, ohne Phaser.
+ *
+ * Am Bohlenbild gemessen (Alphakanal abgetastet, unterste Zeile,
+ * bohlen-mittel 551x240): Die Pfostenmitten liegen bei 13,34 % und
+ * 86,3 % der Breite, jeder gut 10 % breit. stegBauen zeichnet sie etwas
+ * breiter (1,18), damit der gemalte Pfosten nicht hervorschaut. Hier, damit
+ * die Auflage-Regel dieselben Pfosten prueft, die man sieht.
+ */
+export const PFOSTEN_MITTE = [0.1334, 0.863] as const;
+export const PFOSTEN_BREITE = 0.1034;
+
+/** Linke Kante und Breite jedes Pfostens, in Spielpixeln. */
+export function stegPfosten(vonX: number, bisX: number): Array<{ links: number; breite: number }> {
+  const breite = bisX - vonX;
+  const b = breite * PFOSTEN_BREITE * 1.18;
+  return PFOSTEN_MITTE.map((anteil) => ({ links: vonX + breite * anteil - b / 2, breite: b }));
+}

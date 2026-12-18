@@ -33,7 +33,7 @@ console.log(`Auflage fuer das Probelevel: ${befunde.length} Teile geprueft, `
   + `${verstoesse.length} Verstoesse, ${ausnahmen.length} bekannte Ausnahmen, `
   + `${mitfahrer.length} fahren mit.`);
 const z = (n) => n === null ? "-" : n.toFixed(1);
-for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION", "AUSNAHMEN"]) {
+for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "NIEDRIG", "STADION", "AUSNAHMEN"]) {
   const alle = befunde.filter((b) => b.tabelle === tabelle);
   if (!alle.length) continue;
   const hier = ALLE ? alle : alle.filter((b) => b.verstoss || b.faehrtMit);
@@ -42,7 +42,7 @@ for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "STADI
   for (const b of hier) {
     const e = b.ergebnis;
     const marke = b.faehrtMit ? "FAEHRT" : !b.verstoss ? "ok" : b.ausnahme ? "AUSNAHME" : "!!";
-    console.log(`  ${marke.padEnd(8)} [${b.nr}] ${b.name} x ${b.x} (${b.auflage}`
+    console.log(`  ${marke.padEnd(8)} [${b.nr}] ${b.name} x ${+b.x.toFixed(3)} (${b.auflage}`
       + `${b.wahl ? `, ${b.wahl}` : ""}) Unterkante ${z(b.y)}`
       + (e.unterlage ? `  ${Math.round(e.getragenAnteil * 100)} % auf ${e.unterlage}` : "")
       + (e.steckt ? `  steckt ${e.steckt.px} px im ${e.steckt.in}` : ""));

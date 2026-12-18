@@ -303,7 +303,15 @@ export const AUFLAGE = {
   // KAHN gesetzt, nicht ueber die Auflage-Regel.
   "kahn-leer": { auflage: "schwimmt" }, "kahn-beladen": { auflage: "schwimmt" },
 
-  pfahl: { auflage: "steckt", eintauchen: { wasser: 28.8 } },
+  /*
+   * An Land steht ein Pfahl nur als Pfosten eines Stegs (NIEDRIG). Er
+   * steckt 2 px im Boden wie die Eckfahne: Unter Pfosten 155,8 liegt die
+   * Narbe auf zehn Spalten 2,5 px unter der Koerperlinie - einen halben
+   * Pixel zu tief fuer HOECHSTE_LUFT, und mehr Kerbe hat kein Pfosten.
+   * Der Pfosten liegt VOR dem Steg und vor dem Gelaende (sonst saehe man
+   * ihn hinter dem Brett) - zwei Pixel davor bemerkt niemand.
+   */
+  pfahl: { auflage: "steckt", eintauchen: { wasser: 28.8, land: 2 } },
   dalben: { auflage: "steckt", eintauchen: { wasser: 28.8 } },
   /*
    * Buelten stecken AUCH AN LAND (entschieden 18.12.2026: "wie im Wasser").

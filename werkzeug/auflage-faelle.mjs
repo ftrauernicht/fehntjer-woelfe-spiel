@@ -145,6 +145,13 @@ const faelle = [
   { name: "Buelte an Land: steckt 6 px (AUFLAGE in regeln-kulisse.mjs)",
     r: () => auflage(ausAtlas("buelte-klein", "steckt", { eintauchen: T["buelte-klein"].eintauchen }),
       47, ohne("buelte-klein bei 47,0")), ok: true, y: 630 },
+  // Der Steg-Pfosten 155,8 stand 2,5 px ueber einer Kerbe der Narbe (B0).
+  { name: "Steg-Pfosten 155,8 ohne Einstecken - ueber der Kerbe",
+    r: () => auflage({ name: "Steg-Pfosten", breite: 35.1, hoehe: 1, auflage: "steckt",
+      eintauchen: { land: 0 } }, 155.434, F, "unten"), ok: false, enthaelt: ["Narbe bis 2,5 px"] },
+  { name: "Steg-Pfosten 155,8 in der Platzierung: steckt 2 px, steht",
+    r: () => levelPlatzieren(L, T).teile.find((t) => t.tabelle === "NIEDRIG" && t.nr === 0).ergebnis,
+    ok: true, y: 626 },
   { name: "pfahl bei 76 - der Kahn faehrt hinein",
     r: () => auflage(ausAtlas("pfahl", "steckt", { eintauchen: { wasser: 28.8 } }), 76,
       ohne("pfahl bei 76,0")), ok: false, enthaelt: ["ragt in Kahn", "beweglich"] },
