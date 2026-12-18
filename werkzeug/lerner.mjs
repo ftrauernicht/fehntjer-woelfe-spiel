@@ -387,7 +387,8 @@ function archivText(laeuft) {
   for (const [k, z] of [...A.zellen].sort((a, b) => a[1].bilder - b[1].bilder)) {
     zellen[k] = { weg: z.weg, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
       gefunden: z.gefunden, geprueft: z.geprueft ?? null, versuch: z.versuch,
-      x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, grund: z.grund ?? null,
+      x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, zufall: z.zufall ?? null,
+      grund: z.grund ?? null,
       zuletztNeu: z.zuletztNeu ?? null };
   }
   // Nur die Wege, die eine Zelle oder das Ziel noch braucht - samt ihren Vorgaengern.
@@ -520,7 +521,8 @@ globalThis.__lerner = (() => {
         abbrechenBeiTod: true, buchWeiter: true, vorlauf: 0,
         beiZelle: (bild, zelle, l) => {
           if (!l.lebt) return;
-          zellen.push([bild, zelle, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer]);
+          zellen.push([bild, zelle, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
+                       s.zufall.zustand()]);
           const g = guete(l), b = auftrag.basis + bild;
           // Fuesse unter der Wasserlinie: schon verloren, nicht ins Archiv.
           if (l.y > ${L.BODEN_ZEILE} + 0.3) return;
@@ -554,7 +556,8 @@ globalThis.__lerner = (() => {
       beiZelle: (bild, zelle, l) => {
         if (!erwartet.has(bild)) return;
         const ok = erwartet.get(bild) === zelle && l.lebt;
-        ergebnis.push([bild, zelle, ok, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer]);
+        ergebnis.push([bild, zelle, ok, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
+                       s.zufall.zustand()]);
         if (ok && sichern.has(bild)) staende[bild] = JSON.stringify(s.standSichern());
       } });
     return { ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zelle: e.zelle, ergebnis, staende,
@@ -607,30 +610,83 @@ class Arbeiter {
 
 /**
  * NACHSPIELEN = NACHPRUEFEN. Die Folge vom Levelanfang; jede Archivzelle,
- * deren Folge ein Anfang davon ist, muss im passenden Bild gemeldet werden.
- * Weicht eine ab, ist dort etwas anders als beim Finden (Z5): Die erste
- * Abweichung ist die Stelle, alles danach auf diesem Weg ist ungueltig.
+ * deren Folge ein Anfang davon ist, wird im passenden Bild verglichen.
+ *
+ * Zwei Fragen, zwei Massstaebe:
+ *
+ *   GUELTIG ist eine Zelle, wenn ihre Folge noch in ihr landet (Schluessel
+ *   gleich). Ist sie es nicht, fliegt sie mit allem, was auf diesem Weg
+ *   hinter ihr liegt, aus dem Archiv, und die Gegend wird neu erschlossen.
+ *
+ *   WO SICH DIE WELT GEAENDERT HAT, sagt der Schluessel aber zu spaet. Er
+ *   ist grob: Ein Ball mehr im Pokal faellt erst auf, wenn er eine
+ *   Fuellstufe ueberschreitet - beim ersten echten Fall (Baelle fahren auf
+ *   Klappe und Kahn mit, Kachel 55-68) meldete der Schluessel die Stellen
+ *   bei 145 und 193. Darum wird zusaetzlich die genaue Lage verglichen, die
+ *   jede Zelle beim Finden mitschrieb (x, y, Pokal, Karten): Die erste
+ *   Abweichung davon ist die Stelle. Der Grund ist das erste Ereignis
+ *   zwischen der letzten genau gleichen Zelle und dieser.
  */
 async function nachspielenUndPruefen(arb, zielK, grund) {
   const ziel = A.zellen.get(zielK);
   if (!ziel) return null;
   const pruef = [];
   for (const [k, z] of A.zellen)
-    if (z.bilder <= ziel.bilder && (k === zielK || (!gueltig.has(k) && istAnfang(z.folge, ziel.folge))))
+    if (z.bilder <= ziel.bilder && (k === zielK || istAnfang(z.folge, ziel.folge)))
       pruef.push([z.bilder, k]);
   pruef.sort((a, b) => a[0] - b[0]);
-  const sichern = [ziel.bilder, ...pruef.slice(-STAENDE_JE_NACHSPIEL).map((p) => p[0])];
+  const sichern = [ziel.bilder, ...pruef.filter(([, k]) => !gueltig.has(k))
+    .slice(-STAENDE_JE_NACHSPIEL).map((p) => p[0])];
   const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
     folge: ziel.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
     pruefen: pruef, sichern })})`, 900_000);
   const ist = new Map(r.ergebnis.map((e) => [e[0], e]));
   const zeit = jetztText();
+
+  // 1. Wo weicht der Weg zum ersten Mal von dem ab, was beim Finden galt?
+  let genau = null, letzteGleiche = null;
+  for (const [b, k] of pruef) {
+    const z = A.zellen.get(k), e = ist.get(b);
+    // Der Zufall gehoert dazu: Ein Tritt mehr verbraucht ihn (Streuung des
+    // Schusses), und ein Fuchs entscheidet hundert Kacheln spaeter anders.
+    // Ohne ihn zeigte sich der Ball auf der Klappe (55) erst am Fuchs bei 160.
+    const gleich = z && e && e[2] && e[3] === z.x && e[4] === z.y
+      && e[5] === z.gefuellt && e[6] === z.karten && (z.zufall == null || e[7] === z.zufall);
+    if (gleich) { letzteGleiche = [b, k]; continue; }
+    genau = { b, k, war: z ? { x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, zufall: z.zufall } : null,
+              ist: e ? { zelle: e[1], x: e[3], y: e[4], gefuellt: e[5], karten: e[6], zufall: e[7] }
+                     : { ende: r.ende, x: r.x, y: r.y } };
+    break;
+  }
+  let abweichung = null;
+  if (genau) {
+    const ab = letzteGleiche ? letzteGleiche[0] : 0;
+    const nahe = r.ereignisse.filter((e) => e.bild > ab && e.bild <= genau.b);
+    const ereignis = nahe.find((e) => e.art !== "fortschritt") ?? nahe[0]
+      ?? r.ereignisse.find((e) => e.bild > ab);
+    abweichung = {
+      zelle: genau.k, bild: genau.b, war: genau.war, ist: genau.ist,
+      x: genau.ist.x, y: genau.ist.y,
+      grund: ereignis ? `${ereignis.art}:${ereignis.grund}` : "anderer Weg",
+      grundBei: ereignis ? { x: ereignis.x, y: ereignis.y, bild: ereignis.bild } : null,
+      letzteGleiche: letzteGleiche ? letzteGleiche[1] : null,
+    };
+    const ort = String(Math.floor(abweichung.x));
+    const h = sitzungAbweichungen();
+    h[ort] = (h[ort] ?? 0) + 1;
+  }
+
+  // 2. Welche Zellen gelten noch?
   let erste = null;
   for (const [b, k] of pruef) {
-    const e = ist.get(b);
+    const e = ist.get(b), z = A.zellen.get(k);
     if (e && e[2]) {
-      const z = A.zellen.get(k);
-      if (z) { z.geprueft = zeit; gueltig.add(k); }
+      if (z) {
+        z.geprueft = zeit; gueltig.add(k);
+        // Die genaue Lage gilt ab jetzt so, wie sie in dieser Welt ist.
+        z.x = e[3]; z.y = e[4]; z.gefuellt = e[5]; z.karten = e[6]; z.g = guete(e[5], e[6]);
+        z.zufall = e[7];
+      }
       if (r.staende[b]) standSetzen(k, r.staende[b]);
       continue;
     }
@@ -638,34 +694,32 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
   }
   if (!erste) return standHolen(zielK);
 
-  // Die Stelle: wo der Weg jetzt hinfuehrt, und was die Szene dort meldet.
   const ungueltig = pruef.filter(([b]) => b >= erste.b).map(([, k]) => k);
-  const bisDahin = pruef.filter(([b]) => b < erste.b).at(-1);
-  const abBild = bisDahin ? bisDahin[0] : 0;
-  const ereignis = r.ereignisse.find((e) => e.bild > abBild && e.art !== "fortschritt"
-                                          && e.bild <= erste.b + 6)
-    ?? r.ereignisse.find((e) => e.bild > abBild && e.art !== "fortschritt");
-  const soll = zelleTeile(erste.k);
   const v = {
     zelle: erste.k, war: "erreicht",
     ist: erste.e ? `landet in ${erste.e[1]}` : `nicht erreicht (Lauf endet ${r.ende} bei ${r.x})`,
-    x: erste.e ? erste.e[3] : r.x, y: erste.e ? erste.e[4] : r.y,
-    sollX: A.zellen.get(erste.k)?.x ?? soll.kachel + 0.5,
-    grund: ereignis ? `${ereignis.art}:${ereignis.grund}` : "anderer Weg",
-    grundBei: ereignis ? { x: ereignis.x, y: ereignis.y, bild: ereignis.bild } : null,
-    letzteGute: bisDahin ? bisDahin[1] : null,
-    folgend: ungueltig.length, erkannt: zeit, sitzung: sitzungNr, anlass: grund,
+    sollX: A.zellen.get(erste.k)?.x ?? zelleTeile(erste.k).kachel + 0.5,
+    // Die STELLE ist die erste genaue Abweichung, nicht die erste ungueltige Zelle.
+    x: abweichung?.x ?? r.x, y: abweichung?.y ?? r.y,
+    grund: abweichung?.grund ?? "anderer Weg", grundBei: abweichung?.grundBei ?? null,
+    abweichung, folgend: ungueltig.length, erkannt: zeit, sitzung: sitzungNr, anlass: grund,
   };
   const gleich = A.veraendert.find((w) => w.zelle === v.zelle && w.sitzung === sitzungNr);
   if (gleich) gleich.folgend += v.folgend; else A.veraendert.push(v);
-  console.log(`VERAENDERT: ${v.zelle} (soll x ${v.sollX}) ${v.ist}; Grund ${v.grund}`
-    + (v.grundBei ? ` bei x ${v.grundBei.x}` : "") + `; ${ungueltig.length} Zellen auf diesem Weg ungueltig.`);
+  console.log(`VERAENDERT: Weg weicht ab bei x ${v.x} (${abweichung ? `Zelle ${abweichung.zelle}, `
+    + `war ${JSON.stringify(abweichung.war)}, ist ${JSON.stringify(abweichung.ist)}` : "?"}); `
+    + `Grund ${v.grund}${v.grundBei ? ` bei x ${v.grundBei.x}` : ""}. Erste ungueltige Zelle ${v.zelle} `
+    + `(soll x ${v.sollX}) ${v.ist}; ${ungueltig.length} Zellen auf diesem Weg ungueltig.`);
   for (const k of ungueltig) zelleEntfernen(k);
-  if (A.ziel && istAnfang(A.zellen.get(erste.k)?.folge ?? ziel.folge, A.ziel.folge)) {
-    // Fuehrte der Zielweg hier durch, wird er beim naechsten Bestweg-Pruefen geklaert.
-  }
   bestwertRechnen();
   return null;
+}
+
+/** Wo die Wege dieser Sitzung zuerst von ihrer alten Lage abwichen - je Kachel gezaehlt. */
+function sitzungAbweichungen() {
+  const s = A.sitzungen.find((x) => x.nr === sitzungNr);
+  if (!s) return {};
+  return s.abweichungen ??= {};
 }
 
 /** Den Zielweg nachpruefen - der Bestwert der Persona haengt an ihm. */
@@ -700,6 +754,7 @@ async function wurzelAnlegen(arb) {
   if (!e?.[2]) throw new Error(`Die Wurzel landet nicht reproduzierbar in ${k}: ${JSON.stringify(e)}`);
   zelleSetzen(k, { folge, weg: wegAnlegen(null, 0, folge), bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
     geprueft: jetztText(), versuch: A.versuche, x: e[3], y: e[4], gefuellt: e[5], karten: e[6],
+    zufall: e[7],
     g: guete(e[5], e[6]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
   gueltig.add(k);
   standSetzen(k, r2.staende[6]);
@@ -745,6 +800,9 @@ async function nachpruefen(arbeiter) {
       finally { inArbeit.delete(k); }
     }
   }));
+  const orte = Object.entries(sitzungAbweichungen()).sort((a, b) => Number(a[0]) - Number(b[0]));
+  if (orte.length) console.log(`Erste genaue Abweichung je Weg, nach Kachel: `
+    + orte.map(([x, n]) => `${x}: ${n}`).join(", "));
   const neu = A.veraendert.filter((v) => v.sitzung === sitzungNr);
   console.log(`Nachgeprueft in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${laeufe} Laeufe, `
     + `${gueltig.size} Zellen bestaetigt, ${neu.length} Stellen veraendert, `
@@ -805,7 +863,7 @@ function einarbeiten(k, basis, versuch, r, arb) {
       folge: verketten(basis.folge, anfang(versuch.folge, bild)), weg: meinWeg(), bilder,
       gewaehlt: alt?.gewaehlt ?? 0, neuDaraus: alt?.neuDaraus ?? 0,
       gefunden: alt?.gefunden ?? zeit, geprueft: null, versuch: alt?.versuch ?? V,
-      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], g, stufe: zelleTeile(zk).stufe,
+      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], zufall: e[6], g, stufe: zelleTeile(zk).stufe,
       grund: alt?.grund ?? null, zuletztNeu: alt?.zuletztNeu ?? null,
       // Wer zuerst kam und wann es besser wurde, bleibt getrennt sichtbar.
       ...(alt ? { verbessert: zeit } : {}),

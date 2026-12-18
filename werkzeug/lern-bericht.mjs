@@ -171,6 +171,16 @@ function trittName(geo, z) {
 
 // ---------------------------------------------------------- Auswertung --
 
+/**
+ * WO EINE VERAENDERUNG LIEGT. Der Lerner schreibt seit dem 18.12. die
+ * Stelle, an der der Weg zuerst von seiner alten Lage abwich (`x`), und
+ * daneben die erste Zelle, die nicht mehr erreicht wird (`zelle`). Die
+ * Zelle liegt oft weit dahinter - ein Ball mehr im Pokal zeigt sich am
+ * Schluessel erst an der naechsten Fuellstufe. Gezaehlt wird darum am Ort.
+ */
+const veraendertOrt = (v) => (typeof v.x === "number" ? v.x : zelleLesen(v.zelle).kachel + 0.5);
+
+
 export function auswerten(archiv, geo, abschnitte, alt) {
   const zellen = Object.entries(archiv.zellen ?? {}).map(([k, z]) => ({
     k, ...zelleLesen(k), ...z, lang: laenge(z.folge ?? []),
@@ -253,7 +263,7 @@ export function auswerten(archiv, geo, abschnitte, alt) {
 
     // Veraenderung
     s.veraendert = (archiv.veraendert ?? []).filter((v) => {
-      const k = zelleLesen(v.zelle).kachel + 0.5; return k >= s.von && k < s.bis; });
+      const k = veraendertOrt(v); return k >= s.von && k < s.bis; });
     s.vorher = altStellen[s.id] ?? null;
 
     s.duenn = s.erreicht && (s.zellen < 3 || s.fehlschlaege + s.treffer + s.gewaehlt < 15);
@@ -442,7 +452,9 @@ export function berichtSchreiben(a, quelle, alt) {
     const v = veraenderungKurz(s, vergleichbar);
     L.push(`- **Veränderung:** ${v === "neu" ? "im letzten Bericht noch nicht erreicht" : v}`);
     for (const z of s.veraendert)
-      L.push(`  - Zelle \`${z.zelle}\`: war ${z.war}, ist ${z.ist} (erkannt ${z.erkannt ?? "?"})`);
+      L.push(`  - bei ${zahl(veraendertOrt(z), 2)}: ${z.grund ?? "?"}${z.abweichung?.war ? ` (Pokal ${z.abweichung.war.gefuellt}`
+        + ` → ${z.abweichung.ist?.gefuellt ?? "?"})` : ""} — erste ungültige Zelle \`${z.zelle}\` ${z.ist},`
+        + ` ${z.folgend ?? "?"} Zellen dahinter (erkannt ${z.erkannt ?? "?"})`);
     L.push("");
   }
 
@@ -468,12 +480,30 @@ export function berichtSchreiben(a, quelle, alt) {
     L.push("");
   }
 
-  const ohneStelle = (ar.veraendert ?? []).filter((v) =>
-    !a.stellen.some((s) => { const k = zelleLesen(v.zelle).kachel + 0.5; return k >= s.von && k < s.bis; }));
   if (ar.veraendert?.length) {
-    L.push("## Veränderte Zellen (Nachprüfung beim Start)", "");
-    for (const v of ar.veraendert) L.push(`- \`${v.zelle}\`: war ${v.war}, ist ${v.ist} (erkannt ${v.erkannt ?? "?"})`
-      + (ohneStelle.includes(v) ? " — außerhalb jeder Stelle" : ""));
+    L.push("## Was sich am Level geändert hat (Nachprüfung)", "",
+      "Jeder Weg im Archiv wird vom Levelanfang nachgespielt. Die **Stelle** ist, wo er zuerst von der Lage"
+      + " abweicht, die beim Finden galt (Ort, Pokal, Karten); die Zellen dahinter, die nicht mehr erreicht"
+      + " werden, fliegen aus dem Archiv und werden neu erschlossen.", "",
+      "| Sitzung | bei Kachel | Wege | Zellen ungültig | häufigster Grund dort | Beispiel |", "|---|---|---|---|---|---|");
+    const gruppen = new Map();
+    for (const v of ar.veraendert) {
+      const k = `${v.sitzung ?? "?"}|${Math.floor(veraendertOrt(v))}`;
+      const g = gruppen.get(k) ?? { sitzung: v.sitzung ?? "?", x: Math.floor(veraendertOrt(v)), n: 0, folgend: 0, gruende: {}, bsp: v };
+      g.n++; g.folgend += v.folgend ?? 0;
+      g.gruende[v.grund ?? "?"] = (g.gruende[v.grund ?? "?"] ?? 0) + 1;
+      gruppen.set(k, g);
+    }
+    for (const g of [...gruppen.values()].sort((p, q) => p.sitzung - q.sitzung || p.x - q.x)) {
+      const gr = Object.entries(g.gruende).sort((p, q) => q[1] - p[1])[0];
+      const b = g.bsp.abweichung;
+      L.push(`| ${g.sitzung} | ${g.x} | ${g.n} | ${g.folgend} | ${gr[0]} (${gr[1]}×) | `
+        + (b ? `Zelle \`${b.zelle}\`: Pokal ${b.war?.gefuellt} → ${b.ist?.gefuellt ?? "?"}, x ${b.war?.x} → ${b.ist?.x}` : `\`${g.bsp.zelle}\` ${g.bsp.ist}`) + " |");
+    }
+    const letzte = ar.sitzungen?.filter((x) => x.abweichungen && Object.keys(x.abweichungen).length).at(-1);
+    if (letzte) L.push("", `Erste genaue Abweichung je nachgespieltem Weg in Sitzung ${letzte.nr}, nach Kachel`
+      + ` (auch Wege, die trotzdem noch in ihrer Zelle landen): `
+      + Object.entries(letzte.abweichungen).sort((p, q) => p[0] - q[0]).map(([x, n]) => `${x}: ${n}`).join(", "));
     L.push("");
   }
 
