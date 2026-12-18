@@ -107,6 +107,8 @@ const NICHT_IM_STAND: Record<string, string> = {
   pruefTakt: "Schalter der Messung",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
+  mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
+    + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",
 };
 
 /** Was Arcade-Koerper an Verweisen tragen - die gehoeren nicht in einen Stand. */

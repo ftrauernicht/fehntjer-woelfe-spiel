@@ -337,6 +337,10 @@ Pfeiltasten oder WASD, Leertaste springt, unten hockt. Die Einblendung oben link
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel.
 
+**M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
+ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
+Nichts geht ins Netz. Wozu: siehe „Eingabefolgen und Mitschnitt".
+
 Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`) und liegt in `ausgabe/` —
 erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
 bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
@@ -478,6 +482,33 @@ so, wie `botLauf` heute taktet (`setTimeout` je Bild).
 Gegnerbälle eines besiegten Gegners schrumpfen im Spieltakt, nicht mit einem
 Phaser-Tween: Tweens rechnen mit der Wanduhr (`Date.now`) und waren im
 Schnelllauf weder wiederholbar noch sicherbar.
+
+### Eingabefolgen und Mitschnitt
+
+- **`szene.botFolge(startKachel, folge, optionen)`** spielt eine Folge nach
+  [`probe/archiv-schema.md`](probe/archiv-schema.md) (`[{t:"RJ", n:12}, …]`) Bild für
+  Bild mit festen 1/60 s und meldet alle 6 Bilder die Zelle. Mit `startwert` in den
+  Optionen kündigt es selbst an und startet neu; `startKachel: null` heißt: nicht
+  einsetzen (Levelanfang, wie `create()` ihn stellt). Weitere Optionen: `pruefAlle`,
+  `nachEnde`, `echtzeit`/`tempo`, `verwundbar`, `abbrechenBeiTod`, `spur`.
+  Logik in `src/spiel/bot-folge.ts`, ohne Phaser — der Lerner kann `zelleVon` &
+  Co. direkt aus Node laden.
+- **Der Mitschnitt** (Taste M) schreibt je Bild die Tasten **und die tatsächliche
+  Bildlänge** mit, dazu Startwert, Physikrest und `levelPruefsumme`
+  (`src/logik/level-pruefsumme.ts`). Ein Mensch spielt mit ungleich langen Bildern;
+  dieselben Tasten mit festen 1/60 s wären ein anderer Lauf.
+  `mitschnittAbspielen(daten)` spielt bitgenau nach, `mitschnittAlsFolge(daten)` macht
+  daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
+  wann sie dem Original davonläuft (bisher nach 1–6 s, Toleranz 0,25 Kacheln).
+
+```bash
+node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
+node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
+```
+
+**Wache gegen Tweens.** Phasers `TweenManager` rechnet mit der Wanduhr (`Date.now()`),
+nicht mit der Bildlänge (siehe oben). Folge und Mitschnitt melden in `warnungen`, wenn
+während eines Laufs ein Tween lief — heute läuft im Spiel keiner, ein neuer fiele so auf.
 
 ## Ansehen
 

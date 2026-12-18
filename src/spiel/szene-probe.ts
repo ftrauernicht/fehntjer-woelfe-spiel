@@ -8,8 +8,13 @@ import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import { BODEN_ZEILE, LEVEL_BREITE, GELAENDE, KANAL, NIEDRIG, DINGE, BAELLE,
          POKALE, KEILER, FUECHSE, STADION, KLAPPE, KAHN, SCHMUCK, RETTUNG }
   from "../logik/level-probe.js";
+import * as LEVEL from "../logik/level-probe.js";
+import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
+import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
+         mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
+         type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
@@ -106,6 +111,9 @@ const KANAELE = KANAL.map(([von, bis]) => ({ von, bis }));
  */
 let ANGEKUENDIGT: { startwert: number } | null = null;
 
+/** Fuer Mitschnitt und Archiv: fuer welche Leveldaten ein Weg galt. */
+const LEVEL_SUMME = levelPruefsumme(LEVEL);
+
 export class SzeneProbe extends Phaser.Scene {
   private wolf!: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
@@ -174,6 +182,8 @@ export class SzeneProbe extends Phaser.Scene {
   /** Was in diesem Lauf passiert ist, mit Grund. Siehe logik/ereignisse.ts. */
   private buch = new Ereignisbuch();
   private steckWache = new Steckwaechter();
+  /** Taste M im Entwicklungsbau. Lebt ueber den Neustart hinweg. Siehe mitschnitt.ts. */
+  private mitschnitt?: Mitschnitt;
 
   constructor() { super("probe"); }
 
@@ -778,6 +788,11 @@ export class SzeneProbe extends Phaser.Scene {
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
       nochmal:  [T("R"), T("ENTER")],
     };
+    // Mitschnitt deiner Eingaben, nur im Entwicklungsbau. Der Hoerer muss
+    // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
+    // Tastatur-Hoerer ab.
+    if (import.meta.env.DEV)
+      this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
 
     this.anzeige = this.add.text(10, 8, "", {
       fontFamily: "monospace", fontSize: "15px", color: "#10243a",
@@ -1868,6 +1883,39 @@ export class SzeneProbe extends Phaser.Scene {
       folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen));
   }
 
+  /** Mitschnitt starten (wie Taste M, aber ohne Tastatur). Siehe mitschnitt.ts. */
+  mitschnittStarten(): string {
+    this.mitschnittBereit().starten();
+    return "Mitschnitt startet mit einem Neustart";
+  }
+  /** Beenden; die Daten kommen zurueck, heruntergeladen nur auf Wunsch. */
+  mitschnittBeenden(herunterladen = false): MitschnittDaten | null {
+    return this.mitschnitt?.beenden("abruf", herunterladen) ?? null;
+  }
+  /** Den zuletzt beendeten Mitschnitt abrufen - fuer Werkzeuge statt Download. */
+  mitschnittHolen(): MitschnittDaten | null { return this.mitschnitt?.letzter() ?? null; }
+
+  mitschnittAbspielen(daten: unknown, optionen: FolgeOptionen = {}) {
+    const d = mitschnittPruefen(daten);
+    return this.messlauf(true, () =>
+      mitschnittNachspielen(this.folgeAnschluss(), d, LEVEL_SUMME, optionen));
+  }
+  mitschnittAlsFolge(daten: unknown, toleranz = 0.25) {
+    const d = mitschnittPruefen(daten);
+    return this.messlauf(true, () =>
+      mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, LEVEL_SUMME, toleranz));
+  }
+
+  private mitschnittUmschalten(): void {
+    const m = this.mitschnittBereit();
+    if (m.aktiv) m.beenden("taste"); else m.starten();
+  }
+
+  private mitschnittBereit(): Mitschnitt {
+    return this.mitschnitt ??= new Mitschnitt(this.mitschnittAnschluss(),
+                                              mitschnittHerunterladen);
+  }
+
   /** Die Lage des Wolfs, wie Folge und Mitschnitt sie lesen. x, y in Kacheln. */
   private folgeLage(): FolgeLage {
     const k = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -1927,6 +1975,28 @@ export class SzeneProbe extends Phaser.Scene {
       // Inhalt ins Ergebnis; gibt es sie nicht, fehlt das Feld.
       ...(typeof mitBuch.ereignisbuch === "function"
         ? { ereignisbuch: () => mitBuch.ereignisbuch!.call(this) } : {}),
+    };
+  }
+
+  private mitschnittAnschluss(): MitschnittAnschluss {
+    const f = this.folgeAnschluss();
+    return {
+      ereignisse: this.events,
+      neustarten: () => this.scene.restart(),
+      // Ueber gedrueckt(), die einzige Stelle, an der das Spiel nach Tasten fragt.
+      tasten: () => ({
+        links: this.gedrueckt("links"), rechts: this.gedrueckt("rechts"),
+        springen: this.gedrueckt("springen"), hocken: this.gedrueckt("hocken"),
+        schiessen: this.gedrueckt("schiessen"), nochmal: this.gedrueckt("nochmal"),
+      }),
+      botAktiv: () => !!this.bot?.aktiv,
+      startwert: () => this.startwert,
+      verwundbar: () => this.verwundbar,
+      physikRest: () => f.physikRest(),
+      lage: () => this.folgeLage(),
+      pruefsumme: () => this.zustandsPruefsumme(),
+      level: this.scene.key,
+      levelPruefsumme: LEVEL_SUMME,
     };
   }
 
