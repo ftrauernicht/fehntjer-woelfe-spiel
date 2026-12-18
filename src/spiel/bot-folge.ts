@@ -96,16 +96,45 @@ export interface FolgeLage {
   stuerze: number; treffer: number; geschafft: boolean;
   getreten: number; pokale: number; uhr: number;
   geduckt: boolean; schiesst: boolean;
+  /** Was im Pokal steht (Szene `gefuellt`) - Baelle, Fuechse, Pokale, minus Treffer. */
+  gefuellt: number;
+  /** Steht genug im Pokal, dass das Stadiontor aufgeht (logik/fortschritt.ts)? */
+  torOffen: boolean;
 }
 
 /**
- * ZELLE nach Schema Abschnitt 3: "<kachel>|<hoehe>|<boden>", Sammler mit
- * "|<baelle>|<pokale>".
+ * FUELLSTUFE fuer die Zelle des Durchkommers: 0..4 je fuenf Baelle, 5 = Tor offen.
+ *
+ * Warum ueberhaupt: Das Stadiontor geht erst bei TOR_BRAUCHT auf. Eine
+ * Zelle nur nach Ort haelt je Ort EINEN Weg - den kuerzesten, und der hat
+ * fast nichts im Pokal, weil Treten Zeit kostet. Vor dem Tor stuende dann
+ * ein Archiv voller Wege, die alle nicht hindurchkommen, und der bessere
+ * Weg mit vollem Pokal waere als "schon bekannt" verworfen worden (der
+ * Bezugslauf der Stand-Treue stand genau so bei 294,85 vor der Schranke).
+ *
+ * Warum fuenf: Ein Treffer kostet fuenf (W.GEGNER_KOSTET), ein Fuchs bringt
+ * vier - eine Stufe ist also ungefaehr "ein Treffer mehr oder weniger".
+ * Feiner (je Ball) vervielfacht das Archiv, ohne dass der Lerner daraus
+ * etwas anderes lernt; grober (nur zu/offen) wirft alle Wege mit 0 und 25
+ * zusammen, und der mit 25 geht verloren. Die oberste Stufe haengt nicht
+ * an der Zahl, sondern an `torOffen` - aendert sich TOR_BRAUCHT, bleibt
+ * "5" die Stufe, mit der man durchkommt.
  */
-export function zelleVon(l: Pick<FolgeLage, "x" | "y" | "amBoden" | "getreten" | "pokale">,
+export function fuellStufe(l: Pick<FolgeLage, "gefuellt" | "torOffen">): number {
+  return l.torOffen ? 5 : Math.max(0, Math.min(4, Math.floor(l.gefuellt / 5)));
+}
+
+/**
+ * ZELLE nach Schema Abschnitt 3: "<kachel>|<hoehe>|<boden>", Durchkommer mit
+ * "|<fuellstufe>", Sammler mit "|<baelle>|<pokale>".
+ */
+export function zelleVon(l: Pick<FolgeLage, "x" | "y" | "amBoden" | "getreten" | "pokale"
+                                  | "gefuellt" | "torOffen">,
                          persona: string = "durchkommer"): string {
   const z = `${Math.floor(l.x)}|${Math.round(l.y * 2)}|${l.amBoden ? "b" : "l"}`;
-  return persona === "sammler" ? `${z}|${l.getreten}|${l.pokale}` : z;
+  if (persona === "sammler") return `${z}|${l.getreten}|${l.pokale}`;
+  if (persona === "durchkommer") return `${z}|${fuellStufe(l)}`;
+  return z;
 }
 
 /** Was die Szene fuer das Abspielen hergeben muss. */
@@ -160,6 +189,21 @@ export interface FolgeOptionen {
    * botLauf), 0 ohne Einsetzen (startKachel null, Mitschnitt).
    */
   vorlauf?: number;
+  /**
+   * Wird bei jeder gemeldeten Zelle gerufen, MITTEN im Lauf - solange die
+   * Schleife noch schlaeft. Der Lerner sichert hier den Spielstand einer
+   * neuen Zelle. Nach dem Lauf ginge das nicht mehr: Das Wecken der
+   * Schleife am Ende rechnet sofort ein Bild nach Browseruhr.
+   */
+  beiZelle?: (bild: number, zelle: string, lage: FolgeLage) => void;
+  /**
+   * Das Ereignisbuch NICHT leeren: Der Lauf setzt einen geladenen Stand
+   * fort, und Buch samt Steckwaechter gehoeren zu diesem Stand. Geleert
+   * waere eine halb abgelaufene Haltezeit vergessen, und "Laden, dann
+   * weiter" meldete andere Ereignisse als derselbe Weg am Stueck.
+   * `ereignisse` im Ergebnis enthaelt dann auch die alten Eintraege.
+   */
+  buchWeiter?: boolean;
 }
 
 export interface FolgeErgebnis {
@@ -231,7 +275,7 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
     for (let i = 0; i < vorlauf; i++) a.schritt(BILD_MS, false);
   }
   // Bild 1 des Buchs = Bild 1 der Folge, wie in botLaufKern.
-  a.ereignisbuchLeeren();
+  if (!opt.buchWeiter) a.ereignisbuchLeeren();
   /**
    * DER PHYSIKREST GEHOERT ZUM ANFANG.
    *
@@ -265,8 +309,11 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
 
       const l = a.lage();
       if (a.tweensLaufen()) tweenBilder++;
-      if (zellenAlle > 0 && bild % zellenAlle === 0)
-        zellen.push({ bild, zelle: zelleVon(l, persona) });
+      if (zellenAlle > 0 && bild % zellenAlle === 0) {
+        const zelle = zelleVon(l, persona);
+        zellen.push({ bild, zelle });
+        opt.beiZelle?.(bild, zelle, l);
+      }
       if (pruefAlle > 0 && bild % pruefAlle === 0) pruefsummen.push(a.pruefsumme());
       if (opt.spur) spur.push({ bild, uhr: l.uhr, x: l.x, y: l.y, b: l.amBoden,
                                 d: l.geduckt, s: l.schiesst });

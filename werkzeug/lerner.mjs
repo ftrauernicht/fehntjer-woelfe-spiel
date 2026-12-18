@@ -1,0 +1,961 @@
+#!/usr/bin/env node
+/**
+ * DER LERNER - Go-Explore fuer ein Level: Archiv, zurueckkehren, erkunden.
+ *
+ * Aufruf (Spielserver mit eigenem Port, siehe README "Wiederholbar messen"):
+ *   SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs [probe] [durchkommer]
+ *        [--arbeiter 3] [--port 9490] [--minuten 60] [--startwert 7]
+ *        [--archiv <pfad>] [--ohne-archiv] [--bis-x 250] [--bis-geschafft]
+ *        [--pruefen-alle] [--nur-pruefen] [--bestweg 3] [--sichtbar] [--saat 1]
+ *
+ *   --ohne-archiv   frisch anfangen; ein vorhandenes Archiv wird NICHT gelesen
+ *                   (und ueberschrieben, wenn --archiv nicht woanders hinzeigt)
+ *   --bis-x <x>     aufhoeren, sobald der Bestwert x erreicht - fuer die A/B-Messung
+ *   --bis-geschafft aufhoeren, sobald der Lerner durchs Stadiontor ist
+ *   --pruefen-alle  beim Start JEDE Zelle nachpruefen, nicht nur eine Stichprobe
+ *   --nur-pruefen   nachpruefen, Archiv schreiben, fertig (Leveldaten geaendert?)
+ *   --bestweg <n>   den besten Weg n-mal vom Levelanfang abspielen und vergleichen
+ *
+ * WARUM SO (Hintergrund: wissen/2026-12-18-selbstlernende-testbots.md, Plan
+ * plaene/2026-12-18-lernender-bot.md, Paket A2)
+ *
+ * Die alten Bots hatten EINEN Ankerpunkt - die weiteste Stelle. Fiel ihnen
+ * dort nichts ein, wiederholten sie denselben Fehler. Hier gibt es ein
+ * Archiv aus vielen Zellen, und jede ist ein Ort, von dem aus es weitergehen
+ * kann:
+ *
+ *   1. AUSWAEHLEN   eine Zelle, gewichtet (siehe `gewicht`)
+ *   2. ZURUECK      ihren Spielstand laden (ms) - oder, wenn keiner da ist,
+ *                   ihre Folge vom Levelanfang abspielen; das ist zugleich
+ *                   die Nachpruefung, dass sie noch dorthin fuehrt
+ *   3. ERKUNDEN     30-120 Bilder aus Bausteinen, gewichtet nach dem Grund,
+ *                   der an dieser Zelle zuletzt gemeldet wurde
+ *   4. EINTRAGEN    jede neue (oder besser erreichte) Zelle mit Folge und Stand
+ *
+ * Das Archiv bleibt ueber Sitzungen (Z4) und wird beim Start nachgeprueft
+ * (Z5). Schema: probe/archiv-schema.md.
+ *
+ * WAS NICHT GESPEICHERT WIRD: Spielstaende. Sie leben nur im Speicher dieses
+ * Prozesses (gepackt, mit Obergrenze). Ein Stand ist ~165 KB JSON und an
+ * genau diesen Bau gebunden; ein Archiv voller Staende waere riesig und nach
+ * der naechsten Codeaenderung stumm falsch. Die FOLGE dagegen ist der
+ * Beweis: Sie wird beim ersten Gebrauch in einer Sitzung vom Levelanfang
+ * abgespielt, und erst wenn sie in ihrer Zelle landet, gilt die Zelle - und
+ * dabei faellt der Stand gleich mit ab.
+ */
+import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { messChrome } from "./mess-chrome.mjs";
+import { NAME_OK, ORT } from "./lern-level.mjs";
+
+// ------------------------------------------------------------ Schalter --
+
+const ARG = process.argv.slice(2);
+const schalter = (n, vor) => { const i = ARG.indexOf(n); return i < 0 ? vor : (ARG[i + 1] ?? vor); };
+const hat = (n) => ARG.includes(n);
+const MIT_WERT = new Set(["--arbeiter", "--port", "--minuten", "--startwert", "--archiv",
+  "--bis-x", "--bestweg", "--saat", "--url"]);
+const FREI = ARG.filter((a, i) => !a.startsWith("--") && !MIT_WERT.has(ARG[i - 1]));
+const LEVEL = FREI[0] ?? "probe";
+const PERSONA = FREI[1] ?? "durchkommer";
+if (!NAME_OK.test(LEVEL) || !NAME_OK.test(PERSONA)) {
+  console.error("Aufruf: lerner.mjs [level] [persona] [--schalter]"); process.exit(2);
+}
+const ARBEITER = Math.max(1, Math.min(3, Number(schalter("--arbeiter", 3))));
+const PORT = Number(schalter("--port", 9490));
+const MINUTEN = Number(schalter("--minuten", 60));
+const STARTWERT = Number(schalter("--startwert", 7));
+const ARCHIV = schalter("--archiv", join(ORT, "probe", `${LEVEL}-archiv-${PERSONA}.json`));
+const OHNE_ARCHIV = hat("--ohne-archiv");
+const BIS_X = schalter("--bis-x", null) === null ? null : Number(schalter("--bis-x"));
+const BIS_GESCHAFFT = hat("--bis-geschafft");
+const PRUEFEN_ALLE = hat("--pruefen-alle") || hat("--nur-pruefen");
+const NUR_PRUEFEN = hat("--nur-pruefen");
+const BESTWEG = Number(schalter("--bestweg", 0));
+const SICHTBAR = hat("--sichtbar");
+const URL_SPIEL = schalter("--url", process.env.SPIEL_URL ?? "http://localhost:5180/");
+
+/**
+ * WIE VIELE ERKUNDUNGEN JE AUFRUF IN DER SEITE. Ein Aufruf ueber CDP
+ * kostet Zeit und einen Stand (165 KB) hin; vier Versuche von derselben
+ * Zelle teilen sich das. Mehr waeren weniger Auswahl - Go-Explore lebt
+ * davon, dass oft neu gewaehlt wird.
+ */
+const JE_AUFRUF = 4;
+/** Zellen in den letzten so vielen Bildern vor einem Tod sind meist schon verloren. */
+const VOR_TOD = 12;
+/** Gepackte Staende im Speicher; aeltere fallen heraus und werden bei Bedarf nachgespielt. */
+const STAENDE_HOECHSTENS = 6000;
+/** Wie viele Zellen beim Nachpruefen ihren Stand gleich mitbringen. */
+const STAENDE_JE_NACHSPIEL = 12;
+const EREIGNISSE_HOECHSTENS = 5000;
+
+// ------------------------------------------------------------ Zufall --
+
+/** mulberry32 - fest gesaet, damit die Entscheidungen des Lerners nachvollziehbar sind. */
+function zufallMit(saat) {
+  let a = saat >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const zufall = zufallMit(Number(schalter("--saat", Date.now() % 1e9)));
+const ganz = (a, b) => a + Math.floor(zufall() * (b - a + 1));
+
+// ------------------------------------------------------------- Level --
+
+const L = await import(pathToFileURL(join(ORT, "src", "logik", `level-${LEVEL}.ts`)).href);
+const { levelPruefsumme } = await import(
+  pathToFileURL(join(ORT, "src", "logik", "level-pruefsumme.ts")).href);
+const LEVEL_SUMME = levelPruefsumme(L);
+/**
+ * Hinter dem letzten Ball und Pokal gibt es nichts mehr, was den Pokal
+ * fuellt. Wer dort mit zu wenig steht, kommt nicht durch das Tor - es sei
+ * denn, er geht den ganzen Weg zurueck. Aus den Leveldaten, nicht getippt.
+ */
+const LETZTE_FUELLE = Math.max(...L.BAELLE.map((b) => b[0]), ...L.POKALE.map((p) => p[0]),
+  ...L.FUECHSE.map((f) => f[3]), ...(L.KEILER ?? []).map((k) => k[3]));
+const STADION_X = L.STADION.x;
+
+// ------------------------------------------------------------- Folgen --
+
+const laenge = (f) => f.reduce((s, a) => s + a.n, 0);
+/** Die ersten n Bilder einer Folge. */
+function anfang(f, n) {
+  const aus = [];
+  for (const a of f) {
+    if (n <= 0) break;
+    const k = Math.min(a.n, n);
+    aus.push({ t: a.t, n: k });
+    n -= k;
+  }
+  return aus;
+}
+/** a dann b, gleiche Abschnitte an der Naht zusammengelegt. */
+function verketten(a, b) {
+  const aus = a.map((x) => ({ ...x }));
+  for (const x of b) {
+    const l = aus.at(-1);
+    if (l && l.t === x.t) l.n += x.n; else aus.push({ ...x });
+  }
+  return aus;
+}
+/** Ist a der Anfang von b (in Bildern)? Dann ging der Weg nach b durch a. */
+function istAnfang(a, b) {
+  if (a.length > b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].t !== b[i].t) return false;
+    if (i < a.length - 1 ? a[i].n !== b[i].n : a[i].n > b[i].n) return false;
+  }
+  return true;
+}
+
+// --------------------------------------------------------- Bausteine --
+
+/**
+ * DER VORRAT, aus dem erkundet wird - Bewegungen, wie ein Mensch sie
+ * macht, nicht Bild-fuer-Bild-Rauschen. Reiner Zufall je Bild wuerde fast
+ * nie einen ganzen Sprung halten oder zwei Sekunden warten, bis die Klappe
+ * liegt; ein Baustein tut es mit einem Griff. Die Spannen kommen aus dem
+ * Spiel: ein voller Sprung haelt ~0,4 s, die Klappe braucht ~3 s, ein
+ * Fuchs wirft alle 4,2 s.
+ */
+const BAUSTEINE = {
+  laufen:       () => [["R", ganz(8, 40)]],
+  warten:       () => [["", ganz(8, 60)]],
+  kurzSprung:   () => [["RJ", ganz(3, 9)], ["R", ganz(6, 28)]],
+  langSprung:   () => [["RJ", ganz(14, 26)], ["R", ganz(8, 32)]],
+  // Den Absprung verschieben: dasselbe Hindernis, ein paar Bilder frueher/spaeter.
+  zeitSprung:   () => [["R", ganz(1, 16)], ["RJ", ganz(6, 26)], ["R", ganz(4, 28)]],
+  standSprung:  () => [["J", ganz(8, 24)], ["RJ", ganz(0, 10)], ["R", ganz(8, 26)]],
+  ducken:       () => [["D", ganz(8, 30)]],
+  duckGang:     () => [["RD", ganz(15, 70)]],
+  // Zurueck und Anlauf nehmen - das, was der alte Bot nie konnte.
+  anlauf:       () => [["L", ganz(8, 40)], ["R", ganz(4, 20)], ["RJ", ganz(14, 26)], ["R", ganz(8, 24)]],
+  zurueck:      () => [["L", ganz(6, 30)]],
+  schiessen:    () => [["S", ganz(4, 12)], ["", ganz(4, 18)]],
+  laufSchuss:   () => [["RS", ganz(10, 40)]],
+  sprungDucken: () => [["RJ", ganz(8, 20)], ["RD", ganz(10, 34)]],
+  sprungSchuss: () => [["RJ", ganz(6, 20)], ["RS", ganz(6, 20)]],
+  ueberSprung:  () => [["R", ganz(0, 10)], ["RJ", ganz(18, 26)], ["R", ganz(16, 40)]],
+  rueckSprung:  () => [["LJ", ganz(10, 24)], ["L", ganz(6, 20)]],
+};
+const GRUNDGEWICHT = {
+  laufen: 4, warten: 1, kurzSprung: 2, langSprung: 2, zeitSprung: 2, standSprung: 1,
+  ducken: 0.5, duckGang: 0.7, anlauf: 1, zurueck: 0.5, schiessen: 1, laufSchuss: 2,
+  sprungDucken: 0.5, sprungSchuss: 1, ueberSprung: 1, rueckSprung: 0.3,
+};
+/**
+ * NACH DEM GRUND GEWICHTET - die Antwort, die der Grund nahelegt, kommt
+ * oefter, die anderen bleiben moeglich. Decke heisst ducken, Wand heisst
+ * hoeher oder mit Anlauf, Wasser heisst anderer Absprung, ein Gegner heisst
+ * warten, schiessen, drueberspringen. Genau diese Unterscheidung macht die
+ * Szene mit `steckGrund` - sonst kann ein Bot nur eine Sorte Fehler machen.
+ */
+const NACH_GRUND = {
+  "steckt:wand": { langSprung: 3, anlauf: 3, standSprung: 2, zeitSprung: 2, laufen: 0.5 },
+  "steckt:decke": { ducken: 4, duckGang: 6, sprungDucken: 3, langSprung: 0.3, ueberSprung: 0.3 },
+  "steckt:kante": { zeitSprung: 3, langSprung: 2, kurzSprung: 2, anlauf: 2 },
+  "tod:wasser": { zeitSprung: 4, kurzSprung: 2, langSprung: 2, anlauf: 2, warten: 1.5, laufen: 0.5 },
+  "tod:loch": { zeitSprung: 4, kurzSprung: 2, langSprung: 2, anlauf: 2, laufen: 0.5 },
+  gegner: { warten: 3, schiessen: 3, laufSchuss: 2, ueberSprung: 3, zurueck: 2,
+            sprungSchuss: 2, ducken: 1.5, standSprung: 2 },
+};
+function grundGewichte(grund) {
+  if (!grund || zufall() < 0.25) return GRUNDGEWICHT;   // ein Viertel ohne Vorurteil
+  const g = grund.startsWith("treffer:") || grund === "tod:gegner" ? NACH_GRUND.gegner
+    : NACH_GRUND[grund];
+  if (!g) return GRUNDGEWICHT;
+  const w = { ...GRUNDGEWICHT };
+  for (const [k, f] of Object.entries(g)) w[k] *= f;
+  return w;
+}
+function bausteinWaehlen(w) {
+  const summe = Object.values(w).reduce((s, x) => s + x, 0);
+  let r = zufall() * summe;
+  for (const [k, x] of Object.entries(w)) { r -= x; if (r <= 0) return k; }
+  return "laufen";
+}
+/** Eine Erkundung: 30-120 Bilder, Bausteine aneinander. */
+function erkundungsFolge(grund) {
+  const ziel = ganz(30, 120);
+  const w = grundGewichte(grund);
+  const namen = [];
+  let f = [];
+  while (laenge(f) < ziel) {
+    const b = bausteinWaehlen(w);
+    namen.push(b);
+    f = verketten(f, BAUSTEINE[b]().filter(([, n]) => n > 0).map(([t, n]) => ({ t, n })));
+  }
+  return { folge: anfang(f, ziel), namen };
+}
+
+// ------------------------------------------------------------- Archiv --
+
+const jetztText = (ms = Date.now()) => {
+  const d = new Date(ms), z = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`
+    + `T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+};
+const zelleTeile = (k) => {
+  const [x, h, b, f] = k.split("|");
+  return { kachel: Number(x), y: Number(h) / 2, boden: b === "b", stufe: Number(f ?? 0) };
+};
+/**
+ * WANN IST EIN WEG ZU EINER ZELLE BESSER als der, der schon drinsteht?
+ *
+ * Das Schema sagte "der kuerzeste". Fuer den Durchkommer reicht das nicht:
+ * In einer Fuellstufe (fuenf Baelle breit) ist der Weg mit mehr im Pokal
+ * der bessere, auch wenn er laenger ist - er kommt eher durchs Tor. Eine
+ * Karte zaehlt wie fuenf Baelle: Wer zwei Karten hat, ist einen Treffer vom
+ * Platzverweis entfernt. Erst bei gleicher Guete entscheidet die Kuerze.
+ */
+const guete = (gefuellt, karten) => gefuellt - 5 * karten;
+const besser = (g, bilder, alt) => !alt || g > alt.g || (g === alt.g && bilder < alt.bilder);
+
+const A = {
+  level: LEVEL, levelPruefsumme: LEVEL_SUMME, persona: PERSONA, startwert: STARTWERT,
+  startKachel: null, stand: jetztText(), laeuft: true, versuche: 0,
+  zellen: new Map(), ereignisse: [], ereignisZaehler: {},
+  bestwert: null, ziel: null, veraendert: [], arbeiter: [], sitzungen: [],
+  stichproben: { gut: 0, schlecht: 0, letzte: [] },
+};
+/** Spielstaende: Zelle -> gepacktes JSON. Map haelt die Einfuegefolge - die aelteste fliegt. */
+const staende = new Map();
+/** Fuer die Seiten: was sich am Archiv geaendert hat, damit sie wissen, was schon bekannt ist. */
+const aenderungen = [];
+/** In dieser Sitzung gefunden oder nachgeprueft - nur von solchen Zellen wird erkundet. */
+const gueltig = new Set();
+
+function standSetzen(k, json) {
+  staende.delete(k);
+  staende.set(k, deflateRawSync(Buffer.from(json), { level: 1 }));
+  if (staende.size > STAENDE_HOECHSTENS) staende.delete(staende.keys().next().value);
+}
+function standHolen(k) {
+  const b = staende.get(k);
+  if (!b) return null;
+  staende.delete(k); staende.set(k, b);   // zuletzt benutzt nach hinten
+  return inflateRawSync(b).toString();
+}
+
+function zelleSetzen(k, z) {
+  A.zellen.set(k, z);
+  aenderungen.push([k, z.g, z.bilder]);
+}
+function zelleEntfernen(k) {
+  A.zellen.delete(k);
+  staende.delete(k);
+  gueltig.delete(k);
+  aenderungen.push([k, null, null]);
+}
+
+function archivLesen() {
+  if (OHNE_ARCHIV || !existsSync(ARCHIV)) return false;
+  const roh = JSON.parse(readFileSync(ARCHIV, "utf8"));
+  if (roh.level !== LEVEL || roh.persona !== PERSONA)
+    throw new Error(`${ARCHIV} gehoert zu ${roh.level}/${roh.persona}, nicht ${LEVEL}/${PERSONA}`);
+  if (roh.beispiel) throw new Error(`${ARCHIV} ist ein Beispielarchiv - nicht zum Lernen.`);
+  Object.assign(A, {
+    startwert: roh.startwert, startKachel: roh.startKachel ?? null, versuche: roh.versuche ?? 0,
+    ereignisse: roh.ereignisse ?? [], ereignisZaehler: roh.ereignisZaehler ?? {},
+    ziel: roh.ziel ?? null, veraendert: roh.veraendert ?? [], sitzungen: roh.sitzungen ?? [],
+    stichproben: roh.stichproben ?? A.stichproben, altePruefsumme: roh.levelPruefsumme,
+  });
+  for (const [k, z] of Object.entries(roh.zellen ?? {})) {
+    const t = zelleTeile(k);
+    A.zellen.set(k, { ...z, x: z.x ?? t.kachel + 0.5, y: z.y ?? t.y,
+      gefuellt: z.gefuellt ?? 0, karten: z.karten ?? 0,
+      g: guete(z.gefuellt ?? 0, z.karten ?? 0), stufe: t.stufe });
+  }
+  return true;
+}
+
+function bestwertRechnen() {
+  let best = null;
+  for (const [k, z] of A.zellen) {
+    if (!best || z.x > best.z.x || (z.x === best.z.x && z.g > best.z.g)) best = { k, z };
+  }
+  if (A.ziel) {
+    A.bestwert = { x: A.ziel.x, zelle: A.ziel.zelle, ende: "ziel", grund: "ziel",
+                   gefuellt: A.ziel.gefuellt };
+    return;
+  }
+  if (!best) { A.bestwert = null; return; }
+  const [art, grund] = (best.z.grund ?? "offen:").split(":");
+  A.bestwert = { x: best.z.x, zelle: best.k, ende: art, grund: grund || null,
+                 gefuellt: best.z.gefuellt };
+}
+
+/**
+ * Eine Zelle je Zeile: Ein voll eingeruecktes Archiv waere ein Vielfaches
+ * groesser (jeder Abschnitt vier Zeilen), und die Lernkarte liest es alle
+ * zwei Sekunden.
+ */
+function archivText(laeuft) {
+  const zellen = {};
+  for (const [k, z] of [...A.zellen].sort((a, b) => a[1].bilder - b[1].bilder)) {
+    zellen[k] = { folge: z.folge, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
+      gefunden: z.gefunden, geprueft: z.geprueft ?? null, versuch: z.versuch,
+      x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, grund: z.grund ?? null,
+      zuletztNeu: z.zuletztNeu ?? null };
+  }
+  const o = {
+    level: A.level, levelPruefsumme: LEVEL_SUMME, persona: A.persona, startwert: A.startwert,
+    startKachel: A.startKachel, stand: jetztText(), laeuft, versuche: A.versuche,
+    zellen, ereignisse: A.ereignisse, ereignisZaehler: A.ereignisZaehler,
+    bestwert: A.bestwert, ziel: A.ziel, veraendert: A.veraendert,
+    arbeiter: laeuft ? A.arbeiter : [], sitzungen: A.sitzungen, stichproben: A.stichproben,
+  };
+  const teile = Object.entries(o).map(([k, v]) => {
+    if (k === "zellen") return `"zellen": {\n` + Object.entries(v)
+      .map(([zk, z]) => `  ${JSON.stringify(zk)}: ${JSON.stringify(z)}`).join(",\n") + "\n }";
+    if (Array.isArray(v) && v.length && typeof v[0] === "object")
+      return `${JSON.stringify(k)}: [\n` + v.map((e) => "  " + JSON.stringify(e)).join(",\n") + "\n ]";
+    return `${JSON.stringify(k)}: ${JSON.stringify(v)}`;
+  });
+  return "{\n " + teile.join(",\n ") + "\n}\n";
+}
+function archivSchreiben(laeuft = true) {
+  A.stand = jetztText();
+  mkdirSync(dirname(ARCHIV), { recursive: true });
+  const tmp = ARCHIV + ".tmp";
+  writeFileSync(tmp, archivText(laeuft));
+  // Unter Windows scheitert das Umbenennen, solange die Lernkarte gerade liest.
+  for (let i = 0; ; i++) {
+    try { renameSync(tmp, ARCHIV); return; }
+    catch (f) { if (i > 40) throw f; const t = Date.now(); while (Date.now() - t < 25); }
+  }
+}
+
+// ---------------------------------------------------------- Ereignisse --
+
+/** Fortschritt, der in jedem Versuch vorkommt, gleich als Zaehler - sonst verdraengt er die Tode. */
+const NUR_ZAEHLEN = new Set(["fortschritt:ball-getreten", "fortschritt:ball-verloren"]);
+function zaehlen(zelle, ag, n = 1) {
+  const z = A.ereignisZaehler[zelle] ??= {};
+  z[ag] = (z[ag] ?? 0) + n;
+}
+function ereignisEintragen(e) {
+  const ag = `${e.art}:${e.grund}`;
+  if (NUR_ZAEHLEN.has(ag)) { zaehlen(e.zelle, ag); return; }
+  A.ereignisse.push(e);
+  if (A.ereignisse.length > EREIGNISSE_HOECHSTENS) {
+    const alt = A.ereignisse.shift();
+    zaehlen(alt.zelle, `${alt.art}:${alt.grund}`);
+  }
+}
+
+// ------------------------------------------------------------- Auswahl --
+
+/**
+ * DAS GEWICHT EINER ZELLE - Go-Explore mit dem, was der Durchkommer will.
+ *
+ *   1/sqrt(gewaehlt+1)   selten Gewaehltes zuerst - so bleibt keine Zelle liegen
+ *   Neu-Bonus            bis x3 fuer Zellen, aus denen zuletzt Neues kam;
+ *                        klingt ueber ~2000 Versuche ab
+ *   Persona              Durchkommer: weit rechts IN SEINER FUELLSTUFE
+ *                        (sonst zoege eine leere Zelle vor dem Tor alles an
+ *                        sich), mehr im Pokal hoeher, und eine Zelle hinter
+ *                        dem letzten Ball mit geschlossenem Tor fast gar nicht
+ *                        - von dort fuehrt nichts mehr durchs Tor
+ *   Veraendert           x3 in der Naehe einer Stelle, die sich geaendert hat
+ *                        (Z5: dort wird neu erschlossen)
+ */
+function gewichtRechner() {
+  const front = [0, 0, 0, 0, 0, 0];
+  for (const z of A.zellen.values())
+    for (let s = 0; s <= Math.min(5, z.stufe); s++) front[s] = Math.max(front[s], z.x);
+  const neuOrte = A.veraendert.filter((v) => v.sitzung === sitzungNr).map((v) => v.x);
+  return (z) => {
+    let w = 1 / Math.sqrt((z.gewaehlt ?? 0) + 1);
+    if (z.zuletztNeu != null) w *= 1 + 2 * Math.exp(-(A.versuche - z.zuletztNeu) / 2000);
+    if (PERSONA === "durchkommer") {
+      const rx = front[z.stufe] > 0 ? Math.min(1, z.x / front[z.stufe]) : 0;
+      w *= (0.15 + 3 * rx * rx * rx) * (1 + 0.5 * z.stufe);
+      if (z.stufe < 5 && z.x > LETZTE_FUELLE + 1) w *= 0.03;
+    }
+    if (neuOrte.some((x) => Math.abs(x - z.x) < 6)) w *= 3;
+    return w;
+  };
+}
+function auswaehlen() {
+  const gew = gewichtRechner();
+  let summe = 0;
+  const liste = [];
+  for (const [k, z] of A.zellen) {
+    const w = gew(z);
+    summe += w; liste.push([k, w]);
+  }
+  let r = zufall() * summe;
+  for (const [k, w] of liste) { r -= w; if (r <= 0) return k; }
+  return liste.at(-1)?.[0];
+}
+
+// ---------------------------------------------------------- In der Seite --
+
+/**
+ * Was in der Seite laeuft. Nur oeffentliche Wege der Szene (`standLaden`,
+ * `standSichern`, `botFolge`) - plus `buch.bild`, der Bildzaehler des
+ * Ereignisbuchs, um neue Eintraege von alten zu trennen.
+ */
+const SEITE = `
+globalThis.__lerner = (() => {
+  const hol = () => globalThis.messhaken.scene.getScene("probe");
+  const bekannt = new Map();
+  let bekanntBis = 0;
+  const guete = (l) => l.gefuellt - 5 * l.treffer;
+  const besser = (z, g, b) => { const k = bekannt.get(z); return !k || g > k[0] || (g === k[0] && b < k[1]); };
+  function abgleich(neu, bis) {
+    for (const [z, g, b] of neu) { if (g === null) bekannt.delete(z); else bekannt.set(z, [g, b]); }
+    bekanntBis = bis;
+  }
+  async function erkunden(auftrag, stand) {
+    const s = hol();
+    abgleich(auftrag.neu, auftrag.bis);
+    const aus = [];
+    for (const folge of auftrag.folgen) {
+      s.standLaden(stand);
+      const vorher = s.buch.bild;
+      const zellen = [], kandidaten = [];
+      const e = await s.botFolge(null, folge, { persona: auftrag.persona, verwundbar: true,
+        abbrechenBeiTod: true, buchWeiter: true, vorlauf: 0,
+        beiZelle: (bild, zelle, l) => {
+          if (!l.lebt) return;
+          zellen.push([bild, zelle, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer]);
+          const g = guete(l), b = auftrag.basis + bild;
+          // Fuesse unter der Wasserlinie: schon verloren, nicht ins Archiv.
+          if (l.y > ${L.BODEN_ZEILE} + 0.3) return;
+          if (besser(zelle, g, b) && !kandidaten.some((k) => k.zelle === zelle))
+            kandidaten.push({ zelle, bild, g, b, stand: s.standSichern() });
+        } });
+      // Was kurz vor einem Tod lag, war meist schon verloren - nicht als Anker.
+      const behalten = e.ende === "gestorben"
+        ? kandidaten.filter((k) => k.bild <= e.bilder - ${VOR_TOD}) : kandidaten;
+      const staende = {};
+      for (const k of behalten) {
+        if (!besser(k.zelle, k.g, k.b)) continue;
+        bekannt.set(k.zelle, [k.g, k.b]);
+        staende[k.zelle] = { bild: k.bild, stand: JSON.stringify(k.stand) };
+      }
+      aus.push({ ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zellen, staende,
+                 ereignisse: e.ereignisse.filter((x) => x.bild > vorher),
+                 warnungen: e.warnungen ?? null });
+    }
+    return aus;
+  }
+  /** Eine Folge vom Levelanfang: pruefen, ob sie dort landet, wo sie soll. */
+  async function nachspielen(auftrag) {
+    const s = hol();
+    const erwartet = new Map(auftrag.pruefen);
+    const sichern = new Set(auftrag.sichern);
+    const ergebnis = [], staende = {};
+    const e = await s.botFolge(auftrag.startKachel, auftrag.folge, {
+      startwert: auftrag.startwert, persona: auftrag.persona, verwundbar: true,
+      abbrechenBeiTod: true, pruefAlle: auftrag.pruefAlle ?? 0,
+      beiZelle: (bild, zelle, l) => {
+        if (!erwartet.has(bild)) return;
+        const ok = erwartet.get(bild) === zelle && l.lebt;
+        ergebnis.push([bild, zelle, ok, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer]);
+        if (ok && sichern.has(bild)) staende[bild] = JSON.stringify(s.standSichern());
+      } });
+    return { ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zelle: e.zelle, ergebnis, staende,
+             ereignisse: e.ereignisse, endPruefsumme: e.endPruefsumme,
+             pruefsummen: e.pruefsummen ?? null, warnungen: e.warnungen ?? null };
+  }
+  function levelSumme() {
+    const s = hol();
+    return s.mitschnittAnschluss().levelPruefsumme;
+  }
+  return { erkunden, nachspielen, levelSumme };
+})();
+"ok";
+`;
+
+// ------------------------------------------------------------ Arbeiter --
+
+let schluss = false;
+let sitzungNr = 0;
+const beginn = Date.now();
+const sekunden = () => (Date.now() - beginn) / 1000;
+
+class Arbeiter {
+  constructor(nr) { this.nr = nr; this.port = PORT + nr; this.gesehen = 0; this.chrome = null; }
+  async starten() {
+    this.chrome = await messChrome({ url: URL_SPIEL, port: this.port, sichtbar: SICHTBAR });
+    await this.einrichten();
+  }
+  async einrichten() {
+    await this.chrome.werten(SEITE);
+    this.gesehen = 0;
+    const summe = await this.chrome.werten("__lerner.levelSumme()");
+    if (summe !== LEVEL_SUMME) throw new Error(
+      `Das Spiel auf ${URL_SPIEL} hat Leveldaten ${summe}, die Datei hier ${LEVEL_SUMME}. `
+      + `Laeuft der Server aus einem anderen Stand?`);
+  }
+  /** Ein Aufruf in die Seite. Ist die Seite neu geladen (HMR), richtet er sie wieder ein. */
+  async werten(ausdruck, frist) {
+    const da = await this.chrome.werten("typeof globalThis.__lerner === 'object'");
+    if (!da) {
+      console.log(`[${this.port}] Die Seite wurde neu geladen - richte neu ein und pruefe die Leveldaten.`);
+      await this.einrichten();
+    }
+    return this.chrome.werten(ausdruck, frist);
+  }
+  setzeStand(zelle) {
+    this.status = { port: this.port, zelle, seit: jetztText(), versuche: this.versuche ?? 0 };
+  }
+}
+
+/**
+ * NACHSPIELEN = NACHPRUEFEN. Die Folge vom Levelanfang; jede Archivzelle,
+ * deren Folge ein Anfang davon ist, muss im passenden Bild gemeldet werden.
+ * Weicht eine ab, ist dort etwas anders als beim Finden (Z5): Die erste
+ * Abweichung ist die Stelle, alles danach auf diesem Weg ist ungueltig.
+ */
+async function nachspielenUndPruefen(arb, zielK, grund) {
+  const ziel = A.zellen.get(zielK);
+  if (!ziel) return null;
+  const pruef = [];
+  for (const [k, z] of A.zellen)
+    if (z.bilder <= ziel.bilder && (k === zielK || (!gueltig.has(k) && istAnfang(z.folge, ziel.folge))))
+      pruef.push([z.bilder, k]);
+  pruef.sort((a, b) => a[0] - b[0]);
+  const sichern = [ziel.bilder, ...pruef.slice(-STAENDE_JE_NACHSPIEL).map((p) => p[0])];
+  const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+    folge: ziel.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+    pruefen: pruef, sichern })})`, 900_000);
+  const ist = new Map(r.ergebnis.map((e) => [e[0], e]));
+  const zeit = jetztText();
+  let erste = null;
+  for (const [b, k] of pruef) {
+    const e = ist.get(b);
+    if (e && e[2]) {
+      const z = A.zellen.get(k);
+      if (z) { z.geprueft = zeit; gueltig.add(k); }
+      if (r.staende[b]) standSetzen(k, r.staende[b]);
+      continue;
+    }
+    if (!erste) erste = { b, k, e };
+  }
+  if (!erste) return standHolen(zielK);
+
+  // Die Stelle: wo der Weg jetzt hinfuehrt, und was die Szene dort meldet.
+  const ungueltig = pruef.filter(([b]) => b >= erste.b).map(([, k]) => k);
+  const bisDahin = pruef.filter(([b]) => b < erste.b).at(-1);
+  const abBild = bisDahin ? bisDahin[0] : 0;
+  const ereignis = r.ereignisse.find((e) => e.bild > abBild && e.art !== "fortschritt"
+                                          && e.bild <= erste.b + 6)
+    ?? r.ereignisse.find((e) => e.bild > abBild && e.art !== "fortschritt");
+  const soll = zelleTeile(erste.k);
+  const v = {
+    zelle: erste.k, war: "erreicht",
+    ist: erste.e ? `landet in ${erste.e[1]}` : `nicht erreicht (Lauf endet ${r.ende} bei ${r.x})`,
+    x: erste.e ? erste.e[3] : r.x, y: erste.e ? erste.e[4] : r.y,
+    sollX: A.zellen.get(erste.k)?.x ?? soll.kachel + 0.5,
+    grund: ereignis ? `${ereignis.art}:${ereignis.grund}` : "anderer Weg",
+    grundBei: ereignis ? { x: ereignis.x, y: ereignis.y, bild: ereignis.bild } : null,
+    letzteGute: bisDahin ? bisDahin[1] : null,
+    folgend: ungueltig.length, erkannt: zeit, sitzung: sitzungNr, anlass: grund,
+  };
+  const gleich = A.veraendert.find((w) => w.zelle === v.zelle && w.sitzung === sitzungNr);
+  if (gleich) gleich.folgend += v.folgend; else A.veraendert.push(v);
+  console.log(`VERAENDERT: ${v.zelle} (soll x ${v.sollX}) ${v.ist}; Grund ${v.grund}`
+    + (v.grundBei ? ` bei x ${v.grundBei.x}` : "") + `; ${ungueltig.length} Zellen auf diesem Weg ungueltig.`);
+  for (const k of ungueltig) zelleEntfernen(k);
+  if (A.ziel && istAnfang(A.zellen.get(erste.k)?.folge ?? ziel.folge, A.ziel.folge)) {
+    // Fuehrte der Zielweg hier durch, wird er beim naechsten Bestweg-Pruefen geklaert.
+  }
+  bestwertRechnen();
+  return null;
+}
+
+/** Den Zielweg nachpruefen - der Bestwert der Persona haengt an ihm. */
+async function zielPruefen(arb) {
+  if (!A.ziel) return;
+  const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+    folge: A.ziel.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+    pruefen: [], sichern: [] })})`, 900_000);
+  if (r.ende === "geschafft") { A.ziel.geprueft = jetztText(); return; }
+  const ereignis = r.ereignisse.filter((e) => e.art !== "fortschritt").at(-1);
+  A.veraendert.push({ zelle: A.ziel.zelle, war: "geschafft", ist: `endet ${r.ende} bei ${r.x}`,
+    x: r.x, y: r.y, grund: ereignis ? `${ereignis.art}:${ereignis.grund}` : "anderer Weg",
+    grundBei: ereignis ? { x: ereignis.x, y: ereignis.y, bild: ereignis.bild } : null,
+    folgend: 0, erkannt: jetztText(), sitzung: sitzungNr, anlass: "zielweg" });
+  console.log(`VERAENDERT: der Zielweg endet jetzt ${r.ende} bei ${r.x}.`);
+  A.ziel = null;
+  bestwertRechnen();
+}
+
+/** Der erste Anker: sechs Bilder ohne Taste vom Levelanfang. */
+async function wurzelAnlegen(arb) {
+  const folge = [{ t: "", n: 6 }];
+  const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+    folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+    pruefen: [], sichern: [] })})`);
+  // Die Zelle erfaehrt man erst aus dem Lauf - darum ein zweites Mal mit Pruefung.
+  const k = r.zelle;
+  const r2 = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+    folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+    pruefen: [[6, k]], sichern: [6] })})`);
+  const e = r2.ergebnis[0];
+  if (!e?.[2]) throw new Error(`Die Wurzel landet nicht reproduzierbar in ${k}: ${JSON.stringify(e)}`);
+  zelleSetzen(k, { folge, bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
+    geprueft: jetztText(), versuch: A.versuche, x: e[3], y: e[4], gefuellt: e[5], karten: e[6],
+    g: guete(e[5], e[6]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
+  gueltig.add(k);
+  standSetzen(k, r2.staende[6]);
+  bestwertRechnen();
+}
+
+/**
+ * NACHPRUEFEN BEIM START (Z5). Nicht jede Zelle - das waeren Tausende
+ * Laeufe -, sondern: der Weg zum Bestwert (er prueft alle Zellen, durch
+ * die er fuehrt, mit) und je zehn Kacheln der laengste Weg. Was dabei
+ * nicht drankommt, wird geprueft, sobald es zum ersten Mal gewaehlt wird:
+ * Ohne Stand im Speicher heisst Zurueckkehren ohnehin Nachspielen.
+ * Mit --pruefen-alle jede Zelle, die noch kein anderer Weg mitgeprueft hat.
+ */
+async function nachpruefen(arbeiter) {
+  if (!A.zellen.size) return;
+  const geaendert = A.altePruefsumme && A.altePruefsumme !== LEVEL_SUMME;
+  console.log(`Nachpruefen: ${A.zellen.size} Zellen, Leveldaten `
+    + (geaendert ? `GEAENDERT (${A.altePruefsumme} -> ${LEVEL_SUMME})` : `unveraendert (${LEVEL_SUMME})`)
+    + (PRUEFEN_ALLE ? ", alle Zellen" : ", Stichprobe"));
+  const t0 = Date.now();
+  let ziele;
+  if (PRUEFEN_ALLE) {
+    ziele = () => [...A.zellen].filter(([k]) => !gueltig.has(k))
+      .sort((a, b) => b[1].bilder - a[1].bilder).map(([k]) => k);
+  } else {
+    const fach = new Map();
+    for (const [k, z] of A.zellen) {
+      const f = Math.floor(z.x / 10);
+      if (!fach.has(f) || fach.get(f)[1].bilder < z.bilder) fach.set(f, [k, z]);
+    }
+    const liste = [A.bestwert?.zelle, ...[...fach.values()].map(([k]) => k)].filter(Boolean);
+    ziele = () => liste.filter((k) => A.zellen.has(k) && !gueltig.has(k));
+  }
+  let laeufe = 0;
+  await Promise.all(arbeiter.map(async (arb) => {
+    if (arb.nr === 0) await zielPruefen(arb);
+    for (;;) {
+      const k = ziele().find((x) => !inArbeit.has(x));
+      if (!k) break;
+      inArbeit.add(k);
+      try { await nachspielenUndPruefen(arb, k, "start"); laeufe++; }
+      finally { inArbeit.delete(k); }
+    }
+  }));
+  const neu = A.veraendert.filter((v) => v.sitzung === sitzungNr);
+  console.log(`Nachgeprueft in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${laeufe} Laeufe, `
+    + `${gueltig.size} Zellen bestaetigt, ${neu.length} Stellen veraendert, `
+    + `${A.zellen.size} Zellen bleiben.`);
+}
+const inArbeit = new Set();
+
+/** Eine Runde: auswaehlen, zurueck, erkunden, eintragen. */
+async function runde(arb) {
+  const k = auswaehlen();
+  if (!k) return;
+  let z = A.zellen.get(k);
+  arb.setzeStand(k);
+  let stand = gueltig.has(k) ? standHolen(k) : null;
+  if (!stand) {
+    stand = await nachspielenUndPruefen(arb, k, "rueckkehr");
+    z = A.zellen.get(k);
+    if (!stand || !z) return;
+  }
+  const versuche = Array.from({ length: JE_AUFRUF }, () => erkundungsFolge(z.grund));
+  const neu = aenderungen.slice(arb.gesehen);
+  const auftrag = { folgen: versuche.map((v) => v.folge), persona: PERSONA,
+                    basis: z.bilder, neu, bis: aenderungen.length };
+  /*
+   * DER WEG, VON DEM AUS ERKUNDET WIRD, WIRD HIER FESTGEHALTEN. Waehrend die
+   * Seite rechnet, kann ein anderer Arbeiter - oder schon die erste
+   * Erkundung dieses Aufrufs, die in derselben Zelle einen Ball tritt -
+   * die Zelle mit einem BESSEREN Weg ersetzen. Die Folgen der Funde
+   * gehoeren aber an den Weg, dessen Stand geladen wurde. So stand es
+   * zuerst nicht da: Der Zielweg kam geladen ans Tor und am Stueck nur bis
+   * Kachel 131 (gefunden mit --bestweg).
+   */
+  const basis = { folge: z.folge, bilder: z.bilder };
+  const r = await arb.werten(`__lerner.erkunden(${JSON.stringify(auftrag)}, ${stand})`, 300_000);
+  arb.gesehen = auftrag.bis;
+  for (let i = 0; i < r.length; i++) einarbeiten(k, basis, versuche[i], r[i], arb);
+}
+
+function einarbeiten(k, basis, versuch, r, arb) {
+  const V = ++A.versuche;
+  arb.versuche = (arb.versuche ?? 0) + 1;
+  const quelle = A.zellen.get(k);
+  if (!quelle) return;
+  quelle.gewaehlt = (quelle.gewaehlt ?? 0) + 1;
+  const zeit = jetztText();
+  let neu = 0;
+  const info = new Map(r.zellen.map((e) => [e[1] + "@" + e[0], e]));
+  for (const [zk, { bild, stand }] of Object.entries(r.staende)) {
+    const e = info.get(zk + "@" + bild);
+    if (!e) continue;
+    const bilder = basis.bilder + bild;
+    const g = guete(e[4], e[5]);
+    const alt = A.zellen.get(zk);
+    if (!besser(g, bilder, alt)) continue;
+    const z = {
+      folge: verketten(basis.folge, anfang(versuch.folge, bild)), bilder,
+      gewaehlt: alt?.gewaehlt ?? 0, neuDaraus: alt?.neuDaraus ?? 0,
+      gefunden: alt?.gefunden ?? zeit, geprueft: null, versuch: alt?.versuch ?? V,
+      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], g, stufe: zelleTeile(zk).stufe,
+      grund: alt?.grund ?? null, zuletztNeu: alt?.zuletztNeu ?? null,
+      // Wer zuerst kam und wann es besser wurde, bleibt getrennt sichtbar.
+      ...(alt ? { verbessert: zeit } : {}),
+    };
+    zelleSetzen(zk, z);
+    gueltig.add(zk);
+    standSetzen(zk, stand);
+    if (!alt) neu++;
+  }
+  if (neu) { quelle.neuDaraus = (quelle.neuDaraus ?? 0) + 1; quelle.zuletztNeu = V; }
+
+  // Ereignisse: der Zelle zugeordnet, in der der Wolf zuletzt gemeldet wurde.
+  let ende = null;
+  for (const e of r.ereignisse) {
+    let zelle = k;
+    for (const c of r.zellen) { if (c[0] <= e.bild - basis.bilder) zelle = c[1]; else break; }
+    ereignisEintragen({ zelle, bild: e.bild, x: e.x, y: e.y, art: e.art, grund: e.grund, versuch: V });
+    if (e.art !== "fortschritt") {
+      const ag = `${e.art}:${e.grund}`;
+      const z = A.zellen.get(zelle);
+      if (z) z.grund = ag;
+      // Der Grund, der diesen Versuch beendet oder geplagt hat: Tod vor Stecken vor Treffer.
+      const rang = { tod: 3, steckt: 2, treffer: 1 }[e.art] ?? 0;
+      if (!ende || rang > ende.rang) ende = { ag, rang };
+    }
+  }
+  if (ende) quelle.grund = ende.ag;
+
+  if (r.ende === "geschafft") {
+    const bilder = basis.bilder + r.bilder;
+    if (!A.ziel || bilder < A.ziel.bilder) {
+      A.ziel = { folge: verketten(basis.folge, anfang(versuch.folge, r.bilder)), bilder,
+                 x: r.x, y: r.y, zelle: k, gefuellt: r.zellen.at(-1)?.[4] ?? quelle.gefuellt,
+                 gefunden: zeit, versuch: V, geprueft: null };
+      console.log(`GESCHAFFT in Versuch ${V} nach ${sekunden().toFixed(0)} s: ${bilder} Bilder, `
+        + `ueber Zelle ${k}.`);
+    }
+  }
+  if (r.warnungen) console.log(`Warnung aus der Seite: ${r.warnungen.join(" / ")}`);
+}
+
+// ------------------------------------------------------------ Stichprobe --
+
+/**
+ * GILT, WAS GELADEN ERKUNDET WURDE, AUCH AM STUECK? Die Folge einer Zelle
+ * ist die ihres Ankers plus die Erkundung - aber gefunden wurde sie aus
+ * einem GELADENEN Stand. Nur wenn Laden und Weiterspielen dasselbe ist wie
+ * Durchspielen, ist die Folge ein Beweis. Darum regelmaessig: eine in
+ * dieser Sitzung gefundene Zelle vom Levelanfang nachspielen.
+ */
+async function stichprobe(arb) {
+  const neu = [...A.zellen].filter(([, z]) => !z.geprueft && z.bilder > 60);
+  if (!neu.length) return;
+  const [k, z] = neu[Math.floor(zufall() * neu.length)];
+  const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+    folge: z.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+    pruefen: [[z.bilder, k]], sichern: [] })})`, 900_000);
+  const ok = !!r.ergebnis[0]?.[2];
+  A.stichproben[ok ? "gut" : "schlecht"]++;
+  A.stichproben.letzte = [...A.stichproben.letzte.slice(-9),
+    { zelle: k, bilder: z.bilder, ok, ist: r.ergebnis[0]?.[1] ?? `${r.ende} bei ${r.x}`, zeit: jetztText() }];
+  if (ok) z.geprueft = jetztText();
+  else console.log(`STICHPROBE ROT: ${k} (${z.bilder} Bilder) landet am Stueck in `
+    + `${r.ergebnis[0]?.[1] ?? r.ende + " bei " + r.x} - Laden und Weiterspielen ist NICHT dasselbe.`);
+}
+
+// ------------------------------------------------------------ Bestweg --
+
+async function bestwegPruefen(arb, n) {
+  const weg = A.ziel ? { folge: A.ziel.folge, was: `Zielweg (geschafft, ${A.ziel.bilder} Bilder)` }
+    : A.bestwert ? { folge: A.zellen.get(A.bestwert.zelle).folge,
+                     was: `Weg zum Bestwert ${A.bestwert.zelle} (${A.zellen.get(A.bestwert.zelle).bilder} Bilder)` }
+    : null;
+  if (!weg) { console.log("Kein Weg im Archiv."); return false; }
+  console.log(`Bestweg: ${weg.was}, ${weg.folge.length} Abschnitte, ${n}x vom Levelanfang `
+    + `(startKachel ${A.startKachel}, Startwert ${A.startwert}), Pruefsumme alle 60 Bilder`);
+  const laeufe = [];
+  for (let i = 1; i <= n; i++) {
+    const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
+      folge: weg.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
+      pruefen: [], sichern: [], pruefAlle: 60 })})`, 900_000);
+    laeufe.push(r);
+    const tote = r.ereignisse.filter((e) => e.art === "tod").length;
+    const treffer = r.ereignisse.filter((e) => e.art === "treffer").length;
+    console.log(`  Lauf ${i}: Ende ${r.ende}, ${r.bilder} Bilder, x ${r.x}, Zelle ${r.zelle}, `
+      + `${r.pruefsummen.length} Zwischensummen, Ende ${r.endPruefsumme}, `
+      + `${r.ereignisse.length} Ereignisse (${treffer} Treffer, ${tote} Tode)`);
+  }
+  const sig = laeufe.map((r) => r.pruefsummen.join(",") + "|" + r.endPruefsumme + "|"
+    + JSON.stringify(r.ereignisse));
+  const gleich = sig.every((s) => s === sig[0]);
+  console.log(`  ${gleich ? "GLEICH" : "VERSCHIEDEN"}: ${n} von ${n} Laeufen `
+    + (gleich ? "identisch (Zwischensummen, Endsumme, Ereignisbuch)" : "weichen ab"));
+  return gleich && (!A.ziel || laeufe.every((r) => r.ende === "geschafft"));
+}
+
+// ------------------------------------------------------------- Ablauf --
+
+function zeile() {
+  const b = A.bestwert;
+  const stufen = [0, 0, 0, 0, 0, 0];
+  for (const z of A.zellen.values()) stufen[z.stufe]++;
+  return `${sekunden().toFixed(0).padStart(5)} s  Versuch ${A.versuche}  ${A.zellen.size} Zellen `
+    + `(Stufen ${stufen.join("/")})  Staende ${staende.size}  Bestwert `
+    + (b ? `${b.x} [${b.zelle}] ${b.ende}${b.grund ? ":" + b.grund : ""}` : "-")
+    + (A.ziel ? "  GESCHAFFT" : "");
+}
+
+const sitzung = { beginn: jetztText(), versucheBeiBeginn: 0, bestBeiBeginn: null,
+                  arbeiter: ARBEITER, verlauf: [], ohneArchiv: OHNE_ARCHIV };
+let letzterBest = -1;
+function verlaufMerken() {
+  const b = A.bestwert;
+  if (!b) return;
+  const wert = b.ende === "ziel" ? 1e6 : b.x;
+  if (wert > letzterBest) {
+    letzterBest = wert;
+    sitzung.verlauf.push({ s: +sekunden().toFixed(1), versuche: A.versuche, x: b.x,
+                           gefuellt: b.gefuellt ?? null, ziel: b.ende === "ziel" });
+  }
+}
+
+const gelesen = archivLesen();
+sitzungNr = (A.sitzungen.at(-1)?.nr ?? 0) + 1;
+sitzung.nr = sitzungNr;
+bestwertRechnen();
+sitzung.versucheBeiBeginn = A.versuche;
+sitzung.bestBeiBeginn = A.bestwert ? { x: A.bestwert.x, zelle: A.bestwert.zelle, ende: A.bestwert.ende } : null;
+console.log(`Lerner ${LEVEL}/${PERSONA}, Sitzung ${sitzungNr}, ${ARBEITER} Arbeiter ab Port ${PORT}, `
+  + `${URL_SPIEL}, Archiv ${gelesen ? `gelesen (${A.zellen.size} Zellen, ${A.versuche} Versuche)` : "neu"}`
+  + `, Budget ${MINUTEN} min${BIS_X !== null ? `, bis x ${BIS_X}` : ""}${BIS_GESCHAFFT ? ", bis geschafft" : ""}`);
+
+const arbeiter = [];
+for (let i = 0; i < (BESTWEG ? 1 : ARBEITER); i++) arbeiter.push(new Arbeiter(i));
+const aufraeumen = async () => {
+  for (const a of arbeiter) { try { await a.chrome?.schliessen(); } catch { /* egal */ } }
+};
+process.on("SIGINT", () => { schluss = true; console.log("Abbruch angefordert - schreibe Archiv."); });
+
+let ergebnisCode = 0;
+try {
+  await Promise.all(arbeiter.map((a) => a.starten()));
+  if (BESTWEG) {
+    ergebnisCode = (await bestwegPruefen(arbeiter[0], BESTWEG)) ? 0 : 1;
+  } else {
+    A.sitzungen.push(sitzung);
+    await nachpruefen(arbeiter);
+    if (!A.zellen.size) await wurzelAnlegen(arbeiter[0]);
+    bestwertRechnen();
+    verlaufMerken();
+    archivSchreiben(true);
+    if (!NUR_PRUEFEN) {
+      const schreibTakt = setInterval(() => {
+        A.arbeiter = arbeiter.map((a) => a.status).filter(Boolean);
+        bestwertRechnen(); verlaufMerken();
+        sitzung.ende = jetztText(); sitzung.versuche = A.versuche - sitzung.versucheBeiBeginn;
+        try { archivSchreiben(true); } catch (f) { console.log(`Schreiben: ${f.message}`); }
+      }, 2000);
+      const logTakt = setInterval(() => console.log(zeile()), 20_000);
+      let letzteStichprobe = Date.now();
+      await Promise.all(arbeiter.map(async (arb) => {
+        let fehler = 0;
+        while (!schluss) {
+          if (MINUTEN > 0 && sekunden() > MINUTEN * 60) { schluss = true; break; }
+          // Sanft anhalten von aussen (Strg+C beendet sofort, weil mess-chrome
+          // dann die Fenster schliesst): eine Datei <archiv>.halt anlegen.
+          if (existsSync(ARCHIV + ".halt")) { console.log("Halt-Datei gefunden."); schluss = true; break; }
+          try {
+            if (arb.nr === 0 && Date.now() - letzteStichprobe > 60_000) {
+              letzteStichprobe = Date.now();
+              await stichprobe(arb);
+            }
+            await runde(arb);
+            fehler = 0;
+          } catch (f) {
+            console.log(`[${arb.port}] Fehler: ${String(f.message ?? f).slice(0, 300)}`);
+            if (/Leveldaten/.test(String(f.message))) { schluss = true; ergebnisCode = 3; break; }
+            if (++fehler > 5) { console.log(`[${arb.port}] gibt auf.`); break; }
+            try { await arb.chrome.schliessen(); } catch { /* egal */ }
+            await new Promise((r) => setTimeout(r, 2000));
+            try { await arb.starten(); } catch (g) { console.log(`[${arb.port}] Neustart: ${g.message}`); }
+          }
+          bestwertRechnen();
+          if (BIS_X !== null && A.bestwert && A.bestwert.x >= BIS_X) {
+            if (!schluss) console.log(`BIS-X ${BIS_X} erreicht nach ${sekunden().toFixed(1)} s, `
+              + `${A.versuche - sitzung.versucheBeiBeginn} Versuchen dieser Sitzung (Bestwert ${A.bestwert.x}).`);
+            sitzung.bisX = sitzung.bisX ?? { x: BIS_X, s: +sekunden().toFixed(1),
+              versuche: A.versuche - sitzung.versucheBeiBeginn };
+            schluss = true;
+          }
+          if (BIS_GESCHAFFT && A.ziel) schluss = true;
+        }
+      }));
+      clearInterval(schreibTakt); clearInterval(logTakt);
+    }
+    bestwertRechnen(); verlaufMerken();
+    sitzung.ende = jetztText(); sitzung.versuche = A.versuche - sitzung.versucheBeiBeginn;
+    sitzung.sekunden = +sekunden().toFixed(1);
+    sitzung.bestBeiEnde = A.bestwert;
+    archivSchreiben(false);
+    console.log(zeile());
+    console.log(`Archiv: ${ARCHIV}`);
+  }
+} finally {
+  await aufraeumen();
+}
+process.exit(ergebnisCode);

@@ -2159,7 +2159,8 @@ export class SzeneProbe extends Phaser.Scene {
              stuerze: this.stuerze, treffer: this.treffer_zahl, geschafft: this.geschafft,
              getreten: this.getreten,
              pokale: this.pokale.filter((p) => !p.bild.visible).length,
-             uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null };
+             uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null,
+             gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt) };
   }
 
   /**
