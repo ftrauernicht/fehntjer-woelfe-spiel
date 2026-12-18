@@ -1,0 +1,135 @@
+/**
+ * DAS LEVEL ALS FLAECHEN - fuer Bericht, Lernkarte und Beispielarchiv.
+ *
+ * Aufruf: nur als Modul. `levelLaden("probe")` liefert die Leveldaten aus
+ * src/logik/level-<level>.ts, umgerechnet in das, was die drei Werkzeuge
+ * brauchen: Wo kann man STEHEN (Oberkante jeder tragenden Flaeche, in
+ * Kacheln), wo ist Wasser, wo ist eine Decke.
+ *
+ * Warum ein eigenes Modul und nicht dreimal dieselbe Rechnung: Die
+ * Oberkante eines Teils ist nicht seine Standzeile. Sie haengt an Hoehe
+ * und Narbe des Bildes und daran, ob es im Kanal steht (dann sitzt es
+ * WASSER_UNTER_KANTE tiefer). Die Szene rechnet das in `koerper()`; wer es
+ * ein zweites und drittes Mal nachrechnet, rechnet es irgendwann anders.
+ * Hier steht die Rechnung einmal - abgeschrieben von szene-probe.ts, und
+ * wer dort etwas aendert, muss hier nachziehen.
+ *
+ * Die Bildmasse kommen aus ausgabe/atlas/kulisse-teile.json. Das liegt nicht
+ * im Repo (es wird gebaut). Fehlt es, wird jedes Teil als eine Kachel breit
+ * und eine hoch angenommen und das Ergebnis als GESCHAETZT gekennzeichnet -
+ * eine Karte mit falschen Massen, die nicht sagt, dass sie falsch ist,
+ * waere schlimmer als keine.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+
+export const ORT = new URL("..", import.meta.url).pathname
+  .replace(/^\/([A-Za-z]:)/, "$1");
+
+/** Nur Kleinbuchstaben, Ziffern, Bindestrich - der Name wird zum Pfad. */
+export const NAME_OK = /^[a-z0-9-]+$/;
+
+export async function levelLaden(level = "probe") {
+  if (!NAME_OK.test(level)) throw new Error(`Unzulaessiger Levelname: ${level}`);
+  const datei = join(ORT, "src", "logik", `level-${level}.ts`);
+  if (!existsSync(datei)) throw new Error(`Kein Level unter ${datei}`);
+  const L = await import(pathToFileURL(datei).href);
+  const W = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+  const K = W.KACHEL;
+
+  const atlasPfad = join(ORT, "ausgabe", "atlas", "kulisse-teile.json");
+  const atlas = existsSync(atlasPfad)
+    ? JSON.parse(readFileSync(atlasPfad, "utf8")).teile : null;
+  /** Masse eines Teils in Kacheln; ohne Atlas eine Kachel im Quadrat. */
+  const mass = (name) => {
+    const t = atlas?.[name];
+    if (!t) return { breite: 1, hoehe: 1, tragend: 1, oberkante: 0,
+                     rolle: "plattform", geschaetzt: true };
+    return { breite: t.breite / K, hoehe: t.hoehe / K, tragend: t.tragend / K,
+             oberkante: t.oberkante / K, rolle: t.rolle, geschaetzt: false };
+  };
+
+  const unter = W.WASSER_UNTER_KANTE / K;
+  const imKanal = (x) => L.KANAL.some(([v, b]) => x > v && x < b);
+  const fussVon = (x, zeile) => zeile + (imKanal(x) ? unter : 0);
+
+  const gelaende = L.GELAENDE.map(([von, bis, zeile]) => ({ von, bis, zeile }));
+  const kanal = L.KANAL.map(([von, bis]) => ({ von, bis }));
+
+  // Ein Steg ist genau das Brett: oben begehbar, unten Decke (szene-probe.ts,
+  // "NIEDRIGE BALKEN"). Seine Oberkante liegt eine Bretthoehe ueber der
+  // Unterkante - bei 11,3 also auf 8,8, buendig mit der hohen Kante.
+  const brett = mass("bohlen-mittel");
+  const niedrig = L.NIEDRIG.map(([von, bis, unterkante]) => ({
+    von, bis, unterkante, oben: unterkante - brett.hoehe }));
+
+  const dinge = L.DINGE.map(([x, standzeile, name]) => {
+    const m = mass(name);
+    const fuss = fussVon(x, standzeile);
+    return { name, x, von: x, bis: x + m.breite, fuss,
+             oben: fuss - m.hoehe + m.oberkante, rolle: m.rolle,
+             hoehe: m.hoehe, geschaetzt: m.geschaetzt };
+  });
+
+  const kl = mass("bruecken-klappe");
+  const klappe = { von: L.KLAPPE.x, bis: L.KLAPPE.x + kl.breite,
+                   oben: L.KLAPPE.zeile + kl.oberkante };
+  const kh = mass("kahn-beladen");
+  const kahnFuss = L.KAHN.zeile + unter;
+  const kahn = { von: L.KAHN.von, bis: L.KAHN.bis, breite: kh.breite,
+                 oben: kahnFuss - kh.hoehe + kh.oberkante, fuss: kahnFuss };
+  const tor = mass("stadiontor");
+
+  /**
+   * ALLE TRAGENDEN FLAECHEN in einer Liste - das, worauf ein Fuss landen
+   * kann. Der Kahn steht hier in der MITTE seiner Fahrt: Fuer eine Karte
+   * und einen Bericht reicht das, fuer eine Flugbahn nicht.
+   */
+  const flaechen = [
+    ...gelaende.map((g) => ({ von: g.von, bis: g.bis, oben: g.zeile,
+                              art: "gelaende", name: "Gelaende" })),
+    ...dinge.filter((d) => d.rolle === "plattform" || d.rolle === "boden")
+      .map((d) => ({ von: d.von, bis: d.bis, oben: d.oben, art: "ding", name: d.name })),
+    ...niedrig.map((n) => ({ von: n.von, bis: n.bis, oben: n.oben,
+                             art: "steg", name: "Steg" })),
+    { von: klappe.von, bis: klappe.bis, oben: klappe.oben, art: "klappe",
+      name: "Klappbruecke" },
+    { von: (kahn.von + kahn.bis) / 2, bis: (kahn.von + kahn.bis) / 2 + kahn.breite,
+      oben: kahn.oben, art: "kahn", name: "Kahn" },
+  ];
+
+  return {
+    level,
+    breite: L.LEVEL_BREITE,
+    bodenZeile: L.BODEN_ZEILE,
+    wasserUnterKante: unter,
+    massQuelle: atlas ? "atlas" : "geschaetzt",
+    gelaende, kanal, niedrig, dinge, flaechen, klappe, kahn,
+    baelle: L.BAELLE.map(([x, zeile]) => ({ x, zeile })),
+    pokale: L.POKALE.map(([x, zeile, art]) => ({ x, zeile, art })),
+    fuechse: L.FUECHSE.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),
+    keiler: L.KEILER.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),
+    rettung: [...L.RETTUNG],
+    stadion: { x: L.STADION.x, zeile: L.STADION.zeile, breite: tor.breite,
+               hoehe: tor.hoehe },
+  };
+}
+
+/**
+ * Die Oberflaeche des GELAENDES an x (kleinste Zeile = hoechster Boden),
+ * oder null ueber Wasser. Dinge zaehlen hier nicht - das ist der Boden,
+ * auf dem eine Kante "steht".
+ */
+export function gelaendeOben(geo, x) {
+  let best = null;
+  for (const g of geo.gelaende)
+    if (x >= g.von && x < g.bis && (best === null || g.zeile < best)) best = g.zeile;
+  return best;
+}
+
+/** Zellschluessel "<kachel>|<hoehe>|<boden>[|...]" zerlegen. */
+export function zelleLesen(schluessel) {
+  const [k, h, b] = String(schluessel).split("|");
+  return { kachel: Number(k), hoehe: Number(h), boden: b === "b", y: Number(h) / 2 };
+}
