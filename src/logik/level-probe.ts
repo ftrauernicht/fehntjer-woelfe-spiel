@@ -15,7 +15,7 @@
  * sein x - und wo unter ihm zwei Ebenen liegen, welche:
  *
  *     [117.8, "heuballen"]     steht auf dem, was unter ihm ist (Gelaende)
- *     [27.4, "heide"]          ebenso - hier ist das torf-2, sie steht oben
+ *     [26.75, "heide"]         ebenso - hier ist das torf-2, sie steht oben
  *     [122.9]                  ein Ball, auf dem, was unter ihm ist
  *     [157.65, "oben"]         zwei Ebenen (Steg ueber Gleis): oben auf dem Steg
  *     [156.65, "unten"]        ... und unten im Gleis
@@ -190,10 +190,11 @@ export const DINGE: TeilEintrag[] = [
    * sind zusammen 12,2 Kacheln breit, der Lauf 12. Die Treppe hat jetzt
    * zwei Stufen, zwei und drei Kacheln hoch, Bild an Bild (torf-2 ist
    * 4,23 Kacheln breit); torf-1 macht die Stufe vor der Hochmoorkante.
-   * torf-3 steht so weit rechts, wie der Lauf es traegt - an seinem
-   * Ende faellt die Narbe ab.
+   * Wo genau, entscheidet die Narbe: Bei 26,85 lag torf-2 zu 12 % ueber
+   * einer Kerbe, und im Bild schien darunter ein Himmelsstreifen durch;
+   * bei 26,2 traegt die Narbe 94 % von torf-2 und torf-3 ganz.
    */
-  [26.85, "torf-2"], [31.08, "torf-3"],
+  [26.2, "torf-2"], [30.43, "torf-3"],
   // --- Torfstich: ein einzelner Tritt in der Mitte.
   [38.3, "torfsode"],
   // --- Festland, aber nicht flach.
@@ -343,7 +344,7 @@ export const BAELLE: BallEintrag[] = [
   [19.25], [21.54],
   // Oben auf der Moortreppe, auf der hoechsten Stufe - an derselben Stelle
   // der Stufe wie vorher (0,65 Kacheln hinter ihrer linken Kante).
-  [31.73],
+  [31.08],
   // Auf der Torfsode mitten im Stich (72 px), mittig.
   [38.7],
   // Auf der grossen Buelte (96 px), mittig.
@@ -407,9 +408,9 @@ export const BAELLE: BallEintrag[] = [
  * liegt deshalb dort, wo es weh tut: am Ende der oberen Sprungfolge.
  */
 export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "gold"]> = [
-  // Ueber der Moortreppe; mit torf-3 von 34,3 um 1,42 Kacheln nach links
+  // Ueber der Moortreppe; mit torf-3 von 34,3 um 2,07 Kacheln nach links
   // geruckt, damit er ueber derselben Stelle der Stufe schwebt.
-  [32.88, 10.1, "bronze"],
+  [32.23, 10.1, "bronze"],
   // Silber liegt am aeussersten Ende der zweiten Kante - man sieht es
   // von unten, und man kommt nur ueber Ballen und Torfsoden hin.
   [176.5, 10, "silber"],
@@ -446,8 +447,8 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
   // OBEN AUF DER MOORTREPPE, neben dem Bronzepokal, den er damit bewacht.
   // Der erste Fuchs steht erst hier: Die ersten zwei Baelle soll man in
   // Ruhe wegtreten lernen.
-  // (Mit torf-3 um 1,42 Kacheln nach links: Sein Revier bleibt auf der Stufe.)
-  [33.58, 10.1, 32.08, 35.08],
+  // (Mit torf-3 um 2,07 Kacheln nach links: Sein Revier bleibt auf der Stufe.)
+  [32.93, 10.1, 31.43, 34.43],
   // Direkt hinter der Landung aus dem Torfstich.
   [42.5, 13, 41.5, 43.5],
   // Auf der Hochmoorkante, unmittelbar vor der Sprungfolge.
@@ -512,7 +513,7 @@ export const SCHMUCK: TeilEintrag[] = [
   // sie oben auf torf-2 - Heide waechst auf Torf. (Ohne `wahl`: Unter
   // dem Block ist kein Boden zu sehen, also gibt es dort nur eine Ebene.) Das Wollgras bei 35,2
   // stand im neuen torf-3; dahinter faellt der Lauf ab, es ist weg.
-  [27.4, "heide"],
+  [26.75, "heide"],
   /*
    * Kanal 2 an Land: Heide 45,8 stand halb vor der kleinen Buelte und
    * passt nicht zwischen Baumstumpf und Buelte (1,4 Kacheln, sie ist 1,5);

@@ -108,7 +108,7 @@ const faelle = [
     r: () => auflage(ausAtlas("schilfkolben", "steht"), 41.6, F), ok: true, y: 624 },
 
   // --- Wasser und Ueberhang am echten Level --------------------------------
-  // Nicht direkt hinter dem Ufer: Dort ragt torf-3 (bis 35,6) noch ins Bild.
+  // Nicht direkt hinter dem Ufer: Dort ragt torf-3 (bis 34,9) noch ins Bild.
   { name: "Fuss komplett ueber Wasser (Torfstich 36-41, hinter der Sode)",
     r: () => auflage(teil("wollgras", 40, 48, "steht"), 39.9, F), ok: false,
     enthaelt: ["kein Boden", "Wasser 36,0-41,0"] },
@@ -149,9 +149,9 @@ const faelle = [
   { name: "Steg-Pfosten 155,8 ohne Einstecken - ueber der Kerbe",
     r: () => auflage({ name: "Steg-Pfosten", breite: 35.1, hoehe: 1, auflage: "steckt",
       eintauchen: { land: 0 } }, 155.434, F, "unten"), ok: false, enthaelt: ["Narbe bis 2,5 px"] },
-  { name: "Steg-Pfosten 155,8 in der Platzierung: steckt 2 px, steht",
+  { name: "Steg-Pfosten 155,8 in der Platzierung: steckt 3 px, steht",
     r: () => levelPlatzieren(L, T).teile.find((t) => t.tabelle === "NIEDRIG" && t.nr === 0).ergebnis,
-    ok: true, y: 626 },
+    ok: true, y: 627 },
   { name: "pfahl bei 76 - der Kahn faehrt hinein",
     r: () => auflage(ausAtlas("pfahl", "steckt", { eintauchen: { wasser: 28.8 } }), 76,
       ohne("pfahl bei 76,0")), ok: false, enthaelt: ["ragt in Kahn", "beweglich"] },
@@ -171,7 +171,7 @@ const faelle = [
   { name: "Hochmoorkante: Wahl unten - der Lauf darunter steckt in der Kante",
     r: () => auflage(klotz(), 85, F, "unten"), ok: false, enthaelt: ["nur eine Ebene"] },
   { name: "Heide auf torf-2 (Moortreppe) - der Block deckt den Boden, eine Ebene",
-    r: () => auflage(ausAtlas("heide", "steht"), 27.4, F), ok: true, y: 533 },
+    r: () => auflage(ausAtlas("heide", "steht"), 26.75, F), ok: true, y: 533 },
 
   // --- Bewegliches, Frei, Haengt ----------------------------------------
   { name: "Pokal frei in der Luft (ueber dem Kanal)",
