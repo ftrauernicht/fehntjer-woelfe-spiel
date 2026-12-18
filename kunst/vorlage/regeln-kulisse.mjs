@@ -304,14 +304,15 @@ export const AUFLAGE = {
   "kahn-leer": { auflage: "schwimmt" }, "kahn-beladen": { auflage: "schwimmt" },
 
   /*
-   * An Land steht ein Pfahl nur als Pfosten eines Stegs (NIEDRIG). Er
-   * steckt 2 px im Boden wie die Eckfahne: Unter Pfosten 155,8 liegt die
-   * Narbe auf zehn Spalten 2,5 px unter der Koerperlinie - einen halben
-   * Pixel zu tief fuer HOECHSTE_LUFT, und mehr Kerbe hat kein Pfosten.
-   * Der Pfosten liegt VOR dem Steg und vor dem Gelaende (sonst saehe man
-   * ihn hinter dem Brett) - zwei Pixel davor bemerkt niemand.
+   * An Land steht ein Pfahl nur als Pfosten eines Stegs (NIEDRIG). Unter
+   * Pfosten 155,8 liegt die Narbe auf zehn Spalten 2,5 px unter der
+   * Koerperlinie - mehr Kerbe hat kein Pfosten. Mit 2 px (wie die
+   * Eckfahne) hielt die Regel still, im Ausschnitt blieb aber ein
+   * Himmelsstrich von einem halben Pixel; erst 3 px schliessen ihn. Der
+   * Pfosten liegt VOR dem Steg und vor dem Gelaende (sonst saehe man ihn
+   * hinter dem Brett) - drei Pixel ins Gras bemerkt niemand.
    */
-  pfahl: { auflage: "steckt", eintauchen: { wasser: 28.8, land: 2 } },
+  pfahl: { auflage: "steckt", eintauchen: { wasser: 28.8, land: 3 } },
   dalben: { auflage: "steckt", eintauchen: { wasser: 28.8 } },
   /*
    * Buelten stecken AUCH AN LAND (entschieden 18.12.2026: "wie im Wasser").
