@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { flaechenLage } from "../logik/flaeche-lage.ts";
 
 /**
  * BAUREGELN FUER KULISSE - LEVELUNABHAENGIG.
@@ -180,16 +181,17 @@ export function flaecheKacheln(
   x1: number,
   obenY: number,
   masz: number,
-  /** Wieviel von jedem Abschluss sichtbar bleibt, in Punkten. */
-  kappe: number,
 ): void {
   const li = szene.add.image(x0, obenY, bild, teile.links)
     .setOrigin(0, 0).setScale(masz);
   const re = szene.add.image(0, obenY, bild, teile.rechts)
     .setOrigin(0, 0).setScale(masz);
-  re.x = Math.round(x1 - re.displayWidth);
-  const sx = Math.round(x0 + kappe);
-  const sb = Math.round(x1 - kappe) - sx;
+  // Die Lage rechnet logik/flaeche-lage.ts - dieselbe Rechnung, mit der
+  // die Auflage-Regel die sichtbare Narbe nachbildet.
+  const lage = flaechenLage(x0, x1, re.displayWidth);
+  re.x = lage.rechts;
+  const sx = lage.mitteVon;
+  const sb = lage.mitteBis - sx;
   if (sb <= 0) return;
   const mitte = szene.add.tileSprite(sx, obenY, sb, li.displayHeight,
     spiegelKachel(szene, bild, teile.mitte)).setOrigin(0, 0);

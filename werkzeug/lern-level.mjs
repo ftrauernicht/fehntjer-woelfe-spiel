@@ -6,17 +6,17 @@
  * brauchen: Wo kann man STEHEN (Oberkante jeder tragenden Flaeche, in
  * Kacheln), wo ist Wasser, wo ist eine Decke.
  *
- * Warum ein eigenes Modul und nicht dreimal dieselbe Rechnung: Die
- * Oberkante eines Teils ist nicht seine Standzeile. Sie haengt an Hoehe
- * und Narbe des Bildes und daran, ob es im Kanal steht (dann sitzt es
- * WASSER_UNTER_KANTE tiefer). Die Szene rechnet das in `koerper()`; wer es
- * ein zweites und drittes Mal nachrechnet, rechnet es irgendwann anders.
- * Hier steht die Rechnung einmal - abgeschrieben von szene-probe.ts, und
- * wer dort etwas aendert, muss hier nachziehen.
+ * Warum ein eigenes Modul und nicht dreimal dieselbe Rechnung: Wo ein Teil
+ * steht, rechnet seit dem 18.12.2026 die Auflage-Regel aus Gelaende, Wasser
+ * und Bildmassen (levelPlatzieren in src/logik/auflage.ts) - dieselbe
+ * Funktion, mit der die Szene platziert. Hier wird sie aufgerufen, nicht
+ * nachgerechnet; abgeschrieben ist nur noch, was die Szene fuer Klappe,
+ * Kahn und Steg selbst rechnet.
  *
  * Die Bildmasse kommen aus ausgabe/atlas/kulisse-teile.json. Das liegt nicht
  * im Repo (es wird gebaut). Fehlt es, wird jedes Teil als eine Kachel breit
- * und eine hoch angenommen und das Ergebnis als GESCHAETZT gekennzeichnet -
+ * und eine hoch angenommen, auf die Bodenzeile gestellt (im Kanal eine
+ * halbe Kachel tiefer) und das Ergebnis als GESCHAETZT gekennzeichnet -
  * eine Karte mit falschen Massen, die nicht sagt, dass sie falsch ist,
  * waere schlimmer als keine.
  */
@@ -36,6 +36,7 @@ export async function levelLaden(level = "probe") {
   if (!existsSync(datei)) throw new Error(`Kein Level unter ${datei}`);
   const L = await import(pathToFileURL(datei).href);
   const W = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+  const A = await import(pathToFileURL(join(ORT, "src", "logik", "auflage.ts")).href);
   const K = W.KACHEL;
 
   const atlasPfad = join(ORT, "ausgabe", "atlas", "kulisse-teile.json");
@@ -64,9 +65,16 @@ export async function levelLaden(level = "probe") {
   const niedrig = L.NIEDRIG.map(([von, bis, unterkante]) => ({
     von, bis, unterkante, oben: unterkante - brett.hoehe }));
 
-  const dinge = L.DINGE.map(([x, standzeile, name]) => {
+  /** Unterkante (in Kacheln) jedes Teils nach der Regel - ohne Atlas geschaetzt. */
+  const platz = atlas ? A.levelPlatzieren(L, atlas).teile : null;
+  const fussVonPlatz = (tabelle, nr, x) => {
+    const p = platz?.find((t) => t.tabelle === tabelle && t.nr === nr);
+    return p?.y != null ? p.y / K : fussVon(x, L.BODEN_ZEILE);
+  };
+
+  const dinge = L.DINGE.map(([x, name], nr) => {
     const m = mass(name);
-    const fuss = fussVon(x, standzeile);
+    const fuss = fussVonPlatz("DINGE", nr, x);
     return { name, x, von: x, bis: x + m.breite, fuss,
              oben: fuss - m.hoehe + m.oberkante, rolle: m.rolle,
              hoehe: m.hoehe, geschaetzt: m.geschaetzt };
@@ -106,12 +114,15 @@ export async function levelLaden(level = "probe") {
     wasserUnterKante: unter,
     massQuelle: atlas ? "atlas" : "geschaetzt",
     gelaende, kanal, niedrig, dinge, flaechen, klappe, kahn,
-    baelle: L.BAELLE.map(([x, zeile]) => ({ x, zeile })),
+    // x ist die linke Bildkante (wie in den Daten), mitte die Mitte, zeile
+    // die Unterkante - der Ball liegt dort auf.
+    baelle: L.BAELLE.map(([x], nr) => ({ x, mitte: x + mass("ball").breite / 2,
+                                         zeile: fussVonPlatz("BAELLE", nr, x) })),
     pokale: L.POKALE.map(([x, zeile, art]) => ({ x, zeile, art })),
     fuechse: L.FUECHSE.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),
     keiler: L.KEILER.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),
     rettung: [...L.RETTUNG],
-    stadion: { x: L.STADION.x, zeile: L.STADION.zeile, breite: tor.breite,
+    stadion: { x: L.STADION.x, zeile: fussVonPlatz("STADION", 0, L.STADION.x), breite: tor.breite,
                hoehe: tor.hoehe },
   };
 }

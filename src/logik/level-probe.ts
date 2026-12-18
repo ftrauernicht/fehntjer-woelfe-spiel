@@ -6,9 +6,54 @@
  * ADR 0005 ("Level als Daten") es verlangt und weil Werkzeuge sie OHNE
  * Browser lesen muessen: die Schwebe-Pruefung, die Pruefsumme des Levels
  * fuer das Archiv des Lerners. Node 25 laedt diese Datei direkt - darum
- * importiert sie nichts. Braucht sie einmal etwas, dann mit `.ts`-Endung,
+ * importiert sie nur Typen. Braucht sie einmal mehr, dann mit `.ts`-Endung,
  * sonst findet Node es nicht.
+ *
+ * WIE EIN TEIL HIER STEHT (Plan "nichts schwebt", R3)
+ *
+ * Ein Teil, das auf etwas steht, traegt hier KEINE Hoehe. Es traegt nur
+ * sein x - und wo unter ihm zwei Ebenen liegen, welche:
+ *
+ *     [117.8, "heuballen"]     steht auf dem, was unter ihm ist (Gelaende)
+ *     [27.4, "heide"]          ebenso - hier ist das torf-2, sie steht oben
+ *     [122.9]                  ein Ball, auf dem, was unter ihm ist
+ *     [157.65, "oben"]         zwei Ebenen (Steg ueber Gleis): oben auf dem Steg
+ *     [156.65, "unten"]        ... und unten im Gleis
+ *
+ * `wahl` gehoert dorthin, wo unter dem Teil zwei Ebenen liegen, zwischen
+ * denen Platz ist; ohne sie steht das Teil auf der oberen. Steht sie, wo es
+ * nur eine gibt, ist das ein Verstoss - ein Block deckt den Boden unter
+ * sich zu, wer auf ihm steht, hat nur eine Ebene.
+ *
+ * Die Hoehe rechnet `levelPlatzieren()` in logik/auflage.ts aus Gelaende,
+ * Wasser und Bildmassen - dieselbe Rechnung, die die Pruefung macht. Bis
+ * dahin stand hier je Teil eine getippte Standzeile, und genau die war die
+ * haeufigste Ursache dafuer, dass etwas schwebte: Sie wusste nichts vom
+ * Gelaende, und wer das Gelaende aenderte, vergass sie.
+ *
+ * x IST IMMER DIE LINKE BILDKANTE, in Kacheln - fuer Dinge, Schmuck, Baelle
+ * und Pokale gleich. Baelle trugen bis zum 18.12. ihre MITTE auf x, alles
+ * andere die linke Kante; neun Baelle hingen dadurch halb neben dem Tritt,
+ * auf den sie gehoerten. Die linke Kante, weil
+ *   - Gelaende, Kanaele und Stege ihre Spannen ebenfalls mit Kanten angeben
+ *     und die Regel damit rechnet,
+ *   - ein Bild mit `setOrigin(0, 1)` genau dort sitzt, wo x sagt, und
+ *   - Tiled (ADR 0005) ein Kachelobjekt ebenso an seiner linken unteren
+ *     Ecke fuehrt - ein spaeterer Export braucht keine Umrechnung.
+ * Ein Ball MITTIG auf einem Tritt steht deshalb bei
+ *   x(Tritt) + (Trittbreite - Ballbreite) / 2 / 48,
+ * und die Zahl steht so im Kommentar daneben.
+ *
+ * Nicht betroffen sind PUNKTE: Wo ein Fuchs anfaengt (FUECHSE, KEILER) und
+ * wohin ein Sturz zurueckfuehrt (RETTUNG) - das sind Orte fuer Figuren,
+ * keine Bildkanten. An einem Rettungspunkt steht der Mast der Eckfahne.
+ *
+ * Verstoesst ein Teil gegen die Regel, meldet die Szene es im
+ * Entwicklungsbau laut (console.error und ein roter Rahmen im Spiel) und
+ * `node werkzeug/auflage-vorab.mjs` scheitert. Verschoben wird im Level,
+ * nicht in der Regel.
  */
+import type { Ausnahme, BallEintrag, TeilEintrag } from "./auflage.ts";
 
 /**
  * DAS PROBELEVEL - ein Stueck Fehn, in KACHELN. Zeile 0 ist oben.
@@ -121,56 +166,90 @@ export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
 ];
 
 /**
- * Was traegt. x und STANDZEILE in Kacheln - die Zeile ist, wo das Teil mit
- * seiner Unterkante aufsitzt, nicht wo seine Oberflaeche liegt. Die ergibt
- * sich aus Hoehe und Narbe des Bildes und wird gerechnet, nicht getippt.
+ * Was traegt. x in Kacheln (linke Bildkante), der Name des Teils - die
+ * Hoehe rechnet die Auflage-Regel: Im Kanal steckt ein Pfahl so tief, wie
+ * AUFLAGE in kunst/vorlage/regeln-kulisse.mjs sagt, an Land steht ein
+ * Torfblock auf der Narbe. Seine Oberflaeche ergibt sich daraus und aus
+ * Hoehe und Narbe des Bildes.
  */
-export const DINGE: Array<[x: number, standzeile: number, name: string]> = [
-  // --- Kanal 1: drei Tritte IM Wasser. Sie sitzen eine halbe Kachel tiefer
-  //     als die Oberflaeche, sonst schwaemmen Pfahl und Buelte obenauf.
-  [16.3, 13.6, "dalben"], [18.6, 13.5, "buelte-gross"], [21.5, 13.6, "pfahl"],
-  // --- Moortreppe. Eine Sode ist eine Kachel hoch, drei uebereinander sind
-  //     genau die Sprunghoehe - mehr geht nicht, und das ist Absicht.
-  [25.5, 13, "torf-1"], [29.5, 13, "torf-2"], [32.5, 13, "torf-3"],
+export const DINGE: TeilEintrag[] = [
+  // --- Kanal 1: drei Tritte IM Wasser. Sie stecken tiefer als der Spiegel,
+  //     sonst schwaemmen Pfahl und Buelte obenauf.
+  [16.3, "dalben"], [18.6, "buelte-gross"], [21.5, "pfahl"],
+  /*
+   * --- Moortreppe. Eine Sode ist eine Kachel hoch, drei uebereinander sind
+   *     genau die Sprunghoehe - mehr geht nicht, und das ist Absicht.
+   *
+   * Bis zum 18.12.2026 waren es DREI Bloecke (torf-1, -2, -3) auf einem
+   * Lauf von zwoelf Kacheln. Die Fuesse der drei messen zusammen 10,8
+   * Kacheln, und an jedem Laufende faellt die Narbe auf rund 0,8 Kacheln
+   * ab - das passt nicht. Darum steckte torf-2 halb in torf-3, und torf-3
+   * hing mit einem Drittel ueber dem Torfstich. Beides ging nur auf, wenn
+   * man sich das eine VOR dem anderen dachte (entschieden: im Level
+   * aufloesen). Auch Kante an Kante passen die drei nicht: ihre Bilder
+   * sind zusammen 12,2 Kacheln breit, der Lauf 12. Die Treppe hat jetzt
+   * zwei Stufen, zwei und drei Kacheln hoch, Bild an Bild (torf-2 ist
+   * 4,23 Kacheln breit); torf-1 macht die Stufe vor der Hochmoorkante.
+   * torf-3 steht so weit rechts, wie der Lauf es traegt - an seinem
+   * Ende faellt die Narbe ab.
+   */
+  [26.85, "torf-2"], [31.08, "torf-3"],
   // --- Torfstich: ein einzelner Tritt in der Mitte.
-  [38.3, 13.3, "torfsode"],
+  [38.3, "torfsode"],
   // --- Festland, aber nicht flach.
-  [44, 13, "baumstumpf"], [47, 13, "buelte-klein"], [50.5, 13, "buelte-gross"],
-  // --- Kanal 2: der Bock steht an Land, die Klappe und der Kahn bewegen
-  //     sich (siehe KLAPPE und KAHN).
-  [54.6, 13, "bruecken-bock"],
-  [63, 13, "seerose"],
-  [76, 13.6, "pfahl"],
-  // --- Aufstieg auf die Hochmoorkante.
-  [79, 13, "torf-2"],
+  [44, "baumstumpf"], [47, "buelte-klein"],
+  // Die grosse Buelte stand bei 50,5 mit ihrer rechten Kante in der
+  // Birke; jetzt steht sie davor, und die Birke ist weg (siehe SCHMUCK).
+  [50, "buelte-gross"],
+  /*
+   * --- Kanal 2: der Bock steht an Land, die Klappe und der Kahn bewegen
+   *     sich (siehe KLAPPE und KAHN). Der Bock stand bei 54,6 mit dem
+   *     rechten Bein auf dem abfallenden Laufende und darueber hinaus ueber
+   *     dem Wasser. Sein Fuss (die beiden Beine des A) ist 1,6 Kacheln
+   *     breit, und das Laufende faellt ab 54,6 ab - also steht er bei 53;
+   *     sein Gegengewicht haengt dafuer knapp vor dem Scharnier (56) statt
+   *     darueber. Er ist ein Hindernis ohne Koerper, das Spiel aendert
+   *     sich dadurch nicht.
+   */
+  [53, "bruecken-bock"],
+  [63, "seerose"],
+  [76, "pfahl"],
+  /*
+   * --- Aufstieg auf die Hochmoorkante. Hier stand torf-2 bei 79 und
+   *     ragte mit 1,2 Kacheln IN die Kante (ab 82). torf-1 (3,5 Kacheln)
+   *     passt davor, Bild an Kante: erst eine Kachel hinauf, dann zwei auf
+   *     die Kante. Links davon bleibt 78 frei - dort setzt
+   *     werkzeug/gruende-pruefen.mjs den Wolf ab.
+   */
+  [78.45, "torf-1"],
 
   // --- SPRUNGFOLGE 1 ueber den langen Kanal, 18 Kacheln.
   //     Unten sieben kurze Tritte zum Durchkommen, oben drei Bohlen auf
   //     Kantenhoehe zum Weiterkommen.
-  [96.5, 13.6, "pfahl"], [99, 13.6, "pfahl"], [101.5, 13.5, "buelte-klein"],
-  [104, 13.6, "pfahl"], [106.5, 13, "seerose"], [109, 13.6, "pfahl"],
-  [111, 13.3, "torfsode"],
-  // 12,5 liess die Pfosten acht Punkte UEBER dem Wasserspiegel enden -
-  // sie schwebten ueber dem Kanal. 12,8 setzt sie hinein.
-  // Diese drei standen auf 12,8 und hingen damit zehn Punkte UEBER dem
-  // Wasser - ich hatte vorher gegen die falsche Linie gemessen (Zeile 13
-  // statt Zeile 13 plus WASSER_UNTER_KANTE, also 624 statt 640). Alles
-  // andere im Kanal taucht 14 bis 29 Punkte ein; jetzt tun sie es auch.
-  [97, 13.2, "bohlen-kurz"], [102.5, 13.2, "bohlen-kurz"],
-  [108, 13.2, "bohlen-kurz"],
+  [96.5, "pfahl"], [99, "pfahl"], [101.5, "buelte-klein"],
+  [104, "pfahl"], [106.5, "seerose"], [109, "pfahl"],
+  [111, "torfsode"],
+  // Die Bohlen tauchen mit ihren gemalten Pfosten ein (AUFLAGE
+  // "bohlen-kurz"). Ihre Hoehe war zweimal von Hand falsch: erst
+  // schwebten die Pfosten ueber dem Wasser, dann war gegen die falsche
+  // Linie gemessen. Jetzt rechnet sie die Regel.
+  [97, "bohlen-kurz"], [102.5, "bohlen-kurz"],
+  [108, "bohlen-kurz"],
 
   // ====================== DAS FELD (113-140) ============================
   //
   // Heuballen sind das, was auf einem Fehn-Feld herumsteht, und sie sind
   // genau so hoch, wie man springt. Ein Ballen ist eine Stufe, ein Stapel
   // zwei - zusammen eine Treppe, die man sich selbst legt.
-  [118, 13, "heuballen"], [122.5, 13, "heuballen-stapel"],
-  [127, 13, "heuballen"], [131.5, 13, "heuballen-stapel"],
-  [136, 13, "heuballen"],
-  [120.5, 13, "wollgras"], [133.5, 13, "heide"],
+  // Der erste Ballen stand bei 118 mit dem halben Fuss ueber einer Kerbe
+  // der Narbe; 0,2 Kacheln weiter links steht er ganz.
+  [117.8, "heuballen"], [122.5, "heuballen-stapel"],
+  [127, "heuballen"], [131.5, "heuballen-stapel"],
+  [136, "heuballen"],
+  [120.5, "wollgras"], [133.5, "heide"],
 
   // --- Torfstich 3: zwei Tritte, schmal.
-  [142.5, 13.6, "pfahl"], [145, 13.5, "buelte-klein"],
+  [142.5, "pfahl"], [145, "buelte-klein"],
 
   // ================== LOREGLEIS UND KANTE 2 (148-178) ===================
   // Die Lore ist die Treppe auf den ersten Bohlensteg: Oberkante 10,65,
@@ -181,7 +260,7 @@ export const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   // ihm, und der Steg war von dort eine Wand. Den Duckgang darunter gab es
   // nur von rechts. Jetzt teilt sich der Weg an der Lore: springen fuehrt
   // aufs Brett, weiterlaufen ins Gleis und geduckt unter dem Steg durch.
-  [150.5, 13, "torflore"],
+  [150.5, "torflore"],
   // Der Aufstieg auf die zweite Kante: Ballen, Stapel, dann die Kante.
   /*
    * Hier stand zusaetzlich ein torf-2. Es ist 4,2 Kacheln breit und ragte
@@ -190,43 +269,56 @@ export const DINGE: Array<[x: number, standzeile: number, name: string]> = [
    * vor der Kante. Weiter links haette es den Duckgang unter dem Steg
    * zugestellt; die Stufe auf die Kante macht der Heuballen allein.
    */
-  [162, 13, "heuballen"],
-  [167, 10, "wollgras"], [175, 10, "schilfkolben"],
+  [162, "heuballen"],
+  [167, "wollgras"], [175, "schilfkolben"],
   // --- Torfstich 4.
-  [180.5, 13, "seerose"], [183, 13.6, "pfahl"],
+  [180.5, "seerose"], [183, "pfahl"],
 
   // ====================== DER FLACHE LAUF (186-214) ======================
-  [190, 13, "baumstumpf"], [194, 13, "buelte-gross"],
-  [205, 13, "heuballen"], [208.5, 13, "heuballen-stapel"],
-  [199, 13, "birke"], [212, 13, "heide"],
+  [190, "baumstumpf"], [194, "buelte-gross"],
+  [205, "heuballen"], [208.5, "heuballen-stapel"],
+  // Die Heide stand bei 212 mit dem rechten Drittel auf dem abfallenden
+  // Laufende (ab 213,2).
+  [199, "birke"], [211.5, "heide"],
 
   // ============ SPRUNGFOLGE 2 (214-232): die haertere =================
   //
   // Achtzehn Kacheln wie die erste, aber ohne oberen Weg und mit mehr
   // Seerosen - die sind die kleinsten Tritte, die es gibt.
-  [215.5, 13.6, "pfahl"], [218, 13, "seerose"], [220.5, 13.6, "pfahl"],
-  [223, 13.5, "buelte-klein"], [225.5, 13, "seerose"], [228, 13.6, "pfahl"],
-  [230.5, 13.3, "torfsode"],
+  [215.5, "pfahl"], [218, "seerose"], [220.5, "pfahl"],
+  [223, "buelte-klein"], [225.5, "seerose"], [228, "pfahl"],
+  [230.5, "torfsode"],
 
   // ===================== DIE FUCHSGASSE (232-262) =======================
   //
   // Der Aufstieg auf die hohe Kante geht nur ueber die Ballen: Vier
   // Kacheln sind mehr, als ein Sprung schafft.
-  [235, 13, "heuballen"], [237.5, 13, "heuballen-stapel"],
-  [258, 13, "heuballen"],
-  [244, 8.8, "wollgras"], [254, 13, "heide"],
-  [261, 13, "torflore"],
+  // Der Stapel stand bei 237,5 mit seinem schmalen Fuss ueber einer Kerbe
+  // der Narbe (57 % getragen); bei 236,7 steht er ganz.
+  [235, "heuballen"], [236.7, "heuballen-stapel"],
+  [244, "wollgras"], [254, "heide"],
+  /*
+   * Die Lore am Ende der Gasse stand bei 261 und damit zu zwei Dritteln
+   * hinter dem Laufende 262 ueber dem Kanal, das Gleis sichtbar in der
+   * Luft. Jetzt steht sie auf dem Lauf, so weit rechts, wie die abfallende
+   * Narbe am Laufende es zulaesst, und der Ballen davor rueckt mit, damit
+   * er die Stufe zu ihr bleibt. Dazwischen bleibt eine gute Kachel frei -
+   * dort steht der zweite Fuchs der Gasse (FUECHSE).
+   */
+  [255.9, "heuballen"], [258.35, "torflore"],
 
   // ================ DER LETZTE KANAL (262-278) ==========================
-  [264, 13.6, "pfahl"], [267, 13.5, "buelte-gross"], [270, 13, "seerose"],
-  [273, 13.6, "pfahl"], [276, 13.3, "torfsode"],
+  [264, "pfahl"], [267, "buelte-gross"], [270, "seerose"],
+  [273, "pfahl"], [276, "torfsode"],
 
   // ========================= STADIONFELD ================================
-  [282, 13, "birke"], [288, 13, "heide"], [303, 13, "schilfkolben"],
+  [282, "birke"], [288, "heide"], [303, "schilfkolben"],
 ];
 
 /**
- * BAELLE. x und STANDZEILE in Kacheln - sie liegen auf etwas.
+ * BAELLE. x in Kacheln (linke Bildkante) - sie liegen auf etwas, und die
+ * Regel legt sie darauf. Ein Ball ist 0,7 Kacheln breit (33,5 px); MITTIG
+ * auf einem Tritt liegt er bei x(Tritt) + (Trittbreite - 33,5) / 2 / 48.
  *
  * Achtzehn statt achtundzwanzig, und keiner mehr in der Luft: Ein Ball
  * ist ab jetzt ein HINDERNIS. Er haelt den Wolf auf, und mitnehmen kann
@@ -237,72 +329,74 @@ export const DINGE: Array<[x: number, standzeile: number, name: string]> = [
  * Stehenbleiben selbst das Risiko ist: auf einem Pfahl ueber dem Wasser,
  * kurz vor einem Absprung, auf dem fahrenden Kahn, auf der Bruecke, die
  * gleich aufgeht. Genau dort liegen sie.
+ *
+ * Die Reihenfolge ist die Nummer des Balls in jedem Bericht ("Ball 17
+ * ist nicht zu holen") - neue Baelle kommen ans Ende.
  */
-/*
- * Die Standzeilen sind NACHGEMESSEN, nicht gerechnet: Jede Trittflaeche
- * hat ihre eigene Narbe im Bild, und sechs Baelle sassen bis zu einem
- * Drittel Kachel daneben - teils schwebend, teils halb eingegraben. Eine
- * zu grosszuegige Pruefschwelle hatte sie durchgehen lassen; ab sechs
- * Punkten faellt es auf.
- */
-export const BAELLE: Array<[x: number, standzeile: number]> = [
+export const BAELLE: BallEintrag[] = [
   // Zum Anfangen zwei auf festem Boden - damit man den Tritt lernt,
   // bevor er etwas kostet. Das sind die EINZIGEN beiden, die einfach
   // so im Weg liegen.
-  [6, 13], [11, 13],
-  // Auf den Trittsteinen des ersten Kanals.
-  [18.9, 12.16], [21.8, 12.07],
-  // Oben auf der Moortreppe, auf der schmalsten Stufe.
-  [33.5, 10.1],
-  // Auf der Torfsode mitten im Stich.
-  [38.6, 12.6],
-  // Auf dem Baumstumpf und der grossen Buelte.
-  [51, 11.66],
-  // AUF DER KLAPPBRUECKE. Sie geht alle vier Sekunden auf.
-  [58.5, 11.52],
-  // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt.
-  [66.4, 12.2],
-  // Auf dem Pfahl kurz vor dem anderen Ufer.
-  [76, 12.08],
+  [5.65], [10.65],
+  // Auf den Trittsteinen des ersten Kanals, mittig: Buelte 18,6 (96 px),
+  // Pfahl 21,5 (37 px).
+  [19.25], [21.54],
+  // Oben auf der Moortreppe, auf der hoechsten Stufe - an derselben Stelle
+  // der Stufe wie vorher (0,65 Kacheln hinter ihrer linken Kante).
+  [31.73],
+  // Auf der Torfsode mitten im Stich (72 px), mittig.
+  [38.7],
+  // Auf der grossen Buelte (96 px), mittig.
+  [50.65],
+  // AUF DER KLAPPBRUECKE. Sie geht alle vier Sekunden auf. (Ausnahme,
+  // siehe AUSNAHMEN - x ist die alte Mitte 58,5 minus halbe Ballbreite.)
+  [58.146],
+  // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt. (Ausnahme wie
+  // oben; alte Mitte 66,4.)
+  [66.046],
+  // Auf dem Pfahl kurz vor dem anderen Ufer, mittig.
+  [76.04],
   // Auf der Hochmoorkante.
-  [85, 10],
-  // Sprungfolge 1, unterer und oberer Weg.
-  [109.3, 12.08],
-  // Zweimal mit den Kanalbohlen abgesenkt: Beim ersten Mal gegen die
-  // falsche Wasserlinie gerechnet, beim zweiten Mal richtig. Gemessen
-  // schwebte dieser danach 19 Punkte.
-  [105, 10.73],
+  [84.65],
+  /*
+   * Sprungfolge 1, unterer und oberer Weg. Der untere lag auf dem Pfahl
+   * bei 109 - UNTER den Bohlen bei 108, mit dem Ball halb im Brett. Jetzt
+   * liegt er auf der Seerose 106,5, in der Luecke zwischen zwei Bohlen,
+   * mittig (94 px): offen nach oben, und unten bleibt er der Lohn.
+   */
+  [107.13],
+  [104.65],
 
   // --- DAS FELD: nur auf den Ballen, keiner dazwischen. Wer sie will,
-  //     muss hinauf; wer unten durchlaeuft, kommt an keinen.
-  [122.5, 10.6], [131.5, 10.6],
-  // --- Torfstich 3, auf der Buelte mitten im Wasser.
-  [145, 12.62],
+  //     muss hinauf; wer unten durchlaeuft, kommt an keinen. Mittig auf
+  //     dem Stapel (71 px).
+  [122.9], [131.9],
+  // --- Torfstich 3, auf der Buelte mitten im Wasser (54 px), mittig.
+  [145.21],
   // --- UNTER DEM BALKEN. Nur geduckt zu erreichen - und geduckt kann man
   //     nicht treten, man muss also wieder aufstehen, wo Platz ist.
-  [157, 13],
+  [156.65, "unten"],
   // Oben auf dem Steg - wer die hohe Route nimmt, bekommt mehr als den,
   // der sich unten durchduckt.
-  [158, 8.8],
-  // --- Auf der Lore, in ihrer Mitte (Baelle stehen mit der Mitte auf x).
-  [151.9, 10.65],
+  [157.65, "oben"],
+  // --- Auf der Lore (136 px), mittig.
+  [151.57],
   // --- Oben auf der zweiten Kante, am Rand.
-  [173.5, 10],
+  [173.15],
   // --- Flacher Lauf: nur auf den Ballen.
-  [208.5, 10.6],
+  [208.9],
   // --- SPRUNGFOLGE 2: auf den Seerosen, den kleinsten Tritten. Hier
   //     kostet ein Ball genau den Schwung, der zum naechsten fehlt.
-  // Seerosen liegen flacher als Pfaehle - gemessen 0,73 Kacheln tiefer.
-  [218, 12.83],
+  [218.63],
   // --- Fuchsgasse: oben auf der hohen Kante, zwischen zwei Fuechsen.
-  // Kante (bis 247) und Steg (247-252) liegen beide auf Zeile 8,8.
-  [242, 8.8], [251, 8.8],
+  // Kante (bis 245,5) und Steg (247-252) liegen beide auf Zeile 8,8.
+  [241.65], [250.65, "oben"],
   // Dieser lag auf dem abgeschnittenen Stueck der alten Kante und hing
   // danach 192 px in der Luft. Jetzt liegt er UNTER dem Steg - die tiefe
   // Route bekommt damit auch ihren Lohn.
-  [249.5, 13],
-  // --- Letzter Kanal: auf der Seerose.
-  [270, 12.83],
+  [249.3, "unten"],
+  // --- Letzter Kanal: auf der Seerose, mittig.
+  [270.63],
 ];
 
 /**
@@ -312,7 +406,9 @@ export const BAELLE: Array<[x: number, standzeile: number]> = [
  * liegt deshalb dort, wo es weh tut: am Ende der oberen Sprungfolge.
  */
 export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "gold"]> = [
-  [34.3, 10.1, "bronze"],
+  // Ueber der Moortreppe; mit torf-3 von 34,3 um 1,42 Kacheln nach links
+  // geruckt, damit er ueber derselben Stelle der Stufe schwebt.
+  [32.88, 10.1, "bronze"],
   // Silber liegt am aeussersten Ende der zweiten Kante - man sieht es
   // von unten, und man kommt nur ueber Ballen und Torfsoden hin.
   [176.5, 10, "silber"],
@@ -349,7 +445,8 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
   // OBEN AUF DER MOORTREPPE, neben dem Bronzepokal, den er damit bewacht.
   // Der erste Fuchs steht erst hier: Die ersten zwei Baelle soll man in
   // Ruhe wegtreten lernen.
-  [35, 10.1, 33.5, 36.5],
+  // (Mit torf-3 um 1,42 Kacheln nach links: Sein Revier bleibt auf der Stufe.)
+  [33.58, 10.1, 32.08, 35.08],
   // Direkt hinter der Landung aus dem Torfstich.
   [42.5, 13, 41.5, 43.5],
   // Auf der Hochmoorkante, unmittelbar vor der Sprungfolge.
@@ -368,7 +465,9 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
   //     auf dem Steg - nicht die Kante davor: Ueber den Schacht kommt er
   //     nicht, und auf der Kante liesse er das Gold allein.
   [249.5, 8.8, 247, 252],
-  [258, 13, 234, 260],
+  // Startet zwischen Ballen und Lore (257,17-258,35) - sein Koerper ist
+  // 0,77 Kacheln breit und darf in keinem der beiden stecken.
+  [257.75, 13, 234, 260],
 ];
 
 /**
@@ -381,7 +480,7 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
  */
 
 /** Das Stadiontor - das Ziel. Offen erst ab W.BAELLE_NOETIG Baellen. */
-export const STADION = { x: 292, zeile: 13 };
+export const STADION = { x: 292 };
 
 /** Die Klappe der Bruecke: Scharnier links, Deck im geschlossenen Zustand. */
 export const KLAPPE = { x: 56, zeile: 11 };
@@ -394,15 +493,42 @@ export const KLAPPE = { x: 56, zeile: 11 };
 /** Der Kahn SCHWIMMT - er sinkt mit dem Wasserspiegel mit. */
 export const KAHN = { von: 65, bis: 68, zeile: 13.6 };
 
-/** Was nur dasteht: x, Standzeile, Name. */
-export const SCHMUCK: Array<[x: number, zeile: number, name: string]> = [
-  [2.5, 13, "heide"], [6, 13, "birke"], [10, 13, "wollgras"],
-  [13.2, 13, "schilfkolben"],
-  [24.3, 13, "schilfkolben"], [27.5, 13, "heide"], [35.2, 13, "wollgras"],
-  [41.3, 13, "schilfkolben"], [45.8, 13, "heide"], [52, 13, "birke"],
-  [55.9, 13, "wollgras"], [77.3, 13, "schilfkolben"],
-  [86, 10, "birke"], [90, 10, "heide"], [94.8, 10, "schilfkolben"],
-  [113.3, 13, "schilfkolben"], [115, 13, "heide"], [129, 13, "birke"],
+/**
+ * Was nur dasteht: x (linke Bildkante), Name. Steht es vor etwas, das
+ * hoeher ist - einem Torfblock, einem Ballen -, haette es dort zwei
+ * Ebenen und die Regel setzte es OBEN drauf. Davor stehen gibt es nicht
+ * (entschieden 18.12.2026): Schmuck steht neben einem Ding, nicht davor.
+ */
+export const SCHMUCK: TeilEintrag[] = [
+  // Birke 6 stand mit dem Stamm ueber einer Kerbe der Narbe (0 % getragen),
+  // Wollgras 10 hinter Ball 1.
+  [2.5, "heide"], [6.4, "birke"], [9.7, "wollgras"],
+  // Die Schilfkolben an Laufanfaengen standen auf dem runden Abschluss,
+  // dessen Narbe tiefer liegt als die der Flaeche - links darunter Himmel.
+  [12.7, "schilfkolben"],
+  [24.8, "schilfkolben"],
+  // Die Heide stand VOR torf-1 und ging nur in der Tiefe auf. Jetzt steht
+  // sie oben auf torf-2 - Heide waechst auf Torf. (Ohne `wahl`: Unter
+  // dem Block ist kein Boden zu sehen, also gibt es dort nur eine Ebene.) Das Wollgras bei 35,2
+  // stand im neuen torf-3; dahinter faellt der Lauf ab, es ist weg.
+  [27.4, "heide"],
+  /*
+   * Kanal 2 an Land: Heide 45,8 stand halb vor der kleinen Buelte und
+   * passt nicht zwischen Baumstumpf und Buelte (1,4 Kacheln, sie ist 1,5);
+   * das kleinere Wollgras nimmt ihren Platz. Das Wollgras von 55,9 hing
+   * ueber dem Kanal und steht jetzt zwischen den Buelten. Die Birke bei
+   * 52 stand im Bock der Bruecke - fuer beide ist dort kein Platz, der
+   * Bock bleibt.
+   */
+  [41.6, "schilfkolben"], [45.75, "wollgras"], [48.6, "wollgras"],
+  // Schilfkolben 94,8 hing 160 px ueber dem Wasser, 93,0-93,4 stehen ueber
+  // einer Kerbe; bei 92,7 steht er ganz.
+  [86, "birke"], [90, "heide"], [92.7, "schilfkolben"],
+  // Der Schilfkolben von 113,3 stand in der Eckfahne bei 114; er steht
+  // jetzt zwischen Heide und dem ersten Ballen.
+  [115, "heide"], [116.6, "schilfkolben"],
+  // Birke 129 stand mit dem Stamm ueber einer Kerbe der Narbe.
+  [128.4, "birke"],
 ];
 
 /**
@@ -437,3 +563,27 @@ export const SCHMUCK: Array<[x: number, zeile: number, name: string]> = [
  * sie nicht erreicht ist - rot und im Wind, sobald sie es ist.
  */
 export const RETTUNG = [2, 114, 234];
+
+/**
+ * BEKANNTE VERSTOESSE - jeder mit Grund, und jeder bleibt in jeder Pruefung
+ * sichtbar (auflage-vorab, Konsole der Szene). Er haelt nur den Bau nicht an.
+ */
+export const AUSNAHMEN: Ausnahme[] = [
+  // R6: Was auf Klappe und Kahn liegt, faehrt mit - entschieden am
+  // 18.12.2026 und gebaut im Strang s8b ("mitfahren"). Bis dahin liegen
+  // die beiden, wo sie lagen; verschieben waere hier die falsche Arbeit.
+  { tabelle: "BAELLE", x: 58.146,
+    grund: "liegt auf der Klappe - Mitfahren (R6) baut Strang s8b" },
+  { tabelle: "BAELLE", x: 66.046,
+    grund: "liegt auf dem Kahn - Mitfahren (R6) baut Strang s8b" },
+  /*
+   * Der Pfahl vor dem Ufer steht im Fahrbereich des Kahns: Ganz rechts
+   * reicht der Kahn bis 76,77, der Pfahl steht bei 76,0-76,77, und das Ufer
+   * beginnt bei 77. Zwischen Fahrbereich und Ufer ist kein Platz fuer ihn.
+   * Aufloesen hiesse, den Fahrweg des Kahns zu kuerzen (Strang s8b) oder
+   * den Pfahl samt Ball wegzunehmen (eine Spielentscheidung) - beides nicht
+   * Sache der Platzierung. Offen fuer den Betreiber.
+   */
+  { tabelle: "DINGE", x: 76,
+    grund: "Kahn faehrt ganz rechts vor den Pfahl - Fahrweg (s8b) oder Pfahl, offen" },
+];

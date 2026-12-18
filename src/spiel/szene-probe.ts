@@ -5,16 +5,18 @@ import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
 import { KOENNEN, STANDARD, type Modus, type Stellschrauben } from "../logik/bot";
 import * as W from "../logik/werte.js";
 import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
-import { BODEN_ZEILE, LEVEL_BREITE, GELAENDE, KANAL, NIEDRIG, DINGE, BAELLE,
-         POKALE, KEILER, FUECHSE, STADION, KLAPPE, KAHN, SCHMUCK, RETTUNG }
-  from "../logik/level-probe.js";
 import * as LEVEL from "../logik/level-probe.js";
+import { BODEN_ZEILE, LEVEL_BREITE, GELAENDE, KANAL, NIEDRIG, BAELLE,
+         KEILER, FUECHSE, STADION, KLAPPE, KAHN, RETTUNG }
+  from "../logik/level-probe.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
+import { levelPlatzieren, type Platz, type Platzierung, type Teile }
+  from "../logik/auflage.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
@@ -35,20 +37,12 @@ type AtlasInfo = {
   animationen: Record<string, { bilder: string[]; dauer: number; schleife: boolean; bildrate: number }>;
 };
 
-/** Was werkzeug/kulisse-bauen.mjs in kulisse-teile.json schreibt. */
-type KulisseInfo = {
-  kachel: number; zoom: number;
-  teile: Record<string, {
-    rolle: string;
-    breite: number; hoehe: number;
-    /** Hoehe der tragenden Flaeche, vom Bildrand aus. */
-    tragend: number;
-    /** Wie weit unter dem Bildrand die feste Oberflaeche anfaengt. */
-    oberkante: number;
-    /** Sichtbare Oberflaeche je Spielspalte, nur bei Plattformen (R6). */
-    oberflaeche?: number[];
-  }>;
-};
+/**
+ * Was werkzeug/kulisse-bauen.mjs in kulisse-teile.json schreibt - die
+ * Masse je Teil beschreibt logik/auflage.ts (TeilMasse), weil die
+ * Auflage-Regel mit genau diesen Zahlen platziert.
+ */
+type KulisseInfo = { kachel: number; zoom: number; teile: Teile };
 
 /** Die tiefste Torfschicht in moor-mitte, als Median gemessen. */
 /** Punkte, die die Erde ueber die Bildunterkante greift (deckt den Rand). */
@@ -59,6 +53,16 @@ const SCHWINDEN_DAUER = 0.22;
 
 /** Zeichenreihenfolge. Der Wolf liegt unter dem Wassersaum, nicht darueber. */
 const TIEFE_WOLF = 4;
+/**
+ * Was an Land STECKT (Buelten, Eckfahnen), liegt hinter dem Gelaende - so
+ * wie im Kanal der Wassersaum ueber dem liegt, was darin steckt. Sonst
+ * laege der eingetauchte Fuss vor der Torfwand, und "steckt im Boden"
+ * saehe aus wie "klebt vor dem Boden".
+ */
+const TIEFE_IM_BODEN = -1;
+
+/** Ob die Auflage-Verstoesse in diesem Seitenaufruf schon in der Konsole stehen. */
+let auflageGemeldet = false;
 const TIEFE_WASSER = 5;
 /** Moorwasser: dunkel und braunstichig, nicht Schwimmbadblau. */
 const WASSER = 0x273b33;
@@ -467,7 +471,7 @@ export class SzeneProbe extends Phaser.Scene {
       // viel von der Schnittflaeche jedes Abschlusses sichtbar bleibt.
       flaecheKacheln(this, "kulisse",
         { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-        x0, x1, bildY, masz, W.k(1.6));
+        x0, x1, bildY, masz);
       /**
        * Die Erde darunter kommt NACH dem Gelaende, nicht davor.
        *
@@ -497,33 +501,36 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     /**
-     * WAS IM KANAL STEHT, STEHT IM WASSER - und zwar gleich tief, egal
-     * wo der Wasserspiegel liegt.
+     * WAS STEHT, STEHT AUF ETWAS (Plan "nichts schwebt", R3).
      *
-     * Als der Spiegel um ein Drittel Kachel sank, tauchten die Pfaehle
-     * nur noch 13 statt 29 Punkte ein und sahen aus, als lagen sie oben
-     * auf. Das hier mitzusenken ist eine REGEL und keine zwanzig
-     * nachgezogenen Zahlen - sonst geht beim naechsten Mal die Haelfte
-     * vergessen.
+     * Keine Zeile in den Leveldaten sagt mehr, wie hoch ein Teil steht.
+     * levelPlatzieren() rechnet es aus Gelaende, Wasser und den Bildmassen
+     * - dieselbe Rechnung, mit der werkzeug/auflage-vorab.mjs prueft. Auch
+     * dass ein Pfahl im Kanal tiefer sitzt als einer an Land, steht dort
+     * (AUFLAGE in regeln-kulisse.mjs) und nicht mehr hier als Sonderregel.
      */
-    const imKanal = (x: number) => KANAL.some(([von, bis]) => x > von && x < bis);
-    const tiefer = (x: number, zeile: number) =>
-      W.k(zeile) + (imKanal(x) ? W.WASSER_UNTER_KANTE : 0);
+    const platz = levelPlatzieren(LEVEL, k.teile);
+    const teileVon = (tabelle: Platz["tabelle"]) => platz.teile.filter((p) => p.tabelle === tabelle);
+    /** Wo die Regel keine Hoehe findet, steht das Teil sichtbar falsch auf der Bodenzeile. */
+    const unterkante = (p: Platz) => p.y ?? W.k(BODEN_ZEILE);
+    const bild = (p: Platz, tiefe = 0) => this.add.image(W.k(p.xLinks), unterkante(p), "kulisse", p.name)
+      .setOrigin(0, 1).setScale(masz)
+      .setDepth(p.ergebnis.steckt?.in === "land" ? TIEFE_IM_BODEN : tiefe);
+    this.auflageMelden(platz, k.teile);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
     //     Pfahl wie an eine Wand oder staende auf einem Grashalm.
-    for (const [x, standzeile, name] of DINGE) {
-      const t = k.teile[name];
+    for (const p of teileVon("DINGE")) {
+      const t = k.teile[p.name];
       if (!t) continue;
-      const fuss = tiefer(x, standzeile);
-      this.add.image(W.k(x), fuss, "kulisse", name).setOrigin(0, 1).setScale(masz);
+      bild(p);
       // Nur was TRAEGT bekommt einen Koerper. Ein Hindernis traegt nicht
       // (siehe ROLLE): Der Bock der Bruecke ist ein A, und ein Koerper ueber
       // seine volle Breite hiesse, der Wolf koennte mitten in der Oeffnung
       // des A in der Luft stehen.
       if (t.rolle === "plattform" || t.rolle === "boden")
-        koerper(W.k(x), fuss - t.hoehe + t.oberkante, t.breite, t.tragend - t.oberkante);
+        koerper(W.k(p.xLinks), unterkante(p) - t.hoehe + t.oberkante, t.breite, t.tragend - t.oberkante);
     }
 
     // --- Die Klappe der Bruecke. Der Drehpunkt ist das linke Ende der
@@ -550,14 +557,15 @@ export class SzeneProbe extends Phaser.Scene {
     tragend.add(this.kahnKoerper);
     (this.kahnKoerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
 
-    const kb = k.teile["ball"]!;
-
     // --- Das Stadiontor. Die Schranke ist ein echter Koerper, solange
     //     nicht genug Baelle da sind: Das Tor haelt, es taeuscht nicht.
     const st = k.teile["stadiontor"]!;
     // Das Tor selbst aendert sich nie - es braucht kein Feld. Was sich
     // aendert, ist die Schranke davor.
-    this.add.image(W.k(STADION.x), W.k(STADION.zeile), "kulisse", "stadiontor")
+    // Das Tor steht nach der Regel (STADION ist Durchgang 1); Schranke und
+    // Torkoerper haengen an seiner Unterkante.
+    const torY = platz.torY;
+    this.add.image(W.k(STADION.x), torY, "kulisse", "stadiontor")
       .setOrigin(0, 1).setScale(masz);
     /**
      * DIE SCHRANKE GEHT AUF, sie wird nicht hell.
@@ -569,11 +577,11 @@ export class SzeneProbe extends Phaser.Scene {
      */
     const ks = k.teile["schranke"]!;
     this.schranke = this.add.image(
-      W.k(STADION.x) + st.breite * 0.21, W.k(STADION.zeile) - W.k(1.9),
+      W.k(STADION.x) + st.breite * 0.21, torY - W.k(1.9),
       "kulisse", "schranke")
       .setOrigin(0.04, 0.5).setScale(masz).setDepth(TIEFE_WOLF + 1);
     this.torSchranke = this.add.rectangle(
-      this.schranke.x + ks.breite * 0.45, W.k(STADION.zeile) - W.k(4),
+      this.schranke.x + ks.breite * 0.45, torY - W.k(4),
       10, W.k(4)).setOrigin(0, 0).setVisible(false);
     this.physics.add.existing(this.torSchranke, true);
 
@@ -581,29 +589,32 @@ export class SzeneProbe extends Phaser.Scene {
     //     Koerper, er ist unverrueckbar, und er haelt den Wolf auf.
     //     Mitnehmen kann man ihn nur, indem man ihn wegtritt.
     this.beute = this.physics.add.group({ allowGravity: false, immovable: true });
-    BAELLE.forEach(([x, z], nr) => {
-      const b = this.beute.create(W.k(x), tiefer(x, z) - kb.hoehe / 2, "kulisse", "ball") as
-        Phaser.Physics.Arcade.Image;
+    // x in den Daten ist die linke Bildkante, wie bei allem anderen; der
+    // Ball selbst wird um seine Mitte gesetzt, weil sein Koerper ein Kreis
+    // ist und weggetreten um diese Mitte rollt.
+    const kbf = this.textures.getFrame("kulisse", "ball");
+    const ballB = kbf.width * masz, ballH = kbf.height * masz;
+    for (const p of teileVon("BAELLE")) {
+      const b = this.beute.create(W.k(p.xLinks) + ballB / 2, unterkante(p) - ballH / 2,
+        "kulisse", "ball") as Phaser.Physics.Arcade.Image;
       // Die Nummer ist die Zeile in BAELLE. Nur damit kann die Probe
       // sagen, WELCHER Ball das Platin gekostet hat - "einer fehlt" ist
       // kein Befund, "Ball 17 bei Kachel 105 ist nicht zu holen" schon.
-      b.setData("nr", nr).setData("heimKachel", x);
+      b.setData("nr", p.nr).setData("heimKachel", p.x);
       b.setScale(masz).setDepth(TIEFE_WOLF - 1);
       (b.body as Phaser.Physics.Arcade.Body)
         .setCircle(b.width / 2).setImmovable(true).setAllowGravity(false);
-    });
-    for (const [x, z, art] of POKALE) {
-      const t = k.teile[`pokal-${art}`]!;
-      this.pokale.push({ art, bild: this.add.image(W.k(x), tiefer(x, z) + t.oberkante,
-        "kulisse", `pokal-${art}`).setOrigin(0, 1).setScale(masz) });
     }
+    // Pokale sind `frei` (entschieden 18.12.2026) - ihre Hoehe ist getippt.
+    for (const p of teileVon("POKALE"))
+      this.pokale.push({ art: p.name.replace("pokal-", "") as Pokalart, bild: bild(p) });
 
-    // --- ECKFAHNEN. Jeder Rettungspunkt steht da, wo man ihn sieht.
-    const ke = k.teile["eckfahne-aus"]!;
-    for (const [i, x] of RETTUNG.entries())
-      this.fahnen.push({ x, bild: this.add.image(W.k(x), W.k(BODEN_ZEILE) + ke.oberkante,
-        "kulisse", i === 0 ? "eckfahne-an" : "eckfahne-aus")
-        .setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE_WOLF - 2) });
+    // --- ECKFAHNEN. Jeder Rettungspunkt steht da, wo man ihn sieht: Der
+    //     Mast steht auf dem Punkt. Gesetzt mit der linken Kante, weil beide
+    //     Fahnenbilder den Mast links tragen - wechselt das Bild beim
+    //     Erreichen, bleibt der Mast, wo er war.
+    for (const p of teileVon("RETTUNG"))
+      this.fahnen.push({ x: p.x, bild: bild(p, TIEFE_WOLF - 2) });
 
     // --- FUECHSE. Sie gehen auf ihrem Stueck hin und her und schiessen.
     this.gegner = this.physics.add.group({ allowGravity: true });
@@ -722,10 +733,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     // --- Schmuck steht nur da und wirkt nicht mit.
-    for (const [x, z, name] of SCHMUCK) {
-      if (!k.teile[name]) continue;
-      this.add.image(W.k(x), W.k(z), "kulisse", name).setOrigin(0, 1).setScale(masz);
-    }
+    for (const p of teileVon("SCHMUCK")) if (k.teile[p.name]) bild(p);
 
     // --- Der Wolf. Beide Atlanten sind mit demselben Zoom gebaut, `masz`
     //     von oben gilt also auch hier.
@@ -1009,6 +1017,45 @@ export class SzeneProbe extends Phaser.Scene {
    * ist - nicht an den Levelanfang. Wer am letzten Kanal scheitert, soll den
    * Kanal noch einmal versuchen duerfen und nicht das ganze Level.
    */
+  /**
+   * VERSTOESSE GEGEN DIE AUFLAGE-REGEL - LAUT (Plan "nichts schwebt", R5).
+   *
+   * Die Szene korrigiert nichts still: Ein Teil, das nicht steht, steht da,
+   * wo die Regel es hinrechnet, und wird gemeldet - in der Konsole mit dem
+   * Grund und im Entwicklungsbau als roter Rahmen um das Bild. Wer ein
+   * Teil im Level verschiebt, sieht es also sofort an der Stelle, nicht
+   * erst in einem Werkzeug. Bekannte Ausnahmen (AUSNAHMEN) bekommen eine
+   * Warnung und keinen Rahmen: Sie sind gewusst, aber nicht vergessen.
+   *
+   * Die Konsole nur einmal je Seitenaufruf - Messungen starten die Szene
+   * hunderte Male neu, und dieselbe Liste hundertmal hilft niemandem.
+   */
+  private auflageMelden(platz: Platzierung, masse: Teile): void {
+    const verstoesse = platz.teile.filter((p) => p.verstoss && !p.ausnahme);
+    if (!auflageGemeldet) {
+      auflageGemeldet = true;
+      for (const p of verstoesse)
+        console.error(`Auflage-Regel: ${p.tabelle} ${p.nr} - ${p.verstoss}`);
+      for (const a of platz.verwaist)
+        console.error(`Auflage-Regel: Ausnahme ${a.tabelle} bei ${a.x} hat keinen Verstoss `
+          + `(mehr) und gehoert weg - "${a.grund}"`);
+      for (const p of platz.teile.filter((t) => t.ausnahme))
+        console.warn(`Auflage-Regel, bekannte Ausnahme: ${p.verstoss} - ${p.ausnahme}`);
+    }
+    if (!import.meta.env.DEV) return;
+    for (const p of verstoesse) {
+      const t = masse[p.name];
+      const b = t?.breite ?? W.KACHEL, h = t?.hoehe ?? W.KACHEL;
+      const y = (p.y ?? W.k(BODEN_ZEILE)) - h;
+      this.add.rectangle(W.k(p.xLinks), y, b, h).setOrigin(0, 0)
+        .setStrokeStyle(3, 0xff0000).setDepth(TIEFE_WOLF + 10);
+      this.add.text(W.k(p.xLinks), y - 4, `${p.name} ${p.x}: ${p.verstoss}`,
+        { fontSize: "12px", color: "#ff0000", backgroundColor: "#ffffffcc",
+          wordWrap: { width: Math.max(b, 240) } })
+        .setOrigin(0, 1).setDepth(TIEFE_WOLF + 10);
+    }
+  }
+
   /**
    * Raus - und WARUM, steht dabei.
    *

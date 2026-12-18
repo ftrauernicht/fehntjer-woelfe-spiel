@@ -2,23 +2,20 @@
  * WAS STEHT, STEHT AUF ETWAS - die Auflage-Regel, ohne Phaser.
  *
  * Plan: plaene/2026-12-18-nichts-schwebt.md (R1-R7). Diese Datei ist die
- * EINE Rechnung, nach der spaeter die Szene platziert und die Bauprobe
- * prueft. Zwei Rechnungen fuer dasselbe waeren zwei Wahrheiten, und eine
- * davon waere irgendwann falsch.
+ * EINE Rechnung, nach der die Szene platziert (levelPlatzieren) und die
+ * Werkzeuge pruefen (pruefeLevel). Zwei Rechnungen fuer dasselbe waeren
+ * zwei Wahrheiten, und eine davon waere irgendwann falsch.
  *
  * Masseinheiten, weil sie hier gemischt auftreten MUESSEN: x-Positionen
  * kommen wie in den Leveldaten in Kacheln (linke Bildkante), alles andere
  * - Flaechen, Bildmasse, das Ergebnis y - in Spielpixeln. y ist immer die
- * BILDUNTERKANTE, also dorthin, wo `setOrigin(0, 1)` das Bild setzt. Die
- * Standzeilen der Leveldaten bedeuten je Tabelle etwas anderes (DINGE und
- * BAELLE sinken im Kanal um WASSER_UNTER_KANTE, POKALE um ihre oberkante,
- * SCHMUCK gar nicht) - eine Zeilenangabe als Ergebnis haette diese
- * Verwirrung nur weitergereicht.
+ * BILDUNTERKANTE, also dorthin, wo `setOrigin(0, 1)` das Bild setzt.
  *
  * Node 25 laedt diese Datei direkt (Bauprobe ohne Browser). Darum tragen
  * Importe die Endung `.ts`: Node schreibt `.js` nicht um.
  */
 import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
+import { flaechenLage } from "./flaeche-lage.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -36,12 +33,11 @@ export const HOECHSTE_LUFT = 2;
 
 export type AuflageArt = "steht" | "schwimmt" | "steckt" | "haengt" | "frei";
 export type Wahl = "oben" | "unten";
+export type Untergrund = "wasser" | "land";
 
 /**
  * Masse eines Kulissenteils, wie kulisse-teile.json sie fuehrt - in
- * Spielpixeln. Die Fusswerte und die Auflage-Art kommen erst mit dem
- * Atlasbau nach R2 dazu; bis dahin gelten ganze Bildbreite, kein
- * durchsichtiger Rand und `steht` (R1: ohne Eintrag gilt `steht`).
+ * Spielpixeln (werkzeug/kulisse-bauen.mjs).
  */
 export interface TeilMasse {
   rolle: string;
@@ -53,7 +49,15 @@ export interface TeilMasse {
   fussVon?: number;
   fussBis?: number;
   auflage?: AuflageArt;
-  eintauchen?: number;
+  /** Je Untergrund, wie tief ein `steckt`-Teil eintaucht. */
+  eintauchen?: Partial<Record<Untergrund, number>>;
+  /**
+   * Nur Bodenstuecke: die sichtbare Narbe je Spielpixelspalte, ab
+   * Bildoberkante; null, wo keine ist. Gemessen in kulisse-bauen.mjs.
+   */
+  narbe?: ReadonlyArray<number | null>;
+  /** Nur Plattformen: sichtbare Oberflaeche je Spielspalte (R6, Mitfahren). */
+  oberflaeche?: number[];
 }
 
 /** Was auflage() von einem Teil wissen muss. */
@@ -69,7 +73,7 @@ export interface AuflageTeil {
   fussVon?: number;
   fussBis?: number;
   /** Fuer `steckt`: wie tief unter Wasserspiegel bzw. Oberflaeche. */
-  eintauchen?: number;
+  eintauchen?: Partial<Record<Untergrund, number>>;
   /**
    * Der dichte Kern des Bildes, wie kulisse-teile.json ihn misst (von der
    * Bildoberkante aus). Nur damit wird geprueft, ob das Teil in etwas
@@ -79,6 +83,27 @@ export interface AuflageTeil {
    */
   oberkante?: number;
   tragend?: number;
+}
+
+/** Ein Ding oder ein Schmuckstueck: x (linke Bildkante), Name, bei zwei Ebenen die Wahl. */
+export type TeilEintrag = readonly [x: number, name: string, wahl?: Wahl];
+/** Ein Ball: x (linke Bildkante), bei zwei Ebenen die Wahl. */
+export type BallEintrag = readonly [x: number, wahl?: Wahl];
+
+export type Tabelle =
+  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "AUSNAHMEN";
+
+/**
+ * Ein Verstoss, den das Level KENNT und bewusst stehen laesst - mit Grund.
+ * Er bleibt in jeder Pruefung sichtbar, er haelt sie nur nicht an. Eine
+ * Ausnahme, zu der es keinen Verstoss (mehr) gibt, ist selbst ein Fehler:
+ * Sonst ueberlebt sie die Sache, fuer die sie galt.
+ */
+export interface Ausnahme {
+  readonly tabelle: Tabelle;
+  /** x genau wie in der Tabelle. */
+  readonly x: number;
+  readonly grund: string;
 }
 
 /**
@@ -91,14 +116,15 @@ export interface LevelDaten {
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
   readonly NIEDRIG: ReadonlyArray<readonly [number, number, number]>;
-  readonly DINGE: ReadonlyArray<readonly [number, number, string]>;
-  readonly SCHMUCK: ReadonlyArray<readonly [number, number, string]>;
+  readonly DINGE: ReadonlyArray<TeilEintrag>;
+  readonly SCHMUCK: ReadonlyArray<TeilEintrag>;
   readonly POKALE: ReadonlyArray<readonly [number, number, string]>;
-  readonly BAELLE: ReadonlyArray<readonly [number, number]>;
+  readonly BAELLE: ReadonlyArray<BallEintrag>;
   readonly KLAPPE: { readonly x: number; readonly zeile: number };
   readonly KAHN: { readonly von: number; readonly bis: number; readonly zeile: number };
-  readonly STADION: { readonly x: number; readonly zeile: number };
+  readonly STADION: { readonly x: number };
   readonly RETTUNG: readonly number[];
+  readonly AUSNAHMEN?: ReadonlyArray<Ausnahme>;
 }
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
@@ -121,7 +147,7 @@ export interface Flaeche {
   /** Waagerechte Spanne in Spielpixeln. */
   von: number;
   bis: number;
-  /** Oberkante in Spielpixeln - beim Gelaende die Narbe, keine Grasspitze. */
+  /** Oberkante in Spielpixeln - beim Gelaende die Koerperlinie. */
   oben: number;
   /** Unterkante des festen Koerpers. Beim Wasser gleich `oben`. */
   unten: number;
@@ -132,6 +158,13 @@ export interface Flaeche {
    * Fahrbereich: Was dort steht, wird irgendwann von ihm erreicht.
    */
   beweglich: boolean;
+  /**
+   * Nur Gelaende: die SICHTBARE Narbe an Spielpixelspalte gx (gemessen in
+   * deren Mitte), null, wo keine ist. Die Koerperlinie `oben` ist gerade,
+   * die gemalte Narbe nicht - wer auf der Koerperlinie ueber einer Kerbe
+   * steht, steht sichtbar ueber Himmel (Plan, Befund "Narbe != Koerper").
+   */
+  narbe?: (gx: number) => number | null;
 }
 
 /** Ein Komma wie im Leveltext: 55.9 -> "55,9". */
@@ -140,15 +173,53 @@ function zahl(n: number, stellen = 1): string {
 }
 const kachelText = (px: number, stellen = 1) => zahl(px / KACHEL, stellen);
 
+/** Die Bodenbilder, aus denen jeder Gelaendelauf gebaut wird (szene-probe.ts). */
+const BODEN = { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" } as const;
+
 /**
- * ALLE FLAECHEN DES LEVELS - so, wie szene-probe.ts sie baut.
+ * DIE SICHTBARE NARBE EINES GELAENDELAUFS - wie flaecheKacheln ihn malt.
+ *
+ * Wo zwei Bilder uebereinanderliegen (Abschluss unter der Mitte), sieht man
+ * die HOEHERE Narbe: Beide sind unterhalb ihrer Narbe dicht, und die obere
+ * Kante dieser Dichte ist das, worauf etwas sichtbar steht. Die Mitte ist
+ * gespiegelt gekachelt (spiegelKachel): Bild, Spiegelbild, Bild ...
+ */
+function gelaendeNarbe(von: number, bis: number, zeile: number, teile: Teile):
+    ((gx: number) => number | null) | undefined {
+  const ml = teile[BODEN.links], mm = teile[BODEN.mitte], mr = teile[BODEN.rechts];
+  if (!ml?.narbe || !mm?.narbe || !mr?.narbe) return undefined;
+  const pl = ml.narbe, pm = mm.narbe, pr = mr.narbe;
+  const x0 = k(von), x1 = k(bis);
+  const lage = flaechenLage(x0, x1, mr.breite);
+  // Wie in create(): Das Bild sitzt um die Narbe des linken Abschlusses hoeher.
+  const bildY = k(zeile) - ml.oberkante;
+  const n = pm.length;
+  return (gx: number) => {
+    if (gx < x0 || gx >= x1) return null;
+    let best: number | null = null;
+    const nimm = (v: number | null | undefined) => {
+      if (v !== null && v !== undefined && (best === null || v < best)) best = v;
+    };
+    if (gx >= lage.mitteVon && gx < lage.mitteBis) {
+      const p = (((gx - lage.mitteVon) % (2 * n)) + 2 * n) % (2 * n);
+      nimm(pm[p < n ? p : 2 * n - 1 - p]);
+    }
+    if (gx >= lage.rechts && gx - lage.rechts < pr.length) nimm(pr[gx - lage.rechts]);
+    if (gx >= lage.links && gx - lage.links < pl.length) nimm(pl[gx - lage.links]);
+    return best === null ? null : bildY + best;
+  };
+}
+
+/**
+ * DER GRUND - alles, was seine Lage aus eigenen Koordinaten hat und nicht
+ * von der Auflage-Regel bekommt: Gelaende, Wasser, Stege, Klappe, Kahn.
  *
  * Jede Zeile hier hat ihr Gegenstueck in `create()`, und jede muss genau
  * dasselbe ergeben, sonst platziert die Regel auf eine Flaeche, die es im
  * Spiel nicht gibt. Darum steht neben jeder Rechnung, welche Zeile der
  * Szene sie nachbildet.
  */
-export function oberflaechen(level: LevelDaten, teile: Teile): Flaeche[] {
+export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   const L = level;
   const aus: Flaeche[] = [];
   // Wie `unten` in create(): Gelaendekoerper reichen bis Zeile 16.
@@ -163,18 +234,15 @@ export function oberflaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   /*
    * GELAENDE. Die Zeile eines Laufs ist die Oberkante seines Koerpers:
    * `koerper(x0, y, ...)` mit y = k(zeile). Das Bild sitzt um
-   * `moor-links.oberkante` hoeher (bildY = y - ml.oberkante), die Zeile
-   * ist also die NARBE des Randstuecks, nicht die Grasspitze. Das
-   * Mittelstueck moor-mitte misst seine Narbe einen Pixel tiefer (15
-   * statt 14) und wird an derselben bildY gesetzt - die sichtbare Narbe
-   * der Flaechenmitte liegt damit 1 px unter dieser Linie, innerhalb von
-   * HOECHSTE_LUFT.
+   * `moor-links.oberkante` hoeher. Was darauf steht, prueft die Regel an
+   * der gemalten Narbe (gelaendeNarbe), nicht an dieser Linie.
    */
   for (const [i, [von, bis, zeile]] of L.GELAENDE.entries()) {
+    const narbe = gelaendeNarbe(von, bis, zeile, teile);
     aus.push({ id: `gelaende:${i}`, art: "gelaende",
       quelle: `Gelaende ${zahl(von)}-${zahl(bis)} (Zeile ${zahl(zeile)})`,
       von: k(von), bis: k(bis), oben: k(zeile), unten: UNTEN,
-      wasser: false, beweglich: false });
+      wasser: false, beweglich: false, ...(narbe ? { narbe } : {}) });
   }
 
   // WASSER. Der Spiegel liegt in jedem Kanal WASSER_UNTER_KANTE unter der
@@ -184,22 +252,6 @@ export function oberflaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       quelle: `Wasser ${zahl(von)}-${zahl(bis)}`,
       von: k(von), bis: k(bis), oben: wasserY, unten: wasserY,
       wasser: true, beweglich: false });
-  }
-
-  /*
-   * DINGE. Wie `tiefer()`: Im Kanal - gemessen an der LINKEN Bildkante,
-   * echt zwischen den Kanalgrenzen - sinkt der Fuss um WASSER_UNTER_KANTE.
-   * Koerper nur fuer plattform/boden, von der Narbe bis zum Pfostenansatz.
-   */
-  const imKanal = (x: number) => L.KANAL.some(([von, bis]) => x > von && x < bis);
-  for (const [i, [x, standzeile, name]] of L.DINGE.entries()) {
-    const t = teile[name];
-    if (!t || (t.rolle !== "plattform" && t.rolle !== "boden")) continue;
-    const fuss = k(standzeile) + (imKanal(x) ? WASSER_UNTER_KANTE : 0);
-    aus.push({ id: `ding:${i}`, art: "ding", quelle: `${name} bei ${zahl(x)}`,
-      von: k(x), bis: k(x) + t.breite,
-      oben: fuss - t.hoehe + t.oberkante, unten: fuss - t.hoehe + t.tragend,
-      wasser: false, beweglich: false });
   }
 
   // STEGE (NIEDRIG). stegBauen gibt genau das Brett als Koerper zurueck:
@@ -231,16 +283,33 @@ export function oberflaechen(level: LevelDaten, teile: Teile): Flaeche[] {
     oben: kahnFuss - kh.hoehe + kh.oberkante, unten: kahnFuss - kh.hoehe + kh.tragend,
     wasser: false, beweglich: true });
 
-  // SCHRANKE am Stadiontor (torSchranke): zehn Punkte breit, vier Kacheln
-  // hoch, faellt, sobald genug Baelle beisammen sind.
-  const st = teil("stadiontor"), ks = teil("schranke");
-  const sx = k(L.STADION.x) + st.breite * 0.21 + ks.breite * 0.45;
-  aus.push({ id: "schranke", art: "schranke", quelle: "Schranke am Stadiontor",
-    von: sx, bis: sx + 10,
-    oben: k(L.STADION.zeile) - k(4), unten: k(L.STADION.zeile),
-    wasser: false, beweglich: true });
-
   return aus;
+}
+
+/**
+ * Der Koerper eines Dings, das traegt - wie `koerper(...)` in create():
+ * von der Narbe des Bildes bis zum Pfostenansatz, ueber die ganze Bildbreite.
+ */
+export function dingFlaeche(id: string, name: string, x: number, y: number,
+                            t: TeilMasse): Flaeche {
+  return { id, art: "ding", quelle: `${name} bei ${zahl(x, 2).replace(/0$/, "")}`,
+    von: k(x), bis: k(x) + t.breite,
+    oben: y - t.hoehe + t.oberkante, unten: y - t.hoehe + t.tragend,
+    wasser: false, beweglich: false };
+}
+
+/**
+ * Die Schranke am Stadiontor (torSchranke in create()): zehn Punkte breit,
+ * vier Kacheln hoch, faellt, sobald genug Baelle beisammen sind. Sie haengt
+ * am Tor - ihre Lage kommt aus dessen Unterkante `torY`.
+ */
+export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): Flaeche {
+  const st = teile["stadiontor"], ks = teile["schranke"];
+  if (!st || !ks) throw new Error("stadiontor oder schranke fehlt in kulisse-teile.json");
+  const sx = k(level.STADION.x) + st.breite * 0.21 + ks.breite * 0.45;
+  return { id: "schranke", art: "schranke", quelle: "Schranke am Stadiontor",
+    von: sx, bis: sx + 10, oben: torY - k(4), unten: torY,
+    wasser: false, beweglich: true };
 }
 
 type Strecke = readonly [number, number];
@@ -298,12 +367,14 @@ export interface AuflageErgebnis {
   y: number | null;
   /** Anteil der Fussspanne, der aufliegt (0 bis 1). */
   getragenAnteil: number;
-  /** Groesste Luft unter einem tragenden Stueck der gewaehlten Ebene. */
+  /** Groesste Luft unter einem tragenden Stueck des Fusses (0 bis HOECHSTE_LUFT). */
   luftPx: number;
   /** Worauf es liegt, lesbar. */
   unterlage: string;
   /** Wie viele getrennte Ebenen unter der Fussspanne liegen. */
   ebenen: number;
+  /** Bei `steckt`: worin, und wie tief - die Szene zeichnet danach. */
+  steckt?: { in: Untergrund; px: number };
   grund?: string;
 }
 
@@ -333,14 +404,14 @@ function ebenenAus(stuecke: readonly Stueck[]): number[] {
   return ebenen;
 }
 
-/** Wo die Auflage aufhoert - fuer die Meldung, nicht fuer die Rechnung. */
-function woEsFehlt(fv: number, fb: number, getragen: readonly Strecke[]): string {
-  const erstes = getragen[0], letztes = getragen[getragen.length - 1];
+/** Wo der Boden aufhoert - fuer die Meldung, nicht fuer die Rechnung. */
+function woEsFehlt(fv: number, fb: number, boden: readonly Strecke[]): string {
+  const erstes = boden[0], letztes = boden[boden.length - 1];
   if (!erstes || !letztes) return "nichts darunter";
   const teile: string[] = [];
   if (erstes[0] - fv > HOECHSTE_LUFT) teile.push(`Boden beginnt erst bei ${kachelText(erstes[0])}`);
-  for (let i = 1; i < getragen.length; i++) {
-    const a = getragen[i - 1]![1], b = getragen[i]![0];
+  for (let i = 1; i < boden.length; i++) {
+    const a = boden[i - 1]![1], b = boden[i]![0];
     if (b - a > HOECHSTE_LUFT) teile.push(`Luecke ${kachelText(a)}-${kachelText(b)}`);
   }
   if (fb - letztes[1] > HOECHSTE_LUFT) teile.push(`Boden endet bei ${kachelText(letztes[1])}`);
@@ -352,28 +423,35 @@ const quellen = (s: readonly Stueck[]) => [...new Set(s.map((x) => x.f.quelle))]
 /**
  * WO EIN TEIL HINGEHOERT - oder warum es nirgends hingehoert.
  *
- * `x` ist die linke Bildkante in Kacheln, wie in den Leveldaten. `flaechen`
- * kommt aus oberflaechen(); ein Teil, das selbst eine Flaeche bildet,
- * muss sich vorher selbst herausnehmen (sonst steht es auf sich selbst).
+ * `x` ist die linke Bildkante in Kacheln, wie in den Leveldaten. Ein Teil,
+ * das selbst eine Flaeche bildet, muss sich vorher aus `flaechen`
+ * herausnehmen (sonst steht es auf sich selbst).
  *
  *   steht     Fusslinie auf die hoechste - oder mit `wahl` die oberste bzw.
  *             unterste - Ebene unter der Fussspanne. Mindestens
  *             MINDEST_AUFLAGE davon muss aufliegen, hoechstens
- *             HOECHSTE_LUFT Luft. Wasser traegt nicht.
+ *             HOECHSTE_LUFT Luft. Auf Gelaende zaehlt dabei die GEMALTE
+ *             Narbe Spalte fuer Spalte: Eine Spalte liegt auf, wenn die
+ *             Narbe dort hoechstens HOECHSTE_LUFT unter dem Fuss liegt.
+ *             Wasser traegt nicht.
  *   schwimmt  Fusslinie auf den Wasserspiegel; der Fuss muss zu
  *             MINDEST_AUFLAGE ueber Wasser liegen.
- *   steckt    um `eintauchen` unter den Wasserspiegel, wenn der Fuss ueber
- *             Wasser liegt, sonst unter die Oberflaeche wie bei `steht`.
+ *   steckt    um `eintauchen.wasser` unter den Spiegel, wenn der Fuss ueber
+ *             Wasser liegt, sonst um `eintauchen.land` unter die
+ *             Oberflaeche - Auflage dann wie bei `steht`, gemessen an der
+ *             tieferen Fusslinie.
  *   frei      immer in Ordnung (Pokale, R1).
  *   haengt    gibt es noch nicht; wer es braucht, baut es hier.
  *
  * Bewegliche Unterlagen sind ein Verstoss (R6), bis Mitfahren gebaut ist.
  * Und was in einen festen Koerper ragt - ein Halm unter dem Steg, eine
- * Sode in der Kante -, steht nicht, sondern steckt fest.
+ * Sode in der Kante, ein Torfblock im anderen -, steht nicht, sondern
+ * steckt fest. Eine Ueberlappung, die nur aufginge, wenn eines VOR dem
+ * anderen stuende, gibt es nicht (entschieden 18.12.: im Level aufloesen).
  */
 export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche[],
                         wahl?: Wahl): AuflageErgebnis {
-  const wo = `${teil.name} bei ${zahl(x)}`;
+  const wo = `${teil.name} bei ${zahl(x, 2).replace(/0$/, "")}`;
   const nein = (grund: string, rest: Partial<AuflageErgebnis> = {}): AuflageErgebnis =>
     ({ ok: false, y: null, getragenAnteil: 0, luftPx: 0, unterlage: "",
        ebenen: 0, ...rest, grund: `${wo}: ${grund}` });
@@ -418,6 +496,12 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
   const ragtText = (g: Flaeche) =>
     `ragt in ${g.quelle}${g.beweglich ? " (beweglich)" : ""}`
     + ` - dessen Koerper reicht von Zeile ${kachelText(g.oben, 2)} bis ${kachelText(g.unten, 2)}`;
+  const tiefeIn = (u: Untergrund): number | string => {
+    const t = teil.eintauchen?.[u];
+    return t === undefined
+      ? `steckt im ${u === "wasser" ? "Wasser" : "Land"}, aber ohne \`eintauchen.${u}\``
+      : t;
+  };
 
   // --- Auf dem Wasser: schwimmt, oder steckt ueber Wasser.
   const aufsWasser = teil.auflage === "schwimmt"
@@ -431,12 +515,14 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
     }
     let tiefe = 0;
     if (teil.auflage === "steckt") {
-      if (teil.eintauchen === undefined) return nein("steckt, aber ohne `eintauchen`");
-      tiefe = teil.eintauchen;
+      const t = tiefeIn("wasser");
+      if (typeof t === "string") return nein(t);
+      tiefe = t;
     }
     const yFuss = spiegel + tiefe;
     const ergebnis: AuflageErgebnis = { ok: true, y: yFuss + fussUnten,
-      getragenAnteil: wasserAnteil, luftPx: 0, unterlage: quellen(wasserStuecke), ebenen: 1 };
+      getragenAnteil: wasserAnteil, luftPx: 0, unterlage: quellen(wasserStuecke), ebenen: 1,
+      ...(teil.auflage === "steckt" ? { steckt: { in: "wasser" as const, px: tiefe } } : {}) };
     const g = ragtIn(yFuss, spiegel);
     if (g) return { ...ergebnis, ok: false, grund: `${wo}: ${ragtText(g)}` };
     return ergebnis;
@@ -455,17 +541,43 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
   }
   const ebene = wahl === "unten" ? ebenen[ebenen.length - 1]! : ebenen[0]!;
   const tragen = stuecke.filter((s) => s.f.oben >= ebene && s.f.oben <= ebene + HOECHSTE_LUFT);
-  const getragen = vereinigen(tragen.map((s) => [s.von, s.bis]));
-  const anteil = laenge(getragen) / spanne;
-  const luft = Math.max(...tragen.map((s) => s.f.oben)) - ebene;
   let tiefe = 0;
   if (teil.auflage === "steckt") {
-    if (teil.eintauchen === undefined) return nein("steckt, aber ohne `eintauchen`");
-    tiefe = teil.eintauchen;
+    const t = tiefeIn("land");
+    if (typeof t === "string") return nein(t);
+    tiefe = t;
   }
   const yFuss = ebene + tiefe;
+
+  /*
+   * Was traegt, Spalte fuer Spalte. Eine gerade Flaeche (Ding, Steg) traegt
+   * ueber ihre ganze freie Spanne - sie liegt ja auf dieser Ebene. Auf
+   * Gelaende entscheidet die gemalte Narbe: ueber einer Kerbe oder dem
+   * abfallenden Abschluss liegt der Fuss nicht auf, auch wenn der Koerper
+   * darunter weitergeht.
+   */
+  const getragen: Strecke[] = [];
+  const kerben: Array<[number, number, number]> = [];
+  let luft = 0;
+  for (const s of tragen) {
+    if (!s.f.narbe) {
+      getragen.push([s.von, s.bis]);
+      luft = Math.max(luft, s.f.oben - ebene);
+      continue;
+    }
+    for (let gx = Math.floor(s.von); gx < s.bis; gx++) {
+      const a = Math.max(s.von, gx), b = Math.min(s.bis, gx + 1);
+      if (b <= a) continue;
+      const n = s.f.narbe(gx);
+      const l = n === null ? Infinity : n - yFuss;
+      if (l <= HOECHSTE_LUFT) { getragen.push([a, b]); luft = Math.max(luft, l); }
+      else kerben.push([a, b, l]);
+    }
+  }
+  const anteil = laenge(vereinigen(getragen)) / spanne;
   const ergebnis: AuflageErgebnis = { ok: true, y: yFuss + fussUnten,
-    getragenAnteil: anteil, luftPx: luft, unterlage: quellen(tragen), ebenen: ebenen.length };
+    getragenAnteil: anteil, luftPx: luft, unterlage: quellen(tragen), ebenen: ebenen.length,
+    ...(teil.auflage === "steckt" ? { steckt: { in: "land" as const, px: tiefe } } : {}) };
 
   const beweglich = tragen.find((s) => s.f.beweglich);
   if (beweglich) {
@@ -473,141 +585,220 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
       + `beweglich; erlaubt erst, wenn Mitfahren gebaut ist (R6)` };
   }
   if (!genug(anteil)) {
+    const teile: string[] = [];
+    const boden = woEsFehlt(fv, fb, vereinigen(tragen.map((s) => [s.von, s.bis])));
+    if (boden) teile.push(boden);
+    // Zusammenhaengende Kerbspalten als EINE Angabe, mit ihrer tiefsten Stelle.
+    const zusammen: Array<[number, number, number]> = [];
+    for (const [a, b, l] of kerben.sort((p, q) => p[0] - q[0])) {
+      const z = zusammen[zusammen.length - 1];
+      if (z && a <= z[1] + 1e-9) { z[1] = b; z[2] = Math.max(z[2], l); }
+      else zusammen.push([a, b, l]);
+    }
+    for (const [a, b, l] of zusammen)
+      teile.push(l === Infinity
+        ? `keine sichtbare Narbe bei ${kachelText(a, 2)}-${kachelText(b, 2)}`
+        : `Narbe bis ${zahl(l)} px unter dem Fuss bei ${kachelText(a, 2)}-${kachelText(b, 2)}`);
     return { ...ergebnis, ok: false, grund: `${wo}: nur ${Math.round(anteil * 100)} % `
-      + `des Fusses haben Boden (${woEsFehlt(fv, fb, getragen)})` };
+      + `des Fusses haben Boden (${teile.join(", ")})` };
   }
   const g = ragtIn(yFuss, ebene);
   if (g) return { ...ergebnis, ok: false, grund: `${wo}: ${ragtText(g)}` };
   return ergebnis;
 }
 
-// --- Die Pruefung ueber ein ganzes Level --------------------------------
+// --- Das ganze Level platzieren -----------------------------------------
 
-export type Tabelle = "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION";
-
-export interface Befund {
+/** Ein platziertes Teil - das, was die Szene zeichnet und die Pruefung meldet. */
+export interface Platz {
   tabelle: Tabelle;
   /** Zeile in der Tabelle, ab 0. */
   nr: number;
   name: string;
-  /** x wie in den Daten - bei BAELLE und RETTUNG die Mitte, sonst links. */
+  /** x wie in der Tabelle: linke Bildkante; bei RETTUNG der Punkt, an dem der Mast steht. */
   x: number;
-  /** Die Standzeile wie in den Daten. */
-  zeile: number;
-  auflage: AuflageArt;
-  /** Bei zwei Ebenen: die, die der heutigen Hoehe am naechsten liegt. */
+  /** Linke Bildkante in Kacheln - immer. */
+  xLinks: number;
   wahl?: Wahl;
-  /** Bildunterkante, wie die Szene sie heute setzt, in Spielpixeln. */
-  heuteY: number;
-  /** Bildunterkante nach der Regel; null bei `frei` oder ohne Ergebnis. */
-  regelY: number | null;
-  /** heuteY - regelY: positiv = heute tiefer (sinkt ein), negativ = schwebt. */
-  abweichungPx: number | null;
+  auflage: AuflageArt;
+  /**
+   * Bildunterkante in Spielpixeln. Bei `frei` die getippte Hoehe. null nur,
+   * wenn die Regel gar keine Hoehe findet - dann zeichnet die Szene das
+   * Teil auf die Bodenzeile und markiert es (R5).
+   */
+  y: number | null;
   ergebnis: AuflageErgebnis;
   /** null = in Ordnung. */
   verstoss: string | null;
+  /** Begruendung, wenn der Verstoss eine bekannte Ausnahme ist (AUSNAHMEN). */
+  ausnahme: string | null;
+}
+
+export interface Platzierung {
+  teile: Platz[];
+  /** Alle Flaechen nach dem Platzieren: Grund, Dinge, Schranke. */
+  flaechen: Flaeche[];
+  /** Unterkante des Stadiontors - Schranke und Torkoerper haengen daran. */
+  torY: number;
+  /** Ausnahmen, zu denen es keinen Verstoss gibt (selbst ein Fehler). */
+  verwaist: Ausnahme[];
+}
+
+function auflageTeil(name: string, t: TeilMasse, art?: AuflageArt): AuflageTeil {
+  if (typeof t.eintauchen === "number")
+    throw new Error(`kulisse-teile.json ist veraltet: "${name}" hat eintauchen als Zahl `
+      + `statt { wasser, land } - erst \`npm run kulisse\``);
+  return { name, breite: t.breite, hoehe: t.hoehe, auflage: art ?? t.auflage ?? "steht",
+    ...(t.fussUnten !== undefined ? { fussUnten: t.fussUnten } : {}),
+    ...(t.fussVon !== undefined ? { fussVon: t.fussVon } : {}),
+    ...(t.fussBis !== undefined ? { fussBis: t.fussBis } : {}),
+    ...(t.eintauchen !== undefined ? { eintauchen: t.eintauchen } : {}),
+    oberkante: t.oberkante, tragend: t.tragend };
+}
+
+const LEER: AuflageErgebnis = { ok: false, y: null, getragenAnteil: 0, luftPx: 0,
+  unterlage: "", ebenen: 0 };
+
+/**
+ * DAS LEVEL NACH DER REGEL - in zwei Durchgaengen, weil manches auf dem
+ * steht, was die Regel erst platziert.
+ *
+ *   1. Auf den GRUND (grundFlaechen): DINGE und das Stadiontor. Ein Pfahl steckt im Wasser, ein Torfblock steht auf dem
+ *      Gelaende - ihre Hoehe haengt an nichts, was hier erst entsteht.
+ *      Danach sind ihre Koerper bekannt: die Flaechen der Dinge und die
+ *      Schranke, die am Tor haengt.
+ *   2. Auf ALLES: SCHMUCK, BAELLE, die Eckfahnen. Ein Ball liegt auf dem Pfahl, und
+ *      der Pfahl steht seit Durchgang 1 fest. Schmuck darf auf einem Ding
+ *      stehen (Heide auf einem Torfblock), wenn das Level es so will.
+ *
+ * Und dann noch einmal die Dinge, diesmal gegen alles: Ein Ding, das in
+ * einem anderen steckt oder auf ihm stuende, kommt zwischen allen Teilen
+ * anders heraus als auf dem Grund allein - das ist genau die Ueberlappung,
+ * die nur in der Tiefe aufginge (Moortreppe, entschieden 18.12.: im Level
+ * aufloesen). Ein Ding AUF einem Ding gibt es damit nicht; braucht ein
+ * Level das, bekommt es einen dritten Durchgang, keinen Sonderfall.
+ *
+ * POKALE sind `frei` und behalten ihre getippte Hoehe - so, wie die Szene
+ * sie bisher setzte: im Kanal um WASSER_UNTER_KANTE tiefer, dazu die
+ * oberkante des Pokalbilds.
+ */
+export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
+  const L = level;
+  const grund = grundFlaechen(L, teile);
+  const aus: Platz[] = [];
+  const ausnahmen = [...(L.AUSNAHMEN ?? [])];
+  const benutzt = new Set<Ausnahme>();
+
+  const setzen = (tabelle: Tabelle, nr: number, name: string, x: number, xLinks: number,
+                  flaechen: readonly Flaeche[], wahl?: Wahl, art?: AuflageArt): Platz => {
+    const t = teile[name];
+    if (!t) {
+      return { tabelle, nr, name, x, xLinks, ...(wahl ? { wahl } : {}), auflage: art ?? "steht",
+        y: null, ergebnis: LEER, ausnahme: null,
+        verstoss: `${name} bei ${zahl(x)}: fehlt in kulisse-teile.json` };
+    }
+    const at = auflageTeil(xLinks === x ? name : `${name} (Punkt ${zahl(x)})`, t, art);
+    const e = auflage(at, xLinks, flaechen, wahl);
+    return { tabelle, nr, name, x, xLinks, ...(wahl ? { wahl } : {}), auflage: at.auflage,
+      y: e.y, ergebnis: e, verstoss: e.ok ? null : (e.grund ?? "Verstoss ohne Grund"),
+      ausnahme: null };
+  };
+
+  // --- Durchgang 1: auf den Grund.
+  const dinge = L.DINGE.map(([x, name, wahl], i) =>
+    setzen("DINGE", i, name, x, x, grund, wahl));
+  const tor = setzen("STADION", 0, "stadiontor", L.STADION.x, L.STADION.x, grund);
+  const torY = tor.y ?? k(L.BODEN_ZEILE);
+  const dingFlaechen: Flaeche[] = [];
+  for (const p of dinge) {
+    const t = teile[p.name];
+    if (!t || p.y === null || (t.rolle !== "plattform" && t.rolle !== "boden")) continue;
+    dingFlaechen.push(dingFlaeche(`ding:${p.nr}`, p.name, p.x, p.y, t));
+  }
+  const alle = [...grund, ...dingFlaechen, schrankeFlaeche(L, teile, torY)];
+
+  // Die Dinge noch einmal, gegen alles (siehe oben).
+  for (const p of [...dinge, tor]) {
+    if (p.verstoss || p.y === null) continue;
+    const eigen = p.tabelle === "DINGE" ? `ding:${p.nr}` : "schranke";
+    const nochmal = setzen(p.tabelle, p.nr, p.name, p.x, p.xLinks,
+      alle.filter((f) => f.id !== eigen), p.wahl);
+    if (nochmal.verstoss === null && nochmal.y !== null && Math.abs(nochmal.y - p.y) < 0.01)
+      continue;
+    p.verstoss = `${p.name} bei ${zahl(p.x, 2).replace(/0$/, "")}: ueberlappt ein anderes Teil - `
+      + `auf dem Grund allein Unterkante ${zahl(p.y)}, zwischen allen Teilen: `
+      + (nochmal.verstoss ?? `Unterkante ${zahl(nochmal.y ?? NaN)} auf ${nochmal.ergebnis.unterlage}`);
+  }
+
+  // --- Durchgang 2: auf alles.
+  const schmuck = L.SCHMUCK.map(([x, name, wahl], i) =>
+    setzen("SCHMUCK", i, name, x, x, alle, wahl));
+  const baelle = L.BAELLE.map(([x, wahl], i) =>
+    setzen("BAELLE", i, "ball", x, x, alle, wahl, "steht"));
+  /*
+   * RETTUNG ist ein PUNKT - dort setzt der Sturz den Wolf wieder ein. Die
+   * Fahne steht mit ihrem Mast darauf: Beide Fahnenbilder tragen den Mast
+   * am linken Rand (fussVon-fussBis), und die Szene setzt sie mit der
+   * linken Kante - so bleibt der Mast stehen, wenn eine erloschene Fahne
+   * aufflammt und ihr Bild wechselt.
+   */
+  const fahnen = L.RETTUNG.map((x, i) => {
+    const name = i === 0 ? "eckfahne-an" : "eckfahne-aus";
+    const t = teile[name];
+    const mast = t ? ((t.fussVon ?? 0) + (t.fussBis ?? t.breite)) / 2 : 0;
+    return setzen("RETTUNG", i, name, x, x - mast / KACHEL, alle);
+  });
+
+  // --- Frei: getippte Hoehe.
+  const imKanal = (x: number) => L.KANAL.some(([von, bis]) => x > von && x < bis);
+  const pokale = L.POKALE.map(([x, z, art], i): Platz => {
+    const name = `pokal-${art}`;
+    const p = setzen("POKALE", i, name, x, x, alle);
+    if (p.verstoss) return p;
+    p.y = k(z) + (imKanal(x) ? WASSER_UNTER_KANTE : 0) + (teile[name]?.oberkante ?? 0);
+    return p;
+  });
+
+  aus.push(...schmuck, ...dinge, ...baelle, ...pokale, ...fahnen, tor);
+  for (const p of aus) {
+    if (!p.verstoss) continue;
+    const a = ausnahmen.find((n) => n.tabelle === p.tabelle && n.x === p.x);
+    if (!a) continue;
+    p.ausnahme = a.grund;
+    benutzt.add(a);
+  }
+  return { teile: aus, flaechen: alle, torY,
+    verwaist: ausnahmen.filter((a) => !benutzt.has(a)) };
+}
+
+/** Alle Flaechen des Levels, wie die Szene sie baut - nach dem Platzieren. */
+export function oberflaechen(level: LevelDaten, teile: Teile): Flaeche[] {
+  return levelPlatzieren(level, teile).flaechen;
+}
+
+// --- Die Pruefung ueber ein ganzes Level --------------------------------
+
+export type Befund = Platz;
+
+/** Jedes platzierte Teil mit seinem Ergebnis - auch die, die in Ordnung sind. */
+export function befundeLevel(level: LevelDaten, teile: Teile): Befund[] {
+  const p = levelPlatzieren(level, teile);
+  return [...p.teile, ...p.verwaist.map((a, i): Befund => ({
+    tabelle: "AUSNAHMEN", nr: i, name: a.tabelle, x: a.x, xLinks: a.x, auflage: "steht",
+    y: null, ergebnis: LEER, ausnahme: null,
+    verstoss: `Ausnahme ${a.tabelle} bei ${zahl(a.x, 3)} hat keinen Verstoss (mehr) - `
+      + `sie gehoert weg ("${a.grund}")` }))];
 }
 
 /**
- * JEDES PLATZIERTE TEIL GEGEN DIE REGEL - mit dem, was heute in den Daten
- * steht, und dem, was auflage() daraus machen wuerde.
- *
- * Die heutige Bildunterkante wird je Tabelle so gerechnet wie in create(),
- * denn jede Tabelle meint mit "Standzeile" etwas anderes:
- *
- *   SCHMUCK  k(z), kein Absenken im Kanal
- *   DINGE    tiefer(x, z) - im Kanal um WASSER_UNTER_KANTE tiefer
- *   BAELLE   tiefer(x, z), x ist die Ballmitte; Auflage immer `steht`
- *   POKALE   tiefer(x, z) + oberkante des Pokalbilds
- *   RETTUNG  k(BODEN_ZEILE) + oberkante der Eckfahne, x ist die Mitte
- *   STADION  k(zeile)
+ * Was nicht in Ordnung ist - Verstoesse UND bekannte Ausnahmen. Eine
+ * Ausnahme haelt den Bau nicht an (`sperrend`), wird aber immer mit
+ * aufgezaehlt: Still gruen waere gelogen.
  */
-export function befundeLevel(level: LevelDaten, teile: Teile): Befund[] {
-  const L = level;
-  const flaechen = oberflaechen(L, teile);
-  const imKanal = (x: number) => L.KANAL.some(([von, bis]) => x > von && x < bis);
-  const tiefer = (x: number, z: number) => k(z) + (imKanal(x) ? WASSER_UNTER_KANTE : 0);
-  const aus: Befund[] = [];
-
-  const pruefe = (tabelle: Tabelle, nr: number, name: string, x: number, zeile: number,
-                  xLinks: number, heuteY: number, eigen: string | null,
-                  art?: AuflageArt) => {
-    const t = teile[name];
-    const auflageArt = art ?? t?.auflage ?? "steht";
-    if (!t) {
-      aus.push({ tabelle, nr, name, x, zeile, auflage: auflageArt, heuteY, regelY: null,
-        abweichungPx: null, verstoss: `${name} bei ${zahl(x)}: fehlt in kulisse-teile.json`,
-        ergebnis: { ok: false, y: null, getragenAnteil: 0, luftPx: 0, unterlage: "", ebenen: 0 } });
-      return;
-    }
-    const at: AuflageTeil = { name: xLinks === x ? name : `${name} (Mitte ${zahl(x)})`,
-      breite: t.breite, hoehe: t.hoehe, auflage: auflageArt,
-      ...(t.fussUnten !== undefined ? { fussUnten: t.fussUnten } : {}),
-      ...(t.fussVon !== undefined ? { fussVon: t.fussVon } : {}),
-      ...(t.fussBis !== undefined ? { fussBis: t.fussBis } : {}),
-      ...(t.eintauchen !== undefined ? { eintauchen: t.eintauchen } : {}),
-      oberkante: t.oberkante, tragend: t.tragend };
-    const ohne = eigen ? flaechen.filter((f) => f.id !== eigen) : flaechen;
-    let e = auflage(at, xLinks, ohne);
-    let wahl: Wahl | undefined;
-    // Die andere Ebene, falls sie ginge - als Hinweis, was die Regel
-    // stattdessen vorschlaegt. Entscheiden muss das Level, nicht die Probe.
-    let sonst: { wahl: Wahl; e: AuflageErgebnis } | undefined;
-    if (e.ebenen >= 2) {
-      const abstand = (r: AuflageErgebnis) => r.y === null ? Infinity : Math.abs(r.y - heuteY);
-      const o = auflage(at, xLinks, ohne, "oben"), u = auflage(at, xLinks, ohne, "unten");
-      const untenNaeher = abstand(u) < abstand(o);
-      [e, wahl] = untenNaeher ? [u, "unten"] : [o, "oben"];
-      sonst = untenNaeher ? { wahl: "oben", e: o } : { wahl: "unten", e: u };
-    }
-    const regelY = e.y;
-    const abw = regelY === null ? null : heuteY - regelY;
-    let verstoss: string | null = null;
-    if (!e.ok) {
-      verstoss = e.grund ?? "Verstoss ohne Grund";
-      if (sonst?.e.ok && sonst.e.y !== null)
-        verstoss += ` - "${sonst.wahl}" ginge: Unterkante ${zahl(sonst.e.y)}`
-          + ` (Zeile ${kachelText(sonst.e.y, 2)}) auf ${sonst.e.unterlage}`;
-    }
-    else if (abw !== null && Math.abs(abw) > HOECHSTE_LUFT) {
-      verstoss = `${at.name} bei ${zahl(xLinks)}: `
-        + (abw < 0 ? `schwebt ${zahl(-abw)} px ueber der Regelhoehe`
-                   : `sitzt ${zahl(abw)} px tiefer als die Regelhoehe`)
-        + ` (heute Unterkante ${zahl(heuteY)}, Regel ${zahl(regelY!)} auf ${e.unterlage})`;
-    }
-    aus.push({ tabelle, nr, name, x, zeile, auflage: auflageArt,
-      ...(wahl ? { wahl } : {}), heuteY, regelY, abweichungPx: abw, ergebnis: e, verstoss });
-  };
-
-  for (const [i, [x, z, name]] of L.SCHMUCK.entries())
-    pruefe("SCHMUCK", i, name, x, z, x, k(z), null);
-  for (const [i, [x, z, name]] of L.DINGE.entries())
-    pruefe("DINGE", i, name, x, z, x, tiefer(x, z), `ding:${i}`);
-  const ball = teile["ball"];
-  for (const [i, [x, z]] of L.BAELLE.entries()) {
-    const halb = (ball?.breite ?? 0) / 2;
-    pruefe("BAELLE", i, "ball", x, z, x - halb / KACHEL, tiefer(x, z), null, "steht");
-  }
-  for (const [i, [x, z, art]] of L.POKALE.entries()) {
-    const name = `pokal-${art}`;
-    pruefe("POKALE", i, name, x, z, x, tiefer(x, z) + (teile[name]?.oberkante ?? 0), null);
-  }
-  // Die Szene setzt jede Fahne mit der oberkante von eckfahne-aus, auch
-  // die erste, die das Bild eckfahne-an zeigt.
-  const fahneTiefer = teile["eckfahne-aus"]?.oberkante ?? 0;
-  for (const [i, x] of L.RETTUNG.entries()) {
-    const name = i === 0 ? "eckfahne-an" : "eckfahne-aus";
-    const t = teile[name];
-    pruefe("RETTUNG", i, name, x, L.BODEN_ZEILE, x - (t?.breite ?? 0) / 2 / KACHEL,
-      k(L.BODEN_ZEILE) + fahneTiefer, null);
-  }
-  // Die Schranke gehoert zum Tor - sie ist keine Unterlage, auf der es steht.
-  pruefe("STADION", 0, "stadiontor", L.STADION.x, L.STADION.zeile, L.STADION.x,
-    k(L.STADION.zeile), "schranke");
-  return aus;
-}
-
-/** Nur die Verstoesse - das, was den Bau anhalten soll (R5, R7). */
 export function pruefeLevel(level: LevelDaten, teile: Teile): Befund[] {
   return befundeLevel(level, teile).filter((b) => b.verstoss !== null);
 }
+
+/** Nur was den Bau anhalten muss (R5, R7). */
+export const sperrend = (befunde: readonly Befund[]): Befund[] =>
+  befunde.filter((b) => b.verstoss !== null && b.ausnahme === null);
