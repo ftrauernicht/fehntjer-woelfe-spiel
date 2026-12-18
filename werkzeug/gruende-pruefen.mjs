@@ -21,11 +21,10 @@
  * Wolf vom Hindernis wegstoesst.
  *
  * Zwei Faelle brauchen etwas anderes als "rechts halten" und laufen darum
- * als Drehbuch (`botDrehbuch`, feste Tasten): der Steg, weil sein Duckgang
- * am Boden nur von RECHTS zu erreichen ist (von links steht der
- * Heuballenstapel 153,4-154,9 direkt davor, und von dessen Oberkante aus
- * ist der Steg eine Wand), und die Kante, weil dort gerade NICHTS
- * gedrueckt werden soll. Das Drehbuch gibt kein Buch zurueck; es wird
+ * als Drehbuch (`botDrehbuch`, feste Tasten): der Steg, weil der Wolf
+ * dort nach LINKS und am Boden ankommen muss - von links kaeme er von der
+ * Lore herab und duckte sich, bevor er anstoesst -, und die Kante, weil
+ * dort gerade NICHTS gedrueckt werden soll. Das Drehbuch gibt kein Buch zurueck; es wird
  * vorher geleert und hinterher gelesen.
  *
  * `--zeigen` druckt zu jedem Fall das ganze Buch.

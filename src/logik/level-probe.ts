@@ -70,11 +70,14 @@ export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   // --- Langer flacher Lauf: hier stehen die Fuechse frei.
   [186, 214, 13],
   // --- Die Fuchsgasse mit der hohen Kante. Gold liegt ganz oben.
-  //     Die Kante endet bei 247, weil dort der Bohlensteg sie fortsetzt -
-  //     buendig auf Zeile 8,8, der Oberkante des Bretts. Vorher lief sie
-  //     bis 256 UNTER dem Steg hindurch, und der Wolf stand in der Decke.
+  //     Die Kante endet bei 245,5, anderthalb Kacheln VOR dem Bohlensteg
+  //     (247, buendig auf Zeile 8,8). Der Schacht dazwischen ist der
+  //     Eingang zum Duckgang: Wer springt, kommt auf den Steg zum Gold;
+  //     wer weiterlaeuft, faellt hinab und duckt sich unter dem Steg durch.
+  //     Reichte die Kante bis an den Steg, war der Duckgang von links nicht
+  //     zu erreichen - eine Route, die es nur rueckwaerts gab.
   [232, 262, 13],
-  [240, 247, 8.8],
+  [240, 245.5, 8.8],
   // --- Das Stadionfeld.
   [278, 310, 13],
 ];
@@ -170,11 +173,15 @@ export const DINGE: Array<[x: number, standzeile: number, name: string]> = [
   [142.5, 13.6, "pfahl"], [145, 13.5, "buelte-klein"],
 
   // ================== LOREGLEIS UND KANTE 2 (148-178) ===================
-  [151, 13, "torflore"],
-  // Die Treppe auf den ersten Bohlensteg: Stapel (Oberkante 10,6), dann
-  // ein Satz von 1,8 Kacheln hinauf auf das Brett (8,8). Ohne ihn waere
-  // der Steg sichtbar und unerreichbar - eine Verheissung ohne Weg.
-  [153.4, 13, "heuballen-stapel"],
+  // Die Lore ist die Treppe auf den ersten Bohlensteg: Oberkante 10,65,
+  // dann ein Satz von 1,8 Kacheln hinauf auf das Brett (8,8).
+  //
+  // ZWISCHEN LORE UND STEG BLEIBT GLEIS FREI (153,33-155). Dort stand ein
+  // Heuballenstapel buendig am Steg - wer von links kam, stand oben auf
+  // ihm, und der Steg war von dort eine Wand. Den Duckgang darunter gab es
+  // nur von rechts. Jetzt teilt sich der Weg an der Lore: springen fuehrt
+  // aufs Brett, weiterlaufen ins Gleis und geduckt unter dem Steg durch.
+  [150.5, 13, "torflore"],
   // Der Aufstieg auf die zweite Kante: Ballen, Stapel, dann die Kante.
   /*
    * Hier stand zusaetzlich ein torf-2. Es ist 4,2 Kacheln breit und ragte
@@ -277,8 +284,8 @@ export const BAELLE: Array<[x: number, standzeile: number]> = [
   // Oben auf dem Steg - wer die hohe Route nimmt, bekommt mehr als den,
   // der sich unten durchduckt.
   [158, 8.8],
-  // --- Auf der Lore.
-  [151, 10.65],
+  // --- Auf der Lore, in ihrer Mitte (Baelle stehen mit der Mitte auf x).
+  [151.9, 10.65],
   // --- Oben auf der zweiten Kante, am Rand.
   [173.5, 10],
   // --- Flacher Lauf: nur auf den Ballen.
@@ -357,9 +364,10 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
   [164, 13, 152, 172],
   // --- Im flachen Lauf, mit viel Strecke.
   [196, 13, 188, 212],
-  // --- ZWEI in der Fuchsgasse, oben und unten. Oben bewachen sie das
-  //     Gold, unten den Rueckweg.
-  [245, 8.8, 241, 252],
+  // --- ZWEI in der Fuchsgasse, oben und unten. Oben bewacht er das Gold
+  //     auf dem Steg - nicht die Kante davor: Ueber den Schacht kommt er
+  //     nicht, und auf der Kante liesse er das Gold allein.
+  [249.5, 8.8, 247, 252],
   [258, 13, 234, 260],
 ];
 
