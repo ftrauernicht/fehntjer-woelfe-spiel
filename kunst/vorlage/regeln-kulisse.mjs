@@ -263,17 +263,21 @@ export const FUSS = {};
  *   steht     Fuss auf festem Boden oder einer Plattform. STANDARD: Wer hier
  *             fehlt, steht. Damit kann nichts aus Versehen frei sein.
  *   schwimmt  Fuss auf dem Wasserspiegel.
- *   steckt    taucht um `eintauchen` Spielpixel ein - gemessen vom
- *             SICHTBAREN Fuss (unterste deckende Reihe), nicht vom Bildrand.
+ *   steckt    taucht ein - je UNTERGRUND um eine eigene Tiefe in Spielpixeln,
+ *             `eintauchen: { wasser, land }`, gemessen vom SICHTBAREN Fuss
+ *             (unterste deckende Reihe), nicht vom Bildrand. Fehlt die Tiefe
+ *             fuer den Untergrund, auf dem das Teil steht, ist das ein
+ *             Fehler und kein "dann eben 0": Ein Pfahl auf dem Trockenen
+ *             soll auffallen.
  *   haengt    haengt an etwas, das es haelt; die Lage kommt von dort.
  *   frei      darf frei im Raum sein. Nur mit Begruendung.
  *
- * Die Eintauchtiefen sind nicht ausgedacht, sondern aus den Leveldaten
- * abgelesen, damit die Regel das heutige Bild nachbaut statt es zu
- * veraendern. In src/logik/level-probe.ts (DINGE) steht jedes dieser Teile
- * im Kanal auf derselben Zeile, und tiefer() senkt es um den Wasserabstand
- * mit - unter dem Spiegel liegt die Bildunterkante damit um
- * (Standzeile - 13) Kacheln:
+ * Die Wassertiefen sind nicht ausgedacht, sondern aus den Leveldaten
+ * abgelesen, die bis zum 18.12.2026 Standzeilen trugen - die Regel baut
+ * damit das Bild im Kanal unveraendert nach. Jedes dieser Teile stand dort
+ * auf derselben Zeile, und tiefer() senkte es um den Wasserabstand mit;
+ * unter dem Spiegel lag die Bildunterkante damit um (Standzeile - 13)
+ * Kacheln:
  *
  *   pfahl 13,6 (13 mal), dalben 13,6    -> 0,6 Kacheln = 28,8 px
  *   buelte-klein/-gross 13,5 (5 mal)   -> 0,5 Kacheln = 24 px
@@ -284,28 +288,52 @@ export const FUSS = {};
  * (fussUnten 0, siehe kulisse-teile.json), also ist die Tiefe des sichtbaren
  * Fusses dieselbe Zahl. Aendert sich das Bild, muss die Zahl mit.
  *
- * Achtung, an Land: Die Buelten stehen auch auf dem Trockenen (DINGE 47,
- * 50,5 und 194, Zeile 13 = Narbe, also 0 px tief). `eintauchen` gilt fuer
- * das Wasser; was an Land mit einem steckt-Teil geschieht, entscheidet die
- * Platzierung (B3), nicht diese Zahl.
+ * WAS AN LAND STECKT, LIEGT HINTER DEM BODEN. Im Kanal verschwindet der
+ * eingetauchte Teil hinter dem Wassersaum, der zuletzt gezeichnet wird. An
+ * Land zeichnet die Szene ein steckendes Teil HINTER das Gelaende - sonst
+ * laege sein Fuss vor der Torfwand, und "steckt im Boden" saehe aus wie
+ * "klebt vor dem Boden".
  */
 export const AUFLAGE = {
-  // Ein Seerosenblatt liegt AUF dem Wasser; im Level steht es auf Zeile 13,
-  // tiefer() setzt es genau auf den Spiegel.
+  // Ein Seerosenblatt liegt AUF dem Wasser.
   seerose: { auflage: "schwimmt" },
   // Der Kahn schwimmt - mit Tiefgang: KAHN.zeile 13,6 legt den Kiel 28,8 px
   // unter den Spiegel ("ein Boot, das obenauf sitzt ... sieht aus wie ein
-  // Schlitten"). `schwimmt` kennt keinen Tiefgang; der Kahn wird heute ohnehin
-  // ueber KAHN gesetzt, nicht ueber die Auflage-Regel.
+  // Schlitten"). `schwimmt` kennt keinen Tiefgang; der Kahn wird ueber
+  // KAHN gesetzt, nicht ueber die Auflage-Regel.
   "kahn-leer": { auflage: "schwimmt" }, "kahn-beladen": { auflage: "schwimmt" },
 
-  pfahl: { auflage: "steckt", eintauchen: 28.8 },
-  dalben: { auflage: "steckt", eintauchen: 28.8 },
-  "buelte-klein": { auflage: "steckt", eintauchen: 24 },
-  "buelte-gross": { auflage: "steckt", eintauchen: 24 },
-  torfsode: { auflage: "steckt", eintauchen: 14.4 },
+  pfahl: { auflage: "steckt", eintauchen: { wasser: 28.8 } },
+  dalben: { auflage: "steckt", eintauchen: { wasser: 28.8 } },
+  /*
+   * Buelten stecken AUCH AN LAND (entschieden 18.12.2026: "wie im Wasser").
+   * Eine Buelte ist ein Grasbult, sie waechst aus dem Moor und steht nicht
+   * darauf. 6 px, weil
+   *   - die sichtbare Narbe an Kerben im Stickerrand bis 7,5 px unter der
+   *     Koerperlinie liegt (B0) - mit 6 px Tiefe plus den 2 px, die R4
+   *     erlaubt, deckt der Fuss jede gemessene Kerbe zu (buelte-klein 47
+   *     zeigte vorher rund 4 px Himmel darunter);
+   *   - die Narbe im Median 2-3,5 px UEBER der Koerperlinie liegt. Mit 6 px
+   *     verschwinden im Mittel 8-9 px Fuss hinter dem Gras - bei der kleinen
+   *     Buelte (48 px) ein Sechstel, sichtbar eingewachsen, aber nicht
+   *     versunken. Im Wasser ist es die Haelfte; an Land bliebe vom Bult dann
+   *     ein flacher Huegel, und als Tritt waere er eine Stufe niedriger, als
+   *     das Bild verspricht.
+   */
+  "buelte-klein": { auflage: "steckt", eintauchen: { wasser: 24, land: 6 } },
+  "buelte-gross": { auflage: "steckt", eintauchen: { wasser: 24, land: 6 } },
+  torfsode: { auflage: "steckt", eintauchen: { wasser: 14.4 } },
   // Die kurzen Bohlen stehen auf ihren eigenen gemalten Pfosten im Kanal.
-  "bohlen-kurz": { auflage: "steckt", eintauchen: 9.6 },
+  "bohlen-kurz": { auflage: "steckt", eintauchen: { wasser: 9.6 } },
+  /*
+   * Eine Eckfahne steckt im Rasen, sie steht nicht darauf. Die Szene setzte
+   * sie schon immer um die `oberkante` von eckfahne-aus tiefer (2 px) - das
+   * war beim Nachmessen genau richtig: "Der Mast steckt ein paar Pixel im
+   * Gras - wirkt eingesteckt" (B0, Eckfahne 234). Jetzt ist es die Regel
+   * statt eines Zufalls im Code, und beide Fahnen tragen sie.
+   */
+  "eckfahne-aus": { auflage: "steckt", eintauchen: { land: 2 } },
+  "eckfahne-an": { auflage: "steckt", eintauchen: { land: 2 } },
 
   // Klappe und Schranke drehen sich um ein Scharnier - am Bock bzw. am Tor.
   // Ihre Lage kommt aus KLAPPE und STADION, nicht vom Boden darunter.

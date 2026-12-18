@@ -179,8 +179,67 @@ function oberflaecheMessen(data, w, h) {
   return spalten;
 }
 
+/**
+ * DIE SICHTBARE NARBE EINES BODENSTUECKS, Spalte fuer Spalte (Plan "nichts
+ * schwebt", Befund B0: "Narbe != Koerper").
+ *
+ * `oberkante` ist EINE Zahl fuer das ganze Bild, und der Koerper des
+ * Gelaendes ist eine gerade Linie. Die gemalte Narbe wandert darum herum:
+ * Am 18.12. gemessen lag sie im Median 2-3,5 px darueber, an Kerben im
+ * Stickerrand bis 7,5 px darunter, und an den runden Abschluessen faellt
+ * sie auf den ersten und letzten rund 40 px um 3,5-4 px ab. Wer dort auf
+ * der Koerperlinie steht, steht sichtbar ueber Himmel - die Regel muss
+ * deshalb an der Narbe pruefen, nicht am Koerper.
+ *
+ * Gemessen wie in werkzeug/schweben-messen.mjs, damit Regel und
+ * Bildmessung dasselbe meinen: Narbe ist die oberste Reihe, ab der ein
+ * Fenster von +-4 Spielpixeln 3 Spielpixel lang zu 90 % deckt. Grashalme
+ * decken so ein Fenster nie, eine Schnittflaeche immer; der weisse
+ * Stickerrand zaehlt mit, denn zwischen Fuss und Rand sieht man Himmel,
+ * zwischen Fuss und Narbe nicht.
+ *
+ * Ergebnis je Spielpixelspalte in Spielpixeln ab Bildoberkante (Spalte
+ * gx gemessen in ihrer Mitte gx + 0,5), null, wo nichts deckt. Ein
+ * Mittelstueck wird gespiegelt aneinandergereiht (SPIEGELN): Sein Fenster
+ * laeuft am Rand gespiegelt weiter, wie im Spiel.
+ */
+function narbeMessen(data, w, h, gespiegelt) {
+  const deckt = (x, y) => data[(y * w + x) * 4 + 3] > 24;
+  const spalte = (c) => {
+    if (c >= 0 && c < w) return c;
+    if (!gespiegelt) return null;
+    return c < 0 ? -1 - c : 2 * w - 1 - c;
+  };
+  const lang = Math.ceil(3 * ZOOM);
+  const aus = [];
+  for (let gx = 0; gx * ZOOM < w; gx++) {
+    const spalten = [];
+    for (let d = -4; d < 4; d += 1 / ZOOM) {
+      const c = spalte(Math.floor((gx + 0.5 + d) * ZOOM));
+      if (c !== null) spalten.push(c);
+    }
+    const dicht = [];
+    for (let r = 0; r < h; r++) {
+      let n = 0;
+      for (const c of spalten) if (deckt(c, r)) n++;
+      dicht.push(n >= spalten.length * 0.9);
+    }
+    let narbe = null;
+    for (let r = 0; r + lang <= h && narbe === null; r++) {
+      if (r > 0 && dicht[r - 1]) continue;
+      let ok = true;
+      for (let j = 0; j < lang && ok; j++) ok = dicht[r + j];
+      if (ok) narbe = r / ZOOM;
+    }
+    aus.push(narbe);
+  }
+  return aus;
+}
+
 /** Auflage-Arten nach R1 - was sonst in AUFLAGE steht, ist ein Tippfehler. */
 const ARTEN = new Set(["steht", "schwimmt", "steckt", "haengt", "frei"]);
+/** Worin ein Teil stecken kann - je Untergrund eine eigene Tiefe. */
+const UNTERGRUENDE = new Set(["wasser", "land"]);
 
 await mkdir(pfad(ZIEL), { recursive: true });
 const vorhanden = new Set((await readdir(pfad(QUELLE))).map(d => d.replace(/\.png$/, "")));
@@ -196,6 +255,12 @@ for (const [n, a] of Object.entries(AUFLAGE)) {
   if (!ARTEN.has(a.auflage)) throw new Error(`AUFLAGE ${n}: unbekannte Art "${a.auflage}"`);
   if ((a.auflage === "steckt") !== (a.eintauchen !== undefined))
     throw new Error(`AUFLAGE ${n}: "eintauchen" gehoert genau zu "steckt"`);
+  if (a.eintauchen === undefined) continue;
+  const unter = Object.keys(a.eintauchen);
+  if (!unter.length || unter.some((u) => !UNTERGRUENDE.has(u)
+      || !(typeof a.eintauchen[u] === "number" && a.eintauchen[u] >= 0)))
+    throw new Error(`AUFLAGE ${n}: "eintauchen" braucht { wasser?, land? } in Spielpixeln, `
+      + `war ${JSON.stringify(a.eintauchen)}`);
 }
 
 const teile = [];
@@ -217,9 +282,11 @@ for (const name of namen) {
   const fuss = {};
   for (const f of ["fussUnten", "fussVon", "fussBis"])
     fuss[f] = FUSS[name]?.[f] !== undefined ? FUSS[name][f] * ZOOM : fussGemessen[f];
+  const rolle = ROLLE[name] ?? "schmuck";
   teile.push({ name, bild, breite, hoehe, fuss, fussVonHand: FUSS[name] !== undefined,
+    narbe: rolle === "boden" ? narbeMessen(data, breite, hoehe, SPIEGELN.has(name)) : null,
     auflage: AUFLAGE[name] ?? { auflage: "steht" },
-    rolle: ROLLE[name] ?? "schmuck",
+    rolle,
     // Von Hand gesetzte Werte schlagen die Messung (TRAGEND, in Spielpixeln).
     oberkante: OBERKANTE[name] !== undefined
       ? OBERKANTE[name] * ZOOM
@@ -275,6 +342,7 @@ for (const t of teile) spiel[t.name] = {
   auflage: t.auflage.auflage,
   ...(t.oberflaeche ? { oberflaeche: t.oberflaeche } : {}),
   ...(t.auflage.eintauchen !== undefined ? { eintauchen: t.auflage.eintauchen } : {}),
+  ...(t.narbe ? { narbe: t.narbe } : {}),
 };
 await writeFile(pfad(new URL("kulisse-teile.json", ZIEL)), JSON.stringify({
   hinweis: "Erzeugt von werkzeug/kulisse-bauen.mjs. Quelle: kunst/kulisse-teile/ und regeln-kulisse.mjs.",
@@ -304,6 +372,7 @@ for (const t of teile)
     + `   ${String(Math.round(t.oberkante / ZOOM)).padStart(3)} px`
     + `   ${String(t.fuss.fussUnten / ZOOM).padStart(5)} px`
     + `  ${String(t.fuss.fussVon / ZOOM).padStart(5)}-${String(t.fuss.fussBis / ZOOM).padEnd(5)} px`
-    + `${t.fussVonHand ? "*" : " "}  ${t.auflage.auflage}${t.auflage.eintauchen !== undefined ? ` ${t.auflage.eintauchen} px` : ""}`);
+    + `${t.fussVonHand ? "*" : " "}  ${t.auflage.auflage}${t.auflage.eintauchen !== undefined
+      ? " " + Object.entries(t.auflage.eintauchen).map(([u, px]) => `${u} ${px} px`).join(", ") : ""}`);
 console.log(`\n    * Fuss von Hand gesetzt (FUSS in regeln-kulisse.mjs)`);
 console.log(`\n  ausgabe/atlas/kulisse.png + kulisse.json + kulisse-teile.json\n`);
