@@ -79,14 +79,16 @@ const FUSS_BAND = 2;
 
 // --- Auflage-Art je Teil. --------------------------------------------------
 //
-// Steht sie in kulisse-teile.json (B1, Tabelle AUFLAGE in regeln-kulisse.mjs),
-// gilt sie. Fehlt sie - beim Lauf VORHER -, gilt der Stand des Plans, R1:
-// "soweit bekannt". Was dort nicht genannt ist, steht.
+// Steht sie in kulisse-teile.json (Tabelle AUFLAGE in regeln-kulisse.mjs),
+// gilt sie. Fehlt sie - ein Atlas von vor dem 18.12.2026, wie beim Lauf
+// VORHER -, gilt der Stand des Plans, R1: "soweit bekannt". Klappe und
+// Schranke hiessen dort "beweglich" (U5); was sonst fehlt, steht.
 const PLAN_AUFLAGE = {
   seerose: "schwimmt", "kahn-leer": "schwimmt", "kahn-beladen": "schwimmt",
   pfahl: "steckt", dalben: "steckt", "buelte-klein": "steckt",
   "buelte-gross": "steckt", torfsode: "steckt",
   "pokal-bronze": "frei", "pokal-silber": "frei", "pokal-gold": "frei",
+  "bruecken-klappe": "beweglich", schranke: "beweglich",
 };
 
 // --- Atlas lesen: dieselben Pixel, die die Szene zeichnet. ----------------
@@ -99,7 +101,7 @@ const deckt = (f, c, r) =>
   c >= 0 && r >= 0 && c < f.w && r < f.h
   && px[((f.y + r) * blatt.width + f.x + c) * 4 + 3] > DECKT;
 
-const auflageArt = (name) => teileInfo.teile[name]?.auflage?.art
+const auflageArt = (name) => teileInfo.teile[name]?.auflage
   ?? PLAN_AUFLAGE[name] ?? "steht";
 
 // --- Das Spiel. -------------------------------------------------------------
@@ -314,6 +316,8 @@ try {
    * Alle Teile einer festgehaltenen Szene messen. `nur` beschraenkt auf
    * bestimmte Bilder (Index in der Anzeigeliste).
    */
+  const gegenprobe = [];
+  let gegenprobeOk = 0;
   function messen(szene, nur = null) {
     const speicher = new Map();
     // Was tragen kann. Eine gedrehte Klappe traegt nichts, ihr Koerper ist aus.
@@ -368,6 +372,22 @@ try {
         fussSpalten.add(Math.floor(links + (cc + 0.5) * sx));
       }
       const spalten = [...fussSpalten].sort((a, b) => a - b);
+      /*
+       * GEGENPROBE: Hat der Atlasbau den Fuss gemessen (kulisse-teile.json,
+       * R2), muss er hier herauskommen - fuer Bilder in Atlasgroesse auf
+       * einen Spielpixel genau (hier ganze Spalten, dort halbe Pixel).
+       */
+      const ti = teileInfo.teile[o.frame];
+      if (ti?.fussVon !== undefined && !o.flipX && Math.abs(sx - 1 / teileInfo.zoom) < 1e-6
+          && Math.abs(sy - 1 / teileInfo.zoom) < 1e-6) {
+        const d = [Math.abs(spalten[0] - links - ti.fussVon),
+                   Math.abs(spalten.at(-1) + 1 - links - ti.fussBis),
+                   Math.abs(bildUnten - fussY - ti.fussUnten)];
+        if (d.some((x) => x > 1))
+          gegenprobe.push(`${o.frame} bei ${fmt(links / KACHEL)}: Atlas ${ti.fussUnten}/${ti.fussVon}-${ti.fussBis}, `
+            + `hier ${(bildUnten - fussY).toFixed(1)}/${(spalten[0] - links).toFixed(1)}-${(spalten.at(-1) + 1 - links).toFixed(1)}`);
+        else gegenprobeOk++;
+      }
 
       const eigenerKoerper = (kp) => Math.abs(kp.x - links) < 0.6
         && Math.abs(kp.w - o.dw) < 1.5 && kp.y + kp.h <= bildUnten + 1;
@@ -416,7 +436,6 @@ try {
 
       const auflage = e.teil === "steg-brett" ? "steg"
         : e.teil === "steg-pfosten" ? "steht"
-        : o.frame === "bruecken-klappe" || o.frame === "schranke" ? "beweglich"
         : auflageArt(o.frame);
       let urteil = "ok";
       const fliegt = o.amBoden === false && (o.art === "fuchs" || o.art === "keiler");
@@ -599,6 +618,9 @@ try {
   for (const b of bodenlinie)
     console.log(`    ${b.lauf.padEnd(16)} min ${b.min}  p10 ${b.p10}  median ${b.median}  p90 ${b.p90}  max ${b.max}  `
       + `innerhalb 2 px: ${Math.round((b.innerhalb2px ?? 0) * 100)} %`);
+  if (gegenprobeOk || gegenprobe.length)
+    console.log(`\n  Fuss gegen kulisse-teile.json: ${gegenprobeOk} gleich, ${gegenprobe.length} abweichend`
+      + gegenprobe.map((g) => `\n    ${g}`).join(""));
   console.log(`\n  ${AUS}${MIT_BILDERN ? ` + Ausschnitte in ${BILDER}/` : ""}\n`);
 } finally {
   schliessen();

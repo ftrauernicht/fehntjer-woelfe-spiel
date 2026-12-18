@@ -13,7 +13,8 @@
  */
 import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, FUSS, AUFLAGE }
+  from "../kunst/vorlage/regeln-kulisse.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -105,9 +106,67 @@ function festeOberkante(data, w, h) {
   return 0;
 }
 
+/**
+ * WO STEHT DAS TEIL AUF? (Plan "nichts schwebt", R2)
+ *
+ * Ein Teil wird mit seiner Bildunterkante gesetzt. Gesehen wird aber seine
+ * unterste DECKENDE Reihe, und aufstehen muss es mit den Spalten, die dort
+ * unten etwas zeigen - nicht mit der ganzen Bildbreite. Eine Birke steht
+ * auf ihrem Stamm, nicht unter ihrer Krone.
+ *
+ *   fussUnten  durchsichtige Reihen unter der untersten deckenden Reihe
+ *   fussVon    erste deckende Spalte im Fussband, vom linken Bildrand
+ *   fussBis    hinter der letzten deckenden Spalte im Fussband
+ *
+ * Deckend heisst Alpha > 24, dieselbe Schwelle wie bei Narbe und Pfosten.
+ *
+ * DAS FUSSBAND SIND DIE UNTERSTEN 2 SPIELPIXEL (4 Atlasreihen bei Zoom 2).
+ * Das ist genau die Luft, die R4 erlaubt: Eine Spalte, deren unterstes
+ * Pixel hoechstens 2 px ueber dem Fuss liegt, beruehrt den Boden, wenn das
+ * Teil regelgerecht steht - sie gehoert zum Fuss. Eine Reihe allein waere zu
+ * wenig: Ein Ball hat unten nur eine Handvoll Pixel, und eine angeschnittene
+ * Kantenglaettungs-Reihe entschiede ueber die Spanne. Mehr Reihen holen
+ * schraeg haengende Blaetter (Schilf) und die Rundung eines Ballens herein,
+ * und der Fuss wird breiter, als das Teil aufliegt. Dieselbe Messung macht
+ * werkzeug/schweben-messen.mjs im laufenden Spiel; dort ist an 60
+ * Ausschnitten nachgesehen, dass Fuss und Bild zusammenpassen.
+ *
+ * fussVon/fussBis sind die AEUSSEREN Grenzen. Luecken dazwischen - die zwei
+ * Pfosten des Stadiontors - zaehlen zur Spanne: Was zwischen zwei Beinen
+ * steht, braucht auch Boden darunter.
+ */
+const FUSS_BAND = 2 * ZOOM;
+function fussMessen(data, w, h) {
+  const deckt = (x, y) => data[(y * w + x) * 4 + 3] > 24;
+  let unten = -1;
+  for (let y = h - 1; y >= 0 && unten < 0; y--)
+    for (let x = 0; x < w; x++) if (deckt(x, y)) { unten = y; break; }
+  if (unten < 0) throw new Error("Teil ohne einen deckenden Pixel - kein Fuss zu messen");
+  let von = w, bis = -1;
+  for (let y = unten; y > unten - FUSS_BAND && y >= 0; y--)
+    for (let x = 0; x < w; x++)
+      if (deckt(x, y)) { if (x < von) von = x; if (x > bis) bis = x; }
+  return { fussUnten: h - 1 - unten, fussVon: von, fussBis: bis + 1 };
+}
+
+/** Auflage-Arten nach R1 - was sonst in AUFLAGE steht, ist ein Tippfehler. */
+const ARTEN = new Set(["steht", "schwimmt", "steckt", "haengt", "frei"]);
+
 await mkdir(pfad(ZIEL), { recursive: true });
 const vorhanden = new Set((await readdir(pfad(QUELLE))).map(d => d.replace(/\.png$/, "")));
 const namen = Object.values(TEILE).flat().filter(n => vorhanden.has(n));
+
+// Laut scheitern statt still: Ein Eintrag fuer ein Teil, das es nicht gibt,
+// oder ein steckt ohne Tiefe waere sonst einfach wirkungslos.
+const alleTeile = new Set(Object.values(TEILE).flat());
+for (const [tabelle, eintraege] of [["AUFLAGE", AUFLAGE], ["FUSS", FUSS]])
+  for (const n of Object.keys(eintraege))
+    if (!alleTeile.has(n)) throw new Error(`${tabelle}: unbekanntes Teil "${n}"`);
+for (const [n, a] of Object.entries(AUFLAGE)) {
+  if (!ARTEN.has(a.auflage)) throw new Error(`AUFLAGE ${n}: unbekannte Art "${a.auflage}"`);
+  if ((a.auflage === "steckt") !== (a.eintauchen !== undefined))
+    throw new Error(`AUFLAGE ${n}: "eintauchen" gehoert genau zu "steckt"`);
+}
 
 const teile = [];
 for (const name of namen) {
@@ -123,7 +182,13 @@ for (const name of namen) {
   const breite = Math.round(m.width * hoehe / m.height);
   const bild = await sharp(beschnitten).resize(breite, hoehe).png().toBuffer();
   const { data } = await sharp(bild).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  teile.push({ name, bild, breite, hoehe,
+  // Von Hand gesetzte Werte schlagen die Messung (FUSS, in Spielpixeln).
+  const fussGemessen = fussMessen(data, breite, hoehe);
+  const fuss = {};
+  for (const f of ["fussUnten", "fussVon", "fussBis"])
+    fuss[f] = FUSS[name]?.[f] !== undefined ? FUSS[name][f] * ZOOM : fussGemessen[f];
+  teile.push({ name, bild, breite, hoehe, fuss, fussVonHand: FUSS[name] !== undefined,
+    auflage: AUFLAGE[name] ?? { auflage: "steht" },
     rolle: ROLLE[name] ?? "schmuck",
     // Von Hand gesetzte Werte schlagen die Messung (TRAGEND, in Spielpixeln).
     oberkante: OBERKANTE[name] !== undefined
@@ -170,6 +235,13 @@ for (const t of teile) spiel[t.name] = {
   breite: Math.round(t.breite / ZOOM), hoehe: Math.round(t.hoehe / ZOOM),
   tragend: Math.round(t.tragend / ZOOM),
   oberkante: Math.round(t.oberkante / ZOOM),
+  // NICHT auf ganze Pixel gerundet: Ein halber Pixel Fuss ist ein Viertel
+  // der erlaubten Luft (R4). Bei Zoom 2 sind es ohnehin halbe Pixel.
+  fussUnten: t.fuss.fussUnten / ZOOM,
+  fussVon: t.fuss.fussVon / ZOOM,
+  fussBis: t.fuss.fussBis / ZOOM,
+  auflage: t.auflage.auflage,
+  ...(t.auflage.eintauchen !== undefined ? { eintauchen: t.auflage.eintauchen } : {}),
 };
 await writeFile(pfad(new URL("kulisse-teile.json", ZIEL)), JSON.stringify({
   hinweis: "Erzeugt von werkzeug/kulisse-bauen.mjs. Quelle: kunst/kulisse-teile/ und regeln-kulisse.mjs.",
@@ -191,10 +263,14 @@ for (const t of teile.filter(t => SPIEGELN.has(t.name))) {
 }
 
 console.log(`\n  Kulisse: ${teile.length} Teile, Blatt ${blattB}x${blattH} px\n`);
-console.log(`    Teil                Rolle       Spielgroesse   traegt oben   Narbe`);
+console.log(`    Teil                Rolle       Spielgroesse   traegt oben   Narbe   Fuss unten  Fuss von-bis    Auflage`);
 for (const t of teile)
   console.log(`    ${t.name.padEnd(18)} ${t.rolle.padEnd(10)} `
     + `${String(Math.round(t.breite / ZOOM)).padStart(4)}x${String(Math.round(t.hoehe / ZOOM)).padStart(3)} px`
     + `     ${String(Math.round(t.tragend / ZOOM)).padStart(3)} px`
-    + `   ${String(Math.round(t.oberkante / ZOOM)).padStart(3)} px`);
+    + `   ${String(Math.round(t.oberkante / ZOOM)).padStart(3)} px`
+    + `   ${String(t.fuss.fussUnten / ZOOM).padStart(5)} px`
+    + `  ${String(t.fuss.fussVon / ZOOM).padStart(5)}-${String(t.fuss.fussBis / ZOOM).padEnd(5)} px`
+    + `${t.fussVonHand ? "*" : " "}  ${t.auflage.auflage}${t.auflage.eintauchen !== undefined ? ` ${t.auflage.eintauchen} px` : ""}`);
+console.log(`\n    * Fuss von Hand gesetzt (FUSS in regeln-kulisse.mjs)`);
 console.log(`\n  ausgabe/atlas/kulisse.png + kulisse.json + kulisse-teile.json\n`);

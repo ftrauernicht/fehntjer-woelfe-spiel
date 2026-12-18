@@ -238,3 +238,83 @@ export const TRAGEND = {
 export const OBERKANTE = {
   "bruecken-klappe": 41,
 };
+
+/**
+ * WO DER FUSS VON HAND GESETZT WIRD (Plan "nichts schwebt", R2).
+ *
+ * kulisse-bauen.mjs misst den Fuss aus dem Alphakanal: `fussUnten` sind die
+ * durchsichtigen Reihen unter der untersten deckenden, `fussVon`/`fussBis`
+ * die deckenden Spalten der untersten 2 Spielpixel. Das ist eine Messung
+ * und keine Meinung - wer sie hier ueberschreibt, schreibt in den Kommentar
+ * daneben, WARUM die Messung an diesem Teil falsch liegt und woran das
+ * gesehen wurde. Ohne Begruendung kein Eintrag.
+ *
+ * Format: { fussUnten?, fussVon?, fussBis? } in Pixeln der SPIELGROESSE,
+ * fussVon/fussBis vom linken Bildrand. Was fehlt, kommt aus der Messung.
+ *
+ * Heute leer: Am 18.12.2026 gab es kein Teil, bei dem die Messung dem Bild
+ * widersprach (geprueft mit werkzeug/schweben-messen.mjs, 60 Ausschnitte).
+ */
+export const FUSS = {};
+
+/**
+ * WORAUF EIN TEIL AUFLIEGT (Plan "nichts schwebt", R1).
+ *
+ *   steht     Fuss auf festem Boden oder einer Plattform. STANDARD: Wer hier
+ *             fehlt, steht. Damit kann nichts aus Versehen frei sein.
+ *   schwimmt  Fuss auf dem Wasserspiegel.
+ *   steckt    taucht um `eintauchen` Spielpixel ein - gemessen vom
+ *             SICHTBAREN Fuss (unterste deckende Reihe), nicht vom Bildrand.
+ *   haengt    haengt an etwas, das es haelt; die Lage kommt von dort.
+ *   frei      darf frei im Raum sein. Nur mit Begruendung.
+ *
+ * Die Eintauchtiefen sind nicht ausgedacht, sondern aus den Leveldaten
+ * abgelesen, damit die Regel das heutige Bild nachbaut statt es zu
+ * veraendern. In src/logik/level-probe.ts (DINGE) steht jedes dieser Teile
+ * im Kanal auf derselben Zeile, und tiefer() senkt es um den Wasserabstand
+ * mit - unter dem Spiegel liegt die Bildunterkante damit um
+ * (Standzeile - 13) Kacheln:
+ *
+ *   pfahl 13,6 (13 mal), dalben 13,6    -> 0,6 Kacheln = 28,8 px
+ *   buelte-klein/-gross 13,5 (5 mal)   -> 0,5 Kacheln = 24 px
+ *   torfsode 13,3 (4 mal)               -> 0,3 Kacheln = 14,4 px
+ *   bohlen-kurz 13,2 (3 mal)            -> 0,2 Kacheln = 9,6 px
+ *
+ * Gemessen hat keines dieser Bilder einen durchsichtigen Rand unten
+ * (fussUnten 0, siehe kulisse-teile.json), also ist die Tiefe des sichtbaren
+ * Fusses dieselbe Zahl. Aendert sich das Bild, muss die Zahl mit.
+ *
+ * Achtung, an Land: Die Buelten stehen auch auf dem Trockenen (DINGE 47,
+ * 50,5 und 194, Zeile 13 = Narbe, also 0 px tief). `eintauchen` gilt fuer
+ * das Wasser; was an Land mit einem steckt-Teil geschieht, entscheidet die
+ * Platzierung (B3), nicht diese Zahl.
+ */
+export const AUFLAGE = {
+  // Ein Seerosenblatt liegt AUF dem Wasser; im Level steht es auf Zeile 13,
+  // tiefer() setzt es genau auf den Spiegel.
+  seerose: { auflage: "schwimmt" },
+  // Der Kahn schwimmt - mit Tiefgang: KAHN.zeile 13,6 legt den Kiel 28,8 px
+  // unter den Spiegel ("ein Boot, das obenauf sitzt ... sieht aus wie ein
+  // Schlitten"). `schwimmt` kennt keinen Tiefgang; der Kahn wird heute ohnehin
+  // ueber KAHN gesetzt, nicht ueber die Auflage-Regel.
+  "kahn-leer": { auflage: "schwimmt" }, "kahn-beladen": { auflage: "schwimmt" },
+
+  pfahl: { auflage: "steckt", eintauchen: 28.8 },
+  dalben: { auflage: "steckt", eintauchen: 28.8 },
+  "buelte-klein": { auflage: "steckt", eintauchen: 24 },
+  "buelte-gross": { auflage: "steckt", eintauchen: 24 },
+  torfsode: { auflage: "steckt", eintauchen: 14.4 },
+  // Die kurzen Bohlen stehen auf ihren eigenen gemalten Pfosten im Kanal.
+  "bohlen-kurz": { auflage: "steckt", eintauchen: 9.6 },
+
+  // Klappe und Schranke drehen sich um ein Scharnier - am Bock bzw. am Tor.
+  // Ihre Lage kommt aus KLAPPE und STADION, nicht vom Boden darunter.
+  "bruecken-klappe": { auflage: "haengt" },
+  schranke: { auflage: "haengt" },
+
+  // Entschieden am 18.12.2026: "die duerfen schweben, damit man vielleicht
+  // auch mal einen schwierigen Sprung wagen muss".
+  "pokal-bronze": { auflage: "frei" },
+  "pokal-silber": { auflage: "frei" },
+  "pokal-gold": { auflage: "frei" },
+};
