@@ -179,7 +179,10 @@ Zufallszustand), `sollX`, `grund` (erstes Ereignis zwischen der letzten
 genau gleichen Zelle und der Abweichung, sonst `anderer Weg`), `grundBei`
 (`x`, `y`, `bild` dieses Ereignisses), `abweichung` (`zelle`, `bild`,
 `letzteGleiche`, `war` und `ist` je mit `x`, `y`, `gefuellt`, `karten`,
-`zufall`), `folgend` (wie viele Zellen dieses Weges ungültig wurden und aus
+`zufall`; `geerbt: true`, wenn der Weg seinen Anfang mit einem Weg teilt,
+dessen Abweichung in dieser Sitzung schon erkannt war - dann ist es dieselbe
+Stelle, auch wenn die Zellen dazwischen schon aus dem Archiv sind),
+`folgend` (wie viele Zellen dieses Weges ungültig wurden und aus
 dem Archiv flogen), `sitzung`, `anlass` (`start` = Nachprüfung beim Start,
 `rueckkehr` = beim ersten Gebrauch, `zielweg`). `zelle` ist die erste Zelle,
 die nicht mehr erreicht wird — oft weit hinter der Stelle, denn ein Ball

@@ -671,7 +671,24 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
     break;
   }
   let abweichung = null;
-  if (genau) {
+  /*
+   * GEERBTE ABWEICHUNG. Wege teilen Anfaenge. Ist der gemeinsame Anfang
+   * schon an einem anderen Weg als abweichend erkannt, sind seine Zellen
+   * aus dem Archiv - dieser Weg hat dort nichts mehr zum Vergleichen, und
+   * seine erste Abweichung erschiene erst an seiner ersten eigenen Zelle,
+   * oft hundert Kacheln spaeter (beim Rebase auf S8: 888 "Stellen" bei 135).
+   * Derselbe Anfang laeuft aber gleich, also ist es dieselbe Stelle.
+   */
+  const geerbt = bekannteAbweichungen
+    .filter((w) => w.bild <= (genau?.b ?? Infinity) && istAnfang(w.folge, ziel.folge))
+    .reduce((m, w) => (!m || w.bild < m.bild ? w : m), null);
+  if (geerbt && (!letzteGleiche || letzteGleiche[0] < geerbt.bild)) {
+    abweichung = { ...geerbt.abweichung, geerbt: true };
+    delete abweichung.folge;
+    const ort = String(Math.floor(abweichung.x));
+    const h = sitzungAbweichungen();
+    h[ort] = (h[ort] ?? 0) + 1;
+  } else if (genau) {
     const ab = letzteGleiche ? letzteGleiche[0] : 0;
     const nahe = r.ereignisse.filter((e) => e.bild > ab && e.bild <= genau.b);
     const ereignis = nahe.find((e) => e.art !== "fortschritt") ?? nahe[0]
@@ -686,6 +703,7 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
     const ort = String(Math.floor(abweichung.x));
     const h = sitzungAbweichungen();
     h[ort] = (h[ort] ?? 0) + 1;
+    bekannteAbweichungen.push({ bild: genau.b, folge: anfang(ziel.folge, genau.b), abweichung });
   }
 
   // 2. Welche Zellen gelten noch?
@@ -727,6 +745,9 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
   bestwertRechnen();
   return null;
 }
+
+/** Abweichungen dieser Sitzung mit dem Anfang, der zu ihnen fuehrt - zum Erben, s. o. */
+const bekannteAbweichungen = [];
 
 /** Wo die Wege dieser Sitzung zuerst von ihrer alten Lage abwichen - je Kachel gezaehlt. */
 function sitzungAbweichungen() {
