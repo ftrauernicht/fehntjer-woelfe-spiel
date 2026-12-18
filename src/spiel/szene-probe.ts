@@ -1041,6 +1041,8 @@ export class SzeneProbe extends Phaser.Scene {
           + `(mehr) und gehoert weg - "${a.grund}"`);
       for (const p of platz.teile.filter((t) => t.ausnahme))
         console.warn(`Auflage-Regel, bekannte Ausnahme: ${p.verstoss} - ${p.ausnahme}`);
+      for (const p of platz.teile.filter((t) => t.faehrtMit))
+        console.info(`Auflage-Regel: ${p.name} ${p.nr} bei ${p.x} ${p.faehrtMit}`);
     }
     if (!import.meta.env.DEV) return;
     for (const p of verstoesse) {

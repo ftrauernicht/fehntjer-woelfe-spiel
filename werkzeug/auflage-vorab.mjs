@@ -13,8 +13,9 @@
  * kulisse-teile.json - Spalte fuer Spalte, aber am Bild des Atlas, nicht am
  * Bildschirm.
  *
- * Bekannte Ausnahmen (AUSNAHMEN in den Leveldaten) werden immer mit
- * aufgezaehlt, halten den Lauf aber nicht an. Exit 1 bei einem Verstoss.
+ * Bekannte Ausnahmen (AUSNAHMEN in den Leveldaten) und Baelle, die auf
+ * Klappe oder Kahn mitfahren (R6), werden immer mit aufgezaehlt, halten
+ * den Lauf aber nicht an. Exit 1 bei einem Verstoss.
  */
 import { readFileSync } from "node:fs";
 import { befundeLevel, sperrend } from "../src/logik/auflage.ts";
@@ -27,24 +28,27 @@ const teile = JSON.parse(readFileSync(
 const befunde = befundeLevel(L, teile);
 const verstoesse = sperrend(befunde);
 const ausnahmen = befunde.filter((b) => b.verstoss && b.ausnahme);
+const mitfahrer = befunde.filter((b) => b.faehrtMit);
 console.log(`Auflage fuer das Probelevel: ${befunde.length} Teile geprueft, `
-  + `${verstoesse.length} Verstoesse, ${ausnahmen.length} bekannte Ausnahmen.`);
+  + `${verstoesse.length} Verstoesse, ${ausnahmen.length} bekannte Ausnahmen, `
+  + `${mitfahrer.length} fahren mit.`);
 const z = (n) => n === null ? "-" : n.toFixed(1);
 for (const tabelle of ["SCHMUCK", "DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION", "AUSNAHMEN"]) {
   const alle = befunde.filter((b) => b.tabelle === tabelle);
   if (!alle.length) continue;
-  const hier = ALLE ? alle : alle.filter((b) => b.verstoss);
+  const hier = ALLE ? alle : alle.filter((b) => b.verstoss || b.faehrtMit);
   console.log(`\n${tabelle}: ${alle.filter((b) => b.verstoss && !b.ausnahme).length} Verstoesse, `
     + `${alle.filter((b) => b.ausnahme).length} Ausnahmen, ${alle.length} Teile`);
   for (const b of hier) {
     const e = b.ergebnis;
-    const marke = !b.verstoss ? "ok" : b.ausnahme ? "AUSNAHME" : "!!";
+    const marke = b.faehrtMit ? "FAEHRT" : !b.verstoss ? "ok" : b.ausnahme ? "AUSNAHME" : "!!";
     console.log(`  ${marke.padEnd(8)} [${b.nr}] ${b.name} x ${b.x} (${b.auflage}`
       + `${b.wahl ? `, ${b.wahl}` : ""}) Unterkante ${z(b.y)}`
       + (e.unterlage ? `  ${Math.round(e.getragenAnteil * 100)} % auf ${e.unterlage}` : "")
       + (e.steckt ? `  steckt ${e.steckt.px} px im ${e.steckt.in}` : ""));
     if (b.verstoss) console.log(`           ${b.verstoss}`);
     if (b.ausnahme) console.log(`           Ausnahme: ${b.ausnahme}`);
+    if (b.faehrtMit) console.log(`           ${b.faehrtMit}`);
   }
 }
 process.exit(verstoesse.length ? 1 : 0);

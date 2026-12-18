@@ -348,12 +348,13 @@ export const BAELLE: BallEintrag[] = [
   [38.7],
   // Auf der grossen Buelte (96 px), mittig.
   [50.65],
-  // AUF DER KLAPPBRUECKE. Sie geht alle vier Sekunden auf. (Ausnahme,
-  // siehe AUSNAHMEN - x ist die alte Mitte 58,5 minus halbe Ballbreite.)
-  [58.146],
-  // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt. (Ausnahme wie
-  // oben; alte Mitte 66,4.)
-  [66.046],
+  // AUF DER KLAPPBRUECKE. Sie geht alle vier Sekunden auf, und der Ball
+  // faehrt mit (R6). x ist die alte Mitte 58,5 minus die halbe Ballbreite
+  // (16,75 px) - er liegt auf den Pixel, wo er lag.
+  [58.151],
+  // AUF DEM FAHRENDEN KAHN. Er treibt, waehrend man zielt, und der Ball mit
+  // ihm. Alte Mitte 66,4.
+  [66.051],
   // Auf dem Pfahl kurz vor dem anderen Ufer, mittig.
   [76.04],
   // Auf der Hochmoorkante.
@@ -569,21 +570,17 @@ export const RETTUNG = [2, 114, 234];
  * sichtbar (auflage-vorab, Konsole der Szene). Er haelt nur den Bau nicht an.
  */
 export const AUSNAHMEN: Ausnahme[] = [
-  // R6: Was auf Klappe und Kahn liegt, faehrt mit - entschieden am
-  // 18.12.2026 und gebaut im Strang s8b ("mitfahren"). Bis dahin liegen
-  // die beiden, wo sie lagen; verschieben waere hier die falsche Arbeit.
-  { tabelle: "BAELLE", x: 58.146,
-    grund: "liegt auf der Klappe - Mitfahren (R6) baut Strang s8b" },
-  { tabelle: "BAELLE", x: 66.046,
-    grund: "liegt auf dem Kahn - Mitfahren (R6) baut Strang s8b" },
   /*
    * Der Pfahl vor dem Ufer steht im Fahrbereich des Kahns: Ganz rechts
    * reicht der Kahn bis 76,77, der Pfahl steht bei 76,0-76,77, und das Ufer
    * beginnt bei 77. Zwischen Fahrbereich und Ufer ist kein Platz fuer ihn.
-   * Aufloesen hiesse, den Fahrweg des Kahns zu kuerzen (Strang s8b) oder
-   * den Pfahl samt Ball wegzunehmen (eine Spielentscheidung) - beides nicht
-   * Sache der Platzierung. Offen fuer den Betreiber.
+   * Aufloesen hiesse, den Fahrweg des Kahns zu kuerzen (KAHN.bis) oder
+   * den Pfahl samt Ball 9 wegzunehmen - beides aendert das Spiel und ist
+   * nicht Sache der Platzierung. Offen fuer den Betreiber.
+   *
+   * (Die Baelle auf Klappe und Kahn standen hier bis zur Mitfahrt aus
+   * Strang s8b; sie sind keine Ausnahme mehr, sondern fahren mit.)
    */
   { tabelle: "DINGE", x: 76,
-    grund: "Kahn faehrt ganz rechts vor den Pfahl - Fahrweg (s8b) oder Pfahl, offen" },
+    grund: "Kahn faehrt ganz rechts vor den Pfahl - Fahrweg kuerzen oder Pfahl weg, offen" },
 ];

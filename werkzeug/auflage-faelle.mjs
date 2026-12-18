@@ -22,7 +22,8 @@
  * Exit 1, sobald ein Fall ROT ist.
  */
 import { readFileSync } from "node:fs";
-import { auflage, oberflaechen, HOECHSTE_LUFT, MINDEST_AUFLAGE } from "../src/logik/auflage.ts";
+import { auflage, levelPlatzieren, oberflaechen, HOECHSTE_LUFT, MINDEST_AUFLAGE }
+  from "../src/logik/auflage.ts";
 import * as L from "../src/logik/level-probe.ts";
 
 const T = JSON.parse(readFileSync(
@@ -172,6 +173,25 @@ const faelle = [
     r: () => auflage(klotz(), 67, F), ok: false, enthaelt: ["Kahn", "R6"] },
   { name: "Teil auf der geschlossenen Klappe (R6)",
     r: () => auflage(klotz(), 58, F), ok: false, enthaelt: ["Klappe", "R6"] },
+  // Ein BALL darf auf Klappe und Kahn liegen - er faehrt mit (R6, s8b).
+  // Gefragt wird die Platzierung des ganzen Levels, nicht auflage() allein:
+  // Die entscheidet nur, dass er sonst richtig laege.
+  ...[[7, "Klappe"], [8, "Kahn"]].map(([nr, worauf]) => ({
+    name: `Ball ${nr} auf der ${worauf}: kein Verstoss, faehrt mit`,
+    r: () => {
+      const p = levelPlatzieren(L, T).teile.find((t) => t.tabelle === "BAELLE" && t.nr === nr);
+      return { ...p.ergebnis, ok: p.verstoss === null, grund: p.verstoss ?? p.faehrtMit };
+    },
+    ok: true, enthaelt: [worauf, "faehrt mit", "R6, gebaut"] })),
+  // "ok" heisst hier: auflage() bietet "faehrt mit" an (aufBeweglichem).
+  { name: "Ball halb neben der Klappe - auflage() bietet kein Mitfahren an",
+    r: () => { const e = auflage(ausAtlas("ball", "steht"), 55.6, F);
+               return { ...e, ok: e.aufBeweglichem !== undefined }; },
+    ok: false },
+  { name: "Ball ganz auf der Klappe - auflage() bietet Mitfahren an",
+    r: () => { const e = auflage(ausAtlas("ball", "steht"), 58.151, F);
+               return { ...e, ok: e.aufBeweglichem !== undefined }; },
+    ok: true, y: 569 },
   { name: "haengt gibt es noch nicht",
     r: () => auflage(klotz("haengt"), 5, F), ok: false, enthaelt: ["noch nicht gebaut"] },
 

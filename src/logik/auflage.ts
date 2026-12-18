@@ -375,6 +375,12 @@ export interface AuflageErgebnis {
   ebenen: number;
   /** Bei `steckt`: worin, und wie tief - die Szene zeichnet danach. */
   steckt?: { in: Untergrund; px: number };
+  /**
+   * Liegt es SONST richtig, nur auf etwas, das sich bewegt: dessen Quelle.
+   * Ob es darauf liegen darf, entscheidet der Aufrufer - ein Ball faehrt
+   * mit (R6, gebaut 18.12., logik/mitfahren.ts), alles andere nicht.
+   */
+  aufBeweglichem?: string;
   grund?: string;
 }
 
@@ -581,8 +587,12 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
 
   const beweglich = tragen.find((s) => s.f.beweglich);
   if (beweglich) {
-    return { ...ergebnis, ok: false, grund: `${wo}: steht auf ${beweglich.f.quelle} - `
-      + `beweglich; erlaubt erst, wenn Mitfahren gebaut ist (R6)` };
+    // Nur wenn es sonst richtig laege, ist "faehrt mit" eine Antwort.
+    const sonstRichtig = genug(anteil) && !ragtIn(yFuss, ebene);
+    return { ...ergebnis, ok: false,
+      ...(sonstRichtig ? { aufBeweglichem: beweglich.f.quelle } : {}),
+      grund: `${wo}: steht auf ${beweglich.f.quelle} - beweglich; mitfahren `
+        + `koennen bisher nur Baelle (R6)` };
   }
   if (!genug(anteil)) {
     const teile: string[] = [];
@@ -632,6 +642,11 @@ export interface Platz {
   verstoss: string | null;
   /** Begruendung, wenn der Verstoss eine bekannte Ausnahme ist (AUSNAHMEN). */
   ausnahme: string | null;
+  /**
+   * Ein Ball auf Klappe oder Kahn: kein Verstoss, er faehrt mit (R6). Steht
+   * trotzdem in jeder Pruefung - wer liest, soll wissen, dass er sich bewegt.
+   */
+  faehrtMit: string | null;
 }
 
 export interface Platzierung {
@@ -694,14 +709,14 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     const t = teile[name];
     if (!t) {
       return { tabelle, nr, name, x, xLinks, ...(wahl ? { wahl } : {}), auflage: art ?? "steht",
-        y: null, ergebnis: LEER, ausnahme: null,
+        y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,
         verstoss: `${name} bei ${zahl(x)}: fehlt in kulisse-teile.json` };
     }
     const at = auflageTeil(xLinks === x ? name : `${name} (Punkt ${zahl(x)})`, t, art);
     const e = auflage(at, xLinks, flaechen, wahl);
     return { tabelle, nr, name, x, xLinks, ...(wahl ? { wahl } : {}), auflage: at.auflage,
       y: e.y, ergebnis: e, verstoss: e.ok ? null : (e.grund ?? "Verstoss ohne Grund"),
-      ausnahme: null };
+      ausnahme: null, faehrtMit: null };
   };
 
   // --- Durchgang 1: auf den Grund.
@@ -733,8 +748,20 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
   // --- Durchgang 2: auf alles.
   const schmuck = L.SCHMUCK.map(([x, name, wahl], i) =>
     setzen("SCHMUCK", i, name, x, x, alle, wahl));
-  const baelle = L.BAELLE.map(([x, wahl], i) =>
-    setzen("BAELLE", i, "ball", x, x, alle, wahl, "steht"));
+  /*
+   * Ein Ball auf Klappe oder Kahn faehrt mit (R6, Strang s8b): Die Szene
+   * erkennt ihn beim Start an seiner LAGE - Fuss zwischen Koerperoberkante
+   * und sichtbarem Deck, +-2 px - und legt ihn auf das Deck. Die Regel legt
+   * ihn auf die Koerperoberkante, das liegt in diesem Fenster.
+   */
+  const baelle = L.BAELLE.map(([x, wahl], i) => {
+    const p = setzen("BAELLE", i, "ball", x, x, alle, wahl, "steht");
+    if (p.verstoss && p.ergebnis.aufBeweglichem) {
+      p.faehrtMit = `faehrt mit ${p.ergebnis.aufBeweglichem} (R6, gebaut)`;
+      p.verstoss = null;
+    }
+    return p;
+  });
   /*
    * RETTUNG ist ein PUNKT - dort setzt der Sturz den Wolf wieder ein. Die
    * Fahne steht mit ihrem Mast darauf: Beide Fahnenbilder tragen den Mast
@@ -785,18 +812,18 @@ export function befundeLevel(level: LevelDaten, teile: Teile): Befund[] {
   const p = levelPlatzieren(level, teile);
   return [...p.teile, ...p.verwaist.map((a, i): Befund => ({
     tabelle: "AUSNAHMEN", nr: i, name: a.tabelle, x: a.x, xLinks: a.x, auflage: "steht",
-    y: null, ergebnis: LEER, ausnahme: null,
+    y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,
     verstoss: `Ausnahme ${a.tabelle} bei ${zahl(a.x, 3)} hat keinen Verstoss (mehr) - `
       + `sie gehoert weg ("${a.grund}")` }))];
 }
 
 /**
- * Was nicht in Ordnung ist - Verstoesse UND bekannte Ausnahmen. Eine
- * Ausnahme haelt den Bau nicht an (`sperrend`), wird aber immer mit
- * aufgezaehlt: Still gruen waere gelogen.
+ * Was nicht einfach steht - Verstoesse, bekannte Ausnahmen und was
+ * mitfaehrt. Nur ein Verstoss haelt den Bau an (`sperrend`); die anderen
+ * werden immer mit aufgezaehlt: Still gruen waere gelogen.
  */
 export function pruefeLevel(level: LevelDaten, teile: Teile): Befund[] {
-  return befundeLevel(level, teile).filter((b) => b.verstoss !== null);
+  return befundeLevel(level, teile).filter((b) => b.verstoss !== null || b.faehrtMit !== null);
 }
 
 /** Nur was den Bau anhalten muss (R5, R7). */
