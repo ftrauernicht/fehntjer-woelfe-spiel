@@ -12,6 +12,9 @@ import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/w
 import { type Pokalart, metall, fuellstand, stadionOffen, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
+import { Ereignisbuch, Steckwaechter, sturzGrund, beruehrGrund, ballGrund, steckGrund,
+         type Ereignis, type Was, type TodGrund, type TrefferGrund, type SteckLage }
+  from "../logik/ereignisse.js";
 
 /** Was werkzeug/atlas.mjs in wolf-animationen.json schreibt. */
 type AtlasInfo = {
@@ -161,6 +164,9 @@ export class SzeneProbe extends Phaser.Scene {
   private startwert = 1;
   /** Treffer durch Gegner zaehlen - fuer Durchlaeufe an, fuer Stellenmessungen aus. */
   private verwundbar = true;
+  /** Was in diesem Lauf passiert ist, mit Grund. Siehe logik/ereignisse.ts. */
+  private buch = new Ereignisbuch();
+  private steckWache = new Steckwaechter();
 
   constructor() { super("probe"); }
 
@@ -237,6 +243,27 @@ export class SzeneProbe extends Phaser.Scene {
     return `Pruefsumme alle ${this.pruefTakt} Bilder`;
   }
 
+  /**
+   * DAS EREIGNISBUCH - was passiert ist und warum (probe/archiv-schema.md, 2).
+   *
+   * `bild` zaehlt ab dem letzten Leeren: im Botlauf ab seinem ersten
+   * Schritt, im freien Spiel ab create().
+   */
+  ereignisbuch(): Ereignis[] { return this.buch.liste(); }
+
+  ereignisbuchLeeren(): string {
+    this.buch.leeren();
+    // Ein neuer Lauf faengt ohne Vorgeschichte an - auch ohne halb
+    // abgelaufene Haltezeit aus dem alten.
+    this.steckWache.zuruecksetzen();
+    return "Ereignisbuch leer";
+  }
+
+  private bildZaehlen(): void { this.buch.takt(); }
+
+  /** Ins Buch, am Ort des Wolfs - dort, wo der Lerner seine Zelle hat. */
+  private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
+
   preload(): void {
     this.load.atlas("wolf", "wolf.png", "wolf.json");
     this.load.json("wolf-info", "wolf-animationen.json");
@@ -263,6 +290,16 @@ export class SzeneProbe extends Phaser.Scene {
     this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
     this.treffer_zahl = 0; this.letzteRettung = 0;
     this.pokale = []; this.karten = []; this.fahnen = [];
+    this.ereignisbuchLeeren();
+    /*
+     * Das Bild wird VOR der Physik gezaehlt, nicht in update(): Treffer und
+     * dritte Karte fallen in den Ueberlappungen, und die laufen vor
+     * update(). Abgemeldet wird vorher, weil ein Neustart create() erneut
+     * ausfuehrt, die Szenenereignisse aber behaelt - sonst zaehlte jedes
+     * Bild doppelt.
+     */
+    this.events.off(Phaser.Scenes.Events.PRE_UPDATE, this.bildZaehlen, this);
+    this.events.on(Phaser.Scenes.Events.PRE_UPDATE, this.bildZaehlen, this);
     const messung = ANGEKUENDIGT;
     ANGEKUENDIGT = null;
     this.startwert = messung ? messung.startwert : freierStartwert();
@@ -811,11 +848,13 @@ export class SzeneProbe extends Phaser.Scene {
    * sind zwei verschiedene Dinge, und wer gerade spielt, soll nicht raten
    * muessen, welches davon ihn erwischt hat.
    */
-  private aus(grund = "Aus!"): void {
+  private aus(grund: TodGrund): void {
     this.lebt = false;
     this.seitAus = 0;
     this.stuerze++;
-    this.ausText.setText(grund).setVisible(true);
+    this.ausText.setText(grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
+    this.melden({ art: "tod", grund });
+    this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     koerper.setVelocity(0, 0);
     koerper.setAllowGravity(false);
@@ -824,7 +863,12 @@ export class SzeneProbe extends Phaser.Scene {
 
   /** Eine Beruehrung mit einem Gegnerball. */
   private getroffen(ball: Phaser.Physics.Arcade.Image): void {
-    if (this.treffer(ball.x)) ball.destroy();
+    // Der Vater kann schon geloescht sein (in die Kabine gelaufen) - dann
+    // hat er keine Szene mehr, und seine Daten sind nicht mehr zu fragen.
+    const vater = ball.getData("vater") as Phaser.GameObjects.GameObject | undefined;
+    const grund = ballGrund(ball.getData("flanke"),
+                            vater?.scene ? vater.getData("art") : undefined);
+    if (this.treffer(ball.x, grund)) ball.destroy();
   }
 
   /**
@@ -834,7 +878,7 @@ export class SzeneProbe extends Phaser.Scene {
    * weiterspielen. Aber es soll weh tun, und man soll SEHEN, dass es weh
    * tut - darum fliegen die verlorenen Baelle sichtbar heraus.
    */
-  private treffer(vonX: number): boolean {
+  private treffer(vonX: number, grund: TrefferGrund): boolean {
     if (!this.lebt || this.schonfrist > 0 || !this.verwundbar) return false;
     this.schonfrist = W.GEGNER_SCHONFRIST;
     this.taumel = W.TAUMEL_DAUER;
@@ -842,6 +886,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.seitAutsch = 0;
     this.treffer_zahl++;
     this.karteZeigen();
+    this.melden({ art: "treffer", grund });
 
     // Der Fuchs, der es war, freut sich - sichtbar und kurz. Ein Keiler
     // hat kein Bild dafuer und jubelt deshalb nicht; vorher bekam er das
@@ -880,7 +925,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.time.delayedCall(W.GEGNER_SCHONFRIST * 1000, () => this.wolf.clearTint());
 
     // Die dritte Karte ist rot.
-    if (this.treffer_zahl >= W.TREFFER_BIS_AUS) this.aus("Platzverweis!");
+    if (this.treffer_zahl >= W.TREFFER_BIS_AUS) this.aus("gegner");
     return true;
   }
 
@@ -914,6 +959,45 @@ export class SzeneProbe extends Phaser.Scene {
       if (t.bottom > kopf && t.bottom <= b.top + 2) return false;
     }
     return true;
+  }
+
+  /**
+   * Was um den Wolf herum liegt - fuer steckGrund(). Liest nur.
+   *
+   * Gesucht wird in ALLEN festen Koerpern, nicht nur in `tragend`: Die
+   * Torschranke ist auch eine Wand, und wer davor steht, soll "wand"
+   * lesen und nicht "unbekannt".
+   */
+  private steckLage(richtung: number): SteckLage {
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    const dir = richtung || this.blick;
+    const fuss = b.bottom;
+    const stehHoehe = this.koerperH * this.masz;
+    const vorn = dir > 0 ? b.right : b.left;
+    // Eine halbe Kachel vor der Nase: Steht er an der Kante, ist dort nichts.
+    const davor = this.wolf.x + dir * (b.width / 2 + W.KACHEL * 0.5);
+    let luft: number | null = null, abgrund = true;
+    for (const t of this.physics.world.staticBodies) {
+      if (!t.enable) continue;
+      // Liegt an der Vorderkante an und ragt in die Hoehe eines Stehenden.
+      if (vorn >= t.x - 3 && vorn <= t.right + 3
+          && t.y < fuss - 1 && t.bottom > fuss - stehHoehe) {
+        const l = fuss - t.bottom;
+        if (luft === null || l < luft) luft = l;
+      }
+      // Trittfest davor: hoechstens anderthalb Kacheln ueber der Sohle,
+      // beliebig tief darunter. Eine Stufe hinab ist kein Abgrund.
+      if (davor >= t.x && davor <= t.right && t.y >= fuss - W.KACHEL * 1.5) abgrund = false;
+    }
+    return {
+      blockiertVorn: dir > 0 ? b.blocked.right || b.touching.right
+                             : b.blocked.left || b.touching.left,
+      luftUnterHindernis: luft,
+      hockHoehe: stehHoehe * W.HOCKE_ANTEIL,
+      geduckt: this.geduckt,
+      platzZumAufstehen: this.platzZumAufstehen(),
+      abgrundVorn: abgrund,
+    };
   }
 
   /** Karten einfaerben: zwei gelbe, dann die rote. */
@@ -952,7 +1036,10 @@ export class SzeneProbe extends Phaser.Scene {
    * und nicht erst am Tor, wo niemand mehr wuesste, woran es lag.
    */
   private ballVerloren(b: Phaser.Physics.Arcade.Image): void {
-    if (!b.getData("weg")) this.platinMoeglich = false;
+    if (!b.getData("weg")) {
+      this.platinMoeglich = false;
+      this.melden({ art: "fortschritt", grund: "ball-verloren" });
+    }
     b.destroy();
   }
 
@@ -1001,6 +1088,7 @@ export class SzeneProbe extends Phaser.Scene {
       b.setData("weg", true).setData("angestossen", 0);
       this.gefuellt++;
       this.getreten++;
+      this.melden({ art: "fortschritt", grund: "ball-getreten" });
       /**
        * Ein getretener Ball ist kein Zaehler, der wegfliegt - er ist ein
        * BALL. Er springt, rollt aus, faellt ins Wasser, und wenn er einen
@@ -1215,7 +1303,7 @@ export class SzeneProbe extends Phaser.Scene {
       w.setVelocityY(-W.KOPFSPRUNG_ABPRALL);
       return;
     }
-    this.treffer(fuchs.x);
+    this.treffer(fuchs.x, beruehrGrund(fuchs.getData("art")));
   }
 
   /**
@@ -1487,6 +1575,9 @@ export class SzeneProbe extends Phaser.Scene {
      */
     this.schleifeSchlafen();
     for (let i = 0; i < 9; i++) { this.botTakt += SCHRITT * 1000; this.sys.step(this.botTakt, SCHRITT * 1000); }
+    // Erst NACH dem Anlauf leeren: Bild 1 ist der erste Schritt, den der
+    // Lauf selbst taktet - derselbe Zaehler wie seine Schleife (i + 1).
+    this.ereignisbuchLeeren();
     let seitBild = 0;
     const w0 = this.botWelt();
     this.bot.starten(w0, STANDARD);
@@ -1517,15 +1608,20 @@ export class SzeneProbe extends Phaser.Scene {
        * Werkzeug haette "geht nicht" gemeldet, wo ein Mensch sich einfach
        * duckt. Geduckt laeuft er weiter, nur langsamer (HOCKE_TEMPO).
        */
-      let springen = false, hocken = false;
+      // SCHIESSEN als Marke, damit ein Lauf einen Ball an einer Stelle
+      // treten kann - ohne ihn traf der Durchlauf jeden Ball nur mit dem
+      // Koerper, und "ball-getreten" kam in keinem Botlauf je vor.
+      let springen = false, hocken = false, schiessen = false;
       for (const m of sort) {
         if (!m.benutzt && x >= m.beiX) { m.benutzt = true; m.rest = m.halten; }
         if (m.rest > 0) {
           m.rest -= SCHRITT;
-          if (m.art === "hocken") hocken = true; else springen = true;
+          if (m.art === "hocken") hocken = true;
+          else if (m.art === "schiessen") schiessen = true;
+          else springen = true;
         }
       }
-      this.bot.tastenSetzen({ rechts: true, springen, hocken });
+      this.bot.tastenSetzen({ rechts: true, springen, hocken, schiessen });
 
       this.botTakt += SCHRITT * 1000;
       if (echtzeit && ++seitBild >= tempo) {
@@ -1554,7 +1650,7 @@ export class SzeneProbe extends Phaser.Scene {
        * haelt und sich nicht bewegt, steht vor einer Wand - das als
        * "laeuft noch" zu zaehlen kostet nur Zeit und sagt nichts.
        */
-      if (steht > 3) { ende = "steckt"; break; }
+      if (steht > 3) { this.steckenFesthalten(1); ende = "steckt"; break; }
       await new Promise<void>((r) => setTimeout(r, 0));
     }
     this.bot.tastenSetzen(null);
@@ -1565,7 +1661,19 @@ export class SzeneProbe extends Phaser.Scene {
     return { ende, weitestens, letzterBoden: +letzterBoden.toFixed(2),
              landungen, gegriffen: sort.filter((m) => m.benutzt).length,
              treffer: trefferZahl, startwert: this.startwert,
+             ereignisse: this.buch.liste(),
              ...(pruefsummen.length ? { pruefsummen } : {}) };
+  }
+
+  /**
+   * Der Lauf endet mit "steckt" - dann steht der Grund im Buch, auch wenn
+   * der Waechter ihn noch nicht gemeldet hat. Das kann passieren: Der Lauf
+   * vergleicht Bild mit Bild, der Waechter laesst einen Spielraum, und
+   * beide Uhren starten nicht zwingend im selben Bild.
+   */
+  private steckenFesthalten(richtung: number): void {
+    const grund = this.steckWache.erzwingen(steckGrund(this.steckLage(richtung)));
+    if (grund) this.melden({ art: "steckt", grund });
   }
 
   /**
@@ -1757,9 +1865,10 @@ export class SzeneProbe extends Phaser.Scene {
       if (this.seitAus >= W.AUS_DAUER) this.zurueck();
       return;
     }
-    if (imWasser(this.wolf.x, koerper.bottom, KANAELE,
-                 W.k(BODEN_ZEILE) + W.WASSER_UNTER_KANTE)) {
-      this.aus();
+    const sturz = sturzGrund(this.wolf.x, koerper.bottom, KANAELE,
+      W.k(BODEN_ZEILE) + W.WASSER_UNTER_KANTE, this.physics.world.bounds.bottom);
+    if (sturz) {
+      this.aus(sturz);
       return;
     }
 
@@ -1826,6 +1935,7 @@ export class SzeneProbe extends Phaser.Scene {
             p.bild.y - p.bild.displayHeight / 2, this.wolf.x, koerper.center.y) <= 48) {
         p.bild.setVisible(false);
         this.gefuellt += W.FUND_WERT[p.art];
+        this.melden({ art: "fortschritt", grund: "pokal" });
       }
     }
 
@@ -2188,6 +2298,7 @@ export class SzeneProbe extends Phaser.Scene {
       if (this.wolf.x < W.k(fa.x)) break;
       this.letzteRettung = i;
       fa.bild.setTexture("kulisse", "eckfahne-an");
+      this.melden({ art: "fortschritt", grund: "rettung" });
     }
 
     // --- Das Tor. Es oeffnet, sobald wenigstens Bronze im Pokal steht.
@@ -2207,6 +2318,7 @@ export class SzeneProbe extends Phaser.Scene {
      */
     if (offen && !this.geschafft && this.wolf.x > W.k(STADION.x) + 160) {
       this.geschafft = true;
+      this.melden({ art: "fortschritt", grund: "ziel" });
       /**
        * PLATIN WIRD AM TOR ENTSCHIEDEN, nicht beim letzten Ball.
        *
@@ -2222,6 +2334,14 @@ export class SzeneProbe extends Phaser.Scene {
         + (alle ? `\nAlle ${this.baelleGesamt} Baelle weggetreten.` : "")
         + "\n\nR oder Enter: nochmal").setVisible(true);
       koerper.setVelocityX(0);
+    }
+
+    // --- STECKT ER? Erst nach STECKT_NACH Sekunden ohne Fortschritt, und
+    //     nur einmal je Festsitzen (logik/ereignisse.ts).
+    if (this.steckWache.schritt(dt, this.wolf.x / W.KACHEL, !this.geschafft)) {
+      const grund = this.steckWache.urteil(steckGrund(this.steckLage(richtung)),
+                                           richtung !== 0);
+      if (grund) this.melden({ art: "steckt", grund });
     }
 
     /**
