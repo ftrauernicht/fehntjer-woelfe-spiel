@@ -15,9 +15,9 @@
  * zwischen Ball und Deck rechnet dieses Werkzeug selbst, aus den Pixeln
  * des Atlas und der Lage, die Phaser den Bildern gegeben hat - nicht aus
  * logik/mitfahren.ts. Das Deck ist dabei die oberste deckende Reihe
- * (Alpha > 24) je Spielspalte. Wo OBERKANTE von Hand gesetzt ist, steht ein
- * Gelaender vor dem Deck, und deckend ist schon dessen weisser Grund; dort
- * gilt die Bohlenlage: die erste Zeile ab OBERKANTE, in der die dunkle
+ * (Alpha > 24) je Spielspalte. Wo ein GELAENDER vor dem Deck steht, ist
+ * schon dessen weisser Grund deckend; dort gilt die Bohlenlage: die erste
+ * Zeile unter der Gelaenderkante, in der die dunkle
  * Umrisslinie ueber 80 % der Bildbreite laeuft. (Anders gemessen als in
  * kulisse-bauen.mjs, das je Spalte sucht - mit Absicht.) Luft = kleinster
  * senkrechter Abstand (im Rahmen der Unterlage) zwischen Kreisrand und Deck
@@ -54,7 +54,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { messChrome } from "./mess-chrome.mjs";
-import { OBERKANTE } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { GELAENDER } from "../kunst/vorlage/regeln-kulisse.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -81,15 +81,33 @@ const teile = JSON.parse(await readFile(pfad("ausgabe/atlas/kulisse-teile.json")
 const ZOOM = teile.zoom;
 const { data: px, info: blatt } = await sharp(pfad("ausgabe/atlas/kulisse.png"))
   .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+/** Der Wolf: dieselben Pixel, die die Szene zeichnet - fuer seine Sohle. */
+const wolfAtlas = JSON.parse(await readFile(pfad("ausgabe/atlas/wolf.json"), "utf8")).frames;
+const { data: wpx, info: wblatt } = await sharp(pfad("ausgabe/atlas/wolf.png"))
+  .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const sohlenSpeicher = new Map();
+/** Unterste deckende Reihe (Alpha > 24) eines Wolfsbildes, in Texturpixeln von oben. */
+function sohle(name) {
+  if (sohlenSpeicher.has(name)) return sohlenSpeicher.get(name);
+  const f = wolfAtlas[name].frame;
+  let u = 0;
+  suche: for (let y = f.h - 1; y >= 0; y--)
+    for (let x = 0; x < f.w; x++)
+      if (wpx[((f.y + y) * wblatt.width + f.x + x) * 4 + 3] > DECKT) { u = y + 1; break suche; }
+  sohlenSpeicher.set(name, u);
+  return u;
+}
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
 const deckSpeicher = new Map();
 const dunkel = (f, c, r) => {
   const i = ((f.y + r) * blatt.width + f.x + c) * 4;
   return px[i + 3] > 128 && px[i] + px[i + 1] + px[i + 2] < 200;
 };
-/** Die Bohlenlage hinter einem Gelaender: erste Zeile ab OBERKANTE mit 80 % dunkler Linie. */
+/** Die Bohlenlage hinter einem Gelaender: erste Zeile ab GELAENDER mit 80 % dunkler Linie. */
 function bohlen(bild) {
   const f = atlas.frames[bild].frame;
-  for (let r = OBERKANTE[bild] * ZOOM; r < f.h; r++) {
+  for (let r = GELAENDER[bild] * ZOOM; r < f.h; r++) {
     let n = 0;
     for (let c = 0; c < f.w; c++) if (dunkel(f, c, r)) n++;
     if (n >= 0.8 * f.w) return r / ZOOM;
@@ -98,7 +116,7 @@ function bohlen(bild) {
 }
 /** Sichtbares Deck an Spielspalte `sp` eines Bildes, in Spielpixeln vom oberen Bildrand. */
 function deckOben(bild, sp) {
-  if (OBERKANTE[bild] !== undefined) {
+  if (GELAENDER[bild] !== undefined) {
     if (!deckSpeicher.has(bild)) deckSpeicher.set(bild, bohlen(bild));
     return deckSpeicher.get(bild);
   }
@@ -159,6 +177,28 @@ function leisteAnBall(t, l, b) {
   return { beruehrt: Math.hypot(ball.u - kanteU, ball.v - kanteV) - b.r,
            unterkante: fuss.v - (oben + deckOben(t.bild, Math.floor(fuss.u - links))),
            hoehe: oben + deckOben(t.bild, Math.floor(fuss.u - links)) - kanteV };
+}
+
+/**
+ * Steigt ein Ball, der die Unterlage verlaesst, mehr, als sein Schwung
+ * erklaert? Groesster Anstieg in einem Bild gegen -vy/60 + 1 px; dazu, wo
+ * sein Fuss vor dem Verlassen gegen den Koerper lag.
+ */
+function huepfer(was, spur, koerperOben) {
+  let schlimmster = { mehr: -Infinity }, ab = null, hoechster = { stieg: 0, erklaert: 0 };
+  for (let i = 1; i < spur.length; i++) {
+    const a = spur[i - 1], b = spur[i];
+    if (!a || !b) continue;
+    if (a.getragen && !b.getragen && !ab) ab = { fuss: koerperOben - a.unten, i };
+    const stieg = a.y - b.y, erklaert = Math.max(0, -b.vy / 60, -a.vy / 60);
+    if (stieg - erklaert > schlimmster.mehr) schlimmster = { mehr: stieg - erklaert, stieg, erklaert };
+    if (stieg > hoechster.stieg) hoechster = { stieg, erklaert };
+  }
+  urteil(ab !== null && schlimmster.mehr <= 1,
+    `${was}: ${ab ? `verlaesst die Klappe in Bild ${ab.i}, Fuss vorher ${fmt(ab.fuss, 1)} px ueber dem Koerper`
+      : "verlaesst die Klappe nicht"}; `
+    + `groesster Anstieg in einem Bild ${fmt(hoechster.stieg, 1)} px bei ${fmt(hoechster.erklaert, 1)} px Schwung; `
+    + `mehr als der Schwung hoechstens ${fmt(Math.max(0, schlimmster.mehr), 1)} px (erlaubt 1; frueher 11)`);
 }
 
 // --- In der Seite. -------------------------------------------------------------
@@ -374,14 +414,18 @@ try {
     const spur = []; let n = 0;
     while (s.wolf.x / 48 < 60 && n++ < 240) {
       M.schritt(s, { rechts: true });
-      spur.push({ x: s.wolf.x / 48, unten: s.wolf.body.bottom, lebt: s.lebt,
-                  steht: s.wolf.body.blocked.right || s.wolf.body.touching.right,
-                  klappe: s.klappe.angle });
+      const w = s.wolf, b7 = s.beute.getChildren().find((b) => b.getData("nr") === 7);
+      spur.push({ x: w.x / 48, unten: w.body.bottom, lebt: s.lebt,
+                  steht: w.body.blocked.right || w.body.touching.right,
+                  klappe: s.klappe.angle, auf: w.body.blocked.down || w.body.touching.down,
+                  wolf: { bild: w.frame.name, y: w.y, oy: w.originY, h: w.frame.height, sy: w.scaleY },
+                  ball: b7 ? { y: b7.y, vy: b7.body.velocity.y, getragen: !!b7.getData("traeger"),
+                               unten: b7.body.bottom } : null });
     }
     const b7 = s.beute.getChildren().find((b) => b.getData("nr") === 7);
     return { spur, bilder: n, ball7: b7 ? { angestossen: !!b7.getData("angestossen"),
       traeger: b7.getData("traeger") ?? null } : null,
-      klappeOben: s.klappeKoerper.body.y };
+      klappeOben: s.klappeKoerper.body.y, klappe: M.erfassen(s).klappe };
   })()`);
   {
     const sp = quer.spur;
@@ -396,9 +440,48 @@ try {
       `Wolf ueber die Klappe: Kachel ${fmt(sp[0].x)} -> ${fmt(sp.at(-1).x)} in ${quer.bilder} Bildern, `
       + `Tempo bis ${fmt(voll, 0)} px/s, ${lahm} Bilder unter halbem Tempo, `
       + `${gestossen.length} Bilder an etwas gestossen${gestossen.length ? ` (bei Kachel ${gestossen.join(", ")})` : ""}, `
-      + `Fuesse ${fmt(Math.min(...hoehen), 1)} bis ${fmt(Math.max(...hoehen), 1)} px zur Klappenoberkante; `
+      + `Koerper ${fmt(Math.min(...hoehen), 1)} bis ${fmt(Math.max(...hoehen), 1)} px zur Klappenoberkante; `
       + `Ball 7 ${quer.ball7?.angestossen ? "angestossen" : "nicht beruehrt"}`);
+
+    // DIE SOHLE AUF DEN BOHLEN - aus dem Bild, nicht aus dem Koerper. Unterste
+    // deckende Reihe des Wolfsbildes, das gerade gezeichnet ist, gegen die
+    // Bohlenlinie der Klappe (deckOben, aus den Atlaspixeln). Ein Laufzyklus
+    // hebt und senkt die Sohle von Bild zu Bild (Zeichnung, nicht Physik);
+    // gewertet wird darum der Median ueber alle Bilder auf der Klappe, und
+    // die Spanne steht daneben.
+    const kl = quer.klappe;
+    const bohlenY = kl.y - kl.oy * kl.dh + deckOben(kl.bild, 100);
+    const luftW = sp.filter((p) => p.auf).map((p) =>
+      bohlenY - (p.wolf.y + (sohle(p.wolf.bild) - p.wolf.oy * p.wolf.h) * p.wolf.sy));
+    const mitte = median(luftW);
+    urteil(Math.abs(mitte) <= ERLAUBT,
+      `Wolfssohle auf den Bohlen (Bild gegen Bild): Median ${fmt(mitte, 1)} px Luft ueber ${luftW.length} `
+      + `Bildern, Spanne ${fmt(Math.min(...luftW), 1)} bis ${fmt(Math.max(...luftW), 1)} px (Laufzyklus), `
+      + `Bohlenlinie bei y ${fmt(bohlenY, 1)}, Koerperoberkante bei ${fmt(quer.klappeOben, 1)}`);
+
+    // ANSTOSS AUF DER KLAPPE: Wird er angehoben? Der Stoss selbst gibt ihm
+    // Schwung nach oben; mehr als das (plus 1 px) darf er in keinem Bild
+    // steigen - frueher sprang er 11 px auf den Koerper.
+    huepfer("Anstoss auf der Klappe", sp.map((p) => p.ball), quer.klappeOben);
   }
+
+  // --- H: Tritt auf der Klappe ---------------------------------------------------
+  const trittK = await werten(`(async () => {
+    const M = globalThis.__mit; const s = await M.neustart(${STARTWERT}, 56.2);
+    const ball = () => s.beute.getChildren().find((b) => b.getData("nr") === 7);
+    for (let i = 0; i < 10; i++) M.schritt(s);
+    let n = 0;
+    while (ball().x - s.wolf.x > 64 && n++ < 240) M.schritt(s, { rechts: true });
+    const vorher = s.getreten, spur = [];
+    for (let i = 0; i < 30; i++) {
+      M.schritt(s, i < 4 ? { schiessen: true } : {});
+      const b = ball();
+      spur.push(b ? { y: b.y, vy: b.body.velocity.y, getragen: !!b.getData("traeger"), unten: b.body.bottom } : null);
+    }
+    return { spur, vorher, getreten: s.getreten, klappeOben: s.klappeKoerper.body.y };
+  })()`);
+  urteil(trittK.getreten === trittK.vorher + 1, `Tritt auf der Klappe: getreten ${trittK.vorher} -> ${trittK.getreten}`);
+  huepfer("Tritt auf der Klappe", trittK.spur, trittK.klappeOben);
 
   // --- E: Bilder -----------------------------------------------------------------
   if (MIT_BILDERN) {
@@ -436,12 +519,15 @@ try {
       await writeFile(pfad(datei), Buffer.from(r.data, "base64"));
       console.log(`  Bild ${datei}`);
     }
-    // Der Wolf auf der geschlossenen Bruecke, an der Leiste vorbei.
-    for (const [bis, name] of [[56.9, "wolf-an-der-leiste"], [58.0, "wolf-am-ball"]]) {
+    // Der Wolf auf der geschlossenen Bruecke: stehend (das Standbild zeigt die
+    // Sohle ohne Laufzyklus), im Lauf an der Leiste vorbei, am Ball.
+    for (const [bis, name, stehen] of [[56.6, "wolf-auf-der-bruecke", 40],
+      [56.9, "wolf-an-der-leiste", 0], [58.0, "wolf-am-ball", 0]]) {
       await werten(`(async () => {
         const M = globalThis.__mit; const s = await M.neustart(${STARTWERT}, 56.2);
         for (let i = 0; i < 10; i++) M.schritt(s);
         let n = 0; while (s.wolf.x / 48 < ${bis} && n++ < 240) M.schritt(s, { rechts: true });
+        for (let i = 0; i < ${stehen}; i++) M.schritt(s);
         const c = s.cameras.main; c.stopFollow(); c.setScroll(2560, 0);
         s.game.step(s.botTakt, 0); return 1;
       })()`);
