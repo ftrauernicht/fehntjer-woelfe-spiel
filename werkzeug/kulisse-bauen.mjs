@@ -149,6 +149,36 @@ function fussMessen(data, w, h) {
   return { fussUnten: h - 1 - unten, fussVon: von, fussBis: bis + 1 };
 }
 
+/**
+ * WIE SIEHT DIE OBERFLAECHE AUS, Spalte fuer Spalte? (Plan "nichts schwebt", R6)
+ *
+ * Die oberste deckende Reihe je SPIELspalte, in Spielpixeln vom oberen
+ * Bildrand - die hoehere der beiden Atlasspalten, weil man die sieht.
+ * Spalten ohne ein deckendes Pixel stehen auf der Bildhoehe: Dort ist
+ * nichts, worauf etwas liegen koennte.
+ *
+ * Gebraucht wird es, wo etwas auf einer BEWEGLICHEN Plattform liegt: Der
+ * Ball faehrt auf dem Kahn mit und muss auf dem liegen, was man an seiner
+ * Stelle sieht. Die eine Zahl `oberkante` beschreibt den Koerper, und der
+ * ist fuer die Ladung bemessen - am Bug liegt die Bordwand 14 px tiefer,
+ * und dort lag der Ball 13,5 px in der Luft (probe/schweben-vorher.json).
+ *
+ * Nur fuer Plattformen, und nicht, wo OBERKANTE von Hand gesetzt ist: Dort
+ * steht vor dem Deck etwas Dichtes (das Gelaender der Klappe), die oberste
+ * Reihe waere der Handlauf, und die Hand hat das schon entschieden.
+ */
+function oberflaecheMessen(data, w, h) {
+  const spalten = [];
+  for (let c = 0; c < Math.ceil(w / ZOOM); c++) {
+    let oben = h;
+    for (let x = c * ZOOM; x < Math.min(w, (c + 1) * ZOOM); x++)
+      for (let y = 0; y < oben; y++)
+        if (data[(y * w + x) * 4 + 3] > 24) { oben = y; break; }
+    spalten.push(oben / ZOOM);
+  }
+  return spalten;
+}
+
 /** Auflage-Arten nach R1 - was sonst in AUFLAGE steht, ist ein Tippfehler. */
 const ARTEN = new Set(["steht", "schwimmt", "steckt", "haengt", "frei"]);
 
@@ -196,7 +226,9 @@ for (const name of namen) {
       : festeOberkante(data, breite, hoehe),
     tragend: TRAGEND[name] !== undefined
       ? TRAGEND[name] * ZOOM
-      : tragendeHoehe(data, breite, hoehe) });
+      : tragendeHoehe(data, breite, hoehe),
+    oberflaeche: ROLLE[name] === "plattform" && OBERKANTE[name] === undefined
+      ? oberflaecheMessen(data, breite, hoehe) : null });
 }
 
 // Einfaches Regalpacken: nach Hoehe sortiert, Zeile fuer Zeile.
@@ -241,6 +273,7 @@ for (const t of teile) spiel[t.name] = {
   fussVon: t.fuss.fussVon / ZOOM,
   fussBis: t.fuss.fussBis / ZOOM,
   auflage: t.auflage.auflage,
+  ...(t.oberflaeche ? { oberflaeche: t.oberflaeche } : {}),
   ...(t.auflage.eintauchen !== undefined ? { eintauchen: t.auflage.eintauchen } : {}),
 };
 await writeFile(pfad(new URL("kulisse-teile.json", ZIEL)), JSON.stringify({
