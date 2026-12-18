@@ -449,6 +449,68 @@ Wie die Zahlen zustande kommen und welche fünf
 Fehler ein Messwerkzeug unglaubwürdig machen, steht in
 [wissen/2026-12-16-ein-level-vermessen.md](wissen/2026-12-16-ein-level-vermessen.md).
 
+## Nichts schwebt — die Auflage-Regel
+
+**Was steht, steht auf etwas** ([ADR 0030](decisions/0030-was-steht-steht-auf-etwas.md)).
+In den Leveldaten (`src/logik/level-probe.ts`) trägt ein Teil, das aufliegt,
+keine Höhe — nur sein x (linke Bildkante, in Kacheln) und, wo unter ihm zwei
+Ebenen liegen, `"oben"` oder `"unten"`. Die Höhe rechnet `levelPlatzieren()` in
+`src/logik/auflage.ts`, dieselbe Funktion für Szene und Prüfung.
+
+Jedes Teil hat eine Auflage-Art (`AUFLAGE` in `kunst/vorlage/regeln-kulisse.mjs`,
+ohne Eintrag `steht`):
+
+| Auflage | Regel |
+|---|---|
+| `steht` | mindestens **80 %** der gemessenen Fußspanne liegen auf, höchstens **2 px** Luft — auf Gelände gemessen an der gemalten Narbe, Spalte für Spalte |
+| `schwimmt` | Fuß zu mindestens 80 % über Wasser, auf dem Spiegel |
+| `steckt` | um `eintauchen.wasser` bzw. `eintauchen.land` eingetaucht (Pfähle, Bülten, Eckfahnen) |
+| `frei` | darf schweben — heute nur die Pokale |
+
+Auf Klappe, Kahn und Schranke darf nichts stehen; nur Bälle liegen dort und
+fahren mit.
+
+**Prüfen:**
+
+```bash
+npm run schweben                            # Bauprobe, ohne Browser, unter 1 s
+node werkzeug/auflage-vorab.mjs --alle      # jedes Teil mit Höhe und Unterlage
+node werkzeug/auflage-faelle.mjs            # die festen Fälle der Regel, ausführlich
+```
+
+Im Entwicklungsbau zeigt die Szene jeden Verstoß als roten Rahmen am Teil und in
+der Konsole; `npm run spielen` startet trotzdem, damit man die Stelle sieht.
+
+**Was den Bau anhält:** `npm run spiel:bauen` läuft `kulisse` → `schweben` →
+`atlas` → `vite build`. Rot und damit kein Bau bei
+
+- einem Verstoß im Level (Meldung mit Tabelle, Eintrag, x und Grund),
+- einer Ausnahme, zu der es keinen Verstoß gibt,
+- einem roten festen Fall — dann rechnet die Regel selbst anders als festgelegt,
+- fehlendem `ausgabe/atlas/kulisse-teile.json` (Exit 2).
+
+Bekannte Ausnahmen und mitfahrende Bälle stehen in jeder Ausgabe, halten aber
+nicht an.
+
+**Ausnahme erklären** — nur, wenn Verschieben im Level nicht geht: in
+`AUSNAHMEN` in `src/logik/level-probe.ts` ein Eintrag mit der Tabelle, dem x
+**genau** wie in der Tabelle, und dem Grund:
+
+```ts
+{ tabelle: "SCHMUCK", x: 14.7, grund: "warum dieser Halm so stehen muss" },
+```
+
+**Nach einer Änderung an Kulissenbildern**, `regeln-kulisse.mjs` oder
+`kulisse-bauen.mjs` zusätzlich im laufenden Spiel messen — die Bauprobe kennt
+nur die Zahlen aus `kulisse-teile.json`, nicht das gerenderte Bild:
+
+```bash
+# Spielserver muss laufen; SPIEL_URL zeigt auf ihn (hier der von npm run spielen)
+SPIEL_URL=http://localhost:5173/ node werkzeug/schweben-messen.mjs      # jedes gezeichnete Teil gegen die sichtbare Oberfläche
+SPIEL_URL=http://localhost:5173/ node werkzeug/mitfahren-pruefen.mjs   # Bälle auf Klappe und Kahn, Wolf auf den Bohlen
+SPIEL_URL=http://localhost:5173/ node werkzeug/auflage-abgleich.mjs    # Flächenmodell gegen die Körper der Szene
+```
+
 ## Wiederholbar messen
 
 Jede Messung beruht darauf, dass dieselben Tasten ab demselben Anfang denselben
