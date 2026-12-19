@@ -15,8 +15,10 @@ import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
-import { levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
+import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
+import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
+         RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
@@ -49,11 +51,31 @@ type KulisseInfo = { kachel: number; zoom: number; teile: Teile };
 /** Punkte, die die Erde ueber die Bildunterkante greift (deckt den Rand). */
 const UNTERKANTE_DECKEN = 16;
 
+/** Breite des Tritts unter dem Wolf auf einer Schraege, in Spielpixeln. */
+const TRITT_BREITE = 34;
+
+/** Ein Einwegboden: Er traegt von oben, sonst ist er Luft. */
+const nurVonOben = (b: Phaser.Physics.Arcade.StaticBody) => {
+  b.checkCollision.down = b.checkCollision.left = b.checkCollision.right = false;
+};
+
 /** Wie lange die Baelle eines besiegten Gegners wegschrumpfen, in Sekunden. */
 const SCHWINDEN_DAUER = 0.22;
 
 /** Zeichenreihenfolge. Der Wolf liegt unter dem Wassersaum, nicht darueber. */
 const TIEFE_WOLF = 4;
+/** Muehlenturm und Gulfhof: hinter allem, auch hinter dem, was im Boden steckt. */
+const TIEFE_HOF = -3;
+/** Die Fluegel drehen sich vor dem Turm, aber hinter Galerie, Ball und Wolf. */
+const TIEFE_FLUEGEL = -2;
+/**
+ * Wo im Bild der Punkt liegt, an dem ein Bau haengt - Anteile von Breite und
+ * Hoehe, an den Boegen gemessen: die Nabe der Muehle, das Nabenende auf der
+ * Mitte der Rute, der linke Anfang der Firstlinie.
+ */
+const ANKER_NABE = [0.5, 0.1067] as const;
+const ANKER_FLUEGEL = [0.007, 0.28] as const;
+const ANKER_FIRST = [0.01, 0.0367] as const;
 /**
  * Was an Land STECKT (Buelten, Eckfahnen), liegt hinter dem Gelaende - so
  * wie im Kanal der Wassersaum ueber dem liegt, was darin steckt. Sonst
@@ -169,6 +191,12 @@ export class SzeneProbe extends Phaser.Scene {
                            koerper: Phaser.GameObjects.Rectangle; deck: Deck;
                            leisten: Array<{ bild: Phaser.GameObjects.Image; u: number; v: number }>
                          }> = [];
+  /** Die drehenden Kreuze der Muehlen - Anzeige, aus der Uhr gerechnet. */
+  private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
+  /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
+  private schraege: string | null = null;
+  /** Der kleine Boden, der ihm dort unter die Sohlen geschoben wird. Nur in Leveln mit Schraegen. */
+  private schraegenTritt: Phaser.GameObjects.Rectangle | null = null;
   private uhr = 0;
   private lebt = true;
   private seitAus = 0;
@@ -386,6 +414,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
     this.torOffenAb = null;
     this.treffer_zahl = 0; this.letzteRettung = 0;
+    this.schraege = null; this.schraegenTritt = null; this.fluegelkreuze = [];
     this.pokale = []; this.karten = []; this.fahnen = [];
     this.ereignisbuchLeeren();
     /*
@@ -416,8 +445,11 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     const breite = W.k(this.level.LEVEL_BREITE), hoehe = W.k(this.level.BODEN_ZEILE + 2);
-    this.physics.world.setBounds(0, 0, breite, hoehe);
-    this.cameras.main.setBounds(0, 0, breite, hoehe);
+    // Ein Level kann nach oben weiterreichen (OBEN). Die Kamera folgt erst,
+    // wenn der Wolf in die obere Bildhaelfte kommt - unten bleibt alles gleich.
+    const oben = W.k(this.level.OBEN ?? 0);
+    this.physics.world.setBounds(0, -oben, breite, hoehe + oben);
+    this.cameras.main.setBounds(0, -oben, breite, hoehe + oben);
     this.cameras.main.setBackgroundColor("#8fc5e8");
 
     const k = this.cache.json.get("kulisse-info") as KulisseInfo;
@@ -566,6 +598,8 @@ export class SzeneProbe extends Phaser.Scene {
       .setOrigin(0, 1).setScale(masz)
       .setDepth(p.ergebnis.steckt?.in === "land" ? TIEFE_IM_BODEN : tiefe);
     this.auflageMelden(platz, k.teile);
+
+    this.hofUndMuehleBauen(tragend);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -816,6 +850,15 @@ export class SzeneProbe extends Phaser.Scene {
     this.hocken(false);
     this.wolf.setCollideWorldBounds(true);
     this.physics.add.collider(this.wolf, tragend);
+    // Der Tritt unter seinen Sohlen, wo er auf einer Schraege steht.
+    if (this.level.MUEHLEN?.length || this.level.DAECHER?.length) {
+      this.schraegenTritt = this.add.rectangle(0, 0, TRITT_BREITE, EINWEG_DICKE).setOrigin(0, 0).setVisible(false);
+      this.physics.add.existing(this.schraegenTritt, true);
+      const b = this.schraegenTritt.body as Phaser.Physics.Arcade.StaticBody;
+      nurVonOben(b);
+      b.enable = false;
+      this.physics.add.collider(this.wolf, this.schraegenTritt);
+    }
     // Die Schranke faellt, sobald genug Baelle beisammen sind (update).
     this.physics.add.collider(this.wolf, this.torSchranke);
     this.physics.add.overlap(this.wolf, this.gegner, (_w, g) => {
@@ -1710,6 +1753,9 @@ export class SzeneProbe extends Phaser.Scene {
      * (Tritt auf Zeile 11,85) fuer jede Tastenfolge "gestorben, weitestens
      * 56,73, keine Landung" meldete.
      */
+    this.schraege = null;
+    if (this.schraegenTritt) (this.schraegenTritt.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+    this.wolf.setRotation(0);
     const x = W.k(kachel);
     let oben: number | null = null;
     for (const b of this.physics.world.staticBodies) {
@@ -2362,6 +2408,98 @@ export class SzeneProbe extends Phaser.Scene {
     };
   }
 
+  /**
+   * MUEHLE UND GULFHOF (logik/schraegen.ts).
+   *
+   * Beide stehen HINTER dem Weg: Turm und Hauswand halten niemanden auf, man
+   * geht davor entlang. Tragen tun nur Galerie und First, und nur von oben.
+   */
+  private hofUndMuehleBauen(tragend: Phaser.Physics.Arcade.StaticGroup): void {
+    const einweg = (von: number, bis: number, zeile: number) => {
+      const r = this.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), EINWEG_DICKE)
+        .setOrigin(0, 0).setVisible(false);
+      tragend.add(r);
+      const b = r.body as Phaser.Physics.Arcade.StaticBody;
+      b.updateFromGameObject();
+      nurVonOben(b);
+    };
+    for (const d of this.level.DAECHER ?? []) {
+      einweg(d.von, d.bis, d.zeile);
+      this.bauSetzen("gulfhof", W.k(d.von), W.k(d.zeile), ANKER_FIRST, TIEFE_HOF);
+    }
+    for (const m of this.level.MUEHLEN ?? []) {
+      einweg(...m.galerie);
+      this.fluegelkreuze.push({ m, fluegel: this.muehleMalen(m) });
+    }
+    this.fluegelDrehen();
+  }
+
+  /** Ein Bau, mit einem Punkt des Bildes (Anteile) auf einem Punkt der Welt. */
+  private bauSetzen(name: string, x: number, y: number, anker: readonly [number, number], tiefe: number) {
+    return this.add.image(x, y, "kulisse", name).setOrigin(...anker).setScale(this.masz).setDepth(tiefe);
+  }
+
+  private muehleMalen(m: MuehlenEintrag): Phaser.GameObjects.Image[] {
+    const x = W.k(m.x), y = W.k(m.nabe);
+    this.bauSetzen("muehle", x, y, ANKER_NABE, TIEFE_HOF);
+    const fluegel = Array.from({ length: FLUEGEL_ZAHL }, () =>
+      this.bauSetzen("muehlenfluegel", x, y, ANKER_FLUEGEL, TIEFE_FLUEGEL));
+    // Die Welle haelt die vier Ruten zusammen - und deckt ihre Enden zu.
+    this.add.circle(x, y, 17, 0x3a3d42).setStrokeStyle(3, 0x000000).setDepth(TIEFE_FLUEGEL);
+    this.add.circle(x, y, 7, 0x6d7177).setStrokeStyle(2, 0x000000).setDepth(TIEFE_FLUEGEL);
+    return fluegel;
+  }
+
+  private fluegelDrehen(): void {
+    for (const { m, fluegel } of this.fluegelkreuze)
+      for (const [nr, f] of fluegel.entries()) f.setAngle(-fluegelWinkel(m, nr, this.uhr));
+  }
+
+  /**
+   * DER WOLF AUF DER SCHRAEGE, jeden Takt nach der Physik.
+   *
+   * Steht er darauf, behaelt er seinen Platz auf der Linie und geht mit ihr -
+   * mit dem Fluegel hinauf, und gedreht wie er. Traegt sie nicht mehr (zu
+   * steil, zu Ende) oder springt er, ist er frei. Sonst wird gefragt, ob er
+   * eben auf einer gelandet ist.
+   *
+   * Gerechnet wird am KOERPER. Das Bild haengt hier noch einen Schritt
+   * zurueck: Phaser schlaegt ihm den Weg dieses Bildes (`weg`) erst nach
+   * update() auf. Wer es jetzt setzt, muss ihn vorher abziehen.
+   */
+  private schraegeSchritt(koerper: Phaser.Physics.Arcade.Body, amBoden: boolean, uhrVorher: number): void {
+    if (!this.schraegenTritt) return;
+    this.fluegelDrehen();
+    const M = this.level.MUEHLEN ?? [], D = this.level.DAECHER ?? [];
+    const alt = schraegen(M, D, uhrVorher), neu = schraegen(M, D, this.uhr);
+    const tb = this.schraegenTritt.body as Phaser.Physics.Arcade.StaticBody;
+    let ziel: { id: string; p: number } | null = null;
+    if (this.lebt && this.schraege !== null && amBoden && this.seitAbsprung === null) {
+      const a = alt.find((s) => s.id === this.schraege);
+      const p = a && neu.some((s) => s.id === this.schraege) ? anteilBei(a, koerper.center.x) : null;
+      if (p !== null) ziel = { id: this.schraege, p };
+    } else if (this.lebt && koerper.velocity.y >= 0) {
+      const fuss = { x: koerper.center.x, y: koerper.bottom };
+      ziel = landetAuf(alt, neu,
+        { x: koerper.prevFrame.x + koerper.halfWidth, y: koerper.prevFrame.y + koerper.height },
+        fuss, (this.warAmBoden || amBoden) && this.seitAbsprung === null);
+    }
+    this.schraege = ziel?.id ?? null;
+    if (!ziel) {
+      if (tb.enable) tb.enable = false;
+      if (this.wolf.rotation !== 0) this.wolf.setRotation(0);
+      return;
+    }
+    const linie = neu.find((s) => s.id === ziel!.id)!;
+    const o = punktAuf(linie, ziel.p);
+    const weg = { x: koerper.x - koerper.prevFrame.x, y: koerper.y - koerper.prevFrame.y };
+    this.wolf.setPosition(o.x - weg.x, o.y - weg.y).setAngle(neigung(linie));
+    if (koerper.velocity.y > 0) koerper.setVelocityY(0);
+    this.schraegenTritt.setPosition(o.x - TRITT_BREITE / 2, o.y);
+    tb.updateFromGameObject();
+    tb.enable = true;
+  }
+
   update(_zeit: number, deltaMs: number): void {
     const dt = Math.min(deltaMs, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
@@ -2369,7 +2507,9 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.bot?.aktiv) { this.bot.schritt(this.botWelt(), dt); this.botDabei = true; }
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     const amBoden = koerper.blocked.down || koerper.touching.down;
+    const uhrVorher = this.uhr;
     this.uhr += dt;
+    this.schraegeSchritt(koerper, amBoden, uhrVorher);
     // Wo Klappe und Kahn eben noch standen - daraus die Geschwindigkeit
     // eines Balls, der gerade von ihnen herunterrollt (mitfahren).
     const traegerVorher = new Map(this.traeger.map((t) => [t.name, this.lageVon(t.bild)]));
@@ -2468,6 +2608,9 @@ export class SzeneProbe extends Phaser.Scene {
       const ab = W.BREMSUNG * anteil * dt;
       vx = Math.abs(vx) <= ab ? 0 : vx - Math.sign(vx) * ab;
     }
+    // Auf dem Walm rutscht man, ob man will oder nicht. Springen geht.
+    if (this.schraege?.startsWith("dach") && amBoden)
+      vx = Math.min(RUTSCH_TEMPO, Math.max(0, koerper.velocity.x) + RUTSCH_ZUG * dt);
     koerper.setVelocityX(vx);
 
     // --- Pokale. Die liegen weiter frei - sie sind der Fund, nicht die
@@ -2939,6 +3082,7 @@ export class SzeneProbe extends Phaser.Scene {
     const soll = this.geschafft ? "jubel"
       : this.seitAutsch !== null ? "autsch"
       : this.seitSchuss !== null ? "schuss"
+      : this.schraege?.startsWith("dach") && amBoden ? "hocke"
       : animationFuer(lage);
     if (this.wolf.anims.currentAnim?.key !== soll) this.wolf.anims.play(soll, true);
     this.blick = blickFuer(vx, this.blick);

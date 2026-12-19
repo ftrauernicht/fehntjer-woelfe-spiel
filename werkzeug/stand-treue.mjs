@@ -15,7 +15,7 @@
  *
  *   1. Angekuendigt starten, eine feste Tastenfolge fahren. An vielen
  *      Stellen (in der Luft, nach einem Treffer mit fliegenden Baellen, auf
- *      dem Kahn, bei bewegter Klappe, nach einem Sturz, nah und fern von
+ *      dem Kahn, auf Muehlenfluegel und Walm, bei bewegter Klappe, nach einem Sturz, nah und fern von
  *      Gegnern, regelmaessig dazwischen) bei Bild t1 `standSichern()`.
  *   2. Bei t2 = t1 + abstand: Pruefsumme P, die Teile dazu, das
  *      Ereignisbuch und einen zweiten vollen Stand.
@@ -190,9 +190,10 @@ globalThis.__treue = (() => {
     const W = s.wolf, b = W.body;
     const x = W.x / KACHEL;
     const boden = b.blocked.down || b.touching.down;
-    const kk = s.kaehne[0].koerper;
-    const aufKahn = boden && s.lebt && Math.abs(b.bottom - kk.y) < 6
-      && b.right > kk.x && b.left < kk.x + kk.width;
+    // Ein Level kann keinen, einen oder mehrere Kaehne und Klappen haben.
+    const kahnNr = s.kaehne.findIndex(({ koerper: kk }) => boden && s.lebt
+      && Math.abs(b.bottom - kk.y) < 6 && b.right > kk.x && b.left < kk.x + kk.width);
+    const kahnX = s.kaehne.map((o) => o.bild.x), klappenWinkel = s.klappen.map((o) => o.bild.angle);
     const feinde = s.fuechse.getChildren().filter((f) => f.active && !f.getData("heim"));
     const naechster = feinde.reduce((m, f) => Math.min(m, Math.abs(f.x - W.x) / KACHEL), 1e9);
     const verloren = s.beute.getChildren().some((o) => o.getData("weg") && o.body.checkCollision.none);
@@ -200,13 +201,14 @@ globalThis.__treue = (() => {
     return {
       x, luft: s.lebt && !boden && Math.abs(b.velocity.y) > 1,
       treffer: s.lebt && s.schonfrist > 0 && verloren,
-      kahn: aufKahn && vorher && s.kaehne[0].bild.x !== vorher.kahnX,
-      klappe: vorher && s.klappen[0].bild.angle !== vorher.klappe
-        && Math.abs(W.x - s.klappen[0].bild.x) < 6 * KACHEL,
+      kahn: kahnNr >= 0 && vorher && kahnX[kahnNr] !== vorher.kahnX[kahnNr],
+      klappe: vorher && s.klappen.some((o, i) => o.bild.angle !== vorher.klappenWinkel[i]
+        && Math.abs(W.x - o.bild.x) < 6 * KACHEL),
+      fluegel: !!s.schraege?.startsWith("fluegel"), walm: !!s.schraege?.startsWith("dach"),
       sturz: !s.lebt,
       nah: naechster < 5, fern: naechster > 15,
       feindball: s.gegner.getLength() > 0,
-      schwindet, kahnX: s.kaehne[0].bild.x, klappe: s.klappen[0].bild.angle,
+      schwindet, kahnX, klappenWinkel,
     };
   }
   return { hol, neustart, schritt, lage };
@@ -258,7 +260,7 @@ try {
     // ab - jedes Mal ein Stueck anders, bis es traegt.
     let lebte = true;
     const tode = {};
-    const NAMEN = ["luft", "treffer", "kahn", "klappe", "sturz", "nah", "fern", "feindball", "schwindet"];
+    const NAMEN = ["luft", "treffer", "kahn", "klappe", "fluegel", "walm", "sturz", "nah", "fern", "feindball", "schwindet"];
     for (let f = 0; f < ${BILDER}; f++) {
       const x = s.wolf.x / ${KACHEL};
       const b = s.wolf.body, boden = b.blocked.down || b.touching.down;
@@ -410,7 +412,7 @@ try {
     }
   }
   console.log(zeilen.join("\n"));
-  const lagen = ["luft", "treffer", "kahn", "klappe", "sturz", "nah", "fern", "feindball", "schwindet"];
+  const lagen = ["luft", "treffer", "kahn", "klappe", "fluegel", "walm", "sturz", "nah", "fern", "feindball", "schwindet"];
   const fehlt = lagen.filter((n) => !ref.stellen.some((o) => o.merk.includes(n)));
   console.log(`Abgedeckte Lagen: ${lagen.filter((n) => !fehlt.includes(n)).join(", ")}`
     + (fehlt.length ? `; NICHT abgedeckt: ${fehlt.join(", ")}` : ""));

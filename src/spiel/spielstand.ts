@@ -75,7 +75,7 @@ const FELDER = [
   "warAmBoden", "uhr", "lebt", "seitAus", "stuerze", "gefuellt", "baelleGesamt",
   "getreten", "platinMoeglich", "geschafft", "geduckt", "schrankeAuf",
   "seitSchuss", "schonfrist", "taumel", "seitAutsch", "treffer_zahl",
-  "letzteRettung", "startwert",
+  "letzteRettung", "startwert", "schraege",
 ] as const;
 
 /**
@@ -89,7 +89,7 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
-  "ausText", "zufall", "buch", "steckWache",
+  "ausText", "zufall", "buch", "steckWache", "schraegenTritt",
 ]);
 
 /**
@@ -98,7 +98,7 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "torOffenAb"]);
+                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {

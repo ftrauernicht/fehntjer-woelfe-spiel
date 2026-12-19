@@ -16,17 +16,18 @@
  */
 import type { Ausnahme, BallEintrag, KahnEintrag, KlappenEintrag, TeilEintrag } from "./auflage.ts";
 import type { GegnerEintrag, Grenzen } from "./level.ts";
+import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 
 export const BODEN_ZEILE = 13;
-export const LEVEL_BREITE = 166;
+export const LEVEL_BREITE = 206;
 
 export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   [0, 18, 13],      // Anlauf, zwei Baelle zum Warmwerden
   [26, 44, 13],     // Torfstich mit der ersten Stufe, davor der erste Fuchs
   [52, 66, 13],     // zwischen den Bruecken: hier wartet man auf die zweite
   [74, 92, 13],     // Loregleis mit Duckgang
-  [108, 126, 13],   // Feld mit Heuballen
-  [132, 166, 13],   // Stadionfeld
+  [108, 166, 13],   // Muehle und Gulfhof
+  [172, 206, 13],   // Stadionfeld
 ];
 
 export const KANAL: Array<[von: number, bis: number]> = [
@@ -36,7 +37,7 @@ export const KANAL: Array<[von: number, bis: number]> = [
   [44, 52], [66, 74],
   // Die Wieke selbst, sechzehn Kacheln: die eine Sprungfolge des Levels.
   [92, 108],
-  [126, 132],
+  [166, 172],
 ];
 
 /** Unterkante 11,3: geduckt durch, stehend nicht (siehe level-probe.ts). */
@@ -60,10 +61,14 @@ export const DINGE: TeilEintrag[] = [
   // --- Die Wieke.
   [94, "pfahl"], [96.6, "seerose"], [99.4, "buelte-gross"],
   [102.6, "pfahl"], [105.2, "torfsode"],
-  // --- Feld.
-  [112, "heuballen"], [115.2, "heuballen-stapel"],
+  // --- Vor der Muehle: ueber den Stapel auf die Galerie.
+  [111.4, "mehlsack"], [114.8, "mehlsack-stapel"],
+  // Auf der Galerie, rechts: Von hier springt man auf den Fluegel.
+  [125.9, "mehlsack", "oben"],
+  // Auf dem First: Wer ins Nest steigt, kommt an den Pokal.
+  [144.6, "storchennest", "oben"],
   // --- Letzter Torfstich.
-  [128.3, "torfsode"],
+  [168.3, "torfsode"],
 ];
 
 export const BAELLE: BallEintrag[] = [
@@ -82,21 +87,29 @@ export const BAELLE: BallEintrag[] = [
   // Die Wieke: auf der Seerose (94 px) und der grossen Buelte, mittig.
   [97.23], [100.05],
   // Auf dem Stapel (71 px), mittig.
-  [115.59],
+  [116.05],
   // Auf der Torfsode im letzten Stich (72 px), mittig.
-  [128.7],
+  [168.7],
+  // Auf der Galerie, links vom Turm.
+  [120.6, "oben"],
+  // Vor dem Gulfhof, unter dem Walm.
+  [153],
+  // AUF DEM FIRST. Nur der Fluegel fuehrt dorthin.
+  [134, "oben"], [137.5, "oben"], [141, "oben"],
 ];
 
 export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "gold"]> = [
   // Ueber dem Ende des Stegs: wer oben geht, findet ihn.
   [84.8, 8.8, "bronze"],
   // Hoch ueber dem Stapel - ein Sprung von ganz oben.
-  [115.35, 9.2, "silber"],
+  [115.8, 9.2, "silber"],
+  // Ueber dem Storchennest - der Lohn fuer den Weg hinauf.
+  [145.05, -2.2, "gold"],
 ];
 
 export const KEILER: GegnerEintrag[] = [
   // Vor dem Stadion, auf freiem Feld.
-  [139, 13, 135.5, 143],
+  [179, 13, 175.5, 183],
 ];
 
 export const FUECHSE: GegnerEintrag[] = [
@@ -104,18 +117,18 @@ export const FUECHSE: GegnerEintrag[] = [
   [38, 13, 35.5, 40.5],
   // Zwischen den Bruecken: Er macht aus dem Warten Arbeit.
   [60, 13, 58, 62.5],
-  // Auf dem Feld.
-  [120, 13, 117, 124.5],
+  // Vor dem Gulfhof.
+  [140, 13, 134, 150],
 ];
 
-export const STADION = { x: 148 };
+export const STADION = { x: 188 };
 
 /**
- * Gerechnet wie im ersten Level: 14 Baelle, 3 Fuechse (12), 1 Keiler (12),
- * Bronze (5) und Silber (9) gefunden = 52 hoechstens, 38 ohne einen Ball.
- * Gold liegt darueber.
+ * Gerechnet wie im ersten Level: 19 Baelle, 3 Fuechse (12), 1 Keiler (12),
+ * Bronze (5), Silber (9) und Gold (14) gefunden = 71 hoechstens, 52 ohne
+ * einen Ball. Unten allein sind es 54: Gold gibt es nur ueber die Muehle.
  */
-export const GRENZEN: Grenzen = { bronze: 13, silber: 27, gold: 43, torBaelle: 3 };
+export const GRENZEN: Grenzen = { bronze: 17, silber: 34, gold: 56, torBaelle: 5 };
 
 /**
  * ZWEI BRUECKEN, GEGENEINANDER. Der Zyklus ist 8,4 s (4 zu, 1,2 schwenken,
@@ -134,11 +147,30 @@ export const SCHMUCK: TeilEintrag[] = [
   [33.8, "wollgras"], [35.2, "heide"],
   [58.95, "wollgras"],
   [88, "schilfkolben"],
-  [110.2, "wollgras"], [122.4, "heide"],
-  [134.2, "wollgras"], [144.5, "birke"], [159.85, "heide"],
+  [110.2, "wollgras"], [131.6, "muehlstein", "unten"], [159.5, "milchkanne"], [161.8, "heide"],
+  [174.2, "wollgras"], [184.5, "birke"], [199.85, "heide"],
 ];
 
-/** Start und ein Zwischenstopp - hinter den Bruecken, vor Duckgang und Wieke. */
-export const RETTUNG = [2, 75.2];
+/** Start, hinter den Bruecken vor Duckgang und Wieke, und vor der Muehle. */
+export const RETTUNG = [2, 75.2, 109.2];
+
+/**
+ * DIE MUEHLE (logik/schraegen.ts). Rechts steigen die Fluegel: von der
+ * Galerie aufspringen, hinauffahren, vor dem Steilwerden hinueber auf den
+ * First. Ohne Fluegel ist bei gut 8 Kacheln ueber dem Boden Schluss, der
+ * First liegt auf 11,5.
+ */
+export const MUEHLEN: MuehlenEintrag[] = [
+  { x: 124, nabe: 3, laenge: 6, galerie: [119.85, 128.15, 9] },
+];
+/**
+ * DER GULFHOF. Vom First rutscht man ueber den Walm wieder hinunter. Die
+ * Traufe liegt 3,3 Kacheln hoch: Vom Boden kommt man nicht aufs Dach. Alle
+ * Masse sind am Bild `gulfhof` gemessen, die Zeichnung bestimmt den Bau.
+ */
+export const DAECHER: DachEintrag[] = [
+  { von: 131, bis: 148.7, zeile: 1.5, fuss: 157.3, traufe: 9.7 },
+];
+export const OBEN = 6;
 
 export const AUSNAHMEN: Ausnahme[] = [];

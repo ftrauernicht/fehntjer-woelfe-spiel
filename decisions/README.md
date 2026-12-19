@@ -46,6 +46,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0032](0032-das-tor-verlangt-baelle.md) | Das Stadiontor verlangt auch getretene Bälle | Angenommen | 2026-12-19 |
 | [0033](0033-level-sind-austauschbar.md) | Level sind austauschbar | Angenommen | 2026-12-19 |
 | [0034](0034-levelauswahl-und-fortschritt.md) | Levelauswahl und gespeicherter Fortschritt | Angenommen | 2026-12-19 |
+| [0035](0035-schraegen-und-die-obere-ebene.md) | Schrägen sind Linien, und ein Level darf nach oben wachsen | Angenommen | 2026-12-19 |
 
 ## Status-Werte
 

@@ -1,0 +1,90 @@
+# Plan: Zwölf Level und ein Grund, sie alle zu spielen
+
+*Vorschlag vom 19.12.2026. Vom Eigentümer gesetzt: etwa zwölf Level aus der Gegend, ungefähr
+gleich lang, auch fehlerfrei nicht unter ein paar Minuten gedacht, fordernd, aber
+„kein Dark Souls“; am Ende etwas Besonderes, kein Endboss. Alles Übrige ist Vorschlag.*
+
+## 1. Was jedes Level erfüllt
+
+| Regel | Maß | woran gemessen |
+|---|---|---|
+| Länge, geübt | 1,5 bis 2 min | bester Platin-Weg des Lerners |
+| Länge, normal | 3 bis 5 min | Mitschnitte echter Spieler |
+| Zwei Wege | mindestens eine obere oder untere Ebene | Leveldaten |
+| In die Ecke denken | mindestens zwei Verstecke, die man vom Hauptweg aus ahnt | Durchsicht |
+| Fordernd | ein bis drei Stellen, an denen die meisten einmal scheitern | Erfolgsquote je Stelle im Lernbericht |
+| Nicht gemein | keine Stelle, die fast jeden Versuch frisst; ein Rettungspunkt davor | dito |
+| Eine neue Idee | ein Level lehrt genau eine Mechanik und steigert sie | Durchsicht |
+
+**Heute zu kurz:** „Durchs Fehn“ 57 s, „An der Wieke“ 43 s (bester Platin-Weg). Level 1 und 2
+wachsen zuerst, bevor ein drittes dazukommt. Sonst setzt jedes neue Level das falsche Maß fort.
+
+## 2. Grobe Verteilung
+
+Nicht ausgearbeitet. Es geht darum, dass jede Idee *ein* Zuhause hat und nicht alles in den
+ersten drei Leveln verbraucht ist.
+
+| | Ort | die eine Idee |
+|---|---|---|
+| 1 | Durchs Fehn | laufen, springen, schießen |
+| 2 | An der Wieke | Klappbrücken, Mühlenflügel |
+| 3 | Im Dorf | Straße, Einkaufszettel |
+| 4 | Die Schleuse | Wasser als Aufzug |
+| 5 | Im Moor | weicher Boden, Nebel, Lorenbahn |
+| 6 | Im Wallheckenland | Kühe, Trecker, Heuboden |
+| 7 | Am Timmeler Meer | Boote, Wind, Stege |
+| 8 | Die Kleinbahn | der Zug fährt, man ist drauf |
+| 9 | Hinterm Deich | Schafe, Deichkrone, Siel |
+| 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen |
+| 11 | Im Watt | Ebbe und Flut verändern den Weg |
+| 12 | Auf der Insel | Dünen, Leuchtturm |
+
+## 3. Das Besondere: das Flutlichtspiel
+
+Wer alle zwölf geschafft hat, wird zum **Flutlichtspiel** eingeladen. Abend, volles
+Stadion, auf den Rängen alle, denen man unterwegs begegnet ist.
+
+1. **Einlaufen.** Ein kurzer Lauf, der jede der zwölf Ideen noch einmal antippt.
+2. **Elfmeterschießen.** Im Tor steht der Keiler, dann der Fuchs. Niemand wird besiegt,
+   es ist ein Spiel, aber mit Herzklopfen. Das ist die Antwort auf „kein Endboss, aber
+   etwas in die Richtung“.
+3. **Danach** bleibt etwas: der goldene Ball, und jedes Level gibt es noch einmal **bei
+   Nacht**, gespiegelt und unter Flutlicht.
+
+Damit man es von Anfang an will: Auf der Levelauswahl steht das Stadion von Beginn an im
+Dunkeln. Jedes geschaffte Level schaltet **einen Scheinwerfer** ein.
+
+## 4. Erfolge: das Sammelalbum
+
+Ein Stickeralbum, wie zur Weltmeisterschaft: eine Doppelseite je Level, sechs Bilder.
+
+- drei für Bronze, Silber, Gold
+- zwei für Verstecktes (das Storchennest, der Kluntje unterm Steg)
+- eins für ein Kunststück („mit dem Flügel eine ganze Runde“)
+
+Sticker zeigen Ostfriesland, mit einem Satz dazu. Das passt zum Verein und ist nebenbei
+etwas zum Lernen.
+
+## 5. Erfahrung: Training
+
+Bälle und neue Sticker geben Trainingspunkte für drei Fähigkeiten, je drei Stufen:
+
+- **Schuss:** weiter und fester
+- **Ballgefühl:** angerempelte Bälle rollen nicht so weit weg
+- **Ruhe:** nach einem Treffer länger unangreifbar
+
+**Nicht die Sprungkraft.** Jede Kante im Spiel ist auf drei Kacheln Sprung gebaut.
+
+**Die Regel dazu:** Jedes Level ist ohne Training zu schaffen, auch Platin. Der Lerner
+beweist es auf Stufe null. Training macht es angenehmer, nie erst möglich.
+
+## 6. Reihenfolge
+
+1. Level 1 und 2 auf Länge bringen, die Regel aus Abschnitt 1 als Prüfung einbauen
+2. Scheinwerfer auf der Levelauswahl und das Album (klein, wirkt sofort)
+3. Level 3 „Im Dorf“
+4. Training
+5. Weitere Level, je eines zur Zeit; das Flutlichtspiel zuletzt
+
+Am Speicher ist nichts zu ändern, bevor es so weit ist: Er führt die Erfolge je Levelname
+und hat eine Versionsnummer ([ADR 0034](../decisions/0034-levelauswahl-und-fortschritt.md)).

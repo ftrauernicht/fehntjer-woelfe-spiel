@@ -16,6 +16,7 @@
  */
 import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
 import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
+import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -138,7 +139,15 @@ export interface LevelDaten {
   readonly STADION: { readonly x: number };
   readonly RETTUNG: readonly number[];
   readonly AUSNAHMEN?: ReadonlyArray<Ausnahme>;
+  /** Muehlen und Gulfhoefe (logik/schraegen.ts) - die meisten Level haben keine. */
+  readonly MUEHLEN?: ReadonlyArray<MuehlenEintrag>;
+  readonly DAECHER?: ReadonlyArray<DachEintrag>;
+  /** So viele Zeilen reicht die Welt ueber Zeile 0 hinaus; ohne Angabe keine. */
+  readonly OBEN?: number;
 }
+
+/** Dicke eines Einwegbodens (Galerie, First) in Spielpixeln. */
+export const EINWEG_DICKE = 14;
 
 /**
  * Wie eine bewegliche Unterlage heisst - in der Flaechenliste und in den Daten
@@ -150,7 +159,7 @@ export const traegerName = (art: "klappe" | "kahn", nr: number) => nr ? `${art}$
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
-  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke";
+  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -305,6 +314,16 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       oben: fuss - kh.hoehe + kh.oberkante, unten: fuss - kh.hoehe + kh.tragend,
       wasser: false, beweglich: true });
   }
+
+  // EINWEGBOEDEN: Galerie und First. Sie tragen von oben; von unten und von
+  // der Seite geht man hindurch (einwegBauen in create()).
+  const einweg = (id: string, quelle: string, von: number, bis: number, zeile: number) =>
+    aus.push({ id, art: "einweg", quelle, von: k(von), bis: k(bis), oben: k(zeile),
+      unten: k(zeile) + EINWEG_DICKE, wasser: false, beweglich: false });
+  for (const [i, m] of (L.MUEHLEN ?? []).entries())
+    einweg(`galerie:${i}`, `Galerie der Muehle bei ${zahl(m.x)}`, ...m.galerie);
+  for (const [i, d] of (L.DAECHER ?? []).entries())
+    einweg(`first:${i}`, `First ${zahl(d.von)}-${zahl(d.bis)}`, d.von, d.bis, d.zeile);
 
   return aus;
 }

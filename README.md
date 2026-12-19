@@ -127,6 +127,8 @@ sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
 |---|---|
 | Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. |
 | Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
+| Mühlenflügel | dreht in 16 s einmal herum, alle 4 s kommt einer. Rechts steigt er: aufspringen, mitfahren, darauf laufen. Steiler als 42° trägt er nicht mehr. |
+| Walm des Gulfhofs | Dachschräge: Wer vom First darauf tritt, rutscht hinunter. Springen geht jederzeit. |
 
 Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
 Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
@@ -339,6 +341,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
@@ -413,7 +416,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Level | Datei | Durchkommer | Sammler |
 |---|---|---|---|
 | Durchs Fehn | `level-probe.ts`, 310 Kacheln | 43 s | 26 von 26 Bällen (Platin), 57 s |
-| An der Wieke | `level-wieke.ts`, 166 Kacheln | 27 s | 14 von 14 Bällen (Platin), 27 s |
+| An der Wieke | `level-wieke.ts`, 206 Kacheln | 32 s | 19 von 19 Bällen (Platin), 43 s |
 
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken.
