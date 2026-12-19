@@ -618,7 +618,7 @@ export function berichtSchreiben(a, quelle, alt) {
 /** Die Zahlen des vorigen Berichts - aus seinem Datenblock am Ende. */
 export function altLesen(pfad) {
   if (!existsSync(pfad)) return null;
-  const m = readFileSync(pfad, "utf8").match(/<!-- lern-bericht-daten\n([\s\S]*?)\n-->/);
+  const m = readFileSync(pfad, "utf8").match(/<!-- lern-bericht-daten\r?\n([\s\S]*?)\r?\n-->/);
   try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
 }
 
