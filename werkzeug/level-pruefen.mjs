@@ -14,6 +14,10 @@
  *   Boden     Wo kein Gelaende ist, ist ein Kanal; jedes Stueck ist lang genug
  *             fuer seine beiden Enden; das Stadion passt ins Level.
  *   Figuren   Gegner stehen in ihrem Revier, Rettungspunkte an Land.
+ *   Laenge    Der Platin-Weg des Lerners dauert LAENGE Sekunden (ADR 0036).
+ *             Nur ein Weg fuer genau diese Leveldaten zaehlt; ohne ihn steht
+ *             da "nicht gemessen", und der Bau laeuft weiter - ein Level im
+ *             Entstehen hat noch keinen.
  *
  * Was es NICHT sagt: ob man durchkommt. Das beweist nur der Lerner.
  *
@@ -21,7 +25,15 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 import { FUCHS_WERT, FUND_WERT, KEILER_ANSTOSS, KEILER_WERT } from "../src/logik/werte.ts";
+
+/**
+ * WIE LANG EIN LEVEL IST, in Sekunden Spielzeit auf dem Platin-Weg: alle
+ * Baelle, durchs Tor, kein Sturz. Das schafft ein Mensch erst nach einigen
+ * Anlaeufen; beim ersten Mal braucht er zwei- bis dreimal so lang.
+ */
+const LAENGE = [90, 120];
 
 const LEISE = process.argv.includes("--leise");
 const ort = (p) => new URL(`../${p}`, import.meta.url);
@@ -74,6 +86,13 @@ for (const { name, titel, daten: L } of LEVEL_LISTE) {
   const nass = rettung.filter((r) => L.KANAL.some(([v, b]) => r > v && r < b));
   pruefe(rettung.length > 0 && !nass.length && rettung.every((r, i) => !i || r > rettung[i - 1]),
     `Rettungspunkte an Land und in Reihenfolge: ${rettung.join(", ")}${nass.length ? ` - im Wasser: ${nass.join(", ")}` : ""}`);
+
+  // --- Laenge: aus dem Archiv des Sammlers, wenn es zu diesen Daten gehoert
+  const archiv = ort(`probe/${name}-archiv-sammler.json`);
+  const a = existsSync(archiv) ? JSON.parse(readFileSync(archiv, "utf8")) : null;
+  const platin = a?.levelPruefsumme === levelPruefsumme(L) && a.ziel?.getreten === baelle ? a.ziel.bilder / 60 : null;
+  if (platin === null) zeilen.push(`  HINWEIS Laenge nicht gemessen: kein Platin-Weg fuer diese Leveldaten (lerner.mjs ${name} sammler)`);
+  else pruefe(platin >= LAENGE[0] && platin <= LAENGE[1], `Laenge: Platin-Weg ${platin.toFixed(0)} s, soll ${LAENGE[0]} bis ${LAENGE[1]} s`);
 
   console.log(`Level "${name}" (${titel}), ${L.LEVEL_BREITE} Kacheln:${zeilen.length ? `\n${zeilen.join("\n")}` : " gruen"}`);
 }

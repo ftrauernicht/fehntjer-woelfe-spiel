@@ -365,8 +365,8 @@ try {
     if (p) return ausPlatz(p);
     if (n === "schranke")
       return { tabelle: "STADION", nr: 0, x: L.STADION.x, zeile: null };
-    if (n === "bruecken-klappe") {
-      const nr = Math.max(0, L.KLAPPEN.findIndex((q) => Math.abs(k(q.x) - o.x) < 1));
+    if (n.startsWith("bruecken-")) {
+      const nr = Math.max(0, L.KLAPPEN.findIndex((q) => o.x >= k(q.x) - 12 && o.x < k(q.x) + 280));
       return { tabelle: "KLAPPEN", nr, x: L.KLAPPEN[nr].x, zeile: L.KLAPPEN[nr].zeile };
     }
     if (n.startsWith("kahn-"))

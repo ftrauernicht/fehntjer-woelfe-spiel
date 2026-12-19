@@ -33,7 +33,7 @@ export function mitLevel(url, level = "probe") {
   return u.href;
 }
 
-export async function messChrome({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
+async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
                                    port = 9340, sichtbar = false } = {}) {
   /**
    * SITZT DA SCHON JEMAND? Dann nicht danebensetzen.
@@ -122,14 +122,49 @@ export async function messChrome({ url = SPIEL_URL, level = process.env.LEVEL ??
   });
 
   // Warten, bis das Spiel wirklich steht - nicht nur die Seite geladen ist.
-  for (let i = 0; i < 80; i++) {
-    const da = await werten(`(() => { const g = globalThis.messhaken;
+  // Jede Frage hat eine Frist: Eine haengende Seite antwortet nie.
+  const bis = Date.now() + START_FRIST;
+  while (Date.now() < bis) {
+    const da = await Promise.race([schlaf(bis - Date.now()).then(() => false), werten(`(() => { const g = globalThis.messhaken;
       if (!g) return false; if (${level === null}) return g.scene.isActive("auswahl");
       const s = g.scene.getScene("probe");
-      return !!(s && s.wolf && typeof s.botKampagne === "function"); })()`);
+      return !!(s && s.wolf && typeof s.botKampagne === "function"); })()`)]);
     if (da) return { werten, schliessen, ws };
     await schlaf(250);
   }
   schliessen();
   throw new Error("Das Spiel kam nicht hoch.");
+}
+
+/**
+ * In der Seite ausgefuehrt: Das Spiel rechnet weiter, zeichnet aber nichts.
+ * `MIT_BILD` nimmt es zurueck. Dass es dasselbe Spiel bleibt, prueft
+ * zeichnen-pruefen.mjs. Gemessen am 19.12.2026 mit sechs Arbeitern, je zwei
+ * Laeufe: 36,1 statt 27,4 Versuche je Sekunde.
+ */
+export const OHNE_BILD = `(() => { const g = globalThis.messhaken, nichts = () => {};
+  g.scene.render = nichts; g.renderer.preRender = nichts; g.renderer.postRender = nichts; })();`;
+export const MIT_BILD = `(() => { const g = globalThis.messhaken;
+  delete g.scene.render; delete g.renderer.preRender; delete g.renderer.postRender; })();`;
+
+/** So lange darf ein Browser brauchen, bis das Spiel steht. */
+const START_FRIST = 30_000;
+
+/**
+ * Startet ein Mess-Chrome und wartet, bis das Spiel steht. Kommt es nicht
+ * hoch, wird der Browser geschlossen und frisch gestartet, hoechstens dreimal.
+ *
+ * Am 19.12.2026 blieben beim gleichzeitigen Start von sechs Browsern zwei
+ * haengen: Die Seite war da, antwortete aber auf nichts. Der Lerner wartete
+ * fuenf Minuten ohne ein Wort, und haette es bis zum Morgen getan.
+ */
+export async function messChrome(wahl = {}) {
+  for (let n = 1; ; n++) {
+    try { return await einStart(wahl); }
+    catch (f) {
+      if (n === 3 || !String(f.message).includes("kam nicht hoch")) throw f;
+      console.log(`[${wahl.port ?? "Chrome"}] Start ${n}: ${f.message} Neuer Browser.`);
+      await schlaf(3000);   // taskkill braucht einen Moment, bis der Port frei ist
+    }
+  }
 }

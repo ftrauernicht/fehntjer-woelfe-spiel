@@ -30,3 +30,4 @@ nicht neu gesucht.
 | [2026-12-18-selbstlernende-testbots.md](2026-12-18-selbstlernende-testbots.md) | Go-Explore, A*, Personas, MAP-Elites: was es für lernende Testbots gibt und was zu uns passt; Zufall im Spiel |
 | [2026-12-19-grossefehn-als-schauplatz.md](2026-12-19-grossefehn-als-schauplatz.md) | Mühlen, Kanalstraße, Märkte, Boßeln, Tee: was der echte Ort für Level hergibt |
 | [2026-12-19-schraegen-in-arcade.md](2026-12-19-schraegen-in-arcade.md) | Auf einer Schräge stehen in Phaser Arcade; der Mühlenflügel als Bild |
+| [2026-12-19-hintergruende-in-plattformspielen.md](2026-12-19-hintergruende-in-plattformspielen.md) | Tiefe ohne Ablenkung: blasse Ebenen, keine Umrisse; drei Skizzen im Vergleich |

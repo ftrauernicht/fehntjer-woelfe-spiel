@@ -125,7 +125,7 @@ sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
 
 | | |
 |---|---|
-| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. |
+| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. Waagebalken, Gegengewicht und Kette laufen mit wie beim Vorbild, drüben liegt sie auf einer festen Auffahrt (ADR 0037). |
 | Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
 | Mühlenflügel | dreht in 16 s einmal herum, alle 4 s kommt einer. Rechts steigt er: aufspringen, mitfahren, darauf laufen. Steiler als 42° trägt er nicht mehr. |
 | Walm des Gulfhofs | Dachschräge: Wer vom First darauf tritt, rutscht hinunter. Springen geht jederzeit. |
@@ -209,19 +209,21 @@ steht so, dass ein Treffer **uferwärts** wirft.
 Ein Treffer kostet drei Dinge auf einmal: fünf Bälle, die **sichtbar herausfliegen**,
 und eine halbe Sekunde **Taumeln** ohne Steuerung. Kein Leben.
 
-**Das Level ist 310 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md)) —
+**„Durchs Fehn“ ist 504 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md),
+[ADR 0036](decisions/0036-laenge-ist-eine-regel.md)) —
 Kanal, Moortreppe, Klappbrücke und Kahn, dann die erste Sprungfolge, das
 **Feld** mit Heuballen zum Draufspringen, das **Loregleis** mit einem niedrigen
 Balken, eine **zweite Hochmoorkante** mit Silber, eine härtere zweite
-Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt.
+Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt. Dahinter
+der **Torfhafen** mit Kähnen, das **Hochmoor** mit zwei Wegen übereinander, die
+**Torfhalde** und ein letzter Kanal mit Kahn vor dem Stadion.
 
-**Von 26 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
-denen man den Tritt lernt. Alle anderen liegen auf etwas, auf das man springen
+**Die ersten beiden der 43 Bälle liegen auf freiem Boden** — an ihnen lernt man
+den Tritt. Die anderen liegen in der Regel auf etwas, auf das man springen
 muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
 über Wasser. Die Schwellen sind so gesetzt, dass **Gold ohne Bälle nicht geht**:
-Gegner und gefundene Pokale ergeben zusammen 84, Gold steht bei 90. Nachgerechnet
-wird das in [`werte.ts`](src/logik/werte.ts) — wer eine Stelle ändert, rechnet die
-Tabelle dort neu.
+Gegner und gefundene Pokale ergeben zusammen 116, Gold steht bei 122. Das rechnet
+`npm run level:pruefen` in jedem Bau nach.
 
 **Die Bohlenstege sind zwei Routen, nicht ein Hindernis**
 ([ADR 0022](decisions/0022-ein-bohlenweg-ist-ein-weg.md)). Oben laufen,
@@ -246,16 +248,16 @@ warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
 Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
 
 **R startet neu**, überall; **Esc** führt zur Levelauswahl, **Enter** am Ziel ins nächste
-Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). Dabei ein Fallstrick: Phaser verwendet
-beim Neustart dieselbe Szeneninstanz wieder, die Feldinitialisierungen der
-Klasse laufen also **nicht** erneut.
+Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). **H** schaltet die Landschaft
+im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
+Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
+Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
 **Eckfahnen zeigen die Rettungspunkte** ([ADR 0019](decisions/0019-eckfahnen-als-rettungspunkte.md)) —
 grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie viele
-ein Level verträgt, hängt an seiner Länge: bei 310 Kacheln der Start und **zwei**
-Zwischenstopps, beide **hinter** einer Sprungfolge. Ab Kachel 234 bis ins Stadion
-gibt es keinen mehr — die Fuchsgasse und der letzte Kanal sind ein Stück, oder
-gar nicht.
+ein Level verträgt, hängt an seiner Länge: bei 504 Kacheln der Start und **fünf**
+Zwischenstopps. Der letzte steht bei Kachel 429, vor der Torfhalde; von dort bis ins
+Stadion gibt es keinen mehr.
 
 
 **Gegner schlagen lohnt sich** ([ADR 0020](decisions/0020-gegner-schlagen-lohnt-sich.md)).
@@ -342,9 +344,12 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
+                 bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
+kunst/bruecke.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke und Landschaft
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -364,8 +369,7 @@ Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
 
 **Die Reihenfolge der weiteren Arbeit steht**
 ([ADR 0010](decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)): Mechanik vor
-Grafik, aber getestet wird am echten Modell statt am Grauklotz. Hindernisse, Ball,
-Gegner und Hintergrund sind noch nicht gestaltet.
+Grafik, aber getestet wird am echten Modell statt am Grauklotz.
 
 ## Spielen
 
@@ -415,8 +419,8 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 
 | Level | Datei | Durchkommer | Sammler |
 |---|---|---|---|
-| Durchs Fehn | `level-probe.ts`, 310 Kacheln | 43 s | 26 von 26 Bällen (Platin), 57 s |
-| An der Wieke | `level-wieke.ts`, 206 Kacheln | 32 s | 19 von 19 Bällen (Platin), 43 s |
+| Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
+| An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken.
@@ -583,8 +587,9 @@ Lauf ergeben. Dafür gilt:
   Gegner ab, damit die Stelle gemessen wird und nicht der Zufall.
 
 ```bash
-node werkzeug/gleichlauf-pruefen.mjs probe                 # 3 Läufe, Prüfsumme über die ganze Welt
-node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne
+node werkzeug/gleichlauf-pruefen.mjs probe                 # der gelernte Weg, 3 Läufe, Prüfsumme über die ganze Welt
+node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne, nach Marken
+node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild? (Der Lerner übt ohne)
 node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: der alte Weg
 ```
 
@@ -666,9 +671,10 @@ dem Grund, den die Szene dort zuletzt gemeldet hat. Der Wolf ist dabei verwundba
 
 ```bash
 # Spielserver eines Strangs: npx vite --port 5191 --strictPort
-SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter (--arbeiter: höchstens halbe Threads minus 2)
 SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --bestweg 3    # Zielweg 3x vom Levelanfang
 SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --nur-pruefen  # jede Zelle nachspielen
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --vergessen-ab 325   # Level ab dort umgebaut
 node werkzeug/lernkarte.mjs        # zusehen: http://localhost:5199/
 node werkzeug/lern-bericht.mjs probe   # probe/probe-erkenntnisse.md
 ```

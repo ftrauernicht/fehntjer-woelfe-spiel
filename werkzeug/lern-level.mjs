@@ -97,6 +97,9 @@ export async function levelLaden(level = "probe") {
   const kaehne = L.KAEHNE.map((e) => ({ von: e.von, bis: e.bis, breite: kh.breite,
     oben: e.zeile + unter - kh.hoehe + kh.oberkante, fuss: e.zeile + unter }));
   const tor = mass("stadiontor");
+  const muehlen = (L.MUEHLEN ?? []).map((m) => ({ x: m.x, nabe: m.nabe, laenge: m.laenge,
+    von: m.galerie[0], bis: m.galerie[1], oben: m.galerie[2] }));
+  const daecher = (L.DAECHER ?? []).map((d) => ({ ...d }));
 
   /**
    * ALLE TRAGENDEN FLAECHEN in einer Liste - das, worauf ein Fuss landen
@@ -113,15 +116,21 @@ export async function levelLaden(level = "probe") {
     ...klappen.map((e) => ({ von: e.von, bis: e.bis, oben: e.oben, art: "klappe", name: "Klappbruecke" })),
     ...kaehne.map((e) => ({ von: (e.von + e.bis) / 2, bis: (e.von + e.bis) / 2 + e.breite,
       oben: e.oben, art: "kahn", name: "Kahn" })),
+    ...L.KLAPPEN.map((e) => { const von = e.x + kl.breite - 5 / 48, af = mass("bruecken-auffahrt");
+      return { von, bis: von + af.breite, oben: e.zeile + af.oberkante, art: "plattform", name: "Auffahrt" }; }),
+    ...muehlen.map((m) => ({ von: m.von, bis: m.bis, oben: m.oben, art: "einweg", name: "Galerie" })),
+    ...daecher.map((d) => ({ von: d.von, bis: d.bis, oben: d.zeile, art: "einweg", name: "First" })),
   ];
 
   return {
     level,
     breite: L.LEVEL_BREITE,
     bodenZeile: L.BODEN_ZEILE,
+    /** Wie weit die Welt ueber Zeile 0 hinausreicht. */
+    nachOben: L.OBEN ?? 0,
     wasserUnterKante: unter,
     massQuelle: atlas ? "atlas" : "geschaetzt",
-    gelaende, kanal, niedrig, dinge, flaechen, klappen, kaehne,
+    gelaende, kanal, niedrig, dinge, flaechen, klappen, kaehne, muehlen, daecher,
     grenzen: L.GRENZEN,
     // x ist die linke Bildkante (wie in den Daten), mitte die Mitte, zeile
     // die Unterkante - der Ball liegt dort auf.

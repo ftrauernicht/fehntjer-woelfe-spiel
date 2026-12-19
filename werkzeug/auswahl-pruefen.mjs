@@ -104,10 +104,12 @@ try {
   await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.levelName === "${erstes.name}" && s.uhr > 0.2`);
   await druck("Enter");
   pruefe(await werten(`messhaken.scene.getScene("probe").uhr`) > 0.3, "Enter mitten im Lauf startet nicht mehr neu");
-  await insTor(60, 7);
+  // Gerade Silber und gerade genug Baelle - was das heisst, sagt das Level.
+  const { silber, torBaelle } = erstes.daten.GRENZEN;
+  await insTor(silber, torBaelle);
   pruefe(await bis("tor", `s.geschafft`), "durchs Tor: geschafft");
   const st = await speicher();
-  pruefe(st?.level[erstes.name]?.rang === "silber" && st.level[erstes.name].baelle === 7, `gespeichert: ${JSON.stringify(st)}`);
+  pruefe(st?.level[erstes.name]?.rang === "silber" && st.level[erstes.name].baelle === torBaelle, `gespeichert: ${JSON.stringify(st)}`);
   await new Promise((r) => setTimeout(r, 300)); await foto("2-geschafft");
   await druck("Enter");
   pruefe(await bis("weiter", `s.levelName === "${zweites.name}" && !s.geschafft && s.uhr < 3`), `Enter am Ziel geht weiter zu „${zweites.titel}“`);
@@ -125,7 +127,7 @@ try {
   const neuer = '{"version":99,"level":{"x":1}}';
   await werten(`localStorage.setItem(${JSON.stringify(SCHLUESSEL)}, ${JSON.stringify(neuer)})`);
   await neuLaden();
-  await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.uhr > 0.2`); await insTor(60, 7); await bis("tor", `s.geschafft`);
+  await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.uhr > 0.2`); await insTor(silber, torBaelle); await bis("tor", `s.geschafft`);
   pruefe(await werten(`localStorage.getItem(${JSON.stringify(SCHLUESSEL)})`) === neuer, "Speicher einer neueren Fassung bleibt auch nach einem Sieg unberuehrt");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Auswahl und Fortschritt stimmen.");

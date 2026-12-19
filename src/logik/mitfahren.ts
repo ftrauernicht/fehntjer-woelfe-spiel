@@ -73,14 +73,14 @@ export type Deck = {
 /**
  * EIN ANSCHLAG AM DECK: etwas, das von u = von bis u = bis aufragt, `hoehe`
  * Pixel ueber die sichtbare Oberflaeche. Unendlich hoch ist eine Wand -
- * so das gelagerte Ende einer Klappe, das am Bock haengt.
+ * so das gelagerte Ende einer Klappe, das am Ufer haengt.
  */
 export type Anschlag = { von: number; bis: number; hoehe: number };
 
 /**
  * Das gelagerte Ende als Anschlag: Ein Deck, das sich dreht, haengt an
- * seinem Drehpunkt an etwas - bei der Klappe am Bock, dessen Bein und
- * Querholz genau dort stehen.
+ * seinem Drehpunkt an etwas - bei der Klappe am Ufer, wo auch das Portal
+ * steht.
  */
 export function endAnschlag(deck: { links: number; breite: number },
                             seite: "links" | "rechts"): Anschlag {

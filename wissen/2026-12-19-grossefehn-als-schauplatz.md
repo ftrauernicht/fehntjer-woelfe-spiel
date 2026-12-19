@@ -21,6 +21,54 @@ Dorf-Level aus dem echten Ort ziehen. Was daraus wird, steht in
 | **Mühlentage** | Mai/Juni, mit Bootsrennen auf dem Fehnkanal | Anlass für ein Sonderlevel |
 | **Arendshügel** | 1835 am damaligen Kanalende aufgeschüttet, heute Aussichtspunkt | Versteck für einen Pokal |
 
+## Durch die Straßen gesehen
+
+Street View vom 19.12.2026, Ostgroßefehn und Spetzerfehn. Angesehen, nicht übernommen:
+Die Bilder gehören Google, gezeichnet wird neu.
+
+| Was dort steht | Wo | Was das Spiel daraus lernt |
+|---|---|---|
+| **Weiße Klappbrücken:** weißer Galgen, das Gegengewicht hängt als Platte hoch über der Fahrbahn, weißes Geländer, Holzbohlen | Mittlere Brücke, Swajwieksklapp, Kanalstraße | So steht sie seit dem 19.12.2026 im Spiel |
+| Mühle am Kanal, spiegelt sich im Wasser; weißes Galeriegeländer, grünes Tor, Ziegelhaus mit langem Dach daneben | Ostgroßefehn | Unsere Mühle samt Hof trifft es schon |
+| **Dunkles, stilles Wasser** mit Spiegelbild, Seerosen, Schilf, gemähte Grasböschung | überall | Spiegelung und Böschung fehlen im Spiel |
+| Schiffsmast mit Rah und Mastkorb, dabei Anker oder Schraube | Ortsmitte Ostgroßefehn | Kletterstück, Wahrzeichen für das Dorf |
+| Kleine Backsteinkirche mit spitzem Turm und weißem Holzzaun | Spetzerfehn, an der Brücke | Hintergrund, klar erkennbare Form |
+| Straße aus rotem Klinker, Kanal daneben, grüne Laternen mit Bogen, Pfosten mit weißer Kappe | Ostgroßefehn | Boden und Möbel für das Dorf-Level |
+| Schaukasten und Wartehäuschen mit eigenem rotem Ziegeldach | beide Orte | Plattform im Dorf |
+| Schnurgerader Kanal, Straße, Wiese, Kühe, Baumkante, am Ende die Mühle, dahinter ein Windrad | Spetzerfehn | So sieht der Hintergrund aus |
+
+## Wie eine Klappbrücke arbeitet
+
+Aus den Artikeln „Ophaalbrug“ (Wikipedia NL) und „Double-beam drawbridge“ (Wikipedia EN),
+verglichen mit Nahaufnahmen der Mittleren Brücke und der Swajwieksklapp (Street View).
+
+- Die Klappe dreht am Fuß des Portals, auf Höhe der Straße. Der Waagebalken dreht oben
+  auf dem Portal. Ketten oder Stangen verbinden die vorderen Enden.
+- Beide Drehpunkte und die Kette bilden ungefähr ein Parallelogramm. Darum laufen Balken
+  und Klappe annähernd gleich, und das Gegengewicht hält die Klappe in jeder Lage fast im
+  Gleichgewicht. Deshalb genügt ein Mensch, der an einer Kette zieht.
+- Das Gegengewicht sinkt, während die Klappe steigt.
+- Geschlossen **liegt die Klappe drüben auf.** Die Last trägt dann das Widerlager, nicht
+  die Kette.
+- Das Portal hat zur Landseite Streben, weil der Balken nach vorn zieht.
+
+**Für das Spiel:** Mit 264 px Arm und 214 px Kette bei 222 px Portalhöhe weicht der Balken
+über den ganzen Schwenk höchstens 6° von der Klappe ab. Bei 188 px Kette blieb er ab 54°
+stehen und kehrte um. Die Kette muss fast so lang sein wie das Portal hoch ist.
+
+## Der Gallimarkt in Leer
+
+Idee des Eigentümers für ein Level: „das kennen viele Leute aus der Gegend“.
+
+- Seit 1508, jedes Jahr ab dem zweiten Mittwoch im Oktober, fünf Tage, rund eine halbe
+  Million Besucher.
+- Drei **Herolde** (Ausrufer, Trommler, Hellebardenträger) eröffnen ihn auf der
+  Rathaustreppe, mit dem Ruf „Radeau, Radeau, raditjes doe“.
+- **Viehmarkt** auf der Nesse ab sechs Uhr früh, Handel per Handschlag („Klopperei“).
+- **Lampionfahrt** der Boote im Hafen und **Feuerwerk**.
+- Kulisse: Rathaus mit Backsteinturm (50 m), die Waage von 1714, der Museumshafen.
+- Wasserbahn und Pferdekarussell sind belegt, ein Riesenrad nennt keine gelesene Quelle.
+
 ## Unsicher
 
 - Die Quellen nennen verschiedene Orte für die fünfte Mühle (Wrisse/Timmel gegen
@@ -47,3 +95,7 @@ Flügel, also ein fester Takt.
 - <https://www.yumpu.com/de/document/view/69438991/grossefehn-urlaubsbroschure-2025>
 - <https://www.komoot.com/highlight/2936791> (Mühle Ostgroßefehn, Nutzerangaben)
 - <https://www.mariowiki.com/Windmill_Hills>
+- <https://www.google.com/maps> (Street View: Postweg und Kanalstraße in Ostgroßefehn, Norderwieke und Mühle in Spetzerfehn)
+- <https://www.leinetal24.de/niedersachsen/das-groesste-volksfest-der-region-hat-einiges-zu-bieten-94523881.html>
+- <https://www.volksstimme.de/panorama/grosstes-volksfest-ostfrieslands-beginnt-3708249>
+- <https://de.wikivoyage.org/wiki/Leer>

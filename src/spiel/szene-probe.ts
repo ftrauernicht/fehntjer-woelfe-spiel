@@ -9,6 +9,7 @@ import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
+import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -19,6 +20,7 @@ import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierun
   from "../logik/auflage.js";
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
          RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
+import { BRUECKE, waageStellung } from "../logik/bruecke.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
 import { type Pokalart, metall, fuellstand, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
@@ -177,7 +179,9 @@ export class SzeneProbe extends Phaser.Scene {
   private anzeige!: Phaser.GameObjects.Text;
   /** Klappbruecken und Kaehne, in der Reihenfolge der Leveldaten. Auch keine. */
   private klappen: Array<{ bild: Phaser.GameObjects.Image; koerper: Phaser.GameObjects.Rectangle;
-                           versatz: number }> = [];
+                           versatz: number;
+                           /** Balken und Kette: Schmuck, aus dem Winkel der Klappe gerechnet. */
+                           gestell: { waage: Phaser.GameObjects.Image; kette: Phaser.GameObjects.Image } }> = [];
   private kaehne: Array<{ bild: Phaser.GameObjects.Image; koerper: Phaser.GameObjects.Rectangle;
                           von: number; bis: number; versatz: number }> = [];
   /**
@@ -192,6 +196,8 @@ export class SzeneProbe extends Phaser.Scene {
                            leisten: Array<{ bild: Phaser.GameObjects.Image; u: number; v: number }>
                          }> = [];
   /** Die drehenden Kreuze der Muehlen - Anzeige, aus der Uhr gerechnet. */
+  /** Himmel und Landschaft dahinter: nur Zierde (hintergrund.ts). */
+  private landschaft!: Hintergrund;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private schraege: string | null = null;
@@ -393,6 +399,7 @@ export class SzeneProbe extends Phaser.Scene {
 
   preload(): void {
     allesLaden(this);
+    hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
   }
 
   create(): void {
@@ -451,6 +458,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.physics.world.setBounds(0, -oben, breite, hoehe + oben);
     this.cameras.main.setBounds(0, -oben, breite, hoehe + oben);
     this.cameras.main.setBackgroundColor("#8fc5e8");
+    this.landschaft = new Hintergrund(this, levelEintrag(this.levelName)!.kulisse, breite);
 
     const k = this.cache.json.get("kulisse-info") as KulisseInfo;
     const masz = 1 / k.zoom;
@@ -609,9 +617,8 @@ export class SzeneProbe extends Phaser.Scene {
       if (!t) continue;
       bild(p);
       // Nur was TRAEGT bekommt einen Koerper. Ein Hindernis traegt nicht
-      // (siehe ROLLE): Der Bock der Bruecke ist ein A, und ein Koerper ueber
-      // seine volle Breite hiesse, der Wolf koennte mitten in der Oeffnung
-      // des A in der Luft stehen.
+      // (siehe ROLLE): Sonst stuende der Wolf auf der vollen Bildbreite, auch
+      // dort, wo das Bild eine Oeffnung hat.
       if (t.rolle === "plattform" || t.rolle === "boden")
         koerper(W.k(p.xLinks), unterkante(p) - t.hoehe + t.oberkante, t.breite, t.tragend - t.oberkante);
     }
@@ -632,8 +639,9 @@ export class SzeneProbe extends Phaser.Scene {
         kl.breite, kl.tragend - kl.oberkante).setOrigin(0, 0).setVisible(false);
       tragend.add(koerper);
       (koerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
-      return { bild, koerper, versatz: e.versatz ?? 0 };
+      return { bild, koerper, versatz: e.versatz ?? 0, gestell: this.brueckeBauen(tragend, bild, kl.breite) };
     });
+    for (const t of this.klappen) this.waageStellen(t);
 
     // --- Der Kahn. Sein Koerper wird jeden Takt mitgezogen; wer darauf
     //     steht, wird mitgenommen (siehe update).
@@ -921,6 +929,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Mitschnitt deiner Eingaben, nur im Entwicklungsbau. Der Hoerer muss
     // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
     // Tastatur-Hoerer ab.
+    this.input.keyboard!.on("keydown-H", () => this.landschaft.umschalten());
     if (import.meta.env.DEV)
       this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
 
@@ -1027,6 +1036,41 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /** Wo eine Unterlage steht: ihr Bildursprung und ihre Drehung. */
+  /**
+   * Was zur Bruecke gehoert und nicht die Klappe ist (logik/bruecke.ts): die
+   * feste Auffahrt drueben - sie traegt immer -, das Portal am Ufer, darauf
+   * der Waagebalken mit dem Gegengewicht, vorn die Kette. Der Wolf geht
+   * DURCH das Portal: Der vordere Pfosten steht vor ihm, der hintere hinter ihm.
+   */
+  private brueckeBauen(tragend: Phaser.Physics.Arcade.StaticGroup, klappe: Phaser.GameObjects.Image,
+    breite: number): { waage: Phaser.GameObjects.Image; kette: Phaser.GameObjects.Image } {
+    const { PORTAL: P, DREHPUNKT: D, BOHLEN, HINTEN, VORN, KETTE, AUFLAGE } = BRUECKE;
+    const x = klappe.x, y = klappe.y, oben = y - BOHLEN;
+    const teil = (name: string, bx: number, by: number, ox: number, oy: number, tiefe: number) =>
+      this.add.image(bx, by, "kulisse", name).setOrigin(ox, oy).setScale(this.masz).setDepth(tiefe);
+    const af = (this.cache.json.get("kulisse-info") as KulisseInfo).teile["bruecken-auffahrt"]!;
+    const ax = x + breite - AUFLAGE;
+    // Unter die Klappe: Sie liegt darauf.
+    this.children.moveBelow(teil("bruecken-auffahrt", ax, oben, 0, 0, 0), klappe);
+    const koerper = this.add.rectangle(ax, oben + af.oberkante, af.breite, af.tragend - af.oberkante)
+      .setOrigin(0, 0).setVisible(false);
+    tragend.add(koerper);
+    (koerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
+    teil("bruecken-portal", x + D.x, y + D.y, P.x / P.breite, P.y / P.hoehe, TIEFE_IM_BODEN);
+    const waage = teil("bruecken-waage", x + D.x, y + D.y, (HINTEN + 12) / (HINTEN + VORN + 24), 0.5, TIEFE_FLUEGEL + 0.5);
+    const kette = teil("bruecken-kette", x, y, 0.5, (KETTE + 8) / (KETTE + 16), TIEFE_IM_BODEN);
+    teil("bruecken-pfosten", x + D.x, y + D.y, 0.5, P.y / P.hoehe, TIEFE_WOLF + 0.5);
+    return { waage, kette };
+  }
+
+  /** Balken und Kette folgen der Klappe; sie rechnen nichts zurueck. */
+  private waageStellen(t: { bild: Phaser.GameObjects.Image;
+    gestell: { waage: Phaser.GameObjects.Image; kette: Phaser.GameObjects.Image } }): void {
+    const w = waageStellung(-t.bild.angle);
+    t.gestell.waage.setRotation(w.balken);
+    t.gestell.kette.setPosition(t.bild.x + w.oeseX, t.bild.y + w.oeseY).setRotation(w.kette);
+  }
+
   private lageVon(bild: Phaser.GameObjects.Image): TraegerLage {
     return { x: bild.x, y: bild.y, winkel: bild.rotation };
   }
@@ -2451,6 +2495,7 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   private fluegelDrehen(): void {
+    this.landschaft.stellen(this.uhr);
     for (const { m, fluegel } of this.fluegelkreuze)
       for (const [nr, f] of fluegel.entries()) f.setAngle(-fluegelWinkel(m, nr, this.uhr));
   }
@@ -2522,6 +2567,7 @@ export class SzeneProbe extends Phaser.Scene {
       const traegt = klappeTraegt(auf);
       const kk = t.koerper.body as Phaser.Physics.Arcade.StaticBody;
       if (kk.enable !== traegt) kk.enable = traegt;
+      this.waageStellen(t);
     }
 
     // --- Der Kahn treibt. Wer auf ihm steht, wird mitgenommen: Arcade

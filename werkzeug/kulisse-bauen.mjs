@@ -349,13 +349,12 @@ for (const name of namen) {
 teile.push(await leisteBauen());
 
 /**
- * DIE LEISTE AUF DER KLAPPE - kein neues Bild, ein Stueck der Klappe.
+ * DIE LEISTE AUF DER KLAPPE - ein weisses Holz wie das Gelaender.
  *
  * Eigner, 18.12.: Ball 58,5 bleibt an einer Leiste am Deck haengen, statt
- * zum Scharnier zu rollen. Sie soll aussehen wie ein Teil der Bruecke, und
- * das ist sie: Ihr Holz ist aus einem Gelaenderpfosten der Klappe
- * geschnitten (Laengsmaserung, dieselben Toene), darum der dunkle Umriss
- * und oben und an den Seiten der weisse Aufkleberrand wie bei jedem Teil.
+ * zum Scharnier zu rollen. Sie sieht aus wie ein Teil der Bruecke: dieselben
+ * Farben wie in kunst/bruecke.mjs, dunkler Umriss, oben und an den Seiten
+ * der weisse Aufkleberrand wie bei jedem Teil.
  * Unten hat sie keinen Rand: Sie steht auf den Bohlen, und ihr unterer
  * Umriss liegt auf deren Umrisslinie - wie bei den Pfosten im Bild.
  *
@@ -370,10 +369,6 @@ async function leisteBauen() {
   const RAND = 6, UMRISS = 3;
   const B = LEISTE.breite * ZOOM + 2 * RAND, H = (LEISTE.hoehe + 1) * ZOOM + RAND;
   const holzB = B - 2 * (RAND + UMRISS), holzH = H - RAND - 2 * UMRISS;
-  // Ein Pfosten der Klappe, innerhalb seines Umrisses, zwischen den Holmen.
-  const holz = await sharp(pfad(new URL("bruecken-klappe.png", QUELLE)))
-    .extract({ left: 187, top: 90, width: 26, height: 48 })
-    .resize(holzB, holzH, { fit: "fill" }).png().toBuffer();
   const flaeche = (x, y, b, h, rund, farbe) =>
     `<path d="M${x},${y + h} V${y + rund} Q${x},${y} ${x + rund},${y} H${x + b - rund} `
     + `Q${x + b},${y} ${x + b},${y + rund} V${y + h} Z" fill="${farbe}"/>`;
@@ -382,10 +377,10 @@ async function leisteBauen() {
   // vor der Leiste haengen.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${B}" height="${H}">`
     + flaeche(0, 0, B, H, 5, "#fefefe")
-    + flaeche(RAND, RAND, B - 2 * RAND, H - RAND, 1, "#000000") + `</svg>`;
-  const bild = await sharp(Buffer.from(svg))
-    .composite([{ input: holz, left: RAND + UMRISS, top: RAND + UMRISS }])
-    .png().toBuffer();
+    + flaeche(RAND, RAND, B - 2 * RAND, H - RAND, 1, "#000000")
+    + flaeche(RAND + UMRISS, RAND + UMRISS, holzB, holzH, 0, "#f3f4ef")
+    + flaeche(RAND + UMRISS, RAND + UMRISS, holzB * 0.35, holzH, 0, "#c9d0d3") + `</svg>`;
+  const bild = await sharp(Buffer.from(svg)).png().toBuffer();
   return { name: "klappen-leiste", bild, breite: B, hoehe: H,
     fuss: { fussUnten: H, fussVon: RAND, fussBis: B - RAND }, fussVonHand: false,
     auflage: { auflage: "steht" }, rolle: "schmuck", oberkante: 0, tragend: H,

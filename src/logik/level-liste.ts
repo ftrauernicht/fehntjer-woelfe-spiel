@@ -13,11 +13,15 @@ import type { Level } from "./level.ts";
 import * as Probe from "./level-probe.ts";
 import * as Wieke from "./level-wieke.ts";
 
-export interface LevelEintrag { readonly name: string; readonly titel: string; readonly daten: Level }
+export interface LevelEintrag {
+  readonly name: string; readonly titel: string; readonly daten: Level;
+  /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn";
+}
 
 export const LEVEL_LISTE: readonly LevelEintrag[] = [
-  { name: "probe", titel: "Durchs Fehn", daten: Probe },
-  { name: "wieke", titel: "An der Wieke", daten: Wieke },
+  { name: "probe", titel: "Durchs Fehn", daten: Probe, kulisse: "spetzerfehn" },
+  { name: "wieke", titel: "An der Wieke", daten: Wieke, kulisse: "ostgrossefehn" },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>

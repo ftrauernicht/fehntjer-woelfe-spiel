@@ -171,7 +171,8 @@ let wahl = null;
 const ALLE_MS = 2000;
 const VERALTET_S = 60;
 const ARBEITER_STEHT_S = 90;
-const OBEN = 5.5, UNTEN = 15;        // senkrechter Ausschnitt in Kacheln
+let OBEN = 5.5;                      // senkrechter Ausschnitt in Kacheln; ein hohes Level setzt ihn hoeher
+const UNTEN = 15;
 
 /**
  * FARBE NACH GRUND, FORM NACH ART. Die Farben sind die ersten sieben
@@ -225,6 +226,7 @@ async function levelHolen() {
   const r = await fetch(`level?level=${LEVEL}`);
   if (!r.ok) throw new Error((await r.json()).fehler);
   geo = await r.json();
+  if (geo.nachOben) OBEN = -geo.nachOben;
 }
 
 async function archivHolen() {
@@ -422,6 +424,21 @@ function levelZeichnen(g, X, Y, s, fein) {
     g.fillRect(X(l.von), Y(l.zeile), (l.bis - l.von) * s, (tief - l.zeile) * s);
     g.fillStyle = "#857a68";
     g.fillRect(X(l.von), Y(l.zeile), (l.bis - l.von) * s, Math.max(1, 0.07 * s));
+  }
+
+  // Gulfhof und Muehle: Umriss blass, was traegt kraeftig. Die Fluegel stehen als Kreis - sie drehen.
+  for (const d of geo.daecher ?? []) {
+    g.fillStyle = "rgba(217,118,66,.20)";
+    g.beginPath(); g.moveTo(X(d.von), Y(geo.bodenZeile)); g.lineTo(X(d.von), Y(d.zeile)); g.lineTo(X(d.bis), Y(d.zeile));
+    g.lineTo(X(d.fuss), Y(d.traufe)); g.lineTo(X(d.fuss), Y(geo.bodenZeile)); g.fill();
+    g.strokeStyle = "#a8501f"; g.lineWidth = Math.max(1, 0.1 * s);
+    g.beginPath(); g.moveTo(X(d.von), Y(d.zeile)); g.lineTo(X(d.bis), Y(d.zeile)); g.lineTo(X(d.fuss), Y(d.traufe)); g.stroke();
+  }
+  for (const m of geo.muehlen ?? []) {
+    g.strokeStyle = "rgba(110,99,82,.45)"; g.lineWidth = 1;
+    g.beginPath(); g.arc(X(m.x), Y(m.nabe), m.laenge * s, 0, 7); g.stroke();
+    g.fillStyle = "#6e6352";
+    g.fillRect(X(m.von), Y(m.oben), (m.bis - m.von) * s, Math.max(1, 0.12 * s));
   }
 
   // Was traegt: Pfaehle, Buelten, Ballen, Soden.
