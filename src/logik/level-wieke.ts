@@ -20,7 +20,7 @@ import type { GegnerEintrag, Grenzen } from "./level.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 
 export const BODEN_ZEILE = 13;
-export const LEVEL_BREITE = 366;
+export const LEVEL_BREITE = 434;
 
 export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   [0, 18, 13],      // Anlauf, zwei Baelle zum Warmwerden
@@ -31,7 +31,9 @@ export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   [172, 188, 13],   // der Keiler vor der Brueckenkette
   [196, 210, 13], [218, 236, 13],   // zwischen den drei Bruecken, dann Loregleis
   [244, 316, 13],   // Zwillingsmuehlen und zweiter Gulfhof
-  [332, 366, 13],   // Stadionfeld
+  [332, 356, 13],   // Torfstapel mit hohem Steg
+  [364, 382, 13],   // zwischen den letzten beiden Bruecken
+  [400, 434, 13],   // Stadionfeld
 ];
 
 export const KANAL: Array<[von: number, bis: number]> = [
@@ -44,14 +46,19 @@ export const KANAL: Array<[von: number, bis: number]> = [
   [166, 172],
   // Die Brueckenkette, jede acht Kacheln wie die ersten beiden.
   [188, 196], [210, 218], [236, 244],
-  // Der letzte: Klappe, dann Tritte.
+  // Klappe, dann Tritte.
   [316, 332],
+  // Noch eine Bruecke vom Ufer zum Ufer, dann der letzte Kanal: wieder
+  // Klappe und Tritte, diesmal zwei Kacheln breiter.
+  [356, 364], [382, 400],
 ];
 
 /** Unterkante 11,3: geduckt durch, stehend nicht (siehe level-probe.ts). */
 export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
   [81, 86, 11.3],
   [225.5, 230.5, 11.3],
+  // Hoch genug, dass man aufrecht darunter durchlaeuft. Hinauf nur ueber den Torf.
+  [346.6, 352.6, 10.3],
 ];
 
 export const DINGE: TeilEintrag[] = [
@@ -83,8 +90,14 @@ export const DINGE: TeilEintrag[] = [
   [245.4, "mehlsack"], [248, "mehlsack-stapel"], [259.9, "mehlsack", "oben"],
   [276.9, "mehlsack", "oben"],
   [295.6, "storchennest", "oben"],
-  // --- Der letzte Kanal.
+  // --- Hinter den Zwillingen.
   [326.8, "pfahl"], [329.2, "torfsode"],
+  // --- Der Torfstapel: zwei Stufen, zwei und drei Kacheln hoch, dann der Steg.
+  [334.85, "torf-2"], [339.1, "torf-3"],
+  // --- Zwischen den letzten Bruecken.
+  [371.2, "heuballen-stapel"],
+  // --- Der letzte Kanal.
+  [392.8, "pfahl"], [395.2, "seerose"],
 ];
 
 export const BAELLE: BallEintrag[] = [
@@ -120,8 +133,12 @@ export const BAELLE: BallEintrag[] = [
   [249.25], [271.6, "oben"],
   [285, "oben"], [288.5, "oben"], [292, "oben"],
   [304],
-  // Der letzte Kanal, auf der Torfsode (72 px), mittig.
+  // Hinter den Zwillingen, auf der Torfsode (72 px), mittig.
   [329.6],
+  // Auf torf-3, auf dem hohen Steg, auf der Klappe dahinter.
+  [341], [350.2, "oben"], [358.2],
+  // Auf dem Heustapel (71 px), auf der letzten Klappe, auf der Seerose (94 px).
+  [371.59], [384.2], [395.83],
 ];
 
 export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silber" | "gold"]> = [
@@ -137,7 +154,7 @@ export const KEILER: GegnerEintrag[] = [
   // Vor der Brueckenkette, auf freiem Feld.
   [179, 13, 175.5, 182],
   // Vor dem Stadion.
-  [340, 13, 335, 345],
+  [408, 13, 403, 413],
 ];
 
 export const FUECHSE: GegnerEintrag[] = [
@@ -152,16 +169,20 @@ export const FUECHSE: GegnerEintrag[] = [
   // Zwischen den Zwillingen und vor dem zweiten Gulfhof.
   [265, 13, 252.5, 271],
   [290, 13, 283, 300],
+  // Unter dem hohen Steg: Wer oben geht, geht an ihm vorbei.
+  [349.5, 13, 347.2, 352],
+  // Vor der letzten Klappe.
+  [376.5, 13, 374, 379],
 ];
 
-export const STADION = { x: 350 };
+export const STADION = { x: 418 };
 
 /**
- * Gerechnet wie im ersten Level: 33 Baelle, 6 Fuechse (24), 2 Keiler (24),
- * Bronze (5), Silber (9) und Gold (14) gefunden = 109 hoechstens, 76 ohne
- * einen Ball. Unten allein sind es 78: Gold gibt es nur ueber die Muehlen.
+ * Gerechnet wie im ersten Level: 39 Baelle, 8 Fuechse (32), 2 Keiler (24),
+ * Bronze (5), Silber (9) und Gold (14) gefunden = 123 hoechstens, 84 ohne
+ * einen Ball. Ohne die Wege ueber die Muehlen sind es 92: Gold gibt es nur ueber die Muehlen.
  */
-export const GRENZEN: Grenzen = { bronze: 26, silber: 52, gold: 85, torBaelle: 7 };
+export const GRENZEN: Grenzen = { bronze: 29, silber: 59, gold: 96, torBaelle: 8 };
 
 /**
  * ZWEI BRUECKEN, GEGENEINANDER. Der Zyklus ist 8,4 s (4 zu, 1,2 schwenken,
@@ -175,6 +196,8 @@ export const KLAPPEN: KlappenEintrag[] = [
   { x: 66, zeile: 12, versatz: 4.2 },
   { x: 188, zeile: 12 }, { x: 210, zeile: 12, versatz: 2.8 }, { x: 236, zeile: 12, versatz: 5.6 },
   { x: 316, zeile: 12 },
+  // Die letzten beiden wieder gegeneinander, wie die ersten.
+  { x: 356, zeile: 12, versatz: 1.4 }, { x: 382, zeile: 12, versatz: 5.6 },
 ];
 export const KAEHNE: KahnEintrag[] = [];
 
@@ -186,11 +209,12 @@ export const SCHMUCK: TeilEintrag[] = [
   [110.2, "wollgras"], [131.6, "muehlstein", "unten"], [159.5, "milchkanne"], [161.8, "heide"],
   [174.2, "wollgras"], [182.6, "birke"],
   [198, "heide"], [219.5, "wollgras"], [266.6, "muehlstein"], [282.6, "muehlstein", "unten"],
-  [310.5, "milchkanne"], [334, "wollgras"], [346.4, "birke"], [361, "heide"],
+  [310.5, "milchkanne"], [353.4, "wollgras"],
+  [366.2, "heide"], [368, "birke"], [402, "wollgras"], [414.4, "birke"], [429, "heide"],
 ];
 
-/** Start, vor dem Duckgang, vor der Muehle, in der Brueckenkette und vor den Zwillingen. */
-export const RETTUNG = [2, 75.2, 109.2, 197.4, 244.9];
+/** Start, vor dem Duckgang, vor der Muehle, in der Brueckenkette, vor den Zwillingen und dahinter. */
+export const RETTUNG = [2, 75.2, 109.2, 197.4, 244.9, 333.4];
 
 /**
  * DIE MUEHLE (logik/schraegen.ts). Rechts steigen die Fluegel: von der
