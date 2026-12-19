@@ -46,7 +46,19 @@ export const TEILE = {
   // ausserdem die einzige NIEDRIGE Stelle des Levels mit - unter ihrem
   // Kasten kommt nur durch, wer sich duckt.
   feldzeug: ["heuballen", "heuballen-stapel", "torflore"],
+  // Muehle und Gulfhof (ADR 0035): je ein Bogen, weil sie gross sind.
+  muehle: ["muehle"], muehlenfluegel: ["muehlenfluegel"], gulfhof: ["gulfhof"],
+  muehlenhof: ["mehlsack", "mehlsack-stapel", "storchennest", "milchkanne", "muehlstein"],
 };
+
+/**
+ * WO MAN HINDURCHSEHEN KANN. Das Freistellen laeuft vom Bildrand nach innen
+ * und kommt in eingeschlossene Oeffnungen nicht hinein: zwischen Strebe und
+ * Turm, zwischen den Sprossen des Fluegels blieb das Grau des Bogens stehen.
+ * Auf diesen Bogen wird es auch dort entfernt. Nicht ueberall, weil manches
+ * Teil selbst so grau ist wie der Bogen (Milchkanne, Zaun).
+ */
+export const LOECHER = new Set(["muehle", "muehlenfluegel"]);
 
 /**
  * Wie hoch ein Teil im Spiel wird, in KACHELN (48 px, ADR 0013).
@@ -103,6 +115,11 @@ export const HOEHE_IN_KACHELN = {
   // und damit genau die Hoehe des Wolfs. Man springt hinauf, nicht
   // darueber. Die Lore steht auf ihrem Gleis und ist zweieinhalb hoch.
   heuballen: 1.2, "heuballen-stapel": 2.4, torflore: 2.5,
+  // Aus dem Bild gerechnet: Nabe bis Galerie sind 6 Kacheln (ein Fluegel),
+  // Galerie bis Boden 4. Der Fluegel ist von der Nabe bis zur Spitze 6 lang,
+  // der First liegt 11,5 ueber dem Boden (logik/schraegen.ts, level-wieke.ts).
+  muehle: 11.39, muehlenfluegel: 1.535, gulfhof: 12.22,
+  mehlsack: 1.2, "mehlsack-stapel": 2.4, storchennest: 1.4, milchkanne: 1.2, muehlstein: 1.8,
 };
 
 /**
@@ -151,6 +168,11 @@ export const ROLLE = {
   keiler: "gegner", "keiler-fang": "gegner", "keiler-aua": "gegner",
   "eckfahne-aus": "schmuck", "eckfahne-an": "schmuck",
   heuballen: "plattform", "heuballen-stapel": "plattform", torflore: "plattform",
+  // Die Bauten stehen hinter dem Weg. Was an ihnen traegt, steht in den
+  // Leveldaten (MUEHLEN, DAECHER), nicht am Bild.
+  muehle: "schmuck", muehlenfluegel: "schmuck", gulfhof: "schmuck",
+  mehlsack: "plattform", "mehlsack-stapel": "plattform", storchennest: "plattform",
+  milchkanne: "schmuck", muehlstein: "schmuck",
 };
 
 /**

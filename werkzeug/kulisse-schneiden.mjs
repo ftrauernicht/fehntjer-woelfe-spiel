@@ -23,7 +23,7 @@ import { mkdir, readdir, writeFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { argv } from "node:process";
 import { grundFreistellen } from "./freistellen.mjs";
-import { TEILE, HOEHE_IN_KACHELN } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { TEILE, HOEHE_IN_KACHELN, LOECHER } from "../kunst/vorlage/regeln-kulisse.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -41,6 +41,35 @@ const nur = argv.filter((a, i) => argv[i - 1] === "--nur");
 const toleranz = Number(wert("toleranz", "34"));
 /** Kleiner als das ist kein Gegenstand, sondern ein Krümel. */
 const MINDEST = Number(wert("mindest", "1500"));
+
+/**
+ * Eingeschlossenes Bogengrau durchsichtig machen (LOECHER). Die Farbe kommt
+ * aus der Ecke des Bogens; Kruemel unter LOCH_MINDEST sind Schattierung im
+ * Teil und bleiben.
+ */
+const LOCH_TOLERANZ = 14, LOCH_MINDEST = 250;
+async function loecherOeffnen(data, w, h, original) {
+  const roh = await sharp(original).ensureAlpha().raw().toBuffer();
+  const grund = [roh[0], roh[1], roh[2]];
+  const grau = (p) => data[p * 4 + 3] > 24
+    && grund.every((g, i) => Math.abs(data[p * 4 + i] - g) <= LOCH_TOLERANZ);
+  const gesehen = new Uint8Array(w * h);
+  let zahl = 0;
+  for (let start = 0; start < w * h; start++) {
+    if (gesehen[start] || !grau(start)) continue;
+    const flaeche = [start];
+    gesehen[start] = 1;
+    for (let i = 0; i < flaeche.length; i++) {
+      const p = flaeche[i], x = p % w;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w])
+        if (q >= 0 && q < w * h && !gesehen[q] && grau(q)) { gesehen[q] = 1; flaeche.push(q); }
+    }
+    if (flaeche.length < LOCH_MINDEST) continue;
+    for (const p of flaeche) data[p * 4 + 3] = 0;
+    zahl++;
+  }
+  return zahl;
+}
 
 /** Zusammenhaengende undurchsichtige Flaechen, 8er-Nachbarschaft. */
 function flaechenFinden(data, w, h) {
@@ -112,6 +141,8 @@ for (const name of bogen) {
   const { data, info } = await sharp(frei).ensureAlpha().raw()
     .toBuffer({ resolveWithObject: true });
   await rm(frei);
+  if (LOECHER.has(name)) console.log(`  ${name}: `
+    + `${await loecherOeffnen(data, info.width, info.height, pfad(new URL(`${name}.png`, QUELLE)))} Oeffnungen frei`);
 
   const { flaechen } = flaechenFinden(data, info.width, info.height);
   const gross = flaechen.filter(f => f.pixel >= MINDEST);
