@@ -6,7 +6,9 @@ import { KOENNEN, STANDARD, type Modus, type Stellschrauben } from "../logik/bot
 import * as W from "../logik/werte.js";
 import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import type { Level } from "../logik/level.js";
-import { LEVEL_LISTE, levelEintrag } from "../logik/level-liste.js";
+import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { erfolgMerken } from "./erfolge-ablage.js";
+import { allesLaden } from "./laden.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -100,7 +102,10 @@ function artVon(
   return g.getData("art") === "keiler" ? GEGNER_ART.keiler : GEGNER_ART.fuchs;
 }
 
-type Taste = "links" | "rechts" | "springen" | "hocken" | "schiessen" | "nochmal";
+type Taste = "links" | "rechts" | "springen" | "hocken" | "schiessen" | "nochmal" | "weiter" | "auswahl";
+/** Was ein Mensch drueckt und ein Bot nie: Es verlaesst den Lauf, statt ihn zu spielen. */
+type Laufende = "nochmal" | "weiter" | "auswahl";
+const VERLAESST: ReadonlySet<Taste> = new Set<Laufende>(["nochmal", "weiter", "auswahl"]);
 
 /**
  * EINE MESSUNG KUENDIGT SICH AN, BEVOR DIE SZENE NEU STARTET.
@@ -181,6 +186,8 @@ export class SzeneProbe extends Phaser.Scene {
    * verloren geht, und kommt in diesem Anlauf nicht zurueck.
    */
   private platinMoeglich = true;
+  /** Hat in diesem Anlauf ein Bot gespielt? Dann zaehlt er nicht als Erfolg des Spielers. */
+  private botDabei = false;
   private platinMarke!: Phaser.GameObjects.Arc;
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
@@ -357,10 +364,7 @@ export class SzeneProbe extends Phaser.Scene {
   private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
 
   preload(): void {
-    this.load.atlas("wolf", "wolf.png", "wolf.json");
-    this.load.json("wolf-info", "wolf-animationen.json");
-    this.load.atlas("kulisse", "kulisse.png", "kulisse.json");
-    this.load.json("kulisse-info", "kulisse-teile.json");
+    allesLaden(this);
   }
 
   create(): void {
@@ -378,7 +382,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.uhr = 0; this.lebt = true; this.seitAus = 0; this.stuerze = 0;
     this.gefuellt = 0; this.geschafft = false; this.geduckt = false;
     this.baelleGesamt = this.level.BAELLE.length; this.getreten = 0;
-    this.platinMoeglich = true;
+    this.platinMoeglich = true; this.botDabei = false;
     this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
     this.torOffenAb = null;
     this.treffer_zahl = 0; this.letzteRettung = 0;
@@ -865,7 +869,11 @@ export class SzeneProbe extends Phaser.Scene {
       // Schiessen und Springen muessen gleichzeitig gehen.
       schiessen: [T("X"), T("K")],
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
-      nochmal:  [T("R"), T("ENTER")],
+      nochmal:  [T("R")],
+      // Nur am Ziel: ins naechste Level (nach dem letzten: zur Auswahl).
+      weiter:   [T("ENTER")],
+      // Ueberall: zurueck zur Levelauswahl.
+      auswahl:  [T("ESC")],
     };
     // Mitschnitt deiner Eingaben, nur im Entwicklungsbau. Der Hoerer muss
     // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
@@ -965,8 +973,8 @@ export class SzeneProbe extends Phaser.Scene {
     }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(99).setVisible(false);
 
     this.ausText = this.add.text(W.BILD.breite / 2, W.BILD.hoehe / 2 - 40, "", {
-      fontFamily: "system-ui, sans-serif", fontSize: "64px", color: "#ffffff",
-      stroke: "#18181b", strokeThickness: 8,
+      fontFamily: "system-ui, sans-serif", fontSize: "44px", fontStyle: "bold", color: "#ffffff",
+      stroke: "#18181b", strokeThickness: 8, align: "center",
     }).setOrigin(0.5).setScrollFactor(0).setDepth(100).setVisible(false);
 
     this.mitfahrerSuchen();
@@ -1744,8 +1752,7 @@ export class SzeneProbe extends Phaser.Scene {
    * das ist die Voraussetzung dafuer, dass gilt, was der Bot findet.
    */
   private gedrueckt(k: Taste): boolean {
-    if (this.bot?.aktiv) return this.bot.tasten[k === "nochmal" ? "springen" : k]
-      && k !== "nochmal";
+    if (this.bot?.aktiv) return !VERLAESST.has(k) && this.bot.tasten[k as Exclude<Taste, Laufende>];
     return this.tasten[k].some(t => t.isDown);
   }
 
@@ -2359,7 +2366,7 @@ export class SzeneProbe extends Phaser.Scene {
     const dt = Math.min(deltaMs, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
     // druecken wie ein Mensch, nicht auf das Ergebnis reagieren.
-    if (this.bot?.aktiv) this.bot.schritt(this.botWelt(), dt);
+    if (this.bot?.aktiv) { this.bot.schritt(this.botWelt(), dt); this.botDabei = true; }
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     const amBoden = koerper.blocked.down || koerper.touching.down;
     this.uhr += dt;
@@ -2873,9 +2880,14 @@ export class SzeneProbe extends Phaser.Scene {
       const alle = this.platinMoeglich && this.getreten >= this.baelleGesamt;
       const m = metall(this.gefuellt, this.level.GRENZEN);
       const rang = alle ? "PLATIN" : m?.toUpperCase();
+      // Unter Bronze geht das Tor nicht auf - `m` gibt es hier immer.
+      if (!this.botDabei)
+        erfolgMerken(this.levelName, { rang: alle ? "platin" : m ?? "bronze", baelle: this.getreten, zeit: this.uhr });
+      const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `Geschafft - ${rang}!` : "Geschafft!")
-        + (alle ? `\nAlle ${this.baelleGesamt} Baelle weggetreten.` : "")
-        + "\n\nR oder Enter: nochmal").setVisible(true);
+        + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
+        + (naechstes ? `\n\nEnter: weiter zu „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
+        + `\nR: nochmal   ·   ${naechstes ? "Esc" : "Enter"}: Levelauswahl`).setVisible(true);
       koerper.setVelocityX(0);
     }
 
@@ -2893,6 +2905,13 @@ export class SzeneProbe extends Phaser.Scene {
      * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
      */
     if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
+    if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName }); return; }
+    if (this.geschafft && this.gedrueckt("weiter")) {
+      const n = naechstesLevel(this.levelName);
+      if (n) this.scene.start("probe", { level: n.name });
+      else this.scene.start("auswahl", { level: this.levelName });
+      return;
+    }
 
     // --- DIE POKALANZEIGE. Sie fuellt sich von unten.
     const voll = fuellstand(this.gefuellt, this.level.GRENZEN);

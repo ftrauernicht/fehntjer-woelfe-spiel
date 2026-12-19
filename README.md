@@ -243,7 +243,8 @@ werden, die Flanke fliegt auf Kopfhöhe und will unterlaufen werden. Gemessen,
 warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
 Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
 
-**R oder Enter startet neu**, überall. Dabei ein Fallstrick: Phaser verwendet
+**R startet neu**, überall; **Esc** führt zur Levelauswahl, **Enter** am Ziel ins nächste
+Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). Dabei ein Fallstrick: Phaser verwendet
 beim Neustart dieselbe Szeneninstanz wieder, die Feldinitialisierungen der
 Klasse laufen also **nicht** erneut.
 
@@ -336,8 +337,11 @@ src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
-                 - beide kennen Phaser NICHT (ADR 0006)
-src/spiel/       szene-probe.ts  der vertikale Schnitt
+                 level-liste.ts, level-<name>.ts  die Level (ADR 0033)
+                 erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 - keine davon kennt Phaser (ADR 0006)
+src/spiel/       szene-auswahl.ts  die Levelauswahl
+                 szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -367,7 +371,12 @@ npm install
 npm run spielen     # baut den Atlas und startet den Entwicklungsserver
 ```
 
-Pfeiltasten oder WASD, Leertaste springt, unten hockt. Die Einblendung oben links zeigt
+Das Spiel beginnt mit der **Levelauswahl**. Offen ist das erste Level und jedes, dessen
+Vorgänger geschafft ist; je Level merkt sich der Browser den besten Rang, die meisten
+Bälle und die beste Zeit. `?level=<name>` an der Adresse führt direkt ins Level, auch in
+ein gesperrtes.
+
+Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
@@ -380,6 +389,34 @@ Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`) und liegt in `ausgab
 erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
 bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
 wird in der Animations-Schau ([ADR 0011](decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).
+
+## Ein Level dazubauen
+
+Ein Level ist eine Datei und eine Zeile ([ADR 0033](decisions/0033-level-sind-austauschbar.md)):
+
+1. `src/logik/level-<name>.ts` nach dem Format in `src/logik/level.ts`. Vorlage ist
+   `level-wieke.ts`; was die Zahlen bedeuten, steht im Kopf von `level-probe.ts`.
+2. Eine Zeile mit Name und Titel in `src/logik/level-liste.ts`. Die Reihenfolge dort ist
+   die Spielreihenfolge.
+
+```bash
+npm run schweben          # liegt jedes Teil auf? Nennt sonst die nächsten gültigen Plätze
+npm run level:pruefen     # Pokalgrenzen, Torbälle, Land/Kanal, Gegner, Rettungspunkte
+# ansehen: npm run spielen, dann /?level=<name>
+node werkzeug/lerner.mjs <name> durchkommer --bis-geschafft --url <server>   # kommt man durch?
+node werkzeug/lerner.mjs <name> sammler --minuten 5 --url <server>           # sind alle Bälle zu holen?
+```
+
+Die ersten beiden laufen in jedem Bau mit. Dass man durchkommt, beweist nur der Lerner.
+Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
+
+| Level | Datei | Durchkommer | Sammler |
+|---|---|---|---|
+| Durchs Fehn | `level-probe.ts`, 310 Kacheln | 43 s | 26 von 26 Bällen (Platin), 57 s |
+| An der Wieke | `level-wieke.ts`, 166 Kacheln | 27 s | 14 von 14 Bällen (Platin), 27 s |
+
+`werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
+Tastendrücken.
 
 ## Der Bot, der selbst spielt
 
@@ -662,6 +699,8 @@ gebauten Spiel gibt es weder Menü noch Schnittstelle
 | **^** | Einblendung oben links aus / ein (Taste links der 1; gemerkt über den Neustart, nicht im Spielstand) |
 | **Esc** | einen Bot-Lauf im Spiel anhalten |
 
+Das Menü gilt dem Level, das im Spiel läuft. Für ein anderes erst dorthin wechseln.
+
 Oben die **Lernkarte** (dieselbe wie `lernkarte.mjs`, eingebettet): Level als Streifen,
 Zellen, Ereignisse, Bestwert, Arbeiter. Ein Klick ohne Ziehen wählt die Stelle für
 „Lauf ab hier". Darunter vier Spalten:
@@ -697,11 +736,11 @@ Die Schnittstelle (`werkzeug/debug-schnittstelle.mjs`, nur von diesem Rechner,
 Starten/Anhalten nur als JSON ohne fremden Origin):
 
 ```text
-GET  /__debug/lerner/stand?persona=&quelle=archiv|frisch
-POST /__debug/lerner/start   {persona, quelle, arbeiter, minuten, startwert, bisGeschafft, sichtbar, nurPruefen, port}
-POST /__debug/lerner/stop    {persona, quelle}
-GET  /__debug/lerner/weg?persona=&quelle=&art=best|neueste|zelle[&zelle=|&x=]
-GET  /__debug/lernkarte/?level=probe&persona=&quelle=&eingebettet=1
+GET  /__debug/lerner/stand?level=&persona=&quelle=archiv|frisch
+POST /__debug/lerner/start   {level, persona, quelle, arbeiter, minuten, startwert, bisGeschafft, sichtbar, nurPruefen, port}
+POST /__debug/lerner/stop    {level, persona, quelle}
+GET  /__debug/lerner/weg?level=&persona=&quelle=&art=best|neueste|zelle[&zelle=|&x=]
+GET  /__debug/lernkarte/?level=&persona=&quelle=&eingebettet=1
 ```
 
 Zum Ausprobieren ohne das echte Archiv: `DEBUG_ARCHIV_ORDNER=<ordner mit einer Kopie>`

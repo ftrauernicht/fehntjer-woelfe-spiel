@@ -26,10 +26,10 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 
-/** Das Level in die Adresse: Ohne `?level=` zeigt das Spiel seine Levelauswahl, nicht das Spiel. */
+/** Das Level in die Adresse: Ohne `?level=` (level: null) zeigt das Spiel seine Levelauswahl. */
 export function mitLevel(url, level = "probe") {
   const u = new URL(url);
-  if (!u.searchParams.has("level")) u.searchParams.set("level", level);
+  if (level !== null && !u.searchParams.has("level")) u.searchParams.set("level", level);
   return u.href;
 }
 
@@ -124,7 +124,8 @@ export async function messChrome({ url = SPIEL_URL, level = process.env.LEVEL ??
   // Warten, bis das Spiel wirklich steht - nicht nur die Seite geladen ist.
   for (let i = 0; i < 80; i++) {
     const da = await werten(`(() => { const g = globalThis.messhaken;
-      if (!g) return false; const s = g.scene.getScene("probe");
+      if (!g) return false; if (${level === null}) return g.scene.isActive("auswahl");
+      const s = g.scene.getScene("probe");
       return !!(s && s.wolf && typeof s.botKampagne === "function"); })()`);
     if (da) return { werten, schliessen, ws };
     await schlaf(250);

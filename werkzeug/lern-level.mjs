@@ -20,7 +20,7 @@
  * eine Karte mit falschen Massen, die nicht sagt, dass sie falsch ist,
  * waere schlimmer als keine.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 
@@ -44,7 +44,8 @@ export async function levelLaden(level = "probe") {
   if (!NAME_OK.test(level)) throw new Error(`Unzulaessiger Levelname: ${level}`);
   const datei = join(ORT, "src", "logik", `level-${level}.ts`);
   if (!existsSync(datei)) throw new Error(`Kein Level unter ${datei}`);
-  const L = await import(pathToFileURL(datei).href);
+  // Mit dem Aenderungszeitpunkt: Sonst gaebe Node nach einer Levelaenderung weiter die alte Fassung heraus.
+  const L = await import(`${pathToFileURL(datei).href}?stand=${statSync(datei).mtimeMs}`);
   const W = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
   const A = await import(pathToFileURL(join(ORT, "src", "logik", "auflage.ts")).href);
   const K = W.KACHEL;

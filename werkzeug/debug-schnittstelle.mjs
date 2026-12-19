@@ -35,7 +35,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { archivDatei, folgenAufloesen, NAME_OK, ORT } from "./lern-level.mjs";
 import { lernkarteBeantworten } from "./lernkarte.mjs";
 
@@ -67,7 +66,7 @@ export function debugSchnittstelle() {
   const ORDNER = resolve(process.env.DEBUG_ARCHIV_ORDNER ?? join(ORT, "probe"));
   const PORT_VOR = Number(process.env.DEBUG_LERNER_PORT ?? 9490);
   /** Die Level des Spiels, aus level-liste.ts: Name -> Grenzen (Pokal, Tor). Nicht abgetippt. */
-  let grenzen = new Map();
+  let grenzen = new Map(), levelLesen = async () => {};
   const levelPruefen = (name) => {
     if (!grenzen.has(name)) throw new Error(`level: ${[...grenzen.keys()].join(" oder ")}`);
     return name;
@@ -366,8 +365,12 @@ export function debugSchnittstelle() {
     name: "fehntjer-debug-schnittstelle",
     apply: "serve",
     async configureServer(server) {
-      const { LEVEL_LISTE } = await import(pathToFileURL(join(ORT, "src", "logik", "level-liste.ts")).href);
-      grenzen = new Map(LEVEL_LISTE.map((l) => [l.name, l.daten.GRENZEN]));
+      // Ueber Vite geladen, nicht mit import(): Node behielte die erste Fassung bis zum Neustart
+      // des Servers, und ein gerade angelegtes Level gaebe es im Menue nicht.
+      levelLesen = async () => {
+        const { LEVEL_LISTE } = await server.ssrLoadModule("/logik/level-liste.ts");
+        grenzen = new Map(LEVEL_LISTE.map((l) => [l.name, l.daten.GRENZEN]));
+      };
       server.httpServer?.once("listening", () => {
         const a = server.httpServer.address();
         if (a && typeof a === "object") spielUrl = `http://localhost:${a.port}/`;
@@ -387,6 +390,7 @@ export function debugSchnittstelle() {
             const rest = pfad.slice("/__debug/lernkarte".length) || "/";
             return await lernkarteBeantworten(rest, url, antwort, { ordner: ORDNER });
           }
+          await levelLesen();
           if (anfrage.method === "POST") {
             const herkunft = anfrage.headers.origin;
             if (herkunft && new URL(herkunft).host !== anfrage.headers.host)

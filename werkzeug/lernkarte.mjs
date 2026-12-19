@@ -41,7 +41,6 @@ import { archivDatei, levelLaden, NAME_OK, ORT } from "./lern-level.mjs";
 
 const SEITE = join(ORT, "werkzeug", "lernkarte.html");
 
-const levelSpeicher = new Map();
 /** Pfad relativ zum Repo, mit Schraegstrichen - fuer Meldungen und X-Datei. */
 const kurz = (pfad) => {
   const r = relative(ORT, pfad);
@@ -108,8 +107,7 @@ export async function lernkarteBeantworten(pfad, url, antwort, { ordner, beispie
     }
 
     if (pfad === "/level") {
-      if (!levelSpeicher.has(level)) levelSpeicher.set(level, await levelLaden(level));
-      return senden(antwort, 200, levelSpeicher.get(level));
+      return senden(antwort, 200, await levelLaden(level));
     }
     senden(antwort, 404, { fehler: "unbekannter Pfad" });
   } catch (f) {

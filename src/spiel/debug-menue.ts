@@ -228,6 +228,20 @@ const HTML = `
 
 export function debugMenueEinbauen(spiel: Phaser.Game): void {
   const szene = () => spiel.scene.getScene("probe") as SzeneProbe | null;
+  /** Steht noch die Levelauswahl da, erst ins Level gehen: Zusehen und Aufnehmen brauchen die Spielszene. */
+  async function levelAufmachen(): Promise<void> {
+    if (spiel.scene.isActive("probe")) return;
+    const auswahl = spiel.scene.getScene("auswahl");
+    if (!auswahl) return;
+    const alt = (szene() as unknown as { wolf?: object } | null)?.wolf;
+    auswahl.scene.start("probe", { level: level() });
+    for (let i = 0; i < 400; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      const w = (szene() as unknown as { wolf?: object } | null)?.wolf;
+      if (spiel.scene.isActive("probe") && w && w !== alt) return;
+    }
+    throw new Error("Das Level ging nicht auf");
+  }
   /** Das Menue gilt immer dem Level, das im Spiel laeuft. */
   const level = () => szene()?.levelName || "probe";
 
@@ -561,6 +575,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
   async function botSpielen(titel: string, lauf: (halt: () => boolean, tempo: () => number) => Promise<FolgeErgebnis>,
                             warnung = ""): Promise<FolgeErgebnis | null> {
     if (botLauf) return null;
+    await levelAufmachen();
     const s = szene();
     if (!s) return null;
     botLauf = { halt: false };
@@ -640,7 +655,8 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
   k("neueste").onclick = () => void wegAnsehen("neueste");
   k("abHier").onclick = () => void wegAnsehen("zelle");
 
-  k("aufnahme").onclick = () => {
+  k("aufnahme").onclick = async () => {
+    await levelAufmachen();
     const s = szene();
     if (!s) return;
     // Die Aufnahme startet mit einem Neustart; das Menue geht zu, damit die Tasten dem Spiel gehoeren.

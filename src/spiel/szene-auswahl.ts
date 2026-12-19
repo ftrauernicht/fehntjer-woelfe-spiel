@@ -1,0 +1,114 @@
+/**
+ * DIE LEVELAUSWAHL - der Startbildschirm (ADR 0034).
+ *
+ * Je Level eine Tafel: Nummer, Titel, was man dort schon geholt hat. Wer noch
+ * nicht hinein darf, liest, welches Level davor fehlt - ein Schloss allein
+ * sagt nicht, was zu tun ist.
+ *
+ * Keine Regel steht hier: Was offen ist und wo es weitergeht, rechnet
+ * logik/erfolge.ts. Platz ist fuer zehn Level, eine Saison (ADR 0005).
+ */
+import Phaser from "phaser";
+import * as W from "../logik/werte.js";
+import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
+import { LEVEL_LISTE } from "../logik/level-liste.js";
+import { erfolge } from "./erfolge-ablage.js";
+import { flaecheKacheln } from "./kulisse-bauen.js";
+import { allesLaden } from "./laden.js";
+
+const SCHRIFT = "system-ui, sans-serif";
+const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099;
+const TAFEL = { breite: 224, hoehe: 206, abstand: 20, jeReihe: 5 };
+const BODEN_Y = 640;
+
+interface Tafel { name: string; offen: boolean; x: number; y: number; rahmen: Phaser.GameObjects.Rectangle }
+
+export class SzeneAuswahl extends Phaser.Scene {
+  private tafeln: Tafel[] = [];
+  private wahl = 0;
+  private hinweis!: Phaser.GameObjects.Text;
+
+  constructor() { super("auswahl"); }
+
+  preload(): void { allesLaden(this); }
+
+  /** `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt. */
+  create(daten: { level?: string }): void {
+    const stand = erfolge();
+    const reihe = LEVEL_LISTE.map((l) => l.name);
+    const { zoom, teile } = this.cache.json.get("kulisse-info") as
+      { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
+    const masz = 1 / zoom;
+    this.cameras.main.setBackgroundColor("#8fc5e8");
+
+    // --- Ein Stueck Fehn als Buehne, aus denselben Teilen wie die Level.
+    flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
+      -40, W.BILD.breite + 40, BODEN_Y - teile["moor-links"]!.oberkante, masz);
+    const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
+    this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
+
+    this.add.text(W.BILD.breite / 2, 62, "Fehntjer Wölfe", {
+      fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
+      stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
+
+    // --- Tafeln
+    this.tafeln = LEVEL_LISTE.map((l, i) => {
+      const inReihe = Math.min(TAFEL.jeReihe, LEVEL_LISTE.length - Math.floor(i / TAFEL.jeReihe) * TAFEL.jeReihe);
+      const breit = inReihe * TAFEL.breite + (inReihe - 1) * TAFEL.abstand;
+      const x = (W.BILD.breite - breit) / 2 + (i % TAFEL.jeReihe) * (TAFEL.breite + TAFEL.abstand) + TAFEL.breite / 2;
+      const zeilen = Math.ceil(LEVEL_LISTE.length / TAFEL.jeReihe);
+      const y = (zeilen > 1 ? 230 : 310) + Math.floor(i / TAFEL.jeReihe) * (TAFEL.hoehe + TAFEL.abstand);
+      const frei = offen(stand, reihe, l.name), e = stand.level[l.name];
+
+      const rahmen = this.add.rectangle(x, y, TAFEL.breite, TAFEL.hoehe, frei ? 0xffffff : 0xd5dade)
+        .setStrokeStyle(3, SCHWARZ).setInteractive({ useHandCursor: frei });
+      const text = (dy: number, t: string, groesse: number, farbe: string, fett = false) =>
+        this.add.text(x, y + dy, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: "center",
+          fontStyle: fett ? "bold" : "normal", wordWrap: { width: TAFEL.breite - 24 } }).setOrigin(0.5);
+      text(-80, `Level ${i + 1}`, 16, "#5b616a");
+      text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true);
+      const pokal = this.add.image(x, y + 8, "kulisse",
+        e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze")
+        .setScale(masz * 0.9);
+      if (!e) pokal.setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
+      else if (e.rang === "platin") this.add.circle(x + 40, y - 18, 9, W.PLATIN_FARBE).setStrokeStyle(3, SCHWARZ);
+      text(74, !frei ? `Erst „${LEVEL_LISTE[i - 1]!.titel}“ schaffen`
+        : !e ? "noch nicht geschafft"
+        : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`,
+        15, "#3a3f46");
+
+      rahmen.on("pointerover", () => this.waehlen(i));
+      rahmen.on("pointerdown", () => { this.waehlen(i); this.spielen(); });
+      return { name: l.name, offen: frei, x, y, rahmen };
+    });
+
+    this.hinweis = this.add.text(W.BILD.breite / 2, 560, "", {
+      fontFamily: SCHRIFT, fontSize: "20px", fontStyle: "bold", color: "#18181b" }).setOrigin(0.5);
+
+    const start = daten.level && reihe.includes(daten.level) ? daten.level : weiterBei(stand, reihe);
+    this.waehlen(reihe.indexOf(start));
+
+    const t = this.input.keyboard!;
+    const schritt = (n: number) => () => this.waehlen(Phaser.Math.Clamp(this.wahl + n, 0, this.tafeln.length - 1));
+    for (const [taste, n] of [["LEFT", -1], ["A", -1], ["RIGHT", 1], ["D", 1],
+      ["UP", -TAFEL.jeReihe], ["W", -TAFEL.jeReihe], ["DOWN", TAFEL.jeReihe], ["S", TAFEL.jeReihe]] as const)
+      t.on(`keydown-${taste}`, schritt(n));
+    /*
+     * Nur ein FRISCHER Druck zaehlt: Wer das Tor mit gehaltener Enter-Taste
+     * verlaesst, soll nicht ungesehen im naechsten Level landen.
+     */
+    const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.spielen(); };
+    t.on("keydown-ENTER", los); t.on("keydown-SPACE", los);
+  }
+
+  private waehlen(i: number): void {
+    this.wahl = i;
+    for (const [n, t] of this.tafeln.entries()) t.rahmen.setStrokeStyle(n === i ? 7 : 3, n === i ? ROT : SCHWARZ);
+    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen" : "Dieses Level ist noch zu.");
+  }
+
+  private spielen(): void {
+    const t = this.tafeln[this.wahl]!;
+    if (t.offen) this.scene.start("probe", { level: t.name });
+  }
+}

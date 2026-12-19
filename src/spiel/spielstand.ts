@@ -108,6 +108,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   kanaele: "aus den Leveldaten gerechnet",
   tasten: "Tastatur des Menschen",
   bot: "der Spieler, nicht die Welt",
+  botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
   pruefTakt: "Schalter der Messung",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",

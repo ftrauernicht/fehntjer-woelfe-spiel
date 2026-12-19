@@ -1,9 +1,14 @@
 import Phaser from "phaser";
 import * as W from "./logik/werte.js";
 import { levelEintrag } from "./logik/level-liste.js";
+import { SzeneAuswahl } from "./spiel/szene-auswahl.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
 
-/** `?level=<name>` fuehrt direkt ins Level - so starten alle Messwerkzeuge (mess-chrome.mjs). */
+/**
+ * Ohne Angabe beginnt das Spiel mit der Levelauswahl. `?level=<name>` fuehrt
+ * direkt hinein - so starten alle Messwerkzeuge (mess-chrome.mjs). Phaser
+ * startet die erste Szene der Liste von selbst.
+ */
 const direkt = levelEintrag(new URLSearchParams(location.search).get("level"));
 
 /**
@@ -20,7 +25,7 @@ const spiel = new Phaser.Game({
   pixelArt: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
-  scene: [new SzeneProbe(direkt?.name)],
+  scene: direkt ? [new SzeneProbe(direkt.name), new SzeneAuswahl()] : [new SzeneAuswahl(), new SzeneProbe()],
 });
 
 /**

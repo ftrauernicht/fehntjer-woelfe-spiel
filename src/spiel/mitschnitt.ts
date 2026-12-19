@@ -184,7 +184,7 @@ export class Mitschnitt {
   };
 
   /**
-   * NOCHMAL (R/Enter) startet die Szene neu, mit neuem Startwert - was
+   * NOCHMAL (R) startet die Szene neu, mit neuem Startwert - was
    * danach kommt, ist ein anderer Lauf. Aber nicht jedes "nochmal" wirkt:
    * Waehrend der Wolf aus ist, kehrt update() vorher zurueck. Darum endet
    * die Aufnahme erst, wenn wirklich neu gestartet wird (`shutdown`), und
