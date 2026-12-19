@@ -109,11 +109,6 @@ export interface Ausnahme {
 }
 
 /**
- * Die Leveldaten, soweit die Auflage sie braucht. Absichtlich als
- * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
- * Level hat dieselbe Form, aber eine andere Datei.
- */
-/**
  * Eine Klappbruecke: Scharnier links, Deck geschlossen auf `zeile`.
  * `versatz` in Sekunden verschiebt ihren Takt - zwei Bruecken, die
  * gleichzeitig aufgehen, sind eine Bruecke, die man zweimal sieht.
@@ -124,6 +119,11 @@ export interface KahnEintrag {
   readonly von: number; readonly bis: number; readonly zeile: number; readonly versatz?: number;
 }
 
+/**
+ * Die Leveldaten, soweit die Auflage sie braucht. Absichtlich als
+ * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
+ * Level hat dieselbe Form, aber eine andere Datei.
+ */
 export interface LevelDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;

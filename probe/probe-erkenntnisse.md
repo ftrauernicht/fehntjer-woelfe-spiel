@@ -21,7 +21,7 @@ Die Reihenfolge der schwersten Stellen geht nach **Fehlschlägen je Ansatz** (To
 
 ## Das Stadiontor
 
-Das Tor geht erst bei **26 im Pokal** und **5 getretenen Bällen** auf (`TOR_BRAUCHT`, `TOR_BAELLE`). Ein Lerner, der nur nach rechts belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).
+Das Tor geht erst bei **26 im Pokal** und **5 getretenen Bällen** auf (`GRENZEN` in `level-probe.ts`). Ein Lerner, der nur nach rechts belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).
 
 - **Auf dem Stadionfeld** (ab Kachel 278): 404 Zellen, nach Stufe 2: 28, 3: 101, 4: 130, 5: 145 — 259 davon mit geschlossenem Tor (weiteste bei 294,85): Sackgassen, hinter dem letzten Ball füllt nichts mehr.
 - **Woher der Pokal auf dem Zielweg kam** (44 Archivzellen auf dem Weg, 2584 Bilder):

@@ -54,8 +54,9 @@ for (const quelle of ["kunst/vorlage/regeln-kulisse.mjs", "werkzeug/kulisse-baue
 }
 
 const befundeJe = new Map();
+let teile;
 try {
-  const teile = JSON.parse(readFileSync(ort(TEILE_DATEI), "utf8")).teile;
+  teile = JSON.parse(readFileSync(ort(TEILE_DATEI), "utf8")).teile;
   for (const l of LEVEL_LISTE) befundeJe.set(l, befundeLevel(l.daten, teile));
 } catch (e) {
   console.log(`\nNICHT PRUEFBAR: ${e instanceof Error ? e.message : e}`);
@@ -83,6 +84,22 @@ const wo = (L, b) => {
     + (e === undefined ? "" : `, Eintrag ${JSON.stringify(e)}`);
 };
 
+/**
+ * Wo das Teil in der Naehe stehen KOENNTE - gerechnet, nicht geraten. Ob es
+ * dort auch hingehoert (nicht ins Nachbarteil), sieht nur, wer das Level baut.
+ */
+function plaetze(L, b) {
+  const tabelle = L[b.tabelle], e = eintrag(L, b);
+  if (!Array.isArray(tabelle) || !Array.isArray(e) || !["SCHMUCK", "DINGE", "BAELLE"].includes(b.tabelle)) return null;
+  const gut = [];
+  for (let i = 1; i <= 60 && gut.length < 3; i++) for (const d of [i, -i]) {
+    const x = +(e[0] + d * 0.05).toFixed(2);
+    const probe = { ...L, [b.tabelle]: tabelle.map((q, n) => (n === b.nr ? [x, ...q.slice(1)] : q)) };
+    if (!sperrend(befundeLevel(probe, teile)).some((q) => q.tabelle === b.tabelle && q.nr === b.nr)) gut.push(x);
+  }
+  return gut.slice(0, 3).join(" oder ").replaceAll(".", ",") || null;
+}
+
 // --- 1. Die Level --------------------------------------------------------
 console.log("\n1. Jedes Level nach der Regel");
 let verstossZahl = 0, ausnahmeZahl = 0;
@@ -101,6 +118,8 @@ for (const [l, befunde] of befundeJe) {
   for (const b of verstoesse) {
     console.log(`   VERSTOSS  ${wo(L, b)}`);
     console.log(`             ${b.verstoss}`);
+    const p = plaetze(L, b);
+    if (p) console.log(`             steht bei x ${p}`);
   }
   for (const b of ausnahmen) {
     console.log(`   AUSNAHME  ${wo(L, b)}`);
@@ -133,8 +152,8 @@ if (!verstossZahl && !roteFaelle.length) {
 }
 console.log(`\nROT in ${sekunden} s: ${zaehl(verstossZahl, "Verstoss", "Verstoesse")} in den Leveln, `
   + `${zaehl(roteFaelle.length, "roter Fall", "rote Faelle")} - der Bau haelt hier an.`);
-if (verstoesse.length) {
-  console.log(`  Verschoben wird im Level (${LEVEL_DATEI}), nicht in der Regel. Bleibt ein`
+if (verstossZahl) {
+  console.log(`  Verschoben wird im Level (src/logik/level-<name>.ts), nicht in der Regel. Bleibt ein`
     + ` Verstoss mit Absicht stehen,\n  gehoert er mit Tabelle, genauem x und Grund in`
     + ` AUSNAHMEN - eine Ausnahme ohne Verstoss gehoert weg.`);
 }
