@@ -131,6 +131,22 @@ const LEVEL_SUMME = levelPruefsumme(L);
 const LETZTE_FUELLE = Math.max(...L.BAELLE.map((b) => b[0]), ...L.POKALE.map((p) => p[0]),
   ...L.FUECHSE.map((f) => f[3]), ...(L.KEILER ?? []).map((k) => k[3]));
 const STADION_X = L.STADION.x;
+const { TOR_BRAUCHT, TOR_BAELLE } = await import(
+  pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+
+/**
+ * WAS GAB ES BIS HIER ZU HOLEN? Baelle und Pokale links von x - daran misst
+ * sich der Sammler. Eine Zelle bei 30 mit vier von vier Baellen ist besser
+ * als eine bei 200 mit elf von achtzehn. Ein Pokal zaehlt doppelt, weil er
+ * immer einen Umweg kostet.
+ */
+const BALL_X = L.BAELLE.map((b) => b[0]).sort((a, b) => a - b);
+const POKAL_X = L.POKALE.map((p) => p[0]).sort((a, b) => a - b);
+const liegtVor = (liste, x) => { let n = 0; while (n < liste.length && liste[n] < x) n++; return n; };
+function sammelAnteil(z) {
+  const soll = liegtVor(BALL_X, z.x) + 2 * liegtVor(POKAL_X, z.x);
+  return soll ? Math.min(1, (z.getreten + 2 * z.pokale) / soll) : 1;
+}
 
 // ------------------------------------------------------------- Folgen --
 
@@ -261,8 +277,10 @@ const jetztText = (ms = Date.now()) => {
     + `T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
 };
 const zelleTeile = (k) => {
-  const [x, h, b, f] = k.split("|");
-  return { kachel: Number(x), y: Number(h) / 2, boden: b === "b", stufe: Number(f ?? 0) };
+  // Viertes Feld: Durchkommer die Fuellstufe, Sammler die getretenen Baelle (fuenftes: Pokale).
+  const [x, h, b, f, p] = k.split("|");
+  return { kachel: Number(x), y: Number(h) / 2, boden: b === "b", stufe: Number(f ?? 0),
+           ...(PERSONA === "sammler" ? { getreten: Number(f ?? 0), pokale: Number(p ?? 0) } : {}) };
 };
 /**
  * WANN IST EIN WEG ZU EINER ZELLE BESSER als der, der schon drinsteht?
@@ -272,8 +290,13 @@ const zelleTeile = (k) => {
  * der bessere, auch wenn er laenger ist - er kommt eher durchs Tor. Eine
  * Karte zaehlt wie fuenf Baelle: Wer zwei Karten hat, ist einen Treffer vom
  * Platzverweis entfernt. Erst bei gleicher Guete entscheidet die Kuerze.
+ *
+ * Das Tor will auch TOR_BAELLE getretene Baelle (ADR 0032). Bis dahin zaehlt
+ * jeder drei Punkte extra: Sonst verdraengte ein Weg mit vollem Pokal und
+ * null Baellen den, der wirklich durchs Tor kommt.
  */
-const guete = (gefuellt, karten) => gefuellt - 5 * karten;
+const guete = (gefuellt, karten, getreten) =>
+  gefuellt - 5 * karten + 3 * Math.min(getreten ?? 0, TOR_BAELLE);
 const besser = (g, bilder, alt) => !alt || g > alt.g || (g === alt.g && bilder < alt.bilder);
 
 const A = {
@@ -352,6 +375,7 @@ function archivLesen() {
     ereignisse: roh.ereignisse ?? [], ereignisZaehler: roh.ereignisZaehler ?? {},
     ziel: roh.ziel ?? null, veraendert: roh.veraendert ?? [], sitzungen: roh.sitzungen ?? [],
     stichproben: roh.stichproben ?? A.stichproben, altePruefsumme: roh.levelPruefsumme,
+    alteRegeln: roh.regeln ?? { torPunkte: TOR_BRAUCHT, torBaelle: 0 },
   });
   for (const [id, w] of Object.entries(roh.wege ?? {})) wege.set(Number(id), w);
   naechsterWeg = Math.max(0, ...wege.keys()) + 1;
@@ -365,9 +389,29 @@ function archivLesen() {
     const t = zelleTeile(k);
     A.zellen.set(k, { ...z, ...wegVon(z), x: z.x ?? t.kachel + 0.5, y: z.y ?? t.y,
       gefuellt: z.gefuellt ?? 0, karten: z.karten ?? 0,
-      g: guete(z.gefuellt ?? 0, z.karten ?? 0), stufe: t.stufe });
+      stufe: t.stufe, getreten: t.getreten ?? z.getreten ?? null, pokale: t.pokale ?? null,
+      g: guete(z.gefuellt ?? 0, z.karten ?? 0, t.getreten ?? z.getreten) });
   }
   return true;
+}
+
+/**
+ * WAS DER SAMMLER KANN - sein eigentlicher Bestwert. "Weiteste Kachel" sagt
+ * ueber ihn fast nichts: Ins Stadion kam er mit null getretenen Baellen.
+ *
+ * `ohneVerlustBis`: die weiteste Zelle, bis zu der JEDER Ball links davon
+ * getreten ist - so weit traegt der Weg zu Platin.
+ */
+function sammelStand() {
+  if (PERSONA !== "sammler") return null;
+  let meiste = null, voll = null;
+  for (const [k, z] of A.zellen) {
+    if (!meiste || z.getreten > meiste.getreten || (z.getreten === meiste.getreten && z.x > meiste.x))
+      meiste = { getreten: z.getreten, pokale: z.pokale, x: z.x, zelle: k };
+    if ((!voll || z.x > voll.x) && z.getreten >= liegtVor(BALL_X, z.x))
+      voll = { x: z.x, getreten: z.getreten, zelle: k };
+  }
+  return { baelleGesamt: BALL_X.length, pokaleGesamt: POKAL_X.length, meiste, ohneVerlustBis: voll };
 }
 
 function bestwertRechnen() {
@@ -396,7 +440,8 @@ function archivText(laeuft) {
   for (const [k, z] of [...A.zellen].sort((a, b) => a[1].bilder - b[1].bilder)) {
     zellen[k] = { weg: z.weg, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
       gefunden: z.gefunden, geprueft: z.geprueft ?? null, versuch: z.versuch,
-      x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten, zufall: z.zufall ?? null,
+      x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten,
+      ...(PERSONA === "sammler" ? {} : { getreten: z.getreten ?? null }), zufall: z.zufall ?? null,
       grund: z.grund ?? null,
       zuletztNeu: z.zuletztNeu ?? null };
   }
@@ -412,7 +457,8 @@ function archivText(laeuft) {
     level: A.level, levelPruefsumme: LEVEL_SUMME, persona: A.persona, startwert: A.startwert,
     startKachel: A.startKachel, stand: jetztText(), laeuft, versuche: A.versuche,
     zellen, wege: wegeAus, ereignisse: A.ereignisse, ereignisZaehler: A.ereignisZaehler,
-    bestwert: A.bestwert, ziel, veraendert: A.veraendert,
+    bestwert: A.bestwert, sammeln: sammelStand(), ziel, veraendert: A.veraendert,
+    regeln: { torPunkte: TOR_BRAUCHT, torBaelle: TOR_BAELLE },
     arbeiter: laeuft ? A.arbeiter : [], sitzungen: A.sitzungen, stichproben: A.stichproben,
   };
   const teile = Object.entries(o).map(([k, v]) => {
@@ -467,6 +513,12 @@ function ereignisEintragen(e) {
  *                        sich), mehr im Pokal hoeher, und eine Zelle hinter
  *                        dem letzten Ball mit geschlossenem Tor fast gar nicht
  *                        - von dort fuehrt nichts mehr durchs Tor
+ *                        Sammler: zuerst der ANTEIL dessen, was es bis hier
+ *                        zu holen gab (hoch vier - halb gesammelt ist fast
+ *                        nichts wert), und unter denen mit gleichem Anteil
+ *                        die weiteste. Vorher gab es fuer ihn gar kein
+ *                        Gewicht: Er suchte in die Breite und trat nie mehr
+ *                        als 11 von 26 Baellen.
  *   Veraendert           x3 in der Naehe einer Stelle, die sich geaendert hat
  *                        (Z5: dort wird neu erschlossen)
  */
@@ -475,6 +527,11 @@ function gewichtRechner() {
   for (const z of A.zellen.values())
     for (let s = 0; s <= Math.min(5, z.stufe); s++) front[s] = Math.max(front[s], z.x);
   const neuOrte = A.veraendert.filter((v) => v.sitzung === sitzungNr).map((v) => v.x);
+  // Sammler: je Zehntel Anteil die weiteste Zelle, die mindestens so viel hat.
+  const frontAnteil = new Array(11).fill(0);
+  if (PERSONA === "sammler") for (const z of A.zellen.values())
+    for (let s = 0, e = Math.floor(sammelAnteil(z) * 10); s <= e; s++)
+      frontAnteil[s] = Math.max(frontAnteil[s], z.x);
   return (z) => {
     let w = 1 / Math.sqrt((z.gewaehlt ?? 0) + 1);
     if (z.zuletztNeu != null) w *= 1 + 2 * Math.exp(-(A.versuche - z.zuletztNeu) / 2000);
@@ -482,6 +539,11 @@ function gewichtRechner() {
       const rx = front[z.stufe] > 0 ? Math.min(1, z.x / front[z.stufe]) : 0;
       w *= (0.15 + 3 * rx * rx * rx) * (1 + 0.5 * z.stufe);
       if (z.stufe < 5 && z.x > LETZTE_FUELLE + 1) w *= 0.03;
+    }
+    if (PERSONA === "sammler") {
+      const a = sammelAnteil(z), f = frontAnteil[Math.floor(a * 10)];
+      const rx = f > 0 ? Math.min(1, z.x / f) : 0;
+      w *= (0.01 + a ** 4) * (0.15 + 3 * rx * rx * rx);
     }
     if (neuOrte.some((x) => Math.abs(x - z.x) < 6)) w *= 3;
     return w;
@@ -512,7 +574,7 @@ globalThis.__lerner = (() => {
   const hol = () => globalThis.messhaken.scene.getScene("probe");
   const bekannt = new Map();
   let bekanntBis = 0;
-  const guete = (l) => l.gefuellt - 5 * l.treffer;
+  const guete = (l) => l.gefuellt - 5 * l.treffer + 3 * Math.min(l.getreten, ${TOR_BAELLE});
   const besser = (z, g, b) => { const k = bekannt.get(z); return !k || g > k[0] || (g === k[0] && b < k[1]); };
   function abgleich(neu, bis) {
     for (const [z, g, b] of neu) { if (g === null) bekannt.delete(z); else bekannt.set(z, [g, b]); }
@@ -531,7 +593,7 @@ globalThis.__lerner = (() => {
         beiZelle: (bild, zelle, l) => {
           if (!l.lebt) return;
           zellen.push([bild, zelle, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
-                       s.zufall.zustand()]);
+                       s.zufall.zustand(), l.getreten, l.pokale]);
           const g = guete(l), b = auftrag.basis + bild;
           // Fuesse unter der Wasserlinie: schon verloren, nicht ins Archiv.
           if (l.y > ${L.BODEN_ZEILE} + 0.3) return;
@@ -566,7 +628,7 @@ globalThis.__lerner = (() => {
         if (!erwartet.has(bild)) return;
         const ok = erwartet.get(bild) === zelle && l.lebt;
         ergebnis.push([bild, zelle, ok, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
-                       s.zufall.zustand()]);
+                       s.zufall.zustand(), l.getreten, l.pokale]);
         if (ok && sichern.has(bild)) staende[bild] = JSON.stringify(s.standSichern());
       } });
     return { ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zelle: e.zelle, ergebnis, staende,
@@ -724,8 +786,8 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
       if (z) {
         z.geprueft = zeit; gueltig.add(k);
         // Die genaue Lage gilt ab jetzt so, wie sie in dieser Welt ist.
-        z.x = e[3]; z.y = e[4]; z.gefuellt = e[5]; z.karten = e[6]; z.g = guete(e[5], e[6]);
-        z.zufall = e[7];
+        z.x = e[3]; z.y = e[4]; z.gefuellt = e[5]; z.karten = e[6]; z.g = guete(e[5], e[6], e[8]);
+        z.zufall = e[7]; z.getreten = e[8]; z.pokale = e[9];
       }
       if (r.staende[b]) standSetzen(k, r.staende[b]);
       continue;
@@ -797,8 +859,8 @@ async function wurzelAnlegen(arb) {
   if (!e?.[2]) throw new Error(`Die Wurzel landet nicht reproduzierbar in ${k}: ${JSON.stringify(e)}`);
   zelleSetzen(k, { folge, weg: wegAnlegen(null, 0, folge), bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
     geprueft: jetztText(), versuch: A.versuche, x: e[3], y: e[4], gefuellt: e[5], karten: e[6],
-    zufall: e[7],
-    g: guete(e[5], e[6]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
+    zufall: e[7], getreten: e[8], pokale: e[9],
+    g: guete(e[5], e[6], e[8]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
   gueltig.add(k);
   standSetzen(k, r2.staende[6]);
   bestwertRechnen();
@@ -818,6 +880,12 @@ async function nachpruefen(arbeiter) {
   console.log(`Nachpruefen: ${A.zellen.size} Zellen, Leveldaten `
     + (geaendert ? `GEAENDERT (${A.altePruefsumme} -> ${LEVEL_SUMME})` : `unveraendert (${LEVEL_SUMME})`)
     + (PRUEFEN_ALLE ? ", alle Zellen" : ", Stichprobe"));
+  // Die Leveldaten kennen die Torregel nicht. Der Zielweg wird immer nachgespielt;
+  // Zellen des Durchkommers mit Stufe 5 fallen beim Zurueckkehren auf.
+  const r = A.alteRegeln;
+  if (r && (r.torPunkte !== TOR_BRAUCHT || r.torBaelle !== TOR_BAELLE))
+    console.log(`TORREGEL GEAENDERT: ${r.torPunkte} Punkte / ${r.torBaelle} Baelle -> `
+      + `${TOR_BRAUCHT} / ${TOR_BAELLE}. Der Zielweg wird daran neu gemessen.`);
   const t0 = Date.now();
   let ziele;
   if (PRUEFEN_ALLE) {
@@ -901,14 +969,15 @@ function einarbeiten(k, basis, versuch, r, arb) {
     const e = info.get(zk + "@" + bild);
     if (!e) continue;
     const bilder = basis.bilder + bild;
-    const g = guete(e[4], e[5]);
+    const g = guete(e[4], e[5], e[7]);
     const alt = A.zellen.get(zk);
     if (!besser(g, bilder, alt)) continue;
     const z = {
       folge: verketten(basis.folge, anfang(versuch.folge, bild)), weg: meinWeg(), bilder,
       gewaehlt: alt?.gewaehlt ?? 0, neuDaraus: alt?.neuDaraus ?? 0,
       gefunden: alt?.gefunden ?? zeit, geprueft: null, versuch: alt?.versuch ?? V,
-      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], zufall: e[6], g, stufe: zelleTeile(zk).stufe,
+      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], zufall: e[6], getreten: e[7], pokale: e[8],
+      g, stufe: zelleTeile(zk).stufe,
       grund: alt?.grund ?? null, zuletztNeu: alt?.zuletztNeu ?? null,
       // Wer zuerst kam und wann es besser wurde, bleibt getrennt sichtbar.
       ...(alt ? { verbessert: zeit } : {}),
@@ -939,12 +1008,15 @@ function einarbeiten(k, basis, versuch, r, arb) {
 
   if (r.ende === "geschafft") {
     const bilder = basis.bilder + r.bilder;
-    if (!A.ziel || bilder < A.ziel.bilder) {
+    const getreten = r.zellen.at(-1)?.[7] ?? quelle.getreten ?? 0;
+    // Der Durchkommer will den kuerzesten Zielweg, der Sammler den vollsten.
+    const mehr = PERSONA === "sammler" ? getreten - (A.ziel?.getreten ?? 0) : 0;
+    if (!A.ziel || mehr > 0 || (mehr === 0 && bilder < A.ziel.bilder)) {
       A.ziel = { folge: verketten(basis.folge, anfang(versuch.folge, r.bilder)), weg: meinWeg(), bilder,
-                 x: r.x, y: r.y, zelle: k, gefuellt: r.zellen.at(-1)?.[4] ?? quelle.gefuellt,
+                 x: r.x, y: r.y, zelle: k, gefuellt: r.zellen.at(-1)?.[4] ?? quelle.gefuellt, getreten,
                  gefunden: zeit, versuch: V, geprueft: null };
       console.log(`GESCHAFFT in Versuch ${V} nach ${sekunden().toFixed(0)} s: ${bilder} Bilder, `
-        + `ueber Zelle ${k}.`);
+        + `${getreten} Baelle getreten, ueber Zelle ${k}.`);
     }
   }
   if (r.warnungen) console.log(`Warnung aus der Seite: ${r.warnungen.join(" / ")}`);
@@ -1012,6 +1084,11 @@ async function bestwegPruefen(arb, n) {
 
 // ------------------------------------------------------------- Ablauf --
 
+function sammelZeile() {
+  const s = sammelStand();
+  return s?.meiste ? `  Baelle ${s.meiste.getreten}/${s.baelleGesamt} (bei ${s.meiste.x}), `
+    + `lueckenlos bis ${s.ohneVerlustBis?.x ?? 0}` : "";
+}
 function zeile() {
   const b = A.bestwert;
   // Das vierte Feld der Zelle ist beim Durchkommer die Fuellstufe (0-5), beim
@@ -1023,7 +1100,7 @@ function zeile() {
   return `${sekunden().toFixed(0).padStart(5)} s  Versuch ${A.versuche}  ${A.zellen.size} Zellen `
     + `(${was} ${stufen.join("/")})  Staende ${staende.size}  Bestwert `
     + (b ? `${b.x} [${b.zelle}] ${b.ende}${b.grund ? ":" + b.grund : ""}` : "-")
-    + (A.ziel ? "  GESCHAFFT" : "");
+    + (A.ziel ? "  GESCHAFFT" : "") + sammelZeile();
 }
 
 const sitzung = { beginn: jetztText(), versucheBeiBeginn: 0, bestBeiBeginn: null,

@@ -136,7 +136,10 @@ export function debugSchnittstelle() {
       levelPruefsumme: a.levelPruefsumme,
       bestwert: a.bestwert ?? null,
       ziel: a.ziel ? { bilder: a.ziel.bilder, gefuellt: a.ziel.gefuellt, gefunden: a.ziel.gefunden,
-                       geprueft: a.ziel.geprueft ?? null, x: a.ziel.x } : null,
+                       geprueft: a.ziel.geprueft ?? null, x: a.ziel.x,
+                       getreten: a.ziel.getreten ?? null } : null,
+      // Nur der Sammler hat das: wie viele Baelle er schafft und bis wohin lueckenlos.
+      sammeln: a.sammeln ?? null, torBaelle: werte?.TOR_BAELLE ?? null,
       torBraucht: werte?.TOR_BRAUCHT ?? null, pokalGold: werte?.POKAL_GOLD ?? null,
       arbeiter: a.arbeiter ?? [],
       ereignisse: [...(a.ereignisse ?? [])]

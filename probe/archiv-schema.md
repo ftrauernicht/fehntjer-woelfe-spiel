@@ -63,7 +63,7 @@ Schlüssel als Zeichenkette `"<kachel>|<hoehe>|<boden>"`:
 
 Persona `durchkommer` hängt `|<fuellstufe>` an (seit 18.12., Strang S7):
 `0`–`4` je fünf Bälle im Pokal (`floor(gefuellt / 5)`, höchstens 4), `5` = Tor
-offen (`gefuellt >= TOR_BRAUCHT`). Beispiel `151|26|b|3`. Grund: Das Stadiontor
+offen (`gefuellt >= TOR_BRAUCHT` und `getreten >= TOR_BAELLE`, [ADR 0032](../decisions/0032-das-tor-verlangt-baelle.md)). Beispiel `151|26|b|3`. Grund: Das Stadiontor
 geht erst bei `TOR_BRAUCHT` auf; eine Zelle nur nach Ort hielte je Ort den
 kürzesten Weg, und der hat fast nichts im Pokal — vor dem Tor stünde ein
 Archiv voller Wege, die nicht hindurchkommen. Fünf ist ein Treffer
@@ -212,3 +212,14 @@ Folgen im Archiv beweisen nichts.
 - `buchWeiter: true`: Ereignisbuch und Steckwächter nicht leeren (sie gehören
   zum geladenen Stand).
 - `FolgeLage` trägt `gefuellt` und `torOffen`.
+
+### Seit der Ballpflicht am Tor (19.12.)
+
+- `regeln`: `{torPunkte, torBaelle}`, unter denen das Archiv zuletzt geschrieben wurde.
+  Weicht das Spiel davon ab, sagt es der Lerner beim Start. Fehlt das Feld, galt nur Bronze.
+- Zellen des Durchkommers tragen `getreten`; beim Sammler steht es im Schlüssel. `null`
+  heißt: vor der Ballpflicht gefunden, wird beim nächsten Nachspielen ergänzt.
+- `ziel.getreten`: getretene Bälle auf dem Zielweg. Der Durchkommer behält den kürzesten
+  Zielweg, der Sammler den mit den meisten Bällen.
+- `sammeln` (nur Sammler): `meiste` (Zelle mit den meisten Bällen), `ohneVerlustBis`
+  (weiteste Zelle, vor der kein Ball ungetreten liegt), `baelleGesamt`, `pokaleGesamt`.

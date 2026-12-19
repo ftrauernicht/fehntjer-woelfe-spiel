@@ -38,6 +38,8 @@
  *   Suchaufwand  wie oft der Lerner hier ansetzen musste (Summe "gewaehlt")
  *                und wie lange es bis zur ersten Zelle dahinter dauerte -
  *                Schwierigkeit als Suchaufwand, nach der A*-Arbeit
+ *   Fehlschlaege je Ansatz  danach geht die Rangliste "schwerste Stellen":
+ *                Suchaufwand allein misst auch, wie VIELE Zellen es dort gibt
  *   Spielraum    wie eng es fuer einen MENSCHEN ist (Paket A6,
  *                werkzeug/spielraum.mjs): Fenster in ms und Erfolgsquote
  *                bei Ungenauigkeit je Persona, an der besten gemessenen
@@ -62,7 +64,7 @@ import { pathToFileURL } from "node:url";
 import { folgenAufloesen, gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } from "./lern-level.mjs";
 
 /** Wie viel im Pokal stehen muss, damit das Stadiontor aufgeht. */
-const { TOR_BRAUCHT } = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+const { TOR_BRAUCHT, TOR_BAELLE } = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
 
 // ------------------------------------------------------------ Wortschatz --
 
@@ -277,7 +279,16 @@ export function auswerten(archiv, geo, abschnitte, alt, spielraum = null) {
     s.vorher = altStellen[s.id] ?? null;
 
     s.duenn = s.erreicht && (s.zellen < 3 || s.fehlschlaege + s.treffer + s.gewaehlt < 15);
-    s.schwere = !s.erreicht ? -1 : (!s.durch ? 1e9 : 0) + s.gewaehlt + s.fehlschlaege;
+    /*
+     * SCHWER IST, WO ES SCHIEFGEHT - nicht, wo viel gesucht wurde. Bis zum
+     * 19.12. ging die Rangliste nach Suchaufwand. Beim Sammler stand damit
+     * Kanal 95-113 auf Platz 2, obwohl dort nur jeder 25. Ansatz scheiterte:
+     * Er hat dort viele Zellen (je Ballzahl eine), also wurde oft gewaehlt.
+     * Ein Ansatz kann mehrfach scheitern (erst Treffer, dann Wasser), darum
+     * darf die Quote ueber 1 liegen. Unter 100 Ansaetzen zaehlt sie gedaempft.
+     */
+    s.quote = s.fehlschlaege / Math.max(1, s.gewaehlt);
+    s.schwere = !s.erreicht ? -1 : (!s.durch ? 1e9 : 0) + s.fehlschlaege / Math.max(100, s.gewaehlt);
   }
 
   // --- Das Tor: Woher kam der Pokal auf dem Zielweg, und wer stand davor?
@@ -300,7 +311,11 @@ export function auswerten(archiv, geo, abschnitte, alt, spielraum = null) {
   if (feld.length) {
     const stufen = {};
     for (const z of feld) { const f = String(z.k).split("|")[3] ?? "?"; stufen[f] = (stufen[f] ?? 0) + 1; }
-    const zu = feld.filter((z) => (z.gefuellt ?? 0) < TOR_BRAUCHT);
+    // Getretene Baelle stehen beim Sammler im Schluessel, beim Durchkommer in
+    // der Zelle - in Archiven von vor der Ballpflicht fehlen sie dort.
+    const getreten = (z) => archiv.persona === "sammler" ? Number(String(z.k).split("|")[3]) : z.getreten;
+    const zu = feld.filter((z) => (z.gefuellt ?? 0) < TOR_BRAUCHT
+      || (getreten(z) != null && getreten(z) < TOR_BAELLE));
     tor.davor = { zellen: feld.length, stufen, zu: zu.length,
                   weitesteZu: zu.length ? Math.max(...zu.map((z) => z.x ?? z.kachel)) : null };
   }
@@ -408,14 +423,18 @@ export function berichtSchreiben(a, quelle, alt) {
     + (b.ende ? `, Ende: ${b.ende}${b.grund ? ` · ${GRUND[b.grund] ?? b.grund}` : ""}` : "")
     + (bestStelle ? ` — an der Stelle „${bestStelle.titel}"` : "") + " |");
   L.push(`| Stadion erreicht | ${a.erreicht ? "**ja**" : `**nein** — das Tor steht bei ${a.ziel}, es fehlen ${zahl(Math.max(0, a.ziel - b.x))} Kacheln`} |`);
-  if (ar.ziel) L.push(`| Pokal am Tor | ${ar.ziel.gefuellt ?? "?"} (Tor braucht ${a.tor.braucht})`
+  if (ar.ziel) L.push(`| Pokal am Tor | ${ar.ziel.gefuellt ?? "?"} (Tor braucht ${a.tor.braucht}`
+    + `${ar.ziel.getreten != null ? `, dazu ${TOR_BAELLE} getretene Bälle — hier ${ar.ziel.getreten}` : ""})`
     + ` — Zielweg ${ar.ziel.bilder} Bilder = ${zahl(ar.ziel.bilder / 60)} s Spielzeit`
     + `${ar.ziel.geprueft ? `, nachgespielt ${ar.ziel.geprueft}` : ", noch nicht vom Levelanfang nachgespielt"} |`);
   else if (b.gefuellt != null) L.push(`| Pokal am Bestwert | ${b.gefuellt} (Tor braucht ${a.tor.braucht}) |`);
   L.push(`| Gründe „unbekannt" | ${a.unbekannt} von ${a.zaehlbar} Toden, Treffern und Halten = **${prozent(a.unbekannt, a.zaehlbar)}**`
     + ` — Ziel Z3 ist 0 ${a.unbekannt ? "(**verfehlt**, siehe unten)"
       : a.zaehlbar ? "(erfüllt)" : "(ohne Ereignisse nicht prüfbar)"} |`);
-  L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel}${s.durch ? "" : " (noch nicht durch)"}`).join(" · ") || "—"} |`);
+  L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel} (${zahl(s.quote, 2)}${s.durch ? "" : ", noch nicht durch"})`).join(" · ") || "—"} |`);
+  const sm = ar.sammeln;
+  if (sm?.meiste) L.push(`| Gesammelt | höchstens **${sm.meiste.getreten} von ${sm.baelleGesamt} Bällen** (bei Kachel ${zahl(sm.meiste.x)});`
+    + ` lückenlos bis Kachel **${zahl(sm.ohneVerlustBis?.x ?? 0)}** (${sm.ohneVerlustBis?.getreten ?? 0} Bälle) — so weit trägt der Weg zu Platin |`);
   if (a.kindSchwerste.length) L.push(`| Für ein Kind am schwersten (A6) | ${a.kindSchwerste.map((s, i) =>
     `${i + 1}. ${s.titel} (${quotenText(s.mensch.beste.quoten)})`).join(" · ")} — beste gemessene Lösung, σ sind Annahmen |`);
   if (ar.sitzungen?.length) L.push(`| Sitzungen | ${ar.sitzungen.length}: `
@@ -429,14 +448,15 @@ export function berichtSchreiben(a, quelle, alt) {
     : !vergleichbar ? `nicht vergleichbar (${alt.beispiel !== !!ar.beispiel ? "einmal Beispiel, einmal echt" : "Archiv neu begonnen"})`
     : `Bestwert ${zahl(alt.bestwert ?? 0, 2)} → ${zahl(b.x, 2)}, Versuche ${alt.versuche} → ${ar.versuche}`
       + `, Stand vorher ${alt.stand}`} |`, "");
-  L.push("Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Lerner"
-    + " dort ansetzen musste, plus Fehlschläge. Eine Stelle, an der er noch nicht vorbei ist, steht vorn.", "");
+  L.push("Die Reihenfolge der schwersten Stellen geht nach **Fehlschlägen je Ansatz** (Tod oder Steckenbleiben;"
+    + " ein Ansatz kann mehrfach scheitern, darum sind Werte über 1 möglich)."
+    + " Eine Stelle, an der er noch nicht vorbei ist, steht vorn.", "");
 
   // Das Tor
   const t = a.tor;
   if (t.weg || t.davor) {
     L.push("## Das Stadiontor", "",
-      `Das Tor geht erst bei **${t.braucht} im Pokal** auf (\`TOR_BRAUCHT\`). Ein Lerner, der nur nach rechts`
+      `Das Tor geht erst bei **${t.braucht} im Pokal** und **${TOR_BAELLE} getretenen Bällen** auf (\`TOR_BRAUCHT\`, \`TOR_BAELLE\`). Ein Lerner, der nur nach rechts`
       + " belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).", "");
     if (t.davor) L.push(`- **Auf dem Stadionfeld** (ab Kachel ${zahl(t.feldAb)}): ${t.davor.zellen} Zellen, nach ${ar.persona === "sammler" ? "getretenen Bällen" : "Stufe"} `
       + Object.entries(t.davor.stufen).sort(([x], [y]) => x - y).map(([f, n]) => `${f}: ${n}`).join(", ")
@@ -455,11 +475,11 @@ export function berichtSchreiben(a, quelle, alt) {
   // Uebersicht
   const erreicht = a.stellen.filter((s) => s.erreicht);
   L.push("## Alle erreichten Stellen", "",
-    "| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum: Mensch (Lückenbericht) | Veränderung |",
+    "| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Fehlschläge je Ansatz | Spielraum: Mensch (Lückenbericht) | Veränderung |",
     "|---|---|---|---|---|---|---|---|");
   for (const s of erreicht)
     L.push(`| ${s.titel} | ${zahl(s.von)}–${zahl(s.bis)} | ${s.durch ? "ja" : "**nein**"} | ${grundText(s.gruende, false).split(", ")[0]}`
-      + ` | ${s.durch ? s.loesungen.length : "—"} | ${s.gewaehlt}× gewählt, ${s.fehlschlaege} Fehlschl.`
+      + ` | ${s.durch ? s.loesungen.length : "—"} | **${zahl(s.quote, 2)}** (${s.fehlschlaege} in ${s.gewaehlt})`
       + ` | ${spielraumKurz(s)} | ${veraenderungKurz(s, vergleichbar)} |`);
   L.push("");
 
