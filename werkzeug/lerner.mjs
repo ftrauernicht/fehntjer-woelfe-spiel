@@ -6,7 +6,7 @@
  *   SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs [probe] [durchkommer]
  *        [--arbeiter 3] [--port 9490] [--minuten 60] [--startwert 7]
  *        [--archiv <pfad>] [--ohne-archiv] [--bis-x 250] [--bis-geschafft]
- *        [--pruefen-alle] [--nur-pruefen] [--bestweg 3] [--sichtbar] [--saat 1]
+ *        [--vergessen-ab 54] [--pruefen-alle] [--nur-pruefen] [--bestweg 3] [--sichtbar] [--saat 1]
  *
  *   --ohne-archiv   frisch anfangen; ein vorhandenes Archiv wird NICHT gelesen
  *                   (und ueberschrieben, wenn --archiv nicht woanders hinzeigt)
@@ -54,6 +54,7 @@
  */
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, constants as osStufen, setPriority } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { messChrome } from "./mess-chrome.mjs";
@@ -65,14 +66,25 @@ const ARG = process.argv.slice(2);
 const schalter = (n, vor) => { const i = ARG.indexOf(n); return i < 0 ? vor : (ARG[i + 1] ?? vor); };
 const hat = (n) => ARG.includes(n);
 const MIT_WERT = new Set(["--arbeiter", "--port", "--minuten", "--startwert", "--archiv",
-  "--bis-x", "--bestweg", "--saat", "--url"]);
+  "--bis-x", "--vergessen-ab", "--bestweg", "--saat", "--url"]);
 const FREI = ARG.filter((a, i) => !a.startsWith("--") && !MIT_WERT.has(ARG[i - 1]));
 const LEVEL = FREI[0] ?? "probe";
 const PERSONA = FREI[1] ?? "durchkommer";
 if (!NAME_OK.test(LEVEL) || !NAME_OK.test(PERSONA)) {
   console.error("Aufruf: lerner.mjs [level] [persona] [--schalter]"); process.exit(2);
 }
-const ARBEITER = Math.max(1, Math.min(3, Number(schalter("--arbeiter", 3))));
+/**
+ * MEHR ARBEITER SIND NICHT SCHNELLER. Gemessen am 19.12. auf 8 Kernen (16 Threads),
+ * gleiches Archiv, gleiche Saat: 3 schaffen 26 Versuche/s, 6 schaffen 36, 12 nur
+ * noch 13 - bei 100 % Last, und nebenher ruckelte ein Stream. Die Grenze sind die echten
+ * Kerne, zwei bleiben frei.
+ */
+const ARBEITER_HOECHSTENS = Math.max(1, Math.floor(availableParallelism() / 2) - 2);
+const ARBEITER = Math.max(1, Math.min(ARBEITER_HOECHSTENS, Number(schalter("--arbeiter", 3))));
+if (Number(schalter("--arbeiter", 3)) > ARBEITER)
+  console.log(`Nur ${ARBEITER} Arbeiter: mehr macht diesen Rechner langsamer, nicht schneller.`);
+// Wer am Rechner sitzt, geht vor. Die Chromes brauchen es einzeln (chromeZurueckstellen).
+setPriority(osStufen.priority.PRIORITY_LOW);
 const PORT = Number(schalter("--port", 9490));
 const MINUTEN = Number(schalter("--minuten", 60));
 const STARTWERT = Number(schalter("--startwert", 7));
@@ -81,7 +93,36 @@ const OHNE_ARCHIV = hat("--ohne-archiv");
 const BIS_X = schalter("--bis-x", null) === null ? null : Number(schalter("--bis-x"));
 const BIS_GESCHAFFT = hat("--bis-geschafft");
 const PRUEFEN_ALLE = hat("--pruefen-alle") || hat("--nur-pruefen");
+/**
+ * Auch die Prozesse EINES Chrome auf die niedrigste Stufe. Geerbt reicht nicht:
+ * Chrome setzt gerade die Prozesse, die rechnen (renderer, gpu), beim Laden selbst
+ * wieder hoch. Schlaegt es fehl, lernt der Arbeiter trotzdem.
+ */
+async function chromeZurueckstellen(port) {
+  let ws;
+  try {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    ws = new WebSocket(webSocketDebuggerUrl);
+    const antwort = await new Promise((ja, nein) => {
+      setTimeout(() => nein(new Error("keine Antwort")), 5000).unref();
+      ws.onerror = () => nein(new Error("keine Verbindung"));
+      ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "SystemInfo.getProcessInfo" }));
+      ws.onmessage = (e) => ja(JSON.parse(e.data));
+    });
+    for (const { id } of antwort.result.processInfo)
+      try { setPriority(id, osStufen.priority.PRIORITY_LOW); } catch { /* schon beendet */ }
+  } catch (f) { console.log(`[${port}] Prioritaet nicht gesenkt: ${f.message}`); }
+  finally { ws?.close(); }
+}
+
 const NUR_PRUEFEN = hat("--nur-pruefen");
+/**
+ * WAS HINTER EINER GEAENDERTEN STELLE LIEGT, GLEICH VERGESSEN. Aendert sich
+ * etwas, ueber das JEDER Weg fuehrt (eine Bruecke), ist dahinter fast alles
+ * hinfaellig. Am 19.12. spielte --pruefen-alle dafuer 1388 Wege nach und
+ * bestaetigte 20 Zellen, in elf Minuten, bei 26 000 noch offenen.
+ */
+const VERGESSEN_AB = schalter("--vergessen-ab", null) === null ? null : Number(schalter("--vergessen-ab"));
 const BESTWEG = Number(schalter("--bestweg", 0));
 const SICHTBAR = hat("--sichtbar");
 const URL_SPIEL = schalter("--url", process.env.SPIEL_URL ?? "http://localhost:5180/");
@@ -750,6 +791,7 @@ class Arbeiter {
   async starten() {
     this.chrome = await messChrome({ url: URL_SPIEL, level: LEVEL, port: this.port, sichtbar: SICHTBAR });
     await this.einrichten();
+    await chromeZurueckstellen(this.port);
   }
   async einrichten() {
     await this.chrome.werten(SEITE);
@@ -1245,6 +1287,12 @@ const gelesen = archivLesen();
 sitzungNr = (A.sitzungen.at(-1)?.nr ?? 0) + 1;
 sitzung.nr = sitzungNr;
 sitzung.ohneArchiv = !gelesen;
+if (VERGESSEN_AB !== null) {
+  const weg = [...A.zellen].filter(([, z]) => z.x >= VERGESSEN_AB).map(([k]) => k);
+  for (const k of weg) zelleEntfernen(k);
+  A.ziel = null; A.bestwert = null;
+  console.log(`Vergessen ab Kachel ${VERGESSEN_AB}: ${weg.length} Zellen und der Zielweg, ${A.zellen.size} bleiben.`);
+}
 bestwertRechnen();
 sitzung.versucheBeiBeginn = A.versuche;
 sitzung.bestBeiBeginn = A.bestwert ? { x: A.bestwert.x, zelle: A.bestwert.zelle, ende: A.bestwert.ende } : null;
