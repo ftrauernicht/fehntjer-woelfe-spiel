@@ -1,0 +1,147 @@
+/**
+ * DIE LANDSCHAFT HINTER DEM LEVEL - gezeichnet, nicht generiert.
+ *
+ *   node kunst/hintergrund.mjs     laeuft in `npm run kulisse` mit
+ *
+ * Schreibt nach ausgabe/atlas/: je Kulisse drei Streifen (fern, mittel, nah),
+ * die sich nahtlos wiederholen, dazu Wahrzeichen, Windraeder und Wolken als
+ * einzelne Bilder. Wo sie stehen, sagt hintergrund.json.
+ *
+ * DREI REGELN (wissen/2026-12-19-hintergruende-in-plattformspielen.md):
+ *   - Keine schwarze Linie, kein weisser Saum. Beides heisst im Spiel: Das
+ *     kann man anfassen.
+ *   - Heller und blasser als alles Bespielbare, und je ferner, desto blasser.
+ *   - Ein Wahrzeichen steht einmal im Level, nicht in jeder Wiederholung.
+ *
+ * Vorbilder sind Spetzerfehn und Ostgrossefehn, neu gezeichnet.
+ */
+import sharp from "sharp";
+import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+const ZIEL = new URL("../ausgabe/atlas/", import.meta.url);
+/** Streifenbreite, und welcher Ausschnitt des Bildes (720 hoch) er ist. */
+const BREIT = 2560, OBEN = 400, HOCH = 320;
+const HORIZONT = { fern: 506, mittel: 548, nah: 572 };
+const F = { fern: "#b5d3de", turm: "#a9cad6", mittel: "#9fc6c2", baum: "#94beb7", nah: "#92bfab", ufer: "#85b39f",
+  ziegel: "#cbb0a4", dach: "#c2a79c", reet: "#b9b39f", weiss: "#eef5f6", wasser: "#8fb4c2", glanz: "#a9cdd5", holz: "#b3a797" };
+
+let saat = 1;
+const z = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
+const eck = (farbe, ...p) => `<polygon points="${p.map((q) => q.join(",")).join(" ")}" fill="${farbe}"/>`;
+const kasten = (farbe, x, y, b, h, r = 0) => `<rect x="${x}" y="${y}" width="${b}" height="${h}" rx="${r}" fill="${farbe}"/>`;
+const kreis = (farbe, x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${farbe}"/>`;
+const linie = (farbe, d, ...p) => `<polyline points="${p.map((q) => q.join(",")).join(" ")}" fill="none" stroke="${farbe}" stroke-width="${d}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+async function schreiben(name, b, h, svg, oben = 0) {
+  await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${b}" height="${h}" viewBox="0 ${oben} ${b} ${h}">${svg}</svg>`))
+    .png({ compressionLevel: 9 }).toFile(fileURLToPath(new URL(`hintergrund-${name}.png`, ZIEL)));
+}
+
+// --- Was in den Streifen steht. x ist die linke Kante, y der Boden. ---------
+const baum = (x, y, r) => kasten(F.baum, x - 3, y - r * 1.1, 6, r * 1.1 + 4)
+  + kreis(F.baum, x, y - r * 1.5, r) + kreis(F.baum, x + r * 0.65, y - r * 1.25, r * 0.72) + kreis(F.baum, x - r * 0.6, y - r * 1.2, r * 0.66);
+const fenster = (x, y, n, schritt) => Array.from({ length: n }, (_, i) => kasten(F.weiss, x + i * schritt, y, 9, 13)).join("");
+/** Fehnhaus: niedrig, Klinker, Walmdach, Tuer in der Mitte. */
+const fehnhaus = (x, y, b, h = 30) => kasten(F.ziegel, x, y - h, b, h + 4)
+  + eck(F.dach, [x - 6, y - h + 1], [x + 16, y - h - 25], [x + b - 16, y - h - 25], [x + b + 6, y - h + 1])
+  + kasten(F.ziegel, x + b * 0.3, y - h - 34, 8, 14) + fenster(x + 12, y - h + 8, Math.floor((b - 14) / 24), 24);
+/** Gulfhof: vorn das Wohnhaus, hinten die breite Scheune unter tiefem Dach. */
+const gulfhof = (x, y) => kasten(F.ziegel, x, y - 30, 62, 34) + eck(F.dach, [x - 5, y - 29], [x + 10, y - 58], [x + 70, y - 58], [x + 70, y - 29])
+  + kasten(F.ziegel, x + 62, y - 20, 128, 24) + eck(F.dach, [x + 56, y - 19], [x + 84, y - 72], [x + 168, y - 72], [x + 198, y - 19])
+  + fenster(x + 9, y - 22, 2, 24) + kasten(F.holz, x + 150, y - 17, 22, 21);
+const kuh = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s} 1)">` + kasten("#e9eff0", 0, -22, 26, 13, 4) + kasten("#e9eff0", 3, -12, 3, 12)
+  + kasten("#e9eff0", 20, -12, 3, 12) + kasten("#e9eff0", 25, -25, 9, 8, 2) + `<g fill="#7f9a9d"><ellipse cx="9" cy="-17" rx="5.5" ry="4"/><ellipse cx="20" cy="-15" rx="3.5" ry="3"/><rect x="25" y="-25" width="4" height="5"/></g></g>`;
+const zaun = (x, y, n) => linie(F.weiss, 1.6, [x, y - 10], [x + n * 22, y - 10])
+  + Array.from({ length: n + 1 }, (_, i) => kasten(F.weiss, x + i * 22 - 1.5, y - 14, 3, 15)).join("");
+const schilf = (x, y) => Array.from({ length: 7 }, (_, i) => linie(F.ufer, 2, [x + i * 4, y], [x + i * 4 + (z() - 0.5) * 8, y - 12 - z() * 12])).join("");
+/** Der Kanal laeuft quer durch die nahe Ebene. */
+const kanal = () => kasten(F.ufer, 0, 586, BREIT, 5) + kasten(F.wasser, 0, 590, BREIT, 20) + kasten(F.ufer, 0, 609, BREIT, 4)
+  + Array.from({ length: 34 }, () => kasten(F.glanz, z() * (BREIT - 80), 594 + z() * 12, 24 + z() * 46, 1.6, 0.8)).join("");
+const boot = (x, y) => eck(F.holz, [x, y - 13], [x + 10, y], [x + 88, y], [x + 102, y - 15]) + linie(F.weiss, 2, [x, y - 13], [x + 102, y - 15])
+  + kasten(F.weiss, x + 58, y - 25, 24, 12, 2) + linie(F.holz, 3, [x + 38, y - 12], [x + 38, y - 78])
+  + eck(F.weiss, [x + 41, y - 76], [x + 41, y - 20], [x + 74, y - 24]);
+
+// --- Die zwei Kulissen -------------------------------------------------------
+const y = HORIZONT;
+const baumkante = (farbe, boden, n, klein, gross) => {
+  // Kuppen, die ueber den Rand reichen, erscheinen auf beiden Seiten: nahtlos.
+  let aus = "";
+  for (let i = 0; i < n; i++) { const x = z() * BREIT, r = klein + z() * (gross - klein);
+    for (const v of [-BREIT, 0, BREIT]) if (x + v > -r && x + v < BREIT + r) aus += kreis(farbe, (x + v).toFixed(1), boden + 2, r.toFixed(1)); }
+  return aus;
+};
+const KULISSEN = {
+  spetzerfehn: {
+    fern: () => baumkante(F.fern, y.fern, 190, 5, 15),
+    mittel: () => [60, 112, 560, 602, 1010, 1330, 1372, 1660, 2130, 2176, 2470].map((x, i) => baum(x, y.mittel, 24 + (i * 7) % 15)).join("")
+      + fehnhaus(190, y.mittel, 92) + fehnhaus(700, y.mittel, 112, 32) + fehnhaus(852, y.mittel, 86, 28)
+      + gulfhof(1450, y.mittel) + fehnhaus(1800, y.mittel, 96) + fehnhaus(1930, y.mittel, 84, 28) + fehnhaus(2290, y.mittel, 106, 31),
+    nah: () => kanal() + kuh(240, 582) + kuh(298, 584, -1) + kuh(770, 583) + kuh(1250, 582, -1) + kuh(1292, 585) + kuh(1990, 583) + kuh(2340, 584, -1)
+      + zaun(900, 584, 9) + zaun(2060, 584, 7) + schilf(420, 590) + schilf(1120, 590) + schilf(1700, 590) + schilf(2480, 590),
+    stehen: [
+      { teil: "muehle", ebene: "fern", wo: [0.1, 0.62] }, { teil: "windrad", ebene: "fern", wo: [0.03, 0.34, 0.37, 0.4, 0.86, 0.9], mass: [0.8, 1, 0.85, 0.9, 1, 0.8] },
+      { teil: "kirche", ebene: "mittel", wo: [0.27, 0.8] }, { teil: "bruecke", ebene: "nah", wo: [0.5] },
+    ],
+  },
+  ostgrossefehn: {
+    fern: () => baumkante(F.fern, y.fern, 230, 6, 18),
+    mittel: () => baumkante(F.baum, y.mittel, 60, 8, 17)
+      + [90, 480, 528, 930, 1240, 1700, 1748, 2100, 2500].map((x, i) => baum(x, y.mittel, 26 + (i * 5) % 14)).join("")
+      + gulfhof(220, y.mittel) + fehnhaus(640, y.mittel, 96) + fehnhaus(762, y.mittel, 96) + gulfhof(1010, y.mittel)
+      + fehnhaus(1380, y.mittel, 110, 32) + fehnhaus(1520, y.mittel, 88, 28) + gulfhof(1850, y.mittel) + fehnhaus(2270, y.mittel, 100),
+    nah: () => kanal() + boot(330, 606) + boot(1480, 605) + schilf(120, 590) + schilf(148, 591) + schilf(800, 590) + schilf(1180, 590) + schilf(1208, 591) + schilf(2000, 590)
+      + kuh(960, 583) + kuh(1010, 585, -1) + kuh(2300, 583) + zaun(600, 584, 8) + zaun(1760, 584, 9),
+    stehen: [
+      { teil: "windrad", ebene: "fern", wo: [0.12, 0.16, 0.55, 0.93], mass: [1, 0.85, 0.9, 1] }, { teil: "muehle", ebene: "fern", wo: [0.32] },
+      { teil: "mast", ebene: "mittel", wo: [0.2, 0.74] }, { teil: "kirche", ebene: "mittel", wo: [0.5] },
+      { teil: "bruecke", ebene: "nah", wo: [0.1, 0.66] },
+    ],
+  },
+};
+
+/**
+ * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
+ * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
+ */
+const TEILE = {
+  muehle: { b: 92, h: 130, anker: [0.5, 0.94], dreht: { teil: "fluegel", x: 0, y: -106, tempo: -0.35 },
+    svg: eck(F.turm, [18, 130], [27, 72], [65, 72], [74, 130]) + kasten(F.turm, 9, 68, 74, 5) + eck(F.turm, [30, 70], [37, 18], [55, 18], [62, 70])
+      + `<path d="M34,20 Q46,2 58,20 Z" fill="${F.turm}"/>` + [0, 1, 2, 3, 4, 5].map((i) => kasten(F.turm, 10 + i * 14, 60, 2, 9)).join("") + kasten(F.turm, 10, 59, 72, 2) },
+  fluegel: { b: 144, h: 144, anker: [0.5, 0.5],
+    svg: [0, 90, 180, 270].map((w) => `<g transform="rotate(${w} 72 72)">${linie(F.turm, 3, [72, 72], [72, 4])}${kasten(F.turm, 73, 6, 11, 52)}</g>`).join("") + kreis(F.turm, 72, 72, 5) },
+  windrad: { b: 12, h: 160, anker: [0.5, 0.94], dreht: { teil: "rotor", x: 0, y: -146, tempo: 0.9 },
+    svg: eck("#c6dde6", [3, 160], [4.6, 6], [7.4, 6], [9, 160]) },
+  rotor: { b: 124, h: 124, anker: [0.5, 0.5],
+    svg: [0, 120, 240].map((w) => `<g transform="rotate(${w} 62 62)">${eck("#c6dde6", [60, 62], [61, 4], [63.5, 22], [65, 62])}</g>`).join("") + kreis("#c6dde6", 62, 62, 4) },
+  kirche: { b: 122, h: 200, anker: [0.5, 0.93],
+    svg: kasten(F.ziegel, 14, 144, 78, 56) + eck(F.dach, [8, 145], [26, 112], [92, 112], [92, 145]) + [26, 44, 62].map((x) => `<path d="M${x},176 v-14 a5,6 0 0 1 10,0 v14 Z" fill="${F.weiss}"/>`).join("")
+      + kasten("#c4a699", 80, 80, 34, 120) + eck("#a6bdc2", [76, 81], [118, 81], [97, 8]) + linie("#a6bdc2", 2, [97, 10], [97, 0]) + kasten(F.weiss, 92, 94, 10, 16, 5) + kreis(F.weiss, 97, 126, 6) },
+  // Der Schiffsmast mitten im Ort: Rah, Mastkorb, Wanten.
+  mast: { b: 120, h: 210, anker: [0.5, 0.93],
+    svg: linie("#b9aa98", 5, [60, 208], [60, 6]) + linie("#b9aa98", 4, [18, 66], [102, 58]) + kasten("#b9aa98", 50, 92, 20, 8, 2)
+      + [[12, 200], [108, 200]].map((p) => linie("#b3c9c9", 1.4, [60, 22], p)).join("") + [[34, 200], [86, 200]].map((p) => linie("#b3c9c9", 1.4, [60, 94], p)).join("")
+      + eck("#d4aaa2", [62, 6], [92, 13], [62, 20]) },
+  bruecke: { b: 190, h: 124, anker: [0.5, 1],
+    svg: linie(F.weiss, 6, [52, 122], [52, 20]) + linie(F.weiss, 4, [52, 60], [24, 118]) + linie(F.weiss, 6, [6, 16], [158, 22]) + kasten(F.weiss, 2, 8, 34, 15, 2)
+      + linie(F.weiss, 2.4, [156, 22], [156, 104]) + linie(F.weiss, 5, [52, 106], [188, 106]) + linie(F.weiss, 2, [52, 92], [188, 92])
+      + [52, 79, 106, 133, 160, 186].map((x) => linie(F.weiss, 2, [x, 92], [x, 106])).join("") },
+  wolke: { b: 240, h: 112, anker: [0.5, 0.5],
+    svg: `<g fill="#ffffff" opacity="0.62"><path d="M28,104 a27,27 0 0 1 2,-53 a39,39 0 0 1 42,-26 a52,52 0 0 1 88,8 a37,37 0 0 1 46,30 a22,22 0 0 1 4,41 Z"/></g>` },
+};
+
+await mkdir(ZIEL, { recursive: true });
+let nr = 0;
+for (const [name, k] of Object.entries(KULISSEN))
+  for (const ebene of ["fern", "mittel", "nah"]) {
+    saat = 101 + nr++ * 977;
+    await schreiben(`${name}-${ebene}`, BREIT, HOCH, k[ebene]().replace(/^/, kasten(F[ebene], 0, HORIZONT[ebene], BREIT, 720 - HORIZONT[ebene])), OBEN);
+  }
+for (const [name, t] of Object.entries(TEILE)) await schreiben(name, t.b, t.h, t.svg);
+await schreiben("himmel", 8, 720, `<defs><linearGradient id="h" x2="0" y2="1"><stop offset="0" stop-color="#74b4e0"/><stop offset="0.8" stop-color="#d8ecf2"/></linearGradient></defs><rect width="8" height="720" fill="url(#h)"/>`);
+await writeFile(new URL("hintergrund.json", ZIEL), JSON.stringify({
+  streifen: { breite: BREIT, oben: OBEN, horizont: HORIZONT },
+  teile: Object.fromEntries(Object.entries(TEILE).map(([n, { svg, ...t }]) => [n, t])),
+  kulissen: Object.fromEntries(Object.entries(KULISSEN).map(([n, k]) => [n, k.stehen])),
+}));
+console.log(`Hintergrund: ${Object.keys(KULISSEN).join(", ")} - ${Object.keys(TEILE).length} Teile`);

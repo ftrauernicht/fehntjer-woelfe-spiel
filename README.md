@@ -246,9 +246,10 @@ warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
 Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
 
 **R startet neu**, überall; **Esc** führt zur Levelauswahl, **Enter** am Ziel ins nächste
-Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). Dabei ein Fallstrick: Phaser verwendet
-beim Neustart dieselbe Szeneninstanz wieder, die Feldinitialisierungen der
-Klasse laufen also **nicht** erneut.
+Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). **H** schaltet die Landschaft
+im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
+Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
+Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
 **Eckfahnen zeigen die Rettungspunkte** ([ADR 0019](decisions/0019-eckfahnen-als-rettungspunkte.md)) —
 grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie viele
@@ -346,6 +347,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
+kunst/bruecke.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke und Landschaft
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -365,8 +368,7 @@ Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
 
 **Die Reihenfolge der weiteren Arbeit steht**
 ([ADR 0010](decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)): Mechanik vor
-Grafik, aber getestet wird am echten Modell statt am Grauklotz. Hindernisse, Ball,
-Gegner und Hintergrund sind noch nicht gestaltet.
+Grafik, aber getestet wird am echten Modell statt am Grauklotz.
 
 ## Spielen
 

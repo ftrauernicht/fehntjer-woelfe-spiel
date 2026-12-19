@@ -14,6 +14,7 @@ import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
 import { LEVEL_LISTE } from "../logik/level-liste.js";
 import { erfolge } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
+import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { allesLaden } from "./laden.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -27,10 +28,11 @@ export class SzeneAuswahl extends Phaser.Scene {
   private tafeln: Tafel[] = [];
   private wahl = 0;
   private hinweis!: Phaser.GameObjects.Text;
+  private landschaft!: Hintergrund;
 
   constructor() { super("auswahl"); }
 
-  preload(): void { allesLaden(this); }
+  preload(): void { allesLaden(this); hintergrundLaden(this, "spetzerfehn"); }
 
   /** `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt. */
   create(daten: { level?: string }): void {
@@ -40,6 +42,8 @@ export class SzeneAuswahl extends Phaser.Scene {
       { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
     const masz = 1 / zoom;
     this.cameras.main.setBackgroundColor("#8fc5e8");
+
+    this.landschaft = new Hintergrund(this, "spetzerfehn", W.BILD.breite);
 
     // --- Ein Stueck Fehn als Buehne, aus denselben Teilen wie die Level.
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
@@ -99,12 +103,15 @@ export class SzeneAuswahl extends Phaser.Scene {
      */
     const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.spielen(); };
     t.on("keydown-ENTER", los); t.on("keydown-SPACE", los);
+    t.on("keydown-H", () => this.landschaft.umschalten());
   }
+
+  update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
 
   private waehlen(i: number): void {
     this.wahl = i;
     for (const [n, t] of this.tafeln.entries()) t.rahmen.setStrokeStyle(n === i ? 7 : 3, n === i ? ROT : SCHWARZ);
-    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen" : "Dieses Level ist noch zu.");
+    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen   ·   H: Landschaft an/aus" : "Dieses Level ist noch zu.");
   }
 
   private spielen(): void {

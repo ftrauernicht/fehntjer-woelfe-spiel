@@ -9,6 +9,7 @@ import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
+import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -195,6 +196,8 @@ export class SzeneProbe extends Phaser.Scene {
                            leisten: Array<{ bild: Phaser.GameObjects.Image; u: number; v: number }>
                          }> = [];
   /** Die drehenden Kreuze der Muehlen - Anzeige, aus der Uhr gerechnet. */
+  /** Himmel und Landschaft dahinter: nur Zierde (hintergrund.ts). */
+  private landschaft!: Hintergrund;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private schraege: string | null = null;
@@ -396,6 +399,7 @@ export class SzeneProbe extends Phaser.Scene {
 
   preload(): void {
     allesLaden(this);
+    hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
   }
 
   create(): void {
@@ -454,6 +458,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.physics.world.setBounds(0, -oben, breite, hoehe + oben);
     this.cameras.main.setBounds(0, -oben, breite, hoehe + oben);
     this.cameras.main.setBackgroundColor("#8fc5e8");
+    this.landschaft = new Hintergrund(this, levelEintrag(this.levelName)!.kulisse, breite);
 
     const k = this.cache.json.get("kulisse-info") as KulisseInfo;
     const masz = 1 / k.zoom;
@@ -924,6 +929,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Mitschnitt deiner Eingaben, nur im Entwicklungsbau. Der Hoerer muss
     // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
     // Tastatur-Hoerer ab.
+    this.input.keyboard!.on("keydown-H", () => this.landschaft.umschalten());
     if (import.meta.env.DEV)
       this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
 
@@ -2489,6 +2495,7 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   private fluegelDrehen(): void {
+    this.landschaft.stellen(this.uhr);
     for (const { m, fluegel } of this.fluegelkreuze)
       for (const [nr, f] of fluegel.entries()) f.setAngle(-fluegelWinkel(m, nr, this.uhr));
   }

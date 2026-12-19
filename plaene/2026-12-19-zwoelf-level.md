@@ -47,7 +47,7 @@ ersten drei Leveln verbraucht ist.
 Sobald Level 1 und 2 lang genug sind:
 
 1. **Hintergrund:** blasse Landschaft in Ebenen mit Dingen aus der Gegend, je Level eine
-   eigene, abschaltbar. Grundlage:
+   eigene, abschaltbar. Gebaut, [ADR 0038](../decisions/0038-eine-landschaft-hinter-dem-level.md). Grundlage:
    [Hintergründe in Plattformspielen](../wissen/2026-12-19-hintergruende-in-plattformspielen.md).
 2. **Klappbrücke in Weiß, wie die echten,** und zwar so, dass sie auch so arbeitet.
    Gebaut, [ADR 0037](../decisions/0037-die-klappbruecke-ist-gezeichnet.md).
