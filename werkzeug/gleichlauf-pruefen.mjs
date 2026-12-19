@@ -3,7 +3,8 @@
  * GLEICHLAUF - ist derselbe Lauf wirklich derselbe Lauf?
  *
  * Aufruf:
- *   node werkzeug/gleichlauf-pruefen.mjs [szene] [--laeufe 3] [--start 2]
+ *   node werkzeug/gleichlauf-pruefen.mjs [level] [--laeufe 3] [--start 2]
+ *        [--archiv probe/<level>-archiv-sammler.json]
  *        [--sekunden 40] [--startwert 7] [--port 9370] [--sichtbar]
  *        [--ohne-ankuendigung]
  *
@@ -21,12 +22,18 @@
  * Fuchs flach schiesst oder flankt. Eine Pruefung ohne Gegnertreffer
  * beweist dafuer nichts - darum meldet sie, wie viele Treffer es gab.
  *
+ * GESPIELT WIRD DER WEITESTE GELERNTE WEG, wenn es ein Archiv des Sammlers
+ * gibt. Ohne Archiv und ohne Marken haelt der Bot nur rechts und stirbt im
+ * ersten Kanal: Am 19.12.2026 meldete die Pruefung so "GLEICH" nach einer
+ * einzigen Pruefsumme. Weniger als MINDESTENS Summen sind darum ROT.
+ *
  * `--ohne-ankuendigung` faehrt den alten Weg: Neustart, dann warten, bis
  * der Wolf da ist, dann losfahren - waehrenddessen tickt die
  * Browserschleife. Damit laesst sich zeigen, was vorher rauschte.
  */
 import { readFileSync, existsSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
+import { folgenAufloesen } from "./lern-level.mjs";
 
 const ARG = process.argv.slice(2);
 const pos = [];
@@ -39,7 +46,9 @@ const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
   return i < 0 ? vor : (process.argv[i + 1] ?? vor);
 };
-const LEVEL = pos[0] ?? "probe";
+const LEVEL = pos[0] ?? process.env.LEVEL ?? "probe";
+/** So viele Pruefsummen (eine je Sekunde Spiel) muss ein Lauf mindestens haben. */
+const MINDESTENS = 20;
 /** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
 const SZENE = "probe";
 const LAEUFE = Number(schalter("--laeufe", 3));
@@ -56,15 +65,28 @@ const stand = `probe/${SZENE}-durchlauf.json`;
 const marken = existsSync(stand)
   ? (JSON.parse(readFileSync(stand, "utf8")).bestes?.marken ?? []) : [];
 
-console.log(`Gleichlauf ${SZENE}: ${LAEUFE} Laeufe ab Kachel ${START}, `
-  + `${SEKUNDEN} s, ${marken.length} Marken, verwundbar, `
-  + (ANKUENDIGEN ? `Startwert ${STARTWERT}` : "OHNE Ankuendigung (alter Weg)"));
+const archivPfad = schalter("--archiv", `probe/${LEVEL}-archiv-sammler.json`);
+const archiv = ANKUENDIGEN && existsSync(archivPfad) ? JSON.parse(readFileSync(archivPfad, "utf8")) : null;
+if (archiv) folgenAufloesen(archiv);
+const weg = archiv && (archiv.ziel ?? Object.values(archiv.zellen).reduce((a, b) => (b.x > a.x ? b : a)));
+
+console.log(`Gleichlauf ${LEVEL}: ${LAEUFE} Laeufe, `
+  + (weg ? `gelernter Weg aus ${archivPfad}, verwundbar, `
+         : `ab Kachel ${START}, ${SEKUNDEN} s, ${marken.length} Marken, verwundbar, `)
+  + (ANKUENDIGEN ? `Startwert ${weg ? archiv.startwert : STARTWERT}` : "OHNE Ankuendigung (alter Weg)"));
 
 const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: SICHTBAR });
 const laeufe = [];
 try {
   for (let n = 1; n <= LAEUFE; n++) {
-    const e = await werten(`(async () => {
+    const e = await werten(weg ? `(async () => {
+      const s = globalThis.messhaken.scene.getScene(${JSON.stringify(SZENE)});
+      let weitestens = 0, treffer = 0;
+      const e = await s.botFolge(${JSON.stringify(archiv.startKachel)}, ${JSON.stringify(weg.folge)}, {
+        startwert: ${archiv.startwert}, persona: "sammler", verwundbar: true, abbrechenBeiTod: true, pruefAlle: 60,
+        beiZelle: (b, z, l) => { weitestens = Math.max(weitestens, l.x); treffer = l.treffer; } });
+      return { ende: e.ende, weitestens: +weitestens.toFixed(1), treffer, pruefsummen: e.pruefsummen };
+    })()` : `(async () => {
       const hol = () => globalThis.messhaken.scene.getScene(${JSON.stringify(SZENE)});
       const s = hol();
       ${ANKUENDIGEN ? `s.messungAnkuendigen(${STARTWERT});` : ""}
@@ -103,9 +125,11 @@ for (let n = 1; n < laeufe.length; n++) {
   }
 }
 const treffer = laeufe.reduce((s, e) => s + (e.treffer ?? 0), 0);
+const zuKurz = a.length < MINDESTENS;
+if (zuKurz) console.log(`ROT: nur ${a.length} Pruefsummen, mindestens ${MINDESTENS} - so ein Lauf beweist nichts.`);
 console.log(gleich
   ? `GLEICH: alle ${LAEUFE} Laeufe identisch, ${a.length} Pruefsummen je Lauf.`
   : "UNGLEICH: Die Laeufe gehen auseinander.");
 if (!treffer) console.log("ACHTUNG: kein einziger Gegnertreffer - ueber Gegnerstellen sagt "
   + "diese Pruefung nichts. Laenger fahren oder anderen Start waehlen.");
-process.exit(gleich ? 0 : 1);
+process.exit(gleich && !zuKurz ? 0 : 1);
