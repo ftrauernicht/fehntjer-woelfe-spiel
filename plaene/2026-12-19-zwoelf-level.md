@@ -3,7 +3,7 @@
 *Vorschlag vom 19.12.2026. Vom Eigentümer gesetzt: etwa zwölf Level aus der Gegend, ungefähr
 gleich lang, auch fehlerfrei nicht unter ein paar Minuten gedacht, fordernd, aber
 „kein Dark Souls“; am Ende etwas Besonderes, kein Endboss.
-Abschnitt 1 ist freigegeben (Level 1 und 2 werden verlängert, bevor das Dorf kommt).
+Abschnitt 1 ist umgesetzt (Level 1 und 2 sind verlängert, als Nächstes kommt das Dorf).
 Abschnitte 3 bis 5 sind **offen**: Der Eigentümer ist unsicher, gebaut wird davon nichts.*
 
 ## 1. Was jedes Level erfüllt
@@ -93,9 +93,9 @@ beweist es auf Stufe null. Training macht es angenehmer, nie erst möglich.
 
 ## 6. Reihenfolge
 
-1. Level 1 und 2 auf Länge bringen, die Regel aus Abschnitt 1 als Prüfung einbauen
-2. Level 3 „Im Dorf“
-3. Weitere Level, je eines zur Zeit
+1. ~~Level 1 und 2 auf Länge bringen, die Regel aus Abschnitt 1 als Prüfung einbauen~~ (19.12.2026)
+2. **Als Nächstes:** Level 3 „Im Dorf“
+3. Weitere Level, je eines zur Zeit; der Gallimarkt bekommt sein eigenes
 4. Was es am Ende und nebenbei zu holen gibt, sobald es entschieden ist
 
 Am Speicher ist nichts zu ändern, bevor es so weit ist: Er führt die Erfolge je Levelname
