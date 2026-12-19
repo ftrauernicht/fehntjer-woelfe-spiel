@@ -113,3 +113,12 @@ Ohne Zeichnen wären sie im besten Fall etwa 25 % schneller. **Genauigkeit geht 
 3. **Schneller?** Erst danach die Versuche je Sekunde messen, auf ruhigem Rechner.
 4. **Der Zielweg wird immer mit Grafik nachgespielt,** auch wenn beides besteht. Nur dieser
    Lauf zählt für Platin und für die Länge eines Levels.
+
+**Ergebnis zu 1 und 2 (19.12.2026, `werkzeug/zeichnen-pruefen.mjs`):** in beiden Leveln
+dasselbe Spiel, 27 671 Bilder einzeln verglichen, keine Abweichung. Die Gegenprobe (eine
+Zufallszahl zu viel) wurde jedes Mal erkannt. Dabei waren Klappe, Kahn, Flügel oder Dach,
+Treffer und Sturz.
+
+Und: **Die Bots zeichnen beim Üben schon immer fast nichts,** 3 bis 5 Bilder je Lauf, wenn
+die Bildschleife dazwischen kurz aufwacht. Der Gewinn kann darum nur aus diesem Rest
+kommen und ist noch zu messen.
