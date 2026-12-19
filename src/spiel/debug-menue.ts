@@ -64,7 +64,8 @@ interface Stand {
     ziel?: null | { bilder: number; gefuellt: number; gefunden: string; geprueft: string | null; x: number;
       getreten?: number | null };
     sammeln?: null | { baelleGesamt: number; pokaleGesamt: number;
-      meiste: null | { getreten: number; x: number }; ohneVerlustBis: null | { x: number; getreten: number } };
+      meiste: null | { getreten: number; x: number }; ohneVerlustBis: null | { x: number; getreten: number };
+      zielFehlt?: string[] | null; jeBall?: unknown[] };
     torBaelle?: number | null;
     torBraucht?: number | null; pokalGold?: number | null;
     arbeiter?: Array<{ port: number; zelle: string; seit: string; versuche: number }>;
@@ -485,7 +486,9 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     const sm = a.sammeln;
     k("sammelKachel").hidden = !sm?.meiste;
     if (sm?.meiste) text("sammeln", `${sm.meiste.getreten} / ${sm.baelleGesamt}`
-      + ` · lückenlos bis ${zahl(sm.ohneVerlustBis?.x ?? 0, 0)}`);
+      // Ohne jeBall ist es ein aelteres Archiv: Es weiss nur, wie viele, nicht welche.
+      + (sm.jeBall ? ` · lückenlos bis ${zahl(sm.ohneVerlustBis?.x ?? 0, 0)}` : "")
+      + (sm.zielFehlt ? ` · Zielweg ohne ${sm.zielFehlt.map((b) => b.replace(".", ",")).join(" / ") || "nichts: Platin!"}` : ""));
     const balken = k("pokalBalken");
     balken.style.width = `${Math.min(100, ((gef ?? 0) / gold) * 100)}%`;
     balken.classList.toggle("voll", (gef ?? 0) >= tor);

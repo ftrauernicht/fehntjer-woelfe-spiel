@@ -221,5 +221,11 @@ Folgen im Archiv beweisen nichts.
   heißt: vor der Ballpflicht gefunden, wird beim nächsten Nachspielen ergänzt.
 - `ziel.getreten`: getretene Bälle auf dem Zielweg. Der Durchkommer behält den kürzesten
   Zielweg, der Sammler den mit den meisten Bällen.
+- Zellen des Sammlers und `ziel` tragen `baelle`: ein Bit je Zeile in `BAELLE` — WELCHE
+  getreten sind, nicht nur wie viele. `null` heißt: älteres Archiv, wird beim nächsten
+  Nachspielen ergänzt.
+- Dazu `platin` je Zelle: `false`, sobald auf dem Weg ein Ball verloren ging.
 - `sammeln` (nur Sammler): `meiste` (Zelle mit den meisten Bällen), `ohneVerlustBis`
-  (weiteste Zelle, vor der kein Ball ungetreten liegt), `baelleGesamt`, `pokaleGesamt`.
+  (weiteste Zelle, vor der kein Ball ungetreten liegt; nur aus Zellen mit bekanntem
+  `baelle`), `zielFehlt` (auf dem Zielweg liegen geblieben), `jeBall` (je Ball: in wie vielen
+  Zellen getreten, in wie vielen liegen gelassen), `zellenBekannt`, `baelleGesamt`, `pokaleGesamt`.

@@ -135,17 +135,41 @@ const { TOR_BRAUCHT, TOR_BAELLE } = await import(
   pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
 
 /**
- * WAS GAB ES BIS HIER ZU HOLEN? Baelle und Pokale links von x - daran misst
- * sich der Sammler. Eine Zelle bei 30 mit vier von vier Baellen ist besser
- * als eine bei 200 mit elf von achtzehn. Ein Pokal zaehlt doppelt, weil er
- * immer einen Umweg kostet.
+ * WAS LIEGT NOCH HINTER IHM? Daran misst sich der Sammler.
+ *
+ * WELCHE, NICHT WIE VIELE. Zuerst verglich er Zahlen: so viele getreten, so
+ * viele lagen links. Im Lauf vom 19.12. galt er damit als "lueckenlos bis
+ * 249", und in jedem nachgespielten Weg fehlte der Ball unter dem Steg bei
+ * 157 - einer, den er schon VOR sich getreten hatte, glich ihn in der Zahl
+ * aus. Darum traegt jede Zelle `baelle`: ein Bit je Zeile in BAELLE (die
+ * `nr` des Balls). `null` heisst: aus einem aelteren Archiv, wird beim
+ * naechsten Nachspielen ergaenzt; bis dahin gilt die Zahl.
  */
-const BALL_X = L.BAELLE.map((b) => b[0]).sort((a, b) => a - b);
-const POKAL_X = L.POKALE.map((p) => p[0]).sort((a, b) => a - b);
-const liegtVor = (liste, x) => { let n = 0; while (n < liste.length && liste[n] < x) n++; return n; };
-function sammelAnteil(z) {
-  const soll = liegtVor(BALL_X, z.x) + 2 * liegtVor(POKAL_X, z.x);
-  return soll ? Math.min(1, (z.getreten + 2 * z.pokale) / soll) : 1;
+const BALL_X = L.BAELLE.map((b) => b[0]);
+const POKAL_X = L.POKALE.map((p) => p[0]);
+const liegtVor = (liste, x) => liste.reduce((n, p) => n + (p < x ? 1 : 0), 0);
+const ballNamen = (nrn) => nrn.map((i) => `${L.BAELLE[i][0]}${L.BAELLE[i][1] ? " " + L.BAELLE[i][1] : ""}`);
+/** Nummern der Baelle links von x, die der Weg nicht getreten hat. */
+const offenVor = (baelle, x) => BALL_X.flatMap((b, i) => (b < x && !(baelle & (1 << i)) ? [i] : []));
+/**
+ * ZURUECKGEHEN LOHNT SICH. Am Steg bei 157 liegt ein Ball oben und einer
+ * darunter; wer beide will, muss umkehren. In 60.000 Versuchen tat er es nie:
+ * Seine Bausteine gehen nach rechts, nach links treten konnte er gar nicht,
+ * und wer zwei Kacheln weiter war, galt schon als gescheitert. Eine Suche mit
+ * gespiegelten Bausteinen fand beide Baelle in unter 20 Sekunden.
+ * Darum: Was hoechstens so viele Kacheln hinter ihm liegt, ist noch nicht
+ * liegen gelassen, und die halbe Erkundung geht dorthin (`umkehren`).
+ */
+const SAMMEL_SPIELRAUM = 7;
+/** Liegt knapp hinter ihm noch ein Ball, den er holen koennte? */
+const umkehren = (z) => PERSONA === "sammler" && z.baelle != null
+  && BALL_X.some((b, i) => !(z.baelle & (1 << i)) && b < z.x + 1 && b > z.x - SAMMEL_SPIELRAUM);
+function zurueckgelassen(z) {
+  const x = z.x - SAMMEL_SPIELRAUM;
+  const baelle = z.baelle == null ? Math.max(0, liegtVor(BALL_X, x) - z.getreten)
+    : offenVor(z.baelle, x).length;
+  // Ein verlorener Ball (angerempelt, ertrunken) ist sofort vorbei, nicht erst nach dem Spielraum.
+  return Math.max(baelle, z.platin === false ? 1 : 0) + Math.max(0, liegtVor(POKAL_X, x) - z.pokale);
 }
 
 // ------------------------------------------------------------- Folgen --
@@ -256,7 +280,10 @@ function bausteinWaehlen(w) {
  * eine Wand oder Decke - im ersten echten Archiv stand kein einziges
  * "steckt" -, und die Gewichte fuer Wand und Decke liefen ins Leere.
  */
-function erkundungsFolge(grund) {
+const spiegeln = (t) => t.replace(/[LR]/g, (c) => (c === "L" ? "R" : "L"));
+function erkundungsFolge(grund, zurueck = false) {
+  // Erst zurueck, dann in der Regel wieder vorwaerts: gespiegelt ist ein Stueck, nicht alles.
+  const umkehrBis = zurueck && zufall() < 0.5 ? ganz(30, 120) : 0;
   const ziel = zufall() < 1 / 7 ? ganz(180, 240) : ganz(30, 120);
   const w = grundGewichte(grund);
   const namen = [];
@@ -264,7 +291,8 @@ function erkundungsFolge(grund) {
   while (laenge(f) < ziel) {
     const b = bausteinWaehlen(w);
     namen.push(b);
-    f = verketten(f, BAUSTEINE[b]().filter(([, n]) => n > 0).map(([t, n]) => ({ t, n })));
+    const um = laenge(f) < umkehrBis;
+    f = verketten(f, BAUSTEINE[b]().filter(([, n]) => n > 0).map(([t, n]) => ({ t: um ? spiegeln(t) : t, n })));
   }
   return { folge: anfang(f, ziel), namen };
 }
@@ -400,18 +428,32 @@ function archivLesen() {
  * ueber ihn fast nichts: Ins Stadion kam er mit null getretenen Baellen.
  *
  * `ohneVerlustBis`: die weiteste Zelle, bis zu der JEDER Ball links davon
- * getreten ist - so weit traegt der Weg zu Platin.
+ * getreten ist - so weit traegt der Weg zu Platin. Nur Zellen, von denen
+ * bekannt ist, WELCHE Baelle es waren; eine Zahl beweist es nicht.
+ * `jeBall`: in wie vielen Zellen hinter ihm jeder Ball getreten ist. Steht
+ * dort 0, hat ihn noch kein Weg geholt - da steht Platin in Frage.
  */
 function sammelStand() {
   if (PERSONA !== "sammler") return null;
-  let meiste = null, voll = null;
+  let meiste = null, voll = null, bekannt = 0;
+  const jeBall = L.BAELLE.map((b, i) => ({ ball: ballNamen([i])[0], x: b[0], getreten: 0, liegt: 0 }));
   for (const [k, z] of A.zellen) {
+    if (z.baelle != null) {
+      bekannt++;
+      for (let i = 0; i < jeBall.length; i++) {
+        if (z.baelle & (1 << i)) jeBall[i].getreten++;
+        else if (BALL_X[i] < z.x - SAMMEL_SPIELRAUM) jeBall[i].liegt++;
+      }
+    }
     if (!meiste || z.getreten > meiste.getreten || (z.getreten === meiste.getreten && z.x > meiste.x))
-      meiste = { getreten: z.getreten, pokale: z.pokale, x: z.x, zelle: k };
-    if ((!voll || z.x > voll.x) && z.getreten >= liegtVor(BALL_X, z.x))
+      meiste = { getreten: z.getreten, pokale: z.pokale, x: z.x, zelle: k,
+                 ...(z.baelle == null ? {} : { fehlt: ballNamen(offenVor(z.baelle, z.x)) }) };
+    if (z.baelle != null && (!voll || z.x > voll.x) && !offenVor(z.baelle, z.x).length)
       voll = { x: z.x, getreten: z.getreten, zelle: k };
   }
-  return { baelleGesamt: BALL_X.length, pokaleGesamt: POKAL_X.length, meiste, ohneVerlustBis: voll };
+  return { baelleGesamt: BALL_X.length, pokaleGesamt: POKAL_X.length, meiste, ohneVerlustBis: voll,
+           zielFehlt: A.ziel?.baelle == null ? null : ballNamen(offenVor(A.ziel.baelle, Infinity)),
+           zellenBekannt: bekannt, jeBall };
 }
 
 function bestwertRechnen() {
@@ -441,7 +483,7 @@ function archivText(laeuft) {
     zellen[k] = { weg: z.weg, bilder: z.bilder, gewaehlt: z.gewaehlt, neuDaraus: z.neuDaraus,
       gefunden: z.gefunden, geprueft: z.geprueft ?? null, versuch: z.versuch,
       x: z.x, y: z.y, gefuellt: z.gefuellt, karten: z.karten,
-      ...(PERSONA === "sammler" ? {} : { getreten: z.getreten ?? null }), zufall: z.zufall ?? null,
+      ...(PERSONA === "sammler" ? { baelle: z.baelle ?? null, platin: z.platin ?? null } : { getreten: z.getreten ?? null }), zufall: z.zufall ?? null,
       grund: z.grund ?? null,
       zuletztNeu: z.zuletztNeu ?? null };
   }
@@ -513,12 +555,12 @@ function ereignisEintragen(e) {
  *                        sich), mehr im Pokal hoeher, und eine Zelle hinter
  *                        dem letzten Ball mit geschlossenem Tor fast gar nicht
  *                        - von dort fuehrt nichts mehr durchs Tor
- *                        Sammler: zuerst der ANTEIL dessen, was es bis hier
- *                        zu holen gab (hoch vier - halb gesammelt ist fast
- *                        nichts wert), und unter denen mit gleichem Anteil
- *                        die weiteste. Vorher gab es fuer ihn gar kein
- *                        Gewicht: Er suchte in die Breite und trat nie mehr
- *                        als 11 von 26 Baellen.
+ *                        Sammler: zuerst, WIE WENIG er liegen gelassen hat
+ *                        (1/(1+n)^2: ein Ball kostet drei Viertel), und
+ *                        unter denen mit gleich viel die weiteste. Der
+ *                        Anteil, der hier vorher stand, war hinten zu mild:
+ *                        Ein fehlender Ball von zwanzig kostete ein Fuenftel,
+ *                        und die Suche lief an der Luecke vorbei.
  *   Veraendert           x3 in der Naehe einer Stelle, die sich geaendert hat
  *                        (Z5: dort wird neu erschlossen)
  */
@@ -527,11 +569,15 @@ function gewichtRechner() {
   for (const z of A.zellen.values())
     for (let s = 0; s <= Math.min(5, z.stufe); s++) front[s] = Math.max(front[s], z.x);
   const neuOrte = A.veraendert.filter((v) => v.sitzung === sitzungNr).map((v) => v.x);
-  // Sammler: je Zehntel Anteil die weiteste Zelle, die mindestens so viel hat.
-  const frontAnteil = new Array(11).fill(0);
-  if (PERSONA === "sammler") for (const z of A.zellen.values())
-    for (let s = 0, e = Math.floor(sammelAnteil(z) * 10); s <= e; s++)
-      frontAnteil[s] = Math.max(frontAnteil[s], z.x);
+  // Sammler: die weiteste Zelle, die hoechstens n liegen gelassen hat.
+  const frontOhne = [];
+  if (PERSONA === "sammler") {
+    for (const z of A.zellen.values()) {
+      const n = zurueckgelassen(z);
+      frontOhne[n] = Math.max(frontOhne[n] ?? 0, z.x);
+    }
+    for (let n = 0, m = 0; n < frontOhne.length; n++) frontOhne[n] = m = Math.max(m, frontOhne[n] ?? 0);
+  }
   return (z) => {
     let w = 1 / Math.sqrt((z.gewaehlt ?? 0) + 1);
     if (z.zuletztNeu != null) w *= 1 + 2 * Math.exp(-(A.versuche - z.zuletztNeu) / 2000);
@@ -541,9 +587,9 @@ function gewichtRechner() {
       if (z.stufe < 5 && z.x > LETZTE_FUELLE + 1) w *= 0.03;
     }
     if (PERSONA === "sammler") {
-      const a = sammelAnteil(z), f = frontAnteil[Math.floor(a * 10)];
+      const n = zurueckgelassen(z), f = frontOhne[n];
       const rx = f > 0 ? Math.min(1, z.x / f) : 0;
-      w *= (0.01 + a ** 4) * (0.15 + 3 * rx * rx * rx);
+      w *= (0.15 + 3 * rx * rx * rx) / (1 + n) ** 2;
     }
     if (neuOrte.some((x) => Math.abs(x - z.x) < 6)) w *= 3;
     return w;
@@ -575,6 +621,32 @@ globalThis.__lerner = (() => {
   const bekannt = new Map();
   let bekanntBis = 0;
   const guete = (l) => l.gefuellt - 5 * l.treffer + 3 * Math.min(l.getreten, ${TOR_BAELLE});
+  /*
+   * WELCHE Baelle getreten sind. Ein getretener Ball verschwindet nach ein
+   * paar Sekunden, darum wird gesammelt (basis = was der Anker schon hatte).
+   * Solange keiner verloren ist, gilt einfacher: Wer fehlt, ist getreten.
+   * Ohne Nummer sind die Baelle, die ein Treffer aus dem Pokal schlaegt -
+   * reine Zierde, sie gehoeren keinem Platz im Level.
+   */
+  const ALLE = ${2 ** L.BAELLE.length - 1};
+  function baelleVon(s, basis) {
+    let m = basis, liegt = 0;
+    for (const b of s.beute.getChildren()) {
+      const nr = b.getData("nr");
+      if (!b.active || nr === undefined) continue;
+      const bit = 1 << nr;
+      if (b.getData("weg")) m |= bit; else liegt |= bit;
+    }
+    m = s.platinMoeglich ? ALLE & ~liegt : m;
+    // SELBSTPRUEFUNG: So viele Bits, wie das Spiel Baelle zaehlt - sonst lieber
+    // "unbekannt" als eine falsche Luecke (oder ein falsches Lueckenlos).
+    if (bits(m) !== s.getreten) maskeFalsch++;
+    return m;
+  }
+  const bits = (n) => { let c = 0; while (n) { c += n & 1; n >>>= 1; } return c; };
+  let maskeFalsch = 0;
+  const maskeWarnung = () => { const n = maskeFalsch; maskeFalsch = 0;
+    return n ? ["Ballmaske passt " + n + "x nicht zur Ballzahl"] : []; };
   const besser = (z, g, b) => { const k = bekannt.get(z); return !k || g > k[0] || (g === k[0] && b < k[1]); };
   function abgleich(neu, bis) {
     for (const [z, g, b] of neu) { if (g === null) bekannt.delete(z); else bekannt.set(z, [g, b]); }
@@ -588,12 +660,14 @@ globalThis.__lerner = (() => {
       s.standLaden(stand);
       const vorher = s.buch.bild;
       const zellen = [], kandidaten = [];
+      let baelle = auftrag.baelle ?? 0;
       const e = await s.botFolge(null, folge, { persona: auftrag.persona, verwundbar: true,
         abbrechenBeiTod: true, buchWeiter: true, vorlauf: 0,
         beiZelle: (bild, zelle, l) => {
           if (!l.lebt) return;
+          baelle = baelleVon(s, baelle);
           zellen.push([bild, zelle, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
-                       s.zufall.zustand(), l.getreten, l.pokale]);
+                       s.zufall.zustand(), l.getreten, l.pokale, baelle, s.platinMoeglich]);
           const g = guete(l), b = auftrag.basis + bild;
           // Fuesse unter der Wasserlinie: schon verloren, nicht ins Archiv.
           if (l.y > ${L.BODEN_ZEILE} + 0.3) return;
@@ -611,7 +685,7 @@ globalThis.__lerner = (() => {
       }
       aus.push({ ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zellen, staende,
                  ereignisse: e.ereignisse.filter((x) => x.bild > vorher),
-                 warnungen: e.warnungen ?? null });
+                 warnungen: [...(e.warnungen ?? []), ...(auftrag.baelle == null ? (maskeWarnung(), []) : maskeWarnung())] });
     }
     return aus;
   }
@@ -621,19 +695,21 @@ globalThis.__lerner = (() => {
     const erwartet = new Map(auftrag.pruefen);
     const sichern = new Set(auftrag.sichern);
     const ergebnis = [], staende = {};
+    let baelle = 0;
     const e = await s.botFolge(auftrag.startKachel, auftrag.folge, {
       startwert: auftrag.startwert, persona: auftrag.persona, verwundbar: true,
       abbrechenBeiTod: true, pruefAlle: auftrag.pruefAlle ?? 0,
       beiZelle: (bild, zelle, l) => {
+        baelle = baelleVon(s, baelle);
         if (!erwartet.has(bild)) return;
         const ok = erwartet.get(bild) === zelle && l.lebt;
         ergebnis.push([bild, zelle, ok, +l.x.toFixed(2), +l.y.toFixed(2), l.gefuellt, l.treffer,
-                       s.zufall.zustand(), l.getreten, l.pokale]);
+                       s.zufall.zustand(), l.getreten, l.pokale, baelle, s.platinMoeglich]);
         if (ok && sichern.has(bild)) staende[bild] = JSON.stringify(s.standSichern());
       } });
-    return { ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zelle: e.zelle, ergebnis, staende,
+    return { ende: e.ende, bilder: e.bilder, x: e.x, y: e.y, zelle: e.zelle, ergebnis, staende, baelle,
              ereignisse: e.ereignisse, endPruefsumme: e.endPruefsumme,
-             pruefsummen: e.pruefsummen ?? null, warnungen: e.warnungen ?? null };
+             pruefsummen: e.pruefsummen ?? null, warnungen: [...(e.warnungen ?? []), ...maskeWarnung()] };
   }
   function levelSumme() {
     const s = hol();
@@ -787,7 +863,7 @@ async function nachspielenUndPruefen(arb, zielK, grund) {
         z.geprueft = zeit; gueltig.add(k);
         // Die genaue Lage gilt ab jetzt so, wie sie in dieser Welt ist.
         z.x = e[3]; z.y = e[4]; z.gefuellt = e[5]; z.karten = e[6]; z.g = guete(e[5], e[6], e[8]);
-        z.zufall = e[7]; z.getreten = e[8]; z.pokale = e[9];
+        z.zufall = e[7]; z.getreten = e[8]; z.pokale = e[9]; z.baelle = e[10]; z.platin = e[11];
       }
       if (r.staende[b]) standSetzen(k, r.staende[b]);
       continue;
@@ -833,7 +909,7 @@ async function zielPruefen(arb) {
   const r = await arb.werten(`__lerner.nachspielen(${JSON.stringify({
     folge: A.ziel.folge, startwert: A.startwert, startKachel: A.startKachel, persona: PERSONA,
     pruefen: [], sichern: [] })})`, 900_000);
-  if (r.ende === "geschafft") { A.ziel.geprueft = jetztText(); return; }
+  if (r.ende === "geschafft") { A.ziel.geprueft = jetztText(); A.ziel.baelle = r.baelle; return; }
   const ereignis = r.ereignisse.filter((e) => e.art !== "fortschritt").at(-1);
   A.veraendert.push({ zelle: A.ziel.zelle, war: "geschafft", ist: `endet ${r.ende} bei ${r.x}`,
     x: r.x, y: r.y, grund: ereignis ? `${ereignis.art}:${ereignis.grund}` : "anderer Weg",
@@ -859,7 +935,7 @@ async function wurzelAnlegen(arb) {
   if (!e?.[2]) throw new Error(`Die Wurzel landet nicht reproduzierbar in ${k}: ${JSON.stringify(e)}`);
   zelleSetzen(k, { folge, weg: wegAnlegen(null, 0, folge), bilder: 6, gewaehlt: 0, neuDaraus: 0, gefunden: jetztText(),
     geprueft: jetztText(), versuch: A.versuche, x: e[3], y: e[4], gefuellt: e[5], karten: e[6],
-    zufall: e[7], getreten: e[8], pokale: e[9],
+    zufall: e[7], getreten: e[8], pokale: e[9], baelle: e[10], platin: e[11],
     g: guete(e[5], e[6], e[8]), stufe: zelleTeile(k).stufe, grund: null, zuletztNeu: null });
   gueltig.add(k);
   standSetzen(k, r2.staende[6]);
@@ -935,10 +1011,10 @@ async function runde(arb) {
     z = A.zellen.get(k);
     if (!stand || !z) return;
   }
-  const versuche = Array.from({ length: JE_AUFRUF }, () => erkundungsFolge(z.grund));
+  const versuche = Array.from({ length: JE_AUFRUF }, () => erkundungsFolge(z.grund, umkehren(z)));
   const neu = aenderungen.slice(arb.gesehen);
   const auftrag = { folgen: versuche.map((v) => v.folge), persona: PERSONA,
-                    basis: z.bilder, neu, bis: aenderungen.length };
+                    basis: z.bilder, baelle: z.baelle ?? null, neu, bis: aenderungen.length };
   /*
    * DER WEG, VON DEM AUS ERKUNDET WIRD, WIRD HIER FESTGEHALTEN. Waehrend die
    * Seite rechnet, kann ein anderer Arbeiter - oder schon die erste
@@ -976,7 +1052,7 @@ function einarbeiten(k, basis, versuch, r, arb) {
       folge: verketten(basis.folge, anfang(versuch.folge, bild)), weg: meinWeg(), bilder,
       gewaehlt: alt?.gewaehlt ?? 0, neuDaraus: alt?.neuDaraus ?? 0,
       gefunden: alt?.gefunden ?? zeit, geprueft: null, versuch: alt?.versuch ?? V,
-      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], zufall: e[6], getreten: e[7], pokale: e[8],
+      x: e[2], y: e[3], gefuellt: e[4], karten: e[5], zufall: e[6], getreten: e[7], pokale: e[8], baelle: e[9], platin: e[10],
       g, stufe: zelleTeile(zk).stufe,
       grund: alt?.grund ?? null, zuletztNeu: alt?.zuletztNeu ?? null,
       // Wer zuerst kam und wann es besser wurde, bleibt getrennt sichtbar.
@@ -1014,12 +1090,13 @@ function einarbeiten(k, basis, versuch, r, arb) {
     if (!A.ziel || mehr > 0 || (mehr === 0 && bilder < A.ziel.bilder)) {
       A.ziel = { folge: verketten(basis.folge, anfang(versuch.folge, r.bilder)), weg: meinWeg(), bilder,
                  x: r.x, y: r.y, zelle: k, gefuellt: r.zellen.at(-1)?.[4] ?? quelle.gefuellt, getreten,
+                 baelle: r.zellen.at(-1)?.[9] ?? quelle.baelle ?? null,
                  gefunden: zeit, versuch: V, geprueft: null };
       console.log(`GESCHAFFT in Versuch ${V} nach ${sekunden().toFixed(0)} s: ${bilder} Bilder, `
         + `${getreten} Baelle getreten, ueber Zelle ${k}.`);
     }
   }
-  if (r.warnungen) console.log(`Warnung aus der Seite: ${r.warnungen.join(" / ")}`);
+  if (r.warnungen?.length) console.log(`Warnung aus der Seite: ${r.warnungen.join(" / ")}`);
 }
 
 // ------------------------------------------------------------ Stichprobe --
@@ -1087,7 +1164,8 @@ async function bestwegPruefen(arb, n) {
 function sammelZeile() {
   const s = sammelStand();
   return s?.meiste ? `  Baelle ${s.meiste.getreten}/${s.baelleGesamt} (bei ${s.meiste.x}), `
-    + `lueckenlos bis ${s.ohneVerlustBis?.x ?? 0}` : "";
+    + `lueckenlos bis ${s.ohneVerlustBis?.x ?? 0}`
+    + (s.zielFehlt ? `, Zielweg ohne ${s.zielFehlt.join(" / ") || "nichts - PLATIN"}` : "") : "";
 }
 function zeile() {
   const b = A.bestwert;

@@ -434,7 +434,16 @@ export function berichtSchreiben(a, quelle, alt) {
   L.push(`| Schwerste Stellen | ${a.schwerste.map((s, i) => `${i + 1}. ${s.titel} (${zahl(s.quote, 2)}${s.durch ? "" : ", noch nicht durch"})`).join(" · ") || "—"} |`);
   const sm = ar.sammeln;
   if (sm?.meiste) L.push(`| Gesammelt | höchstens **${sm.meiste.getreten} von ${sm.baelleGesamt} Bällen** (bei Kachel ${zahl(sm.meiste.x)});`
-    + ` lückenlos bis Kachel **${zahl(sm.ohneVerlustBis?.x ?? 0)}** (${sm.ohneVerlustBis?.getreten ?? 0} Bälle) — so weit trägt der Weg zu Platin |`);
+    + (sm.jeBall ? ` lückenlos bis Kachel **${zahl(sm.ohneVerlustBis?.x ?? 0)}** (${sm.ohneVerlustBis?.getreten ?? 0} Bälle) — so weit trägt der Weg zu Platin |`
+      : " welche, weiß dieses Archiv noch nicht |"));
+  if (sm?.jeBall) {
+    const nie = sm.jeBall.filter((b) => !b.getreten).map((b) => b.ball);
+    const eng = sm.jeBall.filter((b) => b.getreten && b.liegt)
+      .map((b) => ({ ...b, anteil: b.getreten / (b.getreten + b.liegt) })).sort((p, q) => p.anteil - q.anteil).slice(0, 3);
+    if (sm.zielFehlt) L.push(`| Auf dem Zielweg liegen geblieben | ${sm.zielFehlt.map((b) => `Ball ${b.replace(".", ",")}`).join(" · ") || "**keiner — Platin**"} |`);
+    L.push(`| Bälle, die noch kein Weg geholt hat | ${nie.map((b) => `**${b.replace(".", ",")}**`).join(" · ") || "keine — jeder einzelne ist zu holen"} |`);
+    if (eng.length) L.push(`| Am seltensten geholt | ${eng.map((b) => `${b.ball.replace(".", ",")} (in ${prozent(b.getreten, b.getreten + b.liegt)} der Zellen dahinter)`).join(" · ")} |`);
+  }
   if (a.kindSchwerste.length) L.push(`| Für ein Kind am schwersten (A6) | ${a.kindSchwerste.map((s, i) =>
     `${i + 1}. ${s.titel} (${quotenText(s.mensch.beste.quoten)})`).join(" · ")} — beste gemessene Lösung, σ sind Annahmen |`);
   if (ar.sitzungen?.length) L.push(`| Sitzungen | ${ar.sitzungen.length}: `

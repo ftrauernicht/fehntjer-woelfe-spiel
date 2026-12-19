@@ -52,3 +52,28 @@ zurückkehrt und von dort ein Stück weit erkundet.** (`werkzeug/lerner.mjs`)
 - Die volle Nachprüfung kostet Zeit (11 000 Zellen: rund 15 min mit 3
   Arbeitern). Ohne `--pruefen-alle` prüft ein Start nur Stichproben und den
   Rest beim ersten Gebrauch.
+
+## Nachtrag 19.12.2026: Der Sammler kehrt um
+
+**Befund.** Nach 60.528 Versuchen meldete der Sammler „lückenlos bis Kachel 249". In jedem
+von 44 nachgespielten Wegen fehlte aber der Ball unter dem Steg bei 157. Er verglich nur
+Zahlen: Ein Ball, den er schon *vor* sich getreten hatte, glich den liegen gelassenen aus.
+Beide Bälle am Steg hatte in 1378 nachgespielten Wegen keiner geholt.
+
+**Ursache war der Bot, nicht das Level.** Eine Suche mit gespiegelten Bausteinen fand
+zwischen 149 und 164 mit drei Saaten in 5 bis 17 Sekunden einen Weg zu beiden.
+
+**Entscheidung.** Jede Zelle merkt sich, *welche* Bälle getreten sind (`baelle`), und ob
+schon einer verloren ist (`platin`). Liegt einer höchstens sieben Kacheln hinter ihm, beginnt
+die halbe Erkundung mit gespiegelten Bausteinen. Gewichtet wird nach der Zahl der liegen
+gelassenen Bälle, nicht mehr nach dem Anteil. Nichts davon kennt das Level.
+
+**Messung**, frisch, 8 Minuten, 2 Arbeiter, je rund 11.000 Versuche, nachgespielt geprüft:
+
+| | vorher | nachher (Saat 11 / 23) |
+|---|---|---|
+| wirklich lückenlos bis | unter 152 | 183 / 184 |
+| meiste Bälle | 17 | 20 / 20 |
+
+**Verallgemeinert:** Ein Maß, das nur zählt, lässt sich ausgleichen. Wer „vollständig"
+behauptet, muss sagen können, *was* fehlt.
