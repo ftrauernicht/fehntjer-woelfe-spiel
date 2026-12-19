@@ -118,17 +118,19 @@ const faelle = [
   // Die Meldung aus dem Plan hiess "nur 12 % ... (Boden endet bei 56,0)" -
   // das war der Koerper, mit dem ganzen Bild als Fuss. Gegen die Narbe
   // traegt am Laufende gar nichts mehr.
-  { name: "wollgras bei 55,9, untere Ebene - die Meldung aus dem Plan",
-    r: () => auflage(ohneFuss("wollgras", "steht"), 55.9, F, "unten"), ok: false,
-    gleich: "wollgras bei 55,9: nur 0 % des Fusses haben Boden (Boden endet bei 56,0, "
-      + "Narbe bis 11,5 px unter dem Fuss bei 55,90-56,00)" },
+  // Gefragt am ersten Kanal: Bei 56 schliesst seit dem 19.12. die Klappe
+  // buendig ans Ufer an, dort endet der Boden nicht mehr.
+  { name: "wollgras bei 14,9, am Ufer - die Meldung aus dem Plan",
+    r: () => auflage(ohneFuss("wollgras", "steht"), 14.9, F), ok: false,
+    gleich: "wollgras bei 14,9: nur 0 % des Fusses haben Boden (Boden endet bei 15,0, "
+      + "Narbe bis 11,5 px unter dem Fuss bei 14,90-15,00)" },
   { name: "wollgras bei 55,9 ohne Wahl - hoechste Flaeche ist die Klappe (R6)",
     r: () => auflage(ohneFuss("wollgras", "steht"), 55.9, F), ok: false,
     enthaelt: ["Klappe", "R6"] },
 
   // --- Kanal --------------------------------------------------------------
-  { name: "seerose schwimmt (Kanal 56-77, Spiegel 640)",
-    r: () => auflage(ausAtlas("seerose", "schwimmt"), 63, ohne("seerose bei 63,0")),
+  { name: "seerose schwimmt (Kanal 95-113, Spiegel 640)",
+    r: () => auflage(ausAtlas("seerose", "schwimmt"), 106.5, ohne("seerose bei 106,5")),
     ok: true, y: 640, anteil: 1 },
   { name: "seerose halb an Land (55,5) schwimmt nicht",
     r: () => auflage(ausAtlas("seerose", "schwimmt"), 55.5, F), ok: false,
@@ -203,9 +205,8 @@ const faelle = [
   { name: "Ball ganz auf der Klappe - auflage() bietet Mitfahren an",
     r: () => { const e = auflage(ausAtlas("ball", "steht"), 58.151, F);
                return { ...e, ok: e.aufBeweglichem !== undefined }; },
-    // 580: Die Klappe traegt auf den Bohlen (gemessene Bohlenlage 52 unter
-    // der Bildoberkante), nicht mehr auf dem weissen Band bei 41 (569).
-    ok: true, y: 580 },
+    // 624: Die Bohlen liegen buendig mit dem Ufer (Zeile 13).
+    ok: true, y: 624 },
   { name: "haengt gibt es noch nicht",
     r: () => auflage(klotz("haengt"), 5, F), ok: false, enthaelt: ["noch nicht gebaut"] },
 

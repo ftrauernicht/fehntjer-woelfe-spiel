@@ -38,8 +38,19 @@ ersten drei Leveln verbraucht ist.
 | 8 | Die Kleinbahn | der Zug fährt, man ist drauf |
 | 9 | Hinterm Deich | Schafe, Deichkrone, Siel |
 | 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen |
+| 13 | Gallimarkt in Leer | Fahrgeschäfte als Plattformen, abends mit Lichtern. Eigenes Level, ersetzt keines (Eigentümer, 19.12.2026); Platz in der Reihe offen |
 | 11 | Im Watt | Ebbe und Flut verändern den Weg |
 | 12 | Auf der Insel | Dünen, Leuchtturm |
+
+### Kulisse (freigegeben am 19.12.2026)
+
+Sobald Level 1 und 2 lang genug sind:
+
+1. **Hintergrund:** blasse Landschaft in Ebenen mit Dingen aus der Gegend, je Level eine
+   eigene, abschaltbar. Grundlage:
+   [Hintergründe in Plattformspielen](../wissen/2026-12-19-hintergruende-in-plattformspielen.md).
+2. **Klappbrücke in Weiß, wie die echten,** und zwar so, dass sie auch so arbeitet.
+   Gebaut, [ADR 0037](../decisions/0037-die-klappbruecke-ist-gezeichnet.md).
 
 ## 3. Das Besondere: das Flutlichtspiel
 

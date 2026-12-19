@@ -53,6 +53,7 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { BRUECKE } from "../src/logik/bruecke.ts";
 import { messChrome } from "./mess-chrome.mjs";
 import { GELAENDER } from "../kunst/vorlage/regeln-kulisse.mjs";
 
@@ -235,7 +236,9 @@ globalThis.__mit = (() => {
       weg: !!b.getData("weg"), wach: !!b.body.allowGravity,
       unten: b.body.bottom }));
     const leisten = s.traeger.flatMap((t) => t.leisten.map((l) => ({ traeger: t.name, ...bild(l.bild) })));
-    return { uhr: s.uhr, klappe: bild(s.klappen[0].bild), kahn: bild(s.kaehne[0].bild), leisten,
+    // Jede Unterlage unter ihrem eigenen Namen: Ein Level hat mehrere.
+    const unterlagen = Object.fromEntries(s.traeger.map((t) => [t.name, bild(t.bild)]));
+    return { uhr: s.uhr, unterlagen, klappe: bild(s.klappen[0].bild), kahn: bild(s.kaehne[0].bild), leisten,
              kahnOben: s.kaehne[0].koerper.body.y, baelle,
              getreten: s.getreten, platin: s.platinMoeglich };
   }
@@ -277,7 +280,7 @@ try {
   for (const b0 of anfang) {
     const reihe = proben.map((p) => {
       const b = p.baelle.find((x) => x.nr === b0.nr);
-      const t = b0.traeger === "klappe" ? p.klappe : p.kahn;
+      const t = p.unterlagen[b0.traeger];
       if (!b || !b.traeger) return { uhr: p.uhr, getragen: false, b, t };
       return { uhr: p.uhr, getragen: true, ...luft(t, b), b, t };
     });
@@ -289,7 +292,7 @@ try {
       `Ball ${b0.nr} auf ${b0.traeger}: ${getragen.length}/${reihe.length} Proben getragen, `
       + `Luft ${fmt(lo)} bis ${fmt(hi)} px, groesste ${fmt(max)} px (erlaubt ${ERLAUBT})`
       + (verloren ? ` - NICHT MEHR GETRAGEN ab ${fmt(verloren.uhr)} s` : ""));
-    if (b0.traeger === "klappe") {
+    if (b0.traeger.startsWith("klappe")) {
       const phase = (r) => {
         const w = Math.abs(r.t.winkel * 180 / Math.PI);
         return w < 0.01 ? "zu" : w > 71.99 ? "offen" : "schwenkt";
@@ -308,7 +311,7 @@ try {
       // Welche Leiste gehoert zu ihm? Die naechste.
       const anLeiste = getragen.map((r) => {
         const p = proben.find((q) => q.uhr === r.uhr);
-        const l = p.leisten.filter((x) => x.traeger === "klappe")
+        const l = p.leisten.filter((x) => x.traeger === b0.traeger)
           .map((x) => ({ x, d: Math.hypot(x.x - r.b.x, x.y - r.b.y) })).sort((a, b) => a.d - b.d)[0]?.x;
         return l ? leisteAnBall(r.t, l, r.b) : null;
       });
@@ -356,9 +359,13 @@ try {
     const hoch = Math.min(...da.map((p) => p.y));
     const weit = Math.max(...da.map((p) => Math.abs(p.x - tritt.start.x)));
     const weg = da.some((p) => p.weg) && !da.some((p) => p.weg && p.getragen);
-    urteil(tritt.getreten === tritt.getretenVorher + 1 && weg && weit >= 100,
+    // Links liegt die feste Auffahrt der Klappe im Wasser; an ihr ist Schluss.
+    const anleger = 56 * 48 + BRUECKE.DECK - BRUECKE.AUFLAGE + BRUECKE.AUFFAHRT;
+    const frei = tritt.start.x - 16.75 - anleger;
+    urteil(tritt.getreten === tritt.getretenVorher + 1 && weg && weit >= Math.min(100, frei - 1),
       `Tritt vom Kahn: nach ${tritt.bilder} Bildern Anlauf aus ${fmt(tritt.abstand, 1)} px getreten, `
       + `getreten ${tritt.getretenVorher} -> ${tritt.getreten}, in 40 Bildern ${fmt(weit, 0)} px weit, `
+      + `von x ${fmt(tritt.start.x, 0)} bis ${fmt(da.at(-1).x, 0)}, `
       + `Scheitel ${fmt(tritt.start.kahnOben - (hoch + 16.75), 0)} px ueber dem Kahnkoerper`);
   }
 

@@ -148,8 +148,15 @@ const BALL_X = L.BAELLE.map((b) => b[0]);
 const POKAL_X = L.POKALE.map((p) => p[0]);
 const liegtVor = (liste, x) => liste.reduce((n, p) => n + (p < x ? 1 : 0), 0);
 const ballNamen = (nrn) => nrn.map((i) => `${L.BAELLE[i][0]}${L.BAELLE[i][1] ? " " + L.BAELLE[i][1] : ""}`);
+/**
+ * Ist Ball i in der Maske? Gerechnet, nicht mit `&`: Bitoperationen schneiden
+ * auf 32 Bit ab, und ein langes Level hat mehr Baelle. Als Zahl traegt die
+ * Maske 53.
+ */
+const getretenIst = (maske, i) => Math.floor(maske / 2 ** i) % 2 === 1;
+if (L.BAELLE.length > 53) { console.error(`${L.BAELLE.length} Baelle - die Ballmaske traegt 53.`); process.exit(2); }
 /** Nummern der Baelle links von x, die der Weg nicht getreten hat. */
-const offenVor = (baelle, x) => BALL_X.flatMap((b, i) => (b < x && !(baelle & (1 << i)) ? [i] : []));
+const offenVor = (baelle, x) => BALL_X.flatMap((b, i) => (b < x && !getretenIst(baelle, i) ? [i] : []));
 /**
  * ZURUECKGEHEN LOHNT SICH. Am Steg bei 157 liegt ein Ball oben und einer
  * darunter; wer beide will, muss umkehren. In 60.000 Versuchen tat er es nie:
@@ -162,7 +169,7 @@ const offenVor = (baelle, x) => BALL_X.flatMap((b, i) => (b < x && !(baelle & (1
 const SAMMEL_SPIELRAUM = 7;
 /** Liegt knapp hinter ihm noch ein Ball, den er holen koennte? */
 const umkehren = (z) => PERSONA === "sammler" && z.baelle != null
-  && BALL_X.some((b, i) => !(z.baelle & (1 << i)) && b < z.x + 1 && b > z.x - SAMMEL_SPIELRAUM);
+  && BALL_X.some((b, i) => !getretenIst(z.baelle, i) && b < z.x + 1 && b > z.x - SAMMEL_SPIELRAUM);
 function zurueckgelassen(z) {
   const x = z.x - SAMMEL_SPIELRAUM;
   const baelle = z.baelle == null ? Math.max(0, liegtVor(BALL_X, x) - z.getreten)
@@ -440,7 +447,7 @@ function sammelStand() {
     if (z.baelle != null) {
       bekannt++;
       for (let i = 0; i < jeBall.length; i++) {
-        if (z.baelle & (1 << i)) jeBall[i].getreten++;
+        if (getretenIst(z.baelle, i)) jeBall[i].getreten++;
         else if (BALL_X[i] < z.x - SAMMEL_SPIELRAUM) jeBall[i].liegt++;
       }
     }
@@ -562,7 +569,15 @@ function ereignisEintragen(e) {
  *                        und die Suche lief an der Luecke vorbei.
  *   Veraendert           x3 in der Naehe einer Stelle, die sich geaendert hat
  *                        (Z5: dort wird neu erschlossen)
+ *
+ * UND DIE HAELFTE DER ZIEHUNGEN GEHT NACH VORN: nur Zellen, die hoechstens
+ * VORN_KACHELN hinter ihrer Front liegen. Das Gewicht oben rechnet im
+ * Verhaeltnis zur Levellaenge; je laenger das Level, desto mehr Zellen liegen
+ * hinten und desto duenner wird der Anteil der Front. Am 19.12. bekamen von
+ * 24.000 Zellen die vordersten 43 in zwanzig Minuten vier Versuche, und der
+ * Lerner stand, ohne dass das Level ihn aufhielt.
  */
+const VORN_ANTEIL = 0.5, VORN_KACHELN = 40;
 function gewichtRechner() {
   const front = [0, 0, 0, 0, 0, 0];
   for (const z of A.zellen.values())
@@ -577,7 +592,8 @@ function gewichtRechner() {
     }
     for (let n = 0, m = 0; n < frontOhne.length; n++) frontOhne[n] = m = Math.max(m, frontOhne[n] ?? 0);
   }
-  return (z) => {
+  const frontVon = (z) => (PERSONA === "sammler" ? frontOhne[zurueckgelassen(z)] : front[Math.min(5, z.stufe)]) ?? 0;
+  const gewicht = (z) => {
     let w = 1 / Math.sqrt((z.gewaehlt ?? 0) + 1);
     if (z.zuletztNeu != null) w *= 1 + 2 * Math.exp(-(A.versuche - z.zuletztNeu) / 2000);
     if (PERSONA === "durchkommer") {
@@ -593,13 +609,16 @@ function gewichtRechner() {
     if (neuOrte.some((x) => Math.abs(x - z.x) < 6)) w *= 3;
     return w;
   };
+  return { gewicht, vorn: (z) => z.x >= frontVon(z) - VORN_KACHELN };
 }
 function auswaehlen() {
-  const gew = gewichtRechner();
+  const { gewicht, vorn } = gewichtRechner();
+  const nurVorn = zufall() < VORN_ANTEIL;
   let summe = 0;
   const liste = [];
   for (const [k, z] of A.zellen) {
-    const w = gew(z);
+    if (nurVorn && !vorn(z)) continue;
+    const w = gewicht(z);
     summe += w; liste.push([k, w]);
   }
   let r = zufall() * summe;
@@ -627,22 +646,22 @@ globalThis.__lerner = (() => {
    * Ohne Nummer sind die Baelle, die ein Treffer aus dem Pokal schlaegt -
    * reine Zierde, sie gehoeren keinem Platz im Level.
    */
-  const ALLE = ${2 ** L.BAELLE.length - 1};
+  const ALLE = ${2 ** L.BAELLE.length - 1}n;   // BigInt: mehr als 32 Baelle
   function baelleVon(s, basis) {
-    let m = basis, liegt = 0;
+    let m = BigInt(basis), liegt = 0n;
     for (const b of s.beute.getChildren()) {
       const nr = b.getData("nr");
       if (!b.active || nr === undefined) continue;
-      const bit = 1 << nr;
+      const bit = 1n << BigInt(nr);
       if (b.getData("weg")) m |= bit; else liegt |= bit;
     }
     m = s.platinMoeglich ? ALLE & ~liegt : m;
     // SELBSTPRUEFUNG: So viele Bits, wie das Spiel Baelle zaehlt - sonst lieber
     // "unbekannt" als eine falsche Luecke (oder ein falsches Lueckenlos).
     if (bits(m) !== s.getreten) maskeFalsch++;
-    return m;
+    return Number(m);
   }
-  const bits = (n) => { let c = 0; while (n) { c += n & 1; n >>>= 1; } return c; };
+  const bits = (n) => { let c = 0; while (n) { if (n & 1n) c++; n >>= 1n; } return c; };
   let maskeFalsch = 0;
   const maskeWarnung = () => { const n = maskeFalsch; maskeFalsch = 0;
     return n ? ["Ballmaske passt " + n + "x nicht zur Ballzahl"] : []; };

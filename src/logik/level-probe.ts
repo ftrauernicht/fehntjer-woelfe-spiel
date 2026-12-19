@@ -64,7 +64,7 @@ import type { Grenzen } from "./level.ts";
  *
  *   Sie IST der Boden      die Hochmoorkante, eine Stufe im Gelaende
  *   Sie steht auf dem      Torfsoden, zu eins, zwei oder drei gestapelt;
- *   Boden                  der Bock der Klappbruecke
+ *   Boden                  das Portal der Klappbruecke
  *   Sie spannt oder        der Bohlenweg auf Pfaehlen ueber dem Kanal,
  *   schwimmt               die Klappe der Bruecke, der Torfkahn
  *
@@ -77,7 +77,7 @@ import type { Grenzen } from "./level.ts";
  * hoechstens fuenf Kacheln Luecke, jeweils von Rand zu Rand.
  */
 export const BODEN_ZEILE = 13;
-export const LEVEL_BREITE = 310;
+export const LEVEL_BREITE = 504;
 
 /**
  * DIE GEMESSENEN BREITEN, in Kacheln - aus ausgabe/atlas/kulisse-teile.json.
@@ -89,7 +89,7 @@ export const LEVEL_BREITE = 310;
  *
  *   moor-links  5,7   moor-mitte  5,1   moor-rechts  5,7
  *   torf-1      3,5   torf-2      4,2   torf-3       4,5
- *   bruecken-bock 2,8   bruecken-klappe 5,7   kahn-beladen 8,8
+ *   bruecken-klappe 5,7 (dazu drueben 2,4 Auffahrt)   kahn-beladen 8,8
  *   dalben 0,8   pfahl 0,8   buelte-klein 1,1   buelte-gross 2,0
  *   torfsode 1,5   seerose 2,0   baumstumpf 1,6
  *
@@ -124,9 +124,22 @@ export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   //     zu erreichen - eine Route, die es nur rueckwaerts gab.
   [232, 262, 13],
   [240, 245.5, 8.8],
-  // --- Das Stadionfeld.
-  [278, 310, 13],
+  // --- Vor dem Torfhafen.
+  [278, 292, 13],
+  // --- DAS HOCHMOOR (331-410), in Stufen von drei Kacheln. Zwei Kuppen,
+  //     dazwischen ein Tal (362-374): Ueber den Steg geht es oben weiter,
+  //     wer hinter ihm hinunterspringt, findet unten, was man von oben nicht
+  //     sieht. Nach links kommt man aus dem Tal nicht heraus, nach rechts
+  //     ueber den Ballen.
+  [331, 410, 13],
+  [340, 362, 10], [348, 362, 7],
+  [374, 404, 10], [379, 398, 7], [384, 396, 4],
+  // --- Die Torfhalde, und hinter ihrem Kanal das Stadionfeld.
+  [428, 452, 13],
+  [470, 504, 13],
 ];
+/** Auf der zweiten Kuppe (Zeile 4) springt er ueber den oberen Bildrand. */
+export const OBEN = 4;
 
 /**
  * Wo kein Gelaende ist, ist Wasser - und Wasser ist aus.
@@ -144,8 +157,13 @@ export const KANAL: Array<[von: number, bis: number]> = [
   [140, 148], [178, 186],
   // Die ZWEITE Sprungfolge - laenger, kleinere Tritte, kein oberer Weg.
   [214, 232],
-  // Der letzte Kanal vor dem Stadion. Wer hier faellt, faellt weit zurueck.
   [262, 278],
+  // Der Torfhafen: nur mit den Kaehnen zu ueberqueren.
+  [292, 331],
+  // Der letzte Kanal vor dem Stadion. Wer hier faellt, faellt weit zurueck.
+  [410, 428],
+  // Noch einmal ein Kahn, diesmal mit dem Stadion vor Augen.
+  [452, 470],
 ];
 
 /**
@@ -164,6 +182,11 @@ export const KANAL: Array<[von: number, bis: number]> = [
 export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
   [155, 161, 11.3],
   [247, 252, 11.3],
+  // Der Steg ueber das Tal: buendig mit der Kuppe (Zeile 7). Hier duckt sich
+  // keiner, darunter sind dreieinhalb Kacheln Luft.
+  [362, 368, 9.5],
+  // Der Duckgang der Torfhalde.
+  [436, 441, 11.3],
 ];
 
 /**
@@ -204,17 +227,9 @@ export const DINGE: TeilEintrag[] = [
   // Birke; jetzt steht sie davor, und die Birke ist weg (siehe SCHMUCK).
   [50, "buelte-gross"],
   /*
-   * --- Kanal 2: der Bock steht an Land, die Klappe und der Kahn bewegen
-   *     sich (siehe KLAPPE und KAHN). Der Bock stand bei 54,6 mit dem
-   *     rechten Bein auf dem abfallenden Laufende und darueber hinaus ueber
-   *     dem Wasser. Sein Fuss (die beiden Beine des A) ist 1,6 Kacheln
-   *     breit, und das Laufende faellt ab 54,6 ab - also steht er bei 53;
-   *     sein Gegengewicht haengt dafuer knapp vor dem Scharnier (56) statt
-   *     darueber. Er ist ein Hindernis ohne Koerper, das Spiel aendert
-   *     sich dadurch nicht.
+   * --- Kanal 2: Klappbruecke, dann der Kahn (siehe KLAPPEN und KAEHNE).
+   *     Portal und Auffahrt gehoeren zur Bruecke und stehen nicht hier.
    */
-  [53, "bruecken-bock"],
-  [63, "seerose"],
   // Kein Pfahl vor dem Ufer: Er stand bei 76,0-76,77 genau dort, wohin der
   // Kahn ganz rechts faehrt (bis 76,77), und das Ufer beginnt bei 77 - es
   // war kein Platz fuer ihn. Den Fahrweg zu kuerzen haette die Ueberfahrt
@@ -312,12 +327,35 @@ export const DINGE: TeilEintrag[] = [
    */
   [255.9, "heuballen"], [258.35, "torflore"],
 
-  // ================ DER LETZTE KANAL (262-278) ==========================
+  // ================ KANAL 262-278 =======================================
   [264, "pfahl"], [267, "buelte-gross"], [270, "seerose"],
   [273, "pfahl"], [276, "torfsode"],
 
   // ========================= STADIONFELD ================================
-  [282, "birke"], [288, "heide"], [303, "schilfkolben"],
+  [282, "birke"], [288, "heide"],
+
+  // ================ DER TORFHAFEN (292-331) =============================
+  // Zwei Kaehne, dazwischen eine Buelte. Wer hetzt, springt ins Leere; wer
+  // wartet, bis der Kahn kommt, geht einfach hinueber.
+  [308.9, "buelte-gross"],
+
+  // ================ DAS HOCHMOOR (331-410) ==============================
+  // Drei Kacheln sind genau die Sprunghoehe - vor jeder Stufe liegt darum
+  // etwas, auf das man zuerst steigt.
+  [334.35, "torf-1"], [343.35, "torf-1"],
+  // Der Ausstieg aus dem Tal.
+  [371.7, "heuballen"],
+  [377.2, "heuballen"], [381.9, "heuballen"],
+
+  // ================ DER LETZTE KANAL (410-428) ==========================
+  // Die Klappe liegt drueben nur auf einem Anleger auf, dann geht es ueber
+  // Tritte weiter: Hier kommt zusammen, was man einzeln schon kann.
+  [421.2, "pfahl"], [425, "torfsode"],
+
+  // ================ DIE TORFHALDE (428-470) =============================
+  // Unten durch den Duckgang oder oben ueber die Stapel - beides geht, und
+  // auf beiden Wegen liegt etwas, das man vom anderen aus nicht bekommt.
+  [431.8, "torflore"], [441.05, "torf-2"], [446.2, "heuballen"],
 ];
 
 /**
@@ -402,8 +440,23 @@ export const BAELLE: BallEintrag[] = [
   // danach 192 px in der Luft. Jetzt liegt er UNTER dem Steg - die tiefe
   // Route bekommt damit auch ihren Lohn.
   [249.3, "unten"],
-  // --- Letzter Kanal: auf der Seerose, mittig.
+  // --- Kanal 262-278: auf der Seerose, mittig.
   [270.63],
+  // --- TORFHAFEN: auf beiden Kaehnen (an derselben Stelle wie auf dem
+  //     ersten) und auf der Buelte dazwischen, mittig.
+  [294.551], [313.051], [309.55],
+  // --- HOCHMOOR: auf der ersten Kuppe, auf dem Steg, und im Tal einer unter
+  //     dem Steg und einer davor.
+  [356.5], [365, "oben"], [364.4, "unten"], [369.4],
+  // Auf der zweiten Kuppe, ganz oben.
+  [387], [392.5],
+  // --- Letzter Kanal: auf der Klappe (wie auf der ersten) und der Torfsode.
+  [412.151], [425.4],
+  // --- TORFHALDE: im Duckgang, auf dem Steg darueber, auf dem Stapel, dem Ballen und
+  //     der Lore.
+  [438.6, "unten"], [439.4, "oben"], [442.82], [446.48], [432.87],
+  // --- Letzter Kahn (wie auf dem ersten).
+  [454.551],
 ];
 
 /**
@@ -446,6 +499,8 @@ export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silb
 export const KEILER: Array<[x: number, zeile: number, von: number, bis: number]> = [
   [133, 13, 128, 138],
   [205, 13, 198, 212],
+  // Der dritte vor dem Stadion.
+  [478, 13, 473, 483],
 ];
 
 export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]> = [
@@ -475,6 +530,13 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
   // Startet zwischen Ballen und Lore (257,17-258,35) - sein Koerper ist
   // 0,77 Kacheln breit und darf in keinem der beiden stecken.
   [257.75, 13, 234, 260],
+  // --- HOCHMOOR: auf der ersten Kuppe, im Tal, auf der zweiten und hinter ihr.
+  [355, 7, 349.5, 360.5],
+  [369, 13, 364, 371],
+  [390, 4, 385, 395],
+  [401, 10, 399, 403],
+  // Hinter der Torfhalde, vor dem Anleger.
+  [450.2, 13, 449.3, 451.2],
 ];
 
 /**
@@ -487,40 +549,46 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
  */
 
 /** Das Stadiontor - das Ziel. Was es verlangt, steht in GRENZEN. */
-export const STADION = { x: 292 };
+export const STADION = { x: 488 };
 
 /**
  * DIE SCHWELLEN DIESES LEVELS - und warum sie so hoch sind.
  *
  * Nachgerechnet im fertigen Level: Ohne einen einzigen Ball zu treten
- * kommt man auf 84 Punkte (56 aus Gegnern, 28 aus gefundenen Pokalen).
- * Gold stand einmal bei 42 - man erreichte es DOPPELT, ohne je einen Ball
- * zu beruehren. Jetzt liegt Gold UEBER dem, was ohne Baelle geht: 84 < 90.
+ * kommt man auf 116 Punkte (88 aus Gegnern, 28 aus gefundenen Pokalen).
+ * Gold liegt UEBER dem, was ohne Baelle geht: 116 < 122.
  *
  * | Quelle          | Punkte |
  * |---|---|
- * | 26 Baelle       | 26  |
- * | 8 Fuechse a 4   | 32  |
- * | 2 Keiler a 12   | 24  |
+ * | 43 Baelle       | 43  |
+ * | 13 Fuechse a 4  | 52  |
+ * | 3 Keiler a 12   | 36  |
  * | 3 Fundpokale    | 28  |
- * | **hoechstens**  | **110** |
+ * | **hoechstens**  | **159** |
  *
  * Dass das in JEDEM Level gilt, rechnet werkzeug/level-pruefen.mjs nach.
  * `torBaelle`: so viele Baelle will das Stadiontor neben Bronze (ADR 0032).
- * Fuenf von 26 ist bewusst wenig: Es soll den Tritt verlangen, nicht das
+ * Acht von 43 ist bewusst wenig: Es soll den Tritt verlangen, nicht das
  * Absuchen - dafuer gibt es Platin.
  */
-export const GRENZEN: Grenzen = { bronze: 26, silber: 58, gold: 90, torBaelle: 5 };
+export const GRENZEN: Grenzen = { bronze: 38, silber: 80, gold: 122, torBaelle: 8 };
 
 /** Klappbruecken: Scharnier links, Deck im geschlossenen Zustand. Beliebig viele, auch keine. */
-export const KLAPPEN: KlappenEintrag[] = [{ x: 56, zeile: 11 }];
+export const KLAPPEN: KlappenEintrag[] = [{ x: 56, zeile: 12 }, { x: 410, zeile: 12 }];
 /**
  * Der Kahn treibt zwischen diesen beiden Kachelspalten hin und her.
  * Seine Standzeile liegt UNTER der Wasseroberflaeche - ein Boot, das
  * obenauf sitzt statt einzutauchen, sieht aus wie ein Schlitten.
  */
 /** Der Kahn SCHWIMMT - er sinkt mit dem Wasserspiegel mit. */
-export const KAEHNE: KahnEintrag[] = [{ von: 65, bis: 68, zeile: 13.6 }];
+export const KAEHNE: KahnEintrag[] = [
+  { von: 65, bis: 68, zeile: 13.6 },
+  // Der Torfhafen: 8,8 Kacheln lang, sechs Kacheln Weg. Am nahen Ende steigt
+  // man ein, am fernen aus.
+  { von: 293.5, bis: 299, zeile: 13.6 }, { von: 312, bis: 318.5, zeile: 13.6 },
+  // Der letzte.
+  { von: 453.5, bis: 458.5, zeile: 13.6 },
+];
 
 /**
  * Was nur dasteht: x (linke Bildkante), Name. Steht es vor etwas, das
@@ -545,9 +613,8 @@ export const SCHMUCK: TeilEintrag[] = [
    * Kanal 2 an Land: Heide 45,8 stand halb vor der kleinen Buelte und
    * passt nicht zwischen Baumstumpf und Buelte (1,4 Kacheln, sie ist 1,5);
    * das kleinere Wollgras nimmt ihren Platz. Das Wollgras von 55,9 hing
-   * ueber dem Kanal und steht jetzt zwischen den Buelten. Die Birke bei
-   * 52 stand im Bock der Bruecke - fuer beide ist dort kein Platz, der
-   * Bock bleibt.
+   * ueber dem Kanal und steht jetzt zwischen den Buelten. Am Ufer
+   * steht sonst nichts: Dort steht das Portal der Bruecke.
    */
   [41.6, "schilfkolben"], [45.75, "wollgras"], [48.6, "wollgras"],
   // Schilfkolben 94,8 hing 160 px ueber dem Wasser, 93,0-93,4 stehen ueber
@@ -558,6 +625,9 @@ export const SCHMUCK: TeilEintrag[] = [
   [115, "heide"], [116.6, "schilfkolben"],
   // Birke 129 stand mit dem Stamm ueber einer Kerbe der Narbe.
   [128.4, "birke"],
+  // Hochmoor und Stadionfeld.
+  [338.55, "wollgras"], [341.4, "heide"], [358.8, "birke"], [394, "wollgras"],
+  [430.4, "birke"], [471.6, "wollgras"], [484.4, "heide"], [498, "schilfkolben"],
 ];
 
 /**
@@ -567,14 +637,14 @@ export const SCHMUCK: TeilEintrag[] = [
  * faellt, soll den Kanal noch einmal versuchen und nicht das ganze Level.
  */
 /**
- * RETTUNGSPUNKTE - und es sind ZWEI, nicht fuenf.
+ * RETTUNGSPUNKTE - wenige, und hinter dem Schweren.
  *
  * Wie viele ein Level vertraegt, haengt an seiner LAENGE, nicht am
  * Bauchgefuehl: hundertdreissig Kacheln, also der Start und EIN
  * Zwischenstoppen ([ADR 0019](../../decisions/0019-eckfahnen-als-rettungspunkte.md)).
  *
- * Das Level ist auf 310 Kacheln gewachsen, also durften es mehr werden -
- * aber nicht viele. Einer je rund hundert Kacheln, und beide liegen
+ * Das Level ist 462 Kacheln lang, also sind es mehr geworden - aber nicht
+ * viele. Einer je rund hundert Kacheln, und beide liegen
  * HINTER einer schweren Stelle, nicht davor:
  *
  *   2    - Start.
@@ -585,13 +655,14 @@ export const SCHMUCK: TeilEintrag[] = [
  *          Feld, der niedrige Balken, die zweite Kante mit Silber und die
  *          haertere Sprungfolge.
  *
- * Ab 234 bis ins Stadion gibt es keinen mehr: Die Fuchsgasse mit dem Gold
- * und der letzte Kanal sind ein Stueck, oder gar nicht.
+ *   279  - hinter der Fuchsgasse und ihrem Kanal.
+ *   332.2 - hinter dem Torfhafen, am Fuss des Hochmoors.
+ *   429.4 - hinter dem letzten Klappenkanal.
  *
  * Man SIEHT sie: An jedem steht eine Eckfahne. Erloschen und grau, solange
  * sie nicht erreicht ist - rot und im Wind, sobald sie es ist.
  */
-export const RETTUNG = [2, 114, 234];
+export const RETTUNG = [2, 114, 234, 279.5, 332.4, 429.4];
 
 /**
  * BEKANNTE VERSTOESSE - jeder mit Grund, und jeder bleibt in jeder Pruefung

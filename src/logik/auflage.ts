@@ -14,6 +14,7 @@
  * Node 25 laedt diese Datei direkt (Bauprobe ohne Browser). Darum tragen
  * Importe die Endung `.ts`: Node schreibt `.js` nicht um.
  */
+import { BRUECKE } from "./bruecke.ts";
 import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
 import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
@@ -302,6 +303,14 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       von: k(e.x), bis: k(e.x) + kl.breite,
       oben: k(e.zeile) + kl.oberkante, unten: k(e.zeile) + kl.tragend,
       wasser: false, beweglich: true });
+  // Drueben liegt sie auf der festen Auffahrt auf (logik/bruecke.ts).
+  const af = L.KLAPPEN.length ? teil("bruecken-auffahrt") : null;
+  if (af) for (const [i, e] of L.KLAPPEN.entries()) {
+    const von = k(e.x) + kl.breite - BRUECKE.AUFLAGE;
+    aus.push({ id: `auffahrt:${i}`, art: "steg", quelle: `Auffahrt der Klappe bei ${zahl(e.x)}`,
+      von, bis: von + af.breite, oben: k(e.zeile) + af.oberkante, unten: k(e.zeile) + af.tragend,
+      wasser: false, beweglich: false });
+  }
 
   // KAEHNE, ueber ihren ganzen Fahrbereich (kahnX laeuft von `von` bis
   // `bis`, gemessen an der linken Kante).

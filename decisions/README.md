@@ -47,6 +47,8 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0033](0033-level-sind-austauschbar.md) | Level sind austauschbar | Angenommen | 2026-12-19 |
 | [0034](0034-levelauswahl-und-fortschritt.md) | Levelauswahl und gespeicherter Fortschritt | Angenommen | 2026-12-19 |
 | [0035](0035-schraegen-und-die-obere-ebene.md) | Schrägen sind Linien, und ein Level darf nach oben wachsen | Angenommen | 2026-12-19 |
+| [0036](0036-laenge-ist-eine-regel.md) | Die Länge eines Levels ist eine gemessene Regel | Angenommen | 2026-12-19 |
+| [0037](0037-die-klappbruecke-ist-gezeichnet.md) | Die Klappbrücke ist gezeichnet und arbeitet wie eine echte | Angenommen | 2026-12-19 |
 
 ## Status-Werte
 

@@ -28,7 +28,9 @@ export const TEILE = {
   torfstapel: ["torf-1", "torf-2", "torf-3"],
   bohlenweg: ["bohlen-kurz", "bohlen-mittel", "bohlen-lang"],
   torfkahn: ["kahn-leer", "kahn-beladen"],
-  klappbruecke: ["bruecken-klappe", "bruecken-bock"],
+  // Die weisse Klappbruecke ist gezeichnet, kein Bogen: kunst/bruecke.mjs.
+  bruecke: ["bruecken-klappe", "bruecken-auffahrt", "bruecken-portal", "bruecken-pfosten",
+            "bruecken-waage", "bruecken-kette"],
   "fehn-schmuck": ["schilfkolben", "wollgras", "heide",
                    "birke", "dalben", "baumstumpf"],
   "fehn-tritte": ["buelte-klein", "buelte-gross", "torfsode", "pfahl", "seerose"],
@@ -94,7 +96,9 @@ export const HOEHE_IN_KACHELN = {
   "torf-1": 1, "torf-2": 2, "torf-3": 3,
   "bohlen-kurz": 2.5, "bohlen-mittel": 2.5, "bohlen-lang": 2.5,
   "kahn-leer": 1.5, "kahn-beladen": 1.5,
-  "bruecken-klappe": 2, "bruecken-bock": 4,
+  // Masse aus logik/bruecke.ts: 96, 120, 240, 240, 48 und 230 px.
+  "bruecken-klappe": 2, "bruecken-auffahrt": 2.5, "bruecken-portal": 5, "bruecken-pfosten": 5,
+  "bruecken-waage": 1, "bruecken-kette": 230 / 48,
   schilfkolben: 1.5, wollgras: 1, heide: 0.8,
   birke: 3, dalben: 1.5, baumstumpf: 1,
   // Trittsteine. Klein genug, dass ein Sprung sitzen muss.
@@ -150,7 +154,7 @@ export const ROLLE = {
   "bohlen-kurz": "plattform", "bohlen-mittel": "plattform",
   "bohlen-lang": "plattform",
   "kahn-leer": "plattform", "kahn-beladen": "plattform",
-  "bruecken-klappe": "plattform", "bruecken-bock": "hindernis",
+  "bruecken-klappe": "plattform", "bruecken-auffahrt": "plattform",
   schilfkolben: "schmuck", wollgras: "schmuck", heide: "schmuck",
   birke: "schmuck",
   // Der Dalben stand bisher nur herum. Ein Pfahl im Wasser ist aber genau
@@ -272,15 +276,14 @@ export const OBERKANTE = {};
  * (bohlenMessen): die erste waagerechte dunkle Linie unter dieser Zeile.
  * Darueber suchen hiesse, den Handlauf oder einen Holm zu finden.
  *
- * Dieselbe Zeile ist der DREHPUNKT der Klappe. Das ist kein Mass, sondern
- * ein Bestand: Schwenk und Gegengewicht sind mit dem Drehpunkt hier
- * abgenommen worden (er lag auf der alten OBERKANTE 41), und sie sollen
- * aussehen wie bisher. Nur der Koerper ruht jetzt auf den Bohlen.
+ * Dieselbe Zeile ist der DREHPUNKT der Klappe. Seit die Bruecke gezeichnet
+ * ist (kunst/bruecke.mjs), sind Gelaenderfuss, Bohlen und Drehpunkt
+ * dieselbe Zeile: BRUECKE.BOHLEN in logik/bruecke.ts.
  *
  * In Pixeln der SPIELGROESSE.
  */
 export const GELAENDER = {
-  "bruecken-klappe": 41,
+  "bruecken-klappe": 48, "bruecken-auffahrt": 48,
 };
 
 /**
@@ -388,9 +391,11 @@ export const AUFLAGE = {
   "eckfahne-aus": { auflage: "steckt", eintauchen: { land: 2 } },
   "eckfahne-an": { auflage: "steckt", eintauchen: { land: 2 } },
 
-  // Klappe und Schranke drehen sich um ein Scharnier - am Bock bzw. am Tor.
+  // Klappe und Schranke drehen sich um ein Scharnier - am Ufer bzw. am Tor.
   // Ihre Lage kommt aus KLAPPE und STADION, nicht vom Boden darunter.
-  "bruecken-klappe": { auflage: "haengt" },
+  "bruecken-klappe": { auflage: "haengt" }, "bruecken-auffahrt": { auflage: "haengt" },
+  "bruecken-portal": { auflage: "haengt" }, "bruecken-pfosten": { auflage: "haengt" },
+  "bruecken-waage": { auflage: "haengt" }, "bruecken-kette": { auflage: "haengt" },
   schranke: { auflage: "haengt" },
 
   // Entschieden am 18.12.2026: "die duerfen schweben, damit man vielleicht

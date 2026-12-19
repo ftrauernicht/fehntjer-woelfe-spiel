@@ -125,7 +125,7 @@ sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
 
 | | |
 |---|---|
-| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. |
+| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. Waagebalken, Gegengewicht und Kette laufen mit wie beim Vorbild, drüben liegt sie auf einer festen Auffahrt (ADR 0037). |
 | Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
 | Mühlenflügel | dreht in 16 s einmal herum, alle 4 s kommt einer. Rechts steigt er: aufspringen, mitfahren, darauf laufen. Steiler als 42° trägt er nicht mehr. |
 | Walm des Gulfhofs | Dachschräge: Wer vom First darauf tritt, rutscht hinunter. Springen geht jederzeit. |
@@ -342,6 +342,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
+                 bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
