@@ -43,7 +43,9 @@ export class SzeneAuswahl extends Phaser.Scene {
     const masz = 1 / zoom;
     this.cameras.main.setBackgroundColor("#8fc5e8");
 
-    this.landschaft = new Hintergrund(this, "spetzerfehn", W.BILD.breite);
+    // Als laege ein Level davor: So verteilen sich die Wahrzeichen, statt sich
+    // auf einem einzigen Bild zu draengen.
+    this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
 
     // --- Ein Stueck Fehn als Buehne, aus denselben Teilen wie die Level.
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
