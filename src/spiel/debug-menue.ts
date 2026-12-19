@@ -61,7 +61,11 @@ interface Stand {
   archiv: { datei: string; vorhanden: boolean; laeuft?: boolean; stand?: string; alterS?: number;
     versuche?: number; zellen?: number; startwert?: number; levelPruefsumme?: string;
     bestwert?: null | { x: number; zelle: string; ende: string; grund: string | null; gefuellt?: number };
-    ziel?: null | { bilder: number; gefuellt: number; gefunden: string; geprueft: string | null; x: number };
+    ziel?: null | { bilder: number; gefuellt: number; gefunden: string; geprueft: string | null; x: number;
+      getreten?: number | null };
+    sammeln?: null | { baelleGesamt: number; pokaleGesamt: number;
+      meiste: null | { getreten: number; x: number }; ohneVerlustBis: null | { x: number; getreten: number } };
+    torBaelle?: number | null;
     torBraucht?: number | null; pokalGold?: number | null;
     arbeiter?: Array<{ port: number; zelle: string; seit: string; versuche: number }>;
     ereignisse?: Ereignis[];
@@ -191,6 +195,7 @@ const HTML = `
     <div class="kacheln">
       <div><small>Durchs Stadiontor</small><span data-k="tor">–</span></div>
       <div><small>Pokal (Bestweg)</small><span data-k="pokal">–</span><div class="balken"><i data-k="pokalBalken"></i><em data-k="pokalMarke"></em></div></div>
+      <div data-k="sammelKachel" hidden><small>Bälle (Sammler)</small><span data-k="sammeln">–</span></div>
       <div><small>Versuche</small><span data-k="versuche">–</span></div>
       <div><small>Zellen</small><span data-k="zellen">–</span></div>
     </div>
@@ -475,7 +480,12 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     text("tor", a.ziel ? `ja - ${tausend(a.ziel.bilder)} Bilder` : a.vorhanden ? "nein" : "–");
     const gef = a.ziel?.gefuellt ?? b?.gefuellt ?? null;
     const tor = a.torBraucht ?? 26, gold = a.pokalGold ?? 90;
-    text("pokal", gef === null ? "–" : `${gef} / ${tor} fürs Tor`);
+    text("pokal", gef === null ? "–" : `${gef} / ${tor} fürs Tor`
+      + (a.ziel?.getreten != null ? ` · ${a.ziel.getreten} / ${a.torBaelle ?? 5} Bälle` : ""));
+    const sm = a.sammeln;
+    k("sammelKachel").hidden = !sm?.meiste;
+    if (sm?.meiste) text("sammeln", `${sm.meiste.getreten} / ${sm.baelleGesamt}`
+      + ` · lückenlos bis ${zahl(sm.ohneVerlustBis?.x ?? 0, 0)}`);
     const balken = k("pokalBalken");
     balken.style.width = `${Math.min(100, ((gef ?? 0) / gold) * 100)}%`;
     balken.classList.toggle("voll", (gef ?? 0) >= tor);

@@ -258,8 +258,23 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
   bronze: 5, silber: 9, gold: 14,
 };
 
-/** Das Stadiontor oeffnet, sobald wenigstens Bronze im Pokal steht. */
+/**
+ * DAS STADIONTOR VERLANGT ZWEIERLEI (ADR 0032): Bronze im Pokal UND fuenf
+ * weggetretene Baelle.
+ *
+ * Bronze allein reichte nicht: Der Sammler des Lerners kam mit null
+ * getretenen Baellen ins Stadion - Gegner und ein Fundpokal fuellten den
+ * Pokal. Der Tritt ist aber der Kern des Spiels, und wer ihn nie brauchte,
+ * hat das Level umgangen. Fuenf von 26 ist bewusst wenig: Es soll den Tritt
+ * verlangen, nicht das Absuchen - dafuer gibt es Platin.
+ */
 export const TOR_BRAUCHT = POKAL_BRONZE;
+export const TOR_BAELLE = 5;
+/** Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden. */
+export const AUFTRAG_DAUER = 8;
+export const TOR_OFFEN_MELDUNG = 3;
+/** Ab so vielen Kacheln vor dem Tor sagt das Spiel, was noch fehlt. */
+export const TOR_HINWEIS_AB = 9;
 
 /**
  * Die Schranke am Stadiontor - sie GEHT AUF, sie wird nicht hell.

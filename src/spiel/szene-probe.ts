@@ -18,7 +18,7 @@ import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
 import { levelPlatzieren, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
-import { type Pokalart, metall, fuellstand, stadionOffen, torText }
+import { type Pokalart, metall, fuellstand, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
 import { type Anschlag, type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf,
@@ -177,6 +177,17 @@ export class SzeneProbe extends Phaser.Scene {
    */
   private platinMoeglich = true;
   private platinMarke!: Phaser.GameObjects.Arc;
+  /**
+   * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
+   * ganze Zeit, als Hinweis in der Bildmitte am Anfang und vor dem Tor, und
+   * auf dem Tuch ueber dem Tor. Alles nur Anzeige, aus `gefuellt` und
+   * `getreten` gerechnet; die Regel steht in logik/fortschritt.ts.
+   */
+  private torListe: { baelle: Phaser.GameObjects.Text; punkte: Phaser.GameObjects.Text } | null = null;
+  private torTuch!: Phaser.GameObjects.Text;
+  private hinweisText!: Phaser.GameObjects.Text;
+  /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
+  private torOffenAb: number | null = null;
   private gegner!: Phaser.Physics.Arcade.Group;
   private tragend!: Phaser.Physics.Arcade.StaticGroup;
   private fuechse!: Phaser.Physics.Arcade.Group;
@@ -346,6 +357,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.baelleGesamt = BAELLE.length; this.getreten = 0;
     this.platinMoeglich = true;
     this.schrankeAuf = 0; this.schonfrist = 0; this.taumel = 0;
+    this.torOffenAb = null;
     this.treffer_zahl = 0; this.letzteRettung = 0;
     this.pokale = []; this.karten = []; this.fahnen = [];
     this.ereignisbuchLeeren();
@@ -573,7 +585,7 @@ export class SzeneProbe extends Phaser.Scene {
     (this.kahnKoerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
 
     // --- Das Stadiontor. Die Schranke ist ein echter Koerper, solange
-    //     nicht genug Baelle da sind: Das Tor haelt, es taeuscht nicht.
+    //     Bronze oder Baelle fehlen: Das Tor haelt, es taeuscht nicht.
     const st = k.teile["stadiontor"]!;
     // Das Tor selbst aendert sich nie - es braucht kein Feld. Was sich
     // aendert, ist die Schranke davor.
@@ -599,6 +611,12 @@ export class SzeneProbe extends Phaser.Scene {
       this.schranke.x + ks.breite * 0.45, torY - W.k(4),
       10, W.k(4)).setOrigin(0, 0).setVisible(false);
     this.physics.add.existing(this.torSchranke, true);
+    // Das Tuch ueber dem Durchgang war leer - jetzt sagt es, was noch fehlt.
+    this.torTuch = this.add.text(
+      W.k(STADION.x) + st.breite * 0.5, torY - st.hoehe * 0.835, "", {
+        fontFamily: "system-ui, sans-serif", fontSize: "21px", fontStyle: "bold",
+        color: "#18181b", align: "center", lineSpacing: -3,
+      }).setOrigin(0.5);
 
     // --- BEUTE. Ein Ball ist ein HINDERNIS, kein Bonbon: Er hat einen
     //     Koerper, er ist unverrueckbar, und er haelt den Wolf auf.
@@ -897,6 +915,30 @@ export class SzeneProbe extends Phaser.Scene {
         .setOrigin(0, 0).setAlpha(0.4).setStrokeStyle(1.5, 0x18181b)
         .setScrollFactor(0).setDepth(102));
     this.karteZeigen();
+
+    /**
+     * DIE LISTE FUERS STADION. Der Pokal zeigt, wie weit Bronze ist - aber
+     * nicht, dass das Tor Bronze UND getretene Baelle will. Darum steht
+     * beides darunter, mit Haken, sobald es reicht. Sie haengt nicht an der
+     * Einblendung (Taste ^): Das ist der Auftrag, keine Messanzeige.
+     */
+    const ly = py + 50;
+    const listenSchrift = { fontFamily: "system-ui, sans-serif", fontSize: "17px", fontStyle: "bold",
+                            color: "#ffffff", stroke: "#18181b", strokeThickness: 4 };
+    this.add.text(px, ly, "Fürs Stadion:", listenSchrift).setScrollFactor(0).setDepth(102);
+    const zeile = (n: number, bild: string) => {
+      const mitte = ly + 38 + n * 28;
+      const b = this.add.image(px + 11, mitte, "kulisse", bild).setScrollFactor(0).setDepth(102);
+      b.setScale(22 / Math.max(b.width, b.height));
+      return this.add.text(px + 29, mitte, "", listenSchrift)
+        .setOrigin(0, 0.5).setScrollFactor(0).setDepth(102);
+    };
+    this.torListe = { baelle: zeile(0, "ball"), punkte: zeile(1, "pokal-bronze") };
+
+    this.hinweisText = this.add.text(W.BILD.breite / 2, 150, "", {
+      fontFamily: "system-ui, sans-serif", fontSize: "26px", fontStyle: "bold", color: "#ffffff",
+      backgroundColor: "#18181bd9", padding: { x: 22, y: 14 }, align: "center", lineSpacing: 6,
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(99).setVisible(false);
 
     this.ausText = this.add.text(W.BILD.breite / 2, W.BILD.hoehe / 2 - 40, "", {
       fontFamily: "system-ui, sans-serif", fontSize: "64px", color: "#ffffff",
@@ -2180,6 +2222,28 @@ export class SzeneProbe extends Phaser.Scene {
                                               mitschnittHerunterladen);
   }
 
+  /** Liste, Tuch und Hinweis zum Stadiontor neu schreiben - reine Anzeige. */
+  private torZeigen(offen: boolean): void {
+    if (!offen) this.torOffenAb = null;
+    else this.torOffenAb ??= this.uhr;
+    const fehlt = torFehlt(this.gefuellt, this.getreten);
+    const eintrag = (t: Phaser.GameObjects.Text, ist: number, soll: number, rest: number) =>
+      t.setText(rest ? `${ist} / ${soll}` : `${ist} / ${soll}  ✓`).setColor(rest ? "#ffffff" : "#b6f2a0");
+    if (this.torListe) {
+      eintrag(this.torListe.baelle, this.getreten, W.TOR_BAELLE, fehlt.baelle);
+      eintrag(this.torListe.punkte, this.gefuellt, W.TOR_BRAUCHT, fehlt.punkte);
+    }
+    this.torTuch.setText(torTafel(this.gefuellt, this.getreten));
+    // Nach dem Tod und nach dem Tor redet `ausText`.
+    const h = this.lebt && !this.geschafft ? torHinweis({
+      uhr: this.uhr, gefuellt: this.gefuellt, getreten: this.getreten,
+      kachelnBisTor: STADION.x - this.wolf.x / W.KACHEL,
+      seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
+    }) : null;
+    if (h) this.hinweisText.setText(h);
+    this.hinweisText.setVisible(h !== null);
+  }
+
   /** Die Lage des Wolfs, wie Folge und Mitschnitt sie lesen. x, y in Kacheln. */
   private folgeLage(): FolgeLage {
     const k = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -2189,7 +2253,7 @@ export class SzeneProbe extends Phaser.Scene {
              getreten: this.getreten,
              pokale: this.pokale.filter((p) => !p.bild.visible).length,
              uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null,
-             gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt) };
+             gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt, this.getreten) };
   }
 
   /**
@@ -2750,8 +2814,8 @@ export class SzeneProbe extends Phaser.Scene {
       this.melden({ art: "fortschritt", grund: "rettung" });
     }
 
-    // --- Das Tor. Es oeffnet, sobald wenigstens Bronze im Pokal steht.
-    const offen = stadionOffen(this.gefuellt);
+    // --- Das Tor. Es oeffnet mit Bronze UND genug getretenen Baellen.
+    const offen = stadionOffen(this.gefuellt, this.getreten);
     const sb = this.torSchranke.body as Phaser.Physics.Arcade.StaticBody;
     if (sb.enable === offen) sb.enable = !offen;
     // Der Balken schwenkt hoch, statt dass das Bild heller wird.
@@ -2805,6 +2869,7 @@ export class SzeneProbe extends Phaser.Scene {
     const h = Math.max(1, Math.round(this.pokalHoehe * voll));
     this.pokalVoll.setCrop(0, this.pokalHoehe - h, this.pokalVoll.width, h);
     this.pokalVoll.setVisible(voll > 0.01);
+    this.torZeigen(offen);
 
     // --- Darstellung: die Entscheidung    // --- Darstellung: die Entscheidung faellt in der frameworkfreien Logik
     const lage: Lage = {
@@ -2837,9 +2902,9 @@ export class SzeneProbe extends Phaser.Scene {
       `${soll.padEnd(9)} vx ${vx.toFixed(0).padStart(4)}  vy ${koerper.velocity.y.toFixed(0).padStart(5)}` +
       `  ${amBoden ? "Boden" : "Luft "}  Bruecke ${traegt ? "zu " : "auf"}` +
       `  Stuerze ${this.stuerze}` +
-      `\n${torText(this.gefuellt)}` +
+      `\n${torText(this.gefuellt, this.getreten)}` +
       `  ·  Pokal ${metall(this.gefuellt)?.toUpperCase() ?? "noch keiner"}` +
-      `  (${this.gefuellt} Baelle)` +
+      `  (${this.gefuellt} Punkte)` +
       `  ·  Platin ${this.platinMoeglich
         ? `noch drin (${this.getreten}/${this.baelleGesamt})`
         : `verspielt (${this.getreten}/${this.baelleGesamt})`}` +

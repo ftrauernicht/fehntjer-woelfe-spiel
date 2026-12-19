@@ -166,8 +166,14 @@ auf festem Boden: Man soll den Tritt lernen, bevor er etwas kostet.
 von unten füllt, mit drei Marken: Bronze 26, Silber 58, Gold 90. Gezeichnet in drei
 gleich hohen Dritteln, nicht linear über die Zahlen, damit jeder Rang gleich weit
 entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mit und ist
-damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge. Das **Stadiontor**
-öffnet ab Bronze.
+damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge.
+
+**Das Stadiontor verlangt zweierlei** ([ADR 0032](decisions/0032-das-tor-verlangt-baelle.md)):
+Bronze im Pokal **und** fünf weggetretene Bälle (`TOR_BRAUCHT`, `TOR_BAELLE` in
+`src/logik/werte.ts`). Das Spiel sagt es dreimal: Am Anfang steht der Auftrag in der
+Bildmitte, oben links zählt die Liste „Fürs Stadion“ beides mit Haken mit, und am Tor
+steht auf dem Tuch und als Hinweis, was genau noch fehlt. Was wann zu lesen ist, rechnet
+`src/logik/fortschritt.ts`.
 
 **Platin misst etwas anderes** ([ADR 0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
 Bronze, Silber und Gold sagen, *wie viel* man getan hat, und dafür gibt es mehrere Wege.
@@ -264,7 +270,7 @@ Eckfahne, und dort fängt man mit drei Karten neu an. Beide machen dabei ein Ges
 der Wolf kneift die Augen zu (`autsch`), der Fuchs stellt sich hin und freut sich.
 
 **Durchs Tor ist Schluss.** Die Schranke am Stadiontor **schwenkt hoch**, sobald Bronze
-steht — sie ist ein eigenes Teil mit Drehpunkt, nicht ein Bild, das heller wird. Dahinter
+und die fünf Bälle beisammen sind — sie ist ein eigenes Teil mit Drehpunkt, nicht ein Bild, das heller wird. Dahinter
 bleibt der Wolf stehen, die Steuerung ist aus, und er tanzt. Ein Ziel, das man verlassen
 kann, ist kein Ziel.
 
