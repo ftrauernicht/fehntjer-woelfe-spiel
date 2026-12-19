@@ -100,3 +100,16 @@ beweist es auf Stufe null. Training macht es angenehmer, nie erst möglich.
 
 Am Speicher ist nichts zu ändern, bevor es so weit ist: Er führt die Erfolge je Levelname
 und hat eine Versionsnummer ([ADR 0034](../decisions/0034-levelauswahl-und-fortschritt.md)).
+
+## 7. Eingeplant: Lernen ohne Zeichnen, nur wenn es genau bleibt
+
+Rund ein Fünftel der Rechenzeit der Bots ging am 19.12.2026 in den Grafikteil von Chrome.
+Ohne Zeichnen wären sie im besten Fall etwa 25 % schneller. **Genauigkeit geht vor Tempo.**
+
+1. **Gleiches Spiel?** Dieselben Tastenfolgen einmal mit und einmal ohne Bild, in beiden
+   Leveln, Bild für Bild über die Prüfsumme der ganzen Welt verglichen. Die Folgen müssen
+   Klappe, Kahn, Mühlenflügel, Dach, Gegner, Treffer und Sturz enthalten.
+2. **Eine einzige Abweichung genügt,** und es wird weiter mit Grafik gelernt.
+3. **Schneller?** Erst danach die Versuche je Sekunde messen, auf ruhigem Rechner.
+4. **Der Zielweg wird immer mit Grafik nachgespielt,** auch wenn beides besteht. Nur dieser
+   Lauf zählt für Platin und für die Länge eines Levels.
