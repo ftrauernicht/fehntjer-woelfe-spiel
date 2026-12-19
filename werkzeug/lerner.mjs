@@ -8,6 +8,7 @@
  *        [--archiv <pfad>] [--ohne-archiv] [--bis-x 250] [--bis-geschafft]
  *        [--vergessen-ab 54] [--pruefen-alle] [--nur-pruefen] [--bestweg 3] [--sichtbar] [--saat 1]
  *
+ *   --zeichnen      auch beim Ueben zeichnen (langsamer, dasselbe Spiel)
  *   --ohne-archiv   frisch anfangen; ein vorhandenes Archiv wird NICHT gelesen
  *                   (und ueberschrieben, wenn --archiv nicht woanders hinzeigt)
  *   --bis-x <x>     aufhoeren, sobald der Bestwert x erreicht - fuer die A/B-Messung
@@ -57,7 +58,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { availableParallelism, constants as osStufen, setPriority } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { messChrome } from "./mess-chrome.mjs";
+import { messChrome, OHNE_BILD } from "./mess-chrome.mjs";
 import { NAME_OK, ORT } from "./lern-level.mjs";
 
 // ------------------------------------------------------------ Schalter --
@@ -90,6 +91,8 @@ const MINUTEN = Number(schalter("--minuten", 60));
 const STARTWERT = Number(schalter("--startwert", 7));
 const ARCHIV = schalter("--archiv", join(ORT, "probe", `${LEVEL}-archiv-${PERSONA}.json`));
 const OHNE_ARCHIV = hat("--ohne-archiv");
+/** Geuebt wird ohne Bild; wer zusieht oder den Zielweg prueft, bekommt eins. */
+const OHNE_ZEICHNEN = !hat("--sichtbar") && !hat("--zeichnen") && !hat("--bestweg");
 const BIS_X = schalter("--bis-x", null) === null ? null : Number(schalter("--bis-x"));
 const BIS_GESCHAFFT = hat("--bis-geschafft");
 const PRUEFEN_ALLE = hat("--pruefen-alle") || hat("--nur-pruefen");
@@ -794,6 +797,7 @@ class Arbeiter {
     await chromeZurueckstellen(this.port);
   }
   async einrichten() {
+    if (OHNE_ZEICHNEN) await this.chrome.werten(OHNE_BILD);
     await this.chrome.werten(SEITE);
     this.gesehen = 0;
     const summe = await this.chrome.werten("__lerner.levelSumme()");

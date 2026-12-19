@@ -13,11 +13,14 @@
  *   - der weiteste Weg aus dem Archiv des Sammlers
  *   - wildes Druecken mit fester Saat, ueber Stuerze und Treffer hinweg
  *
- * GEGENPROBE: Ein dritter Lauf zieht mittendrin eine Zufallszahl zu viel. Meldet
+ * Dazu ein Lauf mit ganz abgeschalteter Grafik (OHNE_BILD) - so uebt der
+ * Lerner, und so muss es auch geprueft sein.
+ *
+ * GEGENPROBE: Ein weiterer Lauf zieht mittendrin eine Zufallszahl zu viel. Meldet
  * die Pruefung das nicht, taugt sie nichts, und das Ergebnis ist ROT.
  */
 import { readFileSync } from "node:fs";
-import { messChrome } from "./mess-chrome.mjs";
+import { messChrome, MIT_BILD, OHNE_BILD } from "./mess-chrome.mjs";
 import { folgenAufloesen } from "./lern-level.mjs";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
@@ -62,11 +65,17 @@ const lauf = (folge, beiTod, art) => werten(`(async () => {
 const erste = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) return i; return -1; };
 try {
   for (const [name, folge, beiTod] of FOLGEN) {
-    const ohne = await lauf(folge, beiTod, "ohne"), mit = await lauf(folge, beiTod, "mit"), gestoert = await lauf(folge, beiTod, "stoerung");
+    const ohne = await lauf(folge, beiTod, "ohne"), mit = await lauf(folge, beiTod, "mit");
+    await werten(OHNE_BILD);
+    const aus = await lauf(folge, beiTod, "ohne");
+    await werten(MIT_BILD);
+    const gestoert = await lauf(folge, beiTod, "stoerung");
     console.log(`${LEVEL}, ${name}: ${ohne.bilder} Bilder bis Kachel ${ohne.x} (${ohne.ende}); dabei: ${ohne.dabei.join(", ")}`);
     urteil(mit.gezeichnet >= mit.gerechnet && mit.gerechnet > 0, `mit Bild: ${mit.gezeichnet} gezeichnet bei ${mit.gerechnet} gerechneten; ohne: ${ohne.gezeichnet} gezeichnet`);
     const i = erste(ohne.summen, mit.summen);
     urteil(ohne.summen?.length > 100 && i < 0, i < 0 ? `${ohne.summen.length} Pruefsummen, alle gleich` : `weicht ab bei Pruefsumme ${i} von ${ohne.summen.length}`);
+    const k = erste(mit.summen, aus.summen);
+    urteil(aus.summen?.length > 100 && k < 0, k < 0 ? `Grafik ganz aus: ${aus.summen.length} Pruefsummen, alle gleich` : `Grafik ganz aus: weicht ab bei Pruefsumme ${k}`);
     const j = erste(ohne.summen, gestoert.summen);
     urteil(j >= 0, j >= 0 ? `Gegenprobe erkannt, ab Pruefsumme ${j} (gestoert in Bild ${STOERUNG})` : "Gegenprobe NICHT erkannt - die Pruefung ist blind");
   }

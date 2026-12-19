@@ -136,6 +136,17 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
   throw new Error("Das Spiel kam nicht hoch.");
 }
 
+/**
+ * In der Seite ausgefuehrt: Das Spiel rechnet weiter, zeichnet aber nichts.
+ * `MIT_BILD` nimmt es zurueck. Dass es dasselbe Spiel bleibt, prueft
+ * zeichnen-pruefen.mjs. Gemessen am 19.12.2026 mit sechs Arbeitern, je zwei
+ * Laeufe: 36,1 statt 27,4 Versuche je Sekunde.
+ */
+export const OHNE_BILD = `(() => { const g = globalThis.messhaken, nichts = () => {};
+  g.scene.render = nichts; g.renderer.preRender = nichts; g.renderer.postRender = nichts; })();`;
+export const MIT_BILD = `(() => { const g = globalThis.messhaken;
+  delete g.scene.render; delete g.renderer.preRender; delete g.renderer.postRender; })();`;
+
 /** So lange darf ein Browser brauchen, bis das Spiel steht. */
 const START_FRIST = 30_000;
 

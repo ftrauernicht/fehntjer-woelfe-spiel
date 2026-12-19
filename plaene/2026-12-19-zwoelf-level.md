@@ -18,8 +18,8 @@ Abschnitte 3 bis 5 sind **offen**: Der Eigentümer ist unsicher, gebaut wird dav
 | Nicht gemein | keine Stelle, die fast jeden Versuch frisst; ein Rettungspunkt davor | dito |
 | Eine neue Idee | ein Level lehrt genau eine Mechanik und steigert sie | Durchsicht |
 
-**Heute zu kurz:** „Durchs Fehn“ 57 s, „An der Wieke“ 43 s (bester Platin-Weg). Level 1 und 2
-wachsen zuerst, bevor ein drittes dazukommt. Sonst setzt jedes neue Level das falsche Maß fort.
+**Erledigt am 19.12.2026:** „Durchs Fehn“ von 57 auf 93 s, „An der Wieke“ von 43 auf 92 s
+(bester Platin-Weg, ADR 0036). Damit gilt für jedes neue Level das richtige Maß.
 
 ## 2. Grobe Verteilung
 
@@ -101,7 +101,7 @@ beweist es auf Stufe null. Training macht es angenehmer, nie erst möglich.
 Am Speicher ist nichts zu ändern, bevor es so weit ist: Er führt die Erfolge je Levelname
 und hat eine Versionsnummer ([ADR 0034](../decisions/0034-levelauswahl-und-fortschritt.md)).
 
-## 7. Eingeplant: Lernen ohne Zeichnen, nur wenn es genau bleibt
+## 7. Erledigt: Lernen ohne Zeichnen, weil es genau bleibt
 
 Rund ein Fünftel der Rechenzeit der Bots ging am 19.12.2026 in den Grafikteil von Chrome.
 Ohne Zeichnen wären sie im besten Fall etwa 25 % schneller. **Genauigkeit geht vor Tempo.**
@@ -119,6 +119,14 @@ dasselbe Spiel, 27 671 Bilder einzeln verglichen, keine Abweichung. Die Gegenpro
 Zufallszahl zu viel) wurde jedes Mal erkannt. Dabei waren Klappe, Kahn, Flügel oder Dach,
 Treffer und Sturz.
 
-Und: **Die Bots zeichnen beim Üben schon immer fast nichts,** 3 bis 5 Bilder je Lauf, wenn
-die Bildschleife dazwischen kurz aufwacht. Der Gewinn kann darum nur aus diesem Rest
-kommen und ist noch zu messen.
+Derselbe Vergleich mit ganz abgeschalteter Grafik, auf den verlängerten Leveln: 29 155
+Bilder, keine Abweichung.
+
+**Ergebnis zu 3:** 32 % schneller, 36,1 statt 27,4 Versuche je Sekunde (sechs Arbeiter,
+gleiches Archiv, gleiche Saat, abwechselnd je zwei Läufe: mit 27,3 und 27,6, ohne 36,6 und
+35,6). Überraschend, denn auch vorher wurden nur 3 bis 5 Bilder je Lauf gezeichnet. Woran
+es genau liegt, ist nicht untersucht. Neue Zellen je Sekunde waren es in den kurzen Läufen
+nicht mehr (33,4 mit, 32,8 ohne); ob ein Level damit früher fertig wird, ist offen.
+
+**Entscheidung:** Geübt wird ohne Bild (`--zeichnen` schaltet es zurück). `--bestweg` und
+`--sichtbar` zeichnen immer.

@@ -209,19 +209,21 @@ steht so, dass ein Treffer **uferwärts** wirft.
 Ein Treffer kostet drei Dinge auf einmal: fünf Bälle, die **sichtbar herausfliegen**,
 und eine halbe Sekunde **Taumeln** ohne Steuerung. Kein Leben.
 
-**Das Level ist 310 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md)) —
+**„Durchs Fehn“ ist 504 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md),
+[ADR 0036](decisions/0036-laenge-ist-eine-regel.md)) —
 Kanal, Moortreppe, Klappbrücke und Kahn, dann die erste Sprungfolge, das
 **Feld** mit Heuballen zum Draufspringen, das **Loregleis** mit einem niedrigen
 Balken, eine **zweite Hochmoorkante** mit Silber, eine härtere zweite
-Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt.
+Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt. Dahinter
+der **Torfhafen** mit Kähnen, das **Hochmoor** mit zwei Wegen übereinander, die
+**Torfhalde** und ein letzter Kanal mit Kahn vor dem Stadion.
 
-**Von 26 Bällen liegen genau zwei auf freiem Boden** — die ersten beiden, an
-denen man den Tritt lernt. Alle anderen liegen auf etwas, auf das man springen
+**Die ersten beiden der 43 Bälle liegen auf freiem Boden** — an ihnen lernt man
+den Tritt. Die anderen liegen in der Regel auf etwas, auf das man springen
 muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
 über Wasser. Die Schwellen sind so gesetzt, dass **Gold ohne Bälle nicht geht**:
-Gegner und gefundene Pokale ergeben zusammen 84, Gold steht bei 90. Nachgerechnet
-wird das in [`werte.ts`](src/logik/werte.ts) — wer eine Stelle ändert, rechnet die
-Tabelle dort neu.
+Gegner und gefundene Pokale ergeben zusammen 116, Gold steht bei 122. Das rechnet
+`npm run level:pruefen` in jedem Bau nach.
 
 **Die Bohlenstege sind zwei Routen, nicht ein Hindernis**
 ([ADR 0022](decisions/0022-ein-bohlenweg-ist-ein-weg.md)). Oben laufen,
@@ -253,10 +255,9 @@ Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
 **Eckfahnen zeigen die Rettungspunkte** ([ADR 0019](decisions/0019-eckfahnen-als-rettungspunkte.md)) —
 grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie viele
-ein Level verträgt, hängt an seiner Länge: bei 310 Kacheln der Start und **zwei**
-Zwischenstopps, beide **hinter** einer Sprungfolge. Ab Kachel 234 bis ins Stadion
-gibt es keinen mehr — die Fuchsgasse und der letzte Kanal sind ein Stück, oder
-gar nicht.
+ein Level verträgt, hängt an seiner Länge: bei 504 Kacheln der Start und **fünf**
+Zwischenstopps. Der letzte steht bei Kachel 429, vor der Torfhalde; von dort bis ins
+Stadion gibt es keinen mehr.
 
 
 **Gegner schlagen lohnt sich** ([ADR 0020](decisions/0020-gegner-schlagen-lohnt-sich.md)).
@@ -418,8 +419,8 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 
 | Level | Datei | Durchkommer | Sammler |
 |---|---|---|---|
-| Durchs Fehn | `level-probe.ts`, 310 Kacheln | 43 s | 26 von 26 Bällen (Platin), 57 s |
-| An der Wieke | `level-wieke.ts`, 206 Kacheln | 32 s | 19 von 19 Bällen (Platin), 43 s |
+| Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
+| An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken.
@@ -588,7 +589,7 @@ Lauf ergeben. Dafür gilt:
 ```bash
 node werkzeug/gleichlauf-pruefen.mjs probe                 # der gelernte Weg, 3 Läufe, Prüfsumme über die ganze Welt
 node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne, nach Marken
-node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild?
+node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild? (Der Lerner übt ohne)
 node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: der alte Weg
 ```
 
