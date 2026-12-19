@@ -10,18 +10,18 @@
 | Stadion erreicht | **ja** |
 | Pokal am Tor | 68 (Tor braucht 26) — Zielweg 2584 Bilder = 43,1 s Spielzeit, nachgespielt 2026-12-18T13:29:57 |
 | Gründe „unbekannt" | 1 von 21842 Toden, Treffern und Halten = **0,0 %** — Ziel Z3 ist 0 (**verfehlt**, siehe unten) |
-| Schwerste Stellen | 1. Kanal 262–278 · 2. Kanal 214–232 · 3. Häufung 196–212 (Fuchs 196, Keiler 205) |
+| Schwerste Stellen | 1. Kanal 140–148 (2,19) · 2. Kanal 262–278 (1,68) · 3. Kanal 178–186 (1,26) |
 | Für ein Kind am schwersten (A6) | 1. Kanal 15–24 (Erw. 88 % · Kind 68 %) · 2. Kanal 214–232 (Erw. 89 % · Kind 74 %) · 3. Kanal 262–278 (Erw. 98 % · Kind 76 %) — beste gemessene Lösung, σ sind Annahmen |
 | Sitzungen | 10: #1 frisch, 17476 Versuche in 8 min · #2 aus Archiv, 12 Versuche in 27 s · #3 aus Archiv, 0 Versuche in 14 min · #4 aus Archiv, 4780 Versuche in 5 min · #5 aus Archiv, 0 Versuche in 14 min · #6 aus Archiv, 5160 Versuche in 6 min · #7 aus Archiv, 0 Versuche in 11 min · #8 aus Archiv, 17324 Versuche in 8 min · #9 aus Archiv, 0 Versuche in 7 s · #10 aus Archiv, 3968 Versuche in 5 min |
 | Stichproben „geladen = am Stück" | 28 gut, 0 schlecht |
 | Umfang | 48720 Versuche, 11740 Zellen, 5000 Ereignisse plus 38067 verdichtete |
-| Seit dem letzten Bericht | erster Bericht — nichts zu vergleichen |
+| Seit dem letzten Bericht | Bestwert 295,56 → 295,56, Versuche 48720 → 48720, Stand vorher 2026-12-18T13:35:19 |
 
-Die Reihenfolge der schwersten Stellen geht nach **Suchaufwand**: wie oft der Lerner dort ansetzen musste, plus Fehlschläge. Eine Stelle, an der er noch nicht vorbei ist, steht vorn.
+Die Reihenfolge der schwersten Stellen geht nach **Fehlschlägen je Ansatz** (Tod oder Steckenbleiben; ein Ansatz kann mehrfach scheitern, darum sind Werte über 1 möglich). Eine Stelle, an der er noch nicht vorbei ist, steht vorn.
 
 ## Das Stadiontor
 
-Das Tor geht erst bei **26 im Pokal** auf (`TOR_BRAUCHT`). Ein Lerner, der nur nach rechts belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).
+Das Tor geht erst bei **26 im Pokal** und **5 getretenen Bällen** auf (`TOR_BRAUCHT`, `TOR_BAELLE`). Ein Lerner, der nur nach rechts belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).
 
 - **Auf dem Stadionfeld** (ab Kachel 278): 404 Zellen, nach Stufe 2: 28, 3: 101, 4: 130, 5: 145 — 259 davon mit geschlossenem Tor (weiteste bei 294,85): Sackgassen, hinter dem letzten Ball füllt nichts mehr.
 - **Woher der Pokal auf dem Zielweg kam** (44 Archivzellen auf dem Weg, 2584 Bilder):
@@ -41,24 +41,24 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
 
 ## Alle erreichten Stellen
 
-| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Suchaufwand | Spielraum: Mensch (Lückenbericht) | Veränderung |
+| Stelle | Kacheln | durch | häufigster Tod/Halt | Lösungen | Fehlschläge je Ansatz | Spielraum: Mensch (Lückenbericht) | Veränderung |
 |---|---|---|---|---|---|---|---|
-| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 61× | 3 | 116× gewählt, 61 Fehlschl. | GUT 150 ms · Erw. 88 % · Kind 68 % (Lücke: GUT 317 ms) | 15 Zelle(n) nicht mehr erreicht |
-| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 62× | 13 | 92× gewählt, 63 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 1 Zelle(n) nicht mehr erreicht |
-| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 263× | 8 | 432× gewählt, 263 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 89 % (Lücke: LASCH 417 ms) | 30 Zelle(n) nicht mehr erreicht |
-| Kante bei 82 | 79–82,5 | ja | — | 5 | 100× gewählt, 0 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
-| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 45× | 17 | 692× gewählt, 47 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 53 Zelle(n) nicht mehr erreicht |
-| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 141× | 14 | 416× gewählt, 141 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % | 24 Zelle(n) nicht mehr erreicht |
-| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 1358× | 9 | 624× gewählt, 1366 Fehlschl. | GUT 167 ms · Erw. 84 % · Kind 86 % (Lücke: GUT 183 ms) | 49 Zelle(n) nicht mehr erreicht |
-| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 34× | 6 | 456× gewählt, 48 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 22 Zelle(n) nicht mehr erreicht |
-| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 67× | 11 | 400× gewählt, 69 Fehlschl. | KEINE HUERDE · Erw. 100 % · Kind 100 % | 14 Zelle(n) nicht mehr erreicht |
-| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 1094× | 9 | 868× gewählt, 1094 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 99 % (Lücke: LASCH 650 ms) | 28 Zelle(n) nicht mehr erreicht |
-| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 826× | 25 | 2736× gewählt, 827 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 40 Zelle(n) nicht mehr erreicht |
-| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 2406× | 16 | 2304× gewählt, 2436 Fehlschl. | GUT 133 ms · Erw. 89 % · Kind 74 % (Lücke: GUT 317 ms) | neu |
-| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 83× | 3 | 476× gewählt, 84 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
-| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 351× | 16 | 1036× gewählt, 393 Fehlschl. | GUT 217 ms · Erw. 99 % · Kind 91 % | neu |
-| Häufung 252–260 (Fuchs 249,5, Fuchs 257,8) | 252–260 | ja | dritter Treffer (Tod) 1074× | 11 | 1880× gewählt, 1075 Fehlschl. | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | neu |
-| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 3356× | 15 | 2040× gewählt, 3430 Fehlschl. | GUT 317 ms · Erw. 98 % · Kind 76 % (Lücke: GUT 267 ms) | neu |
+| Kanal 15–24 | 13,5–24 | ja | ins Wasser (Tod) 61× | 3 | **0,53** (61 in 116) | GUT 150 ms · Erw. 88 % · Kind 68 % (Lücke: GUT 317 ms) | 15 Zelle(n) nicht mehr erreicht |
+| Kanal 36–41 | 34,5–41 | ja | ins Wasser (Tod) 62× | 13 | **0,68** (63 in 92) | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 1 Zelle(n) nicht mehr erreicht |
+| Kanal 56–77 | 54,5–77 | ja | ins Wasser (Tod) 263× | 8 | **0,61** (263 in 432) | LASCH ≥400 ms · Erw. 100 % · Kind 89 % (Lücke: LASCH 417 ms) | 30 Zelle(n) nicht mehr erreicht |
+| Kante bei 82 | 79–82,5 | ja | — | 5 | **0** (0 in 100) | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | unverändert |
+| Kanal 95–113 | 93,5–113 | ja | ins Wasser (Tod) 45× | 17 | **0,07** (47 in 692) | KEINE HUERDE · Erw. 100 % · Kind 100 % (Lücke: keine Hürde) | 53 Zelle(n) nicht mehr erreicht |
+| Häufung 128–132 (Fuchs 125, Keiler 133) | 128–132 | ja | dritter Treffer (Tod) 141× | 14 | **0,34** (141 in 416) | KEINE HUERDE · Erw. 100 % · Kind 100 % | 24 Zelle(n) nicht mehr erreicht |
+| Kanal 140–148 | 138,5–148 | ja | ins Wasser (Tod) 1358× | 9 | **2,19** (1366 in 624) | GUT 167 ms · Erw. 84 % · Kind 86 % (Lücke: GUT 183 ms) | 49 Zelle(n) nicht mehr erreicht |
+| Niedriger Steg 155–161 | 154–161 | ja | dritter Treffer (Tod) 34× | 6 | **0,11** (48 in 456) | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 22 Zelle(n) nicht mehr erreicht |
+| Kante bei 164 | 161–164,5 | ja | dritter Treffer (Tod) 67× | 11 | **0,17** (69 in 400) | KEINE HUERDE · Erw. 100 % · Kind 100 % | 14 Zelle(n) nicht mehr erreicht |
+| Kanal 178–186 | 176,5–186 | ja | ins Wasser (Tod) 1094× | 9 | **1,26** (1094 in 868) | LASCH ≥400 ms · Erw. 100 % · Kind 99 % (Lücke: LASCH 650 ms) | 28 Zelle(n) nicht mehr erreicht |
+| Häufung 196–212 (Fuchs 196, Keiler 205) | 196–212 | ja | dritter Treffer (Tod) 826× | 25 | **0,3** (827 in 2736) | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | 40 Zelle(n) nicht mehr erreicht |
+| Kanal 214–232 | 212,5–232 | ja | ins Wasser (Tod) 2406× | 16 | **1,06** (2436 in 2304) | GUT 133 ms · Erw. 89 % · Kind 74 % (Lücke: GUT 317 ms) | unverändert |
+| Kante bei 240 | 237–240,5 | ja | Wand (steckt) 83× | 3 | **0,18** (84 in 476) | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | unverändert |
+| Niedriger Steg 247–252 | 246–252 | ja | dritter Treffer (Tod) 351× | 16 | **0,38** (393 in 1036) | GUT 217 ms · Erw. 99 % · Kind 91 % | unverändert |
+| Häufung 252–260 (Fuchs 249,5, Fuchs 257,8) | 252–260 | ja | dritter Treffer (Tod) 1074× | 11 | **0,57** (1075 in 1880) | LASCH ≥400 ms · Erw. 100 % · Kind 100 % | unverändert |
+| Kanal 262–278 | 260,5–278 | ja | ins Wasser (Tod) 3356× | 15 | **1,68** (3430 in 2040) | GUT 317 ms · Erw. 98 % · Kind 76 % (Lücke: GUT 267 ms) | unverändert |
 
 ## Die Stellen einzeln
 
@@ -200,7 +200,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 653), Erw. 100 % · Kind 100 %
   - torf-1 78,5: Fenster LASCH ≥400 ms (Loslassen S bei Bild 655), Erw. 100 % · Kind 96 %; Kind scheitert meist hängt bei 81 (8×) · geglättet (2 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %; Kind scheitert meist hängt bei 81 (1×)
   - Höhe 10: Fenster LASCH ≥400 ms (Druck S bei Bild 636), Erw. 100 % · Kind 94 %; Kind scheitert meist hängt bei 81 (13×) · geglättet (5 Tasten weg): LASCH ≥400 ms, Erw. 99 % · Kind 89 %; Kind scheitert meist hängt bei 81 (23×)
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Kanal 95–113
 
@@ -667,7 +667,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - pfahl 215,5: Fenster GUT 133 ms (Loslassen J bei Bild 1891), Erw. 54 % · Kind 36 %; Kind scheitert meist tot bei 215 (50×), tot bei 217 (32×) · geglättet (2 Tasten weg): GUT 133 ms, Erw. 62 % · Kind 36 %; Kind scheitert meist tot bei 215 (36×), tot bei 217 (36×)
   - pfahl 215,5 → seerose 218 → seerose 225,5: Fenster ENG 100 ms (Loslassen J bei Bild 2048), Erw. 57 % · Kind 35 %; Kind scheitert meist tot bei 215 (83×), tot bei 217 (23×) · geglättet (4 Tasten weg): ENG 100 ms, Erw. 56 % · Kind 31 %; Kind scheitert meist tot bei 215 (103×), tot bei 225 (18×)
 - **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 214–215,5 LASCH 408 ms · 216,27–218 GUT 317 ms · 219,96–220,5 LASCH 700 ms · 221,27–223 LASCH 617 ms · 227,46–228 LASCH 700 ms · 228,77–230,5 LASCH 700 ms · 1 Lücke ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Kante bei 240
 
@@ -685,7 +685,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Loslassen S bei Bild 2051), Erw. 100 % · Kind 93 %; Kind scheitert meist hängt bei 239 (15×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 100 % · Kind 93 %; Kind scheitert meist hängt bei 239 (15×)
   - Höhe 8,8: Fenster LASCH ≥400 ms (Loslassen J bei Bild 2147), Erw. 80 % · Kind 67 %; Kind scheitert meist hängt bei 239 (67×) · geglättet (4 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
   - heuballen-stapel 236,7: Fenster GUT 233 ms (Loslassen J bei Bild 2270), Erw. 81 % · Kind 61 %; Kind scheitert meist hängt bei 239 (78×), hängt bei 236 (1×) · geglättet (1 Taste weg): GUT 233 ms, Erw. 62 % · Kind 48 %; Kind scheitert meist hängt bei 239 (105×)
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Niedriger Steg 247–252
 
@@ -717,7 +717,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - ohne Tritt in der Stelle: Fenster LASCH ≥400 ms (Druck J bei Bild 2128), Erw. 82 % · Kind 67 %; Kind scheitert meist tot bei 249 (48×), hängt bei 246 (10×) · geglättet (1 Taste weg): LASCH ≥400 ms, Erw. 83 % · Kind 70 %; Kind scheitert meist hängt bei 246 (58×), tot bei 250 (3×)
   - Steg oben: Fenster ENG 83 ms (Loslassen J bei Bild 2190), Erw. 81 % · Kind 71 %; Kind scheitert meist hängt bei 246 (37×), tot bei 250 (18×) · geglättet (4 Tasten weg): GUT 150 ms, Erw. 74 % · Kind 56 %; Kind scheitert meist hängt bei 246 (44×), tot bei 250 (41×)
   - Boden: Fenster GUT 217 ms (Druck S bei Bild 2439), Erw. 99 % · Kind 91 %; Kind scheitert meist hängt bei 246 (19×) · geglättet (4 Tasten weg): GUT 217 ms, Erw. 100 % · Kind 85 %; Kind scheitert meist hängt bei 246 (30×)
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Häufung 252–260 (Fuchs 249,5, Fuchs 257,8)
 
@@ -744,7 +744,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - ohne Tritt in der Stelle: Fenster GUT 150 ms (Druck J bei Bild 2256), Erw. 92 % · Kind 65 %; Kind scheitert meist tot bei 257 (25×), tot bei 263 (23×) · geglättet (2 Tasten weg): GUT 317 ms, Erw. 66 % · Kind 52 %; Kind scheitert meist tot bei 255 (75×), tot bei 257 (22×)
   - Höhe 11,3 → Höhe 11,9: Fenster SEHR ENG 33 ms (Richtung R→L bei Bild 2413), Erw. 68 % · Kind 54 %; Kind scheitert meist hängt bei 257 (67×), tot bei 263 (23×) · geglättet (1 Taste weg): ENG 83 ms, Erw. 71 % · Kind 47 %; Kind scheitert meist hängt bei 257 (83×), tot bei 263 (15×)
   - Boden: Fenster LASCH ≥400 ms (Loslassen J bei Bild 2363), Erw. 89 % · Kind 82 %; Kind scheitert meist tot bei 265 (15×), tot bei 263 (11×) · geglättet (3 Tasten weg): LASCH ≥400 ms, Erw. 100 % · Kind 100 %
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ### Kanal 262–278
 
@@ -776,7 +776,7 @@ Die Zeilen stehen dort, wo sich der Pokal zwischen zwei Zellen des Weges geände
   - torflore 258,4 → seerose 270: Fenster GUT 167 ms (Richtung R→stehen bei Bild 2559), Erw. 76 % · Kind 48 %; Kind scheitert meist tot bei 275 (44×), tot bei 272 (32×) · geglättet (4 Tasten weg): ENG 117 ms, Erw. 72 % · Kind 51 %; Kind scheitert meist tot bei 275 (46×), tot bei 272 (22×)
   - torflore 258,4 → seerose 270 → torfsode 276: Fenster GUT 167 ms (Richtung R→stehen bei Bild 2559), Erw. 77 % · Kind 55 %; Kind scheitert meist tot bei 275 (41×), tot bei 272 (23×) · geglättet (3 Tasten weg): ENG 117 ms, Erw. 69 % · Kind 44 %; Kind scheitert meist tot bei 275 (55×), tot bei 272 (21×)
 - **Spielraum laut Lückenbericht** (2026-12-18, feste Folge, nur Wasserlücken): 262–264 LASCH 700 ms · 264,77–267 GUT 342 ms · 271,96–273 GUT 392 ms · 273,77–276 GUT 267 ms · 2 Lücken ohne Hürde
-- **Veränderung:** im letzten Bericht noch nicht erreicht
+- **Veränderung:** unverändert
 
 ## Spielraum: Abgleich mit dem Lückenbericht
 
