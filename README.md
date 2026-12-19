@@ -586,8 +586,9 @@ Lauf ergeben. Dafür gilt:
   Gegner ab, damit die Stelle gemessen wird und nicht der Zufall.
 
 ```bash
-node werkzeug/gleichlauf-pruefen.mjs probe                 # 3 Läufe, Prüfsumme über die ganze Welt
-node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne
+node werkzeug/gleichlauf-pruefen.mjs probe                 # der gelernte Weg, 3 Läufe, Prüfsumme über die ganze Welt
+node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne, nach Marken
+node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild?
 node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: der alte Weg
 ```
 
@@ -669,9 +670,10 @@ dem Grund, den die Szene dort zuletzt gemeldet hat. Der Wolf ist dabei verwundba
 
 ```bash
 # Spielserver eines Strangs: npx vite --port 5191 --strictPort
-SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter (--arbeiter: höchstens halbe Threads minus 2)
 SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --bestweg 3    # Zielweg 3x vom Levelanfang
 SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --nur-pruefen  # jede Zelle nachspielen
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --vergessen-ab 325   # Level ab dort umgebaut
 node werkzeug/lernkarte.mjs        # zusehen: http://localhost:5199/
 node werkzeug/lern-bericht.mjs probe   # probe/probe-erkenntnisse.md
 ```

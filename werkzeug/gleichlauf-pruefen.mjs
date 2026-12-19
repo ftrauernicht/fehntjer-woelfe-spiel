@@ -23,7 +23,7 @@
  * beweist dafuer nichts - darum meldet sie, wie viele Treffer es gab.
  *
  * GESPIELT WIRD DER WEITESTE GELERNTE WEG, wenn es ein Archiv des Sammlers
- * gibt. Ohne Archiv und ohne Marken haelt der Bot nur rechts und stirbt im
+ * gibt; mit `--start` faehrt der Bot ab dort nach Marken. Ohne Archiv und ohne Marken haelt der Bot nur rechts und stirbt im
  * ersten Kanal: Am 19.12.2026 meldete die Pruefung so "GLEICH" nach einer
  * einzigen Pruefsumme. Weniger als MINDESTENS Summen sind darum ROT.
  *
@@ -66,7 +66,7 @@ const marken = existsSync(stand)
   ? (JSON.parse(readFileSync(stand, "utf8")).bestes?.marken ?? []) : [];
 
 const archivPfad = schalter("--archiv", `probe/${LEVEL}-archiv-sammler.json`);
-const archiv = ANKUENDIGEN && existsSync(archivPfad) ? JSON.parse(readFileSync(archivPfad, "utf8")) : null;
+const archiv = ANKUENDIGEN && !ARG.includes("--start") && existsSync(archivPfad) ? JSON.parse(readFileSync(archivPfad, "utf8")) : null;
 if (archiv) folgenAufloesen(archiv);
 const weg = archiv && (archiv.ziel ?? Object.values(archiv.zellen).reduce((a, b) => (b.x > a.x ? b : a)));
 
