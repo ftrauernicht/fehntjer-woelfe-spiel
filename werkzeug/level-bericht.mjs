@@ -67,7 +67,9 @@ const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
   return i < 0 ? vor : (process.argv[i + 1] ?? vor);
 };
-const SZENE = ARG[0] ?? "probe";
+const LEVEL = ARG[0] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 /**
  * SICHTBAR IST DER STANDARD.
  *
@@ -94,7 +96,7 @@ function urteilen(ms) {
   return ms < 60 ? "SEHR ENG" : ms < 120 ? "ENG" : ms < 400 ? "GUT" : "LASCH";
 }
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: SICHTBAR });
 
 try {
   const koerper = await werten(`(() => {

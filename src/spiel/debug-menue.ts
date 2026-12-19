@@ -30,10 +30,7 @@
 import type Phaser from "phaser";
 import type { SzeneProbe } from "./szene-probe";
 import type { Folge, FolgeErgebnis } from "./bot-folge";
-import { levelPruefsumme } from "../logik/level-pruefsumme.js";
-import * as LEVEL from "../logik/level-probe.js";
 
-const LEVEL_SUMME = levelPruefsumme(LEVEL);
 const MERKER = "fehntjer-woelfe:debug-menue";
 const ALLE_MS = 2000;
 /** Ab so vielen Sekunden ohne Aenderung am Archiv gilt ein laufender Lerner als verdaechtig. */
@@ -55,7 +52,7 @@ interface Stand {
   jetzt: number; ordner: string; portVor: number; spielUrl: string; personas: string[];
   prozess: null | { pid: number; laeuft: boolean; beginn: number; datei: string; halt: number | null;
     hart: boolean; ende: null | { code: number | null; zeit: number; fehler?: string }; befehl: string;
-    einstellungen: Einstellungen };
+    einstellungen: Einstellungen & { level: string } };
   fremd: null | { pid: number | null; beginn: string | null; port: number | null; wie: string };
   ausgabe: string[];
   archiv: { datei: string; vorhanden: boolean; laeuft?: boolean; stand?: string; alterS?: number;
@@ -231,6 +228,8 @@ const HTML = `
 
 export function debugMenueEinbauen(spiel: Phaser.Game): void {
   const szene = () => spiel.scene.getScene("probe") as SzeneProbe | null;
+  /** Das Menue gilt immer dem Level, das im Spiel laeuft. */
+  const level = () => szene()?.levelName || "probe";
 
   let e: Einstellungen = { ...VOR };
   try { e = { ...VOR, ...JSON.parse(localStorage.getItem(MERKER) ?? "{}") as Partial<Einstellungen> }; }
@@ -329,9 +328,9 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     k<HTMLInputElement>("qArchiv").checked = e.quelle === "archiv";
     k<HTMLInputElement>("qFrisch").checked = e.quelle === "frisch";
     text("quelleHinweis", e.quelle === "frisch"
-      ? `Schreibt in die eigene Datei probe-archiv-${e.persona}-frisch.json und überschreibt nur DIESE `
+      ? `Schreibt in die eigene Datei ${level()}-archiv-${e.persona}-frisch.json und überschreibt nur DIESE `
         + `(ein früherer Frisch-Lauf ist dann weg). Das gewachsene Archiv bleibt unberührt.`
-      : `Liest und erweitert probe-archiv-${e.persona}.json.`);
+      : `Liest und erweitert ${level()}-archiv-${e.persona}.json.`);
     seg("arbeiter", [1, 2, 3], String, () => e.arbeiter, (v) => { e.arbeiter = v; });
     seg("tempo", TEMPI, (v) => `${zahl(v)}×`, () => e.tempo, (v) => { e.tempo = v; });
     k<HTMLInputElement>("minuten").value = String(e.minuten);
@@ -375,18 +374,18 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
   }
 
   k("start").onclick = async () => {
-    if (e.quelle === "frisch" && !confirm(`Frisch anfangen: probe-archiv-${e.persona}-frisch.json `
+    if (e.quelle === "frisch" && !confirm(`Frisch anfangen: ${level()}-archiv-${e.persona}-frisch.json `
       + `wird neu geschrieben (ein früherer Frisch-Lauf geht verloren). Das gewachsene Archiv bleibt. Weiter?`)) return;
     meldung("meldung", "starte …");
     try {
-      const j = await senden("/__debug/lerner/start", { ...e, port: e.port ?? letzterStand?.portVor });
+      const j = await senden("/__debug/lerner/start", { ...e, level: level(), port: e.port ?? letzterStand?.portVor });
       meldung("meldung", `Gestartet, pid ${String(j["pid"])} - ${String(j["datei"])}`);
     } catch (f) { meldung("meldung", (f as Error).message, true); }
     void abfragen();
   };
   k("stopp").onclick = async () => {
     try {
-      const j = await senden("/__debug/lerner/stop", { persona: e.persona, quelle: e.quelle });
+      const j = await senden("/__debug/lerner/stop", { level: level(), persona: e.persona, quelle: e.quelle });
       meldung("meldung", String(j["meldung"] ?? "angehalten"));
     } catch (f) { meldung("meldung", (f as Error).message, true); }
     void abfragen();
@@ -396,11 +395,12 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
 
   let karteQuelle = "";
   function karteLaden(): void {
-    const q = `persona=${e.persona}&quelle=${letzterStand?.prozess?.laeuft
-      ? letzterStand.prozess.einstellungen.quelle : e.quelle}`;
+    // Laeuft ein eigener Lerner, zeigt die Karte SEIN Level und Archiv.
+    const l = letzterStand?.prozess?.laeuft ? letzterStand.prozess.einstellungen : null;
+    const q = `level=${l?.level ?? level()}&persona=${l?.persona ?? e.persona}&quelle=${l?.quelle ?? e.quelle}`;
     if (q === karteQuelle) return;
     karteQuelle = q;
-    k<HTMLIFrameElement>("karte").src = `/__debug/lernkarte/?level=probe&${q}&eingebettet=1`;
+    k<HTMLIFrameElement>("karte").src = `/__debug/lernkarte/?${q}&eingebettet=1`;
   }
   let wahl: { x: number; zelle: string | null } | null = null;
   window.addEventListener("message", (ev) => {
@@ -424,7 +424,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
   async function abfragen(): Promise<void> {
     if (!offen()) return;
     try {
-      const r = await fetch(`/__debug/lerner/stand?persona=${e.persona}&quelle=${e.quelle}`, { cache: "no-store" });
+      const r = await fetch(`/__debug/lerner/stand?level=${level()}&persona=${e.persona}&quelle=${e.quelle}`, { cache: "no-store" });
       const s = await r.json() as Stand;
       if (!r.ok) throw new Error(String((s as unknown as { fehler: string }).fehler));
       letzterStand = s; abgefragt = Date.now();
@@ -466,7 +466,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     if (p?.laeuft) { marke.textContent = p.halt ? "hält an …" : "läuft"; marke.className = "marke an"; }
     else if (s.fremd) { marke.textContent = "läuft (Terminal)"; marke.className = "marke warn"; }
     else { marke.textContent = "steht"; marke.className = "marke"; }
-    text("kopfText", p?.laeuft ? `pid ${p.pid} · ${p.einstellungen.persona} · ${p.einstellungen.quelle}`
+    text("kopfText", p?.laeuft ? `pid ${p.pid} · Level ${p.einstellungen.level} · ${p.einstellungen.persona} · ${p.einstellungen.quelle}`
       + ` · ${p.einstellungen.arbeiter} Arbeiter ab Port ${p.einstellungen.port}`
       : s.fremd ? `Ein Lerner aus dem Terminal schreibt dieses Archiv${s.fremd.pid ? ` (pid ${s.fremd.pid})` : ""}.`
       : "");
@@ -616,7 +616,11 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
 
   async function wegAnsehen(art: "best" | "neueste" | "zelle"): Promise<void> {
     meldung("ansehenMeldung", "");
-    let q = `persona=${e.persona}&quelle=${e.quelle}&art=${art}`;
+    const p = letzterStand?.prozess;
+    if (p?.laeuft && p.einstellungen.level !== level()) {
+      meldung("ansehenMeldung", `Der Lerner übt gerade Level „${p.einstellungen.level}", im Spiel läuft „${level()}".`, true); return;
+    }
+    let q = `level=${level()}&persona=${e.persona}&quelle=${e.quelle}&art=${art}`;
     if (art === "zelle") {
       if (!wahl) { meldung("ansehenMeldung", "Erst im Streifen oben eine Stelle anklicken.", true); return; }
       q += wahl.zelle ? `&zelle=${encodeURIComponent(wahl.zelle)}` : `&x=${wahl.x}`;
@@ -624,7 +628,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     const r = await fetch(`/__debug/lerner/weg?${q}`, { cache: "no-store" });
     const w = await r.json() as Weg & { fehler?: string };
     if (!r.ok) { meldung("ansehenMeldung", w.fehler ?? `HTTP ${r.status}`, true); return; }
-    const warnung = w.levelPruefsumme === LEVEL_SUMME ? ""
+    const warnung = w.levelPruefsumme === szene()?.levelSumme ? ""
       : "Leveldaten seit dem Archiv geändert - der Weg kann woanders landen";
     // "Lauf ab hier": bis 3 s vor der Stelle vorspulen, dann zusehen - und danach selbst weiterspielen.
     const echtzeitAb = art === "zelle" ? Math.max(0, w.bilder - VORLAUF_ZUSEHEN) : 0;

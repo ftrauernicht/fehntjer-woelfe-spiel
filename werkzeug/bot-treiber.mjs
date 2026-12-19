@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mitLevel } from "./mess-chrome.mjs";
 
 const CHROME = process.env.CHROME_PFAD
   ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -28,7 +29,7 @@ function argWert(name, standard) {
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : standard;
 }
 
-const ADRESSE = argWert("url", "http://localhost:5180/");
+const ADRESSE = mitLevel(argWert("url", "http://localhost:5180/"), argWert("level", "probe"));
 const ARBEITER = Number(argWert("arbeiter", "3"));
 const ERSTER_PORT = Number(argWert("port", "9323"));
 const AUFTRAGSDATEI = argWert("auftraege", "werkzeug/bot-auftraege.json");

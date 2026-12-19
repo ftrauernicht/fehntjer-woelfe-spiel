@@ -17,7 +17,7 @@ Spieler muss klar sein, was erwartet wird.**
 ## Entscheidung
 
 Das Tor öffnet mit Bronze **und** mindestens **fünf** weggetretenen Bällen
-(`TOR_BAELLE`). Es zählt der Tritt; ein angerempelter oder ertrunkener Ball zählt nicht.
+(`torBaelle` in `GRENZEN`, je Level seit [0033](0033-level-sind-austauschbar.md)). Es zählt der Tritt; ein angerempelter oder ertrunkener Ball zählt nicht.
 
 Fünf von 26 ist bewusst wenig. Die Regel soll den Tritt verlangen, nicht das Absuchen —
 Vollständigkeit belohnt schon Platin ([0026](0026-platin-ist-vollstaendigkeit.md)).

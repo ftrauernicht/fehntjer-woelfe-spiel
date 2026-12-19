@@ -91,12 +91,10 @@ export async function levelLaden(level = "probe") {
   });
 
   const kl = mass("bruecken-klappe");
-  const klappe = { von: L.KLAPPE.x, bis: L.KLAPPE.x + kl.breite,
-                   oben: L.KLAPPE.zeile + kl.oberkante };
+  const klappen = L.KLAPPEN.map((e) => ({ von: e.x, bis: e.x + kl.breite, oben: e.zeile + kl.oberkante }));
   const kh = mass("kahn-beladen");
-  const kahnFuss = L.KAHN.zeile + unter;
-  const kahn = { von: L.KAHN.von, bis: L.KAHN.bis, breite: kh.breite,
-                 oben: kahnFuss - kh.hoehe + kh.oberkante, fuss: kahnFuss };
+  const kaehne = L.KAEHNE.map((e) => ({ von: e.von, bis: e.bis, breite: kh.breite,
+    oben: e.zeile + unter - kh.hoehe + kh.oberkante, fuss: e.zeile + unter }));
   const tor = mass("stadiontor");
 
   /**
@@ -111,10 +109,9 @@ export async function levelLaden(level = "probe") {
       .map((d) => ({ von: d.von, bis: d.bis, oben: d.oben, art: "ding", name: d.name })),
     ...niedrig.map((n) => ({ von: n.von, bis: n.bis, oben: n.oben,
                              art: "steg", name: "Steg" })),
-    { von: klappe.von, bis: klappe.bis, oben: klappe.oben, art: "klappe",
-      name: "Klappbruecke" },
-    { von: (kahn.von + kahn.bis) / 2, bis: (kahn.von + kahn.bis) / 2 + kahn.breite,
-      oben: kahn.oben, art: "kahn", name: "Kahn" },
+    ...klappen.map((e) => ({ von: e.von, bis: e.bis, oben: e.oben, art: "klappe", name: "Klappbruecke" })),
+    ...kaehne.map((e) => ({ von: (e.von + e.bis) / 2, bis: (e.von + e.bis) / 2 + e.breite,
+      oben: e.oben, art: "kahn", name: "Kahn" })),
   ];
 
   return {
@@ -123,7 +120,8 @@ export async function levelLaden(level = "probe") {
     bodenZeile: L.BODEN_ZEILE,
     wasserUnterKante: unter,
     massQuelle: atlas ? "atlas" : "geschaetzt",
-    gelaende, kanal, niedrig, dinge, flaechen, klappe, kahn,
+    gelaende, kanal, niedrig, dinge, flaechen, klappen, kaehne,
+    grenzen: L.GRENZEN,
     // x ist die linke Bildkante (wie in den Daten), mitte die Mitte, zeile
     // die Unterkante - der Ball liegt dort auf.
     baelle: L.BAELLE.map(([x], nr) => ({ x, mitte: x + mass("ball").breite / 2,

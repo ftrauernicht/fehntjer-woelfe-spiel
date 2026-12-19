@@ -26,7 +26,14 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 
-export async function messChrome({ url = SPIEL_URL,
+/** Das Level in die Adresse: Ohne `?level=` zeigt das Spiel seine Levelauswahl, nicht das Spiel. */
+export function mitLevel(url, level = "probe") {
+  const u = new URL(url);
+  if (!u.searchParams.has("level")) u.searchParams.set("level", level);
+  return u.href;
+}
+
+export async function messChrome({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
                                    port = 9340, sichtbar = false } = {}) {
   /**
    * SITZT DA SCHON JEMAND? Dann nicht danebensetzen.
@@ -62,7 +69,7 @@ export async function messChrome({ url = SPIEL_URL,
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
     "--window-size=640,480",
-    url,
+    mitLevel(url, level),
   ], { stdio: "ignore" });
 
   let zu = false;

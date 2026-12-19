@@ -235,8 +235,8 @@ globalThis.__mit = (() => {
       weg: !!b.getData("weg"), wach: !!b.body.allowGravity,
       unten: b.body.bottom }));
     const leisten = s.traeger.flatMap((t) => t.leisten.map((l) => ({ traeger: t.name, ...bild(l.bild) })));
-    return { uhr: s.uhr, klappe: bild(s.klappe), kahn: bild(s.kahn), leisten,
-             kahnOben: s.kahnKoerper.body.y, baelle,
+    return { uhr: s.uhr, klappe: bild(s.klappen[0].bild), kahn: bild(s.kaehne[0].bild), leisten,
+             kahnOben: s.kaehne[0].koerper.body.y, baelle,
              getreten: s.getreten, platin: s.platinMoeglich };
   }
   return { neustart, schritt, erfassen, hol };
@@ -340,7 +340,7 @@ try {
     let n = 0;
     while (s.wolf.x - ball().x > 64 && n++ < 240) M.schritt(s, { links: true });
     const abstand = s.wolf.x - ball().x;
-    const start = { x: ball().x, y: ball().y, kahnOben: s.kahnKoerper.body.y };
+    const start = { x: ball().x, y: ball().y, kahnOben: s.kaehne[0].koerper.body.y };
     for (let i = 0; i < 4; i++) M.schritt(s, { schiessen: true });
     const spur = [];
     for (let i = 0; i < 40; i++) { M.schritt(s); const b = ball();
@@ -371,8 +371,8 @@ try {
     const angestossen = !!ball().getData("angestossen");
     const spur = [];
     for (let i = 0; i < 48; i++) { M.schritt(s); const b = ball();
-      spur.push(b && b.active ? { unten: b.body.bottom, kahnOben: s.kahnKoerper.body.y,
-        ueberKahn: b.x > s.kahnKoerper.x && b.x < s.kahnKoerper.x + s.kahnKoerper.width } : null); }
+      spur.push(b && b.active ? { unten: b.body.bottom, kahnOben: s.kaehne[0].koerper.body.y,
+        ueberKahn: b.x > s.kaehne[0].koerper.x && b.x < s.kaehne[0].koerper.x + s.kaehne[0].koerper.width } : null); }
     return { angestossen, bilder: n, spur };
   })()`);
   {
@@ -417,7 +417,7 @@ try {
       const w = s.wolf, b7 = s.beute.getChildren().find((b) => b.getData("nr") === 7);
       spur.push({ x: w.x / 48, unten: w.body.bottom, lebt: s.lebt,
                   steht: w.body.blocked.right || w.body.touching.right,
-                  klappe: s.klappe.angle, auf: w.body.blocked.down || w.body.touching.down,
+                  klappe: s.klappen[0].bild.angle, auf: w.body.blocked.down || w.body.touching.down,
                   wolf: { bild: w.frame.name, y: w.y, oy: w.originY, h: w.frame.height, sy: w.scaleY },
                   ball: b7 ? { y: b7.y, vy: b7.body.velocity.y, getragen: !!b7.getData("traeger"),
                                unten: b7.body.bottom } : null });
@@ -425,7 +425,7 @@ try {
     const b7 = s.beute.getChildren().find((b) => b.getData("nr") === 7);
     return { spur, bilder: n, ball7: b7 ? { angestossen: !!b7.getData("angestossen"),
       traeger: b7.getData("traeger") ?? null } : null,
-      klappeOben: s.klappeKoerper.body.y, klappe: M.erfassen(s).klappe };
+      klappeOben: s.klappen[0].koerper.body.y, klappe: M.erfassen(s).klappe };
   })()`);
   {
     const sp = quer.spur;
@@ -478,7 +478,7 @@ try {
       const b = ball();
       spur.push(b ? { y: b.y, vy: b.body.velocity.y, getragen: !!b.getData("traeger"), unten: b.body.bottom } : null);
     }
-    return { spur, vorher, getreten: s.getreten, klappeOben: s.klappeKoerper.body.y };
+    return { spur, vorher, getreten: s.getreten, klappeOben: s.klappen[0].koerper.body.y };
   })()`);
   urteil(trittK.getreten === trittK.vorher + 1, `Tritt auf der Klappe: getreten ${trittK.vorher} -> ${trittK.getreten}`);
   huepfer("Tritt auf der Klappe", trittK.spur, trittK.klappeOben);

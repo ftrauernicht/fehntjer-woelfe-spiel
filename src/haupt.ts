@@ -1,6 +1,10 @@
 import Phaser from "phaser";
 import * as W from "./logik/werte.js";
+import { levelEintrag } from "./logik/level-liste.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
+
+/** `?level=<name>` fuehrt direkt ins Level - so starten alle Messwerkzeuge (mess-chrome.mjs). */
+const direkt = levelEintrag(new URLSearchParams(location.search).get("level"));
 
 /**
  * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,
@@ -16,7 +20,7 @@ const spiel = new Phaser.Game({
   pixelArt: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
-  scene: [SzeneProbe],
+  scene: [new SzeneProbe(direkt?.name)],
 });
 
 /**

@@ -48,8 +48,9 @@ export interface SzeneIntern {
   beute: Phaser.Physics.Arcade.Group;
   gegner: Phaser.Physics.Arcade.Group;
   fuechse: Phaser.Physics.Arcade.Group;
-  klappe: Phaser.GameObjects.Image;
-  kahn: Phaser.GameObjects.Image;
+  levelName: string;
+  klappen: Array<{ bild: Phaser.GameObjects.Image }>;
+  kaehne: Array<{ bild: Phaser.GameObjects.Image }>;
   schranke: Phaser.GameObjects.Image;
   pokale: Array<{ bild: Phaser.GameObjects.Image }>;
   fahnen: Array<{ bild: Phaser.GameObjects.Image }>;
@@ -86,8 +87,8 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 
 /** Felder, deren INHALT unten gesichert wird (Koerper, Bilder, Gruppen). */
 const INHALT = new Set([
-  "wolf", "beute", "gegner", "fuechse", "tragend", "klappe", "klappeKoerper",
-  "kahn", "kahnKoerper", "schranke", "torSchranke", "pokale", "fahnen",
+  "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
+  "levelName", "schranke", "torSchranke", "pokale", "fahnen",
   "ausText", "zufall", "buch", "steckWache",
 ]);
 
@@ -102,6 +103,9 @@ const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
   info: "Atlasdaten, in jedem Lauf gleich",
+  level: "die Leveldaten zu levelName - der Name steht im Stand und wird verglichen",
+  levelSumme: "aus den Leveldaten gerechnet",
+  kanaele: "aus den Leveldaten gerechnet",
   tasten: "Tastatur des Menschen",
   bot: "der Spieler, nicht die Welt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
@@ -113,7 +117,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   traeger: "Verweise auf Klappe und Kahn samt Deck aus den Atlasdaten, dazu die Bilder "
     + "der Leisten mit ihrem Platz am Deck - in create() aus den Startlagen der Baelle "
     + "gebaut und in jedem Lauf gleich. Was sich daran aendert, steht anderswo im "
-    + "Stand: die Lage der Unterlagen in klappe/kahn, wer mitfaehrt und wo am Deck "
+    + "Stand: die Lage der Unterlagen in klappen/kaehne, wer mitfaehrt und wo am Deck "
     + "(traeger, u, vu) in den Daten der Baelle.",
 };
 
@@ -148,6 +152,7 @@ interface ObjektStand {
 interface BaumKnoten { h: number; blatt: boolean; r: number[]; k: Array<BaumKnoten | number> }
 
 interface Inhalt {
+  level: string;
   felder: Record<string, Einfach>;
   festwerte: Record<string, number>;
   zufall: number;
@@ -161,7 +166,7 @@ interface Inhalt {
     baum: BaumKnoten;
   };
   feste: {
-    klappe: BildStand; kahn: BildStand; schranke: BildStand;
+    klappen: BildStand[]; kaehne: BildStand[]; schranke: BildStand;
     pokale: BildStand[]; fahnen: BildStand[];
     ausText: { text: string; sicht: boolean };
   };
@@ -546,11 +551,12 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
 
   const k = s.cameras.main as KameraIntern;
   const inhalt: Inhalt = {
-    felder, festwerte, zufall: s.zufall.zustand(),
+    level: s.levelName, felder, festwerte, zufall: s.zufall.zustand(),
     wolf: objektSichern(s.wolf, feinde),
     gruppen, koerperFolge, statisch,
     feste: {
-      klappe: bildSichern(s.klappe), kahn: bildSichern(s.kahn),
+      klappen: s.klappen.map((t) => bildSichern(t.bild)),
+      kaehne: s.kaehne.map((t) => bildSichern(t.bild)),
       schranke: bildSichern(s.schranke),
       pokale: s.pokale.map((p) => bildSichern(p.bild)),
       fahnen: s.fahnen.map((f) => bildSichern(f.bild)),
@@ -579,6 +585,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
 
   // --- Erst pruefen, dann aendern: Ein halb geladener Stand ist schlimmer
   //     als keiner.
+  if (st.level !== s.levelName) nein(`der Stand gehoert zu Level "${st.level}", hier laeuft "${s.levelName}"`);
   for (const k of FESTWERTE)
     if (!Object.is(roh[k], st.festwerte[k]))
       nein(`${k} ist ${String(roh[k])}, der Stand sagt ${st.festwerte[k]} - anderer Bau?`);
@@ -652,8 +659,8 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   (welt as unknown as { stepsLastFrame: number }).stepsLastFrame = st.welt.stepsLastFrame;
   welt._treeDirty = welt.useTree;
 
-  bildLaden(s.klappe, st.feste.klappe);
-  bildLaden(s.kahn, st.feste.kahn);
+  s.klappen.forEach((t, i) => bildLaden(t.bild, st.feste.klappen[i]!));
+  s.kaehne.forEach((t, i) => bildLaden(t.bild, st.feste.kaehne[i]!));
   bildLaden(s.schranke, st.feste.schranke);
   s.pokale.forEach((p, i) => bildLaden(p.bild, st.feste.pokale[i]!));
   s.fahnen.forEach((f, i) => bildLaden(f.bild, st.feste.fahnen[i]!));

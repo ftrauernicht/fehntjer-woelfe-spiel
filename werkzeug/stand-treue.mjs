@@ -190,7 +190,7 @@ globalThis.__treue = (() => {
     const W = s.wolf, b = W.body;
     const x = W.x / KACHEL;
     const boden = b.blocked.down || b.touching.down;
-    const kk = s.kahnKoerper;
+    const kk = s.kaehne[0].koerper;
     const aufKahn = boden && s.lebt && Math.abs(b.bottom - kk.y) < 6
       && b.right > kk.x && b.left < kk.x + kk.width;
     const feinde = s.fuechse.getChildren().filter((f) => f.active && !f.getData("heim"));
@@ -200,13 +200,13 @@ globalThis.__treue = (() => {
     return {
       x, luft: s.lebt && !boden && Math.abs(b.velocity.y) > 1,
       treffer: s.lebt && s.schonfrist > 0 && verloren,
-      kahn: aufKahn && vorher && s.kahn.x !== vorher.kahnX,
-      klappe: vorher && s.klappe.angle !== vorher.klappe
-        && Math.abs(W.x - s.klappe.x) < 6 * KACHEL,
+      kahn: aufKahn && vorher && s.kaehne[0].bild.x !== vorher.kahnX,
+      klappe: vorher && s.klappen[0].bild.angle !== vorher.klappe
+        && Math.abs(W.x - s.klappen[0].bild.x) < 6 * KACHEL,
       sturz: !s.lebt,
       nah: naechster < 5, fern: naechster > 15,
       feindball: s.gegner.getLength() > 0,
-      schwindet, kahnX: s.kahn.x, klappe: s.klappe.angle,
+      schwindet, kahnX: s.kaehne[0].bild.x, klappe: s.klappen[0].bild.angle,
     };
   }
   return { hol, neustart, schritt, lage };

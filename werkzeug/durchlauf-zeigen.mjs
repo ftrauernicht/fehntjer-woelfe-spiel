@@ -10,7 +10,9 @@ import { readFileSync, existsSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 
 const ARG = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const SZENE = ARG[0] ?? "probe";
+const LEVEL = ARG[0] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 const MALE = Number(ARG[1] ?? 1);
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
@@ -30,7 +32,7 @@ console.log(`Bester Stand: bis Kachel ${d.bestes?.weitestens} (${d.bestes?.ende}
   + `${marken.length} Marken${d.laeuft ? " - die Suche laeuft noch" : ""}.`);
 console.log(`Marken: ${marken.map((m) => m.beiX).join(", ")}`);
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: true });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: true });
 try {
   for (let i = 1; i <= MALE; i++) {
     console.log(`\nDurchgang ${i} laeuft - in Echtzeit, zum Zusehen ...`);

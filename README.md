@@ -169,8 +169,8 @@ entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mi
 damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge.
 
 **Das Stadiontor verlangt zweierlei** ([ADR 0032](decisions/0032-das-tor-verlangt-baelle.md)):
-Bronze im Pokal **und** fünf weggetretene Bälle (`TOR_BRAUCHT`, `TOR_BAELLE` in
-`src/logik/werte.ts`). Das Spiel sagt es dreimal: Am Anfang steht der Auftrag in der
+Bronze im Pokal **und** fünf weggetretene Bälle (`GRENZEN` in
+den Leveldaten). Das Spiel sagt es dreimal: Am Anfang steht der Auftrag in der
 Bildmitte, oben links zählt die Liste „Fürs Stadion“ beides mit Haken mit, und am Tor
 steht auf dem Tuch und als Hinweis, was genau noch fehlt. Was wann zu lesen ist, rechnet
 `src/logik/fortschritt.ts`.

@@ -63,8 +63,6 @@ import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { folgenAufloesen, gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } from "./lern-level.mjs";
 
-/** Wie viel im Pokal stehen muss, damit das Stadiontor aufgeht. */
-const { TOR_BRAUCHT, TOR_BAELLE } = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
 
 // ------------------------------------------------------------ Wortschatz --
 
@@ -292,7 +290,8 @@ export function auswerten(archiv, geo, abschnitte, alt, spielraum = null) {
   }
 
   // --- Das Tor: Woher kam der Pokal auf dem Zielweg, und wer stand davor?
-  const tor = { braucht: TOR_BRAUCHT, weg: null, davor: null, feldAb: geo.stadion.x - 14 };
+  const { bronze: TOR_BRAUCHT, torBaelle: TOR_BAELLE } = geo.grenzen;
+  const tor = { braucht: TOR_BRAUCHT, baelle: TOR_BAELLE, weg: null, davor: null, feldAb: geo.stadion.x - 14 };
   if (archiv.ziel?.folge) {
     const spur = zellen.filter((z) => z.folge && istAnfang(z.folge, archiv.ziel.folge))
       .sort((a, b) => a.lang - b.lang);
@@ -424,7 +423,7 @@ export function berichtSchreiben(a, quelle, alt) {
     + (bestStelle ? ` — an der Stelle „${bestStelle.titel}"` : "") + " |");
   L.push(`| Stadion erreicht | ${a.erreicht ? "**ja**" : `**nein** — das Tor steht bei ${a.ziel}, es fehlen ${zahl(Math.max(0, a.ziel - b.x))} Kacheln`} |`);
   if (ar.ziel) L.push(`| Pokal am Tor | ${ar.ziel.gefuellt ?? "?"} (Tor braucht ${a.tor.braucht}`
-    + `${ar.ziel.getreten != null ? `, dazu ${TOR_BAELLE} getretene Bälle — hier ${ar.ziel.getreten}` : ""})`
+    + `${ar.ziel.getreten != null ? `, dazu ${a.tor.baelle} getretene Bälle — hier ${ar.ziel.getreten}` : ""})`
     + ` — Zielweg ${ar.ziel.bilder} Bilder = ${zahl(ar.ziel.bilder / 60)} s Spielzeit`
     + `${ar.ziel.geprueft ? `, nachgespielt ${ar.ziel.geprueft}` : ", noch nicht vom Levelanfang nachgespielt"} |`);
   else if (b.gefuellt != null) L.push(`| Pokal am Bestwert | ${b.gefuellt} (Tor braucht ${a.tor.braucht}) |`);
@@ -465,7 +464,7 @@ export function berichtSchreiben(a, quelle, alt) {
   const t = a.tor;
   if (t.weg || t.davor) {
     L.push("## Das Stadiontor", "",
-      `Das Tor geht erst bei **${t.braucht} im Pokal** und **${TOR_BAELLE} getretenen Bällen** auf (\`TOR_BRAUCHT\`, \`TOR_BAELLE\`). Ein Lerner, der nur nach rechts`
+      `Das Tor geht erst bei **${t.braucht} im Pokal** und **${a.tor.baelle} getretenen Bällen** auf (\`GRENZEN\` in \`level-${ar.level}.ts\`). Ein Lerner, der nur nach rechts`
       + " belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).", "");
     if (t.davor) L.push(`- **Auf dem Stadionfeld** (ab Kachel ${zahl(t.feldAb)}): ${t.davor.zellen} Zellen, nach ${ar.persona === "sammler" ? "getretenen Bällen" : "Stufe"} `
       + Object.entries(t.davor.stufen).sort(([x], [y]) => x - y).map(([f, n]) => `${f}: ${n}`).join(", ")

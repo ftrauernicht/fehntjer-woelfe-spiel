@@ -39,7 +39,6 @@ import { pathToFileURL } from "node:url";
 import { archivDatei, folgenAufloesen, NAME_OK, ORT } from "./lern-level.mjs";
 import { lernkarteBeantworten } from "./lernkarte.mjs";
 
-const LEVEL = "probe";
 const PERSONAS = ["durchkommer", "sammler"];
 const LERNER = join(ORT, "werkzeug", "lerner.mjs");
 const AUSGABE_ZEILEN = 300;
@@ -67,8 +66,12 @@ const lebt = (pid) => { try { process.kill(pid, 0); return true; } catch (f) { r
 export function debugSchnittstelle() {
   const ORDNER = resolve(process.env.DEBUG_ARCHIV_ORDNER ?? join(ORT, "probe"));
   const PORT_VOR = Number(process.env.DEBUG_LERNER_PORT ?? 9490);
-  /** Was der Pokal braucht - aus den Spielwerten, nicht abgetippt. */
-  let werte = null;
+  /** Die Level des Spiels, aus level-liste.ts: Name -> Grenzen (Pokal, Tor). Nicht abgetippt. */
+  let grenzen = new Map();
+  const levelPruefen = (name) => {
+    if (!grenzen.has(name)) throw new Error(`level: ${[...grenzen.keys()].join(" oder ")}`);
+    return name;
+  };
   /** Der Lerner, den DIESER Server gestartet hat (auch nachdem er fertig ist). */
   let lauf = null;
   let spielUrl = "http://localhost:5173/";
@@ -115,7 +118,7 @@ export function debugSchnittstelle() {
   }
 
   /** Das Archiv in den Zahlen, die das Menue zeigt. */
-  function archivZahlen(datei) {
+  function archivZahlen(datei, level) {
     const g = archivLesen(datei);
     if (!g) return { datei: kurz(datei), vorhanden: false };
     const a = g.a;
@@ -139,8 +142,9 @@ export function debugSchnittstelle() {
                        geprueft: a.ziel.geprueft ?? null, x: a.ziel.x,
                        getreten: a.ziel.getreten ?? null } : null,
       // Nur der Sammler hat das: wie viele Baelle er schafft und bis wohin lueckenlos.
-      sammeln: a.sammeln ?? null, torBaelle: werte?.TOR_BAELLE ?? null,
-      torBraucht: werte?.TOR_BRAUCHT ?? null, pokalGold: werte?.POKAL_GOLD ?? null,
+      sammeln: a.sammeln ?? null, torBaelle: grenzen.get(a.level ?? level)?.torBaelle ?? null,
+      torBraucht: grenzen.get(a.level ?? level)?.bronze ?? null,
+      pokalGold: grenzen.get(a.level ?? level)?.gold ?? null,
       arbeiter: a.arbeiter ?? [],
       ereignisse: [...(a.ereignisse ?? [])]
         .sort((p, q) => (q.versuch ?? 0) - (p.versuch ?? 0) || q.bild - p.bild).slice(0, 12),
@@ -212,7 +216,7 @@ export function debugSchnittstelle() {
     if (!PERSONAS.includes(e.persona)) throw new Error(`persona: ${PERSONAS.join(" oder ")}`);
     if (!["archiv", "frisch"].includes(e.quelle)) throw new Error("quelle: archiv oder frisch");
     return {
-      persona: e.persona, quelle: e.quelle,
+      level: levelPruefen(e.level ?? "probe"), persona: e.persona, quelle: e.quelle,
       arbeiter: ganz(e.arbeiter, 1, 3, "arbeiter"),
       minuten: ganz(e.minuten, 0, 24 * 60, "minuten"),
       startwert: ganz(e.startwert, 0, 2 ** 32 - 1, "startwert"),
@@ -231,7 +235,7 @@ export function debugSchnittstelle() {
   async function starten(roh) {
     if (lauf && !lauf.ende) return { code: 409, fehler: `Es laeuft schon ein Lerner (pid ${lauf.kind.pid}), aus diesem Menue gestartet.` };
     const e = einstellungenPruefen(roh);
-    const datei = archivDatei(ORDNER, LEVEL, e.persona, e.quelle);
+    const datei = archivDatei(ORDNER, e.level, e.persona, e.quelle);
     const fremd = fremderLerner(datei);
     if (fremd) return { code: 409, fehler: `Auf ${kurz(datei)} lernt schon ein Lerner`
       + (fremd.pid ? ` (pid ${fremd.pid}, seit ${fremd.beginn}, Ports ab ${fremd.port})` : ` (${fremd.wie})`)
@@ -241,7 +245,7 @@ export function debugSchnittstelle() {
         + `dort laeuft schon ein Chrome. Anderen Port waehlen oder mess-fenster-zu.mjs --ports.` };
     // Eine liegengebliebene Halt-Datei hielte den neuen Lauf sofort wieder an.
     rmSync(datei + ".halt", { force: true });
-    const args = [LERNER, LEVEL, e.persona, "--arbeiter", String(e.arbeiter), "--port", String(e.port),
+    const args = [LERNER, e.level, e.persona, "--arbeiter", String(e.arbeiter), "--port", String(e.port),
       "--minuten", String(e.minuten), "--startwert", String(e.startwert), "--archiv", datei, "--url", spielUrl];
     if (e.quelle === "frisch") args.push("--ohne-archiv");
     if (e.bisGeschafft) args.push("--bis-geschafft");
@@ -314,7 +318,7 @@ export function debugSchnittstelle() {
     }
     // Einen Lerner aus dem Terminal kann man nur bitten: Halt-Datei.
     if (PERSONAS.includes(roh.persona) && ["archiv", "frisch"].includes(roh.quelle)) {
-      const datei = archivDatei(ORDNER, LEVEL, roh.persona, roh.quelle);
+      const datei = archivDatei(ORDNER, levelPruefen(roh.level ?? "probe"), roh.persona, roh.quelle);
       const fremd = fremderLerner(datei);
       if (fremd) {
         writeFileSync(datei + ".halt", `Debug-Menue ${new Date().toISOString()}\n`);
@@ -327,16 +331,17 @@ export function debugSchnittstelle() {
   function stand(url) {
     const persona = url.searchParams.get("persona") ?? "durchkommer";
     const quelle = url.searchParams.get("quelle") ?? "archiv";
+    const level = levelPruefen(url.searchParams.get("level") ?? "probe");
     if (!NAME_OK.test(persona) || !["archiv", "frisch"].includes(quelle)) return { code: 400, fehler: "persona/quelle" };
     // Laeuft ein eigener Lerner, zeigt das Menue SEIN Archiv, egal was gerade eingestellt ist.
-    const datei = lauf && !lauf.ende ? lauf.datei : archivDatei(ORDNER, LEVEL, persona, quelle);
+    const datei = lauf && !lauf.ende ? lauf.datei : archivDatei(ORDNER, level, persona, quelle);
     return {
       code: 200, jetzt: Date.now(), ordner: ORDNER, portVor: PORT_VOR, spielUrl, personas: PERSONAS,
       prozess: lauf ? { pid: lauf.kind.pid, laeuft: !lauf.ende, beginn: lauf.beginn, einstellungen: lauf.einstellungen,
                         datei: kurz(lauf.datei), halt: lauf.halt, hart: lauf.hart, ende: lauf.ende, befehl: lauf.befehl } : null,
       fremd: fremderLerner(datei),
       ausgabe: lauf ? lauf.ausgabe.slice(-60) : [],
-      archiv: archivZahlen(datei),
+      archiv: archivZahlen(datei, level),
     };
   }
 
@@ -361,7 +366,8 @@ export function debugSchnittstelle() {
     name: "fehntjer-debug-schnittstelle",
     apply: "serve",
     async configureServer(server) {
-      werte = await import(pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+      const { LEVEL_LISTE } = await import(pathToFileURL(join(ORT, "src", "logik", "level-liste.ts")).href);
+      grenzen = new Map(LEVEL_LISTE.map((l) => [l.name, l.daten.GRENZEN]));
       server.httpServer?.once("listening", () => {
         const a = server.httpServer.address();
         if (a && typeof a === "object") spielUrl = `http://localhost:${a.port}/`;
@@ -400,8 +406,9 @@ export function debugSchnittstelle() {
           if (pfad === "/__debug/lerner/weg") {
             const persona = url.searchParams.get("persona") ?? "durchkommer";
             const quelle = url.searchParams.get("quelle") ?? "archiv";
+            const level = levelPruefen(url.searchParams.get("level") ?? "probe");
             if (!PERSONAS.includes(persona) || !["archiv", "frisch"].includes(quelle)) return senden(antwort, 400, { fehler: "persona/quelle" });
-            const datei = lauf && !lauf.ende ? lauf.datei : archivDatei(ORDNER, LEVEL, persona, quelle);
+            const datei = lauf && !lauf.ende ? lauf.datei : archivDatei(ORDNER, level, persona, quelle);
             const x = url.searchParams.has("x") ? Number(url.searchParams.get("x")) : NaN;
             const r = wegHolen(datei, url.searchParams.get("art") ?? "best", url.searchParams.get("zelle"), x);
             return senden(antwort, r.fehler ? 404 : 200, r);

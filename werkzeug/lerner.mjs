@@ -131,8 +131,7 @@ const LEVEL_SUMME = levelPruefsumme(L);
 const LETZTE_FUELLE = Math.max(...L.BAELLE.map((b) => b[0]), ...L.POKALE.map((p) => p[0]),
   ...L.FUECHSE.map((f) => f[3]), ...(L.KEILER ?? []).map((k) => k[3]));
 const STADION_X = L.STADION.x;
-const { TOR_BRAUCHT, TOR_BAELLE } = await import(
-  pathToFileURL(join(ORT, "src", "logik", "werte.ts")).href);
+const TOR_BRAUCHT = L.GRENZEN.bronze, TOR_BAELLE = L.GRENZEN.torBaelle;
 
 /**
  * WAS LIEGT NOCH HINTER IHM? Daran misst sich der Sammler.
@@ -730,7 +729,7 @@ const sekunden = () => (Date.now() - beginn) / 1000;
 class Arbeiter {
   constructor(nr) { this.nr = nr; this.port = PORT + nr; this.gesehen = 0; this.chrome = null; }
   async starten() {
-    this.chrome = await messChrome({ url: URL_SPIEL, port: this.port, sichtbar: SICHTBAR });
+    this.chrome = await messChrome({ url: URL_SPIEL, level: LEVEL, port: this.port, sichtbar: SICHTBAR });
     await this.einrichten();
   }
   async einrichten() {

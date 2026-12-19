@@ -442,14 +442,15 @@ function levelZeichnen(g, X, Y, s, fein) {
   }
   // Klappbruecke (geschlossen) und Kahn (Fahrbereich gestrichelt).
   g.fillStyle = "#b59d7c";
-  g.fillRect(X(geo.klappe.von), Y(geo.klappe.oben), (geo.klappe.bis - geo.klappe.von) * s, 0.3 * s);
-  const k = geo.kahn;
-  g.fillStyle = "rgba(160,130,95,.55)";
-  g.fillRect(X((k.von + k.bis) / 2), Y(k.oben), k.breite * s, (k.fuss - k.oben) * s);
-  if (fein) {
-    g.setLineDash([4, 3]); g.strokeStyle = "#8a7660"; g.lineWidth = 1;
-    g.strokeRect(X(k.von), Y(k.oben), (k.bis + k.breite - k.von) * s, (k.fuss - k.oben) * s);
-    g.setLineDash([]);
+  for (const k of geo.klappen) g.fillRect(X(k.von), Y(k.oben), (k.bis - k.von) * s, 0.3 * s);
+  for (const k of geo.kaehne) {
+    g.fillStyle = "rgba(160,130,95,.55)";
+    g.fillRect(X((k.von + k.bis) / 2), Y(k.oben), k.breite * s, (k.fuss - k.oben) * s);
+    if (fein) {
+      g.setLineDash([4, 3]); g.strokeStyle = "#8a7660"; g.lineWidth = 1;
+      g.strokeRect(X(k.von), Y(k.oben), (k.bis + k.breite - k.von) * s, (k.fuss - k.oben) * s);
+      g.setLineDash([]);
+    }
   }
 
   // Stadion

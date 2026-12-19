@@ -323,7 +323,7 @@ function verrauschen(m, ereignisse, sigma, z) {
  */
 const SEITE = `
 globalThis.__spielraum = (() => {
-  const hol = () => globalThis.messhaken.scene.getScene(${JSON.stringify(LEVEL)});
+  const hol = () => globalThis.messhaken.scene.getScene("probe");
   const staende = new Map();
   const HALT = { halt: true };
   async function spur(auftrag) {
@@ -387,7 +387,7 @@ globalThis.__spielraum = (() => {
 class Arbeiter {
   constructor(nr) { this.nr = nr; this.port = PORT + nr; this.laeufe = 0; this.spuren = new Map(); }
   async starten(summe) {
-    this.chrome = await messChrome({ url: URL_SPIEL, port: this.port });
+    this.chrome = await messChrome({ url: URL_SPIEL, level: LEVEL, port: this.port });
     await this.chrome.werten(SEITE);
     const s = await this.chrome.werten("__spielraum.levelSumme()");
     if (s !== summe) throw new Error(`Spiel auf ${URL_SPIEL} hat Leveldaten ${s}, das Archiv ${summe}.`

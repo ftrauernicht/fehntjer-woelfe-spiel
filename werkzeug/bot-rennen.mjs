@@ -20,7 +20,9 @@ import { messChrome } from "./mess-chrome.mjs";
 
 const ARG = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const ART = ARG[0] ?? "vorstoss";
-const SZENE = ARG[1] ?? "probe";
+const LEVEL = ARG[1] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 const VERSUCHE = Number(ARG[2] ?? 20);
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
@@ -46,7 +48,7 @@ if (existsSync(stand)) {
   sage(`${marken.length} Marken uebernommen, Start Kachel ${start}.`);
 }
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: true });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: true });
 
 /** Die Szene neu aufbauen und WARTEN, bis der Wolf wirklich da ist. */
 const frisch = () => `(async () => {

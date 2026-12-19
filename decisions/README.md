@@ -44,6 +44,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0030](0030-was-steht-steht-auf-etwas.md) | Was steht, steht auf etwas — die Höhe wird gerechnet, jeder Bau prüft sie | Angenommen | 2026-12-18 |
 | [0031](0031-debug-menue-im-spiel.md) | Das Debug-Menü startet den Lerner aus dem Spiel | Angenommen | 2026-12-18 |
 | [0032](0032-das-tor-verlangt-baelle.md) | Das Stadiontor verlangt auch getretene Bälle | Angenommen | 2026-12-19 |
+| [0033](0033-level-sind-austauschbar.md) | Level sind austauschbar | Angenommen | 2026-12-19 |
 
 ## Status-Werte
 

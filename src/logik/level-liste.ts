@@ -1,0 +1,28 @@
+/**
+ * DIE LEVEL DES SPIELS, in Spielreihenfolge.
+ *
+ * Der Titel steht hier und nicht in der Leveldatei: Er ist keine Geometrie.
+ * Stuende er dort, aenderte ein Tippfehler im Titel die Pruefsumme, und jedes
+ * gelernte Archiv gaelte als veraltet.
+ *
+ * Der Name ist der Schluessel ueberall: Dateiname (`level-<name>.ts`),
+ * Archivname (`probe/<name>-archiv-...`), Adresse (`?level=<name>`) und
+ * Spielstand. Umbenennen heisst, all das mitzunehmen.
+ */
+import type { Level } from "./level.ts";
+import * as Probe from "./level-probe.ts";
+
+export interface LevelEintrag { readonly name: string; readonly titel: string; readonly daten: Level }
+
+export const LEVEL_LISTE: readonly LevelEintrag[] = [
+  { name: "probe", titel: "Durchs Fehn", daten: Probe },
+];
+
+export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>
+  LEVEL_LISTE.find((l) => l.name === name);
+
+/** Das naechste Level - oder keines, wenn dies das letzte ist. */
+export function naechstesLevel(name: string): LevelEintrag | undefined {
+  const i = LEVEL_LISTE.findIndex((l) => l.name === name);
+  return i < 0 ? undefined : LEVEL_LISTE[i + 1];
+}

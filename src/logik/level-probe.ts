@@ -53,7 +53,8 @@
  * `node werkzeug/auflage-vorab.mjs` scheitert. Verschoben wird im Level,
  * nicht in der Regel.
  */
-import type { Ausnahme, BallEintrag, TeilEintrag } from "./auflage.ts";
+import type { Ausnahme, BallEintrag, KahnEintrag, KlappenEintrag, TeilEintrag } from "./auflage.ts";
+import type { Grenzen } from "./level.ts";
 
 /**
  * DAS PROBELEVEL - ein Stueck Fehn, in KACHELN. Zeile 0 ist oben.
@@ -485,19 +486,41 @@ export const FUECHSE: Array<[x: number, zeile: number, von: number, bis: number]
  * Geschwindigkeit. Wer patrouilliert, braucht eine Strecke ohne Moebel.
  */
 
-/** Das Stadiontor - das Ziel. Offen erst ab W.BAELLE_NOETIG Baellen. */
+/** Das Stadiontor - das Ziel. Was es verlangt, steht in GRENZEN. */
 export const STADION = { x: 292 };
 
-/** Die Klappe der Bruecke: Scharnier links, Deck im geschlossenen Zustand. */
-export const KLAPPE = { x: 56, zeile: 11 };
-/** Der Kahn treibt zwischen diesen beiden Kachelspalten hin und her. */
+/**
+ * DIE SCHWELLEN DIESES LEVELS - und warum sie so hoch sind.
+ *
+ * Nachgerechnet im fertigen Level: Ohne einen einzigen Ball zu treten
+ * kommt man auf 84 Punkte (56 aus Gegnern, 28 aus gefundenen Pokalen).
+ * Gold stand einmal bei 42 - man erreichte es DOPPELT, ohne je einen Ball
+ * zu beruehren. Jetzt liegt Gold UEBER dem, was ohne Baelle geht: 84 < 90.
+ *
+ * | Quelle          | Punkte |
+ * |---|---|
+ * | 26 Baelle       | 26  |
+ * | 8 Fuechse a 4   | 32  |
+ * | 2 Keiler a 12   | 24  |
+ * | 3 Fundpokale    | 28  |
+ * | **hoechstens**  | **110** |
+ *
+ * Dass das in JEDEM Level gilt, rechnet werkzeug/level-pruefen.mjs nach.
+ * `torBaelle`: so viele Baelle will das Stadiontor neben Bronze (ADR 0032).
+ * Fuenf von 26 ist bewusst wenig: Es soll den Tritt verlangen, nicht das
+ * Absuchen - dafuer gibt es Platin.
+ */
+export const GRENZEN: Grenzen = { bronze: 26, silber: 58, gold: 90, torBaelle: 5 };
+
+/** Klappbruecken: Scharnier links, Deck im geschlossenen Zustand. Beliebig viele, auch keine. */
+export const KLAPPEN: KlappenEintrag[] = [{ x: 56, zeile: 11 }];
 /**
  * Der Kahn treibt zwischen diesen beiden Kachelspalten hin und her.
  * Seine Standzeile liegt UNTER der Wasseroberflaeche - ein Boot, das
  * obenauf sitzt statt einzutauchen, sieht aus wie ein Schlitten.
  */
 /** Der Kahn SCHWIMMT - er sinkt mit dem Wasserspiegel mit. */
-export const KAHN = { von: 65, bis: 68, zeile: 13.6 };
+export const KAEHNE: KahnEintrag[] = [{ von: 65, bis: 68, zeile: 13.6 }];
 
 /**
  * Was nur dasteht: x (linke Bildkante), Name. Steht es vor etwas, das

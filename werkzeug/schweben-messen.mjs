@@ -70,8 +70,11 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { messChrome } from "./mess-chrome.mjs";
-import * as L from "../src/logik/level-probe.ts";
 import { OBERKANTE, GELAENDER } from "../kunst/vorlage/regeln-kulisse.mjs";
+
+/** Welches Level: --level <name>, sonst das erste. */
+const LEVEL_NAME = process.argv.includes("--level") ? process.argv[process.argv.indexOf("--level") + 1] : "probe";
+const L = await import(new URL(`../src/logik/level-${LEVEL_NAME}.ts`, import.meta.url));
 // levelPlatzieren erst, wenn gemessen wird (siehe NUR AUSSCHNITTE oben).
 
 const require = createRequire(import.meta.url);
@@ -128,7 +131,7 @@ const auflageArt = (name) => teileInfo.teile[name]?.auflage
   ?? PLAN_AUFLAGE[name] ?? "steht";
 
 // --- Das Spiel. -------------------------------------------------------------
-const { werten, schliessen, ws } = await messChrome({ port: PORT });
+const { werten, schliessen, ws } = await messChrome({ port: PORT, level: LEVEL_NAME });
 
 /** Eigene CDP-Befehle neben denen von messChrome - eigener Nummernraum. */
 let cdpNr = 10_000_000;
@@ -179,8 +182,8 @@ const ERFASSEN = `(() => {
   const wasser = s.children.list
     .filter(o => o.type === "Rectangle" && o.fillColor === 0x4e6f5c && o.depth === 5)
     .map(o => ({ x: o.x, y: o.y, w: o.width }));
-  return { objekte, koerper, wasser, uhr: s.uhr, klappeWinkel: s.klappe.angle,
-           kahnX: s.kahn.x, leinwand: [r.x, r.y, r.width, r.height] };
+  return { objekte, koerper, wasser, uhr: s.uhr, klappeWinkel: s.klappen.map((t) => t.bild.angle),
+           kahnX: s.kaehne.map((t) => t.bild.x), leinwand: [r.x, r.y, r.width, r.height] };
 })()`;
 
 /**
@@ -362,9 +365,15 @@ try {
     if (p) return ausPlatz(p);
     if (n === "schranke")
       return { tabelle: "STADION", nr: 0, x: L.STADION.x, zeile: null };
-    if (n === "bruecken-klappe") return { tabelle: "KLAPPE", nr: 0, x: L.KLAPPE.x, zeile: L.KLAPPE.zeile };
+    if (n === "bruecken-klappe") {
+      const nr = Math.max(0, L.KLAPPEN.findIndex((q) => Math.abs(k(q.x) - o.x) < 1));
+      return { tabelle: "KLAPPEN", nr, x: L.KLAPPEN[nr].x, zeile: L.KLAPPEN[nr].zeile };
+    }
     if (n.startsWith("kahn-"))
-      return { tabelle: "KAHN", nr: 0, x: +(o.x / KACHEL).toFixed(2), zeile: L.KAHN.zeile };
+    {
+      const nr = Math.max(0, L.KAEHNE.findIndex((q) => o.x >= k(q.von) - 1 && o.x <= k(q.bis) + 1));
+      return { tabelle: "KAEHNE", nr, x: +(o.x / KACHEL).toFixed(2), zeile: L.KAEHNE[nr].zeile };
+    }
     if (n === "bohlen-mittel" || n === "pfahl") {
       const s2 = L.NIEDRIG.findIndex(([v, b]) => links >= k(v) - 30 && links < k(b));
       if (s2 >= 0) return { tabelle: "NIEDRIG", nr: s2, x: +(links / KACHEL).toFixed(2),
@@ -401,8 +410,8 @@ try {
       if (g) return `boden ${g[0]}-${g[1]} Z${fmt(g[2])}`;
       const d = L.DINGE.find(([x]) => gleich(k(x), kp.x));
       if (d) return `${d[1]}@${fmt(d[0])}`;
-      if (gleich(kp.x, k(L.KLAPPE.x))) return "bruecken-klappe";
-      if (Math.abs(kp.x - szene.kahnX) < 0.5) return "kahn-beladen";
+      if (L.KLAPPEN.some((q) => gleich(kp.x, k(q.x)))) return "bruecken-klappe";
+      if (szene.kahnX.some((x) => Math.abs(kp.x - x) < 0.5)) return "kahn-beladen";
       const n = L.NIEDRIG.find(([v]) => gleich(k(v), kp.x));
       if (n) return `steg ${n[0]}-${n[1]}`;
       return `koerper@${fmt(kp.x / KACHEL)}`;
@@ -646,7 +655,7 @@ try {
    * der Klappe, nicht die Klappe.
    */
   const aufKlappe = new Set(ergebnisse.filter((e) => /bruecken-klappe/.test(e.unterlage)).map((e) => e.i));
-  if (Math.abs(szene2.klappeWinkel) >= 1)
+  if (szene2.klappeWinkel.some((w) => Math.abs(w) >= 1))
     for (const e of bewegt)
       if (aufKlappe.has(e.i) && e.urteil === "VERSTOSS")
         e.urteil = "gedreht, siehe mitfahren-pruefen.mjs";
@@ -667,8 +676,8 @@ try {
     stand: execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: pfad("."), encoding: "utf8" }).trim()
       + (execFileSync("git", ["status", "--porcelain", "src", "kunst"], { cwd: pfad("."), encoding: "utf8" }).trim() ? "+geaendert" : ""),
     regel: { luftErlaubt: LUFT_ERLAUBT, auflageMin: AUFLAGE_MIN, fussBand: FUSS_BAND, alphaSchwelle: DECKT },
-    zustand: { uhr: +szene.uhr.toFixed(2), klappeWinkel: szene.klappeWinkel, kahnX: +szene.kahnX.toFixed(1) },
-    zustandBewegt: { uhr: +szene2.uhr.toFixed(2), klappeWinkel: szene2.klappeWinkel, kahnX: +szene2.kahnX.toFixed(1) },
+    zustand: { uhr: +szene.uhr.toFixed(2), klappeWinkel: szene.klappeWinkel, kahnX: szene.kahnX.map((x) => +x.toFixed(1)) },
+    zustandBewegt: { uhr: +szene2.uhr.toFixed(2), klappeWinkel: szene2.klappeWinkel, kahnX: szene2.kahnX.map((x) => +x.toFixed(1)) },
     bodenlinie,
     teile: ergebnisse.map(ohneIndex),
     bewegt: bewegt.map(ohneIndex),

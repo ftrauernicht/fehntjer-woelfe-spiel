@@ -113,6 +113,17 @@ export interface Ausnahme {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
+/**
+ * Eine Klappbruecke: Scharnier links, Deck geschlossen auf `zeile`.
+ * `versatz` in Sekunden verschiebt ihren Takt - zwei Bruecken, die
+ * gleichzeitig aufgehen, sind eine Bruecke, die man zweimal sieht.
+ */
+export interface KlappenEintrag { readonly x: number; readonly zeile: number; readonly versatz?: number }
+/** Ein Kahn: treibt mit der linken Bildkante zwischen `von` und `bis`. */
+export interface KahnEintrag {
+  readonly von: number; readonly bis: number; readonly zeile: number; readonly versatz?: number;
+}
+
 export interface LevelDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
@@ -122,12 +133,19 @@ export interface LevelDaten {
   readonly SCHMUCK: ReadonlyArray<TeilEintrag>;
   readonly POKALE: ReadonlyArray<readonly [number, number, string]>;
   readonly BAELLE: ReadonlyArray<BallEintrag>;
-  readonly KLAPPE: { readonly x: number; readonly zeile: number };
-  readonly KAHN: { readonly von: number; readonly bis: number; readonly zeile: number };
+  readonly KLAPPEN: ReadonlyArray<KlappenEintrag>;
+  readonly KAEHNE: ReadonlyArray<KahnEintrag>;
   readonly STADION: { readonly x: number };
   readonly RETTUNG: readonly number[];
   readonly AUSNAHMEN?: ReadonlyArray<Ausnahme>;
 }
+
+/**
+ * Wie eine bewegliche Unterlage heisst - in der Flaechenliste und in den Daten
+ * der Baelle, die auf ihr mitfahren. Die erste ohne Nummer: So heisst sie in
+ * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
+ */
+export const traegerName = (art: "klappe" | "kahn", nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
@@ -267,23 +285,26 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       wasser: false, beweglich: false });
   }
 
-  // KLAPPE, geschlossen. Ihr Koerper beginnt an der Bohlenlage, nicht an
+  // KLAPPEN, geschlossen. Ihr Koerper beginnt an der Bohlenlage, nicht an
   // der Bildoberkante (klappeKoerper in create()).
   const kl = teil("bruecken-klappe");
-  aus.push({ id: "klappe", art: "klappe", quelle: `Klappe bei ${zahl(L.KLAPPE.x)}`,
-    von: k(L.KLAPPE.x), bis: k(L.KLAPPE.x) + kl.breite,
-    oben: k(L.KLAPPE.zeile) + kl.oberkante, unten: k(L.KLAPPE.zeile) + kl.tragend,
-    wasser: false, beweglich: true });
+  for (const [i, e] of L.KLAPPEN.entries())
+    aus.push({ id: traegerName("klappe", i), art: "klappe", quelle: `Klappe bei ${zahl(e.x)}`,
+      von: k(e.x), bis: k(e.x) + kl.breite,
+      oben: k(e.zeile) + kl.oberkante, unten: k(e.zeile) + kl.tragend,
+      wasser: false, beweglich: true });
 
-  // KAHN, ueber seinen ganzen Fahrbereich (kahnX laeuft von KAHN.von bis
-  // KAHN.bis, gemessen an der linken Kante).
+  // KAEHNE, ueber ihren ganzen Fahrbereich (kahnX laeuft von `von` bis
+  // `bis`, gemessen an der linken Kante).
   const kh = teil("kahn-beladen");
-  const kahnFuss = k(L.KAHN.zeile) + WASSER_UNTER_KANTE;
-  aus.push({ id: "kahn", art: "kahn",
-    quelle: `Kahn ${zahl(L.KAHN.von)}-${zahl(L.KAHN.bis)} (Fahrbereich)`,
-    von: k(L.KAHN.von), bis: k(L.KAHN.bis) + kh.breite,
-    oben: kahnFuss - kh.hoehe + kh.oberkante, unten: kahnFuss - kh.hoehe + kh.tragend,
-    wasser: false, beweglich: true });
+  for (const [i, e] of L.KAEHNE.entries()) {
+    const fuss = k(e.zeile) + WASSER_UNTER_KANTE;
+    aus.push({ id: traegerName("kahn", i), art: "kahn",
+      quelle: `Kahn ${zahl(e.von)}-${zahl(e.bis)} (Fahrbereich)`,
+      von: k(e.von), bis: k(e.bis) + kh.breite,
+      oben: fuss - kh.hoehe + kh.oberkante, unten: fuss - kh.hoehe + kh.tragend,
+      wasser: false, beweglich: true });
+  }
 
   return aus;
 }

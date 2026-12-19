@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/**
+ * STIMMT EIN LEVEL IN SICH? - die zweite Bauprobe, ohne Browser (ADR 0033).
+ *
+ * Aufruf: node werkzeug/level-pruefen.mjs [--leise]     (oder: npm run level:pruefen)
+ *
+ * schweben-pruefen.mjs fragt, ob jedes Teil aufliegt. Hier geht es um das,
+ * was man beim Bauen eines NEUEN Levels vergisst und erst beim Spielen merkt:
+ *
+ *   Pokal     Gold liegt ueber dem, was ohne einen Ball geht - sonst sind die
+ *             Baelle fuers Ergebnis ohne Bedeutung. Und Gold ist erreichbar.
+ *   Tor       Es liegen mehr Baelle im Level, als das Tor verlangt, und genug
+ *             Punkte VOR dem Stadion: Hinter dem Tor ist nichts mehr zu holen.
+ *   Boden     Wo kein Gelaende ist, ist ein Kanal; jedes Stueck ist lang genug
+ *             fuer seine beiden Enden; das Stadion passt ins Level.
+ *   Figuren   Gegner stehen in ihrem Revier, Rettungspunkte an Land.
+ *
+ * Was es NICHT sagt: ob man durchkommt. Das beweist nur der Lerner.
+ *
+ * Exit 0 gruen, 1 rot, 2 nicht pruefbar (Atlas fehlt).
+ */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { FUCHS_WERT, FUND_WERT, KEILER_ANSTOSS, KEILER_WERT } from "../src/logik/werte.ts";
+
+const LEISE = process.argv.includes("--leise");
+const ort = (p) => new URL(`../${p}`, import.meta.url);
+const TEILE = "ausgabe/atlas/kulisse-teile.json";
+if (!existsSync(ort(TEILE))) { console.log(`NICHT PRUEFBAR: ${TEILE} fehlt - erst \`npm run kulisse\`.`); process.exit(2); }
+const teile = JSON.parse(readFileSync(ort(TEILE), "utf8")).teile;
+const breit = (name) => teile[name].breite / 48;
+
+let rot = 0;
+const namen = new Set();
+for (const { name, titel, daten: L } of LEVEL_LISTE) {
+  const zeilen = [];
+  const pruefe = (ok, text) => { if (!ok) rot++; if (!ok || !LEISE) zeilen.push(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
+
+  pruefe(/^[a-z0-9-]+$/.test(name) && !namen.has(name) && existsSync(ort(`src/logik/level-${name}.ts`)),
+    `Name "${name}" ist einmalig, und src/logik/level-${name}.ts gibt es`);
+  namen.add(name);
+
+  // --- Pokal und Tor
+  const g = L.GRENZEN;
+  const baelle = L.BAELLE.length;
+  const fuechse = L.FUECHSE.length * FUCHS_WERT, keiler = L.KEILER.length * (KEILER_WERT + KEILER_ANSTOSS);
+  const funde = L.POKALE.reduce((n, p) => n + FUND_WERT[p.at(-1)] , 0);
+  const ohne = fuechse + keiler + funde, alles = ohne + baelle;
+  pruefe(g.bronze < g.silber && g.silber < g.gold, `Schwellen steigen: ${g.bronze} < ${g.silber} < ${g.gold}`);
+  pruefe(ohne < g.gold, `Gold geht nicht ohne Baelle: ${ohne} ohne (Fuechse ${fuechse}, Keiler ${keiler}, Funde ${funde}) < ${g.gold}`);
+  pruefe(g.gold <= alles, `Gold ist erreichbar: ${g.gold} <= ${alles} (dazu ${baelle} Baelle)`);
+  pruefe(g.torBaelle > 0 && g.torBaelle <= baelle / 2,
+    `Das Tor verlangt ${g.torBaelle} von ${baelle} Baellen - hoechstens die Haelfte, Verpassen ist erlaubt`);
+  const hinten = [...L.BAELLE, ...L.POKALE, ...L.FUECHSE, ...L.KEILER].filter((e) => e[0] >= L.STADION.x);
+  pruefe(!hinten.length, `Nichts zu holen liegt hinter dem Tor bei ${L.STADION.x}${hinten.length ? `: ${JSON.stringify(hinten)}` : ""}`);
+
+  // --- Boden: auf der Bodenzeile wechseln sich Land und Kanal lueckenlos ab
+  const land = L.GELAENDE.filter(([, , z]) => z === L.BODEN_ZEILE).map(([v, b]) => [v, b, "Land"]);
+  const spannen = [...land, ...L.KANAL.map(([v, b]) => [v, b, "Kanal"])].sort((a, b) => a[0] - b[0]);
+  let x = 0; const bruch = [];
+  for (const [v, b, art] of spannen) { if (Math.abs(v - x) > 1e-6) bruch.push(`${x}->${v} (${art})`); x = b; }
+  if (Math.abs(x - L.LEVEL_BREITE) > 1e-6) bruch.push(`endet bei ${x}, Level bei ${L.LEVEL_BREITE}`);
+  pruefe(!bruch.length, `Land und Kanal decken 0 bis ${L.LEVEL_BREITE} ohne Luecke und Ueberlappung${bruch.length ? `: ${bruch.join(", ")}` : ""}`);
+  const enden = breit("moor-links") + breit("moor-rechts");
+  // Der erste und der letzte Lauf reichen ueber den Bildrand - ihnen fehlt ein Ende, nicht Platz.
+  const kurz = land.filter(([v, b]) => b - v < enden - 1e-6);
+  if (!LEISE && kurz.length) zeilen.push(`  HINWEIS Laeufe unter ${enden.toFixed(1)} Kacheln (ihre Enden ueberlappen): ${kurz.map(([v, b]) => `${v}-${b}`).join(", ")}`);
+  pruefe(L.STADION.x + breit("stadiontor") + 2 <= L.LEVEL_BREITE, `Das Stadion (${L.STADION.x}) passt vor das Levelende ${L.LEVEL_BREITE}`);
+
+  // --- Figuren
+  const raus = [...L.FUECHSE, ...L.KEILER].filter(([gx, , v, b]) => !(v <= gx && gx <= b));
+  pruefe(!raus.length, `Jeder Gegner beginnt in seinem Revier${raus.length ? `: ${JSON.stringify(raus)}` : ""}`);
+  const rettung = L.RETTUNG.map((r) => Array.isArray(r) ? r[0] : r);
+  const nass = rettung.filter((r) => L.KANAL.some(([v, b]) => r > v && r < b));
+  pruefe(rettung.length > 0 && !nass.length && rettung.every((r, i) => !i || r > rettung[i - 1]),
+    `Rettungspunkte an Land und in Reihenfolge: ${rettung.join(", ")}${nass.length ? ` - im Wasser: ${nass.join(", ")}` : ""}`);
+
+  console.log(`Level "${name}" (${titel}), ${L.LEVEL_BREITE} Kacheln:${zeilen.length ? `\n${zeilen.join("\n")}` : " gruen"}`);
+}
+// Eine Leveldatei, die keiner spielt, veraltet unbemerkt.
+const KEINE_LEVEL = new Set(["level-liste.ts", "level-pruefsumme.ts"]);
+for (const d of readdirSync(ort("src/logik/")).filter((d) => /^level-.+\.ts$/.test(d) && !KEINE_LEVEL.has(d)))
+  if (!namen.has(d.slice(6, -3))) { rot++; console.log(`  ROT    ${d} steht nicht in level-liste.ts`); }
+console.log(rot ? `ROT: ${rot} - der Bau haelt hier an.` : `GRUEN: ${LEVEL_LISTE.length} Level stimmen in sich.`);
+process.exit(rot ? 1 : 0);

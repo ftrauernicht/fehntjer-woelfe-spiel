@@ -21,8 +21,9 @@
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
     "atlas": "node werkzeug/atlas.mjs",
     "spielen": "npm run atlas && npm run kulisse && vite",
-    "spiel:bauen": "npm run kulisse && npm run schweben && npm run atlas && vite build",
+    "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",
+    "level:pruefen": "node werkzeug/level-pruefen.mjs",
     "typen": "tsc --noEmit",
     "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs"
   },

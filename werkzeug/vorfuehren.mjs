@@ -15,7 +15,9 @@
 import { readFileSync, existsSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 
-const SZENE = process.argv[2] ?? "probe";
+const LEVEL = process.argv[2] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 const VON = Number(process.argv[3] ?? 0);
 const BIS = Number(process.argv[4] ?? 320);
 const HALTEN = 0.22;
@@ -33,7 +35,7 @@ const luecken = bericht.luecken.filter((l) => l.von >= VON && l.bis <= BIS);
 console.log(`${luecken.length} Luecken aus ${pfad} (Stand ${bericht.stand}).`);
 console.log("Das Fenster geht gleich auf - dort laeuft es in Echtzeit.\n");
 
-const { werten, schliessen } = await messChrome({ port: 9345, sichtbar: true });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: 9345, sichtbar: true });
 try {
   for (const l of luecken) {
     const was = l.geht

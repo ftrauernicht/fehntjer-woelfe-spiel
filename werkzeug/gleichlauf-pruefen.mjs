@@ -39,7 +39,9 @@ const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
   return i < 0 ? vor : (process.argv[i + 1] ?? vor);
 };
-const SZENE = pos[0] ?? "probe";
+const LEVEL = pos[0] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 const LAEUFE = Number(schalter("--laeufe", 3));
 const START = Number(schalter("--start", 2));
 const SEKUNDEN = Number(schalter("--sekunden", 40));
@@ -58,7 +60,7 @@ console.log(`Gleichlauf ${SZENE}: ${LAEUFE} Laeufe ab Kachel ${START}, `
   + `${SEKUNDEN} s, ${marken.length} Marken, verwundbar, `
   + (ANKUENDIGEN ? `Startwert ${STARTWERT}` : "OHNE Ankuendigung (alter Weg)"));
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: SICHTBAR });
 const laeufe = [];
 try {
   for (let n = 1; n <= LAEUFE; n++) {

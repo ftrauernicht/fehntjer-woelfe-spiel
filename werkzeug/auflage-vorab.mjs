@@ -23,7 +23,10 @@
  */
 import { readFileSync } from "node:fs";
 import { befundeLevel, sperrend } from "../src/logik/auflage.ts";
-import * as L from "../src/logik/level-probe.ts";
+
+/** Welches Level: --level <name>, sonst das erste. */
+const LEVEL_NAME = process.argv.includes("--level") ? process.argv[process.argv.indexOf("--level") + 1] : "probe";
+const L = await import(new URL(`../src/logik/level-${LEVEL_NAME}.ts`, import.meta.url));
 
 const ALLE = process.argv.includes("--alle");
 const teile = JSON.parse(readFileSync(
@@ -33,7 +36,7 @@ const befunde = befundeLevel(L, teile);
 const verstoesse = sperrend(befunde);
 const ausnahmen = befunde.filter((b) => b.verstoss && b.ausnahme);
 const mitfahrer = befunde.filter((b) => b.faehrtMit);
-console.log(`Auflage fuer das Probelevel: ${befunde.length} Teile geprueft, `
+console.log(`Auflage fuer das Level "${LEVEL_NAME}": ${befunde.length} Teile geprueft, `
   + `${verstoesse.length} Verstoesse, ${ausnahmen.length} bekannte Ausnahmen, `
   + `${mitfahrer.length} fahren mit.`);
 const z = (n) => n === null ? "-" : n.toFixed(1);

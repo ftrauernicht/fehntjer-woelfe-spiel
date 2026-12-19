@@ -15,7 +15,9 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 
 const ARG = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const SZENE = ARG[0] ?? "probe";
+const LEVEL = ARG[0] ?? "probe";
+/** Die Spielszene heisst immer so, egal welches Level laeuft (ADR 0033). */
+const SZENE = "probe";
 const GENERATIONEN = Number(ARG[1] ?? 12);
 const SICHTBAR = !process.argv.includes("--kopflos");
 const schalter = (n, vor) => {
@@ -47,7 +49,7 @@ const stellen = (bericht.luecken ?? [])
 console.log(`${stellen.length} Luecken brauchen einen Sprung, `
   + `${(bericht.luecken ?? []).length - stellen.length} nicht.`);
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
+const { werten, schliessen } = await messChrome({ level: LEVEL, port: PORT, sichtbar: SICHTBAR });
 
 /**
  * AUF DIE SZENE WARTEN, NICHT AUF DIE UHR.

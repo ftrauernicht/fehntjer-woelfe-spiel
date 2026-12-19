@@ -190,41 +190,12 @@ export const SCHUSS_DRALL = 700;
  * Pokal oben links, der sich von unten fuellt. Welches Metall man am Ende
  * mitnimmt, steht an den drei Marken.
  */
-/**
- * DIE SCHWELLEN WACHSEN MIT DEM LEVEL.
- *
- * Bei 130 Kacheln waren 6/11/16 richtig. Bei 310 Kacheln liegen rund 36
- * Baelle im Level, dazu acht Fuechse zu je vier und drei Pokale - wer
- * alles mitnimmt, kaeme auf knapp achtzig. Mit den alten Schwellen waere
- * Gold im ersten Viertel voll und die Anzeige danach tot.
+/*
+ * DIE SCHWELLEN STEHEN IM LEVEL (GRENZEN in level-<name>.ts), nicht hier. Sie
+ * wachsen mit ihm: Bei 130 Kacheln waren 6/11/16 richtig, bei 310 sind es
+ * 26/58/90. Ob Gold ueber dem liegt, was ohne Baelle geht, rechnet
+ * werkzeug/level-pruefen.mjs fuer jedes Level nach.
  */
-/**
- * DIE SCHWELLEN - UND WARUM SIE GEWACHSEN SIND.
- *
- * Nachgerechnet im fertigen Level: Ohne einen einzigen Ball zu treten
- * kam man auf 84 Punkte (56 aus Gegnern, 28 aus gefundenen Pokalen).
- * Gold stand bei 42. Man erreichte Gold also DOPPELT, ohne je einen
- * Ball zu beruehren - und damit waren die Baelle fuer das Ergebnis
- * ohne Bedeutung.
- *
- * Jetzt liegt Gold UEBER dem, was ohne Baelle erreichbar ist: 84 < 90.
- * Wer Gold will, muss mindestens sechs Baelle treten. Die Rechnung im
- * jetzigen Level:
- *
- * | Quelle          | Punkte |
- * |---|---|
- * | 26 Baelle       | 26  |
- * | 8 Fuechse a 4   | 32  |
- * | 2 Keiler a 12   | 24  |
- * | 3 Fundpokale    | 28  |
- * | **hoechstens**  | **110** |
- *
- * Wer eine Stelle aendert, rechnet diese Tabelle neu - sonst stimmt die
- * Aussage "Gold geht nicht ohne Baelle" beim naechsten Level nicht mehr.
- */
-export const POKAL_BRONZE = 26;
-export const POKAL_SILBER = 58;
-export const POKAL_GOLD = 90;
 
 /**
  * PLATIN IST KEINE SCHWELLE, SONDERN EINE BEDINGUNG.
@@ -258,18 +229,10 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
   bronze: 5, silber: 9, gold: 14,
 };
 
-/**
- * DAS STADIONTOR VERLANGT ZWEIERLEI (ADR 0032): Bronze im Pokal UND fuenf
- * weggetretene Baelle.
- *
- * Bronze allein reichte nicht: Der Sammler des Lerners kam mit null
- * getretenen Baellen ins Stadion - Gegner und ein Fundpokal fuellten den
- * Pokal. Der Tritt ist aber der Kern des Spiels, und wer ihn nie brauchte,
- * hat das Level umgangen. Fuenf von 26 ist bewusst wenig: Es soll den Tritt
- * verlangen, nicht das Absuchen - dafuer gibt es Platin.
+/*
+ * DAS STADIONTOR VERLANGT ZWEIERLEI (ADR 0032): Bronze im Pokal UND
+ * `torBaelle` weggetretene Baelle - beides aus GRENZEN des Levels.
  */
-export const TOR_BRAUCHT = POKAL_BRONZE;
-export const TOR_BAELLE = 5;
 /** Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden. */
 export const AUFTRAG_DAUER = 8;
 export const TOR_OFFEN_MELDUNG = 3;

@@ -21,8 +21,11 @@
 import { readFileSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 import { oberflaechen } from "../src/logik/auflage.ts";
-import * as L from "../src/logik/level-probe.ts";
 import { KACHEL } from "../src/logik/werte.ts";
+
+/** Welches Level: --level <name>, sonst das erste. */
+const LEVEL_NAME = process.argv.includes("--level") ? process.argv[process.argv.indexOf("--level") + 1] : "probe";
+const L = await import(new URL(`../src/logik/level-${LEVEL_NAME}.ts`, import.meta.url));
 
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
@@ -36,7 +39,7 @@ const teile = JSON.parse(readFileSync(
   new URL("../ausgabe/atlas/kulisse-teile.json", import.meta.url), "utf8")).teile;
 const modell = oberflaechen(L, teile);
 
-const { werten, schliessen } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
+const { werten, schliessen } = await messChrome({ port: PORT, level: LEVEL_NAME, sichtbar: SICHTBAR });
 let spiel;
 try {
   spiel = await werten(`(() => {
@@ -45,7 +48,7 @@ try {
                             unten: b.y + b.height, an: b.enable });
     const statisch = [];
     for (const go of s.tragend.getChildren()) {
-      if (go === s.klappeKoerper || go === s.kahnKoerper) continue;
+      if ([...s.klappen, ...s.kaehne].some((t) => t.koerper === go)) continue;
       statisch.push(kante(go.body));
     }
     // Wasser hat keinen Koerper; seine Linie ist der helle Saum, der in
@@ -54,7 +57,7 @@ try {
       .filter((o) => o.type === "Rectangle" && o.fillColor === 0x4e6f5c && o.depth === 5)
       .map((o) => ({ links: o.x, rechts: o.x + o.width, oben: o.y }));
     return { statisch, wasser,
-      klappe: kante(s.klappeKoerper.body), kahn: kante(s.kahnKoerper.body),
+      klappen: s.klappen.map((t) => kante(t.koerper.body)), kaehne: s.kaehne.map((t) => kante(t.koerper.body)),
       schranke: kante(s.torSchranke.body), uhr: s.uhr };
   })()`);
 } finally {
@@ -117,18 +120,17 @@ for (const s of stellen) {
 
 // --- 3. Bewegliche -----------------------------------------------------
 console.log(`3. Bewegliche (Spieluhr ${spiel.uhr.toFixed(2)} s)`);
-const mk = modell.find((f) => f.art === "klappe");
-const gk = spiel.klappe;
-zeile(nah(gk.links, mk.von) && nah(gk.rechts, mk.bis) && nah(gk.oben, mk.oben)
+const klappen = modell.filter((f) => f.art === "klappe"), kaehne = modell.filter((f) => f.art === "kahn");
+zeile(klappen.length === spiel.klappen.length && kaehne.length === spiel.kaehne.length,
+  `Anzahl: Modell ${klappen.length} Klappen, ${kaehne.length} Kaehne - Spiel ${spiel.klappen.length}, ${spiel.kaehne.length}`);
+for (const [i, mk] of klappen.entries()) { const gk = spiel.klappen[i]; if (gk) zeile(nah(gk.links, mk.von) && nah(gk.rechts, mk.bis) && nah(gk.oben, mk.oben)
   && nah(gk.unten, mk.unten), `Klappe: Modell ${z(mk.von)}-${z(mk.bis)} x `
   + `${z(mk.oben)}-${z(mk.unten)}, Spiel ${z(gk.links)}-${z(gk.rechts)} x `
-  + `${z(gk.oben)}-${z(gk.unten)} (traegt gerade: ${gk.an})`);
-const mh = modell.find((f) => f.art === "kahn");
-const gh = spiel.kahn;
-zeile(nah(gh.oben, mh.oben) && nah(gh.unten, mh.unten)
+  + `${z(gk.oben)}-${z(gk.unten)} (traegt gerade: ${gk.an})`); }
+for (const [i, mh] of kaehne.entries()) { const gh = spiel.kaehne[i]; if (gh) zeile(nah(gh.oben, mh.oben) && nah(gh.unten, mh.unten)
   && gh.links >= mh.von - TOLERANZ && gh.rechts <= mh.bis + TOLERANZ,
   `Kahn: Modell Fahrbereich ${z(mh.von)}-${z(mh.bis)} x ${z(mh.oben)}-${z(mh.unten)}, `
-  + `Spiel jetzt ${z(gh.links)}-${z(gh.rechts)} x ${z(gh.oben)}-${z(gh.unten)}`);
+  + `Spiel jetzt ${z(gh.links)}-${z(gh.rechts)} x ${z(gh.oben)}-${z(gh.unten)}`); }
 const ms = modell.find((f) => f.art === "schranke");
 const gs = spiel.schranke;
 zeile(nah(gs.links, ms.von) && nah(gs.rechts, ms.bis) && nah(gs.oben, ms.oben)
