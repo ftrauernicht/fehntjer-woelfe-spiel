@@ -438,8 +438,8 @@ export function berichtSchreiben(a, quelle, alt) {
     L.push("## Das Stadiontor", "",
       `Das Tor geht erst bei **${t.braucht} im Pokal** auf (\`TOR_BRAUCHT\`). Ein Lerner, der nur nach rechts`
       + " belohnt wird, steht davor — darum trägt die Zelle des Durchkommers eine Füllstufe (0–4 je fünf Bälle, 5 = Tor offen).", "");
-    if (t.davor) L.push(`- **Auf dem Stadionfeld** (ab Kachel ${zahl(t.feldAb)}): ${t.davor.zellen} Zellen, nach Stufe `
-      + Object.entries(t.davor.stufen).sort().map(([f, n]) => `${f}: ${n}`).join(", ")
+    if (t.davor) L.push(`- **Auf dem Stadionfeld** (ab Kachel ${zahl(t.feldAb)}): ${t.davor.zellen} Zellen, nach ${ar.persona === "sammler" ? "getretenen Bällen" : "Stufe"} `
+      + Object.entries(t.davor.stufen).sort(([x], [y]) => x - y).map(([f, n]) => `${f}: ${n}`).join(", ")
       + (t.davor.zu ? ` — ${t.davor.zu} davon mit geschlossenem Tor (weiteste bei ${zahl(t.davor.weitesteZu, 2)}): Sackgassen, hinter dem letzten Ball füllt nichts mehr.` : "."));
     if (t.weg) {
       L.push(`- **Woher der Pokal auf dem Zielweg kam** (${t.weg.zellen} Archivzellen auf dem Weg, ${t.weg.bilder} Bilder):`, "",

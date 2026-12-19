@@ -1014,10 +1014,14 @@ async function bestwegPruefen(arb, n) {
 
 function zeile() {
   const b = A.bestwert;
+  // Das vierte Feld der Zelle ist beim Durchkommer die Fuellstufe (0-5), beim
+  // Sammler die Zahl der getretenen Baelle - die geht weiter als fuenf.
   const stufen = [0, 0, 0, 0, 0, 0];
-  for (const z of A.zellen.values()) stufen[z.stufe]++;
+  for (const z of A.zellen.values()) stufen[z.stufe] = (stufen[z.stufe] ?? 0) + 1;
+  for (let i = 0; i < stufen.length; i++) stufen[i] ??= 0;
+  const was = PERSONA === "sammler" ? "Baelle getreten ab 0" : "Stufen";
   return `${sekunden().toFixed(0).padStart(5)} s  Versuch ${A.versuche}  ${A.zellen.size} Zellen `
-    + `(Stufen ${stufen.join("/")})  Staende ${staende.size}  Bestwert `
+    + `(${was} ${stufen.join("/")})  Staende ${staende.size}  Bestwert `
     + (b ? `${b.x} [${b.zelle}] ${b.ende}${b.grund ? ":" + b.grund : ""}` : "-")
     + (A.ziel ? "  GESCHAFFT" : "");
 }
