@@ -53,7 +53,7 @@ im Lichtermeer mit Feuerwerk. Das hat kein anderes Level.
 1. Graue Klötze, der Eigentümer spielt: erledigt
 2. Lerner: durchkommen in 60 s, Platin mit 50 von 50 Bällen in 111 s: erledigt
 3. Grafik, Tag bis Nacht: erledigt
-4. Zusammenführen, sobald der Eigentümer das gemalte Level gesehen hat
+4. Zusammenführen: erledigt am 20.12.2026
 
 ## Offen
 
