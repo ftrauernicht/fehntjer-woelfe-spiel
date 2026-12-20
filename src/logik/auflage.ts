@@ -18,6 +18,7 @@ import { BRUECKE } from "./bruecke.ts";
 import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
 import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
+import type { DorfDaten } from "./dorf.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -34,7 +35,8 @@ export const MINDEST_AUFLAGE = 0.8;
 export const HOECHSTE_LUFT = 2;
 
 export type AuflageArt = "steht" | "schwimmt" | "steckt" | "haengt" | "frei";
-export type Wahl = "oben" | "unten";
+/** `mitte` ist die zweite Ebene von oben; sie braucht mindestens drei. */
+export type Wahl = "oben" | "mitte" | "unten";
 export type Untergrund = "wasser" | "land";
 
 /**
@@ -95,7 +97,7 @@ export type TeilEintrag = readonly [x: number, name: string, wahl?: Wahl];
 export type BallEintrag = readonly [x: number, wahl?: Wahl];
 
 export type Tabelle =
-  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "NIEDRIG" | "AUSNAHMEN";
+  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "NIEDRIG" | "AUSNAHMEN" | "ZETTEL";
 
 /**
  * Ein Verstoss, den das Level KENNT und bewusst stehen laesst - mit Grund.
@@ -126,7 +128,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten {
+export interface LevelDaten extends DorfDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
@@ -155,12 +157,12 @@ export const EINWEG_DICKE = 14;
  * der Baelle, die auf ihr mitfahren. Die erste ohne Nummer: So heisst sie in
  * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
  */
-export const traegerName = (art: "klappe" | "kahn", nr: number) => nr ? `${art}${nr + 1}` : art;
+export const traegerName = (art: "klappe" | "kahn" | "anhaenger" | "wagen", nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
-  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg";
+  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -333,6 +335,16 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
     einweg(`galerie:${i}`, `Galerie der Muehle bei ${zahl(m.x)}`, ...m.galerie);
   for (const [i, d] of (L.DAECHER ?? []).entries())
     einweg(`first:${i}`, `First ${zahl(d.von)}-${zahl(d.bis)}`, d.von, d.bis, d.zeile);
+  // Dazu jeder andere Einwegboden, den das Level angibt (logik/dorf.ts).
+  for (const [i, [von, bis, zeile, art]] of (L.EINWEG ?? []).entries())
+    einweg(`einweg:${i}`, `${art} ${zahl(von)}-${zahl(bis)}`, von, bis, zeile);
+  // Heuwagen und Einkaufswagen fahren an Land, sonst wie der Kahn; sie tragen nur von oben.
+  for (const [art, name, liste] of [["anhaenger", "heuwagen", L.ANHAENGER], ["wagen", "einkaufswagen", L.WAGEN]] as const)
+    for (const [i, e] of (liste ?? []).entries()) {
+      const t = teil(name), oben = k(L.BODEN_ZEILE) - t.hoehe + t.oberkante;
+      aus.push({ id: traegerName(art, i), art, quelle: `${name} ${zahl(e.von)}-${zahl(e.bis)} (Fahrbereich)`,
+        von: k(e.von), bis: k(e.bis) + t.breite, oben, unten: oben + EINWEG_DICKE, wasser: false, beweglich: true });
+    }
 
   return aus;
 }
@@ -351,7 +363,9 @@ export function dingFlaeche(id: string, name: string, x: number, y: number,
 
 /**
  * Die Schranke am Stadiontor (torSchranke in create()): zehn Punkte breit,
- * vier Kacheln hoch, faellt, sobald genug Baelle beisammen sind. Sie haengt
+ * so hoch wie das Tor selbst, faellt, sobald das Tor aufgeht. So hoch, weil
+ * man vom Kopf eines Keilers aus acht Kacheln hoch kommt und sonst ohne Pokal
+ * hinueberspringt. Sie haengt
  * am Tor - ihre Lage kommt aus dessen Unterkante `torY`.
  */
 export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): Flaeche {
@@ -359,7 +373,7 @@ export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): 
   if (!st || !ks) throw new Error("stadiontor oder schranke fehlt in kulisse-teile.json");
   const sx = k(level.STADION.x) + st.breite * 0.21 + ks.breite * 0.45;
   return { id: "schranke", art: "schranke", quelle: "Schranke am Stadiontor",
-    von: sx, bis: sx + 10, oben: torY - k(4), unten: torY,
+    von: sx, bis: sx + 10, oben: torY - st.hoehe, unten: torY,
     wasser: false, beweglich: true };
 }
 
@@ -596,7 +610,9 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
     return nein(`Wahl "${wahl}", aber unter dem Fuss liegt nur eine Ebene `
       + `(Zeile ${kachelText(ebenen[0]!, 2)}) - die Wahl gehoert weg`, { ebenen: 1 });
   }
-  const ebene = wahl === "unten" ? ebenen[ebenen.length - 1]! : ebenen[0]!;
+  if (wahl === "mitte" && ebenen.length < 3)
+    return nein(`Wahl "mitte", aber unter dem Fuss liegen nur ${ebenen.length} Ebenen`, { ebenen: ebenen.length });
+  const ebene = wahl === "mitte" ? ebenen[1]! : wahl === "unten" ? ebenen[ebenen.length - 1]! : ebenen[0]!;
   const tragen = stuecke.filter((s) => s.f.oben >= ebene && s.f.oben <= ebene + HOECHSTE_LUFT);
   let tiefe = 0;
   if (teil.auflage === "steckt") {
@@ -813,6 +829,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     }
     return p;
   });
+  const zettel = (L.ZETTEL ?? []).map(([x, art, wahl], i) => setzen("ZETTEL", i, art, x, x, alle, wahl));
   /*
    * RETTUNG ist ein PUNKT - dort setzt der Sturz den Wolf wieder ein. Die
    * Fahne steht mit ihrem Mast darauf: Beide Fahnenbilder tragen den Mast
@@ -865,7 +882,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     return p;
   });
 
-  aus.push(...schmuck, ...dinge, ...baelle, ...pokale, ...fahnen, ...pfosten, tor);
+  aus.push(...schmuck, ...dinge, ...baelle, ...zettel, ...pokale, ...fahnen, ...pfosten, tor);
   for (const p of aus) {
     if (!p.verstoss) continue;
     const a = ausnahmen.find((n) => n.tabelle === p.tabelle && n.x === p.x);

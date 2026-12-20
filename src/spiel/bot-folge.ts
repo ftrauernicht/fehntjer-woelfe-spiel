@@ -100,6 +100,8 @@ export interface FolgeLage {
   gefuellt: number;
   /** Steht genug im Pokal, dass das Stadiontor aufgeht (logik/fortschritt.ts)? */
   torOffen: boolean;
+  /** Wie viele Sachen vom Einkaufszettel er hat; fehlt, wo es keinen gibt. */
+  zettel?: number;
 }
 
 /**
@@ -119,8 +121,12 @@ export interface FolgeLage {
  * zusammen, und der mit 25 geht verloren. Die oberste Stufe haengt nicht
  * an der Zahl, sondern an `torOffen` - aendert sich TOR_BRAUCHT, bleibt
  * "5" die Stufe, mit der man durchkommt.
+ *
+ * Mit Einkaufszettel zaehlt, was schon im Beutel ist: Ein voller Pokal ohne
+ * Tee kommt nicht durchs Tor, und der Pokal fuellt sich unterwegs von selbst.
  */
-export function fuellStufe(l: Pick<FolgeLage, "gefuellt" | "torOffen">): number {
+export function fuellStufe(l: Pick<FolgeLage, "gefuellt" | "torOffen" | "zettel">): number {
+  if (!l.torOffen && l.zettel !== undefined) return Math.min(4, l.zettel + (l.gefuellt >= 15 ? 1 : 0));
   return l.torOffen ? 5 : Math.max(0, Math.min(4, Math.floor(l.gefuellt / 5)));
 }
 
@@ -129,7 +135,7 @@ export function fuellStufe(l: Pick<FolgeLage, "gefuellt" | "torOffen">): number 
  * "|<fuellstufe>", Sammler mit "|<baelle>|<pokale>".
  */
 export function zelleVon(l: Pick<FolgeLage, "x" | "y" | "amBoden" | "getreten" | "pokale"
-                                  | "gefuellt" | "torOffen">,
+                                  | "gefuellt" | "torOffen" | "zettel">,
                          persona: string = "durchkommer"): string {
   const z = `${Math.floor(l.x)}|${Math.round(l.y * 2)}|${l.amBoden ? "b" : "l"}`;
   if (persona === "sammler") return `${z}|${l.getreten}|${l.pokale}`;

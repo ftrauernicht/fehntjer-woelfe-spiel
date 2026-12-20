@@ -25,7 +25,7 @@
     "schweben": "node werkzeug/schweben-pruefen.mjs",
     "level:pruefen": "node werkzeug/level-pruefen.mjs",
     "typen": "tsc --noEmit",
-    "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs"
+    "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

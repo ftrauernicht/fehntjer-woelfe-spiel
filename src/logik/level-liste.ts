@@ -10,6 +10,7 @@
  * Spielstand. Umbenennen heisst, all das mitzunehmen.
  */
 import type { Level } from "./level.ts";
+import * as Dorf from "./level-dorf.ts";
 import * as Probe from "./level-probe.ts";
 import * as Wieke from "./level-wieke.ts";
 
@@ -22,6 +23,7 @@ export interface LevelEintrag {
 export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "probe", titel: "Durchs Fehn", daten: Probe, kulisse: "spetzerfehn" },
   { name: "wieke", titel: "An der Wieke", daten: Wieke, kulisse: "ostgrossefehn" },
+  { name: "dorf", titel: "Im Dorf", daten: Dorf, kulisse: "ostgrossefehn" },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>

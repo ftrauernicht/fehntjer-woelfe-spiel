@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Zufall } from "../logik/zufall.js";
+import type { DorfStand } from "../logik/dorf.js";
 
 /**
  * SPIELSTAND SICHERN UND LADEN - zurueckkehren, ohne den Weg nachzuspielen.
@@ -59,6 +60,8 @@ export interface SzeneIntern {
   /** Ereignisbuch und Steckwaechter (logik/ereignisse.ts) - reine Daten. */
   buch: object;
   steckWache: object;
+  /** Autos, Wagen, Einkaufszettel (spiel/dorf.ts); null, wo es nichts davon gibt. */
+  dorf: { stand: DorfStand; nachLaden(): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;
 }
@@ -89,7 +92,7 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
-  "ausText", "zufall", "buch", "steckWache", "schraegenTritt",
+  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf",
 ]);
 
 /**
@@ -175,6 +178,7 @@ interface Inhalt {
   zeitereignisse: Array<{ delay: number; elapsed: number }>;
   /** Ereignisbuch samt Bildzaehler, Steckwaechter samt Haltezeit. */
   buecher: { buch: Record<string, unknown>; steckWache: Record<string, unknown> };
+  dorf: DorfStand | null;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
 }
@@ -567,6 +571,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
     zeitereignisse,
     buecher: { buch: datenObjektSichern(s.buch, "buch"),
                steckWache: datenObjektSichern(s.steckWache, "steckWache") },
+    dorf: s.dorf ? structuredClone(s.dorf.stand) : null,
     kamera: { sx: k.scrollX, sy: k.scrollY, mx: k.midPoint.x, my: k.midPoint.y,
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
@@ -688,6 +693,8 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
 
   datenObjektLaden(s.buch, st.buecher.buch);
   datenObjektLaden(s.steckWache, st.buecher.steckWache);
+
+  if (s.dorf && st.dorf) { s.dorf.stand = structuredClone(st.dorf); s.dorf.nachLaden(); }
 
   s.karteZeigen();
   // Der Bot gehoert nicht zum Stand - er soll aber wissen, dass der Wolf

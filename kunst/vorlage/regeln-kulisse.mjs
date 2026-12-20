@@ -51,6 +51,9 @@ export const TEILE = {
   // Muehle und Gulfhof (ADR 0035): je ein Bogen, weil sie gross sind.
   muehle: ["muehle"], muehlenfluegel: ["muehlenfluegel"], gulfhof: ["gulfhof"],
   muehlenhof: ["mehlsack", "mehlsack-stapel", "storchennest", "milchkanne", "muehlstein"],
+  // Das Dorf ist gezeichnet, kein Bogen: kunst/dorf.mjs.
+  dorf: ["tjalk", "heuwagen", "trecker", "einkaufswagen", "kasse", "tee", "kluntje", "sahne",
+         "bosselkugel", "lieferwagen"],
 };
 
 /**
@@ -124,6 +127,9 @@ export const HOEHE_IN_KACHELN = {
   // der First liegt 11,5 ueber dem Boden (logik/schraegen.ts, level-wieke.ts).
   muehle: 11.39, muehlenfluegel: 1.535, gulfhof: 12.22,
   mehlsack: 1.2, "mehlsack-stapel": 2.4, storchennest: 1.4, milchkanne: 1.2, muehlstein: 1.8,
+  // Gezeichnet in kunst/dorf.mjs, dort stehen die Masse in Spielpixeln.
+  tjalk: 110 / 48, heuwagen: 140 / 48, trecker: 150 / 48, einkaufswagen: 72 / 48, kasse: 77 / 48,
+  tee: 1, kluntje: 1, sahne: 1, bosselkugel: 40 / 48, lieferwagen: 3,
 };
 
 /**
@@ -177,6 +183,9 @@ export const ROLLE = {
   muehle: "schmuck", muehlenfluegel: "schmuck", gulfhof: "schmuck",
   mehlsack: "plattform", "mehlsack-stapel": "plattform", storchennest: "plattform",
   milchkanne: "schmuck", muehlstein: "schmuck",
+  tjalk: "plattform", heuwagen: "plattform", trecker: "schmuck", einkaufswagen: "plattform",
+  kasse: "plattform", tee: "beute", kluntje: "beute", sahne: "beute",
+  bosselkugel: "gegner", lieferwagen: "gegner",
 };
 
 /**
@@ -342,6 +351,8 @@ export const FUSS = {};
  * "klebt vor dem Boden".
  */
 export const AUFLAGE = {
+  // Die Tjalk liegt 40 px tief im Wasser: Ihr Deck ist damit gut eine Kachel ueber dem Ufer.
+  tjalk: { auflage: "steckt", eintauchen: { wasser: 40 } },
   // Ein Seerosenblatt liegt AUF dem Wasser.
   seerose: { auflage: "schwimmt" },
   // Der Kahn schwimmt - mit Tiefgang: KAHN.zeile 13,6 legt den Kiel 28,8 px

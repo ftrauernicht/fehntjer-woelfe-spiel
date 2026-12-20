@@ -69,7 +69,7 @@ import { folgenAufloesen, gelaendeOben, levelLaden, NAME_OK, ORT, zelleLesen } f
 const GRUND = {
   wasser: "ins Wasser", loch: "durch ein Loch", gegner: "dritter Treffer",
   zeit: "Zeit abgelaufen", unbekannt: "UNBEKANNT",
-  fuchs: "Fuchs", keiler: "Keiler", "ball-flach": "Ball flach", "ball-flanke": "Ball als Flanke",
+  fuchs: "Fuchs", keiler: "Keiler", "ball-flach": "Ball flach", "ball-flanke": "Ball als Flanke", auto: "vors Auto gelaufen", kugel: "Boßelkugel",
   wand: "Wand", decke: "Decke", kante: "an der Kante stehen geblieben",
   rettung: "Eckfahne", "ball-getreten": "Ball getreten", "ball-verloren": "Ball verloren",
   pokal: "Pokal", ziel: "Ziel",

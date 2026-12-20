@@ -10,6 +10,8 @@ import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
+import { Dorf, dorfLaden } from "./dorf.js";
+import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -198,6 +200,8 @@ export class SzeneProbe extends Phaser.Scene {
   /** Die drehenden Kreuze der Muehlen - Anzeige, aus der Uhr gerechnet. */
   /** Himmel und Landschaft dahinter: nur Zierde (hintergrund.ts). */
   private landschaft!: Hintergrund;
+  /** Autos, Wagen, Kugeln, Einkaufszettel (spiel/dorf.ts) - null, wo das Level nichts davon hat. */
+  private dorf: Dorf | null = null;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private schraege: string | null = null;
@@ -229,7 +233,8 @@ export class SzeneProbe extends Phaser.Scene {
    * auf dem Tuch ueber dem Tor. Alles nur Anzeige, aus `gefuellt` und
    * `getreten` gerechnet; die Regel steht in logik/fortschritt.ts.
    */
-  private torListe: { baelle: Phaser.GameObjects.Text; punkte: Phaser.GameObjects.Text } | null = null;
+  private torListe: { zettel: Phaser.GameObjects.Text[]; baelle: Phaser.GameObjects.Text | null;
+                     punkte: Phaser.GameObjects.Text } | null = null;
   private torTuch!: Phaser.GameObjects.Text;
   private hinweisText!: Phaser.GameObjects.Text;
   /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
@@ -346,6 +351,7 @@ export class SzeneProbe extends Phaser.Scene {
     gruppe("feindball", this.gegner);
     gruppe("ball", this.beute);
     for (const t of this.kaehne) teile.push(`kahn:${t.bild.x}`);
+    if (this.dorf) teile.push(`dorf:${JSON.stringify(this.dorf.stand)}`);
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
     teile.push(`uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
       `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
@@ -400,6 +406,7 @@ export class SzeneProbe extends Phaser.Scene {
   preload(): void {
     allesLaden(this);
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
+    dorfLaden(this, this.levelName, levelEintrag(this.levelName)!.daten);
   }
 
   create(): void {
@@ -558,9 +565,13 @@ export class SzeneProbe extends Phaser.Scene {
       // Wie eine durchgehende Flaeche gebaut wird, steht in
       // kulisse-bauen.ts - mitsamt der Begruendung. KAPPE sagt nur, wie
       // viel von der Schnittflaeche jedes Abschlusses sichtbar bleibt.
-      flaecheKacheln(this, "kulisse",
-        { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-        x0, x1, bildY, masz);
+      // Wo Pflaster liegt (kunst/dorf-kulisse.mjs), waechst kein Gras: Seine
+      // Halme staechen sonst durch die Steine. Dort ist gleich Erde.
+      const grasAb = Math.max(x0, Math.min(x1, W.k(pflasterBis(this.level))));
+      if (grasAb < x1)
+        flaecheKacheln(this, "kulisse",
+          { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
+          grasAb, x1, bildY, masz);
       /**
        * Die Erde darunter kommt NACH dem Gelaende, nicht davor.
        *
@@ -574,14 +585,15 @@ export class SzeneProbe extends Phaser.Scene {
        * zu liegen.
        */
       const erdeOben = bildY + ml.hoehe - UNTERKANTE_DECKEN;
-      const erdeHoch = bisY - erdeOben;
-      if (erdeHoch > 0) {
+      for (const [x0e, x1e, oben] of [[x0, grasAb, y + 12], [grasAb, x1, erdeOben]] as const) {
+        const erdeHoch = bisY - oben;
+        if (erdeHoch <= 0 || x1e <= x0e) continue;
         // Etwas schmaler als der Lauf: Die Schnittflaechen links und
         // rechts laufen nach unten leicht nach innen, und ihr Rand soll
         // sichtbar bleiben.
         const einzug = 4;
-        const erde = this.add.tileSprite(x0 + einzug, erdeOben,
-          x1 - x0 - einzug * 2, erdeHoch,
+        const erde = this.add.tileSprite(x0e + einzug, oben,
+          x1e - x0e - einzug * 2, erdeHoch,
           erdKachel(this, "kulisse", "moor-mitte")).setOrigin(0, 0);
         erde.tileScaleX = masz;
         erde.tileScaleY = masz;
@@ -608,6 +620,9 @@ export class SzeneProbe extends Phaser.Scene {
     this.auflageMelden(platz, k.teile);
 
     this.hofUndMuehleBauen(tragend);
+    this.dorf = !hatDorf(this.level) ? null : new Dorf(this, this.levelName, this.level, k.teile, masz,
+      (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile),
+      teileVon("ZETTEL").map((p) => ({ art: p.name, x: W.k(p.xLinks), y: unterkante(p) })));
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -621,6 +636,8 @@ export class SzeneProbe extends Phaser.Scene {
       // dort, wo das Bild eine Oeffnung hat.
       if (t.rolle === "plattform" || t.rolle === "boden")
         koerper(W.k(p.xLinks), unterkante(p) - t.hoehe + t.oberkante, t.breite, t.tragend - t.oberkante);
+      if (p.name === KASSE)
+        this.dorf?.baender.push({ x: W.k(p.xLinks), y: unterkante(p) - t.hoehe + t.oberkante, width: t.breite });
     }
 
     // --- Die Klappe der Bruecke. Der Drehpunkt sitzt oben an der Fahrbahn,
@@ -681,8 +698,8 @@ export class SzeneProbe extends Phaser.Scene {
       "kulisse", "schranke")
       .setOrigin(0.04, 0.5).setScale(masz).setDepth(TIEFE_WOLF + 1);
     this.torSchranke = this.add.rectangle(
-      this.schranke.x + ks.breite * 0.45, torY - W.k(4),
-      10, W.k(4)).setOrigin(0, 0).setVisible(false);
+      this.schranke.x + ks.breite * 0.45, torY - st.hoehe,
+      10, st.hoehe).setOrigin(0, 0).setVisible(false);
     this.physics.add.existing(this.torSchranke, true);
     // Das Tuch ueber dem Durchgang war leer - jetzt sagt es, was noch fehlt.
     this.torTuch = this.add.text(
@@ -1017,7 +1034,10 @@ export class SzeneProbe extends Phaser.Scene {
       return this.add.text(px + 29, mitte, "", listenSchrift)
         .setOrigin(0, 0.5).setScrollFactor(0).setDepth(102);
     };
-    this.torListe = { baelle: zeile(0, "ball"), punkte: zeile(1, "pokal-bronze") };
+    // Mit Einkaufszettel stehen dessen Sachen da, wo sonst die Baelle stehen.
+    const zettel = (this.level.ZETTEL ?? []).map(([, art], i) => zeile(i, art));
+    this.torListe = { zettel, baelle: zettel.length ? null : zeile(0, "ball"),
+                      punkte: zeile(zettel.length || 1, "pokal-bronze") };
 
     this.hinweisText = this.add.text(W.BILD.breite / 2, 150, "", {
       fontFamily: "system-ui, sans-serif", fontSize: "26px", fontStyle: "bold", color: "#ffffff",
@@ -1127,6 +1147,8 @@ export class SzeneProbe extends Phaser.Scene {
     }
     for (const [i, { bild, koerper }] of this.kaehne.entries())
       this.traeger.push({ name: traegerName("kahn", i), bild, koerper, deck: deckVon(bild, []), leisten: [] });
+    for (const f of this.dorf?.fahrende ?? [])
+      this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
       for (const t of this.traeger) {
@@ -1289,13 +1311,16 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * "Aus!" nach einem Sturz und "Platzverweis!" nach der dritten Karte
    * sind zwei verschiedene Dinge, und wer gerade spielt, soll nicht raten
-   * muessen, welches davon ihn erwischt hat.
+   * muessen, welches davon ihn erwischt hat. Wer vor ein Auto laeuft, sieht
+   * die rote Karte sofort, ohne zwei gelbe davor.
    */
   private aus(grund: TodGrund): void {
     this.lebt = false;
     this.seitAus = 0;
     this.stuerze++;
-    this.ausText.setText(grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
+    this.ausText.setText(grund === "auto" ? "Platzverweis!\nErst warten, bis das Auto hält."
+      : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
+    if (grund === "auto") this.karteZeigen(true);
     this.melden({ art: "tod", grund });
     this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -1444,10 +1469,10 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /** Karten einfaerben: zwei gelbe, dann die rote. */
-  private karteZeigen(): void {
+  private karteZeigen(gleichRot = false): void {
     for (const [i, karte] of this.karten.entries()) {
-      const dran = i < this.treffer_zahl;
       const rot = i === W.TREFFER_BIS_AUS - 1;
+      const dran = i < this.treffer_zahl || (gleichRot && rot);
       karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c);
       karte.setAlpha(dran ? 1 : 0.4);
     }
@@ -2351,19 +2376,25 @@ export class SzeneProbe extends Phaser.Scene {
   private torZeigen(offen: boolean): void {
     if (!offen) this.torOffenAb = null;
     else this.torOffenAb ??= this.uhr;
-    const fehlt = torFehlt(this.gefuellt, this.getreten, this.level.GRENZEN);
+    const zettel = this.dorf?.zettel();
+    const fehlt = torFehlt(this.gefuellt, this.getreten, this.level.GRENZEN, zettel);
     const eintrag = (t: Phaser.GameObjects.Text, ist: number, soll: number, rest: number) =>
       t.setText(rest ? `${ist} / ${soll}` : `${ist} / ${soll}  ✓`).setColor(rest ? "#ffffff" : "#b6f2a0");
     if (this.torListe) {
-      eintrag(this.torListe.baelle, this.getreten, this.level.GRENZEN.torBaelle, fehlt.baelle);
+      for (const [i, t] of this.torListe.zettel.entries()) {
+        const n = zettel!.alle[i]!, da = !zettel!.fehlt.includes(n);
+        t.setText(da ? `${n}  ✓` : n).setColor(da ? "#b6f2a0" : "#ffffff");
+      }
+      if (this.torListe.baelle) eintrag(this.torListe.baelle, this.getreten, this.level.GRENZEN.torBaelle, fehlt.baelle);
       eintrag(this.torListe.punkte, this.gefuellt, this.level.GRENZEN.bronze, fehlt.punkte);
     }
-    this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN));
+    this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN, zettel));
     // Nach dem Tod und nach dem Tor redet `ausText`.
     const h = this.lebt && !this.geschafft ? torHinweis({
       uhr: this.uhr, gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
+      ...(zettel ? { zettel, ...this.dorf!.hinweis(this.wolf.x / W.KACHEL) } : {}),
     }, this.level.GRENZEN) : null;
     if (h) this.hinweisText.setText(h);
     this.hinweisText.setVisible(h !== null);
@@ -2376,9 +2407,11 @@ export class SzeneProbe extends Phaser.Scene {
              amBoden: k.blocked.down || k.touching.down, lebt: this.lebt,
              stuerze: this.stuerze, treffer: this.treffer_zahl, geschafft: this.geschafft,
              getreten: this.getreten,
-             pokale: this.pokale.filter((p) => !p.bild.visible).length,
+             // Was auf dem Zettel steht, zaehlt fuer den Lerner wie ein Pokal: ein Fund, der haengen bleibt.
+             pokale: this.pokale.filter((p) => !p.bild.visible).length + (this.dorf?.stand.zettel.filter(Boolean).length ?? 0),
+             ...(this.dorf ? { zettel: this.dorf.stand.zettel.filter(Boolean).length } : {}),
              uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null,
-             gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt, this.getreten, this.level.GRENZEN) };
+             gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt, this.getreten, this.level.GRENZEN, this.dorf?.zettel()) };
   }
 
   /**
@@ -2458,15 +2491,18 @@ export class SzeneProbe extends Phaser.Scene {
    * Beide stehen HINTER dem Weg: Turm und Hauswand halten niemanden auf, man
    * geht davor entlang. Tragen tun nur Galerie und First, und nur von oben.
    */
+  private einwegBauen(tragend: Phaser.Physics.Arcade.StaticGroup, von: number, bis: number, zeile: number) {
+    const r = this.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), EINWEG_DICKE)
+      .setOrigin(0, 0).setVisible(false);
+    tragend.add(r);
+    const b = r.body as Phaser.Physics.Arcade.StaticBody;
+    b.updateFromGameObject();
+    nurVonOben(b);
+    return r;
+  }
+
   private hofUndMuehleBauen(tragend: Phaser.Physics.Arcade.StaticGroup): void {
-    const einweg = (von: number, bis: number, zeile: number) => {
-      const r = this.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), EINWEG_DICKE)
-        .setOrigin(0, 0).setVisible(false);
-      tragend.add(r);
-      const b = r.body as Phaser.Physics.Arcade.StaticBody;
-      b.updateFromGameObject();
-      nurVonOben(b);
-    };
+    const einweg = (von: number, bis: number, zeile: number) => this.einwegBauen(tragend, von, bis, zeile);
     for (const d of this.level.DAECHER ?? []) {
       einweg(d.von, d.bis, d.zeile);
       this.bauSetzen("gulfhof", W.k(d.von), W.k(d.zeile), ANKER_FIRST, TIEFE_HOF);
@@ -2584,6 +2620,9 @@ export class SzeneProbe extends Phaser.Scene {
         this.wolf.x += t.bild.x - alt;
       }
     }
+    this.dorf?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper,
+      nehmen: (dx) => { this.wolf.x += dx; }, treffer: (x) => { this.treffer(x, "kugel"); },
+      platzverweis: () => { if (this.verwundbar && this.lebt) this.aus("auto"); } });
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);
@@ -2671,6 +2710,8 @@ export class SzeneProbe extends Phaser.Scene {
         this.melden({ art: "fortschritt", grund: "pokal" });
       }
     }
+    for (const _ of this.dorf?.einpacken(this.wolf.x, koerper.center.y) ?? [])
+      this.melden({ art: "fortschritt", grund: "zettel" });
 
     /**
      * --- FUECHSE.
@@ -2885,6 +2926,9 @@ export class SzeneProbe extends Phaser.Scene {
       }
       const weit = Math.abs(f.x - this.wolf.x) / W.KACHEL;
       if (weit > W.FUCHS_SICHT || weit < 1.6) continue;
+      // Wer am Zebrastreifen wartet, wird nicht beschossen - sonst bestraft
+      // das Spiel genau das, was es verlangt. Danach zaehlt die Pause neu.
+      if (this.dorf?.wartet()) { f.setData("letzter", this.uhr); continue; }
       if (this.uhr - (f.getData("letzter") as number) < W.FUCHS_WURF) continue;
       f.setData("letzter", this.uhr);
       const zum = Math.sign(this.wolf.x - f.x) || 1;
@@ -3041,7 +3085,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     // --- Das Tor. Es oeffnet mit Bronze UND genug getretenen Baellen.
-    const offen = stadionOffen(this.gefuellt, this.getreten, this.level.GRENZEN);
+    const offen = stadionOffen(this.gefuellt, this.getreten, this.level.GRENZEN, this.dorf?.zettel());
     const sb = this.torSchranke.body as Phaser.Physics.Arcade.StaticBody;
     if (sb.enable === offen) sb.enable = !offen;
     // Der Balken schwenkt hoch, statt dass das Bild heller wird.
@@ -3141,7 +3185,7 @@ export class SzeneProbe extends Phaser.Scene {
       `${soll.padEnd(9)} vx ${vx.toFixed(0).padStart(4)}  vy ${koerper.velocity.y.toFixed(0).padStart(5)}` +
       `  ${amBoden ? "Boden" : "Luft "}  ${this.klappen.length ? `Bruecke ${this.klappen.map((t) => (t.koerper.body as Phaser.Physics.Arcade.StaticBody).enable ? "zu " : "auf").join("/")}` : ""}` +
       `  Stuerze ${this.stuerze}` +
-      `\n${torText(this.gefuellt, this.getreten, this.level.GRENZEN)}` +
+      `\n${torText(this.gefuellt, this.getreten, this.level.GRENZEN, this.dorf?.zettel())}` +
       `  ·  Pokal ${metall(this.gefuellt, this.level.GRENZEN)?.toUpperCase() ?? "noch keiner"}` +
       `  (${this.gefuellt} Punkte)` +
       `  ·  Platin ${this.platinMoeglich
