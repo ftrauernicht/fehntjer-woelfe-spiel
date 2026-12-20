@@ -40,6 +40,17 @@ export interface DorfDaten {
 export const hatDorf = (L: DorfDaten): boolean => !!(L.EINWEG?.length || L.HAEUSER?.length || L.ANHAENGER?.length
   || L.WAGEN?.length || L.QUERUNGEN?.length || L.KUGELN?.length || L.ZETTEL?.length);
 
+/** Die gemalte Kulisse eines Dorflevels (kunst/dorf-kulisse.mjs): Stuecke dieser Groesse, oberste Zeile bei OBEN. */
+export const ZIER = { BREIT: 1024, HOCH: 840, OBEN: -120 } as const;
+
+/**
+ * Bis hier ist das Gelaende gepflastert statt bewachsen, in Kacheln. Es endet
+ * unter der letzten Strasse, dahinter liegt der Sportplatz: So deckt die
+ * Strasse die Naht zu. 0 heisst ueberall Gras.
+ */
+export const pflasterBis = (L: DorfDaten): number =>
+  L.HAEUSER?.length ? (L.QUERUNGEN?.at(-1)?.x ?? 0) + STRASSE_BREIT * 2 / 3 : 0;
+
 // --- Querstrasse -----------------------------------------------------------
 
 export const STRASSE_BREIT = 6;

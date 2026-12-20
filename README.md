@@ -352,7 +352,8 @@ src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
-kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorf und Landschaft
+kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
+kunst/dorf-kulisse.mjs  zeichnet Haeuser, Markt und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 

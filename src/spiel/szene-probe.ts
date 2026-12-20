@@ -10,8 +10,8 @@ import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
-import { Dorf } from "./dorf.js";
-import { hatDorf, KASSE } from "../logik/dorf.js";
+import { Dorf, dorfLaden } from "./dorf.js";
+import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -406,6 +406,7 @@ export class SzeneProbe extends Phaser.Scene {
   preload(): void {
     allesLaden(this);
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
+    dorfLaden(this, this.levelName, levelEintrag(this.levelName)!.daten);
   }
 
   create(): void {
@@ -564,9 +565,13 @@ export class SzeneProbe extends Phaser.Scene {
       // Wie eine durchgehende Flaeche gebaut wird, steht in
       // kulisse-bauen.ts - mitsamt der Begruendung. KAPPE sagt nur, wie
       // viel von der Schnittflaeche jedes Abschlusses sichtbar bleibt.
-      flaecheKacheln(this, "kulisse",
-        { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-        x0, x1, bildY, masz);
+      // Wo Pflaster liegt (kunst/dorf-kulisse.mjs), waechst kein Gras: Seine
+      // Halme staechen sonst durch die Steine. Dort ist gleich Erde.
+      const grasAb = Math.max(x0, Math.min(x1, W.k(pflasterBis(this.level))));
+      if (grasAb < x1)
+        flaecheKacheln(this, "kulisse",
+          { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
+          grasAb, x1, bildY, masz);
       /**
        * Die Erde darunter kommt NACH dem Gelaende, nicht davor.
        *
@@ -580,14 +585,15 @@ export class SzeneProbe extends Phaser.Scene {
        * zu liegen.
        */
       const erdeOben = bildY + ml.hoehe - UNTERKANTE_DECKEN;
-      const erdeHoch = bisY - erdeOben;
-      if (erdeHoch > 0) {
+      for (const [x0e, x1e, oben] of [[x0, grasAb, y + 12], [grasAb, x1, erdeOben]] as const) {
+        const erdeHoch = bisY - oben;
+        if (erdeHoch <= 0 || x1e <= x0e) continue;
         // Etwas schmaler als der Lauf: Die Schnittflaechen links und
         // rechts laufen nach unten leicht nach innen, und ihr Rand soll
         // sichtbar bleiben.
         const einzug = 4;
-        const erde = this.add.tileSprite(x0 + einzug, erdeOben,
-          x1 - x0 - einzug * 2, erdeHoch,
+        const erde = this.add.tileSprite(x0e + einzug, oben,
+          x1e - x0e - einzug * 2, erdeHoch,
           erdKachel(this, "kulisse", "moor-mitte")).setOrigin(0, 0);
         erde.tileScaleX = masz;
         erde.tileScaleY = masz;
@@ -614,7 +620,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.auflageMelden(platz, k.teile);
 
     this.hofUndMuehleBauen(tragend);
-    this.dorf = !hatDorf(this.level) ? null : new Dorf(this, this.level, k.teile, masz,
+    this.dorf = !hatDorf(this.level) ? null : new Dorf(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile),
       teileVon("ZETTEL").map((p) => ({ art: p.name, x: W.k(p.xLinks), y: unterkante(p) })));
 

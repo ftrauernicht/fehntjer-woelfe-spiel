@@ -7,15 +7,15 @@
  */
 import Phaser from "phaser";
 import * as D from "../logik/dorf.js";
-import type { LevelDaten, Teile } from "../logik/auflage.js";
-import { EINWEG_DICKE } from "../logik/auflage.js";
+import type { Teile } from "../logik/auflage.js";
+import type { Level } from "../logik/level.js";
 import * as W from "../logik/werte.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
 interface Fahrendes { bild: Bild; koerper: Kasten; art: "anhaenger" | "wagen"; nr: number; trecker?: Bild }
 
-const TIEFE = { haus: -3.5, strasse: 0.5, einweg: -1, auto: 0.6, vorn: 4.6, rufe: 20 };
+const TIEFE = { hinten: -2, boden: 0.4, strasse: 0.5, auto: 0.6, vorn: 4.6, rufe: 20 };
 /** So weit ueber dem Weg verschwindet die Querstrasse in der Tiefe, in Spielpixeln. */
 const HORIZONT = 190;
 
@@ -35,12 +35,12 @@ export class Dorf {
   private kugelBilder: Bild[][] = [];
   private zettelBilder: Bild[] = [];
 
-  constructor(private szene: Phaser.Scene, private level: LevelDaten, teile: Teile, masz: number,
+  constructor(private szene: Phaser.Scene, levelName: string, private level: Level, teile: Teile, masz: number,
               einweg: (von: number, bis: number, zeile: number) => Kasten,
               zettel: Array<{ art: string; x: number; y: number }>) {
     this.stand = D.dorfStart(level);
     const boden = W.k(level.BODEN_ZEILE);
-    this.gemaeuer(boden);
+    this.gemaeuer(levelName);
     for (const [von, bis, zeile] of level.EINWEG ?? []) einweg(von, bis, zeile);
 
     const fahrend = (art: "anhaenger" | "wagen", name: string, nr: number, von: number) => {
@@ -176,19 +176,19 @@ export class Dorf {
     for (let i = 0; i < 7; i++) trapez(boden - 14, boden + 16, 0xf4f4ef, -0.93 + i * 0.28, -0.93 + i * 0.28 + 0.16);
   }
 
-  /** Vorlaeufig graue Bauten mit Namen: Hier kommen die Zeichnungen hin. */
-  private gemaeuer(boden: number): void {
-    const name = (x: number, y: number, t: string) => this.szene.add.text(x, y, t, {
-      fontFamily: "system-ui, sans-serif", fontSize: "15px", color: "#33373d" }).setDepth(TIEFE.einweg);
-    for (const [von, bis, oben, art] of this.level.HAEUSER ?? []) {
-      this.szene.add.rectangle(W.k(von), W.k(oben), W.k(bis - von), boden - W.k(oben), 0xb9bec5)
-        .setOrigin(0, 0).setStrokeStyle(3, 0x7d838b).setDepth(TIEFE.haus);
-      if (bis - von > 2) name(W.k(von) + 10, W.k(oben) + 22, art);
-    }
-    for (const [von, bis, zeile, art] of this.level.EINWEG ?? []) {
-      this.szene.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), EINWEG_DICKE, 0x8a9099)
-        .setOrigin(0, 0).setStrokeStyle(2, 0x30343c).setDepth(TIEFE.einweg);
-      name(W.k(von) + 4, W.k(zeile) + EINWEG_DICKE + 2, art);
-    }
+  /** Haeuser, Regale und Pflaster sind gemalt, in Weltkoordinaten (kunst/dorf-kulisse.mjs). */
+  private gemaeuer(levelName: string): void {
+    for (const { lage, i, name } of zierBilder(levelName, this.level))
+      this.szene.add.image(i * D.ZIER.BREIT, D.ZIER.OBEN, name).setOrigin(0, 0).setDepth(TIEFE[lage]);
   }
+}
+
+/** Alle Stuecke der gemalten Kulisse; leer, wo das Level keine Haeuser hat. */
+function zierBilder(levelName: string, L: Level) {
+  const n = L.HAEUSER?.length ? Math.ceil(W.k(L.LEVEL_BREITE) / D.ZIER.BREIT) : 0;
+  return (["hinten", "boden"] as const).flatMap((lage) => Array.from({ length: n }, (_, i) =>
+    ({ lage, i, name: `zier-${levelName}-${lage}-${i}` })));
+}
+export function dorfLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
+  for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
 }

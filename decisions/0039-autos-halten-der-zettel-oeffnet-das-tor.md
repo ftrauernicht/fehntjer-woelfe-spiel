@@ -3,7 +3,7 @@
 - **Status:** Angenommen
 - **Datum:** 2026-12-20
 - **Baut auf:** [0032](0032-das-tor-verlangt-baelle.md), [0033](0033-level-sind-austauschbar.md), [0036](0036-laenge-ist-eine-regel.md)
-- **Betrifft:** `src/logik/dorf.ts`, `src/logik/level-dorf.ts`, `src/spiel/dorf.ts`, `src/logik/fortschritt.ts`, `kunst/dorf.mjs`
+- **Betrifft:** `src/logik/dorf.ts`, `src/logik/level-dorf.ts`, `src/spiel/dorf.ts`, `src/logik/fortschritt.ts`, `kunst/dorf.mjs`, `kunst/dorf-kulisse.mjs`
 
 ## Anlass
 
@@ -41,5 +41,7 @@ keine Gegner. Das Spiel ist für Kinder: Niemand soll lernen, dass man über Aut
   Kugeln und Heuwagen hängen allein an der Spieluhr und brauchen keinen.
 - Für den Lerner zählt ein Ding vom Zettel wie ein Pokal. Sonst gäbe er vor dem
   Tor lauter Wege mit vollem Pokal und ohne Tee.
-- Häuser und Regale sind noch graue Blöcke mit Namen. Erst muss sich das Level gut
-  spielen, dann wird gezeichnet.
+- Häuser, Regale und Pflaster zeichnet `kunst/dorf-kulisse.mjs` aus den Leveltabellen,
+  in Weltkoordinaten. Verschiebt sich ein Dach im Level, zieht das Bild mit. Schwarzer
+  Strich und weißer Saum bleiben dem vorbehalten, worauf man stehen kann
+  ([0038](0038-eine-landschaft-hinter-dem-level.md)); Wände und Ware haben beides nicht.
