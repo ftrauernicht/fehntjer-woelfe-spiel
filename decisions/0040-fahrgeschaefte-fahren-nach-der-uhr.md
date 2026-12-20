@@ -31,6 +31,13 @@ wie beschrieben, Geisterbahn bleibt, vorerst Level 4, „es darf ruhig etwas lä
    die anderen Level verlangen 8.
 8. **Dieses Level darf 90 bis 150 s lang sein** (`laengstens` in `level-liste.ts`). Für alle
    anderen gilt weiter ADR 0036.
+9. **Der Tag vergeht mit dem Ort, nicht mit der Uhr** (`src/spiel/tageslauf.ts`). Vorn ist
+   Morgen, am Stadion Nacht mit Feuerwerk, egal wie lange man braucht. So sieht jeder
+   Abschnitt immer gleich aus, und der Spielstand braucht dafür kein Feld. Dunkler werden
+   nur Landschaft und Bauten; Figuren, Bälle und alles Bewegliche bleiben hell.
+10. **Nichts Echtes bekommt einen Namen.** Fahrgeschäfte, Buden und die drei Herolde sind
+    erfunden. Belegt ist, dass drei Herolde (Ausrufer, Trommler, Hellebardenträger) von der
+    Rathaustreppe eröffnen; die Farben ihrer Kleider sind nicht belegt, sondern gewählt.
 
 ## Gemessen
 

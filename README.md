@@ -347,13 +347,16 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
+                 markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
+                 markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
+                 tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
-kunst/dorf-kulisse.mjs  zeichnet Haeuser, Markt und Pflaster aus den Leveltabellen
+kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 

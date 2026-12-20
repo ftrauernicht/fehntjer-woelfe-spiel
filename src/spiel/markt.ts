@@ -9,6 +9,7 @@ import Phaser from "phaser";
 import * as M from "../logik/markt.js";
 import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
+import { MARKT_ZIER, zierStuecke } from "../logik/markt-zier.js";
 import * as W from "../logik/werte.js";
 
 type Bild = Phaser.GameObjects.Image;
@@ -19,7 +20,7 @@ interface Fahrendes {
   lage: (uhr: number) => { x: number; y: number };
 }
 
-const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, dunkel: 4.8, schild: -1 };
+const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, rueckwand: -2.7, dunkel: 4.8, laternen: 4.9 };
 const NAME: Record<Art, string> = { gondel: "gondel", scooter: "autoscooter", stamm: "baumstamm", platte: "waagplatte" };
 
 /** Was die Szene je Bild hereingibt. */
@@ -38,15 +39,24 @@ export class Markt {
   private gestell: Phaser.GameObjects.Graphics;
   private waagen: Array<{ schale: Bild; baelle: Bild[] }> = [];
   private dosen: Bild[][] = [];
-  private dunkel: Array<{ flaeche: Kasten; schild: Phaser.GameObjects.Text; von: number; bis: number; oben: number }> = [];
+  private dunkel: Array<{ flaeche: Kasten; front: Bild; von: number; bis: number; oben: number }> = [];
   private augen: Phaser.GameObjects.Graphics;
+  private laternen: Phaser.GameObjects.Graphics;
+  private bauten: Bild[] = [];
+  private lampen: Bild[] = [];
 
-  constructor(private szene: Phaser.Scene, private level: Level, teile: Teile, masz: number,
+  constructor(szene: Phaser.Scene, levelName: string, private level: Level, teile: Teile, masz: number,
               einweg: (von: number, bis: number, zeile: number) => Kasten,
               fest: (x: number, y: number, b: number, h: number) => unknown) {
     this.stand = M.marktStart(level);
     const boden = W.k(level.BODEN_ZEILE);
+    for (const z of zierBilder(levelName, level)) {
+      const bild = szene.add.image(z.i * MARKT_ZIER.BREIT, z.oben, z.name).setOrigin(0, 0).setDepth(z.tiefe);
+      if (z.lage === "hinten") this.bauten.push(bild);
+      if (z.lage === "licht") this.lampen.push(bild.setVisible(false));
+    }
     this.gestell = szene.add.graphics().setDepth(TIEFE.gestell);
+    this.laternen = szene.add.graphics().setDepth(TIEFE.laternen);
     const fahrend = (art: Art, nr: number, lage: Fahrendes["lage"], breite?: number) => {
       const t = teile[NAME[art]]!, { x, y } = lage(0), b = breite ?? t.breite;
       const bild = szene.add.image(x, y, "kulisse", NAME[art]).setOrigin(0, 0).setScale(masz).setDepth(TIEFE.wagen);
@@ -72,14 +82,13 @@ export class Markt {
     for (const _ of level.DOSEN ?? []) this.dosen.push(Array.from({ length: 6 }, () =>
       szene.add.image(0, 0, "kulisse", "dose").setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE.wagen)));
     this.augen = szene.add.graphics().setDepth(TIEFE.dunkel + 0.1);
-    for (const [von, bis, oben] of level.DUNKEL ?? []) {
-      // Die Rueckwand: Drinnen sieht man nicht bis ins Dorf.
-      szene.add.rectangle(W.k(von), W.k(oben) + 14, W.k(bis - von), boden - W.k(oben) - 14, 0x4a4458).setOrigin(0, 0).setDepth(-2.8);
-      this.dunkel.push({ schild: szene.add.text(W.k(von + 4.5), W.k(oben + 1.6), "GEISTERBAHN\nheute geschlossen", { align: "center",
-        fontFamily: "system-ui, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#d9d3c4" }).setOrigin(0.5, 0).setDepth(TIEFE.dunkel + 0.1), von: W.k(von), bis: W.k(bis), oben: W.k(oben), flaeche: szene.add.rectangle(W.k(von), W.k(oben) + 14,
-        W.k(bis - von), boden - W.k(oben) - 14, 0x0c0d18).setOrigin(0, 0).setDepth(TIEFE.dunkel) });
+    for (const [i, [von, bis, oben]] of (level.DUNKEL ?? []).entries()) {
+      const y = W.k(oben) + 14, hoch = boden - y, flaeche = (farbe: number, tiefe: number) => szene.add.rectangle(W.k(von), y, W.k(bis - von), hoch, farbe).setOrigin(0, 0).setDepth(tiefe);
+      // Die Rueckwand: Drinnen sieht man nicht bis in die Stadt.
+      flaeche(0x4a4458, TIEFE.rueckwand);
+      this.dunkel.push({ von: W.k(von), bis: W.k(bis), oben: W.k(oben), flaeche: flaeche(0x0c0d18, TIEFE.dunkel).setAlpha(0.6),
+        front: szene.add.image(W.k(bis), y, `zier-${levelName}-fassade-${i}`).setOrigin(1, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
-    this.grauKloetze();
     this.stellen(0);
   }
 
@@ -126,8 +135,8 @@ export class Markt {
     for (const d of this.dunkel) {
       // Man sieht hinein, sobald man drin ist; von draussen ist alles zu.
       const drin = b.center.x > d.von && b.center.x < d.bis && b.center.y > d.oben;
-      d.flaeche.setAlpha(drin ? 0.6 : 1);
-      d.schild.setVisible(!drin);
+      d.flaeche.setVisible(drin);
+      d.front.setVisible(!drin);
       if (drin) this.augenMalen(d, l);
     }
   }
@@ -156,13 +165,17 @@ export class Markt {
       f.bild.setPosition(x, y - f.oberkante);
       f.dach?.setPosition(x, y - W.k(2.9));
       if (f.dach) g.lineStyle(4, 0x8a9099).lineBetween(x + 8, y, x + 8, y - W.k(2.3)).lineBetween(x + f.koerper.width - 8, y, x + f.koerper.width - 8, y - W.k(2.3));
-      if (f.art === "scooter") g.lineStyle(3, 0x59616a).lineBetween(x + 14, y, x + 14, boden - W.k(5));
+      if (f.art === "scooter") g.lineStyle(3, 0x59616a).lineBetween(x + 14, y, x + 14, boden - W.k(2.7));
     }
     let n = 0;
     for (const r of this.level.RAEDER ?? []) {
       const cx = W.k(r.x), cy = W.k(r.nabe) - W.k(2.6);
       g.lineStyle(9, 0x8a9099).lineBetween(cx, cy, cx - W.k(3.4), boden).lineBetween(cx, cy, cx + W.k(3.4), boden);
-      g.lineStyle(5, 0xd5dade).strokeCircle(cx, cy, W.k(r.radius));
+      g.lineStyle(6, 0xe4e7e6).strokeCircle(cx, cy, W.k(r.radius)).lineStyle(3, 0xb5412f).strokeCircle(cx, cy, W.k(r.radius - 0.7));
+      const dreh = uhr / M.RAD_UMLAUF * Math.PI * 2;
+      for (let i = 0; i < 32; i++) { const w = dreh + i * Math.PI / 16;
+        g.lineStyle(2, 0xc3c9cb).lineBetween(cx + Math.cos(w) * W.k(r.radius - 0.7), cy + Math.sin(w) * W.k(r.radius - 0.7), cx + Math.cos(w + 0.1) * W.k(r.radius), cy + Math.sin(w + 0.1) * W.k(r.radius));
+        g.fillStyle(i % 2 ? 0xffe08a : 0xff9d6b).fillCircle(cx + Math.cos(w) * W.k(r.radius - 0.35), cy + Math.sin(w) * W.k(r.radius - 0.35), 4); }
       for (let i = 0; i < r.gondeln; i++, n++) {
         const f = this.fahrende.find((q) => q.art === "gondel" && q.nr === n)!;
         g.lineStyle(4, 0xd5dade).lineBetween(cx, cy, f.koerper.x + f.koerper.width / 2, f.koerper.y - W.k(2.6));
@@ -193,25 +206,26 @@ export class Markt {
     }
   }
 
-  /** GRAUE KLOETZE: Bauten in den richtigen Massen, bis die Kulisse gemalt ist. */
-  private grauKloetze(): void {
-    const L = this.level, boden = W.k(L.BODEN_ZEILE), s = this.szene;
-    const schild = (x: number, y: number, t: string) => s.add.text(x, y, t, { fontFamily: "system-ui, sans-serif",
-      fontSize: "18px", fontStyle: "bold", color: "#3a3f46" }).setOrigin(0.5, 0).setDepth(TIEFE.schild);
-    for (const [von, bis, zeile, art] of L.EINWEG ?? []) {
-      s.add.rectangle(W.k(von), W.k(zeile) + 7, W.k(bis - von), boden - W.k(zeile) - 7, 0xb9c0c6, 0.75).setOrigin(0, 0).setDepth(-3);
-      s.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), 14, 0x8a9099).setOrigin(0, 0).setStrokeStyle(2.5, 0x000000).setDepth(TIEFE.hinten);
-      schild(W.k((von + bis) / 2), W.k(zeile) + 22, art);
-    }
-    for (const [von, bis, oben] of L.MAUERN ?? [])
-      s.add.rectangle(W.k(von), W.k(oben), W.k(bis - von), boden - W.k(oben), 0x6d7177).setOrigin(0, 0).setStrokeStyle(2.5, 0x000000).setDepth(0.3);
-    for (const w of L.WAAGEN ?? [])
-      schild(W.k((w.schale[0] + w.schale[1]) / 2), boden - W.k(4.4), `${w.braucht} Bälle in die Schale,\ndann auf die Platte!`).setAlign("center");
-    for (const b of L.BAHNEN ?? []) {
-      const g = s.add.graphics().setDepth(TIEFE.hinten);
-      const p = b.weg.map(([x, y]) => ({ x: W.k(x) + 68, y: W.k(y) + 40 }));
-      for (const q of p) g.lineStyle(6, 0x7c6a56).lineBetween(q.x, q.y, q.x, boden);
-      g.lineStyle(16, 0x6fa9c4).strokePoints(p as Phaser.Math.Vector2[]);
+  /** Abends werden die Bauten dunkler, und die Lampen gehen an. */
+  beleuchten(farbe: number, lichter: number, kaehne: Bild[]): void {
+    for (const b of this.bauten) b.setTint(farbe);
+    for (const b of this.lampen) b.setAlpha(lichter).setVisible(lichter > 0);
+    // Lichterboote: Auf jedem Kahn brennen Laternen. Sie folgen dem Bild, sie merken sich nichts.
+    this.laternen.clear();
+    if (lichter > 0) for (const k of kaehne) {
+      const o = k.getTopLeft(), y = o.y! + k.displayHeight * 0.12;
+      for (const [j, f] of [0xffdf85, 0xff9d6b, 0xa6dcff, 0xffdf85].entries()) { const x = o.x! + k.displayWidth * (0.14 + j * 0.24);
+        this.laternen.fillStyle(f, 0.13 * lichter).fillCircle(x, y, 30).fillStyle(f, 0.2 * lichter).fillCircle(x, y, 17).fillStyle(f, lichter).fillCircle(x, y, 6); }
     }
   }
+}
+
+/** Alle Stuecke der gemalten Kulisse (kunst/markt-kulisse.mjs). */
+function zierBilder(levelName: string, L: Level) {
+  const n = zierStuecke(L.LEVEL_BREITE, W.KACHEL);
+  return MARKT_ZIER.LAGEN.flatMap((z) => Array.from({ length: n - z.ab }, (_, j) => ({ ...z, i: z.ab + j, name: `zier-${levelName}-${z.lage}-${z.ab + j}` })));
+}
+export function marktLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
+  for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
+  for (const i of (L.DUNKEL ?? []).keys()) szene.load.image(`zier-${levelName}-fassade-${i}`, `zier-${levelName}-fassade-${i}.png`);
 }

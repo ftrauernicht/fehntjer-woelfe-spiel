@@ -1,0 +1,19 @@
+[
+  { "ball": 19 }, { "ball": 20 }, { "ball": 21 }, { "ball": 22, "zeile": 11.7 },
+  { "ort": [173, 8.8], "weite": 2.4 }, { "ball": 23, "zeile": 8.8 },
+  { "ort": [181.5, 6.3], "weite": 2.4 }, { "ball": 24, "zeile": 6.3 },
+  { "ort": [190, 5.2], "weite": 2.4 }, { "ball": 25, "zeile": 5.2 },
+  { "ball": 26, "zeile": 11.7 }, { "ball": 27 }, { "ball": 28 }, { "ball": 29 },
+  { "ort": [219.5, 11.4], "weite": 3 }, { "ort": [215, 5.6], "weite": 2 }, { "ort": [221, -0.3], "weite": 3 },
+  { "ort": [233, 3.4], "weite": 2 }, { "ball": 30, "zeile": 3.4 }, { "ball": 31, "zeile": 3.4 },
+  { "ort": [241.5, 5.4], "weite": 1.5 }, { "ball": 32, "zeile": 5.4 },
+  { "ort": [249, 3.8], "weite": 1.5 }, { "ball": 33, "zeile": 3.8 }, { "ball": 34, "zeile": 3.8 },
+  { "ort": [260, 5.9], "weite": 1.6 }, { "ball": 35, "zeile": 5.9 },
+  { "ort": [273, 7.5], "weite": 2 }, { "ball": 36, "zeile": 7.5 }, { "ball": 37, "zeile": 7.5 },
+  { "ort": [297.6, 13], "weite": 1.4 }, { "ball": 40 }, { "ball": 39 }, { "ball": 38 },
+  { "ort": [297.6, 13], "weite": 1.4 }, { "ball": 41 },
+  { "ort": [306.5, 11.6], "weite": 3 }, { "ort": [327, 3.6], "weite": 4 }, { "ort": [327, 0.9], "weite": 3.2 },
+  { "ball": 42, "zeile": 0.9 }, { "ball": 43, "zeile": 0.9 }, { "ball": 44 }, { "ball": 45 },
+  { "ball": 46 }, { "ball": 47 }, { "ball": 48 }, { "ball": 49 },
+  { "tor": true }
+]

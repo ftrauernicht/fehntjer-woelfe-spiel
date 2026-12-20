@@ -62,7 +62,19 @@ const boot = (x, y) => eck(F.holz, [x, y - 13], [x + 10, y], [x + 88, y], [x + 1
   + kasten(F.weiss, x + 58, y - 25, 24, 12, 2) + linie(F.holz, 3, [x + 38, y - 12], [x + 38, y - 78])
   + eck(F.weiss, [x + 41, y - 76], [x + 41, y - 20], [x + 74, y - 24]);
 
-// --- Die zwei Kulissen -------------------------------------------------------
+/** Stadthaus mit Treppengiebel, wie sie in der Leeraner Altstadt stehen. */
+const giebelhaus = (x, y, b, h, farbe = F.ziegel) => { const s = b / 8;
+  return kasten(farbe, x, y - h, b, h + 4) + [0, 1, 2, 3].map((i) => kasten(farbe, x + i * s, y - h - (i + 1) * 9, b - 2 * i * s, 10)).join("")
+    + [0, 1].map((r) => fenster(x + b * 0.16, y - h + 8 + r * 24, Math.floor(b * 0.8 / 18), 18)).join(""); };
+const traufhaus = (x, y, b, h) => kasten(F.ziegel, x, y - h, b, h + 4) + eck(F.dach, [x - 4, y - h + 1], [x + 8, y - h - 24], [x + b - 8, y - h - 24], [x + b + 4, y - h + 1]) + fenster(x + 10, y - h + 10, Math.floor((b - 12) / 21), 21);
+/** Festzelt und Bude, weit weg: nur Streifen und Wimpel. */
+const zelt = (x, y, b, h = 34) => kasten(F.weiss, x, y - h * 0.5, b, h * 0.5 + 3) + eck("#d9b3a8", [x - 5, y - h * 0.48], [x + b * 0.5, y - h * 1.25], [x + b + 5, y - h * 0.48])
+  + eck(F.weiss, [x + b * 0.28, y - h * 0.48], [x + b * 0.5, y - h * 1.25], [x + b * 0.44, y - h * 0.48]) + eck(F.weiss, [x + b * 0.62, y - h * 0.48], [x + b * 0.5, y - h * 1.25], [x + b * 0.78, y - h * 0.48])
+  + linie("#d9b3a8", 2, [x + b * 0.5, y - h * 1.25], [x + b * 0.5, y - h * 1.6]);
+const menschen = (x, y, n) => Array.from({ length: n }, (_, i) => { const h = 15 + z() * 6, p = x + i * 9 + z() * 5, f = ["#a9c3c4", "#c4b3a9", "#b7b9cb"][i % 3];
+  return kreis(f, p.toFixed(1), (y - h).toFixed(1), 3.4) + kasten(f, p - 3.6, y - h + 3, 7.2, h - 2, 3); }).join("");
+
+// --- Die drei Kulissen -------------------------------------------------------
 const y = HORIZONT;
 const baumkante = (farbe, boden, n, klein, gross) => {
   // Kuppen, die ueber den Rand reichen, erscheinen auf beiden Seiten: nahtlos.
@@ -100,6 +112,21 @@ const KULISSEN = {
   },
 };
 
+// Leer: Altstadt statt Doerfer, und davor ein voller Markt statt Kanal.
+KULISSEN.leer = {
+  fern: () => baumkante(F.fern, y.fern, 120, 5, 13) + Array.from({ length: 46 }, (_, i) => { const x = i * 56 + z() * 20, h = 14 + z() * 22;
+    return kasten(F.fern, x, y.fern - h, 44, h + 4) + eck(F.fern, [x - 2, y.fern - h], [x + 22, y.fern - h - 15], [x + 46, y.fern - h]); }).join(""),
+  mittel: () => [30, 420, 905, 1390, 1905, 2420].map((x, i) => baum(x, y.mittel, 24 + (i * 5) % 12)).join("")
+    + [70, 520, 1000, 1480, 2010].map((x, i) => giebelhaus(x, y.mittel, 62, 58 + (i * 7) % 12) + traufhaus(x + 66, y.mittel, 84, 48) + giebelhaus(x + 154, y.mittel, 54, 66, "#c6b3a4")
+      + (i % 2 ? traufhaus(x + 212, y.mittel, 112, 44) : giebelhaus(x + 212, y.mittel, 70, 54) + traufhaus(x + 286, y.mittel, 78, 50))).join(""),
+  nah: () => [40, 250, 640, 1080, 1290, 1720, 2130, 2380].map((x, i) => zelt(x, 590, 92 + (i * 37) % 70, 36 + (i * 5) % 12)).join("")
+    + [180, 470, 820, 1500, 1960, 2300].map((x, i) => menschen(x, 596, 7 + i % 4)).join("") + zaun(940, 594, 5) + zaun(1600, 594, 4),
+  stehen: [
+    { teil: "stadtkirche", ebene: "fern", wo: [0.3, 0.78] }, { teil: "windrad", ebene: "fern", wo: [0.06, 0.1], mass: [0.8, 0.9] },
+    { teil: "rathaus", ebene: "mittel", wo: [0.42] }, { teil: "hafen", ebene: "nah", wo: [0.8, 0.934] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
@@ -117,6 +144,18 @@ const TEILE = {
   kirche: { b: 122, h: 200, anker: [0.5, 0.93],
     svg: kasten(F.ziegel, 14, 144, 78, 56) + eck(F.dach, [8, 145], [26, 112], [92, 112], [92, 145]) + [26, 44, 62].map((x) => `<path d="M${x},176 v-14 a5,6 0 0 1 10,0 v14 Z" fill="${F.weiss}"/>`).join("")
       + kasten("#c4a699", 80, 80, 34, 120) + eck("#a6bdc2", [76, 81], [118, 81], [97, 8]) + linie("#a6bdc2", 2, [97, 10], [97, 0]) + kasten(F.weiss, 92, 94, 10, 16, 5) + kreis(F.weiss, 97, 126, 6) },
+  stadtkirche: { b: 90, h: 150, anker: [0.5, 0.94],
+    svg: kasten(F.turm, 8, 96, 74, 54) + eck(F.turm, [2, 98], [20, 66], [70, 66], [88, 98]) + kasten(F.turm, 36, 34, 18, 60) + `<path d="M33,36 Q36,18 45,16 Q54,18 57,36 Z" fill="${F.turm}"/>` + linie(F.turm, 2, [45, 18], [45, 2]) },
+  // Backstein mit hellen Baendern, Treppengiebel, schlanker Turm mit Haube.
+  rathaus: { b: 190, h: 210, anker: [0.5, 0.95],
+    svg: kasten(F.ziegel, 14, 120, 162, 90) + eck(F.dach, [8, 121], [26, 86], [164, 86], [182, 121]) + kasten(F.ziegel, 26, 104, 44, 60) + [0, 1, 2].map((i) => kasten(F.ziegel, 26 + i * 7, 95 - i * 9, 44 - i * 14, 10)).join("")
+      + kasten("#c4a699", 92, 56, 32, 154) + kasten(F.weiss, 92, 104, 32, 3) + kasten(F.weiss, 92, 74, 32, 3) + kreis(F.weiss, 108, 90, 8) + eck("#a6bdc2", [88, 57], [128, 57], [116, 34], [100, 34]) + kasten("#a6bdc2", 102, 20, 12, 15)
+      + eck("#a6bdc2", [99, 21], [117, 21], [108, 4]) + fenster(22, 134, 3, 20) + fenster(134, 134, 2, 20) + fenster(22, 164, 3, 20) + fenster(134, 164, 2, 20) },
+  // Hafenbecken mit alten Segelschiffen: steht nur am Ende des Markts.
+  hafen: { b: 1600, h: 210, anker: [0.5, 1],
+    svg: kasten(F.ufer, 0, 152, 1600, 6) + kasten(F.wasser, 0, 157, 1600, 46) + kasten(F.ufer, 0, 202, 1600, 8) + Array.from({ length: 30 }, (_, i) => kasten(F.glanz, (i * 397) % 1540, 163 + (i * 17) % 36, 26 + (i * 13) % 40, 1.8, 0.9)).join("")
+      + [[60, 1], [420, 0.82], [790, 1.08], [1180, 0.9]].map(([x, m]) => `<g transform="translate(${x} ${186 - 186 * m}) scale(${m})">` + eck(F.holz, [6, 150], [26, 186], [172, 186], [196, 146]) + linie(F.weiss, 3, [6, 150], [196, 146])
+        + linie(F.holz, 5, [88, 152], [88, 24]) + linie(F.holz, 3, [88, 136], [168, 128]) + linie("#b3c9c9", 1.4, [88, 28], [10, 148]) + linie("#b3c9c9", 1.4, [88, 28], [190, 146]) + kasten(F.weiss, 128, 132, 34, 17, 3) + eck("#d4aaa2", [90, 24], [116, 30], [90, 36]) + "</g>").join("") },
   // Der Schiffsmast mitten im Ort: Rah, Mastkorb, Wanten.
   mast: { b: 120, h: 210, anker: [0.5, 0.93],
     svg: linie("#b9aa98", 5, [60, 208], [60, 6]) + linie("#b9aa98", 4, [18, 66], [102, 58]) + kasten("#b9aa98", 50, 92, 20, 8, 2)
@@ -137,8 +176,18 @@ for (const [name, k] of Object.entries(KULISSEN))
     saat = 101 + nr++ * 977;
     await schreiben(`${name}-${ebene}`, BREIT, HOCH, k[ebene]().replace(/^/, kasten(F[ebene], 0, HORIZONT[ebene], BREIT, 720 - HORIZONT[ebene])), OBEN);
   }
+// Nachts brennt in der Altstadt Licht: dieselben Fenster noch einmal, zwei von dreien warm.
+saat = 101 + 7 * 977;
+const licht = [...KULISSEN.leer.mittel().matchAll(/<rect x="([^"]+)" y="([^"]+)" width="9" height="13"[^>]*>/g)].filter((_, i) => (i * 7) % 9 < 6);
+await schreiben("leer-licht", BREIT, HOCH, licht.map(([, x, yy]) => kasten("#ffcf73", +x - 4, +yy - 4, 17, 21, 6).replace("/>", ' opacity="0.25"/>') + kasten("#ffdf94", x, yy, 9, 13)).join(""), OBEN);
 for (const [name, t] of Object.entries(TEILE)) await schreiben(name, t.b, t.h, t.svg);
 await schreiben("himmel", 8, 720, `<defs><linearGradient id="h" x2="0" y2="1"><stop offset="0" stop-color="#74b4e0"/><stop offset="0.8" stop-color="#d8ecf2"/></linearGradient></defs><rect width="8" height="720" fill="url(#h)"/>`);
+// Tageszeiten fuer ein Level, in dem der Tag vergeht (src/spiel/tageslauf.ts).
+const himmel = (name, farben) => schreiben(`himmel-${name}`, 8, 720, `<defs><linearGradient id="h" x2="0" y2="1">${farben.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient></defs><rect width="8" height="720" fill="url(#h)"/>`);
+await himmel("morgen", [[0, "#9fc4dc"], [0.45, "#e6dcd6"], [0.75, "#fbdcb4"]]);
+await himmel("abend", [[0, "#5c79b4"], [0.4, "#c490a6"], [0.72, "#f8b878"]]);
+await himmel("nacht", [[0, "#10163a"], [0.5, "#2a2d60"], [0.8, "#5a4a7c"]]);
+await schreiben("sterne", 1280, 420, Array.from({ length: 130 }, () => `<circle cx="${(z() * 1280).toFixed(0)}" cy="${(z() * z() * 420).toFixed(0)}" r="${(0.7 + z() * 1.1).toFixed(1)}" fill="#fff" opacity="${(0.35 + z() * 0.6).toFixed(2)}"/>`).join(""));
 await writeFile(new URL("hintergrund.json", ZIEL), JSON.stringify({
   streifen: { breite: BREIT, oben: OBEN, horizont: HORIZONT },
   teile: Object.fromEntries(Object.entries(TEILE).map(([n, { svg, ...t }]) => [n, t])),

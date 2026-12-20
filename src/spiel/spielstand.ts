@@ -104,7 +104,7 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft"]);
+                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
