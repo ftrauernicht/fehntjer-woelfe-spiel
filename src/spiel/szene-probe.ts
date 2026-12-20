@@ -12,6 +12,8 @@ import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Dorf, dorfLaden } from "./dorf.js";
 import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
+import { Markt } from "./markt.js";
+import { hatMarkt } from "../logik/markt.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
@@ -202,6 +204,8 @@ export class SzeneProbe extends Phaser.Scene {
   private landschaft!: Hintergrund;
   /** Autos, Wagen, Kugeln, Einkaufszettel (spiel/dorf.ts) - null, wo das Level nichts davon hat. */
   private dorf: Dorf | null = null;
+  /** Riesenrad, Autoscooter, Wildwasserbahn, Waage, Dosen (spiel/markt.ts) - null, wo es nichts davon gibt. */
+  private markt: Markt | null = null;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private schraege: string | null = null;
@@ -352,6 +356,7 @@ export class SzeneProbe extends Phaser.Scene {
     gruppe("ball", this.beute);
     for (const t of this.kaehne) teile.push(`kahn:${t.bild.x}`);
     if (this.dorf) teile.push(`dorf:${JSON.stringify(this.dorf.stand)}`);
+    if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
     teile.push(`uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
       `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
@@ -623,6 +628,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.dorf = !hatDorf(this.level) ? null : new Dorf(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile),
       teileVon("ZETTEL").map((p) => ({ art: p.name, x: W.k(p.xLinks), y: unterkante(p) })));
+    this.markt = !hatMarkt(this.level) ? null : new Markt(this, this.level, k.teile, masz,
+      (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -1148,6 +1155,8 @@ export class SzeneProbe extends Phaser.Scene {
     for (const [i, { bild, koerper }] of this.kaehne.entries())
       this.traeger.push({ name: traegerName("kahn", i), bild, koerper, deck: deckVon(bild, []), leisten: [] });
     for (const f of this.dorf?.fahrende ?? [])
+      this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
+    for (const f of this.markt?.fahrende ?? [])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
@@ -2623,6 +2632,10 @@ export class SzeneProbe extends Phaser.Scene {
     this.dorf?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper,
       nehmen: (dx) => { this.wolf.x += dx; }, treffer: (x) => { this.treffer(x, "kugel"); },
       platzverweis: () => { if (this.verwundbar && this.lebt) this.aus("auto"); } });
+    this.markt?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper,
+      nehmen: (dx, dy) => { this.wolf.x += dx; this.wolf.y += dy; },
+      schubsen: (vx, vy, taumel) => { if (this.taumel <= 0) { koerper.setVelocity(vx, vy); this.taumel = taumel; } },
+      baelle: [...this.beute.getChildren(), ...this.gegner.getChildren()] as Phaser.Physics.Arcade.Image[] });
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);
@@ -2701,8 +2714,8 @@ export class SzeneProbe extends Phaser.Scene {
     // --- Pokale. Die liegen weiter frei - sie sind der Fund, nicht die
     //     Arbeit, und fuellen auf einen Schlag mit.
     this.schonfrist = Math.max(0, this.schonfrist - dt);
-    for (const p of this.pokale) {
-      if (!p.bild.visible) continue;
+    for (const [i, p] of this.pokale.entries()) {
+      if (!p.bild.visible || this.markt?.gesperrt(i)) continue;
       if (Phaser.Math.Distance.Between(p.bild.x + p.bild.displayWidth / 2,
             p.bild.y - p.bild.displayHeight / 2, this.wolf.x, koerper.center.y) <= 48) {
         p.bild.setVisible(false);

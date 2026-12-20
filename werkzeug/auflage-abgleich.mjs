@@ -48,7 +48,7 @@ try {
                             unten: b.y + b.height, an: b.enable });
     const statisch = [];
     for (const go of s.tragend.getChildren()) {
-      if ([...s.klappen, ...s.kaehne, ...(s.dorf?.fahrende ?? [])].some((t) => t.koerper === go)) continue;
+      if ([...s.klappen, ...s.kaehne, ...(s.dorf?.fahrende ?? []), ...(s.markt?.fahrende ?? [])].some((t) => t.koerper === go)) continue;
       statisch.push(kante(go.body));
     }
     // Wasser hat keinen Koerper; seine Linie ist der helle Saum, der in

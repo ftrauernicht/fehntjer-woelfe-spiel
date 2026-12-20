@@ -19,6 +19,7 @@ import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
 import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 import type { DorfDaten } from "./dorf.ts";
+import { gondelLage, GONDEL_BREIT, scooterLage, stammLage, WAAGE_RUHE, type MarktDaten } from "./markt.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -128,7 +129,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten extends DorfDaten {
+export interface LevelDaten extends DorfDaten, MarktDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
@@ -157,12 +158,14 @@ export const EINWEG_DICKE = 14;
  * der Baelle, die auf ihr mitfahren. Die erste ohne Nummer: So heisst sie in
  * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
  */
-export const traegerName = (art: "klappe" | "kahn" | "anhaenger" | "wagen", nr: number) => nr ? `${art}${nr + 1}` : art;
+export type TraegerArt = "klappe" | "kahn" | "anhaenger" | "wagen" | "gondel" | "scooter" | "stamm" | "platte";
+export const traegerName = (art: TraegerArt, nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
-  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen";
+  "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen"
+  | "gondel" | "scooter" | "stamm" | "platte" | "mauer";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -345,6 +348,33 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       aus.push({ id: traegerName(art, i), art, quelle: `${name} ${zahl(e.von)}-${zahl(e.bis)} (Fahrbereich)`,
         von: k(e.von), bis: k(e.bis) + t.breite, oben, unten: oben + EINWEG_DICKE, wasser: false, beweglich: true });
     }
+
+  /*
+   * DER GALLIMARKT (logik/markt.ts). Was faehrt, steht hier dort, wo es beim
+   * START steht: Nur wer dort liegt, faehrt mit. Dass im Weg der Autoscooter
+   * nichts liegt, prueft werkzeug/level-pruefen.mjs.
+   */
+  const faehrt = (art: "gondel" | "scooter" | "stamm" | "platte", nr: number, von: number, breite: number, oben: number) =>
+    aus.push({ id: traegerName(art, nr), art, quelle: `${art} ${nr + 1}`, von, bis: von + breite,
+      oben, unten: oben + EINWEG_DICKE, wasser: false, beweglich: true });
+  let n = 0;
+  for (const r of L.RAEDER ?? []) for (let i = 0; i < r.gondeln; i++) {
+    const g = gondelLage(r, i, 0);
+    faehrt("gondel", n++, g.x, k(GONDEL_BREIT), g.y);
+  }
+  const scooter = L.SCOOTER?.length ? teil("autoscooter") : null;
+  if (scooter) for (const [i, e] of L.SCOOTER!.entries())
+    faehrt("scooter", i, scooterLage(e, 0).x, scooter.breite, k(L.BODEN_ZEILE) - scooter.hoehe + scooter.oberkante);
+  n = 0;
+  for (const b of L.BAHNEN ?? []) for (let i = 0; i < b.staemme; i++) {
+    const s = stammLage(b, i, 0);
+    faehrt("stamm", n++, s.x, teil("baumstamm").breite, s.y);
+  }
+  for (const [i, w] of (L.WAAGEN ?? []).entries())
+    faehrt("platte", i, k(w.platte[0]), k(w.platte[1] - w.platte[0]), k(L.BODEN_ZEILE - WAAGE_RUHE));
+  for (const [i, [von, bis, oben]] of (L.MAUERN ?? []).entries())
+    aus.push({ id: `mauer:${i}`, art: "mauer", quelle: `Mauer ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
+      oben: k(oben), unten: k(L.BODEN_ZEILE), wasser: false, beweglich: false });
 
   return aus;
 }
