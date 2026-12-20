@@ -29,6 +29,7 @@ export interface MarktLage {
   /** Angerempelt: kein Treffer, nur ein Stoss. */
   schubsen(vx: number, vy: number, taumel: number): void;
   baelle: Phaser.Physics.Arcade.Image[];
+  fuechse: Phaser.Physics.Arcade.Sprite[];
 }
 
 export class Markt {
@@ -37,7 +38,8 @@ export class Markt {
   private gestell: Phaser.GameObjects.Graphics;
   private waagen: Array<{ schale: Bild; baelle: Bild[] }> = [];
   private dosen: Bild[][] = [];
-  private dunkel: Array<{ flaeche: Kasten; von: number; bis: number; oben: number }> = [];
+  private dunkel: Array<{ flaeche: Kasten; schild: Phaser.GameObjects.Text; von: number; bis: number; oben: number }> = [];
+  private augen: Phaser.GameObjects.Graphics;
 
   constructor(private szene: Phaser.Scene, private level: Level, teile: Teile, masz: number,
               einweg: (von: number, bis: number, zeile: number) => Kasten,
@@ -69,9 +71,14 @@ export class Markt {
     for (const [von, bis, oben] of level.MAUERN ?? []) fest(W.k(von), W.k(oben), W.k(bis - von), boden - W.k(oben));
     for (const _ of level.DOSEN ?? []) this.dosen.push(Array.from({ length: 6 }, () =>
       szene.add.image(0, 0, "kulisse", "dose").setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE.wagen)));
-    for (const [von, bis, oben] of level.DUNKEL ?? [])
-      this.dunkel.push({ von: W.k(von), bis: W.k(bis), oben: W.k(oben), flaeche: szene.add.rectangle(W.k(von), W.k(oben) + 14,
+    this.augen = szene.add.graphics().setDepth(TIEFE.dunkel + 0.1);
+    for (const [von, bis, oben] of level.DUNKEL ?? []) {
+      // Die Rueckwand: Drinnen sieht man nicht bis ins Dorf.
+      szene.add.rectangle(W.k(von), W.k(oben) + 14, W.k(bis - von), boden - W.k(oben) - 14, 0x4a4458).setOrigin(0, 0).setDepth(-2.8);
+      this.dunkel.push({ schild: szene.add.text(W.k(von + 4.5), W.k(oben + 1.6), "GEISTERBAHN\nheute geschlossen", { align: "center",
+        fontFamily: "system-ui, sans-serif", fontSize: "30px", fontStyle: "bold", color: "#d9d3c4" }).setOrigin(0.5, 0).setDepth(TIEFE.dunkel + 0.1), von: W.k(von), bis: W.k(bis), oben: W.k(oben), flaeche: szene.add.rectangle(W.k(von), W.k(oben) + 14,
         W.k(bis - von), boden - W.k(oben) - 14, 0x0c0d18).setOrigin(0, 0).setDepth(TIEFE.dunkel) });
+    }
     this.grauKloetze();
     this.stellen(0);
   }
@@ -81,6 +88,7 @@ export class Markt {
   /** Ein Bild weiter: erst faehrt alles, dann wird gefragt, wen es anstoesst. */
   schritt(dt: number, l: MarktLage): void {
     const L = this.level, b = l.koerper, boden = W.k(L.BODEN_ZEILE);
+    this.stand.schubs = Math.max(0, this.stand.schubs - dt);
     const drauf = (f: Fahrendes) => l.lebt && l.amBoden && Math.abs(b.bottom - f.koerper.y) < 6
       && b.right > f.koerper.x && b.left < f.koerper.x + f.koerper.width;
     // Nur EINE Unterlage nimmt ihn mit, auch wenn zwei nebeneinander fahren: die, auf der seine Mitte steht.
@@ -114,11 +122,24 @@ export class Markt {
     for (const [i, e] of (L.DOSEN ?? []).entries())
       if (!this.stand.dosen[i] && rollend.some((x) => x.active && x.x > W.k(e.von) && x.x < W.k(e.bis) && x.y > boden - W.k(2.6)))
         this.stand.dosen[i] = true;
+    this.augen.clear();
     for (const d of this.dunkel) {
-      // Man sieht hinein, sobald man drin ist; von draussen ist es schwarz.
+      // Man sieht hinein, sobald man drin ist; von draussen ist alles zu.
       const drin = b.center.x > d.von && b.center.x < d.bis && b.center.y > d.oben;
-      d.flaeche.setAlpha(drin ? 0.45 : 0.9);
+      d.flaeche.setAlpha(drin ? 0.6 : 1);
+      d.schild.setVisible(!drin);
+      if (drin) this.augenMalen(d, l);
     }
+  }
+
+  /** Augenpaare im Dunkeln. Die meisten sind aus Pappe und bewegen sich nicht - die anderen gehoeren jemandem. */
+  private augenMalen(d: { von: number; bis: number; oben: number }, l: MarktLage): void {
+    const paar = (x: number, y: number) => this.augen.fillStyle(0xf4d35e).fillCircle(x - 8, y, 5).fillCircle(x + 8, y, 5)
+      .fillStyle(0x0c0d18).fillCircle(x - 8, y, 2).fillCircle(x + 8, y, 2);
+    const boden = W.k(this.level.BODEN_ZEILE);
+    for (let i = 0, x = d.von + W.k(2.2); x < d.bis - W.k(1); i++, x += W.k(3.1)) paar(x, boden - W.k([1.55, 3.4, 2.3, 4.2][i % 4]!));
+    for (const f of l.fuechse) if (f.active && f.x > d.von && f.x < d.bis && f.y > d.oben)
+      paar(f.x, (f.body as Phaser.Physics.Arcade.Body).bottom - W.k(1.45));
   }
 
   /** Ein Pokal hinter Dosen ist erst zu haben, wenn sie liegen. */

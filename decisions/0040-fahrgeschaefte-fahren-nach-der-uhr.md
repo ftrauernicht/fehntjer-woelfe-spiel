@@ -13,17 +13,23 @@ wie beschrieben, Geisterbahn bleibt, vorerst Level 4, „es darf ruhig etwas lä
 ## Entscheidung
 
 1. **Wo ein Fahrgeschäft steht, ist eine Rechnung aus der Spieluhr, kein Zustand.** Nur die
-   Waage (Bälle in der Schale, Höhe) und die Dosen merken sich etwas und stehen im Spielstand.
+   Waage (Bälle in der Schale, Höhe), die Dosen und ein laufender Schubs merken sich etwas
+   und stehen im Spielstand.
 2. **Getragen wird auf Gondel, Wagen und Baumstamm, sonst nirgends.** Gestell und Dach der
    Fahrgeschäfte tragen nicht. Die Fahrgeschäfte in Leer sind echt, das Spiel ist für Kinder.
-3. **Der Autoscooter schubst, er foult nicht.** Wer am Boden angefahren wird, fliegt ein
-   Stück weg und behält seine Punkte.
+3. **Der Autoscooter schubst, er foult nicht.** Wer am Boden angefahren wird, fliegt gut
+   drei Kacheln weg und behält seine Punkte. Solange er fliegt, gelten weder das Bremsen am
+   Boden noch „Taste losgelassen kürzt den Sprung“; beides hatte den Schubs erstickt.
 4. **Die Waage ist festgestellt, bis einer auf der Platte steht.** Sonst führe sie leer
    hinauf und wäre außer Reichweite. Zwei Bälle genügen, einer liegt links der Schale, einer
    rechts; ein dritter ist Reserve.
 5. **Der Wolf steht immer waagerecht,** auch auf dem Stamm in der Abfahrt. Schrägen bleiben
    Mühle und Dach vorbehalten.
-6. **Dieses Level darf 90 bis 150 s lang sein** (`laengstens` in `level-liste.ts`). Für alle
+6. **Die Geisterbahn verrät von außen nichts.** Sie ist dicht, bis man drin steht. Die
+   meisten Augen sind Pappe, die anderen gehören den Füchsen und bewegen sich mit ihnen.
+7. **Das Tor verlangt 10 Bälle.** Zuerst waren es 15; die Bots kamen mit 12 ans Tor, und
+   die anderen Level verlangen 8.
+8. **Dieses Level darf 90 bis 150 s lang sein** (`laengstens` in `level-liste.ts`). Für alle
    anderen gilt weiter ADR 0036.
 
 ## Gemessen

@@ -2634,7 +2634,8 @@ export class SzeneProbe extends Phaser.Scene {
       platzverweis: () => { if (this.verwundbar && this.lebt) this.aus("auto"); } });
     this.markt?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper,
       nehmen: (dx, dy) => { this.wolf.x += dx; this.wolf.y += dy; },
-      schubsen: (vx, vy, taumel) => { if (this.taumel <= 0) { koerper.setVelocity(vx, vy); this.taumel = taumel; } },
+      schubsen: (vx, vy, taumel) => { if (this.taumel <= 0) { koerper.setVelocity(vx, vy); this.taumel = this.markt!.stand.schubs = taumel; } },
+      fuechse: this.fuechse.getChildren() as Phaser.Physics.Arcade.Sprite[],
       baelle: [...this.beute.getChildren(), ...this.gegner.getChildren()] as Phaser.Physics.Arcade.Image[] });
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
@@ -2672,7 +2673,9 @@ export class SzeneProbe extends Phaser.Scene {
     if (amBoden && this.seitAbsprung !== null && this.seitAbsprung > 0.1) this.seitAbsprung = null;
 
     // --- Variable Sprunghoehe: losgelassen heist gekuerzt
-    if (!this.gedrueckt("springen") && koerper.velocity.y < 0)
+    // Wen ein Autoscooter erwischt, der fliegt - er hat ja keine Taste gehalten.
+    const geschubst = (this.markt?.stand.schubs ?? 0) > 0;
+    if (!this.gedrueckt("springen") && koerper.velocity.y < 0 && !geschubst)
       koerper.setVelocityY(koerper.velocity.y * W.SPRUNG_ABBRUCH);
 
     // --- Schwerkraft von Hand, damit der Fall schwerer wiegt als der Stieg
@@ -2702,7 +2705,7 @@ export class SzeneProbe extends Phaser.Scene {
       // Geduckt wird gekrochen, nicht gerannt.
       const hoechst = hockt ? W.HOCKE_TEMPO : W.RENN_TEMPO;
       vx = Phaser.Math.Clamp(vx, -hoechst, hoechst);
-    } else {
+    } else if (!geschubst) {
       const ab = W.BREMSUNG * anteil * dt;
       vx = Math.abs(vx) <= ab ? 0 : vx - Math.sign(vx) * ab;
     }

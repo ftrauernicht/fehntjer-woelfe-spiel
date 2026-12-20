@@ -429,7 +429,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
 | An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
-| Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | noch nicht gemessen | noch nicht gemessen |
+| Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | noch nicht gemessen |
 
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten

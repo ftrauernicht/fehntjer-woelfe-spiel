@@ -106,10 +106,12 @@ export const WAAGE_TEMPO = 3.4, WAAGE_WARTET = 1;
 export const WAAGE_RUHE = 0.5;
 
 /** Zustand, der sich nicht aus der Uhr ergibt. Reine Daten, damit der Spielstand ihn mitnimmt. */
-export interface MarktStand { waagen: Array<{ baelle: number; hoch: number; leer: number }>; dosen: boolean[] }
+/** `schubs`: so lange fliegt einer noch, den ein Autoscooter erwischt hat (Sekunden). */
+export interface MarktStand { waagen: Array<{ baelle: number; hoch: number; leer: number }>; dosen: boolean[]; schubs: number }
 export const marktStart = (L: MarktDaten): MarktStand => ({
   waagen: (L.WAAGEN ?? []).map(() => ({ baelle: 0, hoch: 0, leer: 0 })),
   dosen: (L.DOSEN ?? []).map(() => false),
+  schubs: 0,
 });
 
 /**
