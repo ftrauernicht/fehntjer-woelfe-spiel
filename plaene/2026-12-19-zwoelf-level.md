@@ -95,7 +95,7 @@ beweist es auf Stufe null. Training macht es angenehmer, nie erst möglich.
 
 1. ~~Level 1 und 2 auf Länge bringen, die Regel aus Abschnitt 1 als Prüfung einbauen~~ (19.12.2026)
 2. ~~Level 3 „Im Dorf“~~ (20.12.2026, [ADR 0039](../decisions/0039-autos-halten-der-zettel-oeffnet-das-tor.md))
-3. **Als Nächstes:** der Gallimarkt in Leer, als eigenes Level; danach weitere, je eines zur Zeit
+3. **Als Nächstes:** der Gallimarkt in Leer, als eigenes Level ([Entwurf](2026-12-20-gallimarkt.md)); danach weitere, je eines zur Zeit
 4. Was es am Ende und nebenbei zu holen gibt, sobald es entschieden ist
 
 Am Speicher ist nichts zu ändern, bevor es so weit ist: Er führt die Erfolge je Levelname

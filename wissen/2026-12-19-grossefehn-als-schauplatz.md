@@ -67,7 +67,23 @@ Idee des Eigentümers für ein Level: „das kennen viele Leute aus der Gegend�
 - **Viehmarkt** auf der Nesse ab sechs Uhr früh, Handel per Handschlag („Klopperei“).
 - **Lampionfahrt** der Boote im Hafen und **Feuerwerk**.
 - Kulisse: Rathaus mit Backsteinturm (50 m), die Waage von 1714, der Museumshafen.
-- Wasserbahn und Pferdekarussell sind belegt, ein Riesenrad nennt keine gelesene Quelle.
+- **Der Spruch der Herolde** nennt echte Marktregeln: Vor dem Glockenschlag neun darf
+  niemand kaufen oder verkaufen, sonst ist die Ware weg. Was mehr als zehn Pfund wiegt,
+  muss auf die **Waage**. Danach ist freier Markt. (Drei Tage in der einen Quelle, fünf in
+  einer anderen.) Aufgesagt wird er seit der Feier von 1907.
+- **Ablauf am Mittwoch:** Viehhandel ab 6 Uhr auf der Nesse, Tee der Herolde in der
+  Brunnenstraße gegen 11, Eröffnung auf der Rathaustreppe um 11:30 mit drei Böllern.
+- **Feuerwerk** freitags um 22 Uhr über dem Hafen, **Lampionfahrt** samstags ab 18:45 auf
+  dem Handelshafen.
+- **Festplatz** ist seit 1905 die Große Bleiche, vorher der Platz an der Waage.
+- **Fahrgeschäfte 2026** (21 große), der Art nach: Riesenrad, Musik-Express, Autoscooter,
+  Break Dance, Wildwasserbahn (14 m hoch), Geisterbahn, Familienachterbahn, Glaslabyrinth,
+  Laufgeschäfte, Überschlagschaukel von 1948, Loopingschaukel (65 m). Als „Klassiker“ nennt
+  die Marktseite Riesenrad, Musik-Express, Autoscooter und Break Dance. Ein Laufgeschäft
+  kommt aus Großefehn. Ein Kettenkarussell steht nicht in der Liste.
+- **Essen:** Berliner und Schmalzkuchen, Fischbrötchen, gebrannte Mandeln.
+- **Nicht belegt:** ein Lageplan, die Farben der Heroldskostüme. Beides vor der Grafik
+  nachsehen. Namen von Fahrgeschäften und Schaustellern gehören nicht ins Spiel.
 
 ## Unsicher
 
@@ -99,3 +115,8 @@ Flügel, also ein fester Takt.
 - <https://www.leinetal24.de/niedersachsen/das-groesste-volksfest-der-region-hat-einiges-zu-bieten-94523881.html>
 - <https://www.volksstimme.de/panorama/grosstes-volksfest-ostfrieslands-beginnt-3708249>
 - <https://de.wikivoyage.org/wiki/Leer>
+- <https://de.wikipedia.org/wiki/Gallimarkt_(Leer)> (Geschichte, Spruch, Plätze)
+- <https://gallimarkt.net/2026/09/29/die-fahrgeschaefte-2026/>
+- <https://funfair-entertainment.de/news/gallimarkt-leer-2026-21-grossfahrgeschaefte-sieben-neuheiten>
+- <https://leer.leserecho.de/gallimarkt-leer-2026-so-laeuft-die-traditionelle-eroeffnung-mit-herolden-und-fassanstich-ab/>
+- <https://www.oz-online.de/artikel/1695576/So-vegan-ist-der-Gallimarkt-in-Leer> (Essen)
