@@ -124,6 +124,13 @@ export async function levelLaden(level = "probe") {
     ...[["ANHAENGER", "heuwagen"], ["WAGEN", "einkaufswagen"]].flatMap(([tab, name]) => (L[tab] ?? []).map((e) => {
       const m = mass(name), von = tab === "WAGEN" ? e.von : (e.von + e.bis) / 2;
       return { von, bis: von + m.breite, oben: L.BODEN_ZEILE - m.hoehe + m.oberkante, art: "einweg", name }; })),
+    // Der Gallimarkt: was faehrt, in der Mitte oder an seinem tiefsten Punkt.
+    ...(L.SCOOTER ?? []).map((e) => ({ von: e.von, bis: e.bis + mass("autoscooter").breite,
+      oben: L.BODEN_ZEILE - mass("autoscooter").hoehe, art: "einweg", name: "Autoscooter" })),
+    ...(L.RAEDER ?? []).flatMap((r) => [[0, r.radius], [0, -r.radius], [r.radius, 0], [-r.radius, 0]].map(([dx, dy]) =>
+      ({ von: r.x + dx - 1.25, bis: r.x + dx + 1.25, oben: r.nabe + dy, art: "einweg", name: "Gondel" }))),
+    ...(L.WAAGEN ?? []).map((w) => ({ von: w.platte[0], bis: w.platte[1], oben: L.BODEN_ZEILE - 0.5, art: "einweg", name: "Waage" })),
+    ...(L.MAUERN ?? []).map(([von, bis, oben]) => ({ von, bis, oben, art: "ding", name: "Mauer" })),
   ];
 
   return {

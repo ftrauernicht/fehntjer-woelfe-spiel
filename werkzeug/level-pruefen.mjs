@@ -45,7 +45,7 @@ const breit = (name) => teile[name].breite / 48;
 
 let rot = 0;
 const namen = new Set();
-for (const { name, titel, daten: L } of LEVEL_LISTE) {
+for (const { name, titel, daten: L, laengstens = LAENGE[1] } of LEVEL_LISTE) {
   const zeilen = [];
   const pruefe = (ok, text) => { if (!ok) rot++; if (!ok || !LEISE) zeilen.push(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
 
@@ -93,10 +93,11 @@ for (const { name, titel, daten: L } of LEVEL_LISTE) {
 
   // --- Strasse: Wo Autos fahren und Kugeln rollen, liegt nichts, was man holen soll, und niemand laeuft dort.
   const fahrbahn = [...(L.QUERUNGEN ?? []).map((q) => [q.x, q.x + STRASSE_BREIT]),
-    ...(L.KUGELN ?? []).map((e) => [Math.min(e.von, e.bis), Math.max(e.von, e.bis)])];
+    ...(L.KUGELN ?? []).map((e) => [Math.min(e.von, e.bis), Math.max(e.von, e.bis)]),
+    ...(L.SCOOTER ?? []).map((e) => [e.von, e.bis + breit("autoscooter")])];
   if (fahrbahn.length) {
     const drauf = (v, b) => fahrbahn.some(([a, c]) => b > a && v < c);
-    const falsch = [...[...L.BAELLE, ...zettel, ...L.DINGE, ...L.SCHMUCK].filter((e) => e.at(-1) !== "oben" && drauf(e[0], e[0] + breit(typeof e[1] === "string" && teile[e[1]] ? e[1] : "ball"))),
+    const falsch = [...[...L.BAELLE, ...zettel, ...L.DINGE, ...L.SCHMUCK].filter((e) => e.at(-1) !== "oben" && e.at(-1) !== "mitte" && drauf(e[0], e[0] + breit(typeof e[1] === "string" && teile[e[1]] ? e[1] : "ball"))),
       ...[...L.FUECHSE, ...L.KEILER].filter((f) => drauf(f[2], f[3])), ...rettung.filter((r) => drauf(r, r + 0.5)).map((r) => [r, "rettung"])];
     pruefe(!falsch.length, `Auf der Fahrbahn liegt, steht und laeuft nichts${falsch.length ? `: ${JSON.stringify(falsch)}` : ""}`);
   }
@@ -106,7 +107,7 @@ for (const { name, titel, daten: L } of LEVEL_LISTE) {
   const a = existsSync(archiv) ? JSON.parse(readFileSync(archiv, "utf8")) : null;
   const platin = a?.levelPruefsumme === levelPruefsumme(L) && a.ziel?.getreten === baelle ? a.ziel.bilder / 60 : null;
   if (platin === null) zeilen.push(`  HINWEIS Laenge nicht gemessen: kein Platin-Weg fuer diese Leveldaten (lerner.mjs ${name} sammler)`);
-  else pruefe(platin >= LAENGE[0] && platin <= LAENGE[1], `Laenge: Platin-Weg ${platin.toFixed(0)} s, soll ${LAENGE[0]} bis ${LAENGE[1]} s`);
+  else pruefe(platin >= LAENGE[0] && platin <= laengstens, `Laenge: Platin-Weg ${platin.toFixed(0)} s, soll ${LAENGE[0]} bis ${laengstens} s`);
 
   console.log(`Level "${name}" (${titel}), ${L.LEVEL_BREITE} Kacheln:${zeilen.length ? `\n${zeilen.join("\n")}` : " gruen"}`);
 }

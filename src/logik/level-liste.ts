@@ -11,19 +11,25 @@
  */
 import type { Level } from "./level.ts";
 import * as Dorf from "./level-dorf.ts";
+import * as Gallimarkt from "./level-gallimarkt.ts";
 import * as Probe from "./level-probe.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn";
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer";
+  /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
+  readonly tag?: true;
+  /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
+  readonly laengstens?: number;
 }
 
 export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "probe", titel: "Durchs Fehn", daten: Probe, kulisse: "spetzerfehn" },
   { name: "wieke", titel: "An der Wieke", daten: Wieke, kulisse: "ostgrossefehn" },
   { name: "dorf", titel: "Im Dorf", daten: Dorf, kulisse: "ostgrossefehn" },
+  { name: "gallimarkt", titel: "Auf dem Gallimarkt", daten: Gallimarkt, kulisse: "leer", tag: true, laengstens: 150 },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>

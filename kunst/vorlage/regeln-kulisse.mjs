@@ -54,6 +54,8 @@ export const TEILE = {
   // Das Dorf ist gezeichnet, kein Bogen: kunst/dorf.mjs.
   dorf: ["tjalk", "heuwagen", "trecker", "einkaufswagen", "kasse", "tee", "kluntje", "sahne",
          "bosselkugel", "lieferwagen"],
+  // Die Fahrgeschaefte auf dem Gallimarkt, ebenfalls gezeichnet: kunst/markt.mjs.
+  markt: ["gondel", "gondeldach", "autoscooter", "baumstamm", "waagplatte", "waagschale", "dose"],
 };
 
 /**
@@ -130,6 +132,8 @@ export const HOEHE_IN_KACHELN = {
   // Gezeichnet in kunst/dorf.mjs, dort stehen die Masse in Spielpixeln.
   tjalk: 110 / 48, heuwagen: 140 / 48, trecker: 150 / 48, einkaufswagen: 72 / 48, kasse: 77 / 48,
   tee: 1, kluntje: 1, sahne: 1, bosselkugel: 40 / 48, lieferwagen: 3,
+  // Gezeichnet in kunst/markt.mjs.
+  gondel: 1, gondeldach: 34 / 48, autoscooter: 62 / 48, baumstamm: 46 / 48, waagplatte: 0.5, waagschale: 40 / 48, dose: 0.75,
 };
 
 /**
@@ -186,6 +190,8 @@ export const ROLLE = {
   tjalk: "plattform", heuwagen: "plattform", trecker: "schmuck", einkaufswagen: "plattform",
   kasse: "plattform", tee: "beute", kluntje: "beute", sahne: "beute",
   bosselkugel: "gegner", lieferwagen: "gegner",
+  gondel: "plattform", gondeldach: "schmuck", autoscooter: "plattform", baumstamm: "plattform",
+  waagplatte: "plattform", waagschale: "schmuck", dose: "schmuck",
 };
 
 /**

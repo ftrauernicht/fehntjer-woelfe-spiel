@@ -82,8 +82,8 @@ Idee des Eigentümers für ein Level: „das kennen viele Leute aus der Gegend�
   die Marktseite Riesenrad, Musik-Express, Autoscooter und Break Dance. Ein Laufgeschäft
   kommt aus Großefehn. Ein Kettenkarussell steht nicht in der Liste.
 - **Essen:** Berliner und Schmalzkuchen, Fischbrötchen, gebrannte Mandeln.
-- **Nicht belegt:** ein Lageplan, die Farben der Heroldskostüme. Beides vor der Grafik
-  nachsehen. Namen von Fahrgeschäften und Schaustellern gehören nicht ins Spiel.
+- **Nicht belegt:** ein Lageplan und die Farben der Heroldskostüme. Zwei gezielte Suchen
+  am 20.12.2026 fanden zu den Farben nichts; die im Spiel sind gewählt. Namen von Fahrgeschäften und Schaustellern gehören nicht ins Spiel.
 
 ## Unsicher
 

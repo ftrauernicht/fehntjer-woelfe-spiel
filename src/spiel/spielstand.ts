@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Zufall } from "../logik/zufall.js";
 import type { DorfStand } from "../logik/dorf.js";
+import type { MarktStand } from "../logik/markt.js";
 
 /**
  * SPIELSTAND SICHERN UND LADEN - zurueckkehren, ohne den Weg nachzuspielen.
@@ -62,6 +63,8 @@ export interface SzeneIntern {
   steckWache: object;
   /** Autos, Wagen, Einkaufszettel (spiel/dorf.ts); null, wo es nichts davon gibt. */
   dorf: { stand: DorfStand; nachLaden(): void } | null;
+  /** Waage und Dosen auf dem Gallimarkt (spiel/markt.ts); was dort faehrt, folgt der Uhr. */
+  markt: { stand: MarktStand; nachLaden(uhr: number): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;
 }
@@ -92,7 +95,7 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
-  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf",
+  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt",
 ]);
 
 /**
@@ -101,7 +104,7 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft"]);
+                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
@@ -179,6 +182,7 @@ interface Inhalt {
   /** Ereignisbuch samt Bildzaehler, Steckwaechter samt Haltezeit. */
   buecher: { buch: Record<string, unknown>; steckWache: Record<string, unknown> };
   dorf: DorfStand | null;
+  markt: MarktStand | null;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
 }
@@ -572,6 +576,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
     buecher: { buch: datenObjektSichern(s.buch, "buch"),
                steckWache: datenObjektSichern(s.steckWache, "steckWache") },
     dorf: s.dorf ? structuredClone(s.dorf.stand) : null,
+    markt: s.markt ? structuredClone(s.markt.stand) : null,
     kamera: { sx: k.scrollX, sy: k.scrollY, mx: k.midPoint.x, my: k.midPoint.y,
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
@@ -695,6 +700,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   datenObjektLaden(s.steckWache, st.buecher.steckWache);
 
   if (s.dorf && st.dorf) { s.dorf.stand = structuredClone(st.dorf); s.dorf.nachLaden(); }
+  if (s.markt && st.markt) { s.markt.stand = structuredClone(st.markt); s.markt.nachLaden(roh["uhr"] as number); }
 
   s.karteZeigen();
   // Der Bot gehoert nicht zum Stand - er soll aber wissen, dass der Wolf

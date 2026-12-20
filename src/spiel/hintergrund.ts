@@ -38,13 +38,15 @@ const gemerkt = (): boolean => { try { return localStorage.getItem(MERKER) !== "
 
 export function hintergrundLaden(szene: Phaser.Scene, kulisse: string): void {
   szene.load.json("hintergrund-info", "hintergrund.json");
-  for (const n of ["himmel", "wolke", "muehle", "fluegel", "windrad", "rotor", "kirche", "mast", "bruecke",
-    ...EBENEN.map((e) => `${kulisse}-${e}`)]) szene.load.image(`hintergrund-${n}`, `hintergrund-${n}.png`);
+  const eigene = kulisse === "leer" ? ["stadtkirche", "rathaus", "hafen", "leer-licht"] : ["muehle", "fluegel", "kirche", "mast", "bruecke"];
+  for (const n of ["himmel", "wolke", "windrad", "rotor", ...eigene, ...EBENEN.map((e) => `${kulisse}-${e}`)]) szene.load.image(`hintergrund-${n}`, `hintergrund-${n}.png`);
 }
 
 export class Hintergrund {
   private alles: Phaser.GameObjects.Image[] = [];
   private wolken: Array<{ bild: Phaser.GameObjects.Image; x: number; tempo: number }> = [];
+  /** Erleuchtete Fenster, nur fuer die Nacht. */
+  private fenster: Phaser.GameObjects.Image[] = [];
   private drehend: Array<{ bild: Phaser.GameObjects.Image; tempo: number; ab: number }> = [];
 
   constructor(szene: Phaser.Scene, kulisse: string, levelBreite: number) {
@@ -63,7 +65,11 @@ export class Hintergrund {
     for (const ebene of EBENEN) {
       // So viel von der Ebene bekommt man zu sehen, wenn man durchs Level laeuft.
       const weg = Math.max(0, levelBreite - W.BILD.breite) * TEMPO[ebene][0] + W.BILD.breite;
-      for (let x = 0; x < weg; x += breite) bild(`${kulisse}-${ebene}`, x, oben, ebene).setOrigin(0, 0);
+      for (let x = 0; x < weg; x += breite) {
+        bild(`${kulisse}-${ebene}`, x, oben, ebene).setOrigin(0, 0);
+        if (kulisse === "leer" && ebene === "mittel")
+          this.fenster.push(szene.add.image(x, oben, "hintergrund-leer-licht").setOrigin(0, 0).setScrollFactor(...TEMPO.mittel).setDepth(TIEFE.mittel + 0.5).setVisible(false));
+      }
       for (const s of info.kulissen[kulisse] ?? []) if (s.ebene === ebene)
         for (const [i, wo] of s.wo.entries()) {
           const t = info.teile[s.teil]!, mass = s.mass?.[i] ?? 1, x = wo * weg;
@@ -89,6 +95,12 @@ export class Hintergrund {
   umschalten(an = !gemerkt()): void {
     try { localStorage.setItem(MERKER, an ? "an" : "aus"); } catch { /* privat: dann nur bis zum Neuladen */ }
     this.zeigen(an);
+  }
+  get sichtbar(): boolean { return this.alles[0]!.visible; }
+  /** Tageslicht: alles ausser dem Himmel selbst. */
+  faerben(farbe: number, nacht: number): void {
+    for (const b of this.alles.slice(1)) b.setTint(farbe);
+    for (const b of this.fenster) b.setAlpha(nacht).setVisible(this.sichtbar && nacht > 0);
   }
   private zeigen(an: boolean): void { for (const b of this.alles) b.setVisible(an); }
 }
