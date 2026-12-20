@@ -2418,7 +2418,7 @@ export class SzeneProbe extends Phaser.Scene {
              getreten: this.getreten,
              // Was auf dem Zettel steht, zaehlt fuer den Lerner wie ein Pokal: ein Fund, der haengen bleibt.
              pokale: this.pokale.filter((p) => !p.bild.visible).length + (this.dorf?.stand.zettel.filter(Boolean).length ?? 0),
-             ...(this.dorf ? { zettel: this.dorf.stand.zettel.filter(Boolean).length } : {}),
+             ...(this.level.ZETTEL?.length ? { zettel: this.dorf!.stand.zettel.filter(Boolean).length } : {}),
              uhr: this.uhr, geduckt: this.geduckt, schiesst: this.seitSchuss !== null,
              gefuellt: this.gefuellt, torOffen: stadionOffen(this.gefuellt, this.getreten, this.level.GRENZEN, this.dorf?.zettel()) };
   }
