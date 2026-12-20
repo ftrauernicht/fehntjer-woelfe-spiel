@@ -11,7 +11,7 @@ import type { LevelDaten } from "./auflage.ts";
 /** Ab wie vielen Punkten der Pokal welches Metall hat, und was das Tor will. */
 export interface Grenzen {
   readonly bronze: number; readonly silber: number; readonly gold: number;
-  /** So viele weggetretene Baelle verlangt das Stadiontor neben Bronze (ADR 0032). */
+  /** So viele weggetretene Baelle verlangt das Stadiontor neben Bronze (ADR 0032); 0, wenn es einen Zettel gibt (ADR 0039). */
   readonly torBaelle: number;
 }
 

@@ -80,7 +80,7 @@ interface Weg {
 const ART: Record<string, string> = { tod: "Tod", treffer: "Treffer", steckt: "steckt", fortschritt: "Fortschritt" };
 const GRUND: Record<string, string> = { wasser: "ins Wasser", loch: "Loch", gegner: "dritte Karte",
   unbekannt: "UNBEKANNT", fuchs: "Fuchs", keiler: "Keiler", "ball-flach": "Ball flach",
-  "ball-flanke": "Ball als Flanke", wand: "Wand", decke: "Decke", kante: "Kante",
+  "ball-flanke": "Ball als Flanke", auto: "Auto", kugel: "Boßelkugel", wand: "Wand", decke: "Decke", kante: "Kante",
   rettung: "Eckfahne", "ball-getreten": "Ball getreten", "ball-verloren": "Ball verloren",
   pokal: "Pokal", ziel: "Ziel" };
 

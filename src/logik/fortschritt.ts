@@ -45,35 +45,45 @@ export function fuellstand(gefuellt: number, g: Grenzen): number {
   return 1;
 }
 
-/** Was dem Tor noch fehlt. Beide null heisst: offen. */
-export function torFehlt(gefuellt: number, getreten: number, g: Grenzen): { punkte: number; baelle: number } {
+/**
+ * DER EINKAUFSZETTEL (ADR 0039): In manchen Leveln verlangt das Tor bestimmte
+ * Dinge statt einer Mindestzahl Baelle. Ohne Zettel sind beide Listen leer.
+ */
+export interface Zettel { readonly alle: readonly string[]; readonly fehlt: readonly string[] }
+const KEIN_ZETTEL: Zettel = { alle: [], fehlt: [] };
+const aufzaehlen = (w: readonly string[]) =>
+  w.length < 2 ? w.join("") : `${w.slice(0, -1).join(", ")} und ${w.at(-1)}`;
+
+/** Was dem Tor noch fehlt. Alles null und leer heisst: offen. */
+export function torFehlt(gefuellt: number, getreten: number, g: Grenzen, z: Zettel = KEIN_ZETTEL):
+    { punkte: number; baelle: number; zettel: readonly string[] } {
   return { punkte: Math.max(0, g.bronze - gefuellt),
-           baelle: Math.max(0, g.torBaelle - getreten) };
+           baelle: Math.max(0, g.torBaelle - getreten), zettel: z.fehlt };
 }
 
 /** Das Stadiontor oeffnet mit Bronze im Pokal UND genug weggetretenen Baellen. */
-export function stadionOffen(gefuellt: number, getreten: number, g: Grenzen): boolean {
-  const f = torFehlt(gefuellt, getreten, g);
-  return f.punkte === 0 && f.baelle === 0;
+export function stadionOffen(gefuellt: number, getreten: number, g: Grenzen, z?: Zettel): boolean {
+  const f = torFehlt(gefuellt, getreten, g, z);
+  return f.punkte === 0 && f.baelle === 0 && !f.zettel.length;
 }
 
 const baelle = (n: number) => `${n} ${n === 1 ? "Ball" : "Bälle"}`;
 const punkte = (n: number) => `${n} ${n === 1 ? "Punkt" : "Punkte"}`;
 
 /** Eine Zeile fuer die Einblendung oben links. */
-export function torText(gefuellt: number, getreten: number, g: Grenzen): string {
-  const f = torFehlt(gefuellt, getreten, g);
-  return "Tor" + (!f.baelle && !f.punkte ? " offen" : ": noch "
-    + [f.baelle ? `${baelle(f.baelle)} treten` : "", f.punkte ? `${punkte(f.punkte)} bis Bronze` : ""]
+export function torText(gefuellt: number, getreten: number, g: Grenzen, z?: Zettel): string {
+  const f = torFehlt(gefuellt, getreten, g, z);
+  return "Tor" + (!f.baelle && !f.punkte && !f.zettel.length ? " offen" : ": noch "
+    + [...f.zettel, f.baelle ? `${baelle(f.baelle)} treten` : "", f.punkte ? `${punkte(f.punkte)} bis Bronze` : ""]
       .filter(Boolean).join(", "));
 }
 
 /** Was auf dem Tuch ueber dem Tor steht - zwei kurze Zeilen, von weitem lesbar. */
-export function torTafel(gefuellt: number, getreten: number, g: Grenzen): string {
-  const f = torFehlt(gefuellt, getreten, g);
+export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zettel): string {
+  const f = torFehlt(gefuellt, getreten, g, z);
   // Kurz, weil die hochgeschwenkte Schranke das linke Drittel verdeckt.
-  if (!f.baelle && !f.punkte) return "Herein!";
-  return [f.baelle ? `noch ${baelle(f.baelle)}` : "", f.punkte ? `noch ${punkte(f.punkte)}` : ""]
+  if (!f.baelle && !f.punkte && !f.zettel.length) return "Herein!";
+  return [f.zettel.length ? `${f.zettel.length === 1 ? f.zettel[0] : `${f.zettel.length} Sachen`} fehl${f.zettel.length === 1 ? "t" : "en"}` : "", f.baelle ? `noch ${baelle(f.baelle)}` : "", f.punkte ? `noch ${punkte(f.punkte)}` : ""]
     .filter(Boolean).join("\n");
 }
 
@@ -85,17 +95,26 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen): string
  * schweigt der Hinweis - die Liste oben links sagt den Stand die ganze Zeit.
  */
 export function torHinweis(l: { uhr: number; gefuellt: number; getreten: number;
-                                kachelnBisTor: number; seitOffen: number | null }, g: Grenzen): string | null {
-  if (stadionOffen(l.gefuellt, l.getreten, g))
+                                kachelnBisTor: number; seitOffen: number | null;
+                                zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
+  const z = l.zettel ?? KEIN_ZETTEL;
+  if (l.zebra) return "Warte am Zebrastreifen,\ndann halten die Autos für dich an.";
+  if (stadionOffen(l.gefuellt, l.getreten, g, z))
     return l.seitOffen !== null && l.seitOffen < W.TOR_OFFEN_MELDUNG
       ? "Das Stadiontor ist offen!" : null;
   if (l.kachelnBisTor < W.TOR_HINWEIS_AB) {
-    const f = torFehlt(l.gefuellt, l.getreten, g);
+    const f = torFehlt(l.gefuellt, l.getreten, g, z);
+    if (z.fehlt.length)
+      return `Das Stadiontor ist noch zu.\nEs fehlt: ${aufzaehlen(z.fehlt)}${f.punkte ? ` und ${punkte(f.punkte)} bis Bronze` : ""}.`
+        + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
     const tritt = `ritt noch ${baelle(f.baelle)} weg`, hol = `ol noch ${punkte(f.punkte)} bis Bronze`;
     return "Das Stadiontor ist noch zu.\n"
       + (f.baelle ? `T${tritt}${f.punkte ? ` und h${hol}` : ""}.` : `H${hol}.`)
       + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
   }
+  if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
+  if (l.uhr < W.AUFTRAG_DAUER && z.alle.length)
+    return `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).`;
   if (l.uhr < W.AUFTRAG_DAUER)
     return "So kommst du ins Stadion:\n"
       + `Tritt mindestens ${baelle(g.torBaelle)} weg (Taste X)\n`

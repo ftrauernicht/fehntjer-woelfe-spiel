@@ -24,6 +24,7 @@
  * Exit 0 gruen, 1 rot, 2 nicht pruefbar (Atlas fehlt).
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { STRASSE_BREIT } from "../src/logik/dorf.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 import { FUCHS_WERT, FUND_WERT, KEILER_ANSTOSS, KEILER_WERT } from "../src/logik/werte.ts";
@@ -61,9 +62,12 @@ for (const { name, titel, daten: L } of LEVEL_LISTE) {
   pruefe(g.bronze < g.silber && g.silber < g.gold, `Schwellen steigen: ${g.bronze} < ${g.silber} < ${g.gold}`);
   pruefe(ohne < g.gold, `Gold geht nicht ohne Baelle: ${ohne} ohne (Fuechse ${fuechse}, Keiler ${keiler}, Funde ${funde}) < ${g.gold}`);
   pruefe(g.gold <= alles, `Gold ist erreichbar: ${g.gold} <= ${alles} (dazu ${baelle} Baelle)`);
-  pruefe(g.torBaelle > 0 && g.torBaelle <= baelle / 2,
+  const zettel = L.ZETTEL ?? [];
+  if (zettel.length) pruefe(g.torBaelle === 0 && new Set(zettel.map((z) => z[1])).size === zettel.length,
+    `Das Tor verlangt den Einkaufszettel (${zettel.map((z) => z[1]).join(", ")}) statt einer Ballzahl`);
+  else pruefe(g.torBaelle > 0 && g.torBaelle <= baelle / 2,
     `Das Tor verlangt ${g.torBaelle} von ${baelle} Baellen - hoechstens die Haelfte, Verpassen ist erlaubt`);
-  const hinten = [...L.BAELLE, ...L.POKALE, ...L.FUECHSE, ...L.KEILER].filter((e) => e[0] >= L.STADION.x);
+  const hinten = [...L.BAELLE, ...zettel, ...L.POKALE, ...L.FUECHSE, ...L.KEILER].filter((e) => e[0] >= L.STADION.x);
   pruefe(!hinten.length, `Nichts zu holen liegt hinter dem Tor bei ${L.STADION.x}${hinten.length ? `: ${JSON.stringify(hinten)}` : ""}`);
 
   // --- Boden: auf der Bodenzeile wechseln sich Land und Kanal lueckenlos ab
@@ -86,6 +90,16 @@ for (const { name, titel, daten: L } of LEVEL_LISTE) {
   const nass = rettung.filter((r) => L.KANAL.some(([v, b]) => r > v && r < b));
   pruefe(rettung.length > 0 && !nass.length && rettung.every((r, i) => !i || r > rettung[i - 1]),
     `Rettungspunkte an Land und in Reihenfolge: ${rettung.join(", ")}${nass.length ? ` - im Wasser: ${nass.join(", ")}` : ""}`);
+
+  // --- Strasse: Wo Autos fahren und Kugeln rollen, liegt nichts, was man holen soll, und niemand laeuft dort.
+  const fahrbahn = [...(L.QUERUNGEN ?? []).map((q) => [q.x, q.x + STRASSE_BREIT]),
+    ...(L.KUGELN ?? []).map((e) => [Math.min(e.von, e.bis), Math.max(e.von, e.bis)])];
+  if (fahrbahn.length) {
+    const drauf = (v, b) => fahrbahn.some(([a, c]) => b > a && v < c);
+    const falsch = [...[...L.BAELLE, ...zettel, ...L.DINGE, ...L.SCHMUCK].filter((e) => e.at(-1) !== "oben" && drauf(e[0], e[0] + breit(typeof e[1] === "string" && teile[e[1]] ? e[1] : "ball"))),
+      ...[...L.FUECHSE, ...L.KEILER].filter((f) => drauf(f[2], f[3])), ...rettung.filter((r) => drauf(r, r + 0.5)).map((r) => [r, "rettung"])];
+    pruefe(!falsch.length, `Auf der Fahrbahn liegt, steht und laeuft nichts${falsch.length ? `: ${JSON.stringify(falsch)}` : ""}`);
+  }
 
   // --- Laenge: aus dem Archiv des Sammlers, wenn es zu diesen Daten gehoert
   const archiv = ort(`probe/${name}-archiv-sammler.json`);

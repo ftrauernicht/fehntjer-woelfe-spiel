@@ -173,6 +173,7 @@ const LEVEL_SUMME = levelPruefsumme(L);
  * denn, er geht den ganzen Weg zurueck. Aus den Leveldaten, nicht getippt.
  */
 const LETZTE_FUELLE = Math.max(...L.BAELLE.map((b) => b[0]), ...L.POKALE.map((p) => p[0]),
+  ...(L.ZETTEL ?? []).map((z) => z[0]),
   ...L.FUECHSE.map((f) => f[3]), ...(L.KEILER ?? []).map((k) => k[3]));
 const STADION_X = L.STADION.x;
 const TOR_BRAUCHT = L.GRENZEN.bronze, TOR_BAELLE = L.GRENZEN.torBaelle;
@@ -189,7 +190,8 @@ const TOR_BRAUCHT = L.GRENZEN.bronze, TOR_BAELLE = L.GRENZEN.torBaelle;
  * naechsten Nachspielen ergaenzt; bis dahin gilt die Zahl.
  */
 const BALL_X = L.BAELLE.map((b) => b[0]);
-const POKAL_X = L.POKALE.map((p) => p[0]);
+// Der Einkaufszettel zaehlt mit: Auch was auf ihm steht, soll der Sammler nicht liegen lassen.
+const POKAL_X = [...L.POKALE, ...(L.ZETTEL ?? [])].map((p) => p[0]);
 const liegtVor = (liste, x) => liste.reduce((n, p) => n + (p < x ? 1 : 0), 0);
 const ballNamen = (nrn) => nrn.map((i) => `${L.BAELLE[i][0]}${L.BAELLE[i][1] ? " " + L.BAELLE[i][1] : ""}`);
 /**

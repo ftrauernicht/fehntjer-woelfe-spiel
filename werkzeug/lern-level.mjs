@@ -120,6 +120,10 @@ export async function levelLaden(level = "probe") {
       return { von, bis: von + af.breite, oben: e.zeile + af.oberkante, art: "plattform", name: "Auffahrt" }; }),
     ...muehlen.map((m) => ({ von: m.von, bis: m.bis, oben: m.oben, art: "einweg", name: "Galerie" })),
     ...daecher.map((d) => ({ von: d.von, bis: d.bis, oben: d.zeile, art: "einweg", name: "First" })),
+    ...(L.EINWEG ?? []).map(([von, bis, oben, name]) => ({ von, bis, oben, art: "einweg", name })),
+    ...[["ANHAENGER", "heuwagen"], ["WAGEN", "einkaufswagen"]].flatMap(([tab, name]) => (L[tab] ?? []).map((e) => {
+      const m = mass(name), von = tab === "WAGEN" ? e.von : (e.von + e.bis) / 2;
+      return { von, bis: von + m.breite, oben: L.BODEN_ZEILE - m.hoehe + m.oberkante, art: "einweg", name }; })),
   ];
 
   return {
@@ -136,6 +140,8 @@ export async function levelLaden(level = "probe") {
     // die Unterkante - der Ball liegt dort auf.
     baelle: L.BAELLE.map(([x], nr) => ({ x, mitte: x + mass("ball").breite / 2,
                                          zeile: fussVonPlatz("BAELLE", nr, x) })),
+    zettel: (L.ZETTEL ?? []).map(([x, art], nr) => ({ x, art, zeile: fussVonPlatz("ZETTEL", nr, x) })),
+    querungen: (L.QUERUNGEN ?? []).map((q) => q.x),
     pokale: L.POKALE.map(([x, zeile, art]) => ({ x, zeile, art })),
     fuechse: L.FUECHSE.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),
     keiler: L.KEILER.map(([x, zeile, von, bis]) => ({ x, zeile, von, bis })),

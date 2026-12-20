@@ -46,7 +46,7 @@ Die Szene meldet, was passiert ist, mit dem Grund, den sie selbst kennt.
 | `art` | mögliche `grund` |
 |---|---|
 | `tod` | `wasser` · `loch` · `gegner` (dritte Karte) · `unbekannt` |
-| `treffer` | `fuchs` · `keiler` · `ball-flach` · `ball-flanke` · `unbekannt` |
+| `treffer` | `fuchs` · `keiler` · `ball-flach` · `ball-flanke` · `auto` · `kugel` · `unbekannt` |
 | `steckt` | `wand` · `decke` · `kante` · `unbekannt` |
 | `fortschritt` | `rettung` · `ball-getreten` · `ball-verloren` · `pokal` · `ziel` |
 
