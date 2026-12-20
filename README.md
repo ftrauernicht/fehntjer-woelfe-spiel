@@ -175,7 +175,8 @@ Bronze im Pokal **und** fünf weggetretene Bälle (`GRENZEN` in
 den Leveldaten). Das Spiel sagt es dreimal: Am Anfang steht der Auftrag in der
 Bildmitte, oben links zählt die Liste „Fürs Stadion“ beides mit Haken mit, und am Tor
 steht auf dem Tuch und als Hinweis, was genau noch fehlt. Was wann zu lesen ist, rechnet
-`src/logik/fortschritt.ts`.
+`src/logik/fortschritt.ts`. **Im Dorf** stehen statt der Bälle drei Dinge auf dem Zettel:
+Tee, Sahne und Kluntje ([ADR 0039](decisions/0039-autos-halten-der-zettel-oeffnet-das-tor.md)).
 
 **Platin misst etwas anderes** ([ADR 0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
 Bronze, Silber und Gold sagen, *wie viel* man getan hat, und dafür gibt es mehrere Wege.
@@ -345,11 +346,13 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
+                 dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
-kunst/bruecke.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke und Landschaft
+kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorf und Landschaft
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -421,7 +424,9 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 |---|---|---|---|
 | Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
 | An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
+| Im Dorf | `level-dorf.ts`, 446 Kacheln, Häuser noch graue Blöcke | noch nicht gemessen | noch nicht gemessen |
 
+`werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken.
 
@@ -514,7 +519,7 @@ Fehler ein Messwerkzeug unglaubwürdig machen, steht in
 **Was steht, steht auf etwas** ([ADR 0030](decisions/0030-was-steht-steht-auf-etwas.md)).
 In den Leveldaten (`src/logik/level-probe.ts`) trägt ein Teil, das aufliegt,
 keine Höhe — nur sein x (linke Bildkante, in Kacheln) und, wo unter ihm zwei
-Ebenen liegen, `"oben"` oder `"unten"`. Die Höhe rechnet `levelPlatzieren()` in
+Ebenen liegen, `"oben"`, `"mitte"` (die zweite von oben) oder `"unten"`. Die Höhe rechnet `levelPlatzieren()` in
 `src/logik/auflage.ts`, dieselbe Funktion für Szene und Prüfung.
 
 Jedes Teil hat eine Auflage-Art (`AUFLAGE` in `kunst/vorlage/regeln-kulisse.mjs`,
