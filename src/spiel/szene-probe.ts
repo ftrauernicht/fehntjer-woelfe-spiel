@@ -692,8 +692,8 @@ export class SzeneProbe extends Phaser.Scene {
       "kulisse", "schranke")
       .setOrigin(0.04, 0.5).setScale(masz).setDepth(TIEFE_WOLF + 1);
     this.torSchranke = this.add.rectangle(
-      this.schranke.x + ks.breite * 0.45, torY - W.k(4),
-      10, W.k(4)).setOrigin(0, 0).setVisible(false);
+      this.schranke.x + ks.breite * 0.45, torY - st.hoehe,
+      10, st.hoehe).setOrigin(0, 0).setVisible(false);
     this.physics.add.existing(this.torSchranke, true);
     // Das Tuch ueber dem Durchgang war leer - jetzt sagt es, was noch fehlt.
     this.torTuch = this.add.text(
@@ -1305,13 +1305,16 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * "Aus!" nach einem Sturz und "Platzverweis!" nach der dritten Karte
    * sind zwei verschiedene Dinge, und wer gerade spielt, soll nicht raten
-   * muessen, welches davon ihn erwischt hat.
+   * muessen, welches davon ihn erwischt hat. Wer vor ein Auto laeuft, sieht
+   * die rote Karte sofort, ohne zwei gelbe davor.
    */
   private aus(grund: TodGrund): void {
     this.lebt = false;
     this.seitAus = 0;
     this.stuerze++;
-    this.ausText.setText(grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
+    this.ausText.setText(grund === "auto" ? "Platzverweis!\nErst warten, bis das Auto hält."
+      : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
+    if (grund === "auto") this.karteZeigen(true);
     this.melden({ art: "tod", grund });
     this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -1460,10 +1463,10 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /** Karten einfaerben: zwei gelbe, dann die rote. */
-  private karteZeigen(): void {
+  private karteZeigen(gleichRot = false): void {
     for (const [i, karte] of this.karten.entries()) {
-      const dran = i < this.treffer_zahl;
       const rot = i === W.TREFFER_BIS_AUS - 1;
+      const dran = i < this.treffer_zahl || (gleichRot && rot);
       karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c);
       karte.setAlpha(dran ? 1 : 0.4);
     }
@@ -2612,7 +2615,8 @@ export class SzeneProbe extends Phaser.Scene {
       }
     }
     this.dorf?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper,
-      nehmen: (dx) => { this.wolf.x += dx; }, treffer: (x, grund) => { this.treffer(x, grund); } });
+      nehmen: (dx) => { this.wolf.x += dx; }, treffer: (x) => { this.treffer(x, "kugel"); },
+      platzverweis: () => { if (this.verwundbar && this.lebt) this.aus("auto"); } });
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);

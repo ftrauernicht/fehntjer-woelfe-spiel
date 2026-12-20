@@ -23,7 +23,9 @@ const HORIZONT = 190;
 export interface DorfLage {
   uhr: number; lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body;
   nehmen(dx: number): void;
-  treffer(vonX: number, grund: "auto" | "kugel"): void;
+  treffer(vonX: number): void;
+  /** Er ist vor ein Auto gelaufen. */
+  platzverweis(): void;
 }
 
 export class Dorf {
@@ -59,7 +61,7 @@ export class Dorf {
       this.autos.push({ mitte,
         bild: szene.add.image(mitte, boden, "kulisse", "lieferwagen").setOrigin(0.5, 1),
         ruf: szene.add.text(mitte, boden - W.k(4), "Huup!", { fontFamily: "system-ui, sans-serif", fontSize: "26px",
-          fontStyle: "bold", color: "#ffffff", stroke: "#18181b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(TIEFE.rufe) });
+          fontStyle: "bold", color: "#ffffff", stroke: "#18181b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(TIEFE.rufe).setVisible(false) });
     }
     for (const e of level.KUGELN ?? [])
       this.kugelBilder.push(Array.from({ length: Math.ceil(Math.abs(e.bis - e.von) / D.KUGEL_TEMPO / e.takt) }, () =>
@@ -101,12 +103,15 @@ export class Dorf {
     const ruht = l.lebt && l.amBoden && Math.abs(b.velocity.x) < 40;
     for (const [i, q] of (L.QUERUNGEN ?? []).entries()) {
       const a = this.stand.autos[i]!;
-      D.autoSchritt(a, q, dt, l.lebt ? x : -99, ruht);
-      if (l.lebt && D.autoTrifft(a, q, x, fuss, boden)) l.treffer(this.autos[i]!.mitte, "auto");
+      D.autoSchritt(a, q, dt, x, ruht);
+      const droht = l.lebt ? D.autoDroht(a, q, x, fuss, boden) : null;
+      // Das Auto steht auf der Stelle: Ueberfahren wird hier niemand.
+      if (droht === "rot") { a.haelt = 2; l.platzverweis(); }
+      this.autos[i]!.ruf.setVisible(droht !== null || a.haelt === 2);
     }
     for (const e of L.KUGELN ?? []) for (const kugel of D.kugeln(e, l.uhr))
-      if (l.lebt && D.kugelTrifft(kugel.x, x, fuss, boden)) l.treffer(W.k(kugel.x), "kugel");
-    this.stellen(l.uhr, x);
+      if (l.lebt && D.kugelTrifft(kugel.x, x, fuss, boden)) l.treffer(W.k(kugel.x));
+    this.stellen(l.uhr);
   }
 
   /** Baender der Kassen: die Szene traegt ihre Oberkanten ein, sobald die Dinge stehen. */
@@ -124,14 +129,13 @@ export class Dorf {
     return neu;
   }
 
-  private stellen(uhr: number, wolf = -99): void {
+  private stellen(uhr: number): void {
     const L = this.level, boden = W.k(L.BODEN_ZEILE);
     for (const [i, a] of this.autos.entries()) {
-      const s = this.stand.autos[i]!, q = L.QUERUNGEN![i]!, m = D.autoMass(s.p);
+      const s = this.stand.autos[i]!, m = D.autoMass(s.p);
       const da = s.p < D.AUTO.DURCH;
       a.bild.setVisible(da).setScale(this.masz * m).setDepth(m > 1.02 ? TIEFE.vorn : TIEFE.auto)
         .setY(boden - HORIZONT * (1 - m)).setAlpha(Phaser.Math.Clamp((D.AUTO.DURCH - s.p) / 0.3, 0, 1));
-      a.ruf.setVisible(da && !s.haelt && s.p > 1.1 && s.p < D.AUTO.DURCH && wolf > q.x && wolf < q.x + D.STRASSE_BREIT);
     }
     for (const [i, bilder] of this.kugelBilder.entries()) {
       const e = L.KUGELN![i]!, da = D.kugeln(e, uhr), strecke = Math.abs(e.bis - e.von);

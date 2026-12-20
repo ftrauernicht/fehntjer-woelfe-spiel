@@ -363,7 +363,9 @@ export function dingFlaeche(id: string, name: string, x: number, y: number,
 
 /**
  * Die Schranke am Stadiontor (torSchranke in create()): zehn Punkte breit,
- * vier Kacheln hoch, faellt, sobald genug Baelle beisammen sind. Sie haengt
+ * so hoch wie das Tor selbst, faellt, sobald das Tor aufgeht. So hoch, weil
+ * man vom Kopf eines Keilers aus acht Kacheln hoch kommt und sonst ohne Pokal
+ * hinueberspringt. Sie haengt
  * am Tor - ihre Lage kommt aus dessen Unterkante `torY`.
  */
 export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): Flaeche {
@@ -371,7 +373,7 @@ export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): 
   if (!st || !ks) throw new Error("stadiontor oder schranke fehlt in kulisse-teile.json");
   const sx = k(level.STADION.x) + st.breite * 0.21 + ks.breite * 0.45;
   return { id: "schranke", art: "schranke", quelle: "Schranke am Stadiontor",
-    von: sx, bis: sx + 10, oben: torY - k(4), unten: torY,
+    von: sx, bis: sx + 10, oben: torY - st.hoehe, unten: torY,
     wasser: false, beweglich: true };
 }
 

@@ -14,23 +14,35 @@ import { KACHEL, RENN_TEMPO, SPRUNG_HOEHE } from "../src/logik/werte.ts";
 const DT = 1 / 60, Q = { x: 100 }, BODEN = 13;
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
-/** Ein Anlauf: wartet `warten` Sekunden am Bordstein, rennt dann hinueber. Getroffen? Wie lange dauert es? */
-function anlauf(p0, warten, richtung = 1) {
+/** Rennt ohne Warten hinueber. Rot gesehen? Nur gehupt worden? */
+function anlauf(p0, richtung = 1) {
   const a = { p: p0, haelt: 0, steht: 0 };
   const ende = Q.x + D.STRASSE_BREIT;
-  let x = richtung > 0 ? Q.x - 1 : ende + 1, getroffen = false, t = 0;
-  for (; richtung > 0 ? x < ende + 2 : x > Q.x - 2; t += DT) {
-    const steht = t < warten;
-    if (!steht) x += richtung * RENN_TEMPO / KACHEL * DT;
-    D.autoSchritt(a, Q, DT, x, steht);
-    if (D.autoTrifft(a, Q, x, BODEN, BODEN)) getroffen = true;
+  let x = richtung > 0 ? Q.x - 1 : ende + 1, rot = false, hupe = false;
+  for (; !rot && (richtung > 0 ? x < ende + 2 : x > Q.x - 2);) {
+    x += richtung * RENN_TEMPO / KACHEL * DT;
+    D.autoSchritt(a, Q, DT, x, false);
+    const d = D.autoDroht(a, Q, x, BODEN, BODEN);
+    rot ||= d === "rot"; hupe ||= d === "hupe";
   }
-  return { getroffen, a };
+  return { rot, hupe };
 }
 const phasen = Array.from({ length: 104 }, (_, i) => i * D.AUTO.TAKT / 104);
 
-const blind = phasen.filter((p) => anlauf(p, 0).getroffen).length / phasen.length;
-pruefe(blind > 0.1 && blind < 0.4, `Wer blind losrennt, wird in ${Math.round(blind * 100)} % der Faelle erwischt (10 bis 40 %)`);
+const laeufe = phasen.map((p) => anlauf(p)), anteil = (f) => laeufe.filter(f).length / laeufe.length;
+const blind = anteil((l) => l.rot), knapp = anteil((l) => l.hupe && !l.rot);
+pruefe(blind > 0.1 && blind < 0.4, `Wer blind losrennt, sieht in ${Math.round(blind * 100)} % der Faelle Rot (10 bis 40 %)`);
+pruefe(knapp < blind / 2, `Gehupt und trotzdem davongekommen: ${Math.round(knapp * 100)} % - die Hupe ist keine leere Drohung`);
+{
+  // Wer auf der Fahrbahn stehen bleibt, kommt nie davon: Nach jeder Hupe folgt Rot.
+  const a = { p: 0, haelt: 0, steht: 0 }; let gehupt = 0, rotNach = -1;
+  for (let t = 0; t < D.AUTO.TAKT && rotNach < 0; t += DT) {
+    D.autoSchritt(a, Q, DT, Q.x + 1, true);
+    const d = D.autoDroht(a, Q, Q.x + 1, BODEN, BODEN);
+    if (d === "hupe") gehupt += DT; else if (d === "rot") rotNach = gehupt;
+  }
+  pruefe(rotNach > 0.25, `Wer auf der Fahrbahn stehen bleibt, hoert ${rotNach.toFixed(2)} s die Hupe und sieht dann Rot`);
+}
 
 // Wer steht, bis das Auto steht oder keins da ist, kommt immer heil hinueber.
 for (const [name, r] of [["nach rechts", 1], ["zurueck", -1]]) {
@@ -42,7 +54,7 @@ for (const [name, r] of [["nach rechts", 1], ["zurueck", -1]]) {
     laengste = Math.max(laengste, t);
     for (let x = start; r > 0 ? x < Q.x + D.STRASSE_BREIT + 2 : x > Q.x - 2; x += r * 130 / KACHEL * DT) {   // im Kriechgang
       D.autoSchritt(a, Q, DT, x, false);
-      if (D.autoTrifft(a, Q, x, BODEN, BODEN)) schlimm++;
+      if (D.autoDroht(a, Q, x, BODEN, BODEN)) schlimm++;
     }
   }
   pruefe(!schlimm, `Wer wartet, bis es haelt, kommt ${name} auch kriechend heil hinueber (laengste Wartezeit ${laengste.toFixed(1)} s)`);
@@ -54,6 +66,15 @@ for (const [name, r] of [["nach rechts", 1], ["zurueck", -1]]) {
   pruefe(a.p === D.AUTO.HALT, "Solange einer am Bordstein steht, bleibt das Auto stehen");
   for (let t = 0; t < 1.5; t += DT) D.autoSchritt(a, Q, DT, Q.x - 8, false);
   pruefe(a.p !== D.AUTO.HALT, "Geht er weg, faehrt es weiter");
+  // Hinueber, auf der anderen Kante umgekehrt und zurueck: dasselbe Auto wartet noch.
+  const b = { p: 0.5, haelt: 0, steht: 0 }; let boese = 0;
+  for (let t = 0; t < 4; t += DT) D.autoSchritt(b, Q, DT, Q.x - 1, true);
+  const ende = Q.x + D.STRASSE_BREIT;
+  for (let x = Q.x - 1, r = 1; x >= Q.x - 1;) {
+    x += r * RENN_TEMPO / KACHEL * DT; if (x > ende + 0.8) r = -1;
+    D.autoSchritt(b, Q, DT, x, false); if (D.autoDroht(b, Q, x, BODEN, BODEN)) boese++;
+  }
+  pruefe(!boese, "Wer drueben auf der Kante umkehrt, sieht nicht Rot");
 }
 pruefe(D.AUTO_HOCH * KACHEL > SPRUNG_HOEHE, `Ein Auto ist nicht zu ueberspringen: ${D.AUTO_HOCH} Kacheln gegen ${SPRUNG_HOEHE / KACHEL} Sprunghoehe`);
 pruefe(D.KUGEL_RADIUS * 2 * KACHEL < SPRUNG_HOEHE / 2, "Eine Bosselkugel ist leicht zu ueberspringen");

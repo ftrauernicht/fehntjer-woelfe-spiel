@@ -46,11 +46,12 @@ export const STRASSE_BREIT = 6;
 /**
  * EIN AUTO IN SEKUNDEN: Es wird hinten sichtbar (0), ist bei LINIE auf dem
  * Zebrastreifen und bei DURCH vorn aus dem Bild. Zwei Sekunden lang sieht man
- * es kommen. Wer wartet, vor dem bleibt es bei HALT stehen.
+ * es kommen. Wer wartet, vor dem bleibt es bei HALT stehen. Ab HUPE warnt es;
+ * wer in der Zeit GEFAHR noch auf der Fahrbahn ist, sieht Rot (ADR 0039).
  */
-export const AUTO = { HALT: 1.95, LINIE: 2.2, DURCH: 3.0, TAKT: 5.2, GEFAHR: [2.08, 2.75] } as const;
-/** So breit und hoch trifft ein Auto, in Kacheln. Hoeher als ein Sprung (3). */
-export const AUTO_BREIT = 2.7, AUTO_HOCH = 3.3;
+export const AUTO = { HALT: 1.95, LINIE: 2.2, DURCH: 3.0, TAKT: 5.2, HUPE: 1.6, GEFAHR: [1.95, 2.5] } as const;
+/** So hoch reicht ein Auto, in Kacheln: hoeher als ein Sprung (3). RAND der Fahrbahn zaehlt noch als Bordstein. */
+export const AUTO_HOCH = 3.3, RAND = 0.4;
 /** So nah am Bordstein (Kacheln) und so lange (s) muss man stehen, damit es haelt. */
 export const WARTEN_BIS = 3, WARTEN_LANG = 0.35;
 
@@ -59,25 +60,38 @@ export function autoMass(p: number): number {
   return 1 / Math.max(0.7, 4.5 - 3.5 * (p / AUTO.LINIE));
 }
 
+/**
+ * `haelt`: 0 faehrt, 1 haelt fuer einen, der links wartet, -1 rechts,
+ * 2 Notbremse - da ist ihm einer davorgelaufen.
+ */
 export interface AutoStand { p: number; haelt: number; steht: number }
 
 /** Ein Takt fuer ein Auto. `wolf` ist seine Mitte in Kacheln, `ruht`: Er steht am Boden still. */
 export function autoSchritt(a: AutoStand, q: QuerungEintrag, dt: number, wolf: number, ruht: boolean): void {
   const ende = q.x + STRASSE_BREIT;
-  const amBordstein = (wolf < q.x && wolf > q.x - WARTEN_BIS) || (wolf > ende && wolf < ende + WARTEN_BIS);
-  a.steht = amBordstein && ruht ? a.steht + dt : 0;
-  if (a.steht >= WARTEN_LANG && a.p < AUTO.HALT) a.haelt = 1;
-  // Es wartet, bis er drueben (oder wieder weggegangen) ist.
-  if (a.haelt && (wolf < q.x - WARTEN_BIS - 0.5 || wolf > ende + 1.2) && !amBordstein) a.haelt = 0;
-  if (a.haelt && wolf > ende && a.steht === 0) a.haelt = 0;
+  const links = wolf < q.x && wolf > q.x - WARTEN_BIS, rechts = wolf > ende && wolf < ende + WARTEN_BIS;
+  a.steht = (links || rechts) && ruht ? a.steht + dt : 0;
+  if (!a.haelt && a.steht >= WARTEN_LANG && a.p < AUTO.HALT) a.haelt = links ? 1 : -1;
+  // Es wartet, bis er drueben oder auf seiner Seite wieder weggegangen ist.
+  // Drueben heisst eine Kachel weiter: Wer auf der Kante umkehrt, sieht nicht Rot.
+  const nachLinks = a.haelt === 1 ? WARTEN_BIS + 0.5 : 1, nachRechts = a.haelt === -1 ? WARTEN_BIS + 0.5 : 1;
+  if (a.haelt && (wolf < q.x - nachLinks || wolf > ende + nachRechts)) a.haelt = 0;
+  if (a.haelt === 2) return;
   const neu = a.p + dt;
-  a.p = a.haelt && a.p <= AUTO.HALT ? Math.min(AUTO.HALT, neu) : neu % AUTO.TAKT;
+  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % AUTO.TAKT;
 }
 
-/** Erwischt es ihn? Mitte und Fuss des Wolfs in Kacheln, `boden` ist die Bodenzeile. */
-export function autoTrifft(a: AutoStand, q: QuerungEintrag, wolf: number, fuss: number, boden: number): boolean {
-  return a.p >= AUTO.GEFAHR[0] && a.p <= AUTO.GEFAHR[1]
-    && Math.abs(wolf - (q.x + STRASSE_BREIT / 2)) < AUTO_BREIT / 2 + 0.35 && fuss > boden - AUTO_HOCH;
+/**
+ * Was droht dem, der da laeuft? "hupe": Runter von der Strasse! "rot": zu spaet.
+ *
+ * Beides gilt auf derselben Flaeche - der ganzen Fahrbahn. Eine Hupe, auf die
+ * nichts folgt, lehrt nur, dass man sie ueberhoeren kann. Darum warnt sie auch
+ * nur kurz. Ein Auto, das haelt, droht niemandem.
+ */
+export function autoDroht(a: AutoStand, q: QuerungEintrag, wolf: number, fuss: number, boden: number): "hupe" | "rot" | null {
+  const drauf = wolf > q.x + RAND && wolf < q.x + STRASSE_BREIT - RAND && fuss > boden - AUTO_HOCH;
+  if (a.haelt || !drauf || a.p < AUTO.HUPE || a.p > AUTO.GEFAHR[1]) return null;
+  return a.p < AUTO.GEFAHR[0] ? "hupe" : "rot";
 }
 
 // --- Bosselkugel -------------------------------------------------------------

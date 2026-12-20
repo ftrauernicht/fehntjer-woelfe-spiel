@@ -16,9 +16,12 @@ keine Gegner. Das Spiel ist für Kinder: Niemand soll lernen, dass man über Aut
    von der Seite heran. So gibt es nichts zu überspringen: Ein Auto ist 3,3 Kacheln hoch,
    der Sprung trägt 3.
 2. **Wer am Zebrastreifen stehen bleibt, für den wird gehalten,** und zwar so lange, bis
-   er drüben ist, auch im Kriechgang. Wer blind losrennt, wird in etwa jedem fünften Fall
-   erwischt. Das kostet wie jeder Treffer. `werkzeug/dorf-pruefen.mjs` probiert beides
-   über den ganzen Takt durch.
+   er drüben ist, auch im Kriechgang.
+   **Wer vor ein Auto läuft, sieht sofort Rot:** Platzverweis, zurück an die letzte Fahne.
+   Das Auto macht eine Notbremsung, überfahren wird niemand. Hupe und Karte gelten auf
+   derselben Fläche, der ganzen Fahrbahn, und die Hupe warnt nur einen Augenblick. In der
+   ersten Fassung hupte es fast zwei Sekunden, ohne dass etwas folgte. Das lehrte nur, die
+   Hupe zu überhören. `werkzeug/dorf-pruefen.mjs` probiert das über den ganzen Takt durch.
 3. **Das Tor verlangt Tee, Sahne und Kluntje** statt einer Mindestzahl Bälle. Bronze
    bleibt Pflicht. Ein Level hat entweder `torBaelle` oder `ZETTEL`, nie beides;
    `npm run level:pruefen` achtet darauf. Der Zettel steht links im Bild, und wer etwas
@@ -28,6 +31,9 @@ keine Gegner. Das Spiel ist für Kinder: Niemand soll lernen, dass man über Aut
    bekommt Bild für Bild dasselbe Spiel wie vorher.
 5. **Auf der Fahrbahn liegt und steht nichts,** weder Ball noch Gegner noch Fahne.
 6. **Keine echten Läden.** Der Supermarkt heißt „Fehn-Markt“ ([0003](0003-keine-werbung-sondern-spenden.md)).
+
+7. **Die geschlossene Schranke ist so hoch wie das Tor,** in jedem Level. Mit vier Kacheln
+   kam man vom Kopf eines Keilers aus hinüber, ohne Pokal und ohne Tee.
 
 ## Folgen
 
