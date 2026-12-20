@@ -2926,6 +2926,9 @@ export class SzeneProbe extends Phaser.Scene {
       }
       const weit = Math.abs(f.x - this.wolf.x) / W.KACHEL;
       if (weit > W.FUCHS_SICHT || weit < 1.6) continue;
+      // Wer am Zebrastreifen wartet, wird nicht beschossen - sonst bestraft
+      // das Spiel genau das, was es verlangt. Danach zaehlt die Pause neu.
+      if (this.dorf?.wartet()) { f.setData("letzter", this.uhr); continue; }
       if (this.uhr - (f.getData("letzter") as number) < W.FUCHS_WURF) continue;
       f.setData("letzter", this.uhr);
       const zum = Math.sign(this.wolf.x - f.x) || 1;

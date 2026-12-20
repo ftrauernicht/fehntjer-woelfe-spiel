@@ -150,6 +150,9 @@ export class Dorf {
     for (const [i, b] of this.zettelBilder.entries()) b.setVisible(!this.stand.zettel[i]);
   }
 
+  /** Steht er gerade am Bordstein und wartet? */
+  wartet(): boolean { return this.stand.autos.some((a) => a.steht >= D.WARTEN_LANG); }
+
   /** Was der Wolf beim ersten Zebrastreifen und hinter einem liegen gelassenen Ding wissen soll. */
   hinweis(x: number): { zebra: boolean; vergessen: string | null } {
     const q = this.level.QUERUNGEN?.[0], z = this.level.ZETTEL ?? [];

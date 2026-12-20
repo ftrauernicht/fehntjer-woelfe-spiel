@@ -21,7 +21,8 @@ keine Gegner. Das Spiel ist für Kinder: Niemand soll lernen, dass man über Aut
    Das Auto macht eine Notbremsung, überfahren wird niemand. Hupe und Karte gelten auf
    derselben Fläche, der ganzen Fahrbahn, und die Hupe warnt nur einen Augenblick. In der
    ersten Fassung hupte es fast zwei Sekunden, ohne dass etwas folgte. Das lehrte nur, die
-   Hupe zu überhören. `werkzeug/dorf-pruefen.mjs` probiert das über den ganzen Takt durch.
+   Hupe zu überhören. Und wer wartet, wird so lange von keinem Fuchs beschossen: Das Spiel
+   darf nicht bestrafen, was es verlangt. `werkzeug/dorf-pruefen.mjs` probiert das über den ganzen Takt durch.
 3. **Das Tor verlangt Tee, Sahne und Kluntje** statt einer Mindestzahl Bälle. Bronze
    bleibt Pflicht. Ein Level hat entweder `torBaelle` oder `ZETTEL`, nie beides;
    `npm run level:pruefen` achtet darauf. Der Zettel steht links im Bild, und wer etwas

@@ -111,7 +111,7 @@ export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silb
 ];
 
 export const KEILER: GegnerEintrag[] = [
-  [400, 13, 396.8, 405],      // am Ausgang, hinter der letzten Kasse
+  [400, 13, 396.8, 403],      // am Ausgang; vor dem Bordstein bleibt Platz zum Warten
   [421, 13, 417, 427],        // vor dem Stadion
 ];
 export const FUECHSE: GegnerEintrag[] = [
