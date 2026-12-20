@@ -13,7 +13,7 @@
  *
  * etappen.json: Liste aus
  *   { "ort": [x, zeile], "weite": 2 }   dort am Boden stehen
- *   { "ball": nr }                      BAELLE[nr] wegtreten
+ *   { "ball": nr }                      BAELLE[nr] wegtreten, wo immer er hingerollt ist
  *   { "tor": true }                     durchs Stadiontor
  *
  * Das Ergebnis landet als Zellen (und Zielweg) im Archiv des Sammlers und ist
@@ -61,9 +61,15 @@ function wuerfeln(hin) {
 const SEITE = `globalThis.__weg = (() => {
   const hol = () => messhaken.scene.getScene("probe");
   const liegt = (s, nr) => s.beute.getChildren().some((b) => b.active && b.getData("nr") === nr && !b.getData("weg"));
+  let zielX = 0;
   const abstand = (s, l, e) => {
     if (e.tor) return l.geschafft ? 0 : Math.max(0.1, ${L.STADION.x + 5} - l.x);
-    const [x, y] = e.ziel, dx = Math.abs(l.x - x), dy = Math.abs(l.y - y);
+    // Angestossen rollt ein Ball weg: Gesucht wird, wo er JETZT liegt.
+    let [x, y] = e.ziel;
+    if (e.ball !== undefined) { const b = s.beute.getChildren().find((q) => q.active && q.getData("nr") === e.ball);
+      if (b && Math.abs(b.x / 48 - x) > 1.5) { x = b.x / 48; y = (b.y + b.displayHeight / 2) / 48; } }
+    zielX = x;
+    const dx = Math.abs(l.x - x), dy = Math.abs(l.y - y);
     return dx + 1.6 * dy + (l.amBoden ? 0 : 1.5);
   };
   const fertig = (s, l, e) => e.tor ? l.geschafft : e.ball !== undefined ? !liegt(s, e.ball)
@@ -78,7 +84,7 @@ const SEITE = `globalThis.__weg = (() => {
           if (!l.lebt || ende || !s.platinMoeglich || l.y > ${L.BODEN_ZEILE} + 0.3) return;
           const d = abstand(s, l, e) + 2 * l.treffer, da = fertig(s, l, e);
           if (!da && (!l.amBoden || (best && d >= best.d - 0.05))) return;
-          const k = { bild, zelle, d, da, x: l.x, y: l.y, gefuellt: l.gefuellt, karten: l.treffer, getreten: l.getreten, pokale: l.pokale, stand: JSON.stringify(s.standSichern()) };
+          const k = { bild, zelle, d, da, zielX: e.tor ? null : zielX, x: l.x, y: l.y, gefuellt: l.gefuellt, karten: l.treffer, getreten: l.getreten, pokale: l.pokale, stand: JSON.stringify(s.standSichern()) };
           if (da) ende = k; else best = k;
         } });
       // Wer kurz danach stirbt, war schon verloren.
@@ -115,11 +121,11 @@ try {
     const ball = e0.ball !== undefined ? A.sammeln.jeBall[e0.ball] : null;
     const e = { weite: 2, ...e0, ziel: e0.tor ? [L.STADION.x + 5, L.BODEN_ZEILE] : e0.ort ?? [ball.x + 0.3, e0.zeile ?? L.BODEN_ZEILE] };
     const da = []; let n = 0; const ab = Date.now();
-    pool = pool.map((p) => ({ ...p, d: 99 }));
+    pool = pool.map((p) => ({ ...p, d: 99, zielX: null }));
     await Promise.all(arbeiter.map(async (c) => {
       while ((Date.now() - t0) / 60000 < MINUTEN && !(da.length >= 8 || (da.length && Date.now() - ab > 45000))) {
         const p = pool[Math.floor(z() ** 1.6 * pool.length)];
-        const folgen = Array.from({ length: 10 }, () => wuerfeln(e.ziel[0] >= p.x ? "R" : "L")); n += folgen.length;
+        const folgen = Array.from({ length: 10 }, () => wuerfeln((p.zielX ?? e.ziel[0]) >= p.x ? "R" : "L")); n += folgen.length;
         for (const r of await c.werten(`__weg.versuche(${p.stand}, ${JSON.stringify(folgen)}, ${JSON.stringify(e)})`, 120000)) {
           const q = { ...r, folge: kleben(p.folge, anfang(folgen[r.nr], r.bild)) };
           if (r.da) { da.push(q); continue; }

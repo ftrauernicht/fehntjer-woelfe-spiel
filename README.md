@@ -424,7 +424,8 @@ node werkzeug/lerner.mjs <name> sammler --minuten 5 --url <server>           # s
 Die ersten beiden laufen in jedem Bau mit. Dass man durchkommt, beweist nur der Lerner.
 Liegt ein Ball erst nach einem Umweg zurück und nach oben, hilft `werkzeug/wegweiser.mjs`:
 Man nennt ihm die Etappen (`probe/<name>-etappen.json`), gesucht wird weiter mit Zufall,
-und jede Etappe wird vom Levelanfang aus nachgespielt.
+und jede Etappe wird vom Levelanfang aus nachgespielt. Ist ein genannter Ball weggerollt,
+sucht er ihn dort, wo er jetzt liegt.
 Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 
 | Level | Datei | Durchkommer | Sammler |
@@ -432,7 +433,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
 | An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
-| Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | noch nicht gemessen |
+| Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
 
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten

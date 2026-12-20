@@ -50,10 +50,10 @@ im Lichtermeer mit Feuerwerk. Das hat kein anderes Level.
 
 ## Reihenfolge
 
-1. Graue Klötze, der Eigentümer spielt
-2. Lerner: durchkommen, dann Platin, Länge messen
-3. Grafik, Tag bis Nacht
-4. Zusammenführen
+1. Graue Klötze, der Eigentümer spielt: erledigt
+2. Lerner: durchkommen in 60 s, Platin mit 50 von 50 Bällen in 111 s: erledigt
+3. Grafik, Tag bis Nacht: erledigt
+4. Zusammenführen, sobald der Eigentümer das gemalte Level gesehen hat
 
 ## Offen
 

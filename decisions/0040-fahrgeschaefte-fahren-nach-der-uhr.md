@@ -45,6 +45,10 @@ Anteil fester Tastenfolgen, die den jeweiligen Platz erreichen: Gondel 47 %, vom
 erste Budendach 23 %, Heuwagen 14 %, Baumstamm 11 %, von dort auf die Aussicht 2 %, von der
 Waage aufs Dach 49 %. Die Aussicht ist damit das schwerste Versteck.
 
+Alle 50 Bälle sind in 111 s zu holen, zweimal bildgenau nachgespielt. Gefunden hat den Weg
+der Wegweiser mit vorgegebenen Etappen, nicht der freie Lerner: Der kam in 45 Minuten auf
+25 Bälle.
+
 ## Verworfen
 
 - **Beide Waagenbälle links der Schale.** Der liegende zweite hält den ersten auf: In 81
