@@ -37,7 +37,7 @@ ersten drei Leveln verbraucht ist.
 | 7 | Am Timmeler Meer | Boote, Wind, Stege |
 | 8 | Die Kleinbahn | der Zug fährt, man ist drauf |
 | 9 | Hinterm Deich | Schafe, Deichkrone, Siel |
-| 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen |
+| 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen. Als Level 5 vorgeschlagen ([Entwurf](2026-12-20-im-hafen.md)) |
 | 13 | Gallimarkt in Leer | Fahrgeschäfte als Plattformen, abends mit Lichtern. Eigenes Level, ersetzt keines (Eigentümer, 19.12.2026); steht als Level 4 |
 | 11 | Im Watt | Ebbe und Flut verändern den Weg |
 | 12 | Auf der Insel | Dünen, Leuchtturm |
