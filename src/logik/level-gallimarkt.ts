@@ -108,7 +108,7 @@ export const FUECHSE: GegnerEintrag[] = [
 ];
 
 export const STADION = { x: 450 };
-export const GRENZEN: Grenzen = { bronze: 30, silber: 66, gold: 112, torBaelle: 15 };
+export const GRENZEN: Grenzen = { bronze: 30, silber: 66, gold: 112, torBaelle: 10 };
 
 export const KLAPPEN: KlappenEintrag[] = [{ x: 130, zeile: 12 }];
 export const KAEHNE: KahnEintrag[] = [
