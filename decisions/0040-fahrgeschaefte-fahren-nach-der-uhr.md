@@ -1,0 +1,40 @@
+# 0040 — Fahrgeschäfte fahren nach der Uhr, und man steigt ein, wo man einsteigt
+
+- **Status:** Angenommen
+- **Datum:** 2026-12-20
+- **Baut auf:** [0033](0033-level-sind-austauschbar.md), [0035](0035-schraegen-und-die-obere-ebene.md), [0036](0036-laenge-ist-eine-regel.md), [0039](0039-autos-halten-der-zettel-oeffnet-das-tor.md)
+- **Betrifft:** `src/logik/markt.ts`, `src/spiel/markt.ts`, Level „Auf dem Gallimarkt“
+
+## Anlass
+
+Der Eigentümer hat den [Entwurf](../plaene/2026-12-20-gallimarkt.md) freigegeben: Ablauf
+wie beschrieben, Geisterbahn bleibt, vorerst Level 4, „es darf ruhig etwas länger sein“.
+
+## Entscheidung
+
+1. **Wo ein Fahrgeschäft steht, ist eine Rechnung aus der Spieluhr, kein Zustand.** Nur die
+   Waage (Bälle in der Schale, Höhe) und die Dosen merken sich etwas und stehen im Spielstand.
+2. **Getragen wird auf Gondel, Wagen und Baumstamm, sonst nirgends.** Gestell und Dach der
+   Fahrgeschäfte tragen nicht. Die Fahrgeschäfte in Leer sind echt, das Spiel ist für Kinder.
+3. **Der Autoscooter schubst, er foult nicht.** Wer am Boden angefahren wird, fliegt ein
+   Stück weg und behält seine Punkte.
+4. **Die Waage ist festgestellt, bis einer auf der Platte steht.** Sonst führe sie leer
+   hinauf und wäre außer Reichweite. Zwei Bälle genügen, einer liegt links der Schale, einer
+   rechts; ein dritter ist Reserve.
+5. **Der Wolf steht immer waagerecht,** auch auf dem Stamm in der Abfahrt. Schrägen bleiben
+   Mühle und Dach vorbehalten.
+6. **Dieses Level darf 90 bis 150 s lang sein** (`laengstens` in `level-liste.ts`). Für alle
+   anderen gilt weiter ADR 0036.
+
+## Gemessen
+
+Anteil fester Tastenfolgen, die den jeweiligen Platz erreichen: Gondel 47 %, vom Rad aufs
+erste Budendach 23 %, Heuwagen 14 %, Baumstamm 11 %, von dort auf die Aussicht 2 %, von der
+Waage aufs Dach 49 %. Die Aussicht ist damit das schwerste Versteck.
+
+## Verworfen
+
+- **Beide Waagenbälle links der Schale.** Der liegende zweite hält den ersten auf: In 81
+  Folgen kamen nur einmal beide an, jetzt in 65 von 144.
+- **Geschlossene Gondelböden von allen Seiten.** Sie drückten jeden beiseite, der unter dem
+  Rad steht. Alle Böden hier tragen nur von oben.
