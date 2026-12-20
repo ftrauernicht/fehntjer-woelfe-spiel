@@ -38,7 +38,8 @@ sie statt der Mindestzahl Bälle. Bronze bleibt Bedingung. Dafür wird die Torre
 
 - *Autos sind Verkehr, kein Spielgerät.* Sie halten am Zebrastreifen für den, der wartet.
   Auf Autos springen geht nicht, mitfahren nur auf dem langsamen Anhänger. Das Spiel ist
-  für Kinder, und die Straße draußen ist echt. Berührung: Hupe und Rückstoß, ein Treffer.
+  für Kinder, und die Straße draußen ist echt. Wer davorläuft, sieht sofort Rot
+  ([ADR 0039](../decisions/0039-autos-halten-der-zettel-oeffnet-das-tor.md)).
 - *Keine echten Marken.* Die Märkte im Ort sind Vorbild, Name und Schild sind erfunden
   ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md), Markenregeln in
   CLAUDE.md).
@@ -48,8 +49,7 @@ sie statt der Mindestzahl Bälle. Bronze bleibt Bedingung. Dafür wird die Torre
 | | Schritt | fertig, wenn |
 |---|---|---|
 | 1–3 | Welt nach oben, Mühle, Grafik | erledigt |
-| 4 | Torregel je Level, Einkaufszettel | Level 1 und 2 unverändert |
-| 5 | Straße, dann Fehn-Markt | Lerner kommt durch, Eigentümer hat es gespielt |
+| 4–5 | Torregel je Level, Einkaufszettel, Straße, Fehn-Markt | erledigt |
 
 Wie es mit den übrigen Leveln weitergeht:
 [Zwölf Level](2026-12-19-zwoelf-level.md).
