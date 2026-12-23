@@ -353,12 +353,14 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
                  markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
+                 eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-auswahl.ts  die Levelauswahl
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
+                 eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
@@ -398,7 +400,8 @@ Vorgänger geschafft ist; je Level merkt sich der Browser den besten Rang, die m
 Bälle und die beste Zeit. `?level=<name>` an der Adresse führt direkt ins Level, auch in
 ein gesperrtes.
 
-Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Die Einblendung oben links zeigt
+Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
+Steuerkreuz oder Stick, A springt, X oder B tritt. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
