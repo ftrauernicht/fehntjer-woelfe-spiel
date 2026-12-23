@@ -10,6 +10,7 @@
  */
 import type Phaser from "phaser";
 import * as W from "../logik/werte.js";
+import { einstellen, einstellungen } from "./einstellungen.js";
 
 type Ebene = "fern" | "mittel" | "nah";
 interface Teil { b: number; h: number; anker: [number, number]; dreht?: { teil: string; x: number; y: number; tempo: number } }
@@ -42,8 +43,8 @@ const EIGENE: Record<string, string[]> = {
   fehn: ["muehle", "fluegel", "kirche", "mast", "bruecke"],
 };
 
-const MERKER = "fehntjer-woelfe:hintergrund";
-const gemerkt = (): boolean => { try { return localStorage.getItem(MERKER) !== "aus"; } catch { return true; } };
+/** Gemerkt wird in den Einstellungen (spiel/einstellungen.ts), nicht hier. */
+const gemerkt = (): boolean => einstellungen().landschaft;
 
 export function hintergrundLaden(szene: Phaser.Scene, kulisse: string): void {
   szene.load.json("hintergrund-info", "hintergrund.json");
@@ -108,7 +109,7 @@ export class Hintergrund {
 
   /** An und aus, gemerkt ueber den Neustart hinweg. Ohne Angabe: umschalten. */
   umschalten(an = !gemerkt()): void {
-    try { localStorage.setItem(MERKER, an ? "an" : "aus"); } catch { /* privat: dann nur bis zum Neuladen */ }
+    einstellen({ landschaft: an });
     this.zeigen(an);
   }
   get sichtbar(): boolean { return this.alles[0]!.visible; }

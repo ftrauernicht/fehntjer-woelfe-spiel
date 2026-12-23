@@ -96,10 +96,10 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
  * Ob der Auftrag gerade zu sehen sein soll, entscheidet die Szene (`auftrag`):
  * am Anfang, solange der Wolf am Start steht, und auf Taste I.
  */
-/** Unter dem Auftrag: wie man ihn wiederfindet. */
-const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)";
+/** Unter dem Auftrag: wie man ihn wiederfindet - mit Tasten oder mit den Touch-Knoepfen. */
+const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)", NOCHMAL_TOUCH = "\n\n(Der ?-Knopf zeigt das nochmal.)";
 
-export function torHinweis(l: { auftrag: boolean; titel?: string; gefuellt: number; getreten: number;
+export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolean; gefuellt: number; getreten: number;
                                 kachelnBisTor: number; seitOffen: number | null;
                                 zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
   const z = l.zettel ?? KEIN_ZETTEL;
@@ -120,11 +120,12 @@ export function torHinweis(l: { auftrag: boolean; titel?: string; gefuellt: numb
   if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
   // Der Name obenan: Ohne ihn hielt ein Kind Level 2 fuer Level 1, bis die Muehle kam.
   const kopf = l.titel ? `${l.titel}\n\n` : "";
+  const nochmal = l.touch ? NOCHMAL_TOUCH : NOCHMAL, tritt = l.touch ? "mit dem Ball-Knopf" : "(Taste X)";
   if (l.auftrag && z.alle.length)
-    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + NOCHMAL;
+    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + nochmal;
   if (l.auftrag)
     return kopf + "So kommst du ins Stadion:\n"
-      + `Tritt mindestens ${baelle(g.torBaelle)} weg (Taste X)\n`
-      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + NOCHMAL;
+      + `Tritt mindestens ${baelle(g.torBaelle)} weg ${tritt}\n`
+      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + nochmal;
   return null;
 }

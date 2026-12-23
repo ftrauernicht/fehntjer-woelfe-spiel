@@ -7,6 +7,9 @@ import * as W from "../logik/werte.js";
 import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
+import { BELEGUNG_ALLEIN, Buendel, type EingabeQuelle, GamepadQuelle, TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -174,7 +177,13 @@ export class SzeneProbe extends Phaser.Scene {
   private kanaele: Array<{ von: number; bis: number }> = [];
   private wolf!: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
-  private tasten!: Record<Taste, Phaser.Input.Keyboard.Key[]>;
+  /** Nur noch die Tasten, die den Lauf verlassen; was gespielt wird, kommt aus `spieler`. */
+  private tasten!: Record<Laufende, Phaser.Input.Keyboard.Key[]>;
+  /** Je Spieler eine Eingabequelle (spiel/eingabe-quellen.ts). Allein: ein Buendel aller Geraete. */
+  private spieler: EingabeQuelle[] = [];
+  /** Was die Touch-Knoepfe druecken - fuer Stufe 2 des Plans. */
+  readonly touch = new TouchQuelle();
+  private touchKnoepfe: TouchKnoepfe | null = null;
   /** Spielt das Spiel selbst, um Reibung zu finden. Siehe bot-anschluss.ts. */
   private bot?: BotFahrer;
   /** Eigene Uhr fuer den Schnelllauf, unabhaengig vom Bildtakt. */
@@ -960,14 +969,11 @@ export class SzeneProbe extends Phaser.Scene {
     this.cameras.main.setDeadzone(W.k(4), W.k(3));
 
     const T = this.input.keyboard!.addKey.bind(this.input.keyboard!);
+    // Allein steuern Tastatur, erstes Gamepad und Touch denselben Wolf.
+    this.touch.loslassen();
+    this.spieler = [new Buendel([new TastaturQuelle(this.input.keyboard!, BELEGUNG_ALLEIN), new GamepadQuelle(0), this.touch])];
+    this.touchKnoepfe = new TouchKnoepfe(this, this.touch, touchModusLesen(), () => this.geschafft);
     this.tasten = {
-      links:    [T("LEFT"), T("A")],
-      rechts:   [T("RIGHT"), T("D")],
-      springen: [T("SPACE"), T("UP"), T("W")],
-      hocken:   [T("DOWN"), T("S")],
-      // Eine eigene Taste fuer den Tritt, nicht auf den Sprung gelegt:
-      // Schiessen und Springen muessen gleichzeitig gehen.
-      schiessen: [T("X"), T("K")],
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
       nochmal:  [T("R")],
       // Nur am Ziel: ins naechste Level (nach dem letzten: zur Auswahl).
@@ -1904,8 +1910,15 @@ export class SzeneProbe extends Phaser.Scene {
    * das ist die Voraussetzung dafuer, dass gilt, was der Bot findet.
    */
   private gedrueckt(k: Taste): boolean {
-    if (this.bot?.aktiv) return !VERLAESST.has(k) && this.bot.tasten[k as Exclude<Taste, Laufende>];
-    return this.tasten[k].some(t => t.isDown);
+    if (VERLAESST.has(k)) return !this.bot?.aktiv
+      && (this.tasten[k as Laufende].some(t => t.isDown) || !!this.touchKnoepfe?.befehl(k as Laufende));
+    return this.eingabe(0)[k as Schalter];
+  }
+
+  /** Was Spieler `nr` gerade will - vom Bot, wenn er faehrt, sonst von den Geraeten. */
+  private eingabe(nr: number): Eingabe {
+    if (nr === 0 && this.bot?.aktiv) return this.bot.tasten;
+    return this.spieler[nr]?.lesen() ?? KEINE_EINGABE;
   }
 
   /** Die Welt, wie der Bot sie braucht. */
@@ -2430,6 +2443,7 @@ export class SzeneProbe extends Phaser.Scene {
     const h = this.lebt && !this.geschafft ? torHinweis({
       auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
         || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      touch: !!this.touchKnoepfe?.sichtbar,
       titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
@@ -3254,6 +3268,7 @@ export class SzeneProbe extends Phaser.Scene {
      * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
      * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
      */
+    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
     if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName }); return; }
     if (this.geschafft && this.gedrueckt("weiter")) {

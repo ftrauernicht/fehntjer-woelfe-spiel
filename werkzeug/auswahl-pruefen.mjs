@@ -55,11 +55,17 @@ const bis = async (was, ausdruck, frist = 8000) => {
     await new Promise((r) => setTimeout(r, 50)); }
   return false;
 };
-/** Neu laden und warten, bis WIRKLICH die neue Seite steht - die alte antwortet noch einen Augenblick. */
+/**
+ * Neu laden und warten, bis WIRKLICH die neue Seite steht - die alte antwortet noch einen Augenblick.
+ * Das Spiel beginnt im Hauptmenue (ADR 0045); von dort geht es mit echten Tasten in die
+ * Levelauswahl: "Level" ist die Kachel rechts neben "Weiter".
+ */
 const neuLaden = async (auchNoch = "true") => {
   await werten(`void (globalThis.alteSeite = true)`);
   cdp("Page.reload", {});
-  return bis("neu geladen", `!globalThis.alteSeite && g.scene.isActive("auswahl") && ${auchNoch}`, 20000);
+  if (!(await bis("menue", `!globalThis.alteSeite && g.scene.isActive("menue")`, 20000))) return false;
+  await druck("ArrowRight"); await druck("Enter");
+  return bis("neu geladen", `g.scene.isActive("auswahl") && ${auchNoch}`);
 };
 const druck = async (code) => {
   const t = { code, key: code === "KeyR" ? "r" : code, windowsVirtualKeyCode: TASTEN[code] };
@@ -80,7 +86,7 @@ const insTor = (gefuellt, getreten) => werten(`(() => { const s = messhaken.scen
 const [erstes, zweites] = LEVEL_LISTE;
 try {
   await werten(`localStorage.removeItem(${JSON.stringify(SCHLUESSEL)})`);
-  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${LEVEL_LISTE.length}`), `ohne ?level= kommt die Auswahl mit ${LEVEL_LISTE.length} Tafeln`);
+  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${LEVEL_LISTE.length}`), `ohne ?level= kommt das Menue, von dort die Auswahl mit ${LEVEL_LISTE.length} Tafeln`);
   await foto("1-frisch");
   await druck("ArrowRight"); await druck("Enter");
   pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl")`) && !(await werten(`messhaken.scene.isActive("probe")`)), "ein gesperrtes Level laesst sich waehlen, aber nicht starten");
@@ -117,11 +123,21 @@ try {
   pruefe(await bis("nochmal", `s.levelName === "${zweites.name}" && s.uhr < 1`), "R startet neu und bleibt im Level");
   await insTor(99, zweites.daten.BAELLE.length); await bis("tor2", `s.geschafft`);
   pruefe((await speicher())?.level[zweites.name]?.rang === "platin", "alle Baelle, keiner verloren: Platin gespeichert");
+  await druck("Enter");
+  pruefe(await bis("drittes", `s.levelName === "${LEVEL_LISTE[2]?.name ?? ""}" && !s.geschafft`) || LEVEL_LISTE.length === 2,
+    "Enter am Ziel des zweiten geht ins dritte Level");
+  // Das letzte Level direkt, wie ein Messwerkzeug es tut: Danach kommt kein weiteres.
+  const letztes = LEVEL_LISTE.at(-1);
+  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: "${letztes.name}" })`);
+  await bis("letztes", `s.levelName === "${letztes.name}" && g.scene.isActive("probe") && s.uhr > 0.2`);
+  await insTor(99, letztes.daten.BAELLE.length); await bis("tor3", `s.geschafft`);
   await new Promise((r) => setTimeout(r, 300)); await foto("3-letztes");
   await druck("Enter");
   pruefe(await bis("auswahl", `g.scene.isActive("auswahl")`), "nach dem letzten Level fuehrt Enter zur Auswahl");
 
-  pruefe(await neuLaden(`w.tafeln.every((t) => t.offen)`), "nach dem Neuladen ist alles noch da und offen");
+  // Geschafft: die ersten beiden und das letzte. Offen dazu das dritte (sein Vorgaenger ist geschafft).
+  const offenSoll = new Set([erstes.name, zweites.name, LEVEL_LISTE[2]?.name, letztes.name]).size;
+  pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll}`), `nach dem Neuladen ist alles noch da: ${offenSoll} Level offen`);
   await foto("4-alles");
 
   const neuer = '{"version":99,"level":{"x":1}}';
