@@ -9,6 +9,7 @@ import Phaser from "phaser";
 import * as D from "../logik/dorf.js";
 import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
+import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
 
 type Bild = Phaser.GameObjects.Image;
@@ -31,7 +32,7 @@ export interface DorfLage {
 export class Dorf {
   stand: D.DorfStand;
   readonly fahrende: Fahrendes[] = [];
-  private autos: Array<{ bild: Bild; ruf: Phaser.GameObjects.Text; mitte: number }> = [];
+  private autos: Array<{ bild: Bild; ruf: Sprechblase; mitte: number }> = [];
   private kugelBilder: Bild[][] = [];
   private zettelBilder: Bild[] = [];
 
@@ -60,8 +61,7 @@ export class Dorf {
       this.strasse(mitte, boden);
       this.autos.push({ mitte,
         bild: szene.add.image(mitte, boden, "kulisse", "lieferwagen").setOrigin(0.5, 1),
-        ruf: szene.add.text(mitte, boden - W.k(4), "Huup!", { fontFamily: "system-ui, sans-serif", fontSize: "26px",
-          fontStyle: "bold", color: "#ffffff", stroke: "#18181b", strokeThickness: 6 }).setOrigin(0.5, 1).setDepth(TIEFE.rufe).setVisible(false) });
+        ruf: new Sprechblase(szene, mitte, boden - W.k(3.3), "Huup!", 24).setDepth(TIEFE.rufe).setVisible(false) });
     }
     for (const e of level.KUGELN ?? [])
       this.kugelBilder.push(Array.from({ length: Math.ceil(Math.abs(e.bis - e.von) / D.KUGEL_TEMPO / e.takt) }, () =>

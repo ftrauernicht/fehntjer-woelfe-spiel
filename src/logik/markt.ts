@@ -30,8 +30,11 @@ export interface WaageEintrag {
 }
 /** Ein Dosenturm, so breit wie von-bis. Erst wenn er faellt, gibt er den Pokal Nummer `pokal` frei. */
 export interface DosenEintrag { readonly von: number; readonly bis: number; readonly pokal: number }
-/** Eine feste Wand vom Boden bis `oben`. */
-export type MauerEintrag = readonly [von: number, bis: number, oben: number];
+/**
+ * Eine feste Wand von `oben` bis zum Boden - oder bis `unten`, dann bleibt darunter ein
+ * Spalt. Bei 11,3 kommt nur der geduckte Wolf durch (wie unter einem Steg, level-probe.ts).
+ */
+export type MauerEintrag = readonly [von: number, bis: number, oben: number, unten?: number];
 /** Im Inneren ist es dunkel (nur Anzeige). */
 export type DunkelEintrag = readonly [von: number, bis: number, oben: number];
 

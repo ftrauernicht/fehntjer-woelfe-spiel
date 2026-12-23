@@ -9,6 +9,7 @@ import type { Teile } from "../logik/auflage.js";
 import * as H from "../logik/hafen.js";
 import { HAFEN_ZIER, hafenZierStuecke } from "../logik/hafen-zier.js";
 import type { Level } from "../logik/level.js";
+import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
 
 type Bild = Phaser.GameObjects.Image;
@@ -37,7 +38,7 @@ export class Hafen {
   readonly fahrende: Fahrendes[] = [];
   private gestell: Phaser.GameObjects.Graphics;
   private theken: Bild[];
-  private hungrige: Array<{ bild: Bild; ruf: Phaser.GameObjects.Text }>;
+  private hungrige: Array<{ bild: Bild; ruf: Sprechblase }>;
   private winden: Bild[];
   private moewe: Bild;
   private brot: Bild;
@@ -75,9 +76,12 @@ export class Hafen {
         front: szene.add.image(W.k(r.von), y, `zier-${levelName}-rumpf-${nr}`).setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
     this.theken = (level.BUDEN ?? []).map(([x, zeile]) => teil("broetchen", W.k(x), W.k(zeile), TIEFE.figur));
-    this.hungrige = (level.HUNGRIGE ?? []).map((e) => ({
-      bild: teil(e.art, W.k(e.x), W.k(e.zeile) + 3, TIEFE.figur).setOrigin(0.5, 1),
-      ruf: szene.add.text(W.k(e.x), W.k(e.zeile - 2.9), "", SCHRIFT).setOrigin(0.5, 0.5).setDepth(TIEFE.figur) }));
+    this.hungrige = (level.HUNGRIGE ?? []).map((e) => {
+      // Auf dem Bogen schauen sie nach rechts; gespiegelt sehen sie dem Wolf entgegen.
+      const bild = teil(e.art, W.k(e.x), W.k(e.zeile) + 3, TIEFE.figur).setOrigin(0.5, 1).setFlipX(true);
+      // Der Zipfel zeigt auf den Kopf, gleich wie gross die Figur ist.
+      return { bild, ruf: new Sprechblase(szene, bild.x, bild.y - bild.displayHeight - 4).setDepth(TIEFE.figur + 0.1) };
+    });
     this.winden = (level.NETZE ?? []).map((e) => teil("winde", W.k(e.x), W.k(e.zeile), TIEFE.figur));
     this.moewe = teil("moewe-auf", 0, 0, TIEFE.moewe).setVisible(false);
     this.brot = teil("broetchen", 0, 0, TIEFE.moewe).setVisible(false);
@@ -171,7 +175,14 @@ export class Hafen {
         .setPosition(x + m.ab, y - H.moeweHoch(m.ab) + schlag * 5);
     }
     for (const t of this.theken) t.setVisible(!s.brot);
-    for (const [i, q] of this.hungrige.entries()) q.ruf.setText(s.satt[i] ? "Lecker!" : "Hunger!");
+    // Wer naeher kommt, erfaehrt, was es fuer ein Broetchen gibt. "Hunger!" allein hat nicht
+    // gesagt, dass die Katze den Pokal erst danach hergibt (Rueckmeldung 23.12.2026).
+    for (const [i, q] of this.hungrige.entries()) {
+      const e = this.level.HUNGRIGE![i]!, nah = Math.abs(x - W.k(e.x)) < W.k(NAH_HUNGRIG);
+      q.ruf.sagen(s.satt[i] ? (e.pokal === undefined ? "Danke! Der Kran läuft." : "Danke! Der Pokal ist deiner.")
+        : !nah ? "Hunger!" : s.brot ? "Her damit!" : e.pokal === undefined ? "Ein Fischbrötchen?\nDann läuft mein Kran!"
+        : "Ein Fischbrötchen?\nDann kriegst du den Pokal!");
+    }
     for (const d of this.dunkel) {
       const drin = x > d.von && x < d.bis && y > d.oben;
       d.flaeche.setVisible(drin);
@@ -201,11 +212,15 @@ export class Hafen {
     for (const [i, e] of (L.SCHIFFE ?? []).entries()) {
       const x = this.stand.schiffe[i]!.x;
       g.lineStyle(10, 0x7c6a56).lineBetween(x + W.k(9), W.k(12), x + W.k(9), W.k(1.5));
-      g.lineStyle(2, 0x59616a).lineBetween(x + 10, W.k(11.6), x + W.k(9), W.k(1.5)).lineBetween(x + W.k(9), W.k(1.5), x + W.k(e.breit) - 10, W.k(11.6));
+      // Die Leinen sind an Bug und Heck FESTGEMACHT: bis auf die Reling, mit einer Klampe.
+      // Vorher endeten sie eine halbe Kachel darueber in der Luft (Rueckmeldung 23.12.2026).
+      const fest = W.k(12) + 7, bug = x + 18, heck = x + W.k(e.breit) - 18;
+      g.lineStyle(2, 0x59616a).lineBetween(bug, fest, x + W.k(9), W.k(1.5)).lineBetween(x + W.k(9), W.k(1.5), heck, fest);
+      g.fillStyle(0x3a3f46).fillRect(bug - 7, fest - 4, 14, 6).fillRect(heck - 7, fest - 4, 14, 6);
       for (let j = 1; j < 18; j++) {
         const p = j / 18, links = p < 0.5, q = links ? p * 2 : (p - 0.5) * 2;
-        const fx = links ? Phaser.Math.Linear(x + 10, x + W.k(9), q) : Phaser.Math.Linear(x + W.k(9), x + W.k(e.breit) - 10, q);
-        const fy = links ? Phaser.Math.Linear(W.k(11.6), W.k(1.5), q) : Phaser.Math.Linear(W.k(1.5), W.k(11.6), q);
+        const fx = links ? Phaser.Math.Linear(bug, x + W.k(9), q) : Phaser.Math.Linear(x + W.k(9), heck, q);
+        const fy = links ? Phaser.Math.Linear(fest, W.k(1.5), q) : Phaser.Math.Linear(W.k(1.5), fest, q);
         g.fillStyle([0xbf0b02, 0xe2b844, 0x3b78b5, 0xf3f4ef][j % 4]!).fillTriangle(fx - 9, fy, fx + 9, fy, fx, fy + 22);
       }
     }
@@ -221,7 +236,9 @@ export class Hafen {
 
 }
 
-const SCHRIFT: Phaser.Types.GameObjects.Text.TextStyle = { fontFamily: "system-ui, sans-serif", fontSize: "18px", fontStyle: "bold", color: "#3a3f46" };
+
+/** So nah (Kacheln) muss man an einen Hungrigen heran, damit er sagt, was er will. */
+const NAH_HUNGRIG = 8;
 
 /** Die gemalten Lagen (kunst/hafen-kulisse.mjs), Stueck fuer Stueck. */
 function zierBilder(levelName: string, L: Level) {

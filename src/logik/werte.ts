@@ -440,6 +440,10 @@ export const FUCHS_FREUT_DAUER = 1.4;
  */
 export const BALL_ABPRALL = 0.58;
 export const BALL_REIBUNG = 34;
+/** Darunter federt ein liegender Ball nicht mehr nach (px/s): das Ewig-Federn liegt bei 51. */
+export const BALL_RUHE_Y = 70;
+/** Darunter bleibt ein liegender Ball ganz stehen (px/s) - statt im Kriechgang weiterzuzittern. */
+export const BALL_RUHE_X = 6;
 /** Ab welchem Tempo ein Ball noch einen Fuchs umhaut. */
 export const BALL_HAUT_UM_AB = 190;
 /** Wie lange ein getretener Ball liegen bleibt, bevor er ausblendet. */

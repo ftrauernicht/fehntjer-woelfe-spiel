@@ -48,7 +48,8 @@ export const EINWEG: EinwegEintrag[] = [
   // Aussicht ueber der Wildwasserbahn.
   [323.5, 331, 0.9, "aussicht"],
 ];
-export const MAUERN: MauerEintrag[] = [[271, 272, 7.5]];
+// Vorn ist zu - bis auf den Notausgang unten: Wer drin ist, kommt geduckt wieder heraus.
+export const MAUERN: MauerEintrag[] = [[271, 272, 7.5, 11.3]];
 export const DUNKEL: DunkelEintrag[] = [[272, 296, 7.5]];
 
 // --- Waage, Dosen, Fahrgeschaefte ------------------------------------------------

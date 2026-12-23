@@ -73,8 +73,12 @@ const EINWEG = {
   balkon: (a, b, y) => [a + 24, b - 40].map((x) => eck(H.fuge, [x, y + 12], [x + 16, y + 12], [x + 8, y + 44])).join("") + kasten(H.haus, a + 4, y - 44, b - a - 8, 6, 2)
     + reihe(Math.floor((b - a - 16) / 20), (i) => kasten(H.haus, a + 12 + i * 20, y - 40, 5, 40, 2)) + gesims(a, b, y),
   /** Ladeluke im Giebel: Gesims darunter, Balken mit Rolle darueber. */
-  gaube: (a, b, y) => kasten(H.holzTief, a + 18, y - 70, b - a - 36, 70, 2) + kasten(H.tuer, a + 26, y - 62, (b - a - 52) / 2 - 2, 62) + kasten(H.tuer, (a + b) / 2 + 2, y - 62, (b - a - 52) / 2 - 2, 62)
-    + linie(H.holzTief, 9, [b - 30, y - 82], [b + 26, y - 82]) + kreis(H.teer, b + 20, y - 78, 6) + linie("#59616a", 2, [b + 20, y - 74], [b + 20, y - 30]) + gesims(a, b, y),
+  // Ladeluke unter einem Satteldach. Der Kranbalken kommt AUS der Gaube unter dem First heraus und
+  // hat eine Strebe darunter - frei daneben hing er lose (Rueckmeldung 23.12.2026).
+  gaube: (a, b, y) => eck(H.dach, [a + 10, y - 92], [(a + b) / 2, y - 122], [b - 10, y - 92]) + kasten(H.holzTief, a + 18, y - 94, b - a - 36, 94, 2)
+    + kasten(H.tuer, a + 26, y - 62, (b - a - 52) / 2 - 2, 62) + kasten(H.tuer, (a + b) / 2 + 2, y - 62, (b - a - 52) / 2 - 2, 62)
+    + linie(H.holzTief, 9, [b - 40, y - 80], [b + 26, y - 80]) + linie(H.holzTief, 6, [b - 18, y - 48], [b + 8, y - 80])
+    + kreis(H.teer, b + 20, y - 76, 6) + linie("#59616a", 2, [b + 20, y - 72], [b + 20, y - 30]) + gesims(a, b, y),
   giebel: (a, b, y) => gesims(a, b, y),
   /** Mastkorb: runder Korb um den Mast. */
   mastkorb: (a, b, y, G) => linie(H.holz, 10, [(a + b) / 2, G - 10], [(a + b) / 2, y - 90]) + eck(H.holzTief, [a + 4, y + 12], [b - 4, y + 12], [b - 14, y + 34], [a + 14, y + 34])
@@ -133,12 +137,18 @@ for (const { name, daten: L } of LEVEL_LISTE) {
   const hinten = (von, bis, s) => lage.hinten.push([X(von), X(bis), s]);
 
   // Deich mit Gras hinter dem Sieltor, Poller an der Kante.
-  hinten(-1, 44, `<path d="M${X(-1)},${G} L${X(-1)},${G - 150} Q${X(10)},${G - 190} ${X(20)},${G - 176} T${X(44)},${G - 120} L${X(44)},${G} Z" fill="#8fb27a"/>` + reihe(8, (i) => linie("#7ea36a", 3, [X(2 + i * 5), G - 160 + (i % 3) * 8], [X(3 + i * 5), G - 168 + (i % 3) * 8])));
+  // Die Halme stehen AUF der Kante, nicht auf fester Hoehe: Wo der Deich abfaellt, schwebten sie sonst
+  // in der Luft (Rueckmeldung 23.12.2026). kante() folgt denselben zwei Kurven wie der Umriss.
+  const kurve = (p, q, r, t) => (1 - t) ** 2 * p + 2 * (1 - t) * t * q + t * t * r;
+  const kante = (x) => { let best = [1e9, 0];
+    for (const [a, c, e] of [[[-1, 150], [10, 190], [20, 176]], [[20, 176], [30, 162], [44, 120]]])
+      for (let t = 0; t <= 1; t += 0.01) { const kx = kurve(a[0], c[0], e[0], t); if (Math.abs(kx - x) < best[0]) best = [Math.abs(kx - x), kurve(a[1], c[1], e[1], t)]; }
+    return G - best[1]; };
+  hinten(-1, 44, `<path d="M${X(-1)},${G} L${X(-1)},${G - 150} Q${X(10)},${G - 190} ${X(20)},${G - 176} T${X(44)},${G - 120} L${X(44)},${G} Z" fill="#8fb27a"/>` + reihe(8, (i) => { const x = 2 + i * 5, y = kante(x + 0.5) + 14 + (i % 3) * 6; return linie("#7ea36a", 3, [X(x), y], [X(x + 1), y - 8]); }));
   for (const x of [8, 57, 101.4, 109.4, 149.4, 203.4, 218.6, 233.4, 335.4]) hinten(x - 1, x + 1, poller(X(x), G));
   for (const [a, b, o, h, f, t] of HAEUSER) hinten(a - 1, b + 1, haus(X(a), X(b), X(o), G, { farbe: f, hoch: h, treppe: t, tuerFarbe: Math.round(a) % 2 ? H.tuer : H.tuerBlau }));
   for (const [x, zeile] of L.BUDEN ?? []) hinten(x - 3, x + 3, kiosk(X(x), zeile, G));
   hinten(18, 25, tafel(X(21.2), G, "Die Möwe kommt nur,", "wenn du wegschaust!"));
-  hinten(204, 212, tafel(X(208), G, "Der Kran läuft erst,", "wenn er satt ist."));
   // Ein Kutter im Hafenbecken unter dem Mastkorb der Kaje.
   hinten(100, 111, rumpf(X(101.6), X(108.6), G - 16, G, H.blau) + kasten(H.holz, X(101.6), G - 16, X(7), 10));
   hinten(370, 380, rumpf(X(371.6), X(377.4), G - 16, G, H.rot) + kasten(H.holz, X(371.6), G - 16, X(5.8), 10));

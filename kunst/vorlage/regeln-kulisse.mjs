@@ -36,7 +36,10 @@ export const TEILE = {
   "fehn-tritte": ["buelte-klein", "buelte-gross", "torfsode", "pfahl", "seerose"],
 
   // --- Sammeln und Ziel (ADR 0017) ---------------------------------------
-  spielbaelle: ["ball", "ball-gegner"],
+  // Der Gegnerball ist gezeichnet (kunst/gegnerball.mjs): Der erzeugte guckte traurig. Der Bogen
+  // traegt ihn noch, darum landet er hier unter anderem Namen und wird nicht benutzt.
+  spielbaelle: ["ball", "ball-gegner-erzeugt"],
+  gegnerball: ["ball-gegner"],
   pokale: ["pokal-bronze", "pokal-silber", "pokal-gold"],
   stadion: ["stadiontor", "schranke"],
   // Gegnerische Fuechse (ADR 0018) - die Quelle der Gegnerbaelle.
@@ -58,7 +61,10 @@ export const TEILE = {
   markt: ["gondel", "gondeldach", "autoscooter", "baumstamm", "waagplatte", "waagschale", "dose"],
   // Der Hafen, ebenfalls gezeichnet: kunst/hafen.mjs.
   hafen: ["kurre", "krankiste", "fischkisten", "korso-rumpf", "korso-haus", "korso-ausguck", "korso-kiste",
-          "broetchen", "winde", "moewe-auf", "moewe-ab", "katze", "seehund", "fischer"],
+          "broetchen", "winde", "moewe-auf", "moewe-ab"],
+  // Die Hungrigen im Hafen sind erzeugt wie Fuchs und Keiler. Sie schauen auf dem Bogen nach rechts;
+  // das Spiel spiegelt sie, damit sie dem Wolf entgegensehen (src/spiel/hafen.ts).
+  "hafen-figuren": ["katze", "fischer", "seehund"],
 };
 
 /**
@@ -140,7 +146,7 @@ export const HOEHE_IN_KACHELN = {
   // Gezeichnet in kunst/hafen.mjs.
   kurre: 92 / 48, krankiste: 62 / 48, fischkisten: 78 / 48, "korso-rumpf": 150 / 48, "korso-haus": 136 / 48,
   "korso-ausguck": 40 / 48, "korso-kiste": 78 / 48, broetchen: 0.75, winde: 46 / 48, "moewe-auf": 54 / 48, "moewe-ab": 1.5,
-  katze: 70 / 48, seehund: 62 / 48, fischer: 112 / 48,
+  katze: 70 / 48, seehund: 62 / 48, fischer: 144 / 48, // ein Erwachsener: deutlich groesser als der Wolf (96)
 };
 
 /**
