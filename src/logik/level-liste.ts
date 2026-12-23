@@ -12,6 +12,7 @@
 import type { Level } from "./level.ts";
 import * as Dorf from "./level-dorf.ts";
 import * as Gallimarkt from "./level-gallimarkt.ts";
+import * as Hafen from "./level-hafen.ts";
 import * as Probe from "./level-probe.ts";
 import * as Wieke from "./level-wieke.ts";
 
@@ -30,6 +31,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "wieke", titel: "An der Wieke", daten: Wieke, kulisse: "ostgrossefehn" },
   { name: "dorf", titel: "Im Dorf", daten: Dorf, kulisse: "ostgrossefehn" },
   { name: "gallimarkt", titel: "Auf dem Gallimarkt", daten: Gallimarkt, kulisse: "leer", tag: true, laengstens: 150 },
+  { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "ostgrossefehn" },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>

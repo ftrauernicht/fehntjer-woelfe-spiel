@@ -131,6 +131,11 @@ export async function levelLaden(level = "probe") {
       ({ von: r.x + dx - 1.25, bis: r.x + dx + 1.25, oben: r.nabe + dy, art: "einweg", name: "Gondel" }))),
     ...(L.WAAGEN ?? []).map((w) => ({ von: w.platte[0], bis: w.platte[1], oben: L.BODEN_ZEILE - 0.5, art: "einweg", name: "Waage" })),
     ...(L.MAUERN ?? []).map(([von, bis, oben]) => ({ von, bis, oben, art: "ding", name: "Mauer" })),
+    // Der Hafen: Netzbaum und Kran an ihrem tiefsten Punkt, das Schiff ueber seine ganze Fahrt.
+    ...(L.KURREN ?? []).map((e) => ({ von: e.x, bis: e.x + mass("kurre").breite, oben: e.tief, art: "einweg", name: "Netzbaum" })),
+    ...(L.KRAENE ?? []).map((e) => ({ von: e.weg[0][0], bis: e.weg[0][0] + mass("krankiste").breite, oben: e.weg[0][1], art: "einweg", name: "Kran" })),
+    ...(L.SCHIFFE ?? []).map((e) => ({ von: e.von, bis: e.bis + e.breit, oben: e.boeden[0][1], art: "einweg", name: "Schiff" })),
+    ...(L.RUEMPFE ?? []).map((e) => ({ von: e.von, bis: e.bis, oben: e.oben, art: "ding", name: "Rumpf" })),
   ];
 
   return {
