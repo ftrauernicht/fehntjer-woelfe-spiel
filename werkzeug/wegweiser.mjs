@@ -14,6 +14,9 @@
  * etappen.json: Liste aus
  *   { "ort": [x, zeile], "weite": 2 }   dort am Boden stehen
  *   { "ball": nr }                      BAELLE[nr] wegtreten, wo immer er hingerollt ist
+ *   { "brot": true, "ort": [x, zeile] } dort ein Broetchen holen (Im Hafen)
+ *   { "satt": nr, "ort": [x, zeile] }   HUNGRIGE[nr] dort fuettern; wer das
+ *                                       Broetchen verliert, ist weit weg
  *   { "tor": true }                     durchs Stadiontor
  *
  * Das Ergebnis landet als Zellen (und Zielweg) im Archiv des Sammlers und ist
@@ -70,9 +73,12 @@ const SEITE = `globalThis.__weg = (() => {
       if (b && Math.abs(b.x / 48 - x) > 1.5) { x = b.x / 48; y = (b.y + b.displayHeight / 2) / 48; } }
     zielX = x;
     const dx = Math.abs(l.x - x), dy = Math.abs(l.y - y);
-    return dx + 1.6 * dy + (l.amBoden ? 0 : 1.5);
+    // Ohne Broetchen kann keiner satt werden: Dann zaehlt der Weg zur Bude mit.
+    const hungrig = e.satt !== undefined && !s.hafen?.stand.satt[e.satt] && !s.hafen?.stand.brot ? 60 : 0;
+    return dx + 1.6 * dy + (l.amBoden ? 0 : 1.5) + hungrig;
   };
   const fertig = (s, l, e) => e.tor ? l.geschafft : e.ball !== undefined ? !liegt(s, e.ball)
+    : e.brot ? !!s.hafen?.stand.brot : e.satt !== undefined ? !!s.hafen?.stand.satt[e.satt]
     : l.amBoden && Math.abs(l.x - e.ort[0]) < e.weite && Math.abs(l.y - e.ort[1]) < 0.3;
   async function versuche(stand, folgen, e) {
     const s = hol(), aus = [];
@@ -137,7 +143,7 @@ try {
         }
       }
     }));
-    const name = e0.tor ? "Tor" : ball ? `Ball ${ball.ball}` : `Ort ${e0.ort}`;
+    const name = e0.tor ? "Tor" : ball ? `Ball ${ball.ball}` : e0.brot ? `Broetchen bei ${e0.ort}` : e0.satt !== undefined ? `satt ${e0.satt} bei ${e0.ort}` : `Ort ${e0.ort}`;
     if (!da.length) { console.log(`${sek()} s  ${name}: nach ${n} Versuchen nicht erreicht. Am naechsten: ${JSON.stringify(pool.slice(0, 3).map((p) => [p.x, p.y, +p.d.toFixed(1)]))}`); break; }
     da.sort((a, b) => a.karten * 240 + lang(a.folge) - b.karten * 240 - lang(b.folge));
     console.log(`${sek()} s  ${name}: ${da.length}x nach ${n} Versuchen, ${lang(da[0].folge)} Bilder, ${da[0].getreten} Baelle, ${da[0].pokale} Funde, ${da[0].karten} Karten`);

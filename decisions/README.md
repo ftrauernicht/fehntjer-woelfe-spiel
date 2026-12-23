@@ -53,6 +53,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0039](0039-autos-halten-der-zettel-oeffnet-das-tor.md) | Im Dorf halten die Autos, und der Einkaufszettel öffnet das Tor | Angenommen | 2026-12-20 |
 | [0040](0040-fahrgeschaefte-fahren-nach-der-uhr.md) | Fahrgeschäfte fahren nach der Uhr, und man steigt ein, wo man einsteigt | Angenommen | 2026-12-20 |
 | [0041](0041-sechzig-schritte-und-zwischenbilder.md) | Sechzig Rechenschritte überall, Zwischenbilder für schnelle Schirme | Angenommen | 2026-12-20 |
+| [0042](0042-die-moewe-kommt-wenn-man-wegschaut.md) | Die Möwe kommt, wenn man wegschaut, und das Brötchen bleibt freiwillig | Angenommen | 2026-12-23 |
 
 ## Status-Werte
 
