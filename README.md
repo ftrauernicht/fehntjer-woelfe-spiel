@@ -433,8 +433,10 @@ auch in ein gesperrtes; ohne Menü und ohne Auswahl.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
-Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts Neustart und
-Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus. Die Einblendung oben links zeigt
+Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts „?“ (Auftrag
+nochmal), Neustart und Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus;
+das Zahnrad im Menü stellt sie auf Auto, An oder Aus. Solange sie zu sehen sind, spricht
+der Auftrag von Knöpfen statt von Tasten. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").

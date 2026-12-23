@@ -18,21 +18,16 @@
 import Phaser from "phaser";
 import type { Schalter } from "../logik/eingabe.js";
 import type { TouchQuelle } from "./eingabe-quellen.js";
+import type { TouchWahl } from "../logik/einstellungen.js";
+import { einstellungen } from "./einstellungen.js";
 
-export type TouchModus = "auto" | "an" | "aus";
+export type TouchModus = TouchWahl;
 
-/**
- * Die Einstellung "Touch-Steuerung". Vorlaeufig ein eigener Merker; mit dem
- * Einstellungsmenue (Plan, Stufe 3) zieht sie dort ein.
- */
-export function touchModusLesen(): TouchModus {
-  try {
-    const w = localStorage.getItem("fehntjer-touch");
-    return w === "an" || w === "aus" ? w : "auto";
-  } catch { return "auto"; }
-}
+/** Die Einstellung "Touch" aus dem Einstellungsmenue (spiel/einstellungen.ts). */
+export const touchModusLesen = (): TouchModus => einstellungen().touch;
+
 /** Was die Knoepfe oben rechts und am Ziel ausloesen - keine Spieleingabe. */
-export type TouchBefehl = "nochmal" | "auswahl" | "weiter";
+export type TouchBefehl = "nochmal" | "auswahl" | "weiter" | "auftrag";
 
 interface Knopf {
   was: Schalter | TouchBefehl; x: number; y: number; r: number;
@@ -46,7 +41,9 @@ const RUHE = 0.38, GEDRUECKT = 0.75;
 
 export class TouchKnoepfe {
   private knoepfe: Knopf[] = [];
-  private sichtbar = false;
+  private sichtbar_ = false;
+  /** Sind die Knoepfe gerade da? Dann redet der Hinweis von Knoepfen statt Tasten. */
+  get sichtbar(): boolean { return this.sichtbar_; }
   private befehle = new Set<TouchBefehl>();
 
   constructor(private szene: Phaser.Scene, private quelle: TouchQuelle, private modus: TouchModus,
@@ -59,6 +56,7 @@ export class TouchKnoepfe {
     this.knopf("hocken", 195, H - 245, 52, "▼");
     this.knopf("springen", B - 130, H - 140, 88, "⤒");
     this.knopf("schiessen", B - 300, H - 95, 64, "ball");
+    this.knopf("auftrag", B - 240, 60, 38, "?");
     this.knopf("nochmal", B - 150, 60, 38, "↻");
     this.knopf("auswahl", B - 60, 60, 38, "☰");
     this.knopf("weiter", B / 2, H - 120, 80, "▶▶");
@@ -88,7 +86,7 @@ export class TouchKnoepfe {
   }
 
   private zeigen(an: boolean): void {
-    this.sichtbar = an;
+    this.sichtbar_ = an;
     if (!an) this.quelle.loslassen();
     this.stellen(new Set());
   }
@@ -104,7 +102,7 @@ export class TouchKnoepfe {
         if (this.da(k) && Phaser.Math.Distance.Between(p.x, p.y, k.x, k.y) < k.r * GNADE) unter.add(k.was);
     }
     for (const s of ["links", "rechts", "hocken", "springen", "schiessen"] as const) this.quelle.setzen(s, unter.has(s));
-    for (const b of ["nochmal", "auswahl", "weiter"] as const) if (unter.has(b) && !this.vorher.has(b)) this.befehle.add(b);
+    for (const b of ["nochmal", "auswahl", "weiter", "auftrag"] as const) if (unter.has(b) && !this.vorher.has(b)) this.befehle.add(b);
     this.vorher = unter;
     this.stellen(unter);
   };

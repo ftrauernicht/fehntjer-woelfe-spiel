@@ -2443,6 +2443,7 @@ export class SzeneProbe extends Phaser.Scene {
     const h = this.lebt && !this.geschafft ? torHinweis({
       auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
         || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      touch: !!this.touchKnoepfe?.sichtbar,
       titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
@@ -3267,6 +3268,7 @@ export class SzeneProbe extends Phaser.Scene {
      * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
      * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
      */
+    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
     if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName }); return; }
     if (this.geschafft && this.gedrueckt("weiter")) {
