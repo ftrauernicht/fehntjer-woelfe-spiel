@@ -104,7 +104,7 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf"]);
+                             "torListe", "torTuch", "hinweisText", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf", "fluessig"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
@@ -113,6 +113,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   levelSumme: "aus den Leveldaten gerechnet",
   kanaele: "aus den Leveldaten gerechnet",
   tasten: "Tastatur des Menschen",
+  angespart: "Zeit aus Bildern ohne Rechenschritt; die gibt es nur auf schnellen Bildschirmen, nie beim Bot",
   bot: "der Spieler, nicht die Welt",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",

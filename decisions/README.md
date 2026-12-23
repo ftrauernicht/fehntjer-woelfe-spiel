@@ -52,6 +52,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0038](0038-eine-landschaft-hinter-dem-level.md) | Hinter dem Level liegt eine blasse Landschaft | Angenommen | 2026-12-19 |
 | [0039](0039-autos-halten-der-zettel-oeffnet-das-tor.md) | Im Dorf halten die Autos, und der Einkaufszettel öffnet das Tor | Angenommen | 2026-12-20 |
 | [0040](0040-fahrgeschaefte-fahren-nach-der-uhr.md) | Fahrgeschäfte fahren nach der Uhr, und man steigt ein, wo man einsteigt | Angenommen | 2026-12-20 |
+| [0041](0041-sechzig-schritte-und-zwischenbilder.md) | Sechzig Rechenschritte überall, Zwischenbilder für schnelle Schirme | Angenommen | 2026-12-20 |
 
 ## Status-Werte
 
