@@ -15,6 +15,7 @@ import { Dorf, dorfLaden } from "./dorf.js";
 import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
 import { Hafen } from "./hafen.js";
 import { hatHafen } from "../logik/hafen.js";
+import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
 import { MARKT_PFLASTER } from "../logik/markt-zier.js";
@@ -214,6 +215,10 @@ export class SzeneProbe extends Phaser.Scene {
   private markt: Markt | null = null;
   /** Moewe, Netzbaeume, Kran, Schiff (spiel/hafen.ts) - null, wo es nichts davon gibt. */
   private hafen: Hafen | null = null;
+  /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
+  private fluessig!: Fluessig;
+  /** Zeit aus Bildern ohne Rechenschritt, in ms. */
+  private angespart = 0;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private schraege: string | null = null;
@@ -947,6 +952,8 @@ export class SzeneProbe extends Phaser.Scene {
     });
 
     this.cameras.main.startFollow(this.wolf, true, 0.12, 0.12);
+    this.fluessig = new Fluessig(this, this.wolf, () => this.fallraum());
+    this.angespart = 0;
     this.cameras.main.setDeadzone(W.k(4), W.k(3));
 
     const T = this.input.keyboard!.addKey.bind(this.input.keyboard!);
@@ -2615,8 +2622,22 @@ export class SzeneProbe extends Phaser.Scene {
     tb.enable = true;
   }
 
+  /** So tief kann der Wolf noch fallen, bis etwas unter ihm traegt (Spielpixel). Nur fuer die Anzeige. */
+  private fallraum(): number {
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    let raum = Infinity;
+    for (const o of this.tragend.getChildren()) {
+      const t = o.body as Phaser.Physics.Arcade.StaticBody;
+      if (t.enable && t.y >= b.bottom - 2 && t.x < b.right && t.right > b.x) raum = Math.min(raum, t.y - b.bottom);
+    }
+    return Math.max(0, raum);
+  }
+
   update(_zeit: number, deltaMs: number): void {
-    const dt = Math.min(deltaMs, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
+    this.angespart += deltaMs;
+    if (!this.fluessig.rechnen(deltaMs)) return;
+    const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
+    this.angespart = 0;
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
     // druecken wie ein Mensch, nicht auf das Ergebnis reagieren.
     if (this.bot?.aktiv) { this.bot.schritt(this.botWelt(), dt); this.botDabei = true; }
