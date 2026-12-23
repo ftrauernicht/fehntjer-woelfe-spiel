@@ -34,7 +34,7 @@ const WOLKEN = [[190, 150, 1.1, 5], [640, 92, 0.75, 3.5], [1040, 196, 1.2, 5.5],
 /** An der Kueste weht es: Dort ziehen die Wolken schneller. */
 const WIND: Record<string, number> = { greetsiel: 4 };
 /** So weit ziehen sie, bevor sie links wieder hereinkommen. */
-const WOLKEN_WEG = W.BILD.breite + 320;
+const WOLKEN_WEG = W.BILD.breiteMax + 320;
 
 /** Welche Einzelbilder eine Kulisse braucht; die Doerfer teilen sich eines. */
 const EIGENE: Record<string, string[]> = {
@@ -69,7 +69,8 @@ export class Hintergrund {
       this.alles.push(b);
       return b;
     };
-    bild("himmel", 0, 0, "himmel").setOrigin(0, 0).setDisplaySize(W.BILD.breite, W.BILD.hoehe);
+    // So breit wie das breiteste Bild (Handy quer); was ueber den Rand ragt, sieht keiner.
+    bild("himmel", 0, 0, "himmel").setOrigin(0, 0).setDisplaySize(W.BILD.breiteMax, W.BILD.hoehe);
     for (const [x, y, mass, tempo] of WOLKEN)
       this.wolken.push({ bild: bild("wolke", x, y, "wolken").setScale(mass), x, tempo: tempo * (WIND[kulisse] ?? 1) });
 
@@ -77,7 +78,10 @@ export class Hintergrund {
     for (const ebene of EBENEN) {
       // So viel von der Ebene bekommt man zu sehen, wenn man durchs Level laeuft.
       const weg = Math.max(0, levelBreite - W.BILD.breite) * TEMPO[ebene][0] + W.BILD.breite;
-      for (let x = 0; x < weg; x += breite) {
+      // Die Wahrzeichen stehen nach `weg` wie immer. Die Streifen reichen nach beiden Seiten
+      // weiter: rechts fuer ein breiteres Bild, links fuer Menue und Auswahl, deren Kamera auf
+      // einem breiten Bild mittig und damit links vor der Null steht (siehe buehne.ts).
+      for (let x = -breite; x < weg + W.BILD.breiteMax - W.BILD.breite; x += breite) {
         bild(`${kulisse}-${ebene}`, x, oben, ebene).setOrigin(0, 0);
         if (kulisse === "leer" && ebene === "mittel")
           this.fenster.push(szene.add.image(x, oben, "hintergrund-leer-licht").setOrigin(0, 0).setScrollFactor(...TEMPO.mittel).setDepth(TIEFE.mittel + 0.5).setVisible(false));

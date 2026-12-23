@@ -27,6 +27,8 @@ import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { allesLaden } from "./laden.js";
+import { mittigHalten, RAND } from "./buehne.js";
+import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -114,11 +116,12 @@ export class SzeneMenue extends Phaser.Scene {
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
     this.masz = 1 / zoom; this.wolfMasz = 1 / wolf.zoom; this.wolfAnker = wolf.anker;
     this.cameras.main.setBackgroundColor("#8fc5e8");
+    mittigHalten(this);
 
     // Dieselbe Buehne wie die Levelauswahl: Wer von dort zurueckkommt, sieht keinen Sprung.
     this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-      -40, W.BILD.breite + 40, BODEN_Y - teile["moor-links"]!.oberkante, this.masz);
+      -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, this.masz);
     this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y);
 
     this.ebene = this.add.container(0, 0).setDepth(10);
@@ -169,6 +172,9 @@ export class SzeneMenue extends Phaser.Scene {
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
     this.rundKnopf("ueber", 1200, 74, () => this.zeigen("ueber"),
       (x, y) => this.schrift(x, y + 2, "i", 52, { fett: true, farbe: "#18181b" }).setFontFamily("Georgia, serif"));
+    // Vollbild oben links, nur wo der Browser es kann (nicht auf dem iPhone, siehe vollbild.ts).
+    // Nicht rechts bei den anderen: Dort fing er den Pfeil nach oben von "Neues Spiel" zum Zahnrad ab.
+    if (vollbildMoeglich()) this.rundKnopf("vollbild", 80, 74, () => vollbildUmschalten(), (x, y) => this.vollbildZeichen(x, y));
   }
 
   private kachelTun(id: KachelId, weiterLevel: string): void {
@@ -423,6 +429,14 @@ export class SzeneMenue extends Phaser.Scene {
       case "fanshop": this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), b * 0.5, h * 0.6); return;
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
     }
+  }
+
+  /** Vier Ecken, die nach aussen zeigen: das uebliche Zeichen fuer Vollbild. */
+  private vollbildZeichen(x: number, y: number): void {
+    const g = this.neu(this.add.graphics()).lineStyle(6, SCHWARZ);
+    const a = 20, l = 11;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
+      g.beginPath().moveTo(x + sx * a, y + sy * (a - l)).lineTo(x + sx * a, y + sy * a).lineTo(x + sx * (a - l), y + sy * a).strokePath();
   }
 
   /** Zahnrad aus acht Zaehnen, gezeichnet: Im Atlas gibt es keins. */

@@ -50,16 +50,19 @@ export class TouchKnoepfe {
               private amZiel: () => boolean) {
     // Mehrere Finger zugleich: laufen, springen und treten.
     szene.input.addPointer(3);
-    const H = szene.scale.height, B = szene.scale.width;
-    this.knopf("links", 110, H - 110, 70, "◀");
-    this.knopf("rechts", 280, H - 110, 70, "▶");
-    this.knopf("hocken", 195, H - 245, 52, "▼");
-    this.knopf("springen", B - 130, H - 140, 88, "⤒");
-    this.knopf("schiessen", B - 300, H - 95, 64, "ball");
-    this.knopf("auftrag", B - 240, 60, 38, "?");
-    this.knopf("nochmal", B - 150, 60, 38, "↻");
-    this.knopf("auswahl", B - 60, 60, 38, "☰");
-    this.knopf("weiter", B / 2, H - 120, 80, "▶▶");
+    this.knopf("links", 70, "◀");
+    this.knopf("rechts", 70, "▶");
+    this.knopf("hocken", 52, "▼");
+    this.knopf("springen", 88, "⤒");
+    this.knopf("schiessen", 64, "ball");
+    this.knopf("auftrag", 38, "?");
+    this.knopf("nochmal", 38, "↻");
+    this.knopf("auswahl", 38, "☰");
+    this.knopf("weiter", 80, "▶▶");
+    // Rechts haengen die Knoepfe am Bildrand, auch wenn das Bild breiter wird (Handy quer, Vollbild).
+    this.anordnen();
+    szene.scale.on("resize", this.anordnen);
+    szene.events.once("shutdown", () => szene.scale.off("resize", this.anordnen));
 
     szene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (this.modus === "auto" && p.wasTouch) this.zeigen(true);
@@ -73,7 +76,30 @@ export class TouchKnoepfe {
   /** Ein Befehl von oben rechts oder vom Ziel: wahr in dem Bild, in dem der Finger aufsetzt. */
   befehl(b: TouchBefehl): boolean { return this.befehle.has(b); }
 
-  private knopf(was: Knopf["was"], x: number, y: number, r: number, zeichen: string): void {
+  /** Wo jeder Knopf sitzt, bei einem Bild von B x H. */
+  private static lage(was: Knopf["was"], B: number, H: number): [number, number] {
+    switch (was) {
+      case "links": return [110, H - 110];
+      case "rechts": return [280, H - 110];
+      case "hocken": return [195, H - 245];
+      case "springen": return [B - 130, H - 140];
+      case "schiessen": return [B - 300, H - 95];
+      case "auftrag": return [B - 240, 60];
+      case "nochmal": return [B - 150, 60];
+      case "auswahl": return [B - 60, 60];
+      case "weiter": return [B / 2, H - 120];
+    }
+  }
+
+  private anordnen = (): void => {
+    for (const k of this.knoepfe) {
+      [k.x, k.y] = TouchKnoepfe.lage(k.was, this.szene.scale.width, this.szene.scale.height);
+      k.bild.setPosition(k.x, k.y);
+    }
+  };
+
+  private knopf(was: Knopf["was"], r: number, zeichen: string): void {
+    const x = 0, y = 0;
     const kreis = this.szene.add.circle(0, 0, r, 0x18181b, 1).setStrokeStyle(4, 0xffffff, 0.9);
     // "ball" ist der Spielball aus dem Atlas - als Schriftzeichen war er kaum zu erkennen.
     const zeichenBild = zeichen === "ball"

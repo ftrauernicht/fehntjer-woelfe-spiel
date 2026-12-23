@@ -19,7 +19,7 @@
     "schau": "node werkzeug/animation-schau.mjs",
     "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
-    "atlas": "node werkzeug/atlas.mjs",
+    "atlas": "node werkzeug/atlas.mjs && node werkzeug/symbol.mjs",
     "spielen": "npm run atlas && npm run kulisse && vite",
     "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",

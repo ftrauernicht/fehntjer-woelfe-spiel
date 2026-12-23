@@ -342,6 +342,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
                  atlas.mjs          Animationen aus dem Rig zu einem
                                     Sprite-Atlas fuer Phaser (npm run atlas)
+                 symbol.mjs         App-Symbol und Manifest fuer den
+                                    Home-Bildschirm (laeuft mit npm run atlas)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 src/index.html   das Spiel
@@ -358,6 +360,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
+                 bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
@@ -369,6 +372,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
+                 vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
@@ -412,6 +417,7 @@ große Kacheln mit Bild und einem Wort.
 | **Level** | zur Levelauswahl |
 | **Neues Spiel** | fragt mit Bild „Alles von vorn?“ (Nein ist vorgewählt) und löscht erst bei Ja |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus |
+| Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
 
 **„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
@@ -436,7 +442,14 @@ Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen b
 Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts „?“ (Auftrag
 nochmal), Neustart und Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus;
 das Zahnrad im Menü stellt sie auf Auto, An oder Aus. Solange sie zu sehen sind, spricht
-der Auftrag von Knöpfen statt von Tasten. Die Einblendung oben links zeigt
+der Auftrag von Knöpfen statt von Tasten.
+
+**Handy und Tablet:** Das erste Tippen mit dem Finger schaltet einmal ins Vollbild und, wo der
+Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schaltet es wieder ein.
+Das iPhone kennt kein Vollbild für Webseiten: Dort „Teilen → Zum Home-Bildschirm“, dann startet
+das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; auf einem
+längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
+mehr. Die Spielregeln hängen nicht an der Bildgröße. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").

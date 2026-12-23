@@ -1090,6 +1090,12 @@ export class SzeneProbe extends Phaser.Scene {
       stroke: "#18181b", strokeThickness: 8, align: "center",
     }).setOrigin(0.5).setScrollFactor(0).setDepth(100).setVisible(false);
 
+    // Die beiden Texte stehen in der Bildmitte, auch wenn das Bild breiter wird (Handy quer).
+    const mittig = (): void => { this.hinweisText.setX(this.scale.width / 2); this.ausText.setX(this.scale.width / 2); };
+    mittig();
+    this.scale.on("resize", mittig);
+    this.events.once("shutdown", () => this.scale.off("resize", mittig));
+
     this.mitfahrerSuchen();
 
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
