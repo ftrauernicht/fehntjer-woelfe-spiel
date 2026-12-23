@@ -17,6 +17,9 @@
  *   { "brot": true, "ort": [x, zeile] } dort ein Broetchen holen (Im Hafen)
  *   { "satt": nr, "ort": [x, zeile] }   HUNGRIGE[nr] dort fuettern; wer das
  *                                       Broetchen verliert, ist weit weg
+ *   { ..., "mitBrot": true }            dabei das Broetchen behalten (sonst
+ *                                       klaut die Moewe es unterwegs, und
+ *                                       zurueck zur Bude findet niemand)
  *   { "tor": true }                     durchs Stadiontor
  *
  * Das Ergebnis landet als Zellen (und Zielweg) im Archiv des Sammlers und ist
@@ -74,10 +77,11 @@ const SEITE = `globalThis.__weg = (() => {
     zielX = x;
     const dx = Math.abs(l.x - x), dy = Math.abs(l.y - y);
     // Ohne Broetchen kann keiner satt werden: Dann zaehlt der Weg zur Bude mit.
-    const hungrig = e.satt !== undefined && !s.hafen?.stand.satt[e.satt] && !s.hafen?.stand.brot ? 60 : 0;
+    const hungrig = (e.mitBrot || e.satt !== undefined && !s.hafen?.stand.satt[e.satt]) && !s.hafen?.stand.brot ? 60 : 0;
     return dx + 1.6 * dy + (l.amBoden ? 0 : 1.5) + hungrig;
   };
-  const fertig = (s, l, e) => e.tor ? l.geschafft : e.ball !== undefined ? !liegt(s, e.ball)
+  const fertig = (s, l, e) => (!e.mitBrot || !!s.hafen?.stand.brot) && fertigOhne(s, l, e);
+  const fertigOhne = (s, l, e) => e.tor ? l.geschafft : e.ball !== undefined ? !liegt(s, e.ball)
     : e.brot ? !!s.hafen?.stand.brot : e.satt !== undefined ? !!s.hafen?.stand.satt[e.satt]
     : l.amBoden && Math.abs(l.x - e.ort[0]) < e.weite && Math.abs(l.y - e.ort[1]) < 0.3;
   async function versuche(stand, folgen, e) {
