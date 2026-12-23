@@ -18,6 +18,8 @@ interface Fahrendes {
   bild: Bild; koerper: Kasten; oberkante: number; lage: (uhr: number) => { x: number; y: number };
 }
 
+/** So lange fliegt die Diebin davon (s). */
+const FLUG = 1.7;
 const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, moewe: 5.2 };
 /** So nah (Spielpixel) muss man an Theke, Katze, Fischer und Seehund heran. */
 const REICHWEITE = { brot: 50, hungrig: 62, winde: 46 };
@@ -38,9 +40,12 @@ export class Hafen {
   private winden: Bild[];
   private moewe: Bild;
   private brot: Bild;
+  /** Die Diebin mit dem Broetchen, solange sie davonfliegt - nur Anzeige. */
+  private beute: [moewe: Bild, brot: Bild];
+  private flug: { x: number; y: number; seite: number; ab: number } | null = null;
   private dunkel: Array<{ flaeche: Kasten; schild: Phaser.GameObjects.Text; von: number; bis: number; oben: number }> = [];
 
-  constructor(private szene: Phaser.Scene, private level: Level, teile: Teile, private masz: number,
+  constructor(private szene: Phaser.Scene, private level: Level, teile: Teile, masz: number,
               einweg: (von: number, bis: number, zeile: number) => Kasten,
               fest: (x: number, y: number, b: number, h: number) => unknown) {
     this.stand = H.hafenStart(level);
@@ -75,11 +80,12 @@ export class Hafen {
     this.winden = (level.NETZE ?? []).map((e) => teil("winde", W.k(e.x), W.k(e.zeile), TIEFE.figur));
     this.moewe = teil("moewe-auf", 0, 0, TIEFE.moewe).setVisible(false);
     this.brot = teil("broetchen", 0, 0, TIEFE.moewe).setVisible(false);
+    this.beute = [teil("moewe-ab", 0, 0, TIEFE.moewe).setVisible(false), teil("broetchen", 0, 0, TIEFE.moewe).setVisible(false)];
     this.grauKloetze();
     this.stellen(0);
   }
 
-  nachLaden(uhr: number): void { this.stellen(uhr); this.moewe.setVisible(false); this.brot.setVisible(false); }
+  nachLaden(uhr: number): void { this.flugEnde(); this.stellen(uhr); this.moewe.setVisible(false); this.brot.setVisible(false); }
 
   /** Ein Pokal im Netz oder in der Obhut eines Hungrigen ist erst zu haben, wenn er frei ist. */
   gesperrt(pokal: number): boolean {
@@ -126,22 +132,36 @@ export class Hafen {
       const von = { x: x + m.ab, y: y - H.moeweHoch(m.ab) };
       if (H.moeweSchritt(m, dt, { brot: s.brot, blick: l.blick, schirm: H.unterMarkise(L.EINWEG, x / W.KACHEL, b.bottom / W.KACHEL) })) {
         s.brot = false;
-        this.davonfliegen(von.x, von.y, Math.sign(m.ab) || 1);
+        this.davonfliegen(von.x, von.y, Math.sign(m.ab) || 1, l.uhr);
       }
     }
     this.figurenStellen(l, x, y);
   }
 
-  /** Nur Anzeige: die Moewe mit ihrer Beute, ein paar Sekunden lang. */
-  private davonfliegen(x: number, y: number, seite: number): void {
-    const bilder = ["moewe-ab", "broetchen"].map((n, i) =>
-      this.szene.add.image(x + (i ? seite * -26 : 0), y + i * 14, "kulisse", n).setScale(this.masz).setDepth(TIEFE.moewe).setFlipX(!i && seite < 0));
-    this.szene.tweens.add({ targets: bilder, x: `+=${seite * 700}`, y: "-=460", duration: 1700, ease: "Sine.easeIn",
-      onComplete: () => { for (const q of bilder) q.destroy(); } });
+  /**
+   * Nur Anzeige: die Moewe mit ihrer Beute, ein paar Sekunden lang.
+   *
+   * Nach der Spieluhr gestellt, nicht mit einem Tween: Ein laufender Tween
+   * laesst sich nicht sichern, und der Lerner sichert in jedem Augenblick.
+   */
+  private davonfliegen(x: number, y: number, seite: number, uhr: number): void {
+    this.flugEnde();
+    this.flug = { x, y, seite, ab: uhr };
+  }
+  private flugEnde(): void { this.flug = null; for (const b of this.beute) b.setVisible(false); }
+  private flugStellen(uhr: number): void {
+    const f = this.flug;
+    if (!f) return;
+    const t = (uhr - f.ab) / FLUG;
+    if (t < 0 || t >= 1) { this.flugEnde(); return; }
+    const weg = 1 - Math.cos(t * Math.PI / 2), x = f.x + f.seite * 700 * weg, y = f.y - 460 * weg;
+    this.beute[0].setVisible(true).setPosition(x, y).setFlipX(f.seite < 0);
+    this.beute[1].setVisible(true).setPosition(x + f.seite * -26, y + 14);
   }
 
   private figurenStellen(l: HafenLage, x: number, y: number): void {
     const s = this.stand, m = s.moewe;
+    this.flugStellen(l.uhr);
     this.brot.setVisible(s.brot && l.lebt).setPosition(x + l.blick * 30, y + 8);
     this.moewe.setVisible(m.da && l.lebt);
     if (m.da) {
