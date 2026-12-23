@@ -158,6 +158,8 @@ export function fassade(a, b, y, G) { const m = (a + b) / 2, tor = a + 190;
   s += kasten("#e9dfc6", tor - 78, G - 88, 156, 34, 3) + text(tor, G - 65, 17, "heute geschlossen", "#5a3b34");
   s += kasten("#2b2438", m - 190, y + 34, 400, 78, 10) + text(m + 10, y + 89, 47, "GEISTERBAHN", "#c9e27a");
   return s + geist(m - 110, G - 74, 1.15) + geist(m + 60, G - 66, 1.4) + geist(m + 190, G - 90, 0.95) + maus(m + 330, y + 70, 1.3) + maus(m + 250, y + 130, 0.9) + maus(m - 260, y + 60, 1) + maus(tor, y + 40, 1.2)
+    // Der Notausgang (MAUERN, level-gallimarkt.ts): ein niedriges Loch ganz vorn, so hoch wie der Spalt.
+    + kasten("#120f1c", a, G - 82, 48, 82) + kasten("#3f9a5a", a + 6, G - 124, 100, 30, 4) + text(a + 56, G - 103, 15, "NOTAUSGANG", "#f4f7ef")
     + [a + 330, m + 290, b - 130].map((x) => `<path d="M${x - 18},${G - 130} v-26 a18,20 0 0 1 36,0 v26 Z" fill="#e8cf6d"/>` + linie("#4b4160", 4, [x, G - 130], [x, G - 176])).join("") + linie("#2b2438", 8, [b - 4, y], [b - 4, G]) + kasten("#000", a, G - 1, b - a, 3.5); }
 
 /** Altes Segelschiff am Kai, m ist die Groesse. */

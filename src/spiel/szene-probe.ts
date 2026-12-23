@@ -254,6 +254,8 @@ export class SzeneProbe extends Phaser.Scene {
                      punkte: Phaser.GameObjects.Text } | null = null;
   private torTuch!: Phaser.GameObjects.Text;
   private hinweisText!: Phaser.GameObjects.Text;
+  /** Bis zu dieser Uhrzeit steht der Auftrag nochmal da - Taste I. Reine Anzeige. */
+  private auftragBis = 0;
   /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
   private torOffenAb: number | null = null;
   private gegner!: Phaser.Physics.Arcade.Group;
@@ -977,6 +979,9 @@ export class SzeneProbe extends Phaser.Scene {
     // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
     // Tastatur-Hoerer ab.
     this.input.keyboard!.on("keydown-H", () => this.landschaft.umschalten());
+    // Den Auftrag nochmal lesen, ohne mit R von vorn anzufangen.
+    this.auftragBis = 0;
+    this.input.keyboard!.on("keydown-I", () => { this.auftragBis = this.uhr + W.AUFTRAG_DAUER; });
     if (import.meta.env.DEV)
       this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
 
@@ -2423,7 +2428,10 @@ export class SzeneProbe extends Phaser.Scene {
     this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN, zettel));
     // Nach dem Tod und nach dem Tor redet `ausText`.
     const h = this.lebt && !this.geschafft ? torHinweis({
-      uhr: this.uhr, gefuellt: this.gefuellt, getreten: this.getreten,
+      auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
+        || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
+      gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
       ...(zettel ? { zettel, ...this.dorf!.hinweis(this.wolf.x / W.KACHEL) } : {}),
@@ -3087,6 +3095,42 @@ export class SzeneProbe extends Phaser.Scene {
         b.setAlpha(Math.max(0, b.alpha - dt * 1.4));
         if (b.alpha <= 0.02) this.ballVerloren(b);
       }
+    }
+    /**
+     * JEDER WACHE BALL KOMMT ZUR RUHE.
+     *
+     * Mit Schwerkraft und Abprall federt ein Arcade-Koerper am Boden ewig nach: Jede Landung gibt
+     * 0,58 der Fallgeschwindigkeit zurueck, und ein Bild Schwerkraft kommt immer dazu. Das bleibt
+     * bei g*dt/(1-0,58), gemessen 51 px/s, stehen - ein Pixel auf und ab, fuer immer. Liegen zwei
+     * solche Baelle aneinander, schieben sich die Kreise dabei auch seitwaerts hin und her
+     * (Rueckmeldung 23.12.2026: "der Ball zittert und geht immer hin und her").
+     * Darum: Am Boden und so langsam federt er nicht mehr, und steht er, RUHT er ganz - ohne
+     * Schwerkraft, solange etwas unter ihm ist. Mit Schwerkraft sank er sonst alle zwei, drei
+     * Bilder einen halben Pixel ein. Ein Tritt, ein Stoss oder ein fehlender Boden weckt ihn.
+     */
+    for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
+      const bk = b.body as Phaser.Physics.Arcade.Body;
+      if (!b.active) continue;
+      if (b.getData("ruht")) {
+        const traegt = bk.velocity.x === 0 && bk.velocity.y === 0 && !bk.allowGravity
+          && this.physics.overlapRect(bk.x + 2, bk.bottom + 0.5, bk.width - 4, 3, true, true)
+            .some((o) => o !== bk && o !== this.wolf.body);
+        if (traegt) continue;
+        b.setData("ruht", false);
+        bk.setAllowGravity(true);
+        bk.bounce.y = W.BALL_ABPRALL;
+        continue;
+      }
+      if (!bk.allowGravity) continue;
+      const liegt = bk.blocked.down || bk.touching.down;
+      if (liegt && Math.abs(bk.velocity.y) < W.BALL_RUHE_Y) {
+        bk.setVelocityY(0);
+        bk.bounce.y = 0;
+        if (Math.abs(bk.velocity.x) < W.BALL_RUHE_X) {
+          bk.setVelocityX(0).setAllowGravity(false).setAngularVelocity(0);
+          b.setData("ruht", true);
+        }
+      } else if (!liegt) bk.bounce.y = W.BALL_ABPRALL;
     }
     // JEDER Ball ertrinkt. Ein Ball, der ins Wasser faellt, ist weg -
     // egal ob getreten, angestossen oder von einem anderen angerempelt.

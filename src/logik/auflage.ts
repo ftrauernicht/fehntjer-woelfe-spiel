@@ -374,9 +374,9 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   }
   for (const [i, w] of (L.WAAGEN ?? []).entries())
     faehrt("platte", i, k(w.platte[0]), k(w.platte[1] - w.platte[0]), k(L.BODEN_ZEILE - WAAGE_RUHE));
-  for (const [i, [von, bis, oben]] of (L.MAUERN ?? []).entries())
+  for (const [i, [von, bis, oben, unten]] of (L.MAUERN ?? []).entries())
     aus.push({ id: `mauer:${i}`, art: "mauer", quelle: `Mauer ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
-      oben: k(oben), unten: k(L.BODEN_ZEILE), wasser: false, beweglich: false });
+      oben: k(oben), unten: k(unten ?? L.BODEN_ZEILE), wasser: false, beweglich: false });
 
   // Der Hafen (logik/hafen.ts), ebenso: wo es beim Start steht.
   for (const [i, e] of (L.KURREN ?? []).entries()) { const o = kurreLage(e, 0); faehrt("kurre", i, o.x, teil("kurre").breite, o.y); }

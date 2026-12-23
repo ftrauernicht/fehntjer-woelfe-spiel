@@ -251,6 +251,10 @@ Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
 **R startet neu**, überall; **Esc** führt zur Levelauswahl, **Enter** am Ziel ins nächste
 Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). **H** schaltet die Landschaft
 im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
+**I** zeigt den Auftrag des Levels noch einmal. Am Anfang steht er mit Levelnummer und Namen da,
+bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Was Figuren sagen,
+steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Menü, Editor, Fanshop und geteilte
+Level sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
 Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
@@ -355,6 +359,7 @@ src/spiel/       szene-auswahl.ts  die Levelauswahl
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
+                 sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)

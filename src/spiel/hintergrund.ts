@@ -54,11 +54,13 @@ export function hintergrundLaden(szene: Phaser.Scene, kulisse: string): void {
 export class Hintergrund {
   private alles: Phaser.GameObjects.Image[] = [];
   private wolken: Array<{ bild: Phaser.GameObjects.Image; x: number; tempo: number }> = [];
+  private kamera: Phaser.Cameras.Scene2D.Camera;
   /** Erleuchtete Fenster, nur fuer die Nacht. */
   private fenster: Phaser.GameObjects.Image[] = [];
   private drehend: Array<{ bild: Phaser.GameObjects.Image; tempo: number; ab: number }> = [];
 
   constructor(szene: Phaser.Scene, kulisse: string, levelBreite: number) {
+    this.kamera = szene.cameras.main;
     const info = szene.cache.json.get("hintergrund-info") as Info;
     const bild = (name: string, x: number, y: number, ebene: Ebene | "wolken" | "himmel", vor = 0) => {
       const [fx, fy] = ebene === "himmel" ? [0, 0] : TEMPO[ebene];
@@ -96,7 +98,11 @@ export class Hintergrund {
 
   /** Wolken und Fluegel dorthin, wo sie zur Zeit `uhr` (Sekunden) stehen. */
   stellen(uhr: number): void {
-    for (const w of this.wolken) w.bild.x = (w.x + uhr * w.tempo + 160) % WOLKEN_WEG - 160;
+    // Der Kreislauf der Wolken liegt um den BILDSCHIRM, nicht um den Levelanfang: Sonst lag die
+    // Stelle, an der eine Wolke von rechts nach links umspringt, weiter hinten im Level mitten im
+    // Bild (Rueckmeldung 23.12.2026: "die Wolke springt zurueck").
+    const schub = this.kamera.scrollX * TEMPO.wolken[0];
+    for (const w of this.wolken) w.bild.x = ((w.x + uhr * w.tempo - schub + 160) % WOLKEN_WEG + WOLKEN_WEG) % WOLKEN_WEG - 160 + schub;
     for (const d of this.drehend) d.bild.rotation = d.ab + uhr * d.tempo;
   }
 

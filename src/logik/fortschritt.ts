@@ -93,8 +93,13 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
  * Der Auftrag steht am Anfang da, nicht erst am Tor: Dort sind die Baelle
  * vorbei. Am Tor steht, was fehlt, und wie es weitergeht. Dazwischen
  * schweigt der Hinweis - die Liste oben links sagt den Stand die ganze Zeit.
+ * Ob der Auftrag gerade zu sehen sein soll, entscheidet die Szene (`auftrag`):
+ * am Anfang, solange der Wolf am Start steht, und auf Taste I.
  */
-export function torHinweis(l: { uhr: number; gefuellt: number; getreten: number;
+/** Unter dem Auftrag: wie man ihn wiederfindet. */
+const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)";
+
+export function torHinweis(l: { auftrag: boolean; titel?: string; gefuellt: number; getreten: number;
                                 kachelnBisTor: number; seitOffen: number | null;
                                 zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
   const z = l.zettel ?? KEIN_ZETTEL;
@@ -113,11 +118,13 @@ export function torHinweis(l: { uhr: number; gefuellt: number; getreten: number;
       + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
   }
   if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
-  if (l.uhr < W.AUFTRAG_DAUER && z.alle.length)
-    return `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).`;
-  if (l.uhr < W.AUFTRAG_DAUER)
-    return "So kommst du ins Stadion:\n"
+  // Der Name obenan: Ohne ihn hielt ein Kind Level 2 fuer Level 1, bis die Muehle kam.
+  const kopf = l.titel ? `${l.titel}\n\n` : "";
+  if (l.auftrag && z.alle.length)
+    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + NOCHMAL;
+  if (l.auftrag)
+    return kopf + "So kommst du ins Stadion:\n"
       + `Tritt mindestens ${baelle(g.torBaelle)} weg (Taste X)\n`
-      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).`;
+      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + NOCHMAL;
   return null;
 }

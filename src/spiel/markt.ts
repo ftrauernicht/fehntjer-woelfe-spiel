@@ -21,6 +21,8 @@ interface Fahrendes {
 }
 
 const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, rueckwand: -2.7, dunkel: 4.8, laternen: 4.9 };
+/** So weit vor der Mitte sitzt das Gesicht eines Fuchses, in Pixeln. */
+const VORN = 17;
 const NAME: Record<Art, string> = { gondel: "gondel", scooter: "autoscooter", stamm: "baumstamm", platte: "waagplatte" };
 
 /** Was die Szene je Bild hereingibt. */
@@ -78,7 +80,12 @@ export class Markt {
         schale: szene.add.image(W.k(e.schale[0]), 0, "kulisse", "waagschale").setOrigin(0, 0).setScale(masz).setDepth(TIEFE.wagen),
         baelle: Array.from({ length: e.braucht }, () => szene.add.image(0, 0, "kulisse", "ball").setScale(masz).setDepth(TIEFE.hinten + 0.1)) });
     }
-    for (const [von, bis, oben] of level.MAUERN ?? []) fest(W.k(von), W.k(oben), W.k(bis - von), boden - W.k(oben));
+    for (const [von, bis, oben, unten] of level.MAUERN ?? []) {
+      const hoch = (unten === undefined ? boden : W.k(unten)) - W.k(oben);
+      fest(W.k(von), W.k(oben), W.k(bis - von), hoch);
+      // Von draussen deckt die Fassade sie zu; von drinnen muss man sehen, wo man nur geduckt durchkommt.
+      szene.add.rectangle(W.k(von), W.k(oben), W.k(bis - von), hoch, 0x463c5a).setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.05);
+    }
     for (const _ of level.DOSEN ?? []) this.dosen.push(Array.from({ length: 6 }, () =>
       szene.add.image(0, 0, "kulisse", "dose").setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE.wagen)));
     this.augen = szene.add.graphics().setDepth(TIEFE.dunkel + 0.1);
@@ -143,12 +150,14 @@ export class Markt {
 
   /** Augenpaare im Dunkeln. Die meisten sind aus Pappe und bewegen sich nicht - die anderen gehoeren jemandem. */
   private augenMalen(d: { von: number; bis: number; oben: number }, l: MarktLage): void {
-    const paar = (x: number, y: number) => this.augen.fillStyle(0xf4d35e).fillCircle(x - 8, y, 5).fillCircle(x + 8, y, 5)
-      .fillStyle(0x0c0d18).fillCircle(x - 8, y, 2).fillCircle(x + 8, y, 2);
+    const paar = (x: number, y: number, a = 8, r = 5) => this.augen.fillStyle(0xf4d35e).fillCircle(x - a, y, r).fillCircle(x + a, y, r)
+      .fillStyle(0x0c0d18).fillCircle(x - a, y, r * 0.4).fillCircle(x + a, y, r * 0.4);
     const boden = W.k(this.level.BODEN_ZEILE);
-    for (let i = 0, x = d.von + W.k(2.2); x < d.bis - W.k(1); i++, x += W.k(3.1)) paar(x, boden - W.k([1.55, 3.4, 2.3, 4.2][i % 4]!));
+    for (let i = 0, x = d.von + W.k(2.2); x < d.bis - W.k(1); i++, x += W.k(3.1)) paar(x, boden - W.k([2.7, 3.4, 2.5, 4.2][i % 4]!)); // ueber Kopfhoehe: Pappe gehoert keinem Gesicht
+    // Die Augen eines Fuchses sitzen in SEINEM Gesicht: vorn am Kopf, wohin er schaut,
+    // und so eng beieinander wie seine eigenen (gemessen am Bild, 23.12.2026).
     for (const f of l.fuechse) if (f.active && f.x > d.von && f.x < d.bis && f.y > d.oben)
-      paar(f.x, (f.body as Phaser.Physics.Arcade.Body).bottom - W.k(1.45));
+      paar(f.x + (f.flipX ? -1 : 1) * VORN, (f.body as Phaser.Physics.Arcade.Body).bottom - W.k(1.45) - 2, 4.5, 3.6);
   }
 
   /** Ein Pokal hinter Dosen ist erst zu haben, wenn sie liegen. */

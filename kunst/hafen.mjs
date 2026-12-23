@@ -42,11 +42,6 @@ const moewe = (fluegel) => [{ p: "M14,38 L5,31 L8,43 Z", farbe: WEISS }, { p: "M
 const auge = `<circle cx="60" cy="30" r="2.6" fill="#000"/>`;
 await teil("moewe-auf", 84, 54, moewe("M26,34 Q18,14 24,5 Q40,10 48,32 Z"), auge);
 await teil("moewe-ab", 84, 72, moewe("M26,34 Q20,54 28,66 Q42,56 48,35 Z"), auge);
-await teil("katze", 76, 70, [{ p: "M16,64 Q4,58 8,36 Q10,28 15,32 Q13,46 22,50 Z", farbe: "#d98a3d" }, { p: "M18,65 Q18,36 40,36 Q58,38 57,65 Z", farbe: "#d98a3d" },
-  { p: "M33,26 L34,7 L44,14 H54 L64,7 L65,26 Q65,42 49,42 Q33,42 33,26 Z", farbe: "#e39a4e" }], `<circle cx="43" cy="25" r="3" fill="#000"/><circle cx="56" cy="25" r="3" fill="#000"/>` + strich("M47,32 L49.5,34 L52,32", "#7a3f14", 2.4));
-await teil("seehund", 116, 62, [{ p: "M8,42 Q2,30 14,32 Q40,30 60,28 Q62,8 82,7 Q104,8 103,28 Q102,46 90,57 H28 Q12,56 8,42 Z", farbe: "#8f9aa0" }, { p: "M62,50 Q54,58 44,57 Q50,44 62,44 Z", farbe: "#76828a" }],
-  `<circle cx="82" cy="23" r="3.4" fill="#000"/><circle cx="96" cy="23" r="3.4" fill="#000"/><ellipse cx="90" cy="30" rx="4" ry="3" fill="#000"/>` + strich("M84,36 Q90,40 96,36", "#000", 2) + strich("M78,32 L68,30 M78,35 L69,37", "#e8ecee", 1.6));
-await teil("fischer", 76, 112, [kasten(22, 84, 14, 23, SCHWARZ, 3), kasten(42, 84, 14, 23, SCHWARZ, 3), { p: "M16,50 Q18,42 38,42 Q58,42 60,50 L62,88 H14 Z", farbe: GELB },
-  { p: "M22,24 Q22,44 38,44 Q54,44 54,24 Z", farbe: HAUT }, { p: "M20,24 Q20,6 38,6 Q56,6 56,24 L64,27 H12 Z", farbe: BLAU }],
-  `<circle cx="32" cy="30" r="2.4" fill="#000"/><circle cx="45" cy="30" r="2.4" fill="#000"/><path d="M24,33 Q38,40 52,33 Q52,46 38,47 Q24,46 24,33 Z" fill="#f3f4ef" stroke="#000" stroke-width="1.6"/>` + strich("M38,50 V84", "#8a6a1c", 2.4));
-console.log("sechzehn Teile gezeichnet - jetzt npm run kulisse");
+// Katze, Fischer und Seehund sind erzeugt (Bogen hafen-figuren), nicht mehr hier gezeichnet: Neben
+// Fuchs und Keiler sahen die gezeichneten fremd aus (Rueckmeldung 23.12.2026).
+console.log("dreizehn Teile gezeichnet - jetzt npm run kulisse");

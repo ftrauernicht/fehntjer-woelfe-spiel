@@ -233,8 +233,15 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
  * DAS STADIONTOR VERLANGT ZWEIERLEI (ADR 0032): Bronze im Pokal UND
  * `torBaelle` weggetretene Baelle - beides aus GRENZEN des Levels.
  */
-/** Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden. */
-export const AUFTRAG_DAUER = 8;
+/**
+ * Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden.
+ * Acht Sekunden waren fuer ein Kind zu kurz: Es drueckte R, um den Auftrag
+ * nochmal zu sehen (Rueckmeldung 23.12.2026). Darum laenger, und solange der
+ * Wolf noch am Start steht, bleibt er ohnehin stehen; mit I kommt er wieder.
+ */
+export const AUFTRAG_DAUER = 14;
+/** So viele Kacheln vom Start weg, bis der Auftrag nach AUFTRAG_DAUER geht. */
+export const AUFTRAG_START_NAH = 6;
 export const TOR_OFFEN_MELDUNG = 3;
 /** Ab so vielen Kacheln vor dem Tor sagt das Spiel, was noch fehlt. */
 export const TOR_HINWEIS_AB = 9;
@@ -440,6 +447,10 @@ export const FUCHS_FREUT_DAUER = 1.4;
  */
 export const BALL_ABPRALL = 0.58;
 export const BALL_REIBUNG = 34;
+/** Darunter federt ein liegender Ball nicht mehr nach (px/s): das Ewig-Federn liegt bei 51. */
+export const BALL_RUHE_Y = 70;
+/** Darunter bleibt ein liegender Ball ganz stehen (px/s) - statt im Kriechgang weiterzuzittern. */
+export const BALL_RUHE_X = 6;
 /** Ab welchem Tempo ein Ball noch einen Fuchs umhaut. */
 export const BALL_HAUT_UM_AB = 190;
 /** Wie lange ein getretener Ball liegen bleibt, bevor er ausblendet. */

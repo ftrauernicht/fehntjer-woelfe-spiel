@@ -202,7 +202,9 @@ export const KLAPPEN: KlappenEintrag[] = [
 export const KAEHNE: KahnEintrag[] = [];
 
 export const SCHMUCK: TeilEintrag[] = [
-  [3.5, "birke"], [9.2, "heide"], [14.6, "wollgras"],
+  // Der Anfang darf nicht aussehen wie der von Level 1 (Birke, Heide, Wollgras) - das
+  // hat beim ersten Spielen verwirrt (Rueckmeldung 23.12.2026). Hier stehen Milchkannen.
+  [3.3, "milchkanne"], [4.3, "milchkanne"], [9.2, "baumstumpf"], [14.6, "schilfkolben"],
   [33.8, "wollgras"], [35.2, "heide"],
   [58.95, "wollgras"],
   [88, "schilfkolben"],
