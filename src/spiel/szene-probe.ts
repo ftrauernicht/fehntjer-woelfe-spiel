@@ -8,6 +8,7 @@ import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
 import { BELEGUNG_ALLEIN, Buendel, type EingabeQuelle, GamepadQuelle, TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
@@ -182,6 +183,7 @@ export class SzeneProbe extends Phaser.Scene {
   private spieler: EingabeQuelle[] = [];
   /** Was die Touch-Knoepfe druecken - fuer Stufe 2 des Plans. */
   readonly touch = new TouchQuelle();
+  private touchKnoepfe: TouchKnoepfe | null = null;
   /** Spielt das Spiel selbst, um Reibung zu finden. Siehe bot-anschluss.ts. */
   private bot?: BotFahrer;
   /** Eigene Uhr fuer den Schnelllauf, unabhaengig vom Bildtakt. */
@@ -970,6 +972,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Allein steuern Tastatur, erstes Gamepad und Touch denselben Wolf.
     this.touch.loslassen();
     this.spieler = [new Buendel([new TastaturQuelle(this.input.keyboard!, BELEGUNG_ALLEIN), new GamepadQuelle(0), this.touch])];
+    this.touchKnoepfe = new TouchKnoepfe(this, this.touch, touchModusLesen(), () => this.geschafft);
     this.tasten = {
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
       nochmal:  [T("R")],
@@ -1907,7 +1910,8 @@ export class SzeneProbe extends Phaser.Scene {
    * das ist die Voraussetzung dafuer, dass gilt, was der Bot findet.
    */
   private gedrueckt(k: Taste): boolean {
-    if (VERLAESST.has(k)) return !this.bot?.aktiv && this.tasten[k as Laufende].some(t => t.isDown);
+    if (VERLAESST.has(k)) return !this.bot?.aktiv
+      && (this.tasten[k as Laufende].some(t => t.isDown) || !!this.touchKnoepfe?.befehl(k as Laufende));
     return this.eingabe(0)[k as Schalter];
   }
 

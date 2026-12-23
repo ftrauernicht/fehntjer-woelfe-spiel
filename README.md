@@ -361,6 +361,7 @@ src/spiel/       szene-auswahl.ts  die Levelauswahl
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
+                 touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
@@ -401,7 +402,9 @@ Bälle und die beste Zeit. `?level=<name>` an der Adresse führt direkt ins Leve
 ein gesperrtes.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
-Steuerkreuz oder Stick, A springt, X oder B tritt. Die Einblendung oben links zeigt
+Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
+Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts Neustart und
+Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus. Die Einblendung oben links zeigt
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").

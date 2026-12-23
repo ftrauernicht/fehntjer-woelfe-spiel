@@ -123,6 +123,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   tasten: "Tastatur des Menschen (nur noch Nochmal, Weiter, Auswahl)",
   spieler: "die Eingabequellen - der Spieler, nicht die Welt",
   touch: "was die Touch-Knoepfe druecken - der Spieler, nicht die Welt",
+  touchKnoepfe: "die Knoepfe dazu, reine Bedienung",
   bot: "der Spieler, nicht die Welt",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
