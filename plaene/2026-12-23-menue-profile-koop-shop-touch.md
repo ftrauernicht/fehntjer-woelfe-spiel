@@ -206,3 +206,14 @@ Festgehalten in [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fans
 5. **Spendenweg des Vereins:** Der Eigentümer fragt nach. Bis dahin gibt es einen Platzhalter.
 
 Stufe 1 und Stufe 3 beginnen parallel.
+
+## Entschieden am 23.12.2026, nach Stufe 1 bis 3
+
+1. **Elternschranke:** zweistellig mal einstellig (12–19 × 3–9) statt „7 × 8“, siehe
+   [ADR 0045](../decisions/0045-hauptmenue-vor-der-levelauswahl.md).
+2. **Profil löschen** nur hinter der Elternschranke, damit Geschwister sich nicht gegenseitig
+   löschen.
+3. **Bildcode** ist zuerst aus; jedes Kind kann ihn für sein Profil einschalten.
+4. **Landschaft und Touch gelten für das Gerät.** Zum Profil gehören Fortschritt, Erfolge,
+   Punkte und Fanshop-Besitz.
+5. **Die Wortlisten für die Namen** sieht der Eigentümer vor dem Einbau durch.
