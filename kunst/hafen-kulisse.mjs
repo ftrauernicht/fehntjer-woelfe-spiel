@@ -149,17 +149,22 @@ for (const { name, daten: L } of LEVEL_LISTE) {
   for (const [a, b, o, h, f, t] of HAEUSER) hinten(a - 1, b + 1, haus(X(a), X(b), X(o), G, { farbe: f, hoch: h, treppe: t, tuerFarbe: Math.round(a) % 2 ? H.tuer : H.tuerBlau }));
   for (const [x, zeile] of L.BUDEN ?? []) hinten(x - 3, x + 3, kiosk(X(x), zeile, G));
   hinten(18, 25, tafel(X(21.2), G, "Die Möwe kommt nur,", "wenn du wegschaust!"));
+  // Vor dem Kutter: wie der Pokal aus dem Netz kommt (Rueckmeldung 23.12.2026 - das war nicht klar).
+  hinten(257, 264, tafel(X(260.4), G, "Ball an die Winde,", "dann fällt der Pokal!"));
   // Ein Kutter im Hafenbecken unter dem Mastkorb der Kaje.
   hinten(100, 111, rumpf(X(101.6), X(108.6), G - 16, G, H.blau) + kasten(H.holz, X(101.6), G - 16, X(7), 10));
   hinten(370, 380, rumpf(X(371.6), X(377.4), G - 16, G, H.rot) + kasten(H.holz, X(371.6), G - 16, X(5.8), 10));
   for (const [x, n] of [[244, 3], [312, 4], [328, 2]]) hinten(x - 1, x + 4, kisten(X(x), G, n));
 
   const jeName = {};
+  // Die Innenwand des Laderaums ZUERST: Danach gemalt deckte sie die Koje zu, auf der man wieder
+  // hinausklettert - von drinnen war nicht zu sehen, wohin (Rueckmeldung 23.12.2026).
+  for (const r of L.RUEMPFE ?? [])
+    hinten(r.von - 2, r.bis + 3, eck(H.holzTief, [X(r.von + 3), G], [X(r.von + 5), G - 40], [X(r.bis - 5), G - 40], [X(r.bis - 3), G]) + kasten("#3a2f28", X(r.von), X(r.oben) + 10, X(r.bis - r.von), G - X(r.oben) - 10));
   for (const [a, b, o, was] of L.EINWEG ?? []) { if (!EINWEG[was]) throw new Error(`Kein Zeichner fuer den Einwegboden "${was}"`);
     const nr = jeName[was] = (jeName[was] ?? -1) + 1; lage.hinten.push([X(a) - 200, X(b) + 200, EINWEG[was](X(a), X(b), X(o), G, nr)]); }
   // Das Deck des aufgeslippten Kutters, links und rechts der Luke.
   for (const r of L.RUEMPFE ?? []) {
-    hinten(r.von - 2, r.bis + 3, eck(H.holzTief, [X(r.von + 3), G], [X(r.von + 5), G - 40], [X(r.bis - 5), G - 40], [X(r.bis - 3), G]) + kasten("#3a2f28", X(r.von), X(r.oben) + 10, X(r.bis - r.von), G - X(r.oben) - 10));
     for (const [von, bis] of rumpfDeck(r)) hinten(von, bis, fest(H.holz, X(von), X(r.oben), X(bis - von), DICKE, reihe(Math.floor(X(bis - von) / 30), (i) => `<path d="M${X(von) + 30 + i * 30},${X(r.oben) + 1} v${DICKE - 2}" stroke="${H.holzTief}" stroke-width="1.6"/>`)));
   }
 

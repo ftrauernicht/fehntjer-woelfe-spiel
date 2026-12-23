@@ -16,7 +16,7 @@ type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
 interface Fahrendes { bild: Bild; koerper: Kasten; art: "anhaenger" | "wagen"; nr: number; trecker?: Bild }
 
-const TIEFE = { hinten: -2, boden: 0.4, strasse: 0.5, auto: 0.6, vorn: 4.6, rufe: 20 };
+const TIEFE = { hinten: -2, boden: 0.4, strasse: 0.5, auto: 0.6, werfer: 2.5, vorn: 4.6, rufe: 20 };
 /** So weit ueber dem Weg verschwindet die Querstrasse in der Tiefe, in Spielpixeln. */
 const HORIZONT = 190;
 
@@ -29,11 +29,16 @@ export interface DorfLage {
   platzverweis(): void;
 }
 
+/** So weit hinter dem Anfang der Bahn steht der Boessler, in Kacheln, und so lange (s) sieht man ihn werfen. */
+const WERFER_ABSTAND = 0.9, WURF_DAUER = 0.45;
+
 export class Dorf {
   stand: D.DorfStand;
   readonly fahrende: Fahrendes[] = [];
   private autos: Array<{ bild: Bild; ruf: Sprechblase; mitte: number }> = [];
   private kugelBilder: Bild[][] = [];
+  /** Wer die Kugeln wirft - ohne ihn kamen sie aus dem Nichts (Rueckmeldung 23.12.2026). */
+  private werfer: Bild[] = [];
   private zettelBilder: Bild[] = [];
 
   constructor(private szene: Phaser.Scene, levelName: string, private level: Level, teile: Teile, masz: number,
@@ -66,6 +71,10 @@ export class Dorf {
     for (const e of level.KUGELN ?? [])
       this.kugelBilder.push(Array.from({ length: Math.ceil(Math.abs(e.bis - e.von) / D.KUGEL_TEMPO / e.takt) }, () =>
         szene.add.image(0, boden - W.k(D.KUGEL_RADIUS), "kulisse", "bosselkugel").setScale(masz).setDepth(TIEFE.vorn)));
+    // Er steht hinter dem Anfang der Bahn und schaut ihr nach.
+    for (const e of level.KUGELN ?? [])
+      this.werfer.push(szene.add.image(W.k(e.von + Math.sign(e.von - e.bis) * WERFER_ABSTAND), boden + 3, "kulisse", "bosseler-bereit")
+        .setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE.werfer));
     for (const z of zettel)
       this.zettelBilder.push(szene.add.image(z.x, z.y, "kulisse", z.art).setOrigin(0, 1).setScale(masz).setDepth(3));
     this.masz = masz;
@@ -136,6 +145,12 @@ export class Dorf {
       const da = s.p < D.AUTO.DURCH;
       a.bild.setVisible(da).setScale(this.masz * m).setDepth(m > 1.02 ? TIEFE.vorn : TIEFE.auto)
         .setY(boden - HORIZONT * (1 - m)).setAlpha(Phaser.Math.Clamp((D.AUTO.DURCH - s.p) / 0.3, 0, 1));
+    }
+    for (const [i, b] of this.werfer.entries()) {
+      const e = L.KUGELN![i]!, nachWurf = ((uhr + (e.versatz ?? 0)) % e.takt + e.takt) % e.takt;
+      // Auf dem Bogen schaut "bereit" nach rechts, "wurf" nach links - gespiegelt, wenn er anders herum werfen muss.
+      const wurf = nachWurf < WURF_DAUER, links = e.bis < e.von;
+      b.setFrame(wurf ? "bosseler-wurf" : "bosseler-bereit").setFlipX(wurf ? !links : links);
     }
     for (const [i, bilder] of this.kugelBilder.entries()) {
       const e = L.KUGELN![i]!, da = D.kugeln(e, uhr), strecke = Math.abs(e.bis - e.von);

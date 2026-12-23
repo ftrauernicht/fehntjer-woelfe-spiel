@@ -233,8 +233,15 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
  * DAS STADIONTOR VERLANGT ZWEIERLEI (ADR 0032): Bronze im Pokal UND
  * `torBaelle` weggetretene Baelle - beides aus GRENZEN des Levels.
  */
-/** Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden. */
-export const AUFTRAG_DAUER = 8;
+/**
+ * Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden.
+ * Acht Sekunden waren fuer ein Kind zu kurz: Es drueckte R, um den Auftrag
+ * nochmal zu sehen (Rueckmeldung 23.12.2026). Darum laenger, und solange der
+ * Wolf noch am Start steht, bleibt er ohnehin stehen; mit I kommt er wieder.
+ */
+export const AUFTRAG_DAUER = 14;
+/** So viele Kacheln vom Start weg, bis der Auftrag nach AUFTRAG_DAUER geht. */
+export const AUFTRAG_START_NAH = 6;
 export const TOR_OFFEN_MELDUNG = 3;
 /** Ab so vielen Kacheln vor dem Tor sagt das Spiel, was noch fehlt. */
 export const TOR_HINWEIS_AB = 9;

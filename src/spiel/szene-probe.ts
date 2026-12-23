@@ -254,6 +254,8 @@ export class SzeneProbe extends Phaser.Scene {
                      punkte: Phaser.GameObjects.Text } | null = null;
   private torTuch!: Phaser.GameObjects.Text;
   private hinweisText!: Phaser.GameObjects.Text;
+  /** Bis zu dieser Uhrzeit steht der Auftrag nochmal da - Taste I. Reine Anzeige. */
+  private auftragBis = 0;
   /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
   private torOffenAb: number | null = null;
   private gegner!: Phaser.Physics.Arcade.Group;
@@ -977,6 +979,9 @@ export class SzeneProbe extends Phaser.Scene {
     // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
     // Tastatur-Hoerer ab.
     this.input.keyboard!.on("keydown-H", () => this.landschaft.umschalten());
+    // Den Auftrag nochmal lesen, ohne mit R von vorn anzufangen.
+    this.auftragBis = 0;
+    this.input.keyboard!.on("keydown-I", () => { this.auftragBis = this.uhr + W.AUFTRAG_DAUER; });
     if (import.meta.env.DEV)
       this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
 
@@ -2423,7 +2428,10 @@ export class SzeneProbe extends Phaser.Scene {
     this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN, zettel));
     // Nach dem Tod und nach dem Tor redet `ausText`.
     const h = this.lebt && !this.geschafft ? torHinweis({
-      uhr: this.uhr, gefuellt: this.gefuellt, getreten: this.getreten,
+      auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
+        || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
+      gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
       ...(zettel ? { zettel, ...this.dorf!.hinweis(this.wolf.x / W.KACHEL) } : {}),
