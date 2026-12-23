@@ -56,6 +56,9 @@ export const TEILE = {
          "bosselkugel", "lieferwagen"],
   // Die Fahrgeschaefte auf dem Gallimarkt, ebenfalls gezeichnet: kunst/markt.mjs.
   markt: ["gondel", "gondeldach", "autoscooter", "baumstamm", "waagplatte", "waagschale", "dose"],
+  // Der Hafen, ebenfalls gezeichnet: kunst/hafen.mjs.
+  hafen: ["kurre", "krankiste", "fischkisten", "korso-rumpf", "korso-haus", "korso-ausguck", "korso-kiste",
+          "broetchen", "winde", "moewe-auf", "moewe-ab", "katze", "seehund", "fischer"],
 };
 
 /**
@@ -134,6 +137,10 @@ export const HOEHE_IN_KACHELN = {
   tee: 1, kluntje: 1, sahne: 1, bosselkugel: 40 / 48, lieferwagen: 3,
   // Gezeichnet in kunst/markt.mjs.
   gondel: 1, gondeldach: 34 / 48, autoscooter: 62 / 48, baumstamm: 46 / 48, waagplatte: 0.5, waagschale: 40 / 48, dose: 0.75,
+  // Gezeichnet in kunst/hafen.mjs.
+  kurre: 92 / 48, krankiste: 62 / 48, fischkisten: 78 / 48, "korso-rumpf": 150 / 48, "korso-haus": 136 / 48,
+  "korso-ausguck": 40 / 48, "korso-kiste": 78 / 48, broetchen: 0.75, winde: 46 / 48, "moewe-auf": 54 / 48, "moewe-ab": 1.5,
+  katze: 70 / 48, seehund: 62 / 48, fischer: 112 / 48,
 };
 
 /**
@@ -192,6 +199,9 @@ export const ROLLE = {
   bosselkugel: "gegner", lieferwagen: "gegner",
   gondel: "plattform", gondeldach: "schmuck", autoscooter: "plattform", baumstamm: "plattform",
   waagplatte: "plattform", waagschale: "schmuck", dose: "schmuck",
+  kurre: "plattform", krankiste: "plattform", fischkisten: "plattform", "korso-rumpf": "plattform", "korso-haus": "plattform",
+  "korso-ausguck": "plattform", "korso-kiste": "plattform", broetchen: "beute", winde: "schmuck",
+  "moewe-auf": "schmuck", "moewe-ab": "schmuck", katze: "schmuck", seehund: "schmuck", fischer: "schmuck",
 };
 
 /**

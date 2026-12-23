@@ -19,6 +19,7 @@ import { KACHEL, k, WASSER_UNTER_KANTE } from "./werte.ts";
 import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 import type { DorfDaten } from "./dorf.ts";
+import { kranLage, kurreLage, rumpfDeck, rumpfWaende, type HafenDaten } from "./hafen.ts";
 import { gondelLage, GONDEL_BREIT, scooterLage, stammLage, WAAGE_RUHE, type MarktDaten } from "./markt.ts";
 
 /**
@@ -129,7 +130,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten extends DorfDaten, MarktDaten {
+export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
@@ -158,14 +159,15 @@ export const EINWEG_DICKE = 14;
  * der Baelle, die auf ihr mitfahren. Die erste ohne Nummer: So heisst sie in
  * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
  */
-export type TraegerArt = "klappe" | "kahn" | "anhaenger" | "wagen" | "gondel" | "scooter" | "stamm" | "platte";
+export type TraegerArt = "klappe" | "kahn" | "anhaenger" | "wagen" | "gondel" | "scooter" | "stamm" | "platte"
+  | "kurre" | "kran" | "schiff";
 export const traegerName = (art: TraegerArt, nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
   "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen"
-  | "gondel" | "scooter" | "stamm" | "platte" | "mauer";
+  | "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "mauer";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -354,7 +356,7 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
    * START steht: Nur wer dort liegt, faehrt mit. Dass im Weg der Autoscooter
    * nichts liegt, prueft werkzeug/level-pruefen.mjs.
    */
-  const faehrt = (art: "gondel" | "scooter" | "stamm" | "platte", nr: number, von: number, breite: number, oben: number) =>
+  const faehrt = (art: "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff", nr: number, von: number, breite: number, oben: number) =>
     aus.push({ id: traegerName(art, nr), art, quelle: `${art} ${nr + 1}`, von, bis: von + breite,
       oben, unten: oben + EINWEG_DICKE, wasser: false, beweglich: true });
   let n = 0;
@@ -375,6 +377,20 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   for (const [i, [von, bis, oben]] of (L.MAUERN ?? []).entries())
     aus.push({ id: `mauer:${i}`, art: "mauer", quelle: `Mauer ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
       oben: k(oben), unten: k(L.BODEN_ZEILE), wasser: false, beweglich: false });
+
+  // Der Hafen (logik/hafen.ts), ebenso: wo es beim Start steht.
+  for (const [i, e] of (L.KURREN ?? []).entries()) { const o = kurreLage(e, 0); faehrt("kurre", i, o.x, teil("kurre").breite, o.y); }
+  for (const [i, e] of (L.KRAENE ?? []).entries()) { const o = kranLage(e, 0); faehrt("kran", i, o.x, teil("krankiste").breite, o.y); }
+  n = 0;
+  for (const e of L.SCHIFFE ?? []) for (const [dx, zeile, name] of e.boeden) faehrt("schiff", n++, k(e.von + dx), teil(name).breite, k(zeile));
+  for (const [i, r] of (L.RUEMPFE ?? []).entries()) {
+    for (const [j, [von, bis]] of rumpfWaende(r).entries())
+      aus.push({ id: `wand:${i}:${j}`, art: "mauer", quelle: `Bordwand ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
+        oben: k(r.oben), unten: k(L.BODEN_ZEILE), wasser: false, beweglich: false });
+    for (const [j, [von, bis]] of rumpfDeck(r).entries())
+      aus.push({ id: `rumpf:${i}:${j}`, art: "einweg", quelle: `Deck ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
+        oben: k(r.oben), unten: k(r.oben) + EINWEG_DICKE, wasser: false, beweglich: false });
+  }
 
   return aus;
 }

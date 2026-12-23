@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Zufall } from "../logik/zufall.js";
 import type { DorfStand } from "../logik/dorf.js";
+import type { HafenStand } from "../logik/hafen.js";
 import type { MarktStand } from "../logik/markt.js";
 
 /**
@@ -65,6 +66,8 @@ export interface SzeneIntern {
   dorf: { stand: DorfStand; nachLaden(): void } | null;
   /** Waage und Dosen auf dem Gallimarkt (spiel/markt.ts); was dort faehrt, folgt der Uhr. */
   markt: { stand: MarktStand; nachLaden(uhr: number): void } | null;
+  /** Broetchen, Moewe, Schiff (spiel/hafen.ts); Netzbaum und Kran folgen der Uhr. */
+  hafen: { stand: HafenStand; nachLaden(uhr: number): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;
 }
@@ -100,7 +103,7 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
-  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt",
+  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt", "hafen",
 ]);
 
 /**
@@ -188,6 +191,7 @@ interface Inhalt {
   buecher: { buch: Record<string, unknown>; steckWache: Record<string, unknown> };
   dorf: DorfStand | null;
   markt: MarktStand | null;
+  hafen: HafenStand | null;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
 }
@@ -582,6 +586,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
                steckWache: datenObjektSichern(s.steckWache, "steckWache") },
     dorf: s.dorf ? structuredClone(s.dorf.stand) : null,
     markt: s.markt ? structuredClone(s.markt.stand) : null,
+    hafen: s.hafen ? structuredClone(s.hafen.stand) : null,
     kamera: { sx: k.scrollX, sy: k.scrollY, mx: k.midPoint.x, my: k.midPoint.y,
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
@@ -706,6 +711,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
 
   if (s.dorf && st.dorf) { s.dorf.stand = structuredClone(st.dorf); s.dorf.nachLaden(); }
   if (s.markt && st.markt) { s.markt.stand = structuredClone(st.markt); s.markt.nachLaden(roh["uhr"] as number); }
+  if (s.hafen && st.hafen) { s.hafen.stand = structuredClone(st.hafen); s.hafen.nachLaden(roh["uhr"] as number); }
 
   s.karteZeigen();
   // Der Bot gehoert nicht zum Stand - er soll aber wissen, dass der Wolf

@@ -13,6 +13,8 @@ import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
 import { Dorf, dorfLaden } from "./dorf.js";
 import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
+import { Hafen, hafenLaden } from "./hafen.js";
+import { hatHafen } from "../logik/hafen.js";
 import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
@@ -211,6 +213,8 @@ export class SzeneProbe extends Phaser.Scene {
   private dorf: Dorf | null = null;
   /** Riesenrad, Autoscooter, Wildwasserbahn, Waage, Dosen (spiel/markt.ts) - null, wo es nichts davon gibt. */
   private markt: Markt | null = null;
+  /** Moewe, Netzbaeume, Kran, Schiff (spiel/hafen.ts) - null, wo es nichts davon gibt. */
+  private hafen: Hafen | null = null;
   /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
@@ -366,6 +370,7 @@ export class SzeneProbe extends Phaser.Scene {
     for (const t of this.kaehne) teile.push(`kahn:${t.bild.x}`);
     if (this.dorf) teile.push(`dorf:${JSON.stringify(this.dorf.stand)}`);
     if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
+    if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
     teile.push(`uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
       `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
@@ -422,6 +427,7 @@ export class SzeneProbe extends Phaser.Scene {
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
     if (levelEintrag(this.levelName)!.tag) tageslaufLaden(this);
     if (hatMarkt(this.level)) marktLaden(this, this.levelName, this.level);
+    if (hatHafen(this.level)) hafenLaden(this, this.levelName, this.level);
     dorfLaden(this, this.levelName, levelEintrag(this.levelName)!.daten);
   }
 
@@ -642,6 +648,8 @@ export class SzeneProbe extends Phaser.Scene {
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile),
       teileVon("ZETTEL").map((p) => ({ art: p.name, x: W.k(p.xLinks), y: unterkante(p) })));
     this.markt = !hatMarkt(this.level) ? null : new Markt(this, this.levelName, this.level, k.teile, masz,
+      (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
+    this.hafen = !hatHafen(this.level) ? null : new Hafen(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
@@ -1171,7 +1179,7 @@ export class SzeneProbe extends Phaser.Scene {
       this.traeger.push({ name: traegerName("kahn", i), bild, koerper, deck: deckVon(bild, []), leisten: [] });
     for (const f of this.dorf?.fahrende ?? [])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
-    for (const f of this.markt?.fahrende ?? [])
+    for (const f of [...(this.markt?.fahrende ?? []), ...(this.hafen?.fahrende ?? [])])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
@@ -2681,6 +2689,9 @@ export class SzeneProbe extends Phaser.Scene {
       schubsen: (vx, vy, taumel) => { if (this.taumel <= 0) { koerper.setVelocity(vx, vy); this.taumel = this.markt!.stand.schubs = taumel; } },
       fuechse: this.fuechse.getChildren() as Phaser.Physics.Arcade.Sprite[],
       baelle: [...this.beute.getChildren(), ...this.gegner.getChildren()] as Phaser.Physics.Arcade.Image[] });
+    this.hafen?.schritt(dt, { uhr: this.uhr, lebt: this.lebt && !this.geschafft, amBoden, koerper, blick: this.blick,
+      nehmen: (dx, dy) => { this.wolf.x += dx; this.wolf.y += dy; },
+      baelle: this.beute.getChildren() as Phaser.Physics.Arcade.Image[] });
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);
@@ -2762,7 +2773,9 @@ export class SzeneProbe extends Phaser.Scene {
     //     Arbeit, und fuellen auf einen Schlag mit.
     this.schonfrist = Math.max(0, this.schonfrist - dt);
     for (const [i, p] of this.pokale.entries()) {
-      if (!p.bild.visible || this.markt?.gesperrt(i)) continue;
+      // Was noch jemand bewacht, ist blass: sehen ja, nehmen nein.
+      if (this.hafen) p.bild.setAlpha(this.hafen.gesperrt(i) ? 0.45 : 1);
+      if (!p.bild.visible || this.markt?.gesperrt(i) || this.hafen?.gesperrt(i)) continue;
       if (Phaser.Math.Distance.Between(p.bild.x + p.bild.displayWidth / 2,
             p.bild.y - p.bild.displayHeight / 2, this.wolf.x, koerper.center.y) <= 48) {
         p.bild.setVisible(false);
