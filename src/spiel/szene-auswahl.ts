@@ -1,5 +1,5 @@
 /**
- * DIE LEVELAUSWAHL - der Startbildschirm (ADR 0034).
+ * DIE LEVELAUSWAHL (ADR 0034) - eine Ebene unter dem Hauptmenue (ADR 0045).
  *
  * Je Level eine Tafel: Nummer, Titel, was man dort schon geholt hat. Wer noch
  * nicht hinein darf, liest, welches Level davor fehlt - ein Schloss allein
@@ -106,6 +106,16 @@ export class SzeneAuswahl extends Phaser.Scene {
     const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.spielen(); };
     t.on("keydown-ENTER", los); t.on("keydown-SPACE", los);
     t.on("keydown-H", () => this.landschaft.umschalten());
+    t.on("keydown-ESC", () => this.scene.start("menue"));
+
+    // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
+    // der hierher fuehrte, soll nicht gleich wieder zurueckfuehren.
+    const zurueck = this.add.circle(70, 62, 40, 0xffffff).setStrokeStyle(3, SCHWARZ).setInteractive({ useHandCursor: true });
+    this.add.graphics().fillStyle(SCHWARZ).fillTriangle(52, 62, 72, 44, 72, 80).fillRect(70, 55, 20, 14);
+    let unten = false;
+    zurueck.on("pointerdown", () => { unten = true; });
+    zurueck.on("pointerout", () => { unten = false; });
+    zurueck.on("pointerup", () => { if (unten) this.scene.start("menue"); });
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -113,7 +123,7 @@ export class SzeneAuswahl extends Phaser.Scene {
   private waehlen(i: number): void {
     this.wahl = i;
     for (const [n, t] of this.tafeln.entries()) t.rahmen.setStrokeStyle(n === i ? 7 : 3, n === i ? ROT : SCHWARZ);
-    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen   ·   H: Landschaft an/aus" : "Dieses Level ist noch zu.");
+    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü   ·   H: Landschaft an/aus" : "Dieses Level ist noch zu.");
   }
 
   private spielen(): void {

@@ -49,6 +49,10 @@ Daraus wird:
 
 ## Stufe 3: Menü
 
+**Stand 23.12.2026:** gebaut, festgehalten in [ADR 0045](../decisions/0045-hauptmenue-vor-der-levelauswahl.md).
+Ton und Tastenbelegung fehlen noch, weil es beides im Spiel noch nicht gibt; Profile kommen mit Stufe 4.
+Die Elternschranke rechnet zweistellig mal einstellig statt „7 × 8“.
+
 **Startbildschirm:** große Kacheln, jede mit Bild und einem Wort.
 
 | Kachel | Was sie tut |

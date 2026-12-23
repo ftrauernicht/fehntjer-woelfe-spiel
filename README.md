@@ -248,12 +248,14 @@ werden, die Flanke fliegt auf Kopfhöhe und will unterlaufen werden. Gemessen,
 warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
 Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
 
-**R startet neu**, überall; **Esc** führt zur Levelauswahl, **Enter** am Ziel ins nächste
-Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md)). **H** schaltet die Landschaft
+**R startet neu**, überall; **Esc** führt im Level zur Levelauswahl und von dort ins Hauptmenü,
+**Enter** am Ziel ins nächste Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md),
+[ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)). **H** schaltet die Landschaft
 im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
 **I** zeigt den Auftrag des Levels noch einmal. Am Anfang steht er mit Levelnummer und Namen da,
 bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Was Figuren sagen,
-steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Menü, Editor, Fanshop und geteilte
+steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Das Hauptmenü steht
+([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor, Fanshop und geteilte
 Level sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
 Feldinitialisierungen der Klasse laufen also **nicht** erneut.
@@ -348,6 +350,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -355,7 +359,10 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  - keine davon kennt Phaser (ADR 0006)
-src/spiel/       szene-auswahl.ts  die Levelauswahl
+src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
+                 szene-auswahl.ts  die Levelauswahl
+                 einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt, auch fürs Löschen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -396,10 +403,33 @@ npm install
 npm run spielen     # baut den Atlas und startet den Entwicklungsserver
 ```
 
-Das Spiel beginnt mit der **Levelauswahl**. Offen ist das erste Level und jedes, dessen
-Vorgänger geschafft ist; je Level merkt sich der Browser den besten Rang, die meisten
-Bälle und die beste Zeit. `?level=<name>` an der Adresse führt direkt ins Level, auch in
-ein gesperrtes.
+Das Spiel beginnt mit dem **Hauptmenü** ([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)):
+große Kacheln mit Bild und einem Wort.
+
+| Kachel | |
+|---|---|
+| **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
+| **Level** | zur Levelauswahl |
+| **Neues Spiel** | fragt mit Bild „Alles von vorn?“ (Nein ist vorgewählt) und löscht erst bei Ja |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus |
+| **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
+
+**„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
+Zifferntasten; falsch führt zurück). Dahinter stehen die zwei getrennten Spendenwege und der
+Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
+[ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
+einen Spendenhinweis. Plätze für „Zu zweit“, „Fanshop“ und „Freunde“ sind in
+`szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
+
+Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
+zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird im Browser unter zwei
+Schlüsseln: `fehntjer-woelfe:erfolge` (Fortschritt) und `fehntjer-woelfe:einstellungen`
+(alle Einstellungen; ein früher mit H gesetztes „Landschaft aus“ gilt weiter).
+
+In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
+Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
+Pfeil oben links führen zurück ins Menü. `?level=<name>` an der Adresse führt direkt ins Level,
+auch in ein gesperrtes; ohne Menü und ohne Auswahl.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
@@ -452,7 +482,8 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
-Tastendrücken.
+Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke
+mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 
 ## Der Bot, der selbst spielt
 

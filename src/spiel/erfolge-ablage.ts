@@ -27,3 +27,15 @@ export function erfolgMerken(level: string, erfolg: Erfolg): void {
   if (nurLesen) return;
   try { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* siehe oben */ }
 }
+
+/**
+ * "Neues Spiel": alles von vorn. Die einzige Stelle, die den Fortschritt
+ * loescht. Eine neuere Fassung bleibt auch hier unberuehrt (ADR 0034) - dann
+ * beginnt nur diese Sitzung von vorn.
+ */
+export function erfolgeLoeschen(): void {
+  erfolge();
+  stand = keine();
+  if (nurLesen) return;
+  try { localStorage.removeItem(SCHLUESSEL); } catch { /* siehe oben */ }
+}
