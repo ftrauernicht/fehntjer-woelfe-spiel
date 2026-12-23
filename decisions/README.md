@@ -55,6 +55,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0041](0041-sechzig-schritte-und-zwischenbilder.md) | Sechzig Rechenschritte überall, Zwischenbilder für schnelle Schirme | Angenommen | 2026-12-20 |
 | [0042](0042-die-moewe-kommt-wenn-man-wegschaut.md) | Die Möwe kommt, wenn man wegschaut, und das Brötchen bleibt freiwillig | Angenommen | 2026-12-23 |
 | [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md) | Menü, Level-Editor, Fanshop und Level teilen: vorgemerkt, nicht gebaut | Angenommen | 2026-12-23 |
+| [0044](0044-profile-koop-level-und-fell-im-fanshop.md) | Namen aus Wortlisten, Koop in eigenen Leveln, Fell im Fanshop frei | Angenommen | 2026-12-23 |
 
 ## Status-Werte
 

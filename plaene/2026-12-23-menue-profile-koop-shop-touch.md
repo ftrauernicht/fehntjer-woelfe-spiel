@@ -189,14 +189,16 @@ srv1. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
 
 Stufe 1 und 3 können parallel laufen, ebenso Stufe 2 und 4.
 
-## Offene Fragen an den Eigentümer
+## Entschieden am 23.12.2026
 
-1. **Namen:** nur aus Wortlisten (empfohlen) oder freie Eingabe?
-2. **Koop-Pflichtstellen:** nur in eigenen Koop-Leveln und optionalen Seitenwegen (empfohlen,
-   damit ein Kind allein nie feststeckt) oder auch auf dem Hauptweg?
-3. **Marke im Fanshop:** Die Markenregeln verlangen Wolfsgrau, Vereinsrot und blaue Augen.
-   Dürfen Fellfarben und -muster davon abweichen, etwa ein pinker Wolf? Oder bleibt der Wolf
-   selbst wie er ist, und nur Trikot, Schuhe, Kopf und Ball ändern sich?
-4. **GitHub-Link:** Das Repository ist privat. Soll es öffentlich werden, oder verlinkt
-   „Über“ etwas anderes?
-5. **Spendenweg des Vereins:** beim Verein erfragen (ADR 0003). Gibt es den schon?
+Festgehalten in [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md).
+
+1. **Namen nur aus Wortlisten**, mit vielen kindgerechten Kombinationen. Doppelte Namen sind
+   erlaubt und werden durch die Zahl oder die interne ID unterschieden.
+2. **Koop-Pflichtstellen nur in eigenen Koop-Leveln.** Wer später im Editor baut, wählt beim
+   Anlegen „allein“ oder „zu zweit“. Danach richtet sich, was der Editor anbietet.
+3. **Fellfarbe und Fellmuster dürfen sich im Fanshop ändern.**
+4. **GitHub-Link:** noch nicht, nur vorgesehen. Das Repository bleibt privat.
+5. **Spendenweg des Vereins:** Der Eigentümer fragt nach. Bis dahin gibt es einen Platzhalter.
+
+Stufe 1 und Stufe 3 beginnen parallel.
