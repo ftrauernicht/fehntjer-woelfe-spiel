@@ -58,17 +58,18 @@ const SOHLE_X = 363;
  * Wie viele Bilder je Animation.
  *
  * Die Zahl haengt daran, WIE VIEL sich bewegt, nicht wie lange es dauert.
- * `idle` laeuft 3600 ms, bewegt aber kaum etwas - sechzehn Bilder reichen.
- * `rennen` laeuft 520 ms und wirft Arme und Beine herum - zehn Bilder sind
- * dort knapp bemessen, aber bei 19 Bildern je Sekunde traegt es.
+ * RUHIGE BEWEGUNG BRAUCHT NICHT WENIGER BILDER. Hier stand einmal das
+ * Gegenteil, und `idle` lief mit 4,4 Bildern je Sekunde: Am Schwanz sah der
+ * Eigentuemer jeden Sprung. Seitdem mindestens 16 je Sekunde, im Lauf 30.
+ * Nach oben begrenzt das Blatt: 4096 Punkte Hoehe, das sind 17 Zeilen.
  *
  * Diese Werte sind ein Anfang. Sie werden am laufenden Spiel nachgestellt,
  * nicht an dieser Tabelle - genau wie die Zeiten selbst (ADR 0010).
  */
 const BILDER = {
-  idle: 16, gehen: 12, rennen: 10,
-  hocke: 4, ducken: 7, abdruck: 3, scheitel: 4, fallen: 5, landung: 4, schuss: 12, autsch: 8, jubel: 14,
-  fragen: 20, uhr: 28, strecken: 20, "fuss-wippen": 16, umsehen: 18,
+  idle: 72, gehen: 18, rennen: 16,
+  hocke: 4, ducken: 7, abdruck: 4, scheitel: 6, fallen: 8, landung: 5, schuss: 12, autsch: 10, jubel: 18,
+  fragen: 38, uhr: 61, strecken: 35, "fuss-wippen": 32, umsehen: 38,
 };
 
 /* ------------------------------------------------------------------- Bau */
