@@ -31,6 +31,19 @@ Aufgefallen war es nie, weil alle Messungen mit 60 Hz laufen.
 Bei 120 Hz wandert der Wolf jetzt gleichmäßig 3,6 Spielpixel je Bild. Die Platin-Wege von
 Level 1 bis 4 laufen bildgenau wie vorher.
 
+## Nachtrag: Der Bot rechnet jedes Bild
+
+Der erste Lerner danach (Level „Im Hafen“) fand Wege, die es nicht gibt. Der Grund war der
+Zeitrest `angespart`. Das erste echte Bild nach dem Start ist oft kürzer als 1/60 s und
+rechnete deshalb nicht. Sein Rest lief in den ersten Bot-Schritt hinein, und der hing damit
+an der Wanduhr. Außerdem wurde der Rest nicht mitgespeichert, und ein geladener Stand lief
+danach 13 ms voraus.
+
+Seitdem gilt: Fährt der Bot, rechnet jedes Bild mit genau seiner Bildlänge, und es bleibt
+nichts liegen. Der Rest steht trotzdem im Spielstand. Nur der Mensch an einem schnellen
+Bildschirm spart an. Geprüft: Die Bestwege von Level 1 bis 4 laufen weiter bildgenau, und
+ein im Hafen geladener Stand läuft danach genau wie der durchgespielte.
+
 ## Verworfen
 
 - **Das ganze Spiel auf 60 Bilder begrenzen.** Gleichmäßig, aber auf 120 Hz bleibt jedes

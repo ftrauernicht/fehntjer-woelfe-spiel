@@ -2627,8 +2627,12 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   update(_zeit: number, deltaMs: number): void {
-    this.angespart += deltaMs;
-    if (!this.fluessig.rechnen(deltaMs)) return;
+    // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
+    // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
+    // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
+    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv;
+    this.angespart = bot ? deltaMs : this.angespart + deltaMs;
+    if (!bot && !rechnen) return;
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     this.angespart = 0;
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten

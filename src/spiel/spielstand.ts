@@ -82,6 +82,11 @@ const FELDER = [
   "getreten", "platinMoeglich", "geschafft", "geduckt", "schrankeAuf",
   "seitSchuss", "schonfrist", "taumel", "seitAutsch", "treffer_zahl",
   "letzteRettung", "startwert", "schraege",
+  // Zeit aus Bildern ohne Rechenschritt (spiel/fluessig.ts). Stand einmal unter
+  // "nicht im Stand", mit der Begruendung "nie beim Bot" - das stimmte nicht:
+  // Nach einem Tod blieben 13 ms liegen, und der naechste geladene Stand lief
+  // ihnen voraus. Der Lerner fand im Hafen dadurch Wege, die es nicht gibt.
+  "angespart",
 ] as const;
 
 /**
@@ -113,7 +118,6 @@ const NICHT_IM_STAND: Record<string, string> = {
   levelSumme: "aus den Leveldaten gerechnet",
   kanaele: "aus den Leveldaten gerechnet",
   tasten: "Tastatur des Menschen",
-  angespart: "Zeit aus Bildern ohne Rechenschritt; die gibt es nur auf schnellen Bildschirmen, nie beim Bot",
   bot: "der Spieler, nicht die Welt",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
