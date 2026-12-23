@@ -31,7 +31,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "wieke", titel: "An der Wieke", daten: Wieke, kulisse: "ostgrossefehn" },
   { name: "dorf", titel: "Im Dorf", daten: Dorf, kulisse: "ostgrossefehn" },
   { name: "gallimarkt", titel: "Auf dem Gallimarkt", daten: Gallimarkt, kulisse: "leer", tag: true, laengstens: 150 },
-  { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel" },
+  { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel", laengstens: 150 },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>
