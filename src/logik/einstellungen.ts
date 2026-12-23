@@ -1,0 +1,57 @@
+/**
+ * DIE EINSTELLUNGEN DES SPIELERS - reine Rechnung, ohne Phaser und ohne
+ * Browser. Gespeichert wird in spiel/einstellungen.ts, unter EINEM Schluessel
+ * (ADR 0043, Regel 2): Ein neuer Schalter wird ein Feld hier, keine weitere
+ * lose Taste mit eigenem Speicherplatz.
+ *
+ * Wie bei den Erfolgen (logik/erfolge.ts): Kaputtes heisst Voreinstellung,
+ * Unbekanntes bleibt stehen, und was eine NEUERE Fassung geschrieben hat, wird
+ * weder gelesen noch ueberschrieben.
+ */
+
+export const VERSION = 1;
+
+/**
+ * Touch-Knoepfe auf dem Bildschirm. "auto": erscheinen bei der ersten
+ * Beruehrung (Plan Stufe 2). Hier nur die Wahl - die Knoepfe baut ein
+ * anderer Strang.
+ */
+export type TouchWahl = "auto" | "an" | "aus";
+export const TOUCH_WAHLEN: readonly TouchWahl[] = ["auto", "an", "aus"];
+
+export interface Einstellungen {
+  readonly version: number;
+  /** Die Landschaft hinter dem Level (ADR 0038, Taste H). */
+  readonly landschaft: boolean;
+  readonly touch: TouchWahl;
+}
+
+export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto" };
+
+/**
+ * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
+ * es den gemeinsamen Schluessel noch nicht gibt - so behaelt, wer die
+ * Landschaft mit H ausgeschaltet hatte, sie auch aus.
+ */
+export interface AlteMerker { readonly landschaft?: string | null }
+
+export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen | null {
+  const vorher: Einstellungen = { ...VOR, landschaft: alt.landschaft !== "aus" };
+  if (!text) return vorher;
+  let roh: Record<string, unknown>;
+  try { roh = JSON.parse(text) as typeof roh; } catch { return vorher; }
+  if (!roh || typeof roh !== "object" || Array.isArray(roh)) return vorher;
+  if (typeof roh.version === "number" && roh.version > VERSION) return null;
+  return {
+    ...roh,
+    version: VERSION,
+    landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
+    touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
+  };
+}
+
+export type Aenderung = Partial<Omit<Einstellungen, "version">>;
+
+export function aendern(e: Einstellungen, neu: Aenderung): Einstellungen {
+  return { ...e, ...neu, version: VERSION };
+}

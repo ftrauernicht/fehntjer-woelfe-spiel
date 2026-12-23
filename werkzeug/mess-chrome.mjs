@@ -26,7 +26,7 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 
-/** Das Level in die Adresse: Ohne `?level=` (level: null) zeigt das Spiel seine Levelauswahl. */
+/** Das Level in die Adresse: Ohne `?level=` (level: null) zeigt das Spiel sein Hauptmenue. */
 export function mitLevel(url, level = "probe") {
   const u = new URL(url);
   if (level !== null && !u.searchParams.has("level")) u.searchParams.set("level", level);
@@ -126,7 +126,7 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
   const bis = Date.now() + START_FRIST;
   while (Date.now() < bis) {
     const da = await Promise.race([schlaf(bis - Date.now()).then(() => false), werten(`(() => { const g = globalThis.messhaken;
-      if (!g) return false; if (${level === null}) return g.scene.isActive("auswahl");
+      if (!g) return false; if (${level === null}) return g.scene.isActive("menue") || g.scene.isActive("auswahl");
       const s = g.scene.getScene("probe");
       return !!(s && s.wolf && typeof s.botKampagne === "function"); })()`)]);
     if (da) return { werten, schliessen, ws };
