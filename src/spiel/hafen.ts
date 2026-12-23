@@ -20,7 +20,7 @@ interface Fahrendes {
 
 const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, moewe: 5.2 };
 /** So nah (Spielpixel) muss man an Theke, Katze, Fischer und Seehund heran. */
-const REICHWEITE = { brot: 50, hungrig: 62, winde: 46, schreck: 60 };
+const REICHWEITE = { brot: 50, hungrig: 62, winde: 46 };
 
 /** Was die Szene je Bild hereingibt. */
 export interface HafenLage {
@@ -115,7 +115,13 @@ export class Hafen {
       for (const [i, e] of (L.HUNGRIGE ?? []).entries())
         if (s.brot && !s.satt[i] && nah(W.k(e.x), W.k(e.zeile - 0.9), REICHWEITE.hungrig)) { s.satt[i] = true; s.brot = false; }
       const m = s.moewe;
-      if (m.da && rollend.some((q) => Phaser.Math.Distance.Between(q.x, q.y, x + m.ab, y - H.moeweHoch(m.ab)) < REICHWEITE.schreck))
+      // Ein Ball, der in ihre Richtung getreten wird, reicht als Schreck. Treffen
+      // musste er sie zuerst, und das gelang nie: Der Ball rollt flach und langsam,
+      // die Moewe fliegt hoch und weicht zurueck, sobald man sich umdreht.
+      if (m.da && rollend.some((q) => {
+        const v = (q.body as Phaser.Physics.Arcade.Body).velocity.x;
+        return Math.sign(v) === Math.sign(m.ab) && Math.abs(v) > 60 && Math.abs(q.x - x) < W.k(3);
+      }))
         m.ab = (Math.sign(m.ab) || -l.blick) * W.k(H.MOEWE.SCHRECK);
       const von = { x: x + m.ab, y: y - H.moeweHoch(m.ab) };
       if (H.moeweSchritt(m, dt, { brot: s.brot, blick: l.blick, schirm: H.unterMarkise(L.EINWEG, x / W.KACHEL, b.bottom / W.KACHEL) })) {
