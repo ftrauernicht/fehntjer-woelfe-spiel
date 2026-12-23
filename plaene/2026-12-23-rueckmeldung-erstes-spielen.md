@@ -42,3 +42,14 @@ geordnet nach Art. Level 1 bleibt, wie es ist: Dass es am Anfang Zeit kostet, is
   Geteilt wird zuerst als Datei zum Austauschen, nicht über einen Server.
 - **Fanshop:** Für abgeschlossene Level gibt es Punkte. Die tauscht man gegen andere Trikots,
   Schuhe, Wolf-Farben, Formen, Sticker und andere Bälle, von dunkel bis hell oder pink.
+
+## Stand 23.12.2026 abends
+
+Alle Punkte unter Fehler, Verständlichkeit und Aussehen sind auf `strang/s25-rueckmeldung`
+umgesetzt. Bestwege aller fünf Level spielen damit unverändert nach (Sammler und
+Durchkommer, je GLEICH bis ins Ziel). Die ruhenden Bälle verschieben also keinen
+bekannten Weg. Menü, Editor, Teilen und Fanshop: [ADR 0043](../decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md).
+
+Ein eigenes Tutorial-Level gibt es nicht. Stattdessen erklären Schilder im Level, Sprechblasen
+und der Auftrag mit Taste I jede Regel dort, wo sie zum ersten Mal gebraucht wird. Level 1
+bleibt, wie es ist.
