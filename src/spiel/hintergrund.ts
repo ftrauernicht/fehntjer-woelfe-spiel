@@ -30,15 +30,24 @@ const TIEFE: Record<Ebene | "himmel" | "wolken", number> = { himmel: -50, wolken
 const EBENEN = ["fern", "mittel", "nah"] as const;
 /** Wolken: x und y im Bild, Groesse, wie schnell sie ziehen (px/s). */
 const WOLKEN = [[190, 150, 1.1, 5], [640, 92, 0.75, 3.5], [1040, 196, 1.2, 5.5], [420, 268, 0.5, 2.5], [1330, 286, 0.46, 2.2]] as const;
+/** An der Kueste weht es: Dort ziehen die Wolken schneller. */
+const WIND: Record<string, number> = { greetsiel: 4 };
 /** So weit ziehen sie, bevor sie links wieder hereinkommen. */
 const WOLKEN_WEG = W.BILD.breite + 320;
+
+/** Welche Einzelbilder eine Kulisse braucht; die Doerfer teilen sich eines. */
+const EIGENE: Record<string, string[]> = {
+  leer: ["stadtkirche", "rathaus", "hafen", "leer-licht"],
+  greetsiel: ["muehle-gruen", "muehle-rot", "fluegel", "schiefturm"],
+  fehn: ["muehle", "fluegel", "kirche", "mast", "bruecke"],
+};
 
 const MERKER = "fehntjer-woelfe:hintergrund";
 const gemerkt = (): boolean => { try { return localStorage.getItem(MERKER) !== "aus"; } catch { return true; } };
 
 export function hintergrundLaden(szene: Phaser.Scene, kulisse: string): void {
   szene.load.json("hintergrund-info", "hintergrund.json");
-  const eigene = kulisse === "leer" ? ["stadtkirche", "rathaus", "hafen", "leer-licht"] : ["muehle", "fluegel", "kirche", "mast", "bruecke"];
+  const eigene = EIGENE[kulisse] ?? EIGENE.fehn!;
   for (const n of ["himmel", "wolke", "windrad", "rotor", ...eigene, ...EBENEN.map((e) => `${kulisse}-${e}`)]) szene.load.image(`hintergrund-${n}`, `hintergrund-${n}.png`);
 }
 
@@ -59,7 +68,7 @@ export class Hintergrund {
     };
     bild("himmel", 0, 0, "himmel").setOrigin(0, 0).setDisplaySize(W.BILD.breite, W.BILD.hoehe);
     for (const [x, y, mass, tempo] of WOLKEN)
-      this.wolken.push({ bild: bild("wolke", x, y, "wolken").setScale(mass), x, tempo });
+      this.wolken.push({ bild: bild("wolke", x, y, "wolken").setScale(mass), x, tempo: tempo * (WIND[kulisse] ?? 1) });
 
     const { breite, oben, horizont } = info.streifen;
     for (const ebene of EBENEN) {

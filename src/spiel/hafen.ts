@@ -7,6 +7,7 @@
 import Phaser from "phaser";
 import type { Teile } from "../logik/auflage.js";
 import * as H from "../logik/hafen.js";
+import { HAFEN_ZIER, hafenZierStuecke } from "../logik/hafen-zier.js";
 import type { Level } from "../logik/level.js";
 import * as W from "../logik/werte.js";
 
@@ -43,9 +44,9 @@ export class Hafen {
   /** Die Diebin mit dem Broetchen, solange sie davonfliegt - nur Anzeige. */
   private beute: [moewe: Bild, brot: Bild];
   private flug: { x: number; y: number; seite: number; ab: number } | null = null;
-  private dunkel: Array<{ flaeche: Kasten; schild: Phaser.GameObjects.Text; von: number; bis: number; oben: number }> = [];
+  private dunkel: Array<{ flaeche: Kasten; front: Bild; von: number; bis: number; oben: number }> = [];
 
-  constructor(private szene: Phaser.Scene, private level: Level, teile: Teile, masz: number,
+  constructor(szene: Phaser.Scene, levelName: string, private level: Level, teile: Teile, masz: number,
               einweg: (von: number, bis: number, zeile: number) => Kasten,
               fest: (x: number, y: number, b: number, h: number) => unknown) {
     this.stand = H.hafenStart(level);
@@ -67,11 +68,11 @@ export class Hafen {
     for (const r of level.RUEMPFE ?? []) {
       for (const [von, bis] of H.rumpfWaende(r)) fest(W.k(von), W.k(r.oben), W.k(bis - von), boden - W.k(r.oben));
       for (const [von, bis] of H.rumpfDeck(r)) einweg(von, bis, r.oben);
-      const y = W.k(r.oben) + 14, flaeche = (farbe: number, tiefe: number) =>
-        szene.add.rectangle(W.k(r.von), y, W.k(r.bis - r.von), boden - y, farbe).setOrigin(0, 0).setDepth(tiefe);
-      flaeche(0x6b5a48, -2.7);
-      this.dunkel.push({ von: W.k(r.von), bis: W.k(r.bis), oben: W.k(r.oben), flaeche: flaeche(0x2f6690, TIEFE.dunkel),
-        schild: szene.add.text(W.k((r.von + r.bis) / 2), W.k(r.oben + 2), "AUFGESLIPPTER KUTTER", SCHRIFT).setOrigin(0.5, 0).setDepth(TIEFE.dunkel + 0.1) });
+      // Drinnen liegt ein Schatten ueber allem; die Bordwand davor wird durchsichtig.
+      const y = W.k(r.oben) + 14, nr = this.dunkel.length;
+      this.dunkel.push({ von: W.k(r.von), bis: W.k(r.bis), oben: W.k(r.oben),
+        flaeche: szene.add.rectangle(W.k(r.von), y, W.k(r.bis - r.von), boden - y, 0x101018, 0.35).setOrigin(0, 0).setDepth(TIEFE.dunkel),
+        front: szene.add.image(W.k(r.von), y, `zier-${levelName}-rumpf-${nr}`).setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
     this.theken = (level.BUDEN ?? []).map(([x, zeile]) => teil("broetchen", W.k(x), W.k(zeile), TIEFE.figur));
     this.hungrige = (level.HUNGRIGE ?? []).map((e) => ({
@@ -81,7 +82,7 @@ export class Hafen {
     this.moewe = teil("moewe-auf", 0, 0, TIEFE.moewe).setVisible(false);
     this.brot = teil("broetchen", 0, 0, TIEFE.moewe).setVisible(false);
     this.beute = [teil("moewe-ab", 0, 0, TIEFE.moewe).setVisible(false), teil("broetchen", 0, 0, TIEFE.moewe).setVisible(false)];
-    this.grauKloetze();
+    for (const z of zierBilder(levelName, level)) szene.add.image(z.i * HAFEN_ZIER.BREIT, z.oben, z.name).setOrigin(0, 0).setDepth(z.tiefe);
     this.stellen(0);
   }
 
@@ -173,8 +174,8 @@ export class Hafen {
     for (const [i, q] of this.hungrige.entries()) q.ruf.setText(s.satt[i] ? "Lecker!" : "Hunger!");
     for (const d of this.dunkel) {
       const drin = x > d.von && x < d.bis && y > d.oben;
-      d.flaeche.setFillStyle(drin ? 0x101018 : 0x2f6690, drin ? 0.35 : 1);
-      d.schild.setVisible(!drin);
+      d.flaeche.setVisible(drin);
+      d.front.setAlpha(drin ? 0.12 : 1);
     }
   }
 
@@ -218,27 +219,16 @@ export class Hafen {
     }
   }
 
-  /** GRAUE KLOETZE: Bauten in den richtigen Massen, bis die Kulisse gemalt ist. */
-  private grauKloetze(): void {
-    const L = this.level, boden = W.k(L.BODEN_ZEILE), s = this.szene;
-    const schild = (x: number, y: number, t: string) => s.add.text(x, y, t, SCHRIFT).setOrigin(0.5, 0).setDepth(-1);
-    for (const [von, bis, zeile, art] of L.EINWEG ?? []) {
-      const markise = art === "markise";
-      if (!markise) s.add.rectangle(W.k(von), W.k(zeile) + 7, W.k(bis - von), boden + W.k(0.4) - W.k(zeile), 0xb9c0c6, 0.75).setOrigin(0, 0).setDepth(-3);
-      s.add.rectangle(W.k(von), W.k(zeile), W.k(bis - von), markise ? 30 : 14, markise ? 0xd98a7f : 0x8a9099).setOrigin(0, 0).setStrokeStyle(2.5, 0x000000).setDepth(TIEFE.hinten);
-      if (markise) for (const x of [von + 0.15, bis - 0.15]) s.add.rectangle(W.k(x), W.k(zeile) + 30, 6, boden - W.k(zeile) - 30, 0x8a9099).setOrigin(0.5, 0).setDepth(-3);
-      schild(W.k((von + bis) / 2), W.k(zeile) + 36, art);
-    }
-    for (const r of L.RUEMPFE ?? []) for (const [von, bis] of H.rumpfDeck(r))
-      s.add.rectangle(W.k(von), W.k(r.oben), W.k(bis - von), 14, 0x8a9099).setOrigin(0, 0).setStrokeStyle(2.5, 0x000000).setDepth(4.9);
-    for (const [x, zeile] of L.BUDEN ?? []) {
-      s.add.rectangle(W.k(x), W.k(zeile) + 18, W.k(3.4), boden - W.k(zeile) - 18, 0xc5d6de).setOrigin(0.5, 0).setStrokeStyle(2, 0x8a9099).setDepth(-2.2);
-      schild(W.k(x), W.k(zeile) + 40, "FISCHBRÖTCHEN");
-    }
-    const tafel = (x: number, t: string) => schild(W.k(x), boden - W.k(4.6), t).setAlign("center");
-    tafel(21.2, "Die Möwe kommt nur,\nwenn du wegschaust!");
-    tafel(208, "Der Kran läuft erst,\nwenn er satt ist.");
-  }
 }
 
 const SCHRIFT: Phaser.Types.GameObjects.Text.TextStyle = { fontFamily: "system-ui, sans-serif", fontSize: "18px", fontStyle: "bold", color: "#3a3f46" };
+
+/** Die gemalten Lagen (kunst/hafen-kulisse.mjs), Stueck fuer Stueck. */
+function zierBilder(levelName: string, L: Level) {
+  const n = hafenZierStuecke(L.LEVEL_BREITE, W.KACHEL);
+  return HAFEN_ZIER.LAGEN.flatMap((z) => Array.from({ length: n }, (_, i) => ({ ...z, i, name: `zier-${levelName}-${z.lage}-${i}` })));
+}
+export function hafenLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
+  for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
+  for (const i of (L.RUEMPFE ?? []).keys()) szene.load.image(`zier-${levelName}-rumpf-${i}`, `zier-${levelName}-rumpf-${i}.png`);
+}

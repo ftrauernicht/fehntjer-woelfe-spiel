@@ -127,6 +127,24 @@ KULISSEN.leer = {
   ],
 };
 
+// Sielhafen an der Kueste: hinten der Deich, davor Giebelhaeuser, vorn das Hafenbecken.
+const deich = (boden, farbe) => `<path d="M0,${boden + 2} L0,${boden - 22} C${BREIT * 0.25},${boden - 30} ${BREIT * 0.5},${boden - 18} ${BREIT * 0.75},${boden - 26} S${BREIT},${boden - 22} ${BREIT},${boden - 22} L${BREIT},${boden + 2} Z" fill="${farbe}"/>`;
+const schafe = (x, y, n) => Array.from({ length: n }, (_, i) => `<ellipse cx="${x + i * 19 + z() * 8}" cy="${y - 4 - z() * 3}" rx="6" ry="3.6" fill="${F.weiss}"/>`).join("");
+const kutter = (x, y, m = 1) => `<g transform="translate(${x} ${y}) scale(${m})">` + eck("#a7bfc8", [0, -14], [8, 0], [86, 0], [98, -18]) + kasten(F.weiss, 54, -32, 26, 18, 2)
+  + linie("#a7bfc8", 3, [34, -14], [34, -70]) + linie("#a7bfc8", 2.4, [34, -60], [-14, -24]) + linie("#a7bfc8", 2.4, [34, -60], [86, -26]) + linie("#b9ccd2", 1.2, [34, -70], [96, -18]) + "</g>";
+const moewen = (n) => Array.from({ length: n }, () => { const x = z() * BREIT, yy = 430 + z() * 60; return linie("#d9e6ea", 2, [x - 7, yy - 3], [x, yy], [x + 7, yy - 3]); }).join("");
+KULISSEN.greetsiel = {
+  fern: () => baumkante(F.fern, y.fern, 40, 4, 9) + deich(y.fern, F.fern) + schafe(300, y.fern - 18, 5) + schafe(1500, y.fern - 22, 4) + schafe(2100, y.fern - 19, 6) + moewen(9),
+  mittel: () => baumkante(F.baum, y.mittel, 24, 8, 14) + [40, 610, 1180, 1760, 2290].map((x, i) => giebelhaus(x, y.mittel, 56, 52 + (i * 9) % 14) + giebelhaus(x + 62, y.mittel, 64, 60, "#c6b3a4")
+    + traufhaus(x + 132, y.mittel, 90, 42) + giebelhaus(x + 228, y.mittel, 58, 66 - (i * 5) % 10) + (i % 2 ? giebelhaus(x + 292, y.mittel, 70, 50, "#c6b3a4") : baum(x + 330, y.mittel, 22))).join(""),
+  nah: () => kanal() + [120, 380, 760, 1110, 1420, 1830, 2210].map((x, i) => kutter(x, 604, 0.85 + (i % 3) * 0.1)).join("")
+    + [60, 620, 1300, 2050, 2480].map((x) => kasten(F.holz, x, 576, 7, 30) + `<ellipse cx="${x + 3.5}" cy="574" rx="7" ry="4" fill="${F.weiss}"/>`).join(""),
+  stehen: [
+    { teil: "muehle-gruen", ebene: "fern", wo: [0.22, 0.82] }, { teil: "muehle-rot", ebene: "fern", wo: [0.27, 0.87] },
+    { teil: "windrad", ebene: "fern", wo: [0.05, 0.5, 0.55], mass: [0.8, 0.9, 0.75] }, { teil: "schiefturm", ebene: "mittel", wo: [0.45] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
@@ -135,6 +153,15 @@ const TEILE = {
   muehle: { b: 92, h: 130, anker: [0.5, 0.94], dreht: { teil: "fluegel", x: 0, y: -106, tempo: -0.35 },
     svg: eck(F.turm, [18, 130], [27, 72], [65, 72], [74, 130]) + kasten(F.turm, 9, 68, 74, 5) + eck(F.turm, [30, 70], [37, 18], [55, 18], [62, 70])
       + `<path d="M34,20 Q46,2 58,20 Z" fill="${F.turm}"/>` + [0, 1, 2, 3, 4, 5].map((i) => kasten(F.turm, 10 + i * 14, 60, 2, 9)).join("") + kasten(F.turm, 10, 59, 72, 2) },
+  // Die Zwillingsmuehlen: eine gruen, eine rot. Galerieholaender wie die "muehle", nur gefaerbt.
+  "muehle-gruen": { b: 92, h: 130, anker: [0.5, 0.94], dreht: { teil: "fluegel", x: 0, y: -106, tempo: -0.42 },
+    svg: eck("#a9c4b2", [18, 130], [27, 72], [65, 72], [74, 130]) + kasten("#a9c4b2", 9, 68, 74, 5) + eck("#9cbaa6", [30, 70], [37, 18], [55, 18], [62, 70]) + `<path d="M34,20 Q46,2 58,20 Z" fill="#9cbaa6"/>` + kasten(F.weiss, 42, 90, 8, 14, 3) },
+  "muehle-rot": { b: 92, h: 130, anker: [0.5, 0.94], dreht: { teil: "fluegel", x: 0, y: -106, tempo: -0.38 },
+    svg: eck("#d2ada3", [18, 130], [27, 72], [65, 72], [74, 130]) + kasten("#d2ada3", 9, 68, 74, 5) + eck("#c9a196", [30, 70], [37, 18], [55, 18], [62, 70]) + `<path d="M34,20 Q46,2 58,20 Z" fill="#c9a196"/>` + kasten(F.weiss, 42, 90, 8, 14, 3) },
+  /** Kirche mit freistehendem, schiefem Glockenturm. */
+  schiefturm: { b: 150, h: 170, anker: [0.5, 0.93],
+    svg: kasten(F.ziegel, 10, 110, 92, 60) + eck(F.dach, [4, 111], [56, 70], [108, 111]) + [24, 46, 68].map((x) => `<path d="M${x},150 v-16 a5,6 0 0 1 10,0 v16 Z" fill="${F.weiss}"/>`).join("")
+      + `<g transform="rotate(4 128 170)">` + kasten("#c4a699", 114, 66, 28, 104) + eck("#a6bdc2", [110, 67], [146, 67], [128, 30]) + kasten(F.weiss, 123, 82, 10, 14, 5) + "</g>" },
   fluegel: { b: 144, h: 144, anker: [0.5, 0.5],
     svg: [0, 90, 180, 270].map((w) => `<g transform="rotate(${w} 72 72)">${linie(F.turm, 3, [72, 72], [72, 4])}${kasten(F.turm, 73, 6, 11, 52)}</g>`).join("") + kreis(F.turm, 72, 72, 5) },
   windrad: { b: 12, h: 160, anker: [0.5, 0.94], dreht: { teil: "rotor", x: 0, y: -146, tempo: 0.9 },

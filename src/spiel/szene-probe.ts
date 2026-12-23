@@ -13,7 +13,7 @@ import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
 import { Dorf, dorfLaden } from "./dorf.js";
 import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
-import { Hafen } from "./hafen.js";
+import { Hafen, hafenLaden } from "./hafen.js";
 import { hatHafen } from "../logik/hafen.js";
 import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
@@ -427,6 +427,7 @@ export class SzeneProbe extends Phaser.Scene {
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
     if (levelEintrag(this.levelName)!.tag) tageslaufLaden(this);
     if (hatMarkt(this.level)) marktLaden(this, this.levelName, this.level);
+    if (hatHafen(this.level)) hafenLaden(this, this.levelName, this.level);
     dorfLaden(this, this.levelName, levelEintrag(this.levelName)!.daten);
   }
 
@@ -648,7 +649,7 @@ export class SzeneProbe extends Phaser.Scene {
       teileVon("ZETTEL").map((p) => ({ art: p.name, x: W.k(p.xLinks), y: unterkante(p) })));
     this.markt = !hatMarkt(this.level) ? null : new Markt(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
-    this.hafen = !hatHafen(this.level) ? null : new Hafen(this, this.level, k.teile, masz,
+    this.hafen = !hatHafen(this.level) ? null : new Hafen(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
@@ -2634,8 +2635,12 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   update(_zeit: number, deltaMs: number): void {
-    this.angespart += deltaMs;
-    if (!this.fluessig.rechnen(deltaMs)) return;
+    // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
+    // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
+    // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
+    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv;
+    this.angespart = bot ? deltaMs : this.angespart + deltaMs;
+    if (!bot && !rechnen) return;
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     this.angespart = 0;
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
