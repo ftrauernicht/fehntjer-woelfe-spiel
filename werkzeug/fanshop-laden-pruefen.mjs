@@ -63,12 +63,49 @@ const klick = async (x, y) => {
     await schlaf(70);
   }
 };
+/**
+ * Bis Fenstergroesse und Vollbild sich nicht mehr aendern. Der erste Fingertipp
+ * schaltet ins Vollbild (spiel/vollbild.ts); danach liegt alles woanders.
+ */
+const ruhig = async () => {
+  let vorher = "";
+  for (let i = 0; i < 20; i++) {
+    const jetzt = await werten(`innerWidth + "x" + innerHeight + ":" + !!document.fullscreenElement + ":" + messhaken.scale.width`);
+    if (jetzt === vorher) return;
+    vorher = jetzt;
+    await schlaf(120);
+  }
+};
+/**
+ * Ein Finger. Die Seite gilt als Touch-Geraet (siehe unten), also liest Phaser
+ * die Beruehrung selbst - wie auf dem Tablet - und nicht die Maus-Ereignisse,
+ * die der Browser bei einem Geraet ohne Touch hinterher nachmacht.
+ */
 const tippen = async (x, y) => {
   const p = await seitenPunkt(x, y);
-  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
-  await schlaf(150);
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+  await schlaf(120);
   cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await schlaf(90);
+  await schlaf(60);
+  await ruhig();
+};
+/**
+ * Zwei Finger: A tippt auf (x, y), B liegt woanders (bx, by).
+ *   "dazwischen": A geht herunter, B tippt kurz, A hebt ab.
+ *   "ballen":     B liegt schon (Handballen), A tippt, dann hebt B ab.
+ */
+const tippenMitZweitemFinger = async (x, y, bx, by, wie = "dazwischen") => {
+  const a = await seitenPunkt(x, y), b = await seitenPunkt(bx, by);
+  const A = { x: a.x, y: a.y, id: 1 }, B = { x: b.x, y: b.y, id: 2 };
+  // Bei touchEnd nennt CDP den Finger, der abhebt (nachgemessen: [A] liess A los, nicht B).
+  const folge = wie === "dazwischen"
+    ? [["touchStart", [A]], ["touchStart", [A, B]], ["touchEnd", [B]], ["touchEnd", [A]]]
+    : [["touchStart", [B]], ["touchStart", [B, A]], ["touchEnd", [A]], ["touchEnd", [B]]];
+  for (const [type, punkte] of folge) {
+    cdp("Input.dispatchTouchEvent", { type, touchPoints: punkte });
+    await schlaf(100);
+  }
+  await ruhig();
 };
 const knopf = (szene, name) => werten(`(() => { const k = messhaken.scene.getScene(${JSON.stringify(szene)}).knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return k ? { x: k.x, y: k.y } : null; })()`);
 const knopfKlick = async (szene, name, wie = klick) => { const p = await knopf(szene, name); if (p) await wie(p.x, p.y); return !!p; };
@@ -90,10 +127,18 @@ const foto = async (name) => {
 };
 const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
 
+// Die Seite als Touch-Geraet: `ontouchstart` und maxTouchPoints, wie auf dem
+// Tablet. Ohne das hoert Phaser keine Beruehrung, nur die nachgemachten
+// Maus-Ereignisse - und die kamen manchmal erst, nachdem der erste Tipp das
+// Vollbild ausgeloest hatte, also an der falschen Stelle (das Wackeln bis 12/2026).
+cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+await schlaf(100);
+
 try {
   console.log("1. Ins Laden");
   await neuLaden(`localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(PROFILE)});
     localStorage.setItem("fehntjer-woelfe:profil:${ID}:erfolge", ${JSON.stringify(SILBER)})`);
+  pruefe(await werten(`messhaken.device.input.touch`), "die Seite gilt als Touch-Geraet: Phaser liest Beruehrungen selbst");
   const kacheln = await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
   pruefe(kacheln.includes("fanshop"), "die Kachel „Fanshop“ steht im Menue");
   pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`), "mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel");
@@ -139,6 +184,12 @@ try {
   pruefe(z.kontostand === "5 Punkte" && typeof nach.geaendert === "number" && !JSON.stringify(nach).includes("kontostand"),
     "Kontostand 5, gerechnet - nicht gespeichert");
   pruefe(await steht("Ausziehen") && await steht("Trägst du"), "jetzt bietet der Knopf „Ausziehen“ an");
+  const kappe = await knopf("fanshop", "artikel-kappe");
+  await tippenMitZweitemFinger(kappe.x, kappe.y, 250, 420);
+  pruefe((await shop()).gewaehlt === "kappe", "ein zweiter Finger, der zwischendurch woanders tippt, schluckt den Tipp nicht");
+  const ohne = await knopf("fanshop", "artikel-kopf-frei");
+  await tippenMitZweitemFinger(ohne.x, ohne.y, 250, 420, "ballen");
+  pruefe((await shop()).gewaehlt === "kopf-frei", "liegt der Handballen schon auf, zaehlt der Tipp des Fingers trotzdem");
   await foto("4-gekauft");
   if (FOTOS) {
     // Rundgang fuer die Fotos: die beiden anderen Reiter, ein Fell und ein Muster zur Probe.

@@ -479,7 +479,9 @@ einen Spendenhinweis. Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
-zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
+zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
+Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang an,
+[Fingertipps in Phaser](wissen/2026-12-24-fingertipps-in-phaser.md)). Gespeichert wird nur im Browser:
 
 | Schlüssel | |
 |---|---|

@@ -72,7 +72,13 @@ export class SzeneFanshop extends Phaser.Scene {
   private landschaft!: Hintergrund;
   private wolf!: Phaser.GameObjects.Sprite;
   private info!: WolfInfo;
-  private gedrueckt: Knopf | null = null;
+  /**
+   * Welcher Finger (oder die Maus) auf welchem Knopf herunterging - je Zeiger.
+   * Mit nur einem Merker verlor ein Kind seinen Tipp, wenn ein zweiter Finger
+   * oder der Handballen irgendwo anders auf- und wieder abging, bevor es den
+   * ersten Finger hob.
+   */
+  private gedrueckt = new Map<number, Knopf>();
   private masz = 1;
   private vorschauUhr: Phaser.Time.TimerEvent | null = null;
 
@@ -99,9 +105,10 @@ export class SzeneFanshop extends Phaser.Scene {
     this.wolf = this.add.sprite(250, BODEN_Y - 6, "wolf", "idle-00")
       .setScale(3 / this.info.zoom).setOrigin(this.info.anker.x, this.info.anker.y);
     this.ebene = this.add.container(0, 0).setDepth(10);
-    this.gedrueckt = null;
+    this.gedrueckt.clear();
     this.vorschauTextur = "wolf";
-    this.input.on("pointerup", () => { this.gedrueckt = null; });
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
+    this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
     this.events.once("shutdown", () => {
       this.vorschauUhr?.remove();
@@ -132,7 +139,7 @@ export class SzeneFanshop extends Phaser.Scene {
   private zeigen(auf?: string): void {
     this.ebene.removeAll(true);
     this.knoepfe = [];
-    this.gedrueckt = null;
+    this.gedrueckt.clear();
     const s = fanshopStand(), p = punkte();
 
     this.schrift(250, 64, "Fanshop", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
@@ -287,8 +294,10 @@ export class SzeneFanshop extends Phaser.Scene {
     // Die Maus zeigt nur, wo sie ist; gewaehlt wird erst beim Antippen (sonst
     // wechselte die Vorschau auf dem Weg zum grossen Knopf).
     rahmen.on("pointerover", () => this.fokus(i, false));
-    rahmen.on("pointerdown", () => { this.gedrueckt = k; this.fokus(i, false); });
-    rahmen.on("pointerup", () => { if (this.gedrueckt === k) { this.gedrueckt = null; k.tun(); } });
+    rahmen.on("pointerdown", (p: Phaser.Input.Pointer) => { this.gedrueckt.set(p.id, k); this.fokus(i, false); });
+    rahmen.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (this.gedrueckt.get(p.id) === k) { this.gedrueckt.delete(p.id); k.tun(); }
+    });
     return k;
   }
 
