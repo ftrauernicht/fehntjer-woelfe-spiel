@@ -26,14 +26,12 @@ const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, rueckwand: -2.7, dunkel: 
 const VORN = 17;
 const NAME: Record<Art, string> = { gondel: "gondel", scooter: "autoscooter", stamm: "baumstamm", platte: "waagplatte" };
 
-/** Was die Szene je Bild hereingibt. */
+/** Was die Szene je Bild und Wolf hereingibt - zu zweit zwei davon (ADR 0049). */
 export interface MarktLage {
-  uhr: number; lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body;
+  lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body;
   nehmen(dx: number, dy: number): void;
   /** Angerempelt: kein Treffer, nur ein Stoss. */
   schubsen(vx: number, vy: number, taumel: number): void;
-  baelle: Phaser.Physics.Arcade.Image[];
-  fuechse: Phaser.Physics.Arcade.Sprite[];
 }
 
 export class Markt {
@@ -102,30 +100,40 @@ export class Markt {
 
   nachLaden(uhr: number): void { this.stellen(uhr); }
 
-  /** Ein Bild weiter: erst faehrt alles, dann wird gefragt, wen es anstoesst. */
-  schritt(dt: number, l: MarktLage): void {
-    const L = this.level, b = l.koerper, boden = W.k(L.BODEN_ZEILE);
+  /**
+   * Ein Bild weiter: erst faehrt alles, dann wird gefragt, wen es anstoesst.
+   * `stand.schubs` zaehlt fuer Spieler 1; den Schubs eines zweiten Wolfs
+   * zaehlt die Szene selbst herunter, damit der Stand allein bleibt, wie er war.
+   */
+  schritt(dt: number, uhr: number, woelfe: readonly MarktLage[],
+          baelle: Phaser.Physics.Arcade.Image[], fuechse: Phaser.Physics.Arcade.Sprite[]): void {
+    const L = this.level, boden = W.k(L.BODEN_ZEILE);
     this.stand.schubs = Math.max(0, this.stand.schubs - dt);
-    const drauf = (f: Fahrendes) => l.lebt && l.amBoden && Math.abs(b.bottom - f.koerper.y) < 6
-      && b.right > f.koerper.x && b.left < f.koerper.x + f.koerper.width;
+    const drauf = (l: MarktLage, f: Fahrendes) => l.lebt && l.amBoden && Math.abs(l.koerper.bottom - f.koerper.y) < 6
+      && l.koerper.right > f.koerper.x && l.koerper.left < f.koerper.x + f.koerper.width;
     // Nur EINE Unterlage nimmt ihn mit, auch wenn zwei nebeneinander fahren: die, auf der seine Mitte steht.
-    const worauf = this.fahrende.filter(drauf)
-      .sort((p, q) => Math.abs(p.koerper.x + p.koerper.width / 2 - b.center.x) - Math.abs(q.koerper.x + q.koerper.width / 2 - b.center.x))[0];
+    const worauf = woelfe.map((l) => this.fahrende.filter((f) => drauf(l, f))
+      .sort((p, q) => Math.abs(p.koerper.x + p.koerper.width / 2 - l.koerper.center.x) - Math.abs(q.koerper.x + q.koerper.width / 2 - l.koerper.center.x))[0]);
     for (const [i, e] of (L.WAAGEN ?? []).entries())
-      M.waageSchritt(this.stand.waagen[i]!, e, dt, worauf?.art === "platte" && worauf.nr === i);
-    const vorher = worauf && { x: worauf.koerper.x, y: worauf.koerper.y };
-    this.stellen(l.uhr);
-    if (worauf && vorher) {
-      const dx = worauf.koerper.x - vorher.x, dy = worauf.koerper.y - vorher.y;
+      M.waageSchritt(this.stand.waagen[i]!, e, dt, worauf.some((w) => w?.art === "platte" && w.nr === i));
+    const vorher = worauf.map((w) => w && { x: w.koerper.x, y: w.koerper.y });
+    this.stellen(uhr);
+    for (const [j, l] of woelfe.entries()) {
+      const w = worauf[j], v = vorher[j];
+      if (!w || !v) continue;
+      const dx = w.koerper.x - v.x, dy = w.koerper.y - v.y;
       if (G.hypot(dx, dy) < M.SPRUNGWEITE) l.nehmen(dx, dy);
     }
 
-    const rollend = l.baelle.filter((x) => x.active && !(x.body as Phaser.Physics.Arcade.Body).checkCollision.none
+    const rollend = baelle.filter((x) => x.active && !(x.body as Phaser.Physics.Arcade.Body).checkCollision.none
       && (x.getData("weg") || x.getData("nr") === undefined));
     for (const f of this.fahrende) if (f.art === "scooter") {
       const mitte = f.koerper.x + f.koerper.width / 2, halb = f.koerper.width / 2;
-      if (l.lebt && b.bottom > f.koerper.y + 10 && b.right > f.koerper.x + 4 && b.left < f.koerper.x + f.koerper.width - 4)
-        l.schubsen((Math.sign(b.center.x - mitte) || 1) * M.SCHUBS.weg, -M.SCHUBS.hoch, M.SCHUBS.taumel);
+      for (const l of woelfe) {
+        const b = l.koerper;
+        if (l.lebt && b.bottom > f.koerper.y + 10 && b.right > f.koerper.x + 4 && b.left < f.koerper.x + f.koerper.width - 4)
+          l.schubsen((Math.sign(b.center.x - mitte) || 1) * M.SCHUBS.weg, -M.SCHUBS.hoch, M.SCHUBS.taumel);
+      }
       for (const ball of rollend) if (Math.abs(ball.x - mitte) < halb + 8 && ball.y > f.koerper.y) {
         const bk = ball.body as Phaser.Physics.Arcade.Body;
         bk.velocity.x = (Math.sign(ball.x - mitte) || 1) * Math.max(Math.abs(bk.velocity.x), 320);
@@ -141,23 +149,23 @@ export class Markt {
         this.stand.dosen[i] = true;
     this.augen.clear();
     for (const d of this.dunkel) {
-      // Man sieht hinein, sobald man drin ist; von draussen ist alles zu.
-      const drin = b.center.x > d.von && b.center.x < d.bis && b.center.y > d.oben;
+      // Man sieht hinein, sobald einer drin ist; von draussen ist alles zu.
+      const drin = woelfe.some((l) => l.koerper.center.x > d.von && l.koerper.center.x < d.bis && l.koerper.center.y > d.oben);
       d.flaeche.setVisible(drin);
       d.front.setVisible(!drin);
-      if (drin) this.augenMalen(d, l);
+      if (drin) this.augenMalen(d, fuechse);
     }
   }
 
   /** Augenpaare im Dunkeln. Die meisten sind aus Pappe und bewegen sich nicht - die anderen gehoeren jemandem. */
-  private augenMalen(d: { von: number; bis: number; oben: number }, l: MarktLage): void {
+  private augenMalen(d: { von: number; bis: number; oben: number }, fuechse: Phaser.Physics.Arcade.Sprite[]): void {
     const paar = (x: number, y: number, a = 8, r = 5) => this.augen.fillStyle(0xf4d35e).fillCircle(x - a, y, r).fillCircle(x + a, y, r)
       .fillStyle(0x0c0d18).fillCircle(x - a, y, r * 0.4).fillCircle(x + a, y, r * 0.4);
     const boden = W.k(this.level.BODEN_ZEILE);
     for (let i = 0, x = d.von + W.k(2.2); x < d.bis - W.k(1); i++, x += W.k(3.1)) paar(x, boden - W.k([2.7, 3.4, 2.5, 4.2][i % 4]!)); // ueber Kopfhoehe: Pappe gehoert keinem Gesicht
     // Die Augen eines Fuchses sitzen in SEINEM Gesicht: vorn am Kopf, wohin er schaut,
     // und so eng beieinander wie seine eigenen (gemessen am Bild, 23.12.2026).
-    for (const f of l.fuechse) if (f.active && f.x > d.von && f.x < d.bis && f.y > d.oben)
+    for (const f of fuechse) if (f.active && f.x > d.von && f.x < d.bis && f.y > d.oben)
       paar(f.x + (f.flipX ? -1 : 1) * VORN, (f.body as Phaser.Physics.Arcade.Body).bottom - W.k(1.45) - 2, 4.5, 3.6);
   }
 

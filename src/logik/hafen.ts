@@ -142,6 +142,8 @@ export const unterMarkise = (einweg: ReadonlyArray<EinwegEintrag> | undefined, x
 
 export interface HafenStand {
   brot: boolean; moewe: MoewenStand; satt: boolean[]; netze: boolean[]; kraene: number[]; schiffe: SchiffStand[];
+  /** Zu zweit: wer das Broetchen traegt (0 = Spieler 1). Allein fehlt das Feld (ADR 0049). */
+  brotBei?: number;
 }
 export const hafenStart = (L: HafenDaten): HafenStand => ({
   brot: false, moewe: { da: false, ab: 0, ruhe: 0 },

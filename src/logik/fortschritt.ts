@@ -99,7 +99,7 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
 /** Unter dem Auftrag: wie man ihn wiederfindet - mit Tasten oder mit den Touch-Knoepfen. */
 const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)", NOCHMAL_TOUCH = "\n\n(Der ?-Knopf zeigt das nochmal.)";
 
-export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolean; gefuellt: number; getreten: number;
+export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolean; zuZweit?: boolean; gefuellt: number; getreten: number;
                                 kachelnBisTor: number; seitOffen: number | null;
                                 zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
   const z = l.zettel ?? KEIN_ZETTEL;
@@ -120,7 +120,8 @@ export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolea
   if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
   // Der Name obenan: Ohne ihn hielt ein Kind Level 2 fuer Level 1, bis die Muehle kam.
   const kopf = l.titel ? `${l.titel}\n\n` : "";
-  const nochmal = l.touch ? NOCHMAL_TOUCH : NOCHMAL, tritt = l.touch ? "mit dem Ball-Knopf" : "(Taste X)";
+  // Zu zweit tritt jeder mit seiner Taste (ADR 0049); Touch hat nur Spieler 1.
+  const nochmal = l.touch ? NOCHMAL_TOUCH : NOCHMAL, tritt = l.touch ? "mit dem Ball-Knopf" : l.zuZweit ? "(Taste F oder L)" : "(Taste X)";
   if (l.auftrag && z.alle.length)
     return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + nochmal;
   if (l.auftrag)

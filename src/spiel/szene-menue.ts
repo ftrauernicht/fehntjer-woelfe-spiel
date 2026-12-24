@@ -75,7 +75,7 @@ type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "freunde";
 const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "weiter", da: true },
   { id: "level", da: true },
-  { id: "zuzweit", da: false },   // Stufe 6: lokaler Koop
+  { id: "zuzweit", da: true },    // Stufe 6: lokaler Koop (ADR 0049)
   { id: "fanshop", da: false },   // Stufe 5
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
 ];
@@ -223,7 +223,8 @@ export class SzeneMenue extends Phaser.Scene {
     switch (id) {
       case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
-      case "zuzweit": case "fanshop": case "freunde": return;   // spaetere Stufen
+      case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
+      case "fanshop": case "freunde": return;   // spaetere Stufen
     }
   }
 

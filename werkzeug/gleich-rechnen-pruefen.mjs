@@ -43,7 +43,7 @@ const AUSNAHMEN = [
   ["src/logik/zufall.ts", /Math\.random/, "freier Startwert beim Spielen; gemessen wird mit festem"],
   ["src/logik/bot.ts", /Math\.random/, "Zufall des Bots, nicht des Spiels"],
   ["src/spiel/hafen.ts", /1 - Math\.cos\(t \* Math\.PI \/ 2\)/, "Flugbahn der Beute im Schnabel - nur Bild"],
-  ["src/spiel/hafen.ts", /Math\.sin\(l\.uhr \* 13\)/, "Fluegelschlag der Moewe - nur Bild"],
+  ["src/spiel/hafen.ts", /Math\.sin\(uhr \* 13\)/, "Fluegelschlag der Moewe - nur Bild"],
   ["src/spiel/markt.ts", /fillCircle|lineBetween\(cx \+ Math\.cos/, "Lichter am Riesenrad - nur Bild"],
 ];
 const VERBOTEN = /Math\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|pow|exp|expm1|log|log2|log10|log1p|hypot|cbrt)\b|[\w)\]]\s*\*\*\s*[\w(]|Phaser\.Math\.(Angle|Rotate|SinCosTableGenerator|Interpolation)/;

@@ -94,6 +94,11 @@ const klick = async (x, y) => {
   }
 };
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
+/** Eine Kachel dort anklicken, wo sie steht - das Raster richtet sich nach der Zahl der Kacheln. */
+const kachelKlick = async (name) => {
+  const p = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return { x: k.x, y: k.y }; })()`);
+  await klick(p.x, p.y);
+};
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
 /** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). */
@@ -119,8 +124,8 @@ try {
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
-  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "einstellungen", "ueber", ...vollbild]),
-    `zu sehen: Weiter, Level, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Zu zweit, Fanshop und Freunde nicht`);
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "einstellungen", "ueber", ...vollbild]),
+    `zu sehen: Weiter, Level, Zu zweit, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Fanshop und Freunde nicht`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");
@@ -149,6 +154,22 @@ try {
   pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("profil") && await steht(zweiter.name.split(" ")[0]),
     "im Menue steht oben links, wer spielt");
 
+  // --- Zu zweit (ADR 0049): die Kachel fuehrt in die Levelauswahl zu zweit, von dort ins Level.
+  await bis(`m.knoepfe.length > 0`);
+  await kachelKlick("zuzweit");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Mausklick auf „Zu zweit“ oeffnet die Levelauswahl zu zweit");
+  await foto("1c-zu-zweit");
+  await druck("Enter");
+  pruefe(await bis(`g.scene.isActive("probe") && s.spielerZahl === 2 && s.woelfe.length === 2 && s.woelfe[1].wolf?.body`), "Enter startet das Level mit zwei Woelfen");
+  await druck("Escape");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Esc fuehrt zurueck in die Levelauswahl zu zweit");
+  await druck("Escape");
+  await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
+  await druck("Enter");
+  pruefe(await bis(`g.scene.isActive("probe") && s.spielerZahl === 1 && s.woelfe.length === 1`), "„Los!“ danach spielt wieder allein");
+  await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
+  await druck("Escape"); await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
+
   // --- Mit Fortschritt.
   await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${JSON.stringify(JSON.stringify(eintragen(keine(), erstes.name, { rang: "gold", baelle: 20, zeit: 50 })))})`);
   await neuLaden();
@@ -159,14 +180,16 @@ try {
   await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
   await klick(70, 62);
   pruefe(await bis(`g.scene.isActive("menue") && !g.scene.isActive("auswahl")`), "der Zurueck-Knopf der Levelauswahl fuehrt ins Menue (Mausklick)");
-  const lv = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === "level"); return { x: k.x, y: k.y }; })()`);
-  await klick(lv.x, lv.y);
+  await kachelKlick("level");
   pruefe(await bis(`g.scene.isActive("auswahl") && !g.scene.isActive("menue")`), "Mausklick auf „Level“ oeffnet die Levelauswahl");
   await druck("Escape"); await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
 
   // --- Einstellungen.
-  await druck("ArrowRight"); await druck("ArrowUp");
-  pruefe((await gewaehlt()) === "einstellungen", "Pfeil hoch von „Level“ erreicht das Zahnrad");
+  // Das Zahnrad steht ueber der rechten Kachel; von dort erreicht es Pfeil hoch (45 Grad, logik/menue.ts).
+  await druck("ArrowRight"); await druck("ArrowRight");
+  pruefe((await gewaehlt()) === "zuzweit", "Pfeil rechts, rechts: „Zu zweit“, die rechte Kachel");
+  await druck("ArrowUp");
+  pruefe((await gewaehlt()) === "einstellungen", "Pfeil hoch von „Zu zweit“ erreicht das Zahnrad");
   await druck("Enter");
   pruefe((await seite()) === "einstellungen", "Enter oeffnet die Einstellungen");
   await foto("4-einstellungen");

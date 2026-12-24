@@ -3,6 +3,7 @@ import type { Zufall } from "../logik/zufall.js";
 import type { DorfStand } from "../logik/dorf.js";
 import type { HafenStand } from "../logik/hafen.js";
 import type { MarktStand } from "../logik/markt.js";
+import { WOLF_WERTE, type WolfZustand } from "./woelfe.js";
 
 /**
  * SPIELSTAND SICHERN UND LADEN - zurueckkehren, ohne den Weg nachzuspielen.
@@ -70,6 +71,8 @@ export interface SzeneIntern {
   hafen: { stand: HafenStand; nachLaden(uhr: number): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;
+  /** Alle Woelfe; Spieler 1 ist `wolf`. */
+  woelfe: WolfZustand[];
 }
 
 /**
@@ -104,6 +107,9 @@ const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
   "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt", "hafen",
+  // Zu zweit (ADR 0049): Spieler 1 steht wie immer unter FELDER und "wolf", jeder
+  // weitere Wolf unter `weitere`. Allein ist die Liste leer und der Stand wie vorher.
+  "woelfe",
 ]);
 
 /**
@@ -112,7 +118,9 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf", "fluessig"]);
+                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
+                             // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
+                             "koopKamera"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
@@ -130,6 +138,9 @@ const NICHT_IM_STAND: Record<string, string> = {
   pruefTakt: "Schalter der Messung",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
+  w: "Zeiger auf den Wolf, der gerade rechnet - ausserhalb eines Bildes immer Spieler 1, "
+    + "und dessen Werte stehen unter FELDER",
+  spielerZahl: "wie viele spielen - kommt mit scene.start; der Stand prueft, ob die Zahl der Woelfe passt",
   mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
     + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",
   traeger: "Verweise auf Klappe und Kahn samt Deck aus den Atlasdaten, dazu die Bilder "
@@ -189,7 +200,8 @@ interface Inhalt {
     ausText: { text: string; sicht: boolean };
   };
   welt: { elapsed: number; stepsLastFrame: number };
-  zeitereignisse: Array<{ delay: number; elapsed: number }>;
+  /** `wolf`: wessen Toenung endet - nur bei Spieler 2 und folgenden, allein fehlt es. */
+  zeitereignisse: Array<{ delay: number; elapsed: number; wolf?: number }>;
   /** Ereignisbuch samt Bildzaehler, Steckwaechter samt Haltezeit. */
   buecher: { buch: Record<string, unknown>; steckWache: Record<string, unknown> };
   dorf: DorfStand | null;
@@ -197,6 +209,8 @@ interface Inhalt {
   hafen: HafenStand | null;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
+  /** Zu zweit: Spieler 2 und folgende. Allein fehlt das Feld. */
+  weitere?: Array<{ werte: Record<string, Einfach>; objekt: ObjektStand; blase: number | null; schubs: number }>;
 }
 
 /**
@@ -529,6 +543,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
 
   const gruppen = {} as Record<GruppenName, ObjektStand[]>;
   const marke = new Map<unknown, string>([[s.wolf.body, "wolf"]]);
+  s.woelfe.slice(1).forEach((z, i) => marke.set(z.wolf.body, `wolf:${i + 1}`));
   for (const name of GRUPPEN) {
     const g = roh[name] as Phaser.Physics.Arcade.Group;
     gruppen[name] = kinder(g).map((o, i) => {
@@ -567,7 +582,10 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
       if (!String(e.callback).includes("clearTint") || e.repeatCount !== 0
           || e.loop || e.paused || e.timeScale !== 1)
         nein("Unbekanntes Zeitereignis - in spielstand.ts nachtragen");
-      return { delay: e.delay, elapsed: e.elapsed };
+      // Der Wolf kommt als Wert mit (treffer); zu zweit steht im Stand, welcher.
+      const nr = s.woelfe.findIndex((z) => z.wolf === (e as unknown as { args: unknown[] }).args?.[0]);
+      if (nr < 0) nein("Ein Zeitereignis gehoert zu keinem Wolf");
+      return nr ? { delay: e.delay, elapsed: e.elapsed, wolf: nr } : { delay: e.delay, elapsed: e.elapsed };
     });
 
   const k = s.cameras.main as KameraIntern;
@@ -594,6 +612,15 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
   };
+  if (s.woelfe.length > 1)
+    inhalt.weitere = s.woelfe.slice(1).map((z) => {
+      const roh = z as unknown as Record<string, unknown>, werte: Record<string, Einfach> = {};
+      for (const f of WOLF_WERTE) {
+        if (!istEinfach(roh[f])) nein(`Wolffeld ${f} ist kein einfacher Wert`);
+        werte[f] = roh[f] as Einfach;
+      }
+      return { werte, objekt: objektSichern(z.wolf, feinde), blase: z.blase?.seit ?? null, schubs: z.schubs };
+    });
   return { art: "spielstand", fassung: 1, inhalt: kodieren(inhalt) };
 }
 
@@ -621,6 +648,8 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
     if (b.width !== g["width"] || b.height !== g["height"])
       nein(`fester Koerper ${i} hat eine andere Groesse - anderes Level?`);
   });
+  if ((st.weitere?.length ?? 0) !== s.woelfe.length - 1)
+    nein(`der Stand hat ${(st.weitere?.length ?? 0) + 1} Woelfe, hier spielen ${s.woelfe.length}`);
   datenObjektPruefen(s.buch, st.buecher.buch, "buch");
   datenObjektPruefen(s.steckWache, st.buecher.steckWache, "steckWache");
 
@@ -665,12 +694,22 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   if (st.wolf.anim) animLaden(s, s.wolf, st.wolf.anim);
   bildLaden(s.wolf, st.wolf.bild);
   koerperLaden(s.wolf.body!, st.wolf.koerper);
+  for (const [i, w] of (st.weitere ?? []).entries()) {
+    const z = s.woelfe[i + 1]!, roh = z as unknown as Record<string, unknown>;
+    for (const f of WOLF_WERTE) roh[f] = w.werte[f];
+    z.blase = w.blase === null ? null : { seit: w.blase };
+    z.schubs = w.schubs;
+    if (w.objekt.anim) animLaden(s, z.wolf, w.objekt.anim);
+    bildLaden(z.wolf, w.objekt.bild);
+    koerperLaden(z.wolf.body!, w.objekt.koerper);
+  }
 
   // --- Die Folge der Koerper in der Welt, wie sie war.
   welt.bodies.clear();
   for (const m of st.koerperFolge) {
     let o: MitBild | undefined;
     if (m === "wolf") o = s.wolf;
+    else if (m.startsWith("wolf:")) o = s.woelfe[Number(m.slice(5))]?.wolf;
     else {
       const [name, i] = m.split(":") as [GruppenName, string];
       o = neu[name]?.[Number(i)];
@@ -694,9 +733,9 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   const uhr = s.time as unknown as UhrIntern;
   for (const e of [...uhr._active, ...uhr._pendingInsertion]) e.destroy();
   uhr._active.length = 0; uhr._pendingInsertion.length = 0; uhr._pendingRemoval.length = 0;
-  const wolf = s.wolf;
   for (const z of st.zeitereignisse) {
-    const e = s.time.addEvent({ delay: z.delay, callback: () => wolf.clearTint() });
+    const wolf = s.woelfe[z.wolf ?? 0]?.wolf ?? nein(`Zeitereignis fuer Wolf ${z.wolf}, den es nicht gibt`);
+    const e = s.time.addEvent({ delay: z.delay, callback: (w: Phaser.GameObjects.Sprite) => w.clearTint(), args: [wolf] });
     e.elapsed = z.elapsed;
   }
 
@@ -717,6 +756,12 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   if (s.hafen && st.hafen) { s.hafen.stand = structuredClone(st.hafen); s.hafen.nachLaden(roh["uhr"] as number); }
 
   s.karteZeigen();
+  // Die Karten der weiteren Woelfe faerbt `karteZeigen` fuer den, der dran ist - das ist Spieler 1.
+  for (const z of s.woelfe.slice(1))
+    for (const [i, karte] of z.karten.entries()) {
+      const dran = i < z.treffer_zahl, rot = i === z.karten.length - 1;
+      karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c).setAlpha(dran ? 1 : 0.4);
+    }
   // Der Bot gehoert nicht zum Stand - er soll aber wissen, dass der Wolf
   // eben versetzt wurde, wie nach einem Sturz.
   s.bot?.versetzt();

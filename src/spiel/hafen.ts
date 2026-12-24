@@ -26,11 +26,10 @@ const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, 
 /** So nah (Spielpixel) muss man an Theke, Katze, Fischer und Seehund heran. */
 const REICHWEITE = { brot: 50, hungrig: 62, winde: 46 };
 
-/** Was die Szene je Bild hereingibt. */
+/** Was die Szene je Bild und Wolf hereingibt - zu zweit zwei davon (ADR 0049). */
 export interface HafenLage {
-  uhr: number; lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body; blick: 1 | -1;
+  lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body; blick: 1 | -1;
   nehmen(dx: number, dy: number): void;
-  baelle: Phaser.Physics.Arcade.Image[];
 }
 
 export class Hafen {
@@ -98,33 +97,52 @@ export class Hafen {
       || (this.level.HUNGRIGE ?? []).some((e, i) => e.pokal === pokal && !this.stand.satt[i]);
   }
 
-  /** Ein Bild weiter: erst faehrt alles, dann Netz, Broetchen und Moewe. */
-  schritt(dt: number, l: HafenLage): void {
-    const L = this.level, b = l.koerper, s = this.stand, x = b.center.x, y = b.center.y;
-    const worauf = this.fahrende.filter((f) => l.lebt && l.amBoden && Math.abs(b.bottom - f.koerper.y) < 6
-      && b.right > f.koerper.x && b.left < f.koerper.x + f.koerper.width)
-      .sort((p, q) => Math.abs(p.koerper.x + p.koerper.width / 2 - x) - Math.abs(q.koerper.x + q.koerper.width / 2 - x))[0];
+  /**
+   * Ein Bild weiter: erst faehrt alles, dann Netz, Broetchen und Moewe.
+   *
+   * ZU ZWEIT hat einer das Broetchen: wer es an der Theke holt (`brotBei`).
+   * Ihm folgt die Moewe, er bringt es zum Hungrigen. Allein steht `brotBei`
+   * nie im Stand - der bleibt, wie er vor dem Koop war.
+   */
+  schritt(dt: number, uhr: number, woelfe: readonly HafenLage[], baelle: Phaser.Physics.Arcade.Image[]): void {
+    const L = this.level, s = this.stand;
+    const mitte = woelfe.map((l) => ({ x: l.koerper.center.x, y: l.koerper.center.y }));
+    const worauf = woelfe.map((l, j) => this.fahrende.filter((f) => l.lebt && l.amBoden && Math.abs(l.koerper.bottom - f.koerper.y) < 6
+      && l.koerper.right > f.koerper.x && l.koerper.left < f.koerper.x + f.koerper.width)
+      .sort((p, q) => Math.abs(p.koerper.x + p.koerper.width / 2 - mitte[j]!.x) - Math.abs(q.koerper.x + q.koerper.width / 2 - mitte[j]!.x))[0]);
     for (const [i, e] of (L.KRAENE ?? []).entries())
       if (e.wartetAuf !== undefined && s.satt[e.wartetAuf]) s.kraene[i]! += dt;
     for (const [i, e] of (L.SCHIFFE ?? []).entries()) {
       // Wer an Bord hochspringt, ist noch an Bord.
-      const schiff = s.schiffe[i]!, besetzt = l.lebt && x > schiff.x && x < schiff.x + W.k(e.breit)
-        && (worauf ? worauf.art === "schiff" && worauf.von === i : schiff.leer === 0 && !l.amBoden);
-      H.schiffSchritt(schiff, e, dt, besetzt, x);
+      const schiff = s.schiffe[i]!, besetzt = woelfe.some((l, j) => l.lebt && mitte[j]!.x > schiff.x && mitte[j]!.x < schiff.x + W.k(e.breit)
+        && (worauf[j] ? worauf[j].art === "schiff" && worauf[j].von === i : schiff.leer === 0 && !l.amBoden));
+      // Abgeholt wird, wer am naechsten steht.
+      H.schiffSchritt(schiff, e, dt, besetzt, mitte[woelfe.length === 1 ? 0 : this.naechster(woelfe, mitte, schiff.x + W.k(e.breit) / 2)]!.x);
     }
-    const vorher = worauf && { x: worauf.koerper.x, y: worauf.koerper.y };
-    this.stellen(l.uhr);
-    if (worauf && vorher) l.nehmen(worauf.koerper.x - vorher.x, worauf.koerper.y - vorher.y);
+    const vorher = worauf.map((w) => w && { x: w.koerper.x, y: w.koerper.y });
+    this.stellen(uhr);
+    for (const [j, l] of woelfe.entries()) {
+      const w = worauf[j], v = vorher[j];
+      if (w && v) l.nehmen(w.koerper.x - v.x, w.koerper.y - v.y);
+    }
 
-    const rollend = l.baelle.filter((q) => q.active && q.getData("weg") && !(q.body as Phaser.Physics.Arcade.Body).checkCollision.none);
+    const rollend = baelle.filter((q) => q.active && q.getData("weg") && !(q.body as Phaser.Physics.Arcade.Body).checkCollision.none);
     for (const [i, e] of (L.NETZE ?? []).entries())
       if (rollend.some((q) => Phaser.Math.Distance.Between(q.x, q.y, W.k(e.x), W.k(e.zeile)) < REICHWEITE.winde)) s.netze[i] = true;
 
+    const nah = (j: number, zx: number, zy: number, r: number) => Phaser.Math.Distance.Between(zx, zy, mitte[j]!.x, mitte[j]!.y) < r;
+    if (!s.brot) for (const [j, l] of woelfe.entries())
+      if (l.lebt && (L.BUDEN ?? []).some(([bx, zeile]) => nah(j, W.k(bx), W.k(zeile), REICHWEITE.brot))) {
+        s.brot = true; s.moewe.ruhe = 0.8;
+        if (woelfe.length > 1) s.brotBei = j;
+        break;
+      }
+    // Wer das Broetchen hat - oder, solange es keiner hat, der erste, der steht.
+    const t = s.brot ? (woelfe.length > 1 ? s.brotBei ?? 0 : 0) : Math.max(0, woelfe.findIndex((l) => l.lebt));
+    const l = woelfe[t]!, x = mitte[t]!.x, y = mitte[t]!.y, b = l.koerper;
     if (l.lebt) {
-      const nah = (zx: number, zy: number, r: number) => Phaser.Math.Distance.Between(zx, zy, x, y) < r;
-      if (!s.brot && (L.BUDEN ?? []).some(([bx, zeile]) => nah(W.k(bx), W.k(zeile), REICHWEITE.brot))) { s.brot = true; s.moewe.ruhe = 0.8; }
       for (const [i, e] of (L.HUNGRIGE ?? []).entries())
-        if (s.brot && !s.satt[i] && nah(W.k(e.x), W.k(e.zeile - 0.9), REICHWEITE.hungrig)) { s.satt[i] = true; s.brot = false; }
+        if (s.brot && !s.satt[i] && nah(t, W.k(e.x), W.k(e.zeile - 0.9), REICHWEITE.hungrig)) { s.satt[i] = true; s.brot = false; }
       const m = s.moewe;
       // Ein Ball, der in ihre Richtung getreten wird, reicht als Schreck. Treffen
       // musste er sie zuerst, und das gelang nie: Der Ball rollt flach und langsam,
@@ -137,10 +155,18 @@ export class Hafen {
       const von = { x: x + m.ab, y: y - H.moeweHoch(m.ab) };
       if (H.moeweSchritt(m, dt, { brot: s.brot, blick: l.blick, schirm: H.unterMarkise(L.EINWEG, x / W.KACHEL, b.bottom / W.KACHEL) })) {
         s.brot = false;
-        this.davonfliegen(von.x, von.y, Math.sign(m.ab) || 1, l.uhr);
+        this.davonfliegen(von.x, von.y, Math.sign(m.ab) || 1, uhr);
       }
     }
-    this.figurenStellen(l, x, y);
+    this.figurenStellen(uhr, woelfe, mitte, t);
+  }
+
+  /** Der Wolf, der `x` am naechsten steht - von denen, die stehen. */
+  private naechster(woelfe: readonly HafenLage[], mitte: ReadonlyArray<{ x: number }>, x: number): number {
+    let beste = 0;
+    for (const [j, l] of woelfe.entries())
+      if (l.lebt && (!woelfe[beste]!.lebt || Math.abs(mitte[j]!.x - x) < Math.abs(mitte[beste]!.x - x))) beste = j;
+    return beste;
   }
 
   /**
@@ -164,13 +190,13 @@ export class Hafen {
     this.beute[1].setVisible(true).setPosition(x + f.seite * -26, y + 14);
   }
 
-  private figurenStellen(l: HafenLage, x: number, y: number): void {
-    const s = this.stand, m = s.moewe;
-    this.flugStellen(l.uhr);
+  private figurenStellen(uhr: number, woelfe: readonly HafenLage[], mitte: ReadonlyArray<{ x: number; y: number }>, t: number): void {
+    const s = this.stand, m = s.moewe, l = woelfe[t]!, x = mitte[t]!.x, y = mitte[t]!.y;
+    this.flugStellen(uhr);
     this.brot.setVisible(s.brot && l.lebt).setPosition(x + l.blick * 30, y + 8);
     this.moewe.setVisible(m.da && l.lebt);
     if (m.da) {
-      const schlag = Math.sin(l.uhr * 13);
+      const schlag = Math.sin(uhr * 13);
       this.moewe.setFrame(schlag > 0 ? "moewe-auf" : "moewe-ab").setFlipX(m.ab > 0)
         .setPosition(x + m.ab, y - H.moeweHoch(m.ab) + schlag * 5);
     }
@@ -178,13 +204,13 @@ export class Hafen {
     // Wer naeher kommt, erfaehrt, was es fuer ein Broetchen gibt. "Hunger!" allein hat nicht
     // gesagt, dass die Katze den Pokal erst danach hergibt (Rueckmeldung 23.12.2026).
     for (const [i, q] of this.hungrige.entries()) {
-      const e = this.level.HUNGRIGE![i]!, nah = Math.abs(x - W.k(e.x)) < W.k(NAH_HUNGRIG);
+      const e = this.level.HUNGRIGE![i]!, nah = mitte.some((p) => Math.abs(p.x - W.k(e.x)) < W.k(NAH_HUNGRIG));
       q.ruf.sagen(s.satt[i] ? (e.pokal === undefined ? "Danke! Der Kran läuft." : "Danke! Der Pokal ist deiner.")
         : !nah ? "Hunger!" : s.brot ? "Her damit!" : e.pokal === undefined ? "Ein Fischbrötchen?\nDann läuft mein Kran!"
         : "Ein Fischbrötchen?\nDann kriegst du den Pokal!");
     }
     for (const d of this.dunkel) {
-      const drin = x > d.von && x < d.bis && y > d.oben;
+      const drin = mitte.some((p) => p.x > d.von && p.x < d.bis && p.y > d.oben);
       d.flaeche.setVisible(drin);
       d.front.setAlpha(drin ? 0.12 : 1);
     }
