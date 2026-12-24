@@ -56,7 +56,9 @@ function regelPruefen() {
   }
   const funde = [];
   for (const d of dateien) {
-    const zeilen = readFileSync(new URL(`../${d}`, import.meta.url), "utf8").split("\n");
+    // Auch an \r trennen: Unter Windows checkt Git mit CRLF aus, und "." trifft kein \r -
+    // dann blieben Kommentare am Zeilenende stehen und galten als Aufruf.
+    const zeilen = readFileSync(new URL(`../${d}`, import.meta.url), "utf8").split(/\r?\n/);
     for (const [i, z] of zeilen.entries()) {
       const code = z.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "").replace(/\/\*.*?\*\//g, "");
       if (!VERBOTEN.test(code)) continue;
