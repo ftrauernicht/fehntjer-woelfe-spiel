@@ -1,0 +1,116 @@
+/**
+ * SCHARF ZEICHNEN AUF JEDEM BILDSCHIRM (ADR 0057).
+ *
+ * Das Spiel rechnet in 720 Spielpixeln Hoehe (logik/werte.ts, BILD), und bis
+ * zum 24.12.2026 hatte der Canvas genau so viele Bildpunkte. Scale.FIT zog
+ * ihn dann auf den Bildschirm: auf einem 1440p-Monitor, einem Tablet oder
+ * einem Handy (devicePixelRatio 2-3) aufs Doppelte und mehr - alles weich,
+ * die kleinen Woelfe im Menue Pixelbrei. Die Bilder selbst waren nie das
+ * Problem: Wolf und Kulisse liegen im Atlas in doppelter Groesse (ZOOM 2).
+ *
+ * Jetzt bekommt der Canvas so viele Bildpunkte, wie er auf dem Geraet
+ * wirklich hat (Faktor `f`, hoechstens 2 und hoechstens ~4,2 Megapixel),
+ * und Phaser zeichnet in diesen groesseren Puffer - OHNE dass sich an den
+ * Spielkoordinaten etwas aendert. Das geht eine Ebene unter den Kameras:
+ *
+ *   - Die Projektion rechnet weiter in Spielpixeln (Breite x 720). Nur der
+ *     Ausschnitt des Puffers, in den sie zeichnet (viewport), und die
+ *     Schere (scissor) werden fuer den Canvas mit f multipliziert -
+ *     in DrawingContext.beginDraw, der einen Stelle, an der Phaser 4 seinen
+ *     Zeichenzustand an WebGL gibt.
+ *   - Kameras, Scroll, Zoom, Totzone, worldView, Eingabe (Scale Manager
+ *     rechnet mit der Spielgroesse) bleiben Bit fuer Bit, wie sie waren:
+ *     Die Moewe, die kommt, wenn man wegschaut (ADR 0042), sieht dieselbe
+ *     Kamera wie vorher, und die Bestwege bleiben GLEICH.
+ *   - Texte zeichnet Phaser auf eigene Leinwaende; die bekommen f als
+ *     `resolution`, sonst blieben sie als Einzige weich.
+ *
+ * Warum nicht Kamera-Zoom (der uebliche Rat)? Dann aendern sich scrollX,
+ * midPoint und die Folge-Rechnung der Kamera in ihren Zahlen, und an genau
+ * denen haengen Spielstand, Koop-Kamera und das Verhalten der Gegner.
+ *
+ * Die Obergrenze: Ein Faktor 2 auf 1280 x 720 sind 3,7 Megapixel - so viel
+ * zeichnet ein iPad von 2018 noch fluessig; ein breites Handybild (1680)
+ * bekommt hoechstens 1,86.
+ */
+import Phaser from "phaser";
+
+const HOECHSTENS = 2;
+const PIXEL_HOECHSTENS = 4.2e6;
+
+let faktor = 1;
+/** Bildpunkte je Spielpixel, wie gerade gezeichnet. */
+export const aufloesung = (): number => faktor;
+
+/** Wie viele Bildpunkte je Spielpixel das Geraet zeigen kann. */
+function zielFaktor(spiel: Phaser.Game): number {
+  const { width: w, height: h } = spiel.scale.baseSize;
+  const css = spiel.scale.displaySize.width || w;
+  const f = Math.min(HOECHSTENS, (css * (window.devicePixelRatio || 1)) / w, Math.sqrt(PIXEL_HOECHSTENS / (w * h)));
+  // Auf Viertel gerundet: Ein Fenster, das um ein paar Pixel wackelt, legt den Puffer nicht jedes Mal neu an.
+  return Math.max(1, Math.round(f * 4) / 4);
+}
+
+/** Texte, die ohne eigene Angabe entstehen, in der Aufloesung des Puffers. Vor dem Start aufrufen. */
+export function texteScharf(): void {
+  const fabrik = Phaser.GameObjects.GameObjectFactory.prototype as unknown as {
+    text: (this: unknown, x: number, y: number, t: string | string[], s?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
+  };
+  const text = fabrik.text;
+  fabrik.text = function (x, y, t, s) { return text.call(this, x, y, t, s?.resolution ? s : { ...s, resolution: faktor }); };
+}
+
+type Kontext = { useCanvas: boolean; texture: unknown; state: { scissor: { box: number[] }; viewport: number[] }; beginDraw: () => void };
+
+/** Nach dem Start (der Renderer muss stehen) einmal aufrufen. */
+export function scharfZeichnen(spiel: Phaser.Game): void {
+  const r = spiel.renderer;
+  if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;   // Canvas-Renderer: bleibt, wie er war
+
+  const kontext = Object.getPrototypeOf(r.baseDrawingContext) as Kontext;
+  const zeichnen = kontext.beginDraw;
+  const mal = (b: number[]): number[] => {
+    const x0 = Math.round(b[0]! * faktor), y0 = Math.round(b[1]! * faktor);
+    return [x0, y0, Math.round((b[0]! + b[2]!) * faktor) - x0, Math.round((b[1]! + b[3]!) * faktor) - y0];
+  };
+  kontext.beginDraw = function (this: Kontext) {
+    if (!this.useCanvas || faktor === 1) { zeichnen.call(this); return; }
+    const s = this.state;
+    r.glWrapper.update({ ...s, scissor: { ...s.scissor, box: mal(s.scissor.box) }, viewport: mal(s.viewport) } as never);
+  };
+
+  // Gezogene Linien (Graphics.strokePath) rechnen im Shader aus gl_FragCoord -
+  // also aus BILDPUNKTEN - zurueck, wo sie sind. Ohne die Korrektur fehlten im
+  // Vollbild-Zeichen je zwei Schenkel der Ecken (gesehen am 24.12.2026).
+  type Form = { setupUniforms: (k: Kontext & { width: number; height: number }) => void;
+    _fragToContext: Float32Array; programManager: { setUniform: (n: string, w: unknown) => void } };
+  const form = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerShape.prototype as unknown as Form;
+  const uniformen = form.setupUniforms;
+  form.setupUniforms = function (this: Form, k) {
+    uniformen.call(this, k);
+    if (!k.useCanvas || faktor === 1) return;
+    const f = this._fragToContext;
+    f[0] = f[0]! / faktor;
+    f[1] = f[1]! / faktor;
+    this.programManager.setUniform("uFragToContext", f);
+  };
+
+  // Ein Ausschnitt (Druckkarte, szene-menue) wird in Spielpixeln verlangt, gelesen aus dem grossen Puffer.
+  const ausschnitt = r.snapshotArea.bind(r);
+  r.snapshotArea = (x, y, b, h, ...rest) => {
+    const [x0, y0, b0, h0] = mal([x, y, b, h]);
+    return ausschnitt(x0!, y0!, b0!, h0!, ...rest);
+  };
+
+  const anpassen = (): void => {
+    faktor = zielFaktor(spiel);
+    const b = Math.round(r.width * faktor), h = Math.round(r.height * faktor);
+    const c = spiel.canvas;
+    if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
+    (r as unknown as { drawingBufferHeight: number }).drawingBufferHeight = r.gl.drawingBufferHeight;
+  };
+  // Nach dem Renderer: Der Scale Manager setzt den Canvas bei jeder Aenderung
+  // auf die Spielgroesse zurueck und meldet dann RESIZE - hier wird er wieder gross.
+  spiel.scale.on(Phaser.Scale.Events.RESIZE, anpassen);
+  anpassen();
+}

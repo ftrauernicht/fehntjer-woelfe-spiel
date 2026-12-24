@@ -9,6 +9,7 @@ import { SzeneProbe } from "./spiel/szene-probe.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
+import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
 
 /**
  * Ohne Angabe beginnt das Spiel mit dem Hauptmenue (ADR 0045). `?level=<name>`
@@ -22,6 +23,8 @@ const spieler = adresse.get("spieler") === "2" ? 2 : 1;
 
 // Jede Datei unter ihrer ausgelieferten Adresse (WebP, Fingerabdruck; ADR 0056).
 adressenEinsetzen();
+// Texte in der Aufloesung des Bildschirms, nicht der Spielpixel (ADR 0057).
+texteScharf();
 
 /**
  * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,
@@ -35,6 +38,10 @@ const spiel = new Phaser.Game({
   height: W.BILD.hoehe,
   backgroundColor: "#8fc5e8",
   pixelArt: false,
+  // Mipmaps fuer jede Textur mit Zweierpotenz-Kanten (WebGL 1 kann es nur dort):
+  // Das sind genau die, die das Menue stark verkleinert zeigt - wolf-titel und
+  // das Kulissenpaket "menue" (ADR 0057). Alle anderen bleiben, wie sie waren.
+  render: { mipmapFilter: "LINEAR_MIPMAP_LINEAR" },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
   // Vier Finger zugleich, von Anfang an. Phaser kennt sonst nur EINEN: Lag der
@@ -46,6 +53,8 @@ const spiel = new Phaser.Game({
 });
 
 kulisseZusammenfuehren(spiel);
+// So viele Bildpunkte, wie der Bildschirm hat - die Spielpixel bleiben, wie sie sind (ADR 0057).
+spiel.events.once(Phaser.Core.Events.READY, () => scharfZeichnen(spiel));
 
 /**
  * Breiter, wenn das Fenster es ist (Handy quer, siehe logik/bildformat.ts), auch
