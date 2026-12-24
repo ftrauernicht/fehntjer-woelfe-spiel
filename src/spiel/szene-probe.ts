@@ -20,6 +20,8 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
+import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
+import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
@@ -475,11 +477,17 @@ export class SzeneProbe extends Phaser.Scene {
 
   private bildZaehlen(): void { this.buch.takt(); }
 
+  /** Die Animation `name` fuer den Wolf, der gerade dran ist - in seinem Look. */
+  private anim(name: string): string { return animName(this.w.aussehen.textur, name); }
+
   /** Ins Buch, am Ort des Wolfs - dort, wo der Lerner seine Zelle hat. */
   private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
 
   preload(): void {
     allesLaden(this);
+    // Spieler 1 traegt den Look des aktiven Profils (ADR 0048). Spieler 2
+    // vorerst den ausgelieferten - Profile fuer Spieler 2 kommen spaeter.
+    lookLaden(this, [meinLook()]);
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
     if (levelEintrag(this.levelName)!.tag) tageslaufLaden(this);
     if (hatMarkt(this.level)) marktLaden(this, this.levelName, this.level);
@@ -540,6 +548,14 @@ export class SzeneProbe extends Phaser.Scene {
         frameRate: a.bildrate,
         repeat: a.schleife ? -1 : 0,
       });
+    }
+    // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern, nur
+    // fuer diesen Wolf. Ohne Look bleibt es der Atlas "wolf" (ADR 0048).
+    {
+      const textur = lookTextur(this, meinLook());
+      this.w.aussehen = { ...this.w.aussehen, textur };
+      animationenAnlegen(this, textur, this.info);
+      lookTexturenAufraeumen(this, [textur]);
     }
 
     const breite = W.k(this.level.LEVEL_BREITE), hoehe = W.k(this.level.BODEN_ZEILE + 2);
@@ -1264,7 +1280,7 @@ export class SzeneProbe extends Phaser.Scene {
     k.setAllowGravity(false);
     k.enable = false;
     this.wolf.setPosition(p.x, p.y).setRotation(0).setAlpha(0.85);
-    this.wolf.anims.play("hocke", true);
+    this.wolf.anims.play(this.anim("hocke"), true);
   }
 
   /** Ein Takt in der Blase: zum naechsten, der steht, und platzen, wenn er sicher steht. */
@@ -3495,8 +3511,11 @@ export class SzeneProbe extends Phaser.Scene {
       const rang = alle ? "PLATIN" : m?.toUpperCase();
       // Unter Bronze geht das Tor nicht auf - `m` gibt es hier immer.
       // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
-      if (!this.botDabei && lagen.length === 1)
+      // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
+      if (!this.botDabei && lagen.length === 1) {
         erfolgMerken(this.levelName, { rang: alle ? "platin" : m ?? "bronze", baelle: this.getreten, zeit: this.uhr });
+        abschlussMerken(this.levelName);
+      }
       const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
@@ -3561,7 +3580,7 @@ export class SzeneProbe extends Phaser.Scene {
         : this.seitSchuss !== null ? "schuss"
         : this.schraege?.startsWith("dach") && amBoden ? "hocke"
         : animationFuer(lage);
-      if (this.wolf.anims.currentAnim?.key !== jetzt) this.wolf.anims.play(jetzt, true);
+      if (this.wolf.anims.currentAnim?.key !== this.anim(jetzt)) this.wolf.anims.play(this.anim(jetzt), true);
       if (l === weiter[0]) soll = jetzt;
       this.blick = blickFuer(vx, this.blick);
       this.wolf.setFlipX(this.blick === -1);
@@ -3596,7 +3615,7 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit: in der Blase unterwegs zum anderen.
       if (this.w.blase) { this.blaseFliegt(dt); return false; }
       this.seitAus += dt;
-      this.wolf.anims.play("fallen", true);
+      this.wolf.anims.play(this.anim("fallen"), true);
       if (this.seitAus >= W.AUS_DAUER) this.zurueck();
       return false;
     }

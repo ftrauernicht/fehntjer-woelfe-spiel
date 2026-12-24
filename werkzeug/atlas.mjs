@@ -19,6 +19,8 @@ import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
 import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
 import { ANIMATIONEN } from "../kunst/animationen.mjs";
 import { poseBei } from "../kunst/animation.mjs";
+import { STAND_IM_SPIEL, ZOOM, AUSSCHNITT, SOHLE_X, SOHLE_Y, BILDER, BREITE, HOEHE,
+         SPALTEN, auftraege, kachel } from "../kunst/atlas-raster.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -26,85 +28,17 @@ const { Resvg } = require("@resvg/resvg-js");
 
 const ZIEL = new URL("../ausgabe/atlas/", import.meta.url).pathname.replace(/^\//, "");
 
-/* ------------------------------------------------------------------ Masse */
-
-/** Scheitel bis Sohle im Rig. Gemessen, nicht geschaetzt. @see ADR 0013 */
-const STAND_IM_RIG = 731;
-/** Spielpixel im Stand. @see ADR 0013 */
-const STAND_IM_SPIEL = 96;
-/** Doppelt rendern, im Spiel halb anzeigen - sonst ist der Wolf auf
- *  hochaufloesenden Bildschirmen weich. */
-const ZOOM = 2;
-
-/**
- * Der Bildausschnitt, in Rig-Koordinaten.
- *
- * Gemessen ueber ALLE dreizehn Animationen: x -34..619, y -65..821.
- * Oben ragt `abdruck` heraus (die Streckung beim Absprung), unten `gehen`
- * und `landung`. Plus sechs Pixel Luft, damit kein Saum am Rand klebt.
- *
- * Jedes Bild benutzt DENSELBEN Ausschnitt. Das ist der ganze Trick: Die
- * Figur liegt dadurch in allen 160 Bildern an derselben Stelle, und der
- * Sprite zappelt beim Animationswechsel nicht.
- */
-const AUSSCHNITT = { x: -40, y: -71, breite: 666, hoehe: 899 };
-
-/** Bodenkontakt im Stand, in Rig-Koordinaten. @see ADR 0013 */
-const SOHLE_Y = 779;
-/** Mitte der Standflaeche (wo die Schuhe aufsetzen), in Rig-Koordinaten. */
-const SOHLE_X = 363;
-
-/**
- * Wie viele Bilder je Animation.
- *
- * Die Zahl haengt daran, WIE VIEL sich bewegt, nicht wie lange es dauert.
- * RUHIGE BEWEGUNG BRAUCHT NICHT WENIGER BILDER. Hier stand einmal das
- * Gegenteil, und `idle` lief mit 4,4 Bildern je Sekunde: Am Schwanz sah der
- * Eigentuemer jeden Sprung. Seitdem mindestens 16 je Sekunde, im Lauf 30.
- * Nach oben begrenzt das Blatt: 4096 Punkte Hoehe, das sind 17 Zeilen.
- *
- * Diese Werte sind ein Anfang. Sie werden am laufenden Spiel nachgestellt,
- * nicht an dieser Tabelle - genau wie die Zeiten selbst (ADR 0010).
- */
-const BILDER = {
-  idle: 72, gehen: 18, rennen: 16,
-  hocke: 4, ducken: 7, abdruck: 4, scheitel: 6, fallen: 8, landung: 5, schuss: 12, autsch: 10, jubel: 18,
-  fragen: 38, uhr: 61, strecken: 35, "fuss-wippen": 32, umsehen: 38,
-};
+/* Masse, Ausschnitt und Bildzahlen stehen in kunst/atlas-raster.mjs - dort,
+ * wo auch werkzeug/fanshop-atlas.mjs sie liest (ADR 0048). */
 
 /* ------------------------------------------------------------------- Bau */
-
-const masz = (STAND_IM_SPIEL / STAND_IM_RIG) * ZOOM;
-const BREITE = Math.round(AUSSCHNITT.breite * masz);
-const HOEHE = Math.round(AUSSCHNITT.hoehe * masz);
-
-/**
- * Bei einer SCHLEIFE ist das letzte Bild dasselbe wie das erste - es wird
- * weggelassen, sonst stockt der Zyklus eine Bildlaenge lang. Bei einer
- * EINMALIGEN Animation gehoert das Schlussbild dazu, denn dort steht die
- * Figur danach.
- */
-function zeiten(anim, n) {
-  const t = [];
-  for (let i = 0; i < n; i++) t.push(anim.schleife ? i / n : i / (n - 1));
-  return t;
-}
 
 async function bauen() {
   const teile = await teileLaden("teile-rig-figur", BAU.REIHENFOLGE);
   await mkdir(ZIEL, { recursive: true });
 
-  const auftrag = [];
-  for (const [name, anim] of Object.entries(ANIMATIONEN)) {
-    const n = BILDER[name];
-    if (!n) throw new Error(`Keine Bildzahl fuer "${name}" - BILDER in atlas.mjs ergaenzen`);
-    for (const [i, t] of zeiten(anim, n).entries())
-      auftrag.push({ name, anim, i, t, schluessel: `${name}-${String(i).padStart(2, "0")}` });
-  }
-
-  // Spalten so, dass das Blatt unter 4096 px breit bleibt - darunter kann
-  // jede Grafikkarte der letzten zehn Jahre es als eine Textur halten.
-  const spalten = Math.max(1, Math.floor(4096 / BREITE));
+  const auftrag = auftraege();
+  const spalten = SPALTEN;
   const zeilen = Math.ceil(auftrag.length / spalten);
 
   const kacheln = [];
@@ -115,8 +49,7 @@ async function bauen() {
       hintergrund: "none", rahmen: AUSSCHNITT,
     });
     const png = new Resvg(svg, { fitTo: { mode: "width", value: BREITE } }).render().asPng();
-    const links = (k % spalten) * BREITE;
-    const oben = Math.floor(k / spalten) * HOEHE;
+    const { links, oben } = kachel(k);
     kacheln.push({ input: await sharp(png).resize(BREITE, HOEHE, { fit: "fill" }).toBuffer(),
                    left: links, top: oben });
     rahmen[a.schluessel] = {
