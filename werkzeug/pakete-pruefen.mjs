@@ -17,7 +17,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { messChrome } from "./mess-chrome.mjs";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { ALLE_LEVEL, KOOP_LEVEL } from "../src/logik/level-liste.ts";
 
 const arg = (name, vor) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : vor; };
 const PORT = Number(arg("--port", 9882));
@@ -26,8 +26,10 @@ const ATLAS = fileURLToPath(new URL("../ausgabe/atlas/", import.meta.url));
 const inPaket = (p) => { try { return Object.keys(JSON.parse(readFileSync(`${ATLAS}kulisse-${p}.json`, "utf8")).frames); } catch { return []; } };
 
 let rot = 0;
-for (const level of [null, ...LEVEL_LISTE.map((l) => l.name)]) {
-  const b = await messChrome({ url: URL_SPIEL, level, port: PORT });
+for (const level of [null, ...ALLE_LEVEL.map((l) => l.name)]) {
+  // Koop-Level gibt es nur zu zweit.
+  const url = KOOP_LEVEL.some((l) => l.name === level) ? `${URL_SPIEL}?spieler=2` : URL_SPIEL;
+  const b = await messChrome({ url, level, port: PORT });
   try {
     await new Promise((r) => setTimeout(r, 1500));
     const r = await b.werten(`({ fehlt: globalThis.kulisseFehlt ?? null, benutzt: [...(globalThis.kulisseBenutzt ?? [])],

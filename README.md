@@ -375,7 +375,8 @@ npm run kulisse                                       # schneiden und Atlas baue
 `kunst/vorlage/regeln-kulisse.mjs`; stimmt die Zahl nicht, wird **nicht geraten**.
 `kulisse-bauen.mjs` setzt sie auf Spielgröße, misst je Teil die **tragende Fläche**
 (bei einem Bohlenweg das Brett, nicht die Pfähle) und schreibt Atlas plus
-`kulisse-teile.json`. Eine **Nahtprobe** zeigt aneinandergereihte Bodenstücke, damit
+`kulisse-teile.json`, dazu die ausgelieferten Pakete `kulisse-<paket>.webp`
+([ADR 0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Eine **Nahtprobe** zeigt aneinandergereihte Bodenstücke, damit
 sich beurteilen lässt, was man am Einzelstück nicht sieht.
 
 **Wie eng es für einen Menschen ist, steht jetzt je Stelle im Lernbericht**
@@ -394,6 +395,17 @@ Kreis-Trennung tut das ebenso (`src/spiel/gleich-physik.ts`). Chrome und Firefox
 zehn Bestwege mit denselben Prüfsummen, und die Archive blieben gültig. Was davon und von Zeit
 und Zufall für Online-Koop noch abhängt, steht in
 [`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md).
+
+**Das Spiel ist schnell da und scharf.** Beim ersten Besuch steht nach 0,2 s eine Ladeanzeige
+in Vereinsfarben. Das Menü ist bei Fast 4G nach gut 2 s bedienbar (0,73 MB statt 16,8 MB und
+18 s), Level 1 nach unter 5 s. Die Kulisse kommt in Paketen je Level, ausgeliefert als WebP
+mit Fingerabdruck im Namen. Der Wolf bleibt dabei bitgleich
+([ADR 0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Der Canvas zeichnet mit so
+vielen Bildpunkten, wie der Bildschirm hat, höchstens doppelt so viele wie Spielpixel. Gerechnet
+wird weiter in Spielpixeln. Die kleinen Wölfe im Menü bekommen Mipmaps
+([ADR 0057](decisions/0057-zeichnen-in-geraeteaufloesung.md)). Messwerte und Werkzeuge
+(`ladezeit-pruefen`, `pakete-pruefen`, `bilder-vergleichen`, `schaerfe-fotos`):
+[`wissen/2026-12-24-ladezeit.md`](wissen/2026-12-24-ladezeit.md).
 
 **Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
 existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
@@ -443,6 +455,15 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  fanshop-messen.mjs was das Umfaerben im Browser kostet
                  fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
+                 webp-bauen.mjs     ausgelieferte WebP neben jedes PNG (ADR 0056;
+                                    laeuft mit npm run atlas und kulisse)
+                 auslieferung-vite.mjs Vite-Plugin: Dateien mit Fingerabdruck
+                                    unter assets/, virtual:dateien
+                 ladezeit-pruefen.mjs Ladezeit mit gedrosseltem Netz messen
+                 pakete-pruefen.mjs fehlt einem Level ein Kulissenteil?
+                 bilder-vergleichen.mjs WebP gegen PNG: verlustfrei bitgleich,
+                                    Kulisse je Teil mit Vergleichsbild
+                 schaerfe-fotos.mjs Fotos in Geraeteaufloesung (ADR 0057)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)

@@ -60,6 +60,8 @@ export function texteScharf(): void {
   fabrik.text = function (x, y, t, s) { return text.call(this, x, y, t, s?.resolution ? s : { ...s, resolution: faktor }); };
 }
 
+type Form = { setupUniforms: (k: Kontext & { width: number; height: number }) => void;
+  _fragToContext: Float32Array; programManager: { setUniform: (n: string, w: unknown) => void } };
 type Kontext = { useCanvas: boolean; texture: unknown; state: { scissor: { box: number[] }; viewport: number[] }; beginDraw: () => void };
 
 /** Nach dem Start (der Renderer muss stehen) einmal aufrufen. */
@@ -69,6 +71,14 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
 
   const kontext = Object.getPrototypeOf(r.baseDrawingContext) as Kontext;
   const zeichnen = kontext.beginDraw;
+  const formKlasse = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerShape?.prototype as unknown as Partial<Form> | undefined;
+  // Greift in Phaser-Innereien (4.3). Fehlt nach einem Update eine davon, bleibt
+  // das Bild lieber wie frueher weich, als dass es falsch gezeichnet wird.
+  if (typeof zeichnen !== "function" || typeof formKlasse?.setupUniforms !== "function"
+    || !("useCanvas" in r.baseDrawingContext) || typeof r.snapshotArea !== "function") {
+    console.warn("aufloesung: Phaser sieht anders aus als erwartet - Canvas bleibt in Spielpixeln (ADR 0057).");
+    return;
+  }
   const mal = (b: number[]): number[] => {
     const x0 = Math.round(b[0]! * faktor), y0 = Math.round(b[1]! * faktor);
     return [x0, y0, Math.round((b[0]! + b[2]!) * faktor) - x0, Math.round((b[1]! + b[3]!) * faktor) - y0];
@@ -82,9 +92,7 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   // Gezogene Linien (Graphics.strokePath) rechnen im Shader aus gl_FragCoord -
   // also aus BILDPUNKTEN - zurueck, wo sie sind. Ohne die Korrektur fehlten im
   // Vollbild-Zeichen je zwei Schenkel der Ecken (gesehen am 24.12.2026).
-  type Form = { setupUniforms: (k: Kontext & { width: number; height: number }) => void;
-    _fragToContext: Float32Array; programManager: { setUniform: (n: string, w: unknown) => void } };
-  const form = Phaser.Renderer.WebGL.RenderNodes.BatchHandlerShape.prototype as unknown as Form;
+  const form = formKlasse as Form;
   const uniformen = form.setupUniforms;
   form.setupUniforms = function (this: Form, k) {
     uniformen.call(this, k);

@@ -159,7 +159,7 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
     }
   } else if (!bilder) {
     // Der ganze Atlas in Streifen von einer Bildzeile: wenige grosse Zugriffe
-    // statt 384 kleiner - gemessen gut doppelt so schnell.
+    // statt einem je Bild - gemessen gut doppelt so schnell.
     const [ba, bk, bm] = [neueLeinwand(breite, H), neueLeinwand(breite, H), neueLeinwand(breite, H)];
     for (let y = 0; y < hoehe; y += H) faerbeStueck(ba, bk, bm, 0, y, breite, Math.min(H, hoehe - y), 0, y);
   } else {

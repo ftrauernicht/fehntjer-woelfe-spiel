@@ -17,6 +17,7 @@
  * `--bremse 4` verlangsamt die CPU vierfach (Chrome-Devtools-Drosselung) -
  * eine grobe Naeherung fuer ein Tablet, kein Ersatz fuer ein echtes iPad.
  */
+import { readFileSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
@@ -161,7 +162,8 @@ try {
     return { ganz, vorschau, bilder: bilder.length };
   })()`);
 
-  const n = 384;
+  // So viele Bilder hat der Atlas gerade (ADR 0056: 180 statt frueher 384).
+  const n = Object.keys(JSON.parse(readFileSync(new URL("../ausgabe/atlas/wolf.json", import.meta.url), "utf8")).frames).length;
   console.log(`  Wie im Spiel (spiel/wolf-look.ts, Fell + Muster + Trikot + Kappe):`);
   console.log(`    ganzer Atlas                       ${spiel.ganz.toFixed(0).padStart(6)} ms`);
   console.log(`    Vorschau im Laden (${spiel.bilder} Bilder)      ${spiel.vorschau.toFixed(0).padStart(6)} ms`);

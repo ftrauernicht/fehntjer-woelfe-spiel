@@ -102,6 +102,10 @@ function serverStarten(ordner) {
 /* ---------------------------------------------------------- der Browser */
 
 async function chromeStarten(port) {
+  // Der Browser des vorigen Laufs braucht nach taskkill einen Moment, bis der Port frei ist.
+  for (let i = 0; i < 40; i++) {
+    try { await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(500) }); await schlaf(300); } catch { break; }
+  }
   const profil = mkdtempSync(join(tmpdir(), `wolf-ladezeit-${port}-`));
   const kind = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`,
     "--no-first-run", "--no-default-browser-check", "--window-size=1280,720",
