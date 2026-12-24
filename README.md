@@ -529,21 +529,36 @@ geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/
 ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **Was nur zu zweit geht** ([ADR 0053](decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
-Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit; allein ist seine Kachel
-in der Auswahl grau („Nur zu zweit“). `npm run level:pruefen` wacht darüber. Drei Stellen gibt
-es, jede mit Schild:
+Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
+in einer eigenen Reihe „Zu zweit“ unter der Saison, allein grau („Nur zu zweit“).
+`npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
 |---|---|
 | **Räuberleiter** | einer duckt sich (S oder ↓), der andere springt ihm auf den Kopf und kommt über die Mauer; drüben schiebt er den Riegel der Pforte auf |
 | **Zwei Platten** | auf jeder Platte steht einer, dann senkt sich das Schleusentor; es bleibt kurz offen, schließt nie auf einem Wolf und bleibt offen, wenn beide durch sind |
 | **Doppelpass** | den gelb umrandeten Ball dem anderen zuspielen, der schießt ihn ins Tor, jedes Stück binnen 3 s; dann geht das Tor dahinter auf |
+| **Schleuse** | beide Platten auf dem oberen Ufer öffnen das obere Tor; stehen beide im Kahn und ist das Tor zu, fährt die Kammer hinunter („Alle an Bord!“), unten geht das untere Tor auf |
 
-Ausprobieren: `?level=koop-probe&spieler=2` (die Bühne, alle drei nacheinander), in der Auswahl
-mit `?buehnen`. Ein Koop-Level gibt es noch nicht, der Entwurf steht in
-[`plaene/2026-12-24-koop-level.md`](plaene/2026-12-24-koop-level.md). Prüfen:
-`node werkzeug/koop-stellen-pruefen.mjs` (ohne Browser), `node werkzeug/koop-buehne-pruefen.mjs`
-(im Browser, `--fotos <ordner>` für Bilder).
+Dazu gibt es **Türme**, auf deren Plattform man nur mit Räuberleiter kommt.
+
+Das erste Koop-Level ist **„An der Schleuse“** (`?level=schleuse&spieler=2`), in Westgroßefehn.
+Man läuft am Kanal entlang und kommt am Haus des Schleusenwärters über die Gartenmauer. Dann
+geht es durch die Schleuse und zum Doppelpass vor dem Scheunentor des Museums. Hinten liegen
+die Wiesen am Fehntjer Tief mit Aussichtsturm, Siel und einem letzten Doppelpass. Es laufen
+nur fünf Füchse, keiner an einer Koop-Stelle.
+
+Ausprobieren lassen sich die Stellen einzeln auf der Bühne: `?level=koop-probe&spieler=2`, in
+der Auswahl mit `?buehnen`. Prüfen:
+
+- `node werkzeug/koop-stellen-pruefen.mjs`: ohne Browser.
+- `node werkzeug/koop-buehne-pruefen.mjs`: im Browser, `--fotos <ordner>` für Bilder.
+
+Dass ein Koop-Level **zu zweit zu schaffen** ist, beweist eine feste Tastenfolge für beide.
+Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
+`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs`.
+Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
+`--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge.
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
@@ -836,10 +851,15 @@ Schnelllauf weder wiederholbar noch sicherbar.
   `mitschnittAbspielen(daten)` spielt bitgenau nach, samt Ereignisbuch, `mitschnittAlsFolge(daten)` macht
   daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
   wann sie dem Original davonläuft (bisher nach 1–6 s, Toleranz 0,25 Kacheln).
+- **Zu zweit** steht in einer Folge vor den Tasten von Spieler 2 ein Strich (`"RJ|LS"`); ohne
+  Strich drückt Spieler 2 nichts. Der Mitschnitt schreibt zu zweit beide mit (`start.spieler: 2`).
+  `szene.botRegie(waehle, bilder)` fragt je Bild eine Funktion nach den Tasten und gibt die
+  gespielte Folge zurück. Darauf baut `werkzeug/folge-zuzweit.mjs` (siehe „Was nur zu zweit geht“).
 
 ```bash
 node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
 node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
+node werkzeug/mitschnitt-pruefen.mjs --zuzweit   # dasselbe mit zwei Spielern an einer Tastatur
 ```
 
 **Wache gegen Tweens.** Phasers `TweenManager` rechnet mit der Wanduhr (`Date.now()`),

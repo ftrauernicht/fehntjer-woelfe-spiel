@@ -93,17 +93,54 @@ muss allein zu schaffen sein, auch Platin.
   - Spielstand hin und zurück ist gleich, die Auswahl allein ist gesperrt, und es gibt keine
     Seitenfehler.
 
-## Offen für den Eigentümer
+## Vom Eigentümer entschieden (24.12.2026)
 
-- Sollen auch **Bälle** eine Platte drücken (wie im Plan, „oder ein Ball liegt“)? Dann ginge die
-  Stelle allein: einen Ball auf die eine Platte schießen, selbst auf die andere stellen.
-- Reichen **3 s** je Pass, oder lieber großzügiger?
-- Sollen Kinder die Bühne in der Auswahl sehen, oder bleibt sie hinter `?buehnen`?
+- **Bälle drücken keine Platte.** Sonst ginge die Stelle allein.
+- **3 s je Pass** bleiben. Mit Kindern wird später getestet, ob das reicht.
+- Die Probierbühne bleibt hinter `?buehnen`.
+
+## Nachtrag 24.12.2026: das erste Koop-Level
+
+Freigegeben hat der Eigentümer alle neun Fragen aus dem
+[Plan](../plaene/2026-12-24-koop-level.md) so, wie sie empfohlen waren. Daraus folgt:
+
+1. **„An der Schleuse“** (`level-schleuse.ts`, Westgroßefehn) ist das erste Koop-Level. Es steht in
+   `KOOP_LEVEL` und zählt **nicht** zu den zwölf der Saison.
+2. In der Auswahl stehen Koop-Level in einer **eigenen Reihe** unter der Saison. Sie nehmen ihr
+   keinen Platz. Allein sind sie grau. Hoch und runter springen in die Reihe darüber oder
+   darunter, auf die nächste Tafel.
+3. **Vierte Mechanik: die Schleusenkammer** (`KAMMERN`). Zwei Platten auf dem oberen Ufer öffnen
+   das obere Tor. Es bleibt nicht offen stehen: Es schließt nach dem Nachlauf, nie auf einem Wolf.
+   Wer schon drinnen am Tor steht, hält es für den anderen offen. Ist es zu und stehen alle an
+   Bord, fährt der Kammerboden in 3 s hinunter („Alle an Bord!“). Unten geht das untere Tor auf
+   und bleibt offen. So ist immer höchstens ein Tor offen, wie an einer echten Schleuse.
+   - Beide Tore sind so hoch, dass auch die Räuberleiter nicht hinüberkommt (Krone Zeile 3,5).
+   - Nach der Fahrt trennt das obere Tor niemanden mehr: Die Fahnen dahinter zählen
+     (`sperreTrennt`). Stehen nach einem Sturz alle wieder oben, ist die Schleuse wie am Anfang.
+4. **Türme** (`TUERME`): eine Plattform, die nur von oben trägt. Mit 4,6 Kacheln ist sie allein zu
+   hoch und mit Räuberleiter sicher. Darüber hängt ein Pokal.
+5. **Bauten** (`BAUTEN`) sind nur zur Ansicht da und gehören zum Ort:
+   - das Haus am Verlaat mit der Uhr im Giebel,
+   - alte Laternen,
+   - die Scheune des Museums,
+   - Kiebitze, die auffliegen, wenn ein Wolf kommt.
+
+   Das Schild am Museum sagt nur „Museum“, kein echter Name. Ein Doppelpass kann statt eines
+   Schleusentors das grüne Scheunentor öffnen (`art: "scheune"`).
+6. **Kein Gegner an einer Koop-Stelle**, vom Schild bis hinter das Tor. `level:pruefen` wacht
+   darüber. Im ganzen Level laufen nur fünf Füchse.
+7. **Nachweis zu zweit:** Der Lerner spielt nur allein. Für ein Koop-Level zählt eine **feste
+   Tastenfolge für beide Spieler** (`probe/<name>-zuzweit.json`). Die Datei schreibt eine Regie
+   (`werkzeug/regie/<name>.mjs`) über `werkzeug/folge-zuzweit.mjs`. `level:pruefen` verlangt,
+   dass sie zu den Leveldaten gehört und das Ziel erreicht. Ihre Dauer ist die Länge des Levels:
+   90 bis 120 s wie bei den anderen. Die Schreibweise der Folgen hat dafür einen Strich vor
+   Spieler 2 bekommen (`"RJ|LS"`). Alte Folgen lesen sich unverändert.
 
 ## Konsequenzen
 
 - Ein Koop-Level ist jetzt Leveldaten plus `LEVELTYP: "zuzweit"` plus Einträge in `LEITERN`,
   `PLATTEN`, `PAESSE`. Den Entwurf für das erste gibt es als [Plan](../plaene/2026-12-24-koop-level.md).
-- `szene-probe.ts` kennt drei Stellen mehr. Jede läuft nur, wenn es `koopStellen` gibt.
+- `szene-probe.ts` kennt drei Stellen mehr. Jede läuft nur, wenn es `koopStellen` gibt. Die Kammer
+  nimmt die Wölfe über `KoopLage.nehmen` mit, wie ein Kahn.
 - Wer eine neue Stelle baut, die zwei Seiten trennt, muss sie in `sperrenLage` eintragen. Sonst
   zieht der Bildrand durch sie hindurch.

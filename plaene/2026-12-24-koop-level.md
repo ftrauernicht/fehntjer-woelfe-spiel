@@ -1,6 +1,8 @@
 # Plan: Das erste Koop-Level
 
-*Entwurf vom 24.12.2026, **noch nicht freigegeben**. Gebaut wird erst nach Freigabe.
+*Entwurf vom 24.12.2026. **Freigegeben und gebaut am 24.12.2026**, alle neun Fragen wie
+empfohlen: `src/logik/level-schleuse.ts`, `?level=schleuse&spieler=2`. Was beim Bauen anders
+wurde, steht unter „Gebaut“ am Ende. Entscheidungen: ADR 0053, Nachtrag.
 Mechaniken: [ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md), ausprobieren unter
 `?level=koop-probe&spieler=2`. Fakten zum Ort:
 [Schleuse Westgroßefehn](../wissen/2026-12-24-schleuse-westgrossefehn.md).
@@ -86,3 +88,25 @@ Level gebaut.
 2. Feste Tastenfolge zu zweit: durchkommen, dann alle Bälle, Länge messen
 3. Grafik: Schleuse, Haus, Scheune, Turm, Hintergrund mit Wiesen und Fluss
 4. Zusammenführen
+
+## Gebaut (24.12.2026)
+
+- **Länge 470 Kacheln.** Die feste Folge zu zweit braucht 92 s
+  (`probe/schleuse-zuzweit.json`). Sie holt 28 von 42 Bällen und alle drei Pokale, das reicht
+  für Silber.
+- **Abschnitt 1:** Die Klappbrücke führt über die Wieke. Am Haus am Verlaat steht die
+  Gartenmauer mit Pforte, darauf der Bronze-Pokal. Den holt, wer per Räuberleiter hinüberkommt.
+  Dahinter liegt ein Graben mit Bülte.
+- **Abschnitt 2:** Eine Torfstufe führt hinauf aufs obere Ufer (Zeile 10). Dort liegen die Platten
+  bei 123 und 128, die Kammer reicht von 135 bis 147, drei Kacheln hinunter. Gleich unterhalb liegt
+  Klappbrücke III.
+- **Abschnitt 3:** Über das Torfschiff im Hafenbecken geht es zum Doppelpass vor dem grünen
+  Scheunentor. Das Museum ist aufgeschnitten, mit Torfkarren, Spaten und Schiffsmodell. Der
+  Silber-Pokal hängt unterm Dach und ist nur mit Räuberleiter zu holen.
+- **Abschnitt 4:** In den Gräben liegen Bülten statt Holzstegen, denn freie Bohlen würden
+  schweben. Der Aussichtsturm trägt den Gold-Pokal. Am Siel liegen zwei Platten, vor dem
+  Stadion der letzte Doppelpass, mit 11 Kacheln bis zum Tor.
+- **Füchse:** fünf, alle zwischen den Stellen.
+- **Fahnen:** Vor jeder Stelle steht eine Fahne. Die Stellen sind so verschoben, dass Fahne und
+  Schild sich nicht verdecken.
+

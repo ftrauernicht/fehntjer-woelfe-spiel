@@ -39,3 +39,4 @@ nicht neu gesucht.
 | [2026-12-24-zweiter-wolf-ohne-bitverlust.md](2026-12-24-zweiter-wolf-ohne-bitverlust.md) | Einen zweiten Spieler einbauen, ohne dass der erste ein Bit anders rechnet |
 | [2026-12-24-koop-stellen-bauen.md](2026-12-24-koop-stellen-bauen.md) | Räuberleiter, Platten, Doppelpass: Arcade steigt keine Stufe, was zwei Seiten trennt, Höhen aus Formel und Schritten, Browserprüfung mit Tasten |
 | [2026-12-24-schleuse-westgrossefehn.md](2026-12-24-schleuse-westgrossefehn.md) | Schleuse Westgroßefehn, Fehnmuseum Eiland, Fehntjer Tief: was dort steht, wie eine Kammerschleuse arbeitet; Kleinbahn, Moor, Wallhecken kurz |
+| [2026-12-24-koop-level-bauen-und-nachweisen.md](2026-12-24-koop-level-bauen-und-nachweisen.md) | Koop-Level nachweisen mit fester Folge und Regie (Ausdrücke, gehaltenes J, Fotos), ein Tor hinter allen trennt nicht, Wartehöhe, Schild und Fahne |

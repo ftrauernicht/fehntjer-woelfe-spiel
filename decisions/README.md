@@ -62,7 +62,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md) | Der Wolf wird im Spiel umgefärbt, Kopf-Artikel folgen einer Kopfmatrix | Angenommen | 2026-12-24 |
 | [0049](0049-lokal-zu-zweit.md) | Lokal zu zweit: zweiter Wolf, Kamera für zwei, Blase statt Neustart | Angenommen | 2026-12-24 |
 | [0050](0050-gleich-rechnen-korrekt-gerundet.md) | Winkelfunktionen korrekt gerundet und selbst gerechnet, damit jeder Browser dasselbe Spiel rechnet | Angenommen | 2026-12-24 |
-| [0053](0053-koop-stellen-und-leveltyp.md) | Koop-Stellen: Räuberleiter, zwei Platten, Doppelpass; Leveltyp, Koop-Level nur zu zweit | Angenommen | 2026-12-24 |
+| [0053](0053-koop-stellen-und-leveltyp.md) | Koop-Stellen: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; Leveltyp, Koop-Level nur zu zweit, eigene Reihe, Nachweis per fester Folge | Angenommen | 2026-12-24 |
 
 ## Status-Werte
 
