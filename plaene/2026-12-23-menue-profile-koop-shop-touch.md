@@ -221,3 +221,11 @@ Stufe 1 und Stufe 3 beginnen parallel.
 4. **Landschaft und Touch gelten für das Gerät.** Zum Profil gehören Fortschritt, Erfolge,
    Punkte und Fanshop-Besitz.
 5. **Die Wortlisten für die Namen** sieht der Eigentümer vor dem Einbau durch.
+
+## Entschieden am 24.12.2026
+
+1. **Fanshop:** Umfärben über eine Bereichskarte (ADR 0048), Punkte und Preise wie vom
+   Fanshop-Strang vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
+2. **Ergebnisse zu zweit** bekommen später eine eigene Bestenliste; bis dahin werden sie nicht
+   gespeichert. „Platin allein bleibt Platin allein.“
+3. **Kleinere Touch-Knöpfe**, in Ruhe nur ein Ring (in main).
