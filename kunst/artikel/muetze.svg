@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
+  <!-- Fanshop-Artikel "Muetze" (ADR 0048): Strickmuetze in Vereinsrot mit weissem Umschlag
+       und Bommel. Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). -->
+  <g data-teil="artikel">
+    <!-- Haube -->
+    <path d="M272 170 C266 126 300 90 350 86 C400 84 436 118 434 160 C390 170 312 176 272 170 Z" fill="#BF0B02"/>
+    <!-- Rippen -->
+    <path d="M318 98 C308 120 304 146 306 172 L298 172 C296 144 302 118 312 100 Z" fill="#8F0801"/>
+    <path d="M352 88 C348 116 348 146 350 172 L342 172 C340 146 342 116 346 88 Z" fill="#8F0801"/>
+    <path d="M390 94 C396 118 398 144 396 168 L388 169 C390 144 388 120 382 96 Z" fill="#8F0801"/>
+    <!-- Licht -->
+    <path d="M292 120 C306 100 330 92 352 92 C330 100 312 114 302 136 Z" fill="#E4675C"/>
+    <!-- Umschlag, weiss mit rotem Streifen -->
+    <path d="M262 168 C320 176 392 170 442 154 C448 166 450 182 446 194 C394 208 318 214 264 206 C258 194 258 180 262 168 Z" fill="#FFFFFF"/>
+    <path d="M261 182 C320 190 394 184 447 170 L448 180 C394 194 320 200 261 192 Z" fill="#BF0B02"/>
+    <!-- Bommel -->
+    <path d="M330 66 C326 52 340 42 350 46 C358 36 376 42 374 54 C386 58 386 76 374 80 C374 92 358 96 350 88 C340 96 324 88 328 78 C318 74 320 62 330 66 Z" fill="#FFFFFF"/>
+    <path d="M340 60 C346 56 352 58 354 64 C348 62 344 64 342 68 Z" fill="#E6E4DE"/>
+  </g>
+</svg>

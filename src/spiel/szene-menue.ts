@@ -29,6 +29,10 @@ import {
 } from "../logik/menue.js";
 import { BILDZEICHEN, CODE_LAENGE, codeStimmt, FARBEN, freieFarbe, zeilen, type Bildzeichen, type Profil } from "../logik/profile.js";
 import { erfolge } from "./erfolge-ablage.js";
+import { gibtNeues } from "../logik/fanshop.js";
+import { KATALOG } from "../logik/fanshop-katalog.js";
+import { fanshopStand, punkte } from "./fanshop-ablage.js";
+import { lookLaden, lookTextur } from "./wolf-look.js";
 import {
   aktiv, angemeldet, codeSetzen, gespeichert, namensVorschlag, profilAnlegen, profile, profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
@@ -76,7 +80,7 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "weiter", da: true },
   { id: "level", da: true },
   { id: "zuzweit", da: true },    // Stufe 6: lokaler Koop (ADR 0049)
-  { id: "fanshop", da: false },   // Stufe 5
+  { id: "fanshop", da: true },    // Stufe 5 (ADR 0048)
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
 ];
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
@@ -85,7 +89,9 @@ const WORT: Record<Exclude<KachelId, "weiter">, string> =
 /** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
   const jeReihe = Math.min(3, n), reihen = Math.ceil(n / 3);
-  const [b, h, abstand, obenY] = reihen === 1 ? [284, 284, 40, 376] : [236, 196, 26, 268];
+  // Zwei Reihen beginnen so tief, dass das Zahnrad von der rechten Kachel aus
+  // noch "hoch" liegt (hoechstens 45 Grad, logik/menue.ts).
+  const [b, h, abstand, obenY] = reihen === 1 ? [284, 284, 40, 376] : [236, 196, 26, 282];
   return Array.from({ length: n }, (_, i) => {
     const inReihe = Math.min(jeReihe, n - Math.floor(i / jeReihe) * jeReihe);
     const breit = inReihe * b + (inReihe - 1) * abstand;
@@ -139,9 +145,15 @@ export class SzeneMenue extends Phaser.Scene {
 
   constructor() { super("menue"); }
 
-  preload(): void { allesLaden(this); hintergrundLaden(this, "spetzerfehn"); }
+  preload(): void {
+    allesLaden(this);
+    hintergrundLaden(this, "spetzerfehn");
+    // Fuer die Fanshop-Kachel: der Wolf mit Kappe (klein, nichts umzufaerben).
+    lookLaden(this, [{ kopf: "kappe" }]);
+  }
 
-  create(): void {
+  /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
+  create(daten?: { auf?: string }): void {
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { oberkante: number }> };
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
@@ -159,7 +171,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.gedrueckt = null;
     this.input.on("pointerup", () => { this.gedrueckt = null; });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
-    this.zeigen("start");
+    this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -224,7 +236,8 @@ export class SzeneMenue extends Phaser.Scene {
       case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
       case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
-      case "fanshop": case "freunde": return;   // spaetere Stufen
+      case "fanshop": this.erstProfil(() => this.scene.start("fanshop")); return;
+      case "freunde": return;   // spaetere Stufe
     }
   }
 
@@ -687,7 +700,17 @@ export class SzeneMenue extends Phaser.Scene {
           this.einpassen(this.neu(this.add.image(x + (i - 1) * b * 0.34, y + h / 2, "kulisse", p)), b * 0.32, h * (i === 1 ? 0.92 : 0.72), 0.5, 1);
         return;
       case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
-      case "fanshop": this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), b * 0.5, h * 0.6); return;
+      case "fanshop": {
+        // Der Wolf mit der Kappe aus dem Laden, daneben ein Ball. Ein roter Punkt, wenn es dort etwas Neues gibt.
+        const mitKappe = this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"]) : "wolf";
+        this.neu(this.add.image(x - b * 0.1, y + h / 2, mitKappe, "idle-00")
+          .setScale(Math.min(h / 118, 1.6) * this.wolfMasz).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+        this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
+        if (gibtNeues(fanshopStand(), KATALOG, punkte())) {
+          this.neu(this.add.circle(x + b * 0.62, y - h * 0.42, 16, ROT).setStrokeStyle(3, WEISS)).setName("fanshop-neu");
+        }
+        return;
+      }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
     }
   }

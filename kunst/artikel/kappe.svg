@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
+  <!-- Fanshop-Artikel "Kappe" (ADR 0048): eine Schirmmuetze in Vereinsrot, ohne Logo.
+       Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Gebaut wird daraus ein
+       Bild mit Kontur und Sticker-Rand wie jedes Rig-Teil; im Spiel folgt es dem Kopf.
+       Die Kappe sitzt zwischen den Ohren und laesst die Stirn frei. -->
+  <g data-teil="artikel">
+    <!-- Schirm, nach vorn zur Schnauze -->
+    <path d="M414 164 C446 158 486 160 514 170 C524 174 524 186 512 190 C484 196 446 196 418 192 Z" fill="#8F0801"/>
+    <path d="M430 168 C460 164 492 166 510 174 C500 172 470 170 432 174 Z" fill="#BF0B02"/>
+    <!-- Haube -->
+    <path d="M266 188 C262 150 282 112 322 98 C356 86 396 92 422 116 C440 134 446 156 442 174 C400 182 320 192 266 188 Z" fill="#BF0B02"/>
+    <!-- Licht auf der Haube -->
+    <path d="M300 128 C318 106 352 98 378 102 C350 108 324 122 308 146 Z" fill="#E4675C"/>
+    <!-- Naehte -->
+    <path d="M352 94 C346 120 344 154 348 184 L342 185 C338 154 340 120 346 94 Z" fill="#8F0801"/>
+    <path d="M354 94 C384 108 404 136 410 178 L404 179 C398 140 380 112 350 98 Z" fill="#8F0801"/>
+    <!-- Knopf oben -->
+    <path d="M343 95 C343 88 361 88 361 95 C361 101 343 101 343 95 Z" fill="#FFFFFF"/>
+  </g>
+</svg>
