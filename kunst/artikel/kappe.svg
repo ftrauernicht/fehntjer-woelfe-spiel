@@ -1,20 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
   <!-- Fanshop-Artikel "Kappe" (ADR 0048): eine Schirmmuetze in Vereinsrot, ohne Logo.
-       Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Gebaut wird daraus ein
-       Bild mit Kontur und Sticker-Rand wie jedes Rig-Teil; im Spiel folgt es dem Kopf.
-       Die Kappe sitzt zwischen den Ohren und laesst die Stirn frei. -->
+       Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Runde Krone, der Saum
+       knapp ueber den Augen; die Ohren stehen dahinter und schauen seitlich heraus. -->
   <g data-teil="artikel">
-    <!-- Schirm, nach vorn zur Schnauze -->
-    <path d="M414 164 C446 158 486 160 514 170 C524 174 524 186 512 190 C484 196 446 196 418 192 Z" fill="#8F0801"/>
-    <path d="M430 168 C460 164 492 166 510 174 C500 172 470 170 432 174 Z" fill="#BF0B02"/>
-    <!-- Haube -->
-    <path d="M266 188 C262 150 282 112 322 98 C356 86 396 92 422 116 C440 134 446 156 442 174 C400 182 320 192 266 188 Z" fill="#BF0B02"/>
-    <!-- Licht auf der Haube -->
-    <path d="M300 128 C318 106 352 98 378 102 C350 108 324 122 308 146 Z" fill="#E4675C"/>
+    <!-- Krone -->
+    <path d="M250 208 C244 156 274 110 324 97 C356 89 392 90 420 102 C460 120 482 160 478 202 C440 214 396 220 360 220 C320 220 280 216 250 208 Z" fill="#BF0B02"/>
+    <!-- Licht -->
+    <path d="M280 156 C288 128 310 110 338 102 C316 116 300 134 292 162 Z" fill="#E4675C"/>
     <!-- Naehte -->
-    <path d="M352 94 C346 120 344 154 348 184 L342 185 C338 154 340 120 346 94 Z" fill="#8F0801"/>
-    <path d="M354 94 C384 108 404 136 410 178 L404 179 C398 140 380 112 350 98 Z" fill="#8F0801"/>
-    <!-- Knopf oben -->
-    <path d="M343 95 C343 88 361 88 361 95 C361 101 343 101 343 95 Z" fill="#FFFFFF"/>
+    <path d="M364 96 C376 136 384 178 388 218 L381 218 C377 178 369 136 357 96 Z" fill="#8F0801"/>
+    <path d="M358 98 C326 124 306 164 300 212 L293 211 C299 162 320 122 352 96 Z" fill="#8F0801"/>
+    <path d="M370 96 C414 112 444 150 456 206 L449 207 C437 154 408 118 364 100 Z" fill="#8F0801"/>
+    <!-- Knopf -->
+    <path d="M354 95 C354 88 376 88 376 95 C376 101 354 101 354 95 Z" fill="#FFFFFF"/>
+    <!-- Saum unten -->
+    <path d="M250 208 C280 216 320 220 360 220 C396 220 440 214 478 202 L479 209 C440 221 396 227 360 227 C320 227 280 223 251 215 Z" fill="#8F0801"/>
+    <!-- Schirm, nach vorn und leicht nach unten -->
+    <path d="M338 216 C390 224 440 222 478 202 C500 196 528 204 536 216 C538 228 520 238 492 242 C454 246 400 236 338 222 Z" fill="#BF0B02"/>
+    <path d="M350 226 C404 238 456 244 492 240 C518 236 534 228 536 216 C536 228 520 244 492 247 C454 251 404 242 350 230 Z" fill="#8F0801"/>
   </g>
 </svg>

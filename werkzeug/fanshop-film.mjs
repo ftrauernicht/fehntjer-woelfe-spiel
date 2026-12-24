@@ -27,6 +27,7 @@ const BRAUN = { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" };
 const LOOKS = {
   zusammen: { fell: BRAUN, muster: { name: "streifen", verlauf: { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" } },
               trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, kopf: "kappe" },
+  kappe: { kopf: "kappe" },
   muetze: { kopf: "muetze", schuhe: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } },
   flecken: { fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" },
              muster: { name: "flecken", verlauf: { dunkel: "#B9BFC7", mittel: "#D4D8DE", hell: "#EEF0F2" } } },

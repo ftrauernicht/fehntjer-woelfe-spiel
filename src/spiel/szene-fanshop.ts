@@ -33,7 +33,7 @@ import { mittigHalten, RAND } from "./buehne.js";
 import { lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 
 const SCHRIFT = "system-ui, sans-serif";
-const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff, GRUEN = 0x2e8b3d;
+const ROT = 0xbf0b02, SCHWARZ = 0x18181b, WEISS = 0xffffff, GRUEN = 0x2e8b3d;
 const BODEN_Y = 640;
 const RING = { abstand: 6, dicke: 6 };
 /** Die Tafel rechts, darauf Reiter, Artikel und die beiden Knoepfe. */
@@ -43,6 +43,8 @@ const REITER_Y = 102, REIHEN_Y = [252, 442], KNOPF_Y = 592;
 const WORT: Record<Kategorie, string> = { trikot: "Trikot", schuhe: "Schuhe", kopf: "Kopf", fell: "Fell" };
 /** Die Vorschau zeigt nicht jedes Bild: jedes zweite der Ruhe, dazu der Jubel. Das rechnet sich schnell genug. */
 const VORSCHAU = { idle: 2, jubel: 1 } as const;
+/** Das Blatt mit den Bildern fuer Reiter und Karten: je Artikel ein Bild (Name = Kennung), je Reiter `reiter-<kat>`. */
+const BILDER = "fanshop-bilder";
 
 interface Knopf {
   name: string;
@@ -89,6 +91,8 @@ export class SzeneFanshop extends Phaser.Scene {
     hintergrundLaden(this, "spetzerfehn");
     // Alles, was der Katalog zeigen kann: Jeder Artikel laesst sich anprobieren.
     lookLaden(this, KATALOG.map((a) => anprobieren(fanshopStand(), KATALOG, a)));
+    // Die Bilder auf Reitern und Karten, aus dem Rig (werkzeug/fanshop-atlas.mjs).
+    this.load.atlas(BILDER, "fanshop-bilder.png", "fanshop-bilder.json");
   }
 
   create(): void {
@@ -236,8 +240,9 @@ export class SzeneFanshop extends Phaser.Scene {
   private reiterKnopf(kat: Kategorie, x: number, y: number): void {
     const an = kat === this.reiter;
     const rahmen = this.neu(this.add.rectangle(x, y, 170, 96, an ? ROT : WEISS).setRounded(18));
-    this.reiterBild(kat, x, y - 16, an);
-    this.schrift(x, y + 26, WORT[kat], 26, { fett: true, farbe: an ? "#ffffff" : "#18181b" });
+    // Bild links, Wort rechts: So bekommt das Bild die ganze Hoehe des Reiters.
+    this.reiterBild(kat, x - 48, y, an);
+    this.passend(this.schrift(x + 36, y, WORT[kat], 24, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), 90);
     const s = fanshopStand(), p = punkte();
     if (KATALOG.some((a) => a.kategorie === kat && (istNeu(s, a, p) || (an && this.neuBeimOeffnen.has(a.id) && !besitzt(s, a)))))
       this.neuPunkt(x + 76, y - 40);
@@ -249,7 +254,7 @@ export class SzeneFanshop extends Phaser.Scene {
     const gew = this.gewaehlt?.id === a.id;
     const traegt = getragen(s, KATALOG, a.platz)?.id === a.id;
     const rahmen = this.neu(this.add.rectangle(x, y, 166, 176, gew ? 0xffe6e3 : WEISS).setRounded(18));
-    this.artikelBild(a, x, y - 34);
+    this.artikelBild(a, x, y - 32);
     this.passend(this.schrift(x, y + 36, a.name, 24, { fett: true }), 150);
     const [text, farbe] = traegt ? ["Trägst du", "#2e8b3d"]
       : besitzt(s, a) ? ["Gehört dir", "#18181b"]
@@ -326,40 +331,34 @@ export class SzeneFanshop extends Phaser.Scene {
 
   // --- BILDER ------------------------------------------------------------------
 
-  /** Das Bild auf dem Reiter. Auf dem offenen (rot) steht es auf einem weissen Fleck, sonst verschwaende Rot auf Rot. */
+  /**
+   * Das Bild auf dem Reiter. Auf dem offenen (rot) steht es auf einem weissen
+   * Fleck, sonst verschwaende Rot auf Rot.
+   */
   private reiterBild(kat: Kategorie, x: number, y: number, an: boolean): void {
-    if (an) this.neu(this.add.ellipse(x, y, 76, 46, WEISS));
-    if (kat === "trikot") this.trikot(x, y, 0.5, ROT, WEISS);
-    else if (kat === "schuhe") this.schuh(x, y - 2, 0.7, ROT);
-    else if (kat === "kopf") this.einpassen(this.neu(this.add.image(x, y, "artikel-kappe")), 66, 40);
-    else this.fellKreis(x, y, 18, VORLAGE.fell, null);
+    if (an) this.neu(this.add.circle(x, y, 34, WEISS));
+    if (kat === "trikot") this.trikot(x, y + 2, 0.6, ROT, WEISS);
+    else this.bild(`reiter-${kat}`, x, y, 62, 62);
   }
 
+  /**
+   * Das Bild auf der Karte: das Stueck Wolf, das der Artikel aendert, aus dem
+   * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell. Nur das
+   * Trikot ist hier gezeichnet (siehe werkzeug/fanshop-atlas.mjs).
+   */
   private artikelBild(a: Artikel, x: number, y: number): void {
     const au = a.aussehen;
     const verlauf: Verlauf | null = "verlauf" in au ? au.verlauf : null;
     if (a.platz === "trikot") this.trikot(x, y, 1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
-    else if (a.platz === "schuhe") this.schuh(x, y + 4, 1.1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16));
-    else if (a.platz === "kopf") {
-      if (au.art === "kopf" && this.textures.exists(`artikel-${au.bild}`)) this.einpassen(this.neu(this.add.image(x, y, `artikel-${au.bild}`)), 120, 84);
-      else this.ohne(x, y, GRAU);
-    } else if (a.platz === "fellfarbe") this.fellKreis(x, y, 40, verlauf ?? VORLAGE.fell, null);
-    else if (au.art === "fellmuster") this.fellKreis(x, y, 40, VORLAGE.fell, { name: au.muster, verlauf: au.verlauf });
-    else this.ohne(x, y, Number.parseInt(VORLAGE.fell.mittel.slice(1), 16));
+    // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
+    else if (a.platz === "schuhe") this.bild(a.id, x, y + 6, 132, 82);
+    else this.bild(a.id, x, y, 140, 98);
   }
 
-  /** Ein Fellstueck: Grundton, Licht oben links, Schatten als Rand - und das Muster darauf. */
-  private fellKreis(x: number, y: number, r: number, v: Verlauf, muster: { name: string; verlauf: Verlauf } | null): void {
-    const farbe = (f: string): number => Number.parseInt(f.slice(1), 16);
-    const g = this.neu(this.add.graphics());
-    g.fillStyle(farbe(v.mittel)).fillCircle(x, y, r).fillStyle(farbe(v.hell)).fillCircle(x - r * 0.3, y - r * 0.3, r * 0.35);
-    if (muster?.name === "flecken")
-      for (const [a, b, q] of [[-0.35, 0.25, 0.22], [0.3, -0.3, 0.18], [0.35, 0.35, 0.2], [-0.1, -0.5, 0.12]] as const)
-        g.fillStyle(farbe(muster.verlauf.mittel)).fillCircle(x + a * r, y + b * r, q * r);
-    else if (muster)
-      for (const d of [-0.45, 0, 0.45])
-        g.fillStyle(farbe(muster.verlauf.mittel)).fillRoundedRect(x + d * r - r * 0.09, y - r * 0.7 * (1 - Math.abs(d)), r * 0.18, r * 1.4 * (1 - Math.abs(d)), r * 0.08);
-    g.lineStyle(4, farbe(v.dunkel)).strokeCircle(x, y, r).lineStyle(3, SCHWARZ).strokeCircle(x, y, r + 2);
+  /** Ein Bild vom Blatt der Ladenbilder, eingepasst. Fehlt es, bleibt die Stelle leer. */
+  private bild(name: string, x: number, y: number, b: number, h: number): void {
+    if (!this.textures.exists(BILDER) || !this.textures.get(BILDER).has(name)) return;
+    this.einpassen(this.neu(this.add.image(x, y, BILDER, name)), b, h);
   }
 
   /** Ein Trikot mit kurzen Aermeln und weissen Streifen wie das des Wolfs - ohne Wappen, ohne Marke. */
@@ -370,23 +369,6 @@ export class SzeneFanshop extends Phaser.Scene {
     g.fillStyle(farbe).fillPoints(form, true)
       .fillStyle(streifen).fillRect(x - 15 * s, y - 28 * s, 6 * s, 66 * s).fillRect(x + 9 * s, y - 28 * s, 6 * s, 66 * s)
       .lineStyle(3, SCHWARZ).strokePoints(form, true);
-  }
-
-  /** Turnschuh mit weisser Sohle, wie der Wolf ihn traegt (CLAUDE.md). Ohne Markenzeichen. */
-  private schuh(x: number, y: number, s: number, farbe: number): void {
-    const g = this.neu(this.add.graphics());
-    g.fillStyle(farbe).fillRoundedRect(x - 30 * s, y - 14 * s, 34 * s, 30 * s, 10 * s)
-      .fillRoundedRect(x - 30 * s, y - 2 * s, 60 * s, 18 * s, 9 * s)
-      .fillStyle(WEISS).fillRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s)
-      .fillRect(x - 6 * s, y - 2 * s, 4 * s, 12 * s).fillRect(x + 2 * s, y - 2 * s, 4 * s, 12 * s)
-      .lineStyle(3, SCHWARZ).strokeRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s)
-      .strokeRoundedRect(x - 30 * s, y - 14 * s, 34 * s, 30 * s, 10 * s);
-  }
-
-  /** "Ohne": ein leerer Kreis mit Schraegstrich. */
-  private ohne(x: number, y: number, farbe: number): void {
-    const g = this.neu(this.add.graphics());
-    g.lineStyle(6, farbe).strokeCircle(x, y, 32).lineBetween(x - 22, y + 22, x + 22, y - 22);
   }
 
   private haken(x: number, y: number): void {
