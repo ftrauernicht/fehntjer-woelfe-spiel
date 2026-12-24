@@ -179,15 +179,23 @@ jobs:
         run: node werkzeug/menue-pruefen.mjs --port 9862
 
       - name: Levelauswahl und Fortschritt
+        # Auch nach einem roten Schritt davor: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() }}
         run: node werkzeug/auswahl-pruefen.mjs --port 9863
 
       - name: Profile und Namen
+        # Auch nach einem roten Schritt davor: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() }}
         run: node werkzeug/profile-pruefen.mjs --port 9864
 
       - name: Fanshop
+        # Auch nach einem roten Schritt davor: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() }}
         run: node werkzeug/fanshop-laden-pruefen.mjs --port 9865
 
       - name: Zu zweit
+        # Auch nach einem roten Schritt davor: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() }}
         run: node werkzeug/zuzweit-pruefen.mjs --port 9866
 
   audit:

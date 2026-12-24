@@ -74,6 +74,16 @@ const bis = async (ausdruck, frist = 8000) => {
   }
   return false;
 };
+/**
+ * WENIGSTENS ZWEI BILDER ZWISCHEN DRUECKEN UND LOSLASSEN. Phaser liest die
+ * Tastatur einmal je Bild. Kommen Druecken und Loslassen im selben Bild an,
+ * war die Taste nie unten - so ging das Esc direkt nach dem Levelstart in der
+ * CI verloren, wo die ersten Bilder eines Levels laenger als 80 ms dauern.
+ */
+const zweiBilder = async (frist = 1500) => {
+  const ab = Date.now(), von = await werten(`messhaken.loop.frame`);
+  while (Date.now() - ab < frist && (await werten(`messhaken.loop.frame`)) < von + 2) await schlaf(16);
+};
 const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72 };
 const druck = async (code) => {
   const ziffer = /^Digit(\d)$/.exec(code)?.[1];
@@ -81,6 +91,7 @@ const druck = async (code) => {
   const t = { code, key, windowsVirtualKeyCode: ziffer ? 48 + Number(ziffer) : TASTEN[code] };
   cdp("Input.dispatchKeyEvent", { type: "keyDown", ...t });
   await schlaf(80);
+  await zweiBilder();
   cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t });
   await schlaf(60);
 };
