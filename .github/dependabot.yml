@@ -1,0 +1,87 @@
+# Abhängigkeits-Updates wie in den übrigen öffentlichen Repos: Dependabot plus
+# .github/workflows/dependabot-zusammenfuehren.yml, das grüne Updates selbst
+# übernimmt, und dependabot-freigeben.yml für geparkte Läufe (ADR 0055).
+#
+# Was automatisch durchgeht (nach grüner CI), entscheidet der Zusammenführ-
+# Workflow, nicht diese Datei. Die Gruppen hier sind so geschnitten, dass jede
+# genau eine solche Klasse enthält:
+#
+#   werkzeuge       Entwicklungs-Abhängigkeiten (sharp, resvg, Vite, TypeScript,
+#                   Vektorisierer), Minor und Patch     -> automatisch
+#   phaser-patch    Phaser rechnet das Spiel; nur Patch -> automatisch.
+#                   Ein Phaser-Minor kommt einzeln und bleibt offen: er kann die
+#                   Physik ändern und gehört von Hand gegen die Bestwege geprüft
+#                   (ADR 0050). Die CI spielt sie ohnehin nach.
+#   dienst-patch    der Abgleich-Dienst (pg), nur Patch -> automatisch
+#   dienst-werkzeuge  PGlite für die Prüfungen des Dienstes, Minor und Patch
+#   actions         GitHub Actions, Minor und Patch, monatlich
+#   basis-images    node und caddy in den Dockerfiles, nur Patch, monatlich
+#
+# Majors gehören zu keiner Gruppe, kommen einzeln an und bleiben offen.
+# Sicherheits-Updates kommen nie in einer Gruppe (eine groups-Angabe ohne
+# applies-to gilt nur für Versions-Updates); über sie entscheidet der
+# Workflow nach denselben Regeln am einzelnen Paket.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    labels: ["abhängigkeiten"]
+    commit-message:
+      prefix: "deps"
+    groups:
+      werkzeuge:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+      phaser-patch:
+        patterns: ["phaser"]
+        update-types: ["patch"]
+
+  - package-ecosystem: npm
+    directory: "/server"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels: ["abhängigkeiten"]
+    commit-message:
+      prefix: "deps"
+    groups:
+      dienst-patch:
+        dependency-type: production
+        update-types: ["patch"]
+      dienst-werkzeuge:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+
+  # Die Actions sind auf Commit-SHA gepinnt. Dependabot hebt den SHA und den
+  # Kommentar dahinter gemeinsam an - genau deshalb ist das Pinnen wartbar.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    labels: ["abhängigkeiten", "ci"]
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: docker
+    directories: ["/server", "/deploy"]
+    schedule:
+      interval: monthly
+    labels: ["abhängigkeiten"]
+    commit-message:
+      prefix: "deps"
+    groups:
+      basis-images:
+        update-types: ["patch"]

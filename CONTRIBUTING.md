@@ -44,6 +44,20 @@ SPIEL_URL=http://localhost:5216/ node werkzeug/lerner.mjs probe durchkommer --be
 Die CI (`.github/workflows/ci.yml`) prüft dasselbe für alle Level, dazu Menü,
 Levelauswahl, Profile, Fanshop und das Spiel zu zweit im kopflosen Chrome.
 
+## Abhängigkeiten
+
+Updates kommen von Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) mit
+den Präfixen `deps:` und `ci:`. Nach grüner CI führt
+[`dependabot-zusammenfuehren.yml`](.github/workflows/dependabot-zusammenfuehren.yml) selbst
+zusammen, aber nur Patch-Updates sowie Minor-Updates von Werkzeugen und Actions. Liegen
+bleiben und von Hand geprüft werden:
+
+- **Phaser-Minor:** kann die Physik verschieben. Lokal alle Bestwege nachspielen; wird
+  einer UNGLEICH, ist das eine eigene Entscheidung (neu lernen oder beim alten Stand bleiben)
+- **`pg`-Minor** im Abgleich-Dienst und **Basis-Images** in den Dockerfiles
+- **Majors**, Vorabfassungen und unter 1.0 ein Sprung der zweiten Stelle (z. B. `sharp`
+  0.34 → 0.35)
+
 ## Bilder
 
 Jedes Bild wird **einzeln und vergrößert** angesehen, Animationen zusätzlich in
