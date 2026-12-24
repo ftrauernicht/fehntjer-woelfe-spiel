@@ -55,6 +55,8 @@ export interface MitschnittDaten {
     startKachel: null;
     verwundbar: boolean;
     physikRest: number;
+    /** Zu zweit aufgenommen? Fehlt bei einem Spieler (alte Mitschnitte). Abgespielt wird nur mit derselben Zahl. */
+    spieler?: number;
   };
   bilder: number;
   dauerMs: number;
@@ -88,8 +90,10 @@ export interface MitschnittAnschluss {
     off(e: string, f: (...a: never[]) => void): unknown;
   };
   neustarten(): void;
-  /** Genau das, was `gedrueckt()` gerade sagen wuerde. */
+  /** Genau das, was `gedrueckt()` gerade sagen wuerde; zu zweit mit `zwei` fuer Spieler 2. */
   tasten(): Tasten & { nochmal: boolean };
+  /** Wie viele Woelfe spielen. */
+  spieler(): number;
   botAktiv(): boolean;
   startwert(): number;
   verwundbar(): boolean;
@@ -149,7 +153,8 @@ export class Mitschnitt {
       zeitpunkt: ortszeit(new Date()),
       startwert: this.a.startwert(),
       start: { wie: "neustart", startKachel: null,
-               verwundbar: this.a.verwundbar(), physikRest: 0 },
+               verwundbar: this.a.verwundbar(), physikRest: 0,
+               ...(this.a.spieler() > 1 ? { spieler: this.a.spieler() } : {}) },
       bilder: 0, dauerMs: 0, tasten: [], deltaMs: [],
       pruefAlle: PRUEF_ALLE, pruefsummen: [],
       ende: { grund: "abruf", x: null, y: null, amBoden: null, zelle: null,

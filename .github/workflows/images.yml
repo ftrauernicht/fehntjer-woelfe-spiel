@@ -17,7 +17,7 @@
 # Settings -> Secrets and variables -> Actions -> Variables:
 #   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de
 #
-# Actions per Commit-SHA gepinnt (Kommentar: die Version); Renovate hebt sie.
+# Actions per Commit-SHA gepinnt (Kommentar: die Version); Dependabot hebt sie.
 
 name: Images
 

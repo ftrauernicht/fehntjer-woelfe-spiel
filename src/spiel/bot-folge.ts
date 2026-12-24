@@ -29,24 +29,39 @@ export type Folge = Abschnitt[];
 export interface Tasten {
   links: boolean; rechts: boolean; springen: boolean;
   hocken: boolean; schiessen: boolean;
+  /**
+   * Die Tasten von Spieler 2, wenn zu zweit gespielt wird (ADR 0053). In
+   * der Folge steht er hinter einem Strich: "RJ|LS" heisst Spieler 1 rechts
+   * und springen, Spieler 2 links und schiessen. Ohne Strich hat Spieler 2
+   * keine Taste - jede alte Folge bleibt, was sie war.
+   */
+  zwei?: Tasten;
 }
 
 /** Ein festes Bild: 1/60 s, wie im Schema. */
 export const BILD_MS = 1000 / 60;
 
 /** Zeichen -> Taste, in der Reihenfolge, in der `tastenZeichen` sie schreibt. */
-const ZEICHEN: ReadonlyArray<[string, keyof Tasten]> = [
+const ZEICHEN: ReadonlyArray<[string, Exclude<keyof Tasten, "zwei">]> = [
   ["R", "rechts"], ["L", "links"], ["J", "springen"], ["D", "hocken"], ["S", "schiessen"],
 ];
 
 export function tastenAus(t: string): Tasten {
+  const strich = t.indexOf("|");
+  if (strich >= 0) {
+    const zwei = t.slice(strich + 1);
+    if (zwei.includes("|")) throw new Error(`Zwei Striche in "${t}" - es gibt nur Spieler 1 und 2`);
+    const k = tastenAus(t.slice(0, strich));
+    k.zwei = tastenAus(zwei);
+    return k;
+  }
   const k: Tasten = { links: false, rechts: false, springen: false,
                       hocken: false, schiessen: false };
   for (const z of t) {
     const e = ZEICHEN.find(([c]) => c === z);
     // Ein Tippfehler in einer Folge ist kein "keine Taste" - er waere ein
     // stiller Unterschied zwischen dem, was gemeint war, und dem, was lief.
-    if (!e) throw new Error(`Unbekanntes Tastenzeichen "${z}" in "${t}" (erlaubt: RLJDS)`);
+    if (!e) throw new Error(`Unbekanntes Tastenzeichen "${z}" in "${t}" (erlaubt: RLJDS, "|" vor Spieler 2)`);
     k[e[1]] = true;
   }
   return k;
@@ -54,7 +69,11 @@ export function tastenAus(t: string): Tasten {
 
 /** Tasten -> Zeichen in fester Reihenfolge, damit gleiche Zustaende gleich aussehen. */
 export function tastenZeichen(k: Tasten): string {
-  return ZEICHEN.filter(([, n]) => k[n]).map(([c]) => c).join("");
+  const eins = ZEICHEN.filter(([, n]) => k[n]).map(([c]) => c).join("");
+  // Spieler 2 nur, wenn er etwas drueckt: "R|" und "R" sind dasselbe Bild,
+  // und verdichtet wird nur, was gleich aussieht.
+  const zwei = k.zwei ? tastenZeichen({ ...k.zwei, zwei: undefined }) : "";
+  return zwei ? `${eins}|${zwei}` : eins;
 }
 
 export function folgeLaenge(folge: Folge): number {

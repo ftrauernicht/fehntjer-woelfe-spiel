@@ -32,9 +32,9 @@
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",
     "@resvg/resvg-js": "^2.6.2",
-    "sharp": "^0.34.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3"
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "dependencies": {
     "phaser": "^4.3.0"

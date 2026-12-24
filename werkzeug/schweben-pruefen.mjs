@@ -29,7 +29,7 @@
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { befundeLevel, sperrend, HOECHSTE_LUFT, MINDEST_AUFLAGE } from "../src/logik/auflage.ts";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { ALLE_LEVEL as LEVEL_LISTE } from "../src/logik/level-liste.ts";
 
 const ort = (pfad) => new URL(`../${pfad}`, import.meta.url);
 const TEILE_DATEI = "ausgabe/atlas/kulisse-teile.json";

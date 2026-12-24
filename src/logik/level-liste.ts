@@ -13,7 +13,9 @@ import type { Level } from "./level.ts";
 import * as Dorf from "./level-dorf.ts";
 import * as Gallimarkt from "./level-gallimarkt.ts";
 import * as Hafen from "./level-hafen.ts";
+import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
+import * as Schleuse from "./level-schleuse.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
@@ -34,8 +36,30 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel", laengstens: 150 },
 ];
 
+/**
+ * KOOP-LEVEL (ADR 0044 Punkt 2, ADR 0053): Was nur zu zweit geht, steht in eigenen
+ * Leveln mit `LEVELTYP: "zuzweit"`. Sie stehen nicht in der Saison oben - die
+ * bleibt allein zu schaffen - sondern hier, und nur zu zweit startbar.
+ * Plan: plaene/2026-12-24-koop-level.md.
+ */
+export const KOOP_LEVEL: readonly LevelEintrag[] = [
+  { name: "schleuse", titel: "An der Schleuse", daten: Schleuse, kulisse: "ostgrossefehn" },
+];
+
+/**
+ * TESTBUEHNEN: zum Ausprobieren und Pruefen, keine Level der Saison. Erreichbar
+ * ueber `?level=<name>`, in der Levelauswahl nur mit `?buehnen`. Kein Fortschritt,
+ * kein Weiter-Level, kein Lerner.
+ */
+export const BUEHNEN: readonly LevelEintrag[] = [
+  { name: "koop-probe", titel: "Koop-Probe", daten: KoopProbe, kulisse: "spetzerfehn" },
+];
+
+/** Alles, was sich laden laesst - fuer `?level=`, Szene und level:pruefen. */
+export const ALLE_LEVEL: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVEL, ...BUEHNEN];
+
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>
-  LEVEL_LISTE.find((l) => l.name === name);
+  ALLE_LEVEL.find((l) => l.name === name);
 
 /** Das naechste Level - oder keines, wenn dies das letzte ist. */
 export function naechstesLevel(name: string): LevelEintrag | undefined {

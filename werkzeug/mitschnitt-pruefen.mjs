@@ -5,7 +5,11 @@
  *
  * Aufruf:
  *   node werkzeug/mitschnitt-pruefen.mjs [--sekunden 20] [--port 9433]
- *        [--seed 3] [--sichtbar] [--ohne-last] [--behalten]
+ *        [--seed 3] [--sichtbar] [--ohne-last] [--behalten] [--zuzweit]
+ *
+ * Mit --zuzweit spielen zwei (ADR 0053): `?spieler=2`, Spieler 1 auf WASD
+ * und F, Spieler 2 auf den Pfeilen und L, jeder nach seinem eigenen
+ * Zeitplan. Der Mitschnitt muss dann beide Spieler festhalten ("R|LJ").
  *
  * Der Mitschnitt soll den Lauf eines MENSCHEN festhalten. Ein Mensch
  * spielt mit laufender Browserschleife und ungleich langen Bildern. Darum
@@ -44,6 +48,7 @@ const SEED = Number(schalter("--seed", 3));
 const SICHTBAR = process.argv.includes("--sichtbar");
 const LAST = !process.argv.includes("--ohne-last");
 const BEHALTEN = process.argv.includes("--behalten");
+const ZUZWEIT = process.argv.includes("--zuzweit");
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Derselbe Generator wie im Spiel (mulberry32) - damit "--seed 3" morgen
@@ -67,7 +72,19 @@ const TASTE = {
   hocken: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
   schiessen: { key: "x", code: "KeyX", keyCode: 88 },
   m: { key: "m", code: "KeyM", keyCode: 77 },
+  // Zu zweit: Spieler 1 links auf der Tastatur, Spieler 2 rechts.
+  "1:rechts": { key: "d", code: "KeyD", keyCode: 68 },
+  "1:links": { key: "a", code: "KeyA", keyCode: 65 },
+  "1:springen": { key: "w", code: "KeyW", keyCode: 87 },
+  "1:hocken": { key: "s", code: "KeyS", keyCode: 83 },
+  "1:schiessen": { key: "f", code: "KeyF", keyCode: 70 },
+  "2:rechts": { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
+  "2:links": { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+  "2:springen": { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
+  "2:hocken": { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+  "2:schiessen": { key: "l", code: "KeyL", keyCode: 76 },
 };
+const SCHALTER = ["rechts", "links", "springen", "hocken", "schiessen"];
 
 /**
  * Was der "Mensch" tut, als Zeitplan in Millisekunden. Zuerst jede Taste
@@ -109,7 +126,11 @@ function zeitplan(ms, z) {
 }
 
 const herunter = mkdtempSync(join(tmpdir(), "wolf-mitschnitt-"));
-const { werten, schliessen, ws } = await messChrome({ port: PORT, sichtbar: SICHTBAR });
+const zweiUrl = new URL(process.env.SPIEL_URL ?? "http://localhost:5180/");
+zweiUrl.searchParams.set("level", "probe");
+zweiUrl.searchParams.set("spieler", "2");
+const { werten, schliessen, ws } = await messChrome({ port: PORT, sichtbar: SICHTBAR,
+  ...(ZUZWEIT ? { url: zweiUrl.href } : {}) });
 
 // Eigene Nummern fuer CDP-Befehle, getrennt von denen in mess-chrome.mjs.
 let nr = 1_000_000;
@@ -169,7 +190,11 @@ try {
   })()`);
 
   // --- Aufnahme mit der Taste M, Spiel mit echten Tastendruecken
-  const plan = zeitplan(SEKUNDEN * 1000, zufall(SEED));
+  const plan = ZUZWEIT
+    ? [...zeitplan(SEKUNDEN * 1000, zufall(SEED)).map((e) => ({ ...e, taste: `1:${e.taste}` })),
+       ...zeitplan(SEKUNDEN * 1000, zufall(SEED + 100)).map((e) => ({ ...e, taste: `2:${e.taste}` }))]
+      .sort((a, b) => a.t - b.t || (a.runter ? 1 : -1))
+    : zeitplan(SEKUNDEN * 1000, zufall(SEED));
   console.log(`Aufnahme: ${SEKUNDEN} s, ${plan.length / 2 | 0} Tastendruecke (Seed ${SEED}), `
     + `Last ${LAST ? "an" : "aus"}, Browserschleife laeuft`);
   await taste("m", true); await taste("m", false);
@@ -180,7 +205,7 @@ try {
     if (warte > 0) await schlaf(warte);
     await taste(e.taste, e.runter);
   }
-  for (const k of ["rechts", "links", "springen", "hocken", "schiessen"]) await taste(k, false);
+  for (const k of ZUZWEIT ? SCHALTER.flatMap((k) => [`1:${k}`, `2:${k}`]) : SCHALTER) await taste(k, false);
   await schlaf(Math.max(0, t0 + SEKUNDEN * 1000 - Date.now()));
   await taste("m", true); await taste("m", false);
   await schlaf(200);
@@ -190,7 +215,12 @@ try {
   if (!d) throw new Error("Kein Mitschnitt - hat die Taste M gewirkt?");
   const zeichen = {};
   {
-    for (const a of d.tasten) for (const c of a.t) zeichen[c] = (zeichen[c] ?? 0) + a.n;
+    // Zu zweit steht Spieler 2 hinter dem Strich: seine Zeichen zaehlen als "2R", "2L" ...
+    for (const a of d.tasten) {
+      const [eins, zwei = ""] = a.t.split("|");
+      for (const c of eins) zeichen[c] = (zeichen[c] ?? 0) + a.n;
+      for (const c of zwei) zeichen[`2${c}`] = (zeichen[`2${c}`] ?? 0) + a.n;
+    }
   }
   const ms = d.deltaMs;
   const P = 1000 / 60;
@@ -216,6 +246,10 @@ try {
     + (d.ereignisse.map((e) => `${e.bild}:${e.art}/${e.grund}@${e.x}`).join(" ") || "leer"));
   if (d.warnungen.length) console.log(`  Warnungen: ${d.warnungen.join(" / ")}`);
   pruefe(["R", "L", "J", "D", "S"].every((c) => zeichen[c] > 0), "alle fuenf Tasten kamen an");
+  if (ZUZWEIT) {
+    pruefe(d.start.spieler === 2, "der Mitschnitt weiss, dass zu zweit gespielt wurde");
+    pruefe(["R", "L", "J", "D", "S"].every((c) => zeichen[`2${c}`] > 0), "auch alle fuenf Tasten von Spieler 2 kamen an");
+  }
   pruefe(new Set(ms).size > 20 && schritte[0] + schritte[2] + schritte[3] > 0,
          "Bildlaengen schwanken wirklich (Bilder mit 0 oder 2+ Physikschritten)");
 
