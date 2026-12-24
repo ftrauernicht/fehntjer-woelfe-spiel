@@ -38,6 +38,8 @@ export class KoopKamera {
   private hinten: Phaser.Cameras.Scene2D.Camera;
   private eingeteilt = new WeakSet<object>();
   private blick: Blick | null = null;
+  /** Der Blick einen Schritt zuvor - fuer die Zwischenbilder ueber 60 Hz. */
+  private vorher: Blick | null = null;
 
   constructor(private szene: Phaser.Scene, grenzen: Welt) {
     const c = szene.cameras, b = szene.scale;
@@ -46,7 +48,7 @@ export class KoopKamera {
     this.oben = c.add(0, 0, b.width, b.height, false, "oben");
     this.welt.setBounds(grenzen.links, grenzen.oben, grenzen.rechts - grenzen.links, grenzen.unten - grenzen.oben);
     const groesse = (): void => { this.welt.setSize(b.width, b.height); this.oben.setSize(b.width, b.height); };
-    const einteilen = (): void => this.einteilen();
+    const einteilen = (): void => { this.einteilen(); this.zwischen(); };
     b.on("resize", groesse);
     szene.events.on(Phaser.Scenes.Events.PRE_RENDER, einteilen);
     szene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -69,11 +71,31 @@ export class KoopKamera {
   /** Ein Schritt zum Ziel; ohne Ziel bleibt sie, wo sie ist. Beim ersten Mal springt sie hin. */
   stellen(ziel: Blick | null, dt: number): void {
     if (!ziel) return;
+    this.vorher = this.blick;
     this.blick = this.blick ? kameraFolgen(this.blick, ziel, dt) : { ...ziel };
-    this.welt.setZoom(this.blick.zoom);
-    this.welt.centerOn(this.blick.x, this.blick.y);
+    this.zeigen(this.blick.x, this.blick.y);
+  }
+
+  private zeigen(x: number, y: number): void {
+    this.welt.setZoom(this.blick!.zoom);
+    this.welt.centerOn(x, y);
     // Die Landschaft dahinter scrollt mit derselben Bildmitte, ungezoomt.
     this.hinten.setScroll(this.welt.scrollX, this.welt.scrollY);
+  }
+
+  /**
+   * ZWISCHENBILDER, wie spiel/fluessig.ts fuer die Figuren: Auf einem Bildschirm
+   * ueber 60 Hz gibt es Bilder ohne Rechenschritt. Allein folgt Phasers Kamera
+   * dann trotzdem in jedem Bild; diese hier wird nur im Schritt gestellt und
+   * stuende jedes zweite Bild still, waehrend die Woelfe weiterruecken. Darum
+   * rueckt sie fuer ein solches Bild um denselben Teil des letzten Schritts
+   * weiter. Der Zoom aendert sich so langsam, dass er im Schritt bleibt.
+   */
+  private zwischen(): void {
+    if (!this.blick || !this.vorher) return;
+    const welt = this.szene.physics.world as unknown as { _elapsed: number; _frameTimeMS: number };
+    const teil = Math.min(1, Math.max(0, welt._elapsed / welt._frameTimeMS));
+    this.zeigen(this.blick.x + (this.blick.x - this.vorher.x) * teil, this.blick.y + (this.blick.y - this.vorher.y) * teil);
   }
 
   /** Was die Weltkamera gerade zeigt, in Weltpunkten - fuer Pruefungen und Anzeigen. */

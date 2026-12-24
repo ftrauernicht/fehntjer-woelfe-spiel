@@ -58,6 +58,21 @@ jedem Bild außerhalb des Spiels bleibt der Wolf, wie oben beschrieben.
 Sponsorenlogos werden **nie** nachgebaut und liegen nicht im Repository. Das
 Vereinswappen liegt hier bewusst — siehe [ADR 0002](decisions/0002-eigenes-privates-repository.md).
 
+## Was die Level verlangen
+
+**Leute aus der Gegend sollen sich wiederfinden.** Jedes Level spielt an einem echten Ort in
+Ostfriesland, und wer dort wohnt, soll denken: „Hey, das kenne ich doch.“ Der Eigentümer hat
+das am 24.12.2026 als allgemeine Regel bestätigt (vorher schon [ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
+
+- Vor dem Entwurf den Ort ansehen: Karten, Fotos und **Street View** (Google Maps). Nur
+  ansehen, nichts übernehmen; gezeichnet wird neu. Festhalten in `wissen/` als Tabelle
+  „Was dort steht | Wo | Was das Spiel daraus lernt“.
+- Typisches gehört ins Level und in den Hintergrund: Bauformen, Farben, Brücken, Mühlen,
+  Kirchtürme, Wasserläufe, was dort wächst und was man dort tut.
+- Wiedererkennen ja, Werbung nein: keine echten Namen oder Logos von Läden, Betrieben,
+  Fahrgeschäften, Schiffen oder Campingplätzen ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md)).
+  Ortsnamen im Leveltitel sind erlaubt.
+
 ## Bilder prüfen
 
 Aus dem Markenleitfaden, hier genauso gültig:

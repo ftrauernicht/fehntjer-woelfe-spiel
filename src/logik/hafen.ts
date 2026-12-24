@@ -11,6 +11,7 @@
  * das Schiff. Nichts davon wuerfelt, sonst waere das Level nicht pruefbar.
  */
 import type { EinwegEintrag } from "./dorf.ts";
+import * as G from "./gleich-rechnen.ts";
 import { k } from "./werte.ts";
 
 /** Eine Baumkurre haengt waagerecht am Ausleger und geht zwischen zwei Zeilen auf und ab; `x` ist ihre linke Kante. */
@@ -70,7 +71,7 @@ export function kurreLage(e: KurreEintrag, t: number): { x: number; y: number } 
 
 /** Linke Kante und Oberkante der Kiste am Haken. */
 export function kranLage(e: KranEintrag, t: number): { x: number; y: number } {
-  const teile = e.weg.slice(1).map((b, i) => ({ a: e.weg[i]!, b, l: Math.hypot(b[0] - e.weg[i]![0], b[1] - e.weg[i]![1]) }));
+  const teile = e.weg.slice(1).map((b, i) => ({ a: e.weg[i]!, b, l: G.hypot(b[0] - e.weg[i]![0], b[1] - e.weg[i]![1]) }));
   const ganz = teile.reduce((s, q) => s + q.l, 0);
   let rest = weich(pendel(t + (e.versatz ?? 0), ganz / KRAN_TEMPO, KRAN_RAST)) * ganz;
   for (const { a, b, l } of teile) {

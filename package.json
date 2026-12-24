@@ -23,7 +23,7 @@
     "spielen": "npm run atlas && npm run kulisse && vite",
     "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",
-    "level:pruefen": "node werkzeug/level-pruefen.mjs",
+    "level:pruefen": "node werkzeug/level-pruefen.mjs && node werkzeug/gleich-rechnen-pruefen.mjs --regel",
     "typen": "tsc --noEmit",
     "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs"
   },

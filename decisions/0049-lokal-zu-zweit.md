@@ -79,6 +79,12 @@
   der Himmel hätte Streifen gelassen. Darum zeichnet die Hauptkamera Himmel und Landschaft
   ungezoomt, eine zweite das Level gezoomt, eine dritte die Anzeigen. Die Hauptkamera bleibt die
   hintere, weil Landschaft, Tageslauf und Spielstand `cameras.main` lesen.
+- **Zwischenbilder auch für die Kamera.** Auf Bildschirmen über 60 Hz rückt `spiel/fluessig.ts`
+  die Figuren in Bildern ohne Rechenschritt weiter (ADR 0041). Allein folgt Phasers Kamera dem
+  Wolf in jedem Bild von selbst; die Kamera für zwei wird im Schritt gestellt und stünde jedes
+  zweite Bild still. Darum rückt `KoopKamera` in einem solchen Bild um denselben Teil des
+  letzten Schritts weiter wie die Figuren. Den Zoom lässt sie im Schritt – er ändert sich zu
+  langsam, als dass man es sähe. Reine Anzeige: Die Rechnung merkt davon nichts.
 - **Mitnehmen statt Warten.** Jedes Level läuft nach rechts zum Stadion. Wer vorn ist, soll
   nicht auf den warten müssen, der noch einen Ball sucht (New Super Mario Bros. Wii,
   [Wissensblatt](../wissen/2026-12-23-koop-in-plattformspielen.md)).
@@ -105,7 +111,7 @@
 - Offen: eigene Bestenliste für Koop-Zeiten, Einstiegsbildschirm mit Tastentest, Profilnamen
   auf dem Schild, umgefärbtes Fell für Spieler 2.
 - Der Lerner spielt nur allein. Ein Koop-Level braucht später einen eigenen Prüfweg.
-- Mit vier Kacheln hat das Hauptmenü zwei Reihen. Sie stehen etwas tiefer als zuvor geplant
-  (obere Reihe bei y 292 statt 268): Sonst lag das Zahnrad von „Neues Spiel“ aus knapp außerhalb
-  der 45 Grad, in denen Pfeil hoch sucht, und war mit der Tastatur nicht mehr zu erreichen.
-  `werkzeug/menue-pruefen.mjs` klickt Kacheln jetzt dort an, wo sie stehen.
+- Im Hauptmenü stehen damit drei Kacheln in einer Reihe: Weiter, Level, Zu zweit (ein „Neues
+  Spiel“ gibt es seit ADR 0047 nicht mehr). Wie „Level“ fragt auch „Zu zweit“ auf einem frischen
+  Gerät zuerst nach dem Namen; die Auswahl zu zweit zeigt den Fortschritt dieses Profils.
+  `werkzeug/menue-pruefen.mjs` klickt Kacheln dort an, wo sie stehen.
