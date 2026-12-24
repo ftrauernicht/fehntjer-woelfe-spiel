@@ -1,6 +1,6 @@
 # Plan: Am Timmeler Meer
 
-*Entwurf vom 24.12.2026, **noch nicht freigegeben**. Vom Eigentümer gesetzt: Level 6, Stege, Tretboote
+*Entwurf vom 24.12.2026, **freigegeben und gebaut** am selben Tag (alle sieben Fragen wie empfohlen; [ADR 0051](../decisions/0051-wind-am-timmeler-meer.md) hält fest, was beim Bauen anders wurde). Vom Eigentümer gesetzt: Level 6, Stege, Tretboote
 und Segelboote als bewegliche Plattformen, neu ist **Wind**: Böen schieben den Wolf im Sprung, man sieht
 sie an Wimpeln, Fahnen und Schilf kommen. Mario/Sonic, „kein Dark Souls“, Platin 90 bis 120 s. Wer aus
 Großefehn kommt, soll den See auf den ersten Blick erkennen (CLAUDE.md, „Was die Level verlangen“).
