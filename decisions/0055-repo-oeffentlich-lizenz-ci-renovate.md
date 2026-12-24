@@ -24,7 +24,8 @@ Gemessen am 24.12.2026:
 | Bau in der CI (`npm ci`, `tsc`, `spiel:bauen`) | 86 s auf `ubuntu-24.04` – kein Atlas-Zwischenspeicher nötig |
 | Bestweg-Prüfung in kopflosem Linux-Chrome | eine Persona mit zwei Läufen 16 bis 20 s, beide Personas eines Levels unter 1 min |
 | Endprüfsummen Linux-CI gegen Windows-Rechner | identisch für jeden geprüften Weg (z. B. Durchs Fehn, Durchkommer: `d943395d` hier wie dort) |
-| `npm audit --omit=dev` | 0 Funde |
+| Bildrate im Runner (2 vCPU, privat) | WebGL über SwiftShader 3 Bilder/s, Canvas-Renderer (`--disable-gpu --disable-software-rasterizer`) 55 Bilder/s |
+| `npm audit --omit=dev` | 0 Funde, ebenso in `server/` |
 | `npm audit` gesamt | 1 hoher Fund in `sharp` 0.34 (libvips, libheif, librsvg); behoben erst in 0.35 |
 
 ## Entscheidung
@@ -33,7 +34,7 @@ Gemessen am 24.12.2026:
    vorangestellter „Geltungsbereich / Scope“ nimmt die Maskottchen in jeder Form, die
    Kulissen- und Figurenbilder sowie Name und Wappen von Mannschaft und Verein aus; für sie
    sind alle Rechte vorbehalten. **Offene Frage an den Eigentümer**, siehe unten.
-2. **CI als Prüftor** (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
+2. **CI als Prüftor** (Container-Images baut weiterhin `images.yml`, [ADR 0054](0054-spiel-und-abgleich-auf-srv1.md); es bekommt nur Jobnamen, Zeitgrenzen und `ubuntu-24.04`) (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
    Push auf `main` und `strang/**` und bei jedem Pull Request:
    - *Typen, Level, Atlas, Build*: `tsc --noEmit`, `npm run spiel:bauen` (enthält
      `level:pruefen` und `atlas`)
@@ -41,7 +42,8 @@ Gemessen am 24.12.2026:
      Levelanfang. Prüftor ist die Ausgabe, nicht der Exit-Code: beide Läufe „GLEICH“, beim
      Durchkommer zusätzlich beide „Ende geschafft“. Der Sammler meldet, wo er endet, hält aber
      nicht auf
-   - *Menü, Auswahl, Profile, Fanshop, zu zweit*: die fünf Prüfwerkzeuge im Browser
+   - *Menü, Auswahl, Profile, Fanshop, zu zweit*: die fünf Prüfwerkzeuge im Browser, in der
+     CI mit Phasers Canvas-Renderer (siehe Begründung)
    - *Abhängigkeiten auf Schwachstellen prüfen*: ausgeliefert ab `moderate` als Tor, die
      Werkzeugkette nur als Hinweis
 3. **CodeQL** wöchentlich und bei jedem Pull Request; übersprungen, solange das Repo privat ist.
@@ -88,6 +90,13 @@ selbst, gruppiert feiner (Phaser getrennt von den Werkzeugen) und hält gepinnte
 samt Kommentar aktuell – ohne zusätzliche Workflows mit Schreibrechten. Der Eigentümer hat
 Renovate ausdrücklich verlangt.
 
+**Canvas-Renderer für die Oberflächenprüfung.** Die Werkzeuge halten Tasten nach der Uhr
+(80 ms und mehr). Bei drei Bildern je Sekunde fallen Drücken und Loslassen ins selbe Bild, und
+Phaser sieht die Taste nie. Ohne Software-Rasterizer bietet Chrome kein WebGL an, Phaser fällt auf
+Canvas zurück und läuft flüssig. Die Werkzeuge selbst bleiben unverändert (bis auf
+`menue-pruefen`, das eine Taste jetzt wenigstens zwei Bilder lang hält). Die Bestwege takten selbst
+und laufen in der CI mit WebGL.
+
 **Push auf `strang/**`.** Stränge werden bisher lokal zusammengeführt, nicht per Pull Request.
 Ohne diesen Auslöser sähe ein Strang die CI erst, wenn er schon auf `main` ist.
 
@@ -113,7 +122,9 @@ Ohne diesen Auslöser sähe ein Strang die CI erst, wenn er schon auf `main` ist
 
 **Negativ**
 
-- Vier Jobs, sieben Prüfungen: ein Push kostet rund drei Minuten bis grün
+- Die Oberfläche wird in der CI im Canvas-Renderer geprüft, nicht in WebGL wie auf echten
+  Geräten; WebGL-eigene Fehler (Shader, Texturgrößen) fallen dort nicht auf, nur lokal
+- Vier Jobs (acht mit der Matrix): ein Push kostet rund viereinhalb Minuten bis grün (gemessen 4:34 im privaten Repo mit 2 vCPU; öffentlich stellt GitHub 4 vCPU)
 - Die CI hängt an den Lerner-Archiven unter `probe/`; wer ein Level ändert, muss den
   Durchkommer neu lernen lassen, sonst wird es rot – gewollt, aber spürbar
 
