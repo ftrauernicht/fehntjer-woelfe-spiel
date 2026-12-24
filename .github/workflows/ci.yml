@@ -1,0 +1,213 @@
+name: CI
+
+# Die Prüftore des Spiels. Lokal laufen dieselben Befehle (README, "Spielen"
+# und "Wiederholbar messen"); hier laufen sie bei jedem Push und Pull Request,
+# damit kein Stand nach main kommt, den nur ein Rechner für gut hielt.
+#
+#   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build.
+#                Reicht ausgabe/atlas/ an die Browser-Jobs weiter, damit der
+#                Atlas nur einmal gerechnet wird.
+#   bestwege     Je Level die gelernten Bestwege beider Personas, zweimal vom
+#                Levelanfang in kopflosem Chrome. Beide Läufe müssen bitgleich
+#                sein ("GLEICH") und ans Ziel kommen. Die Wege sind auf Windows
+#                gelernt - grün hier heißt also auch: Linux-Chrome rechnet
+#                dasselbe Spiel (ADR 0050).
+#   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
+#                Tasten, Klicks und Fingern über CDP.
+#   audit        npm audit: ausgeliefert ab "moderate", Werkzeugkette nur
+#                als Hinweis (ADR 0055).
+#
+# Entscheidung und Zahlen: decisions/0055-repo-oeffentlich-lizenz-ci-renovate.md
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Von Hand startbar, z. B. nach einem automatischen Zusammenführen.
+  workflow_dispatch: {}
+
+# Ein neuer Commit auf demselben Branch bricht den vorigen Lauf ab.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Kleinstmögliche Rechte: Der Workflow liest nur den Quelltext.
+permissions:
+  contents: read
+
+env:
+  SPIEL_URL: http://localhost:5216/
+
+jobs:
+  bauen:
+    name: Typen, Level, Atlas, Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        # Exakt die Versionen aus package-lock.json; bricht ab, wenn Lockfile
+        # und package.json auseinanderlaufen.
+        run: npm ci
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
+        # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
+        # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.
+        run: npm run spiel:bauen
+
+      - name: Atlas weiterreichen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atlas
+          path: ausgabe/atlas/
+          retention-days: 1
+          if-no-files-found: error
+
+  bestwege:
+    name: Bestweg ${{ matrix.level }}
+    needs: bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [probe, wieke, dorf, gallimarkt, hafen]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atlas
+          path: ausgabe/atlas/
+
+      - name: Spielserver starten
+        run: |
+          nohup npx vite --port 5216 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs "$SPIEL_URL" > /dev/null && exit 0
+            sleep 1
+          done
+          cat vite.log; exit 1
+
+      - name: Bestwege nachspielen
+        env:
+          LEVEL: ${{ matrix.level }}
+        # Der Exit-Code des Lerners taugt hier nicht allein: Beim Sammler ist
+        # er auch dann 1, wenn beide Läufe bitgleich sind - sein Weg endet
+        # "fertig" statt "geschafft", oder ein Sammlerweg ist nach einer
+        # Leveländerung noch nicht neu gelernt. Darum zählt die Ausgabe:
+        #   Durchkommer  GLEICH, und beide Läufe "Ende geschafft"
+        #   Sammler      GLEICH (wo er endet, steht als Hinweis im Lauf)
+        run: |
+          rot=0
+          for persona in durchkommer sammler; do
+            echo "::group::$LEVEL / $persona"
+            ausgabe=$(node werkzeug/lerner.mjs "$LEVEL" "$persona" --bestweg 2 --port 9860 2>&1) || true
+            echo "$ausgabe"
+            echo "::endgroup::"
+            laeufe=$(echo "$ausgabe" | grep -cE '^  Lauf [0-9]+: ' || true)
+            geschafft=$(echo "$ausgabe" | grep -cE '^  Lauf [0-9]+: Ende geschafft,' || true)
+            ende=$(echo "$ausgabe" | grep -m1 -oE '^  Lauf 1: Ende [a-z]+, [0-9]+ Bilder, x [0-9.]+' | sed 's/^  Lauf 1: //' || true)
+            gleich=nein
+            if echo "$ausgabe" | grep -qE '^  GLEICH: ' && [ "$laeufe" -eq 2 ]; then gleich=ja; fi
+            if [ "$gleich" = ja ] && { [ "$persona" = sammler ] || [ "$geschafft" -eq 2 ]; }; then
+              echo "GRUEN  $LEVEL / $persona: 2 Läufe bitgleich ($ende)"
+              if [ "$persona" = sammler ] && ! echo "$ende" | grep -qE '^Ende (geschafft|fertig)'; then
+                echo "::notice title=Sammler $LEVEL::bitgleich, aber nicht am Ziel ($ende) - Sammlerweg neu lernen"
+              fi
+            else
+              echo "::error title=Bestweg $LEVEL / $persona::GLEICH=$gleich, $geschafft von $laeufe Läufen geschafft ($ende)"
+              rot=1
+            fi
+          done
+          exit $rot
+
+  oberflaeche:
+    name: Menü, Auswahl, Profile, Fanshop, zu zweit
+    needs: bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atlas
+          path: ausgabe/atlas/
+
+      - name: Spielserver starten
+        run: |
+          nohup npx vite --port 5216 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs "$SPIEL_URL" > /dev/null && exit 0
+            sleep 1
+          done
+          cat vite.log; exit 1
+
+      - name: Hauptmenü und Elternschranke
+        run: node werkzeug/menue-pruefen.mjs --port 9862
+
+      - name: Levelauswahl und Fortschritt
+        run: node werkzeug/auswahl-pruefen.mjs --port 9863
+
+      - name: Profile und Namen
+        run: node werkzeug/profile-pruefen.mjs --port 9864
+
+      - name: Fanshop
+        run: node werkzeug/fanshop-laden-pruefen.mjs --port 9865
+
+      - name: Zu zweit
+        run: node werkzeug/zuzweit-pruefen.mjs --port 9866
+
+  audit:
+    name: Abhängigkeiten auf Schwachstellen prüfen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Ausgeliefert (Phaser)
+        # Was im Browser der Kinder landet, bricht ab "moderate" ab.
+        run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Werkzeugkette (nur Hinweis)
+        # sharp, resvg, Vite und TypeScript laufen nur auf dem eigenen Rechner
+        # und hier, nie im Spiel - und nur mit Bildern aus diesem Repo. Ein
+        # Fund wird gemeldet, hält aber nicht auf; Renovate bringt das Update.
+        run: npm audit --audit-level=high || echo "::warning title=npm audit (Werkzeugkette)::Siehe Ausgabe oben"
