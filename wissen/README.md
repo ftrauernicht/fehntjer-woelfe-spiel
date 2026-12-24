@@ -33,3 +33,4 @@ nicht neu gesucht.
 | [2026-12-19-hintergruende-in-plattformspielen.md](2026-12-19-hintergruende-in-plattformspielen.md) | Tiefe ohne Ablenkung: blasse Ebenen, keine Umrisse; drei Skizzen im Vergleich |
 | [2026-12-23-koop-in-plattformspielen.md](2026-12-23-koop-in-plattformspielen.md) | Koop bei Mario, Rayman, Kirby; Kamera, Blase, Eingabe zu zweit; Lockstep, Rollback, WebRTC |
 | [2026-12-23-menue-profile-datenschutz-touch.md](2026-12-23-menue-profile-datenschutz-touch.md) | Kindgerechtes Menü, Elternschranke, Profile ohne Passwort, DSGVO/JuSchG/UWG, Touch-Steuerung |
+| [2026-12-24-den-wolf-umfaerben.md](2026-12-24-den-wolf-umfaerben.md) | Wolf umfärben und ausstatten: Bereichskarte, Muster, Kopfmatrix; Größen und Zeiten im Browser |

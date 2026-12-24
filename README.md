@@ -255,8 +255,12 @@ im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hin
 **I** zeigt den Auftrag des Levels noch einmal. Am Anfang steht er mit Levelnummer und Namen da,
 bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Was Figuren sagen,
 steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Das Hauptmenü steht
-([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor, Fanshop und geteilte
-Level sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
+([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor und geteilte Level
+sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
+Für den **Fanshop** stehen Rechnung und Bildweg, der Laden selbst noch nicht
+([ADR 0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)): Punkte, Katalog, Kauf, Anlegen
+und „Neu“ in `src/logik/fanshop.ts`; der Wolf wird im Spiel über eine Bereichskarte umgefärbt,
+Mütze und Kappe folgen einer Kopfmatrix je Atlasbild.
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
 Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
@@ -319,6 +323,10 @@ stehen in [`decisions/`](decisions/).
 kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
 kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (liegt vorerst)
+kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
+                 ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
+kunst/muster/    Fellmuster je Koerperteil (Fanshop)
+kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette,
                                     mit Mehrheitsfilter gegen Dithering
@@ -344,6 +352,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Sprite-Atlas fuer Phaser (npm run atlas)
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas)
+                 fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048)
+                 fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
+                 fanshop-messen.mjs was das Umfaerben im Browser kostet
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 src/index.html   das Spiel
@@ -352,6 +364,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
+                 fanshop-katalog.ts  die Artikel als Daten
+                 umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
@@ -366,6 +381,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“
                  szene-auswahl.ts  die Levelauswahl
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt, auch fürs Löschen
+                 fanshop-ablage.ts der Speicherplatz für Fanshop-Besitz und Abschlüsse
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
