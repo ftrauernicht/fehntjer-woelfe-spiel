@@ -8,6 +8,9 @@
  *             (MENUE), weil die Menueseiten Woerter wie "muehle" auch fuer
  *             gezeichnete Formen benutzen - eine Textsuche hielte sie fuer Teile.
  *   <level>   was nur die Daten DIESES Levels nennen (src/logik/level-<name>.ts).
+ *             Ebenso, was nur Code nennt, der allein in diesem Level laeuft
+ *             (EIGENER_CODE): Tretboot, Jolle, Verleiherin und Wasservoegel
+ *             am Timmeler Meer braucht kein anderes Level.
  *   gemein    was mehrere Level nennen, und was nur der Code nennt: die
  *             Levelszene (Fuchs, Keiler, Stadiontor), die Bausteine fuer Dorf,
  *             Markt und Hafen. Die laufen in JEDEM Level, dessen Daten es
@@ -32,6 +35,11 @@ export const MENUE = [
   "moor-links", "moor-mitte", "moor-rechts", "ball", "pokal-bronze", "pokal-silber", "pokal-gold",
   "birke", "eckfahne-an", "heuballen", "tee", "trecker", "moewe-auf", "seehund", "katze",
 ];
+
+/** Code, der nur in EINEM Level laeuft (spiel/meer.ts nur, wenn die Daten Boote haben). */
+const EIGENER_CODE = { "spiel/meer.ts": "meer", "logik/meer-zier.ts": "meer" };
+/** Nennt Teile nur, um ihre Masse aus kulisse-teile.json zu lesen - zeigt nichts aus dem Atlas. */
+const NUR_MASSE = ["logik/auflage.ts"];
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
@@ -60,7 +68,9 @@ export function paketeZuordnen(namen) {
     const muster = new RegExp(`["'\`]${name.replace(/[-]/g, "\\-")}["'\`]`);
     const wo = q.filter((x) => muster.test(x.text));
     const level = new Set(wo.filter(istLevel).map((x) => x.level));
-    zuordnung[name] = level.size === 1 ? [...level][0] : wo.length ? "gemein" : "vorrat";
+    const eigen = new Set(wo.filter((x) => !NUR_MASSE.includes(x.datei)).map((x) => EIGENER_CODE[x.datei] ?? "?"));
+    zuordnung[name] = level.size === 1 ? [...level][0]
+      : level.size === 0 && eigen.size === 1 && !eigen.has("?") ? [...eigen][0] : wo.length ? "gemein" : "vorrat";
   }
   return zuordnung;
 }
