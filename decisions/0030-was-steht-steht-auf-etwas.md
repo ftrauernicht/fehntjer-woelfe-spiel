@@ -123,7 +123,7 @@ rund 100 s.
 
 ## Was die Bestandsaufnahme fand
 
-Gemessen im laufenden Spiel auf `a0848e4` (`probe/schweben-vorher.json`),
+Gemessen im laufenden Spiel auf `ac8cc6f` (`probe/schweben-vorher.json`),
 jeder Fund als Ausschnitt in voller Größe einzeln angesehen:
 
 - **34 Verstöße** unter 137 gemessenen Bildern: 14 Bälle, 10 Schmuck,

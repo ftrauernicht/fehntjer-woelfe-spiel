@@ -210,7 +210,7 @@ natürlich aussieht — insbesondere ob 60 % Mindestauflage passt.
 
 ## 6. Befunde der Bestandsaufnahme (B0, 18.12.)
 
-Gemessen auf `a0848e4`, Ausschnitte von mir einzeln angesehen
+Gemessen auf `ac8cc6f`, Ausschnitte von mir einzeln angesehen
 (`probe/schweben-vorher.json`, Feld `gesehen`).
 
 - **U3 gibt es nicht:** `fussUnten` ist bei allen 64 Teilen 0.

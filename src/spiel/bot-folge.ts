@@ -384,7 +384,7 @@ export async function abspielen(a: FolgeAnschluss, quelle: Bildquelle,
   const warnungen: string[] = [];
   /*
    * WACHE GEGEN TWEENS. Der einzige Tween im Spiel (Baelle besiegter
-   * Gegner) rechnet seit 0ba6d53 im Spieltakt. Die Pruefung bleibt
+   * Gegner) rechnet seit ef297de im Spieltakt. Die Pruefung bleibt
    * trotzdem: Phasers Tweens laufen nach Wanduhr (TweenManager.getDelta,
    * Date.now), und ein neuer, der etwas Spielwirksames tut, machte jeden
    * Lauf still unwiederholbar. Sie kostet eine Abfrage je Bild.

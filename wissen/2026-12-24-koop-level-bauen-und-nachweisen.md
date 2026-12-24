@@ -61,7 +61,7 @@ Was sich beim Schreiben der Regie gezeigt hat:
 Gesucht wurde mit `git bisect run` über die erste Elternlinie von `main`. Dafür gab es einen
 eigenen Worktree mit Junction auf `node_modules`, eine Kopie von `ausgabe/` und Vite auf einem
 eigenen Port. Ein Lauf von `mitschnitt-pruefen --sekunden 8` dauerte etwa 30 s, nach sechs
-Schritten stand der Schuldige fest: **816d164** „Der Bot rechnet jedes Bild“ (ADR 0041).
+Schritten stand der Schuldige fest: **0a1e67d** „Der Bot rechnet jedes Bild“ (ADR 0041).
 
 Seitdem rechnet die Szene jedes Bild, sobald der Bot fährt, und lässt keine Zeit liegen. Für
 Folgen mit festen 1/60 s ist das richtig. Ein Mitschnitt spielt aber mit den Bildlängen eines
