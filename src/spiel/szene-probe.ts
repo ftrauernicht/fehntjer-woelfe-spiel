@@ -5,6 +5,8 @@ import { BotFahrer, kampagne, type ProbeAuftrag } from "./bot-anschluss";
 import { KOENNEN, STANDARD, type Modus, type Stellschrauben } from "../logik/bot";
 import * as W from "../logik/werte.js";
 import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
+import * as G from "../logik/gleich-rechnen.js";
+import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
@@ -1429,8 +1431,8 @@ export class SzeneProbe extends Phaser.Scene {
       bk.setImmovable(false).setAllowGravity(true);
       bk.checkCollision.none = true;
       const winkel = -Math.PI * (0.25 + 0.5 * (i + 0.5) / verloren);
-      bk.setVelocity(Math.cos(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6),
-                     Math.sin(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6));
+      bk.setVelocity(G.cos(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6),
+                     G.sin(winkel) * W.VERLUST_WUCHT * (0.7 + this.zufall() * 0.6));
       bk.setAngularVelocity((this.zufall() * 2 - 1) * W.SCHUSS_DRALL);
     }
 
@@ -1744,7 +1746,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (!ball.getData("weg") || fuchs.getData("heim")) return;
     const bk = ball.body as Phaser.Physics.Arcade.Body;
     // Ein ausgerollter Ball haut niemanden mehr um.
-    if (Math.hypot(bk.velocity.x, bk.velocity.y) < W.BALL_HAUT_UM_AB) return;
+    if (G.hypot(bk.velocity.x, bk.velocity.y) < W.BALL_HAUT_UM_AB) return;
     /**
      * EIN TORWART FAELLT NICHT UM - ER FAENGT.
      *

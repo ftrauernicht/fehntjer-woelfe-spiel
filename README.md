@@ -309,6 +309,14 @@ besten gemessenen Lösung kommt es dort in rund 70 % der Versuche durch, ein
 Erwachsener in 88–98 %. Befunde und die eine Abweichung:
 [`wissen/2026-12-16-ein-level-vermessen.md`](wissen/2026-12-16-ein-level-vermessen.md#spielraum-für-menschen-a6-18122026).
 
+**Jeder Browser rechnet dasselbe Spiel.** sin, cos, atan2, acos und hypot im Spielablauf rechnet
+`src/logik/gleich-rechnen.ts` selbst, korrekt gerundet und nur aus genau festgelegten
+Grundrechenarten ([ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Phasers
+Kreis-Trennung tut das ebenso (`src/spiel/gleich-physik.ts`). Chrome und Firefox rechnen alle
+zehn Bestwege mit denselben Prüfsummen, und die Archive blieben gültig. Was davon und von Zeit
+und Zufall für Online-Koop noch abhängt, steht in
+[`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md).
+
 **Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
 existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
 stehen in [`decisions/`](decisions/).
@@ -361,6 +369,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
+                 gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
@@ -378,6 +387,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
+                 gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
 kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
@@ -673,6 +683,22 @@ Kahn, Klappe, Uhr und Zufall und meldet die erste Abweichung. Mehrere Messungen
 gleichzeitig brauchen getrennte Debug-Ports (`--port`) und, wenn am Code
 gearbeitet wird, einen eigenen Spielserver (`SPIEL_URL=http://localhost:5190/`),
 damit kein Neuladen per HMR in eine laufende Messung fährt.
+
+### Gleich in jedem Browser
+
+Für Online-Koop muss auch ein anderer Browser aus denselben Tasten dasselbe Spiel rechnen
+([ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)):
+
+```bash
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleichlauf-browser.mjs alle --browser chrome,firefox
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleich-rechnen-pruefen.mjs --chrome   # oder --firefox, ohne: Node
+node werkzeug/gleich-rechnen-pruefen.mjs --regel     # kein Math.sin & Co. im Ablauf (in npm run level:pruefen)
+```
+
+Das erste spielt je Level den Weg aus dem Lerner-Archiv in jedem Browser und vergleicht die
+Prüfsummen alle 60 Bilder. Firefox läuft kopflos mit frischem Profil
+(`werkzeug/mess-firefox.mjs`). Safari geht von Hand, siehe
+[Wissensblatt](wissen/2026-12-24-gleiches-rechnen.md#wie-man-es-misst).
 
 ### Spielstand: zurückkehren statt nachspielen
 

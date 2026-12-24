@@ -33,3 +33,4 @@ nicht neu gesucht.
 | [2026-12-19-hintergruende-in-plattformspielen.md](2026-12-19-hintergruende-in-plattformspielen.md) | Tiefe ohne Ablenkung: blasse Ebenen, keine Umrisse; drei Skizzen im Vergleich |
 | [2026-12-23-koop-in-plattformspielen.md](2026-12-23-koop-in-plattformspielen.md) | Koop bei Mario, Rayman, Kirby; Kamera, Blase, Eingabe zu zweit; Lockstep, Rollback, WebRTC |
 | [2026-12-23-menue-profile-datenschutz-touch.md](2026-12-23-menue-profile-datenschutz-touch.md) | Kindgerechtes Menü, Elternschranke, Profile ohne Passwort, DSGVO/JuSchG/UWG, Touch-Steuerung |
+| [2026-12-24-gleiches-rechnen.md](2026-12-24-gleiches-rechnen.md) | Was ECMAScript nicht festlegt, wie Chrome, Firefox und Node runden, was im Spielablauf (und in Phaser) davon abhängt, Zeit und Zufall für Lockstep |

@@ -7,6 +7,7 @@
  */
 import Phaser from "phaser";
 import * as M from "../logik/markt.js";
+import * as G from "../logik/gleich-rechnen.js";
 import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
 import { MARKT_ZIER, zierStuecke } from "../logik/markt-zier.js";
@@ -116,7 +117,7 @@ export class Markt {
     this.stellen(l.uhr);
     if (worauf && vorher) {
       const dx = worauf.koerper.x - vorher.x, dy = worauf.koerper.y - vorher.y;
-      if (Math.hypot(dx, dy) < M.SPRUNGWEITE) l.nehmen(dx, dy);
+      if (G.hypot(dx, dy) < M.SPRUNGWEITE) l.nehmen(dx, dy);
     }
 
     const rollend = l.baelle.filter((x) => x.active && !(x.body as Phaser.Physics.Arcade.Body).checkCollision.none
