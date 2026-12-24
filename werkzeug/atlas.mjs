@@ -26,7 +26,7 @@ const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const { Resvg } = require("@resvg/resvg-js");
 
-const ZIEL = new URL("../ausgabe/atlas/", import.meta.url).pathname.replace(/^\//, "");
+const ZIEL = new URL("../ausgabe/atlas/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
 /* Masse, Ausschnitt und Bildzahlen stehen in kunst/atlas-raster.mjs - dort,
  * wo auch werkzeug/fanshop-atlas.mjs sie liest (ADR 0048). */

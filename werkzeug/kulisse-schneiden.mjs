@@ -31,7 +31,7 @@ const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
 const QUELLE = new URL("kunst/vorlage/kulisse/", ORT);
 const ZIEL = new URL("kunst/kulisse-teile/", ORT);
-const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\//, "");
+const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\/([A-Za-z]:)/, "$1");
 
 const wert = (name, vorgabe) => {
   const i = argv.indexOf(`--${name}`);

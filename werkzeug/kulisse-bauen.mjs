@@ -21,7 +21,7 @@ import { LEISTE } from "../src/logik/mitfahren.ts";
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
-const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\//, "");
+const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\/([A-Za-z]:)/, "$1");
 const QUELLE = new URL("kunst/kulisse-teile/", ORT);
 const ZIEL = new URL("ausgabe/atlas/", ORT);
 

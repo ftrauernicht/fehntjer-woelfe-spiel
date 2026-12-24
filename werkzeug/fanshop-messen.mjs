@@ -23,7 +23,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const port = Number(arg("--port", 9822));
 const bremse = Number(arg("--bremse", 1));
 const url = process.env.SPIEL_URL ?? "http://localhost:5180/";
-const WURZEL = new URL("..", import.meta.url).pathname.replace(/^\//, "");
+const WURZEL = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
 const { werten, schliessen, ws } = await messChrome({ url, level: null, port });
 try {
