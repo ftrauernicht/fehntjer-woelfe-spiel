@@ -30,13 +30,19 @@ export class SzeneAuswahl extends Phaser.Scene {
   private wahl = 0;
   private hinweis!: Phaser.GameObjects.Text;
   private landschaft!: Hintergrund;
+  /** Wie viele spielen (ADR 0049): zu zweit kommt man ueber die Kachel „Zu zweit“ hierher. */
+  private spieler = 1;
 
   constructor() { super("auswahl"); }
 
   preload(): void { allesLaden(this); hintergrundLaden(this, "spetzerfehn"); }
 
-  /** `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt. */
-  create(daten: { level?: string }): void {
+  /**
+   * `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt.
+   * `spieler`: zu zweit oder allein. Offen ist zu zweit dasselbe wie allein.
+   */
+  create(daten: { level?: string; spieler?: number }): void {
+    this.spieler = daten.spieler === 2 ? 2 : 1;
     const stand = erfolge();
     const reihe = LEVEL_LISTE.map((l) => l.name);
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
@@ -54,8 +60,10 @@ export class SzeneAuswahl extends Phaser.Scene {
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, masz);
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
     this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
+    if (this.spieler === 2)
+      this.add.image(210, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
 
-    this.add.text(W.BILD.breite / 2, 62, "Fehntjer Wölfe", {
+    this.add.text(W.BILD.breite / 2, 62, this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
 
@@ -74,7 +82,9 @@ export class SzeneAuswahl extends Phaser.Scene {
         this.add.text(x, y + dy, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: "center",
           fontStyle: fett ? "bold" : "normal", wordWrap: { width: TAFEL.breite - 24 } }).setOrigin(0.5);
       text(-80, `Level ${i + 1}`, 16, "#5b616a");
-      text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true);
+      // Eine Zeile, notfalls kleiner: Umgebrochen wuchs "Auf dem Gallimarkt" nach oben in "Level 4".
+      const titel = text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true).setWordWrapWidth(null);
+      for (let g = 21; titel.width > TAFEL.breite - 20 && g >= 16; g--) titel.setFontSize(g);
       const pokal = this.add.image(x, y + 8, "kulisse",
         e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze")
         .setScale(masz * 0.9);
@@ -125,11 +135,13 @@ export class SzeneAuswahl extends Phaser.Scene {
   private waehlen(i: number): void {
     this.wahl = i;
     for (const [n, t] of this.tafeln.entries()) t.rahmen.setStrokeStyle(n === i ? 7 : 3, n === i ? ROT : SCHWARZ);
-    this.hinweis.setText(this.tafeln[i]!.offen ? "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü   ·   H: Landschaft an/aus" : "Dieses Level ist noch zu.");
+    this.hinweis.setText(!this.tafeln[i]!.offen ? "Dieses Level ist noch zu."
+      : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
+      : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü   ·   H: Landschaft an/aus");
   }
 
   private spielen(): void {
     const t = this.tafeln[this.wahl]!;
-    if (t.offen) this.scene.start("probe", { level: t.name });
+    if (t.offen) this.scene.start("probe", { level: t.name, spieler: this.spieler });
   }
 }

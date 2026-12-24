@@ -79,6 +79,10 @@ Das Debug-Menü (F2) bleibt, wie es ist, und nur im Entwicklungsbau.
 
 ## Stufe 4: Profile, lokal
 
+**Stand 24.12.2026:** gebaut, festgehalten in [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).
+[Wortlisten](2026-12-24-namen-wortlisten.md) vom Eigentümer freigegeben. „Neues Spiel“ ist dabei
+entfallen; von vorn heißt neues Profil. Zusammenführen für einen späteren Server ist vorbereitet.
+
 - **Auswahl beim Start:** Jedes Kind wählt sein Profil an einem Wolfsbild in seinen Farben und
   am Namen. Etwa 8 Profile je Gerät.
 - **Namen aus Wortlisten**, wie bei LEGO: „Flinker Wolf“, „Schneller Elfmeter“, dazu eine Zahl.
@@ -217,3 +221,11 @@ Stufe 1 und Stufe 3 beginnen parallel.
 4. **Landschaft und Touch gelten für das Gerät.** Zum Profil gehören Fortschritt, Erfolge,
    Punkte und Fanshop-Besitz.
 5. **Die Wortlisten für die Namen** sieht der Eigentümer vor dem Einbau durch.
+
+## Entschieden am 24.12.2026
+
+1. **Fanshop:** Umfärben über eine Bereichskarte (ADR 0048), Punkte und Preise wie vom
+   Fanshop-Strang vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
+2. **Ergebnisse zu zweit** bekommen später eine eigene Bestenliste; bis dahin werden sie nicht
+   gespeichert. „Platin allein bleibt Platin allein.“
+3. **Kleinere Touch-Knöpfe**, in Ruhe nur ein Ring (in main).

@@ -13,16 +13,25 @@
  * auf dem sie heruntergingen. Wer sich vertippt, kann so noch wegziehen - und
  * ein Druck, der eine neue Seite oeffnet, trifft dort nicht gleich den
  * naechsten Knopf. Tastatur: Pfeile oder WASD, Enter oder Leertaste, Esc zurueck.
+ *
+ * Profile (ADR 0047): Gibt es mehrere oder hat eines einen Bildcode, waehlt
+ * zuerst jedes Kind sich selbst ("Wer spielt?"). Auf einem frischen Geraet
+ * fragt "Los!" nach dem Namen - gewuerfelt aus den Wortlisten, nie getippt.
+ * Loeschen liegt hinter der Elternschranke.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { LEVEL_LISTE } from "../logik/level-liste.js";
 import { TOUCH_WAHLEN, type TouchWahl } from "../logik/einstellungen.js";
 import {
-  aufgabeText, aufgabeZiehen, naechster, neuesSpielFragt, richtig, tippen, weiterKachel,
+  aufgabeText, aufgabeZiehen, naechster, richtig, tippen, weiterKachel,
   type Aufgabe, type Richtung,
 } from "../logik/menue.js";
-import { erfolge, erfolgeLoeschen } from "./erfolge-ablage.js";
+import { BILDZEICHEN, CODE_LAENGE, codeStimmt, FARBEN, freieFarbe, zeilen, type Bildzeichen, type Profil } from "../logik/profile.js";
+import { erfolge } from "./erfolge-ablage.js";
+import {
+  aktiv, angemeldet, codeSetzen, gespeichert, namensVorschlag, profilAnlegen, profile, profilLoeschen, profilWaehlen,
+} from "./profil-ablage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -36,15 +45,27 @@ const BODEN_Y = 640;
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
-export type Seite = "start" | "neu" | "einstellungen" | "ueber" | "schranke" | "erwachsene";
+export type Seite = "start" | "einstellungen" | "ueber" | "schranke" | "erwachsene"
+  | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen";
 /** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
-  { neu: "start", einstellungen: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber" };
+  { einstellungen: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
+    profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
+    verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
-  { neu: "neu", einstellungen: "einstellungen", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene" };
+  { einstellungen: "einstellungen", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
+    profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen" };
 
-type KachelId = "weiter" | "level" | "neu" | "zuzweit" | "fanshop" | "freunde";
+/**
+ * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
+ * die Marke ihn will. Rot zuerst, das ist das Vereinsrot.
+ */
+const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a4fc7, 0xf08a24, 0x22a6a6, 0xe0559b];
+/** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
+const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
+
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "freunde";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -54,13 +75,12 @@ type KachelId = "weiter" | "level" | "neu" | "zuzweit" | "fanshop" | "freunde";
 const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "weiter", da: true },
   { id: "level", da: true },
-  { id: "neu", da: true },
-  { id: "zuzweit", da: false },   // Stufe 6: lokaler Koop
+  { id: "zuzweit", da: true },    // Stufe 6: lokaler Koop (ADR 0049)
   { id: "fanshop", da: false },   // Stufe 5
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
 ];
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", neu: "Neues Spiel", zuzweit: "Zu zweit", fanshop: "Fanshop", freunde: "Freunde" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", freunde: "Freunde" };
 
 /** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
@@ -97,6 +117,17 @@ export class SzeneMenue extends Phaser.Scene {
   wahl = 0;
   aufgabe: Aufgabe = { a: 0, b: 0 };
   eingabe = "";
+  /** "Neues Profil": was gerade gewuerfelt ist. */
+  entwurf: { name: string; zahl: number; farbe: number } | null = null;
+  /** Der Bildcode, so weit getippt. */
+  codeEingabe: Bildzeichen[] = [];
+  /** Beim Einrichten: die erste Eingabe, die die zweite bestaetigen muss. */
+  private codeErst: Bildzeichen[] | null = null;
+  /** Um welches Profil es auf "code", "elternprofil" und "loeschen" geht. */
+  private profilId: string | null = null;
+  /** Wohin es nach "Neues Profil" geht, wenn "Los!" oder "Level" danach gefragt hat. */
+  private nachProfil: (() => void) | null = null;
+  private codeSlots: Phaser.GameObjects.Container | null = null;
 
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -137,20 +168,29 @@ export class SzeneMenue extends Phaser.Scene {
 
   /** Baut eine Seite neu. `auf`: der Knopf, der vorgewaehlt ist (sonst der Seite ihr eigener). */
   zeigen(seite: Seite, wie: { auf?: string; falsch?: boolean } = {}): void {
+    // Ein Profil mit Bildcode ist nie offen, nur weil es zuletzt gespielt hat.
+    if (seite === "start" && !angemeldet()) seite = "profile";
     this.ebene.removeAll(true);
     this.knoepfe = [];
     this.gedrueckt = null;
     this.eingabeText = null;
+    this.codeSlots = null;
     this.seite = seite;
     let vor = 0;
     if (seite === "start") this.startSeite();
-    else if (seite === "neu") vor = this.neuSeite();
     else if (seite === "einstellungen") this.einstellungsSeite();
     else if (seite === "ueber") this.ueberSeite(wie.falsch ?? false);
     else if (seite === "schranke") this.schrankenSeite();
-    else this.erwachsenenSeite();
+    else if (seite === "erwachsene") this.erwachsenenSeite();
+    else if (seite === "profile" || seite === "verwalten") vor = this.profilSeite(seite === "verwalten");
+    else if (seite === "profilneu") vor = this.neuesProfilSeite();
+    else if (seite === "code" || seite === "codeneu") this.codeSeite(seite === "codeneu", wie.falsch ?? false);
+    else if (seite === "elternprofil") this.elternProfilSeite();
+    else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los   ·   H: Landschaft an/aus"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
+      : seite === "code" || seite === "codeneu" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
+      : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
     const i = this.knoepfe.findIndex((k) => k.name === wie.auf);
     this.fokus(i >= 0 ? i : vor);
@@ -173,38 +213,27 @@ export class SzeneMenue extends Phaser.Scene {
     this.rundKnopf("ueber", 1200, 74, () => this.zeigen("ueber"),
       (x, y) => this.schrift(x, y + 2, "i", 52, { fett: true, farbe: "#18181b" }).setFontFamily("Georgia, serif"));
     // Vollbild oben links, nur wo der Browser es kann (nicht auf dem iPhone, siehe vollbild.ts).
-    // Nicht rechts bei den anderen: Dort fing er den Pfeil nach oben von "Neues Spiel" zum Zahnrad ab.
+    // Nicht rechts bei den anderen: Dort fing er den Pfeil nach oben von „Level“ zum Zahnrad ab.
     if (vollbildMoeglich()) this.rundKnopf("vollbild", 80, 74, () => vollbildUmschalten(), (x, y) => this.vollbildZeichen(x, y));
+    // Wer spielt: zwischen Vollbild und Titel. Erst da, wenn es ein Profil gibt.
+    if (gespeichert()) this.profilSchild();
   }
 
   private kachelTun(id: KachelId, weiterLevel: string): void {
     switch (id) {
-      case "weiter": this.scene.start("probe", { level: weiterLevel }); return;
-      case "level": this.scene.start("auswahl", {}); return;
-      case "neu":
-        if (neuesSpielFragt(erfolge())) this.zeigen("neu");
-        else this.scene.start("probe", { level: LEVEL_LISTE[0]!.name });
-        return;
-      case "zuzweit": case "fanshop": case "freunde": return;   // spaetere Stufen
+      case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
+      case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
+      case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
+      case "fanshop": case "freunde": return;   // spaetere Stufen
     }
   }
 
-  /** "Alles von vorn?" - Nein ist vorgewaehlt: Wer nur Enter haemmert, verliert nichts. */
-  private neuSeite(): number {
-    const y = 360;
-    this.tafel(760, 470, y);
-    // Was verloren geht, als Bild: die drei Pokale, daneben der Wolf, der fragt.
-    for (const [i, p] of (["pokal-bronze", "pokal-silber", "pokal-gold"] as const).entries())
-      this.einpassen(this.neu(this.add.image(468 + i * 78, y - 40, "kulisse", p)), 70, 110, 0.5, 1);
-    this.neu(this.add.image(790, y - 36, "wolf", "fragen-16").setScale(this.wolfMasz * 1.15).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
-    this.schrift(640, y + 20, "Alles von vorn?", 44, { fett: true });
-    this.schrift(640, y + 70, "Deine Pokale sind dann weg.", 30, { farbe: "#3a3f46" });
-    this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
-      erfolgeLoeschen();
-      this.scene.start("probe", { level: LEVEL_LISTE[0]!.name });
-    });
-    this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => this.zeigen("start", { auf: "neu" }));
-    return 1;
+  /** Auf einem frischen Geraet: erst der Name, dann das Spiel. */
+  private erstProfil(dann: () => void): void {
+    if (gespeichert()) { dann(); return; }
+    this.nachProfil = dann;
+    this.entwurf = null;
+    this.zeigen("profilneu");
   }
 
   private einstellungsSeite(): void {
@@ -213,7 +242,7 @@ export class SzeneMenue extends Phaser.Scene {
     const e = einstellungen();
 
     // Landschaft: ein Stueck davon als Bild.
-    const y1 = 272;
+    const y1 = 232;
     this.landschaftBild(232, y1);
     this.schrift(300, y1, "Landschaft", 36, { fett: true, ursprung: [0, 0.5] });
     for (const [i, an] of [true, false].entries())
@@ -222,7 +251,7 @@ export class SzeneMenue extends Phaser.Scene {
         e.landschaft === an);
 
     // Touch: die Knoepfe auf dem Bildschirm. Gebaut werden sie anderswo, gemerkt hier.
-    const y2 = 420;
+    const y2 = 352;
     this.fingerBild(232, y2);
     this.schrift(300, y2 - 14, "Touch", 36, { fett: true, ursprung: [0, 0.5] });
     this.schrift(300, y2 + 26, "Knöpfe auf dem Bildschirm", 20, { farbe: "#3a3f46", ursprung: [0, 0.5] });
@@ -231,7 +260,18 @@ export class SzeneMenue extends Phaser.Scene {
       this.knopf(`touch-${w}`, 700 + i * 164, y2, 144, 84, WORTE[w],
         () => { einstellen({ touch: w }); this.zeigen("einstellungen", { auf: `touch-${w}` }); }, e.touch === w);
 
-    this.zurueckKnopf(560);
+    // Bildcode: gehoert dem Profil, nicht dem Geraet - darum steht der Name dabei.
+    if (gespeichert()) {
+      const y3 = 472, p = aktiv();
+      this.schloss(232, y3 + 4, 2);
+      this.schrift(300, y3 - 14, "Bildcode", 36, { fett: true, ursprung: [0, 0.5] });
+      this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 360);
+      this.knopf("code-an", 700, y3, 144, 84, "An", () => { this.codeErst = null; this.zeigen("codeneu"); }, p.code !== null);
+      this.knopf("code-aus", 864, y3, 144, 84, "Aus",
+        () => { codeSetzen(p.id, null); this.zeigen("einstellungen", { auf: "code-aus" }); }, p.code === null);
+    }
+
+    this.zurueckKnopf(586);
   }
 
   private ueberSeite(falsch: boolean): void {
@@ -308,7 +348,220 @@ export class SzeneMenue extends Phaser.Scene {
     }
     this.schrift(640, 478, "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
       + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
-    this.zurueckKnopf(560);
+    this.zurueckKnopf(560, 500);
+    // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
+    if (gespeichert()) this.knopf("profile", 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
+  }
+
+  // --- PROFILE (ADR 0047) ------------------------------------------------------
+
+  /** Oben links im Startbildschirm: wer gerade spielt. Antippen heisst: jemand anderes. */
+  private profilSchild(): void {
+    const p = aktiv(), x = 285, y = 74, b = 270, h = 84;
+    const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(20));
+    this.profilBild(p.farbe, x - b / 2 + 42, y, 30);
+    const [oben, unten] = zeilen(p);
+    this.passend(this.schrift(x - b / 2 + 84, y - 14, oben, 21, { fett: true, ursprung: [0, 0.5] }), b - 96);
+    this.passend(this.schrift(x - b / 2 + 84, y + 14, unten, 21, { ursprung: [0, 0.5] }), b - 96);
+    this.anmelden("profil", rahmen, this.eckRing(x, y, b, h, 20), () => this.zeigen("profile"));
+  }
+
+  /**
+   * "Wer spielt?" - je Profil eine Kachel mit Wolf in seiner Farbe und Namen,
+   * dazu "Neu", solange Platz ist. `eltern`: dieselben Kacheln hinter der
+   * Elternschranke, zum Verwalten statt zum Spielen.
+   */
+  private profilSeite(eltern: boolean): number {
+    const liste = profile().liste;
+    this.schrift(W.BILD.breite / 2, 78, eltern ? "Profile verwalten" : "Wer spielt?", 56, { fett: true, farbe: "#ffffff" })
+      .setStroke("#18181b", 10);
+    const neu = !eltern && liste.length < FARBEN;
+    const n = liste.length + (neu ? 1 : 0);
+    const jeReihe = n <= 4 ? n : Math.ceil(n / 2), B = 200, H = 200, ABSTAND = 24;
+    const platz = (i: number) => {
+      const reihe = Math.floor(i / jeReihe), inReihe = Math.min(jeReihe, n - reihe * jeReihe);
+      const breit = inReihe * B + (inReihe - 1) * ABSTAND;
+      return { x: (W.BILD.breite - breit) / 2 + (i % jeReihe) * (B + ABSTAND) + B / 2,
+               y: n <= jeReihe ? 380 : 272 + reihe * (H + ABSTAND) };
+    };
+    for (const [i, p] of liste.entries()) {
+      const { x, y } = platz(i);
+      this.profilKachel(p, x, y, B, H, () => {
+        this.profilId = p.id;
+        if (eltern) this.zeigen("elternprofil");
+        else if (p.code) { this.codeEingabe = []; this.zeigen("code"); }
+        else { profilWaehlen(p.id); this.zeigen("start", { auf: "profil" }); }
+      });
+    }
+    if (neu) {
+      const { x, y } = platz(liste.length);
+      const rahmen = this.neu(this.add.rectangle(x, y, B, H, WEISS).setRounded(22));
+      const g = this.neu(this.add.graphics()).fillStyle(SCHWARZ);
+      g.fillRoundedRect(x - 40, y - 42, 80, 16, 8).fillRoundedRect(x - 8, y - 74, 16, 80, 8);
+      this.schrift(x, y + 58, "Neu", 34, { fett: true });
+      this.anmelden("profil-neu", rahmen, this.eckRing(x, y, B, H, 22), () => { this.nachProfil = null; this.entwurf = null; this.zeigen("profilneu"); });
+    }
+    if (eltern || angemeldet()) this.rundKnopf("zurueck", 80, 74, () => this.zurueck(), (x, y) => this.pfeil(x - 9, y));
+    return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
+  }
+
+  /** "Neues Profil": Name gewuerfelt, Farbe gewaehlt. Vorgewaehlt ist "Das bin ich!". */
+  private neuesProfilSeite(): number {
+    this.entwurf ??= { ...namensVorschlag(), farbe: freieFarbe(profile()) };
+    const e = this.entwurf;
+    this.tafel();
+    this.schrift(640, 140, "Dein Name im Spiel", 44, { fett: true });
+    this.profilBild(e.farbe, 330, 300, 100);
+    const [oben, unten] = zeilen(e);
+    this.passend(this.schrift(790, 262, oben, 56, { fett: true }), 560);
+    this.passend(this.schrift(790, 336, unten, 56), 560);
+    for (let f = 0; f < FARBEN; f++) {
+      const x = 640 + (f - (FARBEN - 1) / 2) * 92;
+      this.rundKnopf(`farbe-${f}`, x, 470, () => { e.farbe = f; this.zeigen("profilneu", { auf: `farbe-${f}` }); }, (x, y) => {
+        const g = this.neu(this.add.graphics()).fillStyle(PROFILFARBEN[f]!).fillCircle(x, y, 30);
+        if (f === e.farbe) g.fillStyle(WEISS).fillCircle(x, y, 10);
+      });
+    }
+    this.zurueckKnopf(586, 330);
+    const w = this.knopf("wuerfeln", 640, 586, 280, 84, "", () => {
+      this.entwurf = { ...namensVorschlag(), farbe: e.farbe };
+      this.zeigen("profilneu", { auf: "wuerfeln" });
+    });
+    this.wuerfel(w.x - 96, w.y);
+    this.schrift(w.x + 22, w.y, "Neu würfeln", 30, { fett: true });
+    this.knopf("fertig", 950, 586, 280, 84, "Das bin ich!", () => {
+      profilAnlegen(e);    // null nur, wenn das Geraet voll ist oder eine neuere Fassung die Liste hat
+      this.entwurf = null;
+      const dann = this.nachProfil;
+      this.nachProfil = null;
+      if (dann) dann(); else this.zeigen("start", { auf: "profil" });
+    }, true);
+    return this.knoepfe.length - 1;
+  }
+
+  /**
+   * Den Bildcode tippen (`neu`: einrichten, zweimal zur Probe). Er ist ein
+   * Schutz vor Verwechslung, kein Schloss - so steht es auch da.
+   */
+  private codeSeite(neu: boolean, falsch: boolean): void {
+    this.tafel();
+    const p = neu ? aktiv() : profile().liste.find((q) => q.id === this.profilId) ?? aktiv();
+    this.codeEingabe = [];
+    this.schrift(640, 140, neu ? (this.codeErst ? "Noch einmal zur Probe" : "Bildcode wählen") : "Dein Bildcode", 44, { fett: true });
+    if (neu) {
+      this.schrift(330, 290, "Drei Bilder, die du dir merkst. Dann spielt niemand aus Versehen mit deinem Profil.\n"
+        + "Ein echtes Schloss ist es nicht.", 22, { farbe: "#3a3f46", breite: 360 });
+    } else {
+      this.profilBild(p.farbe, 330, 262, 74);
+      this.passend(this.schrift(330, 372, `${p.name} ${p.zahl}`, 26, { fett: true }), 380);
+    }
+    this.codeSlots = this.neu(this.add.container(0, 0));
+    this.slotsZeichnen();
+    if (falsch) this.schrift(330, 528, neu ? "Nicht gleich. Noch einmal von vorn." : "Das war nicht der Code.", 22,
+      { farbe: "#bf0b02", fett: true });
+    const { spalten, reihen, b, h } = CODE_FELD;
+    for (const [i, z] of BILDZEICHEN.entries()) {
+      const x = spalten[i % 3]!, y = reihen[Math.floor(i / 3)]!;
+      this.knopf(`zeichen-${z}`, x, y, b, h, "", () => this.zeichenTippen(z));
+      this.zeichenBild(z, x, y, 72);
+    }
+    this.knopf("zeichen-weg", spalten[2]!, 574, b, 84, "⌫", () => this.zeichenTippen(null));
+    this.zurueckKnopf(590, 330);
+  }
+
+  private slotsZeichnen(): void {
+    const c = this.codeSlots;
+    if (!c) return;
+    c.removeAll(true);
+    for (let i = 0; i < CODE_LAENGE; i++) {
+      const x = 330 + (i - 1) * 96, y = 462;
+      c.add(this.add.rectangle(x, y, 80, 80, 0xf3f4f6).setRounded(14).setStrokeStyle(3, GRAU));
+      const z = this.codeEingabe[i];
+      if (z) for (const o of this.zeichenBild(z, x, y, 58, false)) c.add(o);
+    }
+  }
+
+  /** Ein Bildzeichen dazu (null: das letzte weg). Beim dritten wird geprueft. */
+  private zeichenTippen(z: Bildzeichen | null): void {
+    if (this.codeEingabe.length >= CODE_LAENGE && z) return;
+    if (!z) { this.codeEingabe.pop(); this.slotsZeichnen(); return; }
+    this.codeEingabe.push(z);
+    this.slotsZeichnen();
+    if (this.codeEingabe.length < CODE_LAENGE) return;
+    const code = [...this.codeEingabe], seite = this.seite;
+    // Einen Augenblick stehen lassen: Das Kind soll sein drittes Bild noch sehen.
+    this.time.delayedCall(260, () => { if (this.seite === seite) this.codeFertig(code); });
+  }
+
+  private codeFertig(code: Bildzeichen[]): void {
+    if (this.seite === "codeneu") {
+      if (!this.codeErst) { this.codeErst = code; this.zeigen("codeneu"); return; }
+      const gleich = this.codeErst.every((z, i) => code[i] === z);
+      this.codeErst = null;
+      if (!gleich) { this.zeigen("codeneu", { falsch: true }); return; }
+      codeSetzen(aktiv().id, code);
+      this.zeigen("einstellungen", { auf: "code-an" });
+      return;
+    }
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (p && codeStimmt(p, code)) { profilWaehlen(p.id); this.zeigen("start", { auf: "profil" }); }
+    else this.zeigen("code", { falsch: true });
+  }
+
+  /** Hinter der Schranke: ein Profil, und was Erwachsene damit tun koennen. */
+  private elternProfilSeite(): void {
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (!p) { this.zeigen("verwalten"); return; }
+    this.tafel();
+    this.schrift(640, 140, "Profil", 44, { fett: true });
+    this.profilBild(p.farbe, 380, 320, 100);
+    this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
+    this.schrift(380, 512, p.code ? "mit Bildcode" : "ohne Bildcode", 22, { farbe: "#5b616a" });
+    // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
+    if (p.code) this.knopf("code-weg", 840, 300, 360, 84, "Bildcode aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
+    this.knopf("loeschen", 840, 420, 360, 84, "Löschen", () => this.zeigen("loeschen"));
+    this.zurueckKnopf(586, 840);
+  }
+
+  /** "Löschen?" - wie jede Frage, die etwas wegnimmt: Nein ist vorgewaehlt. */
+  private loeschSeite(): number {
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (!p) { this.zeigen("verwalten"); return 0; }
+    const y = 360;
+    this.tafel(760, 470, y);
+    this.profilBild(p.farbe, 640, y - 110, 64);
+    this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
+    this.schrift(640, y + 62, "Alle Pokale dieses Profils sind dann weg.", 26, { farbe: "#3a3f46" });
+    this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
+      profilLoeschen(p.id);
+      this.profilId = null;
+      this.zeigen(gespeichert() ? "verwalten" : "erwachsene", { auf: "profile" });
+    });
+    this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => this.zeigen("elternprofil", { auf: "loeschen" }));
+    return 1;
+  }
+
+  /** Eine Kachel fuer ein Profil: Wolf vor seiner Farbe, Name in zwei Zeilen, Schloss bei Bildcode. */
+  private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void): Knopf {
+    const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
+    this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27);
+    const [oben, unten] = zeilen(p);
+    this.passend(this.schrift(x, y + h * 0.24, oben, 23, { fett: true }), b - 18);
+    this.passend(this.schrift(x, y + h * 0.38, unten, 23), b - 18);
+    if (p.code) this.schloss(x + b / 2 - 28, y - h / 2 + 28);
+    return this.anmelden(`profil-${p.id}`, rahmen, this.eckRing(x, y, b, h, 22), tun);
+  }
+
+  /** Der Wolf vor einem Kreis in der Farbe des Profils. Der Wolf selbst bleibt, wie er ist. */
+  private profilBild(farbe: number, x: number, y: number, r: number): void {
+    this.neu(this.add.circle(x, y, r, PROFILFARBEN[farbe] ?? ROT).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
+    this.einpassen(this.neu(this.add.image(x, y + r * 0.08, "wolf", "idle-00")), r * 1.5, r * 1.7);
+  }
+
+  /** Zu breite Schrift wird kleiner statt umzubrechen: Ein Name bleibt eine Zeile. */
+  private passend(t: Phaser.GameObjects.Text, breite: number): Phaser.GameObjects.Text {
+    if (t.width > breite) t.setScale(breite / t.width);
+    return t;
   }
 
   // --- BEDIENUNG ---------------------------------------------------------------
@@ -325,6 +578,10 @@ export class SzeneMenue extends Phaser.Scene {
       if (this.seite === "einstellungen") this.zeigen("einstellungen", { auf: this.knoepfe[this.wahl]?.name });
       return;
     }
+    if (this.seite === "code" || this.seite === "codeneu") {
+      if (/^[1-9]$/.test(k)) { this.zeichenTippen(BILDZEICHEN[Number(k) - 1]!); return; }
+      if (k === "Backspace") { this.zeichenTippen(null); return; }
+    }
     if (this.seite === "schranke") {
       if (/^[0-9]$/.test(k)) { this.tippe(Number(k)); return; }
       if (k === "Backspace") { this.tippe(-1); return; }
@@ -335,8 +592,13 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   private zurueck(): void {
+    // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
+    if (this.seite === "profile" && !angemeldet()) return;
+    if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }
     const z = ZURUECK[this.seite];
-    if (z) this.zeigen(z, { auf: HERKUNFT[this.seite] });
+    if (!z) return;
+    const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}` : HERKUNFT[this.seite];
+    this.zeigen(z, { auf });
   }
 
   private fokus(i: number): void {
@@ -424,7 +686,6 @@ export class SzeneMenue extends Phaser.Scene {
         for (const [i, p] of (["pokal-bronze", "pokal-gold", "pokal-silber"] as const).entries())
           this.einpassen(this.neu(this.add.image(x + (i - 1) * b * 0.34, y + h / 2, "kulisse", p)), b * 0.32, h * (i === 1 ? 0.92 : 0.72), 0.5, 1);
         return;
-      case "neu": this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), b * 0.6, h * 0.72); return;
       case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
       case "fanshop": this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), b * 0.5, h * 0.6); return;
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
@@ -477,5 +738,89 @@ export class SzeneMenue extends Phaser.Scene {
   private pfeil(x: number, y: number): void {
     const g = this.neu(this.add.graphics());
     g.fillStyle(SCHWARZ).fillTriangle(x - 16, y, x + 2, y - 16, x + 2, y + 16).fillRect(x, y - 6, 18, 12);
+  }
+
+  /**
+   * Ein Bildzeichen des Bildcodes in einem Kasten der Groesse g. Was es im
+   * Atlas gibt (Ball, Wolf, Pokal, Moewe), kommt von dort; Stern, Sonne,
+   * Muehle, Schuh und Boot sind einfache Formen. `insBild`: false, wenn ein
+   * Behaelter (die Felder der Eingabe) sie aufnimmt.
+   */
+  private zeichenBild(z: Bildzeichen, x: number, y: number, g: number, insBild = true): Phaser.GameObjects.GameObject[] {
+    const dazu = <T extends Phaser.GameObjects.GameObject>(o: T): T => (insBild ? this.neu(o) : o);
+    const bild = (atlas: string, frame: string, mass = 1) => [dazu(this.einpassen(this.add.image(x, y, atlas, frame), g * mass, g * mass))];
+    const s = g / 72;
+    switch (z) {
+      case "ball": return bild("kulisse", "ball", 0.8);
+      case "wolf": return bild("wolf", "idle-00");
+      case "pokal": return bild("kulisse", "pokal-gold", 0.9);
+      case "moewe": return bild("kulisse", "moewe-auf");
+      case "stern": {
+        const punkte = Array.from({ length: 10 }, (_, i) => {
+          const w = -Math.PI / 2 + (i * Math.PI) / 5, r = (i % 2 ? 14 : 33) * s;
+          return new Phaser.Math.Vector2(x + Math.cos(w) * r, y + 3 * s + Math.sin(w) * r);
+        });
+        return [dazu(this.add.graphics()).fillStyle(0xf2c230).fillPoints(punkte, true).lineStyle(3, SCHWARZ).strokePoints(punkte, true)];
+      }
+      case "sonne": {
+        const gr = dazu(this.add.graphics()).lineStyle(5 * s, 0xf08a24);
+        for (let i = 0; i < 8; i++) {
+          const w = (i * Math.PI) / 4;
+          gr.lineBetween(x + Math.cos(w) * 22 * s, y + Math.sin(w) * 22 * s, x + Math.cos(w) * 33 * s, y + Math.sin(w) * 33 * s);
+        }
+        return [gr.fillStyle(0xf2c230).fillCircle(x, y, 17 * s).lineStyle(3, SCHWARZ).strokeCircle(x, y, 17 * s)];
+      }
+      case "muehle": {
+        // Galerieholländer wie auf dem Fehn: Turm, Kappe, vier Flügel als Kreuz.
+        const gr = dazu(this.add.graphics());
+        gr.fillStyle(0x7a4a2a).fillPoints([new Phaser.Math.Vector2(x - 14 * s, y + 32 * s), new Phaser.Math.Vector2(x + 14 * s, y + 32 * s),
+          new Phaser.Math.Vector2(x + 8 * s, y - 6 * s), new Phaser.Math.Vector2(x - 8 * s, y - 6 * s)], true)
+          .fillStyle(SCHWARZ).fillCircle(x, y - 8 * s, 8 * s);
+        const mitte = { x, y: y - 8 * s };
+        for (let i = 0; i < 4; i++) {
+          const w = Math.PI / 4 + (i * Math.PI) / 2, c = Math.cos(w), si = Math.sin(w);
+          const fl = [[3, -5], [30, -5], [30, 5], [3, 5]].map(([a, q]) => new Phaser.Math.Vector2(
+            mitte.x + (a! * c - q! * si) * s, mitte.y + (a! * si + q! * c) * s));
+          gr.fillStyle(WEISS).fillPoints(fl, true).lineStyle(2.5, SCHWARZ).strokePoints(fl, true);
+        }
+        return [gr.fillStyle(ROT).fillCircle(mitte.x, mitte.y, 4 * s)];
+      }
+      case "schuh": {
+        // Rot-weisser Turnschuh mit Sohle, wie der Wolf ihn traegt (CLAUDE.md). Ohne Markenzeichen.
+        const gr = dazu(this.add.graphics());
+        gr.fillStyle(ROT).fillRoundedRect(x - 30 * s, y - 14 * s, 34 * s, 30 * s, 10 * s)
+          .fillRoundedRect(x - 30 * s, y - 2 * s, 60 * s, 18 * s, 9 * s)
+          .fillStyle(WEISS).fillRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s)
+          .fillRect(x - 6 * s, y - 2 * s, 4 * s, 12 * s).fillRect(x + 2 * s, y - 2 * s, 4 * s, 12 * s)
+          .lineStyle(3, SCHWARZ).strokeRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s);
+        return [gr];
+      }
+      case "boot": {
+        const gr = dazu(this.add.graphics());
+        const rumpf = [[-32, 10], [32, 10], [22, 26], [-24, 26]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
+        const segel = [[-2, -32], [-2, 4], [-26, 4]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
+        const fock = [[3, -24], [3, 4], [22, 4]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
+        gr.fillStyle(0x7a4a2a).fillPoints(rumpf, true).lineStyle(3, SCHWARZ).strokePoints(rumpf, true)
+          .fillStyle(ROT).fillPoints(segel, true).strokePoints(segel, true)
+          .fillStyle(WEISS).fillPoints(fock, true).strokePoints(fock, true);
+        return [gr];
+      }
+    }
+  }
+
+  /** Ein Wuerfel mit fuenf Augen - fuer "Neu würfeln". */
+  private wuerfel(x: number, y: number): void {
+    const g = this.neu(this.add.graphics());
+    g.fillStyle(WEISS).fillRoundedRect(x - 20, y - 20, 40, 40, 8).lineStyle(3, SCHWARZ).strokeRoundedRect(x - 20, y - 20, 40, 40, 8)
+      .fillStyle(SCHWARZ);
+    for (const [a, b] of [[-10, -10], [10, -10], [0, 0], [-10, 10], [10, 10]] as const) g.fillCircle(x + a, y + b, 4);
+  }
+
+  /** Ein kleines Schloss: Dieses Profil hat einen Bildcode. */
+  private schloss(x: number, y: number, s = 1): void {
+    const g = this.neu(this.add.graphics());
+    g.lineStyle(5 * s, SCHWARZ).beginPath().arc(x, y - 6 * s, 9 * s, Math.PI, 0).strokePath()
+      .fillStyle(0xf2c230).fillRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s)
+      .lineStyle(3 * s, SCHWARZ).strokeRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s);
   }
 }

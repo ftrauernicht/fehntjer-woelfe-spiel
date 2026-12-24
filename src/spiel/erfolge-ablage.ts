@@ -1,21 +1,27 @@
 /**
  * WO DER SPIELFORTSCHRITT LIEGT: im Browser des Spielers, sonst nirgends
- * (ADR 0034). Kein Konto, kein Netz. Im privaten Fenster oder bei vollem
- * Speicher gilt er bis zum Neuladen - das Spiel laeuft trotzdem.
+ * (ADR 0034), und dort im Namensraum des Profils, das gerade spielt
+ * (ADR 0047, spiel/profil-ablage.ts). Kein Konto, kein Netz. Im privaten
+ * Fenster oder bei vollem Speicher gilt er bis zum Neuladen - das Spiel
+ * laeuft trotzdem.
+ *
+ * Geloescht wird hier nichts: "Neues Spiel" gibt es nicht mehr (ADR 0047).
+ * Wer von vorn will, legt ein neues Profil an. So waechst der Fortschritt nur
+ * und laesst sich spaeter zwischen Geraeten zusammenfuehren.
  */
 import { eintragen, keine, lesen, type Erfolg, type Erfolge } from "../logik/erfolge.js";
+import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
-const SCHLUESSEL = "fehntjer-woelfe:erfolge";
+const TEIL = "erfolge";
 
 let stand: Erfolge | null = null;
 /** Hat eine neuere Fassung des Spiels hier geschrieben, wird nichts ueberschrieben. */
 let nurLesen = false;
+beiWechsel(() => { stand = null; nurLesen = false; });
 
 export function erfolge(): Erfolge {
   if (!stand) {
-    let text: string | null = null;
-    try { text = localStorage.getItem(SCHLUESSEL); } catch { /* gesperrt: ohne Gedaechtnis */ }
-    const gelesen = lesen(text);
+    const gelesen = lesen(teilLesen(TEIL));
     nurLesen = gelesen === null;
     stand = gelesen ?? keine();
   }
@@ -23,19 +29,6 @@ export function erfolge(): Erfolge {
 }
 
 export function erfolgMerken(level: string, erfolg: Erfolg): void {
-  stand = eintragen(erfolge(), level, erfolg);
-  if (nurLesen) return;
-  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); } catch { /* siehe oben */ }
-}
-
-/**
- * "Neues Spiel": alles von vorn. Die einzige Stelle, die den Fortschritt
- * loescht. Eine neuere Fassung bleibt auch hier unberuehrt (ADR 0034) - dann
- * beginnt nur diese Sitzung von vorn.
- */
-export function erfolgeLoeschen(): void {
-  erfolge();
-  stand = keine();
-  if (nurLesen) return;
-  try { localStorage.removeItem(SCHLUESSEL); } catch { /* siehe oben */ }
+  stand = eintragen(erfolge(), level, erfolg, Date.now());
+  if (!nurLesen) teilSchreiben(TEIL, JSON.stringify(stand));
 }

@@ -2,7 +2,7 @@
  * WAS DAS HAUPTMENUE ENTSCHEIDET - ohne Phaser (ADR 0006, ADR 0045).
  *
  * Die Szene (spiel/szene-menue.ts) zeichnet nur und reicht Tasten weiter.
- * Was "Weiter" startet, ob "Neues Spiel" fragen muss, welche Rechenaufgabe die
+ * Was "Weiter" startet, welche Rechenaufgabe die
  * Elternschranke stellt und wohin eine Pfeiltaste springt, steht hier und
  * laesst sich ohne Browser pruefen (werkzeug/menue-pruefen.mjs).
  */
@@ -14,13 +14,6 @@ export function weiterKachel(stand: Erfolge, reihe: readonly string[]): { wort: 
     ? { wort: "Weiter", level: weiterBei(stand, reihe) }
     : { wort: "Los!", level: reihe[0]! };
 }
-
-/**
- * Fragen, bevor alles weg ist - aber nur, wenn etwas weg waere. Ohne
- * Fortschritt ist "Neues Spiel" dasselbe wie "Los!", und die Frage nach
- * Pokalen, die es nicht gibt, waere falsch.
- */
-export const neuesSpielFragt = (stand: Erfolge): boolean => Object.keys(stand.level).length > 0;
 
 // --- DIE ELTERNSCHRANKE ------------------------------------------------------
 

@@ -11,6 +11,7 @@
  *
  * Der Wolf steht immer waagerecht. Alle Boeden hier tragen nur von oben.
  */
+import * as G from "./gleich-rechnen.ts";
 import { k } from "./werte.ts";
 
 /** Nabe (Kachel, Zeile) und Radius in Kacheln; `gondeln` gleichmaessig verteilt. */
@@ -60,7 +61,7 @@ export const GONDEL_BREIT = 2.5;
 /** Der Boden einer Gondel zur Zeit t: linke Kante und Oberkante, in Spielpixeln. */
 export function gondelLage(r: RadEintrag, nr: number, t: number): { x: number; y: number } {
   const w = ((t + (r.versatz ?? 0)) / RAD_UMLAUF + nr / r.gondeln) * Math.PI * 2;
-  return { x: k(r.x - r.radius * Math.sin(w) - GONDEL_BREIT / 2), y: k(r.nabe + r.radius * Math.cos(w)) };
+  return { x: k(r.x - r.radius * G.sin(w) - GONDEL_BREIT / 2), y: k(r.nabe + r.radius * G.cos(w)) };
 }
 
 // --- Autoscooter ---------------------------------------------------------------
@@ -80,7 +81,7 @@ export function scooterLage(e: ScooterEintrag, t: number): { x: number; richtung
 
 const bahnTeile = (b: BahnEintrag) => b.weg.slice(1).map(([x, y], i) => {
   const [vx, vy, tempo] = b.weg[i]!;
-  return { vx, vy, dx: x - vx, dy: y - vy, dauer: Math.hypot(x - vx, y - vy) / tempo };
+  return { vx, vy, dx: x - vx, dy: y - vy, dauer: G.hypot(x - vx, y - vy) / tempo };
 });
 export const bahnDauer = (b: BahnEintrag): number => bahnTeile(b).reduce((s, q) => s + q.dauer, 0);
 
@@ -91,7 +92,7 @@ export function stammLage(b: BahnEintrag, nr: number, t: number): { x: number; y
   for (const q of teile) {
     if (rest <= q.dauer) {
       const p = rest / q.dauer;
-      return { x: k(q.vx + q.dx * p), y: k(q.vy + q.dy * p), neigung: Math.atan2(q.dy, q.dx) };
+      return { x: k(q.vx + q.dx * p), y: k(q.vy + q.dy * p), neigung: G.atan2(q.dy, q.dx) };
     }
     rest -= q.dauer;
   }

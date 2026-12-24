@@ -21,10 +21,11 @@ export class Fluessig {
   private schritte = 0;
 
   /**
-   * `fallraum`: wie viele Pixel der Wolf noch fallen darf, bis er aufsetzt -
-   * sonst saehe man ihn fuer ein Bild im Boden stecken.
+   * `fallraum`: wie viele Pixel dieses Ding noch fallen darf, bis es aufsetzt -
+   * sonst saehe man einen Wolf fuer ein Bild im Boden stecken. `null` fuer
+   * alles, was kein Wolf ist: Das faellt frei.
    */
-  constructor(private szene: Phaser.Scene, private wolf: Ding, private fallraum: () => number) {
+  constructor(private szene: Phaser.Scene, private fallraum: (d: Ding) => number | null) {
     const e = szene.events, E = Phaser.Scenes.Events;
     const merken = () => this.merken(), vor = () => this.schieben(), nach = () => this.zurueck();
     e.on(E.POST_UPDATE, merken); e.on(E.PRE_RENDER, vor); e.on(E.RENDER, nach);
@@ -56,7 +57,8 @@ export class Fluessig {
       if (!w || (!w.dx && !w.dy) || !d.visible) continue;
       this.verschoben.push({ d, x: d.x, y: d.y });
       d.x += w.dx * teil;
-      d.y += d === this.wolf && w.dy > 0 ? Math.min(w.dy * teil, this.fallraum()) : w.dy * teil;
+      const raum = w.dy > 0 ? this.fallraum(d) : null;
+      d.y += raum !== null ? Math.min(w.dy * teil, raum) : w.dy * teil;
     }
   }
 

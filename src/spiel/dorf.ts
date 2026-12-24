@@ -20,9 +20,9 @@ const TIEFE = { hinten: -2, boden: 0.4, strasse: 0.5, auto: 0.6, werfer: 2.5, vo
 /** So weit ueber dem Weg verschwindet die Querstrasse in der Tiefe, in Spielpixeln. */
 const HORIZONT = 190;
 
-/** Was die Szene je Bild hereingibt. */
+/** Was die Szene je Bild und Wolf hereingibt - zu zweit zwei davon (ADR 0049). */
 export interface DorfLage {
-  uhr: number; lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body;
+  lebt: boolean; amBoden: boolean; koerper: Phaser.Physics.Arcade.Body;
   nehmen(dx: number): void;
   treffer(vonX: number): void;
   /** Er ist vor ein Auto gelaufen. */
@@ -90,37 +90,47 @@ export class Dorf {
     f.trecker?.setX(f.koerper.x + f.bild.displayWidth - 8);
   }
 
-  /** Ein Bild weiter: erst faehrt alles, dann wird gefragt, wen es trifft. */
-  schritt(dt: number, l: DorfLage): void {
-    const L = this.level, b = l.koerper;
-    const drauf = (f: { x: number; y: number; width: number }) => l.lebt && l.amBoden
-      && Math.abs(b.bottom - f.y) < 6 && b.right > f.x && b.left < f.x + f.width;
+  /**
+   * Ein Bild weiter: erst faehrt alles, dann wird gefragt, wen es trifft. Jede
+   * Frage geht an jeden Wolf; allein ist es dieselbe Rechnung wie vor dem Koop.
+   */
+  schritt(dt: number, uhr: number, woelfe: readonly DorfLage[]): void {
+    const L = this.level;
+    const drauf = (l: DorfLage, f: { x: number; y: number; width: number }) => l.lebt && l.amBoden
+      && Math.abs(l.koerper.bottom - f.y) < 6 && l.koerper.right > f.x && l.koerper.left < f.x + f.width;
     for (const f of this.fahrende) {
-      const alt = f.koerper.x, mit = drauf(f.koerper);
+      const alt = f.koerper.x, mit = woelfe.map((l) => drauf(l, f.koerper));
       if (f.art === "wagen") {
         const w = this.stand.wagen[f.nr]!;
-        D.wagenSchritt(w, L.WAGEN![f.nr]!, dt, mit);
+        D.wagenSchritt(w, L.WAGEN![f.nr]!, dt, mit.includes(true));
         f.koerper.x = w.x;
-      } else f.koerper.x = D.anhaengerX(L.ANHAENGER![f.nr]!, l.uhr);
+      } else f.koerper.x = D.anhaengerX(L.ANHAENGER![f.nr]!, uhr);
       (f.koerper.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
       this.bildZuKoerper(f);
-      if (mit) l.nehmen(f.koerper.x - alt);
+      for (const [i, l] of woelfe.entries()) if (mit[i]) l.nehmen(f.koerper.x - alt);
     }
-    if (this.baender.some(drauf)) l.nehmen(D.BAND_TEMPO * dt);
+    for (const l of woelfe) if (this.baender.some((f) => drauf(l, f))) l.nehmen(D.BAND_TEMPO * dt);
 
-    const x = b.center.x / W.KACHEL, fuss = b.bottom / W.KACHEL, boden = L.BODEN_ZEILE;
-    const ruht = l.lebt && l.amBoden && Math.abs(b.velocity.x) < 40;
+    const boden = L.BODEN_ZEILE;
+    const wo = woelfe.map((l) => ({ x: l.koerper.center.x / W.KACHEL, fuss: l.koerper.bottom / W.KACHEL,
+      ruht: l.lebt && l.amBoden && Math.abs(l.koerper.velocity.x) < 40 }));
     for (const [i, q] of (L.QUERUNGEN ?? []).entries()) {
       const a = this.stand.autos[i]!;
-      D.autoSchritt(a, q, dt, x, ruht);
-      const droht = l.lebt ? D.autoDroht(a, q, x, fuss, boden) : null;
-      // Das Auto steht auf der Stelle: Ueberfahren wird hier niemand.
-      if (droht === "rot") { a.haelt = 2; l.platzverweis(); }
-      this.autos[i]!.ruf.setVisible(droht !== null || a.haelt === 2);
+      if (woelfe.length === 1) D.autoSchritt(a, q, dt, wo[0]!.x, wo[0]!.ruht);
+      else D.autoSchrittAlle(a, q, dt, wo.filter((_, j) => woelfe[j]!.lebt));
+      let ruft = false;
+      for (const [j, l] of woelfe.entries()) {
+        const droht = l.lebt ? D.autoDroht(a, q, wo[j]!.x, wo[j]!.fuss, boden) : null;
+        // Das Auto steht auf der Stelle: Ueberfahren wird hier niemand.
+        if (droht === "rot") { a.haelt = 2; l.platzverweis(); }
+        ruft ||= droht !== null;
+      }
+      this.autos[i]!.ruf.setVisible(ruft || a.haelt === 2);
     }
-    for (const e of L.KUGELN ?? []) for (const kugel of D.kugeln(e, l.uhr))
-      if (l.lebt && D.kugelTrifft(kugel.x, x, fuss, boden)) l.treffer(W.k(kugel.x));
-    this.stellen(l.uhr);
+    for (const e of L.KUGELN ?? []) for (const kugel of D.kugeln(e, uhr))
+      for (const [j, l] of woelfe.entries())
+        if (l.lebt && D.kugelTrifft(kugel.x, wo[j]!.x, wo[j]!.fuss, boden)) l.treffer(W.k(kugel.x));
+    this.stellen(uhr);
   }
 
   /** Baender der Kassen: die Szene traegt ihre Oberkanten ein, sobald die Dinge stehen. */
