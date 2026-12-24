@@ -21,6 +21,8 @@
  * Masse in Spielpixeln; y nach unten. Ursprung ist das Scharnier der Klappe
  * auf der Hoehe der Bohlen. kunst/bruecke.mjs zeichnet nach denselben Zahlen.
  */
+import * as G from "./gleich-rechnen.ts";
+
 export const BRUECKE = {
   /** Bild der Klappe: Breite, Hoehe, und in welcher Zeile die Bohlen beginnen. */
   DECK: 275, DECK_HOEHE: 96, BOHLEN: 48,
@@ -47,11 +49,11 @@ export const BRUECKE = {
  */
 export function waageStellung(grad: number): { balken: number; kette: number; oeseX: number; oeseY: number } {
   const { DREHPUNKT: P, OESE, VORN, KETTE } = BRUECKE;
-  const w = grad * Math.PI / 180, c = Math.cos(w), s = Math.sin(w);
+  const w = grad * Math.PI / 180, c = G.cos(w), s = G.sin(w);
   const x = OESE.x * c + OESE.y * s, y = OESE.y * c - OESE.x * s;
-  const dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy);
+  const dx = x - P.x, dy = y - P.y, d = G.hypot(dx, dy);
   const a = (VORN * VORN - KETTE * KETTE + d * d) / (2 * d);
   const h = Math.sqrt(Math.max(0, VORN * VORN - a * a));
   const tx = P.x + (a * dx + h * dy) / d, ty = P.y + (a * dy - h * dx) / d;
-  return { balken: Math.atan2(ty - P.y, tx - P.x), kette: Math.atan2(y - ty, x - tx) - Math.PI / 2, oeseX: x, oeseY: y };
+  return { balken: G.atan2(ty - P.y, tx - P.x), kette: G.atan2(y - ty, x - tx) - Math.PI / 2, oeseX: x, oeseY: y };
 }

@@ -11,6 +11,7 @@
  * mitfaehrt, behaelt sein u: So dreht er sich mit dem Fluegel, und wer laeuft,
  * laeuft auf ihm entlang.
  */
+import * as G from "./gleich-rechnen.ts";
 import { k } from "./werte.ts";
 
 /**
@@ -73,9 +74,9 @@ export function schraegen(muehlen: readonly MuehlenEintrag[], daecher: readonly 
       const hoch = rechts ? (w > 270 ? w - 360 : w) : 180 - w;
       if (hoch < FLUEGEL_TRAEGT[0] || hoch > FLUEGEL_TRAEGT[1]) continue;
       const r = hoch * Math.PI / 180, s = rechts ? 1 : -1;
-      const dx = Math.cos(r) * s, dy = -Math.sin(r);
+      const dx = G.cos(r) * s, dy = -G.sin(r);
       // Senkrecht zur Rute, immer nach oben.
-      const nx = -Math.sin(r) * s, ny = -Math.cos(r);
+      const nx = -G.sin(r) * s, ny = -G.cos(r);
       const kante = k(rechts ? KANTE_VORN : KANTE_HINTEN);
       const ox = k(m.x) + nx * kante, oy = k(m.nabe) + ny * kante;
       aus.push({ id: `fluegel:${mi}:${nr}`, art: "fluegel",
@@ -100,7 +101,7 @@ export const punktAuf = (s: Schraege, p: number) =>
 /** Neigung in Grad, wie ein Bild sie braucht: im Uhrzeiger, zwischen -90 und 90. */
 export function neigung(s: Schraege): number {
   const [dx, dy] = s.bx >= s.ax ? [s.bx - s.ax, s.by - s.ay] : [s.ax - s.bx, s.ay - s.by];
-  return Math.atan2(dy, dx) * 180 / Math.PI;
+  return G.atan2(dy, dx) * 180 / Math.PI;
 }
 
 /** So dicht ueber einem Dach bleibt der Wolf daran, statt abzuheben (px je Bild). */

@@ -46,6 +46,7 @@
  * Node 25 laedt diese Datei direkt; darum `.ts` an den Importen.
  */
 import { HOECHSTE_LUFT } from "./auflage.ts";
+import * as G from "./gleich-rechnen.ts";
 import { BALL_ABPRALL, SCHWERKRAFT } from "./werte.ts";
 
 /** Wo eine bewegliche Unterlage gerade steht. */
@@ -110,7 +111,7 @@ export function abstand(r: number, hoehe: number): number {
  * eine Wand: 90 Grad.
  */
 export function kippWinkel(r: number, hoehe: number): number {
-  return hoehe >= r ? Math.PI / 2 : Math.acos((r - hoehe) / r);
+  return hoehe >= r ? Math.PI / 2 : G.acos((r - hoehe) / r);
 }
 
 /**
@@ -174,13 +175,13 @@ export const ROLL_ANTEIL = 3 / 5;
 
 /** Ein Punkt im Rahmen der Unterlage -> Welt. */
 export function inWelt(lage: Lage, u: number, v: number): { x: number; y: number } {
-  const c = Math.cos(lage.winkel), s = Math.sin(lage.winkel);
+  const c = G.cos(lage.winkel), s = G.sin(lage.winkel);
   return { x: lage.x + c * u - s * v, y: lage.y + s * u + c * v };
 }
 
 /** Ein Punkt der Welt -> Rahmen der Unterlage. */
 export function imRahmen(lage: Lage, x: number, y: number): { u: number; v: number } {
-  const c = Math.cos(lage.winkel), s = Math.sin(lage.winkel);
+  const c = G.cos(lage.winkel), s = G.sin(lage.winkel);
   const dx = x - lage.x, dy = y - lage.y;
   return { u: c * dx + s * dy, v: -s * dx + c * dy };
 }
@@ -271,7 +272,7 @@ export function liegtAuf(deck: Deck, lage: Lage, x: number, y: number, r: number
  */
 export function rollen(deck: Deck, u: number, vu: number, winkel: number, dt: number,
                        r: number): { u: number; vu: number } {
-  let vu2 = vu + ROLL_ANTEIL * SCHWERKRAFT * Math.sin(winkel) * dt;
+  let vu2 = vu + ROLL_ANTEIL * SCHWERKRAFT * G.sin(winkel) * dt;
   let u2 = u + vu2 * dt;
   // Gefragt wird, auf welcher Seite er VOR dem Takt lag: Ein Anschlag
   // haelt von beiden Seiten, aber nur gegen den, der von dort kommt. Ein
@@ -325,7 +326,7 @@ export function abwurf(vorher: Lage, jetzt: Lage, u: number, v: number, vu: numb
                        dt: number): { vx: number; vy: number } {
   const a = inWelt(vorher, u, v), b = inWelt(jetzt, u, v);
   return {
-    vx: vu * Math.cos(jetzt.winkel) + (dt > 0 ? (b.x - a.x) / dt : 0),
-    vy: vu * Math.sin(jetzt.winkel) + (dt > 0 ? (b.y - a.y) / dt : 0),
+    vx: vu * G.cos(jetzt.winkel) + (dt > 0 ? (b.x - a.x) / dt : 0),
+    vy: vu * G.sin(jetzt.winkel) + (dt > 0 ? (b.y - a.y) / dt : 0),
   };
 }
