@@ -3,6 +3,7 @@
 - **Status:** Angenommen
 - **Datum:** 2026-12-23
 - **Ersetzt:** Punkt 1 von [0034](0034-levelauswahl-und-fortschritt.md) („Das Spiel beginnt mit der Levelauswahl“)
+- **Punkt 3 ersetzt durch:** [0047](0047-profile-auf-dem-geraet.md) („Neues Spiel“ gibt es nicht mehr; von vorn heißt neues Profil)
 - **Setzt um:** [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md) Regel 2, [0044](0044-profile-koop-level-und-fell-im-fanshop.md) Punkt 4 und 5, Stufe 3 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md)
 - **Betrifft:** Spielstart, Tasten, Speicher im Browser, Spendenwege
 
