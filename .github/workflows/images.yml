@@ -1,0 +1,214 @@
+# Die beiden Images fuer srv1 (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
+# Abgleich-Dienst (api.fehntjer-woelfe.de). Die Test-Gates des Repos stehen in
+# ci.yml; hier nur, was die Images brauchen.
+#
+#   Push auf main oder einen Strang   -> beide Images als :<commit>
+#   Montags                           -> der freigegebene Stand neu gebaut (frische Basis-Images)
+#                                        als :<commit>-<datum>, dann mit Freigabe :betrieb
+#   Von Hand ("Run workflow" auf main) -> ein :<commit> von main wird :betrieb, mit Freigabe
+#
+# ":betrieb" setzt nur der Job "freigeben" im Environment "betrieb". Dort einmal in
+# den Einstellungen des Repos einen Pflicht-Pruefer eintragen (Settings ->
+# Environments -> betrieb -> Required reviewers); dann wartet jeder solche Lauf auf Freigabe.
+# Keine Geheimnisse: GHCR ueber GITHUB_TOKEN. Die Pakete sind oeffentlich.
+#
+# Phase 1 / Phase 2: Ohne die Repository-Variable ABGLEICH_DIENST baut das Spiel
+# ohne Dienstadresse (kein Abgleich, keine Knoepfe, keine Anfragen). Phase 2:
+# Settings -> Secrets and variables -> Actions -> Variables:
+#   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de
+#
+# Actions per Commit-SHA gepinnt (Kommentar: die Version); Renovate hebt sie.
+
+name: Images
+
+on:
+  push:
+    branches: [main, "strang/**"]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: "Welcher Commit von main wird :betrieb? (leer: der neueste von main)"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  ABGLEICH: ghcr.io/ftrauernicht/fehntjer-woelfe-abgleich
+  SPIEL: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
+
+jobs:
+  # Was wird gebaut, unter welchem Tag?
+  stand:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      commit: ${{ steps.s.outputs.commit }}
+      tag: ${{ steps.s.outputs.tag }}
+      bauen: ${{ steps.s.outputs.bauen }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: s
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          EINGABE: ${{ inputs.stand }}
+        run: |
+          set -euo pipefail
+          case "$EREIGNIS" in
+            push)
+              echo "commit=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+              echo "tag=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+              echo "bauen=ja" >> "$GITHUB_OUTPUT" ;;
+            schedule)
+              # Der freigegebene Stand steht im Label des :betrieb-Images. Das Spiel,
+              # weil es schon in Phase 1 laeuft; "freigeben" setzt ohnehin beide.
+              if ! docker pull -q "$SPIEL:betrieb" >/dev/null 2>&1; then
+                echo "Noch kein :betrieb - nichts neu zu bauen."; echo "bauen=nein" >> "$GITHUB_OUTPUT"; exit 0
+              fi
+              c=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$SPIEL:betrieb")
+              [ -n "$c" ] || { echo "::error:::betrieb ohne Revision im Label."; exit 1; }
+              echo "commit=$c" >> "$GITHUB_OUTPUT"
+              echo "tag=$c-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+              echo "bauen=ja" >> "$GITHUB_OUTPUT" ;;
+            workflow_dispatch)
+              if [ "$GITHUB_REF" != "refs/heads/main" ]; then echo "::error::Freigeben nur von main."; exit 1; fi
+              c=${EINGABE:-$(git rev-parse origin/main)}
+              c=$(git rev-parse --verify "$c^{commit}")
+              git merge-base --is-ancestor "$c" origin/main || { echo "::error::$c ist nicht auf main."; exit 1; }
+              echo "commit=$c" >> "$GITHUB_OUTPUT"
+              echo "tag=$c" >> "$GITHUB_OUTPUT"
+              echo "bauen=nein" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  # Der Dienst gegen ein echtes Postgres - die Version von srv1. Nur hier wirken
+  # Zeilensperren zwischen zwei Verbindungen (PGlite kennt nur eine).
+  dienst:
+    needs: stand
+    if: needs.stand.outputs.bauen == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-trixie
+        env:
+          # Wegwerf-Datenbank nur fuer diesen Lauf, von aussen nicht erreichbar.
+          POSTGRES_PASSWORD: nur-fuer-die-pruefung
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.stand.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: PGlite, ueber den Draht, QR
+        run: |
+          node werkzeug/dienst-pruefen.mjs
+          node werkzeug/dienst-pruefen.mjs --pg-draht
+          node werkzeug/qr-pruefen.mjs
+      - name: Gegen Postgres 18, mit denselben Variablen wie auf srv1
+        run: |
+          printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
+          PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
+          ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/dienst-pruefen.mjs
+
+  bauen:
+    needs: [stand, dienst]
+    if: needs.stand.outputs.bauen == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: abgleich
+            datei: server/Dockerfile
+            bild: ghcr.io/ftrauernicht/fehntjer-woelfe-abgleich
+            bauargs: ""
+          - name: spiel
+            datei: deploy/spiel.Dockerfile
+            bild: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
+            bauargs: VITE_ABGLEICH_DIENST
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.stand.outputs.commit }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.datei }}
+          platforms: linux/amd64
+          push: true
+          # Montags ohne Zwischenspeicher und mit frisch gezogenen Basis-Images.
+          pull: ${{ github.event_name == 'schedule' }}
+          no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          tags: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
+          # Leer in Phase 1 (Variable nicht gesetzt).
+          build-args: ${{ matrix.bauargs && format('{0}={1}', matrix.bauargs, vars.ABGLEICH_DIENST) || '' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
+            org.opencontainers.image.title=fehntjer-woelfe-${{ matrix.name }}
+
+  # :betrieb weitersetzen - nur von main, nur im Environment "betrieb" (Freigabe).
+  freigeben:
+    needs: [stand, bauen]
+    if: >-
+      always() && github.ref == 'refs/heads/main'
+      && needs.stand.result == 'success'
+      && (github.event_name == 'workflow_dispatch'
+          || (github.event_name == 'schedule' && needs.bauen.result == 'success'))
+    runs-on: ubuntu-latest
+    environment: betrieb
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          TAG: ${{ needs.stand.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Erst beide pruefen, dann beide setzen: nie nur eines von zweien.
+          for b in "$ABGLEICH" "$SPIEL"; do docker buildx imagetools inspect "$b:$TAG" >/dev/null; done
+          for b in "$ABGLEICH" "$SPIEL"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
+          echo "betrieb = $TAG" >> "$GITHUB_STEP_SUMMARY"

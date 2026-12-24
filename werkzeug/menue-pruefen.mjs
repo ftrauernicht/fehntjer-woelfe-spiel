@@ -238,6 +238,14 @@ try {
   pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
     && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich"), ["zurueck", "profile"]),
     "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“, wenn der Bau einen Dienst kennt)");
+  {
+    const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
+    const da = await dienstDa();
+    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("abgleich") === da,
+      da ? "der Bau kennt einen Abgleich-Dienst: „Weiterspielen“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Weiterspielen“, kein Text dazu");
+    if (!da) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
+      "Phase 1: kein Wort von Weiterspielen, keine Anfrage an einen Dienst");
+  }
   await foto("7-erwachsene");
   await druck("Escape");
   pruefe((await seite()) === "ueber", "Esc: zurueck zu „Über“");

@@ -270,6 +270,12 @@ try {
   // "schonda" (Ich spiele schon, ADR 0052) gibt es nur, wenn der Bau einen Abgleich-Dienst kennt.
   pruefe(gleich((await namen()).filter((n) => n !== "schonda"), [`profil-${P1.id}`, `profil-${P2.id}`, "profil-neu"]) && (await gewaehlt()) === `profil-${P2.id}`,
     "je Profil eine Kachel und „Neu“; gewaehlt ist, wer zuletzt gespielt hat");
+  {
+    const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
+    const da = await dienstDa();
+    pruefe((await namen()).includes("schonda") === da,
+      da ? "der Bau kennt einen Abgleich-Dienst: „Ich spiele schon“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich spiele schon“");
+  }
   await druck("Escape");
   pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
   await foto("profile-wer");

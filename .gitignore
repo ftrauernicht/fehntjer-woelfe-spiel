@@ -28,3 +28,4 @@ probe/*.json.tmp
 # Datenbank des lokalen Abgleich-Dienstes (npm run abgleich-dienst) - Laufzeit,
 # erfundene Testprofile, nie ins Repo.
 server/daten/
+server/node_modules/

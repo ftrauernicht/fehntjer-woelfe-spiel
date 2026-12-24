@@ -3,7 +3,7 @@
  * Prueft "Auf anderem Geraet weiterspielen" IM SPIEL (ADR 0052): drei
  * frische Browser sind drei Geraete, dazu der lokale Abgleich-Dienst.
  *
- *   VITE_ABGLEICH_DIENST=http://127.0.0.1:5290 npx vite --port 5211 --strictPort
+ *   VITE_ABGLEICH_DIENST=/api npx vite --port 5211 --strictPort      (Vite reicht /api an 127.0.0.1:5290 weiter)
  *   SPIEL_URL=http://localhost:5211/ node werkzeug/weiterspielen-pruefen.mjs [--port 9816] [--fotos ordner]
  *
  * Laeuft unter der Adresse kein Dienst, startet das Werkzeug selbst einen
@@ -17,6 +17,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { messChrome } from "./mess-chrome.mjs";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
+import { pglite } from "../server/datenbank.mjs";
 import { standText } from "../src/logik/kopplung.ts";
 
 const arg = (name, vor) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : vor; };
@@ -100,15 +101,22 @@ async function geraet(port, name) {
 }
 
 const geraete = [];
-let eigenerDienst = null;
+let eigenerDienst = null, eigeneDb = null;
 try {
   console.log("Weiterspielen im Spiel (ADR 0052)");
   const A = await geraet(PORT, "Tablet"); geraete.push(A);
-  const adresse = await A.mod(`return ab.dienstAdresse();`);
-  if (!adresse) throw new Error("Der Entwicklungsserver laeuft ohne VITE_ABGLEICH_DIENST - so gibt es kein Weiterspielen.");
+  const eingestellt = await A.mod(`return ab.dienstAdresse();`);
+  if (!eingestellt) throw new Error("Der Entwicklungsserver laeuft ohne VITE_ABGLEICH_DIENST - so gibt es kein Weiterspielen.");
+  // "/api" heisst: derselbe Host, Vite reicht an 127.0.0.1:5290 weiter (vite.config.ts).
+  const adresse = new URL(eingestellt, SPIEL_URL).href.replace(/\/+$/, "");
   const da = await fetch(`${adresse}/gesund`).then((r) => r.ok, () => false);
-  if (!da) eigenerDienst = await dienstStarten({ port: Number(new URL(adresse).port), host: new URL(adresse).hostname, datei: ":memory:" });
-  console.log(`  Dienst: ${adresse}${eigenerDienst ? " (vom Werkzeug gestartet)" : " (lief schon)"}`);
+  if (!da) {
+    const hinter = eingestellt.startsWith("/") ? new URL("http://127.0.0.1:5290") : new URL(adresse);
+    eigeneDb = await pglite();
+    // Andere Adresse als das Spiel: dann braucht der Browser CORS fuer genau diese Herkunft.
+    eigenerDienst = await dienstStarten({ port: Number(hinter.port), host: hinter.hostname, datenbank: eigeneDb, herkunft: new URL(SPIEL_URL).origin });
+  }
+  console.log(`  Dienst: ${eingestellt} -> ${adresse}${eigenerDienst ? " (vom Werkzeug gestartet, PGlite)" : " (lief schon)"}`);
 
   // --- 1. Tablet: ein Profil mit Fortschritt, Weiterspielen noch aus.
   const id = await A.mod(`const p = pa.profilAnlegen(pa.namensVorschlag()); ea.erfolgMerken("probe", { rang: "silber", baelle: 3, zeit: 90 }); return p.id;`);
@@ -265,6 +273,7 @@ try {
 } finally {
   for (const g of geraete) g.schliessen();
   await eigenerDienst?.schliessen();
+  await eigeneDb?.schliessen();
 }
 console.log(rot ? `weiterspielen-pruefen: ROT (${rot})` : "weiterspielen-pruefen: GRUEN");
 process.exit(rot ? 1 : 0);

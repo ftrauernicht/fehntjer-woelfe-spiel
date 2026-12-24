@@ -1,9 +1,112 @@
-# Abgleich-Dienst und QR-Code ohne Pakete – was beim Bau gelernt wurde
+# Abgleich-Dienst und QR-Code – was beim Bau gelernt wurde
 
-**Stand:** 24.12.2026, Node 25.6.1, Chrome 14x unter Windows 11. Gehört zu
-[ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md).
+**Stand:** 24.12.2026, Node 25.6.1, `pg` 8.23, PGlite 0.6.4, pglite-socket 0.3.5, Chrome 14x unter
+Windows 11. Gehört zu [ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md).
 
-## node:sqlite
+## Postgres, PGlite und der Treiber pg
+
+- **PGlite** (`@electric-sql/pglite`) ist Postgres selbst, nach WebAssembly übersetzt, und läuft im
+  Node-Prozess, ohne Installation: `await PGlite.create(ordner)` (ohne Ordner nur im Speicher).
+  Es kann alles, was der Dienst braucht – `ON CONFLICT`, `DELETE … RETURNING`, `FOR UPDATE`,
+  `pg_advisory_xact_lock` – hier nachgeprüft mit `npm run dienst:pruefen`.
+  Quelle: <https://pglite.dev/docs/>
+- PGlite hat **nur eine Verbindung**. Zwei Transaktionen gleichzeitig darf man ihm nicht geben;
+  `server/datenbank.mjs` stellt alle Anfragen hintereinander. Dass Zeilensperren zwischen zwei
+  Verbindungen wirken, prüft darum nur ein echtes Postgres.
+- PGlite antwortet mit `affectedRows`, `pg` mit `rowCount`. `datenbank.mjs` gleicht das an.
+- **pglite-socket** (`@electric-sql/pglite-socket`): `new PGLiteSocketServer({ db, port, host })`
+  spricht das Postgres-Protokoll; `getServerConn()` gibt `host:port`. So läuft der Treiber `pg`
+  gegen PGlite – derselbe Weg wie im Container. Quelle: <https://pglite.dev/docs/pglite-socket>
+- **`bigint` kommt aus `pg` als Text**, weil 64 Bit nicht in eine JavaScript-Zahl passen.
+  `pg.types.setTypeParser(20, Number)` macht Zahlen daraus; für Millisekunden reicht das bis weit
+  über jedes Spielende. In PGlite dasselbe über `parsers: { 20: … }`.
+  Quelle: <https://node-postgres.com/features/types>
+- Ein eigenes Schema je Prüflauf über `options: "-c search_path=…"` im Pool. **Ungeprüft** gegen
+  ein echtes Postgres (hier keines da); die Prüfung mit `DATABASE_URL` zeigt es.
+- **Postgres überschreibt Gelöschtes nicht sofort** (MVCC): Die Zeile ist für Abfragen weg, liegt
+  aber in der Datei, bis `VACUUM` den Platz wieder vergibt, und steht im WAL. Ein
+  `secure_delete` wie bei SQLite gibt es nicht. Quelle:
+  <https://www.postgresql.org/docs/current/routine-vacuuming.html>
+
+## Container
+
+- **Build-Kontext außerhalb des Dockerfile-Ordners:** `docker build -f server/Dockerfile .` aus dem
+  Wurzelordner. Mit BuildKit gilt eine `.dockerignore` **neben dem Dockerfile** mit dem Namen
+  `<Dockerfile>.dockerignore` vor der im Kontext. Quelle:
+  <https://docs.docker.com/build/concepts/context/#filename-and-location>. **Ungeprüft** hier: Docker
+  läuft auf dieser Maschine nicht. Nachgestellt ist nur das fertige Abbild als Ordner (nur
+  `npm ci --omit=dev`, Dienst gegen pglite-socket): Gesundheit und Abgleich antworten.
+- **`npm` als erster Prozess reicht `SIGTERM` nicht weiter**; darum `CMD ["node", …]`.
+  Das Abbild bringt den Benutzer `node` mit. Quelle:
+  <https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md>
+- Node beendet sauber mit `server.close()` (nimmt nichts Neues an, wartet auf laufende Anfragen);
+  `closeIdleConnections()` löst wartende Keep-Alive-Verbindungen, `closeAllConnections()` nach
+  einer Frist alle. Quelle: <https://nodejs.org/api/http.html#serverclosecallback>
+- **X-Forwarded-For** hängt jeder Proxy rechts an; links steht, was der Client selbst schreiben
+  kann. Darum von rechts lesen und nur vertrauten Proxys glauben. Quelle:
+  <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For>
+- Kommt eine IPv4-Verbindung auf einem Dual-Stack-Socket an, steht sie als `::ffff:1.2.3.4` in
+  `remoteAddress`; vor dem Vergleich mit einer Liste die Hülle abnehmen.
+
+- **Node 26 lokal prüfen, ohne es zu installieren:** das Windows-ZIP von nodejs.org entpacken
+  (Prüfsumme aus `SHASUMS256.txt`) und `node.exe` direkt aufrufen. `npm run dienst:pruefen` lief so
+  auf v26.15.1 grün; die `.ts`-Dateien aus `src/logik/` laufen dort ohne Schalter.
+  Quelle: <https://nodejs.org/dist/>
+- Bau-Image für das Spiel: Die Kulissen schreiben Schilder in „Arial, sans-serif“; ohne Schrift im
+  schlanken Debian blieben sie leer. Darum `fonts-liberation`. **Ungeprüft**, bis die CI gebaut hat.
+
+## Auslieferung: CSP, Einbettung, CORS (ADR 0054)
+
+- **Caddy `{$NAME:vorgabe}`:** Die Vorgabe gilt nur, wenn die Variable **fehlt**; ist sie leer
+  gesetzt, bleibt sie leer. Nachgeprüft mit `caddy adapt` (2.11.9). Quelle:
+  <https://caddyserver.com/docs/caddyfile/concepts> („when the environment variable is not found“)
+- **Ein leeres Fenster erbt die CSP** dessen, der es öffnet (`window.open("")` +
+  `document.write`). Ein `onclick` in der Druckseite liefe unter `script-src 'self'` nicht;
+  ein eingeschleustes `<script>` darin wird geblockt. Nachgeprüft in Chrome. Quelle:
+  <https://www.w3.org/TR/CSP3/> (Policy Container)
+- **Vollbild im iframe:** Ohne `allow="fullscreen"` am iframe ist `document.fullscreenEnabled`
+  falsch – das Spiel lässt es dann still weg. Mit der Erlaubnis bringt der erste Fingertipp das
+  eingebettete Spiel ins Vollbild. Nachgeprüft in Chrome (kopflos). Quelle:
+  <https://developer.mozilla.org/en-US/docs/Web/API/Document/fullscreenEnabled>
+- **`frame-ancestors`** ersetzt `X-Frame-Options` und kennt eine Liste; `X-Frame-Options` kennt keine
+  und darf darum nicht gesetzt sein. Eine verweigerte Einbettung steht in der Konsole
+  („frame-ancestors“).
+- **`Access-Control-Max-Age`:** Chromium merkt sich eine Vorabfrage höchstens 7200 Sekunden; mehr
+  bringt dort nichts. Quelle:
+  <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Max-Age>
+- **CORS aus dem iframe:** Fragt das eingebettete Spiel den Dienst, ist der `Origin` der des
+  iframes (games), nicht der Vereinsseite.
+- **Speicher eingebettet – ungeprüft:** Chrome trennt den Speicher von iframes nach der obersten
+  *Site* (Schema + registrierbare Domain). `games.fehntjer-woelfe.de` direkt und eingebettet auf
+  `fehntjer-woelfe.de` hätten dieselbe oberste Site, also wohl dieselbe Ablage. Nicht in echten
+  Browsern ausprobiert; Safari und Firefox haben eigene Regeln. Quelle:
+  <https://developer.chrome.com/docs/privacy-sandbox/storage-partitioning/>
+- **Prüfen mit zwei Hosts auf einem Rechner:** `localhost` und `127.0.0.1` sind verschiedene Sites –
+  so lässt sich eine „fremde“ Seite und CORS zwischen Hosts ohne DNS nachstellen.
+- **CDP und iframes anderer Hosts:** Die laufen in eigenen Prozessen und sind eigene Ziele.
+  `Target.setAutoAttach` mit `flatten: true` hängt sie an; ihre Adresse steht beim Anhängen oft
+  noch nicht fest und kommt mit `Target.targetInfoChanged` (dafür `Target.setDiscoverTargets`).
+  `Input.dispatchTouchEvent` erzeugt Zeiger mit `pointerType: "touch"` und zählt als Tippen
+  (Vollbild geht). Quelle: <https://chromedevtools.github.io/devtools-protocol/tot/Target/>
+- **Vite 8 erlaubt je Projektordner nur einen Entwicklungsserver** (Fehler aus `vite:command-lock`).
+  Mit und ohne `VITE_ABGLEICH_DIENST` prüft man darum nacheinander, nicht nebeneinander.
+
+## CI
+
+- **Environments mit Pflicht-Prüfern** halten einen Job an, bis jemand freigibt; ohne Prüfer läuft
+  er sofort. Der Pflicht-Prüfer wird in den Einstellungen des Repos eingetragen, nicht im Workflow.
+  Quelle:
+  <https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment>
+- `schedule` läuft nur auf dem Standard-Branch.
+
+## Git Bash: `/api` wird zum Windows-Pfad
+
+- In Git Bash wird aus `VITE_ABGLEICH_DIENST=/api npx vite` der Wert `C:/Program Files/Git/api`:
+  MSYS wandelt Argumente und Umgebungsvariablen, die wie Unix-Pfade aussehen, für
+  Windows-Programme um. `MSYS_NO_PATHCONV=1` davor schaltet das ab. In PowerShell und unter
+  Linux tritt es nicht auf. Quelle: <https://www.msys2.org/docs/filesystem-paths/>
+
+## node:sqlite (so gebaut, bevor der Dienst auf Postgres ging)
 
 - In Node 25 eingebaut (`import { DatabaseSync } from "node:sqlite"`), synchron, ohne Paket. Gibt
   beim ersten Laden eine `ExperimentalWarning` aus; `node --no-warnings=ExperimentalWarning`

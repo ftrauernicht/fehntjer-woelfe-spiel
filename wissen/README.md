@@ -36,4 +36,4 @@ nicht neu gesucht.
 | [2026-12-24-den-wolf-umfaerben.md](2026-12-24-den-wolf-umfaerben.md) | Wolf umfärben und ausstatten: Bereichskarte, Muster, Kopfmatrix; Größen und Zeiten im Browser |
 | [2026-12-24-gleiches-rechnen.md](2026-12-24-gleiches-rechnen.md) | Was ECMAScript nicht festlegt, wie Chrome, Firefox und Node runden, was im Spielablauf (und in Phaser) davon abhängt, Zeit und Zufall für Lockstep |
 | [2026-12-24-zweiter-wolf-ohne-bitverlust.md](2026-12-24-zweiter-wolf-ohne-bitverlust.md) | Einen zweiten Spieler einbauen, ohne dass der erste ein Bit anders rechnet |
-| [2026-12-24-abgleich-dienst-und-qr.md](2026-12-24-abgleich-dienst-und-qr.md) | node:sqlite, zu große HTTP-Anfragen, BarcodeDetector, Links mit #, Druckfenster; QR-Code selbst bauen mit Prüfwerten |
+| [2026-12-24-abgleich-dienst-und-qr.md](2026-12-24-abgleich-dienst-und-qr.md) | Postgres mit PGlite und pg, Container und Proxy-IP, CSP, Einbettung und Vollbild im iframe, CORS, Caddy-Variablen, CI-Freigabe, Git Bash und `/api`, node:sqlite, zu große HTTP-Anfragen, BarcodeDetector, Links mit #, Druckfenster; QR-Code selbst bauen mit Prüfwerten |

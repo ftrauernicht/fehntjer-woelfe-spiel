@@ -6,6 +6,10 @@
  * Der QR-Code kommt als SVG (scharf in jeder Groesse), Wolf, Name und
  * Bildzeichen als Bild aus dem Spiel. Kein Netz, kein fremdes Skript: Die
  * Seite entsteht im Browser und lebt nur in diesem Fenster.
+ *
+ * Kein Skript IN der Seite (auch kein onclick): Das leere Fenster erbt die
+ * Content-Security-Policy des Spiels (deploy/Caddyfile), und die erlaubt nur
+ * Skripte aus Dateien. Den Knopf verdrahtet darum `karteDrucken` von aussen.
  */
 
 const zeichen = (t: string): string =>
@@ -50,7 +54,7 @@ export function karteSeite(k: Karte): string {
   <p class="klein">Die acht Bilder gelten nur bis ${zeichen(k.bis)} Uhr. Der QR-Code gilt, bis die Karte erneuert wird
      (im Spiel: Für Erwachsene → Profile → Weiterspielen). Bitte gut aufheben und nicht herumzeigen:
      Wer die Karte hat, spielt mit diesem Profil.</p>
-  <p class="nur-bildschirm"><button onclick="print()">Drucken</button></p>
+  <p class="nur-bildschirm"><button type="button" id="drucken">Drucken</button></p>
 </body></html>`;
 }
 
@@ -62,6 +66,7 @@ export function karteDrucken(fenster: Window, k: Karte): void {
   fenster.document.open();
   fenster.document.write(karteSeite(k));
   fenster.document.close();
+  fenster.document.getElementById("drucken")?.addEventListener("click", () => fenster.print());
   fenster.focus();
   // Ein Augenblick fuer das Bild, dann der Druckdialog.
   fenster.setTimeout(() => fenster.print(), 300);

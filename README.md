@@ -375,7 +375,12 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
-server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + node:sqlite, teilt src/logik/ (ADR 0052)
+server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
+                 package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
+deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+.github/workflows/images.yml  baut die beiden Images für srv1 (ADR 0054)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -496,13 +501,44 @@ Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handy
 `?level=` gleicht nie ab.
 
 ```bash
-npm run abgleich-dienst                                     # Dienst auf http://127.0.0.1:5290
-VITE_ABGLEICH_DIENST=http://127.0.0.1:5290 npx vite         # Spiel, das ihn kennt
+(cd server && npm install)                # einmal: Abhängigkeiten des Dienstes, nur in server/
+npm run abgleich-dienst                   # Dienst auf http://127.0.0.1:5290
+VITE_ABGLEICH_DIENST=/api npx vite        # Spiel, das ihn kennt; Vite reicht /api/… an 5290 weiter
 ```
 
-Der Dienst speichert in `server/daten/abgleich.sqlite` (nicht eingecheckt; `ABGLEICH_DATEI`,
-`ABGLEICH_PORT` ändern Datei und Port): je Profil ID, Hash des Geheimnisses, den Stand und den
-letzten Abgleich, keine IP.
+In Git Bash `MSYS_NO_PATHCONV=1` davor, sonst wird aus `/api` ein Windows-Pfad.
+
+Der Dienst speichert in Postgres; ohne Datenbank-Variablen nimmt er PGlite in
+`server/daten/pglite` (nicht eingecheckt): je Profil ID, Hash des Geheimnisses, den Stand und
+den letzten Abgleich, keine IP. Das Schema legt er beim Start selbst an, auf die Datenbank wartet
+er. Einstellungen nur über Umgebungsvariablen:
+
+| Variable | |
+|---|---|
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` | die Datenbank (oder `DATABASE_URL`) |
+| `ABGLEICH_DB_PASSWORT_DATEI` | Datei mit dem Passwort (Docker-Secret) |
+| `ABGLEICH_PORT`, `ABGLEICH_HOST` | 5290, 127.0.0.1 (im Container 0.0.0.0) |
+| `ABGLEICH_PFAD` | Präfix vor allen Wegen, Vorgabe leer (`/profil/…`, `/gesund`) |
+| `ABGLEICH_HERKUNFT` | wer per Browser fragen darf (CORS), kommagetrennt, genau verglichen; leer: niemand von woanders |
+| `ABGLEICH_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+
+`GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
+zu Ende gehen.
+
+**Auf srv1** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
+als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
+mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
+eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
+dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
+`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
+(`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+
+```bash
+docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
+docker build -f deploy/spiel.Dockerfile -t fehntjer-woelfe-spiel .     # Phase 1
+docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de -t fehntjer-woelfe-spiel .
+```
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
@@ -603,7 +639,14 @@ mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
 `--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei
 simulierten Geräten über HTTP (auseinander und wieder gleich, Kurzcode, Ablauf, Erneuern, Löschen,
-Grenzen, was in der Datei steht) und den QR-Code mit einem eigenen Leser.
+Grenzen, Proxy und CORS, Gesundheit, Beenden, was in der Datenbank steht) gegen PGlite, einmal
+direkt und einmal über den Treiber `pg`, und den QR-Code mit einem eigenen Leser;
+mit `PGHOST`, `PGUSER`, `PGDATABASE` und `ABGLEICH_DB_PASSWORT_DATEI` (oder `DATABASE_URL`) prüft
+`node werkzeug/dienst-pruefen.mjs` gegen ein echtes Postgres (die CI gegen Postgres 18).
+`werkzeug/auslieferung-pruefen.mjs --phase 1|2` prüft das gebaute Spiel hinter dem echten
+`deploy/Caddyfile` mit einem lokalen Caddy (`CADDY_PFAD`): Kopfzeilen und CSP, Abgleich über
+einen zweiten Host, Druckseite, Kamera, Einbettung mit und ohne Vollbild, keine Einbettung bei
+Fremden; in Phase 1, dass keine Anfrage das Gerät verlässt.
 `werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
 über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.

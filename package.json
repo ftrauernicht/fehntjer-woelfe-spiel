@@ -25,8 +25,8 @@
     "schweben": "node werkzeug/schweben-pruefen.mjs",
     "level:pruefen": "node werkzeug/level-pruefen.mjs && node werkzeug/gleich-rechnen-pruefen.mjs --regel",
     "typen": "tsc --noEmit",
-    "abgleich-dienst": "node --no-warnings=ExperimentalWarning server/abgleich-dienst.mjs",
-    "dienst:pruefen": "node --no-warnings=ExperimentalWarning werkzeug/dienst-pruefen.mjs && node werkzeug/qr-pruefen.mjs",
+    "abgleich-dienst": "node server/abgleich-dienst.mjs",
+    "dienst:pruefen": "node werkzeug/dienst-pruefen.mjs && node werkzeug/dienst-pruefen.mjs --pg-draht && node werkzeug/qr-pruefen.mjs",
     "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs"
   },
   "devDependencies": {
