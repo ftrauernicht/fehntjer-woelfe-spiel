@@ -350,6 +350,8 @@ export class SzeneFanshop extends Phaser.Scene {
     const au = a.aussehen;
     const verlauf: Verlauf | null = "verlauf" in au ? au.verlauf : null;
     if (a.platz === "trikot") this.trikot(x, y, 1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
+    // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
+    else if (a.platz === "schuhe") this.bild(a.id, x, y + 6, 132, 82);
     else this.bild(a.id, x, y, 140, 98);
   }
 

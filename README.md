@@ -333,7 +333,7 @@ Meilensteine, 2 je Ziel; die Mütze (15) ist nach einem Level mit Silber erreich
 Kontostand wird gerechnet, nie gespeichert; Besitz und Wahl liegen als Menge im Profil (Teil
 „fanshop“), abgleichbar zwischen Geräten. Im Level trägt Spieler 1 den Look seines Profils,
 Spieler 2 vorerst den ausgelieferten Wolf. Umgefärbt wird über eine Bereichskarte, Mütze und
-Kappe folgen einer Kopfmatrix je Atlasbild, die Ohren kommen vor ihnen heraus; die Bilder auf
+Kappe folgen einer Kopfmatrix je Atlasbild; die Bilder auf
 Reitern und Karten des Ladens werden aus dem Rig gezeichnet. `npm run atlas` baut all das mit,
 neu nur, wenn sich etwas geändert hat.
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die

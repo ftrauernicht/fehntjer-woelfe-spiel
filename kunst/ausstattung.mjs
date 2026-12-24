@@ -178,58 +178,17 @@ export function kopfMatrix(pose, bau, rahmen) {
 }
 
 /**
- * EIN KOPF-ARTIKEL MIT OHREN DAVOR.
- *
- * Eine Kappe, die zwischen den Ohren Platz finden muss, wird zu klein und
- * sitzt obenauf wie ein Deckel - der Eigentuemer sah sie "schwebend zwischen
- * den Ohren". Getragen sitzt sie AUF dem Kopf, und die Ohren kommen davor
- * heraus. Dafuer liegen im Artikel Kopien des Kopfes, beschnitten auf je ein
- * Vieleck um ein Ohr:
- *
- *   <g data-teil="artikel"> ... </g>     der Artikel, in Rig-Koordinaten
- *   <g data-teil="ohren">                je Ohr ein Vieleck: oben grosszuegig
- *     <polygon points="..."/>            ueber die Spitze hinaus, unten an
- *   </g>                                 der Linie, wo das Ohr herauskommt
- *
- * Die Kopie ist genau der Kopf, nur oben drauf. werkzeug/fanshop-atlas.mjs
- * behaelt vom Artikel nur, was sich gegenueber dem nackten Kopf aendert -
- * die Ohren selbst fallen dabei heraus, und im Spiel scheint dort das
- * (umgefaerbte) Ohr des Atlas durch. Uebrig bleibt ihre Kontur auf dem Stoff.
- *
- * Die Kopien sind ein eigenes Teil `ohren` hinter dem Artikel, nicht Teil des
- * Artikels: figurSvg misst Kontur und Sticker-Rand an der groessten Flaeche
- * eines Teils, und neben dem ganzen Kopf waere die Kappe zu klein dafuer -
- * sie verloere ihren weissen Rand. Als eigenes Teil bekommen die Ohren die
- * Kontur, die der Kopf auch hat.
- *
- * Die Vielecke stehen als clipPath in `defs` (nicht im Teil: figurSvg zeichnet
- * jedes Teil mehrmals, und mehrmals dieselbe id waere ungueltig). Ein clipPath
- * im Raum des Benutzers dreht mit dem Kopf, weil die Gruppe, die ihn
- * benutzt, im Teil liegt.
+ * Der Bau fuer einen Kopf-Artikel: ein Teil "artikel", das dem Kopf folgt und
+ * ueber ihm liegt - also auch ueber den Ohren, deren Spitzen seitlich heraus-
+ * schauen. Ohne Koerper nur der Kopf mit Augen.
  */
-export function artikelMitOhren(svg, kopf, name = "artikel") {
-  const g = gruppenLesen(svg);
-  const ecken = [...(g.ohren ?? "").matchAll(/<polygon\b[^>]*\bpoints="([^"]+)"[^>]*>/g)].map((m) => m[1]);
-  let defs = "", ohren = "";
-  for (const [i, punkte] of ecken.entries()) {
-    const id = `ohr-${name}-${i}`;
-    defs += `<clipPath id="${id}" clipPathUnits="userSpaceOnUse"><polygon points="${punkte}"/></clipPath>`;
-    ohren += `<g clip-path="url(#${id})">${kopf}</g>`;
-  }
-  return { teil: g.artikel ?? "", ohren, defs };
-}
-
-/** Der Bau fuer Artikel und Ohren: beide folgen dem Kopf. Ohne Koerper nur der Kopf. */
 export function artikelBau(bau, mitKoerper) {
   return {
     ...bau,
-    REIHENFOLGE: [...(mitKoerper ? bau.REIHENFOLGE : ["kopf", "auge-hinten", "auge-vorn"]), "artikel", "ohren"],
-    GELENKE: { ...bau.GELENKE, artikel: bau.GELENKE.kopf, ohren: bau.GELENKE.kopf },
-    FOLGT: { ...bau.FOLGT, artikel: "kopf", ohren: "kopf" },
+    REIHENFOLGE: [...(mitKoerper ? bau.REIHENFOLGE : ["kopf", "auge-hinten", "auge-vorn"]), "artikel"],
+    GELENKE: { ...bau.GELENKE, artikel: bau.GELENKE.kopf },
+    FOLGT: { ...bau.FOLGT, artikel: "kopf" },
     // Auch kleine Flaechen (Naehte, Knopf) bekommen ihre Kontur, wie in der Vorlage.
-    ANTEILE: { ...bau.ANTEILE, artikel: 0.01, ohren: bau.ANTEILE?.kopf },
+    ANTEILE: { ...bau.ANTEILE, artikel: 0.01 },
   };
 }
-
-/** Haengt die clipPaths eines Artikels an die defs eines fertigen SVG. */
-export const mitDefs = (svg, defs) => (defs ? svg.replace("<defs>", `<defs>${defs}`) : svg);

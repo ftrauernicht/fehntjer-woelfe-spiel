@@ -41,13 +41,13 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
    (`artikel-<name>.png`, 3–4 KB), gezeichnet wie ein Rig-Teil mit Kontur und Sticker-Rand.
    Damit der Rand nur außen um die Figur liegt und nicht als weißer Strich über der Stirn,
    wird der Kopf mit und ohne Artikel gezeichnet und nur der Unterschied behalten.
-   **Die Ohren kommen vor dem Artikel heraus** (seit 24.12., nach Rückmeldung des
-   Eigentümers: „schwebend zwischen den Ohren, zu klein, Schirm seitlich“): Eine Kopf-Datei
-   nennt je Ohr ein Vieleck (`<g data-teil="ohren">`), und über dem Artikel liegt eine auf
-   dieses Vieleck beschnittene Kopie des Kopfes (`artikelMitOhren` in
-   `kunst/ausstattung.mjs`). Beim Unterschied fallen die Ohren selbst heraus – im Spiel
-   scheint dort das umgefärbte Ohr des Atlas durch, auf dem Stoff bleibt seine Kontur. So
-   kann eine Kappe den ganzen Oberkopf bedecken, statt zwischen die Ohren zu passen.
+   **Kappe und Mütze sitzen auf dem Kopf, die Ohren dahinter** (seit 24.12., nach
+   Rückmeldung des Eigentümers: „schwebend zwischen den Ohren, zu klein, Schirm seitlich“):
+   runde Krone bzw. Haube, gut ein Viertel breiter als vorher, Saum knapp über den Augen,
+   der Schirm nach vorn in Blickrichtung. Der Artikel liegt über dem Kopf und verdeckt den
+   Ohrenansatz; die Ohrspitzen schauen seitlich heraus, wie bei Cartoonfiguren üblich.
+   Ohren *vor* dem Stoff (eine beschnittene Kopie des Kopfes über dem Artikel) war
+   versucht und ist verworfen: Kerben in der Silhouette, und die Kuppel ging verloren.
 5. **Ein Aussehen ist eine Textur.** Beim Anlegen (oder beim ersten Levelstart) wird der
    Atlas einmal umgefärbt, der Artikel in alle 384 Bilder gezeichnet, und das Ergebnis wird
    eine eigene Textur. Im Spiel bleibt es **ein** Sprite mit **einer** Textur: Hitbox,
@@ -65,7 +65,7 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
 | | Wert |
 |---|---|
 | Abweichung zum Atlas, der direkt aus dem umgefärbten Rig gezeichnet ist | 0,7–2 % der sichtbaren Bildpunkte, alle an Kanten (Fell neben Creme) |
-| Kopf-Artikel gegen Rig, erstes, mittleres und letztes Bild jeder Animation | höchstens 2,0 % (Mütze in `ducken-03`; mit Ohren davor, vorher 1,0 %) – Grenze 3 % |
+| Kopf-Artikel gegen Rig, erstes, mittleres und letztes Bild jeder Animation | höchstens 1,5 % (Mütze in `ducken-06`) – Grenze 3 % |
 | Download zusätzlich | Bereichskarte 0,8 MB, je Muster 0,1–0,2 MB, je Kopf-Artikel 7 KB, Ladenbilder 133 KB |
 | Bau zusätzlich (`node werkzeug/fanshop-atlas.mjs`, läuft in `npm run atlas`) | rund 140 s, wenn sich etwas geändert hat (vier Prozesse gleichzeitig); sonst 0,3 s |
 | Umfärben im Browser, Chrome am Rechner | laden 0,19 s, in Streifen färben 0,4 s, Artikel 0,08 s |

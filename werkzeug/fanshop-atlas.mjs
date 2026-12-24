@@ -48,7 +48,7 @@ import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
 import { poseBei } from "../kunst/animation.mjs";
 import { AUSSCHNITT, BREITE, HOEHE, SPALTEN, auftraege, kachel } from "../kunst/atlas-raster.mjs";
 import { KARTENFARBE, teileUmfaerben, bauUmfaerben, musterTeile, gruppenLesen, kopfMatrix,
-         bereichVon, helligkeit, artikelMitOhren, artikelBau as bauMitArtikel, mitDefs } from "../kunst/ausstattung.mjs";
+         bereichVon, helligkeit, artikelBau as bauMitArtikel } from "../kunst/ausstattung.mjs";
 import { faerben, tafel, VORLAGE, artikelLage, rgb, mal } from "../src/logik/umfaerben.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { anprobieren, leer, KATEGORIEN } from "../src/logik/fanshop.ts";
@@ -144,9 +144,8 @@ async function musterDaten(name) {
 
 const artikelBau = (mitKoerper) => bauMitArtikel(BAU, mitKoerper);
 
-/** Der Artikel als zwei Teile (Artikel, Ohren davor) und die clipPaths dazu - siehe artikelMitOhren. */
 async function artikelTeil(name) {
-  return artikelMitOhren(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8"), teile.kopf, name);
+  return gruppenLesen(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8")).artikel ?? "";
 }
 
 /**
@@ -159,10 +158,10 @@ async function artikelTeil(name) {
  * Was dann uebrig bleibt, ist genau das, was der Artikel zum Bild beitraegt.
  */
 async function artikelBild(name) {
-  const { teil, ohren, defs } = await artikelTeil(name);
+  const teil = await artikelTeil(name);
   const b = Math.round(ARTIKEL_RAHMEN.breite * ARTIKEL_MASZ), h = Math.round(ARTIKEL_RAHMEN.hoehe * ARTIKEL_MASZ);
   const opt = { breite: ARTIKEL_RAHMEN.breite, hoehe: ARTIKEL_RAHMEN.hoehe, hintergrund: "none", rahmen: ARTIKEL_RAHMEN };
-  const mit = await zeichnen(mitDefs(figurSvg({ ...teile, artikel: teil, ohren }, {}, artikelBau(false), opt), defs), b, h);
+  const mit = await zeichnen(figurSvg({ ...teile, artikel: teil }, {}, artikelBau(false), opt), b, h);
   const ohne = await zeichnen(figurSvg(teile, {}, artikelBau(false), opt), b, h);
   const aus = Buffer.alloc(mit.length);
   for (let i = 0; i < mit.length; i += 4) {
@@ -349,10 +348,8 @@ async function probeRechnen(a, basis, probe, quellen) {
   // Aus dem Rig, ohne Muster: das gibt es nur ueber die Karte.
   const e = echtSvg(pose, probe);
   const bau = probe.artikel ? { ...artikelBau(true), SCHEIBEN: e.bau.SCHEIBEN } : e.bau;
-  // Die Ohren vor dem Artikel aus dem umgefaerbten Kopf - sonst stuenden graue Ohren am braunen Wolf.
-  const at = probe.artikel ? artikelMitOhren(quellen.artikel[probe.artikel].svg, e.teile.kopf, probe.artikel) : null;
-  const echt = await zeichnen(mitDefs(figurSvg(at ? { ...e.teile, artikel: at.teil, ohren: at.ohren } : e.teile,
-                                               pose, bau, rahmen), at?.defs ?? ""));
+  const echt = await zeichnen(figurSvg(probe.artikel ? { ...e.teile, artikel: quellen.artikel[probe.artikel].teil } : e.teile,
+                                       pose, bau, rahmen));
   const lauf = await sharp(laufzeit).ensureAlpha().raw().toBuffer();
   let abw = 0, sicht = 0;
   for (let i = 0; i < lauf.length; i += 4) {
@@ -368,7 +365,7 @@ async function probeRechnen(a, basis, probe, quellen) {
 
 async function quellenLaden() {
   const artikel = {};
-  for (const a of ARTIKEL) artikel[a] = { ...(await artikelBild(a)), svg: await readFile(`${WURZEL}kunst/artikel/${a}.svg`, "utf8") };
+  for (const a of ARTIKEL) artikel[a] = { ...(await artikelBild(a)), teil: await artikelTeil(a) };
   return { artikel, musterSvg: Object.fromEntries(await Promise.all(MUSTER.map(async (m) => [m, await musterDaten(m)]))) };
 }
 
@@ -475,7 +472,7 @@ async function musterBilder(ordner) {
 const LADEN_BREITE = 320;
 const LADEN_AUSSCHNITT = {
   schuh: { teile: ["bein-vorn"], pose: { "bein-vorn-u": 20 }, rahmen: { x: 360, y: 646, breite: 204, hoehe: 150 } },
-  kopf: { teile: ["kopf", "auge-hinten", "auge-vorn", "artikel", "ohren"], rahmen: { x: 160, y: 20, breite: 410, hoehe: 444 } },
+  kopf: { teile: ["kopf", "auge-hinten", "auge-vorn", "artikel"], rahmen: { x: 160, y: 20, breite: 410, hoehe: 444 } },
 };
 const AUSSCHNITT_FUER = { schuhe: "schuh", kopf: "kopf", fellfarbe: "kopf", fellmuster: "kopf" };
 
@@ -491,13 +488,9 @@ async function ladenBild(look, art) {
   const b = LADEN_BREITE, h = Math.round((LADEN_BREITE * r.hoehe) / r.breite);
   const svgMit = async (farben) => {
     const neu = umfaerber(farben);
-    let t = teileUmfaerben(teile, neu), defs = "";
-    if (look.kopf && welche.includes("artikel")) {
-      const a = artikelMitOhren(await readFile(`${WURZEL}kunst/artikel/${look.kopf}.svg`, "utf8"), t.kopf, look.kopf);
-      t = { ...t, artikel: a.teil, ohren: a.ohren };
-      defs = a.defs;
-    }
-    return mitDefs(figurSvg(t, pose, nur(bauUmfaerben(artikelBau(true), neu)), opt), defs);
+    let t = teileUmfaerben(teile, neu);
+    if (look.kopf && welche.includes("artikel")) t = { ...t, artikel: await artikelTeil(look.kopf) };
+    return figurSvg(t, pose, nur(bauUmfaerben(artikelBau(true), neu)), opt);
   };
   const bild = await zeichnen(await svgMit(look), b, h);
   if (look.muster) {
