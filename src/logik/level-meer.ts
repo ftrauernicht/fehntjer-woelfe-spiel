@@ -98,13 +98,13 @@ export const BAELLE: BallEintrag[] = [
   // Wiese und Hafenbecken.
   [4], [8], [14, "oben"], [31], [36], [46.5, "oben"], [53], [58], [64], [70.5], [80, "oben"], [81.5, "oben"], [89.5],
   // Spielplatz, Strand, Badeinsel.
-  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153], [173.9],
+  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153],
   // Uferweg und Landzunge.
-  [181], [183.7], [192], [234], [237.75], [244], [246.65],
+  [179.6], [181], [183.7], [192], [234], [237.75], [242.5], [245],
   // Die Halbinsel; zwei liegen im Bootshaus, einer schaut heraus. Keiner liegt auf Ruderboot oder
   // Privatsteg: Dort stiesse ihn schon die Landung ins Wasser.
   [293, "oben"], [302, "oben"], [308], [320.5, "unten"], [326, "oben"], [329.5, "oben"], [334], [347, "oben"],
-  [352.3, "unten"], [356.5, "unten"], [372, "oben"], [376, "oben"], [385, "oben"], [388.5, "oben"], [389.5, "unten"],
+  [352.3, "unten"], [356.5, "unten"], [372, "oben"], [376, "oben"], [385, "oben"], [387, "unten"], [388.5, "oben"],
   // Zum Stadion.
   [401.75], [428],
 ];
