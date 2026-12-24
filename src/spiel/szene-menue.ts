@@ -138,7 +138,13 @@ export class SzeneMenue extends Phaser.Scene {
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
   private eingabeText: Phaser.GameObjects.Text | null = null;
-  private gedrueckt: Knopf | null = null;
+  /**
+   * Welcher Finger (oder die Maus) auf welchem Knopf herunterging - je Zeiger.
+   * Mit nur einem Merker verlor ein Kind seinen Tipp, wenn ein zweiter Finger
+   * oder der Handballen irgendwo anders auf- und wieder abging, bevor es den
+   * ersten Finger hob.
+   */
+  private gedrueckt = new Map<number, Knopf>();
   private masz = 1;
   private wolfMasz = 1;
   private wolfAnker = { x: 0.5, y: 1 };
@@ -168,8 +174,9 @@ export class SzeneMenue extends Phaser.Scene {
     this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y);
 
     this.ebene = this.add.container(0, 0).setDepth(10);
-    this.gedrueckt = null;
-    this.input.on("pointerup", () => { this.gedrueckt = null; });
+    this.gedrueckt.clear();
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
+    this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
     this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
@@ -184,7 +191,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (seite === "start" && !angemeldet()) seite = "profile";
     this.ebene.removeAll(true);
     this.knoepfe = [];
-    this.gedrueckt = null;
+    this.gedrueckt.clear();
     this.eingabeText = null;
     this.codeSlots = null;
     this.seite = seite;
@@ -680,8 +687,10 @@ export class SzeneMenue extends Phaser.Scene {
     ring.setStrokeStyle(RING.dicke, ROT).setVisible(false);
     k.rahmen.setInteractive({ useHandCursor: true });
     k.rahmen.on("pointerover", () => this.fokus(i));
-    k.rahmen.on("pointerdown", () => { this.gedrueckt = k; this.fokus(i); });
-    k.rahmen.on("pointerup", () => { if (this.gedrueckt === k) { this.gedrueckt = null; k.tun(); } });
+    k.rahmen.on("pointerdown", (p: Phaser.Input.Pointer) => { this.gedrueckt.set(p.id, k); this.fokus(i); });
+    k.rahmen.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (this.gedrueckt.get(p.id) === k) { this.gedrueckt.delete(p.id); k.tun(); }
+    });
     return k;
   }
 

@@ -32,6 +32,10 @@ const spiel = new Phaser.Game({
   pixelArt: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
+  // Vier Finger zugleich, von Anfang an. Phaser kennt sonst nur EINEN: Lag der
+  // Handballen schon auf dem Tablet, ging der Tipp des Fingers im Menue verloren.
+  // (Die Touch-Knoepfe im Level legten bisher erst dort weitere Zeiger an.)
+  input: { activePointers: 4 },
   scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop()],
 });
