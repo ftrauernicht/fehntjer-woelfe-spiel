@@ -34,7 +34,8 @@ import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
 import { MARKT_PFLASTER } from "../logik/markt-zier.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
-import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
+import { folgeAbspielen, abspielen, tastenAus, folgeVerdichten, BILD_MS,
+         type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
@@ -2213,6 +2214,8 @@ export class SzeneProbe extends Phaser.Scene {
   /** Was Spieler `nr` gerade will - vom Bot, wenn er faehrt, sonst von den Geraeten. */
   private eingabe(nr: number): Eingabe {
     if (nr === 0 && this.bot?.aktiv) return this.bot.tasten;
+    // Faehrt der Bot, spielt auch Spieler 2 nach der Folge, nicht nach der Tastatur.
+    if (nr === 1 && this.bot?.aktiv) return this.bot.tastenZwei;
     return this.spieler[nr]?.lesen() ?? KEINE_EINGABE;
   }
 
@@ -2682,6 +2685,43 @@ export class SzeneProbe extends Phaser.Scene {
       folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen));
   }
 
+  /**
+   * Zu zweit aufgenommen heisst: zu zweit nachspielen. Mit einem Wolf
+   * weniger waere es still ein anderer Lauf - darum laut abbrechen.
+   */
+  private spielerZahlPruefen(soll: number): void {
+    if (soll !== this.woelfe.length)
+      throw new Error(`Aufgenommen mit ${soll} Spieler(n), die Szene hat ${this.woelfe.length} - `
+        + `mit ?spieler=${soll} laden.`);
+  }
+
+  /**
+   * EINE FOLGE ERST ERZEUGEN (Regie, werkzeug/folge-zuzweit.mjs).
+   *
+   * `waehle` sagt vor jedem Bild, welche Tasten gedrueckt sind ("R|LJ" -
+   * Spieler 1 rechts, Spieler 2 links und springen), und darf dabei auf die
+   * Welt schauen; null beendet. Heraus kommt die feste Folge. Bewiesen ist
+   * damit noch nichts: Erst wenn `botFolge` sie ohne `waehle` abspielt und
+   * dasselbe Spiel herauskommt, ist sie ein Nachweis.
+   */
+  botRegie(waehle: (bild: number) => string | null, bilder: number, optionen: FolgeOptionen = {}) {
+    const jeBild: string[] = [];
+    let fertig = false;
+    return this.messlauf(true, async () => {
+      const e = await abspielen(this.folgeAnschluss(), {
+        bilder,
+        tasten: (i) => {
+          const t = fertig ? null : waehle(i);
+          if (t === null) fertig = true;
+          jeBild.push(t ?? "");
+          return tastenAus(t ?? "");
+        },
+        deltaMs: () => BILD_MS,
+      }, { kachel: null }, { halt: () => fertig, ...optionen });
+      return { ...e, folge: folgeVerdichten(jeBild) };
+    });
+  }
+
   /** Mitschnitt starten (wie Taste M, aber ohne Tastatur). Siehe mitschnitt.ts. */
   mitschnittStarten(): string {
     this.mitschnittBereit().starten();
@@ -2698,11 +2738,13 @@ export class SzeneProbe extends Phaser.Scene {
 
   mitschnittAbspielen(daten: unknown, optionen: FolgeOptionen = {}) {
     const d = mitschnittPruefen(daten);
+    this.spielerZahlPruefen(d.start.spieler ?? 1);
     return this.messlauf(true, () =>
       mitschnittNachspielen(this.folgeAnschluss(), d, this.levelSumme, optionen));
   }
   mitschnittAlsFolge(daten: unknown, toleranz = 0.25) {
     const d = mitschnittPruefen(daten);
+    this.spielerZahlPruefen(d.start.spieler ?? 1);
     return this.messlauf(true, () =>
       mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz));
   }
@@ -2825,7 +2867,9 @@ export class SzeneProbe extends Phaser.Scene {
         links: this.gedrueckt("links"), rechts: this.gedrueckt("rechts"),
         springen: this.gedrueckt("springen"), hocken: this.gedrueckt("hocken"),
         schiessen: this.gedrueckt("schiessen"), nochmal: this.gedrueckt("nochmal"),
+        ...(this.woelfe.length > 1 ? { zwei: { ...this.eingabe(1) } } : {}),
       }),
+      spieler: () => this.woelfe.length,
       botAktiv: () => !!this.bot?.aktiv,
       startwert: () => this.startwert,
       verwundbar: () => this.verwundbar,

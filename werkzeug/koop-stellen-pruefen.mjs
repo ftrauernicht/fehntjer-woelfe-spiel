@@ -16,6 +16,7 @@ import * as K from "../src/logik/koop-stellen.ts";
 import * as Probe from "../src/logik/level-koop-probe.ts";
 import { ALLE_LEVEL, BUEHNEN, KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { ABSPRUNG, KACHEL, SCHWERKRAFT, k } from "../src/logik/werte.ts";
+import { tastenAus, tastenZeichen, folgeVerdichten } from "../src/spiel/bot-folge.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -119,6 +120,21 @@ console.log("Regeln fuer level:pruefen");
   pruefe(rotBei({ ...Probe, PLATTEN: [{ a: 26, b: 38, sperre: 36 }] }, "Zwei Platten"), "eine Platte hinter dem Tor: rot");
   pruefe(rotBei({ ...Probe, PLATTEN: [{ a: 26, b: 31, sperre: 36 }], KANAL: [[30, 33]] }, "an Land"), "eine Platte im Wasser: rot");
   pruefe(rotBei({ ...Probe, PAESSE: [{ ball: 55, tor: 58, sperre: 64 }] }, "Doppelpass"), "kein Platz zum Zuspielen: rot");
+}
+
+console.log("Folgen zu zweit");
+{
+  const t = tastenAus("RJ|LS");
+  pruefe(t.rechts && t.springen && !t.links && t.zwei?.links && t.zwei?.schiessen && !t.zwei?.rechts,
+    "\"RJ|LS\": Spieler 1 rechts und springen, Spieler 2 links und schiessen");
+  pruefe(tastenZeichen(t) === "RJ|LS" && tastenZeichen(tastenAus("R|")) === "R" && tastenZeichen(tastenAus("|D")) === "|D",
+    "zurueckgeschrieben steht dasselbe da; ohne Taste von Spieler 2 kein Strich (alte Folgen bleiben gleich)");
+  pruefe(tastenAus("RJ").zwei === undefined && tastenZeichen(tastenAus("RJ")) === "RJ", "eine Folge fuer einen Spieler liest sich wie vorher");
+  let falsch = 0;
+  for (const x of ["R|L|J", "R|X"]) { try { tastenAus(x); } catch { falsch++; } }
+  pruefe(falsch === 2, "zwei Striche oder ein unbekanntes Zeichen sind ein Fehler, keine stille Taste");
+  pruefe(JSON.stringify(folgeVerdichten(["R|L", "R|L", "R"])) === JSON.stringify([{ t: "R|L", n: 2 }, { t: "R", n: 1 }]),
+    "verdichtet wird nach beiden Spielern");
 }
 
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten und Doppelpass rechnen richtig.");
