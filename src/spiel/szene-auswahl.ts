@@ -74,7 +74,9 @@ export class SzeneAuswahl extends Phaser.Scene {
         this.add.text(x, y + dy, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: "center",
           fontStyle: fett ? "bold" : "normal", wordWrap: { width: TAFEL.breite - 24 } }).setOrigin(0.5);
       text(-80, `Level ${i + 1}`, 16, "#5b616a");
-      text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true);
+      // Eine Zeile, notfalls kleiner: Umgebrochen wuchs "Auf dem Gallimarkt" nach oben in "Level 4".
+      const titel = text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true).setWordWrapWidth(null);
+      for (let g = 21; titel.width > TAFEL.breite - 20 && g >= 16; g--) titel.setFontSize(g);
       const pokal = this.add.image(x, y + 8, "kulisse",
         e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze")
         .setScale(masz * 0.9);
