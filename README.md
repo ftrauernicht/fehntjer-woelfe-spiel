@@ -198,6 +198,13 @@ pendeln: Boden da — weiter, auch eine Stufe tiefer; Kante ins Wasser — umdre
 Stufe im Weg — hinaufhüpfen. Gemessen: Alle acht bleiben im Revier, und zwei
 steigen von selbst auf eine Hochmoorkante.
 
+**Am Timmeler Meer weht Wind** ([ADR 0051](decisions/0051-wind-am-timmeler-meer.md)). Level 6 hat
+moorbraunes Wasser, Stege mit Motorbooten, einen Badestrand mit Badeinsel, die Landzunge am
+Hundestrand und erfundene Ferienhäuser. Böen kommen nach der Uhr und kündigen sich eine Sekunde
+vorher an: Wimpel heben sich, helle Streifen ziehen übers Wasser. Sie schieben nur den Wolf und nur
+im Sprung. Tretboote pendeln, die Jolle fährt mit dem Wind schneller, und wer vom fahrenden Boot
+springt, behält dessen Fahrt. Eine Bootsverleiherin am Steg erklärt die Fahnen.
+
 **Seine Bälle gehen mit ihm.** Vorher rollten sie weiter und trafen noch, als er
 längst in der Kabine war.
 
@@ -542,6 +549,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | 52 von 52 Bällen (Platin), 130 s |
+| Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 66 s | 46 von 46 Bällen (Platin), 96 s |
 
 `werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu

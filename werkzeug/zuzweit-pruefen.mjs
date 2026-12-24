@@ -258,7 +258,8 @@ console.log("7. Am Timmeler Meer zu zweit (ADR 0051)");
   pruefe(dx.every((d) => d > 40) && Math.abs(dx[0] - dx[1]) < 4 && b.every((z) => z.lebt),
     `das Tretboot nimmt beide mit (${dx.map((d) => d.toFixed(0)).join(" und ")} px)`);
   // Der Wind schiebt jeden, der in der Luft ist - beide gleich, ohne Taste.
-  await frage(`(() => { s.uhr = 5.2 * 4 + 3.9; for (const [i, z] of s.woelfe.entries()) { z.wolf.body.reset(48 * (14 + i * 4), 48 * 7); z.wolf.body.setVelocity(0, 0); } })()`);
+  // Ohne den Schwung vom Tretboot: gemessen wird nur der Wind.
+  await frage(`(() => { s.uhr = 5.2 * 4 + 3.9; s.meer.stand.schwung = []; for (const [i, z] of s.woelfe.entries()) { z.wolf.body.reset(48 * (14 + i * 4), 48 * 7); z.wolf.body.setVelocity(0, 0); } })()`);
   const c = await woelfe();
   await schlaf(250);
   const d = await woelfe();
