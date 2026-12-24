@@ -148,8 +148,15 @@ KULISSEN.greetsiel = {
 // Am Timmeler Meer: flache Wiesen mit Graeben, Windparks in langer Reihe, die Stromleitung ueber dem
 // See; davor Erlen und Weiden, weisse Wohnwagen am Campingplatz und das moorbraune Wasser.
 const wohnwagen = (x, y, b = 46) => kasten(F.weiss, x, y - 22, b, 20, 7) + kasten("#b9d3dc", x + b - 14, y - 18, 9, 7, 2) + kasten("#c7cfd2", x + 6, y - 2, 6, 4);
-const meerwasser = () => kasten("#b7b19c", 0, 586, BREIT, 5) + kasten("#8c7a68", 0, 590, BREIT, 22) + kasten("#b7b19c", 0, 611, BREIT, 3)
-  + Array.from({ length: 34 }, (_, i) => kasten("#a39282", (i * 383) % 2500, 596 + (i * 7) % 12, 22 + (i * 11) % 30, 1.6, 0.8)).join("");
+// Der See muss sich als WASSER lesen, nicht als Weg: kein heller Bordstein oben und unten, sondern
+// gruenes Ufer; am fernen Rand spiegelt sich der Himmel graublau, nach vorn kommt das Moorbraun
+// durch; die Glanzstriche sind kurze Bogen in Reihen, wie Wellen im Gegenlicht.
+const meerwasser = () => `<defs><linearGradient id="meer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9cdd4"/>`
+  + `<stop offset="0.45" stop-color="#a3a69c"/><stop offset="1" stop-color="#8f7d6b"/></linearGradient></defs>`
+  + kasten(F.ufer, 0, 586, BREIT, 4) + `<rect x="0" y="589" width="${BREIT}" height="24" fill="url(#meer)"/>` + kasten(F.ufer, 0, 612, BREIT, 3)
+  + Array.from({ length: 16 }, (_, i) => `<ellipse cx="${(i * 431) % BREIT}" cy="592" rx="${30 + (i * 13) % 40}" ry="2.4" fill="${F.ufer}" opacity="0.45"/>`).join("")
+  + Array.from({ length: 70 }, (_, i) => { const x = (i * 367) % 2520, y = 595 + (i * 7) % 15, b = 6 + (i * 5) % 8;
+    return `<path d="M${x},${y} q${b / 2},-2.2 ${b},0" fill="none" stroke="#e4eef0" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>`; }).join("");
 const segelboot = (x, y, m = 1) => `<g transform="translate(${x} ${y}) scale(${m})">` + eck("#e6e4dc", [0, -8], [6, 0], [44, 0], [52, -10]) + eck("#f3f1ea", [24, -10], [24, -62], [4, -12]) + eck("#e6d6cf", [27, -12], [27, -50], [44, -12]) + "</g>";
 const bugwelle = (x, y) => eck("#eceae2", [x, y - 10], [x + 6, y], [x + 40, y], [x + 46, y - 12]) + kasten("#eceae2", x + 14, y - 18, 16, 8, 2) + linie("#e3e7e6", 2, [x + 48, y - 4], [x + 80, y - 2]) + linie("#e3e7e6", 2, [x + 46, y], [x + 70, y + 3]);
 KULISSEN.timmel = {

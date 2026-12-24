@@ -84,6 +84,25 @@ Sept. 2024, Mai 2026). Dazu ein Foto auf Wikimedia Commons (Aug. 2011). [9][10]
   Spieler ist, bei Gegenwind zu warten und zu laufen, wenn er hilft. Wie das Spiel den Wind ankündigt,
   war nicht nachzulesen. [13]
 
+## Dunkles Wasser, das trotzdem Wasser ist
+
+Erste Fassung: ein flaches dunkelbraunes Band, darauf gerade helle Striche fuer das
+Kraeuseln, im Hintergrund ein brauner Streifen mit hellem Saum oben und unten. Im Bild las
+sich das als **Strasse mit Mittelstreifen und Bordstein**, ein Kind haelt es fuer begehbar.
+Die Farbe war nicht der Fehler (das Moorwasser ist wirklich fast schwarz), sondern dass
+alles fehlte, woran man Wasser erkennt:
+
+- **Eine bewegte Oberkante** mit hellem Saum statt einer geraden Kante. Ohne Winkelfunktionen
+  geht das mit Parabelboegen (`welle` in `spiel/meer.ts`), zwei ueberlagert.
+- **Oben spiegelt sich der Himmel**: Die obersten Pixel sind graublau, erst darunter kommt das
+  Braun durch, nach unten fast Schwarz. Dunkles Wasser ist an der Oberflaeche hell.
+- **Spiegelbilder**: Boote bekommen ein gestauchtes, blasses, kopfstehendes Abbild; das
+  Ufergruen liegt als dunkler Fleck dicht unter der Kante. Das macht am meisten aus.
+- **Lichtfunken**, die kurz aufblitzen, und **Kraeuseln als kurze Boegen**, verstreut wie
+  Boeenflecken. Gerade Striche in gleichem Abstand sind Fahrbahnmarkierung.
+- **Kein heller Saum am Hintergrund-See**: Hell oben und unten ist ein Bordstein. Gruenes
+  Ufer davor und dahinter, ein Verlauf von Himmelblau nach Braun und Glanzboegen tragen.
+
 ## Unsicher
 
 - Ob es am Strand Strandkörbe gibt, war in keinem Bild zu sehen. Darum keine im Spiel.
