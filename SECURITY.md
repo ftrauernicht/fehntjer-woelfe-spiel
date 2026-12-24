@@ -19,8 +19,14 @@ bekommen keine Korrekturen.
 
 Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
 
-- **Kein Konto, keine Anmeldung, kein Server.** Das Spiel läuft vollständig im
-  Browser und offline ([ADR 0004](decisions/0004-offline-zuerst-backend-spaeter.md)).
+- **Kein Konto, keine Anmeldung.** Das Spiel läuft vollständig im Browser und
+  offline ([ADR 0004](decisions/0004-offline-zuerst-backend-spaeter.md)).
+- **Der Abgleich-Dienst ist freiwillig und klein** (`server/`,
+  [ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)): Ein Bau ohne
+  Dienstadresse fragt ihn nie an. Ein Profil ist dort nur ID und der SHA-256-Hash
+  eines 128-Bit-Geheimnisses, dazu der Spielstand; keine IP, kein Gerät, kein Alter.
+  Er läuft als Container gegen Postgres und wird in `images.yml` gegen ein echtes
+  Postgres geprüft.
 - **Keine Werbung, keine Analyse, keine Anfrage an einen fremden Server**
   ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md)).
 - **Keine freien Texteingaben.** Profilnamen werden aus festen Wortlisten
@@ -32,7 +38,7 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   nur Anfragen von `127.0.0.1` an, POST nur vom eigenen Origin und nur als JSON
   (`werkzeug/debug-schnittstelle.mjs`).
 
-Bleiben: die ausgelieferte Abhängigkeit Phaser, die Build-Kette und die
+Bleiben: der Abgleich-Dienst, die ausgelieferte Abhängigkeit Phaser, die Build-Kette und die
 Werkzeuge unter `werkzeug/`, die lokal und in der CI laufen. Die Werkzeuge
 lesen nur Dateien aus diesem Repository.
 
@@ -43,6 +49,7 @@ lesen nur Dateien aus diesem Repository.
 | Typen, Level-Regeln, Build und Prüfungen im Browser bei jedem Push und Pull Request | `.github/workflows/ci.yml` |
 | `npm audit`: ausgeliefert ab `moderate` als Prüftor, Werkzeugkette als Hinweis | `.github/workflows/ci.yml` |
 | Statische Analyse (CodeQL, `security-extended`), wöchentlich und bei jedem Pull Request | `.github/workflows/codeql.yml` |
-| Workflows mit `contents: read`, Actions auf Commit-SHA gepinnt, nur CodeQL darf schreiben | `.github/workflows/` |
+| Workflows mit kleinsten Rechten (`contents: read`; schreiben dürfen nur CodeQL in den Sicherheitsbereich und `images.yml` nach GHCR), Actions auf Commit-SHA gepinnt | `.github/workflows/` |
+| Abgleich-Dienst gegen PGlite und Postgres 18 geprüft, Images nur von `main` mit Freigabe nach `:betrieb` | `.github/workflows/images.yml` |
 | Abhängigkeiten: Renovate wöchentlich, Actions monatlich, Sicherheitsmeldungen sofort | `renovate.json` |
 | Secret Scanning, Push Protection und private Meldung | Repository-Einstellungen |

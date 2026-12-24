@@ -1,6 +1,7 @@
 # fehntjer-woelfe-spiel
 
 [![CI](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml/badge.svg)](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml)
+[![Images](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/images.yml/badge.svg)](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/images.yml)
 [![Lizenz: MIT (Code)](https://img.shields.io/badge/Lizenz-MIT%20(Code)-blue.svg)](LICENSE)
 
 Jump’n’Run im Browser mit dem Maskottchen der **Fehntjer Wölfe**, einer
@@ -66,6 +67,7 @@ lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` nur von `main` mit Freigabe ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) |
 
 Abhängigkeiten hält [Renovate](renovate.json) aktuell. Mitarbeit:
 [CONTRIBUTING.md](CONTRIBUTING.md) und die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md).

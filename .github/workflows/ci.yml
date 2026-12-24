@@ -14,8 +14,10 @@ name: CI
 #                dasselbe Spiel (ADR 0050).
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
-#   audit        npm audit: ausgeliefert ab "moderate", Werkzeugkette nur
-#                als Hinweis (ADR 0055).
+#   audit        npm audit: ausgeliefert (Spiel und server/) ab "moderate",
+#                Werkzeugkette nur als Hinweis (ADR 0055).
+#
+# Die Container-Images baut images.yml (ADR 0054).
 #
 # Entscheidung und Zahlen: decisions/0055-repo-oeffentlich-lizenz-ci-renovate.md
 
@@ -149,6 +151,13 @@ jobs:
     needs: bauen
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # Ohne Grafikkarte rendert Chrome WebGL in Software (SwiftShader): im
+      # Runner gemessen drei Bilder je Sekunde. Die Prüfungen halten Tasten nach
+      # der Uhr, also gingen Tastendrücke verloren. Ohne Software-Rasterizer gibt
+      # es kein WebGL, Phaser nimmt seinen Canvas-Renderer: 55 Bilder je Sekunde.
+      # Die Bestwege brauchen das nicht - sie takten selbst.
+      CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -215,6 +224,10 @@ jobs:
       - name: Ausgeliefert (Phaser)
         # Was im Browser der Kinder landet, bricht ab "moderate" ab.
         run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Ausgeliefert (Abgleich-Dienst)
+        run: npm audit --omit=dev --audit-level=moderate
+        working-directory: server
 
       - name: Werkzeugkette (nur Hinweis)
         # sharp, resvg, Vite und TypeScript laufen nur auf dem eigenen Rechner
