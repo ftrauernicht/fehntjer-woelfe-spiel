@@ -55,9 +55,21 @@ Was sich beim Schreiben der Regie gezeigt hat:
   zu hoch. Von der Mauer (Oberkante 8,7) oder der Turmplattform (8,4) aus ist er im Gehen zu
   holen.
 
-## Nicht gelöst, nur gefunden
+## Der Mitschnitt lief davon – gefunden mit git bisect
 
-`mitschnittAbspielen` weicht in diesem Strang schon ab Bild 60 vom Mitschnitt ab, allein wie zu
-zweit. Das lag nicht an den Änderungen für zwei Spieler: Mit den alten Quelldateien wich es
-genauso ab. Der Nachweis mit fester Folge (`botFolge`) ist davon nicht betroffen. Er rechnet mit
-festen 1/60 s und ist Bild für Bild gleich.
+`mitschnittAbspielen` wich ab Bild 60 vom Mitschnitt ab, allein wie zu zweit, auch auf `main`.
+Gesucht wurde mit `git bisect run` über die erste Elternlinie von `main`. Dafür gab es einen
+eigenen Worktree mit Junction auf `node_modules`, eine Kopie von `ausgabe/` und Vite auf einem
+eigenen Port. Ein Lauf von `mitschnitt-pruefen --sekunden 8` dauerte etwa 30 s, nach sechs
+Schritten stand der Schuldige fest: **816d164** „Der Bot rechnet jedes Bild“ (ADR 0041).
+
+Seitdem rechnet die Szene jedes Bild, sobald der Bot fährt, und lässt keine Zeit liegen. Für
+Folgen mit festen 1/60 s ist das richtig. Ein Mitschnitt spielt aber mit den Bildlängen eines
+Menschen nach, auf 120 Hz sind das etwa 10 ms je Bild. Beim Menschen rechnet ein Bild ohne
+Physikschritt nicht. Bei der Wiedergabe rechnete jedes: Ab dem ersten kurzen Bild war es ein
+anderer Lauf.
+
+Behoben mit `menschTakt`: Während `mitschnittAbspielen` und `mitschnittAlsFolge` rechnet die
+Szene wie beim Menschen. Folgen und Lerner bleiben unberührt, die zehn Bestwege sind gleich.
+Gemerkt hat es keiner, weil `mitschnitt-pruefen` in keinem Bau läuft und nur ein Mensch auf
+einem schnellen Bildschirm kurze Bilder hat.

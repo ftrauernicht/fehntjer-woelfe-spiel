@@ -263,6 +263,13 @@ export class SzeneProbe extends Phaser.Scene {
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
   private angespart = 0;
+  /**
+   * Spielt gerade ein Mitschnitt nach, mit den Bildlaengen eines Menschen? Dann rechnet die Szene
+   * wie beim Menschen: Bilder ohne Physikschritt rechnen nicht, ihre Zeit bleibt liegen. Der Bot
+   * mit festen Bildern rechnet dagegen jedes Bild (ADR 0041) - galt das auch hier, lief jede
+   * Wiedergabe ab dem ersten kurzen Bild davon (gefunden mit git bisect, 24.12.2026).
+   */
+  private menschTakt = false;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private declare schraege: string | null;
@@ -2739,14 +2746,20 @@ export class SzeneProbe extends Phaser.Scene {
   mitschnittAbspielen(daten: unknown, optionen: FolgeOptionen = {}) {
     const d = mitschnittPruefen(daten);
     this.spielerZahlPruefen(d.start.spieler ?? 1);
-    return this.messlauf(true, () =>
-      mitschnittNachspielen(this.folgeAnschluss(), d, this.levelSumme, optionen));
+    return this.wieMensch(() => this.messlauf(true, () =>
+      mitschnittNachspielen(this.folgeAnschluss(), d, this.levelSumme, optionen)));
   }
   mitschnittAlsFolge(daten: unknown, toleranz = 0.25) {
     const d = mitschnittPruefen(daten);
     this.spielerZahlPruefen(d.start.spieler ?? 1);
-    return this.messlauf(true, () =>
-      mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz));
+    return this.wieMensch(() => this.messlauf(true, () =>
+      mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz)));
+  }
+
+  /** Waehrend `lauf` rechnet die Szene im Takt eines Menschen (siehe `menschTakt`). */
+  private async wieMensch<T>(lauf: () => Promise<T>): Promise<T> {
+    this.menschTakt = true;
+    try { return await lauf(); } finally { this.menschTakt = false; }
   }
 
   private mitschnittUmschalten(): void {
@@ -3009,7 +3022,8 @@ export class SzeneProbe extends Phaser.Scene {
     // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
     // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
     // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
-    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv;
+    // Ein Mitschnitt spielt mit den Bildlaengen des Menschen nach und rechnet darum wie er.
+    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv && !this.menschTakt;
     this.angespart = bot ? deltaMs : this.angespart + deltaMs;
     if (!bot && !rechnen) return;
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
