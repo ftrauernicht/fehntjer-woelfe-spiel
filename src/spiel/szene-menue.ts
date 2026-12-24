@@ -18,6 +18,10 @@
  * zuerst jedes Kind sich selbst ("Wer spielt?"). Auf einem frischen Geraet
  * fragt "Los!" nach dem Namen - gewuerfelt aus den Wortlisten, nie getippt.
  * Loeschen liegt hinter der Elternschranke.
+ *
+ * Weiterspielen auf anderen Geraeten (ADR 0052): nur, wenn der Bau eine
+ * Dienstadresse hat. Einschalten, Spielerkarte und Erneuern liegen hinter der
+ * Elternschranke; "Ich spiele schon" steht bei "Wer spielt?".
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
@@ -33,6 +37,14 @@ import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { fanshopStand, punkte } from "./fanshop-ablage.js";
 import { lookLaden, lookTextur } from "./wolf-look.js";
+import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
+import { qrCode, qrSvg } from "../logik/qr.js";
+import {
+  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstAdresse, dienstDa, eingeschaltet, karteEinloesen,
+  karteErneuern, kopplungHolen, linkVergessen, wartenderLink, zustand, type EinloesErgebnis, type KopplungErgebnis,
+} from "./abgleich-ablage.js";
+import { karteDrucken } from "./karte-druck.js";
+import { kameraDa, kameraScannen } from "./qr-kamera.js";
 import {
   aktiv, angemeldet, codeSetzen, gespeichert, namensVorschlag, profilAnlegen, profile, profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
@@ -50,16 +62,19 @@ const BODEN_Y = 640;
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
 export type Seite = "start" | "einstellungen" | "ueber" | "schranke" | "erwachsene"
-  | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen";
+  | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
+  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage";
 /** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
   { einstellungen: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
-    verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil" };
+    verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
+    karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
-    profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen" };
+    profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
+    karte: "karte", erneuern: "erneuern", schonda: "schonda" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -101,6 +116,9 @@ function raster(n: number): Array<{ x: number; y: number; b: number; h: number }
   });
 }
 
+/** "14:32" - fuer "Die Bilder gelten bis ...". */
+const uhrzeit = (ms: number): string => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
 interface Knopf {
   name: string;
   x: number; y: number;
@@ -134,6 +152,20 @@ export class SzeneMenue extends Phaser.Scene {
   /** Wohin es nach "Neues Profil" geht, wenn "Los!" oder "Level" danach gefragt hat. */
   private nachProfil: (() => void) | null = null;
   private codeSlots: Phaser.GameObjects.Container | null = null;
+  /** Weiterspielen (ADR 0052): die Karte, wie der Dienst sie zuletzt gab, und die getippten acht Bilder. */
+  karte: KopplungErgebnis | "laden" | null = null;
+  koppelEingabe: Koppelzeichen[] = [];
+  private koppelMeldung: string | null = null;
+  /**
+   * Was nach richtig geloester Elternschranke kommt, wenn nicht "Für Erwachsene" -
+   * und wohin es bei Falsch oder Zurueck geht (statt nach "Über").
+   */
+  private nachSchranke: { dann: () => void; zurueck: Seite } | null = null;
+  /** Wohin "Zurück" von der Seite "Weiterspielen" fuehrt, und von "Ich spiele schon". */
+  private abgleichZurueck: Seite = "erwachsene";
+  private schonDaZurueck: Seite = "profile";
+  /** Das Wolkenzeichen am Profilschild: noch nicht abgeglichen. */
+  private wolke: Phaser.GameObjects.Graphics | null = null;
 
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -178,7 +210,14 @@ export class SzeneMenue extends Phaser.Scene {
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
-    this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
+    this.events.once("shutdown", beiAenderung(() => {
+      this.wolkeStellen();
+      // Die Karte als Link, waehrend das Spiel schon offen war.
+      if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "abgleich") this.zeigen("linkfrage");
+    }));
+    abgleichBald();
+    if (wartenderLink()) this.zeigen("linkfrage");
+    else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -194,6 +233,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.gedrueckt.clear();
     this.eingabeText = null;
     this.codeSlots = null;
+    this.wolke = null;
     this.seite = seite;
     let vor = 0;
     if (seite === "start") this.startSeite();
@@ -205,10 +245,16 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "profilneu") vor = this.neuesProfilSeite();
     else if (seite === "code" || seite === "codeneu") this.codeSeite(seite === "codeneu", wie.falsch ?? false);
     else if (seite === "elternprofil") this.elternProfilSeite();
+    else if (seite === "abgleich") this.abgleichSeite();
+    else if (seite === "karte") this.karteSeite();
+    else if (seite === "erneuern") vor = this.erneuernSeite();
+    else if (seite === "schonda") this.schonDaSeite();
+    else if (seite === "linkfrage") this.linkFrageSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los   ·   H: Landschaft an/aus"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
       : seite === "code" || seite === "codeneu" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
+      : seite === "schonda" && eingeschaltet() ? "Bilder antippen   ·   Esc: zurück"
       : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
     const i = this.knoepfe.findIndex((k) => k.name === wie.auf);
@@ -340,8 +386,13 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   private pruefen(): void {
-    if (richtig(this.aufgabe, this.eingabe)) this.zeigen("erwachsene");
-    else this.zeigen("ueber", { falsch: true, auf: "erwachsene" });
+    const nach = this.nachSchranke;
+    this.nachSchranke = null;
+    if (!richtig(this.aufgabe, this.eingabe)) {
+      if (nach) this.zeigen(nach.zurueck);
+      else this.zeigen("ueber", { falsch: true, auf: "erwachsene" });
+    } else if (nach) nach.dann();
+    else this.zeigen("erwachsene");
   }
 
   /**
@@ -366,11 +417,17 @@ export class SzeneMenue extends Phaser.Scene {
       this.neu(this.add.rectangle(x, y + 76, 170, 44, 0xdfe2e6).setRounded(22));
       this.schrift(x, y + 76, "kommt bald", 20, { fett: true, farbe: "#5b616a" });
     }
-    this.schrift(640, 478, "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
-      + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
-    this.zurueckKnopf(560, 500);
+    this.schrift(640, 478, eingeschaltet()
+      ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
+        + "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst."
+      : "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
+        + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
+    // Mit Dienst (ADR 0052) drei Knoepfe statt zwei.
+    const drei = dienstDa();
+    this.zurueckKnopf(560, drei ? 330 : 500);
     // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
-    if (gespeichert()) this.knopf("profile", 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
+    if (gespeichert()) this.knopf("profile", drei ? 620 : 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
+    if (drei) this.knopf("abgleich", 950, 560, 320, 84, "Weiterspielen", () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); });
   }
 
   // --- PROFILE (ADR 0047) ------------------------------------------------------
@@ -384,6 +441,16 @@ export class SzeneMenue extends Phaser.Scene {
     this.passend(this.schrift(x - b / 2 + 84, y - 14, oben, 21, { fett: true, ursprung: [0, 0.5] }), b - 96);
     this.passend(this.schrift(x - b / 2 + 84, y + 14, unten, 21, { ursprung: [0, 0.5] }), b - 96);
     this.anmelden("profil", rahmen, this.eckRing(x, y, b, h, 20), () => this.zeigen("profile"));
+    this.wolke = this.neu(this.add.graphics());
+    this.wolkeZeichnen(this.wolke, x + b / 2 - 12, y - h / 2 + 6, 1.1);
+    this.wolkeStellen();
+  }
+
+  /** Die Wolke zeigt sich, solange etwas noch nicht beim Dienst ist - leise, ohne Meldung. */
+  private wolkeStellen(): void {
+    if (!this.wolke?.active) return;
+    const z = zustand();
+    this.wolke.setVisible(z === "offen" || z === "getrennt");
   }
 
   /**
@@ -422,6 +489,8 @@ export class SzeneMenue extends Phaser.Scene {
       this.anmelden("profil-neu", rahmen, this.eckRing(x, y, B, H, 22), () => { this.nachProfil = null; this.entwurf = null; this.zeigen("profilneu"); });
     }
     if (eltern || angemeldet()) this.rundKnopf("zurueck", 80, 74, () => this.zurueck(), (x, y) => this.pfeil(x - 9, y));
+    // Oben rechts, damit die Kacheln stehen bleiben, wo sie sind (ADR 0052).
+    if (!eltern && dienstDa()) this.schonDaKnopf(74, "profile");
     return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
   }
 
@@ -431,6 +500,8 @@ export class SzeneMenue extends Phaser.Scene {
     const e = this.entwurf;
     this.tafel();
     this.schrift(640, 140, "Dein Name im Spiel", 44, { fett: true });
+    // Auf einem frischen Geraet der einzige Weg zu "Ich spiele schon" (ADR 0052). Ueber der Tafel.
+    if (dienstDa()) this.schonDaKnopf(48, "profilneu");
     this.profilBild(e.farbe, 330, 300, 100);
     const [oben, unten] = zeilen(e);
     this.passend(this.schrift(790, 262, oben, 56, { fett: true }), 560);
@@ -537,6 +608,10 @@ export class SzeneMenue extends Phaser.Scene {
     this.profilBild(p.farbe, 380, 320, 100);
     this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
     this.schrift(380, 512, p.code ? "mit Bildcode" : "ohne Bildcode", 22, { farbe: "#5b616a" });
+    const z = zustand(p.id);
+    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "abgeglichen" : z === "offen" ? "noch nicht abgeglichen"
+      : "getrennt: Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
+    if (eingeschaltet()) this.knopf("karte", 840, 196, 360, 84, "Weiterspielen", () => this.karteHolen(p.id));
     // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
     if (p.code) this.knopf("code-weg", 840, 300, 360, 84, "Bildcode aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
     this.knopf("loeschen", 840, 420, 360, 84, "Löschen", () => this.zeigen("loeschen"));
@@ -551,8 +626,10 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel(760, 470, y);
     this.profilBild(p.farbe, 640, y - 110, 64);
     this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
-    this.schrift(640, y + 62, "Alle Pokale dieses Profils sind dann weg.", 26, { farbe: "#3a3f46" });
+    this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
+      : "Alle Pokale dieses Profils sind dann weg, auch beim Spiel-Dienst.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
+      void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
       profilLoeschen(p.id);
       this.profilId = null;
       this.zeigen(gespeichert() ? "verwalten" : "erwachsene", { auf: "profile" });
@@ -584,6 +661,258 @@ export class SzeneMenue extends Phaser.Scene {
     return t;
   }
 
+  // --- WEITERSPIELEN AUF ANDEREN GERAETEN (ADR 0052) -----------------------------
+
+  /**
+   * Hinter der Schranke: der Schalter, mit dem dieses Geraet den Stand mit dem
+   * Dienst teilt. Zuerst aus. Was dort liegt, steht dabei.
+   */
+  private abgleichSeite(): void {
+    this.tafel();
+    this.schrift(640, 140, "Auf anderen Geräten weiterspielen", 40, { fett: true });
+    this.schrift(190, 196, "Ist es an, liegt der Spielstand auch beim Spiel-Dienst. Mit der Spielerkarte spielt ein Kind "
+      + "dann auf einem anderen Gerät weiter – zu Hause, beim Training, in der Schule.", 22,
+      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    this.schrift(190, 296, "Dort liegen nur: der Name aus der Wortliste, die Farbe, die Pokale und der Fanshop. "
+      + "Keine echten Namen, keine E-Mail, keine IP-Adresse.", 22, { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    this.schrift(190, 380, `Dienst: ${dienstAdresse()}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
+    const y = 472, an = eingeschaltet();
+    const g = this.neu(this.add.graphics());
+    this.wolkeZeichnen(g, 232, y, 2);
+    this.schrift(300, y, "Weiterspielen", 36, { fett: true, ursprung: [0, 0.5] });
+    this.knopf("abgleich-an", 700, y, 144, 84, "An", () => {
+      einstellen({ abgleich: true });
+      abgleichBald();
+      if (wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); }
+      else if (this.abgleichZurueck === "schonda") { this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); }
+      else this.zeigen("abgleich", { auf: "abgleich-an" });
+    }, an);
+    this.knopf("abgleich-aus", 864, y, 144, 84, "Aus", () => { einstellen({ abgleich: false }); this.zeigen("abgleich", { auf: "abgleich-aus" }); }, !an);
+    this.zurueckKnopf(586);
+  }
+
+  /** Den Kurzcode beim Dienst holen und die Karte zeigen. Laeuft er ab, gibt es einen neuen. */
+  private karteHolen(id: string): void {
+    this.profilId = id;
+    this.karte = "laden";
+    this.zeigen("karte", { auf: "zurueck" });
+    void kopplungHolen(id).then((k) => {
+      if (this.seite !== "karte" && this.seite !== "erneuern") return;
+      if (this.profilId !== id) return;
+      this.karte = k;
+      if (this.seite === "karte") this.zeigen("karte", { auf: this.knoepfe[this.wahl]?.name });
+      if (typeof k === "object")
+        this.time.delayedCall(Math.max(1000, k.bis - Date.now()), () => {
+          if (this.seite === "karte" && this.karte === k) this.karteHolen(id);
+        });
+    });
+  }
+
+  /**
+   * DIE SPIELERKARTE: links Wolf, Name und die acht Bildzeichen (zum Abtippen,
+   * 10 Minuten gueltig), rechts der QR-Code (ein Link, gilt bis zum Erneuern).
+   * Links-oben bis rechts-unten ist genau, was gedruckt wird.
+   */
+  private karteSeite(): void {
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (!p) { this.zeigen("verwalten"); return; }
+    this.tafel();
+    this.schrift(640, 140, "Spielerkarte", 44, { fett: true });
+    this.profilBild(p.farbe, 250, 268, 76);
+    const [oben, unten] = zeilen(p);
+    this.passend(this.schrift(350, 248, oben, 40, { fett: true, ursprung: [0, 0.5] }), 330);
+    this.passend(this.schrift(350, 294, unten, 40, { ursprung: [0, 0.5] }), 330);
+    const k = this.karte;
+    if (typeof k === "object" && k) {
+      for (const [i, z] of k.code.entries()) {
+        const x = 214 + (i % 4) * 92 + (i % 4 >= 2 ? 24 : 0), y = 386 + Math.floor(i / 4) * 84;
+        this.neu(this.add.rectangle(x, y, 80, 76, 0xf3f4f6).setRounded(12).setStrokeStyle(2, GRAU));
+        this.zeichenBild(z, x, y, 60);
+      }
+      this.schrift(380, 518, `Die Bilder gelten bis ${uhrzeit(k.bis)} Uhr.`, 20, { farbe: "#5b616a" });
+      const qr = qrCode(k.link);
+      if (qr) {
+        const n = qr.groesse + 8, m = Math.floor(300 / n), x0 = 930 - (n * m) / 2, y0 = 330 - (n * m) / 2;
+        const g = this.neu(this.add.graphics());
+        g.fillStyle(WEISS).fillRect(x0, y0, n * m, n * m).fillStyle(0x000000);
+        for (let y = 0; y < qr.groesse; y++) for (let x = 0; x < qr.groesse; x++)
+          if (qr.module[y]![x]) g.fillRect(x0 + (x + 4) * m, y0 + (y + 4) * m, m, m);
+        this.schrift(930, y0 + n * m + 18, "Mit der Kamera scannen", 18, { farbe: "#5b616a" });
+      }
+      this.knopf("drucken", 640, 586, 240, 84, "Drucken", () => this.karteDruckenTun(p.name, p.zahl, k));
+      this.knopf("erneuern", 940, 586, 300, 84, "Karte erneuern", () => this.zeigen("erneuern"));
+    } else {
+      const text = k === "getrennt" ? "Diese Karte wurde auf einem anderen Gerät erneuert oder das Profil dort gelöscht. "
+        + "Hier ist es nicht mehr verbunden."
+        : k === "fehler" ? "Der Spiel-Dienst ist gerade nicht erreichbar. Später noch einmal versuchen."
+        : "Einen Augenblick …";
+      this.schrift(640, 440, text, 24, { farbe: k === "laden" ? "#3a3f46" : "#bf0b02", breite: 800 });
+    }
+    this.zurueckKnopf(586, 330);
+  }
+
+  /** Druckansicht: das Fenster sofort (sonst blockt der Browser), den Inhalt nach dem naechsten Bild. */
+  private karteDruckenTun(name: string, zahl: number, k: Exclude<KopplungErgebnis, string>): void {
+    const fenster = window.open("", "_blank");
+    const qr = qrCode(k.link);
+    if (!fenster || !qr) return;
+    // Wolf, Name, Bildzeichen und "gilt bis" - ohne den Rand der Tafel und ohne den QR-Code (der kommt als SVG).
+    const cam = this.cameras.main, links = 152 - cam.scrollX, oben = 186 - cam.scrollY;
+    this.game.renderer.snapshotArea(Math.round(links), Math.round(oben), 540, 342, (bild) => {
+      if (!(bild instanceof HTMLImageElement)) { fenster.close(); return; }
+      karteDrucken(fenster, { name: `${name} ${zahl}`, bild: bild.src, qrSvg: qrSvg(qr), bis: uhrzeit(k.bis) });
+    });
+  }
+
+  /** "Karte erneuern?" - nimmt den anderen Geraeten die Verbindung, darum Nein vorgewaehlt. */
+  private erneuernSeite(): number {
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (!p) { this.zeigen("verwalten"); return 0; }
+    const y = 360;
+    this.tafel(860, 470, y);
+    this.schrift(640, y - 150, "Karte erneuern?", 40, { fett: true });
+    this.schrift(640, y - 40, "Die alte Karte gilt dann nicht mehr. Andere Geräte mit diesem Profil behalten ihren Stand, "
+      + "gleichen aber erst wieder ab, wenn sie die neue Karte einlesen.", 24, { farbe: "#3a3f46", breite: 740 });
+    this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
+      const id = p.id;
+      this.karte = "laden";
+      this.zeigen("karte", { auf: "zurueck" });
+      void karteErneuern(id).then((ok) => {
+        if (ok) this.karteHolen(id);
+        else if (this.seite === "karte") { this.karte = "fehler"; this.zeigen("karte", { auf: "zurueck" }); }
+      });
+    });
+    this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => this.zeigen("karte", { auf: "erneuern" }));
+    return 1;
+  }
+
+  /**
+   * "Ich spiele schon": die acht Bilder vom anderen Geraet tippen, oder - wo
+   * der Browser QR-Codes kennt - die Karte vor die Kamera halten. Ist das
+   * Weiterspielen hier noch aus, fuehrt der Weg ueber die Elternschranke.
+   */
+  private schonDaKnopf(y: number, von: Seite): void {
+    this.knopf("schonda", 1075, y, 310, 72, "Ich spiele schon", () => {
+      this.schonDaZurueck = von; this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda");
+    });
+  }
+
+  private schonDaSeite(): void {
+    this.tafel();
+    this.schrift(640, 140, "Ich spiele schon", 44, { fett: true });
+    if (!eingeschaltet()) {
+      this.schloss(640, 250, 2.4);
+      this.schrift(640, 360, "Auf diesem Gerät ist „Weiterspielen“ noch aus. Hol dir einen Erwachsenen dazu.", 26,
+        { farbe: "#3a3f46", breite: 760 });
+      this.zurueckKnopf(560, 500);
+      this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => {
+        this.nachSchranke = { dann: () => { this.abgleichZurueck = "schonda"; this.zeigen("abgleich"); }, zurueck: "schonda" };
+        this.zeigen("schranke");
+      });
+      return;
+    }
+    this.schrift(380, 214, "Tippe die acht Bilder von der Karte oder vom anderen Gerät.", 22, { farbe: "#3a3f46", breite: 440 });
+    this.codeSlots = this.neu(this.add.container(0, 0));
+    this.koppelSlotsZeichnen();
+    if (this.koppelMeldung) this.schrift(380, 500, this.koppelMeldung, 21, { farbe: "#bf0b02", fett: true, breite: 460 });
+    const spalten = [700, 810, 920, 1030], reihen = [214, 310, 406, 502];
+    for (const [i, z] of KOPPELZEICHEN.entries()) {
+      const x = spalten[i % 4]!, y = reihen[Math.floor(i / 4)]!;
+      this.knopf(`zeichen-${z}`, x, y, 100, 86, "", () => this.koppelTippen(z));
+      this.zeichenBild(z, x, y, 64);
+    }
+    this.zurueckKnopf(590, 296);
+    this.knopf("zeichen-weg", 486, 590, 110, 84, "⌫", () => this.koppelTippen(null));
+    if (kameraDa()) this.rundKnopf("kamera", 600, 590, () => this.kameraTun(), (x, y) => this.kameraZeichen(x, y));
+  }
+
+  private koppelSlotsZeichnen(): void {
+    const c = this.codeSlots;
+    if (!c) return;
+    c.removeAll(true);
+    // Vier Paare: so tippt und liest es sich leichter ab.
+    for (let i = 0; i < KOPPEL_LAENGE; i++) {
+      const x = 380 + ((i % 4) - 1.5) * 92 + ((i % 4) >= 2 ? 12 : -12), y = 316 + Math.floor(i / 4) * 92;
+      c.add(this.add.rectangle(x, y, 80, 80, 0xf3f4f6).setRounded(14).setStrokeStyle(3, GRAU));
+      const z = this.koppelEingabe[i];
+      if (z) for (const o of this.zeichenBild(z, x, y, 60, false)) c.add(o);
+    }
+  }
+
+  private koppelTippen(z: Koppelzeichen | null): void {
+    if (!z) { this.koppelEingabe.pop(); this.koppelSlotsZeichnen(); return; }
+    if (this.koppelEingabe.length >= KOPPEL_LAENGE) return;
+    this.koppelEingabe.push(z);
+    this.koppelSlotsZeichnen();
+    if (this.koppelEingabe.length < KOPPEL_LAENGE) return;
+    const code = [...this.koppelEingabe];
+    this.time.delayedCall(260, () => {
+      if (this.seite !== "schonda") return;
+      void codeEinloesen(code).then((e) => this.eingeloest(e, "schonda"));
+    });
+  }
+
+  private kameraTun(): void {
+    void kameraScannen((t) => linkLesen(t) !== null).then((text) => {
+      if (text && this.seite === "schonda") void karteEinloesen(text).then((e) => this.eingeloest(e, "schonda"));
+    });
+  }
+
+  /** Was beim Einloesen herauskam: weiter ins Menue, oder eine Zeile, warum nicht. */
+  private eingeloest(e: EinloesErgebnis, seite: "schonda" | "linkfrage"): void {
+    if (this.seite !== seite) return;
+    if (e === "ok") {
+      linkVergessen(); this.koppelEingabe = []; this.koppelMeldung = null; this.nachProfil = null;
+      this.zeigen("start", { auf: "profil" });
+      return;
+    }
+    this.koppelMeldung = e === "unbekannt" ? "Diesen Code kennt der Spiel-Dienst nicht. Vielleicht ist er abgelaufen?"
+      : e === "zuviel" ? "Zu viele Versuche. Warte ein paar Minuten."
+      : e === "voll" ? "Auf diesem Gerät ist kein Platz mehr für ein weiteres Profil."
+      : "Der Spiel-Dienst ist gerade nicht erreichbar.";
+    this.koppelEingabe = [];
+    this.zeigen(seite);
+  }
+
+  /** Jemand hat die Spielerkarte mit der Handykamera gescannt und ist so hier gelandet. */
+  private linkFrageSeite(): void {
+    const y = 360;
+    this.tafel(860, 470, y);
+    this.schrift(640, y - 150, "Spielerkarte erkannt", 40, { fett: true });
+    this.schrift(640, y - 60, "Auf diesem Gerät mit diesem Profil weiterspielen?", 26, { farbe: "#3a3f46", breite: 740 });
+    if (this.koppelMeldung) this.schrift(640, y + 30, this.koppelMeldung, 22, { farbe: "#bf0b02", fett: true, breite: 740 });
+    this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
+      if (eingeschaltet()) { this.linkEinloesen(); return; }
+      this.nachSchranke = { dann: () => { this.abgleichZurueck = "linkfrage"; this.zeigen("abgleich"); }, zurueck: "linkfrage" };
+      this.zeigen("schranke");
+    });
+    this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => { linkVergessen(); this.koppelMeldung = null; this.zeigen("start"); });
+  }
+
+  private linkEinloesen(): void {
+    const link = wartenderLink();
+    if (!link) return;
+    this.koppelMeldung = "Einen Augenblick …";
+    this.zeigen("linkfrage", { auf: "ja" });
+    void karteEinloesen(link).then((e) => this.eingeloest(e, "linkfrage"));
+  }
+
+  /** Eine kleine Wolke - fuer "noch nicht abgeglichen" und fuer den Schalter. */
+  private wolkeZeichnen(g: Phaser.GameObjects.Graphics, x: number, y: number, s: number): void {
+    const kreise = [[-9, 3, 8], [0, -3, 10], [10, 2, 8], [0, 5, 7]] as const;
+    g.fillStyle(SCHWARZ);
+    for (const [a, b, r] of kreise) g.fillCircle(x + a * s, y + b * s, r * s + 2.5);
+    g.fillStyle(0xdfe9f5);
+    for (const [a, b, r] of kreise) g.fillCircle(x + a * s, y + b * s, r * s);
+  }
+
+  /** Eine Kamera: fuer "Karte mit der Kamera lesen". */
+  private kameraZeichen(x: number, y: number): void {
+    const g = this.neu(this.add.graphics());
+    g.fillStyle(SCHWARZ).fillRoundedRect(x - 24, y - 14, 48, 32, 6).fillRect(x - 10, y - 20, 20, 8)
+      .fillStyle(WEISS).fillCircle(x, y + 2, 10).fillStyle(SCHWARZ).fillCircle(x, y + 2, 5);
+  }
+
   // --- BEDIENUNG ---------------------------------------------------------------
 
   private taste(ev: KeyboardEvent): void {
@@ -602,6 +931,7 @@ export class SzeneMenue extends Phaser.Scene {
       if (/^[1-9]$/.test(k)) { this.zeichenTippen(BILDZEICHEN[Number(k) - 1]!); return; }
       if (k === "Backspace") { this.zeichenTippen(null); return; }
     }
+    if (this.seite === "schonda" && k === "Backspace") { this.koppelTippen(null); return; }
     if (this.seite === "schranke") {
       if (/^[0-9]$/.test(k)) { this.tippe(Number(k)); return; }
       if (k === "Backspace") { this.tippe(-1); return; }
@@ -615,9 +945,23 @@ export class SzeneMenue extends Phaser.Scene {
     // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
     if (this.seite === "profile" && !angemeldet()) return;
     if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }
+    if (this.seite === "schranke" && this.nachSchranke) {
+      const z = this.nachSchranke.zurueck;
+      this.nachSchranke = null;
+      this.zeigen(z);
+      return;
+    }
+    if (this.seite === "linkfrage") linkVergessen();
+    if (this.seite === "abgleich") {
+      const z = this.abgleichZurueck;
+      this.zeigen(z, { auf: z === "erwachsene" ? "abgleich" : undefined });
+      return;
+    }
+    if (this.seite === "schonda") { this.zeigen(this.schonDaZurueck, { auf: "schonda" }); return; }
     const z = ZURUECK[this.seite];
     if (!z) return;
-    const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}` : HERKUNFT[this.seite];
+    const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
+      : this.seite === "karte" ? "karte" : HERKUNFT[this.seite];
     this.zeigen(z, { auf });
   }
 
@@ -778,7 +1122,7 @@ export class SzeneMenue extends Phaser.Scene {
    * Muehle, Schuh und Boot sind einfache Formen. `insBild`: false, wenn ein
    * Behaelter (die Felder der Eingabe) sie aufnimmt.
    */
-  private zeichenBild(z: Bildzeichen, x: number, y: number, g: number, insBild = true): Phaser.GameObjects.GameObject[] {
+  private zeichenBild(z: Koppelzeichen, x: number, y: number, g: number, insBild = true): Phaser.GameObjects.GameObject[] {
     const dazu = <T extends Phaser.GameObjects.GameObject>(o: T): T => (insBild ? this.neu(o) : o);
     const bild = (atlas: string, frame: string, mass = 1) => [dazu(this.einpassen(this.add.image(x, y, atlas, frame), g * mass, g * mass))];
     const s = g / 72;
@@ -787,6 +1131,14 @@ export class SzeneMenue extends Phaser.Scene {
       case "wolf": return bild("wolf", "idle-00");
       case "pokal": return bild("kulisse", "pokal-gold", 0.9);
       case "moewe": return bild("kulisse", "moewe-auf");
+      // Die sieben weiteren des Kurzcodes (ADR 0052), alle aus dem Atlas.
+      case "seehund": return bild("kulisse", "seehund");
+      case "katze": return bild("kulisse", "katze");
+      case "trecker": return bild("kulisse", "trecker");
+      case "birke": return bild("kulisse", "birke", 0.95);
+      case "eckfahne": return bild("kulisse", "eckfahne-an", 0.95);
+      case "tee": return bild("kulisse", "tee", 0.85);
+      case "heuballen": return bild("kulisse", "heuballen", 0.85);
       case "stern": {
         const punkte = Array.from({ length: 10 }, (_, i) => {
           const w = -Math.PI / 2 + (i * Math.PI) / 5, r = (i % 2 ? 14 : 33) * s;

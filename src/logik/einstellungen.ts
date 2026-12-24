@@ -24,9 +24,15 @@ export interface Einstellungen {
   /** Die Landschaft hinter dem Level (ADR 0038, Taste H). */
   readonly landschaft: boolean;
   readonly touch: TouchWahl;
+  /**
+   * Weiterspielen auf anderen Geraeten (ADR 0052): den Stand mit dem
+   * Abgleich-Dienst teilen. Zuerst AUS - einschalten nur hinter der
+   * Elternschranke, solange die Rechtsfrage offen ist (Plan vom 24.12.2026).
+   */
+  readonly abgleich: boolean;
 }
 
-export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto" };
+export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false };
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -47,6 +53,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     version: VERSION,
     landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
+    abgleich: roh.abgleich === true,
   };
 }
 

@@ -16,6 +16,7 @@ import { KATALOG } from "../logik/fanshop-katalog.js";
 import { LEVEL_LISTE } from "../logik/level-liste.js";
 import { erfolge } from "./erfolge-ablage.js";
 import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
+import { abgleichBald } from "./abgleich-ablage.js";
 
 const TEIL = "fanshop";
 
@@ -36,6 +37,7 @@ export function fanshopMerken(neu: FanshopStand): void {
   if (neu === stand) return;
   stand = neu;
   if (!nurLesen) teilSchreiben(TEIL, alsText(neu, Date.now()));
+  abgleichBald();   // nur, wenn eingeschaltet und kein ?level= (ADR 0052)
 }
 
 /** Ein Level ist allein geschafft. Aufzurufen dort, wo auch erfolgMerken steht. */
