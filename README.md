@@ -76,348 +76,80 @@ zusammen, Phaser-Minor und Majors bleiben für einen Menschen. Mitarbeit:
 
 ## Stand
 
-**Entschieden ist die Optik.** Der Wolf wird nicht nachgebaut, sondern aus der
-vorhandenen Grafik nachgezeichnet ([ADR 0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)).
-Damit ist es per Konstruktion dasselbe Maskottchen — die Frage „sieht das aus wie unser
-Wolf?" stellt sich nicht mehr.
+Spielbar sind sechs Level der Saison und ein Koop-Level. Hier steht, was das Spiel heute kann;
+wie es dazu kam und warum es so ist, steht in den [ADRs](decisions/).
 
-Die Kette läuft durch:
+| | Level | Ort und was es lehrt | ADR |
+|---|---|---|---|
+| 1 | Durchs Fehn | Spetzerfehn: Kanal, Moor, Klappbrücke und Torfkahn; Treten, Ducken, Bohlenwege | [0015](decisions/0015-schauplatz-fehn.md), [0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md) |
+| 2 | An der Wieke | Ostgroßefehn: Klappbrücken, Mühlenflügel zum Mitfahren, das Dach des Gulfhofs | [0035](decisions/0035-schraegen-und-die-obere-ebene.md), [0037](decisions/0037-die-klappbruecke-ist-gezeichnet.md) |
+| 3 | Im Dorf | Autos halten für Wartende, der Einkaufszettel (Tee, Sahne, Kluntje) öffnet das Tor | [0039](decisions/0039-autos-halten-der-zettel-oeffnet-das-tor.md) |
+| 4 | Auf dem Gallimarkt | Leer: Riesenrad, Autoscooter und Wildwasserbahn nach der Uhr, vom Morgen bis zum Feuerwerk | [0040](decisions/0040-fahrgeschaefte-fahren-nach-der-uhr.md) |
+| 5 | Im Hafen | Greetsiel: Kutter, Kräne, Laderaum und eine Möwe, die aufs Brötchen aus ist | [0042](decisions/0042-die-moewe-kommt-wenn-man-wegschaut.md) |
+| 6 | Am Timmeler Meer | Wind, den Fahnen ankündigen; Stege, Tretboote, Jollen | [0051](decisions/0051-wind-am-timmeler-meer.md) |
+| Koop | An der Schleuse | Westgroßefehn: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; nur zu zweit | [0053](decisions/0053-koop-stellen-und-leveltyp.md) |
 
-| Schritt | Werkzeug | Ergebnis |
-|---|---|---|
-| Freistellen | `freistellen.mjs` | Figur ohne Hintergrund, Sticker-Rand erhalten |
-| Nachzeichnen | `vektorisieren.mjs --palette` | Kurven in den Markenfarben, Dithering herausgefiltert |
-| Zerschneiden | `zerschneiden.mjs` | acht bewegliche Teile plus Ball |
-| Strichwerk auftragen | `strichwerk.mjs` | das Schwarz JEDER Vorlage, Teil fuer Teil, beweglich |
-| Nachmessen | `npm run abgleich` | Abstand zur Vorlage je Stelle, gegen den letzten Stand |
-| Wiederholbarkeit | `npm run figur -- --zweimal` | baut zweimal und vergleicht; muss gleich sein |
-| Alles zusammen | `npm run figur` | Kette mit den gemessenen Stellschrauben je Vorlage |
+Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten stehen unter
+[Ein Level dazubauen](#ein-level-dazubauen).
 
-**Die Montage läuft** (`npm run teile:vorschau`): Teile drehen sich um gesetzte
-Gelenke, die Zeichenreihenfolge stimmt, eine Pose ist ein Satz Winkel.
+**Die Regeln in einem Satz je Teil:**
 
-**Die Vorlage ist gewechselt.** Grundlage ist jetzt das Anstoß-Bild statt des
-Willkommensbildes — dort sind **beide Arme vom Körper weg, die Beine gespreizt und der
-Schwanz völlig frei.** Im Willkommensbild liegt ein Arm über dem Rumpf und die Beine
-stehen zusammen; daraus lassen sich keine Bauteile schneiden.
+- Laufen, Springen, Ducken, Treten, auch in der Luft ([0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md), [0023](decisions/0023-der-volley.md)).
+- Bälle liegen im Weg, nur ein Tritt holt sie ([0018](decisions/0018-baelle-sind-hindernisse.md)). Der Pokal füllt sich bis Bronze, Silber und Gold; Platin gibt es nur, wenn kein Ball verloren geht ([0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
+- Das Stadiontor öffnet Bronze plus fünf getretene Bälle, im Dorf der Zettel ([0032](decisions/0032-das-tor-verlangt-baelle.md)).
+- Füchse schießen und weichen dem Wasser aus, Torwarte fangen und werfen zurück. Ein Fuchs bringt vier Bälle, ein Treffer kostet fünf, drei Treffer sind ein Platzverweis ([0020](decisions/0020-gegner-schlagen-lohnt-sich.md), [0024](decisions/0024-der-torwart.md), [0027](decisions/0027-gegner-die-reagieren.md)).
+- Wasser ist aus; weiter geht es an der letzten Eckfahne ([0016](decisions/0016-wasser-ist-aus.md), [0019](decisions/0019-eckfahnen-als-rettungspunkte.md)).
+- Was steht, steht auf etwas; was auf Klappe oder Kahn liegt, fährt mit ([0030](decisions/0030-was-steht-steht-auf-etwas.md)).
 
-Schnittregeln und Drehpunkte liegen **bei der Vorlage**, nicht im Werkzeug
-(`kunst/vorlage/regeln-anstoss.mjs`). Jede weitere Pose bekommt ihr eigenes Modul.
+**Spielmodi.** Allein spielt man die Saison der Reihe nach, mit Fortschritt je Profil. Zu zweit
+an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
+([0049](decisions/0049-lokal-zu-zweit.md)). Koop-Level stehen in einer eigenen Reihe und starten
+nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). Tasten und Ablauf: [Spielen](#spielen).
 
-**Siebzehn Animationen**, alle auf 🔵 `abnahme`
-([ADR 0012](decisions/0012-animationen-abnehmen.md)). Der Tritt steckte lange fest, bis
-zwei Messungen nachgeholt waren: `werkzeug/huefte-messen.mjs` zeigt, dass die Hüfte bis
-**±82°** trägt (−46/+40 war nie eine Grenze, nur eine Gewohnheit), und das Zählen der
-neu belegten Fläche zeigt, dass **negativ vorn ist** — der erste Entwurf holte nach vorn
-aus und traf nach hinten, er lief rückwärts.
+**Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
+(Landschaft, Touch-Knöpfe, Bildcode) und „Für Erwachsene“ hinter einer Rechenaufgabe
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)). Bis zu acht Profile je Gerät, Namen
+aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
+kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung und Fell; der Wolf wird im
+Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
+[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)).
 
-Dasselbe Werkzeug misst jedes Gelenk: `--gelenk arm-vorn --weit` zeigt, dass die
-Schulter bis **−100°** deckt. Und `werkzeug/hocke-messen.mjs` fährt ein Raster aus
-Hüftsenkung × Kniebeugung ab — es zeigt, dass die beiden **gegeneinander ziehen**:
-`hub` senkt die Hüfte, die Kniebeugung hebt den Fuß zur Hüfte hin. Wer beides
-hochdreht, bekommt einen Wolf, der die Beine anzieht und in der Luft hockt. Weiter wäre möglich, aber darüber verschwindet die Pfote
-hinter dem Kopf, und der Jubel ist nicht mehr zu sehen.
+**Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
+Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen
+Bildschirmen breiter statt mit Streifen, bis 21:9 ([0046](decisions/0046-vollbild-und-breites-bild-auf-dem-handy.md)).
 
-**Stand der Teile:** Alle neun sitzen. Arme und Beine sind an Ellbogen und Knie
-geteilt und drehen sich getrennt; Gelenkscheiben und Überstände schließen die Nähte.
-Was dabei gelernt wurde — und warum am Ellbogen nur der Überstand trägt, am Knie
-dagegen die Scheibe — steht in
-[wissen/](wissen/2026-12-13-2d-figuren-animieren.md).
-
-**Bildgenerierung läuft.** Guthaben ist gedeckt, Monatsdeckel 12 € (rund 240 Bilder);
-Einzelheiten in [wissen/](wissen/2026-12-13-bildgenerierung-kosten.md).
-
-Für die Figur liegen Prompts in `kunst/vorlage/bauteile-szenen.txt` — gebraucht werden
-sie nicht dringend, die neun vorhandenen Bilder liefern genug Material. Für **Kulisse**
-(Boden, Plattformen, Hindernisse) gibt es ein eigenes Werkzeug, das **keinen Wolf**
-mitschickt:
-
-```bash
-node werkzeug/kulisse-erzeugen.mjs --trocken       # Prompts prüfen, nichts senden
-node werkzeug/kulisse-erzeugen.mjs --nur boden
-```
-
-Szenen stehen in `kunst/vorlage/kulisse-szenen.txt`, die Stilbausteine in
-`kunst/vorlage/kulisse.md`. Was das Modell dabei liefert und was es grundsätzlich
-nicht kann, steht in [wissen/](wissen/2026-12-14-spielgrafik-erzeugen.md).
-
-Die handgebaute Figur in `kunst/wolf.mjs` bleibt vorerst liegen. Sie hat ihren Zweck
-erfüllt — sie hat die Mechanik bewiesen und gezeigt, dass Nachbauen aus der Beschreibung
-nicht trägt.
-
-**Das Spiel läuft als vertikaler Schnitt.** Phaser 4 mit TypeScript, ein Probelevel mit
-Laufen und Springen, Kojotenzeit, Sprungpuffer und variabler Sprunghöhe.
-Die Spiellogik kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)):
-Spielwerte und die Zuordnung Zustand → Animation liegen frameworkfrei in `src/logik/`.
-
-Der Maßstab steht und ist gemessen, nicht geschätzt
-([ADR 0013](decisions/0013-figurenhoehe-96-kachel-48.md)):
-
-| | |
-|---|---|
-| Wolf im Stand | 96 px = zwei Kacheln |
-| Kachel | 48 px, Bild zeigt 27 × 15 Kacheln |
-| Sprung gehalten | 144 px = **drei Kacheln** |
-| Sprung getippt | 48 px = eine Kachel |
-| Sprungweite bei vollem Tempo | 308 px = **6,4 Kacheln** bei 0,72 s Flugzeit |
-
-Diese Zahlen sind die Entwurfsgrenzen des Levelbaus: höchstens drei Kacheln hoch,
-höchstens fünf Kacheln weit (eine Kachel Rand, damit kein Sprung auf den Pixel sitzen
-muss).
-
-**Gespielt wird auf dem Fehn** ([ADR 0015](decisions/0015-schauplatz-fehn.md)) — dem
-Kanal- und Moorland um Großefehn, nicht auf dem Sportplatz. Dahinter steht ein
-Grundsatz, der jede weitere Kulisse bindet:
-
-> **Eine Plattform braucht einen Grund, oben zu sein.** Sie steht auf dem Boden, sie
-> spannt oder schwimmt, oder sie *ist* der Boden. Etwas anderes gibt es nicht.
-
-Den Großteil eines Levels trägt das Gelände; Gegenstände sind Akzente. Auf dem Fehn
-kommt beides aus dem Ort: Hochmoorkante und Torfstich sind Gelände, Torfsodenstapel
-stehen, Bohlenweg und Klappbrücke spannen, der Torfkahn schwimmt.
-
-Die Sportplatz-Teile (Tor, Ballfangzaun, Reifenstapel, Hürden, Kisten) bleiben für eine
-spätere Staffel liegen.
-
-**Wasser ist aus** ([ADR 0016](decisions/0016-wasser-ist-aus.md)). Wer mit den Pfoten
-eintaucht, hat verloren und fängt am Anfang des Abschnitts wieder an — nicht am Anfang
-des Levels. Weil der Preis klein ist, darf die Mechanik gefährlich sein.
-
-Der Spiegel liegt **ein Drittel Kachel unter der Lauflinie** und reicht unter das Land
-hinein. Beides war nötig: Lag er genau auf der Kante, stand das Wasser *neben* dem Land
-statt darunter und die Torfkante hatte keine Böschung; endete er genau an der
-Kanalgrenze, schien zwischen Ufer und Wasser der **Himmel** durch. Was im Kanal steht,
-sinkt per Regel mit — nicht als zwanzig nachgezogene Zahlen.
-
-**Was sich bewegt:**
-
-| | |
-|---|---|
-| Klappbrücke | hebt sich im Takt 4 s zu · 1,2 s hoch · 2 s offen · 1,2 s zurück; oben steht sie 72°. Wer darauf steht, wenn sie aufgeht, fällt in den Kanal. Waagebalken, Gegengewicht und Kette laufen mit wie beim Vorbild, drüben liegt sie auf einer festen Auffahrt (ADR 0037). |
-| Torfkahn | treibt mit 55 px/s zwischen zwei Punkten; wer darauf steht, wird mitgenommen |
-| Mühlenflügel | dreht in 16 s einmal herum, alle 4 s kommt einer. Rechts steigt er: aufspringen, mitfahren, darauf laufen. Steiler als 42° trägt er nicht mehr. |
-| Walm des Gulfhofs | Dachschräge: Wer vom First darauf tritt, rutscht hinunter. Springen geht jederzeit. |
-
-Die Regeln dazu liegen frameworkfrei in `src/logik/welt.ts` — `klappeAuf(t)` gibt eine
-Zahl von 0 bis 1 zurück und weiß nichts von Sprites.
-
-**Was auf Klappe oder Kahn liegt, fährt mit** (Plan „nichts schwebt“, R6). Ein
-liegender Ball merkt sich nicht seine Weltlage, sondern seinen Platz am Deck; wo er
-ist, folgt jeden Takt aus der Lage der Unterlage (`src/logik/mitfahren.ts`). Wer
-mitfährt, wird beim Start aus der Lage erkannt, nicht aus den Leveldaten, und liegt
-auf der **sichtbaren** Oberfläche — am Bug des Kahns auf der Bordwand, nicht 14 px
-darüber auf dem Körper, der für die Ladung bemessen ist. Auf der Klappe liegen Ball
-**und Wolf** auf den Bohlen: Ihr Körper beginnt an der gemessenen Bohlenlinie, nicht
-mehr 11 px darüber auf dem weißen Band unter dem Geländer (`GELAENDER` in
-`regeln-kulisse.mjs`; der Drehpunkt bleibt dort). Neigt sich ein Deck, rollt der Ball bergab bis an
-den nächsten **Anschlag** und prallt dort ab wie jeder Ball. Auf der Klappe ist das
-eine **Leiste** an seiner Talseite (Eigner, 18.12.): 16 px hoch, aus dem Holz eines
-Geländerpfostens geschnitten, ohne Körper — der Wolf geht darüber hinweg. Der Ball
-lehnt schon bei geschlossener Klappe an ihr und bleibt, wo er liegt. Treten und
-Anstoßen gehen wie überall. `werkzeug/mitfahren-pruefen.mjs` misst die Luft zwischen
-Ball und Deck über zwei Klappenzyklen und drei Kahnfahrten, ob er an seinem Platz und
-an der Leiste bleibt, schickt den Wolf über die geschlossene Brücke (Sohle gegen
-Bohlen, aus den Bildpixeln) und prüft, dass Anstoßen und Treten den Ball dort nicht
-anheben.
-
-**Ein Ball liegt im Weg** ([ADR 0018](decisions/0018-baelle-sind-hindernisse.md)). Er
-hält den Wolf auf; mitnehmen kann man ihn nur, indem man ihn **wegtritt** (X oder K).
-Wer nur anrempelt, **stößt den Ball an**: Er rollt weg und ist noch kurz zu treten,
-danach ist er verloren. Wegdrücken bringt nichts, Wegschießen bringt den Punkt — und auf
-einem Ball stehen kann man nicht, er ist ein Risiko und keine Trittstufe. Damit ist der
-Tritt die Hauptmechanik, und jeder Ball ist eine Entscheidung — er kostet Schwung.
-
-Daraus folgt die Platzierung: sechsundzwanzig Bälle, keiner in der Luft, und die teuren liegen
-da, wo **Stehenbleiben selbst das Risiko ist** — auf einem Pfahl über dem Wasser, auf
-dem fahrenden Kahn, auf der Klappbrücke, die gleich aufgeht. Die ersten beiden liegen
-auf festem Boden: Man soll den Tritt lernen, bevor er etwas kostet.
-
-**Der Pokal füllt sich.** Eine Währung, eine Anzeige — oben links ein Pokal, der sich
-von unten füllt, mit drei Marken: Bronze 26, Silber 58, Gold 90. Gezeichnet in drei
-gleich hohen Dritteln, nicht linear über die Zahlen, damit jeder Rang gleich weit
-entfernt aussieht. Ein **versteckter** Pokal im Level füllt auf einen Schlag mit und ist
-damit die Abkürzung — Gold liegt am Ende der oberen Sprungfolge.
-
-**Das Stadiontor verlangt zweierlei** ([ADR 0032](decisions/0032-das-tor-verlangt-baelle.md)):
-Bronze im Pokal **und** fünf weggetretene Bälle (`GRENZEN` in
-den Leveldaten). Das Spiel sagt es dreimal: Am Anfang steht der Auftrag in der
-Bildmitte, oben links zählt die Liste „Fürs Stadion“ beides mit Haken mit, und am Tor
-steht auf dem Tuch und als Hinweis, was genau noch fehlt. Was wann zu lesen ist, rechnet
-`src/logik/fortschritt.ts`. **Im Dorf** stehen statt der Bälle drei Dinge auf dem Zettel:
-Tee, Sahne und Kluntje ([ADR 0039](decisions/0039-autos-halten-der-zettel-oeffnet-das-tor.md)).
-
-**Platin misst etwas anderes** ([ADR 0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
-Bronze, Silber und Gold sagen, *wie viel* man getan hat, und dafür gibt es mehrere Wege.
-Platin sagt, ob es **vollständig** war: Es gibt es nur, wenn jeder Ball des Levels
-weggetreten wurde. Die Platinmarke über dem Pokal leuchtet von Beginn an und **erlischt
-beim ersten verlorenen Ball** — Platin ist nichts, das man sammelt, sondern etwas, das
-man behält.
-
-**Zwei Torwarte stehen im Weg** ([ADR 0024](decisions/0024-der-torwart.md)) —
-Keiler mit Handschuhen. Sie **fangen** jeden Ball, den man ihnen
-entgegenschießt, und werfen ihn zurück; besiegen geht nur mit einem
-Kopfsprung. Der Fang kostet keine Punkte, denn gezählt wird beim Tritt. Ihr
-Wurf zielt auf den **tatsächlichen Rumpf im Augenblick des Wurfs** — auch auf
-einen springenden: gemessen Rumpf 166, Ball kommt 161–165. Wer blind über ihn
-springt, bekommt den Ball hinterher. Nah ducken, weit wegtreten. Ein Kopfsprung bringt 9 Bälle, ein Fuchs 4.
-
-**Ein Fuchs nimmt Gelände.** Er schaut voraus statt zwischen zwei x-Werten zu
-pendeln: Boden da — weiter, auch eine Stufe tiefer; Kante ins Wasser — umdrehen;
-Stufe im Weg — hinaufhüpfen. Gemessen: Alle acht bleiben im Revier, und zwei
-steigen von selbst auf eine Hochmoorkante.
-
-**Am Timmeler Meer weht Wind** ([ADR 0051](decisions/0051-wind-am-timmeler-meer.md)). Level 6 hat
-moorbraunes Wasser, Stege mit Motorbooten, einen Badestrand mit Badeinsel, die Landzunge am
-Hundestrand und erfundene Ferienhäuser. Böen kommen nach der Uhr und kündigen sich eine Sekunde
-vorher an: Wimpel heben sich, helle Streifen ziehen übers Wasser. Sie schieben nur den Wolf und nur
-im Sprung. Tretboote pendeln, die Jolle fährt mit dem Wind schneller, und wer vom fahrenden Boot
-springt, behält dessen Fahrt. Eine Bootsverleiherin am Steg erklärt die Fahnen.
-
-**Seine Bälle gehen mit ihm.** Vorher rollten sie weiter und trafen noch, als er
-längst in der Kabine war.
-
-**Füchse sind die Quelle.** Gegnerbälle kommen nicht aus dem Nichts: Jeder hat einen
-Fuchs im blauen Trikot, der auf seinem Stück hin und her geht und schießt, wenn der Wolf
-in Sicht ist. Springt man ihm **auf den Kopf**, hält er sich den Kopf, läuft in die
-Kabine und kommt nicht wieder. Wo ein Fuchs steht, ist keine Geschmacksfrage — jeder
-steht so, dass ein Treffer **uferwärts** wirft.
-
-Ein Treffer kostet drei Dinge auf einmal: fünf Bälle, die **sichtbar herausfliegen**,
-und eine halbe Sekunde **Taumeln** ohne Steuerung. Kein Leben.
-
-**„Durchs Fehn“ ist 504 Kacheln lang** ([ADR 0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md),
-[ADR 0036](decisions/0036-laenge-ist-eine-regel.md)) —
-Kanal, Moortreppe, Klappbrücke und Kahn, dann die erste Sprungfolge, das
-**Feld** mit Heuballen zum Draufspringen, das **Loregleis** mit einem niedrigen
-Balken, eine **zweite Hochmoorkante** mit Silber, eine härtere zweite
-Sprungfolge und die **Fuchsgasse**, wo Gold zwischen zwei Füchsen liegt. Dahinter
-der **Torfhafen** mit Kähnen, das **Hochmoor** mit zwei Wegen übereinander, die
-**Torfhalde** und ein letzter Kanal mit Kahn vor dem Stadion.
-
-**Die ersten beiden der 43 Bälle liegen auf freiem Boden** — an ihnen lernt man
-den Tritt. Die anderen liegen in der Regel auf etwas, auf das man springen
-muss, unter einem Balken, durch den man kriechen muss, oder auf einem Tritt
-über Wasser. Die Schwellen sind so gesetzt, dass **Gold ohne Bälle nicht geht**:
-Gegner und gefundene Pokale ergeben zusammen 116, Gold steht bei 122. Das rechnet
-`npm run level:pruefen` in jedem Bau nach.
-
-**Die Bohlenstege sind zwei Routen, nicht ein Hindernis**
-([ADR 0022](decisions/0022-ein-bohlenweg-ist-ein-weg.md)). Oben laufen,
-unten ducken — der Körper ist genau das Brett. Auf den ersten Steg führt ein
-Heuballenstapel (Oberkante 10,6; von dort 1,8 Kacheln hinauf), der zweite setzt
-die Hochmoorkante fort und trägt das Gold.
-
-**Ducken ist eine Mechanik.** Der Körper schrumpft von 96 auf 70 px, die Sohle
-bleibt stehen, gekrochen wird mit 130 statt 430 px/s, und aufstehen geht nur,
-wo über dem Kopf Platz ist. Zwei Balken mit **82 px lichter Höhe** lassen den
-Geduckten durch und den Stehenden nicht; darunter liegen Bälle.
-
-**Getreten wird auch in der Luft** ([ADR 0023](decisions/0023-der-volley.md)).
-Ein Ball auf einem Heuballen oder auf dem Steg lässt sich im Vorbeispringen
-nehmen; eine Flanke lässt sich volleyen statt nur unterlaufen. Gemessen:
-`seitSchuss` startet, während `onFloor()` noch `false` meldet. Durch einen Ball
-zu springen holt ihn weiterhin **nicht** — nur der Tritt sammelt ein.
-
-**Zwei Schüsse, zwei Antworten:** Der Flachschuss rollt und will weggetreten
-werden, die Flanke fliegt auf Kopfhöhe und will unterlaufen werden. Gemessen,
-warum sie nur bis 2,4 Kacheln kommt: Bei 2000 px/s² ist ein Ball nur nahe am
-Scheitel flach genug — bei 2,8 Kacheln trifft er auch den Geduckten.
-
-**R startet neu**, überall; **Esc** führt im Level zur Levelauswahl und von dort ins Hauptmenü,
-**Enter** am Ziel ins nächste Level ([ADR 0034](decisions/0034-levelauswahl-und-fortschritt.md),
-[ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)). **H** schaltet die Landschaft
-im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hinter-dem-level.md)).
-**I** zeigt den Auftrag des Levels noch einmal. Am Anfang steht er mit Levelnummer und Namen da,
-bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Was Figuren sagen,
-steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Das Hauptmenü steht
-([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor und geteilte Level
-sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
-Der **Fanshop** steht ([ADR 0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)): Kachel
-im Hauptmenü (roter Punkt, wenn etwas Neues erreichbar ist), vier Reiter (Trikot, Schuhe, Kopf,
-Fell), der Wolf zur Probe, ein großer Knopf für Kaufen, Anziehen, Ausziehen. Punkte gibt es nur
-fürs Spielen allein: Ränge je Level einmalig (Bronze 10, Silber +10, Gold +15, Platin +25),
-Meilensteine, 2 je Ziel; die Mütze (15) ist nach einem Level mit Silber erreichbar. Der
-Kontostand wird gerechnet, nie gespeichert; Besitz und Wahl liegen als Menge im Profil (Teil
-„fanshop“), abgleichbar zwischen Geräten. Im Level trägt Spieler 1 den Look seines Profils,
-Spieler 2 vorerst den ausgelieferten Wolf. Umgefärbt wird über eine Bereichskarte, Mütze und
-Kappe folgen einer Kopfmatrix je Atlasbild; die Bilder auf
-Reitern und Karten des Ladens werden aus dem Rig gezeichnet. `npm run atlas` baut all das mit,
-neu nur, wenn sich etwas geändert hat.
-Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
-Feldinitialisierungen der Klasse laufen also **nicht** erneut.
-
-**Eckfahnen zeigen die Rettungspunkte** ([ADR 0019](decisions/0019-eckfahnen-als-rettungspunkte.md)) —
-grau und schlaff, solange nicht geholt, rot und im Wind, sobald sie es sind. Wie viele
-ein Level verträgt, hängt an seiner Länge: bei 504 Kacheln der Start und **fünf**
-Zwischenstopps. Der letzte steht bei Kachel 429, vor der Torfhalde; von dort bis ins
-Stadion gibt es keinen mehr.
-
-
-**Gegner schlagen lohnt sich** ([ADR 0020](decisions/0020-gegner-schlagen-lohnt-sich.md)).
-Ein Fuchs bringt **vier Bälle**, ein Treffer kostet **fünf** — die Rechnung sagt damit
-klar, was sich lohnt. Besiegen geht auf zwei Wegen: auf den Kopf springen, oder **einen
-Ball hineintreten.** Damit sind die eigenen Bälle zugleich die Munition.
-
-Denn ein getretener Ball ist ein Ball: Er springt, rollt aus, fällt ins Wasser und haut
-Füchse um. Er bleibt 2,6 s liegen, bevor er verschwindet — sonst sieht man das Springen
-gar nicht, auf das es ankommt.
-
-**Drei Treffer sind ein Platzverweis.** Zwei gelbe Karten unter dem Pokal, dann die
-rote. Die Karten gelten für **einen Anlauf**: Ein Platzverweis schickt an die letzte
-Eckfahne, und dort fängt man mit drei Karten neu an. Beide machen dabei ein Gesicht —
-der Wolf kneift die Augen zu (`autsch`), der Fuchs stellt sich hin und freut sich.
-
-**Durchs Tor ist Schluss.** Die Schranke am Stadiontor **schwenkt hoch**, sobald Bronze
-und die fünf Bälle beisammen sind — sie ist ein eigenes Teil mit Drehpunkt, nicht ein Bild, das heller wird. Dahinter
-bleibt der Wolf stehen, die Steuerung ist aus, und er tanzt. Ein Ziel, das man verlassen
-kann, ist kein Ziel.
-
-**Kulisse wird wie die Figur gebaut:** erzeugen → schneiden → messen.
-
-```bash
-node werkzeug/kulisse-erzeugen.mjs --nur torfstapel   # Vorlage erzeugen
-npm run kulisse                                       # schneiden und Atlas bauen
-```
-
-`kulisse-schneiden.mjs` zerlegt einen Bogen in seine Einzelteile und benennt sie aus
-`kunst/vorlage/regeln-kulisse.mjs`; stimmt die Zahl nicht, wird **nicht geraten**.
-`kulisse-bauen.mjs` setzt sie auf Spielgröße, misst je Teil die **tragende Fläche**
-(bei einem Bohlenweg das Brett, nicht die Pfähle) und schreibt Atlas plus
-`kulisse-teile.json`, dazu die ausgelieferten Pakete `kulisse-<paket>.webp`
-([ADR 0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Eine **Nahtprobe** zeigt aneinandergereihte Bodenstücke, damit
-sich beurteilen lässt, was man am Einzelstück nicht sieht.
-
-**Wie eng es für einen Menschen ist, steht jetzt je Stelle im Lernbericht**
-(`werkzeug/spielraum.mjs`, A6): Fenster in ms und Erfolgsquote für Erwachsene und
-Kinder, deren Ungenauigkeit (σ 2 bzw. 4 Bilder) **angenommen** ist. Die Messung
-ergibt an der Folge des Lückenberichts in 28 von 29 Lücken dieselbe Kategorie wie
-er. Für ein Kind am schwersten sind die Kanäle 15–24, 214–232 und 262–278 — mit der
-besten gemessenen Lösung kommt es dort in rund 70 % der Versuche durch, ein
-Erwachsener in 88–98 %. Befunde und die eine Abweichung:
-[`wissen/2026-12-16-ein-level-vermessen.md`](wissen/2026-12-16-ein-level-vermessen.md#spielraum-für-menschen-a6-18122026).
-
-**Jeder Browser rechnet dasselbe Spiel.** sin, cos, atan2, acos und hypot im Spielablauf rechnet
-`src/logik/gleich-rechnen.ts` selbst, korrekt gerundet und nur aus genau festgelegten
-Grundrechenarten ([ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Phasers
-Kreis-Trennung tut das ebenso (`src/spiel/gleich-physik.ts`). Chrome und Firefox rechnen alle
-zehn Bestwege mit denselben Prüfsummen, und die Archive blieben gültig. Was davon und von Zeit
-und Zufall für Online-Koop noch abhängt, steht in
-[`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md).
-
-**Das Spiel ist schnell da und scharf.** Beim ersten Besuch steht nach 0,2 s eine Ladeanzeige
-in Vereinsfarben. Das Menü ist bei Fast 4G nach 1,5 s bedienbar (0,74 MB statt 16,8 MB und
-18 s), Level 1 nach 4 s. Die Kulisse kommt in Paketen je Level, ausgeliefert als WebP
-mit Fingerabdruck im Namen. Der Wolf bleibt dabei bitgleich
-([ADR 0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Der Canvas zeichnet mit so
-vielen Bildpunkten, wie der Bildschirm hat, höchstens doppelt so viele wie Spielpixel. Gerechnet
-wird weiter in Spielpixeln. Die kleinen Wölfe im Menü bekommen Mipmaps
-([ADR 0057](decisions/0057-zeichnen-in-geraeteaufloesung.md)). Messwerte und Werkzeuge
-(`ladezeit-pruefen`, `pakete-pruefen`, `bilder-vergleichen`, `schaerfe-fotos`):
+**Laden und Schärfe.** Eine Ladeanzeige steht sofort. Die Kulisse kommt in Paketen je Level als
+WebP mit Fingerabdruck im Namen, das nächste Level wird vorgeholt; bei Fast 4G ist das Menü nach
+etwa 1,5 s bedienbar ([0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Gezeichnet
+wird in Geräteauflösung, gerechnet weiter in Spielpixeln
+([0057](decisions/0057-zeichnen-in-geraeteaufloesung.md)). Messwerte:
 [`wissen/2026-12-24-ladezeit.md`](wissen/2026-12-24-ladezeit.md).
 
-**Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
-existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
-stehen in [`decisions/`](decisions/).
+**Figur und Kulisse.** Der Wolf ist aus der vorhandenen Grafik vektorisiert, siebzehn Animationen
+sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md),
+[0012](decisions/0012-jede-animation-wird-einzeln-abgenommen.md)). `npm run figur` baut die Figur,
+`npm run kulisse` schneidet die Kulissenbogen und baut ihren Atlas; Häuser, Buden, Brücken und
+Landschaften sind Code.
+
+**Weiterspielen auf anderen Geräten** ist gebaut und geprüft: Abgleich-Dienst, Spielerkarte mit
+QR-Code, Kurzcode aus Bildzeichen, ein Schalter hinter der Elternschranke, voreingestellt aus
+([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
+zeigt keinen Knopf dafür und fragt nie ein Netz.
+
+**Betrieb.** Das Spiel soll unter `https://games.fehntjer-woelfe.de` laufen, einbetten darf es die
+Vereinsseite. Die CI baut Spiel und Abgleich-Dienst als Container-Images; in Betrieb geht nur, was
+der Eigentümer freigibt ([0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)). Phase 1 ist das
+Spiel ohne Abgleich, Phase 2 schaltet „Weiterspielen“ über `https://api.fehntjer-woelfe.de` ein.
+
+**Offen:**
+
+- Phase 2 des Betriebs: wartet auf Rechtsgrundlage und Texte ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+- Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-auf-srv1.md))
+- Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
+- Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
+- Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
+- Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
+- Koop über das Netz: Die Rechnung ist in jedem Browser gleich, der Rest fehlt ([`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md))
 
 ## Was hier liegt
 
