@@ -16,6 +16,7 @@ import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { faerben, tafel, VORLAGE, rgb, SCHWELLE } from "../src/logik/umfaerben.ts";
+import { mengeZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -53,27 +54,30 @@ pruefe(F.rangPunkte("gold") === 35 && F.rangPunkte("platin") === 60, "Rang schli
 console.log("\n  Kaufen und Anlegen");
 {
   const k = artikel("kappe");
-  const nein = F.kaufen(F.leer(), k, k.preis - 1);
+  const nein = F.kaufen(F.leer(), k, k.preis - 1, 1000);
   pruefe(!nein.ok && nein.grund === "zu-teuer" && nein.fehlt === 1, "zu teuer: es fehlt genau die Differenz");
   pruefe(F.fehltText(40) === "noch 40 Punkte" && F.fehltText(1) === "noch 1 Punkt", "\"noch 40 Punkte\", \"noch 1 Punkt\"");
-  const ja = F.kaufen(F.leer(), k, k.preis);
+  const ja = F.kaufen(F.leer(), k, k.preis, 1000);
   pruefe(ja.ok && ja.stand.besitz.kappe === k.preis, "genug Punkte: gekauft, Preis vermerkt");
   pruefe(ja.ok && F.getragen(ja.stand, KATALOG, "kopf")?.id === "kappe", "gekauft heisst gleich angelegt");
-  const nochmal = F.kaufen(ja.stand, k, 999);
+  const nochmal = F.kaufen(ja.stand, k, 999, 2000);
   pruefe(!nochmal.ok && nochmal.grund === "schon-da", "zweimal kaufen geht nicht");
   const e = mit([REIHE[0], "gold"], [REIHE[1], "gold"]);
   const s = F.abschlussZaehlen(F.leer(), REIHE[0]);
   const vorher = F.kontostand(s, e, REIHE);
-  const nach = F.kaufen(s, k, vorher);
+  const nach = F.kaufen(s, k, vorher, 1000);
   pruefe(nach.ok && F.kontostand(nach.stand, e, REIHE) === vorher - k.preis, "Kauf zieht den Preis vom Kontostand ab");
-  pruefe(nach.ok && F.kontostand(nach.stand, keine(), REIHE) === 0, "nach \"Neues Spiel\" nie unter null");
-  pruefe(F.anlegen(F.leer(), artikel("fell-blau")) .angelegt.fellfarbe === undefined, "Anlegen geht nur, was man hat");
-  const grau = F.anlegen({ ...F.leer(), besitz: { "fell-blau": 60 }, angelegt: { fellfarbe: "fell-blau" } }, artikel("fell-grau"));
-  pruefe(F.getragen(grau, KATALOG, "fellfarbe")?.id === "fell-grau" && !("fellfarbe" in grau.angelegt), "Grundausstattung anlegen leert den Platz");
-  pruefe(F.getragen(F.ablegen(ja.stand, "kopf"), KATALOG, "kopf") === undefined, "Muetze ab: nichts auf dem Kopf");
-  pruefe(F.getragen({ ...F.leer(), angelegt: { kopf: "kappe" } }, KATALOG, "kopf") === undefined, "angelegt, aber nicht besessen, zaehlt nicht");
+  pruefe(nach.ok && F.kontostand(nach.stand, keine(), REIHE) === 0, "mehr ausgegeben als verdient (Abgleich): nie unter null");
+  pruefe(F.anlegen(F.leer(), artikel("fell-blau"), 1000).angelegt.fellfarbe === undefined, "Anlegen geht nur, was man hat");
+  const w = (id) => ({ id, zeit: 5 });
+  const grau = F.anlegen({ ...F.leer(), besitz: { "fell-blau": 60 }, angelegt: { fellfarbe: w("fell-blau") } }, artikel("fell-grau"), 1);
+  pruefe(F.getragen(grau, KATALOG, "fellfarbe")?.id === "fell-grau" && grau.angelegt.fellfarbe?.id === "", "Grundausstattung anlegen leert den Platz");
+  pruefe(grau.angelegt.fellfarbe?.zeit === 6, "eine neue Wahl ist juenger als die alte, auch wenn die Uhr zurueckspringt");
+  pruefe(F.getragen(F.ablegen(ja.stand, "kopf", 2000), KATALOG, "kopf")?.id === "kopf-frei", "Muetze ab: nichts auf dem Kopf");
+  pruefe(F.look(F.ablegen(ja.stand, "kopf", 2000), KATALOG).kopf === undefined, "ohne Kopf-Artikel steht im Look nichts am Kopf");
+  pruefe(F.getragen({ ...F.leer(), angelegt: { kopf: w("kappe") } }, KATALOG, "kopf")?.id === "kopf-frei", "angelegt, aber nicht besessen, zaehlt nicht");
   const l = F.look({ ...F.leer(), besitz: { "fell-braun": 30, "muster-streifen": 50, kappe: 25 },
-                     angelegt: { fellfarbe: "fell-braun", fellmuster: "muster-streifen", kopf: "kappe" } }, KATALOG);
+                     angelegt: { fellfarbe: w("fell-braun"), fellmuster: w("muster-streifen"), kopf: w("kappe") } }, KATALOG);
   pruefe(l.fell?.mittel === "#8A5D3E" && l.muster?.name === "streifen" && l.kopf === "kappe" && !l.trikot,
          "Look: Fell, Muster und Kappe zugleich, Trikot wie die Vorlage");
   pruefe(F.lookSchluessel(F.look(F.leer(), KATALOG)) === F.lookSchluessel({}), "Grundausstattung = Vorlage, nichts zu faerben");
@@ -93,18 +97,41 @@ console.log("\n  Neu");
   pruefe(!F.istNeu(F.leer(), k.find((a) => a.grund), 999), "Grundausstattung ist nie neu");
 }
 
-console.log("\n  Speicher");
+console.log("\n  Speicher (Menge fuer den Abgleich)");
 {
-  pruefe(JSON.stringify(F.lesen(null)) === JSON.stringify(F.leer()), "nichts gespeichert: leer");
-  pruefe(JSON.stringify(F.lesen("{kaputt")) === JSON.stringify(F.leer()), "kaputter Text: leer, kein Absturz");
-  pruefe(F.lesen(JSON.stringify({ version: F.VERSION + 1 })) === null, "neuere Fassung: nicht lesen, nicht ueberschreiben");
-  const s = F.lesen(JSON.stringify({ version: 1, besitz: { kappe: 25, boese: -5, wort: "x" }, angelegt: { kopf: "kappe", fluegel: "x" },
-                                      gesehen: ["kappe", 7], abschluesse: { probe: 3, wieke: "zwei" } }));
+  const leerText = JSON.stringify(F.leer());
+  pruefe(JSON.stringify(F.lesen(null)) === leerText, "nichts gespeichert: leer");
+  pruefe(JSON.stringify(F.lesen("{kaputt")) === leerText, "kaputter Text: leer, kein Absturz");
+  pruefe(F.lesen(JSON.stringify({ version: F.VERSION + 1, dinge: [] })) === null, "neuere Fassung: nicht lesen, nicht ueberschreiben");
+  const s = F.lesen(JSON.stringify({ version: 1, dinge: ["hat:kappe:25", "hat:boese:-5", "hat:wort:x", "trage:kopf:7:kappe",
+    "trage:fluegel:1:x", "sah:kappe", 7, "ziel:probe:3", "ziel:wieke:zwei", "glitzer:neu"] }));
   pruefe(s.besitz.kappe === 25 && !("boese" in s.besitz) && !("wort" in s.besitz), "Besitz: Kaputtes faellt weg");
-  pruefe(s.angelegt.kopf === "kappe" && !("fluegel" in s.angelegt), "Angelegt: unbekannter Platz faellt weg");
+  pruefe(s.angelegt.kopf?.id === "kappe" && !("fluegel" in s.angelegt), "Angelegt: unbekannter Platz faellt weg");
   pruefe(s.gesehen.length === 1 && s.abschluesse.probe === 3 && !("wieke" in s.abschluesse), "Gesehen und Abschluesse: nur Gueltiges");
-  const hin = F.abschlussZaehlen(F.kaufen(F.leer(), artikel("muetze"), 99).stand, "probe");
-  pruefe(JSON.stringify(F.lesen(JSON.stringify(hin))) === JSON.stringify(hin), "Schreiben und Lesen ergibt dasselbe");
+  pruefe(s.fremd.length === 1 && F.alsText(s, 1).includes("glitzer:neu"), "Eintrag einer neueren Fassung bleibt beim Schreiben erhalten");
+  const hin = F.abschlussZaehlen(F.kaufen(F.leer(), artikel("muetze"), 99, 1000).stand, "probe");
+  const text = F.alsText(hin, 1234);
+  pruefe(JSON.stringify(F.lesen(text)) === JSON.stringify(hin), "Schreiben und Lesen ergibt dasselbe");
+  const m = JSON.parse(text);
+  pruefe(m.version === F.VERSION && Array.isArray(m.dinge) && m.geaendert === 1234, "gespeichert als Menge {version, dinge, geaendert}");
+  pruefe(!text.includes("kontostand") && !text.includes("punkte"), "der Kontostand wird nicht gespeichert");
+
+  // Zwei Geraete desselben Profils, wie logik/abgleich.ts sie zusammenlegt.
+  const a0 = F.abschlussZaehlen(F.abschlussZaehlen(F.leer(), "probe"), "probe");
+  const a = F.kaufen(a0, artikel("kappe"), 99, 1000).stand;
+  const b0 = F.abschlussZaehlen(F.leer(), "probe");
+  const b = F.anlegen(F.kaufen(b0, artikel("fell-braun"), 99, 2000).stand, artikel("muetze"), 3000); // muetze nicht besessen
+  const b2 = F.kaufen(b, artikel("muetze"), 99, 4000).stand;
+  const ab = mengeZusammen(JSON.parse(F.alsText(a, 5000)), JSON.parse(F.alsText(b2, 6000)));
+  const ba = mengeZusammen(JSON.parse(F.alsText(b2, 6000)), JSON.parse(F.alsText(a, 5000)));
+  const z = F.lesen(JSON.stringify(ab));
+  pruefe(JSON.stringify(ab) === JSON.stringify(ba), "Abgleich: egal, welches Geraet zuerst");
+  pruefe(z.besitz.kappe === 25 && z.besitz["fell-braun"] === 30 && z.besitz.muetze === 15, "Abgleich: Besitz beider Geraete");
+  pruefe(z.abschluesse.probe === 2, "Abgleich: Abschluesse zaehlen nicht doppelt (groesste Zahl)");
+  pruefe(z.angelegt.kopf?.id === "muetze", "Abgleich: die juengste Wahl je Platz gilt");
+  pruefe(JSON.stringify(F.lesen(JSON.stringify(mengeZusammen(ab, ab)))) === JSON.stringify(z), "Abgleich: zweimal dasselbe aendert nichts");
+  pruefe(teilZusammen("fanshop", JSON.parse(F.alsText(a, 1)), JSON.parse(F.alsText(b2, 2))).dinge.length === ab.dinge.length,
+         "logik/abgleich.ts fuehrt den Teil \"fanshop\" als Menge");
 }
 
 console.log("\n  Katalog");

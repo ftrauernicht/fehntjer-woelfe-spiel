@@ -1,8 +1,8 @@
 # 0048 — Der Wolf wird im Spiel umgefärbt, Kopf-Artikel folgen einer Kopfmatrix
 
-- **Status:** vorgeschlagen (Versuch fertig, Laden noch nicht gebaut)
+- **Status:** Angenommen (Weg, Punkte und Preise freigegeben am 24.12.2026; Laden gebaut)
 - **Datum:** 2026-12-24
-- **Baut auf:** [0001](0001-vektorfigur-statt-generierter-sprites.md), [0013](0013-figurenhoehe-96-kachel-48.md), [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md), [0044](0044-profile-koop-level-und-fell-im-fanshop.md)
+- **Baut auf:** [0001](0001-vektorfigur-statt-generierter-sprites.md), [0013](0013-figurenhoehe-96-kachel-48.md), [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md), [0044](0044-profile-koop-level-und-fell-im-fanshop.md), [0045](0045-hauptmenue-vor-der-levelauswahl.md), [0047](0047-profile-auf-dem-geraet.md), [0049](0049-lokal-zu-zweit.md)
 - **Betrifft:** Fanshop (Stufe 5 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md)), Atlasbau, Speicher im Browser
 - **Wissen:** [Den Wolf umfärben](../wissen/2026-12-24-den-wolf-umfaerben.md)
 
@@ -60,9 +60,11 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
 | Abweichung zum Atlas, der direkt aus dem umgefärbten Rig gezeichnet ist | 0,7–2 % der sichtbaren Bildpunkte, alle an Kanten (Fell neben Creme) |
 | Kopf-Artikel gegen Rig, erstes, mittleres und letztes Bild jeder Animation | höchstens 1,0 % |
 | Download zusätzlich | Bereichskarte 0,8 MB, je Muster 0,1–0,2 MB, je Kopf-Artikel 4 KB |
-| Bau zusätzlich (`node werkzeug/fanshop-atlas.mjs`) | rund 2 min für die Bereichskarte, 2 min je Muster |
+| Bau zusätzlich (`node werkzeug/fanshop-atlas.mjs`, läuft in `npm run atlas`) | 108 s, wenn sich etwas geändert hat (vier Prozesse gleichzeitig); sonst 0,3 s |
 | Umfärben im Browser, Chrome am Rechner | laden 0,19 s, in Streifen färben 0,4 s, Artikel 0,08 s |
 | dasselbe, CPU vierfach gebremst (Annäherung an ein Tablet) | laden 0,19 s, färben 1,1 s, Artikel 0,35 s |
+| Look-Textur im Spiel (`spiel/wolf-look.ts`, Fell + Muster + Trikot + Kappe), Rechner / gebremst | 0,3–0,7 s / rund 2 s, einmal je Sitzung und Look |
+| Vorschau im Laden (54 Bilder), Rechner / gebremst | 0,08 s / 0,3 s |
 | Speicher je getragenem Aussehen | +62 MB Textur, beim Färben kurz +15 MB |
 
 Mit `werkzeug/fanshop-messen.mjs` nachzumessen. Ein echtes iPad steht noch aus.
@@ -107,30 +109,86 @@ Festgelegt in `src/logik/fanshop.ts`, geprüft in `werkzeug/fanshop-pruefen.mjs`
 | jedes Mal durchs Stadiontor, auch beim Wiederholen | 2 |
 | Erstes Gold · Erstes Platin · Alle Level geschafft · Alles Gold · Alles Platin | 10 · 20 · 30 · 50 · 100 |
 
+Preise (`src/logik/fanshop-katalog.ts`): Mütze 15, Schuhe gelb oder schwarz je 20, Kappe 25,
+Fell braun oder schwarz je 30, Auswärtstrikot 40, Flecken oder Streifen je 50, Fell blau 60 –
+zusammen 340. Gratis von Anfang an: Heimtrikot, rote Schuhe, Wolfsgrau, „Ohne“ (Kopf) und
+„Ohne Muster“.
+
 Ein Level mit Silber bringt 22 Punkte, zwei mit Bronze 24. Der billigste Artikel kostet 15
 (Mütze): nach einem Level mit Silber oder zwei mit Bronze. Alles Platin ohne Wiederholen
 bringt 510 Punkte.
 
 - **Der Kontostand wird gerechnet, nicht gespeichert:** verdient (aus dem Fortschritt und
   den gezählten Abschlüssen) minus bezahlt (je Artikel der Preis beim Kauf). Kein
-  Speicherfehler kann Punkte erfinden. Nach „Neues Spiel“ fallen die Rangpunkte weg, die
-  Sachen bleiben, und der Stand geht nie unter null.
+  Speicherfehler kann Punkte erfinden, und der Stand geht nie unter null.
+- **Zu zweit gibt es keine Punkte** – weder für Ränge (die zählen zu zweit ohnehin nicht,
+  ADR 0049) noch die 2 je Ziel. Erst mit der Koop-Bestenliste wird entschieden, was ein
+  gemeinsames Ziel bringt. Sonst wäre zu zweit der schnellere Weg zu Punkten, und das
+  Einzelspiel verlöre seinen Wert.
 - **„Neu“ heißt: jetzt erreichbar und noch nicht gesehen.** Nicht „alles Ungesehene“ –
   sonst stünde beim ersten Besuch an jedem Artikel NEU. Der Punkt auf der Kachel erscheint
   also, wenn das Spielen etwas Neues erreichbar gemacht hat, und geht weg, sobald der
   Reiter offen war.
 
+## Der Laden
+
+- **Kachel „Fanshop“ im Hauptmenü**, mit rotem Punkt, wenn es etwas Neues gibt. Darauf
+  der Wolf mit Kappe. Mit vier Kacheln stehen sie in zwei Reihen; die beginnen etwas
+  tiefer, damit das Zahnrad von der rechten Kachel aus noch „hoch“ liegt.
+- **Links der Wolf zur Probe:** Er trägt, was gewählt ist, auch was man noch nicht hat,
+  und bewegt sich (jedes zweite Ruhebild, nach dem Kauf der Jubel). Gerechnet werden nur
+  diese 54 Bilder, nicht der ganze Atlas.
+- **Rechts vier große Reiter** (Trikot, Schuhe, Kopf, Fell) mit Bild und einem Wort, darunter
+  die Artikel als Karten: Bild, Name, Preis oder „Gehört dir“ / „Trägst du“, „NEU“-Schild.
+  Fell hat oben die Farben, unten die Muster.
+- **Ein großer Knopf sagt, was geht:** „Kaufen für 15“, „noch 10 Punkte“, „Anziehen“,
+  „Ausziehen“ (nur Kopf und Muster) oder „Trägst du schon“. **Antippen einer Karte kauft
+  nie**, es wählt nur – ein Kind soll sich umsehen können, ohne aus Versehen einzukaufen.
+  Mit der Tastatur geht die Wahl mit den Pfeilen mit; Enter auf einer Karte tut, was der
+  Knopf anbietet.
+- Bedienung wie im Menü: Maus und Finger lösen beim Loslassen aus, nur auf dem Knopf, auf
+  dem sie heruntergingen; Esc zurück, die Wahl steht dann auf „Fanshop“.
+
+## Speicher und Abgleich
+
+Der Stand liegt im Profil, als Teil „fanshop“ (ADR 0047, `spiel/profil-ablage.ts`), und zwar
+als **Menge**, wie `logik/abgleich.ts` sie zusammenführt: `{ version, dinge, geaendert }`.
+Die Einträge:
+
+| Eintrag | heißt | mehrere davon (nach dem Abgleich) |
+|---|---|---|
+| `hat:<artikel>:<preis>` | gekauft, zu diesem Preis | der kleinere Preis |
+| `sah:<artikel>` | im Laden gesehen | – |
+| `ziel:<level>:<anzahl>` | so oft allein geschafft | die größte Zahl |
+| `trage:<platz>:<zeit>:<artikel>` | angelegt (leer: Grundausstattung) | die jüngste Wahl |
+
+Abschlüsse als größte Zahl statt als Zähler: Spielt ein Kind an zwei Geräten, verliert der
+Abgleich höchstens ein paar Abschlusspunkte, er zählt aber nie doppelt. Eine neue Wahl
+ist immer jünger als die alte, auch wenn die Uhr des Geräts zurückspringt. Einträge einer
+neueren Fassung bleiben beim Schreiben erhalten.
+
+## Im Spiel
+
+Spieler 1 trägt den Look des aktiven Profils, Spieler 2 vorerst den ausgelieferten Wolf
+(Profile für Spieler 2 kommen später). Die Look-Textur entsteht beim ersten Levelstart
+und bleibt, bis ein anderer Look gebraucht wird; ohne Look wird nichts geladen und nichts
+gerechnet. Jede Look-Textur hat eigene Animationen (`<textur>:<name>`), weil Phaser eine
+Animation an eine Textur bindet. Bildgröße und Anker sind die des Atlas: Hitbox und
+Bewegung bleiben bitgleich (Bestwege und Stand-Treue unverändert).
+
 ## Konsequenzen
 
-- `npm run atlas` bleibt, wie er ist; Raster und Bildzahlen stehen jetzt in
-  `kunst/atlas-raster.mjs`, damit Atlas und Karten nicht auseinanderlaufen.
+- `npm run atlas` baut die Karten mit (`werkzeug/fanshop-atlas.mjs`): neu nur, wenn sich
+  der Fingerabdruck der Quellen ändert (fertiger Atlas, Muster, Artikel, Werkzeug,
+  Rechnung). Raster und Bildzahlen stehen in `kunst/atlas-raster.mjs`, damit Atlas und
+  Karten nicht auseinanderlaufen.
 - Ein neuer Artikel ist ein Eintrag in `src/logik/fanshop-katalog.ts`, bei Mustern und
   Kopf-Artikeln dazu eine SVG-Zeichnung. Neue Bereiche (etwa die weißen Trikotstreifen
   als zweite Trikotfarbe) brauchen eine Regel in `kunst/ausstattung.mjs` und einen Kanal.
   Die drei Kanäle sind belegt; ein vierter Bereich hieße eine zweite Karte.
 - Stutzenring und Schuh sind ein Bereich („Schuhe“); sie lassen sich nach Farbe allein
   nicht trennen.
-- Gespeichert wird in **einem** Modul (`src/spiel/fanshop-ablage.ts`). Profile hängen dort
-  ein, indem `ablageSchluessel` das Profil bekommt.
-- Offen bis zur Freigabe: die Ladenszene, die Kachel im Menü, das Anlegen im Spiel, die
-  Artikelauswahl und ihre Preise.
+- Gespeichert wird in **einem** Modul (`src/spiel/fanshop-ablage.ts`).
+- Ein Look kostet so viel Grafikspeicher wie der Atlas (62 MB). Zu zweit mit zwei Looks
+  wären es zwei Texturen; wird das auf Tablets knapp, ist der Paletten-Shader der Ausweg.
+- Offen: ein echtes iPad nachmessen; Looks für Spieler 2; was zu zweit Punkte bringt.

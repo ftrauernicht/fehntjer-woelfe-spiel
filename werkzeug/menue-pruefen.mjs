@@ -124,8 +124,8 @@ try {
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
-  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "einstellungen", "ueber", ...vollbild]),
-    `zu sehen: Weiter, Level, Zu zweit, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Fanshop und Freunde nicht`);
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", "einstellungen", "ueber", ...vollbild]),
+    `zu sehen: Weiter, Level, Zu zweit, Fanshop, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");

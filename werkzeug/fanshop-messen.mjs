@@ -135,7 +135,36 @@ try {
     return { jeBildMs: (performance.now() - t) / N };
   })()`);
 
+  // Wie im Spiel: spiel/wolf-look.ts in der laufenden Seite, mit dem schwersten Look
+  // (Fell, Muster, Trikot, Kappe) - einmal der ganze Atlas, einmal die Vorschau im Laden.
+  const spiel = await werten(`(async () => {
+    const g = messhaken, sz = g.scene.getScene("menue");
+    for (const [k, d] of [["wolf-bereiche", "wolf-bereiche.png"], ["wolf-muster-streifen", "wolf-muster-streifen.png"], ["artikel-kappe", "artikel-kappe.png"]])
+      if (!g.textures.exists(k)) sz.load.image(k, d);
+    sz.load.json("wolf-ausstattung", "wolf-ausstattung.json");
+    await new Promise((r) => { sz.load.once("complete", r); sz.load.start(); });
+    const wl = await import("/spiel/wolf-look.ts");
+    const info = sz.cache.json.get("wolf-info");
+    const look = { fell: { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" },
+                   muster: { name: "streifen", verlauf: { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" } },
+                   trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, kopf: "kappe" };
+    let t = performance.now();
+    const key = wl.lookTextur(sz, look);
+    g.renderer.snapshot(() => {});
+    const ganz = performance.now() - t;
+    g.textures.remove(key);
+    const bilder = [...info.animationen.idle.bilder.filter((_, i) => i % 2 === 0), ...info.animationen.jubel.bilder];
+    t = performance.now();
+    const k2 = wl.lookTextur(sz, look, bilder);
+    const vorschau = performance.now() - t;
+    g.textures.remove(k2);
+    return { ganz, vorschau, bilder: bilder.length };
+  })()`);
+
   const n = 384;
+  console.log(`  Wie im Spiel (spiel/wolf-look.ts, Fell + Muster + Trikot + Kappe):`);
+  console.log(`    ganzer Atlas                       ${spiel.ganz.toFixed(0).padStart(6)} ms`);
+  console.log(`    Vorschau im Laden (${spiel.bilder} Bilder)      ${spiel.vorschau.toFixed(0).padStart(6)} ms`);
   console.log(`\n  Umfaerben im Browser${bremse > 1 ? ` (CPU ${bremse}x gebremst)` : ""}, Atlas ${ergebnis.bildpunkte} Bildpunkte, ${ergebnis.speicherMB} MB je Textur`);
   console.log(`    Atlas + Karte laden und entpacken  ${ergebnis.ladenMs.toFixed(0).padStart(6)} ms`);
   console.log(`    Bildpunkte holen                   ${ergebnis.holenMs.toFixed(0).padStart(6)} ms`);

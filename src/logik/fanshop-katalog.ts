@@ -12,7 +12,7 @@
  * frei sein (ADR 0044). Ein Verlauf nennt drei Toene - Schatten, Grundton,
  * Licht -, die an die Stelle der drei Toene der Vorlage treten.
  *
- * STAND: Erste Artikel aus dem Versuch, Freigabe der Auswahl steht aus.
+ * STAND: Auswahl und Preise freigegeben am 24.12.2026 (ADR 0048).
  */
 import type { Artikel } from "./fanshop.ts";
 
@@ -26,8 +26,13 @@ export const KATALOG: readonly Artikel[] = [
   // --- Schuhe
   { id: "schuhe-rot", kategorie: "schuhe", platz: "schuhe", name: "Rot", preis: 0, grund: true,
     aussehen: { art: "vorlage" } },
+  { id: "schuhe-gelb", kategorie: "schuhe", platz: "schuhe", name: "Gelb", preis: 20,
+    aussehen: { art: "schuhe", verlauf: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } } },
+  { id: "schuhe-schwarz", kategorie: "schuhe", platz: "schuhe", name: "Schwarz", preis: 20,
+    aussehen: { art: "schuhe", verlauf: { dunkel: "#1E1F24", mittel: "#2E3038", hell: "#555863" } } },
 
   // --- Kopf
+  { id: "kopf-frei", kategorie: "kopf", platz: "kopf", name: "Ohne", preis: 0, grund: true, aussehen: { art: "vorlage" } },
   { id: "muetze", kategorie: "kopf", platz: "kopf", name: "Mütze", preis: 15, aussehen: { art: "kopf", bild: "muetze" } },
   { id: "kappe", kategorie: "kopf", platz: "kopf", name: "Kappe", preis: 25, aussehen: { art: "kopf", bild: "kappe" } },
 
@@ -40,6 +45,8 @@ export const KATALOG: readonly Artikel[] = [
     aussehen: { art: "fellfarbe", verlauf: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" } } },
   { id: "fell-blau", kategorie: "fell", platz: "fellfarbe", name: "Blau", preis: 60,
     aussehen: { art: "fellfarbe", verlauf: { dunkel: "#3D6BA6", mittel: "#4F84C2", hell: "#6C9FDB" } } },
+  { id: "muster-ohne", kategorie: "fell", platz: "fellmuster", name: "Ohne Muster", preis: 0, grund: true,
+    aussehen: { art: "vorlage" } },
   { id: "muster-flecken", kategorie: "fell", platz: "fellmuster", name: "Flecken", preis: 50,
     aussehen: { art: "fellmuster", muster: "flecken", verlauf: { dunkel: "#33353B", mittel: "#43464E", hell: "#565A63" } } },
   { id: "muster-streifen", kategorie: "fell", platz: "fellmuster", name: "Streifen", preis: 50,

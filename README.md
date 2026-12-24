@@ -257,10 +257,16 @@ bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Wa
 steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Das Hauptmenü steht
 ([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor und geteilte Level
 sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
-Für den **Fanshop** stehen Rechnung und Bildweg, der Laden selbst noch nicht
-([ADR 0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)): Punkte, Katalog, Kauf, Anlegen
-und „Neu“ in `src/logik/fanshop.ts`; der Wolf wird im Spiel über eine Bereichskarte umgefärbt,
-Mütze und Kappe folgen einer Kopfmatrix je Atlasbild.
+Der **Fanshop** steht ([ADR 0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)): Kachel
+im Hauptmenü (roter Punkt, wenn etwas Neues erreichbar ist), vier Reiter (Trikot, Schuhe, Kopf,
+Fell), der Wolf zur Probe, ein großer Knopf für Kaufen, Anziehen, Ausziehen. Punkte gibt es nur
+fürs Spielen allein: Ränge je Level einmalig (Bronze 10, Silber +10, Gold +15, Platin +25),
+Meilensteine, 2 je Ziel; die Mütze (15) ist nach einem Level mit Silber erreichbar. Der
+Kontostand wird gerechnet, nie gespeichert; Besitz und Wahl liegen als Menge im Profil (Teil
+„fanshop“), abgleichbar zwischen Geräten. Im Level trägt Spieler 1 den Look seines Profils,
+Spieler 2 vorerst den ausgelieferten Wolf. Umgefärbt wird über eine Bereichskarte, Mütze und
+Kappe folgen einer Kopfmatrix je Atlasbild; `npm run atlas` baut beides mit, neu nur, wenn
+sich etwas geändert hat.
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
 Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
@@ -361,9 +367,12 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas)
                  fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
-                                    Kopf-Artikel fuer den Fanshop (ADR 0048)
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
+                                    mit npm run atlas, neu nur bei Aenderung)
                  fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
                  fanshop-messen.mjs was das Umfaerben im Browser kostet
+                 fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
+                 fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 src/index.html   das Spiel
@@ -391,6 +400,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
+                 szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
+                 wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
@@ -464,7 +475,7 @@ Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein 
 ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
 zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Plätze für „Fanshop“ und „Freunde“ sind in
+einen Spendenhinweis. Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
@@ -520,7 +531,7 @@ Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs` ohne Browser, das Sp
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
 Nichts geht ins Netz. Wozu: siehe „Eingabefolgen und Mitschnitt".
 
-Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`) und liegt in `ausgabe/` —
+Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`, mit den Fanshop-Karten) und liegt in `ausgabe/` —
 erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
 bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
 wird in der Animations-Schau ([ADR 0011](decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).

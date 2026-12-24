@@ -93,23 +93,41 @@ Annäherung an ein Tablet. **Auf einem echten iPad nicht gemessen.**
 - Die Mütze sitzt **zwischen** den Ohren und deckt deren Ansatz. Ohren durch Löcher zu
   stecken bräuchte den Artikel zwischen Kopf und Ohren – die sind ein Teil.
 
-## Für den Einbau ins Spiel
+## Im Spiel eingebaut (24.12.2026)
 
-- **Phaser-Animationen hängen an einem Texturschlüssel:** Jedes Animationsbild kennt seine
-  Textur, und `anims.play` setzt sie zurück. Eine zweite Textur für ein Aussehen braucht
-  darum entweder eigene Animationen je Textur oder einen Haken am Sprite, der nach jedem
-  Animationsbild auf die eigene Textur umstellt. Das ist noch nicht gebaut.
+- **Phaser bindet jede Animation an einen Texturschlüssel:** Jedes Animationsbild kennt
+  seine Textur, und `anims.play` setzt sie mit. Eine Look-Textur braucht darum eigene
+  Animationen; sie heißen `<textur>:<name>` (`spiel/wolf-look.ts`, `animName`). Der
+  Spielstand merkt sich Texturname und Animationsschlüssel ohnehin – Laden geht damit
+  ohne Änderung.
+- **Streifen statt Einzelbilder:** Der ganze Atlas Bild für Bild (384 × `getImageData`)
+  brauchte 0,8 s am Rechner und 3,0 s gebremst; in Streifen einer Bildzeile (17 Zugriffe)
+  0,4–0,7 s und 2,1 s. Für wenige Bilder (die Vorschau im Laden, 54 Bilder) ist Bild für
+  Bild richtig: 0,08 s / 0,3 s.
+- **Nur ein Kopf-Artikel, nichts zu färben:** Den Atlas mit einem `drawImage` kopieren
+  statt Bild für Bild – 0,19 s wurden 0,07 s.
+- **Gemessen mit `werkzeug/fanshop-messen.mjs`** („wie im Spiel“). Die Zeiten schwanken je
+  Lauf um ±30 %; der erste Aufruf in einer Seite ist der langsamste.
 - **Safari begrenzt den Speicher aller Canvas einer Seite.** Die genaue Grenze ist hier
   **nicht geprüft**; darum wird in Streifen gefärbt (15 MB Zwischenspeicher statt dreimal
   62 MB).
+- **Bewegung prüfen:** `werkzeug/fanshop-film.mjs` holt die Textur aus der laufenden Seite
+  und schreibt je Look und Animation ein laufendes WebP mit den echten Bildraten und einen
+  nummerierten Streifen. Am 24.12. so angesehen: Kappe und Mütze bleiben in Rennen,
+  Sprung, Fall, Hocke, Schuss, Autsch und Jubel auf dem Kopf, ohne zu springen.
+- **Bauzeit:** Die drei Karten und die Kopfprüfung laufen als eigene Prozesse
+  gleichzeitig: 108 s statt 7,5 min. Danach entscheidet ein Fingerabdruck der Quellen, ob
+  überhaupt gebaut werden muss (0,3 s).
 
 ## Nachmachen
 
 ```bash
 npm run atlas                                         # Atlas
-node werkzeug/fanshop-atlas.mjs                       # Karten, Kopfmatrizen, Artikelbilder
+node werkzeug/fanshop-atlas.mjs [--neu]               # Karten, Kopfmatrizen, Artikelbilder (laeuft mit npm run atlas)
 node werkzeug/fanshop-atlas.mjs --muster <ordner>     # Musterbilder und laufende Bilder
 node werkzeug/fanshop-atlas.mjs --kopf                # sitzen die Kopf-Artikel?
 SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-messen.mjs --bremse 4
-node werkzeug/fanshop-pruefen.mjs                     # Punkte, Kauf, Speicher, Umfärben
+node werkzeug/fanshop-pruefen.mjs                     # Punkte, Kauf, Speicher, Abgleich, Umfärben
+SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-laden-pruefen.mjs --fotos <ordner>   # der Laden im Browser
+SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-film.mjs <ordner>                   # Looks in Bewegung
 ```

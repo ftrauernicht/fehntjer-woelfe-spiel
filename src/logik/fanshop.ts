@@ -10,9 +10,9 @@
  * DER KONTOSTAND WIRD GERECHNET, NICHT GESPEICHERT: Verdient ist, was der
  * Fortschritt hergibt (erfolge.ts) plus die gezaehlten Abschluesse; ausgegeben
  * ist die Summe dessen, was fuer den Besitz bezahlt wurde. So kann kein
- * Speicherfehler Punkte erfinden oder verschlucken, und wer "Neues Spiel"
- * waehlt, verliert die Rangpunkte mit dem Fortschritt - die Sachen aber
- * behaelt er (siehe `kontostand`).
+ * Speicherfehler Punkte erfinden oder verschlucken, und zwei Geraete
+ * desselben Profils lassen sich zusammenlegen, ohne doppelt zu zaehlen
+ * (logik/abgleich.ts).
  */
 import type { Erfolge, Rang } from "./erfolge.ts";
 import type { Verlauf } from "./umfaerben.ts";
@@ -126,25 +126,48 @@ export function katalogFehler(k: readonly Artikel[]): string[] {
 /** Aendert sich das Format, steigt die Zahl, und `lesen` uebersetzt das alte. */
 export const VERSION = 1;
 
+/** Eine Wahl auf einem Platz. `id` leer heisst: Grundausstattung (beim Kopf: nichts auf). */
+export interface Wahl { readonly id: string; readonly zeit: number }
+
 export interface FanshopStand {
   readonly version: number;
   /** Gekauft: Artikel -> bezahlter Preis. Der Preis bleibt, auch wenn der Katalog ihn aendert. */
   readonly besitz: Readonly<Record<string, number>>;
-  /** Angelegt: Platz -> Artikel. Fehlt ein Platz, gilt die Grundausstattung. */
-  readonly angelegt: Readonly<Partial<Record<Platz, string>>>;
+  /** Angelegt: Platz -> Wahl. Fehlt ein Platz, gilt die Grundausstattung. */
+  readonly angelegt: Readonly<Partial<Record<Platz, Wahl>>>;
   /** Was im Laden schon einmal zu sehen war - danach ist es nicht mehr "neu". */
   readonly gesehen: readonly string[];
   /** Wie oft jedes Level geschafft wurde. Bringt ABSCHLUSSPUNKTE je Mal. */
   readonly abschluesse: Readonly<Record<string, number>>;
+  /** Eintraege, die eine neuere Fassung geschrieben hat: unverstanden, aber nicht verloren. */
+  readonly fremd: readonly string[];
 }
 
-export const leer = (): FanshopStand => ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {} });
+export const leer = (): FanshopStand =>
+  ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {}, fremd: [] });
 
-const zahlen = (v: unknown): Record<string, number> =>
-  v && typeof v === "object"
-    ? Object.fromEntries(Object.entries(v as Record<string, unknown>)
-        .filter((e): e is [string, number] => Number.isFinite(e[1]) && (e[1] as number) >= 0))
-    : {};
+/**
+ * GESPEICHERT WIRD EINE MENGE (logik/abgleich.ts, Teil "fanshop"), damit zwei
+ * Geraete desselben Profils ohne Frage "welcher gilt?" zusammengehen: Der
+ * Abgleich vereinigt die Eintraege, und das Lesen hier macht aus mehreren
+ * Eintraegen fuer dieselbe Sache wieder einen.
+ *
+ *   hat:<artikel>:<preis>          gekauft (zweimal mit verschiedenem Preis: der kleinere)
+ *   sah:<artikel>                  im Laden gesehen
+ *   ziel:<level>:<anzahl>          so oft geschafft (mehrere: die groesste Zahl)
+ *   trage:<platz>:<zeit>:<artikel> angelegt (mehrere: die juengste Wahl gilt)
+ *
+ * Abschluesse als groesste Zahl statt als Zaehler: Spielt ein Kind an zwei
+ * Geraeten, verliert der Abgleich hoechstens ein paar Abschlusspunkte - er
+ * zaehlt nie doppelt (logik/abgleich.ts, Kopf).
+ */
+const KENNUNG = /^[a-z0-9-]+$/;
+const ganz = (t: string | undefined): number | null => {
+  if (t === undefined || !/^\d{1,15}$/.test(t)) return null;
+  return Number(t);
+};
+const spaeterGewaehlt = (a: Wahl | undefined, b: Wahl): boolean =>
+  !a || b.zeit > a.zeit || (b.zeit === a.zeit && b.id > a.id);
 
 /**
  * Aus dem Speichertext - nachsichtig wie erfolge.ts: Kaputtes faellt weg.
@@ -154,27 +177,57 @@ const zahlen = (v: unknown): Record<string, number> =>
  */
 export function lesen(text: string | null): FanshopStand | null {
   if (!text) return leer();
-  let roh: Partial<Record<keyof FanshopStand, unknown>>;
+  let roh: { version?: unknown; dinge?: unknown };
   try { roh = JSON.parse(text) as typeof roh; } catch { return leer(); }
   if (!roh || typeof roh !== "object") return leer();
   if (typeof roh.version === "number" && roh.version > VERSION) return null;
-  const angelegt = roh.angelegt && typeof roh.angelegt === "object"
-    ? Object.fromEntries(Object.entries(roh.angelegt as Record<string, unknown>)
-        .filter((e): e is [Platz, string] => PLAETZE.includes(e[0] as Platz) && typeof e[1] === "string"))
-    : {};
-  return {
-    version: VERSION, besitz: zahlen(roh.besitz), angelegt,
-    gesehen: Array.isArray(roh.gesehen) ? roh.gesehen.filter((g): g is string => typeof g === "string") : [],
-    abschluesse: zahlen(roh.abschluesse),
-  };
+  if (!Array.isArray(roh.dinge)) return leer();
+  const besitz: Record<string, number> = {}, abschluesse: Record<string, number> = {};
+  const angelegt: Partial<Record<Platz, Wahl>> = {};
+  const gesehen = new Set<string>(), fremd = new Set<string>();
+  for (const d of roh.dinge) {
+    if (typeof d !== "string") continue;
+    const [art, ...teil] = d.split(":");
+    if (art === "hat" && teil.length === 2 && KENNUNG.test(teil[0]!) && ganz(teil[1]) !== null) {
+      const p = ganz(teil[1])!;
+      besitz[teil[0]!] = Math.min(besitz[teil[0]!] ?? p, p);
+    } else if (art === "sah" && teil.length === 1 && KENNUNG.test(teil[0]!)) {
+      gesehen.add(teil[0]!);
+    } else if (art === "ziel" && teil.length === 2 && KENNUNG.test(teil[0]!) && ganz(teil[1]) !== null) {
+      abschluesse[teil[0]!] = Math.max(abschluesse[teil[0]!] ?? 0, ganz(teil[1])!);
+    } else if (art === "trage" && teil.length === 3 && PLAETZE.includes(teil[0] as Platz)
+               && ganz(teil[1]) !== null && (teil[2] === "" || KENNUNG.test(teil[2]!))) {
+      const w = { id: teil[2]!, zeit: ganz(teil[1])! }, platz = teil[0] as Platz;
+      if (spaeterGewaehlt(angelegt[platz], w)) angelegt[platz] = w;
+    } else if (!["hat", "sah", "ziel", "trage"].includes(art!)) {
+      fremd.add(d);
+    }
+  }
+  return { version: VERSION, besitz, angelegt, gesehen: [...gesehen].sort(), abschluesse, fremd: [...fremd].sort() };
+}
+
+/** Zum Speichern: die Menge, wie logik/abgleich.ts sie kennt (`Menge`). */
+export function alsText(s: FanshopStand, jetzt: number): string {
+  const dinge = [
+    ...Object.entries(s.besitz).map(([id, p]) => `hat:${id}:${p}`),
+    ...s.gesehen.map((id) => `sah:${id}`),
+    ...Object.entries(s.abschluesse).map(([l, n]) => `ziel:${l}:${n}`),
+    ...Object.entries(s.angelegt).map(([p, w]) => `trage:${p}:${w!.zeit}:${w!.id}`),
+    ...s.fremd,
+  ].sort();
+  return JSON.stringify({ version: VERSION, dinge, geaendert: jetzt });
 }
 
 /** Ein Level ist geschafft - zaehlt fuer die Abschlusspunkte. */
 export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
+  if (!KENNUNG.test(level)) return s;
   return { ...s, abschluesse: { ...s.abschluesse, [level]: (s.abschluesse[level] ?? 0) + 1 } };
 }
 
-/** Punkte, die man gerade ausgeben kann. Nie unter null, auch nicht nach "Neues Spiel". */
+/**
+ * Punkte, die man gerade ausgeben kann. Nie unter null - etwa wenn zwei
+ * Geraete zugleich eingekauft haben und der Abgleich beides zusammenlegt.
+ */
 export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[]): number {
   const aus = Object.values(s.besitz).reduce((a, b) => a + b, 0);
   return Math.max(0, verdient(e, reihe, s.abschluesse).summe - aus);
@@ -186,31 +239,38 @@ export type Kauf =
   | { readonly ok: true; readonly stand: FanshopStand }
   | { readonly ok: false; readonly grund: "schon-da" | "zu-teuer"; readonly fehlt: number };
 
-/** Kaufen legt den Artikel gleich an - ein Kind will ihn sofort am Wolf sehen. */
-export function kaufen(s: FanshopStand, a: Artikel, punkte: number): Kauf {
+/**
+ * Kaufen legt den Artikel gleich an - ein Kind will ihn sofort am Wolf sehen.
+ * `jetzt` (ms) ordnet die Wahl, wenn zwei Geraete abgeglichen werden.
+ */
+export function kaufen(s: FanshopStand, a: Artikel, punkte: number, jetzt: number): Kauf {
   if (besitzt(s, a)) return { ok: false, grund: "schon-da", fehlt: 0 };
   if (a.preis > punkte) return { ok: false, grund: "zu-teuer", fehlt: a.preis - punkte };
-  return { ok: true, stand: anlegen({ ...s, besitz: { ...s.besitz, [a.id]: a.preis } }, a) };
+  return { ok: true, stand: anlegen({ ...s, besitz: { ...s.besitz, [a.id]: a.preis } }, a, jetzt) };
+}
+
+/** Eine neue Wahl ist immer juenger als die alte, auch wenn die Uhr zurueckspringt. */
+function waehlen(s: FanshopStand, platz: Platz, id: string, jetzt: number): FanshopStand {
+  const alt = s.angelegt[platz];
+  if (alt?.id === id) return s;
+  const zeit = Math.max(Math.floor(jetzt), (alt?.zeit ?? -1) + 1);
+  return { ...s, angelegt: { ...s.angelegt, [platz]: { id, zeit } } };
 }
 
 /** Anlegen geht nur, was man hat. Sonst bleibt alles, wie es ist. */
-export function anlegen(s: FanshopStand, a: Artikel): FanshopStand {
+export function anlegen(s: FanshopStand, a: Artikel, jetzt: number): FanshopStand {
   if (!besitzt(s, a)) return s;
-  const angelegt = { ...s.angelegt };
-  if (a.grund) delete angelegt[a.platz]; else angelegt[a.platz] = a.id;
-  return { ...s, angelegt };
+  return waehlen(s, a.platz, a.grund ? "" : a.id, jetzt);
 }
 
 /** Den Platz leeren: Es gilt wieder die Grundausstattung (beim Kopf: nichts auf). */
-export function ablegen(s: FanshopStand, platz: Platz): FanshopStand {
-  const angelegt = { ...s.angelegt };
-  delete angelegt[platz];
-  return { ...s, angelegt };
+export function ablegen(s: FanshopStand, platz: Platz, jetzt: number): FanshopStand {
+  return s.angelegt[platz] ? waehlen(s, platz, "", jetzt) : s;
 }
 
 /** Was auf einem Platz getragen wird - ein Artikel aus dem Katalog oder keiner. */
 export function getragen(s: FanshopStand, k: readonly Artikel[], platz: Platz): Artikel | undefined {
-  const id = s.angelegt[platz];
+  const id = s.angelegt[platz]?.id;
   const a = id ? k.find((x) => x.id === id && x.platz === platz) : undefined;
   return a && besitzt(s, a) ? a : k.find((x) => x.platz === platz && x.grund);
 }
@@ -237,7 +297,7 @@ export const gibtNeues = (s: FanshopStand, k: readonly Artikel[], punkte: number
 /** Ein Reiter war offen: Was darin neu war, ist jetzt gesehen. */
 export function ansehen(s: FanshopStand, k: readonly Artikel[], kategorie: Kategorie, punkte: number): FanshopStand {
   const neu = k.filter((a) => a.kategorie === kategorie && istNeu(s, a, punkte)).map((a) => a.id);
-  return neu.length ? { ...s, gesehen: [...s.gesehen, ...neu] } : s;
+  return neu.length ? { ...s, gesehen: [...s.gesehen, ...neu].sort() } : s;
 }
 
 /** Ohne Punktzahl, fuer Kinder: "noch 40 Punkte". */
@@ -274,3 +334,30 @@ export function look(s: FanshopStand, k: readonly Artikel[]): Look {
 
 /** Ein kurzer, fester Schluessel fuer ein Aussehen - gleiche Looks teilen sich eine Textur. */
 export const lookSchluessel = (l: Look): string => JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.kopf]);
+
+/**
+ * Zur Probe: der Look, wenn `a` angelegt waere - auch wenn man ihn noch nicht
+ * hat. Fuer die Vorschau im Laden; am Stand aendert sich nichts.
+ */
+export function anprobieren(s: FanshopStand, k: readonly Artikel[], a: Artikel): Look {
+  return look({ ...s, besitz: { ...s.besitz, [a.id]: 0 },
+                angelegt: { ...s.angelegt, [a.platz]: { id: a.grund ? "" : a.id, zeit: 0 } } }, k);
+}
+
+/** Was der grosse Knopf im Laden zu einem Artikel anbietet. */
+export type Angebot =
+  | { readonly art: "kaufen"; readonly preis: number }
+  | { readonly art: "fehlt"; readonly fehlt: number }
+  | { readonly art: "anziehen" }
+  | { readonly art: "ausziehen" }
+  | { readonly art: "traegt" };
+
+/**
+ * Ausziehen gibt es nur, wo "nichts" ein Aussehen ist (Kopf, Muster) - ein
+ * Wolf ohne Trikot oder Fell gibt es nicht. Dort zieht man etwas anderes an.
+ */
+export function angebot(s: FanshopStand, k: readonly Artikel[], a: Artikel, punkte: number): Angebot {
+  if (!besitzt(s, a)) return a.preis <= punkte ? { art: "kaufen", preis: a.preis } : { art: "fehlt", fehlt: a.preis - punkte };
+  if (getragen(s, k, a.platz)?.id !== a.id) return { art: "anziehen" };
+  return !a.grund && (a.platz === "kopf" || a.platz === "fellmuster") ? { art: "ausziehen" } : { art: "traegt" };
+}

@@ -15,13 +15,29 @@
  * Karten und Atlas liegen Bildpunkt fuer Bildpunkt aufeinander: gleicher
  * Ausschnitt, gleiche Bildfolge (kunst/atlas-raster.mjs), gleicher Renderer.
  *
+ * Laeuft mit `npm run atlas`, gleich nach werkzeug/atlas.mjs. Jede Karte
+ * kostet rund zwei Minuten; darum:
+ *   - Zwischengespeichert: In wolf-ausstattung.json steht ein Fingerabdruck
+ *     aller Quellen (der fertige Atlas, Muster, Artikel, dieses Werkzeug, die
+ *     Rechnung). Stimmt er und liegen alle Dateien da, gibt es nichts zu tun.
+ *     Der Atlas selbst steht fuer das Rig: Aendert sich ein Teil, eine Farbe
+ *     oder eine Pose, aendert sich wolf.png.
+ *   - Gleichzeitig: Jede Karte und die Kopfpruefung laufen in einem eigenen
+ *     Prozess. Auf einem Rechner mit vier Kernen dauert ein Neubau so lange
+ *     wie die langsamste Karte.
+ *
  * Aufruf:
- *   node werkzeug/fanshop-atlas.mjs                  alles nach ausgabe/atlas/
+ *   node werkzeug/fanshop-atlas.mjs                  alles nach ausgabe/atlas/, wenn noetig
+ *   node werkzeug/fanshop-atlas.mjs --neu            alles, auch wenn sich nichts geaendert hat
  *   node werkzeug/fanshop-atlas.mjs --muster <ordner> Musterbilder zum Ansehen
  *                                                    (braucht ausgabe/atlas/wolf.png)
  *   node werkzeug/fanshop-atlas.mjs --kopf           nur pruefen, ob die Kopf-Artikel sitzen
  */
 import { mkdir, writeFile, readFile, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
 import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
@@ -180,13 +196,56 @@ async function blatt(datei, auftrag, svgVon, verdichten) {
   return (await stat(ZIEL + datei)).size;
 }
 
-async function allesBauen() {
+/** Eine Karte: "bereiche" oder "muster:<name>". Laeuft im eigenen Prozess (siehe allesBauen). */
+async function einBlatt(was) {
   await mkdir(ZIEL, { recursive: true });
   const auftrag = auftraege();
+  if (was === "bereiche") return blatt("wolf-bereiche.png", auftrag, karteSvg, karteVerdichten);
+  const m = was.slice("muster:".length);
+  if (!MUSTER.includes(m)) throw new Error(`Kein Muster: ${m}`);
+  return blatt(`wolf-muster-${m}.png`, auftrag, await musterDaten(m), musterVerdichten);
+}
+
+/** Fingerabdruck aller Quellen der Karten. Aendert sich einer davon, wird neu gebaut. */
+async function fingerabdruck() {
+  const h = createHash("sha256");
+  const dateien = [
+    "ausgabe/atlas/wolf.png", "ausgabe/atlas/wolf.json", "ausgabe/atlas/wolf-animationen.json",
+    "werkzeug/fanshop-atlas.mjs", "kunst/ausstattung.mjs", "kunst/atlas-raster.mjs", "src/logik/umfaerben.ts",
+    ...MUSTER.map((m) => `kunst/muster/${m}.svg`), ...ARTIKEL.map((a) => `kunst/artikel/${a}.svg`),
+  ];
+  for (const d of dateien) h.update(d).update(await readFile(WURZEL + d));
+  return h.digest("hex").slice(0, 16);
+}
+
+/** Die Dateien, die ein fertiger Bau hinterlaesst. */
+const ERGEBNIS = () => ["wolf-ausstattung.json", "wolf-bereiche.png", ...MUSTER.map((m) => `wolf-muster-${m}.png`),
+                        ...ARTIKEL.map((a) => `artikel-${a}.png`)];
+
+/** Dieses Werkzeug noch einmal, mit anderen Argumenten, als eigener Prozess. */
+function prozess(argumente) {
+  return new Promise((gut, schlecht) => {
+    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...argumente], { stdio: ["ignore", "pipe", "inherit"] });
+    let aus = "";
+    p.stdout.on("data", (d) => { aus += d; });
+    p.on("exit", (code) => (code === 0 ? gut(aus) : schlecht(new Error(`${argumente.join(" ")}: Exit ${code}\n${aus}`))));
+  });
+}
+
+async function allesBauen() {
+  await mkdir(ZIEL, { recursive: true });
+  if (!existsSync(ZIEL + "wolf.png")) throw new Error("Erst den Atlas bauen: node werkzeug/atlas.mjs");
+  const quelle = await fingerabdruck();
+  if (!process.argv.includes("--neu") && ERGEBNIS().every((d) => existsSync(ZIEL + d))) {
+    const alt = JSON.parse(await readFile(ZIEL + "wolf-ausstattung.json", "utf8"));
+    if (alt.quelle === quelle) { console.log("  Fanshop-Karten: unveraendert, nichts zu tun"); return; }
+  }
+  const auftrag = auftraege();
   const uhr = Date.now();
-  const groesse = { "wolf-bereiche.png": await blatt("wolf-bereiche.png", auftrag, karteSvg, karteVerdichten) };
-  for (const m of MUSTER)
-    groesse[`wolf-muster-${m}.png`] = await blatt(`wolf-muster-${m}.png`, auftrag, await musterDaten(m), musterVerdichten);
+  // Die Karten und die Kopfpruefung gleichzeitig; die Artikel sind klein und laufen hier.
+  const blaetter = ["bereiche", ...MUSTER.map((m) => `muster:${m}`)];
+  const laeufe = [...blaetter.map((b) => prozess(["--blatt", b])), prozess(["--kopf"])];
+  const groesse = {};
   const artikel = {};
   for (const a of ARTIKEL) {
     const { png, b, h } = await artikelBild(a);
@@ -195,15 +254,22 @@ async function allesBauen() {
     artikel[a] = { bild: `artikel-${a}.png`, breite: b, hoehe: h,
                    ecke: { x: ARTIKEL_RAHMEN.x, y: ARTIKEL_RAHMEN.y }, massstab: ARTIKEL_MASZ };
   }
+  const ausgaben = await Promise.all(laeufe);
+  for (const b of blaetter) {
+    const d = b === "bereiche" ? "wolf-bereiche.png" : `wolf-muster-${b.slice(7)}.png`;
+    groesse[d] = (await stat(ZIEL + d)).size;
+  }
   const kopf = Object.fromEntries(auftrag.map((a) => [a.schluessel, kopfImBild(a).map((z) => +z.toFixed(4))]));
+  // Zuletzt, mit Fingerabdruck: Erst wenn alles da ist, gilt der Bau als fertig.
   await writeFile(ZIEL + "wolf-ausstattung.json", JSON.stringify({
     hinweis: "Erzeugt von werkzeug/fanshop-atlas.mjs (ADR 0048). Nicht von Hand aendern.",
+    quelle,
     karte: "wolf-bereiche.png", muster: Object.fromEntries(MUSTER.map((m) => [m, `wolf-muster-${m}.png`])),
     artikel, kopf,
   }) + "\n");
-  console.log(`\n  Fanshop-Karten: ${auftrag.length} Bilder, ${((Date.now() - uhr) / 1000).toFixed(0)} s`);
+  console.log(`\n  Fanshop-Karten: ${auftrag.length} Bilder, ${((Date.now() - uhr) / 1000).toFixed(0)} s (${laeufe.length} Prozesse)`);
   for (const [n, g] of Object.entries(groesse)) console.log(`    ${n.padEnd(26)} ${(g / 1024).toFixed(0).padStart(6)} KB`);
-  await kopfPruefen();
+  process.stdout.write(ausgaben.at(-1));
   console.log("");
 }
 
@@ -374,4 +440,5 @@ if (bereichVon("kopf", "#B9BFC7") !== "fell") throw new Error("Fellgrau wird nic
 const i = process.argv.indexOf("--muster");
 if (i > 0) await musterBilder(process.argv[i + 1] ?? "muster");
 else if (process.argv.includes("--kopf")) await kopfPruefen();
+else if (process.argv.includes("--blatt")) await einBlatt(process.argv[process.argv.indexOf("--blatt") + 1]);
 else await allesBauen();
