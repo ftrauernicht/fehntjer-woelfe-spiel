@@ -7,6 +7,9 @@
  *
  * Keine Regel steht hier: Was offen ist und wo es weitergeht, rechnet
  * logik/erfolge.ts. Platz ist fuer zehn Level, eine Saison (ADR 0005).
+ *
+ * Die Koop-Level stehen in einer eigenen Reihe darunter, "Zu zweit" (ADR 0053):
+ * Sie nehmen der Saison keinen Platz. Allein sind sie grau und sagen, warum.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
@@ -24,7 +27,10 @@ const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099;
 const TAFEL = { breite: 224, hoehe: 206, abstand: 20, jeReihe: 5 };
 const BODEN_Y = 640;
 
-interface Tafel { name: string; offen: boolean; koop: boolean; x: number; y: number; rahmen: Phaser.GameObjects.Rectangle }
+interface Tafel {
+  name: string; offen: boolean; koop: boolean; x: number; y: number; reihe: number;
+  rahmen: Phaser.GameObjects.Rectangle;
+}
 
 export class SzeneAuswahl extends Phaser.Scene {
   private tafeln: Tafel[] = [];
@@ -49,6 +55,11 @@ export class SzeneAuswahl extends Phaser.Scene {
     // Nach der Saison die Koop-Level; Testbuehnen nur mit ?buehnen (ADR 0053).
     const buehnen = new URLSearchParams(location.search).has("buehnen") ? BUEHNEN : [];
     const liste: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVEL, ...buehnen];
+    // Reihen: die Saison zu je fuenf, dann - in neuer Reihe - was nur zu zweit geht.
+    const stuecke = (l: readonly LevelEintrag[]) => Array.from({ length: Math.ceil(l.length / TAFEL.jeReihe) },
+      (_, k) => l.slice(k * TAFEL.jeReihe, (k + 1) * TAFEL.jeReihe));
+    const reihen = [...stuecke(LEVEL_LISTE), ...stuecke([...KOOP_LEVEL, ...buehnen])];
+    const platz = reihen.flatMap((zeile, rz) => zeile.map((_, sp) => ({ rz, sp, inReihe: zeile.length })));
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
     const masz = 1 / zoom;
@@ -73,12 +84,12 @@ export class SzeneAuswahl extends Phaser.Scene {
 
     // --- Tafeln
     this.tafeln = liste.map((l, i) => {
-      const inReihe = Math.min(TAFEL.jeReihe, liste.length - Math.floor(i / TAFEL.jeReihe) * TAFEL.jeReihe);
+      const { rz, sp, inReihe } = platz[i]!;
       const breit = inReihe * TAFEL.breite + (inReihe - 1) * TAFEL.abstand;
-      const x = (W.BILD.breite - breit) / 2 + (i % TAFEL.jeReihe) * (TAFEL.breite + TAFEL.abstand) + TAFEL.breite / 2;
-      const zeilen = Math.ceil(liste.length / TAFEL.jeReihe);
+      const x = (W.BILD.breite - breit) / 2 + sp * (TAFEL.breite + TAFEL.abstand) + TAFEL.breite / 2;
+      const zeilen = reihen.length;
       // Zwei Reihen ruecken etwas zusammen: Die untere endet ueber der Hinweiszeile.
-      const y = (zeilen > 1 ? 220 : 310) + Math.floor(i / TAFEL.jeReihe) * (TAFEL.hoehe + (zeilen > 1 ? 12 : TAFEL.abstand));
+      const y = (zeilen > 1 ? 220 : 310) + rz * (TAFEL.hoehe + (zeilen > 1 ? 12 : TAFEL.abstand));
       // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Ihr Ergebnis wird nicht gespeichert.
       const saison = i < LEVEL_LISTE.length, koop = leveltyp(l.daten) === "zuzweit";
       const frei = saison ? offen(stand, reihe, l.name) : startbar(l.daten, this.spieler);
@@ -105,7 +116,7 @@ export class SzeneAuswahl extends Phaser.Scene {
 
       rahmen.on("pointerover", () => this.waehlen(i));
       rahmen.on("pointerdown", () => { this.waehlen(i); this.spielen(); });
-      return { name: l.name, offen: frei, koop, x, y, rahmen };
+      return { name: l.name, offen: frei, koop, x, y, reihe: rz, rahmen };
     });
 
     this.hinweis = this.add.text(W.BILD.breite / 2, 560, "", {
@@ -117,9 +128,15 @@ export class SzeneAuswahl extends Phaser.Scene {
 
     const t = this.input.keyboard!;
     const schritt = (n: number) => () => this.waehlen(Phaser.Math.Clamp(this.wahl + n, 0, this.tafeln.length - 1));
-    for (const [taste, n] of [["LEFT", -1], ["A", -1], ["RIGHT", 1], ["D", 1],
-      ["UP", -TAFEL.jeReihe], ["W", -TAFEL.jeReihe], ["DOWN", TAFEL.jeReihe], ["S", TAFEL.jeReihe]] as const)
-      t.on(`keydown-${taste}`, schritt(n));
+    for (const [taste, n] of [["LEFT", -1], ["A", -1], ["RIGHT", 1], ["D", 1]] as const) t.on(`keydown-${taste}`, schritt(n));
+    // Hoch und runter: in die Reihe darueber oder darunter, auf die Tafel, die am naechsten steht.
+    const reihenSprung = (d: number) => () => {
+      const jetzt = this.tafeln[this.wahl]!, ziel = this.tafeln.filter((x) => x.reihe === jetzt.reihe + d);
+      if (!ziel.length) return;
+      const best = ziel.reduce((a, b) => (Math.abs(b.x - jetzt.x) < Math.abs(a.x - jetzt.x) ? b : a));
+      this.waehlen(this.tafeln.indexOf(best));
+    };
+    for (const [taste, d] of [["UP", -1], ["W", -1], ["DOWN", 1], ["S", 1]] as const) t.on(`keydown-${taste}`, reihenSprung(d));
     /*
      * Nur ein FRISCHER Druck zaehlt: Wer das Tor mit gehaltener Enter-Taste
      * verlaesst, soll nicht ungesehen im naechsten Level landen.

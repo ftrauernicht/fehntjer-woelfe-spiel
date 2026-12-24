@@ -14,6 +14,7 @@
  */
 import * as K from "../src/logik/koop-stellen.ts";
 import * as Probe from "../src/logik/level-koop-probe.ts";
+import * as Schleuse from "../src/logik/level-schleuse.ts";
 import { ALLE_LEVEL, BUEHNEN, KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { ABSPRUNG, KACHEL, SCHWERKRAFT, k } from "../src/logik/werte.ts";
 import { tastenAus, tastenZeichen, folgeVerdichten } from "../src/spiel/bot-folge.ts";
@@ -109,6 +110,44 @@ console.log("Getrennt");
   pruefe(K.getrennt(Probe, s, k(10), k(20)) === null && K.grenze(Probe, s, k(50)) === k(36), "offen trennt sie nicht mehr, die Grenze rueckt zum naechsten Tor");
 }
 
+console.log("Schleusenkammer");
+{
+  const E = Schleuse.KAMMERN[0], s = K.koopStart(Schleuse, 2);
+  const n = (Schleuse.LEITERN.length + Schleuse.PLATTEN.length + Schleuse.PAESSE.length);
+  const A = s.sperren[n], B = s.sperren[n + 1], km = s.kammern[0];
+  pruefe(s.sperren.length === n + 2 && s.kammern.length === 1, "je Kammer zwei Tore und ein Kammerstand");
+  const lage = (o = {}) => ({ platten: false, innen: false, alleAnBord: false, unterA: false, unterB: false, alleOben: false, ...o });
+  const takt = (o, t) => { let los = false; for (let i = 0; i < Math.round(t * 60); i++) los = K.kammerSchritt(km, A, B, lage(o), DT) || los; return los; };
+  takt({ platten: true }, 1.5);
+  pruefe(A.auf >= 0.99 && B.auf === 0, "beide Platten: das obere Tor ist offen, das untere zu");
+  takt({}, K.SPERRE.NACHLAUF + K.SPERRE.ZU + 0.2);
+  pruefe(A.auf === 0 && !km.faehrt, "beide herunter: es schliesst nach dem Nachlauf, und ohne alle an Bord faehrt nichts");
+  takt({ innen: true }, 1.0);
+  pruefe(A.auf > 0.9, "wer drinnen am Tor auf den anderen wartet, haelt es offen");
+  takt({ alleAnBord: true, unterA: true }, 4);
+  pruefe(A.auf > 0 && !km.faehrt, "steht jemand unter dem Tor, schliesst es nicht - und gefahren wird erst danach");
+  const los = takt({ alleAnBord: true }, K.SPERRE.ZU + 0.1);
+  pruefe(los && km.faehrt && A.auf === 0, "Tor zu und alle an Bord: Der Kammerboden faehrt los (\"Alle an Bord!\")");
+  takt({ alleAnBord: true, platten: true }, 0.5);
+  pruefe(A.auf === 0, "waehrend der Fahrt bleibt das obere Tor zu, auch auf den Platten");
+  takt({ alleAnBord: true }, K.KAMMER.SINKEN);
+  pruefe(km.unten && km.tiefe === 1, `nach ${K.KAMMER.SINKEN} s ist der Boden unten`);
+  takt({}, 1.5);
+  pruefe(B.offen && B.auf >= 0.99, "unten geht das untere Tor auf und bleibt offen");
+  pruefe(Math.abs(K.kammerBoden(E, km) - (E.unten - K.KAMMER.DECK / KACHEL)) < 1e-9 && K.kammerBoden(E, { tiefe: 0 }) === E.oben,
+    "der Boden faehrt von Uferhoehe bis knapp ueber den Grund");
+  for (let i = 0; i < n; i++) Object.assign(s.sperren[i], { auf: 1, offen: true });   // die anderen Stellen: geschafft
+  pruefe(!K.sperreTrennt(Schleuse, s, n) && K.getrennt(Schleuse, s, k(130), k(150)) === null && K.grenze(Schleuse, s, k(200)) >= k(200),
+    "das obere Tor liegt nach der Fahrt hinter beiden: Es trennt nicht, und die Fahnen dahinter zaehlen");
+  takt({ alleOben: true }, DT);
+  pruefe(!km.unten && km.tiefe === 0 && !B.offen, "stehen nach einem Sturz alle wieder oben, ist die Schleuse wie am Anfang");
+  const t = K.koopStart(Schleuse, 2);
+  pruefe(K.sperreTrennt(Schleuse, t, n) && K.getrennt(Schleuse, t, k(130), k(150)) === k(E.von),
+    "am Anfang trennt das obere Tor das Ufer von der Kammer");
+  const lagen = K.sperrenLage(Schleuse);
+  pruefe(lagen[n].links === E.oben && lagen[n + 1].rechts === E.unten, "wer vor den Toren wartet, steht auf der richtigen Hoehe");
+}
+
 console.log("Regeln fuer level:pruefen");
 {
   const gut = K.koopRegeln(Probe, Probe.KANAL);
@@ -120,6 +159,14 @@ console.log("Regeln fuer level:pruefen");
   pruefe(rotBei({ ...Probe, PLATTEN: [{ a: 26, b: 38, sperre: 36 }] }, "Zwei Platten"), "eine Platte hinter dem Tor: rot");
   pruefe(rotBei({ ...Probe, PLATTEN: [{ a: 26, b: 31, sperre: 36 }], KANAL: [[30, 33]] }, "an Land"), "eine Platte im Wasser: rot");
   pruefe(rotBei({ ...Probe, PAESSE: [{ ball: 55, tor: 58, sperre: 64 }] }, "Doppelpass"), "kein Platz zum Zuspielen: rot");
+  const sg = K.koopRegeln(Schleuse, Schleuse.KANAL);
+  pruefe(sg.every((b) => b.ok) && sg.some((b) => b.text.startsWith("Schleuse")) && sg.some((b) => b.text.startsWith("Turm")),
+    `"An der Schleuse" ist in Ordnung, mit Kammer und Turm (${sg.length} Befunde)`);
+  const E = Schleuse.KAMMERN[0];
+  pruefe(rotBei({ ...Schleuse, KAMMERN: [{ ...E, oben: 8 }] }, "nicht zu ueberspringen"), "ein Kammertor, ueber das die Raeuberleiter kommt: rot");
+  pruefe(rotBei({ ...Schleuse, KAMMERN: [{ ...E, platten: [123, 125] }] }, "Platten"), "zwei Platten, die sich ueberlappen: rot");
+  pruefe(rotBei({ ...Schleuse, KAMMERN: [{ ...E, bis: E.von + 6 }] }, "passen beide"), "eine Kammer, zu eng fuer zwei: rot");
+  pruefe(rotBei({ ...Schleuse, TUERME: [{ x: 326, breite: 3, hoch: 3.2 }] }, "Turm"), "ein Turm, auf den man allein kommt: rot");
 }
 
 console.log("Folgen zu zweit");
@@ -137,5 +184,5 @@ console.log("Folgen zu zweit");
     "verdichtet wird nach beiden Spielern");
 }
 
-console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten und Doppelpass rechnen richtig.");
+console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten, Doppelpass und Schleusenkammer rechnen richtig.");
 process.exit(rot ? 1 : 0);
