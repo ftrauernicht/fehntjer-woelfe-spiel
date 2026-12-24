@@ -21,6 +21,7 @@ import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 import type { DorfDaten } from "./dorf.ts";
 import { kranLage, kurreLage, rumpfDeck, rumpfWaende, type HafenDaten } from "./hafen.ts";
 import { gondelLage, GONDEL_BREIT, scooterLage, stammLage, WAAGE_RUHE, type MarktDaten } from "./markt.ts";
+import { tretbootX, type MeerDaten } from "./meer.ts";
 
 /**
  * Mindestanteil des Fusses, der aufliegen muss (R4, entschieden 18.12.).
@@ -130,7 +131,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten {
+export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
@@ -160,14 +161,14 @@ export const EINWEG_DICKE = 14;
  * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
  */
 export type TraegerArt = "klappe" | "kahn" | "anhaenger" | "wagen" | "gondel" | "scooter" | "stamm" | "platte"
-  | "kurre" | "kran" | "schiff";
+  | "kurre" | "kran" | "schiff" | "tretboot" | "jolle";
 export const traegerName = (art: TraegerArt, nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
   "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen"
-  | "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "mauer";
+  | "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "tretboot" | "jolle" | "mauer";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -356,7 +357,7 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
    * START steht: Nur wer dort liegt, faehrt mit. Dass im Weg der Autoscooter
    * nichts liegt, prueft werkzeug/level-pruefen.mjs.
    */
-  const faehrt = (art: "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff", nr: number, von: number, breite: number, oben: number) =>
+  const faehrt = (art: "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "jolle", nr: number, von: number, breite: number, oben: number) =>
     aus.push({ id: traegerName(art, nr), art, quelle: `${art} ${nr + 1}`, von, bis: von + breite,
       oben, unten: oben + EINWEG_DICKE, wasser: false, beweglich: true });
   let n = 0;
@@ -391,6 +392,18 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
       aus.push({ id: `rumpf:${i}:${j}`, art: "einweg", quelle: `Deck ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
         oben: k(r.oben), unten: k(r.oben) + EINWEG_DICKE, wasser: false, beweglich: false });
   }
+
+  // Am Timmeler Meer (logik/meer.ts): Tretboot und Jolle, wo sie beim Start liegen; das Bootshaus ist ein Kasten.
+  for (const [i, e] of (L.TRETBOOTE ?? []).entries()) {
+    const t = teil("tretboot");
+    aus.push({ id: traegerName("tretboot", i), art: "tretboot", quelle: `Tretboot ${zahl(e.von)}-${zahl(e.bis)} (Fahrbereich)`,
+      von: tretbootX(e, 0), bis: k(e.bis) + t.breite, oben: k(e.zeile), unten: k(e.zeile) + EINWEG_DICKE, wasser: false, beweglich: true });
+  }
+  for (const [i, e] of (L.JOLLEN ?? []).entries())
+    faehrt("jolle", i, k(e.von), teil("jolle").breite, k(e.zeile));
+  for (const [i, b] of (L.BOOTSHAEUSER ?? []).entries())
+    aus.push({ id: `bootshaus:${i}`, art: "mauer", quelle: `Bootshaus ${zahl(b.von)}-${zahl(b.bis)}`, von: k(b.von), bis: k(b.bis),
+      oben: k(b.oben), unten: k(b.tuer), wasser: false, beweglich: false });
 
   return aus;
 }

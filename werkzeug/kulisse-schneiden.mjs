@@ -23,7 +23,7 @@ import { mkdir, readdir, writeFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { argv } from "node:process";
 import { grundFreistellen } from "./freistellen.mjs";
-import { TEILE, HOEHE_IN_KACHELN, LOECHER } from "../kunst/vorlage/regeln-kulisse.mjs";
+import { TEILE, HOEHE_IN_KACHELN, LOECHER, NUR_EIGENES } from "../kunst/vorlage/regeln-kulisse.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -144,7 +144,7 @@ for (const name of bogen) {
   if (LOECHER.has(name)) console.log(`  ${name}: `
     + `${await loecherOeffnen(data, info.width, info.height, pfad(new URL(`${name}.png`, QUELLE)))} Oeffnungen frei`);
 
-  const { flaechen } = flaechenFinden(data, info.width, info.height);
+  const { marke, flaechen } = flaechenFinden(data, info.width, info.height);
   const gross = flaechen.filter(f => f.pixel >= MINDEST);
   const geordnet = zeilenweise(gross);
   const namen = TEILE[name];
@@ -163,7 +163,10 @@ for (const name of bogen) {
     const b = f.x1 - f.x0 + 1, h = f.y1 - f.y0 + 1;
     // Nur den Ausschnitt nehmen; was von Nachbarn hineinragt, gibt es nicht -
     // die Gegenstaende beruehren sich nach Bauart des Prompts nicht.
-    const bild = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+    // Wo doch etwas hineinragt (NUR_EIGENES), bleibt nur, was zu diesem Teil gehoert.
+    const eigen = NUR_EIGENES.has(name) ? Buffer.from(data) : data;
+    if (eigen !== data) for (let p = 0; p < marke.length; p++) if (marke[p] !== f.nr) eigen[p * 4 + 3] = 0;
+    const bild = await sharp(eigen, { raw: { width: info.width, height: info.height, channels: 4 } })
       .extract({ left: f.x0, top: f.y0, width: b, height: h }).png().toBuffer();
     await writeFile(pfad(new URL(`${teil}.png`, ZIEL)), bild);
     const kacheln = HOEHE_IN_KACHELN[teil];

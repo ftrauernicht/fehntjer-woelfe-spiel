@@ -65,6 +65,11 @@ export const TEILE = {
   // Die Hungrigen im Hafen sind erzeugt wie Fuchs und Keiler. Sie schauen auf dem Bogen nach rechts;
   // das Spiel spiegelt sie, damit sie dem Wolf entgegensehen (src/spiel/hafen.ts).
   "hafen-figuren": ["katze", "fischer", "seehund"],
+  // Am Timmeler Meer: die Boote gezeichnet (kunst/meer.mjs), Verleiherin und Voegel erzeugt. Auf dem
+  // Bogen schauen Ente, Taucher und Schwan nach rechts, der Reiher nach links (src/logik/meer-zier.ts).
+  meer: ["tretboot", "jolle"],
+  "meer-figur": ["verleiher-zeigt", "verleiher-winkt"],
+  "meer-voegel": ["ente", "haubentaucher", "reiher", "schwan"],
   // Der Boessler wirft im Dorf die Kugeln; bereit schaut er nach rechts und wird im Spiel gespiegelt.
   bosseler: ["bosseler-bereit", "bosseler-wurf"],
 };
@@ -77,6 +82,13 @@ export const TEILE = {
  * Teil selbst so grau ist wie der Bogen (Milchkanne, Zaun).
  */
 export const LOECHER = new Set(["muehle", "muehlenfluegel"]);
+
+/**
+ * WO EIN NACHBAR IN DEN AUSSCHNITT RAGT. Sonst nimmt der Schnitt das Rechteck
+ * um ein Teil, wie es ist. Auf dem Vogelbogen reicht der Schnabel des Tauchers
+ * unter den Schnabel des Reihers: Dort bleibt nur die eigene Flaeche.
+ */
+export const NUR_EIGENES = new Set(["meer-voegel"]);
 
 /**
  * Wie hoch ein Teil im Spiel wird, in KACHELN (48 px, ADR 0013).
@@ -150,6 +162,11 @@ export const HOEHE_IN_KACHELN = {
   "korso-ausguck": 40 / 48, "korso-kiste": 78 / 48, broetchen: 0.75, winde: 46 / 48, "moewe-auf": 54 / 48, "moewe-ab": 1.5,
   "bosseler-bereit": 144 / 48, "bosseler-wurf": 130 / 48, // gleicher Massstab: vorgebeugt ist er kleiner
   katze: 70 / 48, seehund: 62 / 48, fischer: 144 / 48, // ein Erwachsener: deutlich groesser als der Wolf (96)
+  tretboot: 64 / 48, jolle: 66 / 48,
+  // Gleicher Massstab: Die winkende Hand ragt etwas ueber den Kopf.
+  "verleiher-zeigt": 144 / 48, "verleiher-winkt": 147 / 48,
+  // Gleicher Massstab wie auf dem Bogen: Ente klein, Reiher gross.
+  ente: 0.9, haubentaucher: 1.05, reiher: 1.85, schwan: 1.22,
 };
 
 /**
@@ -212,6 +229,8 @@ export const ROLLE = {
   "korso-ausguck": "plattform", "korso-kiste": "plattform", broetchen: "beute", winde: "schmuck",
   "moewe-auf": "schmuck", "moewe-ab": "schmuck", katze: "schmuck", seehund: "schmuck", fischer: "schmuck",
   "bosseler-bereit": "schmuck", "bosseler-wurf": "schmuck",
+  tretboot: "plattform", jolle: "plattform", "verleiher-zeigt": "schmuck", "verleiher-winkt": "schmuck",
+  ente: "schmuck", haubentaucher: "schmuck", reiher: "schmuck", schwan: "schmuck",
 };
 
 /**

@@ -13,17 +13,20 @@ import type { Level } from "./level.ts";
 import * as Dorf from "./level-dorf.ts";
 import * as Gallimarkt from "./level-gallimarkt.ts";
 import * as Hafen from "./level-hafen.ts";
+import * as Meer from "./level-meer.ts";
 import * as Probe from "./level-probe.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel";
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel";
   /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
   readonly tag?: true;
   /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
   readonly laengstens?: number;
+  /** Was in diesem Level neu ist: eine Zeile mehr im Auftrag am Start (logik/fortschritt.ts). */
+  readonly tipp?: string;
 }
 
 export const LEVEL_LISTE: readonly LevelEintrag[] = [
@@ -32,6 +35,8 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "dorf", titel: "Im Dorf", daten: Dorf, kulisse: "ostgrossefehn" },
   { name: "gallimarkt", titel: "Auf dem Gallimarkt", daten: Gallimarkt, kulisse: "leer", tag: true, laengstens: 150 },
   { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel", laengstens: 150 },
+  { name: "meer", titel: "Am Timmeler Meer", daten: Meer, kulisse: "timmel",
+    tipp: "Neu: Wind! Heben sich die Fahnen, kommt gleich eine Böe.\nIm Sprung schiebt sie dich - von hinten weiter, von vorn kürzer." },
 ];
 
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>

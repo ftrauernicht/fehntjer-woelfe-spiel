@@ -99,7 +99,7 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
 /** Unter dem Auftrag: wie man ihn wiederfindet - mit Tasten oder mit den Touch-Knoepfen. */
 const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)", NOCHMAL_TOUCH = "\n\n(Der ?-Knopf zeigt das nochmal.)";
 
-export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolean; zuZweit?: boolean; gefuellt: number; getreten: number;
+export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string; touch?: boolean; zuZweit?: boolean; gefuellt: number; getreten: number;
                                 kachelnBisTor: number; seitOffen: number | null;
                                 zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
   const z = l.zettel ?? KEIN_ZETTEL;
@@ -122,11 +122,13 @@ export function torHinweis(l: { auftrag: boolean; titel?: string; touch?: boolea
   const kopf = l.titel ? `${l.titel}\n\n` : "";
   // Zu zweit tritt jeder mit seiner Taste (ADR 0049); Touch hat nur Spieler 1.
   const nochmal = l.touch ? NOCHMAL_TOUCH : NOCHMAL, tritt = l.touch ? "mit dem Ball-Knopf" : l.zuZweit ? "(Taste F oder L)" : "(Taste X)";
+  // Was neu ist, steht unter dem Auftrag (Rueckmeldung 23.12.2026: Schilder und Auftrag versteht man).
+  const neu = l.tipp ? `\n\n${l.tipp}` : "";
   if (l.auftrag && z.alle.length)
-    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + nochmal;
+    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + neu + nochmal;
   if (l.auftrag)
     return kopf + "So kommst du ins Stadion:\n"
       + `Tritt mindestens ${baelle(g.torBaelle)} weg ${tritt}\n`
-      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + nochmal;
+      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + neu + nochmal;
   return null;
 }

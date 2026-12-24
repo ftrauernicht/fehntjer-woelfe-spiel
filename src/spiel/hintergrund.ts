@@ -32,7 +32,7 @@ const EBENEN = ["fern", "mittel", "nah"] as const;
 /** Wolken: x und y im Bild, Groesse, wie schnell sie ziehen (px/s). */
 const WOLKEN = [[190, 150, 1.1, 5], [640, 92, 0.75, 3.5], [1040, 196, 1.2, 5.5], [420, 268, 0.5, 2.5], [1330, 286, 0.46, 2.2]] as const;
 /** An der Kueste weht es: Dort ziehen die Wolken schneller. */
-const WIND: Record<string, number> = { greetsiel: 4 };
+const WIND: Record<string, number> = { greetsiel: 4, timmel: 3 };
 /** So weit ziehen sie, bevor sie links wieder hereinkommen. */
 const WOLKEN_WEG = W.BILD.breiteMax + 320;
 
@@ -41,6 +41,7 @@ const EIGENE: Record<string, string[]> = {
   leer: ["stadtkirche", "rathaus", "hafen", "leer-licht"],
   greetsiel: ["muehle-gruen", "muehle-rot", "fluegel", "schiefturm"],
   fehn: ["muehle", "fluegel", "kirche", "mast", "bruecke"],
+  timmel: ["gittermast"],
 };
 
 /** Gemerkt wird in den Einstellungen (spiel/einstellungen.ts), nicht hier. */
