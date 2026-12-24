@@ -60,6 +60,8 @@ export const EINWEG: EinwegEintrag[] = [
   [103, 106, 10.4, "turm"], [103.5, 106, 7.8, "turm"], [110.5, 113, 7.6, "hochsitz"], [119, 124, 10.6, "sauna"], [134, 139, 10.4, "kiosk"],
   // Steg, Tretboot (TRETBOOTE), Badeinsel mit Sprungturm.
   [150, 157, 13, "steg"], [170.5, 174.5, 12.4, "badeinsel"], [171.8, 173.6, 10.2, "sprungturm"],
+  // Anleger an Landzunge und Halbinsel: Wer zu frueh von der Jolle springt, landet auf Bohlen statt im Wasser.
+  [228, 232, 13, "steg"], [286, 290, 13, "steg"],
   // Die Halbinsel: Pergola, Dach, Ruderboot im Kanal, Privatsteg.
   [291.5, 294.5, 11.2, "pergola"], [295, 304, 9.8, "dach"], [313.6, 316.4, 12.9, "ruderboot"],
   [319, 322, 11.2, "pergola"], [322.5, 331, 9.8, "dach"], [336, 338.5, 13, "steg"],
@@ -70,12 +72,12 @@ export const EINWEG: EinwegEintrag[] = [
 ];
 
 export const TRETBOOTE: TretbootEintrag[] = [
-  { von: 157.4, bis: 166.5, zeile: 12.5 },
-  { von: 248.4, bis: 256, zeile: 12.5, versatz: 2 },
+  { von: 157.4, bis: 167.5, zeile: 12.4 },   // legt buendig an der Badeinsel an: hinuebergehen statt springen
+  { von: 248.4, bis: 257, zeile: 12.4, versatz: 2 },   // legt buendig an der Jolle an
 ];
 export const JOLLEN: JolleEintrag[] = [
-  { von: 196.4, bis: 224.5, breit: 6, zeile: 12.4 },
-  { von: 260, bis: 282.5, breit: 6, zeile: 12.4 },
+  { von: 196.4, bis: 222, breit: 6, zeile: 12.4 },     // Boote legen buendig an: vom Deck auf den Anleger
+  { von: 260, bis: 280, breit: 6, zeile: 12.4 },
 ];
 export const BOOTSHAEUSER: BootshausEintrag[] = [{ von: 352, bis: 358, oben: 10.2, tuer: 11.3 }];
 
@@ -96,12 +98,13 @@ export const BAELLE: BallEintrag[] = [
   // Wiese und Hafenbecken.
   [4], [8], [14, "oben"], [31], [36], [46.5, "oben"], [53], [58], [64], [70.5], [80, "oben"], [81.5, "oben"], [89.5],
   // Spielplatz, Strand, Badeinsel.
-  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153], [172.6], [174],
+  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153], [173.9],
   // Uferweg und Landzunge.
-  [181], [192], [234], [237.75], [244], [246.65],
-  // Die Halbinsel; zwei liegen im Bootshaus, einer schaut heraus.
-  [293, "oben"], [302, "oben"], [308], [315], [326, "oben"], [329.5, "oben"], [337], [347, "oben"],
-  [352.3, "unten"], [356.5, "unten"], [363], [372, "oben"], [376, "oben"], [385, "oben"], [388.5, "oben"],
+  [181], [183.7], [192], [234], [237.75], [244], [246.65],
+  // Die Halbinsel; zwei liegen im Bootshaus, einer schaut heraus. Keiner liegt auf Ruderboot oder
+  // Privatsteg: Dort stiesse ihn schon die Landung ins Wasser.
+  [293, "oben"], [302, "oben"], [308], [320.5, "unten"], [326, "oben"], [329.5, "oben"], [334], [347, "oben"],
+  [352.3, "unten"], [356.5, "unten"], [372, "oben"], [376, "oben"], [385, "oben"], [388.5, "oben"], [389.5, "unten"],
   // Zum Stadion.
   [401.75], [428],
 ];
@@ -113,10 +116,12 @@ export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silb
   [398, 8.3, "gold"],       // auf der Aussichtsplattform
 ];
 
-export const KEILER: GegnerEintrag[] = [[240, 13, 236, 245], [326, 13, 323, 331.5], [432, 13, 427, 437]];
+// Auf der Landzunge steht kein Torwart: Wer dort vom Boot geht, tritt den ersten Ball sofort,
+// und ein Keiler wuerfe ihn zurueck, bevor man richtig an Land ist.
+export const KEILER: GegnerEintrag[] = [[326, 13, 323, 331.5], [432, 13, 427, 437]];
 export const FUECHSE: GegnerEintrag[] = [
   [97, 13, 94, 100], [116.5, 13, 114.5, 118.5], [131, 13, 127, 134], [139.5, 13, 137.5, 141.5],
-  [187, 13, 184, 191], [302, 13, 299, 306], [348, 13, 345, 350], [374, 13, 371, 378],
+  [187, 13, 184, 191], [242, 13, 239, 245.5], [302, 13, 299, 306], [348, 13, 345, 350], [374, 13, 371, 378],
   [410, 13, 407, 414], [446, 13, 442, 449],
 ];
 

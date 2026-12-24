@@ -105,12 +105,15 @@ export class Meer {
     this.stellen(uhr);
     for (const [j, l] of woelfe.entries()) {
       const w = worauf[j], v = vorher[j];
-      if (w && v) l.nehmen(w.koerper.x - v.x, w.koerper.y - v.y);
+      if (w && v) {
+        const dx = w.koerper.x - v.x;
+        l.nehmen(dx, w.koerper.y - v.y);
+        this.stand.schwung[j] = dt > 0 ? dx / dt : 0;
       // Der Wind schiebt nur in der Luft (ADR 0051): Am Boden steht man fest.
-      else if (l.lebt && !l.amBoden) {
-        const dx = windSchub(windAn(this.level, mitte[j]!.x / W.KACHEL, uhr), dt);
+      } else if (l.lebt && !l.amBoden) {
+        const dx = windSchub(windAn(this.level, mitte[j]!.x / W.KACHEL, uhr), dt) + (this.stand.schwung[j] ?? 0) * dt;
         if (dx !== 0) l.nehmen(dx, 0);
-      }
+      } else this.stand.schwung[j] = 0;
     }
     this.anzeigen(uhr, mitte);
   }

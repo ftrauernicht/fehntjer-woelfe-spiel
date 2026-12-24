@@ -25,7 +25,11 @@
    Sekunde und 1,2 s Rast. Die Segeljolle fährt nur, wenn einer an Bord ist, und holt sonst ab, wie der
    Kutter im Hafen (`schiffSchritt`). Bei Flaute fährt sie 3 Kacheln je Sekunde, in der vollen Böe 6.
    Ihr Stand gehört in den Spielstand (`MeerStand`, nur am Meer, sonst fehlt das Feld). Beide nehmen
-   jeden mit, der auf ihnen steht. Motorboote, Ruderboote und Badeinsel liegen fest.
+   jeden mit, der auf ihnen steht. **Wer vom fahrenden Boot springt, behält dessen Fahrt**, bis er
+   landet (`schwung` je Wolf im `MeerStand`). Vorher fuhr das Boot unter dem Springenden weg: Wer auf
+   der Jolle hochsprang, landete hinten im Wasser, und beide Lerner hingen daran fest. Motorboote,
+   Ruderboote und Badeinsel liegen fest. Der Kutter im Hafen bleibt, wie er ist, damit die Bestwege
+   von Level 5 gleich bleiben.
 6. **Drei Bauregeln, die `werkzeug/wind-pruefen.mjs` nachrechnet** (läuft in `npm run level:pruefen`):
    - Warten geht immer: Jede Wasserlücke, über die man muss, ist bei Flaute höchstens 5 Kacheln weit,
      in einer Gegenwindstrecke auch mitten in der Böe zu schaffen.
@@ -33,13 +37,18 @@
    - Kein Gegner reicht näher als zwei Kacheln an eine Wasserkante in einer Windstrecke.
    Rückenwind öffnet nur Freiwilliges: das Dach der roten Hütte (Bronze) und die Aussichtsplattform
    (Gold).
-7. **Der Auftrag am Start sagt es.** `tipp` im Level-Eintrag hängt eine Zeile an den Auftrag: „Neu: Wind!
+7. **Boote legen bündig an, und auf ihnen liegt kein Ball.** Tretboote und Jollen enden genau an der
+   Badeinsel, an einem Anleger aus Bohlen oder am nächsten Boot: Man geht hinüber, statt vom fahrenden
+   Deck zu springen. Ein Ball auf einem kleinen Boot oder Steg wurde schon von der Landung angestoßen
+   und rollte ins Wasser; der Lerner hing daran über Stunden fest. Auf der Landzunge steht darum auch
+   kein Keiler, sondern ein Fuchs: Wer dort vom Boot geht, tritt den ersten Ball sofort.
+8. **Der Auftrag am Start sagt es.** `tipp` im Level-Eintrag hängt eine Zeile an den Auftrag: „Neu: Wind!
    Heben sich die Fahnen, kommt gleich eine Böe. Im Sprung schiebt sie dich - von hinten weiter, von vorn
    kürzer.“ Dazu in der Welt ein Schild „Fahnen hoch? Gleich kommt Wind!“ vor der ersten Böe und die
    Bootsverleiherin am Steg (Frage 6): „Die Fahne zeigt den Wind. Weht sie zu dir hin: kurz warten!
    Oder nimm das Tretboot.“ Der Tipp steht in der Liste, nicht in der Leveldatei, und ändert keine
    Prüfsumme.
-8. **Woran man den See erkennt** ([Wissensblatt](../wissen/2026-12-24-timmeler-meer.md)): moorbraunes
+9. **Woran man den See erkennt** ([Wissensblatt](../wissen/2026-12-24-timmeler-meer.md)): moorbraunes
    Wasser (Frage 3), langes Hafenbecken mit Motorbooten unter blauer, grüner und weinroter Persenning,
    grüne Bogenlaternen und weiße Leitern, flaches Klinker-Hafenhaus mit roter Hütte und großem Baum,
    heller Sandstrand mit Hochsitz der Badeaufsicht, Bojenkette, Fontäne und Badeinsel, die Landzunge am

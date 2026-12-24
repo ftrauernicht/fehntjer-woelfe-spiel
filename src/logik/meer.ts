@@ -44,5 +44,10 @@ export const JOLLE_TEMPO = 3, JOLLE_BOEE = 3;
 /** So schnell darf sie bei dieser Windkraft (0 bis 1) fahren. Gleich aus welcher Richtung: Segeln geht auch am Wind. */
 export const jolleTempo = (kraft: number): number => JOLLE_TEMPO + JOLLE_BOEE * kraft;
 
-export interface MeerStand { jollen: SchiffStand[] }
-export const meerStart = (L: MeerDaten): MeerStand => ({ jollen: (L.JOLLEN ?? []).map((e) => ({ x: k(e.von), v: 0, leer: 0 })) });
+/**
+ * `schwung` je Wolf, in px/s: wie schnell sein Boot fuhr, als er absprang. Er fliegt damit weiter,
+ * bis er landet - sonst fuehre das Boot unter dem Springenden weg, und wer auf der Jolle hochspringt,
+ * fiele hinten ins Wasser.
+ */
+export interface MeerStand { jollen: SchiffStand[]; schwung: number[] }
+export const meerStart = (L: MeerDaten): MeerStand => ({ jollen: (L.JOLLEN ?? []).map((e) => ({ x: k(e.von), v: 0, leer: 0 })), schwung: [] });
