@@ -15,6 +15,7 @@ import * as Gallimarkt from "./level-gallimarkt.ts";
 import * as Hafen from "./level-hafen.ts";
 import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
+import * as Schleuse from "./level-schleuse.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
@@ -39,9 +40,11 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
  * KOOP-LEVEL (ADR 0044 Punkt 2, ADR 0053): Was nur zu zweit geht, steht in eigenen
  * Leveln mit `LEVELTYP: "zuzweit"`. Sie stehen nicht in der Saison oben - die
  * bleibt allein zu schaffen - sondern hier, und nur zu zweit startbar.
- * Noch leer: Das erste ist entworfen (plaene/2026-12-24-koop-level.md), nicht gebaut.
+ * Plan: plaene/2026-12-24-koop-level.md.
  */
-export const KOOP_LEVEL: readonly LevelEintrag[] = [];
+export const KOOP_LEVEL: readonly LevelEintrag[] = [
+  { name: "schleuse", titel: "An der Schleuse", daten: Schleuse, kulisse: "ostgrossefehn" },
+];
 
 /**
  * TESTBUEHNEN: zum Ausprobieren und Pruefen, keine Level der Saison. Erreichbar

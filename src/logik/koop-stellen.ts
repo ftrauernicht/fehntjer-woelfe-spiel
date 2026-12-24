@@ -10,6 +10,11 @@
  *                  einer steht, und bleibt kurz offen, damit beide durchkommen.
  *   Doppelpass     Der Ball muss von einem Wolf zum anderen und dann ins Tor,
  *                  jedes Stueck binnen PASS.ZEIT. Dann geht ein Tor auf.
+ *   Kammer         Eine Schleuse: Zwei Platten oeffnen das obere Tor, und der
+ *                  Kammerboden faehrt erst hinunter, wenn beide an Bord sind
+ *                  und das Tor hinter ihnen zu ist ("Alle an Bord!"). Unten
+ *                  geht das untere Tor auf. Immer ist hoechstens eins offen.
+ *   Turm           Eine Plattform, auf die man nur mit Raeuberleiter kommt.
  *
  * Was nur zu zweit geht, steht nur in Koop-Leveln (ADR 0044, Punkt 2): Ein
  * Einzellevel laesst sich immer allein schaffen. `koopRegeln` prueft das fuer
@@ -26,8 +31,24 @@ export type Leveltyp = "allein" | "zuzweit";
 export interface LeiterEintrag { readonly x: number; readonly breite: number; readonly hoch: number }
 /** Zwei Platten (linke Kanten) und das Schleusentor, das sie oeffnen. */
 export interface PlattenEintrag { readonly a: number; readonly b: number; readonly sperre: number }
-/** Wo der Ball liegt, wo das Tor steht (linke Kante, Oeffnung nach links) und welches Schleusentor ein Treffer oeffnet. */
-export interface PassEintrag { readonly ball: number; readonly tor: number; readonly sperre: number }
+/**
+ * Wo der Ball liegt, wo das Tor steht (linke Kante, Oeffnung nach links) und welches Tor ein Treffer
+ * oeffnet: ein Schleusentor oder (`art: "scheune"`) das gruene Tor einer Scheune.
+ */
+export interface PassEintrag { readonly ball: number; readonly tor: number; readonly sperre: number; readonly art?: "schleuse" | "scheune" }
+/**
+ * Eine Schleusenkammer. `platten`: linke Kanten der zwei Platten auf dem oberen Ufer (Zeile `oben`).
+ * Das obere Tor steht bei `von`, das untere endet bei `bis`; dazwischen faehrt der Kammerboden von
+ * Zeile `oben` nach Zeile `unten`.
+ */
+export interface KammerEintrag {
+  readonly platten: readonly [number, number]; readonly von: number; readonly bis: number;
+  readonly oben: number; readonly unten: number;
+}
+/** Ein Aussichtsturm: links bei `x`, oben eine Plattform `hoch` Kacheln ueber dem Boden, `breite` breit. */
+export interface TurmEintrag { readonly x: number; readonly breite: number; readonly hoch: number }
+/** Was nur zur Ansicht dasteht (Haeuser, Laternen, Voegel); `bis` fuer Gebaeude mit Laenge. */
+export type BauEintrag = readonly [x: number, art: "verlaatshus" | "laterne" | "kiebitz" | "museum", bis?: number];
 
 export interface KoopDaten {
   /** Ohne Angabe "allein". */
@@ -35,11 +56,14 @@ export interface KoopDaten {
   readonly LEITERN?: ReadonlyArray<LeiterEintrag>;
   readonly PLATTEN?: ReadonlyArray<PlattenEintrag>;
   readonly PAESSE?: ReadonlyArray<PassEintrag>;
+  readonly KAMMERN?: ReadonlyArray<KammerEintrag>;
+  readonly TUERME?: ReadonlyArray<TurmEintrag>;
+  readonly BAUTEN?: ReadonlyArray<BauEintrag>;
 }
 
 export const leveltyp = (L: KoopDaten): Leveltyp => L.LEVELTYP ?? "allein";
 export const hatKoopStellen = (L: KoopDaten): boolean =>
-  !!(L.LEITERN?.length || L.PLATTEN?.length || L.PAESSE?.length);
+  !!(L.LEITERN?.length || L.PLATTEN?.length || L.PAESSE?.length || L.KAMMERN?.length || L.TUERME?.length);
 /** Ein Koop-Level startet nur zu zweit. */
 export const startbar = (L: KoopDaten, spieler: number): boolean => leveltyp(L) === "allein" || spieler >= 2;
 export const NUR_ZU_ZWEIT = "Nur zu zweit";
@@ -160,32 +184,110 @@ export const passZaehlt = (p: PassStand, uhr: number): boolean =>
 export const imTor = (torX: number, boden: number, x: number, y: number): boolean =>
   x > (torX + 0.4) * KACHEL && x < (torX + 2.9) * KACHEL && y > (boden - 3.6) * KACHEL;
 
+// --- Schleusenkammer ------------------------------------------------------------
+
+export const KAMMER = {
+  /** Sekunden fuer die ganze Fahrt hinunter. */
+  SINKEN: 3,
+  /** Die Krone beider Kammertore (Zeile): hoeher, als die Raeuberleiter vom oberen Ufer traegt. */
+  TOR_OBEN: 3.5,
+  /** So nah (Kacheln) hinter dem oberen Tor kann einer es von innen oeffnen - nur, solange der andere draussen ist. */
+  INNEN: 1.5,
+  /** Dicke des Kammerbodens (px), er ist ein Kahn. */
+  DECK: 18,
+} as const;
+
+/** `tiefe` 0 oben bis 1 unten; `faehrt`: auf dem Weg hinunter; `unten`: angekommen, fuer immer. */
+export interface KammerStand { tiefe: number; faehrt: boolean; unten: boolean }
+
+/** Wo die Oberkante des Kammerbodens steht (Zeile). */
+export const kammerBoden = (e: KammerEintrag, k: KammerStand): number => e.oben + k.tiefe * (e.unten - e.oben - KAMMER.DECK / KACHEL);
+
+/** Steht ein Wolf (Mitte, px) in der Kammer, zwischen den Toren? */
+export const inKammer = (e: KammerEintrag, x: number): boolean =>
+  x > (e.von + SPERRE.BREIT + 0.3) * KACHEL && x < (e.bis - SPERRE.BREIT - 0.3) * KACHEL;
+
+export interface KammerLage {
+  /** Beide Platten besetzt? */
+  platten: boolean;
+  /** Steht einer drinnen am oberen Tor, waehrend der andere draussen ist? */
+  innen: boolean;
+  /** Sind alle Woelfe (lebend, keiner in der Blase) an Bord und stehen? */
+  alleAnBord: boolean;
+  /** Steht jemand unter dem oberen oder dem unteren Tor? */
+  unterA: boolean; unterB: boolean;
+  /** Stehen alle wieder oben vor der Kammer (nach einem Sturz an der Fahne davor eingesetzt)? */
+  alleOben: boolean;
+}
+
+/**
+ * Ein Takt der Schleuse. Das obere Tor folgt den Platten (oder dem, der drinnen
+ * auf den anderen wartet), bleibt nie offen stehen und schliesst nie auf jemandem.
+ * Ist es zu und sind alle an Bord, faehrt der Boden hinunter. Unten geht das
+ * untere Tor auf und bleibt offen. Gibt true zurueck, wenn die Fahrt gerade beginnt.
+ */
+export function kammerSchritt(k: KammerStand, a: SperrenStand, b: SperrenStand, l: KammerLage, dt: number): boolean {
+  let los = false;
+  // Wer nach einem Sturz wieder oben steht, findet die Schleuse, wie sie am Anfang war: Sonst
+  // stuende er vor einem Tor, das nie wieder aufgeht.
+  if (k.unten && l.alleOben) { k.unten = false; k.tiefe = 0; b.offen = false; }
+  if (!k.faehrt && !k.unten) {
+    sperreSchritt(a, l.platten || l.innen, l.unterA, dt);
+    if (l.alleAnBord && a.auf === 0) { k.faehrt = true; los = true; }
+  } else sperreSchritt(a, false, l.unterA, dt);
+  if (k.faehrt) {
+    k.tiefe = Math.min(1, k.tiefe + dt / KAMMER.SINKEN);
+    if (k.tiefe >= 1) { k.faehrt = false; k.unten = true; }
+  }
+  if (k.unten) b.offen = true;
+  sperreSchritt(b, false, l.unterB, dt);
+  return los;
+}
+
 // --- Der Stand aller Stellen ---------------------------------------------------
 
 export interface KoopStand {
-  /** Je Stelle ein Tor, in der Folge LEITERN (Pforte), PLATTEN, PAESSE. */
+  /** Je Stelle ein Tor, in der Folge LEITERN (Pforte), PLATTEN, PAESSE, KAMMERN (oberes und unteres Tor). */
   sperren: SperrenStand[];
   paesse: PassStand[];
+  kammern: KammerStand[];
   /** Je Wolf: wie lange der Raeuberleiter-Schwung noch nicht gekuerzt wird (s). */
   schwung: number[];
 }
 
 export function koopStart(L: KoopDaten, woelfe: number): KoopStand {
-  const n = (L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0);
+  const n = (L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0) + 2 * (L.KAMMERN?.length ?? 0);
   return {
     sperren: Array.from({ length: n }, () => ({ auf: 0, frei: 0, offen: false })),
     paesse: (L.PAESSE ?? []).map(passStart),
+    kammern: (L.KAMMERN ?? []).map(() => ({ tiefe: 0, faehrt: false, unten: false })),
     schwung: Array.from({ length: woelfe }, () => 0),
   };
 }
 
-/** Wo jedes Tor steht, in derselben Folge wie `KoopStand.sperren`: von bis, in Kacheln. */
-export function sperrenLage(L: KoopDaten): Array<{ von: number; bis: number }> {
+/**
+ * Wo jedes Tor steht, in derselben Folge wie `KoopStand.sperren`: von bis, in Kacheln. `links` und
+ * `rechts`: auf welcher Zeile man davor und dahinter steht, wo es nicht BODEN_ZEILE ist (Schleuse).
+ */
+export function sperrenLage(L: KoopDaten): Array<{ von: number; bis: number; links?: number; rechts?: number }> {
   return [
     ...(L.LEITERN ?? []).map((e) => ({ von: e.x, bis: e.x + e.breite })),
     ...(L.PLATTEN ?? []).map((e) => ({ von: e.sperre, bis: e.sperre + SPERRE.BREIT })),
     ...(L.PAESSE ?? []).map((e) => ({ von: e.sperre, bis: e.sperre + SPERRE.BREIT })),
+    ...(L.KAMMERN ?? []).flatMap((e) => [{ von: e.von, bis: e.von + SPERRE.BREIT, links: e.oben, rechts: e.oben },
+      { von: e.bis - SPERRE.BREIT, bis: e.bis, links: e.oben, rechts: e.unten }]),
   ];
+}
+
+/**
+ * Trennt Tor `i` gerade? Ein offenes nicht - und das obere Tor einer Schleuse nicht mehr, sobald
+ * die Kammer faehrt: Dann sind alle drin, und das Tor liegt hinter ihnen.
+ */
+export function sperreTrennt(L: KoopDaten, s: KoopStand, i: number): boolean {
+  if (durchlaessig(s.sperren[i]!)) return false;
+  const k = i - ((L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0));
+  if (k >= 0 && k % 2 === 0) { const ks = s.kammern[k / 2]!; if (ks.faehrt || ks.unten) return false; }
+  return true;
 }
 
 /** Die linke Kante des ersten geschlossenen Tors zwischen zwei Stellen (px), sonst null. */
@@ -193,7 +295,7 @@ export function getrennt(L: KoopDaten, s: KoopStand, xa: number, xb: number): nu
   const lo = Math.min(xa, xb), hi = Math.max(xa, xb);
   let erste: number | null = null;
   for (const [i, g] of sperrenLage(L).entries()) {
-    if (durchlaessig(s.sperren[i]!)) continue;
+    if (!sperreTrennt(L, s, i)) continue;
     const von = g.von * KACHEL, bis = g.bis * KACHEL;
     if (lo < von && hi > bis && (erste === null || von < erste)) erste = von;
   }
@@ -208,7 +310,7 @@ export function getrennt(L: KoopDaten, s: KoopStand, xa: number, xb: number): nu
 export function grenze(L: KoopDaten, s: KoopStand, x: number): number {
   let g = x;
   for (const [i, t] of sperrenLage(L).entries())
-    if (!durchlaessig(s.sperren[i]!) && t.von * KACHEL < g) g = Math.min(g, t.von * KACHEL);
+    if (sperreTrennt(L, s, i) && t.von * KACHEL < g) g = Math.min(g, t.von * KACHEL);
   return g;
 }
 
@@ -241,6 +343,21 @@ export function koopRegeln(L: KoopDaten, kanal: ReadonlyArray<readonly [number, 
     b.push({ ok: e.ball + 6 <= e.tor && e.ball + 2 <= e.sperre,
       text: `Doppelpass bei ${e.ball}: Platz zum Zuspielen vor dem Tor bei ${e.tor}, Schleusentor bei ${e.sperre}` });
     b.push({ ok: !nass(e.ball - 6, e.tor + 3.2), text: `Doppelpass bei ${e.ball}: Spielfeld und Tor an Land` });
+  }
+  for (const e of L.KAMMERN ?? []) {
+    const [p, q] = [Math.min(...e.platten), Math.max(...e.platten)];
+    b.push({ ok: p + PLATTE_BREIT <= q && q + PLATTE_BREIT <= e.von && e.von - p <= 12,
+      text: `Schleuse bei ${e.von}: beide Platten vor dem oberen Tor, getrennt, nah genug fuer den Nachlauf` });
+    b.push({ ok: e.bis - e.von >= 8, text: `Schleuse bei ${e.von}: in die Kammer (${e.bis - e.von} Kacheln) passen beide mit Abstand` });
+    b.push({ ok: e.oben - KAMMER.TOR_OBEN >= RAEUBER_HOEHE + 0.5,
+      text: `Schleuse bei ${e.von}: Die Tore (Krone ${KAMMER.TOR_OBEN}) sind auch mit Raeuberleiter vom Ufer (${e.oben}) nicht zu ueberspringen` });
+    b.push({ ok: e.unten - e.oben >= 2 && e.unten - e.oben <= 4,
+      text: `Schleuse bei ${e.von}: ${e.unten - e.oben} Kacheln hinunter - eine Fahrt, die man sieht, und kein Abgrund` });
+  }
+  for (const e of L.TUERME ?? []) {
+    b.push({ ok: e.hoch >= SOLO_HOEHE + 0.4 && e.hoch <= RAEUBER_HOEHE - 0.6,
+      text: `Turm bei ${e.x}: Plattform ${e.hoch} hoch - allein zu hoch, mit Raeuberleiter sicher` });
+    b.push({ ok: !nass(e.x - 2, e.x + e.breite + 2), text: `Turm bei ${e.x}: an Land` });
   }
   return b;
 }

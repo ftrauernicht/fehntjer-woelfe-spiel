@@ -3104,7 +3104,8 @@ export class SzeneProbe extends Phaser.Scene {
 
     // Koop-Level: Raeuberleiter, Platten, Doppelpass - vor dem Bewegen, damit der Schwung zaehlt.
     this.koopStellen?.schritt(dt, this.uhr, weiter.map(({ z, koerper, amBoden }) =>
-      ({ nr: z.nr, lebt: z.lebt, amBoden, hockt: z.geduckt, koerper })));
+      ({ nr: z.nr, lebt: z.lebt, amBoden, hockt: z.geduckt, koerper,
+         nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; } })));
     for (const l of weiter) this.alsWolf(l.z, () => this.bewegen(l, dt));
     // Zu zweit: Wer zu weit zurueckliegt, wird vom Bildrand mitgenommen.
     if (lagen.length > 1) this.zusammenhalten();

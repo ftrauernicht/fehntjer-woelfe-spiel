@@ -17,6 +17,7 @@ import * as K from "../logik/koop-stellen.js";
 import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
 import * as W from "../logik/werte.js";
+import { bautenMalen, kiebitzeStellen, type Kiebitz } from "./koop-bauten.js";
 
 type Kasten = Phaser.GameObjects.Rectangle;
 type Grafik = Phaser.GameObjects.Graphics;
@@ -25,25 +26,36 @@ type Grafik = Phaser.GameObjects.Graphics;
 export interface KoopLage {
   nr: number; lebt: boolean; amBoden: boolean; hockt: boolean;
   koerper: Phaser.Physics.Arcade.Body;
+  /** Den Wolf mitnehmen (der Kammerboden faehrt hinunter). Fehlt, wo nichts faehrt. */
+  nehmen?: (dx: number, dy: number) => void;
 }
 
 const TIEFE = { hinten: -1.6, blatt: -0.8, vorn: 3.5, schild: -1.2, text: 7 };
 const KLINKER = 0x9b3b2a, FUGE = 0xd9c9b0, HOLZ = 0x7a5232, HOLZ_DUNKEL = 0x4e3420, SCHWARZ = 0x18181b;
 const LAMPE_AUS = 0x5b616a, LAMPE_AN = 0x3fbf4a, PASS_GELB = 0xffcc33;
+const SCHEUNE_GRUEN = 0x1f4d36, WASSER_KAMMER = 0x3d5f58, GELAENDER = 0x8d949c;
 
 interface Sperre {
   /** Der Koerper, der den Weg versperrt (in `tragend`). */
   koerper: Kasten;
-  /** Was sich bewegt: das Torblatt senkt sich in den Boden, die Tuer der Pforte rollt sich nach oben auf. */
-  blatt: Grafik; hub: number; art: "senkt" | "rollt"; y0: number;
+  /**
+   * Was sich bewegt: das Torblatt senkt sich in den Boden, die Tuer der Pforte rollt sich nach
+   * oben auf, die Fluegel der Scheune drehen sich zur Seite (`blatt2` ist dann der rechte).
+   */
+  blatt: Grafik; hub: number; art: "senkt" | "rollt" | "fluegel"; y0: number;
+  blatt2?: Grafik;
   lampen: Phaser.GameObjects.Arc[];
 }
+/** Eine Schleusenkammer im Bild: der Kammerboden (ein Kahn) mit Koerper, das Wasser darunter. */
+interface Kammer { boden: Kasten; deck: Grafik; wasser: Grafik; lampen: Phaser.GameObjects.Arc[] }
 interface Ball { bild: Phaser.Physics.Arcade.Image; ring: Grafik; netz: Kasten; spot: { x: number; y: number } }
 
 export class KoopStellen {
   stand: K.KoopStand;
   readonly baelle: Ball[] = [];
   private sperren: Sperre[] = [];
+  private kammern: Kammer[] = [];
+  private kiebitze: Kiebitz[] = [];
   private hinweis: Phaser.GameObjects.Text;
   private hinweisBis = 0;
 
@@ -103,14 +115,127 @@ export class KoopStellen {
       szene.physics.add.collider(bild, tragend);
       szene.physics.add.collider(bild, netz);
       this.baelle.push({ bild, ring: g(4.6), netz, spot });
-      this.sperreBauen(e.sperre, boden, fest, 0);
+      if (e.art === "scheune") this.scheunentorBauen(e.sperre, boden, fest);
+      else this.sperreBauen(e.sperre, boden, fest, 0);
     }
+
+    // --- Schleusenkammern: Platten auf dem oberen Ufer, zwei hohe Tore, dazwischen der Kahn.
+    for (const e of level.KAMMERN ?? []) {
+      const yO = W.k(e.oben), yU = W.k(e.unten), krone = W.k(K.KAMMER.TOR_OBEN), br = W.k(K.SPERRE.BREIT);
+      const x0 = W.k(e.von), x1 = W.k(e.bis);
+      this.schild(Math.min(...e.platten) - 3.5, "schleuse", e.oben);
+      for (const a of e.platten)
+        szene.add.image(W.k(a), yO - pl.oberkante - 2, "kulisse", "waagplatte").setOrigin(0, 0)
+          .setScale(masz * W.k(K.PLATTE_BREIT) / pl.breite, masz).setDepth(0.4);
+      // Die Kammerwand unter dem oberen Ufer und die Mauerkrone am unteren Tor: Klinker, wie in Westgrossefehn.
+      klinker(g(TIEFE.hinten + 0.5), x0 - W.k(0.6), yO, W.k(0.6), yU - yO + 6);
+      klinker(g(TIEFE.hinten + 0.5), x1, yU - 26, W.k(1.2), 26);
+      // Hinten die Kammerwand: Wenn das Wasser faellt, sieht man den nassen Klinker.
+      const wand = g(TIEFE.hinten + 0.4);
+      klinker(wand, x0 + br, yO - 4, x1 - x0 - 2 * br, yU - yO + 8);
+      wand.fillStyle(0x000000, 0.35).fillRect(x0 + br, yO - 4, x1 - x0 - 2 * br, yU - yO + 8);
+      const wasser = g(-0.5);
+      const deck = g(0.3);
+      // Der Kammerboden ist ein flacher Kahn: dunkler Rumpf, helle Planken obenauf.
+      const lang = x1 - x0 - 2 * br - 8;
+      deck.fillStyle(0x3a2a1c).fillRect(0, 4, lang, K.KAMMER.DECK + 10);
+      deck.fillStyle(HOLZ).fillRect(0, 0, lang, 8);
+      deck.fillStyle(HOLZ_DUNKEL);
+      for (let fx = 22; fx < lang; fx += 30) deck.fillRect(fx, 0, 2, 8);
+      deck.lineStyle(3, SCHWARZ).strokeRect(0, 0, lang, K.KAMMER.DECK + 14);
+      const kb = fest(x0 + br + 4, yO, lang, K.KAMMER.DECK);
+      deck.setPosition(x0 + br + 4, yO);
+      const lA = this.kammerTorBauen(x0, krone, yU, fest, 2, yO);
+      this.kammerTorBauen(x1 - br, krone, yU, fest, 0, yO);
+      this.kammern.push({ boden: kb, deck, wasser, lampen: lA });
+    }
+
+    // --- Tuerme: oben eine Plattform, auf die man nur mit Raeuberleiter kommt.
+    for (const e of level.TUERME ?? []) {
+      const x = W.k(e.x), b = W.k(e.breite), oben = boden - W.k(e.hoch);
+      this.schild(e.x - 3.5, "raeuberleiter");
+      const t = g(TIEFE.hinten + 0.6);
+      t.fillStyle(HOLZ_DUNKEL);
+      for (const fx of [x + 6, x + b - 18]) t.fillRect(fx, oben, 12, boden - oben + 6);
+      t.lineStyle(6, HOLZ_DUNKEL);
+      for (let y = oben + 30; y < boden - 30; y += 70)
+        t.beginPath().moveTo(x + 12, y).lineTo(x + b - 12, y + 60).moveTo(x + b - 12, y).lineTo(x + 12, y + 60).strokePath();
+      t.fillStyle(HOLZ).fillRect(x - 6, oben, b + 12, 16).lineStyle(3, SCHWARZ).strokeRect(x - 6, oben, b + 12, 16);
+      // Gelaender und Dach: Holz, wie am Fehntjer Tief.
+      t.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben - 52, 8, 52).fillRect(x + b - 2, oben - 52, 8, 52).fillRect(x - 6, oben - 52, b + 12, 7);
+      t.fillStyle(0x5a3b26).fillTriangle(x - 26, oben - 96, x + b + 26, oben - 96, x + b / 2, oben - 150);
+      t.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben - 96, 8, 44).fillRect(x + b - 2, oben - 96, 8, 44);
+      const p = fest(x - 6, oben, b + 12, 14);
+      const pb = p.body as Phaser.Physics.Arcade.StaticBody;
+      pb.checkCollision.down = pb.checkCollision.left = pb.checkCollision.right = false;
+    }
+
+    // --- Was nur dasteht: Haus des Schleusenwaerters, Museum, Laternen, Kiebitze.
+    this.kiebitze = bautenMalen(szene, level, boden);
 
     this.hinweis = szene.add.text(0, 0, "", {
       fontFamily: "system-ui, sans-serif", fontSize: "22px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 6, align: "center",
     }).setOrigin(0.5, 1).setDepth(TIEFE.text).setVisible(false);
     this.stellen();
+  }
+
+  /**
+   * EIN TOR DER SCHLEUSENKAMMER: so hoch, dass auch die Raeuberleiter nicht hinueberkommt, mit
+   * Steg und grauem Gelaender auf Uferhoehe und rot-weissen Pfaehlen wie in Westgrossefehn.
+   * Es senkt sich ins Wasser. Gibt die Lampen zurueck.
+   */
+  private kammerTorBauen(x: number, krone: number, unten: number, fest: (x: number, y: number, b: number, h: number) => Kasten,
+                         lampen: number, ufer: number): Phaser.GameObjects.Arc[] {
+    const s = this.szene, b = W.k(K.SPERRE.BREIT), hoch = unten - krone;
+    const blatt = s.add.graphics().setDepth(TIEFE.blatt);
+    planken(blatt, 0, 0, b, hoch);
+    blatt.setPosition(x, krone);
+    const v = s.add.graphics().setDepth(TIEFE.vorn);
+    v.fillStyle(SCHWARZ).fillRect(x - 12, krone - 30, 12, hoch + 30).fillRect(x + b, krone - 30, 12, hoch + 30)
+      .fillRect(x - 12, krone - 30, b + 24, 10);
+    // Rot-weisse Ringe an den Pfaehlen, oben am Tor.
+    for (let y = krone - 20, i = 0; y < krone + 160; y += 20, i++)
+      v.fillStyle(i % 2 ? 0xffffff : 0xc8102e).fillRect(x - 9, y, 6, 20).fillRect(x + b + 3, y, 6, 20);
+    // Der Steg ueber dem Tor auf Uferhoehe, mit grauem Geraender - nur zur Ansicht, er traegt nicht.
+    const st = s.add.graphics().setDepth(TIEFE.hinten + 0.7);
+    st.fillStyle(GELAENDER).fillRect(x - 40, ufer - 58, b + 80, 6).fillRect(x - 40, ufer - 32, b + 80, 5);
+    for (const fx of [x - 40, x - 14, x + b + 10, x + b + 34]) st.fillRect(fx, ufer - 58, 6, 58);
+    const l = Array.from({ length: lampen }, (_, i) =>
+      s.add.circle(x + b / 2 + (i - (lampen - 1) / 2) * 26, krone - 48, 10, LAMPE_AUS).setStrokeStyle(3, SCHWARZ).setDepth(TIEFE.vorn));
+    this.sperren.push({ koerper: fest(x, krone, b, hoch), blatt, hub: hoch, art: "senkt", y0: krone, lampen: l });
+    return l;
+  }
+
+  /**
+   * DAS SCHEUNENTOR DES MUSEUMS: zwei gruene Fluegel in weissem Rahmen, daruber ein
+   * Oberlicht, wie an der Scheune in Westgrossefehn. Es dreht sich nach einem Doppelpass auf.
+   */
+  private scheunentorBauen(xk: number, boden: number, fest: (x: number, y: number, b: number, h: number) => Kasten): void {
+    const s = this.szene, mitte = W.k(xk + K.SPERRE.BREIT / 2), halb = W.k(1.3), hoch = W.k(4.2), oben = boden - hoch;
+    const rahmen = s.add.graphics().setDepth(TIEFE.hinten + 0.8);
+    rahmen.fillStyle(0x2a1d18).fillRect(mitte - halb, oben, 2 * halb, hoch);
+    rahmen.fillStyle(0xffffff).fillRect(mitte - halb - 10, oben - 10, 2 * halb + 20, 10)
+      .fillRect(mitte - halb - 10, oben, 10, hoch).fillRect(mitte + halb, oben, 10, hoch);
+    rahmen.fillStyle(0xffffff).fillCircle(mitte, oben - 10, halb * 0.7).fillStyle(0x9fc3d4).fillCircle(mitte, oben - 10, halb * 0.6);
+    rahmen.fillStyle(0xffffff).fillRect(mitte - halb, oben - 12, 2 * halb, 6);
+    const fluegel = (rechts: boolean) => {
+      const f = s.add.graphics().setDepth(TIEFE.hinten + 0.9);
+      const w = rechts ? -halb : halb;
+      f.fillStyle(SCHEUNE_GRUEN).fillRect(Math.min(0, w), 0, halb, hoch);
+      f.fillStyle(0x163a28);
+      for (let fx = 12; fx < halb - 6; fx += 14) f.fillRect(rechts ? -fx - 2 : fx, 0, 2, hoch);
+      f.lineStyle(6, 0x163a28).beginPath().moveTo(0, hoch * 0.15).lineTo(w, hoch * 0.45).moveTo(0, hoch * 0.6).lineTo(w, hoch * 0.9).strokePath();
+      f.lineStyle(3, SCHWARZ).strokeRect(Math.min(0, w), 0, halb, hoch);
+      f.setPosition(rechts ? mitte + halb : mitte - halb, oben);
+      return f;
+    };
+    const links = fluegel(false), rechts = fluegel(true);
+    s.add.text(mitte, oben - halb * 0.75 - 26, "Museum", {
+      fontFamily: "Georgia, serif", fontSize: "26px", fontStyle: "bold", color: "#18181b",
+      backgroundColor: "#f2ead8", padding: { x: 10, y: 3 } }).setOrigin(0.5, 1).setDepth(TIEFE.hinten + 0.9);
+    this.sperren.push({ koerper: fest(W.k(xk), oben, W.k(K.SPERRE.BREIT), hoch), blatt: links, blatt2: rechts,
+      hub: hoch, art: "fluegel", y0: oben, lampen: [] });
   }
 
   /** Ein Schleusentor: zwei Pfosten, ein Blatt, das im Boden versinkt, und so viele Lampen wie Platten. */
@@ -132,8 +257,8 @@ export class KoopStellen {
    * DAS SCHILD VOR JEDER STELLE: ein Pfahl, eine weisse Tafel im Stickerstil,
    * darauf die Stelle aus zwei echten Woelfen nachgestellt, darunter ein Wort.
    */
-  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass"): void {
-    const s = this.szene, boden = W.k(this.level.BODEN_ZEILE), x = W.k(xk), bb = 150, bh = 132, oben = boden - 230;
+  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse", zeile = this.level.BODEN_ZEILE): void {
+    const s = this.szene, boden = W.k(zeile), x = W.k(xk), bb = 150, bh = 132, oben = boden - 230;
     const g = s.add.graphics().setDepth(TIEFE.schild);
     g.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben + bh - 4, 12, boden - oben - bh + 8);
     g.fillStyle(0xffffff).lineStyle(5, SCHWARZ).fillRoundedRect(x - bb / 2, oben, bb, bh, 14).strokeRoundedRect(x - bb / 2, oben, bb, bh, 14);
@@ -148,6 +273,17 @@ export class KoopStellen {
       wolf(-8, 72, "abdruck-02", 0.36, false);
       zier.lineStyle(4, 0xbf0b02).beginPath().moveTo(x + 2, oben + 34).lineTo(x + 24, oben + 18).strokePath()
         .fillStyle(0xbf0b02).fillTriangle(x + 30, oben + 14, x + 18, oben + 14, x + 26, oben + 26);
+    } else if (art === "schleuse") {
+      // Zwei Platten, dann beide im Kahn, und es geht hinunter.
+      zier.fillStyle(0x8a9099).fillRect(x - 66, oben + 98, 30, 6).fillRect(x - 30, oben + 98, 30, 6);
+      zier.fillStyle(WASSER_KAMMER).fillRect(x + 6, oben + 84, 56, 22);
+      zier.fillStyle(HOLZ).fillRect(x + 8, oben + 78, 52, 8);
+      wolf(-50, 98, "idle-00", 0.28);
+      wolf(-16, 98, "idle-00", 0.28, true);
+      wolf(22, 78, "idle-00", 0.24);
+      wolf(46, 78, "idle-00", 0.24, true);
+      zier.lineStyle(4, 0xbf0b02).beginPath().moveTo(x + 66, oben + 16).lineTo(x + 66, oben + 46).strokePath()
+        .fillStyle(0xbf0b02).fillTriangle(x + 58, oben + 44, x + 74, oben + 44, x + 66, oben + 56);
     } else if (art === "platten") {
       zier.fillStyle(0x8a9099).fillRect(x - 62, oben + 98, 40, 7).fillRect(x - 6, oben + 98, 40, 7);
       zier.fillStyle(HOLZ).fillRect(x + 44, oben + 22, 14, 82);
@@ -161,7 +297,7 @@ export class KoopStellen {
       zier.lineStyle(4, 0xbf0b02).beginPath().arc(x - 6, oben + 98, 34, Math.PI * 1.15, Math.PI * 1.85).strokePath();
       s.add.image(x - 6, oben + 58, "kulisse", "ball").setScale(0.5).setDepth(TIEFE.schild + 0.1);
     }
-    s.add.text(x, oben + bh - 6, art === "raeuberleiter" ? "Räuberleiter" : art === "platten" ? "Zwei Platten" : "Doppelpass", {
+    s.add.text(x, oben + bh - 6, { raeuberleiter: "Räuberleiter", platten: "Zwei Platten", doppelpass: "Doppelpass", schleuse: "Schleuse" }[art], {
       fontFamily: "system-ui, sans-serif", fontSize: "17px", fontStyle: "bold", color: "#18181b" })
       .setOrigin(0.5, 1).setDepth(TIEFE.schild + 0.1);
   }
@@ -236,6 +372,29 @@ export class KoopStellen {
       else if (!p.treffer) b.ring.lineStyle(4, PASS_GELB).strokeCircle(0, 0, 24);
       if (K.passZaehlt(p, uhr)) b.ring.lineStyle(5, this.farben[p.vorletzter] ?? SCHWARZ).strokeCircle(0, 0, 30);
     }
+    // --- Schleusenkammern.
+    for (const [i, e] of (L.KAMMERN ?? []).entries()) {
+      const a = st.sperren[n++]!, b = st.sperren[n++]!, k = st.kammern[i]!;
+      const deckVorher = W.k(K.kammerBoden(e, k));
+      const besetzt = e.platten.map((p) => lebend.some((l) => K.aufPlatte(p, l.koerper.center.x, l.amBoden,
+        Math.abs(l.koerper.bottom - W.k(e.oben)) < 6)));
+      this.kammern[i]!.lampen.forEach((lampe, j) => lampe.setFillStyle(besetzt[j] ? LAMPE_AN : LAMPE_AUS));
+      const anBord = (l: KoopLage) => K.inKammer(e, l.koerper.center.x) && l.amBoden && Math.abs(l.koerper.bottom - deckVorher) < 8;
+      const drinnen = lebend.filter((l) => K.inKammer(e, l.koerper.center.x));
+      const alleDa = lebend.length === st.schwung.length;
+      const los = K.kammerSchritt(k, a, b, {
+        platten: besetzt[0]! && besetzt[1]!,
+        innen: !(alleDa && drinnen.length === lebend.length)
+          && drinnen.some((l) => l.koerper.center.x < W.k(e.von + K.SPERRE.BREIT + 0.3 + K.KAMMER.INNEN)),
+        alleAnBord: alleDa && lebend.every(anBord),
+        unterA: drin(e.von), unterB: drin(e.bis - K.SPERRE.BREIT),
+        alleOben: lebend.length > 0 && lebend.every((l) => l.koerper.center.x < W.k(e.von)),
+      }, dt);
+      if (los) this.sagen(W.k((e.von + e.bis) / 2), "Alle an Bord!", uhr, 2.5);
+      const dy = W.k(K.kammerBoden(e, k)) - deckVorher;
+      if (dy !== 0) for (const l of lebend) if (anBord(l)) l.nehmen?.(0, dy);
+    }
+    kiebitzeStellen(this.kiebitze, lagen.map((l) => l.koerper.center.x), uhr);
     if (this.hinweis.visible && uhr > this.hinweisBis) this.hinweis.setVisible(false);
     this.stellen();
     return hoch;
@@ -263,8 +422,8 @@ export class KoopStellen {
     const g = this.getrennt(x, anderer);
     if (g === null) return null;
     const lage = K.sperrenLage(this.level).find((t) => W.k(t.von) === g)!;
-    const boden = W.k(this.level.BODEN_ZEILE);
-    return x < g ? { x: g - W.k(1.5), y: boden - W.k(1) } : { x: W.k(lage.bis) + W.k(1.5), y: boden - W.k(1) };
+    const zeile = (x < g ? lage.links : lage.rechts) ?? this.level.BODEN_ZEILE;
+    return x < g ? { x: g - W.k(1.5), y: W.k(zeile - 1) } : { x: W.k(lage.bis) + W.k(1.5), y: W.k(zeile - 1) };
   }
 
   /** Nach dem Laden eines Spielstands: Bilder aus dem Stand stellen. */
@@ -275,8 +434,8 @@ export class KoopStellen {
     (b.bild.body as Phaser.Physics.Arcade.Body).reset(b.spot.x, b.spot.y);
   }
 
-  private sagen(x: number, text: string, uhr: number, dauer: number): void {
-    this.hinweis.setText(text).setPosition(x, W.k(this.level.BODEN_ZEILE - 4.6)).setVisible(true);
+  private sagen(x: number, text: string, uhr: number, dauer: number, zeile = this.level.BODEN_ZEILE - 4.6): void {
+    this.hinweis.setText(text).setPosition(x, W.k(zeile)).setVisible(true);
     this.hinweisBis = uhr + dauer;
   }
 
@@ -285,10 +444,23 @@ export class KoopStellen {
     for (const [i, sp] of this.sperren.entries()) {
       const s = this.stand.sperren[i]!;
       if (sp.art === "senkt") sp.blatt.y = sp.y0 + s.auf * sp.hub * 0.97;
+      else if (sp.art === "fluegel") { sp.blatt.setScale(Math.max(0.12, 1 - s.auf), 1); sp.blatt2?.setScale(Math.max(0.12, 1 - s.auf), 1); }
       else sp.blatt.setScale(1, Math.max(0.02, 1 - s.auf));
       const kb = sp.koerper.body as Phaser.Physics.Arcade.StaticBody;
       const zu = !K.durchlaessig(s);
       if (kb.enable !== zu) kb.enable = zu;
+    }
+    // Der Kammerboden und das Wasser darunter stehen, wo der Stand sie hat.
+    for (const [i, e] of (this.level.KAMMERN ?? []).entries()) {
+      const km = this.kammern[i]!, y = W.k(K.kammerBoden(e, this.stand.kammern[i]!));
+      if (km.boden.y !== y) {
+        km.boden.y = y;
+        (km.boden.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
+      }
+      km.deck.y = y;
+      const x0 = W.k(e.von + K.SPERRE.BREIT), x1 = W.k(e.bis - K.SPERRE.BREIT);
+      km.wasser.clear().fillStyle(WASSER_KAMMER).fillRect(x0, y + 8, x1 - x0, W.k(e.unten + 1) - y - 8)
+        .fillStyle(0x6f8f86).fillRect(x0, y + 8, x1 - x0, 4);
     }
   }
 }

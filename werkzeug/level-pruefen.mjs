@@ -16,11 +16,14 @@
  *   Figuren   Gegner stehen in ihrem Revier, Rettungspunkte an Land.
  *   Koop      Was nur zu zweit geht, steht nur in Koop-Leveln (ADR 0044, 0053);
  *             die Saison ist allein, KOOP_LEVEL zu zweit. Eine Raeuberleiter-
- *             Mauer ist allein zu hoch und zu zweit sicher zu schaffen.
+ *             Mauer ist allein zu hoch und zu zweit sicher zu schaffen. An
+ *             keiner Koop-Stelle laeuft ein Fuchs (Eigentuemer, 24.12.2026).
  *   Laenge    Der Platin-Weg des Lerners dauert LAENGE Sekunden (ADR 0036).
  *             Nur ein Weg fuer genau diese Leveldaten zaehlt; ohne ihn steht
  *             da "nicht gemessen", und der Bau laeuft weiter - ein Level im
- *             Entstehen hat noch keinen.
+ *             Entstehen hat noch keinen. Ein Koop-Level hat keinen Lerner; dort
+ *             zaehlt die feste Folge zu zweit (probe/<name>-zuzweit.json,
+ *             werkzeug/folge-zuzweit.mjs), und sie muss das Level schaffen.
  *
  * Was es NICHT sagt: ob man durchkommt. Das beweist nur der Lerner.
  *
@@ -110,12 +113,37 @@ for (const { name, titel, daten: L, laengstens = LAENGE[1] } of ALLE_LEVEL) {
   if (LEVEL_LISTE.some((e) => e.name === name)) pruefe(leveltyp(L) === "allein", `Saison-Level ist allein zu schaffen (LEVELTYP "${leveltyp(L)}")`);
   if (KOOP_LEVEL.some((e) => e.name === name)) pruefe(leveltyp(L) === "zuzweit", `Koop-Level hat LEVELTYP "zuzweit"`);
   for (const b of koopRegeln(L, L.KANAL)) pruefe(b.ok, b.text);
+  // Vom Schild (3,5 Kacheln vor der Stelle) bis hinter das Tor laeuft kein Fuchs: Wer dort zu zweit
+  // knobelt, soll nicht nebenbei ausweichen muessen.
+  const stellen = [
+    ...(L.LEITERN ?? []).map((e) => [e.x - 4, e.x + e.breite + 2]),
+    ...(L.PLATTEN ?? []).map((e) => [Math.min(e.a, e.b) - 4, e.sperre + 2]),
+    ...(L.PAESSE ?? []).map((e) => [e.ball - 6, Math.max(e.tor + 4, e.sperre + 2)]),
+    ...(L.KAMMERN ?? []).map((e) => [Math.min(...e.platten) - 4, e.bis + 2]),
+    ...(L.TUERME ?? []).map((e) => [e.x - 4, e.x + e.breite + 2]),
+  ];
+  if (stellen.length) {
+    const dort = [...L.FUECHSE, ...L.KEILER].filter((f) => stellen.some(([a, b]) => f[3] > a && f[2] < b));
+    pruefe(!dort.length, `Kein Gegner an einer Koop-Stelle${dort.length ? `: ${JSON.stringify(dort)}` : ""}`);
+  }
 
   // --- Laenge: aus dem Archiv des Sammlers, wenn es zu diesen Daten gehoert
   const archiv = ort(`probe/${name}-archiv-sammler.json`);
   const a = existsSync(archiv) ? JSON.parse(readFileSync(archiv, "utf8")) : null;
   const platin = a?.levelPruefsumme === levelPruefsumme(L) && a.ziel?.getreten === baelle ? a.ziel.bilder / 60 : null;
   if (BUEHNEN.some((e) => e.name === name)) { /* Testbuehne: keine Laenge, kein Lerner */ }
+  else if (KOOP_LEVEL.some((e) => e.name === name)) {
+    // Zu zweit: Die feste Folge muss zu genau diesen Daten gehoeren und das Ziel erreichen.
+    const datei = ort(`probe/${name}-zuzweit.json`);
+    const f = existsSync(datei) ? JSON.parse(readFileSync(datei, "utf8")) : null;
+    if (f?.levelPruefsumme !== levelPruefsumme(L))
+      zeilen.push(`  HINWEIS Zu zweit nicht nachgewiesen: keine Folge fuer diese Leveldaten (folge-zuzweit.mjs --regie werkzeug/regie/${name}.mjs)`);
+    else {
+      const e = f.ergebnis, s = e.bilder / 60;
+      pruefe(e.ende === "geschafft", `Zu zweit geschafft mit fester Folge: ${s.toFixed(0)} s, ${e.getreten ?? "?"} Baelle im Tor`);
+      pruefe(s >= LAENGE[0] && s <= laengstens, `Laenge zu zweit: ${s.toFixed(0)} s, soll ${LAENGE[0]} bis ${laengstens} s`);
+    }
+  }
   else if (platin === null) zeilen.push(`  HINWEIS Laenge nicht gemessen: kein Platin-Weg fuer diese Leveldaten (lerner.mjs ${name} sammler)`);
   else pruefe(platin >= LAENGE[0] && platin <= laengstens, `Laenge: Platin-Weg ${platin.toFixed(0)} s, soll ${LAENGE[0]} bis ${laengstens} s`);
 
