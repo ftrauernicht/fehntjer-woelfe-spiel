@@ -1,0 +1,184 @@
+/**
+ * WAS NUR DASTEHT - Haeuser, Laternen und Voegel aus der Gegend (ADR 0053, Level "An der Schleuse").
+ *
+ * Gemalt nach dem, was an der Schleuse Westgrossefehn steht
+ * (wissen/2026-12-24-schleuse-westgrossefehn.md): das Backsteinhaus mit der
+ * Uhr im Giebel, alte Laternen am Kanal, die rote Scheune des Museums mit
+ * Ziegeldach, Kiebitze in den Wiesen am Fehntjer Tief. Nichts davon traegt
+ * oder haelt auf; alles liegt hinter dem Weg. Kein echter Name: Am Museum
+ * steht nur "Museum" (Eigentuemer, 24.12.2026).
+ *
+ * Die Kiebitze fliegen auf, wenn ein Wolf nah kommt, und setzen sich wieder.
+ * Das ist reine Anzeige aus dem Abstand: kein Stand, nichts in der Pruefsumme.
+ */
+import Phaser from "phaser";
+import type { Level } from "../logik/level.js";
+import * as W from "../logik/werte.js";
+
+type Grafik = Phaser.GameObjects.Graphics;
+
+const TIEFE_HAUS = -2.6, TIEFE_DING = -1.4;
+const STEIN = 0x9b3b2a, STEIN_DUNKEL = 0x6e2a1f, FUGE = 0xd9c9b0, DACH_GRAU = 0x3f4650, DACH_ROT = 0xc0582f;
+const WEISS = 0xf4f1ea, SCHWARZ = 0x18181b, HOLZ = 0x7a5232, HOLZ_DUNKEL = 0x4e3420;
+
+/** Ein Kiebitz im Bild: wo er sitzt, und seine Grafik. */
+export interface Kiebitz { x: number; y: number; bild: Grafik; blick: 1 | -1 }
+
+/** Alles aus `BAUTEN` malen. Gibt die Kiebitze zurueck - die bewegen sich. */
+export function bautenMalen(s: Phaser.Scene, level: Level, boden: number): Kiebitz[] {
+  const voegel: Kiebitz[] = [];
+  for (const [i, [xk, art, bis]] of (level.BAUTEN ?? []).entries()) {
+    const x = W.k(xk);
+    if (art === "verlaatshus") verlaatshus(s.add.graphics().setDepth(TIEFE_HAUS), x, boden, s);
+    else if (art === "laterne") laterne(s.add.graphics().setDepth(TIEFE_DING), x, boden);
+    else if (art === "museum") museum(s.add.graphics().setDepth(TIEFE_HAUS), x, W.k(bis ?? xk + 20), boden);
+    else {
+      const bild = s.add.graphics().setDepth(TIEFE_DING + 0.2);
+      voegel.push({ x, y: boden - 4, bild, blick: i % 2 ? -1 : 1 });
+    }
+  }
+  kiebitzeStellen(voegel, [], 0);
+  return voegel;
+}
+
+/**
+ * Die Kiebitze nach dem Abstand zum naechsten Wolf: Unter dreieinhalb Kacheln
+ * fliegen sie auf, je naeher, desto hoeher; die Fluegel schlagen nach der Uhr.
+ */
+export function kiebitzeStellen(voegel: readonly Kiebitz[], woelfe: readonly number[], uhr: number): void {
+  for (const v of voegel) {
+    const d = woelfe.reduce((m, x) => Math.min(m, Math.abs(x - v.x)), Infinity);
+    const auf = Math.max(0, Math.min(1, (W.k(3.5) - d) / W.k(2)));
+    const schlag = auf > 0 ? (Math.floor(uhr * 10) % 2 ? 1 : -1) : 0;
+    kiebitz(v.bild.clear(), v.blick, auf, schlag);
+    v.bild.setPosition(v.x, v.y - auf * W.k(2.6));
+  }
+}
+
+/** Schwarzgruener Ruecken, weisser Bauch, die Holle am Hinterkopf; fliegend mit breiten, runden Fluegeln. */
+function kiebitz(g: Grafik, blick: 1 | -1, auf: number, schlag: number): void {
+  const b = blick;
+  g.fillStyle(WEISS).fillEllipse(0, -12, 30, 16);
+  g.fillStyle(0x1d2b25).fillEllipse(-3 * b, -16, 30, 10).fillCircle(12 * b, -22, 7);
+  g.fillStyle(WEISS).fillCircle(14 * b, -20, 3);
+  // Die Holle: zwei duenne Federn nach hinten oben.
+  g.lineStyle(2, 0x1d2b25).beginPath().moveTo(8 * b, -27).lineTo(-2 * b, -36).moveTo(9 * b, -26).lineTo(0, -33).strokePath();
+  g.fillStyle(0xd86b3a).fillTriangle(18 * b, -23, 18 * b, -20, 24 * b, -21);
+  if (auf > 0) {
+    g.fillStyle(0x1d2b25).fillEllipse(-2 * b, -18 - schlag * 12, 34, 12);
+    g.fillStyle(WEISS).fillEllipse(-12 * b, -18 - schlag * 15, 8, 6);
+  } else {
+    g.lineStyle(2, 0xd86b3a).beginPath().moveTo(-2, -5).lineTo(-3, 4).moveTo(3, -5).lineTo(4, 4).strokePath();
+  }
+}
+
+/** Ein Vieleck aus x, y, x, y ... fuellen. */
+function flaeche(g: Grafik, xy: readonly number[]): void {
+  g.beginPath().moveTo(xy[0]!, xy[1]!);
+  for (let i = 2; i < xy.length; i += 2) g.lineTo(xy[i]!, xy[i + 1]!);
+  g.closePath().fillPath();
+}
+
+/** Ein Verband aus Backstein in einem Rechteck. */
+function mauer(g: Grafik, x: number, y: number, b: number, h: number, stein = STEIN): void {
+  g.fillStyle(FUGE).fillRect(x, y, b, h);
+  g.fillStyle(stein);
+  for (let r = 0, ry = y; ry < y + h; r++, ry += 12)
+    for (let sx = x - (r % 2 ? 12 : 0); sx < x + b; sx += 24) {
+      const a = Math.max(x, sx + 1), e = Math.min(x + b, sx + 23);
+      if (e > a) g.fillRect(a, ry + 1, e - a, Math.min(10, y + h - ry - 1));
+    }
+}
+
+/** Ein weisses Sprossenfenster. */
+function fenster(g: Grafik, x: number, y: number, b: number, h: number): void {
+  g.fillStyle(WEISS).fillRect(x - 4, y - 4, b + 8, h + 8);
+  g.fillStyle(0x6e8ea0).fillRect(x, y, b, h);
+  g.fillStyle(WEISS).fillRect(x + b / 2 - 2, y, 4, h).fillRect(x, y + h / 2 - 2, b, 4);
+}
+
+/**
+ * DAS HAUS AM VERLAAT: Backstein, dunkles Ziegeldach mit weissem Traufbrett,
+ * eine runde Uhr im Giebel, Hortensien davor (Foto Mai 2025).
+ */
+function verlaatshus(g: Grafik, x: number, boden: number, s: Phaser.Scene): void {
+  const b = W.k(8), wand = W.k(3.3), first = W.k(2.9), giebel = W.k(3.2);
+  mauer(g, x, boden - wand, b, wand);
+  // Der Giebel links, ein Dreieck aus Stein, und das Dach dahinter.
+  flaeche(g.fillStyle(DACH_GRAU), [x + giebel / 2, boden - wand - first, x + b + 20, boden - wand - first, x + b + 30, boden - wand + 4, x + giebel, boden - wand + 4]);
+  g.fillStyle(0x323840);
+  for (let ry = boden - wand - first + 14; ry < boden - wand; ry += 14) g.fillRect(x + giebel * 0.7, ry, b - giebel * 0.7 + 16, 3);
+  const giebelG = s.add.graphics().setDepth(TIEFE_HAUS + 0.05);
+  giebelG.fillStyle(FUGE).fillTriangle(x - 8, boden - wand + 2, x + giebel + 8, boden - wand + 2, x + giebel / 2, boden - wand - first - 6);
+  giebelG.fillStyle(STEIN);
+  for (let ry = boden - wand - first + 6; ry < boden - wand; ry += 12) {
+    const t = (ry - (boden - wand - first)) / first, halb = (giebel / 2 + 6) * t;
+    giebelG.fillRect(x + giebel / 2 - halb + 2, ry, 2 * halb - 4, 10);
+  }
+  giebelG.lineStyle(7, WEISS).beginPath().moveTo(x - 10, boden - wand + 4).lineTo(x + giebel / 2, boden - wand - first - 8)
+    .lineTo(x + giebel + 10, boden - wand + 4).strokePath();
+  // Die Uhr im Giebel.
+  const ux = x + giebel / 2, uy = boden - wand - first * 0.42;
+  giebelG.fillStyle(WEISS).fillCircle(ux, uy, 15).lineStyle(3, SCHWARZ).strokeCircle(ux, uy, 15);
+  giebelG.lineStyle(3, SCHWARZ).beginPath().moveTo(ux, uy).lineTo(ux, uy - 10).moveTo(ux, uy).lineTo(ux + 7, uy + 2).strokePath();
+  // Fenster, gruene Tuer, Schornstein, Hortensien.
+  fenster(g, x + 22, boden - wand + 26, 34, 46);
+  fenster(g, x + giebel + 30, boden - wand + 26, 34, 46);
+  fenster(g, x + b - 70, boden - wand + 26, 34, 46);
+  g.fillStyle(0x24503a).fillRect(x + giebel + 96, boden - W.k(2.2), 40, W.k(2.2)).lineStyle(3, WEISS).strokeRect(x + giebel + 96, boden - W.k(2.2), 40, W.k(2.2));
+  g.fillStyle(STEIN_DUNKEL).fillRect(x + b - 80, boden - wand - first + 10, 22, 40);
+  for (const [hx, f] of [[x + 10, 0xe7b8d4], [x + 48, 0xf3f0f5], [x + giebel + 40, 0xe7b8d4]] as const) {
+    g.fillStyle(0x3f7a3a).fillEllipse(hx + 18, boden - 14, 52, 30);
+    for (let k = 0; k < 4; k++) g.fillStyle(f).fillCircle(hx + 6 + k * 10, boden - 24 - (k % 2) * 6, 8);
+  }
+}
+
+/** Eine alte Laterne am Kanal: dunkelgruener Mast, Bogen, Leuchte mit hellem Glas. */
+function laterne(g: Grafik, x: number, boden: number): void {
+  const h = W.k(3.4);
+  g.fillStyle(0x24503a).fillRect(x - 4, boden - h, 8, h).fillRect(x - 9, boden - 14, 18, 14);
+  g.fillStyle(SCHWARZ).fillTriangle(x - 16, boden - h - 4, x + 16, boden - h - 4, x, boden - h - 22)
+    .fillRect(x - 12, boden - h - 4, 24, 6);
+  g.fillStyle(0xf5e7a8).fillRect(x - 10, boden - h + 2, 20, 26);
+  g.fillStyle(SCHWARZ).fillRect(x - 13, boden - h + 26, 26, 6).fillRect(x - 1, boden - h + 2, 2, 24);
+}
+
+/**
+ * DIE SCHEUNE DES MUSEUMS, aufgeschnitten: hinten die Backsteinwand, oben das rote
+ * Ziegeldach, drinnen, was ein Fehnmuseum zeigt - Torfkarren, Spaten, ein Schiffsmodell.
+ * Das gruene Tor (spiel/koop-stellen.ts) steht vorn links im Giebel.
+ */
+function museum(g: Grafik, x: number, bis: number, boden: number): void {
+  const wand = W.k(5), first = W.k(3.4);
+  mauer(g, x, boden - wand, bis - x, wand, 0x8a3526);
+  g.fillStyle(0x000000, 0.28).fillRect(x, boden - wand, bis - x, wand);
+  // Dach: rote Ziegel, Walm zu beiden Seiten.
+  flaeche(g.fillStyle(DACH_ROT), [x - 40, boden - wand + 6, x + W.k(2.5), boden - wand - first, bis - W.k(2.5), boden - wand - first, bis + 40, boden - wand + 6]);
+  g.fillStyle(0x9e4424);
+  for (let ry = boden - wand - first + 16; ry < boden - wand; ry += 16) {
+    // Die Ziegelreihen enden an den Walmkanten: dort, wo das Dach auf dieser Hoehe aufhoert.
+    const t = (boden - wand + 6 - ry) / (first + 6), ein = t * (W.k(2.5) + 40);
+    g.fillRect(x - 40 + ein, ry, bis - x + 80 - 2 * ein, 3);
+  }
+  g.lineStyle(6, WEISS).beginPath().moveTo(x - 40, boden - wand + 6).lineTo(bis + 40, boden - wand + 6).strokePath();
+  // Ein Rundbogenfenster in der Rueckwand, wie im Giebel der Scheune.
+  for (let fx = x + W.k(5); fx < bis - W.k(3); fx += W.k(7)) {
+    g.fillStyle(WEISS).fillCircle(fx, boden - wand + 46, 22).fillRect(fx - 22, boden - wand + 46, 44, 40);
+    g.fillStyle(0x6e8ea0).fillCircle(fx, boden - wand + 46, 17).fillRect(fx - 17, boden - wand + 46, 34, 36);
+  }
+  // Drinnen: Torfspaten an der Wand, ein Torfkarren, ein Schiffsmodell auf dem Bord.
+  for (let i = 0; i < 3; i++) {
+    const sx = x + W.k(3) + i * 26;
+    g.fillStyle(HOLZ).fillRect(sx, boden - W.k(3.6), 5, 70);
+    g.fillStyle(0x8f9aa3).fillRect(sx - 6, boden - W.k(3.6) + 66, 17, 24);
+  }
+  const kx = x + W.k(9);
+  g.fillStyle(HOLZ).fillRect(kx, boden - 46, 70, 26).fillRect(kx + 64, boden - 66, 8, 40);
+  g.fillStyle(0x3a2618).fillRect(kx + 6, boden - 56, 58, 12);
+  g.fillStyle(SCHWARZ).fillCircle(kx + 12, boden - 14, 13).fillStyle(HOLZ_DUNKEL).fillCircle(kx + 12, boden - 14, 7);
+  const mx = bis - W.k(7);
+  g.fillStyle(HOLZ_DUNKEL).fillRect(mx - 20, boden - W.k(3.1), 130, 8);
+  flaeche(g.fillStyle(0x2d2a26), [mx, boden - W.k(3.1) - 22, mx + 90, boden - W.k(3.1) - 22, mx + 76, boden - W.k(3.1), mx + 12, boden - W.k(3.1)]);
+  g.fillStyle(HOLZ).fillRect(mx + 44, boden - W.k(3.1) - 80, 4, 58);
+  g.fillStyle(0xc8a46a).fillTriangle(mx + 48, boden - W.k(3.1) - 78, mx + 48, boden - W.k(3.1) - 30, mx + 82, boden - W.k(3.1) - 30);
+}
