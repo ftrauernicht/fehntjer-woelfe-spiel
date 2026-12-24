@@ -370,6 +370,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
                  markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
+                 wind.ts, meer.ts  Böen nach der Uhr, Tretboote, Jollen, Bootshaus (ADR 0051)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
@@ -383,6 +384,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
+                 meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
@@ -393,7 +395,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
                  gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
-kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
+kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs, kunst/meer-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -541,6 +543,10 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | 52 von 52 Bällen (Platin), 130 s |
 
+`werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
+eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
+schaffen, kein Gegner an einer Wasserkante ([ADR 0051](decisions/0051-wind-am-timmeler-meer.md)).
+Es läuft in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke

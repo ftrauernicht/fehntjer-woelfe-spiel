@@ -9,7 +9,7 @@
 
 1. **Der Wind ist neu in Level 6, und er kündigt sich an.** Eine Windstrecke (`WINDE`, von–bis in
    Kacheln) hat einen festen Takt: 2,4 s Ruhe, 1,2 s Ankündigung, 1,6 s Böe. In der Ankündigung heben
-   sich Wimpel und Badeflagge in Windrichtung, der Wimpel an der Jolle auch, und dunkle Kräuselstreifen
+   sich Wimpel und Badeflagge in Windrichtung, der Wimpel an der Jolle auch, und helle Kräuselstreifen
    ziehen mit dem Wind übers Wasser. Erst danach schiebt die Böe. Zwischen den Ferienhäusern ist der Takt
    kürzer (1,6 / 1,0 / 1,4 s).
 2. **Er schiebt nur den Wolf, und nur in der Luft.** Bis zu 2,5 Kacheln je Sekunde zusätzlich, das macht

@@ -28,7 +28,8 @@ const TIEFE = { fahne: -2.4, segel: 0.45, boot: 0.5, figur: 0.6, vogel: 4.9, hau
 /** So nah (Kacheln) muss man an die Verleiherin heran, damit sie den Wind erklaert. */
 const NAH_VERLEIH = 9;
 /** Stange, Wimpel, Mast in Spielpixeln. */
-const STANGE = W.k(2.4), WIMPEL = 34, MAST = W.k(4.4);
+// Gross genug, dass man den Wimpel aus einer halben Bildbreite heben sieht.
+const STANGE = W.k(2.4), WIMPEL = 54, MAST = W.k(4.4);
 
 /** Was die Szene je Bild und Wolf hereingibt - zu zweit zwei davon (ADR 0049). */
 export interface MeerLage {
@@ -139,7 +140,7 @@ export class Meer {
     const fahneZeigen = (fx: number, fy: number, wind: WindLage, art: "wimpel" | "badeflagge", nr: number) => {
       const z = wind.zeichen, r = wind.richtung, lang = art === "badeflagge" ? WIMPEL * 1.5 : WIMPEL;
       g.lineStyle(4, 0xe8e6df).lineBetween(fx, fy, fx, fy - STANGE);
-      const oben = fy - STANGE + 3, breit = art === "badeflagge" ? 22 : 14;
+      const oben = fy - STANGE + 3, breit = art === "badeflagge" ? 32 : 22;
       const spitze = { x: fx + r * lang * z + (1 - z) * 4, y: oben + lang * (1 - z) * 0.92 + flattern(nr) * 6 * z };
       if (art === "badeflagge") {
         const unten = { x: spitze.x, y: spitze.y + breit * (0.4 + 0.6 * z) };
@@ -166,13 +167,14 @@ export class Meer {
       fahneZeigen(mx, deck - MAST + STANGE, wind, "wimpel", 50 + i);
     }
 
-    // Das Kraeuseln: dunkle Striche ziehen mit dem Wind uebers Wasser, schon waehrend der Ankuendigung.
+    // Das Kraeuseln: Striche ziehen mit dem Wind uebers Wasser, schon waehrend der Ankuendigung.
     const k = this.kraeusel.clear();
     for (const e of L.WINDE ?? []) {
       const w = windLage(e, uhr);
       if (w.zeichen <= 0) continue;
       const schritt = 30, weg = ((uhr * 140 * w.richtung) % schritt + schritt) % schritt;
-      k.fillStyle(0x140d08, 0.5 * w.zeichen);
+      // Hell auf dem dunklen Moorwasser, sonst sieht man die Streifen nicht.
+      k.fillStyle(0xe9dcc4, 0.55 * w.zeichen);
       for (const [von, bis] of L.KANAL) {
         const a = W.k(Math.max(von, e.von)), b = W.k(Math.min(bis, e.bis));
         for (let x = a + weg - schritt; x < b; x += schritt) {

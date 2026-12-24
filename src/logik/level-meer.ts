@@ -96,7 +96,7 @@ export const BAELLE: BallEintrag[] = [
   // Wiese und Hafenbecken.
   [4], [8], [14, "oben"], [31], [36], [46.5, "oben"], [53], [58], [64], [70.5], [80, "oben"], [81.5, "oben"], [89.5],
   // Spielplatz, Strand, Badeinsel.
-  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153], [171], [174],
+  [95], [103.3, "oben"], [105, "oben"], [116], [121.5, "oben"], [136.5, "oben"], [145], [153], [172.6], [174],
   // Uferweg und Landzunge.
   [181], [192], [234], [237.75], [244], [246.65],
   // Die Halbinsel; zwei liegen im Bootshaus, einer schaut heraus.
