@@ -313,6 +313,14 @@ besten gemessenen Lösung kommt es dort in rund 70 % der Versuche durch, ein
 Erwachsener in 88–98 %. Befunde und die eine Abweichung:
 [`wissen/2026-12-16-ein-level-vermessen.md`](wissen/2026-12-16-ein-level-vermessen.md#spielraum-für-menschen-a6-18122026).
 
+**Jeder Browser rechnet dasselbe Spiel.** sin, cos, atan2, acos und hypot im Spielablauf rechnet
+`src/logik/gleich-rechnen.ts` selbst, korrekt gerundet und nur aus genau festgelegten
+Grundrechenarten ([ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Phasers
+Kreis-Trennung tut das ebenso (`src/spiel/gleich-physik.ts`). Chrome und Firefox rechnen alle
+zehn Bestwege mit denselben Prüfsummen, und die Archive blieben gültig. Was davon und von Zeit
+und Zufall für Online-Koop noch abhängt, steht in
+[`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md).
+
 **Backend ist noch nicht angefangen.** Das Level-Schema entsteht erst, wenn ein Level
 existiert ([ADR 0005](decisions/0005-level-als-daten.md)); Reihenfolge und Begründung
 stehen in [`decisions/`](decisions/).
@@ -368,6 +376,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fanshop-katalog.ts  die Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
+                 namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (für einen späteren Server)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -376,12 +387,14 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
+                 gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
                  - keine davon kennt Phaser (ADR 0006)
-src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
+src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
-                 erfolge-ablage.ts der Speicherplatz für den Fortschritt, auch fürs Löschen
-                 fanshop-ablage.ts der Speicherplatz für Fanshop-Besitz und Abschlüsse
+                 profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
+                 fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -394,6 +407,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
+                 gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
 kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
@@ -431,22 +445,41 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Neues Spiel** | fragt mit Bild „Alles von vorn?“ (Nein ist vorgewählt) und löscht erst bei Ja |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus |
+| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“ |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
 
+**Profile** ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
+frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
+[Wortlisten](plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
+einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
+einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Der
+Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
+vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
+
 **„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
-Zifferntasten; falsch führt zurück). Dahinter stehen die zwei getrennten Spendenwege und der
-Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
+Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein vergessener Bildcode
+ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
+zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Plätze für „Zu zweit“, „Fanshop“ und „Freunde“ sind in
+einen Spendenhinweis. Plätze für „Fanshop“ und „Freunde“ sind in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
-zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird im Browser unter zwei
-Schlüsseln: `fehntjer-woelfe:erfolge` (Fortschritt) und `fehntjer-woelfe:einstellungen`
-(alle Einstellungen; ein früher mit H gesetztes „Landschaft aus“ gilt weiter).
+zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
+
+| Schlüssel | |
+|---|---|
+| `fehntjer-woelfe:einstellungen` | Landschaft und Touch, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+
+Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
+`fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`),
+damit später ein Server den Stand eines Kindes auf jedes Gerät bringen kann; gebaut ist der Server nicht.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -469,6 +502,19 @@ mehr. Die Spielregeln hängen nicht an der Bildgröße. Die Einblendung oben lin
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
+
+**Zu zweit** ([ADR 0049](decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
+dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
+**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
+Esc gelten für beide. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+(„Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
+die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
+Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
+zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
+Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
+geht nicht in die eigene Bestenliste. Koop-Pflicht-Stellen und Koop-Level gibt es noch nicht.
+Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs` ohne Browser, das Spiel zu zweit
+`werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
@@ -515,6 +561,10 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
+`werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
+kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
+`--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt
 
@@ -689,6 +739,22 @@ Kahn, Klappe, Uhr und Zufall und meldet die erste Abweichung. Mehrere Messungen
 gleichzeitig brauchen getrennte Debug-Ports (`--port`) und, wenn am Code
 gearbeitet wird, einen eigenen Spielserver (`SPIEL_URL=http://localhost:5190/`),
 damit kein Neuladen per HMR in eine laufende Messung fährt.
+
+### Gleich in jedem Browser
+
+Für Online-Koop muss auch ein anderer Browser aus denselben Tasten dasselbe Spiel rechnen
+([ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)):
+
+```bash
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleichlauf-browser.mjs alle --browser chrome,firefox
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleich-rechnen-pruefen.mjs --chrome   # oder --firefox, ohne: Node
+node werkzeug/gleich-rechnen-pruefen.mjs --regel     # kein Math.sin & Co. im Ablauf (in npm run level:pruefen)
+```
+
+Das erste spielt je Level den Weg aus dem Lerner-Archiv in jedem Browser und vergleicht die
+Prüfsummen alle 60 Bilder. Firefox läuft kopflos mit frischem Profil
+(`werkzeug/mess-firefox.mjs`). Safari geht von Hand, siehe
+[Wissensblatt](wissen/2026-12-24-gleiches-rechnen.md#wie-man-es-misst).
 
 ### Spielstand: zurückkehren statt nachspielen
 

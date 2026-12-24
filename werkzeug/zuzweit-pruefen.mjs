@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/**
+ * ZU ZWEIT IM BROWSER (ADR 0049) - zwei Woelfe, eine Kamera, die Blase, ein Tor.
+ *
+ * Aufruf (Spielserver muss laufen):
+ *   SPIEL_URL=http://localhost:5213/ node werkzeug/zuzweit-pruefen.mjs [--port 9832] [--fotos <ordner>]
+ *
+ * Gespielt wird mit echten Tastendruecken ueber CDP, beide Spieler an einer
+ * Tastatur (Spieler 1: WASD + F, Spieler 2: Pfeile + L):
+ *
+ *   1. Beide laufen, jeder mit seinen Tasten - und nur mit seinen.
+ *   2. Laeuft nur einer, nimmt der Bildrand den anderen mit; die Kamera hat
+ *      dabei immer beide ganz im Bild.
+ *   3. Wer ausscheidet, kommt in der Blase zum anderen und steht wieder.
+ *      Scheiden beide aus, geht es zusammen an die Fahne.
+ *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer.
+ *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
+ *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
+ *
+ * Dass allein alles bitgenau bleibt, pruefen die Bestwege des Lerners und
+ * werkzeug/stand-treue.mjs - nicht dieses Werkzeug. Die Regeln dahinter
+ * (Zoom, Abstand, Blasenflug) prueft werkzeug/koop-pruefen.mjs ohne Browser.
+ *
+ * Mit --fotos legt es Bilder in voller Groesse ab. Exit 0 gruen, 1 rot.
+ */
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { messChrome } from "./mess-chrome.mjs";
+import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { MAX_ABSTAND } from "../src/logik/koop.ts";
+
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const PORT = Number(arg("--port", 9832)), FOTOS = arg("--fotos", null);
+const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
+let rot = 0;
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const url = new URL(SPIEL_URL);
+url.searchParams.set("spieler", "2");
+const { werten, ws } = await messChrome({ url: url.href, level: "probe", port: PORT });
+let nr = 1e6;
+const cdp = (method, params) => ws.send(JSON.stringify({ id: ++nr, method, params }));
+const S = `messhaken.scene.getScene("probe")`;
+const frage = (js) => werten(`(() => { const s = ${S}; return (${js}); })()`);
+
+const TASTEN = {
+  KeyA: [65, "a"], KeyD: [68, "d"], KeyW: [87, "w"], KeyS: [83, "s"], KeyF: [70, "f"],
+  ArrowLeft: [37, "ArrowLeft"], ArrowRight: [39, "ArrowRight"], ArrowUp: [38, "ArrowUp"], KeyL: [76, "l"],
+};
+const taste = (code, art) => {
+  const [vk, key] = TASTEN[code];
+  cdp("Input.dispatchKeyEvent", { type: art, code, key, windowsVirtualKeyCode: vk });
+};
+/** Tasten halten, `ms` lang, dann loslassen. */
+const halten = async (codes, ms) => {
+  for (const c of codes) taste(c, "keyDown");
+  await schlaf(ms);
+  for (const c of codes) taste(c, "keyUp");
+  await schlaf(60);
+};
+const bis = async (js, frist = 8000) => {
+  const ab = Date.now();
+  while (Date.now() - ab < frist) { if (await frage(js)) return true; await schlaf(50); }
+  return false;
+};
+const woelfe = () => frage(`s.woelfe.map((z) => ({ x: z.wolf.x, y: z.wolf.y, lebt: z.lebt, blase: !!z.blase,
+  karten: z.treffer_zahl, an: z.wolf.body.enable }))`);
+/** Hat die Weltkamera beide ganz im Bild (Fuss bis Kopf)? */
+const beideImBild = () => frage(`(() => { const v = s.koopKamera.sicht();
+  return s.woelfe.every((z) => z.wolf.x > v.x && z.wolf.x < v.x + v.breite
+    && z.wolf.y - 96 >= v.y - 1 && z.wolf.y <= v.y + v.hoehe + 1); })()`);
+const neuStart = async (level) => {
+  await frage(`void s.scene.start("probe", { level: ${JSON.stringify(level)}, spieler: 2 })`);
+  await schlaf(300);
+  return bis(`s.woelfe?.length === 2 && s.woelfe[1].wolf?.active && s.uhr > 0.2`, 15000);
+};
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+const foto = async (name) => {
+  if (!FOTOS) return;
+  await schlaf(120);
+  const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+  writeFileSync(join(FOTOS, `zuzweit-${name}.png`), Buffer.from(b, "base64"));
+};
+
+await werten(`void (globalThis.seitenFehler = [], addEventListener("error", (e) => seitenFehler.push(String(e.message))))`);
+
+console.log("1. Zwei Woelfe, jeder mit seinen Tasten");
+{
+  pruefe(await bis(`s.spielerZahl === 2 && s.woelfe.length === 2`), "?spieler=2 startet mit zwei Woelfen");
+  await bis(`s.woelfe.every((z) => z.wolf.body.blocked.down)`, 4000);
+  await foto("start");
+  const a = await woelfe();
+  await halten(["KeyD"], 700);
+  const b = await woelfe();
+  pruefe(b[0].x - a[0].x > 60 && Math.abs(b[1].x - a[1].x) < 2, `D bewegt nur Spieler 1 (${(b[0].x - a[0].x).toFixed(0)} px, Spieler 2 ${(b[1].x - a[1].x).toFixed(1)} px)`);
+  await halten(["ArrowRight"], 700);
+  const c = await woelfe();
+  pruefe(c[1].x - b[1].x > 60 && Math.abs(c[0].x - b[0].x) < 25, `Pfeil rechts bewegt nur Spieler 2 (${(c[1].x - b[1].x).toFixed(0)} px)`);
+  await halten(["KeyD", "ArrowRight", "KeyW", "ArrowUp"], 500);
+  const d = await woelfe();
+  pruefe(d[0].x > c[0].x + 30 && d[1].x > c[1].x + 30, "beide zugleich, mit Sprung");
+  pruefe(await beideImBild(), "die Kamera hat beide im Bild");
+}
+
+console.log("2. Der Bildrand nimmt mit");
+{
+  // Laufen allein bringt ihn nicht weit genug: Vorn liegen Wasser und Heuballen. Darum wird
+  // Spieler 1 an Stellen gesetzt, wo er steht - so, wie eine Eckfahne einsetzt.
+  const setzen = async (kachel) => {
+    // Die naechste Stelle ab `kachel`, an der fester Boden liegt und kein Kanal.
+    const k = await frage(`(() => { for (let k = ${kachel}; k < ${kachel} + 10; k += 0.25) { const x = 48 * k;
+      if (!s.kanaele.some((c) => k > c.von - 0.7 && k < c.bis + 0.7)
+          && [...s.physics.world.staticBodies].some((b) => b.enable && x > b.x + 12 && x < b.right - 12 && b.y > 48 * 9)) return k; }
+      return ${kachel}; })()`);
+    await frage(`s.alsWolf(s.woelfe[0], () => s.einsetzen(${k}))`);
+    return k;
+  };
+  // Gesetzt wird sprunghaft; die Kamera braucht einen Augenblick, bis sie nachkommt.
+  // Die Fuechse sind dabei harmlos - es geht um die Kamera, nicht um Treffer.
+  await frage(`void (s.verwundbar = false)`);
+  const p2 = (await woelfe())[1].x / 48;
+  let immer = true, kleinster = 1;
+  let zuletzt = p2;
+  for (const weit of [10, 18, 24, 26]) {
+    if (zuletzt - p2 > 25) break;
+    zuletzt = await setzen(p2 + weit);
+    await schlaf(900);
+    for (let i = 0; i < 5; i++) { await schlaf(100); immer &&= await beideImBild(); }
+    kleinster = Math.min(kleinster, await frage(`s.koopKamera.sicht().zoom`));
+  }
+  const nah = await woelfe();
+  pruefe(immer, "bis 26 Kacheln auseinander sind beide ganz im Bild");
+  const gezogen = Math.abs(nah[1].x / 48 - p2) > 0.5, soll = (zuletzt - p2) * 48 > MAX_ABSTAND.x;
+  pruefe(nah.every((z) => z.lebt) && gezogen === soll && nah[0].x - nah[1].x <= MAX_ABSTAND.x + 1,
+    `gezogen wird erst ab ${(MAX_ABSTAND.x / 48).toFixed(1)} Kacheln (${soll ? "gezogen" : "nicht gezogen"}: ${(nah[1].x / 48).toFixed(1)} / ${(nah[0].x / 48).toFixed(1)}, ${nah.map((z) => z.lebt ? "steht" : z.blase ? "Blase" : "aus").join(", ")})`);
+  pruefe(kleinster < 0.86 && kleinster >= 0.8 - 1e-9, `die Kamera zoomt dabei heraus, aber nie unter 0,8 (kleinster ${kleinster.toFixed(3)})`);
+  await foto("weit");
+  await setzen(p2 + 34);
+  await schlaf(900);
+  const w = await woelfe();
+  pruefe((w[1].lebt && Math.abs(w[0].x - w[1].x - MAX_ABSTAND.x) < 6) || w[1].blase,
+    `34 Kacheln: Spieler 2 wird mitgenommen (${((w[0].x - w[1].x) / 48).toFixed(1)} Kacheln, erlaubt ${(MAX_ABSTAND.x / 48).toFixed(1)}${w[1].blase ? ", in der Blase" : ""})`);
+  pruefe(await beideImBild(), "und bleibt im Bild");
+  await bis(`s.woelfe.every((z) => z.lebt)`, 8000);
+  const k = await setzen(p2 + 34);
+  await frage(`s.alsWolf(s.woelfe[1], () => s.einsetzen(${k - 1}))`);
+  await frage(`void (s.verwundbar = true)`);
+  await schlaf(300);
+}
+
+console.log("3. Die Blase");
+{
+  await frage(`s.alsWolf(s.woelfe[1], () => s.aus("wasser"))`);
+  const a = await woelfe();
+  pruefe(a[1].blase && !a[1].lebt && !a[1].an && a[0].lebt, "Spieler 2 scheidet aus und ist in der Blase, Spieler 1 spielt weiter");
+  pruefe(await frage(`!s.ausText.visible`), "kein „Aus!“ - es geht ja weiter");
+  await schlaf(500);
+  await foto("blase");
+  const zurueck = await bis(`s.woelfe[1].lebt && !s.woelfe[1].blase`, 8000);
+  const b = await woelfe();
+  pruefe(zurueck, "die Blase platzt beim anderen");
+  pruefe(Math.abs(b[1].x - b[0].x) < 48 * 1.5, `danach steht Spieler 2 neben Spieler 1 (${((b[1].x - b[0].x) / 48).toFixed(2)} Kacheln)`);
+  taste("ArrowRight", "keyDown");
+  await schlaf(250);
+  const vx = await frage(`s.woelfe[1].wolf.body.velocity.x`);
+  taste("ArrowRight", "keyUp");
+  const c = await woelfe();
+  pruefe(vx > 20 && c[1].an && c[1].lebt, `und laeuft wieder (vx ${vx.toFixed(0)})`);
+
+  // Beide raus: zusammen zurueck an die Fahne.
+  await frage(`s.alsWolf(s.woelfe[1], () => s.aus("wasser"))`);
+  await frage(`s.alsWolf(s.woelfe[0], () => s.aus("wasser"))`);
+  const d = await woelfe();
+  pruefe(!d[0].lebt && !d[1].lebt && !d[0].blase && !d[1].blase && await frage(`s.ausText.visible`),
+    "scheidet auch der zweite aus, heisst es fuer beide „Aus!“");
+  const beide = await bis(`s.woelfe.every((z) => z.lebt)`, 6000);
+  const e = await woelfe();
+  const fahne = await frage(`48 * s.level.RETTUNG[s.letzteRettung]`);
+  pruefe(beide && Math.abs(e[0].x - fahne) < 1 && e[1].x < e[0].x && e[0].x - e[1].x < 48 * 1.5 && e[1].an,
+    `beide stehen wieder an der Fahne, Spieler 2 knapp dahinter (${(e[0].x / 48).toFixed(1)} / ${(e[1].x / 48).toFixed(1)})`);
+}
+
+console.log("4. Gemeinsam zaehlt");
+{
+  await neuStart("probe");
+  // Spieler 2 vor den ersten liegenden Ball stellen und treten lassen.
+  const ball = await frage(`(() => { const b = s.beute.getChildren().find((x) => x.active && !x.getData("weg"));
+    return b && { x: b.x, y: b.y }; })()`);
+  await frage(`(() => { const z = s.woelfe[1]; z.wolf.setPosition(${ball.x} - 40, ${ball.y} + 20);
+    z.wolf.body.setVelocity(0, 0); z.blick = 1; })()`);
+  await schlaf(400);
+  const vorher = await frage(`({ getreten: s.getreten, gefuellt: s.gefuellt })`);
+  await halten(["KeyL"], 150);
+  await schlaf(400);
+  const nachher = await frage(`({ getreten: s.getreten, gefuellt: s.gefuellt })`);
+  pruefe(nachher.getreten === vorher.getreten + 1 && nachher.gefuellt > vorher.gefuellt,
+    `Spieler 2 tritt einen Ball - er zaehlt fuer beide (${vorher.getreten} -> ${nachher.getreten})`);
+  // Das Tor: genug geholt, und Spieler 2 laeuft hindurch.
+  await frage(`(() => { s.gefuellt = 999; s.getreten = 999;
+    const z = s.woelfe[1]; z.wolf.setPosition(48 * s.level.STADION.x + 120, z.wolf.y - 200); z.wolf.body.setVelocity(0, 0); })()`);
+  await halten(["ArrowRight"], 900);
+  pruefe(await bis(`s.geschafft`, 3000), "durchs Tor reicht einer - geschafft fuer beide");
+  pruefe(await frage(`s.ausText.text.startsWith("Zu zweit geschafft")`), "die Tafel sagt „Zu zweit geschafft“");
+  await foto("tor");
+}
+
+console.log("5. Spielstand zu zweit");
+{
+  await neuStart("hafen");
+  await halten(["KeyD", "ArrowRight"], 1200);
+  await frage(`s.alsWolf(s.woelfe[1], () => s.aus("wasser"))`);
+  await schlaf(200);
+  const ok = await frage(`(() => {
+    const vorher = s.zustandsTeile().join("|"), st = JSON.parse(JSON.stringify(s.standSichern()));
+    s.standLaden(st);
+    const nachher = s.zustandsTeile().join("|");
+    return vorher === nachher && vorher.includes("wolf1:");
+  })()`);
+  pruefe(ok, "sichern und laden mitten im Flug der Blase: dieselbe Pruefsumme, mit Spieler 2");
+  const zuZweit = await frage(`JSON.stringify(s.standSichern())`);
+  await frage(`void s.scene.restart()`);
+  await schlaf(300);
+  pruefe(await bis(`s.woelfe?.length === 2 && s.uhr > 0.1`, 8000), "R (Neustart) bleibt zu zweit");
+  await frage(`void s.scene.start("probe", { level: "hafen" })`);
+  await schlaf(300);
+  pruefe(await bis(`s.woelfe?.length === 1 && s.spielerZahl === 1 && s.uhr > 0.1`, 8000),
+    "ein Level ohne Spielerzahl gestartet (wie Lerner und Bot es tun) spielt allein");
+  const abgelehnt = await frage(`(() => { try { s.standLaden(JSON.parse(${JSON.stringify(zuZweit)})); return ""; }
+    catch (e) { return String(e.message); } })()`);
+  pruefe(abgelehnt.includes("Woelfe"), `ein Stand zu zweit laesst sich allein nicht laden (${abgelehnt.slice(0, 60)})`);
+}
+
+console.log("6. Jedes Level zu zweit");
+for (const l of LEVEL_LISTE) {
+  const da = await neuStart(l.name);
+  await halten(["KeyD", "ArrowRight"], 1500);
+  await halten(["KeyD", "ArrowRight", "KeyW", "ArrowUp", "KeyF", "KeyL"], 600);
+  const w = await woelfe(), fehler = await werten(`seitenFehler.splice(0)`);
+  pruefe(da && w.every((z) => z.x > 48 * 3) && !fehler.length && await beideImBild(),
+    `${l.name}: beide laufen los, beide im Bild${fehler.length ? ` - Fehler: ${fehler[0]}` : ""}`);
+  if (l.name === "gallimarkt") await foto("gallimarkt");
+}
+
+console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");
+process.exit(rot ? 1 : 0);
