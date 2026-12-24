@@ -51,13 +51,21 @@ import {
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
-import { allesLaden } from "./laden.js";
+import { menueLaden, vorholen } from "./laden.js";
+import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
+import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
 const BODEN_Y = 640;
+/**
+ * Die Wolfsbilder des Menues kommen aus dem kleinen Atlas (ADR 0056): Er ist
+ * sofort da und hat Mipmaps - im Profilschild steht der Wolf auf ein Viertel
+ * verkleinert, und ohne verkleinerte Stufen zerfasert er dort zu Pixelbrei.
+ */
+const WOLF = "wolf-titel";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
@@ -184,7 +192,8 @@ export class SzeneMenue extends Phaser.Scene {
   constructor() { super("menue"); }
 
   preload(): void {
-    allesLaden(this);
+    ladeanzeigeAnhaengen(this, "menue");
+    menueLaden(this);
     hintergrundLaden(this, "spetzerfehn");
     // Fuer die Fanshop-Kachel: der Wolf mit Kappe (klein, nichts umzufaerben).
     lookLaden(this, [{ kopf: "kappe" }]);
@@ -198,12 +207,14 @@ export class SzeneMenue extends Phaser.Scene {
     this.masz = 1 / zoom; this.wolfMasz = 1 / wolf.zoom; this.wolfAnker = wolf.anker;
     this.cameras.main.setBackgroundColor("#8fc5e8");
     mittigHalten(this);
+    // Was "Los!" startet, schon holen, waehrend das Kind noch schaut (ADR 0056).
+    vorholen(this.game, (s) => levelLaden(s, weiterKachel(erfolge(), LEVEL_LISTE.map((l) => l.name)).level));
 
     // Dieselbe Buehne wie die Levelauswahl: Wer von dort zurueckkommt, sieht keinen Sprung.
     this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, this.masz);
-    this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y);
+    this.add.image(120, BODEN_Y, WOLF, "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y);
 
     this.ebene = this.add.container(0, 0).setDepth(10);
     this.gedrueckt.clear();
@@ -343,7 +354,7 @@ export class SzeneMenue extends Phaser.Scene {
   private ueberSeite(falsch: boolean): void {
     this.tafel();
     this.schrift(640, 140, "Über das Spiel", 44, { fett: true });
-    this.neu(this.add.image(300, 470, "wolf", "jubel-06").setScale(this.wolfMasz * 1.5).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    this.neu(this.add.image(300, 470, WOLF, "jubel-06").setScale(this.wolfMasz * 1.5).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
     const links = 440, breite = 640;
     this.schrift(links, 220, "Fehntjer Wölfe ist ein Spiel von Fans für die Jugend des SV Großefehn.", 28,
       { breite, ursprung: [0, 0], mitte: false });
@@ -652,7 +663,7 @@ export class SzeneMenue extends Phaser.Scene {
   /** Der Wolf vor einem Kreis in der Farbe des Profils. Der Wolf selbst bleibt, wie er ist. */
   private profilBild(farbe: number, x: number, y: number, r: number): void {
     this.neu(this.add.circle(x, y, r, PROFILFARBEN[farbe] ?? ROT).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
-    this.einpassen(this.neu(this.add.image(x, y + r * 0.08, "wolf", "idle-00")), r * 1.5, r * 1.7);
+    this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
   }
 
   /** Zu breite Schrift wird kleiner statt umzubrechen: Ein Name bleibt eine Zeile. */
@@ -1044,7 +1055,7 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   private kachelBild(id: KachelId, x: number, y: number, b: number, h: number): void {
-    const wolf = (rx: number, frame: string, mass = 1) => this.neu(this.add.image(x + rx, y + h / 2, "wolf", frame)
+    const wolf = (rx: number, frame: string, mass = 1) => this.neu(this.add.image(x + rx, y + h / 2, WOLF, frame)
       .setScale(Math.min(h / 118, 1.6) * this.wolfMasz * mass).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
     switch (id) {
       case "weiter": wolf(0, "rennen-03"); return;
@@ -1055,7 +1066,7 @@ export class SzeneMenue extends Phaser.Scene {
       case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
       case "fanshop": {
         // Der Wolf mit der Kappe aus dem Laden, daneben ein Ball. Ein roter Punkt, wenn es dort etwas Neues gibt.
-        const mitKappe = this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"]) : "wolf";
+        const mitKappe = this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
         this.neu(this.add.image(x - b * 0.1, y + h / 2, mitKappe, "idle-00")
           .setScale(Math.min(h / 118, 1.6) * this.wolfMasz).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
         this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
@@ -1128,7 +1139,7 @@ export class SzeneMenue extends Phaser.Scene {
     const s = g / 72;
     switch (z) {
       case "ball": return bild("kulisse", "ball", 0.8);
-      case "wolf": return bild("wolf", "idle-00");
+      case "wolf": return bild(WOLF, "idle-00");
       case "pokal": return bild("kulisse", "pokal-gold", 0.9);
       case "moewe": return bild("kulisse", "moewe-auf");
       // Die sieben weiteren des Kurzcodes (ADR 0052), alle aus dem Atlas.

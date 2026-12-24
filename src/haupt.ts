@@ -7,6 +7,8 @@ import { SzeneFanshop } from "./spiel/szene-fanshop.js";
 import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
+import { adressenEinsetzen } from "./spiel/dateien.js";
+import { kulisseZusammenfuehren } from "./spiel/laden.js";
 
 /**
  * Ohne Angabe beginnt das Spiel mit dem Hauptmenue (ADR 0045). `?level=<name>`
@@ -17,6 +19,9 @@ import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 const adresse = new URLSearchParams(location.search);
 const direkt = levelEintrag(adresse.get("level"));
 const spieler = adresse.get("spieler") === "2" ? 2 : 1;
+
+// Jede Datei unter ihrer ausgelieferten Adresse (WebP, Fingerabdruck; ADR 0056).
+adressenEinsetzen();
 
 /**
  * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,
@@ -39,6 +44,8 @@ const spiel = new Phaser.Game({
   scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop()],
 });
+
+kulisseZusammenfuehren(spiel);
 
 /**
  * Breiter, wenn das Fenster es ist (Handy quer, siehe logik/bildformat.ts), auch

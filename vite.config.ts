@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import paket from "./package.json" with { type: "json" };
 import { debugSchnittstelle } from "./werkzeug/debug-schnittstelle.mjs";
+import { auslieferung } from "./werkzeug/auslieferung-vite.mjs";
 
 /**
  * Die Spielquellen liegen in src/, die gebauten Bilder in ausgabe/atlas/.
@@ -10,6 +11,10 @@ import { debugSchnittstelle } from "./werkzeug/debug-schnittstelle.mjs";
  * Quellbaum liegen. Das Atlasverzeichnis ist in .gitignore - erzeugte
  * Binaerdateien gehoeren nicht in die Versionsgeschichte. Deshalb laeuft
  * `npm run atlas` vor jedem Start und vor jedem Bau.
+ *
+ * Ausgeliefert werden diese Dateien NICHT unter ihrem Namen, sondern mit
+ * Fingerabdruck unter assets/ (`auslieferung`, ADR 0056): Dann duerfen sie
+ * ein Jahr im Zwischenspeicher liegen. Im Entwicklungsserver bleibt es bei /.
  *
  * `debugSchnittstelle` gibt es nur im Entwicklungsserver (`apply: "serve"`):
  * Sie startet und beobachtet den Lerner fuer das Debug-Menue (F2).
@@ -30,5 +35,5 @@ export default defineConfig({
   build: { outDir: "../ausgabe/spiel", emptyOutDir: true },
   server: { open: false, proxy: { "/api": { target: "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
   define: { __SPIEL_VERSION__: JSON.stringify(paket.version) },
-  plugins: [debugSchnittstelle()],
+  plugins: [debugSchnittstelle(), auslieferung()],
 });

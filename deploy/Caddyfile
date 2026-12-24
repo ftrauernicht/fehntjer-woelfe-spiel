@@ -48,10 +48,12 @@
 		-Server
 	}
 
-	# Zwischenspeicher: Was einen Hash im Namen traegt (assets/), aendert sich nie -
-	# ein Jahr. Alles andere (index.html, Manifest, Atlas-Bilder und -JSON ohne Hash)
-	# jedes Mal nachfragen; dank ETag kommt meist nur "304 unveraendert" zurueck.
-	# So passen Code und Atlas immer zusammen.
+	# Zwischenspeicher: Was einen Hash im Namen traegt (assets/ - Code, Atlas-Bilder
+	# und -JSON, Kulissenpakete; ADR 0056), aendert sich nie - ein Jahr. Uebrig
+	# bleiben index.html, Manifest und App-Symbole: jedes Mal nachfragen; dank ETag
+	# kommt meist nur "304 unveraendert" zurueck. index.html nennt die gehashten
+	# Namen, darum passen Code und Bilder immer zusammen. encode komprimiert JSON,
+	# JS und HTML; WebP und PNG sind schon gepackt und bleiben, wie sie sind.
 	@gehasht path /assets/*
 	header @gehasht Cache-Control "public, max-age=31536000, immutable"
 	@ungehasht not path /assets/*
