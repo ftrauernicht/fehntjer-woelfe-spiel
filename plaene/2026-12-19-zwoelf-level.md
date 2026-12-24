@@ -34,7 +34,7 @@ ersten drei Leveln verbraucht ist.
 | 4 | Die Schleuse | Wasser als Aufzug |
 | 5 | Im Moor | weicher Boden, Nebel, Lorenbahn |
 | 6 | Im Wallheckenland | Kühe, Trecker, Heuboden |
-| 7 | Am Timmeler Meer | Boote, Wind, Stege |
+| 7 | Am Timmeler Meer | Boote, Wind, Stege. Als Level 6 vorgeschlagen ([Entwurf](2026-12-24-am-timmeler-meer.md)) |
 | 8 | Die Kleinbahn | der Zug fährt, man ist drauf |
 | 9 | Hinterm Deich | Schafe, Deichkrone, Siel |
 | 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen. Als Level 5 vorgeschlagen ([Entwurf](2026-12-20-im-hafen.md)) |
