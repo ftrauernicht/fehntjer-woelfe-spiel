@@ -33,3 +33,4 @@ nicht neu gesucht.
 | [2026-12-19-hintergruende-in-plattformspielen.md](2026-12-19-hintergruende-in-plattformspielen.md) | Tiefe ohne Ablenkung: blasse Ebenen, keine Umrisse; drei Skizzen im Vergleich |
 | [2026-12-23-koop-in-plattformspielen.md](2026-12-23-koop-in-plattformspielen.md) | Koop bei Mario, Rayman, Kirby; Kamera, Blase, Eingabe zu zweit; Lockstep, Rollback, WebRTC |
 | [2026-12-23-menue-profile-datenschutz-touch.md](2026-12-23-menue-profile-datenschutz-touch.md) | Kindgerechtes Menü, Elternschranke, Profile ohne Passwort, DSGVO/JuSchG/UWG, Touch-Steuerung |
+| [2026-12-24-zweiter-wolf-ohne-bitverlust.md](2026-12-24-zweiter-wolf-ohne-bitverlust.md) | Einen zweiten Spieler einbauen, ohne dass der erste ein Bit anders rechnet |

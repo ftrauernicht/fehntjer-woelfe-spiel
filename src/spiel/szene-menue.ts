@@ -55,7 +55,7 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "weiter", da: true },
   { id: "level", da: true },
   { id: "neu", da: true },
-  { id: "zuzweit", da: false },   // Stufe 6: lokaler Koop
+  { id: "zuzweit", da: true },    // Stufe 6: lokaler Koop (ADR 0049)
   { id: "fanshop", da: false },   // Stufe 5
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
 ];
@@ -65,7 +65,9 @@ const WORT: Record<Exclude<KachelId, "weiter">, string> =
 /** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
   const jeReihe = Math.min(3, n), reihen = Math.ceil(n / 3);
-  const [b, h, abstand, obenY] = reihen === 1 ? [284, 284, 40, 376] : [236, 196, 26, 268];
+  // Zwei Reihen etwas tiefer: Von der rechten oberen Kachel muss Pfeil hoch das Zahnrad
+  // noch erreichen (innerhalb von 45 Grad, logik/menue.ts) - bei 268 lag es knapp daneben.
+  const [b, h, abstand, obenY] = reihen === 1 ? [284, 284, 40, 376] : [236, 196, 26, 292];
   return Array.from({ length: n }, (_, i) => {
     const inReihe = Math.min(jeReihe, n - Math.floor(i / jeReihe) * jeReihe);
     const breit = inReihe * b + (inReihe - 1) * abstand;
@@ -185,7 +187,8 @@ export class SzeneMenue extends Phaser.Scene {
         if (neuesSpielFragt(erfolge())) this.zeigen("neu");
         else this.scene.start("probe", { level: LEVEL_LISTE[0]!.name });
         return;
-      case "zuzweit": case "fanshop": case "freunde": return;   // spaetere Stufen
+      case "zuzweit": this.scene.start("auswahl", { spieler: 2 }); return;
+      case "fanshop": case "freunde": return;   // spaetere Stufen
     }
   }
 

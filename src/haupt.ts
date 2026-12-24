@@ -10,9 +10,12 @@ import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 /**
  * Ohne Angabe beginnt das Spiel mit dem Hauptmenue (ADR 0045). `?level=<name>`
  * fuehrt direkt ins Level - so starten alle Messwerkzeuge (mess-chrome.mjs).
- * Phaser startet die erste Szene der Liste von selbst.
+ * `&spieler=2` spielt es zu zweit (ADR 0049). Phaser startet die erste Szene
+ * der Liste von selbst.
  */
-const direkt = levelEintrag(new URLSearchParams(location.search).get("level"));
+const adresse = new URLSearchParams(location.search);
+const direkt = levelEintrag(adresse.get("level"));
+const spieler = adresse.get("spieler") === "2" ? 2 : 1;
 
 /**
  * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,
@@ -28,7 +31,7 @@ const spiel = new Phaser.Game({
   pixelArt: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
-  scene: direkt ? [new SzeneProbe(direkt.name), new SzeneAuswahl(), new SzeneMenue()]
+  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe()],
 });
 

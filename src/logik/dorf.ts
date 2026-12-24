@@ -93,6 +93,27 @@ export function autoSchritt(a: AutoStand, q: QuerungEintrag, dt: number, wolf: n
 }
 
 /**
+ * DASSELBE FUER MEHRERE WOELFE (lokaler Koop, ADR 0049). Es haelt, sobald
+ * EINER am Bordstein wartet, und faehrt erst weiter, wenn ALLE drueben oder
+ * weggegangen sind - sonst stuende der zweite, der noch wartet, ploetzlich vor
+ * einem fahrenden Auto. Wer gerade nicht steht (Blase), fehlt in der Liste.
+ * Allein ruft die Szene weiter `autoSchritt`: Dort darf sich keine Rechnung aendern.
+ */
+export function autoSchrittAlle(a: AutoStand, q: QuerungEintrag, dt: number,
+                                woelfe: ReadonlyArray<{ x: number; ruht: boolean }>): void {
+  const ende = q.x + STRASSE_BREIT;
+  const wartet = (x: number) => (x < q.x && x > q.x - WARTEN_BIS) || (x > ende && x < ende + WARTEN_BIS);
+  const warter = woelfe.find((w) => w.ruht && wartet(w.x));
+  a.steht = warter ? a.steht + dt : 0;
+  if (warter && !a.haelt && a.steht >= WARTEN_LANG && a.p < AUTO.HALT) a.haelt = warter.x < q.x ? 1 : -1;
+  const nachLinks = a.haelt === 1 ? WARTEN_BIS + 0.5 : 1, nachRechts = a.haelt === -1 ? WARTEN_BIS + 0.5 : 1;
+  if (a.haelt && woelfe.every((w) => w.x < q.x - nachLinks || w.x > ende + nachRechts)) a.haelt = 0;
+  if (a.haelt === 2) return;
+  const neu = a.p + dt;
+  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % AUTO.TAKT;
+}
+
+/**
  * Was droht dem, der da laeuft? "hupe": Runter von der Strasse! "rot": zu spaet.
  *
  * Beides gilt auf derselben Flaeche - der ganzen Fahrbahn. Eine Hupe, auf die

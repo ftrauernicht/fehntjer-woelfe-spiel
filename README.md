@@ -416,6 +416,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Neues Spiel** | fragt mit Bild „Alles von vorn?“ (Nein ist vorgewählt) und löscht erst bei Ja |
+| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
@@ -424,7 +425,7 @@ große Kacheln mit Bild und einem Wort.
 Zifferntasten; falsch führt zurück). Dahinter stehen die zwei getrennten Spendenwege und der
 Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Plätze für „Zu zweit“, „Fanshop“ und „Freunde“ sind in
+einen Spendenhinweis. Plätze für „Fanshop“ und „Freunde“ sind in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
@@ -453,6 +454,19 @@ mehr. Die Spielregeln hängen nicht an der Bildgröße. Die Einblendung oben lin
 die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
 fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
 öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
+
+**Zu zweit** ([ADR 0049](decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
+dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
+**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
+Esc gelten für beide. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+(„Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
+die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
+Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
+zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
+Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
+geht nicht in die eigene Bestenliste. Koop-Pflicht-Stellen und Koop-Level gibt es noch nicht.
+Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs` ohne Browser, das Spiel zu zweit
+`werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
