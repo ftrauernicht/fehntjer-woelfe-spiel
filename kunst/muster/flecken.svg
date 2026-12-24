@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
+  <!-- Fellmuster "Flecken" (ADR 0048). Rig-Koordinaten in Ruhelage, eine Gruppe je Teil.
+       Wird beim Bauen auf die Fellflaechen des Teils beschnitten: Was ueber den Rand
+       oder auf die Schnauze ragt, faellt weg. Die Farbe kommt aus dem Katalog. -->
+  <g data-teil="kopf">
+    <ellipse cx="338" cy="172" rx="19" ry="15"/>
+    <ellipse cx="398" cy="186" rx="11" ry="9"/>
+    <ellipse cx="205" cy="268" rx="15" ry="12"/>
+    <ellipse cx="292" cy="205" rx="9" ry="8"/>
+    <ellipse cx="183" cy="294" rx="9" ry="7"/>
+    <ellipse cx="448" cy="205" rx="8" ry="10"/>
+  </g>
+  <g data-teil="schwanz">
+    <ellipse cx="150" cy="525" rx="20" ry="16"/>
+    <ellipse cx="215" cy="577" rx="15" ry="12"/>
+    <ellipse cx="243" cy="505" rx="12" ry="10"/>
+    <ellipse cx="122" cy="455" rx="11" ry="10"/>
+  </g>
+  <g data-teil="arm-vorn">
+    <ellipse cx="492" cy="484" rx="12" ry="10"/>
+  </g>
+  <g data-teil="arm-hinten">
+    <ellipse cx="236" cy="468" rx="11" ry="10"/>
+  </g>
+  <g data-teil="bein-vorn">
+    <ellipse cx="404" cy="648" rx="10" ry="9"/>
+  </g>
+  <g data-teil="bein-hinten">
+    <ellipse cx="300" cy="648" rx="9" ry="8"/>
+  </g>
+</svg>
