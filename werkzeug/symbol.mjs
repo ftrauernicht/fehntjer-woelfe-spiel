@@ -15,6 +15,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
 import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
 import { ANIMATIONEN } from "../kunst/animationen.mjs";
@@ -24,7 +25,8 @@ const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const { Resvg } = require("@resvg/resvg-js");
 
-const ZIEL = new URL("../ausgabe/atlas/", import.meta.url).pathname.replace(/^\//, "");
+// fileURLToPath statt pathname: gilt unter Windows UND Linux (Bau im Container, ADR 0054).
+const ZIEL = fileURLToPath(new URL("../ausgabe/atlas/", import.meta.url));
 /** Derselbe Ausschnitt wie im Atlas (werkzeug/atlas.mjs). */
 const AUSSCHNITT = { x: -40, y: -71, breite: 666, hoehe: 899 };
 const VEREINSROT = "#BF0B02";

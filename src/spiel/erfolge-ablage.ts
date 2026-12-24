@@ -1,7 +1,8 @@
 /**
  * WO DER SPIELFORTSCHRITT LIEGT: im Browser des Spielers, sonst nirgends
  * (ADR 0034), und dort im Namensraum des Profils, das gerade spielt
- * (ADR 0047, spiel/profil-ablage.ts). Kein Konto, kein Netz. Im privaten
+ * (ADR 0047, spiel/profil-ablage.ts). Kein Konto; ins Netz nur, wenn
+ * "Weiterspielen" eingeschaltet ist (ADR 0052, spiel/abgleich-ablage.ts). Im privaten
  * Fenster oder bei vollem Speicher gilt er bis zum Neuladen - das Spiel
  * laeuft trotzdem.
  *
@@ -11,6 +12,7 @@
  */
 import { eintragen, keine, lesen, type Erfolg, type Erfolge } from "../logik/erfolge.js";
 import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
+import { abgleichBald } from "./abgleich-ablage.js";
 
 const TEIL = "erfolge";
 
@@ -31,4 +33,5 @@ export function erfolge(): Erfolge {
 export function erfolgMerken(level: string, erfolg: Erfolg): void {
   stand = eintragen(erfolge(), level, erfolg, Date.now());
   if (!nurLesen) teilSchreiben(TEIL, JSON.stringify(stand));
+  abgleichBald();   // nur, wenn eingeschaltet und kein ?level= (ADR 0052)
 }

@@ -1,0 +1,64 @@
+# Das gebaute Spiel ausliefern - im Image aus deploy/spiel.Dockerfile (ADR 0054).
+#
+# Nur statische Dateien, nur HTTP auf :8080, fuer https://games.fehntjer-woelfe.de.
+# TLS und der Weg von aussen sind Sache der Kante auf srv1 (srv1-Repo,
+# config/fehntjer-woelfe/caddy/Caddyfile mit seiten/games.caddy und
+# seiten/api.caddy); der Abgleich-Dienst hat dort einen eigenen Host,
+# https://api.fehntjer-woelfe.de. Die Kante setzt KEINE CSP - die kommt von hier.
+#
+# Beim Start einstellbar (compose.yaml auf srv1):
+#   SPIEL_DIENST     wohin das Spiel Verbindungen aufbauen darf (CSP connect-src):
+#                    Phase 1 leer (nur 'self'), Phase 2 https://api.fehntjer-woelfe.de
+#   SPIEL_EINBETTEN  wer das Spiel als iframe zeigen darf (CSP frame-ancestors, neben 'self')
+# Leer heisst leer; die Vorgabe hinter dem Doppelpunkt gilt nur, wenn die Variable
+# ganz fehlt (so macht es Caddy mit {$NAME:vorgabe}).
+# Laeuft als UID 10002 mit schreibgeschuetztem Dateisystem: keine Admin-API,
+# nichts wird gespeichert, XDG_* zeigen nach /tmp (im Dockerfile).
+#
+# Lokal pruefen: werkzeug/auslieferung-pruefen.mjs (setzt SPIEL_WURZEL und SPIEL_PORT).
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:{$SPIEL_PORT:8080} {
+	root * {$SPIEL_WURZEL:/srv}
+	encode zstd gzip
+
+	header {
+		# Was das Spiel braucht, und nicht mehr:
+		#   script-src 'self'      nur die gebauten Dateien; kein eval, nichts Eingebettetes.
+		#                          Das Druckfenster (about:blank) erbt diese Regel - darum
+		#                          hat es kein Skript in der Seite (src/spiel/karte-druck.ts).
+		#   style-src 'unsafe-inline'   index.html und die Druckseite bringen <style> mit,
+		#                          Phaser setzt style-Attribute am Canvas.
+		#   img-src data: blob:    Phaser-Grundtexturen und das Spielbild auf der Druckseite.
+		#   media-src blob:        das Kamerabild beim QR-Lesen.
+		#   connect-src            die eigenen Dateien und der Abgleich-Dienst (eigener Host);
+		#                          data:/blob:, weil Phaser so auch eingebettete Dateien laedt.
+		#                          In Phase 1 (Bau ohne Dienstadresse) fragt das Spiel ihn nie.
+		#   frame-ancestors        das Spiel selbst und die Vereinsseite (Einbettung als iframe).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' {$SPIEL_DIENST:https://api.fehntjer-woelfe.de} data: blob:; font-src 'self' data:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self' {$SPIEL_EINBETTEN:https://fehntjer-woelfe.de https://www.fehntjer-woelfe.de}"
+		# Kamera nur fuer das Spiel selbst (QR-Code der Spielerkarte lesen), alles andere aus.
+		# Eingebettet entscheidet zusaetzlich die Vereinsseite (allow="camera; fullscreen").
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Zwischenspeicher: Was einen Hash im Namen traegt (assets/), aendert sich nie -
+	# ein Jahr. Alles andere (index.html, Manifest, Atlas-Bilder und -JSON ohne Hash)
+	# jedes Mal nachfragen; dank ETag kommt meist nur "304 unveraendert" zurueck.
+	# So passen Code und Atlas immer zusammen.
+	@gehasht path /assets/*
+	header @gehasht Cache-Control "public, max-age=31536000, immutable"
+	@ungehasht not path /assets/*
+	header @ungehasht Cache-Control "no-cache"
+
+	@manifest path *.webmanifest
+	header @manifest Content-Type "application/manifest+json"
+
+	file_server
+}

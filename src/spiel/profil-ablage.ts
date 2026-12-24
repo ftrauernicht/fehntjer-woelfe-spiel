@@ -1,6 +1,7 @@
 /**
- * WO DIE PROFILE LIEGEN: im Browser, sonst nirgends (ADR 0004, ADR 0047).
- * Die Regel steht in logik/profile.ts.
+ * WO DIE PROFILE LIEGEN: im Browser (ADR 0004, ADR 0047) - und nur, wenn ein
+ * Erwachsener "Weiterspielen" einschaltet, auch beim Abgleich-Dienst
+ * (ADR 0052, spiel/abgleich-ablage.ts). Die Regel steht in logik/profile.ts.
  *
  *   fehntjer-woelfe:profile                  die Liste und wer gerade spielt
  *   fehntjer-woelfe:profil:<id>:erfolge      Fortschritt (spiel/erfolge-ablage.ts)
@@ -18,10 +19,12 @@
  */
 import {
   aendern, aktivesProfil, anlegen, entfernen, idAus, INDEX_SCHLUESSEL, lesen, leer, mussWaehlen, neueId, praefix,
-  schluessel, umstellen, vorschlag, waehlen, wiederfinden,
+  schluessel, uebernehmen, umstellen, vorschlag, waehlen, wiederfinden,
   type Bildcode, type Profil, type Profile,
 } from "../logik/profile.js";
 import { lesen as erfolgeLesen } from "../logik/erfolge.js";
+import type { ProfilStand } from "../logik/abgleich.js";
+import { LOKALE_TEILE } from "../logik/kopplung.js";
 
 /** Hier lag der Fortschritt, bevor es Profile gab (ADR 0034). Wird beim ersten Start umgestellt. */
 const ALT_ERFOLGE = "fehntjer-woelfe:erfolge";
@@ -198,4 +201,60 @@ export function profilLoeschen(id: string): void {
   stand = entfernen(laden(), id);
   listeMerken();
   if (war) { gewaehlt = false; gewechselt(); }
+}
+
+// --- GANZE STAENDE, FUER DEN ABGLEICH (ADR 0052, spiel/abgleich-ablage.ts) ------
+
+/** Ein Teil eines BESTIMMTEN Profils (nicht unbedingt des aktiven). Nur fuer gespeicherte Profile. */
+export function profilTeilLesen(id: string, teil: string): string | null {
+  return laden().liste.some((p) => p.id === id) ? holen(schluessel(id, teil)) : null;
+}
+export function profilTeilSchreiben(id: string, teil: string, text: string): boolean {
+  return !nurLesen && laden().liste.some((p) => p.id === id) && setzen(schluessel(id, teil), text);
+}
+
+/**
+ * Alles, was zu einem Profil gehoert und mit ihm reist: der Eintrag und jeder
+ * Teil, der sich als Objekt lesen laesst - ausser dem, was auf dem Geraet
+ * bleibt (das Geheimnis). null: kein gespeichertes Profil mit dieser ID.
+ */
+export function standLesen(id: string): ProfilStand | null {
+  const profil = laden().liste.find((p) => p.id === id);
+  if (!profil) return null;
+  const vorn = praefix(id), teile: Record<string, unknown> = {};
+  for (const k of alleSchluessel().sort()) {
+    const teil = k.startsWith(vorn) ? k.slice(vorn.length) : null;
+    if (!teil || LOKALE_TEILE.includes(teil)) continue;
+    try {
+      const wert: unknown = JSON.parse(holen(k) ?? "");
+      if (wert && typeof wert === "object" && !Array.isArray(wert)) teile[teil] = wert;
+    } catch { /* kein JSON: bleibt hier */ }
+  }
+  return { profil, teile };
+}
+
+/**
+ * Einen Stand von anderswo hineinschreiben - schon zusammengefuehrt, siehe
+ * logik/abgleich.ts. Erst die Teile, dann der Eintrag (wie beim Umstellen).
+ * `waehlen`: danach spielt dieses Profil ("Ich spiele schon"). Wer Teile
+ * zwischenspeichert, hoert es ueber `beiWechsel`. false: nicht gemerkt
+ * (Geraet voll, Speicher gesperrt, neuere Fassung).
+ */
+export function standSchreiben(neu: ProfilStand, waehlenDanach: boolean): boolean {
+  if (nurLesen) return false;
+  const s = laden(), war = s.liste.some((p) => p.id === neu.profil.id);
+  const mitEintrag = uebernehmen(s, neu.profil);
+  if (!mitEintrag) return false;
+  let ok = true;
+  for (const [teil, wert] of Object.entries(neu.teile)) {
+    if (LOKALE_TEILE.includes(teil)) continue;
+    const text = JSON.stringify(wert), k = schluessel(neu.profil.id, teil);
+    if (holen(k) !== text) ok = setzen(k, text) && ok;
+  }
+  if (!ok && !war) { for (const k of alleSchluessel()) if (k.startsWith(praefix(neu.profil.id))) weg(k); return false; }
+  stand = waehlenDanach ? waehlen(mitEintrag, neu.profil.id) : mitEintrag;
+  if (waehlenDanach) { vorlaeufig = null; gewaehlt = true; }
+  listeMerken();
+  gewechselt();
+  return ok;
 }
