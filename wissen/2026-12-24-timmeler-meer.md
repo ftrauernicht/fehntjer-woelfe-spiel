@@ -103,6 +103,21 @@ alles fehlte, woran man Wasser erkennt:
 - **Kein heller Saum am Hintergrund-See**: Hell oben und unten ist ein Bordstein. Gruenes
   Ufer davor und dahinter, ein Verlauf von Himmelblau nach Braun und Glanzboegen tragen.
 
+## GLEICH heisst nicht geschafft
+
+Der Durchkommer-Zielweg wurde gelernt, danach wurden Baelle verschoben (weg von Wasserkanten,
+an denen ein Rempler sie versenkte). Der Zielweg ist eine feste Tastenfolge; auf den neuen
+Baellen lief er bis Bild 3021 bitgleich mit, trat dann einen Ball bei 351,6 statt bei 347,8,
+verlor dabei Schwung und fiel bei Bild 3319 an x 361 ins Wasser. Die Pruefung meldete trotzdem
+GLEICH - denn GLEICH vergleicht nur Laeufe untereinander (Rechnet das Spiel jedes Mal gleich?),
+nicht mit dem Ziel. Ob der Weg noch traegt, sagt erst die Zeile `Lauf 1: Ende geschafft`
+(und der Exitcode des Lerners, die CI prueft beides).
+
+Darum: Nach JEDER Aenderung an Leveldaten die Bestwege beider Personas neu pruefen und auf
+`Ende geschafft` achten; scheitert ein Weg, ihn neu lernen - die Daten haben sich gewollt
+geaendert, also auch der Weg. Mit den alten Baellen lief derselbe Weg auf dem heutigen main
+weiter ins Ziel: Paketierung, Aufloesung und Wasserbild hatten nichts geaendert.
+
 ## Unsicher
 
 - Ob es am Strand Strandkörbe gibt, war in keinem Bild zu sehen. Darum keine im Spiel.
