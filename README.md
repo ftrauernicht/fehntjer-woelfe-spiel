@@ -1,10 +1,74 @@
 # fehntjer-woelfe-spiel
 
-Web-Jump-und-Run mit den Maskottchen der **Fehntjer Wölfe**, einer Nachwuchsmannschaft
-des SV Grossefehn e.V.
+[![CI](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml/badge.svg)](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml)
+[![Lizenz: MIT (Code)](https://img.shields.io/badge/Lizenz-MIT%20(Code)-blue.svg)](LICENSE)
 
-> **Privat und in Entwicklung.** Nichts hiervon ist veröffentlicht. Das Spiel trägt das
-> Vereinswappen; die Abstimmung mit Verein und Sponsoren steht aus.
+Jump’n’Run im Browser mit dem Maskottchen der **Fehntjer Wölfe**, einer
+Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf dem Fehn,
+an der Wieke, im Dorf, auf dem Gallimarkt und im Hafen. Für Kinder gemacht: ohne Werbung,
+ohne Konto, offline.
+
+Das Spiel wird **privat** von einem Fan betrieben und ist kein offizielles Angebot des
+Vereins. Später läuft es unter `games.fehntjer-woelfe.de` und auf der
+[Seite der Mannschaft](https://github.com/ftrauernicht/fehntjer-woelfe).
+
+![Das Hauptmenü: Los!, Level, Zu zweit und Fanshop vor der Landschaft von Spetzerfehn](docs/hauptmenue.png)
+
+## Auf einen Blick
+
+| | |
+|---|---|
+| **Level** | fünf, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen |
+| **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät |
+| **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
+| **Fanshop** | Fellfarbe, Muster und Kappe für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
+| **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
+
+## Schnellstart
+
+Node.js 24 und Chrome genügen.
+
+```bash
+npm ci
+npm run spielen          # Kulisse und Atlas bauen, Entwicklungsserver starten
+npm run spiel:bauen      # Prüfungen und Produktions-Build nach ausgabe/spiel/
+npx tsc --noEmit         # Typen
+```
+
+`npm run spielen` zeigt das Hauptmenü; `?level=wieke` in der Adresse springt direkt in ein
+Level. Die Steuerung steht im Abschnitt [Spielen](#spielen).
+
+## Aufbau
+
+| Teil | Wo | Was |
+|---|---|---|
+| Spielregeln | `src/logik/` | Werte, Level als Daten, Fortschritt, Profile, Fanshop. Kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)) |
+| Spiel | `src/spiel/` | Phaser-4-Szenen: Menü, Auswahl, Level, Fanshop, Touch, zu zweit |
+| Figur und Kulisse | `kunst/` | Vorlagen, Körperteile, Rig, Animationen; Häuser, Buden und Landschaft als Code |
+| Werkzeuge | `werkzeug/` | Atlas bauen, Level prüfen, Bot und Lerner, Prüfungen im Browser |
+| Gelernte Wege | `probe/` | Archive des Lerners je Level und Persona, Grundlage der Bestweg-Prüfung |
+| Entscheidungen | [`decisions/`](decisions/) | das **Warum**, als Architecture Decision Records |
+| Wissen | [`wissen/`](wissen/) | Recherchiertes mit Quellen und Datum |
+
+Alles, was im Spiel abläuft, rechnet in jedem Browser dieselben Bits: feste sechzig
+Rechenschritte je Sekunde, eigener Zufall, selbst gerundete Winkelfunktionen
+([ADR 0041](decisions/0041-sechzig-schritte-und-zwischenbilder.md),
+[ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Darauf beruhen der
+lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
+
+## Prüftore
+
+| Workflow | Job | prüft |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build |
+| | Bestweg *Level* | je Level die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an |
+| | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
+| | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
+| [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
+
+Abhängigkeiten hält [Renovate](renovate.json) aktuell. Mitarbeit:
+[CONTRIBUTING.md](CONTRIBUTING.md) und die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md).
 
 ## Stand
 
@@ -366,6 +430,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Sprite-Atlas fuer Phaser (npm run atlas)
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas)
+                 vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
+                                    dem Rig nach docs/social-preview.png
                  fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
                                     Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
                                     mit npm run atlas, neu nur bei Aenderung)
@@ -1052,3 +1118,18 @@ Nachbarvereine als Gegner, keine Sponsorenlogos im Repository.
 | | |
 |---|---|
 | [`fehntjer-woelfe`](https://github.com/ftrauernicht/fehntjer-woelfe) | Website, Markenleitfaden, später Login und Kabine |
+
+## Lizenz
+
+Der **Quellcode** steht unter der [MIT-Lizenz](LICENSE). Ausgenommen sind die Maskottchen
+in jeder Form, die Kulissen- und Figurenbilder sowie Name und Wappen der Fehntjer Wölfe und
+des SV Großefehn e.V.; für sie sind alle Rechte vorbehalten. Einzelheiten im
+[Geltungsbereich der LICENSE](LICENSE).
+
+**Herkunft der Bilder:** Die Vorlagen des Maskottchens und die Bogen, aus denen Kulissenteile
+und Gegner geschnitten sind, wurden mit einem Bildgenerator (Gemini) erzeugt. Die Figur im
+Spiel ist daraus vektorisiert und als Gelenkfigur gebaut; Häuser, Buden, Brücken und
+Landschaften sind als Code gezeichnet. Fotos, Schriften oder Töne aus fremden Quellen
+liegen hier nicht.
+
+Sicherheitslücken bitte privat melden: [SECURITY.md](SECURITY.md).
