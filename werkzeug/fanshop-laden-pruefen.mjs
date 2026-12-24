@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/**
+ * DER FANSHOP IM SPIEL (ADR 0048) - mit echten Tastendruecken, Mausklicks und Fingern.
+ *
+ * Aufruf (Spielserver muss laufen):
+ *   SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-laden-pruefen.mjs [--port 9821] [--fotos <ordner>]
+ *
+ * Ein Profil mit Silber im ersten Level (22 Punkte) geht in den Laden:
+ * Kachel mit "Neu"-Punkt, Reiter, Vorschau zur Probe, zu teuer, kaufen,
+ * anziehen, gemerkt im Profil, Look im Level fuer Spieler 1, Spieler 2 zu
+ * zweit im ausgelieferten Look. Dass Abschlusspunkte nur allein zaehlen,
+ * haengt an derselben Bedingung wie der Fortschritt (szene-probe.ts, am Tor).
+ * Die Rechnung ohne Browser prueft werkzeug/fanshop-pruefen.mjs.
+ *
+ * Mit --fotos legt es von jedem Schritt ein Bild in voller Groesse ab.
+ * Exit 0 gruen, 1 rot.
+ */
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { messChrome } from "./mess-chrome.mjs";
+import { eintragen, keine } from "../src/logik/erfolge.ts";
+import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const PORT = Number(arg("--port", 9821)), FOTOS = arg("--fotos", null);
+let rot = 0;
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
+
+const ID = "fanshoptest1";
+const PROFILE = JSON.stringify({ version: 1, aktiv: ID, liste: [{ id: ID, name: "Flinker Wolf", zahl: 7, farbe: 0, code: null }] });
+const [erstes] = LEVEL_LISTE;
+const SILBER = JSON.stringify(eintragen(keine(), erstes.name, { rang: "silber", baelle: 12, zeit: 70 }));
+const SHOP_KEY = `fehntjer-woelfe:profil:${ID}:fanshop`;
+
+const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
+let nr = 1e6;
+const cdp = (method, params) => ws.send(JSON.stringify({ id: ++nr, method, params }));
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+const bis = async (ausdruck, frist = 10000) => {
+  const ab = Date.now();
+  while (Date.now() - ab < frist) {
+    if (await werten(`(() => { try { const g = messhaken, m = g.scene.getScene("menue"), f = g.scene.getScene("fanshop"), s = g.scene.getScene("probe");
+      return !!(${ausdruck}); } catch { return false; } })()`)) return true;
+    await schlaf(50);
+  }
+  return false;
+};
+const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
+const druck = async (code) => {
+  const t = { code, key: code === "Space" ? " " : code, windowsVirtualKeyCode: TASTEN[code] };
+  cdp("Input.dispatchKeyEvent", { type: "keyDown", ...t });
+  await schlaf(80);
+  cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t });
+  await schlaf(80);
+};
+/** Spielbild (1280 x 720, bei breitem Bild mittig) auf die Seite umrechnen. */
+const seitenPunkt = (x, y) => werten(`(() => { const g = messhaken, r = g.canvas.getBoundingClientRect(), b = g.scale.width;
+  const rx = ${x} + (b - 1280) / 2; return { x: r.left + rx * r.width / b, y: r.top + ${y} * r.height / 720 }; })()`);
+const klick = async (x, y) => {
+  const p = await seitenPunkt(x, y);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    cdp("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+    await schlaf(70);
+  }
+};
+/**
+ * Bis Fenstergroesse und Vollbild sich nicht mehr aendern. Der erste Fingertipp
+ * schaltet ins Vollbild (spiel/vollbild.ts); danach liegt alles woanders.
+ */
+const ruhig = async () => {
+  let vorher = "";
+  for (let i = 0; i < 20; i++) {
+    const jetzt = await werten(`innerWidth + "x" + innerHeight + ":" + !!document.fullscreenElement + ":" + messhaken.scale.width`);
+    if (jetzt === vorher) return;
+    vorher = jetzt;
+    await schlaf(120);
+  }
+};
+/**
+ * Ein Finger. Die Seite gilt als Touch-Geraet (siehe unten), also liest Phaser
+ * die Beruehrung selbst - wie auf dem Tablet - und nicht die Maus-Ereignisse,
+ * die der Browser bei einem Geraet ohne Touch hinterher nachmacht.
+ */
+const tippen = async (x, y) => {
+  const p = await seitenPunkt(x, y);
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+  await schlaf(120);
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await schlaf(60);
+  await ruhig();
+};
+/**
+ * Zwei Finger: A tippt auf (x, y), B liegt woanders (bx, by).
+ *   "dazwischen": A geht herunter, B tippt kurz, A hebt ab.
+ *   "ballen":     B liegt schon (Handballen), A tippt, dann hebt B ab.
+ */
+const tippenMitZweitemFinger = async (x, y, bx, by, wie = "dazwischen") => {
+  const a = await seitenPunkt(x, y), b = await seitenPunkt(bx, by);
+  const A = { x: a.x, y: a.y, id: 1 }, B = { x: b.x, y: b.y, id: 2 };
+  // Bei touchEnd nennt CDP den Finger, der abhebt (nachgemessen: [A] liess A los, nicht B).
+  const folge = wie === "dazwischen"
+    ? [["touchStart", [A]], ["touchStart", [A, B]], ["touchEnd", [B]], ["touchEnd", [A]]]
+    : [["touchStart", [B]], ["touchStart", [B, A]], ["touchEnd", [A]], ["touchEnd", [B]]];
+  for (const [type, punkte] of folge) {
+    cdp("Input.dispatchTouchEvent", { type, touchPoints: punkte });
+    await schlaf(100);
+  }
+  await ruhig();
+};
+const knopf = (szene, name) => werten(`(() => { const k = messhaken.scene.getScene(${JSON.stringify(szene)}).knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return k ? { x: k.x, y: k.y } : null; })()`);
+const knopfKlick = async (szene, name, wie = klick) => { const p = await knopf(szene, name); if (p) await wie(p.x, p.y); return !!p; };
+const shop = () => werten(`(() => { const f = messhaken.scene.getScene("fanshop"); return { reiter: f.reiter, gewaehlt: f.gewaehlt?.id,
+  wahl: f.knoepfe[f.wahl]?.name, textur: f.vorschauTextur, kontostand: f.ebene.list.find((o) => o.name === "kontostand")?.text,
+  angebot: f.ebene.list.filter((o) => o.text !== undefined).map((o) => o.text) }; })()`);
+const gespeichert = () => werten(`localStorage.getItem(${JSON.stringify(SHOP_KEY)})`).then((t) => t && JSON.parse(t));
+const neuLaden = async (vorher) => {
+  await werten(`(() => { ${vorher ?? ""}; globalThis.alteSeite = true; })()`);
+  cdp("Page.reload", {});
+  return bis(`!globalThis.alteSeite && g.scene.isActive("menue") && m.knoepfe.length > 0`, 20000);
+};
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+const foto = async (name) => {
+  if (!FOTOS) return;
+  await schlaf(300);
+  const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+  writeFileSync(join(FOTOS, `fanshop-${name}.png`), Buffer.from(b, "base64"));
+};
+const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
+
+// Die Seite als Touch-Geraet: `ontouchstart` und maxTouchPoints, wie auf dem
+// Tablet. Ohne das hoert Phaser keine Beruehrung, nur die nachgemachten
+// Maus-Ereignisse - und die kamen manchmal erst, nachdem der erste Tipp das
+// Vollbild ausgeloest hatte, also an der falschen Stelle (das Wackeln bis 12/2026).
+cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+await schlaf(100);
+
+try {
+  console.log("1. Ins Laden");
+  await neuLaden(`localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(PROFILE)});
+    localStorage.setItem("fehntjer-woelfe:profil:${ID}:erfolge", ${JSON.stringify(SILBER)})`);
+  pruefe(await werten(`messhaken.device.input.touch`), "die Seite gilt als Touch-Geraet: Phaser liest Beruehrungen selbst");
+  const kacheln = await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+  pruefe(kacheln.includes("fanshop"), "die Kachel „Fanshop“ steht im Menue");
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`), "mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel");
+  await foto("0-menue");
+  await knopfKlick("menue", "fanshop");
+  pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "Mausklick auf die Kachel oeffnet den Laden");
+  await bis(`f.vorschauTextur !== "wolf"`, 3000);
+  let z = await shop();
+  pruefe(z.reiter === "trikot" && z.kontostand === "20 Punkte", `Reiter „Trikot“ offen, Kontostand „20 Punkte“ (steht: ${z.kontostand})`);
+  pruefe(z.gewaehlt === "trikot-heim" && await steht("Trägst du schon"), "gewaehlt ist das Heimtrikot, das er traegt");
+  const kleinste = await werten(`Math.min(...messhaken.scene.getScene("fanshop").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
+  pruefe(kleinste >= 72, `jede Trefferflaeche mindestens 72 px (kleinste: ${kleinste})`);
+  await foto("1-trikot");
+
+  console.log("2. Zur Probe, zu teuer");
+  await druck("ArrowDown"); await druck("ArrowRight");
+  z = await shop();
+  pruefe(z.gewaehlt === "trikot-blau" && z.wahl === "artikel-trikot-blau", "Pfeile: runter, rechts waehlt das Auswaertstrikot");
+  await bis(`f.vorschauTextur.startsWith("wolf~")`, 3000);
+  pruefe((await shop()).textur.startsWith("wolf~"), "die Vorschau zeigt es zur Probe (eigene Textur)");
+  pruefe(await steht("noch 20 Punkte"), "40 kostet es: „noch 20 Punkte“ statt Kaufen");
+  await foto("2-zu-teuer");
+  await druck("Enter");
+  pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Enter bei zu wenig Punkten kauft nichts");
+
+  console.log("3. Kaufen und anziehen");
+  await knopfKlick("fanshop", "reiter-kopf");
+  z = await shop();
+  pruefe(z.reiter === "kopf", "Mausklick auf den Reiter „Kopf“");
+  pruefe(await steht("NEU"), "die Muetze (15) ist neu und so markiert");
+  await foto("3-kopf");
+  await knopfKlick("fanshop", "artikel-muetze", tippen);
+  z = await shop();
+  pruefe(z.gewaehlt === "muetze" && await steht("Kaufen für 15"), "Finger tippt die Muetze an: gewaehlt, „Kaufen für 15“");
+  pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Antippen allein kauft nicht");
+  await schlaf(200);   // die Seite ist nach dem Antippen neu gebaut
+  await knopfKlick("fanshop", "angebot", tippen);
+  await bis(`(localStorage.getItem(${JSON.stringify(SHOP_KEY)}) ?? "").includes("hat:muetze")`, 3000);
+  const nach = await gespeichert();
+  z = await shop();
+  pruefe(nach?.dinge?.includes("hat:muetze:15") && nach.dinge.some((d) => /^trage:kopf:\d+:muetze$/.test(d)),
+    "der grosse Knopf kauft sie und zieht sie gleich an (Menge im Profil)");
+  pruefe(z.kontostand === "5 Punkte" && typeof nach.geaendert === "number" && !JSON.stringify(nach).includes("kontostand"),
+    "Kontostand 5, gerechnet - nicht gespeichert");
+  pruefe(await steht("Ausziehen") && await steht("Trägst du"), "jetzt bietet der Knopf „Ausziehen“ an");
+  const kappe = await knopf("fanshop", "artikel-kappe");
+  await tippenMitZweitemFinger(kappe.x, kappe.y, 250, 420);
+  pruefe((await shop()).gewaehlt === "kappe", "ein zweiter Finger, der zwischendurch woanders tippt, schluckt den Tipp nicht");
+  const ohne = await knopf("fanshop", "artikel-kopf-frei");
+  await tippenMitZweitemFinger(ohne.x, ohne.y, 250, 420, "ballen");
+  pruefe((await shop()).gewaehlt === "kopf-frei", "liegt der Handballen schon auf, zaehlt der Tipp des Fingers trotzdem");
+  await foto("4-gekauft");
+  if (FOTOS) {
+    // Rundgang fuer die Fotos: die beiden anderen Reiter, ein Fell und ein Muster zur Probe.
+    await knopfKlick("fanshop", "reiter-schuhe"); await foto("4b-schuhe");
+    await knopfKlick("fanshop", "reiter-fell"); await knopfKlick("fanshop", "artikel-fell-braun");
+    await bis(`f.vorschauTextur.startsWith("wolf~")`, 3000); await foto("4c-fell-braun");
+    await knopfKlick("fanshop", "artikel-muster-streifen"); await schlaf(300); await foto("4d-streifen");
+    await knopfKlick("fanshop", "reiter-kopf");
+  }
+  await druck("Escape");
+  pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "Esc: zurueck ins Menue, die Wahl steht auf „Fanshop“");
+  pruefe(!(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`)), "nichts Neues mehr: kein roter Punkt");
+
+  console.log("4. Im Spiel");
+  await druck("ArrowLeft"); await druck("ArrowLeft"); await druck("ArrowUp");
+  await neuLaden();   // Stand frisch aus dem Speicher - wie beim naechsten Mal
+  await werten(`messhaken.scene.getScene("menue").scene.start("probe", { level: ${JSON.stringify(erstes.name)} })`);
+  pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body`, 20000), "das Level startet");
+  const tex = await werten(`messhaken.scene.getScene("probe").wolf.texture.key`);
+  pruefe(tex.startsWith("wolf~"), `Spieler 1 traegt den Look des Profils (Textur ${tex})`);
+  const gleichGross = await werten(`(() => { const w = messhaken.scene.getScene("probe").wolf, a = messhaken.textures.getFrame("wolf", "idle-00");
+    return w.frame.cutWidth === a.cutWidth && w.frame.cutHeight === a.cutHeight; })()`);
+  pruefe(gleichGross, "dieselbe Bildgroesse wie der Atlas: Hitbox und Anker unveraendert");
+  await schlaf(500);
+  pruefe((await werten(`messhaken.scene.getScene("probe").wolf.anims.currentAnim?.key ?? ""`)).startsWith(tex + ":"), "seine Animationen laufen aus der Look-Textur");
+  if (FOTOS) {
+    await werten(`(() => { const s = messhaken.scene.getScene("probe"); s.cameras.main.setZoom(2.5); })()`);
+    await foto("5-im-level");
+  }
+  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: ${JSON.stringify(erstes.name)}, spieler: 2 })`);
+  pruefe(await bis(`g.scene.isActive("probe") && s.woelfe?.length === 2 && s.woelfe[1].wolf?.body`, 20000), "zu zweit gestartet");
+  const zwei = await werten(`messhaken.scene.getScene("probe").woelfe.map((z) => z.wolf.texture.key)`);
+  pruefe(zwei[0].startsWith("wolf~") && zwei[1] === "wolf", `zu zweit: Spieler 1 im Look, Spieler 2 im ausgelieferten Wolf (${zwei.join(", ")})`);
+
+} catch (f) {
+  rot++;
+  console.log(`  ROT    ${f.stack ?? f}`);
+} finally {
+  await schliessen();
+}
+console.log(`\n${rot ? `ROT: ${rot} Pruefung(en) schlagen fehl.` : "GRUEN: Der Fanshop stimmt."}`);
+process.exit(rot ? 1 : 0);

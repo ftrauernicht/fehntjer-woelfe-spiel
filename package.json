@@ -19,20 +19,22 @@
     "schau": "node werkzeug/animation-schau.mjs",
     "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
-    "atlas": "node werkzeug/atlas.mjs && node werkzeug/symbol.mjs",
+    "atlas": "node werkzeug/atlas.mjs && node werkzeug/fanshop-atlas.mjs && node werkzeug/symbol.mjs",
     "spielen": "npm run atlas && npm run kulisse && vite",
     "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",
     "level:pruefen": "node werkzeug/level-pruefen.mjs && node werkzeug/wind-pruefen.mjs && node werkzeug/gleich-rechnen-pruefen.mjs --regel",
     "typen": "tsc --noEmit",
+    "abgleich-dienst": "node server/abgleich-dienst.mjs",
+    "dienst:pruefen": "node werkzeug/dienst-pruefen.mjs && node werkzeug/dienst-pruefen.mjs --pg-draht && node werkzeug/qr-pruefen.mjs",
     "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs && node kunst/meer-kulisse.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",
     "@resvg/resvg-js": "^2.6.2",
-    "sharp": "^0.34.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3"
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "dependencies": {
     "phaser": "^4.3.0"

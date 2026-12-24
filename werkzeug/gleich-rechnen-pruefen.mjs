@@ -36,7 +36,7 @@ const hat = (n) => ARG.includes(n);
  * Dateien, die im Takt rechnen. Was dort nur zeichnet, steht in AUSNAHMEN.
  */
 const ABLAUF = ["src/logik", "src/spiel/szene-probe.ts", "src/spiel/gleich-physik.ts", "src/spiel/dorf.ts", "src/spiel/markt.ts",
-  "src/spiel/hafen.ts", "src/spiel/meer.ts", "src/spiel/spielstand.ts", "src/spiel/bot-folge.ts"];
+  "src/spiel/hafen.ts", "src/spiel/meer.ts", "src/spiel/spielstand.ts", "src/spiel/bot-folge.ts", "src/spiel/koop-stellen.ts", "src/spiel/koop-bauten.ts"];
 /** Datei + Zeilenmuster -> warum es bleiben darf. */
 const AUSNAHMEN = [
   ["src/logik/gleich-rechnen.ts", /./, "der Ersatz selbst (nennt Math.* nur im Kommentar)"],

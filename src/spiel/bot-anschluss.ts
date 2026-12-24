@@ -106,6 +106,7 @@ export class BotFahrer {
     this.laeuft = false;
     this.tasten = { links: false, rechts: false, springen: false,
                     hocken: false, schiessen: false };
+    this.tastenZwei = { ...this.tasten };
   }
 
   get aktiv(): boolean { return this.laeuft; }
@@ -145,13 +146,24 @@ export class BotFahrer {
    */
   private fremd = false;
   tastenSetzen(t: { rechts?: boolean; links?: boolean; springen?: boolean;
-                    hocken?: boolean; schiessen?: boolean } | null): void {
+                    hocken?: boolean; schiessen?: boolean;
+                    zwei?: { rechts?: boolean; links?: boolean; springen?: boolean;
+                             hocken?: boolean; schiessen?: boolean } } | null): void {
     if (!t) { this.fremd = false; return; }
     this.fremd = true;
     this.tasten = { links: !!t.links, rechts: !!t.rechts,
                     springen: !!t.springen, hocken: !!t.hocken,
                     schiessen: !!t.schiessen };
+    const z = t.zwei;
+    this.tastenZwei = { links: !!z?.links, rechts: !!z?.rechts, springen: !!z?.springen,
+                        hocken: !!z?.hocken, schiessen: !!z?.schiessen };
   }
+  /**
+   * Was Spieler 2 drueckt, solange der Fahrer laeuft (eine Folge zu zweit,
+   * ADR 0053). Ohne Folge zu zweit: nichts - waehrend einer Messung spielt
+   * niemand an der Tastatur mit.
+   */
+  tastenZwei = { links: false, rechts: false, springen: false, hocken: false, schiessen: false };
 
   schritt(w: BotWelt, dt: number): void {
     if (!this.laeuft) return;

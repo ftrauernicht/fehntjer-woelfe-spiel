@@ -1,10 +1,78 @@
 # fehntjer-woelfe-spiel
 
-Web-Jump-und-Run mit den Maskottchen der **Fehntjer Wölfe**, einer Nachwuchsmannschaft
-des SV Grossefehn e.V.
+[![CI](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml/badge.svg)](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/ci.yml)
+[![Images](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/images.yml/badge.svg)](https://github.com/ftrauernicht/fehntjer-woelfe-spiel/actions/workflows/images.yml)
+[![Lizenz: MIT (Code)](https://img.shields.io/badge/Lizenz-MIT%20(Code)-blue.svg)](LICENSE)
 
-> **Privat und in Entwicklung.** Nichts hiervon ist veröffentlicht. Das Spiel trägt das
-> Vereinswappen; die Abstimmung mit Verein und Sponsoren steht aus.
+Jump’n’Run im Browser mit dem Maskottchen der **Fehntjer Wölfe**, einer
+Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf dem Fehn,
+an der Wieke, im Dorf, auf dem Gallimarkt und im Hafen. Für Kinder gemacht: ohne Werbung,
+ohne Konto, offline.
+
+Das Spiel wird **privat** von einem Fan betrieben und ist kein offizielles Angebot des
+Vereins. Später läuft es unter `games.fehntjer-woelfe.de` und auf der
+[Seite der Mannschaft](https://github.com/ftrauernicht/fehntjer-woelfe).
+
+![Das Hauptmenü: Los!, Level, Zu zweit und Fanshop vor der Landschaft von Spetzerfehn](docs/hauptmenue.png)
+
+## Auf einen Blick
+
+| | |
+|---|---|
+| **Level** | fünf, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen |
+| **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät |
+| **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
+| **Fanshop** | Fellfarbe, Muster und Kappe für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
+| **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
+
+## Schnellstart
+
+Node.js 24 und Chrome genügen.
+
+```bash
+npm ci
+npm run spielen          # Kulisse und Atlas bauen, Entwicklungsserver starten
+npm run spiel:bauen      # Prüfungen und Produktions-Build nach ausgabe/spiel/
+npx tsc --noEmit         # Typen
+```
+
+`npm run spielen` zeigt das Hauptmenü; `?level=wieke` in der Adresse springt direkt in ein
+Level. Die Steuerung steht im Abschnitt [Spielen](#spielen).
+
+## Aufbau
+
+| Teil | Wo | Was |
+|---|---|---|
+| Spielregeln | `src/logik/` | Werte, Level als Daten, Fortschritt, Profile, Fanshop. Kennt Phaser nicht ([ADR 0006](decisions/0006-phaser-statt-eigenbau.md)) |
+| Spiel | `src/spiel/` | Phaser-4-Szenen: Menü, Auswahl, Level, Fanshop, Touch, zu zweit |
+| Figur und Kulisse | `kunst/` | Vorlagen, Körperteile, Rig, Animationen; Häuser, Buden und Landschaft als Code |
+| Werkzeuge | `werkzeug/` | Atlas bauen, Level prüfen, Bot und Lerner, Prüfungen im Browser |
+| Gelernte Wege | `probe/` | Archive des Lerners je Level und Persona, Grundlage der Bestweg-Prüfung |
+| Entscheidungen | [`decisions/`](decisions/) | das **Warum**, als Architecture Decision Records |
+| Wissen | [`wissen/`](wissen/) | Recherchiertes mit Quellen und Datum |
+
+Alles, was im Spiel abläuft, rechnet in jedem Browser dieselben Bits: feste sechzig
+Rechenschritte je Sekunde, eigener Zufall, selbst gerundete Winkelfunktionen
+([ADR 0041](decisions/0041-sechzig-schritte-und-zwischenbilder.md),
+[ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Darauf beruhen der
+lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
+
+## Prüftore
+
+| Workflow | Job | prüft |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build |
+| | Bestweg *Level* | je Level die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an |
+| | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
+| | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
+| [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` nur von `main` mit Freigabe ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) |
+
+Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
+führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
+zusammen, Phaser-Minor und Majors bleiben für einen Menschen. Mitarbeit:
+[CONTRIBUTING.md](CONTRIBUTING.md) und die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md).
 
 ## Stand
 
@@ -262,8 +330,18 @@ im Hintergrund aus und wieder ein ([ADR 0038](decisions/0038-eine-landschaft-hin
 **I** zeigt den Auftrag des Levels noch einmal. Am Anfang steht er mit Levelnummer und Namen da,
 bis der Wolf ein paar Kacheln vom Start weg ist, mindestens aber 14 Sekunden. Was Figuren sagen,
 steht in einer Sprechblase (`src/spiel/sprechblase.ts`). Das Hauptmenü steht
-([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor, Fanshop und geteilte
-Level sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
+([ADR 0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)); Editor und geteilte Level
+sind vorgemerkt, nicht gebaut ([ADR 0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)).
+Der **Fanshop** steht ([ADR 0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)): Kachel
+im Hauptmenü (roter Punkt, wenn etwas Neues erreichbar ist), vier Reiter (Trikot, Schuhe, Kopf,
+Fell), der Wolf zur Probe, ein großer Knopf für Kaufen, Anziehen, Ausziehen. Punkte gibt es nur
+fürs Spielen allein: Ränge je Level einmalig (Bronze 10, Silber +10, Gold +15, Platin +25),
+Meilensteine, 2 je Ziel; die Mütze (15) ist nach einem Level mit Silber erreichbar. Der
+Kontostand wird gerechnet, nie gespeichert; Besitz und Wahl liegen als Menge im Profil (Teil
+„fanshop“), abgleichbar zwischen Geräten. Im Level trägt Spieler 1 den Look seines Profils,
+Spieler 2 vorerst den ausgelieferten Wolf. Umgefärbt wird über eine Bereichskarte, Mütze und
+Kappe folgen einer Kopfmatrix je Atlasbild; `npm run atlas` baut beides mit, neu nur, wenn
+sich etwas geändert hat.
 Beim Neustart ein Fallstrick: Phaser verwendet dieselbe Szeneninstanz wieder, die
 Feldinitialisierungen der Klasse laufen also **nicht** erneut.
 
@@ -334,6 +412,10 @@ stehen in [`decisions/`](decisions/).
 kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
 kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (liegt vorerst)
+kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
+                 ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
+kunst/muster/    Fellmuster je Koerperteil (Fanshop)
+kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette,
                                     mit Mehrheitsfilter gegen Dithering
@@ -359,18 +441,38 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Sprite-Atlas fuer Phaser (npm run atlas)
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas)
+                 vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
+                                    dem Rig nach docs/social-preview.png
+                 fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
+                                    mit npm run atlas, neu nur bei Aenderung)
+                 fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
+                 fanshop-messen.mjs was das Umfaerben im Browser kostet
+                 fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
+                 fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
+server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
+                 package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
+deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+.github/workflows/images.yml  baut die beiden Images für srv1 (ADR 0054)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
+                 fanshop-katalog.ts  die Artikel als Daten
+                 umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
-                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (für einen späteren Server)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
+                 kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
+                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -384,9 +486,15 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
+                 szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
+                 wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
+                 fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
+                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
+                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -439,7 +547,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
-| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“ |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
@@ -457,22 +565,76 @@ Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein 
 ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
 zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Plätze für „Fanshop“ und „Freunde“ sind in
+einen Spendenhinweis. Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
+**Weiterspielen auf anderen Geräten** ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
+das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
+das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
+**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
+„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
+`?level=` gleicht nie ab.
+
+```bash
+(cd server && npm install)                # einmal: Abhängigkeiten des Dienstes, nur in server/
+npm run abgleich-dienst                   # Dienst auf http://127.0.0.1:5290
+VITE_ABGLEICH_DIENST=/api npx vite        # Spiel, das ihn kennt; Vite reicht /api/… an 5290 weiter
+```
+
+In Git Bash `MSYS_NO_PATHCONV=1` davor, sonst wird aus `/api` ein Windows-Pfad.
+
+Der Dienst speichert in Postgres; ohne Datenbank-Variablen nimmt er PGlite in
+`server/daten/pglite` (nicht eingecheckt): je Profil ID, Hash des Geheimnisses, den Stand und
+den letzten Abgleich, keine IP. Das Schema legt er beim Start selbst an, auf die Datenbank wartet
+er. Einstellungen nur über Umgebungsvariablen:
+
+| Variable | |
+|---|---|
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` | die Datenbank (oder `DATABASE_URL`) |
+| `ABGLEICH_DB_PASSWORT_DATEI` | Datei mit dem Passwort (Docker-Secret) |
+| `ABGLEICH_PORT`, `ABGLEICH_HOST` | 5290, 127.0.0.1 (im Container 0.0.0.0) |
+| `ABGLEICH_PFAD` | Präfix vor allen Wegen, Vorgabe leer (`/profil/…`, `/gesund`) |
+| `ABGLEICH_HERKUNFT` | wer per Browser fragen darf (CORS), kommagetrennt, genau verglichen; leer: niemand von woanders |
+| `ABGLEICH_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+
+`GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
+zu Ende gehen.
+
+**Auf srv1** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
+als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
+mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
+eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
+dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
+`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
+(`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+
+```bash
+docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
+docker build -f deploy/spiel.Dockerfile -t fehntjer-woelfe-spiel .     # Phase 1
+docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de -t fehntjer-woelfe-spiel .
+```
+
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
-zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
+zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
+Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang an,
+[Fingertipps in Phaser](wissen/2026-12-24-fingertipps-in-phaser.md)). Gespeichert wird nur im Browser:
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft und Touch, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
 `fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
-einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`),
-damit später ein Server den Stand eines Kindes auf jedes Gerät bringen kann; gebaut ist der Server nicht.
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
+dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -505,15 +667,46 @@ die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand 
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
-geht nicht in die eigene Bestenliste. Koop-Pflicht-Stellen und Koop-Level gibt es noch nicht.
-Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs` ohne Browser, das Spiel zu zweit
-`werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
+geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
+
+**Was nur zu zweit geht** ([ADR 0053](decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
+Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
+in einer eigenen Reihe „Zu zweit“ unter der Saison, allein grau („Nur zu zweit“).
+`npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
+
+| Stelle | was man tut |
+|---|---|
+| **Räuberleiter** | einer duckt sich (S oder ↓), der andere springt ihm auf den Kopf und kommt über die Mauer; drüben schiebt er den Riegel der Pforte auf |
+| **Zwei Platten** | auf jeder Platte steht einer, dann senkt sich das Schleusentor; es bleibt kurz offen, schließt nie auf einem Wolf und bleibt offen, wenn beide durch sind |
+| **Doppelpass** | den gelb umrandeten Ball dem anderen zuspielen, der schießt ihn ins Tor, jedes Stück binnen 3 s; dann geht das Tor dahinter auf |
+| **Schleuse** | beide Platten auf dem oberen Ufer öffnen das obere Tor; stehen beide im Kahn und ist das Tor zu, fährt die Kammer hinunter („Alle an Bord!“), unten geht das untere Tor auf |
+
+Dazu gibt es **Türme**, auf deren Plattform man nur mit Räuberleiter kommt.
+
+Das erste Koop-Level ist **„An der Schleuse“** (`?level=schleuse&spieler=2`), in Westgroßefehn.
+Man läuft am Kanal entlang und kommt am Haus des Schleusenwärters über die Gartenmauer. Dann
+geht es durch die Schleuse und zum Doppelpass vor dem Scheunentor des Museums. Hinten liegen
+die Wiesen am Fehntjer Tief mit Aussichtsturm, Siel und einem letzten Doppelpass. Es laufen
+nur fünf Füchse, keiner an einer Koop-Stelle.
+
+Ausprobieren lassen sich die Stellen einzeln auf der Bühne: `?level=koop-probe&spieler=2`, in
+der Auswahl mit `?buehnen`. Prüfen:
+
+- `node werkzeug/koop-stellen-pruefen.mjs`: ohne Browser.
+- `node werkzeug/koop-buehne-pruefen.mjs`: im Browser, `--fotos <ordner>` für Bilder.
+
+Dass ein Koop-Level **zu zweit zu schaffen** ist, beweist eine feste Tastenfolge für beide.
+Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
+`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs`.
+Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
+`--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge.
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
 Nichts geht ins Netz. Wozu: siehe „Eingabefolgen und Mitschnitt".
 
-Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`) und liegt in `ausgabe/` —
+Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`, mit den Fanshop-Karten) und liegt in `ausgabe/` —
 erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
 bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
 wird in der Animations-Schau ([ADR 0011](decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).
@@ -561,7 +754,18 @@ Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen un
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
-`--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+`--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei
+simulierten Geräten über HTTP (auseinander und wieder gleich, Kurzcode, Ablauf, Erneuern, Löschen,
+Grenzen, Proxy und CORS, Gesundheit, Beenden, was in der Datenbank steht) gegen PGlite, einmal
+direkt und einmal über den Treiber `pg`, und den QR-Code mit einem eigenen Leser;
+mit `PGHOST`, `PGUSER`, `PGDATABASE` und `ABGLEICH_DB_PASSWORT_DATEI` (oder `DATABASE_URL`) prüft
+`node werkzeug/dienst-pruefen.mjs` gegen ein echtes Postgres (die CI gegen Postgres 18).
+`werkzeug/auslieferung-pruefen.mjs --phase 1|2` prüft das gebaute Spiel hinter dem echten
+`deploy/Caddyfile` mit einem lokalen Caddy (`CADDY_PFAD`): Kopfzeilen und CSP, Abgleich über
+einen zweiten Host, Druckseite, Kamera, Einbettung mit und ohne Vollbild, keine Einbettung bei
+Fremden; in Phase 1, dass keine Anfrage das Gerät verlässt.
+`werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
+über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt
@@ -805,10 +1009,15 @@ Schnelllauf weder wiederholbar noch sicherbar.
   `mitschnittAbspielen(daten)` spielt bitgenau nach, samt Ereignisbuch, `mitschnittAlsFolge(daten)` macht
   daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
   wann sie dem Original davonläuft (bisher nach 1–6 s, Toleranz 0,25 Kacheln).
+- **Zu zweit** steht in einer Folge vor den Tasten von Spieler 2 ein Strich (`"RJ|LS"`); ohne
+  Strich drückt Spieler 2 nichts. Der Mitschnitt schreibt zu zweit beide mit (`start.spieler: 2`).
+  `szene.botRegie(waehle, bilder)` fragt je Bild eine Funktion nach den Tasten und gibt die
+  gespielte Folge zurück. Darauf baut `werkzeug/folge-zuzweit.mjs` (siehe „Was nur zu zweit geht“).
 
 ```bash
 node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
 node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
+node werkzeug/mitschnitt-pruefen.mjs --zuzweit   # dasselbe mit zwei Spielern an einer Tastatur
 ```
 
 **Wache gegen Tweens.** Phasers `TweenManager` rechnet mit der Wanduhr (`Date.now()`),
@@ -1037,3 +1246,18 @@ Nachbarvereine als Gegner, keine Sponsorenlogos im Repository.
 | | |
 |---|---|
 | [`fehntjer-woelfe`](https://github.com/ftrauernicht/fehntjer-woelfe) | Website, Markenleitfaden, später Login und Kabine |
+
+## Lizenz
+
+Der **Quellcode** steht unter der [MIT-Lizenz](LICENSE). Ausgenommen sind die Maskottchen
+in jeder Form, die Kulissen- und Figurenbilder sowie Name und Wappen der Fehntjer Wölfe und
+des SV Großefehn e.V.; für sie sind alle Rechte vorbehalten. Einzelheiten im
+[Geltungsbereich der LICENSE](LICENSE).
+
+**Herkunft der Bilder:** Die Vorlagen des Maskottchens und die Bogen, aus denen Kulissenteile
+und Gegner geschnitten sind, wurden mit einem Bildgenerator (Gemini) erzeugt. Die Figur im
+Spiel ist daraus vektorisiert und als Gelenkfigur gebaut; Häuser, Buden, Brücken und
+Landschaften sind als Code gezeichnet. Fotos, Schriften oder Töne aus fremden Quellen
+liegen hier nicht.
+
+Sicherheitslücken bitte privat melden: [SECURITY.md](SECURITY.md).

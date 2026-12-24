@@ -181,6 +181,18 @@ export function entfernen(stand: Profile, id: string): Profile {
            liste: stand.liste.filter((p) => p.id !== id) };
 }
 
+/**
+ * Einen Eintrag uebernehmen, wie er von einem anderen Geraet kommt (ADR 0052):
+ * Ersetzt den mit gleicher ID, sonst kommt er dazu. null: Das Geraet ist voll.
+ * Gleiche Name-Zahl-Paare sind hier erlaubt - der Name gehoert dem Profil.
+ */
+export function uebernehmen(stand: Profile, eintrag: Profil): Profile | null {
+  const p = profilAus(eintrag);
+  if (!p) return null;
+  if (finden(stand, p.id)) return { ...stand, version: VERSION, liste: stand.liste.map((q) => (q.id === p.id ? p : q)) };
+  return voll(stand) ? null : { ...stand, version: VERSION, liste: [...stand.liste, p] };
+}
+
 export function aendern(stand: Profile, id: string, neu: Partial<Pick<Profil, "name" | "zahl" | "farbe" | "code">>, jetzt?: number): Profile {
   return { ...stand, version: VERSION,
            liste: stand.liste.map((p) => (p.id === id ? profilAus({ ...p, ...neu, ...(jetzt !== undefined ? { geaendert: jetzt } : {}) }) ?? p : p)) };

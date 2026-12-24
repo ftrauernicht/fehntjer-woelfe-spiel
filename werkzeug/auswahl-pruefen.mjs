@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9470)), FOTOS = arg("--fotos", null);
@@ -91,7 +91,11 @@ const insTor = (gefuellt, getreten) => werten(`(() => { const s = messhaken.scen
 const [erstes, zweites] = LEVEL_LISTE;
 try {
   await werten(`localStorage.clear()`);
-  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${LEVEL_LISTE.length}`), `ohne ?level= kommt das Menue, von dort die Auswahl mit ${LEVEL_LISTE.length} Tafeln`);
+  const saison = LEVEL_LISTE.length, alle = saison + KOOP_LEVEL.length;
+  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${alle}
+      && w.tafeln.slice(${saison}).every((t) => t.reihe > w.tafeln[${saison - 1}].reihe && t.koop && !t.offen)`),
+    `ohne ?level= kommt das Menue, von dort die Auswahl mit ${saison} Tafeln der Saison und darunter, `
+    + `in eigener Reihe und allein zu, ${KOOP_LEVEL.length} zu zweit`);
   await foto("1-frisch");
   await druck("ArrowRight"); await druck("Enter");
   pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl")`) && !(await werten(`messhaken.scene.isActive("probe")`)), "ein gesperrtes Level laesst sich waehlen, aber nicht starten");

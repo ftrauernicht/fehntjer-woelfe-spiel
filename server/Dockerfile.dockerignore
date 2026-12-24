@@ -1,0 +1,8 @@
+# Build-Kontext fuer server/Dockerfile: alles weg, ausser dem Dienst und der geteilten Logik.
+*
+!server/package.json
+!server/package-lock.json
+!server/abgleich-dienst.mjs
+!server/datenbank.mjs
+!src/logik/
+!src/logik/**

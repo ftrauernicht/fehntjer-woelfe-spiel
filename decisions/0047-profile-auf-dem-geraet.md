@@ -8,6 +8,7 @@
 - **Ändert:** wo der Fortschritt aus [0034](0034-levelauswahl-und-fortschritt.md) liegt
 - **Ersetzt:** Punkt 3 von [0045](0045-hauptmenue-vor-der-levelauswahl.md) („Neues Spiel“ fragt nur, wenn etwas verloren ginge)
 - **Betrifft:** Speicher im Browser, Messwerkzeuge, künftig Fanshop und Punkte
+- **Ergänzt durch:** [0052](0052-weiterspielen-auf-anderen-geraeten.md) (der Abgleich-Dienst aus Punkt 13, lokal gebaut)
 
 ## Entscheidung
 

@@ -1,0 +1,142 @@
+/**
+ * DIE DATENBANK DES ABGLEICH-DIENSTES - Postgres (ADR 0052).
+ *
+ * Der Dienst kennt nur dieses kleine Gegenueber:
+ *
+ *   abfrage(sql, werte)      -> { rows }
+ *   transaktion(async (q) => ...)   alles darin oder nichts
+ *   schliessen()
+ *
+ * Zwei Ausfuehrungen davon:
+ *
+ *   postgres(ziel)  der Treiber `pg` gegen ein echtes Postgres (srv1: eigener
+ *                   Container). Fuer den Betrieb. `ziel`: eine URL, oder ein
+ *                   Objekt mit Feldern fuer pg.Pool - fehlende Felder nimmt pg
+ *                   aus PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD.
+ *   pglite(ordner)  PGlite: ein echtes Postgres, nach WebAssembly uebersetzt,
+ *                   im selben Prozess. Nur Entwicklungsabhaengigkeit - fuer
+ *                   Pruefungen und den lokalen Lauf ohne Docker.
+ *
+ * Beide sprechen dasselbe SQL; das Schema legt `einrichten` beim Start an,
+ * so oft man will (Migrationen mit Nummer, unter einer Sperre, damit zwei
+ * Container nicht gleichzeitig umbauen).
+ */
+
+/**
+ * Die Migrationen, in dieser Reihenfolge, jede genau einmal. Nie eine
+ * bestehende aendern - eine neue anhaengen. Zeiten sind Millisekunden (bigint).
+ */
+import { readFileSync } from "node:fs";
+
+const MIGRATIONEN = [
+  `CREATE TABLE abgleich_profil (
+     id        text PRIMARY KEY,
+     hash      text   NOT NULL,          -- SHA-256 des Geheimnisses, nie das Geheimnis
+     stand     text   NOT NULL,          -- der Stand als Text (sortierte Schluessel)
+     abgleich  bigint NOT NULL           -- letzter Abgleich, fuer das Aufraeumen
+   );
+   CREATE INDEX abgleich_profil_alt ON abgleich_profil (abgleich);
+   CREATE TABLE abgleich_kopplung (
+     code_hash text   PRIMARY KEY,       -- SHA-256 des Kurzcodes
+     id        text   NOT NULL,
+     geheimnis text   NOT NULL,          -- verschluesselt mit einem Schluessel aus dem Code
+     ablauf    bigint NOT NULL
+   );
+   CREATE INDEX abgleich_kopplung_id ON abgleich_kopplung (id);
+   CREATE TABLE abgleich_geloescht (
+     id_hash   text   PRIMARY KEY,       -- nur der Hash der ID eines geloeschten Profils
+     zeit      bigint NOT NULL
+   );`,
+];
+
+/** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */
+const SPERRE = 52_0052;
+
+export async function einrichten(db) {
+  await db.transaktion(async (q) => {
+    await q("SELECT pg_advisory_xact_lock($1)", [SPERRE]);
+    await q("CREATE TABLE IF NOT EXISTS abgleich_migration (nr integer PRIMARY KEY, zeit bigint NOT NULL)");
+    const { rows } = await q("SELECT coalesce(max(nr), 0) AS nr FROM abgleich_migration");
+    for (let nr = Number(rows[0].nr) + 1; nr <= MIGRATIONEN.length; nr++) {
+      for (const teil of MIGRATIONEN[nr - 1].split(/;\s*(?:\n|$)/).map((t) => t.trim()).filter(Boolean)) await q(teil);
+      await q("INSERT INTO abgleich_migration (nr, zeit) VALUES ($1, $2)", [nr, Date.now()]);
+    }
+  });
+}
+
+/**
+ * Gegen ein echtes Postgres. `schema`: alle Tabellen in diesem Schema (die
+ * Pruefung legt sich eines an und raeumt es danach weg).
+ */
+export async function postgres(ziel = {}, { schema = null, verbindungen = 5 } = {}) {
+  const { default: pg } = await import("pg");
+  // bigint (Millisekunden) als Zahl lesen: reicht bis 2^53, also bis ins Jahr 287396.
+  pg.types.setTypeParser(20, (t) => Number(t));
+  const pool = new pg.Pool({
+    ...(typeof ziel === "string" ? { connectionString: ziel } : ziel),
+    max: verbindungen, connectionTimeoutMillis: 5000,
+    ...(schema ? { options: `-c search_path=${schema}` } : {}),
+  });
+  pool.on("error", (f) => console.error("Postgres:", f.message));
+  return {
+    art: "postgres",
+    abfrage: (sql, werte = []) => pool.query(sql, werte),
+    async transaktion(tun) {
+      const c = await pool.connect();
+      try {
+        await c.query("BEGIN");
+        const r = await tun((sql, werte = []) => c.query(sql, werte));
+        await c.query("COMMIT");
+        return r;
+      } catch (f) {
+        await c.query("ROLLBACK").catch(() => {});
+        throw f;
+      } finally { c.release(); }
+    },
+    schliessen: () => pool.end(),
+  };
+}
+
+/**
+ * Wohin, laut Umgebung: DATABASE_URL, sonst die PG*-Variablen (liest pg selbst)
+ * mit dem Passwort aus der Datei in ABGLEICH_DB_PASSWORT_DATEI. Weder noch: null.
+ */
+export function zielAusUmgebung(e = process.env) {
+  if (e.DATABASE_URL) return e.DATABASE_URL;
+  if (!e.PGHOST) return null;
+  const datei = e.ABGLEICH_DB_PASSWORT_DATEI;
+  return datei ? { password: readFileSync(datei, "utf8").replace(/\r?\n$/, "") } : {};
+}
+
+/**
+ * Wartet, bis die Datenbank antwortet: beim Start auf srv1 kann der Dienst vor
+ * Postgres bereit sein. Wartezeit verdoppelt sich bis `hoechstens`; `abbruch()`
+ * beendet das Warten (SIGTERM). Gibt false zurueck, wenn abgebrochen.
+ */
+export async function wartenAuf(db, { anfang = 500, hoechstens = 15_000, abbruch = () => false, melden = console.error } = {}) {
+  for (let warte = anfang, n = 1; ; n++, warte = Math.min(warte * 2, hoechstens)) {
+    try { await db.abfrage("SELECT 1"); return true; }
+    catch (f) { melden(`Datenbank antwortet nicht (Versuch ${n}: ${f.message}) - neuer Versuch in ${warte / 1000} s`); }
+    for (let t = 0; t < warte; t += 100) {
+      if (abbruch()) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+}
+
+/** PGlite im selben Prozess. `ordner`: dort bleibt sie liegen; ohne nur im Speicher. */
+export async function pglite(ordner = undefined) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const db = await PGlite.create(ordner, { parsers: { 20: (t) => Number(t) } });
+  // PGlite kennt nur eine Verbindung: Transaktionen hintereinander, nicht ineinander.
+  let kette = Promise.resolve();
+  const reihe = (tun) => { const r = kette.then(tun, tun); kette = r.catch(() => {}); return r; };
+  // Wie pg antworten: `rowCount` statt `affectedRows`.
+  const wie = (r) => ({ rows: r.rows, rowCount: r.affectedRows ?? r.rows.length });
+  return {
+    art: "pglite",
+    abfrage: (sql, werte = []) => reihe(async () => wie(await db.query(sql, werte))),
+    transaktion: (tun) => reihe(() => db.transaction((tx) => tun(async (sql, werte = []) => wie(await tx.query(sql, werte))))),
+    schliessen: () => db.close(),
+  };
+}

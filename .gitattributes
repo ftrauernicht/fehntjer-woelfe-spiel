@@ -1,0 +1,12 @@
+# Im Repository immer LF (wie .editorconfig). Ohne das erzeugt jeder Wechsel
+# zwischen Windows und der Linux-CI Scheinänderungen.
+* text=auto eol=lf
+
+# Binärdateien nie anfassen.
+*.png binary
+*.jpg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.woff2 binary

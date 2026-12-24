@@ -21,6 +21,7 @@
  */
 import { mkdir, readdir, writeFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { argv } from "node:process";
 import { grundFreistellen } from "./freistellen.mjs";
 import { TEILE, HOEHE_IN_KACHELN, LOECHER, NUR_EIGENES } from "../kunst/vorlage/regeln-kulisse.mjs";
@@ -31,7 +32,8 @@ const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
 const QUELLE = new URL("kunst/vorlage/kulisse/", ORT);
 const ZIEL = new URL("kunst/kulisse-teile/", ORT);
-const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\//, "");
+// fileURLToPath statt pathname: gilt unter Windows UND Linux (Bau im Container, ADR 0054).
+const pfad = (u) => fileURLToPath(u);
 
 const wert = (name, vorgabe) => {
   const i = argv.indexOf(`--${name}`);

@@ -3,6 +3,7 @@ import * as W from "./logik/werte.js";
 import { levelEintrag } from "./logik/level-liste.js";
 import { bildBreite } from "./logik/bildformat.js";
 import { SzeneAuswahl } from "./spiel/szene-auswahl.js";
+import { SzeneFanshop } from "./spiel/szene-fanshop.js";
 import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
@@ -31,8 +32,12 @@ const spiel = new Phaser.Game({
   pixelArt: false,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
-  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue()]
-    : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe()],
+  // Vier Finger zugleich, von Anfang an. Phaser kennt sonst nur EINEN: Lag der
+  // Handballen schon auf dem Tablet, ging der Tipp des Fingers im Menue verloren.
+  // (Die Touch-Knoepfe im Level legten bisher erst dort weitere Zeiger an.)
+  input: { activePointers: 4 },
+  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
+    : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop()],
 });
 
 /**

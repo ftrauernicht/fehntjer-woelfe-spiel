@@ -24,6 +24,14 @@ Eingaben **Bild für Bild**, verdichtet zu Abschnitten. Ein Bild = 1/60 s.
 keine Taste. `n ≥ 1`. In einer wiederholbaren Welt (Gleichlauf-Prüfung grün)
 führt dieselbe Folge ab demselben Anfang immer zum selben Zustand.
 
+**Zu zweit** (ADR 0053) stehen die Tasten von Spieler 2 hinter einem Strich:
+`"RJ|LS"` heißt Spieler 1 rechts und springen, Spieler 2 links und schießen.
+Ohne Strich drückt Spieler 2 nichts; geschrieben wird der Strich nur, wenn
+Spieler 2 etwas drückt. Jede Folge für einen Spieler bleibt damit, wie sie war.
+Abgespielt wird so eine Folge nur in einer Szene mit zwei Wölfen (`?spieler=2`
+oder ein Koop-Level). Den Nachweis für ein Level zu zweit führt
+`werkzeug/folge-zuzweit.mjs` (Datei `probe/<level>-zuzweit.json`).
+
 **Anfang** eines Laufs ist immer: angekündigte Messung mit `startwert`,
 Neustart der Szene, Wolf an `startKachel` eingesetzt, dann **9 Bilder ohne
 Taste** (derselbe Vorlauf wie `botLauf`, damit der eingesetzte Wolf aufsetzt).

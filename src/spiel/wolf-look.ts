@@ -1,0 +1,199 @@
+/**
+ * DER WOLF IN SEINEM LOOK - eine eigene Textur je Aussehen (ADR 0048).
+ *
+ * Gerechnet wird in logik/umfaerben.ts; hier kommen die Bilder dazu: Atlas,
+ * Bereichskarte, Musterkarte und Kopf-Artikel, alle aus
+ * werkzeug/fanshop-atlas.mjs. Das Ergebnis ist eine Textur mit DENSELBEN
+ * Bildnamen und Bildgroessen wie der ausgelieferte Atlas "wolf" - ein Sprite
+ * tauscht nur die Textur, Hitbox und Anker bleiben, wie sie sind.
+ *
+ * Gleiche Looks teilen sich eine Textur (`lookSchluessel`). Der Look ohne
+ * Aenderung ist der Atlas "wolf" selbst: Dann wird nichts geladen und nichts
+ * gerechnet - wer im Fanshop nichts angelegt hat, merkt von all dem nichts.
+ *
+ * Die Animationen haengen in Phaser an einer Textur. Fuer jede Look-Textur
+ * gibt es darum eigene Animationen mit vorangestelltem Texturnamen
+ * (`animName`); die des Atlas "wolf" heissen wie immer.
+ */
+import type Phaser from "phaser";
+import { lookSchluessel, type Look } from "../logik/fanshop.js";
+import { artikelLage, faerben, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
+
+/** Was werkzeug/fanshop-atlas.mjs in wolf-ausstattung.json schreibt. */
+interface Ausstattung {
+  karte: string;
+  muster: Record<string, string>;
+  artikel: Record<string, { bild: string; breite: number; hoehe: number; ecke: { x: number; y: number }; massstab: number }>;
+  kopf: Record<string, Matrix>;
+}
+
+/** Die Animationsdaten aus wolf-animationen.json, soweit hier gebraucht. */
+interface WolfInfo { animationen: Record<string, { bilder: string[]; bildrate: number; schleife?: boolean }> }
+
+const AUSSTATTUNG = "wolf-ausstattung";
+const BEREICHE = "wolf-bereiche";
+const musterBild = (n: string): string => `wolf-muster-${n}`;
+const artikelBild = (n: string): string => `artikel-${n}`;
+
+export const istVorlage = (l: Look): boolean => lookSchluessel(l) === lookSchluessel({});
+
+/**
+ * Was ein Look zum Zeichnen braucht, in den Lader. Ohne Look: alles, was der
+ * Katalog kennt (der Laden zeigt jeden Artikel zur Probe). Zweimal laden
+ * schadet nicht - Phaser ueberspringt Bekanntes.
+ */
+export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
+  const noetig = looks.filter((l) => !istVorlage(l));
+  if (!noetig.length) return;
+  szene.load.json(AUSSTATTUNG, "wolf-ausstattung.json");
+  if (noetig.some((l) => l.fell || l.trikot || l.schuhe || l.muster)) szene.load.image(BEREICHE, "wolf-bereiche.png");
+  for (const l of noetig) {
+    if (l.muster) szene.load.image(musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
+    if (l.kopf) szene.load.image(artikelBild(l.kopf), `artikel-${l.kopf}.png`);
+  }
+}
+
+/** Kurzer, fester Name aus dem Look-Schluessel (FNV-1a), damit Texturnamen lesbar bleiben. */
+function kurz(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
+
+/** Die Animation `name` fuer einen Wolf, der aus `textur` gezeichnet wird. */
+export const animName = (textur: string, name: string): string => (textur === "wolf" ? name : `${textur}:${name}`);
+
+/** Die Animationen fuer eine Textur, aus denselben Daten wie die des Atlas "wolf". */
+export function animationenAnlegen(szene: Phaser.Scene, textur: string, info: WolfInfo, nur?: readonly string[]): void {
+  const tex = szene.textures.get(textur);
+  for (const [name, a] of Object.entries(info.animationen)) {
+    if (nur && !nur.includes(name)) continue;
+    const key = animName(textur, name);
+    if (szene.anims.exists(key)) continue;
+    const bilder = a.bilder.filter((b) => tex.has(b));
+    if (!bilder.length) continue;
+    szene.anims.create({ key, frames: bilder.map((b) => ({ key: textur, frame: b })),
+                         frameRate: a.bildrate, repeat: a.schleife ? -1 : 0 });
+  }
+}
+
+function faerbung(l: Look): Faerbung {
+  return {
+    ...(l.fell ? { fell: tafel(VORLAGE.fell, l.fell) } : {}),
+    ...(l.muster ? { muster: tafel(VORLAGE.fell, l.muster.verlauf) } : {}),
+    ...(l.trikot ? { trikot: tafel(VORLAGE.trikot, l.trikot) } : {}),
+    // Schuh und Stutzenring tragen dieselben Rottoene wie das Trikot.
+    ...(l.schuhe ? { schuh: tafel(VORLAGE.trikot, l.schuhe) } : {}),
+  };
+}
+
+const quelle = (szene: Phaser.Scene, key: string): CanvasImageSource =>
+  szene.textures.get(key).getSourceImage() as CanvasImageSource;
+
+/**
+ * DIE TEXTUR FUER EINEN LOOK. Ohne `bilder` der ganze Atlas (fuers Spiel),
+ * mit `bilder` nur diese, dicht gepackt (fuer die Vorschau im Laden: wenige
+ * Bilder sind schnell genug, um bei jedem Antippen neu zu rechnen).
+ *
+ * Gefaerbt wird in Streifen: Nur die fertige Leinwand liegt ganz im
+ * Speicher, nicht Atlas und Karten noch einmal (Safari begrenzt den
+ * Canvas-Speicher). Die Zeiten misst werkzeug/fanshop-messen.mjs ("wie im
+ * Spiel"). Einmal gerechnet, bleibt die Textur bis zum naechsten Look-Wechsel.
+ */
+export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly string[]): string {
+  if (istVorlage(l) && !bilder) return "wolf";
+  const key = `wolf~${kurz(lookSchluessel(l))}${bilder ? `~${kurz(bilder.join(","))}` : ""}`;
+  if (szene.textures.exists(key)) return key;
+
+  const vorlage = szene.textures.get("wolf");
+  const namen = (bilder ?? vorlage.getFrameNames()).filter((n) => vorlage.has(n));
+  const erstes = vorlage.get(namen[0]);
+  const B = erstes.cutWidth, H = erstes.cutHeight;
+  const spalten = bilder ? Math.min(namen.length, 8) : 0;
+  const lage = new Map<string, { x: number; y: number }>(namen.map((n, i) => {
+    const f = vorlage.get(n);
+    return [n, bilder ? { x: (i % spalten) * B, y: Math.floor(i / spalten) * H } : { x: f.cutX, y: f.cutY }];
+  }));
+  const quellBild = quelle(szene, "wolf") as HTMLImageElement;
+  const breite = bilder ? spalten * B : quellBild.width;
+  const hoehe = bilder ? Math.ceil(namen.length / spalten) * H : quellBild.height;
+
+  const ziel = document.createElement("canvas");
+  ziel.width = breite; ziel.height = hoehe;
+  const zctx = ziel.getContext("2d")!;
+
+  const aus = szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
+  const f = faerbung(l);
+  const zuFaerben = Object.keys(f).length > 0 && szene.textures.exists(BEREICHE);
+  const muster = l.muster && szene.textures.exists(musterBild(l.muster.name)) ? quelle(szene, musterBild(l.muster.name)) : null;
+  const neueLeinwand = (b: number, h: number): CanvasRenderingContext2D => {
+    const c = document.createElement("canvas");
+    c.width = b; c.height = h;
+    return c.getContext("2d", { willReadFrequently: true })!;
+  };
+  const karte = zuFaerben ? quelle(szene, BEREICHE) : null;
+  /** Ein Rechteck der Quelle (sx, sy) umfaerben und im Ziel bei (zx, zy) ablegen. */
+  const faerbeStueck = (ba: CanvasRenderingContext2D, bk: CanvasRenderingContext2D, bm: CanvasRenderingContext2D,
+                        sx: number, sy: number, b: number, h: number, zx: number, zy: number): void => {
+    ba.clearRect(0, 0, b, h);
+    ba.drawImage(quellBild, sx, sy, b, h, 0, 0, b, h);
+    bk.drawImage(karte!, sx, sy, b, h, 0, 0, b, h);
+    const bild = ba.getImageData(0, 0, b, h);
+    let mk: Uint8ClampedArray | null = null;
+    if (muster) { bm.drawImage(muster, sx, sy, b, h, 0, 0, b, h); mk = bm.getImageData(0, 0, b, h).data; }
+    faerben(bild.data, bk.getImageData(0, 0, b, h).data, mk, f);
+    zctx.putImageData(bild, zx, zy);
+  };
+
+  if (!zuFaerben && !bilder) {
+    zctx.drawImage(quellBild, 0, 0);
+  } else if (!zuFaerben) {
+    for (const n of namen) {
+      const fr = vorlage.get(n), z = lage.get(n)!;
+      zctx.drawImage(quellBild, fr.cutX, fr.cutY, B, H, z.x, z.y, B, H);
+    }
+  } else if (!bilder) {
+    // Der ganze Atlas in Streifen von einer Bildzeile: wenige grosse Zugriffe
+    // statt 384 kleiner - gemessen gut doppelt so schnell.
+    const [ba, bk, bm] = [neueLeinwand(breite, H), neueLeinwand(breite, H), neueLeinwand(breite, H)];
+    for (let y = 0; y < hoehe; y += H) faerbeStueck(ba, bk, bm, 0, y, breite, Math.min(H, hoehe - y), 0, y);
+  } else {
+    const [ba, bk, bm] = [neueLeinwand(B, H), neueLeinwand(B, H), neueLeinwand(B, H)];
+    for (const n of namen) {
+      const fr = vorlage.get(n), z = lage.get(n)!;
+      faerbeStueck(ba, bk, bm, fr.cutX, fr.cutY, B, H, z.x, z.y);
+    }
+  }
+
+  // Der Kopf-Artikel, Bild fuer Bild an die Stelle des Kopfes (Kopfmatrix).
+  const art = l.kopf && aus?.artikel[l.kopf];
+  if (art && l.kopf && szene.textures.exists(artikelBild(l.kopf))) {
+    const ab = quelle(szene, artikelBild(l.kopf));
+    for (const n of namen) {
+      const kopf = aus.kopf[n];
+      if (!kopf) continue;
+      const m = artikelLage(kopf, art.ecke, art.massstab), z = lage.get(n)!;
+      zctx.save();
+      zctx.beginPath(); zctx.rect(z.x, z.y, B, H); zctx.clip();
+      zctx.setTransform(m[0], m[1], m[2], m[3], m[4] + z.x, m[5] + z.y);
+      zctx.drawImage(ab, 0, 0);
+      zctx.restore();
+    }
+  }
+
+  const tex = szene.textures.addCanvas(key, ziel)!;
+  for (const n of namen) { const z = lage.get(n)!; tex.add(n, 0, z.x, z.y, B, H); }
+  return key;
+}
+
+/**
+ * Look-Texturen, die keiner mehr braucht, wieder frei geben: Jede kostet so
+ * viel Speicher wie der Atlas (62 MB). Ihre Animationen gehen mit.
+ */
+export function lookTexturenAufraeumen(szene: Phaser.Scene, behalten: readonly string[]): void {
+  for (const key of szene.textures.getTextureKeys()) {
+    if (!key.startsWith("wolf~") || behalten.includes(key)) continue;
+    for (const a of szene.anims.toJSON().anims) if (a.key.startsWith(`${key}:`)) szene.anims.remove(a.key);
+    szene.textures.remove(key);
+  }
+}

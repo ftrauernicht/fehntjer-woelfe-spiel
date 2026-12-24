@@ -74,6 +74,16 @@ const bis = async (ausdruck, frist = 8000) => {
   }
   return false;
 };
+/**
+ * WENIGSTENS ZWEI BILDER ZWISCHEN DRUECKEN UND LOSLASSEN. Phaser liest die
+ * Tastatur einmal je Bild. Kommen Druecken und Loslassen im selben Bild an,
+ * war die Taste nie unten - so ging das Esc direkt nach dem Levelstart in der
+ * CI verloren, wo die ersten Bilder eines Levels laenger als 80 ms dauern.
+ */
+const zweiBilder = async (frist = 1500) => {
+  const ab = Date.now(), von = await werten(`messhaken.loop.frame`);
+  while (Date.now() - ab < frist && (await werten(`messhaken.loop.frame`)) < von + 2) await schlaf(16);
+};
 const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72 };
 const druck = async (code) => {
   const ziffer = /^Digit(\d)$/.exec(code)?.[1];
@@ -81,6 +91,7 @@ const druck = async (code) => {
   const t = { code, key, windowsVirtualKeyCode: ziffer ? 48 + Number(ziffer) : TASTEN[code] };
   cdp("Input.dispatchKeyEvent", { type: "keyDown", ...t });
   await schlaf(80);
+  await zweiBilder();
   cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t });
   await schlaf(60);
 };
@@ -124,8 +135,8 @@ try {
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
-  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "einstellungen", "ueber", ...vollbild]),
-    `zu sehen: Weiter, Level, Zu zweit, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Fanshop und Freunde nicht`);
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", "einstellungen", "ueber", ...vollbild]),
+    `zu sehen: Weiter, Level, Zu zweit, Fanshop, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");
@@ -206,7 +217,7 @@ try {
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
-  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto" }), "nach dem Neuladen ist alles noch so");
+  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false }), "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel und die Elternschranke.
   await klick(1200, 74);
@@ -236,8 +247,16 @@ try {
   pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
   pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
-    && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["zurueck", "profile"]),
-    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“");
+    && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich"), ["zurueck", "profile"]),
+    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“, wenn der Bau einen Dienst kennt)");
+  {
+    const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
+    const da = await dienstDa();
+    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("abgleich") === da,
+      da ? "der Bau kennt einen Abgleich-Dienst: „Weiterspielen“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Weiterspielen“, kein Text dazu");
+    if (!da) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
+      "Phase 1: kein Wort von Weiterspielen, keine Anfrage an einen Dienst");
+  }
   await foto("7-erwachsene");
   await druck("Escape");
   pruefe((await seite()) === "ueber", "Esc: zurueck zu „Über“");

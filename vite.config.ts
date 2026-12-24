@@ -16,6 +16,11 @@ import { debugSchnittstelle } from "./werkzeug/debug-schnittstelle.mjs";
  *
  * `__SPIEL_VERSION__` ist die Version aus package.json, fuer "Ueber das Spiel".
  * Eingesetzt beim Bauen: Das Spiel fragt dafuer nichts nach.
+ *
+ * `/api/...` reicht der Entwicklungsserver ohne das Praefix an den lokalen
+ * Abgleich-Dienst weiter (ADR 0052): Mit `VITE_ABGLEICH_DIENST=/api` fragt das
+ * Spiel lokal seinen eigenen Host und braucht kein CORS. Auf srv1 hat der Dienst
+ * einen eigenen Host (ADR 0054). Ohne die Angabe fragt das Spiel nie.
  */
 
 export default defineConfig({
@@ -23,7 +28,7 @@ export default defineConfig({
   publicDir: "../ausgabe/atlas",
   base: "./",
   build: { outDir: "../ausgabe/spiel", emptyOutDir: true },
-  server: { open: false },
+  server: { open: false, proxy: { "/api": { target: "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
   define: { __SPIEL_VERSION__: JSON.stringify(paket.version) },
   plugins: [debugSchnittstelle()],
 });

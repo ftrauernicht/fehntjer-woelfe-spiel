@@ -80,7 +80,7 @@ const L = await import(new URL(`../src/logik/level-${LEVEL_NAME}.ts`, import.met
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
-const pfad = (rel) => decodeURIComponent(new URL(rel, ORT).pathname).replace(/^\//, "");
+const pfad = (rel) => decodeURIComponent(new URL(rel, ORT).pathname).replace(/^\/([A-Za-z]:)/, "$1");
 
 const arg = (name, vorgabe) => {
   const i = process.argv.indexOf(name);

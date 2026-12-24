@@ -11,12 +11,22 @@
  * Standard ist KOPFLOS. Wer zusehen will, setzt sichtbar: true.
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/**
+ * WO CHROME LIEGT. Unter Windows wie immer; unter Linux (die CI auf GitHub)
+ * und macOS der uebliche Ort. CHROME_PFAD schlaegt alles.
+ */
+const WINDOWS = process.platform === "win32";
 const CHROME = process.env.CHROME_PFAD
-  ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  ?? (WINDOWS ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+    : process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium",
+       "/usr/bin/chromium-browser"].find((p) => existsSync(p)) ?? "google-chrome");
+/** Zusaetzliche Schalter, durch Leerzeichen getrennt - lokal leer. */
+const CHROME_SCHALTER = (process.env.CHROME_SCHALTER ?? "").split(/\s+/).filter(Boolean);
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -69,8 +79,11 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
     "--disable-backgrounding-occluded-windows",
     "--disable-renderer-backgrounding",
     "--window-size=640,480",
+    ...CHROME_SCHALTER,
     mitLevel(url, level),
-  ], { stdio: "ignore" });
+  ], { stdio: "ignore", detached: !WINDOWS });
+  // Ein fehlendes Programm meldet spawn als Ereignis; unbehandelt beendet es den Prozess.
+  kind.on("error", (f) => console.error(`Chrome laesst sich nicht starten (${CHROME}): ${f.message}`));
 
   let zu = false;
   const schliessen = () => {
@@ -82,10 +95,16 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
      * Port 9362 stehen.
      */
     try { kind.kill(); } catch { /* egal */ }
-    try {
-      spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"],
-            { stdio: "ignore", shell: false });
-    } catch { /* egal */ }
+    if (WINDOWS) {
+      try {
+        spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"],
+              { stdio: "ignore", shell: false }).on("error", () => { /* egal */ });
+      } catch { /* egal */ }
+    } else {
+      // Ausserhalb von Windows laeuft Chrome in eigener Prozessgruppe (detached):
+      // Ein Signal an die Gruppe erreicht auch die Kindprozesse.
+      try { process.kill(-kind.pid, "SIGKILL"); } catch { /* schon weg */ }
+    }
     setTimeout(() => {
       try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ }
     }, 400);

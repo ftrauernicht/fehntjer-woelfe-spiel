@@ -15,9 +15,13 @@ import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type 
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
 import { KoopKamera } from "./koop-kamera.js";
-import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, naechster, zuWeit,
+import { KoopStellen } from "./koop-stellen.js";
+import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
+import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
+import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
+import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
@@ -32,7 +36,8 @@ import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
 import { MARKT_PFLASTER } from "../logik/markt-zier.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
-import { folgeAbspielen, type Folge, type FolgeAnschluss, type FolgeLage,
+import { folgeAbspielen, abspielen, tastenAus, folgeVerdichten, BILD_MS,
+         type Folge, type FolgeAnschluss, type FolgeLage,
          type FolgeOptionen } from "./bot-folge";
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
@@ -207,6 +212,8 @@ export class SzeneProbe extends Phaser.Scene {
   spielerZahl = 1;
   /** Zu zweit: die Kameras fuer Zoom und Anzeige (koop-kamera.ts); allein null. */
   private koopKamera: KoopKamera | null = null;
+  /** Nur im Koop-Level: Raeuberleiter, Platten, Doppelpass (koop-stellen.ts, ADR 0053); sonst null. */
+  private koopStellen: KoopStellen | null = null;
   private declare wolf: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
   /** Nur noch die Tasten, die den Lauf verlassen; was gespielt wird, kommt aus `spieler`. */
@@ -262,6 +269,13 @@ export class SzeneProbe extends Phaser.Scene {
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
   private angespart = 0;
+  /**
+   * Spielt gerade ein Mitschnitt nach, mit den Bildlaengen eines Menschen? Dann rechnet die Szene
+   * wie beim Menschen: Bilder ohne Physikschritt rechnen nicht, ihre Zeit bleibt liegen. Der Bot
+   * mit festen Bildern rechnet dagegen jedes Bild (ADR 0041) - galt das auch hier, lief jede
+   * Wiedergabe ab dem ersten kurzen Bild davon (gefunden mit git bisect, 24.12.2026).
+   */
+  private menschTakt = false;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private declare schraege: string | null;
@@ -338,7 +352,7 @@ export class SzeneProbe extends Phaser.Scene {
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
     this.levelSetzen(level);
-    this.spielerZahl = spieler;
+    this.spielerZahl = startbar(this.level, spieler) ? spieler : 2;
   }
 
   /**
@@ -349,6 +363,8 @@ export class SzeneProbe extends Phaser.Scene {
     if (daten?.level && daten.level !== this.levelName) this.levelSetzen(daten.level);
     if (daten?.spieler) this.spielerZahl = Math.max(1, Math.min(2, Math.floor(daten.spieler)));
     else if (daten?.level) this.spielerZahl = 1;
+    // Ein Koop-Level startet nur zu zweit (ADR 0053) - wer es direkt aufruft, spielt es zu zweit.
+    if (!startbar(this.level, this.spielerZahl)) this.spielerZahl = 2;
   }
 
   private levelSetzen(name: string): void {
@@ -426,6 +442,8 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
     if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
     if (this.meer) teile.push(`meer:${JSON.stringify(this.meer.stand)}`);
+    if (this.koopStellen) teile.push(`koop:${JSON.stringify(this.koopStellen.stand)}`,
+      ...this.koopStellen.baelle.map((b, i) => `passball${i}:${koerper(b.bild)}`));
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
     teile.push(`uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
       `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
@@ -474,11 +492,17 @@ export class SzeneProbe extends Phaser.Scene {
 
   private bildZaehlen(): void { this.buch.takt(); }
 
+  /** Die Animation `name` fuer den Wolf, der gerade dran ist - in seinem Look. */
+  private anim(name: string): string { return animName(this.w.aussehen.textur, name); }
+
   /** Ins Buch, am Ort des Wolfs - dort, wo der Lerner seine Zelle hat. */
   private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
 
   preload(): void {
     allesLaden(this);
+    // Spieler 1 traegt den Look des aktiven Profils (ADR 0048). Spieler 2
+    // vorerst den ausgelieferten - Profile fuer Spieler 2 kommen spaeter.
+    lookLaden(this, [meinLook()]);
     hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
     if (levelEintrag(this.levelName)!.tag) tageslaufLaden(this);
     if (hatMarkt(this.level)) marktLaden(this, this.levelName, this.level);
@@ -501,6 +525,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.woelfe = [wolfZustand(0)];
     this.w = this.woelfe[0]!;
     this.koopKamera = null;
+    this.koopStellen = null;
     this.seitBoden = 99; this.seitSprungtaste = 99; this.warAmBoden = true;
     this.seitAbsprung = null; this.seitAufsetzen = null; this.seitSchuss = null;
     this.seitAutsch = null; this.blick = 1;
@@ -539,6 +564,14 @@ export class SzeneProbe extends Phaser.Scene {
         frameRate: a.bildrate,
         repeat: a.schleife ? -1 : 0,
       });
+    }
+    // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern, nur
+    // fuer diesen Wolf. Ohne Look bleibt es der Atlas "wolf" (ADR 0048).
+    {
+      const textur = lookTextur(this, meinLook());
+      this.w.aussehen = { ...this.w.aussehen, textur };
+      animationenAnlegen(this, textur, this.info);
+      lookTexturenAufraeumen(this, [textur]);
     }
 
     const breite = W.k(this.level.LEVEL_BREITE), hoehe = W.k(this.level.BODEN_ZEILE + 2);
@@ -1226,6 +1259,10 @@ export class SzeneProbe extends Phaser.Scene {
         .setStrokeStyle(4, z.aussehen.schild.farbe, 0.9).setDepth(TIEFE_WOLF + 5).setVisible(false);
     }
     this.koopKamera = new KoopKamera(this, { links: 0, oben: -oben, rechts: breite, unten: hoehe });
+    // Die Koop-Stellen zuletzt: Ihre Koerper und Kollisionen kommen hinter alles andere.
+    if (hatKoopStellen(this.level))
+      this.koopStellen = new KoopStellen(this, this.level, (this.cache.json.get("kulisse-info") as { teile: Teile }).teile,
+        this.masz, this.tragend, this.woelfe.length, this.woelfe.map((z) => z.aussehen.schild.farbe));
     this.koopZeigen(0);
   }
 
@@ -1262,7 +1299,7 @@ export class SzeneProbe extends Phaser.Scene {
     k.setAllowGravity(false);
     k.enable = false;
     this.wolf.setPosition(p.x, p.y).setRotation(0).setAlpha(0.85);
-    this.wolf.anims.play("hocke", true);
+    this.wolf.anims.play(this.anim("hocke"), true);
   }
 
   /** Ein Takt in der Blase: zum naechsten, der steht, und platzen, wenn er sicher steht. */
@@ -1270,18 +1307,20 @@ export class SzeneProbe extends Phaser.Scene {
     const z = this.w, wo = { x: z.wolf.x, y: z.wolf.y };
     const anderer = this.woelfe[naechster(wo.x, this.woelfe.map((q) => (q === z ? null : this.steht(q))))]!;
     if (anderer === z || !anderer.lebt) return;
-    const ziel = blaseZiel({ x: anderer.wolf.x, y: anderer.wolf.y });
+    // Trennt ein geschlossenes Koop-Tor die beiden, wartet die Blase davor auf ihrer Seite.
+    const warte = this.koopStellen?.wartepunkt(wo.x, anderer.wolf.x) ?? null;
+    const ziel = warte ?? blaseZiel({ x: anderer.wolf.x, y: anderer.wolf.y });
     const p = blaseSchritt(z.blase!, wo, ziel, dt);
     this.wolf.setPosition(p.x, p.y);
     const ak = anderer.wolf.body as Phaser.Physics.Arcade.Body;
-    if (blasePlatzt(z.blase!, p, ziel, ak.blocked.down || ak.touching.down)) this.freilassen(anderer);
+    if (blasePlatzt(z.blase!, p, ziel, warte !== null || ak.blocked.down || ak.touching.down)) this.freilassen(anderer, warte);
   }
 
   /** Die Blase platzt: Er steht neben dem anderen, mit frischen Karten und kurzer Schonfrist. */
-  private freilassen(anderer: WolfZustand): void {
+  private freilassen(anderer: WolfZustand, bei: Punkt | null = null): void {
     const z = this.w, k = this.wolf.body as Phaser.Physics.Arcade.Body;
     z.blase = null;
-    this.wolf.setPosition(anderer.wolf.x, anderer.wolf.y - 4).setAlpha(1);
+    this.wolf.setPosition(bei?.x ?? anderer.wolf.x, bei?.y ?? anderer.wolf.y - 4).setAlpha(1);
     k.enable = true;
     k.setVelocity(0, 0);
     k.setAllowGravity(true);
@@ -1302,6 +1341,7 @@ export class SzeneProbe extends Phaser.Scene {
    * beide zu weit uebereinander, kommt er in die Blase.
    */
   private zusammenhalten(): void {
+    if (this.koopStellen && this.vorGeschlossenemTor()) return;
     const urteil = zuWeit(this.woelfe.map((z) => this.steht(z)));
     if (!urteil) return;
     this.alsWolf(this.woelfe[urteil.nr]!, () => {
@@ -1318,6 +1358,25 @@ export class SzeneProbe extends Phaser.Scene {
       }
       this.blaseStarten();
     });
+  }
+
+  /**
+   * IM KOOP-LEVEL HAELT EIN GESCHLOSSENES TOR DIE BEIDEN ZUSAMMEN: Der vordere
+   * kommt nicht weiter als der Bildrand, statt den hinteren mitzunehmen oder in
+   * die Blase zu stecken - sonst kaeme der in der Blase hinueber, und die
+   * Stelle waere keine mehr. Gibt zurueck, ob ein Tor trennt.
+   */
+  private vorGeschlossenemTor(): boolean {
+    const da = this.woelfe.filter((z) => z.lebt);
+    if (da.length < 2) return false;
+    const vorn = da.reduce((a, b) => (b.wolf.x > a.wolf.x ? b : a)), hinten = da.reduce((a, b) => (b.wolf.x < a.wolf.x ? b : a));
+    if (this.koopStellen!.getrennt(hinten.wolf.x, vorn.wolf.x) === null) return false;
+    if (vorn.wolf.x - hinten.wolf.x > MAX_ABSTAND.x) {
+      vorn.wolf.x = hinten.wolf.x + MAX_ABSTAND.x;
+      const k = vorn.wolf.body as Phaser.Physics.Arcade.Body;
+      if (k.velocity.x > 0) k.setVelocityX(0);
+    }
+    return true;
   }
 
   /** Steht dieser Wolf im Spiel - nicht in der Blase, nicht im Aus? */
@@ -1869,6 +1928,9 @@ export class SzeneProbe extends Phaser.Scene {
       koerper.setAngularVelocity(this.blick * W.SCHUSS_DRALL * streu());
     }
 
+    // Koop-Level: der Pass-Ball. Er zaehlt nicht als Ball, er wird zugespielt.
+    this.koopStellen?.tritt(this.w.nr, this.uhr, this.blick, inReichweite);
+
     // GEGNERBAELLE: dasselbe, nur ohne Lohn.
     for (const g of this.gegner.getChildren() as Phaser.Physics.Arcade.Image[]) {
       if (!inReichweite(g.x, g.y)) continue;
@@ -2170,6 +2232,8 @@ export class SzeneProbe extends Phaser.Scene {
   /** Was Spieler `nr` gerade will - vom Bot, wenn er faehrt, sonst von den Geraeten. */
   private eingabe(nr: number): Eingabe {
     if (nr === 0 && this.bot?.aktiv) return this.bot.tasten;
+    // Faehrt der Bot, spielt auch Spieler 2 nach der Folge, nicht nach der Tastatur.
+    if (nr === 1 && this.bot?.aktiv) return this.bot.tastenZwei;
     return this.spieler[nr]?.lesen() ?? KEINE_EINGABE;
   }
 
@@ -2639,6 +2703,43 @@ export class SzeneProbe extends Phaser.Scene {
       folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen));
   }
 
+  /**
+   * Zu zweit aufgenommen heisst: zu zweit nachspielen. Mit einem Wolf
+   * weniger waere es still ein anderer Lauf - darum laut abbrechen.
+   */
+  private spielerZahlPruefen(soll: number): void {
+    if (soll !== this.woelfe.length)
+      throw new Error(`Aufgenommen mit ${soll} Spieler(n), die Szene hat ${this.woelfe.length} - `
+        + `mit ?spieler=${soll} laden.`);
+  }
+
+  /**
+   * EINE FOLGE ERST ERZEUGEN (Regie, werkzeug/folge-zuzweit.mjs).
+   *
+   * `waehle` sagt vor jedem Bild, welche Tasten gedrueckt sind ("R|LJ" -
+   * Spieler 1 rechts, Spieler 2 links und springen), und darf dabei auf die
+   * Welt schauen; null beendet. Heraus kommt die feste Folge. Bewiesen ist
+   * damit noch nichts: Erst wenn `botFolge` sie ohne `waehle` abspielt und
+   * dasselbe Spiel herauskommt, ist sie ein Nachweis.
+   */
+  botRegie(waehle: (bild: number) => string | null, bilder: number, optionen: FolgeOptionen = {}) {
+    const jeBild: string[] = [];
+    let fertig = false;
+    return this.messlauf(true, async () => {
+      const e = await abspielen(this.folgeAnschluss(), {
+        bilder,
+        tasten: (i) => {
+          const t = fertig ? null : waehle(i);
+          if (t === null) fertig = true;
+          jeBild.push(t ?? "");
+          return tastenAus(t ?? "");
+        },
+        deltaMs: () => BILD_MS,
+      }, { kachel: null }, { halt: () => fertig, ...optionen });
+      return { ...e, folge: folgeVerdichten(jeBild) };
+    });
+  }
+
   /** Mitschnitt starten (wie Taste M, aber ohne Tastatur). Siehe mitschnitt.ts. */
   mitschnittStarten(): string {
     this.mitschnittBereit().starten();
@@ -2655,13 +2756,21 @@ export class SzeneProbe extends Phaser.Scene {
 
   mitschnittAbspielen(daten: unknown, optionen: FolgeOptionen = {}) {
     const d = mitschnittPruefen(daten);
-    return this.messlauf(true, () =>
-      mitschnittNachspielen(this.folgeAnschluss(), d, this.levelSumme, optionen));
+    this.spielerZahlPruefen(d.start.spieler ?? 1);
+    return this.wieMensch(() => this.messlauf(true, () =>
+      mitschnittNachspielen(this.folgeAnschluss(), d, this.levelSumme, optionen)));
   }
   mitschnittAlsFolge(daten: unknown, toleranz = 0.25) {
     const d = mitschnittPruefen(daten);
-    return this.messlauf(true, () =>
-      mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz));
+    this.spielerZahlPruefen(d.start.spieler ?? 1);
+    return this.wieMensch(() => this.messlauf(true, () =>
+      mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz)));
+  }
+
+  /** Waehrend `lauf` rechnet die Szene im Takt eines Menschen (siehe `menschTakt`). */
+  private async wieMensch<T>(lauf: () => Promise<T>): Promise<T> {
+    this.menschTakt = true;
+    try { return await lauf(); } finally { this.menschTakt = false; }
   }
 
   private mitschnittUmschalten(): void {
@@ -2697,7 +2806,10 @@ export class SzeneProbe extends Phaser.Scene {
         || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
       touch: !!this.touchKnoepfe?.sichtbar,
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
-      titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
+      // Koop-Level und Testbuehnen stehen nicht in der Saison und haben keine Nummer.
+      titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
+        ? `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`
+        : levelEintrag(this.levelName)!.titel,
       ...(levelEintrag(this.levelName)!.tipp ? { tipp: levelEintrag(this.levelName)!.tipp! } : {}),
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
@@ -2780,7 +2892,9 @@ export class SzeneProbe extends Phaser.Scene {
         links: this.gedrueckt("links"), rechts: this.gedrueckt("rechts"),
         springen: this.gedrueckt("springen"), hocken: this.gedrueckt("hocken"),
         schiessen: this.gedrueckt("schiessen"), nochmal: this.gedrueckt("nochmal"),
+        ...(this.woelfe.length > 1 ? { zwei: { ...this.eingabe(1) } } : {}),
       }),
+      spieler: () => this.woelfe.length,
       botAktiv: () => !!this.bot?.aktiv,
       startwert: () => this.startwert,
       verwundbar: () => this.verwundbar,
@@ -2920,7 +3034,8 @@ export class SzeneProbe extends Phaser.Scene {
     // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
     // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
     // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
-    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv;
+    // Ein Mitschnitt spielt mit den Bildlaengen des Menschen nach und rechnet darum wie er.
+    const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv && !this.menschTakt;
     this.angespart = bot ? deltaMs : this.angespart + deltaMs;
     if (!bot && !rechnen) return;
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
@@ -3017,6 +3132,10 @@ export class SzeneProbe extends Phaser.Scene {
     const weiter = lagen.filter((l) => this.alsWolf(l.z, () => this.ausOderWeiter(l, dt)));
     if (!weiter.length) return;
 
+    // Koop-Level: Raeuberleiter, Platten, Doppelpass - vor dem Bewegen, damit der Schwung zaehlt.
+    this.koopStellen?.schritt(dt, this.uhr, weiter.map(({ z, koerper, amBoden }) =>
+      ({ nr: z.nr, lebt: z.lebt, amBoden, hockt: z.geduckt, koerper,
+         nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; } })));
     for (const l of weiter) this.alsWolf(l.z, () => this.bewegen(l, dt));
     // Zu zweit: Wer zu weit zurueckliegt, wird vom Bildrand mitgenommen.
     if (lagen.length > 1) this.zusammenhalten();
@@ -3425,7 +3544,9 @@ export class SzeneProbe extends Phaser.Scene {
      * dahin geschafft".
      */
     // Zu zweit holt sie, wer vorn ist.
-    const vorn = Math.max(...weiter.filter((l) => l.z.lebt).map((l) => l.z.wolf.x));
+    // Im Koop-Level nicht ueber ein geschlossenes Tor hinaus: Dort setzen beide wieder ein.
+    const ganzVorn = Math.max(...weiter.filter((l) => l.z.lebt).map((l) => l.z.wolf.x));
+    const vorn = this.koopStellen ? this.koopStellen.grenze(ganzVorn) : ganzVorn;
     for (let i = this.letzteRettung + 1; i < this.fahnen.length; i++) {
       const fa = this.fahnen[i]!;
       if (vorn < W.k(fa.x)) break;
@@ -3465,8 +3586,11 @@ export class SzeneProbe extends Phaser.Scene {
       const rang = alle ? "PLATIN" : m?.toUpperCase();
       // Unter Bronze geht das Tor nicht auf - `m` gibt es hier immer.
       // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
-      if (!this.botDabei && lagen.length === 1)
+      // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
+      if (!this.botDabei && lagen.length === 1) {
         erfolgMerken(this.levelName, { rang: alle ? "platin" : m ?? "bronze", baelle: this.getreten, zeit: this.uhr });
+        abschlussMerken(this.levelName);
+      }
       const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
@@ -3531,7 +3655,7 @@ export class SzeneProbe extends Phaser.Scene {
         : this.seitSchuss !== null ? "schuss"
         : this.schraege?.startsWith("dach") && amBoden ? "hocke"
         : animationFuer(lage);
-      if (this.wolf.anims.currentAnim?.key !== jetzt) this.wolf.anims.play(jetzt, true);
+      if (this.wolf.anims.currentAnim?.key !== this.anim(jetzt)) this.wolf.anims.play(this.anim(jetzt), true);
       if (l === weiter[0]) soll = jetzt;
       this.blick = blickFuer(vx, this.blick);
       this.wolf.setFlipX(this.blick === -1);
@@ -3566,7 +3690,7 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit: in der Blase unterwegs zum anderen.
       if (this.w.blase) { this.blaseFliegt(dt); return false; }
       this.seitAus += dt;
-      this.wolf.anims.play("fallen", true);
+      this.wolf.anims.play(this.anim("fallen"), true);
       if (this.seitAus >= W.AUS_DAUER) this.zurueck();
       return false;
     }
@@ -3602,7 +3726,8 @@ export class SzeneProbe extends Phaser.Scene {
     // --- Variable Sprunghoehe: losgelassen heist gekuerzt
     // Wen ein Autoscooter erwischt, der fliegt - er hat ja keine Taste gehalten.
     // Fuer Spieler 1 zaehlt der Markt mit, fuer jeden weiteren dessen eigener Zaehler.
-    const geschubst = (this.w.nr === 0 ? this.markt?.stand.schubs ?? 0 : this.w.schubs) > 0;
+    const geschubst = (this.w.nr === 0 ? this.markt?.stand.schubs ?? 0 : this.w.schubs) > 0
+      || (this.koopStellen?.schwingt(this.w.nr) ?? false);
     if (!this.gedrueckt("springen") && koerper.velocity.y < 0 && !geschubst)
       koerper.setVelocityY(koerper.velocity.y * W.SPRUNG_ABBRUCH);
 

@@ -1,0 +1,14 @@
+# Build-Kontext fuer deploy/spiel.Dockerfile: das Repo ohne Erzeugtes, ohne
+# Abhaengigkeiten (node_modules ist hier eine Verknuepfung) und ohne den Dienst.
+.git
+node_modules
+**/node_modules
+ausgabe
+dist
+.vite
+server
+probe/beispiel
+probe/*-frisch.json
+probe/*.lauf
+probe/*.halt
+*.log
