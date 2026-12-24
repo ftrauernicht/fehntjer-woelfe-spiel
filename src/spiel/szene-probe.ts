@@ -15,8 +15,10 @@ import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type 
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
 import { KoopKamera } from "./koop-kamera.js";
-import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, naechster, zuWeit,
+import { KoopStellen } from "./koop-stellen.js";
+import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
+import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { allesLaden } from "./laden.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -203,6 +205,8 @@ export class SzeneProbe extends Phaser.Scene {
   spielerZahl = 1;
   /** Zu zweit: die Kameras fuer Zoom und Anzeige (koop-kamera.ts); allein null. */
   private koopKamera: KoopKamera | null = null;
+  /** Nur im Koop-Level: Raeuberleiter, Platten, Doppelpass (koop-stellen.ts, ADR 0053); sonst null. */
+  private koopStellen: KoopStellen | null = null;
   private declare wolf: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
   /** Nur noch die Tasten, die den Lauf verlassen; was gespielt wird, kommt aus `spieler`. */
@@ -332,7 +336,7 @@ export class SzeneProbe extends Phaser.Scene {
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
     this.levelSetzen(level);
-    this.spielerZahl = spieler;
+    this.spielerZahl = startbar(this.level, spieler) ? spieler : 2;
   }
 
   /**
@@ -343,6 +347,8 @@ export class SzeneProbe extends Phaser.Scene {
     if (daten?.level && daten.level !== this.levelName) this.levelSetzen(daten.level);
     if (daten?.spieler) this.spielerZahl = Math.max(1, Math.min(2, Math.floor(daten.spieler)));
     else if (daten?.level) this.spielerZahl = 1;
+    // Ein Koop-Level startet nur zu zweit (ADR 0053) - wer es direkt aufruft, spielt es zu zweit.
+    if (!startbar(this.level, this.spielerZahl)) this.spielerZahl = 2;
   }
 
   private levelSetzen(name: string): void {
@@ -419,6 +425,8 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.dorf) teile.push(`dorf:${JSON.stringify(this.dorf.stand)}`);
     if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
     if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
+    if (this.koopStellen) teile.push(`koop:${JSON.stringify(this.koopStellen.stand)}`,
+      ...this.koopStellen.baelle.map((b, i) => `passball${i}:${koerper(b.bild)}`));
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
     teile.push(`uhr:${this.uhr}`, `stuerze:${this.stuerze}`, `treffer:${this.treffer_zahl}`,
       `gefuellt:${this.gefuellt}`, `getreten:${this.getreten}`,
@@ -493,6 +501,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.woelfe = [wolfZustand(0)];
     this.w = this.woelfe[0]!;
     this.koopKamera = null;
+    this.koopStellen = null;
     this.seitBoden = 99; this.seitSprungtaste = 99; this.warAmBoden = true;
     this.seitAbsprung = null; this.seitAufsetzen = null; this.seitSchuss = null;
     this.seitAutsch = null; this.blick = 1;
@@ -1215,6 +1224,10 @@ export class SzeneProbe extends Phaser.Scene {
         .setStrokeStyle(4, z.aussehen.schild.farbe, 0.9).setDepth(TIEFE_WOLF + 5).setVisible(false);
     }
     this.koopKamera = new KoopKamera(this, { links: 0, oben: -oben, rechts: breite, unten: hoehe });
+    // Die Koop-Stellen zuletzt: Ihre Koerper und Kollisionen kommen hinter alles andere.
+    if (hatKoopStellen(this.level))
+      this.koopStellen = new KoopStellen(this, this.level, (this.cache.json.get("kulisse-info") as { teile: Teile }).teile,
+        this.masz, this.tragend, this.woelfe.length, this.woelfe.map((z) => z.aussehen.schild.farbe));
     this.koopZeigen(0);
   }
 
@@ -1259,18 +1272,20 @@ export class SzeneProbe extends Phaser.Scene {
     const z = this.w, wo = { x: z.wolf.x, y: z.wolf.y };
     const anderer = this.woelfe[naechster(wo.x, this.woelfe.map((q) => (q === z ? null : this.steht(q))))]!;
     if (anderer === z || !anderer.lebt) return;
-    const ziel = blaseZiel({ x: anderer.wolf.x, y: anderer.wolf.y });
+    // Trennt ein geschlossenes Koop-Tor die beiden, wartet die Blase davor auf ihrer Seite.
+    const warte = this.koopStellen?.wartepunkt(wo.x, anderer.wolf.x) ?? null;
+    const ziel = warte ?? blaseZiel({ x: anderer.wolf.x, y: anderer.wolf.y });
     const p = blaseSchritt(z.blase!, wo, ziel, dt);
     this.wolf.setPosition(p.x, p.y);
     const ak = anderer.wolf.body as Phaser.Physics.Arcade.Body;
-    if (blasePlatzt(z.blase!, p, ziel, ak.blocked.down || ak.touching.down)) this.freilassen(anderer);
+    if (blasePlatzt(z.blase!, p, ziel, warte !== null || ak.blocked.down || ak.touching.down)) this.freilassen(anderer, warte);
   }
 
   /** Die Blase platzt: Er steht neben dem anderen, mit frischen Karten und kurzer Schonfrist. */
-  private freilassen(anderer: WolfZustand): void {
+  private freilassen(anderer: WolfZustand, bei: Punkt | null = null): void {
     const z = this.w, k = this.wolf.body as Phaser.Physics.Arcade.Body;
     z.blase = null;
-    this.wolf.setPosition(anderer.wolf.x, anderer.wolf.y - 4).setAlpha(1);
+    this.wolf.setPosition(bei?.x ?? anderer.wolf.x, bei?.y ?? anderer.wolf.y - 4).setAlpha(1);
     k.enable = true;
     k.setVelocity(0, 0);
     k.setAllowGravity(true);
@@ -1291,6 +1306,7 @@ export class SzeneProbe extends Phaser.Scene {
    * beide zu weit uebereinander, kommt er in die Blase.
    */
   private zusammenhalten(): void {
+    if (this.koopStellen && this.vorGeschlossenemTor()) return;
     const urteil = zuWeit(this.woelfe.map((z) => this.steht(z)));
     if (!urteil) return;
     this.alsWolf(this.woelfe[urteil.nr]!, () => {
@@ -1307,6 +1323,25 @@ export class SzeneProbe extends Phaser.Scene {
       }
       this.blaseStarten();
     });
+  }
+
+  /**
+   * IM KOOP-LEVEL HAELT EIN GESCHLOSSENES TOR DIE BEIDEN ZUSAMMEN: Der vordere
+   * kommt nicht weiter als der Bildrand, statt den hinteren mitzunehmen oder in
+   * die Blase zu stecken - sonst kaeme der in der Blase hinueber, und die
+   * Stelle waere keine mehr. Gibt zurueck, ob ein Tor trennt.
+   */
+  private vorGeschlossenemTor(): boolean {
+    const da = this.woelfe.filter((z) => z.lebt);
+    if (da.length < 2) return false;
+    const vorn = da.reduce((a, b) => (b.wolf.x > a.wolf.x ? b : a)), hinten = da.reduce((a, b) => (b.wolf.x < a.wolf.x ? b : a));
+    if (this.koopStellen!.getrennt(hinten.wolf.x, vorn.wolf.x) === null) return false;
+    if (vorn.wolf.x - hinten.wolf.x > MAX_ABSTAND.x) {
+      vorn.wolf.x = hinten.wolf.x + MAX_ABSTAND.x;
+      const k = vorn.wolf.body as Phaser.Physics.Arcade.Body;
+      if (k.velocity.x > 0) k.setVelocityX(0);
+    }
+    return true;
   }
 
   /** Steht dieser Wolf im Spiel - nicht in der Blase, nicht im Aus? */
@@ -1857,6 +1892,9 @@ export class SzeneProbe extends Phaser.Scene {
                           -W.SCHUSS_HUB * streu());
       koerper.setAngularVelocity(this.blick * W.SCHUSS_DRALL * streu());
     }
+
+    // Koop-Level: der Pass-Ball. Er zaehlt nicht als Ball, er wird zugespielt.
+    this.koopStellen?.tritt(this.w.nr, this.uhr, this.blick, inReichweite);
 
     // GEGNERBAELLE: dasselbe, nur ohne Lohn.
     for (const g of this.gegner.getChildren() as Phaser.Physics.Arcade.Image[]) {
@@ -2686,7 +2724,10 @@ export class SzeneProbe extends Phaser.Scene {
         || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
       touch: !!this.touchKnoepfe?.sichtbar,
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
-      titel: `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`,
+      // Koop-Level und Testbuehnen stehen nicht in der Saison und haben keine Nummer.
+      titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
+        ? `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`
+        : levelEintrag(this.levelName)!.titel,
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
@@ -3001,6 +3042,9 @@ export class SzeneProbe extends Phaser.Scene {
     const weiter = lagen.filter((l) => this.alsWolf(l.z, () => this.ausOderWeiter(l, dt)));
     if (!weiter.length) return;
 
+    // Koop-Level: Raeuberleiter, Platten, Doppelpass - vor dem Bewegen, damit der Schwung zaehlt.
+    this.koopStellen?.schritt(dt, this.uhr, weiter.map(({ z, koerper, amBoden }) =>
+      ({ nr: z.nr, lebt: z.lebt, amBoden, hockt: z.geduckt, koerper })));
     for (const l of weiter) this.alsWolf(l.z, () => this.bewegen(l, dt));
     // Zu zweit: Wer zu weit zurueckliegt, wird vom Bildrand mitgenommen.
     if (lagen.length > 1) this.zusammenhalten();
@@ -3409,7 +3453,9 @@ export class SzeneProbe extends Phaser.Scene {
      * dahin geschafft".
      */
     // Zu zweit holt sie, wer vorn ist.
-    const vorn = Math.max(...weiter.filter((l) => l.z.lebt).map((l) => l.z.wolf.x));
+    // Im Koop-Level nicht ueber ein geschlossenes Tor hinaus: Dort setzen beide wieder ein.
+    const ganzVorn = Math.max(...weiter.filter((l) => l.z.lebt).map((l) => l.z.wolf.x));
+    const vorn = this.koopStellen ? this.koopStellen.grenze(ganzVorn) : ganzVorn;
     for (let i = this.letzteRettung + 1; i < this.fahnen.length; i++) {
       const fa = this.fahnen[i]!;
       if (vorn < W.k(fa.x)) break;
@@ -3586,7 +3632,8 @@ export class SzeneProbe extends Phaser.Scene {
     // --- Variable Sprunghoehe: losgelassen heist gekuerzt
     // Wen ein Autoscooter erwischt, der fliegt - er hat ja keine Taste gehalten.
     // Fuer Spieler 1 zaehlt der Markt mit, fuer jeden weiteren dessen eigener Zaehler.
-    const geschubst = (this.w.nr === 0 ? this.markt?.stand.schubs ?? 0 : this.w.schubs) > 0;
+    const geschubst = (this.w.nr === 0 ? this.markt?.stand.schubs ?? 0 : this.w.schubs) > 0
+      || (this.koopStellen?.schwingt(this.w.nr) ?? false);
     if (!this.gedrueckt("springen") && koerper.velocity.y < 0 && !geschubst)
       koerper.setVelocityY(koerper.velocity.y * W.SPRUNG_ABBRUCH);
 

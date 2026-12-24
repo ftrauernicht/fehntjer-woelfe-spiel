@@ -496,9 +496,25 @@ die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand 
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
-geht nicht in die eigene Bestenliste. Koop-Pflicht-Stellen und Koop-Level gibt es noch nicht.
-Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs` ohne Browser, das Spiel zu zweit
-`werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
+geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
+
+**Was nur zu zweit geht** ([ADR 0053](decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
+Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit; allein ist seine Kachel
+in der Auswahl grau („Nur zu zweit“). `npm run level:pruefen` wacht darüber. Drei Stellen gibt
+es, jede mit Schild:
+
+| Stelle | was man tut |
+|---|---|
+| **Räuberleiter** | einer duckt sich (S oder ↓), der andere springt ihm auf den Kopf und kommt über die Mauer; drüben schiebt er den Riegel der Pforte auf |
+| **Zwei Platten** | auf jeder Platte steht einer, dann senkt sich das Schleusentor; es bleibt kurz offen, schließt nie auf einem Wolf und bleibt offen, wenn beide durch sind |
+| **Doppelpass** | den gelb umrandeten Ball dem anderen zuspielen, der schießt ihn ins Tor, jedes Stück binnen 3 s; dann geht das Tor dahinter auf |
+
+Ausprobieren: `?level=koop-probe&spieler=2` (die Bühne, alle drei nacheinander), in der Auswahl
+mit `?buehnen`. Ein Koop-Level gibt es noch nicht, der Entwurf steht in
+[`plaene/2026-12-24-koop-level.md`](plaene/2026-12-24-koop-level.md). Prüfen:
+`node werkzeug/koop-stellen-pruefen.mjs` (ohne Browser), `node werkzeug/koop-buehne-pruefen.mjs`
+(im Browser, `--fotos <ordner>` für Bilder).
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.

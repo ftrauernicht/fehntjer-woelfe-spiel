@@ -14,6 +14,9 @@
  *   Boden     Wo kein Gelaende ist, ist ein Kanal; jedes Stueck ist lang genug
  *             fuer seine beiden Enden; das Stadion passt ins Level.
  *   Figuren   Gegner stehen in ihrem Revier, Rettungspunkte an Land.
+ *   Koop      Was nur zu zweit geht, steht nur in Koop-Leveln (ADR 0044, 0053);
+ *             die Saison ist allein, KOOP_LEVEL zu zweit. Eine Raeuberleiter-
+ *             Mauer ist allein zu hoch und zu zweit sicher zu schaffen.
  *   Laenge    Der Platin-Weg des Lerners dauert LAENGE Sekunden (ADR 0036).
  *             Nur ein Weg fuer genau diese Leveldaten zaehlt; ohne ihn steht
  *             da "nicht gemessen", und der Bau laeuft weiter - ein Level im
@@ -25,7 +28,8 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { STRASSE_BREIT } from "../src/logik/dorf.ts";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { ALLE_LEVEL, BUEHNEN, KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { koopRegeln, leveltyp } from "../src/logik/koop-stellen.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 import { FUCHS_WERT, FUND_WERT, KEILER_ANSTOSS, KEILER_WERT } from "../src/logik/werte.ts";
 
@@ -45,7 +49,7 @@ const breit = (name) => teile[name].breite / 48;
 
 let rot = 0;
 const namen = new Set();
-for (const { name, titel, daten: L, laengstens = LAENGE[1] } of LEVEL_LISTE) {
+for (const { name, titel, daten: L, laengstens = LAENGE[1] } of ALLE_LEVEL) {
   const zeilen = [];
   const pruefe = (ok, text) => { if (!ok) rot++; if (!ok || !LEISE) zeilen.push(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
 
@@ -102,11 +106,17 @@ for (const { name, titel, daten: L, laengstens = LAENGE[1] } of LEVEL_LISTE) {
     pruefe(!falsch.length, `Auf der Fahrbahn liegt, steht und laeuft nichts${falsch.length ? `: ${JSON.stringify(falsch)}` : ""}`);
   }
 
+  // --- Koop: allein oder zu zweit, und was dazu passt.
+  if (LEVEL_LISTE.some((e) => e.name === name)) pruefe(leveltyp(L) === "allein", `Saison-Level ist allein zu schaffen (LEVELTYP "${leveltyp(L)}")`);
+  if (KOOP_LEVEL.some((e) => e.name === name)) pruefe(leveltyp(L) === "zuzweit", `Koop-Level hat LEVELTYP "zuzweit"`);
+  for (const b of koopRegeln(L, L.KANAL)) pruefe(b.ok, b.text);
+
   // --- Laenge: aus dem Archiv des Sammlers, wenn es zu diesen Daten gehoert
   const archiv = ort(`probe/${name}-archiv-sammler.json`);
   const a = existsSync(archiv) ? JSON.parse(readFileSync(archiv, "utf8")) : null;
   const platin = a?.levelPruefsumme === levelPruefsumme(L) && a.ziel?.getreten === baelle ? a.ziel.bilder / 60 : null;
-  if (platin === null) zeilen.push(`  HINWEIS Laenge nicht gemessen: kein Platin-Weg fuer diese Leveldaten (lerner.mjs ${name} sammler)`);
+  if (BUEHNEN.some((e) => e.name === name)) { /* Testbuehne: keine Laenge, kein Lerner */ }
+  else if (platin === null) zeilen.push(`  HINWEIS Laenge nicht gemessen: kein Platin-Weg fuer diese Leveldaten (lerner.mjs ${name} sammler)`);
   else pruefe(platin >= LAENGE[0] && platin <= laengstens, `Laenge: Platin-Weg ${platin.toFixed(0)} s, soll ${LAENGE[0]} bis ${laengstens} s`);
 
   console.log(`Level "${name}" (${titel}), ${L.LEVEL_BREITE} Kacheln:${zeilen.length ? `\n${zeilen.join("\n")}` : " gruen"}`);
@@ -115,5 +125,5 @@ for (const { name, titel, daten: L, laengstens = LAENGE[1] } of LEVEL_LISTE) {
 const KEINE_LEVEL = new Set(["level-liste.ts", "level-pruefsumme.ts"]);
 for (const d of readdirSync(ort("src/logik/")).filter((d) => /^level-.+\.ts$/.test(d) && !KEINE_LEVEL.has(d)))
   if (!namen.has(d.slice(6, -3))) { rot++; console.log(`  ROT    ${d} steht nicht in level-liste.ts`); }
-console.log(rot ? `ROT: ${rot} - der Bau haelt hier an.` : `GRUEN: ${LEVEL_LISTE.length} Level stimmen in sich.`);
+console.log(rot ? `ROT: ${rot} - der Bau haelt hier an.` : `GRUEN: ${ALLE_LEVEL.length} Level stimmen in sich (${LEVEL_LISTE.length} der Saison).`);
 process.exit(rot ? 1 : 0);

@@ -3,6 +3,7 @@ import type { Zufall } from "../logik/zufall.js";
 import type { DorfStand } from "../logik/dorf.js";
 import type { HafenStand } from "../logik/hafen.js";
 import type { MarktStand } from "../logik/markt.js";
+import type { KoopStand } from "../logik/koop-stellen.js";
 import { WOLF_WERTE, type WolfZustand } from "./woelfe.js";
 
 /**
@@ -73,6 +74,8 @@ export interface SzeneIntern {
   karteZeigen(): void;
   /** Alle Woelfe; Spieler 1 ist `wolf`. */
   woelfe: WolfZustand[];
+  /** Nur im Koop-Level (spiel/koop-stellen.ts): Tore, Paesse, Schwung - und die Pass-Baelle. */
+  koopStellen: { stand: KoopStand; baelle: Array<{ bild: MitBild }>; nachLaden(): void } | null;
 }
 
 /**
@@ -110,6 +113,8 @@ const INHALT = new Set([
   // Zu zweit (ADR 0049): Spieler 1 steht wie immer unter FELDER und "wolf", jeder
   // weitere Wolf unter `weitere`. Allein ist die Liste leer und der Stand wie vorher.
   "woelfe",
+  // Nur im Koop-Level (ADR 0053); sonst null, und der Stand ist wie vorher.
+  "koopStellen",
 ]);
 
 /**
@@ -209,6 +214,8 @@ interface Inhalt {
   hafen: HafenStand | null;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
+  /** Koop-Level: der Stand der Stellen und die Pass-Baelle. Sonst fehlt das Feld. */
+  koop?: { stand: KoopStand; baelle: ObjektStand[] };
   /** Zu zweit: Spieler 2 und folgende. Allein fehlt das Feld. */
   weitere?: Array<{ werte: Record<string, Einfach>; objekt: ObjektStand; blase: number | null; schubs: number }>;
 }
@@ -544,6 +551,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
   const gruppen = {} as Record<GruppenName, ObjektStand[]>;
   const marke = new Map<unknown, string>([[s.wolf.body, "wolf"]]);
   s.woelfe.slice(1).forEach((z, i) => marke.set(z.wolf.body, `wolf:${i + 1}`));
+  s.koopStellen?.baelle.forEach((b, i) => marke.set(b.bild.body, `koop:${i}`));
   for (const name of GRUPPEN) {
     const g = roh[name] as Phaser.Physics.Arcade.Group;
     gruppen[name] = kinder(g).map((o, i) => {
@@ -612,6 +620,8 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
   };
+  if (s.koopStellen)
+    inhalt.koop = { stand: structuredClone(s.koopStellen.stand), baelle: s.koopStellen.baelle.map((b) => objektSichern(b.bild, feinde)) };
   if (s.woelfe.length > 1)
     inhalt.weitere = s.woelfe.slice(1).map((z) => {
       const roh = z as unknown as Record<string, unknown>, werte: Record<string, Einfach> = {};
@@ -710,6 +720,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
     let o: MitBild | undefined;
     if (m === "wolf") o = s.wolf;
     else if (m.startsWith("wolf:")) o = s.woelfe[Number(m.slice(5))]?.wolf;
+    else if (m.startsWith("koop:")) o = s.koopStellen?.baelle[Number(m.slice(5))]?.bild;
     else {
       const [name, i] = m.split(":") as [GruppenName, string];
       o = neu[name]?.[Number(i)];
@@ -754,6 +765,14 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   if (s.dorf && st.dorf) { s.dorf.stand = structuredClone(st.dorf); s.dorf.nachLaden(); }
   if (s.markt && st.markt) { s.markt.stand = structuredClone(st.markt); s.markt.nachLaden(roh["uhr"] as number); }
   if (s.hafen && st.hafen) { s.hafen.stand = structuredClone(st.hafen); s.hafen.nachLaden(roh["uhr"] as number); }
+  if (s.koopStellen && st.koop) {
+    s.koopStellen.stand = structuredClone(st.koop.stand);
+    s.koopStellen.baelle.forEach((b, i) => {
+      bildLaden(b.bild, st.koop!.baelle[i]!.bild);
+      koerperLaden(b.bild.body!, st.koop!.baelle[i]!.koerper);
+    });
+    s.koopStellen.nachLaden();
+  }
 
   s.karteZeigen();
   // Die Karten der weiteren Woelfe faerbt `karteZeigen` fuer den, der dran ist - das ist Spieler 1.

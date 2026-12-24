@@ -35,3 +35,5 @@ nicht neu gesucht.
 | [2026-12-23-menue-profile-datenschutz-touch.md](2026-12-23-menue-profile-datenschutz-touch.md) | Kindgerechtes Menü, Elternschranke, Profile ohne Passwort, DSGVO/JuSchG/UWG, Touch-Steuerung |
 | [2026-12-24-gleiches-rechnen.md](2026-12-24-gleiches-rechnen.md) | Was ECMAScript nicht festlegt, wie Chrome, Firefox und Node runden, was im Spielablauf (und in Phaser) davon abhängt, Zeit und Zufall für Lockstep |
 | [2026-12-24-zweiter-wolf-ohne-bitverlust.md](2026-12-24-zweiter-wolf-ohne-bitverlust.md) | Einen zweiten Spieler einbauen, ohne dass der erste ein Bit anders rechnet |
+| [2026-12-24-koop-stellen-bauen.md](2026-12-24-koop-stellen-bauen.md) | Räuberleiter, Platten, Doppelpass: Arcade steigt keine Stufe, was zwei Seiten trennt, Höhen aus Formel und Schritten, Browserprüfung mit Tasten |
+| [2026-12-24-schleuse-westgrossefehn.md](2026-12-24-schleuse-westgrossefehn.md) | Schleuse Westgroßefehn, Fehnmuseum Eiland, Fehntjer Tief: was dort steht, wie eine Kammerschleuse arbeitet; Kleinbahn, Moor, Wallhecken kurz |

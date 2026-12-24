@@ -126,6 +126,11 @@ entfallen; von vorn heißt neues Profil. Zusammenführen für einen späteren Se
 
 ## Stufe 6: Lokaler Koop
 
+**Stand 24.12.2026:** Teil 1 gebaut ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)). Teil 2:
+die drei Koop-Mechaniken und der Leveltyp sind gebaut ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)),
+zum Ausprobieren auf der Bühne `?level=koop-probe&spieler=2`. Das erste Koop-Level ist
+[entworfen](2026-12-24-koop-level.md), noch nicht freigegeben.
+
 - **Spieler:** zwei an einem Gerät, später bis zu vier.
   - Tastatur geteilt: Spieler 1 WASD + F, Spieler 2 Pfeile + L.
   - Dazu Gamepads.
