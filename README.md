@@ -397,8 +397,8 @@ und Zufall für Online-Koop noch abhängt, steht in
 [`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md).
 
 **Das Spiel ist schnell da und scharf.** Beim ersten Besuch steht nach 0,2 s eine Ladeanzeige
-in Vereinsfarben. Das Menü ist bei Fast 4G nach gut 2 s bedienbar (0,73 MB statt 16,8 MB und
-18 s), Level 1 nach unter 5 s. Die Kulisse kommt in Paketen je Level, ausgeliefert als WebP
+in Vereinsfarben. Das Menü ist bei Fast 4G nach 1,5 s bedienbar (0,74 MB statt 16,8 MB und
+18 s), Level 1 nach 4 s. Die Kulisse kommt in Paketen je Level, ausgeliefert als WebP
 mit Fingerabdruck im Namen. Der Wolf bleibt dabei bitgleich
 ([ADR 0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Der Canvas zeichnet mit so
 vielen Bildpunkten, wie der Bildschirm hat, höchstens doppelt so viele wie Spielpixel. Gerechnet

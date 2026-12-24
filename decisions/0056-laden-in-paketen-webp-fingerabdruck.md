@@ -53,14 +53,15 @@ Kulisse. Fünf der 17 Animationen (fragen, uhr, strecken, fuss-wippen, umsehen) 
 
 ## Ergebnis
 
-| Fast 4G (9 Mbit/s, 60 ms) | vorher | nachher |
+| Fast 4G (9 Mbit/s, 60 ms), Median aus drei Läufen | vorher | nachher |
 |---|---|---|
-| erste Anzeige | 17,6 s (erstes Bild) | **0,2 s** (Ladeanzeige) |
-| Menü bedienbar | 17,6–18,3 s, 16,8 MB | **2,1–2,3 s, 0,73 MB** |
-| Level 1 direkt | 17,7 s, 16,8 MB | **4,3–4,8 s, 3,0 MB** |
-| zweiter Besuch | 1,0–1,1 s (48 × 304) | **0,4–0,5 s** (nichts übers Netz) |
+| erste Anzeige | 18,2 s (das Menü selbst) | **0,18 s** (Ladeanzeige) |
+| Menü bedienbar | 18,2 s, 16,8 MB | **1,5 s, 0,74 MB** |
+| Level 1 direkt | 17,8 s, 16,8 MB | **4,0 s, 3,05 MB** |
+| zweiter Besuch | 0,8–1,1 s (48 × 304) | **0,3 s** (nichts übers Netz) |
 
-Slow 4G: Menü 94 s → 5,0 s, Level 1 100 s → 17 s. Einzelheiten und die Messmethode stehen im
+Slow 4G: erste Anzeige 0,5 s, Menü 94 s → 5,0 s, Level 1 100 s → 17,3 s. Die Live-Seite
+(Stand vor diesem Strang) maß sich wie der alte Bau: Menü nach 18,2 s, 16,8 MB. Einzelheiten und die Messmethode stehen im
 Wissensblatt.
 
 ## Verworfene Alternativen
@@ -83,7 +84,7 @@ Wissensblatt.
 
 ## Konsequenzen
 
-- Ein Level ist beim ersten Besuch bei Fast 4G nach unter 5 s spielbar. Das größte Stück ist jetzt
+- Ein Level ist beim ersten Besuch bei Fast 4G nach 4 s spielbar. Das größte Stück ist jetzt
   der Wolf (1,7 MB, verlustfrei), dann die Kulisse `gemein` (0,6 MB) und das JavaScript (0,5 MB).
 - `npm run atlas` und `npm run kulisse` schreiben zusätzlich die WebP-Fassungen und die Pakete
   (`werkzeug/webp-bauen.mjs`). `kulisse.png` und `wolf.png` bleiben Werkzeugblätter und werden
