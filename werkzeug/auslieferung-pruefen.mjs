@@ -110,7 +110,16 @@ try {
   const asset = await kopf(`assets/${js[0]}`, { "accept-encoding": "gzip, zstd" });
   pruefe(asset.get("cache-control") === "public, max-age=31536000, immutable", "gehashte Dateien unter assets/: ein Jahr, immutable");
   pruefe(/gzip|zstd/.test(asset.get("content-encoding") ?? ""), `komprimiert (${asset.get("content-encoding")})`);
-  pruefe((await kopf("wolf.json")).get("cache-control") === "no-cache", "Atlas ohne Hash im Namen: no-cache, passt so immer zum Code");
+  // Atlas und Kulisse tragen seit ADR 0056 einen Fingerabdruck im Namen wie der Code.
+  const dateien = readdirSync(join(SPIEL, "assets"));
+  const atlasJson = dateien.find((d) => /^wolf-[0-9a-f]{10}\.json$/.test(d));
+  const atlasBild = dateien.find((d) => /^wolf-[0-9a-f]{10}\.webp$/.test(d));
+  const atlasKopf = atlasJson ? await kopf(`assets/${atlasJson}`, { "accept-encoding": "gzip, zstd" }) : null;
+  pruefe(atlasKopf?.get("cache-control") === "public, max-age=31536000, immutable" && /gzip|zstd/.test(atlasKopf.get("content-encoding") ?? ""),
+    `Atlas-JSON mit Fingerabdruck (${atlasJson}): immutable und komprimiert`);
+  pruefe(atlasBild !== undefined && (await kopf(`assets/${atlasBild}`)).get("content-type") === "image/webp", `Wolf als WebP (${atlasBild})`);
+  pruefe(!dateien.some((d) => /^(kulisse|wolf)\.png$/.test(d)) && (await fetch(SPIEL_URL + "kulisse.png")).status === 404,
+    "die Werkzeugblaetter kulisse.png und wolf.png werden nicht ausgeliefert");
   pruefe((await kopf("manifest.webmanifest")).get("content-type")?.startsWith("application/manifest+json"), "Manifest mit richtigem Typ");
   pruefe(!start.get("server"), "kein Server-Kopf");
 

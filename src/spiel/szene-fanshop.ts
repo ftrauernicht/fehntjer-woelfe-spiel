@@ -28,7 +28,8 @@ import { VORLAGE, type Verlauf } from "../logik/umfaerben.js";
 import { fanshopMerken, fanshopStand, punkte } from "./fanshop-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
-import { allesLaden } from "./laden.js";
+import { wolfLaden } from "./laden.js";
+import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 
@@ -87,7 +88,8 @@ export class SzeneFanshop extends Phaser.Scene {
   constructor() { super("fanshop"); }
 
   preload(): void {
-    allesLaden(this);
+    ladeanzeigeAnhaengen(this, "fanshop");
+    wolfLaden(this);
     hintergrundLaden(this, "spetzerfehn");
     // Alles, was der Katalog zeigen kann: Jeder Artikel laesst sich anprobieren.
     lookLaden(this, KATALOG.map((a) => anprobieren(fanshopStand(), KATALOG, a)));

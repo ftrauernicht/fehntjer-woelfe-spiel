@@ -19,7 +19,7 @@
     "schau": "node werkzeug/animation-schau.mjs",
     "scheiben": "node werkzeug/scheiben-messen.mjs",
     "loecher": "node werkzeug/loecher-zaehlen.mjs",
-    "atlas": "node werkzeug/atlas.mjs && node werkzeug/fanshop-atlas.mjs && node werkzeug/symbol.mjs",
+    "atlas": "node werkzeug/atlas.mjs && node werkzeug/fanshop-atlas.mjs && node werkzeug/symbol.mjs && node werkzeug/webp-bauen.mjs",
     "spielen": "npm run atlas && npm run kulisse && vite",
     "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",
@@ -27,7 +27,7 @@
     "typen": "tsc --noEmit",
     "abgleich-dienst": "node server/abgleich-dienst.mjs",
     "dienst:pruefen": "node werkzeug/dienst-pruefen.mjs && node werkzeug/dienst-pruefen.mjs --pg-draht && node werkzeug/qr-pruefen.mjs",
-    "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs"
+    "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs && node werkzeug/webp-bauen.mjs"
   },
   "devDependencies": {
     "@neplex/vectorizer": "^0.1.0",

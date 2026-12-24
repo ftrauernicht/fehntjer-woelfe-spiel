@@ -66,7 +66,8 @@ export function spiegelKachel(
     schluessel, f.width * 2, f.height);
   if (!leinwand) return teil;
   const ctx = leinwand.getContext();
-  const quelle = szene.textures.get(bild).getSourceImage() as CanvasImageSource;
+  // Die Quelle DES TEILS: "kulisse" hat mehrere Seiten (spiel/laden.ts, ADR 0056).
+  const quelle = szene.textures.get(bild).getSourceImage(teil) as CanvasImageSource;
   ctx.clearRect(0, 0, f.width * 2, f.height);
   ctx.drawImage(quelle, f.cutX, f.cutY, f.width, f.height,
     0, 0, f.width, f.height);
@@ -116,7 +117,8 @@ export function erdKachel(
     schluessel, f.width * 2, hoehe);
   if (!leinwand) return teil;
   const ctx = leinwand.getContext();
-  const quelle = szene.textures.get(bild).getSourceImage() as CanvasImageSource;
+  // Die Quelle DES TEILS: "kulisse" hat mehrere Seiten (spiel/laden.ts, ADR 0056).
+  const quelle = szene.textures.get(bild).getSourceImage(teil) as CanvasImageSource;
   ctx.clearRect(0, 0, f.width * 2, hoehe);
   ctx.drawImage(quelle, f.cutX, f.cutY + oben, f.width, hoehe,
     0, 0, f.width, hoehe);

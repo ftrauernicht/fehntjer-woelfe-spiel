@@ -19,7 +19,8 @@ import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { erfolge } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
-import { allesLaden } from "./laden.js";
+import { menueLaden } from "./laden.js";
+import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -42,7 +43,7 @@ export class SzeneAuswahl extends Phaser.Scene {
 
   constructor() { super("auswahl"); }
 
-  preload(): void { allesLaden(this); hintergrundLaden(this, "spetzerfehn"); }
+  preload(): void { ladeanzeigeAnhaengen(this, "auswahl"); menueLaden(this); hintergrundLaden(this, "spetzerfehn"); }
 
   /**
    * `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt.
@@ -74,9 +75,9 @@ export class SzeneAuswahl extends Phaser.Scene {
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, masz);
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
-    this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
+    this.add.image(120, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
     if (this.spieler === 2)
-      this.add.image(210, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
+      this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
 
     this.add.text(W.BILD.breite / 2, 62, this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
