@@ -17,7 +17,7 @@
  * oeffnet, hinterlaesst nichts. Bis dahin ist das Profil vorlaeufig.
  */
 import {
-  aendern, aktivesProfil, anlegen, entfernen, idAus, INDEX_SCHLUESSEL, lesen, leer, neueId, praefix,
+  aendern, aktivesProfil, anlegen, entfernen, idAus, INDEX_SCHLUESSEL, lesen, leer, mussWaehlen, neueId, praefix,
   schluessel, umstellen, vorschlag, waehlen, wiederfinden,
   type Bildcode, type Profil, type Profile,
 } from "../logik/profile.js";
@@ -37,6 +37,12 @@ const beobachter: Array<() => void> = [];
  * gilt er fuer diese Sitzung trotzdem - und liegt beim naechsten Start noch da.
  */
 let altNurGelesen: string | null = null;
+/**
+ * Hat sich in DIESER Sitzung jemand ein Profil ausgesucht (und seinen
+ * Bildcode getippt)? Nur im Speicher der Seite: Nach dem Neuladen waehlt das
+ * naechste Kind wieder selbst.
+ */
+let gewaehlt = false;
 
 const holen = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const setzen = (k: string, v: string): boolean => {
@@ -65,7 +71,7 @@ function laden(): Profile {
   // Die Umstellung: nur, wenn es noch nie eine Liste gab, und nur Lesbares.
   const alt = text === null ? holen(ALT_ERFOLGE) : null;
   if (alt !== null && erfolgeLesen(alt) !== null) {
-    const neu = umstellen(stand, neueId(stand, wuerfel), wuerfel);
+    const neu = umstellen(stand, neueId(stand, wuerfel), wuerfel, Date.now());
     const id = neu.aktiv!;
     // Erst die Daten, dann die Liste, dann der alte Schluessel: Bricht es
     // mittendrin ab, liegt der Fortschritt noch an einer der beiden Stellen.
@@ -85,6 +91,16 @@ function laden(): Profile {
 
 export function profile(): Profile { return laden(); }
 
+/** Gibt es schon ein gespeichertes Profil? Ohne eins fragt "Los!" zuerst nach dem Namen. */
+export const gespeichert = (): boolean => laden().liste.length > 0;
+
+/**
+ * Darf gespielt werden, ohne dass erst jemand sein Profil waehlt? Ja, wenn
+ * es nichts zu waehlen gibt (logik/profile.ts, `mussWaehlen`) oder in dieser
+ * Sitzung schon gewaehlt wurde. Ein Profil mit Bildcode ist sonst nie offen.
+ */
+export const angemeldet = (): boolean => gewaehlt || nurLesen || !mussWaehlen(laden());
+
 /**
  * Wer gerade spielt. Ist niemand gewaehlt, das erste Profil; gibt es keines,
  * ein vorlaeufiges mit gewuerfeltem Namen, das erst beim ersten Merken in die
@@ -103,7 +119,7 @@ function festmachen(): Profil | null {
   if (nurLesen) return null;
   const p = aktiv(), s = laden();
   if (p === vorlaeufig) {
-    const neu = anlegen(s, p, wuerfel);
+    const neu = anlegen(s, p, wuerfel, Date.now());
     if (!neu) return null;
     stand = neu; vorlaeufig = null;
     listeMerken();
@@ -143,26 +159,29 @@ const gewechselt = (): void => { for (const tun of beobachter) tun(); };
 export const namensVorschlag = (): { name: string; zahl: number } => vorschlag(laden(), wuerfel);
 
 /** Legt an und waehlt es. null: Das Geraet ist voll, oder eine neuere Fassung hat die Liste. */
-export function profilAnlegen(neu: { name: string; zahl: number; code?: Bildcode | null }): Profil | null {
+export function profilAnlegen(neu: { name: string; zahl: number; farbe?: number; code?: Bildcode | null }): Profil | null {
   if (nurLesen) return null;
   const s = laden();
-  const angelegt = anlegen(s, { id: neueId(s, wuerfel), ...neu }, wuerfel);
+  const angelegt = anlegen(s, { id: neueId(s, wuerfel), ...neu }, wuerfel, Date.now());
   if (!angelegt) return null;
-  stand = angelegt; vorlaeufig = null;
+  stand = angelegt; vorlaeufig = null; gewaehlt = true;
   listeMerken(); gewechselt();
   return aktivesProfil(stand);
 }
 
+/** Erst rufen, wenn der Bildcode stimmt (logik/profile.ts, `codeStimmt`). */
 export function profilWaehlen(id: string): void {
   const s = laden();
-  if (!s.liste.some((p) => p.id === id) || s.aktiv === id) return;
+  if (!s.liste.some((p) => p.id === id)) return;
+  gewaehlt = true;
+  if (s.aktiv === id) return;
   stand = waehlen(s, id);
   vorlaeufig = null;
   listeMerken(); gewechselt();
 }
 
 export function codeSetzen(id: string, code: Bildcode | null): void {
-  stand = aendern(laden(), id, { code });
+  stand = aendern(laden(), id, { code }, Date.now());
   listeMerken();
 }
 
@@ -178,5 +197,5 @@ export function profilLoeschen(id: string): void {
   const war = laden().aktiv === id;
   stand = entfernen(laden(), id);
   listeMerken();
-  if (war) gewechselt();
+  if (war) { gewaehlt = false; gewechselt(); }
 }

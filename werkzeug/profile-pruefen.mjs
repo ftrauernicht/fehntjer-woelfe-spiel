@@ -7,9 +7,13 @@
  *
  *   1. Die Namen (logik/namen.ts): genug, richtig gebeugt, nichts Gestrichenes.
  *   2. Die Profilregel (logik/profile.ts) ohne Browser.
+ *   2b. Zwei Staende desselben Profils zusammenfuehren (logik/abgleich.ts).
  *   3. Der Speicher im Spiel: Umstellung des alten Fortschritts, nichts
  *      geschrieben ohne Anlass, kaputte Liste, neuere Fassung, Wechsel und
  *      Loeschen eines Profils samt Namensraum.
+ *   4. Die Oberflaeche mit Tasten und Mausklicks: "Wer spielt?", Bildcode
+ *      falsch und richtig, Neues Profil, Bildcode einrichten, hinter der
+ *      Elternschranke Bildcode aus und Loeschen. --fotos <ordner> legt Bilder ab.
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -18,9 +22,10 @@ import { GESTRICHEN } from "./namen-uebersicht.mjs";
 import { ADJEKTIVE, GESPERRTE_PAARE, GESPERRTE_ZAHLEN, NOMEN, alleNamen, gebeugt, nameAus, nameWuerfeln, zahlWuerfeln } from "../src/logik/namen.ts";
 import {
   anlegen, codeStimmt, entfernen, ERSATZNAME, freieFarbe, HOECHSTENS, idAus, leer, lesen, mussWaehlen, neueId,
-  schluessel, umstellen, waehlen, wiederfinden,
+  schluessel, umstellen, waehlen, wiederfinden, zeilen,
 } from "../src/logik/profile.ts";
-import { eintragen, keine } from "../src/logik/erfolge.ts";
+import { eintragen, keine, lesen as erfolgeLesen } from "../src/logik/erfolge.ts";
+import { erfolgeZusammen, mengeZusammen, profilZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 import { zufallAus } from "../src/logik/zufall.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
@@ -110,6 +115,38 @@ console.log("2. Die Profilregel");
   pruefe(u.liste.length === 1 && u.aktiv === "alt000", "Umstellung: ein erstes Profil, und es ist gewaehlt");
 }
 
+console.log("2b. Zwei Staende zusammenfuehren (fuer den spaeteren Server-Abgleich)");
+{
+  const e = (rang, baelle, zeit) => ({ rang, baelle, zeit });
+  const a = { version: 1, level: { probe: e("gold", 30, 80), wieke: e("bronze", 5, 99) }, geaendert: 100 };
+  const b = { version: 1, level: { probe: e("silber", 40, 70), dorf: e("platin", 49, 109) }, geaendert: 200 };
+  const ab = erfolgeZusammen(a, b);
+  pruefe(gleich(ab.level.probe, e("gold", 40, 70)) && ab.level.wieke && ab.level.dorf && ab.geaendert === 200,
+    "Fortschritt: je Level bester Rang, meiste Baelle, beste Zeit; nichts faellt weg; juengster Zeitpunkt");
+  pruefe(gleich(erfolgeZusammen(a, b), erfolgeZusammen(b, a)) && gleich(erfolgeZusammen(ab, ab), ab)
+    && gleich(erfolgeZusammen(erfolgeZusammen(a, b), a), ab), "vertauschbar, zweimal dasselbe aendert nichts");
+  const m1 = { version: 1, dinge: ["trikot-retro", "ball-gold"], geaendert: 5 }, m2 = { version: 1, dinge: ["ball-gold", "schal"], geaendert: 9 };
+  pruefe(gleich(mengeZusammen(m1, m2), { version: 1, dinge: ["ball-gold", "schal", "trikot-retro"], geaendert: 9 })
+    && gleich(mengeZusammen(m1, m2), mengeZusammen(m2, m1)), "Besitz: Vereinigung, vertauschbar");
+  const p = { id: "abc123", name: "Flinker Wolf", zahl: 7, farbe: 1, code: null, geaendert: 10 };
+  const pNeu = { ...p, farbe: 4, code: ["ball", "wolf", "stern"], geaendert: 20 };
+  const sa = { profil: p, teile: { erfolge: a, fanshop: m1, fremd: { wert: 1, geaendert: 1 } } };
+  const sb = { profil: pNeu, teile: { erfolge: b, fanshop: m2, fremd: { wert: 2, geaendert: 2 }, punkte: { x: 1 } } };
+  const z = profilZusammen(sa, sb);
+  pruefe(gleich(z, profilZusammen(sb, sa)) && gleich(profilZusammen(z, z), z), "ganzer Profilstand: vertauschbar, wiederholbar");
+  pruefe(z.profil.farbe === 4 && gleich(z.teile.erfolge, ab) && z.teile.fanshop.dinge.length === 3 && z.teile.fremd.wert === 2 && z.teile.punkte,
+    "Name, Farbe, Code und unbekannte Teile: der juengere Stand; Teile nur auf einer Seite bleiben");
+  const neuer = { version: 9, level: {}, ganzNeu: true };
+  pruefe(teilZusammen("erfolge", a, neuer) === neuer, "Fortschritt einer neueren Fassung: unangetastet uebernommen");
+  let wirft = false;
+  try { profilZusammen(sa, { ...sb, profil: { ...pNeu, id: "anders1" } }); } catch { wirft = true; }
+  pruefe(wirft, "zwei verschiedene Profile werden nie zusammengefuehrt");
+  pruefe(gleich(eintragen(keine(), "probe", e("gold", 1, 2), 1234).geaendert, 1234) && lesen(null).liste.length === 0
+    && erfolgeLesen(JSON.stringify(eintragen(keine(), "probe", e("gold", 1, 2), 77))).geaendert === 77,
+    "der Fortschritt traegt seinen Zeitpunkt, auch durch Speichern und Lesen");
+  pruefe(gleich(zeilen({ name: "Pfeilschnelles Glühwürmchen", zahl: 99 }), ["Pfeilschnelles", "Glühwürmchen 99"]), "auf der Kachel: Adjektiv oben, Nomen und Zahl darunter");
+}
+
 if (process.argv.includes("--ohne-browser")) {
   console.log(rot ? `ROT: ${rot}` : "GRUEN: Namen und Profilregel stimmen.");
   process.exit(rot ? 1 : 0);
@@ -137,8 +174,44 @@ const neuLaden = async (vorher = "") => {
 const alles = () => werten(`Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)]))`);
 const liste = async () => JSON.parse((await alles())["fehntjer-woelfe:profile"] ?? "null");
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
-/** Die Ablage selbst, aus derselben Quelle wie im Spiel (nur der Entwicklungsserver liefert sie so). */
-const ablage = (aufruf) => werten(`import("/spiel/profil-ablage.ts").then((a) => import("/spiel/erfolge-ablage.ts").then((e) => (${aufruf})(a, e)))`);
+const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
+const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
+const TASTEN = { Enter: 13, Escape: 27 };
+const druck = async (code) => {
+  const ziffer = /^Digit(\d)$/.exec(code)?.[1];
+  const t = { code, key: ziffer ?? code, windowsVirtualKeyCode: ziffer ? 48 + Number(ziffer) : TASTEN[code] };
+  cdp("Input.dispatchKeyEvent", { type: "keyDown", ...t }); await schlaf(70);
+  cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t }); await schlaf(60);
+};
+/** Ein Klick an eine Stelle im Spielbild (1280 × 720), umgerechnet auf die Seite - wie ein Finger. */
+const klick = async (x, y) => {
+  const p = await werten(`(() => { const r = messhaken.canvas.getBoundingClientRect(), c = messhaken.scene.getScene("menue").cameras.main;
+    return { x: r.left + (${x} - c.scrollX) * r.width / messhaken.scale.width, y: r.top + ${y} * r.height / messhaken.scale.height }; })()`);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    cdp("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 }); await schlaf(70);
+  }
+  await schlaf(120);
+};
+const klickAuf = async (name) => {
+  const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return k && { x: k.x, y: k.y }; })()`);
+  if (!k) { pruefe(false, `Knopf „${name}“ ist nicht da`); return; }
+  await klick(k.x, k.y);
+};
+const FOTOS = arg("--fotos", null);
+const foto = async (name) => {
+  if (!FOTOS) return;
+  await schlaf(300);
+  const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+  (await import("node:fs")).writeFileSync(`${FOTOS}/${name}.png`, Buffer.from(b, "base64"));
+};
+/**
+ * Die Ablage selbst - genau das Modul, das das Spiel geladen hat. Nur der Entwicklungsserver
+ * liefert es so, und nach einer Aenderung haengt er "?t=..." an: Ohne diese Adresse kaeme ein
+ * zweites Modul mit eigenem Zustand.
+ */
+const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
+const ablage = (aufruf) => werten(`${MODUL("profil-ablage")}.then((a) => ${MODUL("erfolge-ablage")}.then((e) => (${aufruf})(a, e)))`);
 const ERSTES = (await import("../src/logik/level-liste.ts")).LEVEL_LISTE[0].name;
 
 try {
@@ -184,6 +257,82 @@ try {
   const geschrieben = await ablage(`(a, e) => { e.erfolgMerken("${ERSTES}", { rang: "platin", baelle: 9, zeit: 9 });
     return [a.teilSchreiben("punkte", "1"), a.profilAnlegen({ name: "Flinker Wolf", zahl: 1 })]; }`);
   pruefe(gleich(geschrieben, [false, null]) && gleich(await alles(), vorher), "Liste einer neueren Fassung: nichts wird geschrieben, auch kein Fortschritt");
+
+  // --- 4. Die Oberflaeche: Wer spielt?, Bildcode, Neues Profil, Verwalten hinter der Schranke.
+  console.log("4. Die Profilwahl");
+  const P1 = { id: "erst111", name: "Flinker Wolf", zahl: 7, farbe: 1, code: null };
+  const P2 = { id: "zweit22", name: "Flinke Möwe", zahl: 12, farbe: 3, code: ["ball", "wolf", "stern"] };
+  const gold = JSON.stringify(eintragen(keine(), ERSTES, { rang: "gold", baelle: 20, zeit: 50 }));
+  await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(JSON.stringify({ version: 1, aktiv: P2.id, liste: [P1, P2] }))});
+    localStorage.setItem("fehntjer-woelfe:profil:${P2.id}:erfolge", ${JSON.stringify(gold)}); })()`).catch(() => {});
+  await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
+  pruefe((await seite()) === "profile" && !(await namen()).includes("zurueck"), "zwei Profile, eines mit Bildcode: Es beginnt mit „Wer spielt?“, ohne Zurück");
+  pruefe(gleich((await namen()), [`profil-${P1.id}`, `profil-${P2.id}`, "profil-neu"]) && (await gewaehlt()) === `profil-${P2.id}`,
+    "je Profil eine Kachel und „Neu“; gewaehlt ist, wer zuletzt gespielt hat");
+  await druck("Escape");
+  pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
+  await foto("profile-wer");
+  await druck("Enter");
+  pruefe((await seite()) === "code", "ein Profil mit Bildcode fragt nach dem Code");
+  await druck("Digit3"); await druck("Digit2"); await druck("Digit1"); await schlaf(500);
+  pruefe((await seite()) === "code" && await steht("Das war nicht der Code."), "falscher Code: bleibt, mit Hinweis");
+  await druck("Digit1"); await druck("Digit2"); await druck("Digit3");
+  pruefe(await bis(`m.seite === "start"`) && await steht("Weiter") && await steht("Flinke"), "richtiger Code: Menue mit „Weiter“ fuer dieses Profil");
+
+  // Wechsel mit der Maus auf das Profil ohne Code.
+  await klickAuf("profil");
+  pruefe((await seite()) === "profile" && (await namen()).includes("zurueck"), "das Schild oben links fuehrt zu „Wer spielt?“, jetzt mit Zurück");
+  await klickAuf(`profil-${P1.id}`);
+  pruefe((await seite()) === "start" && await steht("Los!") && (await liste()).aktiv === P1.id, "Mausklick auf das Profil ohne Code: sofort dran, ohne Fortschritt „Los!“");
+
+  // Neues Profil von der Profilwahl aus.
+  await klickAuf("profil"); await klickAuf("profil-neu");
+  pruefe((await seite()) === "profilneu" && (await gewaehlt()) === "fertig", "„Neu“ fuehrt zur Namenswahl");
+  const farbe = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === "farbe-6"); return { x: k.x, y: k.y }; })()`);
+  await klick(farbe.x, farbe.y);
+  const entwurf = await werten(`messhaken.scene.getScene("menue").entwurf`);
+  await klickAuf("fertig");
+  const l3 = await liste();
+  pruefe((await seite()) === "start" && l3.liste.length === 3 && l3.liste[2].name === entwurf.name && l3.liste[2].farbe === 6 && l3.aktiv === l3.liste[2].id,
+    `angelegt: „${entwurf.name} ${entwurf.zahl}“ in der gewaehlten Farbe, und es spielt`);
+
+  // Bildcode einschalten: zweimal tippen, beim zweiten Mal falsch, dann richtig.
+  await klickAuf("einstellungen");
+  pruefe((await namen()).includes("code-aus") && (await gewaehlt()) !== "code-an", "Einstellungen: Bildcode fuer dieses Profil, zuerst aus");
+  await klickAuf("code-an");
+  pruefe((await seite()) === "codeneu", "„An“ fuehrt zum Bildcode-Waehlen");
+  await foto("profile-codeneu");
+  for (const d of ["7", "8", "9"]) await druck(`Digit${d}`);
+  await bis(`m.seite === "codeneu" && m.codeEingabe.length === 0`); await schlaf(300);
+  for (const d of ["7", "8", "1"]) await druck(`Digit${d}`);
+  await schlaf(500);
+  pruefe(await steht("Nicht gleich. Noch einmal von vorn.") && (await liste()).liste[2].code === null, "zweites Mal anders: nichts gemerkt, von vorn");
+  for (const d of ["7", "8", "9", "7", "8", "9"]) { await druck(`Digit${d}`); if (d === "9") await schlaf(450); }
+  await bis(`m.seite === "einstellungen"`);
+  pruefe(gleich((await liste()).liste[2].code, ["sonne", "schuh", "boot"]), "zweimal gleich: Bildcode Sonne, Schuh, Boot gemerkt");
+
+  // Nach dem Neuladen waehlt man wieder; hinter der Schranke Bildcode aus und Loeschen.
+  await neuLaden().catch(() => {}); await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
+  pruefe((await seite()) === "profile", "nach dem Neuladen: wieder „Wer spielt?“");
+  await klickAuf(`profil-${P1.id}`);
+  await klickAuf("ueber"); await klickAuf("erwachsene");
+  const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+  for (const z of String(f.a * f.b)) await druck(`Digit${z}`);
+  await druck("Enter");
+  await klickAuf("profile");
+  pruefe((await seite()) === "verwalten" && (await namen()).filter((n) => n.startsWith("profil-")).length === 3, "hinter der Schranke: „Profile“ mit allen drei");
+  await klickAuf(`profil-${P2.id}`);
+  await foto("profile-eltern");
+  await klickAuf("code-weg");
+  pruefe((await liste()).liste.find((p) => p.id === P2.id).code === null, "Bildcode vergessen? Erwachsene schalten ihn aus, das Profil bleibt");
+  await klickAuf("loeschen");
+  pruefe((await seite()) === "loeschen" && (await gewaehlt()) === "nein", "„Löschen“ fragt nach, „Nein“ ist vorgewaehlt");
+  await druck("Enter");
+  pruefe((await seite()) === "elternprofil" && (await liste()).liste.length === 3, "Nein: nichts geloescht");
+  await klickAuf("loeschen"); await klickAuf("ja");
+  const nachher = await alles();
+  pruefe((await seite()) === "verwalten" && (await liste()).liste.length === 2 && !Object.keys(nachher).some((k) => k.includes(P2.id)),
+    "Ja: Profil weg, samt Fortschritt");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Namen, Profilregel und Speicher stimmen.");
 process.exit(rot ? 1 : 0);

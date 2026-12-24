@@ -23,6 +23,11 @@ export interface Erfolg {
 export interface Erfolge {
   readonly version: number;
   readonly level: Readonly<Record<string, Erfolg>>;
+  /**
+   * Wann zuletzt etwas dazukam (ms seit 1970). Fuer den spaeteren Abgleich
+   * zwischen Geraeten (logik/abgleich.ts); das Spiel selbst fragt nicht danach.
+   */
+  readonly geaendert?: number;
 }
 
 export const keine = (): Erfolge => ({ version: VERSION, level: {} });
@@ -43,23 +48,33 @@ function istErfolg(v: unknown): v is Erfolg {
  */
 export function lesen(text: string | null): Erfolge | null {
   if (!text) return keine();
-  let roh: { version?: unknown; level?: unknown };
+  let roh: { version?: unknown; level?: unknown; geaendert?: unknown };
   try { roh = JSON.parse(text) as typeof roh; } catch { return keine(); }
   if (!roh || typeof roh !== "object") return keine();
   if (typeof roh.version === "number" && roh.version > VERSION) return null;
   const level = roh.level && typeof roh.level === "object" ? roh.level as Record<string, unknown> : {};
   return { version: VERSION,
-           level: Object.fromEntries(Object.entries(level).filter((e): e is [string, Erfolg] => istErfolg(e[1]))) };
+           level: Object.fromEntries(Object.entries(level).filter((e): e is [string, Erfolg] => istErfolg(e[1]))),
+           ...(Number.isFinite(roh.geaendert) ? { geaendert: roh.geaendert as number } : {}) };
 }
 
-/** Ein Anlauf ist im Stadion angekommen. */
-export function eintragen(stand: Erfolge, name: string, neu: Erfolg): Erfolge {
-  const alt = stand.level[name];
-  const best: Erfolg = !alt ? neu : {
+/**
+ * Das Beste aus zwei Erfolgen im selben Level, jede Zahl fuer sich. Gleich,
+ * in welcher Reihenfolge - darum taugt es auch zum Zusammenfuehren zweier
+ * Geraete (logik/abgleich.ts).
+ */
+export function bester(alt: Erfolg | undefined, neu: Erfolg): Erfolg {
+  return !alt ? neu : {
     rang: RANGFOLGE.indexOf(neu.rang) > RANGFOLGE.indexOf(alt.rang) ? neu.rang : alt.rang,
     baelle: Math.max(alt.baelle, neu.baelle), zeit: Math.min(alt.zeit, neu.zeit),
   };
-  return { version: VERSION, level: { ...stand.level, [name]: best } };
+}
+
+/** Ein Anlauf ist im Stadion angekommen. `jetzt`: der Zeitpunkt fuer den Abgleich. */
+export function eintragen(stand: Erfolge, name: string, neu: Erfolg, jetzt?: number): Erfolge {
+  const geaendert = jetzt ?? stand.geaendert;
+  return { version: VERSION, level: { ...stand.level, [name]: bester(stand.level[name], neu) },
+           ...(geaendert !== undefined ? { geaendert } : {}) };
 }
 
 /**

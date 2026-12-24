@@ -58,7 +58,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0044](0044-profile-koop-level-und-fell-im-fanshop.md) | Namen aus Wortlisten, Koop in eigenen Leveln, Fell im Fanshop frei | Angenommen | 2026-12-23 |
 | [0045](0045-hauptmenue-vor-der-levelauswahl.md) | Ein Hauptmenü vor der Levelauswahl, Einstellungen an einer Stelle, Elternschranke | Angenommen | 2026-12-23 |
 | [0046](0046-vollbild-und-breites-bild-auf-dem-handy.md) | Vollbild und breiteres Bild auf Handy und Tablet | Angenommen | 2026-12-23 |
-| [0047](0047-profile-auf-dem-geraet.md) | Profile auf dem Gerät: eine Liste, ein Namensraum je Kind, Namen aus Wortlisten | Angenommen, Oberfläche folgt | 2026-12-24 |
+| [0047](0047-profile-auf-dem-geraet.md) | Profile auf dem Gerät: eine Liste, ein Namensraum je Kind, Namen aus Wortlisten, kein „Neues Spiel“ | Angenommen | 2026-12-24 |
 
 ## Status-Werte
 

@@ -4,9 +4,13 @@
  * (ADR 0047, spiel/profil-ablage.ts). Kein Konto, kein Netz. Im privaten
  * Fenster oder bei vollem Speicher gilt er bis zum Neuladen - das Spiel
  * laeuft trotzdem.
+ *
+ * Geloescht wird hier nichts: "Neues Spiel" gibt es nicht mehr (ADR 0047).
+ * Wer von vorn will, legt ein neues Profil an. So waechst der Fortschritt nur
+ * und laesst sich spaeter zwischen Geraeten zusammenfuehren.
  */
 import { eintragen, keine, lesen, type Erfolg, type Erfolge } from "../logik/erfolge.js";
-import { beiWechsel, teilLesen, teilLoeschen, teilSchreiben } from "./profil-ablage.js";
+import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
 const TEIL = "erfolge";
 
@@ -25,17 +29,6 @@ export function erfolge(): Erfolge {
 }
 
 export function erfolgMerken(level: string, erfolg: Erfolg): void {
-  stand = eintragen(erfolge(), level, erfolg);
+  stand = eintragen(erfolge(), level, erfolg, Date.now());
   if (!nurLesen) teilSchreiben(TEIL, JSON.stringify(stand));
-}
-
-/**
- * "Neues Spiel": alles von vorn - fuer dieses Profil. Die einzige Stelle, die
- * den Fortschritt loescht. Eine neuere Fassung bleibt auch hier unberuehrt
- * (ADR 0034) - dann beginnt nur diese Sitzung von vorn.
- */
-export function erfolgeLoeschen(): void {
-  erfolge();
-  stand = keine();
-  if (!nurLesen) teilLoeschen(TEIL);
 }

@@ -41,6 +41,8 @@ export interface Profil {
   readonly farbe: number;
   /** null: kein Bildcode. Er ist zuerst aus; jedes Kind kann ihn einschalten. */
   readonly code: Bildcode | null;
+  /** Wann Name, Farbe oder Code zuletzt geaendert wurden (ms). Fuer den Abgleich (logik/abgleich.ts). */
+  readonly geaendert?: number;
 }
 export interface Profile {
   readonly version: number;
@@ -92,7 +94,7 @@ function istCode(v: unknown): v is Bildcode {
   return Array.isArray(v) && v.length === CODE_LAENGE && v.every((z) => BILDZEICHEN.includes(z as Bildzeichen));
 }
 
-function profilAus(v: unknown): Profil | null {
+export function profilAus(v: unknown): Profil | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const r = v as Record<string, unknown>;
   if (typeof r.id !== "string" || !ID_FORM.test(r.id)) return null;
@@ -103,6 +105,7 @@ function profilAus(v: unknown): Profil | null {
     zahl: Number.isInteger(r.zahl) && (r.zahl as number) >= 1 && (r.zahl as number) <= 99 ? r.zahl as number : 1,
     farbe: Number.isInteger(r.farbe) && (r.farbe as number) >= 0 && (r.farbe as number) < FARBEN ? r.farbe as number : 0,
     code: istCode(r.code) ? r.code : null,
+    ...(Number.isFinite(r.geaendert) ? { geaendert: r.geaendert as number } : {}),
   };
 }
 
@@ -150,7 +153,7 @@ export function freieFarbe(stand: Profile): number {
  * Paare nicht: Dann bekommt das neue eine andere Zahl.
  */
 export function anlegen(stand: Profile, neu: { id: string; name: string; zahl: number; farbe?: number; code?: Bildcode | null },
-                        zahl: () => number): Profile | null {
+                        zahl: () => number, jetzt?: number): Profile | null {
   if (voll(stand) || !ID_FORM.test(neu.id) || finden(stand, neu.id) || !NAME_FORM.test(neu.name)) return null;
   const vergeben = stand.liste.filter((p) => p.name === neu.name).map((p) => p.zahl);
   const p: Profil = {
@@ -158,6 +161,7 @@ export function anlegen(stand: Profile, neu: { id: string; name: string; zahl: n
     zahl: vergeben.includes(neu.zahl) ? zahlWuerfeln(vergeben, zahl) : neu.zahl,
     farbe: neu.farbe ?? freieFarbe(stand),
     code: neu.code && istCode(neu.code) ? neu.code : null,
+    ...(jetzt !== undefined ? { geaendert: jetzt } : {}),
   };
   return { ...stand, version: VERSION, aktiv: p.id, liste: [...stand.liste, p] };
 }
@@ -177,9 +181,15 @@ export function entfernen(stand: Profile, id: string): Profile {
            liste: stand.liste.filter((p) => p.id !== id) };
 }
 
-export function aendern(stand: Profile, id: string, neu: Partial<Pick<Profil, "name" | "zahl" | "farbe" | "code">>): Profile {
+export function aendern(stand: Profile, id: string, neu: Partial<Pick<Profil, "name" | "zahl" | "farbe" | "code">>, jetzt?: number): Profile {
   return { ...stand, version: VERSION,
-           liste: stand.liste.map((p) => (p.id === id ? profilAus({ ...p, ...neu }) ?? p : p)) };
+           liste: stand.liste.map((p) => (p.id === id ? profilAus({ ...p, ...neu, ...(jetzt !== undefined ? { geaendert: jetzt } : {}) }) ?? p : p)) };
+}
+
+/** Auf einer Kachel in zwei Zeilen: "Flinker" / "Wolf 7". */
+export function zeilen(p: Pick<Profil, "name" | "zahl">): [string, string] {
+  const i = p.name.indexOf(" ");
+  return i < 0 ? [p.name, String(p.zahl)] : [p.name.slice(0, i), `${p.name.slice(i + 1)} ${p.zahl}`];
 }
 
 /** Ohne Bildcode stimmt jede Eingabe - auch keine. */
@@ -216,6 +226,6 @@ export function wiederfinden(stand: Profile, ids: readonly string[], zahl: () =>
  * erfolge"), wird das erste Profil. Nur, solange es noch gar keine
  * Profilliste gab - danach waere ein alter Schluessel ein Ueberbleibsel.
  */
-export function umstellen(stand: Profile, id: string, zahl: () => number): Profile {
-  return anlegen(stand, { id, ...vorschlag(stand, zahl) }, zahl) ?? stand;
+export function umstellen(stand: Profile, id: string, zahl: () => number, jetzt?: number): Profile {
+  return anlegen(stand, { id, ...vorschlag(stand, zahl) }, zahl, jetzt) ?? stand;
 }

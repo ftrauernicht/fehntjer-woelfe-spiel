@@ -57,13 +57,16 @@ const bis = async (was, ausdruck, frist = 8000) => {
 /**
  * Neu laden und warten, bis WIRKLICH die neue Seite steht - die alte antwortet noch einen Augenblick.
  * Das Spiel beginnt im Hauptmenue (ADR 0045); von dort geht es mit echten Tasten in die
- * Levelauswahl: "Level" ist die Kachel rechts neben "Weiter".
+ * Levelauswahl: "Level" ist die Kachel rechts neben "Weiter". Beim ersten Mal kommt davor
+ * die Namenswahl.
  */
 const neuLaden = async (auchNoch = "true") => {
   await werten(`void (globalThis.alteSeite = true)`);
   cdp("Page.reload", {});
   if (!(await bis("menue", `!globalThis.alteSeite && g.scene.isActive("menue")`, 20000))) return false;
   await druck("ArrowRight"); await druck("Enter");
+  // Auf einem frischen Geraet fragt das Menue zuerst nach dem Namen (ADR 0047): "Das bin ich!" ist gewaehlt.
+  if (await werten(`messhaken.scene.getScene("menue").seite === "profilneu"`)) await druck("Enter");
   return bis("neu geladen", `g.scene.isActive("auswahl") && ${auchNoch}`);
 };
 const druck = async (code) => {

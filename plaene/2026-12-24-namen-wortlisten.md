@@ -1,6 +1,6 @@
 # Namen für Profile: die Wortlisten
 
-**Stand:** 24.12.2026. **Zur Durchsicht durch den Eigentümer**, bevor die Oberfläche sie benutzt.
+**Stand:** 24.12.2026. **Vom Eigentümer freigegeben** am 24.12.2026; alle Grenzfälle bleiben drin.
 **Erzeugt** von `werkzeug/namen-uebersicht.mjs` aus [`src/logik/namen.ts`](../src/logik/namen.ts). Wer ein Wort
 ändert, ändert es dort und lässt das Werkzeug neu schreiben. **Entscheidung:** [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
 [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).
@@ -190,7 +190,7 @@ beleidigend, anzüglich, peinlich oder zweideutig wird, ist ganz gestrichen; Spe
 
 ## Grenzfälle, die drin sind
 
-Bewusst aufgenommen. Wenn eines davon nicht passt: streichen.
+Bewusst aufgenommen und vom Eigentümer so bestätigt.
 
 - **Möwe:** ist im Hafen-Level die, die den Ball holt (ADR 0042). Gehört trotzdem an die Küste.
 - **Adler, Löwe, Storch:** im Plural Spitznamen echter Vereine (Frankfurt, 1860, Kiel). Einzeln und mit Adjektiv kein Vereinsname.

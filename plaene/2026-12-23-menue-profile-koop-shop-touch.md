@@ -79,9 +79,9 @@ Das Debug-Menü (F2) bleibt, wie es ist, und nur im Entwicklungsbau.
 
 ## Stufe 4: Profile, lokal
 
-**Stand 24.12.2026:** Speicher je Profil, Umstellung und Namen sind gebaut, festgehalten in
-[ADR 0047](../decisions/0047-profile-auf-dem-geraet.md). Die [Wortlisten](2026-12-24-namen-wortlisten.md)
-liegen beim Eigentümer zur Durchsicht; die Profilwahl auf dem Bildschirm folgt danach.
+**Stand 24.12.2026:** gebaut, festgehalten in [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).
+[Wortlisten](2026-12-24-namen-wortlisten.md) vom Eigentümer freigegeben. „Neues Spiel“ ist dabei
+entfallen; von vorn heißt neues Profil. Zusammenführen für einen späteren Server ist vorbereitet.
 
 - **Auswahl beim Start:** Jedes Kind wählt sein Profil an einem Wolfsbild in seinen Farben und
   am Namen. Etwa 8 Profile je Gerät.

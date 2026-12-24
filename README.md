@@ -355,6 +355,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (für einen späteren Server)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -364,11 +365,11 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  - keine davon kennt Phaser (ADR 0006)
-src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
+src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
-                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, auch fürs Löschen
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -418,14 +419,23 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Neues Spiel** | fragt mit Bild „Alles von vorn?“ (Nein ist vorgewählt) und löscht erst bei Ja |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“ |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
 
+**Profile** ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
+frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
+[Wortlisten](plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
+einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
+einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Der
+Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
+vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
+
 **„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
-Zifferntasten; falsch führt zurück). Dahinter stehen die zwei getrennten Spendenwege und der
-Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
+Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein vergessener Bildcode
+ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
+zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
 einen Spendenhinweis. Plätze für „Zu zweit“, „Fanshop“ und „Freunde“ sind in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
@@ -439,10 +449,10 @@ zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Brow
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
 
-Ein Profil heißt nach den Wortlisten in `src/logik/namen.ts`, etwa „Flinker Wolf 7“; eine freie
-Eingabe gibt es nicht. Die Profilwahl auf dem Bildschirm gibt es noch nicht: Es spielt das erste
-Profil. Wer nur öffnet, hinterlässt nichts; das Profil entsteht mit dem ersten Sieg. Ein Fortschritt
-unter dem früheren Schlüssel `fehntjer-woelfe:erfolge` wird beim Laden das erste Profil.
+Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
+`fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`),
+damit später ein Server den Stand eines Kindes auf jedes Gerät bringen kann; gebaut ist der Server nicht.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -511,8 +521,9 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
-`werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel und Speicher (Umstellung, kaputte Liste,
-neuere Fassung, Wechsel, Löschen); `--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+`werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
+kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
+`--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt

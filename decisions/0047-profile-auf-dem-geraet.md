@@ -1,11 +1,12 @@
 # 0047 — Profile auf dem Gerät: eine Liste, ein Namensraum je Kind, Namen aus Wortlisten
 
-- **Status:** Angenommen. Speicher und Namen sind gebaut; die Profilwahl auf dem Bildschirm folgt,
-  sobald der Eigentümer die [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) durchgesehen hat.
+- **Status:** Angenommen. Die [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) hat der Eigentümer
+  am 24.12.2026 freigegeben, alle Grenzfälle bleiben drin.
 - **Datum:** 2026-12-24
 - **Setzt um:** Stufe 4 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md),
   [0044](0044-profile-koop-level-und-fell-im-fanshop.md) Punkt 1
 - **Ändert:** wo der Fortschritt aus [0034](0034-levelauswahl-und-fortschritt.md) liegt
+- **Ersetzt:** Punkt 3 von [0045](0045-hauptmenue-vor-der-levelauswahl.md) („Neues Spiel“ fragt nur, wenn etwas verloren ginge)
 - **Betrifft:** Speicher im Browser, Messwerkzeuge, künftig Fanshop und Punkte
 
 ## Entscheidung
@@ -23,22 +24,37 @@
 4. **Der Bildcode** besteht aus drei von neun Bildzeichen (Ball, Wolf, Stern, Pokal, Möwe,
    Mühle, Sonne, Schuh, Boot). Er ist zuerst aus. Er schützt vor Verwechslung unter
    Geschwistern, nicht vor Angriffen: 729 Möglichkeiten, offen im Browser. So steht es auch im Spiel.
-5. **Profilwahl beim Start nur, wenn es etwas zu wählen gibt:** bei mehr als einem Profil oder
-   wenn eines einen Bildcode hat (`mussWaehlen`). Ein einziges Profil ohne Code spielt sofort,
-   wie vorher. `?level=` führt weiter direkt ins Level.
-6. **Geschrieben wird erst, wenn es etwas zu merken gibt.** Wer das Spiel nur öffnet, hinterlässt
-   nichts im Speicher. Bis zum ersten Sieg ist das Profil vorläufig.
-7. **Die Umstellung:** Gibt es noch keine Profilliste, aber den alten Schlüssel
+5. **„Wer spielt?“ beim Start nur, wenn es etwas zu wählen gibt:** bei mehr als einem Profil oder
+   wenn eines einen Bildcode hat (`mussWaehlen`). Dann gibt es dort kein Zurück, bis ein Kind sich
+   gewählt und gegebenenfalls seinen Code getippt hat; das gilt bis zum Neuladen der Seite. Ein
+   einziges Profil ohne Code spielt sofort. `?level=` führt weiter direkt ins Level.
+6. **Auf einem frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen:** gewürfelt,
+   „Neu würfeln“ so oft man will, dazu eine von acht Farben, dann „Das bin ich!“. Wer das Spiel
+   nur öffnet, hinterlässt nichts im Speicher. Nur wer über `?level=` direkt ins Level geht (die
+   Messwerkzeuge), bekommt beim ersten Sieg still ein Profil mit gewürfeltem Namen.
+7. **„Neues Spiel“ gibt es nicht mehr** (Eigentümer, 24.12.2026: „Wenn man die Level durch hat,
+   hat man sie durch“). Wer von vorn will, legt ein neues Profil an. Fortschritt wird nie
+   gelöscht, nur mit dem ganzen Profil hinter der Elternschranke.
+8. **Die Umstellung:** Gibt es noch keine Profilliste, aber den alten Schlüssel
    `fehntjer-woelfe:erfolge`, wird er unverändert das erste Profil. Reihenfolge: erst die Daten,
    dann die Liste, dann wird der alte Schlüssel gelöscht – und nur, wenn beides zurückgelesen
    stimmt. Nimmt der Speicher nichts an, gilt der alte Fortschritt für die Sitzung und bleibt liegen.
-8. **Schutz gegen kaputten Speicher:** Kaputte Einträge fallen weg, Unbekanntes bleibt stehen.
+9. **Schutz gegen kaputten Speicher:** Kaputte Einträge fallen weg, Unbekanntes bleibt stehen.
    Liegen Daten eines Profils im Speicher, das in der Liste fehlt, kommt es mit neuem Namen
    wieder (`wiederfinden`). Hat eine neuere Fassung die Liste geschrieben, schreibt diese
    Fassung gar nichts – auch keinen Fortschritt.
-9. **Löschen** räumt zuerst alles mit dem Präfix des Profils, dann den Eintrag. Es steht nur
-   hinter der Elternschranke.
-10. **Landschaft und Touch bleiben Geräte-Einstellungen** (`fehntjer-woelfe:einstellungen`).
+10. **Hinter der Elternschranke** („Für Erwachsene“ → „Profile“): Bildcode ausschalten, wenn ein
+    Kind ihn vergessen hat, und Löschen mit Rückfrage („Nein“ vorgewählt). Löschen räumt zuerst
+    alles mit dem Präfix des Profils, dann den Eintrag.
+11. **Den Bildcode schaltet ein Kind selbst ein**, in den Einstellungen unter seinem Namen; zweimal
+    getippt zur Probe.
+12. **Landschaft und Touch bleiben Geräte-Einstellungen** (`fehntjer-woelfe:einstellungen`).
+13. **Ein Server-Abgleich ist vorgesehen, aber nicht gebaut:** Später soll ein Server je Profil-ID den
+    Stand halten, damit ein Kind an jedem Gerät weiterspielt. Darum ist alles, was zu einem Profil
+    gehört, ohne Konflikt zusammenführbar (`src/logik/abgleich.ts`, `profilZusammen`): Fortschritt
+    je Level als Bestes (Rang und Bälle Maximum, Zeit Minimum), Besitz als Vereinigung, Name,
+    Farbe und Code sowie unbekannte Teile nach dem jüngeren Zeitpunkt. Jeder Teil und jeder
+    Profileintrag trägt dafür `geaendert` (ms). Die Funktionen sind vertauschbar und wiederholbar.
 
 ## Begründung
 
@@ -59,6 +75,12 @@
   rechtsextremen Bewegung.
 - **Nach dem Geschlecht gebeugt, ohne Artikel:** So klingt ein Name wie ein Name. Adjektive mit
   Sonderbeugung (dunkel, müde, hoch) stehen nicht in der Liste, damit eine einzige Regel reicht.
+- **Kein Löschen von Fortschritt, Punkte kein Zähler:** Eine Löschung lässt sich mit einem zweiten
+  Gerät nicht vereinigen, das andere brächte alles zurück. Ein Punktezähler auf zwei Geräten lässt
+  sich nicht zusammenzählen, ohne doppelt zu zählen. Punkte sollen sich darum aus dem Fortschritt
+  ergeben, abzüglich der Preise dessen, was man besitzt; beides ist zusammenführbar.
+- **Der Wolf bleibt, wie er ist; die Farbe steht dahinter.** Ein eingefärbter Wolf widerspräche der
+  Marke (CLAUDE.md); Fell im Fanshop ist die einzige Ausnahme (ADR 0044).
 - **Zufall für IDs und Namen aus `crypto`,** nicht aus `logik/zufall.ts`: Der Simulationszufall
   bleibt unberührt, die Bot-Bestwege spielen gleich nach.
 
@@ -73,9 +95,10 @@
 
 ## Folgen
 
-- `werkzeug/profile-pruefen.mjs` prüft Namen, Regel und Speicher (Umstellung, nichts geschrieben
-  ohne Anlass, kaputte Liste, neuere Fassung, Wechsel, Löschen samt Namensraum).
-- `menue-pruefen.mjs` und `auswahl-pruefen.mjs` lesen den Fortschritt aus dem Namensraum des
-  aktiven Profils; `menue-pruefen` setzt ihn über den alten Schlüssel und prüft so die Umstellung mit.
-- „Neues Spiel“ löscht den Fortschritt des aktiven Profils. Ob es Punkte und Fanshop-Besitz
-  mitnimmt, entscheidet, wer sie baut.
+- `werkzeug/profile-pruefen.mjs` prüft Namen, Regel, Zusammenführen, Speicher (Umstellung, nichts
+  geschrieben ohne Anlass, kaputte Liste, neuere Fassung, Wechsel, Löschen samt Namensraum) und die
+  Oberfläche mit Tasten und Mausklicks.
+- `menue-pruefen.mjs` und `auswahl-pruefen.mjs` gehen durch die Namenswahl beim ersten „Los!“ und
+  lesen den Fortschritt aus dem Namensraum des aktiven Profils.
+- Wer einen neuen Teil baut, der nur wächst (Fanshop-Besitz), legt ihn als Menge
+  `{ version, dinge, geaendert }` an und trägt ihn in `TEIL_ART` in `abgleich.ts` ein.
