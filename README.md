@@ -353,6 +353,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
+                 namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -365,7 +367,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
 src/spiel/       szene-menue.ts    das Hauptmenü mit Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
-                 erfolge-ablage.ts der Speicherplatz für den Fortschritt, auch fürs Löschen
+                 profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, auch fürs Löschen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -428,9 +431,18 @@ einen Spendenhinweis. Plätze für „Zu zweit“, „Fanshop“ und „Freunde�
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
-zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird im Browser unter zwei
-Schlüsseln: `fehntjer-woelfe:erfolge` (Fortschritt) und `fehntjer-woelfe:einstellungen`
-(alle Einstellungen; ein früher mit H gesetztes „Landschaft aus“ gilt weiter).
+zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
+
+| Schlüssel | |
+|---|---|
+| `fehntjer-woelfe:einstellungen` | Landschaft und Touch, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+
+Ein Profil heißt nach den Wortlisten in `src/logik/namen.ts`, etwa „Flinker Wolf 7“; eine freie
+Eingabe gibt es nicht. Die Profilwahl auf dem Bildschirm gibt es noch nicht: Es spielt das erste
+Profil. Wer nur öffnet, hinterlässt nichts; das Profil entsteht mit dem ersten Sieg. Ein Fortschritt
+unter dem früheren Schlüssel `fehntjer-woelfe:erfolge` wird beim Laden das erste Profil.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -499,6 +511,9 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
+`werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel und Speicher (Umstellung, kaputte Liste,
+neuere Fassung, Wechsel, Löschen); `--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt
 

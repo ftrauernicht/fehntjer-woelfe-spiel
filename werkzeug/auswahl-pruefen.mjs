@@ -44,7 +44,6 @@ console.log("1. Die Regel");
 }
 
 console.log("2. Das Spiel");
-const SCHLUESSEL = "fehntjer-woelfe:erfolge";
 const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
 let nr = 1e6;
 const cdp = (method, params) => ws.send(JSON.stringify({ id: ++nr, method, params }));
@@ -74,7 +73,10 @@ const druck = async (code) => {
   cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t });
   await new Promise((r) => setTimeout(r, 60));
 };
-const speicher = () => werten(`localStorage.getItem(${JSON.stringify(SCHLUESSEL)})`).then((t) => t && JSON.parse(t));
+/** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). Ohne Profilliste: nirgends. */
+const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
+  return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
+const speicher = () => werten(`localStorage.getItem(${PROFIL_ERFOLGE})`).then((t) => t && JSON.parse(t));
 const foto = async (name) => {
   if (!FOTOS) return;
   const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
@@ -85,7 +87,7 @@ const insTor = (gefuellt, getreten) => werten(`(() => { const s = messhaken.scen
   s.gefuellt = ${gefuellt}; s.getreten = ${getreten}; s.wolf.setPosition(s.level.STADION.x * 48 + 170, 13 * 48 - 60); })()`);
 const [erstes, zweites] = LEVEL_LISTE;
 try {
-  await werten(`localStorage.removeItem(${JSON.stringify(SCHLUESSEL)})`);
+  await werten(`localStorage.clear()`);
   pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${LEVEL_LISTE.length}`), `ohne ?level= kommt das Menue, von dort die Auswahl mit ${LEVEL_LISTE.length} Tafeln`);
   await foto("1-frisch");
   await druck("ArrowRight"); await druck("Enter");
@@ -141,10 +143,10 @@ try {
   await foto("4-alles");
 
   const neuer = '{"version":99,"level":{"x":1}}';
-  await werten(`localStorage.setItem(${JSON.stringify(SCHLUESSEL)}, ${JSON.stringify(neuer)})`);
+  await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${JSON.stringify(neuer)})`);
   await neuLaden();
   await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.uhr > 0.2`); await insTor(silber, torBaelle); await bis("tor", `s.geschafft`);
-  pruefe(await werten(`localStorage.getItem(${JSON.stringify(SCHLUESSEL)})`) === neuer, "Speicher einer neueren Fassung bleibt auch nach einem Sieg unberuehrt");
+  pruefe(await werten(`localStorage.getItem(${PROFIL_ERFOLGE})`) === neuer, "Speicher einer neueren Fassung bleibt auch nach einem Sieg unberuehrt");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Auswahl und Fortschritt stimmen.");
 process.exit(rot ? 1 : 0);

@@ -96,7 +96,13 @@ const klick = async (x, y) => {
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
-const speicher = (k) => werten(`localStorage.getItem(${JSON.stringify(k)})`).then((t) => t && JSON.parse(t));
+/**
+ * Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). Gesetzt wird er
+ * weiter unter dem alten Schluessel: Das Spiel stellt ihn beim Laden auf ein erstes Profil um.
+ */
+const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
+  return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
+const speicher = (k) => werten(`localStorage.getItem(${k === ERFOLGE ? PROFIL_ERFOLGE : JSON.stringify(k)})`).then((t) => t && JSON.parse(t));
 const neuLaden = async () => {
   await werten(`void (globalThis.alteSeite = true)`);
   cdp("Page.reload", {});
