@@ -10,8 +10,13 @@
 /** Kantenlaenge einer Kachel in Spielpixeln. Der Wolf ist zwei hoch. */
 export const KACHEL = 48;
 
-/** Sichtfeld. 1280x720 zeigt damit 26,7 x 15 Kacheln. */
-export const BILD = { breite: 1280, hoehe: 720 };
+/**
+ * Sichtfeld. 1280x720 zeigt damit 26,7 x 15 Kacheln. Die Hoehe steht fest;
+ * auf einem laengeren Bildschirm (Handy quer) waechst nur die Breite, bis
+ * `breiteMax` (21:9), siehe logik/bildformat.ts. Die Spielregeln haengen an
+ * keiner der beiden Zahlen.
+ */
+export const BILD = { breite: 1280, hoehe: 720, breiteMax: 1680 };
 
 /**
  * SPRUNG, aus den gewuenschten Masen zurueckgerechnet statt ausprobiert.

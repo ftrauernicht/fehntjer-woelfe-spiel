@@ -40,13 +40,16 @@ export class Tageslauf {
 
   constructor(private szene: Phaser.Scene) {
     const bild = (name: string, tiefe: number) => szene.add.image(0, 0, `hintergrund-${name}`).setOrigin(0, 0).setScrollFactor(0).setDepth(tiefe);
-    this.himmel = Object.fromEntries(HIMMEL.map((h, i) => [h, bild(`himmel-${h}`, -49.9 + i * 0.1).setDisplaySize(W.BILD.breite, W.BILD.hoehe)])) as typeof this.himmel;
+    this.himmel = Object.fromEntries(HIMMEL.map((h, i) => [h, bild(`himmel-${h}`, -49.9 + i * 0.1).setDisplaySize(W.BILD.breiteMax, W.BILD.hoehe)])) as typeof this.himmel;
+    // Gleichmaessig groesser statt gestreckt, damit die Sterne rund bleiben.
     this.sterne = bild("sterne", -49.5);
+    this.sterne.setScale(W.BILD.breiteMax / this.sterne.width);
     this.feuer = szene.add.graphics().setScrollFactor(0).setDepth(-45);
   }
 
   stellen(uhr: number, landschaft: boolean): void {
-    const x = (this.szene.cameras.main.scrollX + W.BILD.breite / 2) / W.KACHEL;
+    const kamera = this.szene.cameras.main;
+    const x = (kamera.scrollX + kamera.width / 2) / W.KACHEL;
     const morgen = 1 - anteil(x, ZEITEN.morgen), abend = anteil(x, ZEITEN.abend), nacht = anteil(x, ZEITEN.nacht);
     const zeigen = (b: Phaser.GameObjects.Image, a: number) => b.setAlpha(a).setVisible(landschaft && a > 0);
     zeigen(this.himmel.morgen, morgen); zeigen(this.himmel.abend, abend); zeigen(this.himmel.nacht, nacht); zeigen(this.sterne, nacht);

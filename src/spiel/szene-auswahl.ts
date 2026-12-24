@@ -16,6 +16,7 @@ import { erfolge } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { allesLaden } from "./laden.js";
+import { mittigHalten, RAND } from "./buehne.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099;
@@ -42,6 +43,7 @@ export class SzeneAuswahl extends Phaser.Scene {
       { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
     const masz = 1 / zoom;
     this.cameras.main.setBackgroundColor("#8fc5e8");
+    mittigHalten(this);
 
     // Als laege ein Level davor: So verteilen sich die Wahrzeichen, statt sich
     // auf einem einzigen Bild zu draengen.
@@ -49,7 +51,7 @@ export class SzeneAuswahl extends Phaser.Scene {
 
     // --- Ein Stueck Fehn als Buehne, aus denselben Teilen wie die Level.
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-      -40, W.BILD.breite + 40, BODEN_Y - teile["moor-links"]!.oberkante, masz);
+      -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, masz);
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
     this.add.image(120, BODEN_Y, "wolf", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
 

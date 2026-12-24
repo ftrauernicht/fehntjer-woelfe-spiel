@@ -1,9 +1,11 @@
 import Phaser from "phaser";
 import * as W from "./logik/werte.js";
 import { levelEintrag } from "./logik/level-liste.js";
+import { bildBreite } from "./logik/bildformat.js";
 import { SzeneAuswahl } from "./spiel/szene-auswahl.js";
 import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
+import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 
 /**
  * Ohne Angabe beginnt das Spiel mit dem Hauptmenue (ADR 0045). `?level=<name>`
@@ -20,7 +22,7 @@ const direkt = levelEintrag(new URLSearchParams(location.search).get("level"));
 const spiel = new Phaser.Game({
   type: Phaser.AUTO,
   parent: "spiel",
-  width: W.BILD.breite,
+  width: bildBreite(innerWidth, innerHeight),
   height: W.BILD.hoehe,
   backgroundColor: "#8fc5e8",
   pixelArt: false,
@@ -29,6 +31,17 @@ const spiel = new Phaser.Game({
   scene: direkt ? [new SzeneProbe(direkt.name), new SzeneAuswahl(), new SzeneMenue()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe()],
 });
+
+/**
+ * Breiter, wenn das Fenster es ist (Handy quer, siehe logik/bildformat.ts), auch
+ * wenn es sich spaeter dreht oder ins Vollbild geht. Die Szenen hoeren auf das
+ * resize-Ereignis des Scale Managers und ruecken ihre Anzeigen nach.
+ */
+addEventListener("resize", () => {
+  const b = bildBreite(innerWidth, innerHeight);
+  if (b !== spiel.scale.width) spiel.scale.setGameSize(b, W.BILD.hoehe);
+});
+vollbildBeimErstenTippen();
 
 /**
  * Nur im Entwicklungslauf: Das Spiel haengt am Fenster, damit sich Sprunghoehe,
