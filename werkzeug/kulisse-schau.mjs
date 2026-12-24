@@ -19,7 +19,7 @@ import { HOEHE_IN_KACHELN, TEILE } from "../kunst/vorlage/regeln-kulisse.mjs";
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
-const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\//, "");
+const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\/([A-Za-z]:)/, "$1");
 const TEILEORT = new URL("kunst/kulisse-teile/", ORT);
 const ZIEL = new URL("ausgabe/kulisse/", ORT);
 const KACHEL = 48;

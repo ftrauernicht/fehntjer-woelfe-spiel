@@ -46,7 +46,9 @@ env:
 jobs:
   # Was wird gebaut, unter welchem Tag?
   stand:
-    runs-on: ubuntu-latest
+    name: Stand und Tag bestimmen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: read
@@ -99,9 +101,10 @@ jobs:
   # Der Dienst gegen ein echtes Postgres - die Version von srv1. Nur hier wirken
   # Zeilensperren zwischen zwei Verbindungen (PGlite kennt nur eine).
   dienst:
+    name: Abgleich-Dienst gegen Postgres 18
     needs: stand
     if: needs.stand.outputs.bauen == 'ja'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -136,9 +139,10 @@ jobs:
           ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/dienst-pruefen.mjs
 
   bauen:
+    name: Image ${{ matrix.name }}
     needs: [stand, dienst]
     if: needs.stand.outputs.bauen == 'ja'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
@@ -193,7 +197,9 @@ jobs:
       && needs.stand.result == 'success'
       && (github.event_name == 'workflow_dispatch'
           || (github.event_name == 'schedule' && needs.bauen.result == 'success'))
-    runs-on: ubuntu-latest
+    name: Als :betrieb freigeben
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment: betrieb
     permissions:
       packages: write

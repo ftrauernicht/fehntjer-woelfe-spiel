@@ -60,7 +60,7 @@ import { GELAENDER } from "../kunst/vorlage/regeln-kulisse.mjs";
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
-const pfad = (rel) => decodeURIComponent(new URL(rel, ORT).pathname).replace(/^\//, "");
+const pfad = (rel) => decodeURIComponent(new URL(rel, ORT).pathname).replace(/^\/([A-Za-z]:)/, "$1");
 
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
