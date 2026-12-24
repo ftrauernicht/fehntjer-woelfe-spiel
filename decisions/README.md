@@ -65,7 +65,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0052](0052-weiterspielen-auf-anderen-geraeten.md) | Weiterspielen auf anderen Geräten: Abgleich-Dienst mit Postgres als Container, Spielerkarte mit QR, Kurzcode aus Bildzeichen, Schalter zuerst aus | Angenommen (lokal) | 2026-12-24 |
 | [0053](0053-koop-stellen-und-leveltyp.md) | Koop-Stellen: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; Leveltyp, Koop-Level nur zu zweit, eigene Reihe, Nachweis per fester Folge | Angenommen | 2026-12-24 |
 | [0054](0054-spiel-und-abgleich-auf-srv1.md) | Spiel und Abgleich auf srv1 statt Vercel: zwei Images, games- und api-Host, Phase 1 ohne Dienst, CSP mit Einbettung, CI nach GHCR | Angenommen | 2026-12-24 |
-| [0055](0055-repo-oeffentlich-lizenz-ci-renovate.md) | Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Renovate | vorgeschlagen | 2026-12-24 |
+| [0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md) | Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Dependabot | teilweise angenommen | 2026-12-24 |
 
 ## Status-Werte
 

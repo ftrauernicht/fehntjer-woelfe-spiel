@@ -69,7 +69,9 @@ lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
 | [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` nur von `main` mit Freigabe ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) |
 
-Abhängigkeiten hält [Renovate](renovate.json) aktuell. Mitarbeit:
+Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
+führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
+zusammen, Phaser-Minor und Majors bleiben für einen Menschen. Mitarbeit:
 [CONTRIBUTING.md](CONTRIBUTING.md) und die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md).
 
 ## Stand

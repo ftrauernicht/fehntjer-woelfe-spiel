@@ -1,0 +1,163 @@
+name: Dependabot zusammenführen
+
+# Führt Dependabots Pull Requests selbst zusammen, sobald die CI grün ist -
+# aber nur die harmlosen. Vorbild ist derselbe Workflow im Website-Repo
+# (ftrauernicht/fehntjer-woelfe); die Regeln sind hier enger, weil Phaser das
+# Spiel rechnet und jeder Lauf bitgleich bleiben muss (ADR 0050, ADR 0055).
+#
+# Warum `workflow_run` und nicht `pull_request`: so steht das Ergebnis der CI
+# schon fest, wenn dieser Lauf startet. Zusammengeführt wird nur bei grüner
+# CI - Typen, Level-Regeln, Build, die Bestwege aller Level im Browser, die
+# Oberfläche und `npm audit`.
+#
+# Was durchgeht:
+#
+#   Gruppen-PR (Titel "bump the <gruppe> group ...") - die Gruppen in
+#   .github/dependabot.yml sind so geschnitten, dass jede nur Erlaubtes enthält:
+#     werkzeuge, phaser-patch, dienst-patch, dienst-werkzeuge, actions, basis-images
+#
+#   Einzelner Sprung (Titel "bump <paket> from <alt> to <neu> [in /<ordner>]"),
+#   vor allem Sicherheits-Updates, die nie in einer Gruppe ankommen:
+#     Patch                  immer
+#     Minor                  nur Entwicklungs-Abhängigkeiten: npm-Pakete, die im
+#                            Lockfile als "dev" stehen, und GitHub Actions.
+#                            Phaser und pg also nicht
+#     Basis-Images einzeln   nie
+#     Major, Vorabfassung,
+#     unter 1.0 die 2. Stelle   nie - das ändert Verhalten, nicht nur Zahlen
+#
+# Alles andere bleibt für einen Menschen liegen.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    # Ohne den Filter startet dieser Workflow auch nach jeder CI auf main und
+    # überspringt dann bloß seinen Job.
+    branches-ignore: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  zusammenfuehren:
+    name: Grünes Update übernehmen
+    if: >
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Update prüfen und zusammenführen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZWEIG: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+
+          # Ein erneuter CI-Lauf auf einem schon zusammengeführten Pull Request
+          # darf diesen Lauf nicht rot machen.
+          nummer=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq '[.[] | select(.state == "open")][0].number // empty')
+          if [ -z "$nummer" ]; then
+            echo "Zu $SHA ist kein offener Pull Request mehr vorhanden."
+            exit 0
+          fi
+
+          # Nur Pull Requests, die Dependabot selbst geöffnet hat - der
+          # Zweigname allein könnte von jedem mit Schreibrecht stammen.
+          autor=$(gh pr view "$nummer" --repo "$REPO" --json author --jq .author.login)
+          case "$autor" in
+            app/dependabot|dependabot\[bot\]) ;;
+            *) echo "#$nummer ist von '$autor', nicht von Dependabot."; exit 0 ;;
+          esac
+
+          titel=$(gh pr view "$nummer" --repo "$REPO" --json title --jq .title)
+          echo "#$nummer: $titel ($ZWEIG)"
+
+          gruppe=$(printf '%s' "$titel" | sed -nE 's/^.*[Bb]ump the ([A-Za-z0-9_-]+) group.*$/\1/p')
+          if [ -n "$gruppe" ]; then
+            case "$gruppe" in
+              werkzeuge|phaser-patch|dienst-patch|dienst-werkzeuge|actions|basis-images)
+                echo "Gruppe '$gruppe' ist freigegeben." ;;
+              *)
+                echo "Gruppe '$gruppe' ist nicht freigegeben. #$nummer bleibt liegen."; exit 0 ;;
+            esac
+          else
+            # Basis-Images tragen Tags wie 26-alpine; ein einzelner Sprung
+            # dort ist praktisch immer ein Major (26 -> 27) und ändert die
+            # Laufzeit des Betriebs. Den sieht sich jemand an.
+            case "$ZWEIG" in
+              dependabot/docker/*)
+                echo "Einzelnes Basis-Image-Update. #$nummer bleibt liegen."; exit 0 ;;
+            esac
+            muster='^.*[Bb]ump (.+) from ([^ ]+) to ([^ ]+)( in (/[^ ]*))?$'
+            paket=$(printf '%s' "$titel" | sed -nE "s#$muster#\1#p")
+            alt=$(printf '%s' "$titel" | sed -nE "s#$muster#\2#p")
+            neu=$(printf '%s' "$titel" | sed -nE "s#$muster#\3#p")
+            ordner=$(printf '%s' "$titel" | sed -nE "s#$muster#\5#p")
+            if [ -z "$paket" ] || [ -z "$alt" ] || [ -z "$neu" ]; then
+              echo "Kein Paket und Versionspaar in '$titel'. #$nummer bleibt liegen."; exit 0
+            fi
+            alt=${alt#v}; neu=${neu#v}
+            case "$neu" in *-*) echo "Vorabfassung $neu. Bleibt liegen."; exit 0 ;; esac
+
+            IFS=. read -r a1 a2 a3 <<< "$alt"
+            IFS=. read -r n1 n2 n3 <<< "$neu"
+            a2=${a2:-0}; a3=${a3:-0}; n2=${n2:-0}; n3=${n3:-0}
+            case "$a1$a2$n1$n2" in
+              *[!0-9]*) echo "Versionen in '$titel' sind nicht numerisch. Bleibt liegen."; exit 0 ;;
+            esac
+            if [ "$a1" != "$n1" ]; then echo "Major ($alt -> $neu). Bleibt liegen."; exit 0; fi
+            if [ "$a1" = "0" ] && [ "$a2" != "$n2" ]; then
+              echo "Unter 1.0 wechselt die zweite Stelle ($alt -> $neu). Bleibt liegen."; exit 0
+            fi
+            if [ "$a2" = "$n2" ]; then
+              art=patch
+            else
+              art=minor
+            fi
+            echo "$paket: $art ($alt -> $neu)${ordner:+ in $ordner}"
+
+            if [ "$art" = minor ]; then
+              case "$ZWEIG" in
+                dependabot/github_actions/*)
+                  echo "GitHub Action: Minor ist erlaubt." ;;
+                dependabot/npm_and_yarn/*)
+                  # Ob ein Paket nur der Entwicklung dient, steht im Lockfile
+                  # ("dev": true) - auch für Pakete, die nicht direkt in
+                  # package.json stehen. Gelesen wird der Stand des Pull Requests.
+                  sperre="${ordner#/}"; sperre="${sperre:+$sperre/}package-lock.json"
+                  dev=$(gh api "repos/$REPO/contents/$sperre?ref=$SHA" -H "Accept: application/vnd.github.raw" \
+                    | jq -r --arg p "node_modules/$paket" '.packages[$p].dev // false') || dev=false
+                  if [ "$dev" != true ]; then
+                    echo "$paket wird ausgeliefert ($sperre): Minor nur von Hand. #$nummer bleibt liegen."; exit 0
+                  fi
+                  echo "$paket ist eine Entwicklungs-Abhängigkeit: Minor ist erlaubt." ;;
+                *)
+                  echo "Minor bei '$ZWEIG' nur von Hand. #$nummer bleibt liegen."; exit 0 ;;
+              esac
+            fi
+          fi
+
+          echo "Führe #$nummer zusammen."
+          if gh pr merge "$nummer" --repo "$REPO" --squash; then
+            echo "#$nummer zusammengeführt."; exit 0
+          fi
+
+          # Abgewiesen trotz grüner CI heißt fast immer: der Zweig ist veraltet.
+          # Dann übernimmt GitHubs Auto-Merge den Abschluss, sobald die erneuerten
+          # Prüfungen durch sind.
+          gh pr merge "$nummer" --repo "$REPO" --squash --auto || true
+          if gh api -X PUT "repos/$REPO/pulls/$nummer/update-branch" --silent; then
+            echo "#$nummer ist jetzt aktuell; Auto-Merge übernimmt ihn nach den Prüfungen."; exit 0
+          fi
+
+          # Veraltet und im Konflikt: nur Dependabot kann ein Lockfile neu bauen.
+          gh pr comment "$nummer" --repo "$REPO" --body "@dependabot recreate"
+          echo "#$nummer steht im Konflikt. Dependabot soll ihn neu erzeugen."

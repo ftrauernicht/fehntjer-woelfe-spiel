@@ -19,7 +19,7 @@ name: CI
 #
 # Die Container-Images baut images.yml (ADR 0054).
 #
-# Entscheidung und Zahlen: decisions/0055-repo-oeffentlich-lizenz-ci-renovate.md
+# Entscheidung und Zahlen: decisions/0055-repo-oeffentlich-lizenz-ci-dependabot.md
 
 on:
   push:
@@ -232,5 +232,5 @@ jobs:
       - name: Werkzeugkette (nur Hinweis)
         # sharp, resvg, Vite und TypeScript laufen nur auf dem eigenen Rechner
         # und hier, nie im Spiel - und nur mit Bildern aus diesem Repo. Ein
-        # Fund wird gemeldet, hält aber nicht auf; Renovate bringt das Update.
+        # Fund wird gemeldet, hält aber nicht auf; Dependabot bringt das Update.
         run: npm audit --audit-level=high || echo "::warning title=npm audit (Werkzeugkette)::Siehe Ausgabe oben"
