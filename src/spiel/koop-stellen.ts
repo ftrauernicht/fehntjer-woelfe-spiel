@@ -34,6 +34,7 @@ const TIEFE = { hinten: -1.6, blatt: -0.8, vorn: 3.5, schild: -1.2, text: 7 };
 const KLINKER = 0x9b3b2a, FUGE = 0xd9c9b0, HOLZ = 0x7a5232, HOLZ_DUNKEL = 0x4e3420, SCHWARZ = 0x18181b;
 const LAMPE_AUS = 0x5b616a, LAMPE_AN = 0x3fbf4a, PASS_GELB = 0xffcc33;
 const SCHEUNE_GRUEN = 0x1f4d36, WASSER_KAMMER = 0x3d5f58, GELAENDER = 0x8d949c;
+const TOR_HOLZ = 0x4a4136, TOR_FUGE = 0x2f2922, EISEN = 0x23262a, STEINKANTE = 0xcfc8b8;
 
 interface Sperre {
   /** Der Koerper, der den Weg versperrt (in `tragend`). */
@@ -145,8 +146,8 @@ export class KoopStellen {
       deck.lineStyle(3, SCHWARZ).strokeRect(0, 0, lang, K.KAMMER.DECK + 14);
       const kb = fest(x0 + br + 4, yO, lang, K.KAMMER.DECK);
       deck.setPosition(x0 + br + 4, yO);
-      const lA = this.kammerTorBauen(x0, krone, yU, fest, 2, yO);
-      this.kammerTorBauen(x1 - br, krone, yU, fest, 0, yO);
+      const lA = this.kammerTorBauen(x0, krone, yU, fest, 2, yO, -1);
+      this.kammerTorBauen(x1 - br, krone, yU, fest, 0, yU, 1);
       this.kammern.push({ boden: kb, deck, wasser, lampen: lA });
     }
 
@@ -181,28 +182,67 @@ export class KoopStellen {
   }
 
   /**
-   * EIN TOR DER SCHLEUSENKAMMER: so hoch, dass auch die Raeuberleiter nicht hinueberkommt, mit
-   * Steg und grauem Gelaender auf Uferhoehe und rot-weissen Pfaehlen wie in Westgrossefehn.
-   * Es senkt sich ins Wasser. Gibt die Lampen zurueck.
+   * EIN TOR DER SCHLEUSENKAMMER, nach Schleuse I in Westgrossefehn (Foto Mai 2025,
+   * wissen/2026-12-24-schleuse-westgrossefehn.md): ein dunkles, verwittertes Holztor mit
+   * eisernen Baendern und Strebe zwischen zwei Haeuptern aus rotem Klinker mit heller
+   * Steinkante. Auf Uferhoehe der Steg mit grauem Stahlgelaender, daneben der weisse
+   * Hebelbalken, an dem der Schleusenwaerter das Tor bewegt, und gruen-weisse Poller mit
+   * Kette. Das Tor ist hoeher als das echte: So hoch, dass die Raeuberleiter nicht
+   * hinueberkommt (KAMMER.TOR_OBEN) - die Haeupter zeigen, wo die Wand aufhoert.
+   * Es senkt sich ins Wasser. `seite`: wohin der Hebelbalken zeigt; `ufer`: auf welcher Hoehe
+   * Steg, Balken und Poller stehen (oben am oberen Tor, unten am unteren). Gibt die Lampen zurueck.
    */
   private kammerTorBauen(x: number, krone: number, unten: number, fest: (x: number, y: number, b: number, h: number) => Kasten,
-                         lampen: number, ufer: number): Phaser.GameObjects.Arc[] {
+                         lampen: number, ufer: number, seite: 1 | -1): Phaser.GameObjects.Arc[] {
     const s = this.szene, b = W.k(K.SPERRE.BREIT), hoch = unten - krone;
+    // Das Torblatt: Bohlen, eiserne Baender, eine Strebe von unten nach oben.
     const blatt = s.add.graphics().setDepth(TIEFE.blatt);
-    planken(blatt, 0, 0, b, hoch);
+    blatt.fillStyle(TOR_HOLZ).fillRect(0, 0, b, hoch);
+    blatt.fillStyle(TOR_FUGE);
+    for (let fy = 22; fy < hoch; fy += 22) blatt.fillRect(0, fy, b, 2);
+    blatt.fillStyle(EISEN);
+    for (let fy = 30; fy < hoch - 10; fy += 70) blatt.fillRect(0, fy, b, 6);
+    for (let fy = 30; fy + 70 < hoch; fy += 70)
+      blatt.lineStyle(4, EISEN).beginPath().moveTo(3, fy + 70).lineTo(b - 3, fy + 6).strokePath();
+    blatt.lineStyle(3, SCHWARZ).strokeRect(0, 0, b, hoch);
     blatt.setPosition(x, krone);
+    // Die Haeupter: Klinker mit Steinkante, vor dem Wolf, schmal genug, dass er sichtbar bleibt.
     const v = s.add.graphics().setDepth(TIEFE.vorn);
-    v.fillStyle(SCHWARZ).fillRect(x - 12, krone - 30, 12, hoch + 30).fillRect(x + b, krone - 30, 12, hoch + 30)
-      .fillRect(x - 12, krone - 30, b + 24, 10);
-    // Rot-weisse Ringe an den Pfaehlen, oben am Tor.
-    for (let y = krone - 20, i = 0; y < krone + 160; y += 20, i++)
-      v.fillStyle(i % 2 ? 0xffffff : 0xc8102e).fillRect(x - 9, y, 6, 20).fillRect(x + b + 3, y, 6, 20);
-    // Der Steg ueber dem Tor auf Uferhoehe, mit grauem Geraender - nur zur Ansicht, er traegt nicht.
-    const st = s.add.graphics().setDepth(TIEFE.hinten + 0.7);
-    st.fillStyle(GELAENDER).fillRect(x - 40, ufer - 58, b + 80, 6).fillRect(x - 40, ufer - 32, b + 80, 5);
-    for (const fx of [x - 40, x - 14, x + b + 10, x + b + 34]) st.fillRect(fx, ufer - 58, 6, 58);
+    for (const px of [x - 16, x + b]) {
+      klinker(v, px, krone - 14, 16, hoch + 14);
+      v.fillStyle(STEINKANTE).fillRect(px - 3, krone - 22, 22, 9).lineStyle(2, SCHWARZ).strokeRect(px - 3, krone - 22, 22, 9);
+    }
+    // Der Steg auf dem Tor, Stahlgelaender in Grau - nur zur Ansicht, er traegt nicht. Er gehoert
+    // zum Torblatt: Geht das Tor auf, ist auch der Steg weg, und der Weg ist frei.
+    const sy = ufer - krone;
+    blatt.fillStyle(0x6d747c).fillRect(-26, sy - 8, b + 52, 8);
+    blatt.fillStyle(GELAENDER).fillRect(-26, sy - 56, b + 52, 5).fillRect(-26, sy - 32, b + 52, 4);
+    for (const fx of [-26, -6, b + 1, b + 21]) blatt.fillRect(fx, sy - 56, 5, 50);
+    // Der Hebelbalken: weiss, flach ueber dem Ufer, am Ende ein dunkles Gegengewicht.
+    const hb = s.add.graphics().setDepth(TIEFE.hinten + 0.65);
+    const x0 = seite < 0 ? x : x + b, x1 = x0 + seite * W.k(3.2);
+    const balken = () => hb.beginPath().moveTo(x0, ufer - 44).lineTo(x1, ufer - 30).lineTo(x1, ufer - 22).lineTo(x0, ufer - 34).closePath();
+    balken(); hb.fillStyle(0xf2f2ee).fillPath();
+    balken(); hb.lineStyle(2, SCHWARZ).strokePath();
+    hb.fillStyle(0x3b3f45).fillRect(Math.min(x1, x1 - seite * 14) - 2, ufer - 34, 18, 16);
+    // Poller mit Kette am Ufer: gruen, oben weiss.
+    const po = s.add.graphics().setDepth(TIEFE.hinten + 0.6);
+    const poller = [1.4, 2.6, 3.8].map((d) => x0 + seite * W.k(d));
+    for (const px of poller) {
+      po.fillStyle(0x24503a).fillRect(px - 4, ufer - 30, 8, 30);
+      po.fillStyle(0xffffff).fillRect(px - 4, ufer - 34, 8, 8);
+    }
+    po.lineStyle(2, 0xd8d8d8);
+    for (let k = 0; k + 1 < poller.length; k++) {
+      const a = poller[k]!, e = poller[k + 1]!, m = (a + e) / 2;
+      po.beginPath().moveTo(a, ufer - 24).lineTo(m, ufer - 15).lineTo(e, ufer - 24).strokePath();
+    }
+    // Die Lampen der Platten oben auf dem Haupt, gross genug, dass man sie sieht.
+    // Ein Signalkasten auf dem Tor, wie eine Ampel quer: je Platte eine Lampe.
+    if (lampen) v.fillStyle(SCHWARZ).fillRoundedRect(x + b / 2 - 14 * lampen - 6, krone - 62, 28 * lampen + 12, 34, 8)
+      .fillRect(x + b / 2 - 3, krone - 30, 6, 10);
     const l = Array.from({ length: lampen }, (_, i) =>
-      s.add.circle(x + b / 2 + (i - (lampen - 1) / 2) * 26, krone - 48, 10, LAMPE_AUS).setStrokeStyle(3, SCHWARZ).setDepth(TIEFE.vorn));
+      s.add.circle(x + b / 2 + (i - (lampen - 1) / 2) * 28, krone - 45, 11, LAMPE_AUS).setStrokeStyle(2, 0x5b616a).setDepth(TIEFE.vorn + 0.1));
     this.sperren.push({ koerper: fest(x, krone, b, hoch), blatt, hub: hoch, art: "senkt", y0: krone, lampen: l });
     return l;
   }
