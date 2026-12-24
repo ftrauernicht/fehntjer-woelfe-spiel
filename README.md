@@ -354,6 +354,7 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Home-Bildschirm (laeuft mit npm run atlas)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
+server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + node:sqlite, teilt src/logik/ (ADR 0052)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -363,7 +364,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
-                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (für einen späteren Server)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
+                 kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
+                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -379,6 +382,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
+                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
+                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -430,7 +436,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
-| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“ |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
@@ -451,19 +457,40 @@ zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald�
 einen Spendenhinweis. Plätze für „Fanshop“ und „Freunde“ sind in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
+**Weiterspielen auf anderen Geräten** ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
+das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
+das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
+**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
+„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
+`?level=` gleicht nie ab.
+
+```bash
+npm run abgleich-dienst                                     # Dienst auf http://127.0.0.1:5290
+VITE_ABGLEICH_DIENST=http://127.0.0.1:5290 npx vite         # Spiel, das ihn kennt
+```
+
+Der Dienst speichert in `server/daten/abgleich.sqlite` (nicht eingecheckt; `ABGLEICH_DATEI`,
+`ABGLEICH_PORT` ändern Datei und Port): je Profil ID, Hash des Geheimnisses, den Stand und den
+letzten Abgleich, keine IP.
+
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus. Gespeichert wird nur im Browser:
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft und Touch, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
 `fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
-einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`),
-damit später ein Server den Stand eines Kindes auf jedes Gerät bringen kann; gebaut ist der Server nicht.
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
+dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -547,7 +574,11 @@ Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen un
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
-`--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+`--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei
+simulierten Geräten über HTTP (auseinander und wieder gleich, Kurzcode, Ablauf, Erneuern, Löschen,
+Grenzen, was in der Datei steht) und den QR-Code mit einem eigenen Leser.
+`werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
+über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt

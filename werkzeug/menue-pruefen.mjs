@@ -206,7 +206,7 @@ try {
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
-  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto" }), "nach dem Neuladen ist alles noch so");
+  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false }), "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel und die Elternschranke.
   await klick(1200, 74);
@@ -236,8 +236,8 @@ try {
   pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
   pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
-    && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["zurueck", "profile"]),
-    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“");
+    && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich"), ["zurueck", "profile"]),
+    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“, wenn der Bau einen Dienst kennt)");
   await foto("7-erwachsene");
   await druck("Escape");
   pruefe((await seite()) === "ueber", "Esc: zurueck zu „Über“");

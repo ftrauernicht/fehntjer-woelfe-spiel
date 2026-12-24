@@ -267,7 +267,8 @@ try {
     localStorage.setItem("fehntjer-woelfe:profil:${P2.id}:erfolge", ${JSON.stringify(gold)}); })()`).catch(() => {});
   await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
   pruefe((await seite()) === "profile" && !(await namen()).includes("zurueck"), "zwei Profile, eines mit Bildcode: Es beginnt mit „Wer spielt?“, ohne Zurück");
-  pruefe(gleich((await namen()), [`profil-${P1.id}`, `profil-${P2.id}`, "profil-neu"]) && (await gewaehlt()) === `profil-${P2.id}`,
+  // "schonda" (Ich spiele schon, ADR 0052) gibt es nur, wenn der Bau einen Abgleich-Dienst kennt.
+  pruefe(gleich((await namen()).filter((n) => n !== "schonda"), [`profil-${P1.id}`, `profil-${P2.id}`, "profil-neu"]) && (await gewaehlt()) === `profil-${P2.id}`,
     "je Profil eine Kachel und „Neu“; gewaehlt ist, wer zuletzt gespielt hat");
   await druck("Escape");
   pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
