@@ -21,7 +21,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Auch die Arbeitsstränge: Sie werden bisher lokal zusammengeführt, nicht
+    # per Pull Request - ohne diesen Eintrag sähe ein Strang die CI erst auf main.
+    branches: [main, "strang/**"]
   pull_request:
   # Von Hand startbar, z. B. nach einem automatischen Zusammenführen.
   workflow_dispatch: {}
