@@ -266,6 +266,13 @@ pendeln: Boden da — weiter, auch eine Stufe tiefer; Kante ins Wasser — umdre
 Stufe im Weg — hinaufhüpfen. Gemessen: Alle acht bleiben im Revier, und zwei
 steigen von selbst auf eine Hochmoorkante.
 
+**Am Timmeler Meer weht Wind** ([ADR 0051](decisions/0051-wind-am-timmeler-meer.md)). Level 6 hat
+moorbraunes Wasser, Stege mit Motorbooten, einen Badestrand mit Badeinsel, die Landzunge am
+Hundestrand und erfundene Ferienhäuser. Böen kommen nach der Uhr und kündigen sich eine Sekunde
+vorher an: Wimpel heben sich, helle Streifen ziehen übers Wasser. Sie schieben nur den Wolf und nur
+im Sprung. Tretboote pendeln, die Jolle fährt mit dem Wind schneller, und wer vom fahrenden Boot
+springt, behält dessen Fahrt. Eine Bootsverleiherin am Steg erklärt die Fahnen.
+
 **Seine Bälle gehen mit ihm.** Vorher rollten sie weiter und trafen noch, als er
 längst in der Kabine war.
 
@@ -494,6 +501,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
                  markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
+                 wind.ts, meer.ts  Böen nach der Uhr, Tretboote, Jollen, Bootshaus (ADR 0051)
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
@@ -513,6 +521,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
+                 meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
@@ -523,7 +532,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
                  gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
-kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
+kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs, kunst/meer-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
@@ -755,7 +764,12 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | 52 von 52 Bällen (Platin), 130 s |
+| Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 66 s | 46 von 46 Bällen (Platin), 96 s |
 
+`werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
+eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
+schaffen, kein Gegner an einer Wasserkante ([ADR 0051](decisions/0051-wind-am-timmeler-meer.md)).
+Es läuft in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke

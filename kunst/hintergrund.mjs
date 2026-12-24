@@ -145,6 +145,33 @@ KULISSEN.greetsiel = {
   ],
 };
 
+// Am Timmeler Meer: flache Wiesen mit Graeben, Windparks in langer Reihe, die Stromleitung ueber dem
+// See; davor Erlen und Weiden, weisse Wohnwagen am Campingplatz und das moorbraune Wasser.
+const wohnwagen = (x, y, b = 46) => kasten(F.weiss, x, y - 22, b, 20, 7) + kasten("#b9d3dc", x + b - 14, y - 18, 9, 7, 2) + kasten("#c7cfd2", x + 6, y - 2, 6, 4);
+// Der See muss sich als WASSER lesen, nicht als Weg: kein heller Bordstein oben und unten, sondern
+// gruenes Ufer; am fernen Rand spiegelt sich der Himmel graublau, nach vorn kommt das Moorbraun
+// durch; die Glanzstriche sind kurze Bogen in Reihen, wie Wellen im Gegenlicht.
+const meerwasser = () => `<defs><linearGradient id="meer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9cdd4"/>`
+  + `<stop offset="0.45" stop-color="#a3a69c"/><stop offset="1" stop-color="#8f7d6b"/></linearGradient></defs>`
+  + kasten(F.ufer, 0, 586, BREIT, 4) + `<rect x="0" y="589" width="${BREIT}" height="24" fill="url(#meer)"/>` + kasten(F.ufer, 0, 612, BREIT, 3)
+  + Array.from({ length: 16 }, (_, i) => `<ellipse cx="${(i * 431) % BREIT}" cy="592" rx="${30 + (i * 13) % 40}" ry="2.4" fill="${F.ufer}" opacity="0.45"/>`).join("")
+  + Array.from({ length: 70 }, (_, i) => { const x = (i * 367) % 2520, y = 595 + (i * 7) % 15, b = 6 + (i * 5) % 8;
+    return `<path d="M${x},${y} q${b / 2},-2.2 ${b},0" fill="none" stroke="#e4eef0" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/>`; }).join("");
+const segelboot = (x, y, m = 1) => `<g transform="translate(${x} ${y}) scale(${m})">` + eck("#e6e4dc", [0, -8], [6, 0], [44, 0], [52, -10]) + eck("#f3f1ea", [24, -10], [24, -62], [4, -12]) + eck("#e6d6cf", [27, -12], [27, -50], [44, -12]) + "</g>";
+const bugwelle = (x, y) => eck("#eceae2", [x, y - 10], [x + 6, y], [x + 40, y], [x + 46, y - 12]) + kasten("#eceae2", x + 14, y - 18, 16, 8, 2) + linie("#e3e7e6", 2, [x + 48, y - 4], [x + 80, y - 2]) + linie("#e3e7e6", 2, [x + 46, y], [x + 70, y + 3]);
+KULISSEN.timmel = {
+  fern: () => baumkante(F.fern, y.fern, 90, 4, 11) + Array.from({ length: 12 }, (_, i) => linie("#c3dbe2", 1.5, [i * 220 + 30, y.fern + 1], [i * 220 + 150, y.fern + 1])).join(""),
+  mittel: () => baumkante(F.baum, y.mittel, 70, 9, 19) + [120, 160, 200, 248, 290, 1310, 1350, 1394, 1440].map((x, i) => wohnwagen(x, y.mittel, 40 + (i % 3) * 6)).join("")
+    + traufhaus(620, y.mittel, 96, 36) + traufhaus(740, y.mittel, 84, 32) + traufhaus(1920, y.mittel, 104, 36) + traufhaus(2050, y.mittel, 80, 30)
+    + [480, 1060, 1700, 2300].map((x, i) => baum(x, y.mittel, 22 + (i * 5) % 9)).join(""),
+  nah: () => meerwasser() + segelboot(420, 600, 0.9) + segelboot(1650, 602) + bugwelle(1060, 604) + bugwelle(2240, 602)
+    + [60, 560, 980, 1400, 1900, 2380].map((x) => schilf(x, 590) + schilf(x + 26, 591)).join(""),
+  stehen: [
+    { teil: "windrad", ebene: "fern", wo: [0.05, 0.08, 0.11, 0.14, 0.17, 0.62, 0.65, 0.68, 0.71], mass: [0.7, 0.75, 0.72, 0.78, 0.7, 0.8, 0.76, 0.82, 0.74] },
+    { teil: "gittermast", ebene: "fern", wo: [0.3, 0.86] }, { teil: "gittermast", ebene: "mittel", wo: [0.5] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
@@ -192,6 +219,11 @@ const TEILE = {
     svg: linie(F.weiss, 6, [52, 122], [52, 20]) + linie(F.weiss, 4, [52, 60], [24, 118]) + linie(F.weiss, 6, [6, 16], [158, 22]) + kasten(F.weiss, 2, 8, 34, 15, 2)
       + linie(F.weiss, 2.4, [156, 22], [156, 104]) + linie(F.weiss, 5, [52, 106], [188, 106]) + linie(F.weiss, 2, [52, 92], [188, 92])
       + [52, 79, 106, 133, 160, 186].map((x) => linie(F.weiss, 2, [x, 92], [x, 106])).join("") },
+  // Gittermast der Hochspannungsleitung: Traverse oben, die Seile laufen zum Bildrand.
+  gittermast: { b: 300, h: 220, anker: [0.5, 0.95],
+    svg: linie("#a9bfc6", 3, [128, 218], [144, 20]) + linie("#a9bfc6", 3, [172, 218], [156, 20]) + Array.from({ length: 8 }, (_, i) => linie("#a9bfc6", 1.4, [129 + i * 2, 210 - i * 24], [171 - i * 2, 186 - i * 24])).join("")
+      + linie("#a9bfc6", 3, [96, 40], [204, 40]) + linie("#a9bfc6", 3, [110, 72], [190, 72])
+      + [[96, 40], [204, 40], [110, 72], [190, 72]].map(([x, yy]) => linie("#b7cbd1", 1.2, [x, yy + 2], [x < 150 ? 0 : 300, yy + 30])).join("") },
   wolke: { b: 240, h: 112, anker: [0.5, 0.5],
     svg: `<g fill="#ffffff" opacity="0.62"><path d="M28,104 a27,27 0 0 1 2,-53 a39,39 0 0 1 42,-26 a52,52 0 0 1 88,8 a37,37 0 0 1 46,30 a22,22 0 0 1 4,41 Z"/></g>` },
 };

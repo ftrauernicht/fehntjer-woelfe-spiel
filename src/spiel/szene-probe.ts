@@ -30,6 +30,8 @@ import { Dorf, dorfLaden } from "./dorf.js";
 import { hatDorf, KASSE, pflasterBis } from "../logik/dorf.js";
 import { Hafen, hafenLaden } from "./hafen.js";
 import { hatHafen } from "../logik/hafen.js";
+import { Meer, meerLaden } from "./meer.js";
+import { hatMeer } from "../logik/meer.js";
 import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
@@ -120,6 +122,8 @@ const TIEFE_WASSER = 5;
 /** Moorwasser: dunkel und braunstichig, nicht Schwimmbadblau. */
 const WASSER = 0x273b33;
 const WASSER_OBEN = 0x4e6f5c;
+/** Das Timmeler Meer ist moorbraun, fast schwarz mit rotbraunem Glanz: so auf allen Bildern vom See. */
+const MEERWASSER = 0x2a1b12, MEERWASSER_OBEN = 0x6b4630;
 
 /**
  * WAS JEDE GEGNERART AN BILDERN HAT - UND WIE BREIT IHR KOERPER IST.
@@ -204,6 +208,7 @@ export function levelLaden(szene: Phaser.Scene, levelName: string): void {
   if (l.tag) tageslaufLaden(szene);
   if (hatMarkt(l.daten)) marktLaden(szene, levelName, l.daten);
   if (hatHafen(l.daten)) hafenLaden(szene, levelName, l.daten);
+  if (hatMeer(l.daten)) meerLaden(szene, levelName, l.daten);
   dorfLaden(szene, levelName, l.daten);
 }
 
@@ -278,6 +283,8 @@ export class SzeneProbe extends Phaser.Scene {
   private markt: Markt | null = null;
   /** Moewe, Netzbaeume, Kran, Schiff (spiel/hafen.ts) - null, wo es nichts davon gibt. */
   private hafen: Hafen | null = null;
+  /** Tretboote, Jollen, Wind und Fahnen (spiel/meer.ts) - null, wo es nichts davon gibt. */
+  private meer: Meer | null = null;
   /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
@@ -454,6 +461,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.dorf) teile.push(`dorf:${JSON.stringify(this.dorf.stand)}`);
     if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
     if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
+    if (this.meer) teile.push(`meer:${JSON.stringify(this.meer.stand)}`);
     if (this.koopStellen) teile.push(`koop:${JSON.stringify(this.koopStellen.stand)}`,
       ...this.koopStellen.baelle.map((b, i) => `passball${i}:${koerper(b.bild)}`));
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
@@ -638,12 +646,13 @@ export class SzeneProbe extends Phaser.Scene {
      */
     const unten = W.k(16);
     const wasserY = W.k(this.level.BODEN_ZEILE) + W.WASSER_UNTER_KANTE;
+    const [wasser, wasserOben] = levelEintrag(this.levelName)!.kulisse === "timmel" ? [MEERWASSER, MEERWASSER_OBEN] : [WASSER, WASSER_OBEN];
     const UNTERGRIFF = 10;
     for (const [von, bis] of this.level.KANAL) {
       this.add.rectangle(W.k(von) - UNTERGRIFF, wasserY,
-        W.k(bis - von) + UNTERGRIFF * 2, unten - wasserY, WASSER).setOrigin(0, 0);
+        W.k(bis - von) + UNTERGRIFF * 2, unten - wasserY, wasser).setOrigin(0, 0);
       this.add.rectangle(W.k(von) - UNTERGRIFF, wasserY,
-        W.k(bis - von) + UNTERGRIFF * 2, 5, WASSER_OBEN).setOrigin(0, 0);
+        W.k(bis - von) + UNTERGRIFF * 2, 5, wasserOben).setOrigin(0, 0);
     }
 
     // --- Gelaende. Jeder Lauf: linker Abschluss, Mittelstuecke, rechter
@@ -752,6 +761,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.markt = !hatMarkt(this.level) ? null : new Markt(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
     this.hafen = !hatHafen(this.level) ? null : new Hafen(this, this.levelName, this.level, k.teile, masz,
+      (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
+    this.meer = !hatMeer(this.level) ? null : new Meer(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
@@ -938,9 +949,9 @@ export class SzeneProbe extends Phaser.Scene {
     for (const [von, bis] of this.level.KANAL) {
       // Der obere Saum bleibt INNERHALB des Kanals: Er soll ueber dem
       // liegen, was im Wasser steht, nicht ueber dem Ufer.
-      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), unten - wasserY, WASSER)
+      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), unten - wasserY, wasser)
         .setOrigin(0, 0).setDepth(TIEFE_WASSER);
-      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), 5, WASSER_OBEN)
+      this.add.rectangle(W.k(von), wasserY, W.k(bis - von), 5, wasserOben)
         .setOrigin(0, 0).setDepth(TIEFE_WASSER);
     }
 
@@ -1488,7 +1499,7 @@ export class SzeneProbe extends Phaser.Scene {
       this.traeger.push({ name: traegerName("kahn", i), bild, koerper, deck: deckVon(bild, []), leisten: [] });
     for (const f of this.dorf?.fahrende ?? [])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
-    for (const f of [...(this.markt?.fahrende ?? []), ...(this.hafen?.fahrende ?? [])])
+    for (const f of [...(this.markt?.fahrende ?? []), ...(this.hafen?.fahrende ?? []), ...(this.meer?.fahrende ?? [])])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
@@ -2815,6 +2826,7 @@ export class SzeneProbe extends Phaser.Scene {
       titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
         ? `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`
         : levelEintrag(this.levelName)!.titel,
+      ...(levelEintrag(this.levelName)!.tipp ? { tipp: levelEintrag(this.levelName)!.tipp! } : {}),
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
@@ -3124,6 +3136,10 @@ export class SzeneProbe extends Phaser.Scene {
       lebt: z.lebt && !this.geschafft, amBoden, koerper, blick: z.blick,
       nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
     })), this.beute.getChildren() as Phaser.Physics.Arcade.Image[]);
+    this.meer?.schritt(dt, this.uhr, lagen.map(({ z, koerper, amBoden }) => ({
+      lebt: z.lebt && !this.geschafft, amBoden, koerper,
+      nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
+    })));
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);

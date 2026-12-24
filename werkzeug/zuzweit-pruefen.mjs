@@ -16,6 +16,7 @@
  *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer.
  *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
  *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
+ *   7. Am Timmeler Meer: Das Tretboot nimmt beide mit, die Boee schiebt beide.
  *
  * Dass allein alles bitgenau bleibt, pruefen die Bestwege des Lerners und
  * werkzeug/stand-treue.mjs - nicht dieses Werkzeug. Die Regeln dahinter
@@ -240,6 +241,38 @@ for (const l of LEVEL_LISTE) {
   pruefe(da && w.every((z) => z.x > 48 * 3) && !fehler.length && await beideImBild(),
     `${l.name}: beide laufen los, beide im Bild${fehler.length ? ` - Fehler: ${fehler[0]}` : ""}`);
   if (l.name === "gallimarkt") await foto("gallimarkt");
+}
+
+console.log("7. Am Timmeler Meer zu zweit (ADR 0051)");
+{
+  await neuStart("meer");
+  // Beide aufs Tretboot, wenn es am Steg liegt; es nimmt jeden mit, der darauf steht.
+  const boot = (t) => `((e) => { const p = (t, f, r) => { const q = ((t % (2 * (f + r))) + 2 * (f + r)) % (2 * (f + r)); return q < r ? 0 : q < r + f ? (q - r) / f : q < 2 * r + f ? 1 : 1 - (q - 2 * r - f) / f; };
+    const w = p(${t}, (e.bis - e.von) / 2.6, 1.2); return 48 * (e.von + (e.bis - e.von) * w * w * (3 - 2 * w)); })(s.level.TRETBOOTE[0])`;
+  await frage(`(() => { s.uhr = 0.2; for (const [i, z] of s.woelfe.entries()) { z.wolf.body.reset(${boot(0.2)} + 40 + i * 60, 48 * 12.4 - 2); } })()`);
+  await schlaf(400);
+  const a = await woelfe();
+  await schlaf(1800);
+  const b = await woelfe();
+  const dx = b.map((z, i) => z.x - a[i].x);
+  pruefe(dx.every((d) => d > 40) && Math.abs(dx[0] - dx[1]) < 4 && b.every((z) => z.lebt),
+    `das Tretboot nimmt beide mit (${dx.map((d) => d.toFixed(0)).join(" und ")} px)`);
+  // Der Wind schiebt jeden, der in der Luft ist - beide gleich, ohne Taste.
+  // Ohne den Schwung vom Tretboot: gemessen wird nur der Wind.
+  await frage(`(() => { s.uhr = 5.2 * 4 + 3.9; s.meer.stand.schwung = []; for (const [i, z] of s.woelfe.entries()) { z.wolf.body.reset(48 * (14 + i * 4), 48 * 7); z.wolf.body.setVelocity(0, 0); } })()`);
+  const c = await woelfe();
+  await schlaf(250);
+  const d = await woelfe();
+  const wind = d.map((z, i) => z.x - c[i].x);
+  pruefe(wind.every((w) => w > 15) && Math.abs(wind[0] - wind[1]) < 6, `die Boee schiebt beide in der Luft (${wind.map((w) => w.toFixed(0)).join(" und ")} px)`);
+  await foto("meer");
+  const ok = await frage(`(() => {
+    const vorher = s.zustandsTeile().join("|"), st = JSON.parse(JSON.stringify(s.standSichern()));
+    s.standLaden(st);
+    return vorher === s.zustandsTeile().join("|") && vorher.includes("meer:");
+  })()`);
+  pruefe(ok, "sichern und laden am Meer zu zweit: dieselbe Pruefsumme, mit Jollen");
+  pruefe(!(await werten(`seitenFehler.splice(0)`)).length, "keine Fehler in der Seite");
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");

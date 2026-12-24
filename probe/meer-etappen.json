@@ -1,0 +1,7 @@
+[
+  { "ort": [263, 12.4], "weite": 2.5 }, { "ort": [288, 13], "weite": 1.5 }, { "ball": 29, "zeile": 11.2 }, { "ball": 30, "zeile": 9.8 }, { "ball": 31 },
+  { "ball": 32 }, { "ball": 33, "zeile": 9.8 }, { "ball": 34, "zeile": 9.8 }, { "ball": 35 }, { "ball": 36, "zeile": 9.8 },
+  { "ball": 37 }, { "ball": 38 }, { "ball": 39, "zeile": 9.8 }, { "ball": 40, "zeile": 9.8 },
+  { "ball": 41, "zeile": 8.8 }, { "ball": 42 }, { "ball": 43, "zeile": 8.8 },
+  { "ball": 44 }, { "ball": 45 }, { "tor": true }
+]

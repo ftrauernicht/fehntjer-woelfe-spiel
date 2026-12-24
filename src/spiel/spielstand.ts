@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { Zufall } from "../logik/zufall.js";
 import type { DorfStand } from "../logik/dorf.js";
 import type { HafenStand } from "../logik/hafen.js";
+import type { MeerStand } from "../logik/meer.js";
 import type { MarktStand } from "../logik/markt.js";
 import type { KoopStand } from "../logik/koop-stellen.js";
 import { WOLF_WERTE, type WolfZustand } from "./woelfe.js";
@@ -70,6 +71,8 @@ export interface SzeneIntern {
   markt: { stand: MarktStand; nachLaden(uhr: number): void } | null;
   /** Broetchen, Moewe, Schiff (spiel/hafen.ts); Netzbaum und Kran folgen der Uhr. */
   hafen: { stand: HafenStand; nachLaden(uhr: number): void } | null;
+  /** Die Jollen am Timmeler Meer (spiel/meer.ts); Tretboote und Wind folgen der Uhr. */
+  meer: { stand: MeerStand; nachLaden(uhr: number): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;
   /** Alle Woelfe; Spieler 1 ist `wolf`. */
@@ -109,7 +112,7 @@ const FESTWERTE = ["koerperH", "koerperB", "ankerX", "ankerY", "masz", "pokalHoe
 const INHALT = new Set([
   "wolf", "beute", "gegner", "fuechse", "tragend", "klappen", "kaehne",
   "levelName", "schranke", "torSchranke", "pokale", "fahnen",
-  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt", "hafen",
+  "ausText", "zufall", "buch", "steckWache", "schraegenTritt", "dorf", "markt", "hafen", "meer",
   // Zu zweit (ADR 0049): Spieler 1 steht wie immer unter FELDER und "wolf", jeder
   // weitere Wolf unter `weitere`. Allein ist die Liste leer und der Stand wie vorher.
   "woelfe",
@@ -213,6 +216,8 @@ interface Inhalt {
   dorf: DorfStand | null;
   markt: MarktStand | null;
   hafen: HafenStand | null;
+  /** Nur am Timmeler Meer; sonst fehlt das Feld, und der Stand sieht aus wie vorher. */
+  meer?: MeerStand;
   kamera: { sx: number; sy: number; mx: number; my: number;
             dx: number | null; dy: number | null; fd: number };
   /** Koop-Level: der Stand der Stellen und die Pass-Baelle. Sonst fehlt das Feld. */
@@ -617,6 +622,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
     dorf: s.dorf ? structuredClone(s.dorf.stand) : null,
     markt: s.markt ? structuredClone(s.markt.stand) : null,
     hafen: s.hafen ? structuredClone(s.hafen.stand) : null,
+    ...(s.meer ? { meer: structuredClone(s.meer.stand) } : {}),
     kamera: { sx: k.scrollX, sy: k.scrollY, mx: k.midPoint.x, my: k.midPoint.y,
               dx: k.deadzone ? k.deadzone.x : null, dy: k.deadzone ? k.deadzone.y : null,
               fd: k._followDelta },
@@ -766,6 +772,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   if (s.dorf && st.dorf) { s.dorf.stand = structuredClone(st.dorf); s.dorf.nachLaden(); }
   if (s.markt && st.markt) { s.markt.stand = structuredClone(st.markt); s.markt.nachLaden(roh["uhr"] as number); }
   if (s.hafen && st.hafen) { s.hafen.stand = structuredClone(st.hafen); s.hafen.nachLaden(roh["uhr"] as number); }
+  if (s.meer && st.meer) { s.meer.stand = structuredClone(st.meer); s.meer.nachLaden(roh["uhr"] as number); }
   if (s.koopStellen && st.koop) {
     s.koopStellen.stand = structuredClone(st.koop.stand);
     s.koopStellen.baelle.forEach((b, i) => {

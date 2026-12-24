@@ -44,7 +44,7 @@ export interface HafenDaten {
 export const hatHafen = (L: HafenDaten): boolean => !!(L.KURREN?.length || L.KRAENE?.length || L.SCHIFFE?.length
   || L.BUDEN?.length || L.HUNGRIGE?.length || L.NETZE?.length || L.RUEMPFE?.length);
 
-const weich = (p: number) => p * p * (3 - 2 * p);
+export const weich = (p: number): number => p * p * (3 - 2 * p);
 
 /** So dick sind die Bordwaende eines aufgeslippten Kutters (Kacheln). */
 const BORDWAND = 0.8;
@@ -58,7 +58,7 @@ export const rumpfDeck = (r: RumpfEintrag): ReadonlyArray<readonly [von: number,
 export const KURRE_TEMPO = 3.2, KURRE_RAST = 0.9, KRAN_TEMPO = 4, KRAN_RAST = 1.1;
 
 /** Hin und zurueck mit Rast an beiden Enden: 0 am Anfang, 1 am Ende. */
-function pendel(t: number, fahrt: number, rast: number): number {
+export function pendel(t: number, fahrt: number, rast: number): number {
   const p = ((t % (2 * (fahrt + rast))) + 2 * (fahrt + rast)) % (2 * (fahrt + rast));
   return p < rast ? 0 : p < rast + fahrt ? (p - rast) / fahrt : p < 2 * rast + fahrt ? 1 : 1 - (p - 2 * rast - fahrt) / fahrt;
 }
@@ -92,13 +92,15 @@ const SCHIFF_ZUG = 5, SCHIFF_WARTET = 0.8;
  * Ein Takt. Solange einer an Bord ist, faehrt es hinaus. Ist keiner mehr
  * drauf, holt der Kapitaen ihn ab: Es faehrt dorthin, wo der Wolf steht -
  * sonst saesse fest, wer auf einen Steg springt und das Schiff verpasst.
+ * `tempo` (Kacheln/s): Die Jolle am Timmeler Meer faehrt in der Boee schneller (logik/meer.ts).
  */
-export function schiffSchritt(s: SchiffStand, e: SchiffEintrag, dt: number, besetzt: boolean, wolfX: number): void {
+export function schiffSchritt(s: SchiffStand, e: Pick<SchiffEintrag, "von" | "bis" | "breit">, dt: number, besetzt: boolean, wolfX: number,
+                             tempo = SCHIFF_TEMPO): void {
   s.leer = besetzt ? 0 : s.leer + dt;
   const ziel = besetzt ? k(e.bis) : s.leer < SCHIFF_WARTET ? s.x : Math.min(k(e.bis), Math.max(k(e.von), wolfX - k(e.breit) / 2));
   const weg = ziel - s.x, zug = k(SCHIFF_ZUG);
   // So schnell, dass es am Ziel noch zum Stehen kommt.
-  const soll = Math.sign(weg) * Math.min(k(SCHIFF_TEMPO), Math.sqrt(2 * zug * Math.abs(weg)));
+  const soll = Math.sign(weg) * Math.min(k(tempo), Math.sqrt(2 * zug * Math.abs(weg)));
   s.v += Math.max(-zug * dt, Math.min(zug * dt, soll - s.v));
   if (Math.abs(weg) < 1 && Math.abs(s.v) < k(0.3)) { s.x = ziel; s.v = 0; return; }
   s.x = Math.min(k(e.bis), Math.max(k(e.von), s.x + s.v * dt));
