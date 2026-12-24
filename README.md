@@ -375,6 +375,12 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
+server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
+                 package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
+deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+.github/workflows/images.yml  baut die beiden Images für srv1 (ADR 0054)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -387,7 +393,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
-                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (für einen späteren Server)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
+                 kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
+                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -406,6 +414,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
+                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
+                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
@@ -457,7 +468,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
-| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“ |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
@@ -478,6 +489,57 @@ zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald�
 einen Spendenhinweis. Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
+**Weiterspielen auf anderen Geräten** ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
+das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
+das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
+**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
+„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
+`?level=` gleicht nie ab.
+
+```bash
+(cd server && npm install)                # einmal: Abhängigkeiten des Dienstes, nur in server/
+npm run abgleich-dienst                   # Dienst auf http://127.0.0.1:5290
+VITE_ABGLEICH_DIENST=/api npx vite        # Spiel, das ihn kennt; Vite reicht /api/… an 5290 weiter
+```
+
+In Git Bash `MSYS_NO_PATHCONV=1` davor, sonst wird aus `/api` ein Windows-Pfad.
+
+Der Dienst speichert in Postgres; ohne Datenbank-Variablen nimmt er PGlite in
+`server/daten/pglite` (nicht eingecheckt): je Profil ID, Hash des Geheimnisses, den Stand und
+den letzten Abgleich, keine IP. Das Schema legt er beim Start selbst an, auf die Datenbank wartet
+er. Einstellungen nur über Umgebungsvariablen:
+
+| Variable | |
+|---|---|
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` | die Datenbank (oder `DATABASE_URL`) |
+| `ABGLEICH_DB_PASSWORT_DATEI` | Datei mit dem Passwort (Docker-Secret) |
+| `ABGLEICH_PORT`, `ABGLEICH_HOST` | 5290, 127.0.0.1 (im Container 0.0.0.0) |
+| `ABGLEICH_PFAD` | Präfix vor allen Wegen, Vorgabe leer (`/profil/…`, `/gesund`) |
+| `ABGLEICH_HERKUNFT` | wer per Browser fragen darf (CORS), kommagetrennt, genau verglichen; leer: niemand von woanders |
+| `ABGLEICH_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+
+`GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
+zu Ende gehen.
+
+**Auf srv1** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
+als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
+mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
+eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
+dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
+`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
+(`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+
+```bash
+docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
+docker build -f deploy/spiel.Dockerfile -t fehntjer-woelfe-spiel .     # Phase 1
+docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de -t fehntjer-woelfe-spiel .
+```
+
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
 Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang an,
@@ -485,14 +547,15 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft und Touch, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
 `fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
-einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`),
-damit später ein Server den Stand eines Kindes auf jedes Gerät bringen kann; gebaut ist der Server nicht.
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
+dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
@@ -576,7 +639,18 @@ Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen un
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
-`--ohne-browser` nur die Regel. `werkzeug/namen-uebersicht.mjs`
+`--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei
+simulierten Geräten über HTTP (auseinander und wieder gleich, Kurzcode, Ablauf, Erneuern, Löschen,
+Grenzen, Proxy und CORS, Gesundheit, Beenden, was in der Datenbank steht) gegen PGlite, einmal
+direkt und einmal über den Treiber `pg`, und den QR-Code mit einem eigenen Leser;
+mit `PGHOST`, `PGUSER`, `PGDATABASE` und `ABGLEICH_DB_PASSWORT_DATEI` (oder `DATABASE_URL`) prüft
+`node werkzeug/dienst-pruefen.mjs` gegen ein echtes Postgres (die CI gegen Postgres 18).
+`werkzeug/auslieferung-pruefen.mjs --phase 1|2` prüft das gebaute Spiel hinter dem echten
+`deploy/Caddyfile` mit einem lokalen Caddy (`CADDY_PFAD`): Kopfzeilen und CSP, Abgleich über
+einen zweiten Host, Druckseite, Kamera, Einbettung mit und ohne Vollbild, keine Einbettung bei
+Fremden; in Phase 1, dass keine Anfrage das Gerät verlässt.
+`werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
+über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](plaene/2026-12-24-namen-wortlisten.md) neu.
 
 ## Der Bot, der selbst spielt

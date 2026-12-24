@@ -13,6 +13,7 @@
  */
 import { mkdir, writeFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, GELAENDER, FUSS,
          AUFLAGE }
   from "../kunst/vorlage/regeln-kulisse.mjs";
@@ -21,7 +22,8 @@ import { LEISTE } from "../src/logik/mitfahren.ts";
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
 const ORT = new URL("..", import.meta.url);
-const pfad = (u) => decodeURIComponent(u.pathname).replace(/^\//, "");
+// fileURLToPath statt pathname: gilt unter Windows UND Linux (Bau im Container, ADR 0054).
+const pfad = (u) => fileURLToPath(u);
 const QUELLE = new URL("kunst/kulisse-teile/", ORT);
 const ZIEL = new URL("ausgabe/atlas/", ORT);
 

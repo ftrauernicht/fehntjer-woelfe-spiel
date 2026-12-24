@@ -37,3 +37,4 @@ nicht neu gesucht.
 | [2026-12-24-fingertipps-in-phaser.md](2026-12-24-fingertipps-in-phaser.md) | Warum ein Fingertipp im Prüfwerkzeug verloren ging (Touch-Erkennung, Vollbild), Handballen und zweiter Finger, CDP-Touch |
 | [2026-12-24-gleiches-rechnen.md](2026-12-24-gleiches-rechnen.md) | Was ECMAScript nicht festlegt, wie Chrome, Firefox und Node runden, was im Spielablauf (und in Phaser) davon abhängt, Zeit und Zufall für Lockstep |
 | [2026-12-24-zweiter-wolf-ohne-bitverlust.md](2026-12-24-zweiter-wolf-ohne-bitverlust.md) | Einen zweiten Spieler einbauen, ohne dass der erste ein Bit anders rechnet |
+| [2026-12-24-abgleich-dienst-und-qr.md](2026-12-24-abgleich-dienst-und-qr.md) | Postgres mit PGlite und pg, Container und Proxy-IP, CSP, Einbettung und Vollbild im iframe, CORS, Caddy-Variablen, CI-Freigabe, Git Bash und `/api`, node:sqlite, zu große HTTP-Anfragen, BarcodeDetector, Links mit #, Druckfenster; QR-Code selbst bauen mit Prüfwerten |

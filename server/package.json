@@ -1,0 +1,20 @@
+{
+  "name": "fehntjer-woelfe-abgleich-dienst",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Abgleich-Dienst fuer Fehntjer Woelfe: weiterspielen auf anderen Geraeten (ADR 0052)",
+  "engines": {
+    "node": ">=25"
+  },
+  "scripts": {
+    "start": "node abgleich-dienst.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5"
+  }
+}

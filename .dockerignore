@@ -1,0 +1,9 @@
+# Rueckfall, falls ein Builder die Dateien neben den Dockerfiles nicht kennt
+# (server/Dockerfile.dockerignore, deploy/spiel.Dockerfile.dockerignore gelten vor dieser).
+.git
+node_modules
+**/node_modules
+ausgabe
+dist
+.vite
+server/daten
