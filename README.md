@@ -6,8 +6,8 @@
 
 Jump’n’Run im Browser mit dem Maskottchen der **Fehntjer Wölfe**, einer
 Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf dem Fehn,
-an der Wieke, im Dorf, auf dem Gallimarkt und im Hafen. Für Kinder gemacht: ohne Werbung,
-ohne Konto, offline.
+an der Wieke, im Dorf, auf dem Gallimarkt, im Hafen und am Timmeler Meer, zu zweit auch an
+der Schleuse. Für Kinder gemacht: ohne Werbung, ohne Konto, offline.
 
 Das Spiel wird **privat** von einem Fan betrieben und ist kein offizielles Angebot des
 Vereins. Später läuft es unter `games.fehntjer-woelfe.de` und auf der
@@ -19,10 +19,10 @@ Vereins. Später läuft es unter `games.fehntjer-woelfe.de` und auf der
 
 | | |
 |---|---|
-| **Level** | fünf, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen |
-| **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät |
+| **Level** | sechs in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer; dazu das Koop-Level An der Schleuse |
+| **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät, im Koop-Level nur zu zweit |
 | **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
-| **Fanshop** | Fellfarbe, Muster und Kappe für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
 | **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
 | **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
 
@@ -63,7 +63,7 @@ lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
 | Workflow | Job | prüft |
 |---|---|---|
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build |
-| | Bestweg *Level* | je Level die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an |
+| | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
@@ -71,7 +71,9 @@ lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
-zusammen, Phaser-Minor und Majors bleiben für einen Menschen. Mitarbeit:
+zusammen, Phaser-Minor und Majors bleiben für einen Menschen. Parkt GitHub einen Lauf auf einem
+Dependabot-Zweig hinter seiner Freigabeschranke, gibt [ein zweiter](.github/workflows/dependabot-freigeben.yml)
+ihn frei, solange der Pull Request keine Workflow-Datei ändert. Mitarbeit:
 [CONTRIBUTING.md](CONTRIBUTING.md) und die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md).
 
 ## Stand
@@ -156,7 +158,7 @@ Spiel ohne Abgleich, Phase 2 schaltet „Weiterspielen“ über `https://api.feh
 ```
 kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
-kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (liegt vorerst)
+kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (stillgelegt)
 kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
                  ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
 kunst/muster/    Fellmuster je Koerperteil (Fanshop)
@@ -211,7 +213,7 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
-.github/workflows/images.yml  baut die beiden Images für srv1 (ADR 0054)
+.github/workflows/images.yml  baut die beiden Images für den Betrieb (ADR 0054)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -268,12 +270,13 @@ kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs, kunst/
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```
 
-**Die Figur bewegt sich.** Dreizehn Animationen nach dem
-[Kanon](wissen/2026-12-13-animations-kanon.md): `idle`, `gehen`, `rennen`, die fünf
-Sprungphasen einzeln, fünf Leerlaufgesten. Dazu Blinzeln und eine Blickrichtung, die
-der Bewegung folgt statt dem Spieler.
+**Die Figur bewegt sich.** Siebzehn Animationen nach dem
+[Kanon](wissen/2026-12-13-animations-kanon.md), alle einzeln abgenommen
+([ADR 0012](decisions/0012-jede-animation-wird-einzeln-abgenommen.md)): `idle` und fünf
+Leerlaufgesten, `gehen`, `rennen`, `ducken`, die fünf Sprungphasen einzeln, `schuss`, `autsch`
+und `jubel`. Dazu Blinzeln und eine Blickrichtung, die der Bewegung folgt statt dem Spieler.
 
-Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
+Vier der zwölf Grundsätze der Animation sind umgesetzt:
 
 | Grundsatz | wie |
 |---|---|
@@ -282,9 +285,8 @@ Vier der zwölf Grundsätze sind umgesetzt, nicht nur notiert:
 | Anticipation | eigene Phase vor Sprung und Strecken |
 | Squash and Stretch | Drehpunkt am **Boden**, sonst heben sich die Füße beim Landen |
 
-**Die Reihenfolge der weiteren Arbeit steht**
-([ADR 0010](decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)): Mechanik vor
-Grafik, aber getestet wird am echten Modell statt am Grauklotz.
+Neue Mechanik kommt vor neuer Grafik, getestet wird aber am echten Modell statt am Grauklotz
+([ADR 0010](decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)).
 
 ## Spielen
 
@@ -358,7 +360,7 @@ er. Einstellungen nur über Umgebungsvariablen:
 `GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
 zu Ende gehen.
 
-**Auf srv1** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
+**Im Betrieb** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
 als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
 mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
 eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
@@ -380,13 +382,12 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät (ein früher mit H gesetztes „Landschaft aus“ gilt weiter) |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 
-Wer nur öffnet, hinterlässt nichts. Ein Fortschritt unter dem früheren Schlüssel
-`fehntjer-woelfe:erfolge` wird beim Laden das erste Profil. Alles, was zu einem Profil gehört, trägt
+Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt
 einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
 dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
@@ -687,7 +688,7 @@ Lauf ergeben. Dafür gilt:
 node werkzeug/gleichlauf-pruefen.mjs probe                 # der gelernte Weg, 3 Läufe, Prüfsumme über die ganze Welt
 node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne, nach Marken
 node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild? (Der Lerner übt ohne)
-node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: der alte Weg
+node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: ohne Ankündigung
 ```
 
 Die Prüfung vergleicht alle 60 Bilder eine Prüfsumme über Wolf, Gegner, Bälle,
@@ -735,10 +736,10 @@ Geprüft wird nicht nur die Prüfsumme, sondern auch das Ereignisbuch und der
 volle Stand 120 Bilder nach dem Laden — die Gegenprobe zeigt, dass ein
 vergessener Haltezeit- oder Bildzähler **nur** dort auffällt. Laden kostet
 rund 3 ms, Abspielen bis Kachel 250 rund 1 s in enger Schleife und über 40 s
-so, wie `botLauf` heute taktet (`setTimeout` je Bild).
+so, wie `botLauf` taktet (`setTimeout` je Bild).
 
 Gegnerbälle eines besiegten Gegners schrumpfen im Spieltakt, nicht mit einem
-Phaser-Tween: Tweens rechnen mit der Wanduhr (`Date.now`) und waren im
+Phaser-Tween: Tweens rechnen mit der Wanduhr (`Date.now`) und sind im
 Schnelllauf weder wiederholbar noch sicherbar.
 
 ### Eingabefolgen und Mitschnitt
@@ -762,7 +763,7 @@ Schnelllauf weder wiederholbar noch sicherbar.
   Das Ereignisbuch am Ende kommt mit (wo du gestorben bist, getroffen wurdest).
   `mitschnittAbspielen(daten)` spielt bitgenau nach, samt Ereignisbuch, `mitschnittAlsFolge(daten)` macht
   daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
-  wann sie dem Original davonläuft (bisher nach 1–6 s, Toleranz 0,25 Kacheln).
+  wann sie dem Original davonläuft (gemessen nach 1–6 s, Toleranz 0,25 Kacheln).
 - **Zu zweit** steht in einer Folge vor den Tasten von Spieler 2 ein Strich (`"RJ|LS"`); ohne
   Strich drückt Spieler 2 nichts. Der Mitschnitt schreibt zu zweit beide mit (`start.spieler: 2`).
   `szene.botRegie(waehle, bilder)` fragt je Bild eine Funktion nach den Tasten und gibt die
