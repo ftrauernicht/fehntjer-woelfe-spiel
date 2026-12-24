@@ -1,20 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
   <!-- Fanshop-Artikel "Muetze" (ADR 0048): Strickmuetze in Vereinsrot mit weissem Umschlag
-       und Bommel. Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). -->
+       und Bommel. Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Die Ohren
+       kommen durch die Muetze heraus (Gruppe "ohren", siehe kunst/ausstattung.mjs). -->
   <g data-teil="artikel">
     <!-- Haube -->
-    <path d="M272 170 C266 126 300 90 350 86 C400 84 436 118 434 160 C390 170 312 176 272 170 Z" fill="#BF0B02"/>
+    <path d="M228 198 C222 150 256 112 306 100 C344 92 392 92 432 106 C474 122 500 156 500 194 C420 206 300 208 228 198 Z" fill="#BF0B02"/>
     <!-- Rippen -->
-    <path d="M318 98 C308 120 304 146 306 172 L298 172 C296 144 302 118 312 100 Z" fill="#8F0801"/>
-    <path d="M352 88 C348 116 348 146 350 172 L342 172 C340 146 342 116 346 88 Z" fill="#8F0801"/>
-    <path d="M390 94 C396 118 398 144 396 168 L388 169 C390 144 388 120 382 96 Z" fill="#8F0801"/>
+    <path d="M338 100 C330 128 328 160 332 196 L324 196 C320 160 322 128 330 102 Z" fill="#8F0801"/>
+    <path d="M378 96 C376 128 378 162 384 196 L376 197 C370 162 368 128 370 96 Z" fill="#8F0801"/>
+    <path d="M414 102 C424 130 430 162 432 194 L424 195 C422 164 416 132 406 104 Z" fill="#8F0801"/>
     <!-- Licht -->
-    <path d="M292 120 C306 100 330 92 352 92 C330 100 312 114 302 136 Z" fill="#E4675C"/>
+    <path d="M312 134 C322 116 338 106 356 104 C340 114 330 128 324 146 Z" fill="#E4675C"/>
     <!-- Umschlag, weiss mit rotem Streifen -->
-    <path d="M262 168 C320 176 392 170 442 154 C448 166 450 182 446 194 C394 208 318 214 264 206 C258 194 258 180 262 168 Z" fill="#FFFFFF"/>
-    <path d="M261 182 C320 190 394 184 447 170 L448 180 C394 194 320 200 261 192 Z" fill="#BF0B02"/>
+    <path d="M222 182 C290 194 420 196 506 176 C510 188 510 200 506 210 C420 232 290 228 224 216 C218 204 218 192 222 182 Z" fill="#FFFFFF"/>
+    <path d="M220 196 C290 208 420 210 508 190 L508 200 C420 220 290 218 220 206 Z" fill="#BF0B02"/>
     <!-- Bommel -->
-    <path d="M330 66 C326 52 340 42 350 46 C358 36 376 42 374 54 C386 58 386 76 374 80 C374 92 358 96 350 88 C340 96 324 88 328 78 C318 74 320 62 330 66 Z" fill="#FFFFFF"/>
-    <path d="M340 60 C346 56 352 58 354 64 C348 62 344 64 342 68 Z" fill="#E6E4DE"/>
+    <path transform="translate(14 26)" d="M330 66 C326 52 340 42 350 46 C358 36 376 42 374 54 C386 58 386 76 374 80 C374 92 358 96 350 88 C340 96 324 88 328 78 C318 74 320 62 330 66 Z" fill="#FFFFFF"/>
+    <path transform="translate(14 26)" d="M340 60 C346 56 352 58 354 64 C348 62 344 64 342 68 Z" fill="#E6E4DE"/>
+  </g>
+  <!-- Hier kommen die Ohren vor der Muetze heraus (kunst/ausstattung.mjs, artikelMitOhren). -->
+  <g data-teil="ohren">
+    <polygon points="150,-30 335,-30 335,120 318,143 300,155 280,161 258,168 234,178 150,178"/>
+    <polygon points="395,-30 600,-30 600,184 506,184 482,176 456,164 432,150 406,133 395,120"/>
   </g>
 </svg>

@@ -119,6 +119,43 @@ Annäherung an ein Tablet. **Auf einem echten iPad nicht gemessen.**
   gleichzeitig: 108 s statt 7,5 min. Danach entscheidet ein Fingerabdruck der Quellen, ob
   überhaupt gebaut werden muss (0,3 s).
 
+## Kappe mit Ohren davor, Ladenbilder aus dem Rig (24.12., zweiter Durchgang)
+
+Rückmeldung des Eigentümers mit Bildschirmfotos: Die Kappe „schwebt zwischen den Ohren, zu
+klein, Schirm seitlich“; die Schuhbilder im Laden sind „klobige Kästen“.
+
+- **Warum die Kappe schwebte:** Sie musste zwischen die Ohren passen, also blieb nur der
+  schmale Streifen Oberkopf dazwischen, und sie ragte darüber hinaus. Getragen sitzt eine
+  Kappe auf dem ganzen Oberkopf, und die Ohren kommen davor heraus.
+- **Ohren davor, ohne Ohren nachzuzeichnen:** Über den Artikel kommt eine Kopie des
+  Kopfes, beschnitten auf ein Vieleck je Ohr (`<g data-teil="ohren">` in der Artikeldatei,
+  `artikelMitOhren` in `kunst/ausstattung.mjs`). Das Vieleck ist oben großzügig und unten
+  genau die Linie, an der das Ohr aus dem Stoff kommt. Weil das Artikelbild nur behält,
+  was sich gegenüber dem nackten Kopf ändert, fallen die Ohren selbst wieder heraus: Im
+  Spiel scheint das (umgefärbte) Ohr des Atlas durch, übrig bleibt seine Kontur auf dem
+  Stoff. Ein brauner Wolf hat damit braune Ohren vor der Kappe, ohne dass jemand etwas
+  umfärbt.
+- **Die Ohren als eigenes Teil, nicht im Artikel:** `figurSvg` gibt Kontur und weißen Rand
+  nur Pfaden ab einem Anteil der größten Fläche im Teil. Neben dem ganzen Kopf war die
+  Kappe zu klein dafür und verlor ihren Rand. Darum hängt die Kopie als Teil `ohren` hinter
+  `artikel` (`artikelBau`).
+- **Die Schnittlinie braucht zwei, drei Anläufe:** Schneidet sie den schwarzen Strich am
+  Innenohr schräg, steht ein schwarzer Keil auf dem Stoff. Ein Stück höher war er weg.
+- **Schirm nach vorn:** Der Kopf ist in Dreiviertelansicht gezeichnet, die Schnauze zeigt
+  nach rechts vorn. Der Schirm sitzt deshalb vorn rechts am Saum, ragt etwas über den
+  Kopfumriss hinaus und fällt leicht ab – über den Augen, ohne sie zu berühren.
+- **Ladenbilder aus dem Rig** (`ladenBild` in `werkzeug/fanshop-atlas.mjs`): dieselben Teile,
+  gefärbt über die Pfadfarben, auf einen Ausschnitt beschnitten und auf ein Blatt mit
+  Phaser-Atlasliste gelegt. Zwei Dinge musste man sehen, nicht ausrechnen: Die Kniescheibe
+  stand ohne Rumpf davor als graue Kugel am Schuh (Scheiben aus), und die Sohle steht in
+  Ruhe schräg. `bein-vorn-u: +20` macht sie waagerecht; -18 hatte sie noch schräger gestellt
+  (positiv dreht der Unterschenkel nach hinten, die Spitze senkt sich).
+- **Das Trikot nicht aus dem Rig:** Rumpf mit Armen ohne Kopf sah aus wie ein Torso. Das
+  gezeichnete Trikot bleibt.
+- **Python unter Windows schreibt CRLF**, wenn man eine Datei im Textmodus speichert. Git
+  meldet es nur als Warnung; der Fingerabdruck der Karten ändert sich trotzdem, und der Bau
+  läuft neu. Mit `newline=""` lesen und schreiben.
+
 ## Nachmachen
 
 ```bash
@@ -126,6 +163,7 @@ npm run atlas                                         # Atlas
 node werkzeug/fanshop-atlas.mjs [--neu]               # Karten, Kopfmatrizen, Artikelbilder (laeuft mit npm run atlas)
 node werkzeug/fanshop-atlas.mjs --muster <ordner>     # Musterbilder und laufende Bilder
 node werkzeug/fanshop-atlas.mjs --kopf                # sitzen die Kopf-Artikel?
+node werkzeug/fanshop-atlas.mjs --laden <ordner>      # die Ladenbilder einzeln, in voller Groesse
 SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-messen.mjs --bremse 4
 node werkzeug/fanshop-pruefen.mjs                     # Punkte, Kauf, Speicher, Abgleich, Umfärben
 SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-laden-pruefen.mjs --fotos <ordner>   # der Laden im Browser

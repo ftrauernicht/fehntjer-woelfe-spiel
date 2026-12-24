@@ -41,6 +41,13 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
    (`artikel-<name>.png`, 3–4 KB), gezeichnet wie ein Rig-Teil mit Kontur und Sticker-Rand.
    Damit der Rand nur außen um die Figur liegt und nicht als weißer Strich über der Stirn,
    wird der Kopf mit und ohne Artikel gezeichnet und nur der Unterschied behalten.
+   **Die Ohren kommen vor dem Artikel heraus** (seit 24.12., nach Rückmeldung des
+   Eigentümers: „schwebend zwischen den Ohren, zu klein, Schirm seitlich“): Eine Kopf-Datei
+   nennt je Ohr ein Vieleck (`<g data-teil="ohren">`), und über dem Artikel liegt eine auf
+   dieses Vieleck beschnittene Kopie des Kopfes (`artikelMitOhren` in
+   `kunst/ausstattung.mjs`). Beim Unterschied fallen die Ohren selbst heraus – im Spiel
+   scheint dort das umgefärbte Ohr des Atlas durch, auf dem Stoff bleibt seine Kontur. So
+   kann eine Kappe den ganzen Oberkopf bedecken, statt zwischen die Ohren zu passen.
 5. **Ein Aussehen ist eine Textur.** Beim Anlegen (oder beim ersten Levelstart) wird der
    Atlas einmal umgefärbt, der Artikel in alle 384 Bilder gezeichnet, und das Ergebnis wird
    eine eigene Textur. Im Spiel bleibt es **ein** Sprite mit **einer** Textur: Hitbox,
@@ -58,9 +65,9 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
 | | Wert |
 |---|---|
 | Abweichung zum Atlas, der direkt aus dem umgefärbten Rig gezeichnet ist | 0,7–2 % der sichtbaren Bildpunkte, alle an Kanten (Fell neben Creme) |
-| Kopf-Artikel gegen Rig, erstes, mittleres und letztes Bild jeder Animation | höchstens 1,0 % |
-| Download zusätzlich | Bereichskarte 0,8 MB, je Muster 0,1–0,2 MB, je Kopf-Artikel 4 KB |
-| Bau zusätzlich (`node werkzeug/fanshop-atlas.mjs`, läuft in `npm run atlas`) | 108 s, wenn sich etwas geändert hat (vier Prozesse gleichzeitig); sonst 0,3 s |
+| Kopf-Artikel gegen Rig, erstes, mittleres und letztes Bild jeder Animation | höchstens 2,0 % (Mütze in `ducken-03`; mit Ohren davor, vorher 1,0 %) – Grenze 3 % |
+| Download zusätzlich | Bereichskarte 0,8 MB, je Muster 0,1–0,2 MB, je Kopf-Artikel 7 KB, Ladenbilder 133 KB |
+| Bau zusätzlich (`node werkzeug/fanshop-atlas.mjs`, läuft in `npm run atlas`) | rund 140 s, wenn sich etwas geändert hat (vier Prozesse gleichzeitig); sonst 0,3 s |
 | Umfärben im Browser, Chrome am Rechner | laden 0,19 s, in Streifen färben 0,4 s, Artikel 0,08 s |
 | dasselbe, CPU vierfach gebremst (Annäherung an ein Tablet) | laden 0,19 s, färben 1,1 s, Artikel 0,35 s |
 | Look-Textur im Spiel (`spiel/wolf-look.ts`, Fell + Muster + Trikot + Kappe), Rechner / gebremst | 0,3–0,7 s / rund 2 s, einmal je Sitzung und Look |
@@ -141,6 +148,11 @@ bringt 510 Punkte.
 - **Rechts vier große Reiter** (Trikot, Schuhe, Kopf, Fell) mit Bild und einem Wort, darunter
   die Artikel als Karten: Bild, Name, Preis oder „Gehört dir“ / „Trägst du“, „NEU“-Schild.
   Fell hat oben die Farben, unten die Muster.
+- **Die Bilder auf Reitern und Karten kommen aus dem Rig** (`fanshop-bilder.png`, gebaut von
+  `werkzeug/fanshop-atlas.mjs`): Schuhe als das echte Bein des Wolfs von der Seite, Kopf-
+  Artikel als Wolfskopf, der sie trägt, Fellfarben und Muster als Wolfskopf im neuen Fell.
+  Frei gezeichnet waren die Schuhe „klobige Kästen“ (Eigentümer). Nur das Trikot bleibt
+  gezeichnet – aus dem Rig wäre es ein Rumpf ohne Kopf.
 - **Ein großer Knopf sagt, was geht:** „Kaufen für 15“, „noch 10 Punkte“, „Anziehen“,
   „Ausziehen“ (nur Kopf und Muster) oder „Trägst du schon“. **Antippen einer Karte kauft
   nie**, es wählt nur – ein Kind soll sich umsehen können, ohne aus Versehen einzukaufen.

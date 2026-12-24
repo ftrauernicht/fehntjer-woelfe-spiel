@@ -11,6 +11,9 @@
  *   artikel-<name>.png      je Kopf-Artikel ein Bild, das der Kopfmatrix folgt
  *   wolf-ausstattung.json   je Atlasbild: wo steht der Kopf (Matrix); dazu die
  *                           Namen der Karten und Lage der Artikelbilder
+ *   fanshop-bilder.png/json die Bilder auf Reitern und Karten des Ladens: je
+ *                           Artikel das Stueck Wolf, das er aendert (Schuh,
+ *                           Kopf, Rumpf), in seinen Farben
  *
  * Karten und Atlas liegen Bildpunkt fuer Bildpunkt aufeinander: gleicher
  * Ausschnitt, gleiche Bildfolge (kunst/atlas-raster.mjs), gleicher Renderer.
@@ -32,6 +35,7 @@
  *   node werkzeug/fanshop-atlas.mjs --muster <ordner> Musterbilder zum Ansehen
  *                                                    (braucht ausgabe/atlas/wolf.png)
  *   node werkzeug/fanshop-atlas.mjs --kopf           nur pruefen, ob die Kopf-Artikel sitzen
+ *   node werkzeug/fanshop-atlas.mjs --laden <ordner> die Ladenbilder einzeln, zum Ansehen
  */
 import { mkdir, writeFile, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -44,8 +48,10 @@ import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
 import { poseBei } from "../kunst/animation.mjs";
 import { AUSSCHNITT, BREITE, HOEHE, SPALTEN, auftraege, kachel } from "../kunst/atlas-raster.mjs";
 import { KARTENFARBE, teileUmfaerben, bauUmfaerben, musterTeile, gruppenLesen, kopfMatrix,
-         bereichVon, helligkeit } from "../kunst/ausstattung.mjs";
+         bereichVon, helligkeit, artikelMitOhren, artikelBau as bauMitArtikel, mitDefs } from "../kunst/ausstattung.mjs";
 import { faerben, tafel, VORLAGE, artikelLage, rgb, mal } from "../src/logik/umfaerben.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { anprobieren, leer, KATEGORIEN } from "../src/logik/fanshop.ts";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -136,19 +142,11 @@ async function musterDaten(name) {
 
 // --- Artikel am Kopf ---------------------------------------------------------
 
-function artikelBau(mitKoerper) {
-  return {
-    ...BAU,
-    REIHENFOLGE: mitKoerper ? [...BAU.REIHENFOLGE, "artikel"] : ["kopf", "auge-hinten", "auge-vorn", "artikel"],
-    GELENKE: { ...BAU.GELENKE, artikel: BAU.GELENKE.kopf },
-    FOLGT: { ...BAU.FOLGT, artikel: "kopf" },
-    // Auch kleine Flaechen (Naehte, Knopf) bekommen ihre Kontur, wie in der Vorlage.
-    ANTEILE: { ...BAU.ANTEILE, artikel: 0.01 },
-  };
-}
+const artikelBau = (mitKoerper) => bauMitArtikel(BAU, mitKoerper);
 
+/** Der Artikel als zwei Teile (Artikel, Ohren davor) und die clipPaths dazu - siehe artikelMitOhren. */
 async function artikelTeil(name) {
-  return gruppenLesen(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8")).artikel ?? "";
+  return artikelMitOhren(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8"), teile.kopf, name);
 }
 
 /**
@@ -161,10 +159,10 @@ async function artikelTeil(name) {
  * Was dann uebrig bleibt, ist genau das, was der Artikel zum Bild beitraegt.
  */
 async function artikelBild(name) {
-  const teil = await artikelTeil(name);
+  const { teil, ohren, defs } = await artikelTeil(name);
   const b = Math.round(ARTIKEL_RAHMEN.breite * ARTIKEL_MASZ), h = Math.round(ARTIKEL_RAHMEN.hoehe * ARTIKEL_MASZ);
   const opt = { breite: ARTIKEL_RAHMEN.breite, hoehe: ARTIKEL_RAHMEN.hoehe, hintergrund: "none", rahmen: ARTIKEL_RAHMEN };
-  const mit = await zeichnen(figurSvg({ ...teile, artikel: teil }, {}, artikelBau(false), opt), b, h);
+  const mit = await zeichnen(mitDefs(figurSvg({ ...teile, artikel: teil, ohren }, {}, artikelBau(false), opt), defs), b, h);
   const ohne = await zeichnen(figurSvg(teile, {}, artikelBau(false), opt), b, h);
   const aus = Buffer.alloc(mit.length);
   for (let i = 0; i < mit.length; i += 4) {
@@ -212,6 +210,7 @@ async function fingerabdruck() {
   const dateien = [
     "ausgabe/atlas/wolf.png", "ausgabe/atlas/wolf.json", "ausgabe/atlas/wolf-animationen.json",
     "werkzeug/fanshop-atlas.mjs", "kunst/ausstattung.mjs", "kunst/atlas-raster.mjs", "src/logik/umfaerben.ts",
+    "src/logik/fanshop-katalog.ts",
     ...MUSTER.map((m) => `kunst/muster/${m}.svg`), ...ARTIKEL.map((a) => `kunst/artikel/${a}.svg`),
   ];
   for (const d of dateien) h.update(d).update(await readFile(WURZEL + d));
@@ -220,7 +219,7 @@ async function fingerabdruck() {
 
 /** Die Dateien, die ein fertiger Bau hinterlaesst. */
 const ERGEBNIS = () => ["wolf-ausstattung.json", "wolf-bereiche.png", ...MUSTER.map((m) => `wolf-muster-${m}.png`),
-                        ...ARTIKEL.map((a) => `artikel-${a}.png`)];
+                        ...ARTIKEL.map((a) => `artikel-${a}.png`), "fanshop-bilder.png", "fanshop-bilder.json"];
 
 /** Dieses Werkzeug noch einmal, mit anderen Argumenten, als eigener Prozess. */
 function prozess(argumente) {
@@ -254,6 +253,8 @@ async function allesBauen() {
     artikel[a] = { bild: `artikel-${a}.png`, breite: b, hoehe: h,
                    ecke: { x: ARTIKEL_RAHMEN.x, y: ARTIKEL_RAHMEN.y }, massstab: ARTIKEL_MASZ };
   }
+  const laden = await ladenBlatt();
+  groesse["fanshop-bilder.png"] = laden;
   const ausgaben = await Promise.all(laeufe);
   for (const b of blaetter) {
     const d = b === "bereiche" ? "wolf-bereiche.png" : `wolf-muster-${b.slice(7)}.png`;
@@ -299,15 +300,26 @@ const POSEN = { stand: "idle-00", rennen: "rennen-05", sprung: "scheitel-02", ho
  * Mass fuer den Weg ueber die Karte.
  */
 function echtSvg(pose, probe) {
-  const tf = probe.fell && tafel(VORLAGE.fell, probe.fell);
-  const tt = probe.trikot && tafel(VORLAGE.trikot, probe.trikot);
-  const neu = (_, f, b) => {
-    const t = b === "fell" ? tf : b === "trikot" ? tt : null;
+  const neu = umfaerber(probe);
+  return { teile: teileUmfaerben(teile, neu), bau: bauUmfaerben(BAU, neu) };
+}
+
+/**
+ * Die Fuellfarben eines Aussehens, Pfad fuer Pfad: dieselbe Rechnung wie im
+ * Spiel (Helligkeit -> Verlauf), nur auf den Farben der Zeichnung statt auf
+ * Bildpunkten. Fuer teileUmfaerben/bauUmfaerben.
+ */
+function umfaerber({ fell, trikot, schuhe }) {
+  const tf = fell && tafel(VORLAGE.fell, fell);
+  const tt = trikot && tafel(VORLAGE.trikot, trikot);
+  // Schuh und Stutzenring tragen dieselben Rottoene wie das Trikot (src/spiel/wolf-look.ts).
+  const ts = schuhe && tafel(VORLAGE.trikot, schuhe);
+  return (_, f, b) => {
+    const t = b === "fell" ? tf : b === "trikot" ? tt : b === "schuh" ? ts : null;
     if (!t) return undefined;
     const l = (Math.round(helligkeit(rgb(f))) | 0) * 3;
     return "#" + [t[l], t[l + 1], t[l + 2]].map((z) => z.toString(16).padStart(2, "0")).join("");
   };
-  return { teile: teileUmfaerben(teile, neu), bau: bauUmfaerben(BAU, neu) };
 }
 
 /**
@@ -337,8 +349,10 @@ async function probeRechnen(a, basis, probe, quellen) {
   // Aus dem Rig, ohne Muster: das gibt es nur ueber die Karte.
   const e = echtSvg(pose, probe);
   const bau = probe.artikel ? { ...artikelBau(true), SCHEIBEN: e.bau.SCHEIBEN } : e.bau;
-  const echt = await zeichnen(figurSvg(probe.artikel ? { ...e.teile, artikel: quellen.artikel[probe.artikel].teil } : e.teile,
-                                       pose, bau, rahmen));
+  // Die Ohren vor dem Artikel aus dem umgefaerbten Kopf - sonst stuenden graue Ohren am braunen Wolf.
+  const at = probe.artikel ? artikelMitOhren(quellen.artikel[probe.artikel].svg, e.teile.kopf, probe.artikel) : null;
+  const echt = await zeichnen(mitDefs(figurSvg(at ? { ...e.teile, artikel: at.teil, ohren: at.ohren } : e.teile,
+                                               pose, bau, rahmen), at?.defs ?? ""));
   const lauf = await sharp(laufzeit).ensureAlpha().raw().toBuffer();
   let abw = 0, sicht = 0;
   for (let i = 0; i < lauf.length; i += 4) {
@@ -354,7 +368,7 @@ async function probeRechnen(a, basis, probe, quellen) {
 
 async function quellenLaden() {
   const artikel = {};
-  for (const a of ARTIKEL) artikel[a] = { ...(await artikelBild(a)), teil: await artikelTeil(a) };
+  for (const a of ARTIKEL) artikel[a] = { ...(await artikelBild(a)), svg: await readFile(`${WURZEL}kunst/artikel/${a}.svg`, "utf8") };
   return { artikel, musterSvg: Object.fromEntries(await Promise.all(MUSTER.map(async (m) => [m, await musterDaten(m)]))) };
 }
 
@@ -433,12 +447,133 @@ async function musterBilder(ordner) {
   console.log(`\n  ${Object.keys(PROBEN).length * Object.keys(POSEN).length} Bilder und 3 laufende in ${ordner}\n`);
 }
 
+// --- Bilder fuer den Laden ----------------------------------------------------
+
+/**
+ * DIE BILDER AUF REITERN UND KARTEN - aus dem Rig, nicht frei gezeichnet.
+ *
+ * Frei gezeichnete Schuhe waren "klobige Kaesten, die nicht wie die
+ * Turnschuhe des Wolfs aussehen" (Eigentuemer). Jetzt zeigt jede Karte das
+ * Stueck Wolf, das der Artikel aendert, in den Farben des Artikels:
+ *
+ *   schuh   das nahe Bein ab dem Stutzen, Seitenansicht; der Unterschenkel ist
+ *           um 20 Grad gedreht, damit die Sohle waagerecht steht
+ *   kopf    der Kopf mit Augen - fuer Kopf-Artikel mit dem Artikel darauf,
+ *           fuer Fellfarbe und Muster im neuen Fell
+ *
+ * Das Trikot bleibt gezeichnet (szene-fanshop.ts): Aus dem Rig waere es ein
+ * Rumpf ohne Kopf - das will auf einer Kinderkarte niemand sehen.
+ *
+ * Gefaerbt wird ueber die Pfadfarben (umfaerber), das Muster ueber seine
+ * Maske - beides dieselbe Einteilung wie die Karten fuers Spiel.
+ *
+ * Die Ausschnitte sind Rig-Koordinaten der Ruhelage. Gezeichnet wird so,
+ * dass ein Bild LADEN_BREITE Bildpunkte breit wird; danach wird der leere
+ * Rand abgeschnitten. Das Spiel passt jedes Bild in seinen Platz ein - wie
+ * gross es dort erscheint, entscheidet die Szene, nicht dieses Blatt.
+ */
+const LADEN_BREITE = 320;
+const LADEN_AUSSCHNITT = {
+  schuh: { teile: ["bein-vorn"], pose: { "bein-vorn-u": 20 }, rahmen: { x: 360, y: 646, breite: 204, hoehe: 150 } },
+  kopf: { teile: ["kopf", "auge-hinten", "auge-vorn", "artikel", "ohren"], rahmen: { x: 160, y: 20, breite: 410, hoehe: 444 } },
+};
+const AUSSCHNITT_FUER = { schuhe: "schuh", kopf: "kopf", fellfarbe: "kopf", fellmuster: "kopf" };
+
+/** Was auf einem Reiter steht: ein Artikel daraus, zur Probe getragen. */
+const REITER = { schuhe: "schuhe-rot", kopf: "kappe", fell: "fell-grau" };
+
+/** Ein Ladenbild: `look` wie im Spiel (logik/fanshop.ts), `art` ein LADEN_AUSSCHNITT. */
+async function ladenBild(look, art) {
+  const { teile: welche, rahmen: r, pose = {} } = LADEN_AUSSCHNITT[art];
+  // Ohne Gelenkscheiben: Ohne den Rumpf davor stuende die Kniescheibe als graue Kugel am Schuh.
+  const nur = (bau) => ({ ...bau, REIHENFOLGE: bau.REIHENFOLGE.filter((n) => welche.includes(n)), SCHEIBEN: {} });
+  const opt = { breite: r.breite, hoehe: r.hoehe, hintergrund: "none", rahmen: r };
+  const b = LADEN_BREITE, h = Math.round((LADEN_BREITE * r.hoehe) / r.breite);
+  const svgMit = async (farben) => {
+    const neu = umfaerber(farben);
+    let t = teileUmfaerben(teile, neu), defs = "";
+    if (look.kopf && welche.includes("artikel")) {
+      const a = artikelMitOhren(await readFile(`${WURZEL}kunst/artikel/${look.kopf}.svg`, "utf8"), t.kopf, look.kopf);
+      t = { ...t, artikel: a.teil, ohren: a.ohren };
+      defs = a.defs;
+    }
+    return mitDefs(figurSvg(t, pose, nur(bauUmfaerben(artikelBau(true), neu)), opt), defs);
+  };
+  const bild = await zeichnen(await svgMit(look), b, h);
+  if (look.muster) {
+    // Wie im Spiel: wo die Musterkarte traegt, gilt der Verlauf des Musters statt des Fells.
+    const formen = gruppenLesen(await readFile(`${WURZEL}kunst/muster/${look.muster.name}.svg`, "utf8"));
+    const { teile: mt, defs } = musterTeile(teile, formen);
+    const maske = musterVerdichten(await zeichnen(
+      figurSvg(mt, pose, nur(bauUmfaerben(BAU, () => "#000000")), { ...opt, rand: 0 }).replace("<defs>", `<defs>${defs}`), b, h));
+    const gemustert = await zeichnen(await svgMit({ ...look, fell: look.muster.verlauf }), b, h);
+    for (let i = 0; i < bild.length; i += 4) {
+      const m = maske[i] / 255;
+      for (let k = 0; k < 3; k++) bild[i + k] = Math.round(bild[i + k] * (1 - m) + gemustert[i + k] * m);
+    }
+  }
+  return sharp(bild, { raw: { width: b, height: h, channels: 4 } }).trim({ threshold: 1 }).png().toBuffer({ resolveWithObject: true });
+}
+
+/** Alle Ladenbilder: je Artikel eines, je Reiter eines. */
+async function ladenBilder() {
+  const stand = leer();
+  const auftrag = [
+    ...KATALOG.filter((a) => AUSSCHNITT_FUER[a.platz]).map((a) => [a.id, anprobieren(stand, KATALOG, a), AUSSCHNITT_FUER[a.platz]]),
+    ...KATEGORIEN.filter((k) => REITER[k]).map((k) => {
+      const a = KATALOG.find((x) => x.id === REITER[k]);
+      if (!a) throw new Error(`Reiter ${k}: kein Artikel ${REITER[k]}`);
+      return [`reiter-${k}`, anprobieren(stand, KATALOG, a), AUSSCHNITT_FUER[a.platz]];
+    }),
+  ];
+  return Promise.all(auftrag.map(async ([name, look, art]) => ({ name, ...(await ladenBild(look, art)) })));
+}
+
+/**
+ * Alle Ladenbilder auf ein Blatt, mit einer Liste im Format, das Phaser als
+ * Atlas laedt (JSON-Hash). Zurueck kommt die Groesse der PNG-Datei.
+ */
+async function ladenBlatt() {
+  const bilder = await ladenBilder();
+  const BLATT = 1600, LUFT = 4;
+  let x = 0, y = 0, zeile = 0;
+  const frames = {}, teile = [];
+  for (const { name, data, info } of bilder) {
+    if (x + info.width > BLATT) { x = 0; y += zeile + LUFT; zeile = 0; }
+    frames[name] = { frame: { x, y, w: info.width, h: info.height }, rotated: false, trimmed: false,
+                     spriteSourceSize: { x: 0, y: 0, w: info.width, h: info.height },
+                     sourceSize: { w: info.width, h: info.height } };
+    teile.push({ input: data, left: x, top: y });
+    x += info.width + LUFT;
+    zeile = Math.max(zeile, info.height);
+  }
+  const hoehe = y + zeile;
+  await sharp({ create: { width: BLATT, height: hoehe, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(teile).png({ compressionLevel: 9, effort: 10 }).toFile(ZIEL + "fanshop-bilder.png");
+  await writeFile(ZIEL + "fanshop-bilder.json", JSON.stringify({
+    frames, meta: { image: "fanshop-bilder.png", size: { w: BLATT, h: hoehe }, scale: "1",
+                    hinweis: "Erzeugt von werkzeug/fanshop-atlas.mjs (ADR 0048). Nicht von Hand aendern." },
+  }) + "\n");
+  return (await stat(ZIEL + "fanshop-bilder.png")).size;
+}
+
+/** Die Ladenbilder einzeln, in voller Groesse auf Weiss - zum Ansehen. */
+async function ladenBilderAnsehen(ordner) {
+  await mkdir(ordner, { recursive: true });
+  for (const { name, data } of await ladenBilder()) {
+    await writeFile(`${ordner}/${name}.png`, await sharp(data).flatten({ background: "#ffffff" }).png().toBuffer());
+  }
+  console.log(`  Ladenbilder in ${ordner}`);
+}
+
 // Schutz gegen stilles Auseinanderlaufen: Die Fellpfade muessen in der Karte
 // auch wirklich als Fell ankommen.
 if (bereichVon("kopf", "#B9BFC7") !== "fell") throw new Error("Fellgrau wird nicht als Fell erkannt");
 
 const i = process.argv.indexOf("--muster");
+const j = process.argv.indexOf("--laden");
 if (i > 0) await musterBilder(process.argv[i + 1] ?? "muster");
+else if (j > 0) await ladenBilderAnsehen(process.argv[j + 1] ?? "laden");
 else if (process.argv.includes("--kopf")) await kopfPruefen();
 else if (process.argv.includes("--blatt")) await einBlatt(process.argv[process.argv.indexOf("--blatt") + 1]);
 else await allesBauen();

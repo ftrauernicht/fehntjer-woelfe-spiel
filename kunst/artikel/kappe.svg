@@ -1,20 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="608" height="780" viewBox="0 0 608 780">
   <!-- Fanshop-Artikel "Kappe" (ADR 0048): eine Schirmmuetze in Vereinsrot, ohne Logo.
-       Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Gebaut wird daraus ein
-       Bild mit Kontur und Sticker-Rand wie jedes Rig-Teil; im Spiel folgt es dem Kopf.
-       Die Kappe sitzt zwischen den Ohren und laesst die Stirn frei. -->
+       Rig-Koordinaten des Kopfes in Ruhelage (Kopfgelenk 352/418). Sitzt auf dem ganzen
+       Oberkopf; die Ohren kommen davor heraus (Gruppe "ohren", siehe kunst/ausstattung.mjs). -->
   <g data-teil="artikel">
-    <!-- Schirm, nach vorn zur Schnauze -->
-    <path d="M414 164 C446 158 486 160 514 170 C524 174 524 186 512 190 C484 196 446 196 418 192 Z" fill="#8F0801"/>
-    <path d="M430 168 C460 164 492 166 510 174 C500 172 470 170 432 174 Z" fill="#BF0B02"/>
     <!-- Haube -->
-    <path d="M266 188 C262 150 282 112 322 98 C356 86 396 92 422 116 C440 134 446 156 442 174 C400 182 320 192 266 188 Z" fill="#BF0B02"/>
-    <!-- Licht auf der Haube -->
-    <path d="M300 128 C318 106 352 98 378 102 C350 108 324 122 308 146 Z" fill="#E4675C"/>
+    <path d="M224 222 C214 170 250 122 300 112 C340 104 390 104 430 116 C470 128 498 160 502 198 C470 212 420 220 370 218 C320 216 268 214 224 222 Z" fill="#BF0B02"/>
+    <!-- Licht -->
+    <path d="M318 140 C326 124 342 114 360 112 C344 122 334 134 328 152 Z" fill="#E4675C"/>
     <!-- Naehte -->
-    <path d="M352 94 C346 120 344 154 348 184 L342 185 C338 154 340 120 346 94 Z" fill="#8F0801"/>
-    <path d="M354 94 C384 108 404 136 410 178 L404 179 C398 140 380 112 350 98 Z" fill="#8F0801"/>
-    <!-- Knopf oben -->
-    <path d="M343 95 C343 88 361 88 361 95 C361 101 343 101 343 95 Z" fill="#FFFFFF"/>
+    <path d="M362 108 C372 140 380 180 386 218 L380 218 C374 180 366 140 356 108 Z" fill="#8F0801"/>
+    <path d="M366 108 C410 120 446 150 462 196 L456 198 C440 152 406 124 362 112 Z" fill="#8F0801"/>
+    <!-- Knopf -->
+    <path d="M352 106 C352 99 372 99 372 106 C372 112 352 112 352 106 Z" fill="#FFFFFF"/>
+    <!-- Saum unten -->
+    <path d="M224 222 C268 214 320 216 370 218 C420 220 470 212 502 198 L503 205 C470 219 420 226 370 225 C320 223 268 221 226 229 Z" fill="#8F0801"/>
+    <!-- Schirm, nach vorn und leicht nach unten -->
+    <path d="M336 216 C390 224 450 222 500 200 C518 196 536 204 542 214 C544 226 526 236 498 240 C460 244 400 234 336 220 Z" fill="#BF0B02"/>
+    <path d="M372 224 C412 234 462 240 498 238 C524 234 540 226 542 214 C542 226 526 242 498 245 C460 249 410 240 372 228 Z" fill="#8F0801"/>
+  </g>
+  <!-- Hier kommen die Ohren vor der Kappe heraus (kunst/ausstattung.mjs, artikelMitOhren). -->
+  <g data-teil="ohren">
+    <polygon points="150,-30 335,-30 335,120 318,143 300,155 280,161 258,168 234,178 150,178"/>
+    <polygon points="395,-30 600,-30 600,184 506,184 482,176 456,164 432,150 406,133 395,120"/>
   </g>
 </svg>
