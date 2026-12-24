@@ -12,12 +12,15 @@
  *   npm run kulisse
  */
 import { mkdir, writeFile, readdir } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { HOEHE_IN_KACHELN, TEILE, ROLLE, KANTE, SPIEGELN, TRAGEND, OBERKANTE, GELAENDER, FUSS,
          AUFLAGE }
   from "../kunst/vorlage/regeln-kulisse.mjs";
 import { LEISTE } from "../src/logik/mitfahren.ts";
+import { paketListe, paketeZuordnen } from "../kunst/kulisse-pakete.mjs";
+import { kulisse as kulisseWebp, zweierPotenz } from "./auslieferung-bilder.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -391,16 +394,19 @@ async function leisteBauen() {
 
 // Einfaches Regalpacken: nach Hoehe sortiert, Zeile fuer Zeile.
 const MAX = 4096, LUFT = 2;
-const sortiert = [...teile].sort((a, b) => b.hoehe - a.hoehe);
-let x = 0, y = 0, zeilenhoehe = 0, blattB = 0;
-for (const t of sortiert) {
-  if (x + t.breite + LUFT > MAX) { x = 0; y += zeilenhoehe + LUFT; zeilenhoehe = 0; }
-  t.x = x; t.y = y;
-  x += t.breite + LUFT;
-  zeilenhoehe = Math.max(zeilenhoehe, t.hoehe);
-  blattB = Math.max(blattB, x);
+function packen(liste, luft = LUFT, feld = "") {
+  const sortiert = [...liste].sort((a, b) => b.hoehe - a.hoehe);
+  let x = 0, y = 0, zeilenhoehe = 0, breite = 0;
+  for (const t of sortiert) {
+    if (x + t.breite + luft > MAX) { x = 0; y += zeilenhoehe + luft; zeilenhoehe = 0; }
+    t[feld + "x"] = x; t[feld + "y"] = y;
+    x += t.breite + luft;
+    zeilenhoehe = Math.max(zeilenhoehe, t.hoehe);
+    breite = Math.max(breite, x);
+  }
+  return { sortiert, breite, hoehe: y + zeilenhoehe };
 }
-const blattH = y + zeilenhoehe;
+const { sortiert, breite: blattB, hoehe: blattH } = packen(teile);
 
 await sharp({ create: { width: blattB, height: blattH, channels: 4,
                         background: { r: 0, g: 0, b: 0, alpha: 0 } } })
@@ -418,6 +424,36 @@ await writeFile(pfad(new URL("kulisse.json", ZIEL)), JSON.stringify({
   frames: rahmen,
   meta: { app: "werkzeug/kulisse-bauen.mjs", image: "kulisse.png", format: "RGBA8888",
           size: { w: blattB, h: blattH }, scale: "1" } }, null, 1) + "\n");
+
+/**
+ * DIE PAKETE, die das Spiel wirklich laedt (ADR 0056, kunst/kulisse-pakete.mjs).
+ * kulisse.png bleibt als ganzes Blatt fuer die Werkzeuge (schweben-messen,
+ * mitfahren-pruefen); ausgeliefert werden die Pakete als WebP.
+ *
+ * Das Menuepaket hat Zweierpotenz-Kanten: Es bekommt Mipmaps, weil das Menue
+ * Ball, Pokale und Bildzeichen stark verkleinert zeigt. 8 px Luft halten die
+ * verkleinerten Stufen der Nachbarn auseinander. Die anderen Pakete werden im
+ * Level etwa in Atlasgroesse gezeigt und brauchen das nicht.
+ */
+const zuordnung = paketeZuordnen(teile.map((t) => t.name));
+const inhalt = {};
+for (const p of paketListe()) {
+  const liste = teile.filter((t) => zuordnung[t.name] === p);
+  if (!liste.length) continue;
+  const mip = p === "menue";
+  const { breite, hoehe } = packen(liste, mip ? 8 : LUFT, "p");
+  const B = mip ? zweierPotenz(breite) : breite, H = mip ? zweierPotenz(hoehe) : hoehe;
+  const png = await sharp({ create: { width: B, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(liste.map((t) => ({ input: t.bild, left: t.px, top: t.py }))).png().toBuffer();
+  await kulisseWebp(png, pfad(new URL(`kulisse-${p}.webp`, ZIEL)));
+  const frames = {};
+  for (const t of liste) frames[t.name] = {
+    frame: { x: t.px, y: t.py, w: t.breite, h: t.hoehe }, rotated: false, trimmed: false,
+    spriteSourceSize: { x: 0, y: 0, w: t.breite, h: t.hoehe }, sourceSize: { w: t.breite, h: t.hoehe } };
+  await writeFile(pfad(new URL(`kulisse-${p}.json`, ZIEL)), JSON.stringify({ frames,
+    meta: { app: "werkzeug/kulisse-bauen.mjs", image: `kulisse-${p}.webp`, format: "RGBA8888", size: { w: B, h: H }, scale: "1" } }) + "\n");
+  inhalt[p] = liste.map((t) => t.name);
+}
 
 const spiel = {};
 for (const t of teile) spiel[t.name] = {
@@ -468,4 +504,8 @@ for (const t of teile)
     + `${t.fussVonHand ? "*" : " "}  ${t.auflage.auflage}${t.auflage.eintauchen !== undefined
       ? " " + Object.entries(t.auflage.eintauchen).map(([u, px]) => `${u} ${px} px`).join(", ") : ""}`);
 console.log(`\n    * Fuss von Hand gesetzt (FUSS in regeln-kulisse.mjs)`);
-console.log(`\n  ausgabe/atlas/kulisse.png + kulisse.json + kulisse-teile.json\n`);
+console.log(`\n  ausgabe/atlas/kulisse.png + kulisse.json + kulisse-teile.json`);
+console.log(`  ausgeliefert, je Paket kulisse-<paket>.webp + .json:`);
+for (const [p, n] of Object.entries(inhalt))
+  console.log(`    ${p.padEnd(11)} ${String(n.length).padStart(3)} Teile  ${(statSync(pfad(new URL(`kulisse-${p}.webp`, ZIEL))).size / 1024).toFixed(0).padStart(5)} KB`);
+console.log("");

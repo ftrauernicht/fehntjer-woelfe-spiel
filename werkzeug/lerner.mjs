@@ -1222,7 +1222,10 @@ async function bestwegPruefen(arb, n) {
   const gleich = sig.every((s) => s === sig[0]);
   console.log(`  ${gleich ? "GLEICH" : "VERSCHIEDEN"}: ${n} von ${n} Laeufen `
     + (gleich ? "identisch (Zwischensummen, Endsumme, Ereignisbuch)" : "weichen ab"));
-  return gleich && (!A.ziel || laeufe.every((r) => r.ende === "geschafft"));
+  // Hat das Level ein Kulissenteil gezeigt, das in keinem seiner Pakete steckt (ADR 0056)?
+  const fehlt = await arb.werten("globalThis.kulisseFehlt ?? []");
+  if (fehlt.length) console.log(`  FEHLT IM PAKET: ${fehlt.join(", ")} - kunst/kulisse-pakete.mjs`);
+  return gleich && !fehlt.length && (!A.ziel || laeufe.every((r) => r.ende === "geschafft"));
 }
 
 // ------------------------------------------------------------- Ablauf --

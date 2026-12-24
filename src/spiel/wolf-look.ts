@@ -53,6 +53,8 @@ export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
   }
 }
 
+const zweierPotenz = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
+
 /** Kurzer, fester Name aus dem Look-Schluessel (FNV-1a), damit Texturnamen lesbar bleiben. */
 function kurz(text: string): string {
   let h = 0x811c9dc5;
@@ -94,18 +96,19 @@ const quelle = (szene: Phaser.Scene, key: string): CanvasImageSource =>
  * DIE TEXTUR FUER EINEN LOOK. Ohne `bilder` der ganze Atlas (fuers Spiel),
  * mit `bilder` nur diese, dicht gepackt (fuer die Vorschau im Laden: wenige
  * Bilder sind schnell genug, um bei jedem Antippen neu zu rechnen).
+ * `atlas`: aus welchem Atlas - das Menue hat nur "wolf-titel" (ADR 0056).
  *
  * Gefaerbt wird in Streifen: Nur die fertige Leinwand liegt ganz im
  * Speicher, nicht Atlas und Karten noch einmal (Safari begrenzt den
  * Canvas-Speicher). Die Zeiten misst werkzeug/fanshop-messen.mjs ("wie im
  * Spiel"). Einmal gerechnet, bleibt die Textur bis zum naechsten Look-Wechsel.
  */
-export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly string[]): string {
-  if (istVorlage(l) && !bilder) return "wolf";
-  const key = `wolf~${kurz(lookSchluessel(l))}${bilder ? `~${kurz(bilder.join(","))}` : ""}`;
+export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly string[], atlas = "wolf"): string {
+  if (istVorlage(l) && !bilder) return atlas;
+  const key = `wolf~${kurz(lookSchluessel(l))}${bilder ? `~${kurz(bilder.join(","))}` : ""}${atlas === "wolf" ? "" : `~${atlas}`}`;
   if (szene.textures.exists(key)) return key;
 
-  const vorlage = szene.textures.get("wolf");
+  const vorlage = szene.textures.get(atlas);
   const namen = (bilder ?? vorlage.getFrameNames()).filter((n) => vorlage.has(n));
   const erstes = vorlage.get(namen[0]);
   const B = erstes.cutWidth, H = erstes.cutHeight;
@@ -114,12 +117,14 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
     const f = vorlage.get(n);
     return [n, bilder ? { x: (i % spalten) * B, y: Math.floor(i / spalten) * H } : { x: f.cutX, y: f.cutY }];
   }));
-  const quellBild = quelle(szene, "wolf") as HTMLImageElement;
+  const quellBild = quelle(szene, atlas) as HTMLImageElement;
   const breite = bilder ? spalten * B : quellBild.width;
   const hoehe = bilder ? Math.ceil(namen.length / spalten) * H : quellBild.height;
 
   const ziel = document.createElement("canvas");
-  ziel.width = breite; ziel.height = hoehe;
+  // Die kleine Fassung mit Zweierpotenz-Kanten: Dann bekommt sie Mipmaps und
+  // bleibt auch stark verkleinert (Menuekachel) sauber (ADR 0057).
+  ziel.width = bilder ? zweierPotenz(breite) : breite; ziel.height = bilder ? zweierPotenz(hoehe) : hoehe;
   const zctx = ziel.getContext("2d")!;
 
   const aus = szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
@@ -154,7 +159,7 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
     }
   } else if (!bilder) {
     // Der ganze Atlas in Streifen von einer Bildzeile: wenige grosse Zugriffe
-    // statt 384 kleiner - gemessen gut doppelt so schnell.
+    // statt einem je Bild - gemessen gut doppelt so schnell.
     const [ba, bk, bm] = [neueLeinwand(breite, H), neueLeinwand(breite, H), neueLeinwand(breite, H)];
     for (let y = 0; y < hoehe; y += H) faerbeStueck(ba, bk, bm, 0, y, breite, Math.min(H, hoehe - y), 0, y);
   } else {
@@ -188,7 +193,7 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 
 /**
  * Look-Texturen, die keiner mehr braucht, wieder frei geben: Jede kostet so
- * viel Speicher wie der Atlas (62 MB). Ihre Animationen gehen mit.
+ * viel Speicher wie der Atlas (30 MB). Ihre Animationen gehen mit.
  */
 export function lookTexturenAufraeumen(szene: Phaser.Scene, behalten: readonly string[]): void {
   for (const key of szene.textures.getTextureKeys()) {

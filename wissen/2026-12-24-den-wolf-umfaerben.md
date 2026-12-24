@@ -90,7 +90,7 @@ Annäherung an ein Tablet. **Auf einem echten iPad nicht gemessen.**
   ab; dieselbe Zahl gilt darum für beide Achsen.
 - Der Sticker-Rand eines Artikels darf nur außen liegen. Gezeichnet wird der Kopf mit und
   ohne Artikel, behalten wird der Unterschied.
-- Die Mütze sitzt **zwischen** den Ohren und deckt deren Ansatz. Ohren durch Löcher zu
+- Die Mütze saß zuerst **zwischen** den Ohren (überholt, siehe „zweiter Durchgang“ unten). Ohren durch Löcher zu
   stecken bräuchte den Artikel zwischen Kopf und Ohren – die sind ein Teil.
 
 ## Im Spiel eingebaut (24.12.2026)
@@ -119,6 +119,42 @@ Annäherung an ein Tablet. **Auf einem echten iPad nicht gemessen.**
   gleichzeitig: 108 s statt 7,5 min. Danach entscheidet ein Fingerabdruck der Quellen, ob
   überhaupt gebaut werden muss (0,3 s).
 
+## Kappe und Mütze auf dem Kopf, Ladenbilder aus dem Rig (24.12., zweiter Durchgang)
+
+Rückmeldung des Eigentümers mit Bildschirmfotos: Die Kappe „schwebt zwischen den Ohren, zu
+klein, Schirm seitlich“; die Schuhbilder im Laden sind „klobige Kästen“.
+
+- **Warum die Kappe schwebte:** Sie musste zwischen die Ohren passen, also blieb nur der
+  schmale Streifen Oberkopf dazwischen, und sie ragte darüber hinaus.
+- **Erster Versuch, verworfen: Ohren vor dem Stoff.** Über den Artikel kam eine Kopie des
+  Kopfes, beschnitten auf ein Vieleck je Ohr; weil das Artikelbild nur den Unterschied zum
+  nackten Kopf behält, fielen die Ohren dabei wieder heraus. Technisch ging das. Aber die
+  Schnittlinien machten Kerben und Stufen in die Silhouette, links endete die Kappe in
+  einer Kante ohne Kontur – und weil die Kappe flach unter den Ohren durch musste, verlor
+  sie ihre Kuppel („flachgedrückte Schiebermütze“, Koordinator nach Ansicht in voller
+  Größe).
+- **Was trägt: Ohren dahinter.** Runde Krone bzw. Haube, gut ein Viertel breiter als
+  vorher, so tief, dass der Saum knapp über den Augen sitzt. Der Artikel liegt einfach über
+  dem Kopf, verdeckt den Ohrenansatz, und die Ohrspitzen schauen seitlich heraus – bei
+  Cartoonfiguren üblich, und die Kontur bleibt durchgehend. Keine Sonderwege im Bau.
+- **Schirm nach vorn:** Der Kopf ist in Dreiviertelansicht gezeichnet, die Schnauze zeigt
+  nach rechts vorn. Der Schirm sitzt deshalb vorn rechts am Saum, ragt etwas über den
+  Kopfumriss hinaus und fällt leicht ab – über den Augen, ohne sie zu berühren.
+- **Ladenbilder aus dem Rig** (`ladenBild` in `werkzeug/fanshop-atlas.mjs`): dieselben Teile,
+  gefärbt über die Pfadfarben, auf einen Ausschnitt beschnitten und auf ein Blatt mit
+  Phaser-Atlasliste gelegt. Zwei Dinge musste man sehen, nicht ausrechnen: Die Kniescheibe
+  stand ohne Rumpf davor als graue Kugel am Schuh (Scheiben aus), und die Sohle steht in
+  Ruhe schräg. `bein-vorn-u: +20` macht sie waagerecht; -18 hatte sie noch schräger gestellt
+  (positiv dreht der Unterschenkel nach hinten, die Spitze senkt sich).
+- **Das Trikot nicht aus dem Rig:** Rumpf mit Armen ohne Kopf sah aus wie ein Torso. Das
+  gezeichnete Trikot bleibt.
+- **Die Schuhkarte braucht Rand:** Das Bild endet oben im angeschnittenen Bein; auf die
+  volle Kartenhöhe eingepasst stieß es an die Kartenkante. Schuhe werden kleiner und etwas
+  tiefer eingepasst als Köpfe.
+- **Python unter Windows schreibt CRLF**, wenn man eine Datei im Textmodus speichert. Git
+  meldet es nur als Warnung; der Fingerabdruck der Karten ändert sich trotzdem, und der Bau
+  läuft neu. Mit `newline=""` lesen und schreiben.
+
 ## Nachmachen
 
 ```bash
@@ -126,6 +162,7 @@ npm run atlas                                         # Atlas
 node werkzeug/fanshop-atlas.mjs [--neu]               # Karten, Kopfmatrizen, Artikelbilder (laeuft mit npm run atlas)
 node werkzeug/fanshop-atlas.mjs --muster <ordner>     # Musterbilder und laufende Bilder
 node werkzeug/fanshop-atlas.mjs --kopf                # sitzen die Kopf-Artikel?
+node werkzeug/fanshop-atlas.mjs --laden <ordner>      # die Ladenbilder einzeln, in voller Groesse
 SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-messen.mjs --bremse 4
 node werkzeug/fanshop-pruefen.mjs                     # Punkte, Kauf, Speicher, Abgleich, Umfärben
 SPIEL_URL=http://localhost:5212/ node werkzeug/fanshop-laden-pruefen.mjs --fotos <ordner>   # der Laden im Browser

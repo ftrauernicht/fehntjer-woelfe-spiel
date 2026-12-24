@@ -71,10 +71,28 @@ export function zeiten(anim, n) {
   return t;
 }
 
+/**
+ * WAS DAS SPIEL ZEIGT - nur das kommt in den Atlas (ADR 0056).
+ *
+ * fragen, uhr, strecken, fuss-wippen und umsehen sind abgenommen
+ * (ADR 0012), aber keine Szene spielt sie: Die Spiellogik waehlt zwischen
+ * Stand, Gehen, Rennen, Sprung, Landung, Ducken, Schuss, Autsch und Jubel
+ * (logik/bewegung.ts, szene-probe.ts). Sie waren 204 der 384 Bilder - mehr
+ * als die Haelfte des Atlas, die jedes Kind herunterlud und keines sah, und
+ * mehr als die Haelfte jeder umgefaerbten Fanshop-Textur im Speicher.
+ * Sie bleiben im Rig und in der Animations-Schau. Wer eine davon ins Spiel
+ * holt, traegt sie hier ein.
+ */
+export const IM_SPIEL = ["idle", "gehen", "rennen", "hocke", "ducken", "abdruck", "scheitel",
+  "fallen", "landung", "schuss", "autsch", "jubel"];
+
+/** Die Animationen des Atlas, in Blattreihenfolge. */
+export const atlasAnimationen = () => Object.entries(ANIMATIONEN).filter(([name]) => IM_SPIEL.includes(name));
+
 /** Jedes Bild des Atlas, in Blattreihenfolge: Name, Animation, Zeitpunkt, Schluessel. */
 export function auftraege() {
   const auftrag = [];
-  for (const [name, anim] of Object.entries(ANIMATIONEN)) {
+  for (const [name, anim] of atlasAnimationen()) {
     const n = BILDER[name];
     if (!n) throw new Error(`Keine Bildzahl fuer "${name}" - BILDER in kunst/atlas-raster.mjs ergaenzen`);
     for (const [i, t] of zeiten(anim, n).entries())

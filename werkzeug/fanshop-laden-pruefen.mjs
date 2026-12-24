@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9821)), FOTOS = arg("--fotos", null);
@@ -151,6 +152,14 @@ try {
   pruefe(z.gewaehlt === "trikot-heim" && await steht("Trägst du schon"), "gewaehlt ist das Heimtrikot, das er traegt");
   const kleinste = await werten(`Math.min(...messhaken.scene.getScene("fanshop").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(kleinste >= 72, `jede Trefferflaeche mindestens 72 px (kleinste: ${kleinste})`);
+  // Die Bilder auf Reitern und Karten kommen aus dem Rig (fanshop-bilder); nur das Trikot ist gezeichnet.
+  const ohneBild = await werten(`(() => {
+    const t = messhaken.textures.exists("fanshop-bilder") ? messhaken.textures.get("fanshop-bilder") : null;
+    const noetig = [${JSON.stringify(KATALOG.filter((a) => a.platz !== "trikot").map((a) => a.id))},
+                    ["reiter-schuhe", "reiter-kopf", "reiter-fell"]].flat();
+    return noetig.filter((n) => !t || !t.has(n));
+  })()`);
+  pruefe(ohneBild.length === 0, `jeder Reiter und jede Karte (ausser Trikot) hat ihr Bild aus dem Rig${ohneBild.length ? ` - fehlt: ${ohneBild.join(", ")}` : ""}`);
   await foto("1-trikot");
 
   console.log("2. Zur Probe, zu teuer");

@@ -176,3 +176,19 @@ export function kopfMatrix(pose, bau, rahmen) {
   return [[1, 0, 0, 1, 0, p.hub], dreh(p.neigung, m.x, m.y), stauch, dreh(p.kopf, k.x, k.y)]
     .reduce((a, b) => mal(a, b));
 }
+
+/**
+ * Der Bau fuer einen Kopf-Artikel: ein Teil "artikel", das dem Kopf folgt und
+ * ueber ihm liegt - also auch ueber den Ohren, deren Spitzen seitlich heraus-
+ * schauen. Ohne Koerper nur der Kopf mit Augen.
+ */
+export function artikelBau(bau, mitKoerper) {
+  return {
+    ...bau,
+    REIHENFOLGE: [...(mitKoerper ? bau.REIHENFOLGE : ["kopf", "auge-hinten", "auge-vorn"]), "artikel"],
+    GELENKE: { ...bau.GELENKE, artikel: bau.GELENKE.kopf },
+    FOLGT: { ...bau.FOLGT, artikel: "kopf" },
+    // Auch kleine Flaechen (Naehte, Knopf) bekommen ihre Kontur, wie in der Vorlage.
+    ANTEILE: { ...bau.ANTEILE, artikel: 0.01 },
+  };
+}

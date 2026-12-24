@@ -14,14 +14,15 @@
  * Alle Masse stammen aus ADR 0013 und sind dort begruendet.
  */
 import { mkdir, writeFile } from "node:fs/promises";
+import { statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
 import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
-import { ANIMATIONEN } from "../kunst/animationen.mjs";
 import { poseBei } from "../kunst/animation.mjs";
 import { STAND_IM_SPIEL, ZOOM, AUSSCHNITT, SOHLE_X, SOHLE_Y, BILDER, BREITE, HOEHE,
-         SPALTEN, auftraege, kachel } from "../kunst/atlas-raster.mjs";
+         SPALTEN, atlasAnimationen, auftraege, kachel } from "../kunst/atlas-raster.mjs";
+import { verlustfrei, zweierPotenz } from "./auslieferung-bilder.mjs";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -85,7 +86,7 @@ async function bauen() {
     y: (SOHLE_Y - AUSSCHNITT.y) / AUSSCHNITT.hoehe,
   };
   const animationen = {};
-  for (const [name, anim] of Object.entries(ANIMATIONEN)) {
+  for (const [name, anim] of atlasAnimationen()) {
     const n = BILDER[name];
     animationen[name] = {
       bilder: Array.from({ length: n }, (_, i) => `${name}-${String(i).padStart(2, "0")}`),
@@ -100,7 +101,41 @@ async function bauen() {
     anker, animationen,
   }, null, 1) + "\n");
 
+  // --- Was ausgeliefert wird (ADR 0056): dasselbe Blatt verlustfrei als WebP,
+  //     Bildpunkt fuer Bildpunkt gleich und gut 40 % kleiner. wolf.png bleibt
+  //     fuer die Werkzeuge (fanshop-atlas, mitfahren-pruefen, kulisse-schau).
+  await verlustfrei(ZIEL + "wolf.png", ZIEL + "wolf.webp");
+  await titelBauen(rahmen);
+
   return { auftrag, spalten, zeilen, blattB, blattH, anker, animationen };
+}
+
+/**
+ * DER WOLF FUERS MENUE - die drei Standbilder, die Menue und Levelauswahl
+ * zeigen, ausgeschnitten aus dem fertigen Blatt (also dieselben Bildpunkte).
+ * Klein genug, dass das Menue nicht auf den ganzen Atlas wartet.
+ *
+ * Das Blatt ist 512 x 512: Eine Kantenlaenge als Zweierpotenz bekommt in
+ * WebGL 1 Mipmaps (src/haupt.ts), und genau die braucht ein Wolf, der im
+ * Profilschild auf ein Viertel verkleinert steht - ohne zerfasert er. Die
+ * Luecke zwischen den Bildern haelt die verkleinerten Stufen auseinander.
+ */
+const TITEL = ["idle-00", "jubel-06", "rennen-03"];
+async function titelBauen(rahmen) {
+  const LUECKE = 16, spalten = 2;
+  const blattB = zweierPotenz(spalten * BREITE + LUECKE), blattH = zweierPotenz(Math.ceil(TITEL.length / spalten) * (HOEHE + LUECKE));
+  const kacheln = [], frames = {};
+  for (const [i, name] of TITEL.entries()) {
+    const f = rahmen[name].frame;
+    const links = (i % spalten) * (BREITE + LUECKE), oben = Math.floor(i / spalten) * (HOEHE + LUECKE);
+    kacheln.push({ input: await sharp(ZIEL + "wolf.png").extract({ left: f.x, top: f.y, width: f.w, height: f.h }).toBuffer(), left: links, top: oben });
+    frames[name] = { ...rahmen[name], frame: { x: links, y: oben, w: f.w, h: f.h } };
+  }
+  const png = await sharp({ create: { width: blattB, height: blattH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(kacheln).png().toBuffer();
+  await verlustfrei(png, ZIEL + "wolf-titel.webp");
+  await writeFile(ZIEL + "wolf-titel.json", JSON.stringify({ frames,
+    meta: { app: "werkzeug/atlas.mjs", image: "wolf-titel.webp", format: "RGBA8888", size: { w: blattB, h: blattH }, scale: "1" } }, null, 1) + "\n");
 }
 
 const b = await bauen();
@@ -111,4 +146,5 @@ console.log(`  Blatt: ${b.blattB}x${b.blattH} px (${b.spalten} Spalten, ${b.zeil
 console.log(`  Anker: ${b.anker.x.toFixed(4)} / ${b.anker.y.toFixed(4)}  (Sohlenmitte, NICHT Bildmitte)\n`);
 for (const [n, a] of Object.entries(b.animationen))
   console.log(`    ${n.padEnd(13)} ${String(a.bilder.length).padStart(2)} Bilder  ${String(a.bildrate).padStart(5)} B/s  ${a.schleife ? "Schleife" : "einmal"}`);
-console.log(`\n  ausgabe/atlas/wolf.png + wolf.json + wolf-animationen.json\n`);
+console.log(`\n  ausgabe/atlas/wolf.png + wolf.json + wolf-animationen.json`);
+console.log(`  ausgeliefert: wolf.webp (${(statSync(ZIEL + "wolf.webp").size / 1024 / 1024).toFixed(2)} MB, verlustfrei), wolf-titel.webp + .json\n`);

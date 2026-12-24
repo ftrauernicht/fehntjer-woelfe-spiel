@@ -22,7 +22,8 @@ import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
 import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
-import { allesLaden } from "./laden.js";
+import { allesLaden, vorholen } from "./laden.js";
+import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
 import { Dorf, dorfLaden } from "./dorf.js";
@@ -192,6 +193,25 @@ function anzeigeGemerkt(): boolean {
  * der Zeit des ersten Levels "probe"; er meint die Spielszene, nicht das Level
  * "probe". Welches Level laeuft, steht in `levelName` (ADR 0033).
  */
+/**
+ * Was ein Level laedt (preload) - als eigene Funktion, weil das Menue sie
+ * auch braucht: Es holt damit das naechste Level im Hintergrund voraus
+ * (laden.ts, `vorholen`, ADR 0056).
+ */
+export function levelLaden(szene: Phaser.Scene, levelName: string): void {
+  const l = levelEintrag(levelName)!;
+  allesLaden(szene, levelName);
+  // Spieler 1 traegt den Look des aktiven Profils (ADR 0048). Spieler 2
+  // vorerst den ausgelieferten - Profile fuer Spieler 2 kommen spaeter.
+  lookLaden(szene, [meinLook()]);
+  hintergrundLaden(szene, l.kulisse);
+  if (l.tag) tageslaufLaden(szene);
+  if (hatMarkt(l.daten)) marktLaden(szene, levelName, l.daten);
+  if (hatHafen(l.daten)) hafenLaden(szene, levelName, l.daten);
+  if (hatMeer(l.daten)) meerLaden(szene, levelName, l.daten);
+  dorfLaden(szene, levelName, l.daten);
+}
+
 export class SzeneProbe extends Phaser.Scene {
   /** Das Level, das laeuft: gesetzt in init(), gleich ueber jeden Neustart. */
   levelName = "";
@@ -499,16 +519,8 @@ export class SzeneProbe extends Phaser.Scene {
   private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
 
   preload(): void {
-    allesLaden(this);
-    // Spieler 1 traegt den Look des aktiven Profils (ADR 0048). Spieler 2
-    // vorerst den ausgelieferten - Profile fuer Spieler 2 kommen spaeter.
-    lookLaden(this, [meinLook()]);
-    hintergrundLaden(this, levelEintrag(this.levelName)!.kulisse);
-    if (levelEintrag(this.levelName)!.tag) tageslaufLaden(this);
-    if (hatMarkt(this.level)) marktLaden(this, this.levelName, this.level);
-    if (hatHafen(this.level)) hafenLaden(this, this.levelName, this.level);
-    if (hatMeer(this.level)) meerLaden(this, this.levelName, this.level);
-    dorfLaden(this, this.levelName, levelEintrag(this.levelName)!.daten);
+    ladeanzeigeAnhaengen(this, "level");
+    levelLaden(this, this.levelName);
   }
 
   create(): void {
@@ -522,6 +534,10 @@ export class SzeneProbe extends Phaser.Scene {
      *
      * Die Woelfe fangen neu an: Spieler 1 hier, Spieler 2 am Ende von create().
      */
+    // Das naechste Level schon in den Zwischenspeicher, waehrend dieses laeuft (ADR 0056).
+    const danach = naechstesLevel(this.levelName);
+    if (danach) vorholen(this.game, (s) => levelLaden(s, danach.name));
+
     this.woelfe = [wolfZustand(0)];
     this.w = this.woelfe[0]!;
     this.koopKamera = null;

@@ -12,3 +12,12 @@ interface ImportMetaEnv {
    */
   readonly VITE_ABGLEICH_DIENST?: string;
 }
+
+/**
+ * Was ausgeliefert wird: logischer Name ("wolf.png") -> [Adresse, Bytes].
+ * Gebaut von werkzeug/auslieferung-vite.mjs (ADR 0056), gelesen von spiel/dateien.ts.
+ */
+declare module "virtual:dateien" {
+  const dateien: Record<string, readonly [string, number]>;
+  export default dateien;
+}
