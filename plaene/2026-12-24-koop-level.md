@@ -34,7 +34,7 @@ Ablauf auch: Dann ist die Kammer eine trockene Grube mit Treppe.
 | | Ort | was man spielt | Koop-Stelle |
 |---|---|---|---|
 | 1 | **Am Kanal entlang:** Klinkerweg, alte Laternen, hinten die weiße Klappbrücke | Zu zweit warm werden. Am Haus des Schleusenwärters (Backstein, Uhr im Giebel) steht eine Gartenmauer | **Räuberleiter**, niedrig und mit viel Platz, dahinter die Pforte |
-| 2 | **Die Schleuse:** Kammer aus rotem Klinker, zwei Tore mit Steg und grauem Geländer, rot-weiße Schranken | Oberes Tor mit zwei Platten. Hinein, die Kammer fährt, unten wieder zwei Platten. Oben über die Stege geht ein Weg für Bälle | **Zwei Platten**, zweimal, dazu die fahrende Kammer (falls gewollt) |
+| 2 | **Die Schleuse:** Kammer aus rotem Klinker, zwei Holztore mit Steg, grauem Geländer und weißem Hebelbalken, Häupter aus Klinker | Oberes Tor mit zwei Platten. Hinein, die Kammer fährt, unten wieder zwei Platten. Oben über die Stege geht ein Weg für Bälle | **Zwei Platten**, zweimal, dazu die fahrende Kammer (falls gewollt) |
 | 3 | **Am Museum:** rote Scheune mit grünen Toren, Hafenbecken mit einem Torfschiff, Torfkarren, Torfstapel | Über Schiff und Stapel. Vor dem Scheunentor steht ein Fußballtor | **Doppelpass:** Zwei Pässe öffnen das Scheunentor, drinnen geht es weiter. Eine Räuberleiter auf den Mast führt zu einem Versteck |
 | 4 | **Hinaus ans Fehntjer Tief:** Holzstege über Gräben, weite Wiesen, Kiebitze, der Aussichtsturm | Über die Stege zum Stadion, alle drei Stellen noch einmal, etwas schwerer | Räuberleiter auf den Turm (Pokal), zuletzt Doppelpass über einen Graben |
 

@@ -26,7 +26,7 @@ nicht übernommen: Die Bilder gehören ihren Urhebern, gezeichnet wird neu.
 |---|---|---|
 | **Kurze Schleusenkammer aus rotem Klinker**, oben eine Kante aus Stein, das Wasser liegt tief | Schleuse Westgroßefehn | Die Kammer ist eine Grube mit zwei Toren; drinnen steht man unten |
 | **Zwei Tore**, oben auf jedem ein **Steg mit grauem Geländer**, über den man hinübergeht | an beiden Enden der Kammer | Jedes Tor ist zugleich Brücke: Zu ist es ein Weg oben, offen ist der Weg unten frei. Genau das ist ein Schleusentor für „zwei Platten“ |
-| **Rot-weiße Schranken und Pfähle** am Steg | neben den Toren | Die Lampen der Platten bekommen ein Gegenstück: Schranke rot-weiß = zu |
+| **Holztore, dunkel und verwittert**, dahinter **ein weißer Hebelbalken**; **Häupter aus Klinker** mit heller Steinkante; **grüne Poller mit weißer Kappe und Kette** am Ufer | an den Toren | So sind die Kammertore im Spiel gezeichnet. Die rot-weißen Schranken auf dem Foto sperren nur die Straße. Die erste Fassung hatte rot-weiß geringelte Pfosten, und die wirkten wie Bahnschranken (Rückmeldung 24.12.2026) |
 | **Weiße Klappbrücke** gleich hinter der Schleuse | Klappbrücke III | Kennen wir schon aus „An der Wieke“; hier steht sie im Hintergrund oder als Ausgang |
 | **Backsteinhaus mit Uhr im Giebel**, weiße Traufbretter, Hortensien davor | links an der Schleuse | Ob es das alte Verlaatshus ist, sagt keine Quelle. Im Spiel wohnt hier der Schleusenwärter: Rettungspunkt oder Auftrag |
 | **Alte Laterne** und Weg aus rotem Klinker am Kanal entlang | Leerer Landstraße | Boden und Möbel wie im Dorf-Level |
