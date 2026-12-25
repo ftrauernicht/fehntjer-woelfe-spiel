@@ -82,7 +82,8 @@ eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich
 dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
 `VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
 (`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
-und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` bei jedem Push auf `main`
+([ADR 0062](../decisions/0062-betrieb-folgt-main.md)).
 
 ```bash
 docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
