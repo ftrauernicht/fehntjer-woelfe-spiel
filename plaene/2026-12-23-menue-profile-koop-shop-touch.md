@@ -136,7 +136,7 @@ Mechanik: `?level=schleuse&spieler=2`. Den Nachweis zu zweit liefert eine feste 
   - Tastatur geteilt: Spieler 1 WASD + F, Spieler 2 Pfeile + L.
   - Dazu Gamepads.
   - **Einstiegsbildschirm:** Wer auf seinem Gerät „Springen“ drückt, ist dabei.
-  - **Tastentest im Menü:** Billige Tastaturen verschlucken gleichzeitige Tasten.
+  - **Tastentest im Menü:** Einfache Tastaturen verschlucken gleichzeitige Tasten.
 - **Kamera:**
   - Sie folgt der Mitte beider Spieler und zoomt bis zu einer Grenze heraus.
   - Danach zieht der Bildrand den Zurückgebliebenen mit.
@@ -213,6 +213,8 @@ Festgehalten in [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fans
    Anlegen „allein“ oder „zu zweit“. Danach richtet sich, was der Editor anbietet.
 3. **Fellfarbe und Fellmuster dürfen sich im Fanshop ändern.**
 4. **GitHub-Link:** noch nicht, nur vorgesehen. Das Repository bleibt privat.
+   *Nachtrag 24.12.2026:* Das Repository wird öffentlich, siehe
+   [ADR 0055](../decisions/0055-repo-oeffentlich-lizenz-ci-dependabot.md).
 5. **Spendenweg des Vereins:** Der Betreiber fragt nach. Bis dahin gibt es einen Platzhalter.
 
 Stufe 1 und Stufe 3 beginnen parallel.

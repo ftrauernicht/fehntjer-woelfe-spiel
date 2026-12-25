@@ -54,7 +54,7 @@ export const GESTRICHEN = {
     [["Fahne"], "„eine Fahne haben“; dafür steht die Eckfahne drin"],
     [["Sieg"], "Nähe zu Nazi-Parolen"],
     [["Moor"], "klingt wie ein rassistisches Wort"],
-    [["Tee", "Kristall", "Krokodil", "Pilz"], "klingt nach Drogen oder ist der Name einer"],
+    [["Tee", "Kristall", "Krokodil", "Pilz"], "klingt nach Drogen oder ist der Name einer Droge"],
     [["Schneeflocke"], "Schimpfwort für Empfindliche"],
     [["Tornado", "Orkan", "Hai"], "Kampfflugzeug, Unglück, Horrorfilm („Weißer Hai“)"],
     [["Torwart", "Stürmer", "Kapitän", "Schiri"], "Personen tragen ein Geschlecht, Tiere und Dinge nicht"],

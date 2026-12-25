@@ -15,8 +15,8 @@
 
 ## Kontext
 
-Ein Kind spielt zu Hause am Tablet, beim Training am Handy des Trainers, in der Schule am
-Klassenrechner, und soll überall seinen Stand haben. Der Name kann dafür nicht der Schlüssel
+Ein Kind spielt auf mehreren Geräten, zu Hause, beim Verein oder anderswo, und soll überall
+seinen Stand haben. Der Name kann dafür nicht der Schlüssel
 sein: Er ist weder eindeutig noch geheim. Das Spiel muss ohne Netz genauso laufen wie vorher
 (0004), und solange die Rechtsfrage offen ist, darf ohne Zutun eines Erwachsenen nichts das Gerät
 verlassen. Gebaut wird jetzt ohne Server und ohne echte Daten. Betrieben werden soll der Dienst

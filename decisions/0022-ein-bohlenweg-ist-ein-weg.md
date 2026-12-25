@@ -51,7 +51,7 @@ Damit beide Routen etwas taugen:
 ## Konsequenzen
 
 **Was eine Kulisse zeigt, ist ein Versprechen.** Eine Plattform braucht
-einen Grund, oben zu sein ([ADR 0015](0015-das-fehn-als-schauplatz.md)) —
+einen Grund, oben zu sein ([ADR 0015](0015-schauplatz-fehn.md)) —
 umgekehrt gilt genauso: Was wie ein Weg aussieht, muss einer sein. Sonst
 sucht der Spieler den Fehler bei sich.
 

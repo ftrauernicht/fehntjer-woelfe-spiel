@@ -51,7 +51,7 @@ dafür kurz stehen, sonst sieht man es nicht.
 
 Beim Wolf ist das alles, was geht: Das Rig hat `lid` für die Augen, aber
 keinen zweiten Mund, und einen zu **erzeugen** ist ausgeschlossen — die
-Figur wird nachgezeichnet, nicht gewürfelt ([ADR 0001](0001-vektorfigur.md)).
+Figur wird nachgezeichnet, nicht gewürfelt ([ADR 0001](0001-vektorfigur-statt-generierter-sprites.md)).
 
 ### Durchs Tor ist Schluss
 

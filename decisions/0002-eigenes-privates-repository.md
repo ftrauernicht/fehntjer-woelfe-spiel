@@ -1,6 +1,7 @@
 # 0002 — Eigenes privates Repository statt Ausbau der Website
 
-- **Status:** akzeptiert
+- **Status:** Teilweise ersetzt durch [0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md)
+  (das Repository wird öffentlich; die Trennung von der Website bleibt)
 - **Datum:** 2026-12-13
 - **Betrifft:** Repository-Aufteilung, CI, Veröffentlichungszeitpunkt
 
