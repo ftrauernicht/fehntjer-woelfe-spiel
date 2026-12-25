@@ -13,7 +13,8 @@
  * Browser zeigen: werkzeug/bestenliste-pruefen.mjs. Hier wird das Urteil mit
  * den Ergebnissen gefuettert, die das Nachspielen dort liefert.
  */
-import { faelschungen, laufAusArchiv, laufAusZuzweit, alsMensch, levelSumme, LAUF } from "./bestenliste-laeufe.mjs";
+import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, levelSumme, LAUF } from "./bestenliste-laeufe.mjs";
+import { bildZeichen } from "../src/logik/fern.ts";
 import { anzeigeName, besser, grundText, listen, listenName, listenZeit, unterscheidung, vergleichen } from "../src/logik/bestenliste.ts";
 import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
 
@@ -64,6 +65,24 @@ pruefe(extra.ok && !("boese" in extra.daten.lauf), "unbekannte Felder fallen weg
 pruefe(LISTEN_LEVEL.length === 7 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
 pruefe(listen().find((l) => l.level === "schleuse").kategorien.join() === "zuzweit"
   && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Schleuse nur zu zweit, sonst beides");
+
+// Online zu zweit (ADR 0058): fern-lauf -> Lauf
+const { laufAusFern } = LAUF;
+const fl = fernLaufAus("schleuse");
+const ausFern = laufAusFern(fl);
+pruefe(ausFern && ausFern.eingaben === schleuse.eingaben && ausFern.bilder === schleuse.bilder && ausFern.startwert === schleuse.startwert
+  && ausFern.takt === "fest" && ausFern.physikRest === 0 && fehler(ausFern) === "ok", "fern-lauf wird derselbe Lauf wie die Folge zu zweit");
+let rund = true;
+for (let a = 0; a < 32 && rund; a++) for (let b = 0; b < 32; b++) {
+  const l = laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, bilder: 1 }, folge: [{ t: bildZeichen(a, b), n: 1 }] });
+  const m = l && laufPruefen(l).ok ? laufPruefen(l).daten.masken : null;
+  if (!m || m[0] !== a || m[1] !== b) { rund = false; break; }
+}
+pruefe(rund, "alle 32 × 32 Tastenpaare: bildZeichen und laufAusFern passen zusammen");
+pruefe(laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, ende: "abgebrochen" } }) === null, "abgebrochener Lauf online wird keiner");
+pruefe(laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, bilder: fl.ergebnis.bilder + 1 } }) === null, "Folge kuerzer als die Bilder: keiner");
+pruefe(laufAusFern({ ...fl, folge: [{ t: "RX", n: fl.ergebnis.bilder }] }) === null, "fremdes Tastenzeichen: keiner");
+pruefe(laufAusFern({ ...fl, art: "lauf" }) === null && laufAusFern(null) === null, "keine Aufzeichnung: keiner");
 
 // --- 2. Urteil -------------------------------------------------------------------------
 abschnitt("2. Das Urteil: nur was das Nachspielen ergibt");

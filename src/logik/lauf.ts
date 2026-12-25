@@ -29,6 +29,7 @@
  * Diese Datei kennt weder Phaser noch Browser noch Node: Spiel, Pruefseite,
  * Dienst und Werkzeuge rechnen mit demselben Code.
  */
+import type { FernLauf } from "./fern.ts";
 import { startbar } from "./koop-stellen.ts";
 import { ALLE_LEVEL, BUEHNEN, levelEintrag } from "./level-liste.ts";
 
@@ -167,6 +168,48 @@ export function laufBauen(t: {
     ...(t.deltaMs ? { deltaMs: zahlenAus(t.deltaMs) } : {}),
     ...(t.geraet ? { geraet: t.geraet } : {}),
   };
+}
+
+/** Tastenzeichen einer Folge -> Bit wie `alsByte` (L R J D S). Gegenstueck zu `bildZeichen` in fern.ts. */
+const FOLGE_BIT: Readonly<Record<string, number>> = { L: 0, R: 1, J: 2, D: 3, S: 4 };
+
+/** "RJ" -> Maske; null bei einem fremden Zeichen. */
+function folgeMaske(t: string): number | null {
+  let m = 0;
+  for (const z of t) {
+    const bit = FOLGE_BIT[z];
+    if (bit === undefined) return null;
+    m |= 1 << bit;
+  }
+  return m;
+}
+
+/**
+ * EIN LAUF ONLINE ZU ZWEIT ALS LAUF DER BESTENLISTE (ADR 0060 Punkt 10).
+ *
+ * Die Aufzeichnung von "Online zu zweit" (`fern-lauf`, ADR 0058,
+ * probe/archiv-schema.md Abschnitt 5) beginnt wie ein Bestweg am Levelanfang
+ * mit angekuendigtem Startwert und rechnet jedes Bild mit 1/60 s - das ist
+ * Takt "fest" mit physikRest 0. Bild 1 der Aufzeichnung ist Bild 0 des Laufs.
+ * Nur ein geschaffter Lauf wird einer; sonst null.
+ */
+export function laufAusFern(f: FernLauf, geraet?: Lauf["geraet"]): Lauf | null {
+  if (!f || f.art !== "fern-lauf" || f.version !== 1 || f.spieler !== 2 || f.ergebnis?.ende !== "geschafft") return null;
+  const bilder = f.ergebnis.bilder;
+  if (!Number.isInteger(bilder) || bilder < 1 || bilder > HOECHSTENS_BILDER || !Array.isArray(f.folge)) return null;
+  const masken = new Uint8Array(bilder * 2);
+  let i = 0;
+  for (const { t, n } of f.folge) {
+    if (typeof t !== "string" || !Number.isInteger(n) || n < 1) return null;
+    const strich = t.indexOf("|");
+    const m0 = folgeMaske(strich < 0 ? t : t.slice(0, strich));
+    const m1 = strich < 0 ? 0 : folgeMaske(t.slice(strich + 1));
+    if (m0 === null || m1 === null) return null;
+    for (let k = 0; k < n && i < bilder; k++, i++) { masken[i * 2] = m0; masken[i * 2 + 1] = m1; }
+  }
+  if (i !== bilder) return null;   // Folge kuerzer als der Lauf
+  return laufBauen({ bau: f.bau, level: f.level, levelPruefsumme: f.levelPruefsumme, spieler: 2,
+                     startwert: f.startwert, physikRest: 0, masken, deltaMs: null, geraet });
 }
 
 export type LaufFehler =

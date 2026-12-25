@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
-import { alsMensch, faelschungen, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
+import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { unterscheidung } from "../src/logik/bestenliste.ts";
 
@@ -84,6 +84,12 @@ try {
   pruefe(n3.status === "wartet", "schleuse zu zweit eingereicht");
   const n4 = (await einreichen(cara, meerMensch)).daten;
   pruefe(n4.status === "wartet", "meer im Takt eines Menschen eingereicht");
+  // Online zu zweit (ADR 0058): die Aufzeichnung des Gleichlaufs, umgewandelt wie im Spiel.
+  const fern = LAUF.laufAusFern(fernLaufAus("schleuse"), { rang: "silber", baelle: 28, zeitMs: Math.round(5532 * 1000 / 60) });
+  pruefe(fern?.eingaben === schleuse.eingaben && fern?.takt === "fest" && fern?.physikRest === 0,
+    "fern-lauf -> Lauf: dieselben Eingaben wie die Folge zu zweit, Takt fest");
+  const n4b = (await einreichen(ben, fern)).daten;
+  pruefe(n4b.status === "wartet", "Lauf online zu zweit eingereicht (anderes Profil)");
   pruefe((await status(anna, n1.nr)).status === "wartet", "Status vor der Pruefung: wartet (\"wird geprueft\")");
   await leer();
   let s = await status(anna, n1.nr);
@@ -93,6 +99,9 @@ try {
   pruefe(s.status === "eingetragen" && s.rang === "platin" && s.baelle === 43 && s.platz === 1, `probe/sammler: ${s.rang}, ${s.baelle} Baelle, Platz ${s.platz}`);
   s = await status(anna, n3.nr);
   pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 28, `schleuse zu zweit: ${s.rang}, ${s.baelle} Baelle`);
+  s = await status(ben, n4b.nr);
+  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 28,
+    `schleuse online zu zweit: ${s.status}, ${s.rang}, ${s.baelle} Baelle`);
   s = await status(cara, n4.nr);
   pruefe(s.status === "eingetragen" && s.rang === "bronze" && s.baelle === 10, `meer, menschlicher Takt: ${s.status} ${s.rang} ${s.zeitMs} ms`);
 
@@ -108,7 +117,7 @@ try {
   l = (await rufe("/bestenliste/liste", { level: "probe", kategorie: "zuzweit" })).daten;
   pruefe(l.eintraege?.length === 0 && l.eigen === null, "probe zu zweit: leer, ohne Anmeldung kein eigener Platz");
   l = (await rufe("/bestenliste/liste", { level: "schleuse", kategorie: "zuzweit" })).daten;
-  pruefe(l.eintraege?.length === 1, "schleuse zu zweit: ein Eintrag");
+  pruefe(l.eintraege?.length === 2, "schleuse zu zweit: zwei Eintraege (lokal und online, je ein Profil)");
   pruefe((await rufe("/bestenliste/liste", { level: "koop-probe", kategorie: "allein" })).status === 400, "Testbuehne hat keine Liste");
 
   // --- 3. Ein Profil, ein Platz ------------------------------------------------------------

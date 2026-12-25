@@ -11,7 +11,7 @@ import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
-import { fernLaeuft, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
+import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
@@ -46,7 +46,7 @@ import { folgeAbspielen, abspielen, tastenAus, folgeVerdichten, BILD_MS,
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
-import { laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
+import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
 import { Laufbuch } from "./laufbuch.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
@@ -3032,7 +3032,7 @@ export class SzeneProbe extends Phaser.Scene {
       zaehlt: () => this.messend === 0 && !this.bot?.aktiv && !this.botDabei && this.verwundbar && !this.menschTakt,
       level: this.levelName,
       levelPruefsumme: this.levelSumme,
-      bau: __SPIEL_VERSION__.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "spiel",
+      bau: __SPIEL_BAU__.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "spiel",
     };
   }
 
@@ -3782,6 +3782,18 @@ export class SzeneProbe extends Phaser.Scene {
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
       if (lauf && !this.botDabei && gespeichert()) void laufMerken(aktiv().id, lauf);
+      // Online zu zweit (ADR 0058) hat kein Laufbuch: Dort zeichnet der Gleichlauf auf. Seine
+      // Aufzeichnung steht erst, wenn dieses Bild fertig gerechnet ist (fern-spiel.ts) - darum danach.
+      // Kein Blick auf botDabei: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss herein.
+      if (this.fern && bestenlisteDa() && this.verwundbar && gespeichert()) {
+        const rangHier = rangAmTor(this.torStand(), m), baelle = this.getreten, profil = aktiv().id;
+        queueMicrotask(() => {
+          const f = fernSitzung()?.letzterLauf;
+          // Zeit wie auf dem Dienst: Takt "fest", jedes Bild 1/60 s.
+          const l = f ? laufAusFern(f, { rang: rangHier, baelle, zeitMs: Math.round(f.ergebnis.bilder * FEST_MS) }) : null;
+          if (l && laufPruefen(l).ok) void laufMerken(profil, l);
+        });
+      }
       const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")

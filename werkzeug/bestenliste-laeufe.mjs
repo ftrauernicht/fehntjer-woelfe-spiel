@@ -10,6 +10,9 @@
  *
  *   laufAusArchiv(level, persona)   Zielweg des Lerners, allein
  *   laufAusZuzweit(level)           feste Folge zu zweit
+ *   fernLaufAus(level)              dieselbe Folge zu zweit als Aufzeichnung von
+ *                                   "Online zu zweit" (fern-lauf, ADR 0058) - so,
+ *                                   wie Gleichlauf.aufzeichnung sie schreibt
  *   faelschungen(lauf)              dieselben Daten, je einmal verfaelscht
  *
  * Die Zahl der Bilder bis zum Tor steht im Archiv (`ziel.bilder`, zu zweit
@@ -27,6 +30,7 @@ const { alsByte } = await modul("src/logik/eingabe.ts");
 const { tastenAus, folgeLeser } = await modul("src/spiel/bot-folge.ts");
 const { levelPruefsumme } = await modul("src/logik/level-pruefsumme.ts");
 const { levelEintrag } = await modul("src/logik/level-liste.ts");
+const { bildZeichen } = await modul("src/logik/fern.ts");
 
 export { LAUF };
 
@@ -56,6 +60,29 @@ export function laufAusZuzweit(level, { bau = "werkzeug" } = {}) {
   const z = JSON.parse(readFileSync(join(ORT, "probe", `${level}-zuzweit.json`), "utf8"));
   return LAUF.laufBauen({ bau, level, levelPruefsumme: levelSumme(level), spieler: 2, startwert: z.startwert,
                           physikRest: 0, masken: masken(z.folge, 2, z.ergebnis.bilder), deltaMs: null });
+}
+
+/**
+ * Eine feste Folge zu zweit als `fern-lauf` (probe/archiv-schema.md, Abschnitt 5):
+ * Tasten je Bild ueber `bildZeichen` verdichtet wie in `Gleichlauf.aufzeichnung`,
+ * bis einschliesslich des Bildes am Tor. Online laeuft dieselbe Folge bitgleich
+ * (werkzeug/fern-pruefen.mjs, Lauf "schleuse").
+ */
+export function fernLaufAus(level, { bau = "werkzeug", platz = 0 } = {}) {
+  const z = JSON.parse(readFileSync(join(ORT, "probe", `${level}-zuzweit.json`), "utf8"));
+  const m = masken(z.folge, 2, z.ergebnis.bilder), folge = [];
+  for (let i = 0; i < z.ergebnis.bilder; i++) {
+    const t = bildZeichen(m[i * 2], m[i * 2 + 1]), letzter = folge[folge.length - 1];
+    if (letzter && letzter.t === t) letzter.n++;
+    else folge.push({ t, n: 1 });
+  }
+  return {
+    art: "fern-lauf", version: 1, level, levelPruefsumme: levelSumme(level), spieler: 2, startwert: z.startwert,
+    bau, verzoegerung: 4, platz,
+    ergebnis: { ende: "geschafft", bilder: z.ergebnis.bilder, endPruefsumme: z.ergebnis.endPruefsumme ?? "",
+                pruefsummen: [], allein: null, neuSynchronisiert: 0 },
+    folge,
+  };
 }
 
 /**

@@ -144,16 +144,22 @@ sollen in dieselbe Liste passen.
    höchstens 3 offene je Profil, 2 MiB nur für diesen Weg (die anderen behalten ihre
    64 KB). Nicht anerkannte und überholte Läufe verschwinden nach sieben Tagen.
 
-10. **Zu zweit und Online-Koop: dasselbe Format.** Ein Lauf zu zweit ist ein Startzustand und
-    je Bild die Tasten beider Spieler, abwechselnd Spieler 1, Spieler 2. Lokal zu zweit
-    schreibt das Laufbuch im Takt „mensch“ mit. Für den Online-Koop
-    ([0058](0058-online-koop-eingabe-gleichlauf.md)) gilt: Takt `"fest"` (der Gleichlauf rechnet
-    jedes Bild mit 1/60 s), `startwert` des Gastgebers, `physikRest` 0, `eingaben` die Tasten,
-    **wie sie im Gleichlauf ausgeführt wurden** (nach der Verzögerung), Bild 0 das erste Bild
-    nach `create()`, `bilder` bis einschließlich des Bildes am Tor. Ein Lauf, der von einem
-    übertragenen Stand statt vom Levelanfang beginnt, passt nicht in Version 1. Wem der Lauf
-    gehört (vorläufig): dem Profil, das ihn einreicht – lokal das aktive Profil, online reicht
-    jedes Gerät denselben Lauf für sein eigenes Profil ein.
+10. **Zu zweit und online zu zweit: dasselbe Format.** Ein Lauf zu zweit ist ein Startzustand
+    und je Bild die Tasten beider Spieler, abwechselnd Spieler 1, Spieler 2. Lokal zu zweit
+    schreibt das Laufbuch im Takt „mensch“ mit. Online zu zweit
+    ([0058](0058-online-koop-eingabe-gleichlauf.md)) zeichnet der Gleichlauf selbst auf
+    (`fern-lauf`, [probe/archiv-schema.md](../probe/archiv-schema.md) Abschnitt 5); kein
+    Laufbuch. `laufAusFern` (`src/logik/lauf.ts`) macht daraus einen Lauf: Takt `"fest"` (der
+    Gleichlauf rechnet jedes Bild mit 1/60 s), `startwert` des Gastgebers, `physikRest` 0, die
+    Folge Bild für Bild als Masken, Bild 1 der Aufzeichnung als Bild 0 des Laufs, `bilder` bis
+    einschließlich des Bildes am Tor. Nur ein geschaffter Lauf wird einer. Der Dienst kennt
+    `fern-lauf` nicht; er bekommt einen gewöhnlichen Lauf zu zweit. Die Spielszene legt ihn ab,
+    sobald der Gleichlauf das Bild am Tor fertig gerechnet hat. Beide Geräte haben dieselbe Folge und
+    damit denselben Lauf. **Wem der Lauf gehört (vorläufig):** dem Profil, das ihn einreicht –
+    lokal das aktive Profil, online reicht jedes Gerät denselben Lauf für sein eigenes Profil
+    ein; derselbe Lauf zählt also für beide Kinder. Ein Lauf, der von einem übertragenen Stand
+    statt vom Levelanfang beginnt, passt nicht in Version 1. Online gilt auch ein Lauf, in dem
+    der andere mittendrin gegangen ist (seine Tasten sind ab dann leer, wie in 0058).
 
 ## Begründung
 
@@ -196,7 +202,8 @@ sollen in dieselbe Liste passen.
 - Prüfungen: `werkzeug/bestenliste-einheit.mjs` (CI, ohne Browser),
   `werkzeug/bestenliste-pruefen.mjs` (Dienst und Arbeiter, echte und gefälschte Läufe),
   `werkzeug/bestenliste-spiel-pruefen.mjs` (im Spiel: Mitschreiben bitgenau, ganzer Lauf bis
-  in die Liste).
+  in die Liste), `werkzeug/bestenliste-fern-pruefen.mjs` (online zu zweit: Lauf in beiden
+  Ablagen, von der Prüfseite anerkannt).
 - Vor dem Betrieb zu entscheiden: Rechtsgrundlage und Texte (wie [0052](0052-weiterspielen-auf-anderen-geraeten.md));
   die Rangfolge (Punkt 6); wem ein Lauf zu zweit gehört (Punkt 10); Grenzen und
   Aufbewahrungsfristen (Punkt 9); ob Läufe aus Firefox und Safari geprüft angenommen werden –

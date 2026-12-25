@@ -62,18 +62,33 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
                  fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
+                 bestenliste-einheit.mjs Bestenliste ohne Browser: Format, Urteil,
+                                    Rangfolge, Namen (CI, ADR 0060)
+                 bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,
+                                    dazu Faelschungen - fuer die Pruefungen
+                 bestenliste-pruefen.mjs Dienst und Pruef-Arbeiter von Ende zu Ende:
+                                    echte Laeufe rein, gefaelschte nicht
+                 bestenliste-spiel-pruefen.mjs im Spiel: Mitschreiben bitgenau, Lauf
+                                    bis in die Liste, Menue mit Tasten
+                 bestenliste-fern-pruefen.mjs online zu zweit: Lauf in beiden
+                                    Ablagen, von der Pruefseite anerkannt
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
                  datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
+                 pruefer/arbeiter.mjs  der Pruef-Arbeiter: spielt Laeufe in kopflosem Chromium nach
+                 pruefer/chromium.mjs  Chromium starten und ueber DevTools steuern, ohne Puppeteer
                  Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
 treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterreichen, nichts gespeichert (ADR 0058)
                  Dockerfile     der Treff als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeit (ws; npm install in treff/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+                 pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium; Vorlage, nicht betrieben (ADR 0060)
 .github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff (ADR 0054, 0058)
 src/index.html   das Spiel
+src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
@@ -89,7 +104,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Landschaft, Touch, Weiterspielen, Online: lesen, ändern, alte Merker übernehmen (ADR 0045)
+                 einstellungen.ts  Landschaft, Touch, Weiterspielen, Online, Bestenliste: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -103,6 +118,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
                  fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Wünsche, Emotes, Abriss
                  bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063)
+                 lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
+                 bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
@@ -118,6 +135,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
                  fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
                  fern-anzeige.ts   Online zu zweit im Level: Zeile oben, Emotes, Warte-Tafel
+                 szene-bestenliste.ts die Bestenliste: Level, Kategorie, Top 10, eigener Platz (ADR 0060)
+                 laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
+                 lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild

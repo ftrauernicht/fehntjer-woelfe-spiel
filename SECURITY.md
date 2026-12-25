@@ -38,6 +38,17 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   flüchtig im Speicher für die Ratenbegrenzung und schreibt sie nirgends hin. Je Verbindung
   höchstens 200 Nachrichten je Sekunde (Vorrat 400), 1 KB je Steuernachricht, 256 KB je Stand,
   10 falsche Raumcodes je IP in 10 Minuten.
+- **Die weltweite Bestenliste ist freiwillig und glaubt dem Gerät nichts** (`server/bestenliste.mjs`,
+  `server/pruefer/`, [ADR 0060](decisions/0060-weltweite-bestenliste.md)): Sie gibt es nur in einem
+  Bau mit `VITE_BESTENLISTE=an` und im Dienst nur mit `ABGLEICH_BESTENLISTE=an`; eingereicht wird
+  erst nach dem Schalter hinter der Elternschranke. Ein Lauf sind Zahlen und Base64 (Startwert,
+  Tasten, Bildlängen), höchstens 2 MiB, streng geprüft, unbekannte Felder fallen weg. Pokal, Bälle
+  und Zeit kommen aus dem Nachspielen in kopflosem Chromium in einem eigenen Arbeiter ohne
+  eingehende Verbindungen (Frist je Lauf, ein Browser, frischer Browser nach 50 Läufen), nie vom
+  Gerät. In der Liste stehen nur Namen aus den Wortlisten und eine Nummer aus der Profil-ID, nie
+  die ID. Gespeichert werden Profil-ID, Level, Status, nachgespielte Werte und der Lauf, solange er
+  gebraucht wird; keine IP (nur flüchtig für die Ratenbegrenzung, 30 je Stunde), kein Gerät. Je
+  Profil höchstens 40 Einreichungen am Tag und 3 offene; ein gelöschtes Profil nimmt seine Läufe mit.
 - **Keine Werbung, keine Analyse, keine Anfrage an einen fremden Server**
   ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md)).
 - **Keine freien Texteingaben.** Profilnamen werden aus festen Wortlisten
@@ -49,7 +60,7 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   nur Anfragen von `127.0.0.1` an, POST nur vom eigenen Origin und nur als JSON
   (`werkzeug/debug-schnittstelle.mjs`).
 
-Bleiben: der Abgleich-Dienst, der Treff, die ausgelieferten Abhängigkeiten Phaser und `ws`, die Build-Kette und die
+Bleiben: der Abgleich-Dienst mit der Bestenliste, der Prüf-Arbeiter, der Treff, die ausgelieferten Abhängigkeiten Phaser und `ws`, die Build-Kette und die
 Werkzeuge unter `werkzeug/`, die lokal und in der CI laufen. Die Werkzeuge
 lesen nur Dateien aus diesem Repository.
 

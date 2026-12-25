@@ -281,3 +281,7 @@ Bildzahl, Prüfsummen und Endsumme überein (`werkzeug/fern-pruefen.mjs`, Lauf `
 **Welche gilt:** die des Gastgebers. Beide Aufzeichnungen haben dieselbe `folge`; nur beim Gast
 stehen vor einer Neu-Synchronisation die abgewichenen eigenen Summen. Ein Lauf, der allein
 weiterging, zählt wie jeder andere: Die Tasten des Gegangenen sind ab `allein.ab` leer.
+
+**In die Bestenliste** kommt die Aufzeichnung als gewöhnlicher Lauf zu zweit: `laufAusFern` in
+`src/logik/lauf.ts` macht aus `folge`, `startwert` und `ergebnis.bilder` einen Lauf im festen Takt
+([ADR 0060](../decisions/0060-weltweite-bestenliste.md) Punkt 10).

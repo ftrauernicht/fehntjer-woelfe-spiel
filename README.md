@@ -148,6 +148,12 @@ QR-Code, Kurzcode aus Bildzeichen, ein Schalter hinter der Elternschranke, vorei
 ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
 zeigt keinen Knopf dafür und fragt nie ein Netz.
 
+**Die weltweite Bestenliste** ist lokal gebaut und geprüft, aber in keinem ausgelieferten Bau:
+eine Liste je Level für allein und zu zweit (auch online), Namen aus den Wortlisten mit Nummer,
+eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium nachgespielt hat. Sie braucht
+den Bauschalter `VITE_BESTENLISTE=an` und einen Schalter hinter der Elternschranke
+([0060](decisions/0060-weltweite-bestenliste.md)).
+
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
 Vereinsseite. Die CI baut Spiel und Abgleich-Dienst als Container-Images; in Betrieb geht nur, was
 der Betreiber freigibt ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)). Phase 1, das
@@ -156,6 +162,7 @@ Spiel ohne Abgleich, läuft; Phase 2 schaltet „Weiterspielen“ über `https:/
 **Offen:**
 
 - Phase 2 des Betriebs: wartet auf Rechtsgrundlage und Texte ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+- Bestenliste im Betrieb: wartet auf Rechtsgrundlage, Rangfolge und Fristen sind vorläufig ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))

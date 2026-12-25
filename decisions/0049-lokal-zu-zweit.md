@@ -3,6 +3,7 @@
 - **Status:** Angenommen
 - **Datum:** 2026-12-24
 - **Setzt um:** Stufe 6, Teil 1 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md); [0044](0044-profile-koop-level-und-fell-im-fanshop.md) Punkt 2 (Koop-Pflicht nur in eigenen Leveln)
+- **Ergänzt durch:** [0060](0060-weltweite-bestenliste.md) (weltweite Bestenliste mit eigener Liste „zu zweit“, Punkt 7)
 - **Betrifft:** `src/spiel/szene-probe.ts`, `src/spiel/woelfe.ts`, `src/spiel/koop-kamera.ts`, `src/logik/koop.ts`, Dorf, Markt, Hafen, Spielstand, Menü, Levelauswahl
 
 ## Entscheidung
@@ -52,6 +53,8 @@
 7. **Bälle, Punkte, Pokal, Zettel und Tor sind gemeinsam.** Zu zweit Geschafftes zählt nicht für
    die eigene Bestenliste: Platin allein bleibt Platin allein (Plan, Stufe 6). Eine eigene
    Koop-Ablage gibt es noch nicht.
+   *Nachtrag:* Die Liste „zu zweit“ der weltweiten Bestenliste ist diese eigene Ablage
+   ([0060](0060-weltweite-bestenliste.md)); die Profilwerte allein bleiben unberührt.
 8. **Aussehen: derselbe Wolf, ein Namensschild.** Über jedem Wolf steht „Spieler 1“ auf
    Vereinsrot oder „Spieler 2“ auf Tiefschwarz, und unter den Karten oben links steht dieselbe
    Farbe. Jeder Wolf hat sein `aussehen` mit eigener Textur (`woelfe.ts`, `AUSSEHEN`); der
