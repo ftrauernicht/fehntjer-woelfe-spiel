@@ -162,7 +162,7 @@ Spiel ohne Abgleich, läuft; Phase 2 schaltet „Weiterspielen“ über `https:/
 **Offen:**
 
 - Phase 2 des Betriebs: wartet auf Rechtsgrundlage und Texte ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
-- Bestenliste im Betrieb: wartet auf Rechtsgrundlage, Rangfolge und Fristen sind vorläufig ([0060](decisions/0060-weltweite-bestenliste.md))
+- Bestenliste im Betrieb: wartet auf Rechtsgrundlage ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))

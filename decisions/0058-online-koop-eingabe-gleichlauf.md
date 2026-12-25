@@ -296,7 +296,7 @@ Am 25.12.2026 hat der Betreiber die Offenen Fragen 1 bis 7 entschieden:
   erreichen die Szene online nicht (`gedrueckt` fragt sie nur ohne Bot ab).
 - **R, Enter und Esc sind Wünsche an den Gastgeber** (`wunsch`), keine Steuerung mit Bildnummer:
   Der Gastgeber beginnt neu, geht ins nächste Level oder zurück zur Wahl, und zwar für beide mit
-  einem neuen `start`. Eine Pause gibt es online nicht (vorläufig, siehe unten).
+  einem neuen `start`. Eine Pause gibt es online nicht (siehe unten).
 - **Drei Schichten ohne Phaser:** `logik/fern-protokoll.ts` (Nachrichten, Grenzen, Raumcode),
   `logik/fern.ts` (`Gleichlauf`: Eingabepuffer mit Lücken, D, Summenvergleich,
   Neu-Synchronisation, allein weiter, Aufzeichnung) und `logik/fern-sitzung.ts` (`Sitzung`: hallo,
@@ -357,7 +357,7 @@ mit 200 je Sekunde nachwächst; wer ihn leert, fliegt (4008), sein Platz bleibt 
 Eingaben gehen gesammelt einmal je Browserbild, nicht je Spielbild. Eine Neu-Synchronisation
 erhöht `epoche`; Summen einer alten Epoche zählen nicht mehr.
 
-### Vorläufig (vom Bau gewählt, nicht vom Betreiber)
+### Vom Bau gewählt, vom Betreiber am 25.12.2026 bestätigt
 
 1. **Raumcode: drei aus den 16 Bildzeichen des Kurzcodes** (`KOPPELZEICHEN`, 4096 Codes) statt
    aus 64 Wörtern (ersetzt Abschnitt 4 Punkt 4). Die Bilder gibt es schon gezeichnet und kindgerecht, ein Kind tippt sie auf

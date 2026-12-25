@@ -1,8 +1,9 @@
 # 0060 — Weltweite Bestenliste: eine Liste je Level und Kategorie, eingetragen wird nur, was der Dienst nachgespielt hat
 
 - **Status:** Angenommen für den lokalen Bau. Betrieb erst nach Klärung der Rechtsfragen, wie
-  [0052](0052-weiterspielen-auf-anderen-geraeten.md). Als „vorläufig“ markierte Punkte
-  wartet auf die Freigabe des Betreibers.
+  [0052](0052-weiterspielen-auf-anderen-geraeten.md). Rangfolge (Punkt 6), Grenzen und
+  Fristen (Punkt 9) und die Zuordnung eines Laufs zu zweit (Punkt 10) hat der Betreiber am
+  25.12.2026 bestätigt.
 - **Datum:** 2026-12-25
 - **Setzt um:** Entscheidungen des Betreibers vom 25.12.2026 (eine Liste, Namen aus den
   Wortlisten, Nachspielen auf dem Dienst); [0049](0049-lokal-zu-zweit.md) Punkt 7
@@ -88,7 +89,7 @@ sollen in dieselbe Liste passen.
    ausgelieferte Spiel und brauchte während eines Laufs bis zu 860 MB Heap gegen 55 MB im
    Browser. Messwerte: [wissen](../wissen/2026-12-25-bestenliste-nachspielen.md).
 
-6. **Rangfolge (vorläufig):** erst der Pokal (Platin vor Gold vor Silber vor Bronze), dann die
+6. **Rangfolge:** erst der Pokal (Platin vor Gold vor Silber vor Bronze), dann die
    Bälle, dann die Zeit, bei Gleichstand wer früher eingereicht hat. So zählt zuerst, was das
    Spiel als Ziel setzt ([0026](0026-platin-ist-vollstaendigkeit.md)), und unter gleich
    Vollständigen die Schnelligkeit. Ein Profil steht je Liste einmal, mit seinem besten Lauf;
@@ -155,7 +156,7 @@ sollen in dieselbe Liste passen.
     einschließlich des Bildes am Tor. Nur ein geschaffter Lauf wird einer. Der Dienst kennt
     `fern-lauf` nicht; er bekommt einen gewöhnlichen Lauf zu zweit. Die Spielszene legt ihn ab,
     sobald der Gleichlauf das Bild am Tor fertig gerechnet hat. Beide Geräte haben dieselbe Folge und
-    damit denselben Lauf. **Wem der Lauf gehört (vorläufig):** dem Profil, das ihn einreicht –
+    damit denselben Lauf. **Wem der Lauf gehört:** dem Profil, das ihn einreicht –
     lokal das aktive Profil, online reicht jedes Gerät denselben Lauf für sein eigenes Profil
     ein; derselbe Lauf zählt also für beide Kinder. Ein Lauf, der von einem übertragenen Stand
     statt vom Levelanfang beginnt, passt nicht in Version 1. Online gilt auch ein Lauf, in dem
@@ -204,8 +205,7 @@ sollen in dieselbe Liste passen.
   `werkzeug/bestenliste-spiel-pruefen.mjs` (im Spiel: Mitschreiben bitgenau, ganzer Lauf bis
   in die Liste), `werkzeug/bestenliste-fern-pruefen.mjs` (online zu zweit: Lauf in beiden
   Ablagen, von der Prüfseite anerkannt).
-- Vor dem Betrieb zu entscheiden: Rechtsgrundlage und Texte (wie [0052](0052-weiterspielen-auf-anderen-geraeten.md));
-  die Rangfolge (Punkt 6); wem ein Lauf zu zweit gehört (Punkt 10); Grenzen und
-  Aufbewahrungsfristen (Punkt 9); ob Läufe aus Firefox und Safari geprüft angenommen werden –
+- Vor dem Betrieb zu klären: Rechtsgrundlage und Texte (wie [0052](0052-weiterspielen-auf-anderen-geraeten.md));
+  ob Läufe aus Firefox und Safari geprüft angenommen werden –
   gemessen rechnen alle Engines gleich ([0058](0058-online-koop-eingabe-gleichlauf.md), Befund C1),
   im Betrieb sollte das trotzdem an echten Läufen beobachtet werden.
