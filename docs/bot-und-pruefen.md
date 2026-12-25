@@ -204,6 +204,43 @@ SPIEL_URL=http://localhost:5194/ PLAYWRIGHT_PFAD=<ordner> node werkzeug/browser-
   --engines chromium,firefox,webkit,chrome
 ```
 
+### Online zu zweit: zwei Geräte, ein Spiel
+
+Online rechnet jedes Gerät das ganze Spiel selbst; über den Treff gehen nur die Tasten je Bild
+([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)). Drei Werkzeuge prüfen das:
+
+```bash
+node werkzeug/fern-logik-pruefen.mjs          # ohne Browser, in der CI: zwei Sitzungen, nachgebaute Leitung
+(cd treff && npm install) && node werkzeug/treff-pruefen.mjs    # der Treff selbst, ohne Browser, in der CI
+
+# zwei kopflose Chrome gegen einen lokalen Treff; der Spielserver muss eine Treff-Adresse kennen
+VITE_TREFF_DIENST=ws://127.0.0.1:8797 npx vite --port 5197 --strictPort
+SPIEL_URL=http://localhost:5197/ node werkzeug/fern-pruefen.mjs [--nur schleuse,abriss] [--port 9400]
+```
+
+`fern-logik-pruefen.mjs` lässt zwei `Sitzung`en (`src/logik/fern-sitzung.ts`) über eine Leitung
+mit Laufzeit, Schwankung, Stau und Abriss reden, nach einer nachgebauten Uhr; statt des Spiels
+rechnet ein Spielzeug, das jede vertauschte oder fehlende Taste merkt. Geprüft wird bei 0, 80
+und 200 ms, mit erzwungener Abweichung, kurzem und langem Abriss, und jede Aufzeichnung wird
+nachgespielt. `treff-pruefen.mjs` startet den Treff im selben Prozess mit vorstellbarer Uhr:
+Räume, Plätze, Fristen, Grenzen, Herkunft, keine IP in der Ausgabe.
+
+`fern-pruefen.mjs` startet den Treff (`TREFF_PORT`, 8797) und vor ihm je Browser einen Störer,
+der die Leitung verzögert, staut oder abreißt. Die Browser spielen über die Prüfhaken des
+Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten seines Wolfs:
+
+| Lauf | gestört | grün, wenn |
+|---|---|---|
+| `schleuse` | nein, vierfaches Tempo | wie `probe/schleuse-zuzweit.json`: geschafft in Bild 5532, `5503f588`, die Aufzeichnung ist die Folge |
+| `langsam` | 200 ms, Schwankung 60, Stau 300 ms alle 2 s | D = 5, wie `probe/koop-probe-zuzweit.json` (Bild 949, `87ea5657`) |
+| `abweichung` | 80 ms; beim Gast wird die Uhr um 1e-9 verstellt | der Gastgeber merkt es, schickt den Stand, danach gleich bis zum Ende |
+| `abriss` | 80 ms; die Leitung des Gasts reißt 3 s ab | beide warten, der Gast kommt wieder, gleich bis zum Ende |
+| `probe` | 60 ms | Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2 hält rechts: geschafft in Bild 4423 wie allein; ein frisches Spiel spielt die Aufzeichnung nach und endet gleich |
+| `allein` | 40 ms | der Gast geht, der Gastgeber spielt allein weiter |
+
+In jedem Lauf haben beide Geräte dieselben Prüfsummen alle 60 Bilder, dieselbe Endsumme und
+dieselbe Aufzeichnung. Ohne Treff im Bau gibt es die Prüfhaken nicht.
+
 ### Spielstand: zurückkehren statt nachspielen
 
 `szene.standSichern()` liefert die ganze Welt als reines JSON (Wolf, Gegner,

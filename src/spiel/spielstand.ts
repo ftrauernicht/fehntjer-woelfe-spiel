@@ -141,6 +141,8 @@ const NICHT_IM_STAND: Record<string, string> = {
   touch: "was die Touch-Knoepfe druecken - der Spieler, nicht die Welt",
   touchKnoepfe: "die Knoepfe dazu, reine Bedienung",
   bot: "der Spieler, nicht die Welt",
+  fern: "Online zu zweit: Anzeige und Eingabe dieses Geraets, nicht die Welt - "
+    + "die Tasten beider kommen ueber den Bot in die Rechnung (ADR 0058)",
   menschTakt: "wie eine Wiedergabe getaktet wird, nicht die Welt - gilt nur waehrend mitschnittAbspielen",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
@@ -163,6 +165,15 @@ const NICHT_IM_STAND: Record<string, string> = {
 const KOERPER_VERWEISE = new Set([
   "world", "gameObject", "customBoundsRectangle", "_bounds", "physicsType", "isBody",
 ]);
+
+/**
+ * Einfache Felder eines Koerpers, die nicht in den Stand gehoeren: `angle` legt
+ * Phasers `Body.update` mit dem eingebauten `Math.atan2` ab, gelesen wird es nie
+ * (Body.js; das `angle` in `Body.preUpdate` ist das des Bildes). Gesichert waere
+ * es das einzige Feld, in dem sich die Staende zweier Engines unterscheiden
+ * (ADR 0058, Befund C1). Das naechste `Body.update` schreibt es ohnehin neu.
+ */
+const KOERPER_UNGELESEN = new Set(["angle"]);
 
 /** Verweise in Phasers AnimationState; der Rest sind Zahlen und Schalter. */
 const ANIM_VERWEISE = new Set([
@@ -281,7 +292,7 @@ function istEinfach(v: unknown): v is Einfach {
 function koerperSichern(b: object): KoerperStand {
   const aus: KoerperStand = {};
   for (const [k, v] of Object.entries(b)) {
-    if (KOERPER_VERWEISE.has(k) || typeof v === "function") continue;
+    if (KOERPER_VERWEISE.has(k) || KOERPER_UNGELESEN.has(k) || typeof v === "function") continue;
     if (v === undefined) nein(`Koerperfeld ${k} ist undefined`);
     if (istEinfach(v)) { aus[k] = v; continue; }
     const flach: Flach = {};

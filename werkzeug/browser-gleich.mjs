@@ -269,6 +269,8 @@ const staende = {};       // level -> engine -> JSON des eigenen Stands
  * Spiel lesen es (wissen/2026-12-24-gleiches-rechnen.md, "Phaser-Arcade
  * intern"). Der Stand sichert es nur, weil er alle einfachen Koerperfelder
  * sichert. Es wird getrennt gezaehlt, damit jeder andere Unterschied auffaellt.
+ * Seit ADR 0058 (Stufe C2) laesst der Stand das Feld aus (spielstand.ts,
+ * `KOERPER_UNGELESEN`); die Zaehlung bleibt fuer aeltere Staende und ist sonst 0.
  */
 function standUnterschiede(ja, jb) {
   const aus = [];

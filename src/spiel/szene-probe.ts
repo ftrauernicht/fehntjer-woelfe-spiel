@@ -9,7 +9,9 @@ import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
-import { type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { FernAnzeige } from "./fern-anzeige.js";
+import { fernLaeuft, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
@@ -384,6 +386,11 @@ export class SzeneProbe extends Phaser.Scene {
   private steckWache = new Steckwaechter();
   /** Taste M im Entwicklungsbau. Lebt ueber den Neustart hinweg. Siehe mitschnitt.ts. */
   private mitschnitt?: Mitschnitt;
+  /**
+   * Online zu zweit (ADR 0058): Anzeige und Eingabe dieses Geraets, solange ein
+   * Lauf online laeuft; sonst null. Gesetzt in init(), angelegt in create().
+   */
+  private fern: FernAnzeige | null = null;
 
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
@@ -395,7 +402,9 @@ export class SzeneProbe extends Phaser.Scene {
    * `scene.start("probe", { level })` waehlt; ein `restart()` ohne Angabe bleibt im Level.
    * Wer ein Level nennt und keine Spielerzahl, spielt allein.
    */
-  init(daten?: { level?: string; spieler?: number }): void {
+  init(daten?: { level?: string; spieler?: number; fern?: boolean }): void {
+    // Online nur mit laufender Sitzung (spiel/fern-spiel.ts) - nie aus einer Adresszeile.
+    this.fern = daten?.fern === true && fernLaeuft() ? new FernAnzeige() : null;
     if (daten?.level && daten.level !== this.levelName) this.levelSetzen(daten.level);
     if (daten?.spieler) this.spielerZahl = Math.max(1, Math.min(2, Math.floor(daten.spieler)));
     else if (daten?.level) this.spielerZahl = 1;
@@ -600,7 +609,8 @@ export class SzeneProbe extends Phaser.Scene {
     // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern, nur
     // fuer diesen Wolf. Ohne Look bleibt es der Atlas "wolf" (ADR 0048).
     {
-      const textur = lookTextur(this, meinLook());
+      // Online tragen beide Woelfe den ausgelieferten Look: Das andere Geraet kennt diesen nicht.
+      const textur = lookTextur(this, this.fern ? {} : meinLook());
       this.w.aussehen = { ...this.w.aussehen, textur };
       animationenAnlegen(this, textur, this.info);
       lookTexturenAufraeumen(this, [textur]);
@@ -1212,6 +1222,11 @@ export class SzeneProbe extends Phaser.Scene {
 
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
     if (messung) this.schleifeSchlafen();
+    // Online: Ab hier rechnet die Schleife von spiel/fern-spiel.ts, im Gleichlauf mit dem anderen Geraet.
+    if (this.fern && messung) {
+      this.fern.anlegen(this, () => this.woelfe.map((z) => z.wolf), this.touch);
+      fernSzeneDa(this.fernAnschluss());
+    } else this.fern = null;
   }
 
   /**
@@ -2926,6 +2941,40 @@ export class SzeneProbe extends Phaser.Scene {
       tweensLaufen: () => this.tweens.getTweens().length > 0,
       ereignisbuch: () => this.ereignisbuch(),
       ereignisbuchLeeren: () => { this.ereignisbuchLeeren(); },
+    };
+  }
+
+  /**
+   * ONLINE ZU ZWEIT (ADR 0058): was spiel/fern-spiel.ts zum Rechnen braucht.
+   * Gerechnet wird ueber den Anschluss der festen Folgen - derselbe Weg wie
+   * `botFolge`, darum ist ein Lauf online Bild fuer Bild seine Aufzeichnung.
+   */
+  private fernAnschluss(): FernSzenenAnschluss {
+    const f = this.folgeAnschluss(), anzeige = this.fern!;
+    return {
+      anzeige,
+      rechnen: (m0, m1, zeichnen) => {
+        f.tasten({ ...ausByte(m0), zwei: ausByte(m1) });
+        f.schritt(BILD_MS, zeichnen);
+      },
+      zeichnen: () => {
+        const g = this.game, r = g.renderer;
+        r.preRender();
+        g.events.emit(Phaser.Core.Events.PRE_RENDER, r, this.botTakt, 0);
+        g.scene.render(r);
+        r.postRender();
+        g.events.emit(Phaser.Core.Events.POST_RENDER, r, this.botTakt, 0);
+      },
+      summe: () => this.zustandsPruefsumme(),
+      standSichern: () => JSON.stringify(this.standSichern()),
+      standLaden: (text) => this.standLaden(JSON.parse(text) as Spielstand),
+      geschafft: () => this.geschafft,
+      befehl: (k) => !!this.touchKnoepfe?.befehl(k),
+      loslassen: () => {
+        if (this.bot) { this.bot.tastenSetzen(null); this.bot.anhalten(); }
+        this.schleifeWecken();
+      },
+      verstellen: () => { this.uhr += 1e-9; },
     };
   }
 

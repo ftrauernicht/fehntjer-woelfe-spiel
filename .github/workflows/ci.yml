@@ -4,7 +4,8 @@ name: CI
 # und "Wiederholbar messen"); hier laufen sie bei jedem Push und Pull Request,
 # damit kein Stand nach main kommt, den nur ein Rechner für gut hielt.
 #
-#   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build.
+#   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build,
+#                dazu Online zu zweit ohne Browser (Gleichlauf und Treff, ADR 0058).
 #                Reicht ausgabe/atlas/ an die Browser-Jobs weiter, damit der
 #                Atlas nur einmal gerechnet wird.
 #   bestwege     Je Level die gelernten Bestwege beider Personas, zweimal vom
@@ -14,7 +15,7 @@ name: CI
 #                dasselbe Spiel (ADR 0050).
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
-#   audit        npm audit: ausgeliefert (Spiel und server/) ab "moderate",
+#   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
 #                Werkzeugkette nur als Hinweis (ADR 0055).
 #
 # Die Container-Images baut images.yml (ADR 0054).
@@ -64,6 +65,14 @@ jobs:
 
       - name: TypeScript
         run: npx tsc --noEmit
+
+      - name: Online zu zweit ohne Browser (Gleichlauf, Treff)
+        # ADR 0058: zwei Sitzungen ueber eine nachgebaute Leitung mit Laufzeit,
+        # Stau und Abriss, danach der Treff selbst (Raeume, Fristen, Grenzen).
+        run: |
+          node werkzeug/fern-logik-pruefen.mjs
+          npm ci --prefix treff --no-audit --no-fund
+          node werkzeug/treff-pruefen.mjs
 
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
@@ -228,6 +237,10 @@ jobs:
       - name: Ausgeliefert (Abgleich-Dienst)
         run: npm audit --omit=dev --audit-level=moderate
         working-directory: server
+
+      - name: Ausgeliefert (Treff)
+        run: npm audit --omit=dev --audit-level=moderate
+        working-directory: treff
 
       - name: Werkzeugkette (nur Hinweis)
         # sharp, resvg, Vite und TypeScript laufen nur auf dem eigenen Rechner

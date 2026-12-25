@@ -1,0 +1,463 @@
+/**
+ * ONLINE ZU ZWEIT IM SPIEL (ADR 0058) - Leitung, Sitzung und Szenen verbunden.
+ *
+ * Hier laeuft zusammen, was die reine Logik nicht weiss: welche Szene gerade
+ * steht, wie ein Lauf beginnt (Szene "probe" mit angekuendigtem Startwert, wie
+ * ein Bot-Lauf), wer rechnet (eine eigene Bildschleife statt der von Phaser)
+ * und was die Tasten ausserhalb des Spiels tun (R, Enter, Esc, Emotes).
+ *
+ * WARUM EINE EIGENE SCHLEIFE: Im Gleichlauf darf ein Bild erst gerechnet werden,
+ * wenn die Tasten beider da sind. Die Szene laeuft darum wie bei einer Messung:
+ * Phasers Schleife schlaeft (szene-probe.ts, `messungAnkuendigen`), und diese
+ * Schleife rechnet je Browserbild hoechstens zwei Spielbilder - oder keines und
+ * zeichnet nur, wenn der andere noch fehlt. Gerechnet wird dabei ueber den
+ * Anschluss, den auch bot-folge.ts nimmt: Ein Lauf online ist Bild fuer Bild
+ * derselbe wie seine Aufzeichnung, nachgespielt mit `botFolge`.
+ *
+ * Es gibt hoechstens eine Sitzung zugleich. Ohne Treff-Adresse im Bau
+ * (VITE_TREFF_DIENST) wird dieses Modul nie benutzt; das Menue fragt `treffDa()`.
+ */
+import Phaser from "phaser";
+import { TreffVerbindung, type TreffEreignis } from "./fern-verbindung.js";
+import { Sitzung, type SitzungsEnde, type Verbindung } from "../logik/fern-sitzung.js";
+import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
+import { EMOTES, raumCodeText, type Raumzeichen, type TreffFehler } from "../logik/fern-protokoll.js";
+import { levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { levelPruefsumme } from "../logik/level-pruefsumme.js";
+import { freierStartwert } from "../logik/zufall.js";
+import { alleNamen } from "../logik/namen.js";
+import { tastenAus } from "./bot-folge.js";
+import { aktiv } from "./profil-ablage.js";
+import type { FernAnzeige } from "./fern-anzeige.js";
+
+/** Nur im Entwicklungsbau: eine andere Adresse je Browser (werkzeug/fern-pruefen.mjs, ueber eine gestoerte Leitung). */
+let pruefAdresse: string | null = null;
+
+/** Die Adresse des Treffs aus dem Bau, oder null: dann gibt es Online zu zweit nicht. */
+export function treffAdresse(): string | null {
+  const a = import.meta.env.DEV && pruefAdresse ? pruefAdresse : import.meta.env.VITE_TREFF_DIENST?.trim();
+  return a ? a : null;
+}
+export const treffDa = (): boolean => treffAdresse() !== null;
+
+/** Was die Szene "probe" fuer einen Lauf online bereitstellt (szene-probe.ts, `fernAnschluss`). */
+export interface FernSzenenAnschluss {
+  anzeige: FernAnzeige;
+  /** Ein Bild rechnen, mit diesen Tasten; `zeichnen`: danach auch zeichnen. */
+  rechnen(m0: number, m1: number, zeichnen: boolean): void;
+  /** Nur zeichnen, ohne zu rechnen (der andere fehlt noch). */
+  zeichnen(): void;
+  summe(): string;
+  standSichern(): string;
+  standLaden(text: string): void;
+  geschafft(): boolean;
+  /** Ein Touch-Befehl der Szene (Nochmal, Weiter, Auswahl). */
+  befehl(k: "nochmal" | "weiter" | "auswahl"): boolean;
+  /** Die Szene gibt die Steuerung zurueck: Bot aus, Phasers Schleife wach. */
+  loslassen(): void;
+  /** Nur fuer die Pruefung: die Welt um ein Haar verstellen, damit die Summen abweichen. */
+  verstellen(): void;
+}
+
+/** Wo die Sitzung steht - fuer das Menue. */
+export type FernPhase = "verbinden" | "raum" | "verbunden" | "lauf" | "ende";
+export interface FernZustand {
+  phase: FernPhase;
+  platz: 0 | 1 | null;
+  code: Raumzeichen[] | null;
+  verbindung: Verbindung | null;
+  /** Name und Zahl des anderen, aus der Wortliste. */
+  partner: string | null;
+  fehler: TreffFehler | "netz" | null;
+  ende: SitzungsEnde | null;
+}
+
+type Wunschtaste = "nochmal" | "weiter" | "auswahl";
+
+/** Im Browser: deflate-raw ueber CompressionStream. */
+const PACKER: Packer = {
+  packen: async (text) => strom(new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"))),
+  entpacken: async (daten) => new TextDecoder().decode(await strom(
+    new Blob([daten as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw")))),
+};
+async function strom(s: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+const nameVon = (p: { name: number; zahl: number } | null): string | null =>
+  p ? `${alleNamen()[p.name] ?? "Wolf"} ${p.zahl}` : null;
+
+class FernSpiel {
+  zustand: FernZustand = { phase: "verbinden", platz: null, code: null, verbindung: null, partner: null, fehler: null, ende: null };
+  sitzung: Sitzung | null = null;
+  /** Die zuletzt geschaffte Aufzeichnung (fuer die Bestenliste, ADR 0058 Punkt 5). */
+  letzterLauf: FernLauf | null = null;
+  meldungen: Array<Meldung | { art: "rundlauf"; ms: number }> = [];
+  private treff: TreffVerbindung;
+  private beobachter = new Set<() => void>();
+  private anschluss: FernSzenenAnschluss | null = null;
+  private raf: number | null = null;
+  private zuletzt: number | null = null;
+  private akku = 0;
+  private zumWahl = false;
+  /** Touch-Befehle und Gamepad-Knoepfe vom letzten Bild: ausgeloest wird beim Druecken, nicht beim Halten. */
+  private vorher = new Set<string>();
+  private tasteHoeren = (ev: KeyboardEvent): void => this.taste(ev);
+  /** Pruefhaken (nur Entwicklungsbau): feste Tasten je Bild statt der Geraete, Halt, Tempo. */
+  pruef: { folge: number[] | null; haltBei: number; tempo: number; startwert: number | null } =
+    { folge: null, haltBei: Infinity, tempo: 1, startwert: null };
+
+  private game: Phaser.Game;
+
+  constructor(game: Phaser.Game, adresse: string) {
+    this.game = game;
+    this.treff = new TreffVerbindung(adresse, (e) => this.vomTreff(e));
+  }
+
+  oeffnen(): void { this.treff.oeffnen(); }
+  beitreten(code: readonly Raumzeichen[]): void { this.treff.beitreten(code); }
+  beobachten(tun: () => void): () => void { this.beobachter.add(tun); return () => this.beobachter.delete(tun); }
+
+  /** Endgueltig gehen, von wo auch immer. */
+  verlassen(): void {
+    if (this.sitzung && this.sitzung.verbindung !== "zu") this.sitzung.verlassen();
+    else this.schliessen("verlassen");
+  }
+
+  // --- LEITUNG ----------------------------------------------------------------------------
+
+  private vomTreff(e: TreffEreignis): void {
+    const s = this.sitzung;
+    switch (e.art) {
+      case "raum":
+        this.zustand.code = e.code;
+        this.zustand.platz = e.platz;
+        this.zustand.phase = "raum";
+        this.sitzung = this.sitzungBauen(e.platz);
+        if (e.andere) this.sitzung.partnerDa();
+        break;
+      case "da": s?.partnerDa(); break;
+      case "weg": s?.partnerWeg(); break;
+      case "zurueck": s?.partnerZurueck(); break;
+      case "getrennt": s?.getrennt(); break;
+      case "wieder": s?.wiederverbunden(e.andere); break;
+      case "zu": {
+        // Gegangen oder nicht wiedergekommen ist der andere; abgelaufen oder Dienstende schliesst der Treff.
+        const ende = e.grund === "verlassen" || e.grund === "weg" ? "partner-verlassen" : e.grund === "getrennt" ? "verbindung" : "treff-zu";
+        if (e.grund === "abgelaufen") this.zustand.fehler = "abgelaufen";
+        if (s) s.raumZu(ende); else this.schliessen(ende);
+        break;
+      }
+      case "fehler": this.zustand.fehler = e.grund; this.schliessen("verbindung"); break;
+      case "nachricht": s?.empfangen(e.daten); break;
+    }
+    this.geaendert();
+  }
+
+  private sitzungBauen(platz: 0 | 1): Sitzung {
+    const ich = aktiv();
+    const name = Math.max(0, alleNamen().indexOf(ich.name));
+    const sitzung = new Sitzung({
+      platz, bau: __SPIEL_BAU__, name, zahl: ich.zahl,
+      senden: (n) => this.treff.senden(n),
+      schliessen: () => this.treff.schliessen(),
+      uhr: () => performance.now(),
+      startwert: () => this.pruef.startwert ?? freierStartwert(),
+      packer: PACKER,
+      levelPruefsumme: (level) => {
+        const l = levelEintrag(level);
+        return l ? levelPruefsumme(l.daten as unknown as Record<string, unknown>) : null;
+      },
+      naechstesLevel: (level) => naechstesLevel(level)?.name ?? null,
+      melden: (m) => { this.meldungen.push(m); if (this.meldungen.length > 200) this.meldungen.shift(); },
+      spiel: {
+        laufBeginnen: (start) => this.laufBeginnen(start.level, start.startwert),
+        zurWahl: () => this.zurWahl(),
+        ende: (grund) => this.schliessen(grund),
+        emote: (p, nr) => this.anschluss?.anzeige.emote(p, nr, performance.now()),
+        geschafft: () => this.anschluss?.geschafft() ?? false,
+        geaendert: () => this.geaendert(),
+      },
+    });
+    sitzung.lokal = (bild) => {
+      const f = this.pruef.folge;
+      if (f) return f[bild] ?? 0;
+      return this.anschluss?.anzeige.lesen() ?? 0;
+    };
+    return sitzung;
+  }
+
+  private geaendert(): void {
+    const s = this.sitzung;
+    if (s) {
+      this.zustand.verbindung = s.verbindung;
+      this.zustand.partner = nameVon(s.partner);
+      // Beide da, gleicher Bau: der Gastgeber waehlt das Level, der Gast wartet darauf.
+      if (s.verbindung === "verbunden" && this.zustand.phase === "raum") {
+        this.zustand.phase = "verbunden";
+        this.zumWahl = true;
+      }
+    }
+    this.anzeigen();
+    for (const b of [...this.beobachter]) b();
+    if (this.zumWahl) { this.zumWahl = false; this.zurWahl(); }
+  }
+
+  // --- SZENEN -----------------------------------------------------------------------------
+
+  /** Die laufende Szene durch `key` ersetzen. Die Szene "probe" gibt vorher die Steuerung zurueck. */
+  private wechseln(key: string, daten: object): void {
+    this.schleifeAus();
+    this.anschluss?.loslassen();
+    this.anschluss = null;
+    const aktivSzene = this.game.scene.getScenes(true)[0];
+    if (aktivSzene) aktivSzene.scene.start(key, daten);
+    else this.game.scene.start(key, daten);
+  }
+
+  private zurWahl(): void {
+    if (!this.sitzung) return;
+    this.zustand.phase = "verbunden";
+    if (this.sitzung.gastgeber) this.wechseln("auswahl", { spieler: 2, fern: true });
+    else this.wechseln("menue", { fern: "warten" });
+  }
+
+  private laufBeginnen(level: string, startwert: number): void {
+    this.zustand.phase = "lauf";
+    this.letzterLauf = null;
+    this.schleifeAus();
+    this.anschluss?.loslassen();
+    this.anschluss = null;
+    // Wie ein Bot-Lauf (bot-folge.ts, `neustart`): Startwert ankuendigen, dann starten.
+    // Die Szene ruft `fernSzeneDa`, sobald sie steht und Phasers Schleife schlaeft.
+    const probe = this.game.scene.getScene("probe") as unknown as { messungAnkuendigen(s: number): string };
+    probe.messungAnkuendigen(startwert);
+    const aktivSzene = this.game.scene.getScenes(true)[0];
+    const daten = { level, spieler: 2, fern: true };
+    if (aktivSzene) aktivSzene.scene.start("probe", daten); else this.game.scene.start("probe", daten);
+  }
+
+  /** Aus create() der Szene "probe": Sie steht, die Schleife schlaeft. */
+  szeneDa(a: FernSzenenAnschluss): void {
+    this.anschluss = a;
+    const s = this.sitzung;
+    if (!s) return;
+    s.szeneBereit({ summe: () => a.summe(), standSichern: () => a.standSichern(), standLaden: (t) => a.standLaden(t) });
+    this.zuletzt = null; this.akku = 0; this.vorher.clear();
+    addEventListener("keydown", this.tasteHoeren);
+    this.raf = requestAnimationFrame(this.schleife);
+    this.anzeigen();
+  }
+
+  /** Die Sitzung ist vorbei: ins Menue, das sagt, warum. Allein weiter bleibt man im Level. */
+  private schliessen(grund: SitzungsEnde): void {
+    if (this.zustand.phase === "ende") return;
+    this.zustand.phase = "ende";
+    this.zustand.ende = grund;
+    this.treff.schliessen();
+    this.wechseln("menue", { fern: "ende" });
+    for (const b of [...this.beobachter]) b();
+  }
+
+  // --- DIE SCHLEIFE ---------------------------------------------------------------------------
+
+  private schleife = (jetzt: number): void => {
+    this.raf = null;
+    const a = this.anschluss, s = this.sitzung;
+    if (!a || !s) return;
+    this.raf = requestAnimationFrame(this.schleife);
+    s.takt();
+    this.bedienen();
+    if (this.anschluss !== a) return;   // eine Taste hat den Lauf beendet
+    const gl = s.gleichlauf;
+    const dt = this.zuletzt === null ? BILD_MS : Math.min(100, jetzt - this.zuletzt);
+    this.zuletzt = jetzt;
+    const tempo = this.pruef.tempo;
+    // Hoechstens zwei Bilder je Browserbild (mit Pruef-Tempo mehr): Wer zurueckliegt,
+    // holt auf, ohne dass ein langer Ruckler auf einmal nachgerechnet wird.
+    const hoechstens = Math.max(2, Math.ceil(2 * tempo));
+    this.akku = Math.min(this.akku + dt * tempo, BILD_MS * hoechstens);
+    const plan: Array<[number, number]> = [];
+    while (gl && this.akku >= BILD_MS - 0.5 && plan.length < hoechstens && gl.bild < this.pruef.haltBei) {
+      const m = gl.bildHolen();
+      if (!m) break;
+      this.akku -= BILD_MS;
+      // Gerechnet wird gleich hier, Bild fuer Bild: nachBild() vergleicht die Summe dieses Bildes.
+      const letztes = plan.length + 1 >= hoechstens || this.akku < BILD_MS - 0.5;
+      a.rechnen(m[0], m[1], letztes);
+      plan.push(m);
+      gl.nachBild();
+      if (!this.letzterLauf && a.geschafft()) this.letzterLauf = s.aufzeichnung("geschafft", a.summe());
+      if (letztes) break;
+    }
+    if (!plan.length) { this.akku = Math.min(this.akku, BILD_MS); a.zeichnen(); }
+    gl?.abschicken();
+    a.anzeige.stellen(jetzt);
+    this.anzeigen();
+  };
+
+  private schleifeAus(): void {
+    if (this.raf !== null) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    removeEventListener("keydown", this.tasteHoeren);
+  }
+
+  // --- BEDIENUNG ------------------------------------------------------------------------------
+
+  private taste(ev: KeyboardEvent): void {
+    if (ev.repeat) return;
+    if (ev.key === "1" || ev.key === "2" || ev.key === "3") { this.sitzung?.emote(Number(ev.key) - 1); return; }
+    if (ev.key === "r" || ev.key === "R") this.wunsch("nochmal");
+    else if (ev.key === "Enter") this.wunsch("weiter");
+    else if (ev.key === "Escape") this.wunsch("auswahl");
+  }
+
+  /** Je Browserbild: Touch-Befehle, Gamepad-Knoepfe und angetippte Emotes. */
+  private bedienen(): void {
+    const a = this.anschluss;
+    if (!a) return;
+    const jetzt = new Set<string>();
+    for (const k of ["nochmal", "weiter", "auswahl"] as const) if (a.befehl(k)) jetzt.add(k);
+    const pad = navigator.getGamepads?.()[0];
+    // Y, LB, RB: die drei Emotes. Start: wie Enter.
+    if (pad) for (const [knopf, was] of [[3, "e0"], [4, "e1"], [5, "e2"], [9, "weiter"]] as const)
+      if (pad.buttons[knopf]?.pressed) jetzt.add(was);
+    const neu = [...jetzt].filter((k) => !this.vorher.has(k));
+    this.vorher = jetzt;
+    for (const k of neu) {
+      if (k.startsWith("e")) this.sitzung?.emote(Number(k.slice(1)));
+      else this.wunsch(k as Wunschtaste);
+    }
+    for (const t of a.anzeige.abholen()) {
+      if (t === "allein") this.sitzung?.alleinWeiter();
+      else if (t >= 0 && t < EMOTES) this.sitzung?.emote(t);
+    }
+  }
+
+  private wunsch(was: Wunschtaste): void {
+    const s = this.sitzung, a = this.anschluss;
+    if (!s || !a) return;
+    // Wartet das Spiel auf den anderen, heisst Enter: nicht mehr warten.
+    if (was === "weiter" && (s.verbindung === "partner-weg" || s.verbindung === "getrennt")) { s.alleinWeiter(); return; }
+    if (s.verbindung !== "allein") { s.wunsch(was); return; }
+    // Allein weiter ist es ein Spiel wie jedes andere: Die Online-Sitzung ist vorbei.
+    const level = s.start?.level;
+    if (!level || (was === "weiter" && !a.geschafft())) return;
+    const ziel = was === "nochmal" ? { key: "probe", daten: { level, spieler: 1 } }
+      : was === "weiter" && naechstesLevel(level) ? { key: "probe", daten: { level: naechstesLevel(level)!.name, spieler: 1 } }
+      : { key: "auswahl", daten: { level, spieler: 1 } };
+    this.zustand.phase = "ende";
+    this.zustand.ende = "fertig";
+    this.wechseln(ziel.key, ziel.daten);
+    fern = null;
+  }
+
+  // --- ANZEIGE ---------------------------------------------------------------------------------
+
+  private anzeigen(): void {
+    const a = this.anschluss, s = this.sitzung;
+    if (!a || !s) return;
+    const wer = this.zustand.partner ?? "dem anderen Wolf";
+    const gl = s.gleichlauf;
+    const rest = (): number => {
+      const st = gl?.stockt() ?? 0;
+      return Math.max(0, Math.ceil(20 - st / 1000));
+    };
+    switch (s.verbindung) {
+      case "partner-weg":
+        a.anzeige.zeigen(`Online mit ${wer}`, `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, false);
+        return;
+      case "getrennt":
+        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nNeuer Versuch läuft – noch ${rest()} Sekunden.`, false);
+        return;
+      case "allein":
+        a.anzeige.zeigen("Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl", null, false);
+        return;
+      default: {
+        const wartet = gl && !gl.kannRechnen() && (gl.stockt() ?? 0) > 1500;
+        a.anzeige.zeigen(wartet ? `Warte auf ${wer} …` : `Online mit ${wer}`, null, true);
+      }
+    }
+  }
+}
+
+/** Die eine Sitzung, oder null. */
+let fern: FernSpiel | null = null;
+
+export function fernSitzung(): FernSpiel | null { return fern; }
+
+/** Raum oeffnen oder beitreten. Eine alte Sitzung geht dabei zu Ende. */
+export function fernStarten(game: Phaser.Game, wie: { art: "oeffnen" } | { art: "beitreten"; code: readonly Raumzeichen[] }): FernSpiel | null {
+  const adresse = treffAdresse();
+  if (!adresse) return null;
+  fern?.verlassen();
+  fern = new FernSpiel(game, adresse);
+  if (wie.art === "oeffnen") fern.oeffnen(); else fern.beitreten(wie.code);
+  return fern;
+}
+
+/** Fuer das Menue: nach einem Ende den Zustand vergessen. */
+export function fernVergessen(): void {
+  if (fern && fern.zustand.phase !== "ende") fern.verlassen();
+  fern = null;
+}
+
+/** Fuer szene-probe.ts: Laeuft gerade ein Lauf online an? */
+export const fernLaeuft = (): boolean => fern?.zustand.phase === "lauf";
+
+/** Aus create() der Szene "probe". */
+export function fernSzeneDa(a: FernSzenenAnschluss): void { fern?.szeneDa(a); }
+
+/** Fuer die Levelauswahl (Gastgeber). */
+export function fernLevelWaehlen(level: string): void { fern?.sitzung?.levelWaehlen(level); }
+
+/**
+ * PRUEFHAKEN, nur im Entwicklungsbau (werkzeug/fern-pruefen.mjs): Raeume oeffnen
+ * und betreten ohne Menue, feste Tasten statt der Geraete, Zustand lesen.
+ */
+export function fernHakenEinbauen(game: Phaser.Game): void {
+  const folgeMasken = (folge: Array<{ t: string; n: number }>, platz: 0 | 1): number[] => {
+    const m = [0];
+    for (const { t, n } of folge) {
+      const k = tastenAus(t), e = platz === 0 ? k : k.zwei;
+      const b = e ? (e.links ? 1 : 0) | (e.rechts ? 2 : 0) | (e.springen ? 4 : 0) | (e.hocken ? 8 : 0) | (e.schiessen ? 16 : 0) : 0;
+      for (let i = 0; i < n; i++) m.push(b);
+    }
+    return m;
+  };
+  (globalThis as unknown as { fernhaken: object }).fernhaken = {
+    oeffnen: () => { fernStarten(game, { art: "oeffnen" }); },
+    beitreten: (code: Raumzeichen[]) => { fernStarten(game, { art: "beitreten", code }); },
+    treff: (adresse: string) => { pruefAdresse = adresse; },
+    pruefen: (o: { folge?: Array<{ t: string; n: number }>; haltBei?: number; tempo?: number; startwert?: number }) => {
+      if (!fern) return "keine Sitzung";
+      const platz = fern.zustand.platz ?? 0;
+      if (o.folge) fern.pruef.folge = folgeMasken(o.folge, platz);
+      if (o.haltBei !== undefined) fern.pruef.haltBei = o.haltBei;
+      if (o.tempo !== undefined) fern.pruef.tempo = o.tempo;
+      if (o.startwert !== undefined) fern.pruef.startwert = o.startwert;
+      return "ok";
+    },
+    levelWaehlen: (level: string) => fernLevelWaehlen(level),
+    zustand: () => {
+      const s = fern?.sitzung, gl = s?.gleichlauf;
+      return fern ? {
+        ...fern.zustand, code: fern.zustand.code ? raumCodeText(fern.zustand.code) : null,
+        bild: gl?.bild ?? 0, laeuft: !!gl, stand: gl?.stand() ?? null, start: s?.start ?? null,
+        rundlauf: s?.rundlauf ?? [], meldungen: fern.meldungen.filter((m) => m.art !== "rundlauf"),
+        geschafft: !!fern.letzterLauf,
+      } : null;
+    },
+    aufzeichnung: (ende: "geschafft" | "abgebrochen" = "abgebrochen") => {
+      const s = fern?.sitzung;
+      if (fern?.letzterLauf && ende === "geschafft") return fern.letzterLauf;
+      const a = (s?.gleichlauf && (game.scene.getScene("probe") as unknown as { zustandsPruefsumme(): string })) || null;
+      return s && a ? s.aufzeichnung(ende, a.zustandsPruefsumme()) : null;
+    },
+    verstellen: () => { (fern as unknown as { anschluss: FernSzenenAnschluss | null } | null)?.anschluss?.verstellen(); },
+    emote: (nr: number) => fern?.sitzung?.emote(nr),
+    wunsch: (was: Wunschtaste) => fern?.sitzung?.wunsch(was),
+    alleinWeiter: () => fern?.sitzung?.alleinWeiter(),
+    verlassen: () => fern?.verlassen(),
+  };
+}

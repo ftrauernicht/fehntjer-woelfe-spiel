@@ -55,6 +55,12 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  bilder-vergleichen.mjs WebP gegen PNG: verlustfrei bitgleich,
                                     Kulisse je Teil mit Vergleichsbild
                  schaerfe-fotos.mjs Fotos in Geraeteaufloesung (ADR 0057)
+                 bau-kennung.mjs    Kennung des Baus fuer Online zu zweit
+                                    (__SPIEL_BAU__, ADR 0058)
+                 fern-logik-pruefen.mjs Online zu zweit ohne Browser: zwei
+                                    Sitzungen ueber eine nachgebaute Leitung (CI)
+                 treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
+                 fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
@@ -62,8 +68,11 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
                  Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
+treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterreichen, nichts gespeichert (ADR 0058)
+                 Dockerfile     der Treff als Container, gebaut aus dem Wurzelordner
+                 package.json   eigene Abhängigkeit (ws; npm install in treff/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
-.github/workflows/images.yml  baut die beiden Images für den Betrieb (ADR 0054)
+.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff (ADR 0054, 0058)
 src/index.html   das Spiel
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -80,7 +89,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
+                 einstellungen.ts  Landschaft, Touch, Weiterspielen, Online: lesen, ändern, alte Merker übernehmen (ADR 0045)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -90,6 +99,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
+                 fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
+                 fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
+                 fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Wünsche, Emotes, Abriss
                  bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
@@ -103,6 +115,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
                  karte-druck.ts    die Druckansicht der Spielerkarte
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
+                 fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
+                 fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
+                 fern-anzeige.ts   Online zu zweit im Level: Zeile oben, Emotes, Warte-Tafel
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild

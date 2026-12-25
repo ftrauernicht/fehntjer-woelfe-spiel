@@ -1,6 +1,7 @@
-# Die beiden Images fuer den eigenen Betrieb (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
-# Abgleich-Dienst (api.fehntjer-woelfe.de). Die Test-Gates des Repos stehen in
-# ci.yml; hier nur, was die Images brauchen.
+# Die Images fuer den eigenen Betrieb (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
+# Abgleich-Dienst (api.fehntjer-woelfe.de), dazu der Treff fuer Online zu zweit (ADR 0058,
+# noch nicht in Betrieb). Die Test-Gates des Repos stehen in ci.yml; hier nur, was die
+# Images brauchen.
 #
 #   Push auf einen Zweig              -> beide Images als :<commit>
 #   Push auf main                     -> beide Images als :<commit>, dann :betrieb (ADR 0062)
@@ -160,6 +161,12 @@ jobs:
             datei: deploy/spiel.Dockerfile
             bild: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
             bauargs: VITE_ABGLEICH_DIENST
+          # Online zu zweit (ADR 0058). Gebaut wird er mit; ":betrieb" bekommt er erst,
+          # wenn er in Betrieb geht (Stufe C6) - bis dahin setzt "freigeben" nur die beiden oben.
+          - name: treff
+            datei: treff/Dockerfile
+            bild: ghcr.io/ftrauernicht/fehntjer-woelfe-treff
+            bauargs: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -237,3 +237,47 @@ Folgen im Archiv beweisen nichts.
   (weiteste Zelle, vor der kein Ball ungetreten liegt; nur aus Zellen mit bekanntem
   `baelle`), `zielFehlt` (auf dem Zielweg liegen geblieben), `jeBall` (je Ball: in wie vielen
   Zellen getreten, in wie vielen liegen gelassen), `zellenBekannt`, `baelleGesamt`, `pokaleGesamt`.
+
+## 5. Lauf online (`fern-lauf`)
+
+Ein Lauf bei „Online zu zweit“ ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md))
+wird auf beiden Geräten aufgezeichnet, mit den Tasten beider Wölfe und allem, was es braucht,
+um ihn nachzuspielen (`aufzeichnung` in `src/logik/fern.ts`, im Entwicklungsbau über
+`fernhaken.aufzeichnung()`). Gedacht ist er für die Online-Bestenliste: Sie spielt den Lauf nach,
+statt einer gemeldeten Zahl zu glauben.
+
+```json
+{
+  "art": "fern-lauf", "version": 1,
+  "level": "probe", "levelPruefsumme": "…", "spieler": 2,
+  "startwert": 1234567, "bau": "0.9.0-3f2a…", "verzoegerung": 4, "platz": 0,
+  "ergebnis": {
+    "ende": "geschafft", "bilder": 4423, "endPruefsumme": "2dc56de5",
+    "pruefsummen": ["…", "…"], "allein": null, "neuSynchronisiert": 0
+  },
+  "folge": [{ "t": "|R", "n": 9 }, { "t": "R|R", "n": 40 }]
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `level`, `levelPruefsumme` | welches Level, und dass beide Geräte dieselben Leveldaten hatten (`levelPruefsumme` aus `src/logik/level-pruefsumme.ts`) |
+| `startwert` | der Startwert der angekündigten Messung, vom Gastgeber gewürfelt |
+| `bau` | `__SPIEL_BAU__`: Version und SHA-256 über `src/`. Nachspielen nur mit genau diesem Bau |
+| `verzoegerung` | D, die Verzögerung in Bildern; für das Nachspielen ohne Bedeutung |
+| `platz` | wer aufgezeichnet hat: 0 Gastgeber (Spieler 1), 1 Gast (Spieler 2) |
+| `ergebnis.ende` | `geschafft` (Ziel erreicht) oder `abgebrochen` (neu begonnen, verlassen, Verbindung zu) |
+| `ergebnis.bilder`, `endPruefsumme` | so viele Bilder lang, und die Prüfsumme nach dem letzten |
+| `ergebnis.pruefsummen` | die Summen alle 60 Bilder wie im Ereignisbuch eines Lerner-Laufs |
+| `ergebnis.allein` | `{ ab, platz }`: ab Bild `ab` hat Spieler `platz + 1` nichts mehr gedrückt (Verbindung weg, allein weiter); sonst `null` |
+| `ergebnis.neuSynchronisiert` | wie oft der Gast den Stand des Gastgebers geladen hat |
+| `folge` | die Tasten beider je Bild als Folge zu zweit (Abschnitt 1, `"RJ\|LS"`) |
+
+**Anfang** ist der Levelanfang wie bei `startKachel: null` (Abschnitt 1): angekündigte Messung
+mit `startwert`, Neustart der Szene mit zwei Wölfen, kein Vorlauf. Nachgespielt wird mit
+`botFolge(null, folge, { startwert })` in einer Szene mit `?level=<level>&spieler=2`; dann stimmen
+Bildzahl, Prüfsummen und Endsumme überein (`werkzeug/fern-pruefen.mjs`, Lauf `probe`).
+
+**Welche gilt:** die des Gastgebers. Beide Aufzeichnungen haben dieselbe `folge`; nur beim Gast
+stehen vor einer Neu-Synchronisation die abgewichenen eigenen Summen. Ein Lauf, der allein
+weiterging, zählt wie jeder andere: Die Tasten des Gegangenen sind ab `allein.ab` leer.
