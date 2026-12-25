@@ -12,12 +12,12 @@
  *
  * Beim Zerschneiden faellt diese Silhouette weg - sie kann sich nicht mit
  * einem Glied mitbewegen. Was uebrigbleibt, sieht an drei Stellen falsch
- * aus, und der Betreiber hat alle drei gemeldet:
+ * aus, und alle drei fielen beim Ansehen auf:
  *
- *   "die finger sind nicht umrandet"  - die Striche zwischen den Fingern
- *   "bei den Schuhen ist es aehnlich" - dasselbe am Schuhbesatz
- *   "beim oberkoerper stimmt noch was nicht" - unter dem Aermel kam eine
- *      helle Flaeche zum Vorschein, die in der Vorlage unter Schwarz liegt
+ *   Finger ohne Umriss    - die Striche zwischen den Fingern fehlten
+ *   Schuhe ebenso         - dasselbe am Schuhbesatz
+ *   Oberkoerper           - unter dem Aermel kam eine helle Flaeche zum
+ *                           Vorschein, die in der Vorlage unter Schwarz liegt
  *
  * ZWEI VERWORFENE ANLAEUFE
  *

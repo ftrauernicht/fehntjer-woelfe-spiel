@@ -121,8 +121,8 @@ Annäherung an ein Tablet. **Auf einem echten iPad nicht gemessen.**
 
 ## Kappe und Mütze auf dem Kopf, Ladenbilder aus dem Rig (24.12., zweiter Durchgang)
 
-Rückmeldung des Eigentümers mit Bildschirmfotos: Die Kappe „schwebt zwischen den Ohren, zu
-klein, Schirm seitlich“; die Schuhbilder im Laden sind „klobige Kästen“.
+Rückmeldung beim Ansehen, mit Bildschirmfotos: Die Kappe schwebte zwischen den Ohren, war zu
+klein und hatte den Schirm seitlich; die Schuhbilder im Laden wirkten wie klobige Kästen.
 
 - **Warum die Kappe schwebte:** Sie musste zwischen die Ohren passen, also blieb nur der
   schmale Streifen Oberkopf dazwischen, und sie ragte darüber hinaus.
@@ -131,8 +131,7 @@ klein, Schirm seitlich“; die Schuhbilder im Laden sind „klobige Kästen“.
   nackten Kopf behält, fielen die Ohren dabei wieder heraus. Technisch ging das. Aber die
   Schnittlinien machten Kerben und Stufen in die Silhouette, links endete die Kappe in
   einer Kante ohne Kontur – und weil die Kappe flach unter den Ohren durch musste, verlor
-  sie ihre Kuppel („flachgedrückte Schiebermütze“, Koordinator nach Ansicht in voller
-  Größe).
+  sie ihre Kuppel und sah in voller Größe aus wie eine flachgedrückte Schiebermütze.
 - **Was trägt: Ohren dahinter.** Runde Krone bzw. Haube, gut ein Viertel breiter als
   vorher, so tief, dass der Saum knapp über den Augen sitzt. Der Artikel liegt einfach über
   dem Kopf, verdeckt den Ohrenansatz, und die Ohrspitzen schauen seitlich heraus – bei

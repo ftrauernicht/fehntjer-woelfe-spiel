@@ -90,7 +90,7 @@ function schreiben() {
 
   const t = [];
   t.push("# Namen für Profile: die Wortlisten", "");
-  t.push("**Stand:** 24.12.2026. **Vom Eigentümer freigegeben** am 24.12.2026; alle Grenzfälle bleiben drin.");
+  t.push("**Stand:** 24.12.2026. **Vom Betreiber freigegeben** am 24.12.2026; alle Grenzfälle bleiben drin.");
   t.push("**Erzeugt** von `werkzeug/namen-uebersicht.mjs` aus [`src/logik/namen.ts`](../src/logik/namen.ts). Wer ein Wort");
   t.push("ändert, ändert es dort und lässt das Werkzeug neu schreiben. **Entscheidung:** [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md),");
   t.push("[ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).", "");
@@ -132,7 +132,7 @@ function schreiben() {
   for (const [w, grund] of GESTRICHEN.adjektive) t.push(`- ${w.join(", ")}: ${grund}`);
   t.push("", "**Nomen**", "");
   for (const [w, grund] of GESTRICHEN.nomen) t.push(`- ${w.join(", ")}: ${grund}`);
-  t.push("", "## Grenzfälle, die drin sind", "", "Bewusst aufgenommen und vom Eigentümer so bestätigt.", "");
+  t.push("", "## Grenzfälle, die drin sind", "", "Bewusst aufgenommen und vom Betreiber so bestätigt.", "");
   for (const [w, grund] of GRENZFAELLE) t.push(`- **${w}:** ${grund}`);
   t.push("", "## Was nicht geprüft werden kann", "");
   t.push("- Ob ein Name an einer bestimmten Schule ein Spitzname für jemanden ist. Dafür gibt es „Neu würfeln“.");

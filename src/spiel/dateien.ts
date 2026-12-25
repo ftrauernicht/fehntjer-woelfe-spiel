@@ -7,7 +7,7 @@
  *
  * `adressenEinsetzen` setzt sie fuer JEDEN Phaser-Lader ein, an einer Stelle:
  * Ein neues `szene.load.image(k, "x.png")` irgendwo im Spiel bekommt so ohne
- * Zutun die richtige Adresse, und ein Level, das ein anderer Strang baut,
+ * Zutun die richtige Adresse, und ein Level, das auf einem anderen Zweig entsteht,
  * laedt nach dem Zusammenfuehren seine Bilder, ohne von all dem zu wissen.
  */
 import Phaser from "phaser";

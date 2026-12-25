@@ -7,7 +7,7 @@
 
 ## Anlass
 
-Vorgabe des Eigentümers: Alle Level ungefähr gleich lang, „immer einige Minuten“, machbar,
+Vorgabe des Betreibers: Alle Level ungefähr gleich lang, „immer einige Minuten“, machbar,
 aber nicht einfach zum Durchlaufen, „das hier ist kein Dark Souls“. Gemessen waren die
 besten Platin-Wege 57 s („Durchs Fehn“) und 43 s („An der Wieke“).
 

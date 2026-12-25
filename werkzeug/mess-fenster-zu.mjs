@@ -15,7 +15,7 @@ import { join } from "node:path";
  * NUR DIE EIGENEN - wenn mehrere Arbeitsstraenge gleichzeitig messen.
  *
  * Ohne Angabe schliesst das Werkzeug ALLE Messfenster, auch die eines
- * anderen Strangs mitten in dessen Messung. Mit `--ports 9410-9419` (oder
+ * anderen Arbeitszweigs mitten in dessen Messung. Mit `--ports 9410-9419` (oder
  * einer Liste `--ports 9410,9411`) nur die mit diesen Debug-Ports. Das
  * Profil eines Messfensters heisst wolf-probe-<port>-..., daran werden sie
  * erkannt.

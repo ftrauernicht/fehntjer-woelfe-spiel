@@ -61,7 +61,7 @@ Kulisse. Fünf der 17 Animationen (fragen, uhr, strecken, fuss-wippen, umsehen) 
 | zweiter Besuch | 0,8–1,1 s (48 × 304) | **0,3 s** (nichts übers Netz) |
 
 Slow 4G: erste Anzeige 0,5 s, Menü 94 s → 5,0 s, Level 1 100 s → 17,3 s. Die Live-Seite
-(Stand vor diesem Strang) maß sich wie der alte Bau: Menü nach 18,2 s, 16,8 MB. Einzelheiten und die Messmethode stehen im
+(Stand vor dieser Änderung) maß sich wie der alte Bau: Menü nach 18,2 s, 16,8 MB. Einzelheiten und die Messmethode stehen im
 Wissensblatt.
 
 ## Verworfene Alternativen

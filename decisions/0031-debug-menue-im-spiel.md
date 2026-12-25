@@ -7,7 +7,7 @@
 Der Lerner ([0029](0029-der-lerner-kehrt-zurueck.md)) lief nur aus einem
 Terminal, die Lernkarte in einem zweiten Fenster, und einen gefundenen Weg im
 Spiel anzusehen hieß, `botFolge` von Hand in die Konsole zu tippen. Der
-Eigentümer will den Bot mit seinen Einstellungen aus der Oberfläche starten
+Betreiber will den Bot mit seinen Einstellungen aus der Oberfläche starten
 und beobachten — vor allem, um zu sehen, wenn etwas hängt.
 
 ## Entscheidung

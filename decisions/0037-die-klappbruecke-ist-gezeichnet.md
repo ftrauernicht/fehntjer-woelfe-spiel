@@ -7,8 +7,8 @@
 
 ## Anlass
 
-Der Eigentümer möchte die weißen Klappbrücken der Gegend im Spiel, „achte darauf, wie sie
-wirklich funktionieren“. Die bisherige war braun, ihr Gegengewicht stand als festes Bild
+Der Betreiber möchte die weißen Klappbrücken der Gegend im Spiel, und zwar so, wie sie
+wirklich funktionieren. Die bisherige war braun, ihr Gegengewicht stand als festes Bild
 daneben und bewegte sich nie. Die Klappe lag fast eine Kachel über dem Ufer und hörte
 mitten im Wasser auf.
 

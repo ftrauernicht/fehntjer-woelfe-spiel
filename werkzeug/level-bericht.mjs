@@ -73,8 +73,8 @@ const SZENE = "probe";
 /**
  * SICHTBAR IST DER STANDARD.
  *
- * Nicht zur Unterhaltung: Wenn das Werkzeug irgendwo haengt und ich es
- * nicht erkenne, soll man es SEHEN koennen. Kopflos nur auf Verlangen.
+ * Nicht zur Unterhaltung: Wenn das Werkzeug irgendwo haengt und die Ausgabe
+ * es nicht verraet, soll man es SEHEN koennen. Kopflos nur auf Verlangen.
  */
 const SICHTBAR = !process.argv.includes("--kopflos");
 /**
@@ -384,8 +384,8 @@ try {
          * irgendwo dazwischen - moeglicherweise auf der einsamen Insel.
          * Der Feinraster misst dann den Spielraum dieser Insel und meldet
          * "SEHR ENG", obwohl zwei Kacheln weiter ein bequemer Weg liegt.
-         * Genau dieser Fehler liess mich bei Kachel 183 "unmoeglich"
-         * sagen: aus EINEM Ansatz auf die Stelle geschlossen.
+         * Genau dieser Fehler fuehrte bei Kachel 183 zu "unmoeglich":
+         * aus EINEM Ansatz auf die Stelle geschlossen.
          */
         let bL = 0, bAb = 0, lf = 0;
         for (let m = 0; m < a.length; m++) {

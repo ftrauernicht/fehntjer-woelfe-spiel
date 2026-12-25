@@ -117,7 +117,7 @@ export function kippWinkel(r: number, hoehe: number): number {
 /**
  * DIE LEISTE, die einen Ball auf einem drehenden Deck haelt.
  *
- * Entschieden am 18.12. (Eigner): Ball 58,5 soll nicht zum Scharnier
+ * Entschieden am 18.12. (Betreiber): Ball 58,5 soll nicht zum Scharnier
  * rollen, wenn die Klappe aufgeht, sondern bleiben, wo er liegt - "eine
  * Leiste am Deck, an der er festhaengen bleibt". Die Leiste sitzt an der
  * TALSEITE des Balls, also zum gelagerten Ende hin, und beruehrt ihn

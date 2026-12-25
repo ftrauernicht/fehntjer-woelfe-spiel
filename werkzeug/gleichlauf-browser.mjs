@@ -28,7 +28,7 @@
  *   chrome   mit werkzeug/mess-chrome.mjs (CDP), kopflos, frisches Profil.
  *   firefox  kopflos, frisches Profil in %TEMP%, gesteuert ueber WebDriver
  *            BiDi (eingebaut seit Firefox 129, `--remote-debugging-port`).
- *            Das Profil des Eigentuemers wird nie benutzt: --profile zeigt
+ *            Ein vorhandenes Browserprofil wird nie benutzt: --profile zeigt
  *            auf einen eigenen leeren Ordner, --no-remote trennt ihn von
  *            einem offenen Firefox.
  *   safari   nicht automatisch (kein Windows). So geht es auf einem Mac:

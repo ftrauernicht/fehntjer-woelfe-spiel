@@ -15,8 +15,7 @@
  *
  * WOFUER: Sechs Messfenster nebeneinander sagen nicht, ob der Lerner
  * vorankommt oder seit zehn Minuten an derselben Stelle haengt - und genau
- * das will der Eigentuemer sehen ("ich will vor allem deswegen was sehen,
- * wenn irgendwo was haengt"). Die Karte zeigt das Level als Streifen, was
+ * das soll man sehen koennen: vor allem, wenn irgendwo etwas haengt. Die Karte zeigt das Level als Streifen, was
  * erreicht ist, wo es endet und warum, was die Arbeiter gerade tun und wie
  * alt der Stand ist.
  *

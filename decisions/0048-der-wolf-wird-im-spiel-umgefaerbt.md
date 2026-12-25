@@ -42,7 +42,7 @@ dem Plan: Wie bekommt der Wolf andere Farben, und wo sitzt eine Mütze in jedem 
    Damit der Rand nur außen um die Figur liegt und nicht als weißer Strich über der Stirn,
    wird der Kopf mit und ohne Artikel gezeichnet und nur der Unterschied behalten.
    **Kappe und Mütze sitzen auf dem Kopf, die Ohren dahinter** (seit 24.12., nach
-   Rückmeldung des Eigentümers: „schwebend zwischen den Ohren, zu klein, Schirm seitlich“):
+   Rückmeldung beim Ansehen: Sie schwebte zwischen den Ohren, war zu klein, der Schirm saß seitlich):
    runde Krone bzw. Haube, gut ein Viertel breiter als vorher, Saum knapp über den Augen,
    der Schirm nach vorn in Blickrichtung. Der Artikel liegt über dem Kopf und verdeckt den
    Ohrenansatz; die Ohrspitzen schauen seitlich heraus, wie bei Cartoonfiguren üblich.
@@ -151,7 +151,7 @@ bringt 510 Punkte.
 - **Die Bilder auf Reitern und Karten kommen aus dem Rig** (`fanshop-bilder.png`, gebaut von
   `werkzeug/fanshop-atlas.mjs`): Schuhe als das echte Bein des Wolfs von der Seite, Kopf-
   Artikel als Wolfskopf, der sie trägt, Fellfarben und Muster als Wolfskopf im neuen Fell.
-  Frei gezeichnet waren die Schuhe „klobige Kästen“ (Eigentümer). Nur das Trikot bleibt
+  Frei gezeichnet wirkten die Schuhe wie klobige Kästen. Nur das Trikot bleibt
   gezeichnet – aus dem Rig wäre es ein Rumpf ohne Kopf.
 - **Ein großer Knopf sagt, was geht:** „Kaufen für 15“, „noch 10 Punkte“, „Anziehen“,
   „Ausziehen“ (nur Kopf und Muster) oder „Trägst du schon“. **Antippen einer Karte kauft

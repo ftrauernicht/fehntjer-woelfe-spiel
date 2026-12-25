@@ -17,7 +17,7 @@
  *   Koop      Was nur zu zweit geht, steht nur in Koop-Leveln (ADR 0044, 0053);
  *             die Saison ist allein, KOOP_LEVEL zu zweit. Eine Raeuberleiter-
  *             Mauer ist allein zu hoch und zu zweit sicher zu schaffen. An
- *             keiner Koop-Stelle laeuft ein Fuchs (Eigentuemer, 24.12.2026).
+ *             keiner Koop-Stelle laeuft ein Fuchs (Betreiber, 24.12.2026).
  *   Laenge    Der Platin-Weg des Lerners dauert LAENGE Sekunden (ADR 0036).
  *             Nur ein Weg fuer genau diese Leveldaten zaehlt; ohne ihn steht
  *             da "nicht gemessen", und der Bau laeuft weiter - ein Level im

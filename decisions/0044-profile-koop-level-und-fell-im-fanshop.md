@@ -8,7 +8,7 @@
 
 ## Anlass
 
-Der Eigentümer hat die offenen Fragen des Plans am 23.12.2026 beantwortet.
+Der Betreiber hat die offenen Fragen des Plans am 23.12.2026 beantwortet.
 
 ## Entscheidung
 

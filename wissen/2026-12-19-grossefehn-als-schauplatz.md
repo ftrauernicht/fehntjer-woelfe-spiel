@@ -1,6 +1,6 @@
 # Großefehn als Schauplatz
 
-**Recherche vom 19.12.2026**, Auftrag des Eigentümers: Ideen für Mühle, obere Ebene und ein
+**Recherche vom 19.12.2026**, Auftrag des Betreibers: Ideen für Mühle, obere Ebene und ein
 Dorf-Level aus dem echten Ort ziehen. Was daraus wird, steht in
 [`plaene/2026-12-19-muehle-und-dorf.md`](../plaene/2026-12-19-muehle-und-dorf.md).
 
@@ -58,7 +58,7 @@ stehen und kehrte um. Die Kette muss fast so lang sein wie das Portal hoch ist.
 
 ## Der Gallimarkt in Leer
 
-Idee des Eigentümers für ein Level: „das kennen viele Leute aus der Gegend“.
+Idee des Betreibers für ein Level, weil ihn viele Leute aus der Gegend kennen.
 
 - Seit 1508, jedes Jahr ab dem zweiten Mittwoch im Oktober, fünf Tage, rund eine halbe
   Million Besucher.

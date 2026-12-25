@@ -450,7 +450,7 @@ async function musterBilder(ordner) {
  * DIE BILDER AUF REITERN UND KARTEN - aus dem Rig, nicht frei gezeichnet.
  *
  * Frei gezeichnete Schuhe waren "klobige Kaesten, die nicht wie die
- * Turnschuhe des Wolfs aussehen" (Eigentuemer). Jetzt zeigt jede Karte das
+ * Turnschuhe des Wolfs aussehen" (Betreiber). Jetzt zeigt jede Karte das
  * Stueck Wolf, das der Artikel aendert, in den Farben des Artikels:
  *
  *   schuh   das nahe Bein ab dem Stutzen, Seitenansicht; der Unterschenkel ist

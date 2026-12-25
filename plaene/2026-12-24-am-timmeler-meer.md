@@ -1,6 +1,6 @@
 # Plan: Am Timmeler Meer
 
-*Entwurf vom 24.12.2026, **freigegeben und gebaut** am selben Tag (alle sieben Fragen wie empfohlen; [ADR 0051](../decisions/0051-wind-am-timmeler-meer.md) hält fest, was beim Bauen anders wurde). Vom Eigentümer gesetzt: Level 6, Stege, Tretboote
+*Entwurf vom 24.12.2026, **freigegeben und gebaut** am selben Tag (alle sieben Fragen wie empfohlen; [ADR 0051](../decisions/0051-wind-am-timmeler-meer.md) hält fest, was beim Bauen anders wurde). Vom Betreiber gesetzt: Level 6, Stege, Tretboote
 und Segelboote als bewegliche Plattformen, neu ist **Wind**: Böen schieben den Wolf im Sprung, man sieht
 sie an Wimpeln, Fahnen und Schilf kommen. Mario/Sonic, „kein Dark Souls“, Platin 90 bis 120 s. Wer aus
 Großefehn kommt, soll den See auf den ersten Blick erkennen (CLAUDE.md, „Was die Level verlangen“).
@@ -177,12 +177,12 @@ Ist der Weg länger als 120 s, werden Takte gekürzt, nicht Abschnitte gestriche
 
 ## Reihenfolge
 
-1. Graue Klötze mit Wind, der Eigentümer spielt
+1. Graue Klötze mit Wind, der Betreiber spielt
 2. Lerner: durchkommen, dann Platin, Länge messen; `wind-pruefen` grün
 3. Grafik: Kulisse, Landschaft `timmel`, Bilder
 4. Bestwege von Level 1 bis 5 unverändert, Zusammenführen
 
-## Offene Fragen an den Eigentümer
+## Offene Fragen an den Betreiber
 
 1. **Wind nur auf den Wolf?** Vorschlag ja. Bälle in der Luft mitzuschieben wäre echter, macht aber die
    Ballzahl für Platin vom Takt abhängig.

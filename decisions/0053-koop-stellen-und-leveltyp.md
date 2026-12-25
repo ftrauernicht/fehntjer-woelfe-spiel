@@ -48,7 +48,7 @@ muss allein zu schaffen sein, auch Platin.
      **2,5 s offen**, sonst käme der Plattensteher nie hindurch.
    - Es **schließt nie auf einem Wolf**, und sind beide durch, **bleibt es offen**.
    - Das Tor ist 6,3 Kacheln hoch, die Räuberleiter kommt nicht darüber.
-   - Bälle drücken keine Platte (Frage an den Eigentümer, siehe unten).
+   - Bälle drücken keine Platte (Frage an den Betreiber, siehe unten).
 5. **Doppelpass:** Ein gelb umrandeter Ball liegt vor einem Fußballtor. Ein Treffer zählt nur, wenn
    zwei verschiedene Wölfe ihn nacheinander getreten haben, jedes Stück binnen **3 s**. Der Plan
    sagte 2 s, für Kinder ist das zu knapp. Der Ring nimmt die Farbe des letzten Schützen an.
@@ -68,7 +68,7 @@ muss allein zu schaffen sein, auch Platin.
 8. **Der Spielstand trägt alles mit:** Torstände, Passkette, Schwung und den Passball. Nach dem
    Laden rechnet das Spiel weiter wie ohne Speichern; `koop-buehne-pruefen` prüft das.
 9. **Ergebnisse zu zweit werden nicht gespeichert.** Sie bekommen später eine eigene Bestenliste
-   (Eigentümer, 24.12.2026).
+   (Betreiber, 24.12.2026).
 
 ## Begründung
 
@@ -93,7 +93,7 @@ muss allein zu schaffen sein, auch Platin.
   - Spielstand hin und zurück ist gleich, die Auswahl allein ist gesperrt, und es gibt keine
     Seitenfehler.
 
-## Vom Eigentümer entschieden (24.12.2026)
+## Vom Betreiber entschieden (24.12.2026)
 
 - **Bälle drücken keine Platte.** Sonst ginge die Stelle allein.
 - **3 s je Pass** bleiben. Ob das reicht, wird später mit Kindern getestet.
@@ -101,7 +101,7 @@ muss allein zu schaffen sein, auch Platin.
 
 ## Nachtrag 24.12.2026: das erste Koop-Level
 
-Freigegeben hat der Eigentümer alle neun Fragen aus dem
+Freigegeben hat der Betreiber alle neun Fragen aus dem
 [Plan](../plaene/2026-12-24-koop-level.md) so, wie sie empfohlen waren. Daraus folgt:
 
 1. **„An der Schleuse“** (`level-schleuse.ts`, Westgroßefehn) ist das erste Koop-Level. Es steht in

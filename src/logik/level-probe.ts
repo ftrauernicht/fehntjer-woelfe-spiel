@@ -82,8 +82,8 @@ export const LEVEL_BREITE = 504;
 /**
  * DIE GEMESSENEN BREITEN, in Kacheln - aus ausgabe/atlas/kulisse-teile.json.
  *
- * Hier stehen sie nur als Notiz. Beim ersten Entwurf habe ich sie geschaetzt
- * und mich um das Doppelte vertan: Ein Bohlenweg von 11,9 Kacheln spannte
+ * Hier stehen sie nur als Notiz. Beim ersten Entwurf waren sie geschaetzt
+ * und um das Doppelte daneben: Ein Bohlenweg von 11,9 Kacheln spannte
  * ueber den ganzen Kanal, ein Kahn von 10,2 lag halb an Land. Wer dieses
  * Level aendert, rechnet mit diesen Zahlen, nicht mit dem Augenmass.
  *

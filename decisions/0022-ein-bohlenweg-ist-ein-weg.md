@@ -17,8 +17,8 @@ die beide erst im Bild auffielen.
 **Es widerspricht der Kulisse.** Das Bild ist ein Bohlenweg. Im Fehn
 laufen Bohlenwege quer über das Moor — dafür sind sie da. Wer einen Weg
 malt und dann verbietet, darauf zu laufen, belügt den Spieler mit seiner
-eigenen Kulisse. Genau so kam die Rückmeldung: *„als ob man auf den
-Stegen nicht laufen kann? Hier komme ich nicht drauf."*
+eigenen Kulisse. Genau so kam die Rückmeldung beim Testspiel: Auf den
+Stegen scheint man nicht laufen zu können, man kommt nicht hinauf.
 
 **Es hat eine Plattform gefressen.** Die sechs Kacheln hohe Wand ab der
 Unterkante reichte von Zeile 5,3 bis 11,3. Bei Kachel 247 lag darunter

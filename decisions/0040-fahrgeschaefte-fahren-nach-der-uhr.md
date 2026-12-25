@@ -7,8 +7,8 @@
 
 ## Anlass
 
-Der Eigentümer hat den [Entwurf](../plaene/2026-12-20-gallimarkt.md) freigegeben: Ablauf
-wie beschrieben, Geisterbahn bleibt, vorerst Level 4, „es darf ruhig etwas länger sein“.
+Der Betreiber hat den [Entwurf](../plaene/2026-12-20-gallimarkt.md) freigegeben: Ablauf
+wie beschrieben, Geisterbahn bleibt, vorerst Level 4, und es darf ruhig etwas länger sein.
 
 ## Entscheidung
 

@@ -8,9 +8,9 @@
  * pfotenfoermiges Loch. Solange die Pfote davor bleibt, sieht man nichts -
  * sobald der Arm sich bewegt, klafft der Biss auf.
  *
- * Der Betreiber hat es am Schwanz gesehen und richtig beschrieben:
- * "der schwanz hat einen direkten Ausschnitt von der pfote, da fehlt was
- * zwischen generiert". Es betrifft jedes Teil, vor dem ein anderes liegt.
+ * Aufgefallen ist es am Schwanz: Er hatte einen Ausschnitt in Form der
+ * Pfote, dazwischen fehlte etwas. Es betrifft jedes Teil, vor dem ein
+ * anderes liegt.
  *
  * DIE LOESUNG
  *

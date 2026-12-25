@@ -4,9 +4,8 @@
  * WARUM ES DAS GIBT
  *
  * Die Figur ist in mehreren Runden schlechter geworden, ohne dass es
- * jemandem auffiel - mir nicht, weil ich jeweils nur die eine Stelle
- * angesehen habe, die gerade gemeldet war, und dem Betreiber erst, als
- * er die fertige Seite vor sich hatte. "mal besser, mal schlechter" ist
+ * es auffiel - bei der Arbeit nicht, weil jeweils nur die eine gemeldete
+ * Stelle angesehen wurde, und beim Ansehen erst an der fertigen Seite. "mal besser, mal schlechter" ist
  * kein Urteil, mit dem man arbeiten kann.
  *
  * Also eine Zahl statt eines Eindrucks: Die Figur steht in der Grundpose

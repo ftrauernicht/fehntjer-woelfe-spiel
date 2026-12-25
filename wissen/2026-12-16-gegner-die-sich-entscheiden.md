@@ -106,11 +106,11 @@ an eine Stelle, nicht an jede.**
 
 ## Zwanzigmal dasselbe ist kein Befund, sondern eine Schleife
 
-Beim Zusehen fiel sofort auf, was in keiner meiner Zahlen stand: Der Bot
+Beim Zusehen fiel sofort auf, was in keiner der Zahlen stand: Der Bot
 scheiterte „perfekt an der immer gleichen Stelle" — zwanzigmal derselbe
 Anlauf, derselbe Absprung, derselbe Tod.
 
-Mein Bericht nannte das einen Befund über das Level. Er war keiner. Er
+Der Bericht nannte das einen Befund über das Level. Er war keiner. Er
 war ein Befund über einen Bot ohne Gedächtnis: Er kam an die Kante, traf
 dieselbe Entscheidung und wusste beim nächsten Mal nichts davon.
 
@@ -223,9 +223,9 @@ nicht, welche gewirkt hat.
 
 ## Nachtrag: Die Rechnung oben war richtig und die Folgerung falsch
 
-Frank hat gefragt, warum er selbst ueber die Luecke kam und der Bot nicht —
-und wer eigentlich empfohlen habe, das Level zu aendern. Beides zu Recht. Die
-Empfehlung kam von mir, und sie war falsch.
+Die Rueckfrage lag nahe: Ein Mensch kam ueber die Luecke, der Bot nicht —
+warum also das Level aendern? Die Empfehlung, es zu aendern, stand im
+Bericht, und sie war falsch.
 
 Nachgemessen mit einer **festen Tastenfolge**, bei der der Bot nichts
 entscheidet:
@@ -323,7 +323,7 @@ Die Buchung stand unter dem Ausstieg `if (!l.lebt) return` und konnte deshalb
 nie greifen. Verbucht wurde ausschliesslich das *Versetzen*, und das geschieht
 am Anfang eines Versuchs.
 
-**Warum es so lange unbemerkt blieb:** Alle meine Messungen begannen direkt an
+**Warum es so lange unbemerkt blieb:** Alle Messungen begannen direkt an
 der Huerde. Startkachel und Entscheidungskachel waren dieselbe, das Buch sah
 also richtig aus. Jedes frühere „er lernt an Kachel 178" heisst in Wahrheit
 nur „er lernt an seiner Startkachel".
@@ -352,6 +352,6 @@ Der Bot kommt im vollen Lauf bis **57 bis 61** und nicht weiter — mit Reaktion
 0,16 stirbt er bei 57,2, mit Reaktion 0 erreicht er 61,3. Ein frueherer
 300-Sekunden-Lauf endete bei 60,8, also an derselben Stelle.
 
-Bei Kachel 183 kommt er im normalen Lauf nie an. Ich habe trotzdem Stunden
-dort gemessen, weil die Stelle in einer *Einzelmessung* auffiel. Die
+Bei Kachel 183 kommt er im normalen Lauf nie an. Trotzdem wurde dort
+stundenlang gemessen, weil die Stelle in einer *Einzelmessung* auffiel. Die
 Reihenfolge war falsch herum.

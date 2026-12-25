@@ -651,7 +651,7 @@ try {
    * Eine GEDREHTE Klappe zaehlt hier nicht als Unterlage (siehe messen:
    * "Eine gedrehte Klappe traegt nichts") - gemessen wird senkrecht nach
    * unten, und das Deck liegt schraeg. Was darauf mitfaehrt, misst
-   * werkzeug/mitfahren-pruefen.mjs im Rahmen der Klappe (Strang s8b). Hier
+   * werkzeug/mitfahren-pruefen.mjs im Rahmen der Klappe. Hier
    * stand bis zum 18.12. "VERSTOSS, 63 px Luft" - das war der Boden unter
    * der Klappe, nicht die Klappe.
    */

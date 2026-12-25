@@ -1,4 +1,4 @@
-# Jeder Pull Request auf main geht an den Eigentümer. Wirksam wird das erst mit
+# Jeder Pull Request auf main geht an den Betreiber. Wirksam wird das erst mit
 # "Require review from Code Owners" im Branch-Schutz; solange das Projekt eine
 # Person ist, prüft sie auch allein.
 * @ftrauernicht

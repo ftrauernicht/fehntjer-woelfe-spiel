@@ -3,7 +3,7 @@
  * EIN FIREFOX ZUM MESSEN - wie mess-chrome.mjs, fuer den Vergleich zwischen Browsern.
  *
  * Kopflos, mit FRISCHEM Profil in %TEMP% (nach dem Lauf geloescht). Das
- * Profil des Eigentuemers wird nie angefasst: --profile zeigt auf den eigenen
+ * vorhandene Browserprofil wird nie angefasst: --profile zeigt auf den eigenen
  * leeren Ordner, --no-remote trennt ihn von einem offenen Firefox.
  * Gesteuert ueber WebDriver BiDi (seit Firefox 129 eingebaut,
  * --remote-debugging-port) - ohne zusaetzliches Paket, mit dem WebSocket von Node.

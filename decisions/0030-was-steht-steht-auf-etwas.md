@@ -71,10 +71,10 @@ trägt ihn mit Tabelle, genauem x und Grund in `AUSNAHMEN` der Leveldaten
 ein; er steht dann in jeder Prüfung, hält sie aber nicht an. Eine Ausnahme,
 zu der es keinen Verstoß gibt, hält den Bau an.
 
-## Entschieden vom Eigner am 18.12.2026
+## Entschieden vom Betreiber am 18.12.2026
 
-- **Pokale sind `frei`** — „die dürfen schweben, damit man vielleicht auch
-  mal einen schwierigen Sprung wagen muss“.
+- **Pokale sind `frei`** — sie dürfen schweben, damit auch einmal ein
+  schwieriger Sprung nötig ist.
 - **Mindestauflage 80 %.**
 - **Überlappungen, die nur in der Tiefe aufgehen** (Heide vor einem
   Torfblock, Moortreppe torf-2/torf-3), **werden im Level aufgelöst** — keine
@@ -82,7 +82,7 @@ zu der es keinen Verstoß gibt, hält den Bau an.
 - **Bülten stecken auch an Land** ein Stück im Boden, wie im Wasser.
 - **Bälle auf Klappe und Kahn fahren mit** (gebaut in `src/logik/mitfahren.ts`),
   statt verboten zu werden. Auf der drehenden Klappe hält sie eine Leiste am
-  Deck („eine Leiste am Deck, an der er festhängen bleibt“).
+  Deck, an der der Ball hängen bleibt.
 
 ## Begründung
 
@@ -159,9 +159,9 @@ gemessenen Bildern.
   `mitfahren-pruefen.mjs` (Klappe, Kahn) und `auflage-abgleich.mjs`
   (Flächenmodell gegen die Arcade-Körper der Szene).
 - **Prüfen am Körper** — siehe Begründung.
-- **Auflage-Art „vorne“** für Überlappungen in der Tiefe — vom Eigner
+- **Auflage-Art „vorne“** für Überlappungen in der Tiefe — vom Betreiber
   verworfen.
-- **60 % Mindestauflage** (erster Vorschlag im Plan) — vom Eigner auf 80 %
+- **60 % Mindestauflage** (erster Vorschlag im Plan) — vom Betreiber auf 80 %
   gesetzt.
 
 ## Konsequenzen

@@ -1,7 +1,7 @@
 /**
  * Findet verdaechtige Pfade in einem Teilesatz.
  *
- * Fehlzuordnungen wurden bisher gefunden, indem ich gedrehte Posen ansah und
+ * Fehlzuordnungen wurden bisher gefunden, indem man gedrehte Posen ansah und
  * nach fliegenden Splittern suchte. Das ist langsam und findet nur, was
  * auffaellt. Dieses Werkzeug sucht stattdessen nach dem Muster, das allen
  * bisherigen Fehlern gemeinsam war:

@@ -31,8 +31,8 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * WELCHES SPIEL? Standard ist der Entwicklungsserver auf 5180. Ein paralleler
- * Arbeitsstrang hat seinen EIGENEN Vite auf eigenem Port - sonst spielt ein
- * HMR-Neuladen aus einem Strang in die Messung eines anderen hinein.
+ * Arbeitszweig hat seinen EIGENEN Vite auf eigenem Port - sonst spielt ein
+ * HMR-Neuladen aus einem Zweig in die Messung eines anderen hinein.
  */
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 
@@ -50,11 +50,11 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
    *
    * Chrome kann den Debug-Port nicht belegen, wenn ihn ein anderes Chrome
    * schon haelt - aber /json/list antwortet dann vom ALTEN. Ein
-   * abgewuergter Lauf hinterliess so ein Fenster, dessen Seite meine
+   * abgewuergter Lauf hinterliess so ein Fenster, dessen Seite
    * Quelländerungen per HMR halb eingespielt bekommen hatte. Der neue
    * Prozess haengte sich daran und mass einen anderen Level: derselbe
-   * Markensatz kam einmal bis 131,1 und einmal bis 78,6. Stundenlang
-   * haette ich die Physik verdaechtigt.
+   * Markensatz kam einmal bis 131,1 und einmal bis 78,6. Ohne diese
+   * Pruefung waere stundenlang die Physik verdaechtigt worden.
    */
   try {
     const r = await fetch(`http://127.0.0.1:${port}/json/version`,

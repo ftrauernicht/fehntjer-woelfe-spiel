@@ -11,15 +11,14 @@ gezeigt, jedes Mal teuer:
 
 - Die Idle-Animation **blieb zweimal je Zyklus stehen**. Im Streifen unsichtbar; in den
   Zahlen erst, nachdem jemand hinsah. Der Betreiber sah es sofort, als es lief.
-- Die **Augen blieben stehen**, wenn der Kopf sich neigte. Keines meiner Prüfbilder
-  zeigte eine Kopfneigung — er sah es in der laufenden Seite.
+- Die **Augen blieben stehen**, wenn der Kopf sich neigte. Keines der Prüfbilder
+  zeigte eine Kopfneigung — in der laufenden Seite fiel es sofort auf.
 - Die **Pfoten lesen sich als Handschuhe**. In der kleinen Vorschau nicht zu erkennen,
   in voller Größe schon.
 
 Der Betreiber ist Entwickler, aber Animation ist für ihn neu. Er hat
-`ausgabe/animation-schau.html` ausdrücklich zum gemeinsamen Werkzeug erklärt: *„das
-hilft mir enorm animationen zu lernen, sehen und bewerten — inklusive verbesserungen &
-Co."*
+`ausgabe/animation-schau.html` ausdrücklich zum gemeinsamen Werkzeug erklärt: Die Seite
+hilft, Animationen zu lernen, zu sehen und zu bewerten, samt Verbesserungen.
 
 ## Entscheidung
 

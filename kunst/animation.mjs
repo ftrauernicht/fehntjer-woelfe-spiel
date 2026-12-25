@@ -26,8 +26,8 @@ export const hart = (t) => t;
 /**
  * Halbe Kosinuswelle - fuer DAUERSCHLEIFEN.
  *
- * Hier steckte ein Fehler, der sich sofort sehen liess: Fuer das Atmen hatte
- * ich `sehrGlatt` genommen. Diese Kurve hat an beiden Enden null
+ * Hier steckte ein Fehler, der sich sofort sehen liess: Fuer das Atmen war
+ * `sehrGlatt` genommen. Diese Kurve hat an beiden Enden null
  * Geschwindigkeit UND null Beschleunigung - richtig fuer eine einzelne
  * Bewegung von A nach B, aber in einer Schleife bleibt die Figur zweimal je
  * Zyklus stehen und schiesst dann los.

@@ -356,7 +356,7 @@ teile.push(await leisteBauen());
 /**
  * DIE LEISTE AUF DER KLAPPE - ein weisses Holz wie das Gelaender.
  *
- * Eigner, 18.12.: Ball 58,5 bleibt an einer Leiste am Deck haengen, statt
+ * Betreiber, 18.12.: Ball 58,5 bleibt an einer Leiste am Deck haengen, statt
  * zum Scharnier zu rollen. Sie sieht aus wie ein Teil der Bruecke: dieselben
  * Farben wie in kunst/bruecke.mjs, dunkler Umriss, oben und an den Seiten
  * der weisse Aufkleberrand wie bei jedem Teil.

@@ -11,7 +11,7 @@ wegzutreten: 47 Punkte aus besiegten Gegnern und einem versteckten Pokal, 43 Sek
 dreimal bitgleich nachgespielt. Das Tor verlangte nur Bronze (26 Punkte), und die
 Punkte haben mehrere Quellen. Der Tritt — der Kern des Spiels — war damit freiwillig.
 
-Entscheidung des Eigentümers am 19.12.2026: Eine Mindestzahl Bälle soll sein, **aber dem
+Entscheidung des Betreibers am 19.12.2026: Eine Mindestzahl Bälle soll sein, **aber dem
 Spieler muss klar sein, was erwartet wird.**
 
 ## Entscheidung

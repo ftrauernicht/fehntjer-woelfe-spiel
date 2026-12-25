@@ -1,7 +1,7 @@
 # Selbstlernende Testbots — was es gibt und was davon zu uns passt
 
 *Stand: 18.12.2026. Recherche über Websuche; die Aussagen stammen aus Abstracts,
-Blogposts und Suchauszügen. Die vollen Papiere habe ich **nicht** gelesen, Zahlen
+Blogposts und Suchauszügen. Die vollen Papiere wurden **nicht** gelesen, Zahlen
 daraus sind darum ungeprüft.*
 
 ## Die Frage
@@ -67,9 +67,9 @@ Menschen reicht als Gerüst: Gestartet wird an Punkten **entlang dieser
 Aufzeichnung**, erst nahe dem Ende, dann immer früher. Code:
 github.com/openai/atari-reset (MIT).
 
-Für uns: **Dein eigener Durchlauf, aufgezeichnet, ist der beste Startpunkt** —
-und zugleich der Maßstab. Er beantwortet die Frage, die die Memory-Regel
-„Botbefund ist keine Levelaussage" offenlässt: Wenn du eine Stelle schaffst und
+Für uns: **Ein aufgezeichneter Durchlauf eines Menschen ist der beste Startpunkt** —
+und zugleich der Maßstab. Er beantwortet die Frage, die die Arbeitsregel
+„Botbefund ist keine Levelaussage" offenlässt: Schafft ein Mensch eine Stelle und
 der Bot nicht, liegt es am Bot.
 
 ### A* mit Vorwärtsmodell — der Standard für „ist das Level spielbar?"
@@ -150,7 +150,7 @@ für ein Kind anders als für einen Erwachsenen.
 
 Ein Level darf erst hochgeladen werden, wenn sein Erbauer es selbst geschafft
 hat. Einfachste denkbare Richtlinie: **Kein Level gilt als fertig ohne einen
-aufgezeichneten Durchlauf** — von dir oder vom Lerner, mit Gegnern.
+aufgezeichneten Durchlauf** — von einem Menschen oder vom Lerner, mit Gegnern.
 
 ## Was nicht passt, und warum
 

@@ -10,10 +10,9 @@ Fuge, jede Breite und jede Pfostenlaenge. Das hat sich drei Mal
 gerraecht - eine klaffende Fuge, eine sichtbare Ueberlappung, ein
 ueberstehendes Brett, Pfosten in der Luft.
 
-Der Anlass, es anders zu machen, kam vom Spieler selbst: *"beruecksichtige
-dabei, das wir auch andere level bauen werden - das hier ist nicht das
-einzige. Die learnings muessen wieder anwendbar sein und nicht immer
-individuell"*.
+Der Anlass, es anders zu machen, kam vom Betreiber: Es werden weitere Level
+gebaut, dieses ist nicht das einzige. Was hier gelernt wird, muss wieder
+anwendbar sein, nicht jedes Mal eine Einzelloesung.
 
 ## Entscheidung
 

@@ -1,7 +1,7 @@
 # Hintergründe in Plattformspielen
 
-**Recherche vom 19.12.2026**, Frage des Eigentümers: Was tun gegen den einfarbigen Himmel,
-„ohne dass es zu sehr ablenkt, aber auch irgendwie eine Tiefe hat und man sich wohlfühlt“?
+**Recherche vom 19.12.2026**, Frage des Betreibers: Was tun gegen den einfarbigen Himmel,
+so dass er nicht zu sehr ablenkt, aber Tiefe hat und man sich wohlfühlt?
 
 ## Was belegt ist
 

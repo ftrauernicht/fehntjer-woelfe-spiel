@@ -9,7 +9,7 @@
 
 ## Kontext
 
-Der Eigentümer fand die Grafik „recht pixelig“, die kleinen Wölfe im Menü „nur Pixelbrei“. Zwei
+Rückmeldung beim Ansehen: Die Grafik wirkte pixelig, die kleinen Wölfe im Menü waren nur Pixelbrei. Zwei
 Ursachen waren zu messen statt zu glauben, beide trafen zu:
 
 1. **Der Canvas hatte nur Spielpixel.** Das Spiel rechnet mit 720 Pixeln Höhe (`BILD` in

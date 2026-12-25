@@ -876,7 +876,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
   const schmuck = L.SCHMUCK.map(([x, name, wahl], i) =>
     setzen("SCHMUCK", i, name, x, x, alle, wahl));
   /*
-   * Ein Ball auf Klappe oder Kahn faehrt mit (R6, Strang s8b): Die Szene
+   * Ein Ball auf Klappe oder Kahn faehrt mit (R6): Die Szene
    * erkennt ihn beim Start an seiner LAGE - Fuss zwischen Koerperoberkante
    * und sichtbarem Deck, +-2 px - und legt ihn auf das Deck. Die Regel legt
    * ihn auf die Koerperoberkante, das liegt in diesem Fenster.

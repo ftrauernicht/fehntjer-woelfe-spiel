@@ -1,7 +1,7 @@
 # Menü, Profile, Freunde, Fanshop, Koop und Touch: Gesamtplan
 
 **Stand:** 23.12.2026. Entwurf, noch nichts davon gebaut.
-**Wünsche:** Rückmeldung des Eigentümers vom 23.12.2026. Vorgemerkt waren sie schon in
+**Wünsche:** Rückmeldung des Betreibers vom 23.12.2026. Vorgemerkt waren sie schon in
 [ADR 0043](../decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md).
 **Fakten:** [Koop](../wissen/2026-12-23-koop-in-plattformspielen.md) ·
 [Menü, Profile, Datenschutz, Touch](../wissen/2026-12-23-menue-profile-datenschutz-touch.md)
@@ -80,7 +80,7 @@ Das Debug-Menü (F2) bleibt, wie es ist, und nur im Entwicklungsbau.
 ## Stufe 4: Profile, lokal
 
 **Stand 24.12.2026:** gebaut, festgehalten in [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).
-[Wortlisten](2026-12-24-namen-wortlisten.md) vom Eigentümer freigegeben. „Neues Spiel“ ist dabei
+[Wortlisten](2026-12-24-namen-wortlisten.md) vom Betreiber freigegeben. „Neues Spiel“ ist dabei
 entfallen; von vorn heißt neues Profil. Zusammenführen für einen späteren Server ist vorbereitet.
 
 - **Auswahl beim Start:** Jedes Kind wählt sein Profil an einem Wolfsbild in seinen Farben und
@@ -213,7 +213,7 @@ Festgehalten in [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fans
    Anlegen „allein“ oder „zu zweit“. Danach richtet sich, was der Editor anbietet.
 3. **Fellfarbe und Fellmuster dürfen sich im Fanshop ändern.**
 4. **GitHub-Link:** noch nicht, nur vorgesehen. Das Repository bleibt privat.
-5. **Spendenweg des Vereins:** Der Eigentümer fragt nach. Bis dahin gibt es einen Platzhalter.
+5. **Spendenweg des Vereins:** Der Betreiber fragt nach. Bis dahin gibt es einen Platzhalter.
 
 Stufe 1 und Stufe 3 beginnen parallel.
 
@@ -226,12 +226,12 @@ Stufe 1 und Stufe 3 beginnen parallel.
 3. **Bildcode** ist zuerst aus; jedes Kind kann ihn für sein Profil einschalten.
 4. **Landschaft und Touch gelten für das Gerät.** Zum Profil gehören Fortschritt, Erfolge,
    Punkte und Fanshop-Besitz.
-5. **Die Wortlisten für die Namen** sieht der Eigentümer vor dem Einbau durch.
+5. **Die Wortlisten für die Namen** sieht der Betreiber vor dem Einbau durch.
 
 ## Entschieden am 24.12.2026
 
 1. **Fanshop:** Umfärben über eine Bereichskarte (ADR 0048), Punkte und Preise wie vom
-   Fanshop-Strang vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
+   Fanshop-Entwurf vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
 2. **Ergebnisse zu zweit** bekommen später eine eigene Bestenliste; bis dahin werden sie nicht
    gespeichert. „Platin allein bleibt Platin allein.“
 3. **Kleinere Touch-Knöpfe**, in Ruhe nur ein Ring (in main).

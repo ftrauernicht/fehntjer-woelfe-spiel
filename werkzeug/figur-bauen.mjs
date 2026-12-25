@@ -82,7 +82,7 @@ const KETTE = [
   ["werkzeug/animation-schau.mjs"],
 
   // ZULETZT MESSEN. Vier Runden lang ging es "mal besser, mal
-  // schlechter", ohne dass einer von uns es belegen konnte. Jeder Bau
+  // schlechter", ohne dass es sich belegen liess. Jeder Bau
   // sagt jetzt, was sich gegenueber dem gemerkten Stand veraendert hat.
   ["werkzeug/abgleich.mjs"],
 ];
@@ -90,7 +90,7 @@ const KETTE = [
 /**
  * `--zweimal` BAUT ZWEIMAL UND VERGLEICHT.
  *
- * Diese Kette war einmal nicht wiederholbar, und das hat uns Runden
+ * Diese Kette war einmal nicht wiederholbar, und das hat Runden
  * gekostet: strichwerk.mjs las die Maske eines Teils aus der Datei, in
  * der schon das Strichwerk des letzten Laufs stand, und wuchs daran.
  * Dreimal hintereinander gebaut ergab 11,69 - 12,75 - 15,06. Jeder Bau

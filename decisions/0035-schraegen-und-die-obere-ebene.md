@@ -7,7 +7,7 @@
 
 ## Anlass
 
-Wunsch des Eigentümers: auf einem Windmühlenflügel in eine Höhe fahren, die kein Sprung
+Wunsch des Betreibers: auf einem Windmühlenflügel in eine Höhe fahren, die kein Sprung
 erreicht, mitlaufen und sich mitdrehen. Arcade-Körper können aber nicht schräg stehen.
 
 ## Entscheidung

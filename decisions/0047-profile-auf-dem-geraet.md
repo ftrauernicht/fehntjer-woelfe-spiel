@@ -1,6 +1,6 @@
 # 0047 — Profile auf dem Gerät: eine Liste, ein Namensraum je Kind, Namen aus Wortlisten
 
-- **Status:** Angenommen. Die [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) hat der Eigentümer
+- **Status:** Angenommen. Die [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) hat der Betreiber
   am 24.12.2026 freigegeben, alle Grenzfälle bleiben drin.
 - **Datum:** 2026-12-24
 - **Setzt um:** Stufe 4 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md),
@@ -33,8 +33,8 @@
    „Neu würfeln“ so oft man will, dazu eine von acht Farben, dann „Das bin ich!“. Wer das Spiel
    nur öffnet, hinterlässt nichts im Speicher. Nur wer über `?level=` direkt ins Level geht (die
    Messwerkzeuge), bekommt beim ersten Sieg still ein Profil mit gewürfeltem Namen.
-7. **„Neues Spiel“ gibt es nicht mehr** (Eigentümer, 24.12.2026: „Wenn man die Level durch hat,
-   hat man sie durch“). Wer von vorn will, legt ein neues Profil an. Fortschritt wird nie
+7. **„Neues Spiel“ gibt es nicht mehr** (Betreiber, 24.12.2026: Wer die Level durch hat,
+   hat sie durch). Wer von vorn will, legt ein neues Profil an. Fortschritt wird nie
    gelöscht, nur mit dem ganzen Profil hinter der Elternschranke.
 8. **Die Umstellung:** Gibt es noch keine Profilliste, aber den alten Schlüssel
    `fehntjer-woelfe:erfolge`, wird er unverändert das erste Profil. Reihenfolge: erst die Daten,

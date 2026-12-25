@@ -3,7 +3,7 @@
  *
  * Eine freie Eingabe gibt es nicht. So entsteht kein Klarname eines Kindes,
  * und kein Kind kann einem anderen einen gemeinen Namen geben. Die Listen
- * hat der Eigentuemer vor dem Einbau durchgesehen; die lesbare Fassung mit
+ * hat der Betreiber vor dem Einbau durchgesehen; die lesbare Fassung mit
  * allem, was gestrichen wurde und warum, steht in
  * plaene/2026-12-24-namen-wortlisten.md (erzeugt von werkzeug/namen-uebersicht.mjs).
  *
@@ -76,7 +76,7 @@ export const NOMEN: readonly Nomen[] = [
 
 /**
  * Paare, die es nicht gibt, obwohl beide Woerter allein harmlos sind.
- * Grund je Zeile; die Uebersicht fuer den Eigentuemer listet sie mit.
+ * Grund je Zeile; die Uebersicht fuer den Betreiber listet sie mit.
  */
 export const GESPERRTE_PAARE: ReadonlyArray<readonly [adjektiv: string, nomen: string, grund: string]> = [
   ["golden", "Bär", "Preis der Berlinale und nah an einer Süßigkeiten-Marke"],

@@ -6,7 +6,7 @@
  * Uhr im Giebel, alte Laternen am Kanal, die rote Scheune des Museums mit
  * Ziegeldach, Kiebitze in den Wiesen am Fehntjer Tief. Nichts davon traegt
  * oder haelt auf; alles liegt hinter dem Weg. Kein echter Name: Am Museum
- * steht nur "Museum" (Eigentuemer, 24.12.2026).
+ * steht nur "Museum" (Betreiber, 24.12.2026).
  *
  * Die Kiebitze fliegen auf, wenn ein Wolf nah kommt, und setzen sich wieder.
  * Das ist reine Anzeige aus dem Abstand: kein Stand, nichts in der Pruefsumme.

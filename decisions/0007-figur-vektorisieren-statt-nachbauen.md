@@ -13,8 +13,7 @@ kommen.**
 
 Der erste Versuch war, sie von Hand zu schreiben — Pfadkoordinaten in JavaScript, gegen
 die Beschreibung im Markenleitfaden. Das Ergebnis sah dem Maskottchen nicht ähnlich.
-Urteil des Betreibers im Wortlaut: *„das sieht ja null so aus wie unser bisheriger
-Charakter."*
+Urteil des Betreibers: Das sah dem bisherigen Charakter überhaupt nicht ähnlich.
 
 Die Diagnose hält einer Prüfung stand. Der Abgleich mit der Vorlage ergab:
 
