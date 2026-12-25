@@ -67,8 +67,8 @@ Hintergrund):
    Rendern gebraucht wird — Maße, Blickrichtung, Zustände
 
 Damit wird der Platzhalter zur Ausnahme statt zur Regel, und das Kontingent steuert den
-Takt. Die Kosten stehen in [wissen/2026-12-13-bildgenerierung-kosten.md](../wissen/2026-12-13-bildgenerierung-kosten.md):
-12 € Monatsdeckel, rund 240 Bilder.
+Takt. Preise und Abrechnung stehen in
+[wissen/2026-12-13-bildgenerierung-kosten.md](../wissen/2026-12-13-bildgenerierung-kosten.md).
 
 ## Konsequenzen
 

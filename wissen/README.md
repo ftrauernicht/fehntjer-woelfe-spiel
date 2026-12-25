@@ -22,7 +22,7 @@ nicht neu gesucht.
 | Datei | Thema |
 |---|---|
 | [2026-12-13-2d-figuren-animieren.md](2026-12-13-2d-figuren-animieren.md) | Wie bekannte 2D-Spiele ihre Figuren animieren; Regeln fürs Zerschneiden |
-| [2026-12-13-bildgenerierung-kosten.md](2026-12-13-bildgenerierung-kosten.md) | Gemini-Anbindung, Preise je Bild, warum das Guthaben nicht abfragbar ist |
+| [2026-12-13-bildgenerierung-kosten.md](2026-12-13-bildgenerierung-kosten.md) | Gemini-Anbindung, Preise je Bild, Vorkasse, warum der Verbrauch nicht abfragbar ist |
 | [2026-12-13-animations-kanon.md](2026-12-13-animations-kanon.md) | Der feste Kanon der Figurenanimation |
 | [2026-12-14-spielgrafik-erzeugen.md](2026-12-14-spielgrafik-erzeugen.md) | Kulisse erzeugen: was den Unterschied macht |
 | [2026-12-16-ein-level-vermessen.md](2026-12-16-ein-level-vermessen.md) | Ein Level vermessen, statt einen Bot gewinnen zu lassen |

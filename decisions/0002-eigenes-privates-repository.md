@@ -63,8 +63,7 @@ nicht.
 
 - Zwei Repositories für ein Vorhaben. Die Zusammenführung bleibt eine offene Aufgabe
 - Private Repositories verbrauchen GitHub-Actions-Kontingent, öffentliche nicht.
-  Bei 12 USD enthaltenem Guthaben und 0,006 USD je Linux-Minute ist das rechnerisch
-  irrelevant — gerechnet, nicht vermutet
+  Bei der Größe dieser CI ist das rechnerisch unerheblich — gerechnet, nicht vermutet
 
 **Hinweis zum Wappen**
 

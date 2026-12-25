@@ -142,7 +142,7 @@ Ferienhäuser, Bootshaus, Aussichtsplattform, Wimpel und Flaggen in mehreren Ste
 | `meer-figur` | der Bootsverleiher: erfundener, freundlicher Mann oder Frau in Fleecejacke, ohne Schrift und Logo, zwei Haltungen (zeigt aufs Wasser, winkt) | 2 |
 | `meer-voegel` | Stockente, Haubentaucher, Graureiher, Höckerschwan, je allein, von der Seite | 2 |
 
-Zusammen 4 Bilder, rund 0,20 USD. Jedes wird einzeln in voller Größe geprüft.
+Zusammen 4 Bilder. Jedes wird einzeln in voller Größe geprüft.
 
 ## Was neu zu bauen ist
 

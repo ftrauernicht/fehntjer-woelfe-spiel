@@ -1,7 +1,7 @@
 # Kulisse erzeugen: was den Unterschied macht
 
 **Erster Lauf am 14.12.2026.** Sechs Szenen, sechs brauchbare Bilder, keine Wiederholung
-nötig, rund 0,30 USD. Das ist eine andere Trefferquote als bei der Figur (dort lag sie
+nötig. Das ist eine andere Trefferquote als bei der Figur (dort lag sie
 bei 70–80 %, siehe [ADR 0001](../decisions/0001-vektorfigur-statt-generierter-sprites.md)),
 und der Grund dafür ist einfach: **Ein Bretterstapel hat keine Anatomie, die falsch sein
 kann.** Ein Wolf hat Ohren, Pfoten, Augenfarbe und eine Schnauze, die jeweils einzeln
@@ -83,8 +83,8 @@ dass ein Bildmodell einen Kachelsatz ausgibt, hat die Aufgabe falsch verstanden.
 
 ## Kosten in dieser Größenordnung
 
-Sechs Bilder in 2K: rund 0,30 USD. Bei 12 € Monatsdeckel sind das etwa 240 Bilder im
-Monat. **Die Kostenfrage stellt sich hier nicht** — die Zeitfrage schon: Jedes Bild
+Bei wenigen Cent je Bild in 2K **stellt sich die Kostenfrage hier nicht** — die
+Zeitfrage schon: Jedes Bild
 muss einzeln und in voller Größe angesehen werden (Markenleitfaden), und das Schneiden
 danach ist die eigentliche Arbeit.
 
