@@ -51,5 +51,5 @@ Als Quelle galt dort ein Antwortkopf von `fetch`.
 - **js/file-access-to-http / js/http-to-file-access**: Melden gewollte Abläufe (Prompt und Schlüssel
   an die Gemini-API, Bild von dort speichern, Schriften laden, Bild aus dem Bau an das eigene
   kopflose Chrome). Eingebaut, was sinnvoll prüft (Bild mit sharp dekodiert und als PNG neu
-  geschrieben, Größe, Szenenname, Zielordner,
-  feste SHA-256 bei den Schriften); was danach bleibt, ist mit Begründung geschlossen.
+  geschrieben, Größe, Szenenname, Zielordner, feste SHA-256 bei den Schriften); was danach
+  bleibt, ist mit Begründung geschlossen.
