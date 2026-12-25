@@ -114,7 +114,7 @@ function festeOberkante(data, w, h) {
 }
 
 /**
- * WO STEHT DAS TEIL AUF? (Plan "nichts schwebt", R2)
+ * WO STEHT DAS TEIL AUF? (ADR 0030)
  *
  * Ein Teil wird mit seiner Bildunterkante gesetzt. Gesehen wird aber seine
  * unterste DECKENDE Reihe, und aufstehen muss es mit den Spalten, die dort
@@ -157,7 +157,7 @@ function fussMessen(data, w, h) {
 }
 
 /**
- * WIE SIEHT DIE OBERFLAECHE AUS, Spalte fuer Spalte? (Plan "nichts schwebt", R6)
+ * WIE SIEHT DIE OBERFLAECHE AUS, Spalte fuer Spalte? (ADR 0030)
  *
  * Die oberste deckende Reihe je SPIELspalte, in Spielpixeln vom oberen
  * Bildrand - die hoehere der beiden Atlasspalten, weil man die sieht.

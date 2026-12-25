@@ -1,7 +1,7 @@
 /**
  * WAS STEHT, STEHT AUF ETWAS - die Auflage-Regel, ohne Phaser.
  *
- * Plan: plaene/2026-12-18-nichts-schwebt.md (R1-R7). Diese Datei ist die
+ * Regel: decisions/0030-was-steht-steht-auf-etwas.md. Diese Datei ist die
  * EINE Rechnung, nach der die Szene platziert (levelPlatzieren) und die
  * Werkzeuge pruefen (pruefeLevel). Zwei Rechnungen fuer dasselbe waeren
  * zwei Wahrheiten, und eine davon waere irgendwann falsch.

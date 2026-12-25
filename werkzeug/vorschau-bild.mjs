@@ -10,9 +10,8 @@
  *
  * ## Woher das Layout stammt
  *
- * Dieselbe Karte wie bei den anderen oeffentlichen Repos des Eigentuemers
- * (ausgemessen in fehntjer-woelfe/scripts/social-banner.mjs, siehe
- * wissen/2026-12-24-stil-der-oeffentlichen-repos.md): Papiergrund, Titel in
+ * Dieselbe Karte wie bei den anderen oeffentlichen Repos des Betreibers
+ * (ausgemessen am Vorschaubild der Vereinswebsite): Papiergrund, Titel in
  * Serifenschrift, kurzer Akzentbalken, Beschreibung, Metazeile, Haarlinie,
  * Fusszeile mit Name und Rolle. Zwei Abweichungen, beide gewollt:
  *

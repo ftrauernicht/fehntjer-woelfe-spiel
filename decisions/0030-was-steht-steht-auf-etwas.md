@@ -8,8 +8,7 @@ Im Probelevel schwebte immer wieder etwas: ein Halm über der Kante, ein
 Ball neben seinem Tritt, ein Pfosten über einer Kerbe im Boden. Einzeln
 korrigiert hielt das nicht — die Pfosten in der Luft vor
 [0025](0025-bauregeln-statt-einzelfaelle.md) waren schon einmal behoben.
-Die Ursache war nicht eine, sondern fünf (Plan „nichts schwebt“ vom
-18.12.2026, U1–U5):
+Die Ursache war nicht eine, sondern fünf (U1–U5):
 
 | | Ursache |
 |---|---|
@@ -186,3 +185,38 @@ gemessenen Bildern.
     `haengt` gibt es nicht.
   - `schweben-pruefen.mjs` kennt ein Level, das Probelevel. `levelPlatzieren`
     nimmt jede Datei derselben Form; mit dem zweiten Level kommt die Schleife.
+
+## Nachtrag: Einzelheiten aus dem Arbeitsplan
+
+Der Arbeitsplan „nichts schwebt“ ist nach der Umsetzung entfallen. Was nur
+dort stand:
+
+- **Die Leiste an der Klappe ist 16 px hoch** (Ballradius r = 16,8). Ruhig
+  betrachtet hielte sie ab 11,6 px (Kippwinkel acos((r − h)/r) ≥ 72°). Aber
+  `weich()` bremst den Schwenk am Ende mit 5,2 rad/s² ab; 120 px vom
+  Scharnier hebt das den Ball fast vom Deck (628 px/s² gegen 618 px/s²
+  Schwerkraft senkrecht zum Deck). Als starre Hohlkugel um die Leistenkante
+  gerechnet, rollt er mit 12–14 px darüber, hebt sich mit 15 px um 4,4 px,
+  mit 16 px um 0,3 px. Der Ruck wird im Spiel nicht gerechnet; die Höhe ist
+  so gewählt, dass es nicht nötig ist. Verworfen wurde, den Ball frei über
+  das Scharnier abrollen zu lassen: Er lag 7,5 s nach Levelstart im Kanal,
+  in jedem Lauf, bevor ein Spieler dort sein kann.
+- **Die Klappe liegt auf ihren Bohlen.** Ihre getippte Oberkante (41) lag
+  auf dem weißen Band unter dem unteren Holm, die Bohlen beginnen 11 px
+  tiefer. Seitdem ist 41 nur noch `GELAENDER` (Start der Bohlensuche und
+  Drehpunkt), die `oberkante` ist der Median der gemessenen Bohlenlinie (52).
+  Die Sohle des Wolfs liegt danach im Median 1,9 px unter der Bohlenlinie,
+  vorher rund 9 px darüber.
+- **`.ts`-Endungen in Importen.** Node lädt die Logikdateien direkt, schreibt
+  aber `./werte.js` nicht auf `./werte.ts` um. Darum importieren
+  `level-probe.ts` und `auflage.ts` ihre Nachbarn mit `.ts`
+  (`allowImportingTsExtensions`; geht, weil `noEmit` gesetzt ist). So nutzen
+  Szene und Prüfung ohne Bauschritt dieselbe Funktion.
+- **Vorbilder:** „Snap to Floor“ in Godot, CryEngine und Unity-Werkzeugen;
+  Level-Validatoren gegen schwebende Objekte (BeamNG Level Validator, Arma
+  Reforger Floaters Finder); regelbasierte Deko in LDtk-Auto-Layern und
+  Tiled-Automapping, wo der Untergrund bestimmt, was wo stehen darf.
+  Quellen: https://documentation.beamng.com/world_editor/windows/level_validator ·
+  https://community.bistudio.com/wiki/Arma_Reforger:Floaters_Finder_Plugin ·
+  https://ldtk.io/docs/general/auto-layers/auto-layer-rules ·
+  https://doc.mapeditor.org/en/latest/manual/automapping/

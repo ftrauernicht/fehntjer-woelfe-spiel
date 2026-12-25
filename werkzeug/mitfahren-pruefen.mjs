@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FAEHRT MIT, WAS AUF KLAPPE UND KAHN LIEGT? (Plan "nichts schwebt", R6)
+ * FAEHRT MIT, WAS AUF KLAPPE UND KAHN LIEGT? (ADR 0030)
  *
  * Aufruf:
  *   SPIEL_URL=http://localhost:5188/ node werkzeug/mitfahren-pruefen.mjs

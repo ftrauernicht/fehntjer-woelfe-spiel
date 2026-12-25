@@ -1,8 +1,8 @@
 /**
  * WAS AUF EINER BEWEGLICHEN UNTERLAGE LIEGT, FAEHRT MIT - ohne Phaser.
  *
- * Plan "nichts schwebt", R6 (plaene/2026-12-18-nichts-schwebt.md),
- * entschieden am 18.12.: Baelle auf Klappe und Kahn fahren mit. Vorher
+ * ADR 0030 (decisions/0030-was-steht-steht-auf-etwas.md), entschieden
+ * am 18.12.: Baelle auf Klappe und Kahn fahren mit. Vorher
  * hingen sie still in der Welt, und die Unterlage fuhr unter ihnen weg:
  * Bei offener Klappe hing Ball 58,5 allein in der Luft, Ball 66,4 schwebte
  * ueber dem Wasser, wo eben noch der Kahn war.

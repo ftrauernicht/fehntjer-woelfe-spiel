@@ -12,10 +12,11 @@ Level, Menü, Profile, Fanshop, zu zweit. Der Eigentümer will es zeigen – als
 im selben Stil wie seine übrigen öffentlichen Repos, mit Prüftoren, CI und automatischen
 Abhängigkeits-Updates.
 
-Was die anderen Repos tun, steht in
-[wissen/2026-12-24-stil-der-oeffentlichen-repos.md](../wissen/2026-12-24-stil-der-oeffentlichen-repos.md);
-was in der Historie dieses Repos steht, in
-[wissen/2026-12-24-veroeffentlichungs-pruefung.md](../wissen/2026-12-24-veroeffentlichungs-pruefung.md).
+Vorbild sind die übrigen öffentlichen Repos des Betreibers: README mit Stand und
+Prüftoren, zweigeteilte Lizenz, `SECURITY.md`, CI mit gepinnten Actions, Dependabot mit
+automatischem Zusammenführen, Branch-Schutz und ein eigenes Vorschaubild. Die Historie
+dieses Repos wurde vor der Veröffentlichung auf Secrets, Autorenangaben, persönliche Daten,
+Serverangaben, Bildrechte und Größe geprüft.
 
 Gemessen am 24.12.2026:
 

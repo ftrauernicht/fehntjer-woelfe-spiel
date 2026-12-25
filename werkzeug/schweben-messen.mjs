@@ -2,7 +2,8 @@
 /**
  * SCHWEBT ETWAS? - Bestandsaufnahme im laufenden Spiel.
  *
- * Paket B0 aus plaene/2026-12-18-nichts-schwebt.md. Gemessen wird nicht an
+ * Bestandsaufnahme zu ADR 0030 (decisions/0030-was-steht-steht-auf-etwas.md).
+ * Gemessen wird nicht an
  * den Leveldaten, sondern an dem, was die Szene tatsaechlich gezeichnet hat:
  * jedes Bild der Textur "kulisse", mit Ursprung, Skalierung und Lage, wie
  * Phaser es haelt. Die Leveldaten dienen nur dazu, einem Bild seinen Eintrag
@@ -664,7 +665,7 @@ try {
 
   const ohneIndex = (e) => { const { i, ...rest } = e; return rest; };
   await writeFile(pfad(AUS), JSON.stringify({
-    hinweis: "Erzeugt von werkzeug/schweben-messen.mjs (Plan nichts-schwebt, B0). "
+    hinweis: "Erzeugt von werkzeug/schweben-messen.mjs (Bestandsaufnahme zu ADR 0030). "
       + "Luft in Spielpixeln: positiv schwebt, negativ eingesunken (Minimum ueber die Fussspalten; "
       + "luftMedian der typische Wert). auflageAnteil: Anteil der Fussspalten mit Oberflaeche hoechstens "
       + "2 px unter dem Fuss. luft/auflageAnteil/unterlage gegen die SICHTBARE Oberflaeche (oertliche Narbe "

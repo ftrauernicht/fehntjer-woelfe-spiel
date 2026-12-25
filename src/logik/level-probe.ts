@@ -9,7 +9,7 @@
  * importiert sie nur Typen. Braucht sie einmal mehr, dann mit `.ts`-Endung,
  * sonst findet Node es nicht.
  *
- * WIE EIN TEIL HIER STEHT (Plan "nichts schwebt", R3)
+ * WIE EIN TEIL HIER STEHT (ADR 0030)
  *
  * Ein Teil, das auf etwas steht, traegt hier KEINE Hoehe. Es traegt nur
  * sein x - und wo unter ihm zwei Ebenen liegen, welche:

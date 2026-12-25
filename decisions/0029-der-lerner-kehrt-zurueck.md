@@ -77,3 +77,23 @@ gelassenen Bälle, nicht mehr nach dem Anteil. Nichts davon kennt das Level.
 
 **Verallgemeinert:** Ein Maß, das nur zählt, lässt sich ausgleichen. Wer „vollständig"
 behauptet, muss sagen können, *was* fehlt.
+
+## Nachtrag: Maßstäbe aus dem Arbeitsplan
+
+Der Arbeitsplan zum Lerner ist nach der Umsetzung entfallen. Seine Maßstäbe
+gelten weiter:
+
+- **Ein Lauf ist erst ein Befund, wenn er wiederholbar ist.** Zufall mit
+  Startwert (`src/logik/zufall.ts`), Gleichlauf-Prüfung mit Gegnerkontakt
+  vor jedem Lernlauf.
+- **Jeder Tod und jedes Steckenbleiben hat Grund und Ort** (Ereignisbuch der
+  Szene). Die Gründe ermittelt das Spiel dort, wo es sie ohnehin kennt
+  (Treffer, Sturzerkennung, `blocked`), nicht von außen geraten.
+- **Ein vergessenes Feld macht einen Spielstand still falsch.** Darum läuft
+  vor dem Umschalten von „nachspielen“ auf „Stand laden“ die Treue-Prüfung:
+  bis t1 spielen, sichern, bis t2 weiter; laden, bis t2 weiter; beide
+  Prüfsummen müssen gleich sein.
+- **Ein Exploit ist ein Befund, kein Fehler.** Wege, die kein Mensch nehmen
+  würde (Erfolgsquote unter Ungenauigkeit nahe 0), kennzeichnet der Bericht.
+- **Werkzeuge werden erst zusammengelegt, wenn eine A/B-Messung zeigt, dass
+  der Lerner mindestens dasselbe findet.**

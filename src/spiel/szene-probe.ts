@@ -737,7 +737,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     /**
-     * WAS STEHT, STEHT AUF ETWAS (Plan "nichts schwebt", R3).
+     * WAS STEHT, STEHT AUF ETWAS (ADR 0030).
      *
      * Keine Zeile in den Leveldaten sagt mehr, wie hoch ein Teil steht.
      * levelPlatzieren() rechnet es aus Gelaende, Wasser und den Bildmassen
@@ -1618,7 +1618,7 @@ export class SzeneProbe extends Phaser.Scene {
    * Kanal noch einmal versuchen duerfen und nicht das ganze Level.
    */
   /**
-   * VERSTOESSE GEGEN DIE AUFLAGE-REGEL - LAUT (Plan "nichts schwebt", R5).
+   * VERSTOESSE GEGEN DIE AUFLAGE-REGEL - LAUT (ADR 0030).
    *
    * Die Szene korrigiert nichts still: Ein Teil, das nicht steht, steht da,
    * wo die Regel es hinrechnet, und wird gemeldet - in der Konsole mit dem

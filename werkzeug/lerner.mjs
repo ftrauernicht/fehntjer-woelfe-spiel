@@ -26,8 +26,8 @@
  *                   kein zweiter Lerner auf dasselbe Archiv - zwei Schreiber
  *                   ueberschrieben sich alle zwei Sekunden gegenseitig.
  *
- * WARUM SO (Hintergrund: wissen/2026-12-18-selbstlernende-testbots.md, Plan
- * plaene/2026-12-18-lernender-bot.md, Paket A2)
+ * WARUM SO (Hintergrund: wissen/2026-12-18-selbstlernende-testbots.md,
+ * Entscheidung: decisions/0029-der-lerner-kehrt-zurueck.md)
  *
  * Die alten Bots hatten EINEN Ankerpunkt - die weiteste Stelle. Fiel ihnen
  * dort nichts ein, wiederholten sie denselben Fehler. Hier gibt es ein

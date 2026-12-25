@@ -341,7 +341,7 @@ export const GELAENDER = {
 };
 
 /**
- * WO DER FUSS VON HAND GESETZT WIRD (Plan "nichts schwebt", R2).
+ * WO DER FUSS VON HAND GESETZT WIRD (ADR 0030).
  *
  * kulisse-bauen.mjs misst den Fuss aus dem Alphakanal: `fussUnten` sind die
  * durchsichtigen Reihen unter der untersten deckenden, `fussVon`/`fussBis`
@@ -359,7 +359,7 @@ export const GELAENDER = {
 export const FUSS = {};
 
 /**
- * WORAUF EIN TEIL AUFLIEGT (Plan "nichts schwebt", R1).
+ * WORAUF EIN TEIL AUFLIEGT (ADR 0030).
  *
  *   steht     Fuss auf festem Boden oder einer Plattform. STANDARD: Wer hier
  *             fehlt, steht. Damit kann nichts aus Versehen frei sein.
