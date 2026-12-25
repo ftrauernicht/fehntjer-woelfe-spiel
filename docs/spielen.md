@@ -80,9 +80,13 @@ als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `dep
 mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
 eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
 dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
-`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
-(`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
-und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` bei jedem Push auf `main`
+`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`,
+`VITE_TREFF_DIENST=wss://api.fehntjer-woelfe.de/treff` und `VITE_BESTENLISTE=an`. Phase 2 läuft
+seit dem 25.12.2026 als Proof of Concept ([ADR 0064](../decisions/0064-online-funktionen-als-poc-im-betrieb.md)).
+Die Werte kommen aus den Repository-Variablen `ABGLEICH_DIENST`, `TREFF_DIENST` und `BESTENLISTE`.
+Die CI (`.github/workflows/images.yml`) baut Spiel, Abgleich, Treff und Prüfer nach
+`ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`, `…-abgleich`, `…-treff` und `…-pruefer`,
+`:<commit>` bei jedem Push, `:betrieb` bei jedem Push auf `main`
 ([ADR 0062](../decisions/0062-betrieb-folgt-main.md)).
 
 ```bash
@@ -121,8 +125,8 @@ MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
 | `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
 | `PRUEFER_PORT`, `CHROMIUM_PFAD`, `PRUEFER_CHROMIUM_SCHALTER` | erster DevTools-Port (9520), Chromium, zusätzliche Schalter |
 
-Die Datenbank-Variablen sind dieselben wie beim Dienst. Eine Container-Vorlage für den Arbeiter
-liegt in `deploy/pruefer.Dockerfile` (nicht betrieben).
+Die Datenbank-Variablen sind dieselben wie beim Dienst. Das Image des Arbeiters baut
+`deploy/pruefer.Dockerfile`; im Betrieb läuft es seit dem 25.12.2026.
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
@@ -264,7 +268,8 @@ Der Treff speichert nichts. Einstellungen nur über Umgebungsvariablen:
 
 `GET /gesund` antwortet mit der Zahl offener Räume. Bei `SIGTERM` sagt er allen Räumen „zu“ und
 endet. Das Image baut `docker build -f treff/Dockerfile -t fehntjer-woelfe-treff .` aus dem
-Wurzelordner; in Betrieb ist er noch nicht.
+Wurzelordner. Im Betrieb läuft er seit dem 25.12.2026 unter `wss://api.fehntjer-woelfe.de/treff`
+([ADR 0064](../decisions/0064-online-funktionen-als-poc-im-betrieb.md)).
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.

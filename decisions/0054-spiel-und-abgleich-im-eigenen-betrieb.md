@@ -1,13 +1,16 @@
 # 0054 — Spiel und Abgleich im eigenen Betrieb statt Vercel: zwei Images, zwei Hosts, zwei Phasen
 
 - **Status:** Angenommen (Images, Auslieferung und CI gebaut; Betrieb erst nach Freigabe des
-  Betreibers, Phase 2 erst nach der Rechtsklärung aus 0052)
+  Betreibers, Phase 2 erst nach der Rechtsklärung aus 0052). Phase 1 läuft seit 24.12.2026;
+  **Phase 2 läuft seit 25.12.2026 als Proof of Concept**, vor der Rechtsklärung:
+  [0064](0064-online-funktionen-als-poc-im-betrieb.md).
 - **Datum:** 2026-12-24
 - **Ersetzt:** den Vercel-Teil von [0004](0004-offline-zuerst-backend-spaeter.md) („Das Spiel-Bündel
   selbst bleibt auf Vercel“). Offline zuerst, Daten auf dem eigenen Server und ein
   eigener Host `api.fehntjer-woelfe.de` bleiben.
 - **Ergänzt:** [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Abgleich-Dienst)
 - **Teilweise ersetzt durch:** [0062](0062-betrieb-folgt-main.md) (`:betrieb` folgt main)
+- **Ergänzt durch:** [0064](0064-online-funktionen-als-poc-im-betrieb.md) (Phase 2 als PoC, mit Treff und Prüfer)
 - **Betrifft:** `deploy/`, `server/Dockerfile`, `.github/workflows/images.yml`,
   `src/spiel/karte-druck.ts`, `vite.config.ts`
 
@@ -142,3 +145,14 @@ beide Container als eigene, unprivilegierte Benutzer mit schreibgeschütztem Dat
   wäre es *eine* Ablage. Ungeprüft. Zu klären in echten Browsern (Chrome, Safari, Firefox), bevor
   die Vereinsseite einbettet; im Zweifel hilft „Weiterspielen“ (Phase 2) über die Spielerkarte.
 - Offen: Rechtsgrundlage und Texte (0052), DNS beim Betreiber.
+
+## Nachtrag 25.12.2026: Phase 2 läuft
+
+Phase 2 ist seit dem 25.12.2026 als Proof of Concept in Betrieb
+([0064](0064-online-funktionen-als-poc-im-betrieb.md)). Gegenüber dem Plan oben gibt es mehr als
+zwei Images: Zu Spiel und Abgleich kommen der Treff ([0058](0058-online-koop-eingabe-gleichlauf.md))
+und der Prüfer ([0060](0060-weltweite-bestenliste.md)); die CI baut alle vier. Der Treff läuft
+unter demselben Host wie der Dienst, als `wss://api.fehntjer-woelfe.de/treff`. Das Spiel ist mit
+`VITE_ABGLEICH_DIENST`, `VITE_TREFF_DIENST` und `VITE_BESTENLISTE` aus den gleichnamigen
+Repository-Variablen gebaut; `SPIEL_DIENST` erlaubt in der CSP `https` und `wss` zu `api`.
+Rechtsgrundlage und Texte stehen noch aus.
