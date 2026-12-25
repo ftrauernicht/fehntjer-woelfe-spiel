@@ -1,0 +1,286 @@
+/**
+ * ONLINE ZU ZWEIT: WAS UEBER DIE LEITUNG GEHT (ADR 0058) - ohne Phaser, ohne Netz.
+ *
+ * Diese Datei teilen sich das Spiel und der Vermittler "Treff" (treff/treff.mjs).
+ * Darin steht nur, was beide gleich wissen muessen: Raumcodes, Grenzen, die
+ * Form jeder Nachricht und wie man sie liest. Wer liest, traut dem Absender
+ * nicht: Jede Leseroutine gibt `null` zurueck, wenn auch nur ein Feld nicht
+ * passt, und die Nachricht wird verworfen.
+ *
+ * Drei Sorten Nachrichten:
+ *
+ *   ans Treff        JSON: oeffnen, beitreten, wiederkommen
+ *   vom Treff        JSON: raum, fehler, da, weg, zurueck, zu
+ *   von Geraet zu    JSON (Steuerung, `Steuer`) und binaer (Eingaben, Stand).
+ *   Geraet           Das Treff reicht sie unveraendert weiter und sieht nur
+ *                    auf Art und Groesse.
+ *
+ * Text, der ueber das Netz kam, zeigt das Spiel nie an. Namen gehen als
+ * Nummern in den Wortlisten (logik/namen.ts), Emotes als Nummer 0 bis 2.
+ */
+import { KOPPELZEICHEN } from "./kopplung.ts";
+
+/** Fassung des Protokolls. Wer eine andere spricht, kommt nicht in den Raum. */
+export const FASSUNG = 1;
+
+// --- RAUMCODE ---------------------------------------------------------------------
+
+/**
+ * Drei Bildwoerter aus den sechzehn Bildzeichen des Kurzcodes (ADR 0052): Ball,
+ * Wolf, Stern ... Kinder kennen sie schon von "Ich spiele schon", sie haben
+ * Bild und Wort und lassen sich am Telefon sagen. 16 hoch 3 sind 4096 Codes;
+ * warum das reicht, steht in ADR 0058 ("Raumcode").
+ */
+export const RAUM_ZEICHEN = KOPPELZEICHEN;
+export type Raumzeichen = (typeof RAUM_ZEICHEN)[number];
+export const RAUM_LAENGE = 3;
+
+export const istRaumCode = (v: unknown): v is Raumzeichen[] =>
+  Array.isArray(v) && v.length === RAUM_LAENGE && v.every((z) => (RAUM_ZEICHEN as readonly unknown[]).includes(z));
+
+/** Aus drei Zahlen 0..15 (Zufall des Treffs). */
+export const raumCodeAus = (zahlen: readonly number[]): Raumzeichen[] =>
+  zahlen.slice(0, RAUM_LAENGE).map((n) => RAUM_ZEICHEN[n & 15]!);
+
+export const raumCodeText = (code: readonly Raumzeichen[]): string => code.join("-");
+
+/** Was ein Kind unter dem Bild liest. */
+export const RAUM_WORT: Readonly<Record<Raumzeichen, string>> = {
+  ball: "Ball", wolf: "Wolf", stern: "Stern", pokal: "Pokal", moewe: "Möwe", muehle: "Mühle", sonne: "Sonne",
+  schuh: "Schuh", boot: "Boot", seehund: "Seehund", katze: "Katze", trecker: "Trecker", birke: "Birke",
+  eckfahne: "Eckfahne", tee: "Tee", heuballen: "Heuballen",
+};
+
+// --- GRENZEN UND FRISTEN -----------------------------------------------------------
+
+export const GRENZE = {
+  /** Eine JSON-Nachricht, als Text. */
+  text: 1024,
+  /** Eine Eingabe-Nachricht: Kopf 7 Byte plus hoechstens EINGABE_BILDER Masken. */
+  eingabe: 64,
+  /** Ein gepackter Stand mit Kopf. Gemessen: 5 bis 11 KB (Befund C1). */
+  stand: 256 * 1024,
+  /** Nachrichten je Sekunde und Platz, im Mittel ... */
+  jeSekunde: 200,
+  /** ... und so viele auf einmal (Nachholen nach dem Wiederverbinden). */
+  vorrat: 400,
+} as const;
+
+/** So viele Bilder hoechstens in einer Eingabe-Nachricht. */
+export const EINGABE_BILDER = 32;
+
+/** Ein Raum lebt so lange nach dem Oeffnen, egal was darin passiert. */
+export const RAUM_LEBT_MS = 30 * 60 * 1000;
+/** So lange wartet ein Raum auf den zweiten, bevor er wieder zugeht. */
+export const RAUM_WARTET_MS = 10 * 60 * 1000;
+/** So lange haelt das Treff einen Platz frei, wenn die Verbindung abreisst (Betreiber, 25.12.2026). */
+export const WIEDERKOMMEN_MS = 20 * 1000;
+
+/** Schliesscodes der WebSocket-Verbindung. */
+export const SCHLUSS = {
+  /** Endgueltig gegangen: Den Platz braucht niemand freizuhalten. */
+  verlassen: 4000,
+  /** Zu viele Nachrichten: Der Platz bleibt frei, wiederkommen geht. */
+  zuSchnell: 4008,
+  /** Nachricht zu gross oder kaputt. */
+  kaputt: 4009,
+  /** Der Raum ist zu (abgelaufen, der andere ist endgueltig weg, Dienst endet). */
+  zu: 4010,
+} as const;
+
+// --- ANS TREFF UND VOM TREFF ---------------------------------------------------------
+
+export type AnTreff =
+  | { art: "oeffnen"; fassung: number }
+  | { art: "beitreten"; fassung: number; code: Raumzeichen[] }
+  | { art: "wiederkommen"; fassung: number; code: Raumzeichen[]; platz: 0 | 1; schluessel: string };
+
+export type TreffFehler = "fassung" | "unbekannt" | "voll" | "abgelaufen" | "zu-oft" | "schluessel" | "kaputt" | "besetzt";
+
+export type VomTreff =
+  | { art: "raum"; code: Raumzeichen[]; platz: 0 | 1; schluessel: string; andere: boolean }
+  | { art: "fehler"; grund: TreffFehler }
+  /** Der andere ist eben in den Raum gekommen. */
+  | { art: "da" }
+  /** Die Verbindung des anderen ist abgerissen; sein Platz bleibt WIEDERKOMMEN_MS frei. */
+  | { art: "weg" }
+  /** Er ist wieder da. */
+  | { art: "zurueck" }
+  /** Der Raum ist zu. */
+  | { art: "zu"; grund: "abgelaufen" | "verlassen" | "weg" | "ende" };
+
+/** Diese Arten gehoeren dem Treff. Eine Nachricht von Geraet zu Geraet darf keine davon tragen. */
+export const TREFF_ARTEN: readonly string[] = ["oeffnen", "beitreten", "wiederkommen", "raum", "fehler", "da", "weg", "zurueck", "zu"];
+
+const FEHLER: readonly TreffFehler[] = ["fassung", "unbekannt", "voll", "abgelaufen", "zu-oft", "schluessel", "kaputt", "besetzt"];
+const ZU_GRUND = ["abgelaufen", "verlassen", "weg", "ende"] as const;
+/** 128 Bit als 32 Hex-Zeichen. */
+export const istSchluessel = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{32}$/.test(v);
+
+/** JSON lesen, wenn es ein kleines Objekt mit einer Art ist - sonst null. */
+function objekt(text: unknown): Record<string, unknown> | null {
+  if (typeof text !== "string" || text.length > GRENZE.text) return null;
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { return null; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  return typeof o["art"] === "string" ? o : null;
+}
+
+/** Was ein Geraet dem Treff sagt; liest das Treff. */
+export function anTreffLesen(text: unknown): AnTreff | null {
+  const o = objekt(text);
+  if (!o || typeof o["fassung"] !== "number") return null;
+  const fassung = o["fassung"];
+  switch (o["art"]) {
+    case "oeffnen": return { art: "oeffnen", fassung };
+    case "beitreten": return istRaumCode(o["code"]) ? { art: "beitreten", fassung, code: o["code"] } : null;
+    case "wiederkommen":
+      return istRaumCode(o["code"]) && (o["platz"] === 0 || o["platz"] === 1) && istSchluessel(o["schluessel"])
+        ? { art: "wiederkommen", fassung, code: o["code"], platz: o["platz"], schluessel: o["schluessel"] } : null;
+    default: return null;
+  }
+}
+
+/** Was das Treff sagt; liest das Spiel. */
+export function vomTreffLesen(o: Record<string, unknown>): VomTreff | null {
+  switch (o["art"]) {
+    case "raum":
+      return istRaumCode(o["code"]) && (o["platz"] === 0 || o["platz"] === 1) && istSchluessel(o["schluessel"])
+        ? { art: "raum", code: o["code"], platz: o["platz"], schluessel: o["schluessel"], andere: o["andere"] === true } : null;
+    case "fehler": return FEHLER.includes(o["grund"] as TreffFehler) ? { art: "fehler", grund: o["grund"] as TreffFehler } : null;
+    case "da": return { art: "da" };
+    case "weg": return { art: "weg" };
+    case "zurueck": return { art: "zurueck" };
+    case "zu": return (ZU_GRUND as readonly unknown[]).includes(o["grund"]) ? { art: "zu", grund: o["grund"] as typeof ZU_GRUND[number] } : null;
+    default: return null;
+  }
+}
+
+// --- VON GERAET ZU GERAET: STEUERUNG -----------------------------------------------------
+
+/** Was nach dem Ziel oder mitten im Lauf gewuenscht werden kann: R, Enter, Esc. */
+export type Wunsch = "nochmal" | "weiter" | "auswahl";
+export type Tschuess = "verlassen" | "fehler" | "bau" | "level" | "allein" | "zu-oft-abgewichen";
+
+export type Steuer =
+  /** Zuerst, beide: welcher Bau, und wer man ist (Nummern in den Wortlisten). */
+  | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number }
+  | { art: "ping"; t: number }
+  | { art: "pong"; t: number }
+  /** Gastgeber -> Gast: ein Lauf beginnt. */
+  | { art: "start"; lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number }
+  /** Beide: Die Szene steht, es kann losgehen. */
+  | { art: "bereit"; lauf: number }
+  /** Beide, alle SUMME_ALLE Bilder. `epoche` zaehlt die Neu-Synchronisationen. */
+  | { art: "summe"; lauf: number; epoche: number; bild: number; summe: string }
+  /** Gast -> Gastgeber: Stand geladen, das ist meine Summe danach. */
+  | { art: "geladen"; lauf: number; epoche: number; bild: number; summe: string }
+  /** Nach dem Wiederverbinden: Bis zu diesem Bild habe ich deine Eingaben. */
+  | { art: "empfangen"; lauf: number; bis: number }
+  | { art: "emote"; nr: number }
+  | { art: "wunsch"; was: Wunsch }
+  /** Zurueck zur Levelwahl, beide. */
+  | { art: "wahl" }
+  | { art: "tschuess"; grund: Tschuess };
+
+const WUENSCHE: readonly Wunsch[] = ["nochmal", "weiter", "auswahl"];
+const TSCHUESS: readonly Tschuess[] = ["verlassen", "fehler", "bau", "level", "allein", "zu-oft-abgewichen"];
+/** Wie viele Emotes es gibt (Betreiber, 25.12.2026: drei feste, kein Chat). */
+export const EMOTES = 3;
+
+const nat = (v: unknown, bis = 0xffffffff): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= bis;
+const summeForm = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}$/.test(v);
+const kurz = (v: unknown, form: RegExp): v is string => typeof v === "string" && form.test(v);
+
+/** Eine Steuernachricht des anderen Geraets - oder null. */
+export function steuerLesen(text: unknown): Steuer | null {
+  const o = objekt(text);
+  if (!o) return null;
+  const lauf = o["lauf"];
+  switch (o["art"]) {
+    case "hallo":
+      return nat(o["fassung"], 1000) && kurz(o["bau"], /^[0-9a-z.-]{1,40}$/) && nat(o["name"], 100_000) && nat(o["zahl"], 999)
+        ? { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"] } : null;
+    case "ping": case "pong":
+      return typeof o["t"] === "number" && Number.isFinite(o["t"]) ? { art: o["art"], t: o["t"] } : null;
+    case "start":
+      return nat(lauf, 255) && kurz(o["level"], /^[a-z0-9-]{1,32}$/) && summeForm(o["levelPruefsumme"])
+          && nat(o["startwert"]) && nat(o["verzoegerung"], 60)
+        ? { art: "start", lauf, level: o["level"], levelPruefsumme: o["levelPruefsumme"], startwert: o["startwert"],
+            verzoegerung: o["verzoegerung"] } : null;
+    case "bereit": return nat(lauf, 255) ? { art: "bereit", lauf } : null;
+    case "summe": case "geladen":
+      return nat(lauf, 255) && nat(o["epoche"], 255) && nat(o["bild"]) && summeForm(o["summe"])
+        ? { art: o["art"], lauf, epoche: o["epoche"], bild: o["bild"], summe: o["summe"] } : null;
+    case "empfangen": return nat(lauf, 255) && nat(o["bis"]) ? { art: "empfangen", lauf, bis: o["bis"] } : null;
+    case "emote": return nat(o["nr"], EMOTES - 1) ? { art: "emote", nr: o["nr"] } : null;
+    case "wunsch": return WUENSCHE.includes(o["was"] as Wunsch) ? { art: "wunsch", was: o["was"] as Wunsch } : null;
+    case "wahl": return { art: "wahl" };
+    case "tschuess": return TSCHUESS.includes(o["grund"] as Tschuess) ? { art: "tschuess", grund: o["grund"] as Tschuess } : null;
+    default: return null;
+  }
+}
+
+// --- VON GERAET ZU GERAET: BINAER ----------------------------------------------------------
+
+/**
+ * EINGABE: Art 0x01, Lauf (u8), erstes Bild (u32, little endian), Anzahl n (1 bis
+ * EINGABE_BILDER), dann n Masken zu je einem Byte wie `alsByte` (logik/eingabe.ts):
+ * Bit 0 links, 1 rechts, 2 springen, 3 hocken, 4 schiessen. Bit 5 bis 7 sind 0.
+ *
+ * STAND: Art 0x02, Lauf (u8), Epoche (u8), Bild (u32), dann der Spielstand als
+ * JSON, gepackt mit deflate-raw.
+ */
+export const ART_EINGABE = 0x01, ART_STAND = 0x02;
+const EINGABE_KOPF = 7, STAND_KOPF = 7;
+
+export function eingabeKodieren(lauf: number, erstesBild: number, masken: ArrayLike<number>): Uint8Array {
+  const n = masken.length;
+  if (n < 1 || n > EINGABE_BILDER) throw new Error(`Eingabe mit ${n} Bildern (1 bis ${EINGABE_BILDER})`);
+  const b = new Uint8Array(EINGABE_KOPF + n), v = new DataView(b.buffer);
+  b[0] = ART_EINGABE; b[1] = lauf & 255; v.setUint32(2, erstesBild >>> 0, true); b[6] = n;
+  for (let i = 0; i < n; i++) b[EINGABE_KOPF + i] = masken[i]! & 31;
+  return b;
+}
+
+export function eingabeLesen(b: Uint8Array): { lauf: number; erstesBild: number; masken: Uint8Array } | null {
+  if (b.length < EINGABE_KOPF + 1 || b.length > GRENZE.eingabe || b[0] !== ART_EINGABE) return null;
+  const n = b[6]!;
+  if (n < 1 || n > EINGABE_BILDER || b.length !== EINGABE_KOPF + n) return null;
+  const masken = b.slice(EINGABE_KOPF);
+  if (masken.some((m) => m > 31)) return null;
+  const erstesBild = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(2, true);
+  return erstesBild >= 1 ? { lauf: b[1]!, erstesBild, masken } : null;
+}
+
+export function standKodieren(lauf: number, epoche: number, bild: number, gepackt: Uint8Array): Uint8Array {
+  const b = new Uint8Array(STAND_KOPF + gepackt.length), v = new DataView(b.buffer);
+  b[0] = ART_STAND; b[1] = lauf & 255; b[2] = epoche & 255; v.setUint32(3, bild >>> 0, true);
+  b.set(gepackt, STAND_KOPF);
+  if (b.length > GRENZE.stand) throw new Error(`Stand zu gross: ${b.length} Byte`);
+  return b;
+}
+
+export function standLesen(b: Uint8Array): { lauf: number; epoche: number; bild: number; gepackt: Uint8Array } | null {
+  if (b.length <= STAND_KOPF || b.length > GRENZE.stand || b[0] !== ART_STAND) return null;
+  const bild = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(3, true);
+  return { lauf: b[1]!, epoche: b[2]!, bild, gepackt: b.slice(STAND_KOPF) };
+}
+
+/**
+ * Darf das Treff diese Nachricht weiterreichen? Es kennt keine Spiellogik, nur
+ * Arten und Groessen: Text muss ein kleines JSON-Objekt sein, dessen Art nicht
+ * dem Treff gehoert; binaer muss das erste Byte eine bekannte Art sein und die
+ * Groesse zu ihr passen.
+ */
+export function weiterreichbar(daten: string | Uint8Array): boolean {
+  if (typeof daten === "string") {
+    const o = objekt(daten);
+    return !!o && !TREFF_ARTEN.includes(o["art"] as string);
+  }
+  if (daten.length < 2) return false;
+  if (daten[0] === ART_EINGABE) return daten.length <= GRENZE.eingabe;
+  if (daten[0] === ART_STAND) return daten.length <= GRENZE.stand;
+  return false;
+}
