@@ -14,6 +14,7 @@
 #                   (ADR 0050). Die CI spielt sie ohnehin nach.
 #   dienst-patch    der Abgleich-Dienst (pg), nur Patch -> automatisch
 #   dienst-werkzeuge  PGlite für die Prüfungen des Dienstes, Minor und Patch
+#   treff-patch     der Treff für Online zu zweit (ws), nur Patch (ADR 0058)
 #   actions         GitHub Actions, Minor und Patch, monatlich
 #   basis-images    node und caddy in den Dockerfiles, nur Patch, monatlich
 #
@@ -62,6 +63,22 @@ updates:
         dependency-type: development
         update-types: ["minor", "patch"]
 
+  - package-ecosystem: npm
+    directory: "/treff"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    labels: ["abhängigkeiten"]
+    commit-message:
+      prefix: "deps"
+    groups:
+      treff-patch:
+        dependency-type: production
+        update-types: ["patch"]
+
   # Die Actions sind auf Commit-SHA gepinnt. Dependabot hebt den SHA und den
   # Kommentar dahinter gemeinsam an - genau deshalb ist das Pinnen wartbar.
   - package-ecosystem: github-actions
@@ -76,7 +93,7 @@ updates:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
-    directories: ["/server", "/deploy"]
+    directories: ["/server", "/deploy", "/treff"]
     schedule:
       interval: monthly
     labels: ["abhängigkeiten"]
