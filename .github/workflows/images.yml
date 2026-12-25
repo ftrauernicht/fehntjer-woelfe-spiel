@@ -1,8 +1,8 @@
-# Die beiden Images fuer srv1 (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
+# Die beiden Images fuer den eigenen Betrieb (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
 # Abgleich-Dienst (api.fehntjer-woelfe.de). Die Test-Gates des Repos stehen in
 # ci.yml; hier nur, was die Images brauchen.
 #
-#   Push auf main oder einen Strang   -> beide Images als :<commit>
+#   Push auf main oder einen Zweig    -> beide Images als :<commit>
 #   Montags                           -> der freigegebene Stand neu gebaut (frische Basis-Images)
 #                                        als :<commit>-<datum>, dann mit Freigabe :betrieb
 #   Von Hand ("Run workflow" auf main) -> ein :<commit> von main wird :betrieb, mit Freigabe
@@ -98,7 +98,7 @@ jobs:
               echo "bauen=nein" >> "$GITHUB_OUTPUT" ;;
           esac
 
-  # Der Dienst gegen ein echtes Postgres - die Version von srv1. Nur hier wirken
+  # Der Dienst gegen ein echtes Postgres - die Version aus dem Betrieb. Nur hier wirken
   # Zeilensperren zwischen zwei Verbindungen (PGlite kennt nur eine).
   dienst:
     name: Abgleich-Dienst gegen Postgres 18
@@ -132,7 +132,7 @@ jobs:
           node werkzeug/dienst-pruefen.mjs
           node werkzeug/dienst-pruefen.mjs --pg-draht
           node werkzeug/qr-pruefen.mjs
-      - name: Gegen Postgres 18, mit denselben Variablen wie auf srv1
+      - name: Gegen Postgres 18, mit denselben Variablen wie im Betrieb
         run: |
           printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
           PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \

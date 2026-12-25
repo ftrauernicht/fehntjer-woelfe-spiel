@@ -35,7 +35,7 @@ Gemessen am 24.12.2026:
    vorangestellter „Geltungsbereich / Scope“ nimmt die Maskottchen in jeder Form, die
    Kulissen- und Figurenbilder sowie Name und Wappen von Mannschaft und Verein aus; für sie
    sind alle Rechte vorbehalten. **Akzeptiert** (24.12.2026), so wie es in `LICENSE` steht.
-2. **CI als Prüftor** (Container-Images baut weiterhin `images.yml`, [ADR 0054](0054-spiel-und-abgleich-auf-srv1.md); es bekommt nur Jobnamen, Zeitgrenzen und `ubuntu-24.04`) (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
+2. **CI als Prüftor** (Container-Images baut weiterhin `images.yml`, [ADR 0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md); es bekommt nur Jobnamen, Zeitgrenzen und `ubuntu-24.04`) (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
    Push auf `main` und `strang/**` und bei jedem Pull Request:
    - *Typen, Level, Atlas, Build*: `tsc --noEmit`, `npm run spiel:bauen` (enthält
      `level:pruefen` und `atlas`)

@@ -2,7 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-12-24
-- **Ergänzt:** [0054](0054-spiel-und-abgleich-auf-srv1.md) (Auslieferung, Zwischenspeicher im
+- **Ergänzt:** [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) (Auslieferung, Zwischenspeicher im
   Caddyfile)
 - **Betrifft:** `src/index.html`, `src/spiel/laden.ts`, `src/spiel/ladeanzeige.ts`,
   `src/spiel/dateien.ts`, die Szenen (`preload`), `kunst/kulisse-pakete.mjs`,

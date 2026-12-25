@@ -67,7 +67,7 @@ lernende Bot, die Bestweg-Prüfung und später Koop über das Netz.
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
-| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` nur von `main` mit Freigabe ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` nur von `main` mit Freigabe ([ADR 0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)) |
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
@@ -140,13 +140,13 @@ zeigt keinen Knopf dafür und fragt nie ein Netz.
 
 **Betrieb.** Das Spiel soll unter `https://games.fehntjer-woelfe.de` laufen, einbetten darf es die
 Vereinsseite. Die CI baut Spiel und Abgleich-Dienst als Container-Images; in Betrieb geht nur, was
-der Eigentümer freigibt ([0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)). Phase 1 ist das
+der Eigentümer freigibt ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)). Phase 1 ist das
 Spiel ohne Abgleich, Phase 2 schaltet „Weiterspielen“ über `https://api.fehntjer-woelfe.de` ein.
 
 **Offen:**
 
 - Phase 2 des Betriebs: wartet auf Rechtsgrundlage und Texte ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
-- Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-auf-srv1.md))
+- Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
@@ -360,7 +360,7 @@ er. Einstellungen nur über Umgebungsvariablen:
 `GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
 zu Ende gehen.
 
-**Im Betrieb** ([ADR 0054](decisions/0054-spiel-und-abgleich-auf-srv1.md)) laufen Spiel und Dienst
+**Im Betrieb** ([ADR 0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)) laufen Spiel und Dienst
 als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
 mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
 eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe

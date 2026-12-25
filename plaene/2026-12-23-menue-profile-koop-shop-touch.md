@@ -158,10 +158,10 @@ Mechanik: `?level=schleuse&spieler=2`. Den Nachweis zu zweit liefert eine feste 
 - **Bots:** Der Lerner spielt vorerst nur allein. Koop-Stellen prüft eine feste Tastenfolge für
   zwei Spieler, wie heute bei den Wegweisern.
 
-## Stufe 7: Server (später, auf srv1)
+## Stufe 7: Server (später, auf dem eigenen Server)
 
-Erst wenn Stufe 1 bis 6 sitzen, und nur mit der Freigabe des Eigentümers für Änderungen an
-srv1. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
+Erst wenn Stufe 1 bis 6 sitzen, und nur mit der Freigabe des Betreibers für Änderungen am
+Server. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
 
 - **Freunde:**
   - Jedes Profil bekommt einen Freundescode, Freundschaft entsteht nur, wenn beide den Code
@@ -180,7 +180,7 @@ srv1. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
   - Verfahren: Lockstep. Jeder schickt nur seine Eingaben, alle rechnen dasselbe, mit zwei bis
     vier Takten Verzögerung. Das Spiel rechnet schon heute exakt gleich, dazu gibt es
     Prüfsummen.
-  - Transport: ein kleines WebSocket-Relay auf srv1, das nur Eingaben weiterreicht und keine
+  - Transport: ein kleines WebSocket-Relay auf dem eigenen Server, das nur Eingaben weiterreicht und keine
     Spiellogik kennt.
   - Vorher muss die Rechnung über Browsergrenzen hinweg gleich sein. Dafür werden `Math.sin`,
     `cos`, `atan2` und `pow` in der Simulation durch eigene feste Rechnungen ersetzt (heute

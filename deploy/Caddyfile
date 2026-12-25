@@ -1,18 +1,17 @@
 # Das gebaute Spiel ausliefern - im Image aus deploy/spiel.Dockerfile (ADR 0054).
 #
 # Nur statische Dateien, nur HTTP auf :8080, fuer https://games.fehntjer-woelfe.de.
-# TLS und der Weg von aussen sind Sache der Kante auf srv1 (srv1-Repo,
-# config/fehntjer-woelfe/caddy/Caddyfile mit seiten/games.caddy und
-# seiten/api.caddy); der Abgleich-Dienst hat dort einen eigenen Host,
-# https://api.fehntjer-woelfe.de. Die Kante setzt KEINE CSP - die kommt von hier.
+# TLS und der Weg von aussen sind Sache des vorgeschalteten Reverse Proxys im
+# Betrieb; der Abgleich-Dienst hat einen eigenen Host,
+# https://api.fehntjer-woelfe.de. Der Proxy setzt KEINE CSP - die kommt von hier.
 #
-# Beim Start einstellbar (compose.yaml auf srv1):
+# Beim Start einstellbar (Umgebung des Containers):
 #   SPIEL_DIENST     wohin das Spiel Verbindungen aufbauen darf (CSP connect-src):
 #                    Phase 1 leer (nur 'self'), Phase 2 https://api.fehntjer-woelfe.de
 #   SPIEL_EINBETTEN  wer das Spiel als iframe zeigen darf (CSP frame-ancestors, neben 'self')
 # Leer heisst leer; die Vorgabe hinter dem Doppelpunkt gilt nur, wenn die Variable
 # ganz fehlt (so macht es Caddy mit {$NAME:vorgabe}).
-# Laeuft als UID 10002 mit schreibgeschuetztem Dateisystem: keine Admin-API,
+# Laeuft als eigener unprivilegierter Benutzer mit schreibgeschuetztem Dateisystem: keine Admin-API,
 # nichts wird gespeichert, XDG_* zeigen nach /tmp (im Dockerfile).
 #
 # Lokal pruefen: werkzeug/auslieferung-pruefen.mjs (setzt SPIEL_WURZEL und SPIEL_PORT).

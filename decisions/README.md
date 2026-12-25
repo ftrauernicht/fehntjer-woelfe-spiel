@@ -65,7 +65,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0051](0051-wind-am-timmeler-meer.md) | Wind am Timmeler Meer: angekündigt durch Fahnen, nach der Uhr, schiebt nur den Wolf und nur im Sprung | Angenommen | 2026-12-24 |
 | [0052](0052-weiterspielen-auf-anderen-geraeten.md) | Weiterspielen auf anderen Geräten: Abgleich-Dienst mit Postgres als Container, Spielerkarte mit QR, Kurzcode aus Bildzeichen, Schalter zuerst aus | Angenommen (lokal) | 2026-12-24 |
 | [0053](0053-koop-stellen-und-leveltyp.md) | Koop-Stellen: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; Leveltyp, Koop-Level nur zu zweit, eigene Reihe, Nachweis per fester Folge | Angenommen | 2026-12-24 |
-| [0054](0054-spiel-und-abgleich-auf-srv1.md) | Spiel und Abgleich auf srv1 statt Vercel: zwei Images, games- und api-Host, Phase 1 ohne Dienst, CSP mit Einbettung, CI nach GHCR | Angenommen | 2026-12-24 |
+| [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) | Spiel und Abgleich im eigenen Betrieb statt Vercel: zwei Images, games- und api-Host, Phase 1 ohne Dienst, CSP mit Einbettung, CI nach GHCR | Angenommen | 2026-12-24 |
 | [0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md) | Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Dependabot | teilweise angenommen | 2026-12-24 |
 | [0056](0056-laden-in-paketen-webp-fingerabdruck.md) | Laden: Ladeanzeige in HTML, Kulisse in Paketen, Menü nur mit wolf-titel, WebP (Wolf verlustfrei, Kulisse q 90), Fingerabdruck im Namen, nächstes Level vorholen | Angenommen | 2026-12-24 |
 | [0057](0057-zeichnen-in-geraeteaufloesung.md) | Zeichnen in Geräteauflösung: Canvas-Puffer × Faktor (höchstens 2, 4,2 MP), Spielpixel unverändert, Mipmaps für die Menü-Texturen | Angenommen | 2026-12-24 |

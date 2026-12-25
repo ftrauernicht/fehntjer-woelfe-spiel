@@ -1,22 +1,22 @@
 # Plan: Fortschritt auf dem Server, weiterspielen auf jedem Gerät
 
 **Stand:** 24.12.2026. **Status:** Schritte 1 bis 3 lokal gebaut ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)):
-Dienst in `server/`, Spielerkarte, „Ich spiele schon“, Abgleich im Hintergrund – ohne srv1, ohne echte
-Daten. Spiel und Dienst sind für srv1 als Images vorbereitet ([ADR 0054](../decisions/0054-spiel-und-abgleich-auf-srv1.md)):
+Dienst in `server/`, Spielerkarte, „Ich spiele schon“, Abgleich im Hintergrund – ohne Server, ohne echte
+Daten. Spiel und Dienst sind für den eigenen Server als Images vorbereitet ([ADR 0054](../decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)):
 das Spiel unter `games.fehntjer-woelfe.de`, der Dienst unter `api.fehntjer-woelfe.de` mit eigenem
 Postgres-Container – das ersetzt die SQLite-Datei unten. Phase 1 geht ohne Dienst online. Betrieb erst nach
-Freigabe des Eigentümers für srv1 **und** nach Klärung der Rechtsfragen unten.
+Freigabe des Betreibers **und** nach Klärung der Rechtsfragen unten.
 **Baut auf:** [ADR 0004](../decisions/0004-offline-zuerst-backend-spaeter.md) (offline zuerst,
-Backend auf srv1), [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)
+Backend auf eigenem Server), [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)
 (Namen aus Wortlisten), [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md) (Profile auf dem
 Gerät), Stufe 7 im [Plan zu Menü, Profilen, Koop](2026-12-23-menue-profile-koop-shop-touch.md),
 [Wissensblatt Datenschutz](../wissen/2026-12-23-menue-profile-datenschutz-touch.md).
 
 ## Der Wunsch
 
-Der Eigentümer am 24.12.2026: Den Fortschritt pro Profil auf dem Server speichern, „damit man an
-beliebigen Geräten weiter machen kann“. Ein Kind spielt zu Hause am Tablet, beim Training am
-Handy des Trainers, in der Schule am Klassenrechner und hat überall seinen Stand.
+Wunsch des Betreibers vom 24.12.2026: den Fortschritt pro Profil auf dem Server speichern, damit
+man auf beliebigen Geräten weiterspielen kann. Ein Kind spielt auf mehreren Geräten, zu Hause,
+beim Verein oder anderswo, und hat überall seinen Stand.
 
 ## Warum der Name nicht der Schlüssel sein kann
 
@@ -40,7 +40,7 @@ Anzeige, sonst nichts.
 3. **Zweites Gerät:** In der Profilwahl „Ich spiele schon“ → QR mit der Kamera scannen oder die
    Zeichen tippen. Das Profil erscheint mit seinem ganzen Stand.
 4. **Danach** gleicht jedes Gerät still ab, sobald der Server erreichbar ist. Ohne Netz spielt
-   man weiter wie immer; der Abgleich holt nach (ADR 0004: srv1 ist nicht hochverfügbar, das ist
+   man weiter wie immer; der Abgleich holt nach (ADR 0004: der Server ist nicht hochverfügbar, das ist
    mit offline zuerst kein Problem).
 5. **Karte verloren / Gerät weg:** Solange ein Gerät das Profil noch hat, zeigt es die Karte
    neu. Ist keines mehr da, ist der Stand weg, außer es gibt den Elternweg (siehe unten, offen).
@@ -77,35 +77,33 @@ zusammenführen, ohne zu fragen, welcher „gewinnt“:
 | Punkte | werden aus Fortschritt und Erfolgen **berechnet**, nicht gespeichert; Ausgaben als Liste der Käufe (Vereinigung) |
 | Angelegter Look, Profilfarbe, Name | der jüngste Änderungszeitpunkt gewinnt |
 
-Die reine Funktion „zwei Stände zusammenführen“ baut der Profil-Strang schon jetzt
+Die reine Funktion „zwei Stände zusammenführen“ ist mit den Profilen schon gebaut
 (`src/logik/`, mit Prüfung). Der Server führt dieselbe Funktion aus, dann rechnen Gerät und
 Server garantiert gleich.
 
 Ablauf je Abgleich: Gerät schickt seinen Stand → Server führt mit seinem zusammen, speichert,
 schickt das Ergebnis zurück → Gerät übernimmt. Ein Aufruf, kein Zustand dazwischen.
 
-### Auf srv1
+### Auf dem Server
 
 - **Dienst:** ein kleiner Node-Dienst (gleiche Sprache wie das Spiel, teilt `src/logik/`),
-  Datenbank als **eine SQLite-Datei**. Wird von der bestehenden Sicherung automatisch
-  mitgesichert (ADR 0004).
-- **Erreichbar** unter `api.fehntjer-woelfe.de`, **nur A-Record, kein AAAA** (ADR 0004), HTTPS
-  über den vorhandenen Reverse Proxy bzw. Let's Encrypt.
+  Datenbank als **eine SQLite-Datei**.
+- **Erreichbar** unter `api.fehntjer-woelfe.de`, über HTTPS.
 - **Schnittstelle (klein):**
   - `POST /profil/abgleich` – Stand hin, zusammengeführter Stand zurück (mit Geheimnis)
   - `POST /profil/kopplung` – kurzlebigen Code anfordern (mit Geheimnis)
   - `POST /profil/koppeln` – Code einlösen, Profil-ID + Geheimnis zurück
   - `POST /profil/erneuern` – neues Geheimnis, altes ungültig
   - `DELETE /profil` – alles löschen (Elternschranke)
-- **Schutz:** Größenbegrenzung je Stand, Ratenbegrenzung je IP und je Kopplungscode, der
-  Schutz des Servers kennt den Dienst, keine Protokollierung von IPs über die Ratenbegrenzung hinaus.
+- **Schutz:** Größenbegrenzung je Stand, Ratenbegrenzung je IP und je Kopplungscode; keine
+  IP gespeichert, flüchtig nur für die Ratenbegrenzung.
 - **Gespeichert** wird: Profil-ID, Hash des Geheimnisses, Name aus der Wortliste, Profilfarbe,
   Fortschritt, Erfolge, Fanshop-Besitz, Zeitpunkt der letzten Änderung. **Nichts sonst**: kein
-  Alter, keine Schule, keine IP, kein Gerät.
-- **Aufräumen:** Profile ohne Abgleich seit z. B. 18 Monaten werden gelöscht (Frist mit dem
-  Anwalt abstimmen).
-- **Betrieb:** Container, Überwachung, eigene Doku im Betriebsrepo von srv1. Jede
-  Änderung auf srv1 (Pakete, Dienste, /etc, Firewall) nur nach Freigabe des Eigentümers.
+  Alter, keine Schule, keine IP (flüchtig nur für die Ratenbegrenzung), kein Gerät.
+- **Aufräumen:** Profile ohne Abgleich seit z. B. 18 Monaten werden gelöscht (Frist vor
+  Inbetriebnahme rechtlich prüfen).
+- **Betrieb:** Container und Überwachung, dokumentiert außerhalb dieses Repos. Jede
+  Änderung am Server nur nach Freigabe des Betreibers.
 
 ### Im Spiel
 
@@ -127,7 +125,7 @@ genügt), E-Mail-Wiederherstellung nur, wenn es in der Praxis gebraucht wird.
 
 ## Was vorher geklärt sein muss
 
-**Rechtlich** (Anwältin/Anwalt, siehe Wissensblatt, Fragen 2, 4, 5):
+**Rechtlich** (fachkundig prüfen lassen, siehe Wissensblatt, Fragen 2, 4, 5):
 
 1. Rechtsgrundlage für Kinder unter 16: Einwilligung der Eltern (Art. 8 DSGVO) oder
    „unbedingt erforderlich für den gewünschten Dienst“ / berechtigtes Interesse? Davon hängt ab,
@@ -140,9 +138,9 @@ genügt), E-Mail-Wiederherstellung nur, wenn es in der Praxis gebraucht wird.
 4. Impressum und Datenschutzerklärung für Spiel und API.
 5. Löschfrist für unbenutzte Profile.
 
-**Technisch / Entscheidungen des Eigentümers:**
+**Technisch / Entscheidungen des Betreibers:**
 
-1. Freigabe für srv1: Node-Dienst, systemd, Reverse-Proxy-Eintrag, DNS `api.fehntjer-woelfe.de`.
+1. Freigabe für den Betrieb auf dem Server und DNS `api.fehntjer-woelfe.de`.
 2. Elternweg mit E-Mail ja/nein (Vorschlag: zunächst nein).
 3. Druckkarte: Gestaltung (Wolf, Name, QR, Bildzeichen) – Entwurf folgt beim Bau.
 
@@ -150,15 +148,15 @@ genügt), E-Mail-Wiederherstellung nur, wenn es in der Praxis gebraucht wird.
 
 | Schritt | Braucht | Ergebnis |
 |---|---|---|
-| 1 Zusammenführen als reine Logik | – | läuft schon im Profil-Strang (ADR 0047) |
+| 1 Zusammenführen als reine Logik | – | gebaut mit den Profilen (ADR 0047) |
 | 2 Dienst lokal bauen und prüfen | 1 | Node-Dienst + SQLite, Prüfskript mit zwei simulierten Geräten |
-| 3 Spiel: Spielerkarte, „Ich spiele schon“, Abgleich gegen lokalen Dienst | 2 | vollständig ohne srv1 testbar |
+| 3 Spiel: Spielerkarte, „Ich spiele schon“, Abgleich gegen lokalen Dienst | 2 | vollständig ohne Server testbar |
 | 4 Rechtsfragen geklärt, Texte geschrieben | – | Datenschutzerklärung, Impressum, ggf. Elternhinweis |
-| 5 srv1 einrichten | Freigabe, 4 | Dienst läuft, gesichert, überwacht |
+| 5 Betrieb einrichten | Freigabe, 4 | Dienst läuft, gesichert, überwacht |
 | 6 Freunde (Stufe 7) | 5 | nutzt dieselbe Kennung und denselben Dienst |
 | 7 Online-Koop (Stufe 7) | 5, gleiches Rechnen | WebSocket-Relay im selben Dienst |
 
-Schritte 1 bis 3 gehen ohne srv1 und ohne Rechtsklärung, weil nichts davon echte Daten
+Schritte 1 bis 3 gehen ohne Server und ohne Rechtsklärung, weil nichts davon echte Daten
 verarbeitet. Sie können gebaut werden, sobald die Profile stehen.
 
 ## Entschieden am 24.12.2026
@@ -166,4 +164,4 @@ verarbeitet. Sie können gebaut werden, sobald die Profile stehen.
 - **Kein Elternweg per E-Mail zum Start.** Die Spielerkarte (QR + kurzlebiger Bildzeichen-Code)
   genügt. E-Mail-Wiederherstellung kommt nur, wenn sie in der Praxis gebraucht wird.
 - Schritte 1 bis 3 (Zusammenführen, Dienst lokal, Spielerkarte im Spiel) werden jetzt gebaut,
-  ohne srv1 und ohne echte Daten.
+  ohne Server und ohne echte Daten.

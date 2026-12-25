@@ -5,7 +5,7 @@ declare const __SPIEL_VERSION__: string;
 
 interface ImportMetaEnv {
   /**
-   * Adresse des Abgleich-Dienstes (ADR 0052, 0054): auf srv1
+   * Adresse des Abgleich-Dienstes (ADR 0052, 0054): im Betrieb
    * "https://api.fehntjer-woelfe.de", lokal "/api" (Vite reicht weiter).
    * Fehlt sie (Phase 1), gibt es kein Weiterspielen auf anderen Geraeten,
    * nicht einmal die Knoepfe, und das Spiel fragt nie ein Netz.

@@ -4,8 +4,8 @@
  * plaene/2026-12-24-fortschritt-auf-dem-server.md).
  *
  * Betrieb: ein Container mit diesem Dienst, daneben ein Postgres-Container
- * (server/Dockerfile; auf srv1 hinter Caddy unter einem eigenen Host,
- * https://api.fehntjer-woelfe.de - ADR 0052 und 0054).
+ * (server/Dockerfile; im Betrieb hinter einem Reverse Proxy unter einem eigenen
+ * Host, https://api.fehntjer-woelfe.de - ADR 0052 und 0054).
  * Konfiguration nur ueber Umgebungsvariablen:
  *
  *   PGHOST, PGPORT, PGDATABASE, PGUSER   die Datenbank (liest der Treiber pg selbst)
@@ -23,7 +23,7 @@
  *                        Leer (Vorgabe): keine CORS-Kopfzeilen - dann geht es nur
  *                        vom selben Host (lokal: Vite reicht /api weiter).
  *   ABGLEICH_VERTRAUTER_PROXY  wem X-Forwarded-For geglaubt wird: IPs oder
- *                        IPv4-Netze, "192.0.2.10". Leer (Vorgabe): niemandem.
+ *                        IPv4-Netze, z. B. "192.0.2.10". Leer (Vorgabe): niemandem.
  *
  *   npm run abgleich-dienst          lokal, mit PGlite
  *
