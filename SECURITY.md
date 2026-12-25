@@ -24,7 +24,8 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
 - **Der Abgleich-Dienst ist freiwillig und klein** (`server/`,
   [ADR 0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)): Ein Bau ohne
   Dienstadresse fragt ihn nie an. Ein Profil ist dort nur ID und der SHA-256-Hash
-  eines 128-Bit-Geheimnisses, dazu der Spielstand; keine IP, kein Gerät, kein Alter.
+  eines 128-Bit-Geheimnisses, dazu der Spielstand; keine gespeicherte IP (nur flüchtig
+  im Speicher für die Ratenbegrenzung), kein Gerät, kein Alter.
   Er läuft als Container gegen Postgres und wird in `images.yml` gegen ein echtes
   Postgres geprüft.
 - **Keine Werbung, keine Analyse, keine Anfrage an einen fremden Server**
