@@ -2,8 +2,17 @@
   "name": "fehntjer-woelfe-spiel",
   "version": "0.0.1",
   "private": true,
+  "description": "Jump’n’Run im Browser mit dem Maskottchen der Fehntjer Wölfe",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://games.fehntjer-woelfe.de",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ftrauernicht/fehntjer-woelfe-spiel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ftrauernicht/fehntjer-woelfe-spiel/issues"
+  },
   "type": "module",
-  "description": "Web-Jump-und-Run mit den Maskottchen der Fehntjer Woelfe",
   "scripts": {
     "wolf": "node werkzeug/wolf-vorschau.mjs",
     "wolf:pose": "node werkzeug/wolf-einzelpose.mjs",
