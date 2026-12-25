@@ -15,7 +15,7 @@
  *
  * Das Archiv ist fuer den Lerner gemacht: Zellen, Folgen, Zaehler. Wer das
  * Level BAUT, fragt anders - "wo haengt es, warum, wie oft, auf wie viele
- * Arten kommt man durch, und hat meine letzte Aenderung das verschoben?"
+ * Arten kommt man durch, und hat die letzte Aenderung das verschoben?"
  * Dieser Bericht uebersetzt das eine in das andere, Stelle fuer Stelle.
  *
  * WAS EINE STELLE IST
@@ -50,7 +50,7 @@
  *
  * In einer wiederholbaren Welt gilt: Beginnt die Folge einer Zelle B mit
  * der vollstaendigen Folge einer Zelle A, dann ist der Weg nach B durch A
- * gegangen. Fuer jede Zelle gleich hinter der Stelle sammle ich so die
+ * gegangen. Fuer jede Zelle gleich hinter der Stelle sammelt der Bericht so die
  * Zellen IN der Stelle, durch die ihr Weg fuehrte, und daraus die Tritte
  * (auf welchem Pfahl, welcher Bohle stand er). Gleiche Tritte = gleiche
  * Loesung. Das ist streng, aber unvollstaendig: Ist eine Zelle unterwegs

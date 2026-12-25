@@ -14,8 +14,8 @@
  *   node werkzeug/kulisse-erzeugen.mjs                  alle Szenen, je 1 Bild
  *   node werkzeug/kulisse-erzeugen.mjs --nur boden --n 2
  *
- * Der Schluessel kommt aus GEMINI_API_KEY oder aus der Datei .gemini-key des
- * Website-Projekts. Er wird gelesen und gesendet, nie ausgegeben.
+ * Der Schluessel kommt aus GEMINI_API_KEY oder aus der Datei, auf die
+ * GEMINI_KEY_FILE zeigt. Er wird gelesen und gesendet, nie ausgegeben.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { argv } from "node:process";
@@ -25,9 +25,9 @@ const ORT = new URL("..", import.meta.url);
 const BLOECKE = new URL("kunst/vorlage/kulisse.md", ORT);
 const SZENEN = new URL("kunst/vorlage/kulisse-szenen.txt", ORT);
 const ZIEL = new URL("kunst/vorlage/kulisse/", ORT);
-/** Der Schluessel liegt beim Website-Projekt, nicht hier - Geheimnisse
- *  gehoeren in kein Repository. */
-const SCHLUESSEL_DATEI = new URL("../fehntjer-woelfe/.gemini-key", ORT);
+/** Der Schluessel liegt ausserhalb des Repos - Geheimnisse gehoeren in
+ *  kein Repository. GEMINI_KEY_FILE nennt die Datei, in der er steht. */
+const SCHLUESSEL_DATEI = process.env.GEMINI_KEY_FILE;
 
 function wert(name, vorgabe) {
   const i = argv.indexOf(`--${name}`);
@@ -61,10 +61,13 @@ function bloeckeLesen(text) {
 
 async function schluessel() {
   if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY.trim();
+  if (!SCHLUESSEL_DATEI) throw new Error(
+    "Kein Schluessel. Entweder GEMINI_API_KEY setzen oder GEMINI_KEY_FILE " +
+    "auf eine Datei zeigen lassen, die nur den Schluessel enthaelt.");
   try { return (await readFile(SCHLUESSEL_DATEI, "utf8")).trim(); }
   catch { throw new Error(
-    "Kein Schluessel. Entweder GEMINI_API_KEY setzen oder .gemini-key im " +
-    "Website-Projekt ablegen (C:/_claude/fehntjer-woelfe/.gemini-key)."); }
+    "GEMINI_KEY_FILE zeigt auf eine Datei, die sich nicht lesen laesst: " +
+    SCHLUESSEL_DATEI); }
 }
 
 /** Die Antwort schachtelt die Bilddaten unterschiedlich tief. */

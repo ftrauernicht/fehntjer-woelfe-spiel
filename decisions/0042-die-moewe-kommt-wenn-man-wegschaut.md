@@ -7,8 +7,8 @@
 
 ## Anlass
 
-Der Eigentümer hat den [Entwurf](../plaene/2026-12-20-im-hafen.md) freigegeben: „Ablauf passt
-so, Brötchen bleibt freiwillig, leg los“. Fakten: [Der Kutterhafen](../wissen/2026-12-20-der-kutterhafen.md).
+Der Betreiber hat den [Entwurf](../plaene/2026-12-20-im-hafen.md) freigegeben: Der Ablauf
+bleibt so, das Brötchen bleibt freiwillig. Fakten: [Der Kutterhafen](../wissen/2026-12-20-der-kutterhafen.md).
 
 ## Entscheidung
 
@@ -42,7 +42,7 @@ so, Brötchen bleibt freiwillig, leg los“. Fakten: [Der Kutterhafen](../wissen
 - Gezeiten, Schafe zum Anfassen, Deichkrone, Siel als Durchgang, Schleuse und Leuchtturm sind hier bewusst
   nicht verbaut. Sie bleiben für spätere Level an der Küste.
 - Ein Brötchen zu tragen ist nie Pflicht, das Tor verlangt nur Bronze und zehn Bälle.
-- Der Platin-Weg dauert 130 s, länger als die 120 s aus ADR 0036. Der Eigentümer hat das am 23.12.2026
+- Der Platin-Weg dauert 130 s, länger als die 120 s aus ADR 0036. Der Betreiber hat das am 23.12.2026
   freigegeben, wie zuvor beim Gallimarkt: `laengstens: 150` in `level-liste.ts`. Die Länge kommt aus den
   Umwegen, die zum Hafen gehören: das Brötchen zum Fischer tragen und danach den Kran hinauf, und unten
   durch den Laderaum.

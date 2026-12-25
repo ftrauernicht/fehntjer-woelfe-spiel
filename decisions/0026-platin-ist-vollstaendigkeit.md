@@ -4,11 +4,8 @@
 
 ## Lage
 
-Der Spieler stellte eine Frage, die sich nachrechnen ließ:
-
-> *„wieso kann ich eigentlich einen gold pokal erlangen, wenn ich weniger
-> bälle wegtrete? Ich hinterfrage gerade also den nutzen der bälle, wenn
-> ich doch auch ohne sie gold erreichen kann?"*
+Beim Testspiel kam eine Frage, die sich nachrechnen ließ: Wozu sind die Bälle
+da, wenn man Gold auch erreicht, ohne sie zu treten?
 
 Nachgemessen im Level, ohne einen einzigen Ball zu treten:
 

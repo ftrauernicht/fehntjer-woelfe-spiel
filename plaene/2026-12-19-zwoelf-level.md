@@ -1,10 +1,10 @@
 # Plan: Zwölf Level und ein Grund, sie alle zu spielen
 
-*Vorschlag vom 19.12.2026. Vom Eigentümer gesetzt: etwa zwölf Level aus der Gegend, ungefähr
+*Vorschlag vom 19.12.2026. Vom Betreiber gesetzt: etwa zwölf Level aus der Gegend, ungefähr
 gleich lang, auch fehlerfrei nicht unter ein paar Minuten gedacht, fordernd, aber
 „kein Dark Souls“; am Ende etwas Besonderes, kein Endboss.
 Abschnitt 1 ist umgesetzt (Level 1 und 2 sind verlängert, Level 3 „Im Dorf“ und Level 4 „Auf dem Gallimarkt“ stehen).
-Abschnitte 3 bis 5 sind **offen**: Der Eigentümer ist unsicher, gebaut wird davon nichts.*
+Abschnitte 3 bis 5 sind **offen**: Der Betreiber ist unsicher, gebaut wird davon nichts.*
 
 ## 1. Was jedes Level erfüllt
 
@@ -38,7 +38,7 @@ ersten drei Leveln verbraucht ist.
 | 8 | Die Kleinbahn | der Zug fährt, man ist drauf |
 | 9 | Hinterm Deich | Schafe, Deichkrone, Siel |
 | 10 | Im Hafen | Kutter, Kräne, Möwen klauen Fischbrötchen. Als Level 5 vorgeschlagen ([Entwurf](2026-12-20-im-hafen.md)) |
-| 13 | Gallimarkt in Leer | Fahrgeschäfte als Plattformen, abends mit Lichtern. Eigenes Level, ersetzt keines (Eigentümer, 19.12.2026); steht als Level 4 |
+| 13 | Gallimarkt in Leer | Fahrgeschäfte als Plattformen, abends mit Lichtern. Eigenes Level, ersetzt keines (Betreiber, 19.12.2026); steht als Level 4 |
 | 11 | Im Watt | Ebbe und Flut verändern den Weg |
 | 12 | Auf der Insel | Dünen, Leuchtturm |
 

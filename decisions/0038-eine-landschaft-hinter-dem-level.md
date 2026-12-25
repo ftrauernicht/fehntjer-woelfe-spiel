@@ -7,7 +7,7 @@
 
 ## Anlass
 
-Hinter den Leveln war eine einfarbige Fläche. Der Eigentümer wünscht sich Tiefe, in der
+Hinter den Leveln war eine einfarbige Fläche. Der Betreiber wünscht sich Tiefe, in der
 man sich wohlfühlt, ohne dass sie ablenkt, und Dinge, bei denen jemand von hier sagt:
 „Hey, das kenne ich doch.“
 

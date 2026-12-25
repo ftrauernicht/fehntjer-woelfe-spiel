@@ -1,22 +1,20 @@
-# 0054 — Spiel und Abgleich auf srv1 statt Vercel: zwei Images, zwei Hosts, zwei Phasen
+# 0054 — Spiel und Abgleich im eigenen Betrieb statt Vercel: zwei Images, zwei Hosts, zwei Phasen
 
 - **Status:** Angenommen (Images, Auslieferung und CI gebaut; Betrieb erst nach Freigabe des
-  Eigentümers, Phase 2 erst nach der Rechtsklärung aus 0052)
+  Betreibers, Phase 2 erst nach der Rechtsklärung aus 0052)
 - **Datum:** 2026-12-24
 - **Ersetzt:** den Vercel-Teil von [0004](0004-offline-zuerst-backend-spaeter.md) („Das Spiel-Bündel
-  selbst bleibt auf Vercel“). Offline zuerst, Daten auf srv1, ein eigener Host
-  `api.fehntjer-woelfe.de` nur mit A-Record bleiben.
+  selbst bleibt auf Vercel“). Offline zuerst, Daten auf dem eigenen Server und ein
+  eigener Host `api.fehntjer-woelfe.de` bleiben.
 - **Ergänzt:** [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Abgleich-Dienst)
-- **Gegenstück im privaten Betriebsrepo des Servers:** ADR 0014 „Fehntjer Wölfe als
-  Compose-Projekt hinter Caddy, mit eigener Postgres-Datenbank“, mit Runbook und
-  `config/fehntjer-woelfe/` (Compose, Kante, Umgebung)
 - **Betrifft:** `deploy/`, `server/Dockerfile`, `.github/workflows/images.yml`,
   `src/spiel/karte-druck.ts`, `vite.config.ts`
 
 ## Kontext
 
-Der Eigentümer hat am 24.12.2026 entschieden: Das Spiel kommt **ebenfalls auf srv1**, hinter
-denselben Reverse Proxy wie der Abgleich-Dienst, die Daten in einen eigenen Postgres-Container.
+Der Betreiber hat am 24.12.2026 entschieden: Das Spiel kommt **ebenfalls auf den eigenen Server
+des Betreibers in Deutschland**, neben den Abgleich-Dienst; die Daten liegen in einem eigenen
+Postgres-Container.
 Dabei gilt:
 
 - **Zwei Hosts:** das Spiel unter `https://games.fehntjer-woelfe.de`, der Dienst unter
@@ -27,21 +25,20 @@ Dabei gilt:
   Weiterspielen auf anderen Geräten, ohne Knöpfe dafür, ohne eine einzige Anfrage ins Netz.
   Phase 2 schaltet den Abgleich ein, wenn Rechtsgrundlage und Texte stehen (0052).
 
-Betrieb, Netz, Benutzer-IDs und Sicherung plant das Server-Repo; das Spiel-Repo liefert die
-beiden Images und muss in ihnen funktionieren. Vorgaben von dort: Kante Caddy mit fester Adresse
-192.0.2.10; Dienst als UID 10001, Spiel als UID 10002, beide mit schreibgeschütztem
-Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrieb mit dem Tag
-`:betrieb`.
+Der Betrieb des Servers ist nicht Teil dieses Repos; das Spiel-Repo liefert die beiden Images
+und muss in ihnen funktionieren. Vorgaben dafür: ein vorgeschalteter Reverse Proxy für TLS;
+beide Container als eigene, unprivilegierte Benutzer mit schreibgeschütztem Dateisystem und nur
+`/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrieb mit dem Tag `:betrieb`.
 
 ## Entscheidung
 
 1. **Zwei Images aus diesem Repo**, beide aus dem Wurzelordner gebaut, beide mit **Node 26 LTS**
    (Node 25 ist seit dem 01.06.2026 ohne Sicherheitsversorgung):
    - `ghcr.io/ftrauernicht/fehntjer-woelfe-abgleich` aus `server/Dockerfile` (0052, Punkt 10):
-     `node:26-alpine`, nur `server/` und `src/logik/`, nur `pg`, UID 10001.
+     `node:26-alpine`, nur `server/` und `src/logik/`, nur `pg`, als eigener unprivilegierter Benutzer.
    - `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel` aus `deploy/spiel.Dockerfile`: gebaut in
      `node:26-trixie-slim` mit `npm ci` und `npm run spiel:bauen`; ausgeliefert von
-     `caddy:2-alpine` auf `:8080` als UID 10002, ohne Admin-API, ohne gespeicherte Konfiguration
+     `caddy:2-alpine` auf `:8080` als eigener unprivilegierter Benutzer, ohne Admin-API, ohne gespeicherte Konfiguration
      (`deploy/Caddyfile`).
 2. **Phase 1 und Phase 2 unterscheidet allein der Bau.** Das Spiel-Image nimmt
    `VITE_ABGLEICH_DIENST` als Build-Argument, Voreinstellung leer (Phase 1). Für Phase 2 setzt man
@@ -69,8 +66,8 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
 
    Dienst und Einbettende stellt der Betrieb beim Start des Containers ein: `SPIEL_DIENST`
    (`connect-src`; leer heißt nur `'self'`, Phase 1) und `SPIEL_EINBETTEN` (`frame-ancestors`
-   neben `'self'`). Die Vorgaben im Caddyfile gelten nur, wenn eine Variable ganz fehlt. Die
-   Kante auf srv1 setzt **keine** CSP, sie würde die des Images ersetzen. Kein
+   neben `'self'`). Die Vorgaben im Caddyfile gelten nur, wenn eine Variable ganz fehlt. Der
+   vorgeschaltete Proxy setzt **keine** CSP, sie würde die des Images ersetzen. Kein
    `X-Frame-Options`, es verböte die Einbettung. Dazu `Permissions-Policy: camera=(self)`.
 7. **Eingebettet:** Die Vereinsseite setzt `allow="fullscreen; camera"` am iframe, wenn das Spiel
    dort Vollbild und das Lesen der Spielerkarte können soll. Ohne die Erlaubnis meldet der Browser
@@ -80,12 +77,12 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
    beschreibt, erbt dessen CSP; ein `onclick` darin liefe nicht. Den Knopf „Drucken“ verdrahtet
    darum `karteDrucken` von außen.
 9. **CI** (`.github/workflows/images.yml`; die Test-Gates des Repos stehen getrennt in `ci.yml`):
-   - jeder Push auf `main` oder einen Strang: Prüfung des Dienstes (PGlite, über den Draht und
+   - jeder Push auf `main` oder einen Arbeitszweig: Prüfung des Dienstes (PGlite, über den Draht und
      gegen ein echtes **Postgres 18** als Service-Container), dann beide Images als `:<commit>`;
    - `:betrieb` setzt nur der Job `freigeben` im Environment `betrieb`, nur von `main`: von Hand
      („Run workflow“, ein Commit von `main`) oder montags nach dem Neubau des freigegebenen
      Stands mit frischen Basis-Images (`:<commit>-<datum>`). Erst werden beide Quell-Tags geprüft,
-     dann beide gesetzt. Von Strängen gibt es nur `:<commit>`, nie `:betrieb`;
+     dann beide gesetzt. Von Arbeitszweigen gibt es nur `:<commit>`, nie `:betrieb`;
    - Actions per Commit-SHA gepinnt, `permissions` je Job so klein wie möglich, GHCR über
      `GITHUB_TOKEN`, keine Geheimnisse im Repo. Die Pakete sind öffentlich.
 10. **Geprüft ohne Docker** mit `werkzeug/auslieferung-pruefen.mjs --phase 1|2`: der Bau hinter dem
@@ -98,7 +95,7 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
 ## Verworfene Alternativen
 
 - **Spiel weiter auf Vercel (0004):** zweiter Anbieter in der Kette, und das Spiel holte seinen Code
-  von woanders als seine Daten. Der Eigentümer will beides auf eigenem Blech. Preview-Adressen je
+  von woanders als seine Daten. Der Betreiber will beides auf eigenem Blech. Preview-Adressen je
   Push entfallen damit; zum Testen am Handy bleibt der Entwicklungsserver mit `--host`.
 - **Ein Host mit `/api/` (so gebaut, bevor die Hosts feststanden):** spart CORS, aber die
   Vereinsseite bettet das Spiel ohnehin von einem anderen Host ein, und ein eigener Host für den
@@ -107,7 +104,7 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
   Ein Platzhalter für Subdomains ebenso wenig: Die Liste ist kurz und bekannt.
 - **Spiel und Dienst in einem Image:** ein Prozess, der statische Dateien ausliefert und an der
   Datenbank hängt; ein Fehler im einen träfe das andere, und das Spiel-Image bräuchte Node.
-- **Das Spiel direkt von der Kante ausliefern:** Dann lägen gebaute Dateien auf dem Server statt
+- **Das Spiel direkt vom Reverse Proxy ausliefern:** Dann lägen gebaute Dateien auf dem Server statt
   in einem versionierten Image, und jeder Stand wäre ein Kopiervorgang statt eines Tags.
 - **Phase 1 mit Dienstadresse und ausgeschaltetem Schalter:** Der Schalter liegt beim Gerät; ein
   Erwachsener könnte ihn einschalten, bevor die Rechtsfrage geklärt ist. Ohne Adresse im Bau
@@ -131,9 +128,8 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
 - Einmalig in den Einstellungen des Repos (nicht im Code): das Environment `betrieb` mit einem
   Pflicht-Prüfer anlegen – ohne diesen setzt `freigeben` ohne Rückfrage; die beiden GHCR-Pakete
   nach dem ersten Lauf auf öffentlich stellen; für Phase 2 die Variable `ABGLEICH_DIENST`.
-- Auf srv1 (Server-Repo, `config/fehntjer-woelfe/`): Kante mit `caddy/seiten/games.caddy`
-  (Phase 1) und `caddy/seiten/api.caddy` (Phase 2), `ABGLEICH_HERKUNFT=https://games.fehntjer-woelfe.de`,
-  `ABGLEICH_PFAD` leer, Gesundheitsprüfung auf `/gesund`.
+- Im Betrieb: `ABGLEICH_HERKUNFT=https://games.fehntjer-woelfe.de`, `ABGLEICH_PFAD` leer,
+  Gesundheitsprüfung auf `/gesund`.
 - Als Erstes braucht Phase 1 ein Spiel-Image ohne Dienstadresse: Der Push auf `main` baut es als
   `:<commit>`, „Run workflow“ macht es nach Freigabe zu `:betrieb`.
 - **Offene Frage für später: Speicher eingebettet.** Browser trennen den Speicher eines iframes
@@ -142,4 +138,4 @@ Dateisystem und nur `/tmp` beschreibbar; Postgres 18; Images aus GHCR, im Betrie
   zählt dabei die „Site“ (`fehntjer-woelfe.de`), und die ist in beiden Fällen dieselbe – dann
   wäre es *eine* Ablage. Ungeprüft. Zu klären in echten Browsern (Chrome, Safari, Firefox), bevor
   die Vereinsseite einbettet; im Zweifel hilft „Weiterspielen“ (Phase 2) über die Spielerkarte.
-- Offen: Rechtsgrundlage und Texte (0052), DNS beim Eigentümer.
+- Offen: Rechtsgrundlage und Texte (0052), DNS beim Betreiber.

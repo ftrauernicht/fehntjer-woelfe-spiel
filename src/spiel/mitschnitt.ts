@@ -1,7 +1,7 @@
 /**
  * DER MITSCHNITT - dein Lauf, Bild fuer Bild, zum Nachspielen.
  *
- * Erlaubt vom Eigentuemer am 18.12.2026, nur im Entwicklungsbau. Taste M
+ * Erlaubt vom Betreiber am 18.12.2026, nur im Entwicklungsbau. Taste M
  * startet, nochmal M beendet und laedt eine JSON-Datei herunter. Nichts
  * geht ins Netz.
  *

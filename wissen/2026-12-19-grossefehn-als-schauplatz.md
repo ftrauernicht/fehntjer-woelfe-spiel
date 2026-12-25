@@ -1,6 +1,6 @@
 # Großefehn als Schauplatz
 
-**Recherche vom 19.12.2026**, Auftrag des Eigentümers: Ideen für Mühle, obere Ebene und ein
+**Recherche vom 19.12.2026**, Auftrag des Betreibers: Ideen für Mühle, obere Ebene und ein
 Dorf-Level aus dem echten Ort ziehen. Was daraus wird, steht in
 [`plaene/2026-12-19-muehle-und-dorf.md`](../plaene/2026-12-19-muehle-und-dorf.md).
 
@@ -10,7 +10,7 @@ Dorf-Level aus dem echten Ort ziehen. Was daraus wird, steht in
 |---|---|---|
 | **Fünf Mühlen** | Alle fünf sind Galerie-Holländer, die Gemeinde nennt sich „Fünf-Mühlen-Land“. Ostgroßefehn 1804 (direkt am Kanal), Bagband 1812 (einstöckig), Felde 1866, Spetzerfehn 1885 (dreistöckig), Westgroßefehn 1898. Nur Spetzerfehn mahlt noch regelmäßig | Aufstieg, Wahrzeichen |
 | **Kanalstraße Nord und Süd** | Straße auf **beiden** Seiten des Kanals, dazwischen Klappbrücken | Grundriss des Dorf-Levels |
-| **Einkaufen** | Combi an der Kanalstraße Süd, Lidl am Postweg, Edeka und Aldi an Müllers Kamp | Markt als Innenraum, ohne echte Namen |
+| **Einkaufen** | Mehrere Supermärkte an der Kanalstraße und in der Nähe | Markt als Innenraum, ohne echte Namen |
 | **Museumsschiff „Frauke“** | Rund 100 Jahre alte Tjalk, im Ortszentrum auf dem Kanal vertäut | Schiff mit Mast und Rah als Kletterstück |
 | **Schleusen** | Werden instand gehalten und lassen kleine Boote durch | Kammer, die sich füllt: ein Aufzug aus Wasser |
 | **Gulfhöfe** | Große Bauernhäuser mit tief heruntergezogenem Dach | Dach als oberer Weg, Schräge als Rutsche |
@@ -58,7 +58,7 @@ stehen und kehrte um. Die Kette muss fast so lang sein wie das Portal hoch ist.
 
 ## Der Gallimarkt in Leer
 
-Idee des Eigentümers für ein Level: „das kennen viele Leute aus der Gegend“.
+Idee des Betreibers für ein Level, weil ihn viele Leute aus der Gegend kennen.
 
 - Seit 1508, jedes Jahr ab dem zweiten Mittwoch im Oktober, fünf Tage, rund eine halbe
   Million Besucher.

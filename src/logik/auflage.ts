@@ -1,7 +1,7 @@
 /**
  * WAS STEHT, STEHT AUF ETWAS - die Auflage-Regel, ohne Phaser.
  *
- * Plan: plaene/2026-12-18-nichts-schwebt.md (R1-R7). Diese Datei ist die
+ * Regel: decisions/0030-was-steht-steht-auf-etwas.md. Diese Datei ist die
  * EINE Rechnung, nach der die Szene platziert (levelPlatzieren) und die
  * Werkzeuge pruefen (pruefeLevel). Zwei Rechnungen fuer dasselbe waeren
  * zwei Wahrheiten, und eine davon waere irgendwann falsch.
@@ -876,7 +876,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
   const schmuck = L.SCHMUCK.map(([x, name, wahl], i) =>
     setzen("SCHMUCK", i, name, x, x, alle, wahl));
   /*
-   * Ein Ball auf Klappe oder Kahn faehrt mit (R6, Strang s8b): Die Szene
+   * Ein Ball auf Klappe oder Kahn faehrt mit (R6): Die Szene
    * erkennt ihn beim Start an seiner LAGE - Fuss zwischen Koerperoberkante
    * und sichtbarem Deck, +-2 px - und legt ihn auf das Deck. Die Regel legt
    * ihn auf die Koerperoberkante, das liegt in diesem Fenster.

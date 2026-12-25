@@ -1,27 +1,27 @@
 # 0052 — Weiterspielen auf anderen Geräten: Abgleich-Dienst, Spielerkarte, Kurzcode
 
 - **Status:** Angenommen für den lokalen Bau (Schritte 1 bis 3 des
-  [Plans](../plaene/2026-12-24-fortschritt-auf-dem-server.md)) und als Container für srv1
-  vorbereitet. Betrieb auf srv1 erst nach Freigabe des Eigentümers und Klärung der Rechtsfragen
+  [Plans](../plaene/2026-12-24-fortschritt-auf-dem-server.md)) und als Container für den
+  eigenen Server vorbereitet. Betrieb erst nach Freigabe des Betreibers und Klärung der Rechtsfragen
   (Plan, „Was vorher geklärt sein muss“).
 - **Datum:** 2026-12-24
 - **Setzt um:** [Plan Fortschritt auf dem Server](../plaene/2026-12-24-fortschritt-auf-dem-server.md),
   dort „Entschieden am 24.12.2026“; [0047](0047-profile-auf-dem-geraet.md) Punkt 13
 - **Ergänzt:** [0004](0004-offline-zuerst-backend-spaeter.md) (offline zuerst, Backend später),
   [0047](0047-profile-auf-dem-geraet.md) (Profile auf dem Gerät)
-- **Ergänzt durch:** [0054](0054-spiel-und-abgleich-auf-srv1.md) (Spiel und Dienst auf srv1, zwei Hosts)
+- **Ergänzt durch:** [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) (Spiel und Dienst im eigenen Betrieb, zwei Hosts)
 - **Betrifft:** `server/` (Dienst, Datenbank, Dockerfile), `vite.config.ts`, `src/logik/kopplung.ts`, `src/logik/qr.ts`, `src/spiel/abgleich-ablage.ts`,
   Hauptmenü, Einstellungen
 
 ## Kontext
 
-Ein Kind spielt zu Hause am Tablet, beim Training am Handy des Trainers, in der Schule am
-Klassenrechner, und soll überall seinen Stand haben. Der Name kann dafür nicht der Schlüssel
+Ein Kind spielt auf mehreren Geräten, zu Hause, beim Verein oder anderswo, und soll überall
+seinen Stand haben. Der Name kann dafür nicht der Schlüssel
 sein: Er ist weder eindeutig noch geheim. Das Spiel muss ohne Netz genauso laufen wie vorher
 (0004), und solange die Rechtsfrage offen ist, darf ohne Zutun eines Erwachsenen nichts das Gerät
-verlassen. Gebaut wird jetzt ohne srv1 und ohne echte Daten. Betrieben werden soll der Dienst
-später auf srv1 als Docker-Container mit einem eigenen Postgres-Container, hinter dem Reverse
-Proxy, auf demselben Host wie das Spiel.
+verlassen. Gebaut wird jetzt ohne Server und ohne echte Daten. Betrieben werden soll der Dienst
+später auf dem eigenen Server des Betreibers in Deutschland als Docker-Container mit einem
+eigenen Postgres-Container.
 
 ## Entscheidung
 
@@ -38,9 +38,10 @@ Proxy, auf demselben Host wie das Spiel.
 2. **Ein Profil ist beim Dienst nur ID + Geheimnis.** Das Geheimnis (128 Bit) erzeugt das Gerät
    beim ersten Abgleich; der Dienst speichert nur seinen SHA-256-Hash. Gespeichert werden je
    Profil: ID, Hash, der Stand (Name aus der Wortliste, Farbe, Bildcode, Fortschritt,
-   Fanshop-Besitz) und der Zeitpunkt des letzten Abgleichs. Keine IP, kein Gerät, kein Alter. Das
+   Fanshop-Besitz) und der Zeitpunkt des letzten Abgleichs. Keine IP gespeichert (flüchtig nur für die
+   Ratenbegrenzung, siehe Punkt 6), kein Gerät, kein Alter. Das
    Geheimnis liegt auf dem Gerät im Teil `abgleich` des Profils und reist nie mit (`LOKALE_TEILE`).
-3. **Schnittstelle direkt unter dem Host des Dienstes** (auf srv1
+3. **Schnittstelle direkt unter dem Host des Dienstes** (im Betrieb
    `https://api.fehntjer-woelfe.de`, 0054): `POST /profil/abgleich` (Stand hin, zusammengeführt
    zurück; legt beim ersten Mal an), `POST /profil/kopplung` (Kurzcode), `POST /profil/koppeln`
    (Kurzcode einlösen), `POST /profil/erneuern` (neues Geheimnis, altes ungültig),
@@ -62,7 +63,7 @@ Proxy, auf demselben Host wie das Spiel.
    der Teile in fester Form; 120 Anfragen je IP und Minute; 10 Einlöseversuche je IP in
    10 Minuten, 200 Fehlversuche aller zusammen in 10 Minuten. IPs nur im Speicher und nur für ihr
    Zeitfenster. Profile ohne Abgleich seit
-   18 Monaten werden gelöscht (Frist mit dem Anwalt abstimmen). Ein gelöschtes Profil hinterlässt
+   18 Monaten werden gelöscht (Frist vor Inbetriebnahme rechtlich prüfen). Ein gelöschtes Profil hinterlässt
    nur den Hash seiner ID, damit ein zweites Gerät es nicht beim nächsten Abgleich wieder anlegt.
 7. **Im Spiel drei Riegel:** Ohne Dienstadresse beim Bauen (`VITE_ABGLEICH_DIENST`) gibt es die
    Funktion nicht, nicht einmal ihre Knöpfe, und das Spiel fragt nie ein Netz. Mit `?level=` (alle
@@ -79,7 +80,7 @@ Proxy, auf demselben Host wie das Spiel.
    löscht es auch beim Dienst; andere Geräte behalten ihre Kopie, gleichen aber nicht mehr ab.
 
 10. **Als Container** (`server/Dockerfile`): `node:26-alpine` (Node 26 LTS; Node 25 ist seit dem
-    01.06.2026 ohne Sicherheitsversorgung), läuft als UID 10001, schreibt nirgends hin (läuft mit
+    01.06.2026 ohne Sicherheitsversorgung), läuft als eigener unprivilegierter Benutzer, schreibt nirgends hin (läuft mit
     schreibgeschütztem Dateisystem), nur Produktionsabhängigkeiten (`pg`), startet `node` direkt
     (ohne `npm` davor), damit `SIGTERM` ankommt: Der Dienst nimmt dann nichts Neues mehr an, lässt laufende Anfragen zu Ende gehen
     (höchstens 10 Sekunden) und schließt die Datenbank. Gebaut wird aus dem **Wurzelordner** des
@@ -92,7 +93,7 @@ Proxy, auf demselben Host wie das Spiel.
     (5290), `ABGLEICH_HOST`, `ABGLEICH_PFAD` (leer), `ABGLEICH_HERKUNFT`,
     `ABGLEICH_VERTRAUTER_PROXY`.
 12. **CORS, weil Spiel und Dienst verschiedene Hosts haben:** `ABGLEICH_HERKUNFT` ist eine
-    kommagetrennte Liste, auf srv1 `https://games.fehntjer-woelfe.de`. Das reicht auch, wenn die
+    kommagetrennte Liste, im Betrieb `https://games.fehntjer-woelfe.de`. Das reicht auch, wenn die
     Vereinsseite das Spiel einbettet: Die Anfragen kommen aus dem iframe, dessen Herkunft ist
     games. `https://fehntjer-woelfe.de` gehört nur dazu, wenn die Vereinsseite selbst den Dienst
     fragt. Der `Origin`-Kopf wird genau verglichen, ohne Platzhalter; eine Herkunft aus der Liste
@@ -100,8 +101,8 @@ Proxy, auf demselben Host wie das Spiel.
     `DELETE` und `content-type` und gilt zwei Stunden (`Access-Control-Max-Age: 7200`).
     `Vary: Origin` steht in jeder Antwort, sobald es eine Liste gibt. Leer: keine CORS-Kopfzeilen.
 13. **Echte Client-IP hinter dem Proxy:** `X-Forwarded-For` zählt nur, wenn die Verbindung von
-    einer Adresse aus `ABGLEICH_VERTRAUTER_PROXY` kommt (auf srv1 die Kante, 192.0.2.10; auch
-    eine Liste oder IPv4-Netze), und wird von rechts gelesen bis zur ersten Adresse, die kein
+    einer Adresse aus `ABGLEICH_VERTRAUTER_PROXY` kommt (im Betrieb der vorgeschaltete Proxy;
+    auch eine Liste oder IPv4-Netze), und wird von rechts gelesen bis zur ersten Adresse, die kein
     vertrauter Proxy ist – bei einem Proxy also der letzte Eintrag. Ohne die Variable glaubt der Dienst niemandem: Sonst holte sich
     jeder mit einem erfundenen Kopf eine frische Ratenbegrenzung.
 14. **Geprüft ohne installiertes Postgres** mit **PGlite** (`@electric-sql/pglite`, nur
@@ -119,8 +120,8 @@ Proxy, auf demselben Host wie das Spiel.
 - **Dauerhafter Code zum Abtippen:** 26 Zeichen Geheimnis tippt kein Kind. Darum ein kurzer Code,
   der durch Ablauf, Einmaligkeit und Sperre sicher ist, und der lange nur als QR.
 - **`node:sqlite` (so gebaut bis zum 24.12.2026):** keine Abhängigkeit, aber eine Datei im
-  Container, die man selbst sichern muss, und keine gemeinsame Datenbank für zwei Container. Auf
-  srv1 soll ein eigener Postgres-Container die Daten halten.
+  Container, die man selbst sichern muss, und keine gemeinsame Datenbank für zwei Container. Im
+  Betrieb soll ein eigener Postgres-Container die Daten halten.
 - **`pg-mem` für die Prüfung:** eine Nachbildung von Postgres in JavaScript, nicht Postgres
   selbst. Was der Dienst braucht (`FOR UPDATE`, `ON CONFLICT`, `DELETE … RETURNING`,
   `pg_advisory_xact_lock`), müsste sie nachgebaut haben; jede Lücke prüfte etwas anderes als den
@@ -149,10 +150,9 @@ Proxy, auf demselben Host wie das Spiel.
   wirklich aufeinander warten, zeigt darum erst der Lauf gegen echtes Postgres.
 - Postgres überschreibt gelöschte Zeilen nicht sofort: Aus den Tabellen sind sie weg, in den
   Dateien liegen sie, bis `VACUUM` den Platz wieder vergibt, und im WAL und in Sicherungen bis zu
-  deren Ablauf. Die Löschfristen von Sicherungen gehören darum in den Betrieb auf srv1.
+  deren Ablauf. Die Löschfristen von Sicherungen gehören darum in den Betrieb des Servers.
 - Ein neuer Teil eines Profils, der nur wächst, gehört in `TEIL_ART` (`abgleich.ts`); sonst gilt
   der jüngere Stand. Was auf dem Gerät bleiben muss, gehört in `LOKALE_TEILE` (`kopplung.ts`).
 - Die Ratenbegrenzung lebt im Speicher des einen Prozesses. Laufen einmal zwei Container
   nebeneinander, hat jeder seine eigene; dann gehört sie in die Datenbank oder an den Proxy.
-- Offen vor dem Betrieb: Rechtsgrundlage und Texte (Plan, Schritt 4). Betrieb auf srv1: 0054 und
-  ADR 0014 im srv1-Repo.
+- Offen vor dem Betrieb: Rechtsgrundlage und Texte (Plan, Schritt 4). Betrieb: 0054.

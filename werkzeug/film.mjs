@@ -4,8 +4,8 @@
  * Warum es dieses Werkzeug gibt:
  *
  *   Vier Runden lang wurde an Posen geschraubt, die einzeln gut aussahen.
- *   Der Nutzer sah trotzdem Fehler - weil er die Bewegung sah und ich nur
- *   Standbilder. Ein Arm, der in zwei Schluesselposen richtig steht, kann
+ *   Beim Ansehen fielen trotzdem Fehler auf - in der Bewegung, die in den
+ *   Standbildern der Pruefung nicht zu sehen war. Ein Arm, der in zwei Schluesselposen richtig steht, kann
  *   auf dem Weg dazwischen durch den Koerper wandern. Genau das war der
  *   Fall: zwischen den Takten verschwand der ferne Arm hinter dem Rumpf.
  *
@@ -13,8 +13,8 @@
  *   aber meistens ein VERLAUF. Wer nur Zustaende prueft, findet ihn nie.
  *
  * Erzeugt zwei Dateien pro Animation:
- *   ausgabe/film-<name>.gif   - laeuft, mit den echten Zeiten. Fuer den Nutzer.
- *   ausgabe/film-<name>.png   - Streifen aller Bilder, nummeriert. Fuer mich.
+ *   ausgabe/film-<name>.gif   - laeuft, mit den echten Zeiten. Zum Ansehen.
+ *   ausgabe/film-<name>.png   - Streifen aller Bilder, nummeriert. Zum Vergleichen.
  *
  * Aufruf:
  *   node werkzeug/film.mjs <name|alle> [--bilder=16] [--feld=ganz] [--zoom=1]

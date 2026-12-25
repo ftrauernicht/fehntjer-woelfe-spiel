@@ -10,7 +10,7 @@ wie andere das lösen.
 
 ## Drei Verfahren, nicht zwei
 
-Ich bin mit der Annahme hineingegangen, es gäbe nur „gezeichnete Einzelbilder" gegen
+Die Ausgangsannahme war, es gäbe nur „gezeichnete Einzelbilder" gegen
 „Knochenanimation". Es gibt ein drittes, und es ist für uns das interessanteste.
 
 ### 1. Gezeichnete Einzelbilder
@@ -32,7 +32,7 @@ ausgerendert. Laut Interview machte das **eine Person** — und genau das war de
 Eine Person konnte so sehr viele Animationen erzeugen.
 
 > Nicht geprüft: Den Originalartikel von Thomas Vasseur („Art Design Deep Dive: Using a
-> 3D pipeline for 2D animation in Dead Cells") habe ich nicht im Volltext gelesen, nur
+> 3D pipeline for 2D animation in Dead Cells") lag nicht im Volltext vor, nur
 > Sekundärquellen, die ihn übereinstimmend zitieren.
 
 **Warum das für uns zählt:** Es löst genau unser Problem — ein Modell, beliebig viele
@@ -107,7 +107,7 @@ nicht automatisch gegeben und muss **bewusst hergestellt** werden.
 ### KI-Werkzeuge für Spine
 
 Es gibt Fremdprojekte, die das Rigging aus zerschnittenen Einzelbildern automatisieren:
-ein MCP-Server (`egorfedorov/spine-mcp`) und ein Claude-Skill
+ein MCP-Server (`egorfedorov/spine-mcp`) und ein Skill für KI-Assistenten
 (`GenielabsOpenSource/spine-animation-ai`).
 
 > **Ungeprüft.** Weder Qualität noch Pflegezustand angesehen. Hier nur vermerkt, damit
@@ -139,10 +139,10 @@ Nebenbefund: Die Szenenzeile *„plain flat light grey background"* setzt sich g
 STYLE-Baustein durch, der einen gezeichneten Hintergrund verlangt. Alle drei Bilder kamen
 auf glattem Grau.
 
-## Was ich *nicht* belegen konnte
+## Was sich *nicht* belegen ließ
 
 - Dass **Hollow Knight** Knochenanimation benutzt. Eine Sekundärquelle behauptet es,
-  eine Entwickleraussage habe ich nicht gefunden.
+  eine Entwickleraussage fand sich nicht.
 - Dass **Rayman Legends** dieses Verfahren benutzt. Die Suche ergab dazu nichts
   Belastbares. (Ubisofts UbiArt-Framework wäre die Spur, falls das jemand weiterverfolgt.)
 - Den Volltext des Dead-Cells-Postmortems.
@@ -210,7 +210,7 @@ Blickrichtung.
 
 ## Kopfgrösse nicht schätzen — messen
 
-Zweimal am 13.12.2026 hielt ich den Kopf der zusammengesetzten Figur für zu groß. Beide
+Zweimal am 13.12.2026 schien der Kopf der zusammengesetzten Figur zu groß. Beide
 Male war er es nicht:
 
 | Fassung | gemessener Kopfanteil | kanonisch |
@@ -271,9 +271,8 @@ Regelkette, in der sich eine fruehe Regel unbemerkt zu viel nimmt.
 
 ## Eine helle Flaeche vor hellem Grund braucht eine kraeftigere Kontur
 
-Zweimal hielt ich die Schuhe fuer unvollstaendig - und der Betreiber sah es
-richtig: *"die schuhe sind nicht unvollstaendig, die linie ist nur nicht zu
-erkennen."*
+Zweimal schienen die Schuhe unvollstaendig - und die Rueckmeldung beim Ansehen
+traf es: Die Schuhe waren vollstaendig, nur ihre Linie war nicht zu erkennen.
 
 Die Kontur wird UNTER der Fuellung gezeichnet, sichtbar ist also nur ihre
 halbe Breite als Saum. Bei Breite 3 waren das anderthalb Pixel - und die
@@ -338,13 +337,13 @@ der es FREI liegt. Morphologie kann Verdecktes ergaenzen, aber nicht erfinden.
 
 ## Ein Mass aus einem beschaedigten Teil taugt nicht als Bezug
 
-Beim Uebernehmen des neuen Schwanzes habe ich den Massstab ueber den Abstand
+Beim Uebernehmen des neuen Schwanzes wurde der Massstab ueber den Abstand
 Ansatz-Spitze gerechnet: 450 px in der Quelle gegen 215 im Rig, also 0,52.
 Das Ergebnis war ein Stummel.
 
 Der Fehler: Die alte Spitze war SELBST vom Biss betroffen, der gemessene
-Abstand also zu kurz. Ich habe das kaputte Teil als Mass fuer sein eigenes
-Ersatzstueck genommen.
+Abstand also zu kurz. Das kaputte Teil diente als Mass fuer sein eigenes
+Ersatzstueck.
 
 Richtig war, zwei Massstaebe nebeneinander zu rendern und hinzusehen - 0,75
 gegen 0,85. Das ist derselbe Gedanke wie bei der Kopfgroesse, nur andersherum:
@@ -357,7 +356,7 @@ taugt.
 `teile-mischen` rechnet  Ziel = Zielgelenk + Massstab * (Punkt - Quellgelenk).
 Daraus folgt: ein KLEINERES Quellgelenk-y schiebt das Teil im Ziel TIEFER.
 
-Das ist richtig hergeleitet - und ich habe es trotzdem erst geglaubt, als zwei
+Das ist richtig hergeleitet - und trotzdem ueberzeugte es erst, als zwei
 Bilder mit y=420 und y=560 bei FESTEM Rahmen nebeneinander lagen. Vorher sah
 es im Bild nach dem Gegenteil aus, weil der automatische Rahmen mitwuchs und
 die ganze Figur dadurch kleiner wurde.
@@ -367,13 +366,13 @@ sonst vergleicht man zwei verschiedene Zoomstufen.
 
 ## Eine Korrektur gehoert an die Stelle, wo der Fehler sitzt
 
-Der uebernommene Schwanz sass zu hoch. Ich habe das ueber den Ansatzpunkt in
-der QUELLE ausgeglichen - einen bewusst falschen Wert eingetragen, der das
+Der uebernommene Schwanz sass zu hoch. Ausgeglichen wurde das zuerst ueber den
+Ansatzpunkt in der QUELLE - einen bewusst falschen Wert eingetragen, der das
 Ergebnis nach unten schob. Es sah danach richtig aus.
 
-Der Betreiber fragte: *"Ist der Schwanz nicht am Hintern befestigt?"* Und
-genau da sass der Fehler: Der Drehpunkt im ZIEL stand bei (222, 452), also
-auf Brusthoehe. Der Schwanz wuchs aus dem Ruecken, und mein Gegenwert in der
+Die Rueckfrage beim Ansehen, ob der Schwanz nicht am Hintern sitzen muesse,
+traf genau den Fehler: Der Drehpunkt im ZIEL stand bei (222, 452), also
+auf Brusthoehe. Der Schwanz wuchs aus dem Ruecken, und der Gegenwert in der
 Quelle hat das nur kaschiert.
 
 Zwei falsche Werte, die sich aufheben, sind keine Loesung. Sie halten genau
@@ -431,13 +430,13 @@ Kontur aufzureissen.
 
 ## Weiss vor Weiss beurteilt man nicht
 
-Zweimal in einer Stunde habe ich ein Teil fuer zerstoert gehalten - "die
-Schuhe sind in Stuecke zerfallen" - und beide Male war nichts kaputt. Die
+Zweimal in einer Stunde schien ein Teil zerstoert - die Schuhe wie in
+Stuecke zerfallen - und beide Male war nichts kaputt. Die
 weissen Flaechen standen vor weissem Grund.
 
 Das Tueckische daran: Eine fehlende Flaeche und eine weisse Flaeche sehen
-identisch aus, und beide Male sprach alles Uebrige fuer das Schlimmere (ich
-hatte gerade die Nachzeichnung ausgetauscht).
+identisch aus, und beide Male sprach alles Uebrige fuer das Schlimmere (die
+Nachzeichnung war gerade ausgetauscht worden).
 
 Regel: Jede Beurteilung einer Figur mit weissen Teilen laeuft auf farbigem
 Grund. Ein Gruen wie `#3aa655` zeigt sofort, wo wirklich nichts ist.
@@ -482,21 +481,21 @@ Merksatz: Wo eine Zuordnung ueber die Farbe nicht traegt, traegt sie ueber
 Farbe und Ort. Nie ueber die Farbe allein, wenn die Farbe anderswo richtig
 ist.
 
-## Die Schau gehoert dem Betreiber - auch waehrend ich sie pruefe
+## Eine gemeinsame Ansicht ist kein Arbeitsmaterial
 
-Beim Nachsehen habe ich das Browser-Pane umgestellt, um die Figur besser zu
-sehen. Der Betreiber schaute auf dasselbe Pane. Fuer ihn sah es aus, als
-waere die Figur kaputt - "nur noch ein halber Wolf".
+Beim Nachsehen wurde das Browserfenster der Schau schmaler gestellt, um die
+Figur besser zu sehen. Wer gleichzeitig zusah, sah eine kaputte Figur, nur
+noch einen halben Wolf.
 
 Zwei Dinge daraus:
 
-* Was ich an einer gemeinsamen Ansicht aendere, aendert sich fuer beide.
-  Groesse, Zoom, geoeffnete Seite - das ist kein Arbeitsmaterial, das ist
-  sein Bildschirm.
+* Was man an einer gemeinsamen Ansicht aendert, aendert sich fuer alle, die
+  zusehen. Groesse, Zoom, geoeffnete Seite gehoeren nicht dem, der gerade
+  prueft.
 * Die Meldung war trotzdem ein Fund. Die Seite vertrug eine schmale Breite
   gar nicht, und das waere frueher oder spaeter ohnehin aufgefallen. Eine
-  Beschwerde, die auf eine Stoerung von mir zurueckgeht, kann an einer
-  echten Schwaeche haengen - erst nachsehen, dann entschuldigen.
+  Beschwerde, die auf eine eigene Stoerung zurueckgeht, kann an einer
+  echten Schwaeche haengen - erst nachsehen, dann abtun.
 
 ## Ein Pfad hat zwei Lagen: seine eigene und die im Rig
 
@@ -504,7 +503,7 @@ Zwei Dinge daraus:
 `d`-Attribute stehen danach weiterhin in TEIL-Koordinaten, die gerenderte
 Lage ist eine voellig andere. Am fernen Auge sind das 87 Pixel.
 
-Daran haengen drei Fehler, die ich in einer Stunde alle gemacht habe:
+Daran haengen drei Fehler, die alle in einer Stunde passiert sind:
 
 * Ausschnitte an den Pfadmassen abgemessen - und die Lupe zeigte eine
   leere Stelle. Richtig ist, das gerenderte Teil zu vermessen (Alphakanal),
@@ -512,8 +511,8 @@ Daran haengen drei Fehler, die ich in einer Stunde alle gemacht habe:
 * `PUPILLEN` steht in Teil-Mass, `LIDER` in Rig-Mass. Beide richtig, beide
   im selben Rig, 70 Pixel auseinander. Wer das fuer einen Tippfehler haelt,
   "berichtigt" eins davon kaputt.
-* Ein Clip-Pfad ERBT den Transform seiner Umgebung. Einmal habe ich ihn
-  zusaetzlich hineingeschrieben (Clip lag hundert Pixel daneben, Auge leer),
+* Ein Clip-Pfad ERBT den Transform seiner Umgebung. Einmal stand er
+  zusaetzlich darin (Clip lag hundert Pixel daneben, Auge leer),
   einmal Clip und Versatz an dasselbe Element gehaengt (der Rahmen wanderte
   mit und begrenzte nichts).
 
@@ -521,8 +520,8 @@ Merksatz: Zu jeder Koordinate gehoert die Frage, in welchem Raum sie steht.
 
 ## Eine Nachzeichnung stapelt keine Flaechen, sie legt Ringe nebeneinander
 
-Um die wandernde Pupille im Auge zu halten, wollte ich auf die Lederhaut
-beschneiden. Zwei Anlaeufe loeschten das Auge:
+Um die wandernde Pupille im Auge zu halten, sollte auf die Lederhaut
+beschnitten werden. Zwei Anlaeufe loeschten das Auge:
 
 * "der groesste Pfad" ist der Lidrand - ein RING. Beschnitten blieb nur der
   Ring.
@@ -574,8 +573,8 @@ Nur: Die Finger messen 4 bis 11 Prozent des Arms, der Schuhbesatz 6 bis 13
 Prozent des Beins. In der Vorlage sind genau diese Stellen am
 KRAEFTIGSTEN ausgestrichelt - dicke schwarze Linien zwischen allen Fingern,
 um den ganzen Schuh. Bei 0.3 fielen sie durch und blieben als blasse
-Klumpen ohne Kante stehen. Der Betreiber kreiste beide Haende und beide
-Schuhe ein: "der Unterschied zum Hintergrund ist zu gering."
+Klumpen ohne Kante stehen. Rueckmeldung beim Ansehen: An beiden Haenden
+und beiden Schuhen war der Unterschied zum Hintergrund zu gering.
 
 Die Schwelle steht jetzt je Teil: 0.03 fuer Arme, Beine und Rumpf, 0.3 nur
 noch fuer den Kopf.
@@ -616,7 +615,7 @@ allgemein: Sonst wuechse der Kopf dort, wo der Schwanz hinter ihm liegt.
 
 ## Selbst nachsehen braucht ein Werkzeug, nicht guten Willen
 
-Der Betreiber hat mich gebeten, selbst zu pruefen. Das scheitert nicht am
+Selbst zu pruefen, bevor jemand anderes hinsieht, scheitert nicht am
 Willen, sondern daran, dass jede Pruefung ein Wegwerfskript war: Ausschnitt
 abmessen, rendern, hinsehen, Skript loeschen - und beim naechsten Mal ein
 anderer Ausschnitt, ein anderer Grund, kein Vergleich.
@@ -634,12 +633,10 @@ vergleichbar. Ein jedes Mal neu abgemessener Ausschnitt tut das nicht.
 
 ## Das Schwarz einer Nachzeichnung ist eine Silhouette, kein Strich
 
-Drei Meldungen des Betreibers hatten dieselbe Ursache, und ich habe sie
-dreimal verschieden und jedes Mal halb falsch behandelt:
-
-> "die finger sind nicht umrandet? Hae?"
-> "Bei den Schuhen ist es aehnlich."
-> "beim oberkoerper stimmt noch was nicht"
+Drei Rueckmeldungen beim Ansehen hatten dieselbe Ursache und wurden dreimal
+verschieden und jedes Mal halb falsch behandelt: Die Finger hatten keinen
+Umriss, bei den Schuhen war es aehnlich, und am Oberkoerper stimmte noch
+etwas nicht.
 
 Ein ausgestrichelter Comic hat zwischen allen Flaechen dicke schwarze
 Linien. Man erwartet deshalb, in der Nachzeichnung Strichpfade zu finden.
@@ -676,11 +673,11 @@ Strich, und jede Haelfte bewegt sich mit ihrem Teil.
 
 ## Der weisse Rand gehoert an den Umriss, die Kontur an jede Flaeche
 
-Der Fehlversuch mit den Einzelkonturen hatte eine Nebenwirkung, die der
-Betreiber sofort sah: "die beine sehen nun aus, als waeren sie doppelt und
-bestuenden aus steinen".
+Der Fehlversuch mit den Einzelkonturen hatte eine Nebenwirkung, die beim
+Ansehen sofort auffiel: Die Beine sahen aus, als waeren sie doppelt und
+bestuenden aus Steinen.
 
-Die Figur hat drei Umrandungen, und ich hatte sie wie eine behandelt:
+Die Figur hat drei Umrandungen, und sie waren wie eine behandelt worden:
 
 | Lage | Aufgabe | Reichweite |
 |---|---|---|
@@ -743,11 +740,9 @@ haben. Eine Liste, die man pflegen muss, wird irgendwann nicht gepflegt.
 ## Jede Vorlage traegt ihr eigenes Schwarz bei - vor dem Mischen
 
 Der erste Lauf des Strichwerks setzte auf der fertig gemischten Figur an,
-mit dem Rig als Vorlage. Das Ergebnis war ungleich, und der Betreiber sah
-es sofort:
-
-> "jetzt sind die striche aber deutlich dicker und anders als die des
-> kopfes und des schwanzens"
+mit dem Rig als Vorlage. Das Ergebnis war ungleich, und das fiel beim
+Ansehen sofort auf: Die Striche waren deutlich dicker und anders als an Kopf
+und Schwanz.
 
 Nachgezaehlt: Die Schwanzvorlage hat 706 schwarze Pfade, der ausgeschnittene
 Schwanz hat **null**. Der Kopf hat zwei (Maul und Ohr). Was an Kopf und
@@ -778,10 +773,10 @@ Linie noch einen Strich darum und wird doppelt so dick.
 
 ## Ein Eindruck ist kein Urteil: werkzeug/abgleich.mjs
 
-Vier Runden lang ging es "mal besser, mal schlechter", und keiner von uns
-konnte sagen, ob eine Aenderung insgesamt geholfen hat. Ich habe jeweils
-die eine gemeldete Stelle angesehen und dabei zweimal etwas anderes
-kaputtgemacht.
+Vier Runden lang ging es "mal besser, mal schlechter", und niemand
+konnte sagen, ob eine Aenderung insgesamt geholfen hat. Angesehen wurde
+jeweils die eine gemeldete Stelle, und dabei ging zweimal etwas anderes
+kaputt.
 
 `npm run abgleich` stellt die Figur in der Grundpose auf dieselbe Flaeche
 wie die Vorlage und misst Pixel fuer Pixel - je Stelle, gegen den zuletzt
@@ -988,11 +983,9 @@ Ein ausgeschnittenes Glied dreht sich um einen Punkt, der an seinem RAND
 liegt. Jede Drehung schwenkt seine gerade Schnittkante weg, und dahinter
 klafft der Grund. Der uebliche Ausweg - das Glied ueber die Schnittlinie
 hinaus stehen lassen - tauscht den Fehler nur aus: Dieser Ueberstand dreht
-MIT und steht bei starker Beugung seitlich hervor. Beide Fehler hat der
-Betreiber gesehen und benannt:
-
-> "der rechte fuss trennt sich von der hose" (die Luecke)
-> "der linke fuss nimmt ein teil des schienbeins mit sich" (der Ueberstand)
+MIT und steht bei starker Beugung seitlich hervor. Beide Fehler fielen
+beim Ansehen auf: Der rechte Fuss trennte sich von der Hose (die Luecke),
+der linke nahm ein Stueck Schienbein mit (der Ueberstand).
 
 Die Loesung ist eine KREISSCHEIBE um den Drehpunkt, hinter dem Glied
 gezeichnet. Sie bildet sich beim Drehen auf sich selbst ab: Was sie deckt,
@@ -1042,9 +1035,8 @@ Die Fellkrause am Hals ist in der Vorlage EINE durchgehende Form. Beim
 Zerschneiden fiel ihr oberer Teil an den Kopf, ihr unterer an den Rumpf -
 und beim Bauen bekommt jedes Teil seine eigene schwarze Kontur und seinen
 eigenen weissen Aufkleberrand. Am Hals standen damit zwei gezackte Kragen
-uebereinander.
-
-> "der kragen am halz ist quasi doppelt da, am kopf und ab oberkörper"
+uebereinander. Rueckmeldung beim Ansehen: Der Kragen am Hals war doppelt da,
+am Kopf und am Oberkoerper.
 
 Zwei Ursachen, beide behoben:
 
@@ -1066,9 +1058,8 @@ Zwei Ursachen, beide behoben:
 
 Die Leerlaufschleife hatte keine Beinwinkel - also galt die Grundpose, und
 die ist die Haltung der VORLAGE: ein Bein vorn, eins hinten, mitten im
-Gehen.
-
-> "die idle animation ist quasi mitten gestoppt IM laufen und nicht im stehen"
+Gehen. Rueckmeldung beim Ansehen: Die Leerlaufschleife wirkte wie mitten im
+Laufen angehalten, nicht wie Stehen.
 
 Die Grundpose ist eine Zeichenhaltung, keine Ruhehaltung. Jede Animation,
 die Stillstand zeigen soll, braucht ihre eigene Standhaltung. Hier:
@@ -1087,10 +1078,8 @@ Beim Bauen bekommt die Figur ihren weissen Rand NEU, einmal um alle Teile
 herum. Das alte Relikt blieb zusaetzlich stehen und legte sich als breites
 weisses Band um den Zwickel. Der sah dadurch aus wie ein aufgeklebtes
 Schild auf dem Trikot - und er blieb liegen, waehrend der Arm darueber
-hinwegschwang.
-
-> "am oberkoerper beim linken arm gibt es immer noch etwas das hervorsteht"
-> "da ist immer noch was am oberkoerper dran"
+hinwegschwang. Rueckmeldung beim Ansehen: Am Oberkoerper, beim linken Arm,
+stand immer noch etwas hervor.
 
 **Wie man so ein Relikt findet:** Es ist weiss und hat einen gleich grossen
 Zwilling in einer anderen Farbe direkt darunter oder darueber. Ueber alle

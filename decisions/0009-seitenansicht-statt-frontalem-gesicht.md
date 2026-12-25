@@ -10,9 +10,9 @@
 Ein Jump'n'Run scrollt seitwärts. Die Figur muss nach rechts laufen — ihr Gesicht ist
 aber das, woran sie erkannt wird. Beides zugleich geht nicht.
 
-Ich hatte zunächst behauptet, klassische Maskottchen-Plattformer hielten das Gesicht zur
-Kamera, und daraus die Dreiviertelansicht empfohlen. **Der Betreiber hat widersprochen,
-und er hatte recht.** Nachgeprüft:
+Die erste Annahme war, klassische Maskottchen-Plattformer hielten das Gesicht zur Kamera;
+daraus folgte die Empfehlung einer Dreiviertelansicht. **Der Betreiber hat widersprochen,
+und zu Recht.** Nachgeprüft:
 
 | Figur | Laufansicht |
 |---|---|

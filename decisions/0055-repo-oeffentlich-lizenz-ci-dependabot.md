@@ -1,6 +1,6 @@
 # 0055 — Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Dependabot
 
-- **Status:** vorgeschlagen; **akzeptiert** sind Lizenz (Punkt 1), Dependabot (Punkt 5) und der Umgang mit der Historie (Entscheidungen des Eigentümers vom 24.12.2026, siehe „Entschieden“ unten)
+- **Status:** vorgeschlagen; **akzeptiert** sind Lizenz (Punkt 1), Dependabot (Punkt 5) und der Umgang mit der Historie (Entscheidungen des Betreibers vom 24.12.2026, siehe „Entschieden“ unten)
 - **Datum:** 2026-12-24
 - **Betrifft:** Sichtbarkeit, Lizenz, CI, Abhängigkeiten, Gemeinschaftsdateien
 - **Löst ab, sobald angenommen:** den Teil „zunächst privat“ aus [ADR 0002](0002-eigenes-privates-repository.md)
@@ -8,14 +8,15 @@
 ## Kontext
 
 ADR 0002 hielt das Spiel privat, bis klar ist, ob es etwas wird. Das ist es geworden: fünf
-Level, Menü, Profile, Fanshop, zu zweit. Der Eigentümer will es zeigen – als Aushängeschild,
+Level, Menü, Profile, Fanshop, zu zweit. Der Betreiber will es zeigen – als Aushängeschild,
 im selben Stil wie seine übrigen öffentlichen Repos, mit Prüftoren, CI und automatischen
 Abhängigkeits-Updates.
 
-Was die anderen Repos tun, steht in
-[wissen/2026-12-24-stil-der-oeffentlichen-repos.md](../wissen/2026-12-24-stil-der-oeffentlichen-repos.md);
-was in der Historie dieses Repos steht, in
-[wissen/2026-12-24-veroeffentlichungs-pruefung.md](../wissen/2026-12-24-veroeffentlichungs-pruefung.md).
+Vorbild sind die übrigen öffentlichen Repos des Betreibers: README mit Stand und
+Prüftoren, zweigeteilte Lizenz, `SECURITY.md`, CI mit gepinnten Actions, Dependabot mit
+automatischem Zusammenführen, Branch-Schutz und ein eigenes Vorschaubild. Die Historie
+dieses Repos wurde vor der Veröffentlichung auf Secrets, Autorenangaben, persönliche Daten,
+Serverangaben, Bildrechte und Größe geprüft.
 
 Gemessen am 24.12.2026:
 
@@ -34,7 +35,7 @@ Gemessen am 24.12.2026:
    vorangestellter „Geltungsbereich / Scope“ nimmt die Maskottchen in jeder Form, die
    Kulissen- und Figurenbilder sowie Name und Wappen von Mannschaft und Verein aus; für sie
    sind alle Rechte vorbehalten. **Akzeptiert** (24.12.2026), so wie es in `LICENSE` steht.
-2. **CI als Prüftor** (Container-Images baut weiterhin `images.yml`, [ADR 0054](0054-spiel-und-abgleich-auf-srv1.md); es bekommt nur Jobnamen, Zeitgrenzen und `ubuntu-24.04`) (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
+2. **CI als Prüftor** (Container-Images baut weiterhin `images.yml`, [ADR 0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md); es bekommt nur Jobnamen, Zeitgrenzen und `ubuntu-24.04`) (`.github/workflows/ci.yml`, Name „CI“ wie im Website-Repo), bei jedem
    Push auf `main` und `strang/**` und bei jedem Pull Request:
    - *Typen, Level, Atlas, Build*: `tsc --noEmit`, `npm run spiel:bauen` (enthält
      `level:pruefen` und `atlas`)
@@ -95,10 +96,10 @@ jede Änderung blockieren, bis jemand stundenlang lernen lässt.
 
 **Werkzeug-Audit nur als Hinweis.** `sharp` liest nur Bilder aus diesem Repo und läuft nie im
 Browser der Kinder. Den Sprung auf 0.35 bringt Dependabot als eigenen Pull Request (unter 1.0 zählt die zweite Stelle als Bruch, er bleibt also für einen Menschen liegen); ihn hier
-nebenbei zu machen, hieße die gemeinsame `node_modules` aller Stränge zu ändern.
+nebenbei zu machen, hieße die gemeinsame `node_modules` aller Arbeitszweige zu ändern.
 
 **Dependabot statt Renovate.** Vorgeschlagen war zunächst Renovate: es führt nach grüner CI
-selbst zusammen und braucht keine eigenen Workflows mit Schreibrechten. Der Eigentümer hat sich
+selbst zusammen und braucht keine eigenen Workflows mit Schreibrechten. Der Betreiber hat sich
 für Dependabot entschieden, einheitlich mit den übrigen Repos – ein Werkzeug, eine Art
 Pull Request, ein Wochenbericht, der alle Repos gleich liest. Die beiden Workflows sind die
 des Website-Repos; dessen Lehren gelten hier mit (Sicherheits-Updates kommen ungruppiert,
@@ -114,8 +115,8 @@ Canvas zurück und läuft flüssig. Die Werkzeuge selbst bleiben unverändert (b
 `menue-pruefen`, das eine Taste jetzt wenigstens zwei Bilder lang hält). Die Bestwege takten selbst
 und laufen in der CI mit WebGL.
 
-**Push auf `strang/**`.** Stränge werden bisher lokal zusammengeführt, nicht per Pull Request.
-Ohne diesen Auslöser sähe ein Strang die CI erst, wenn er schon auf `main` ist.
+**Push auf `strang/**`.** Arbeitszweige werden bisher lokal zusammengeführt, nicht per Pull
+Request. Ohne diesen Auslöser sähe ein Zweig die CI erst, wenn er schon auf `main` ist.
 
 ## Verworfene Alternativen
 
@@ -124,7 +125,7 @@ Ohne diesen Auslöser sähe ein Strang die CI erst, wenn er schon auf `main` ist
 | Alles unter MIT | gibt die Figur der Kindermannschaft frei |
 | Inhalte unter CC BY-NC-ND | erlaubt das unveränderte Weiterverbreiten der Figur in fremdem Umfeld; für Wappen und Namen ohnehin nicht Sache des Betreibers |
 | Keine LICENSE (alles vorbehalten) | dann ist auch der Code nicht wiederverwendbar – für ein Aushängeschild das falsche Signal |
-| Renovate (ursprünglicher Vorschlag) | fügt nach grüner CI selbst zusammen und braucht keine Workflows mit Schreibrechten, wäre aber das einzige Repo mit einem anderen Werkzeug; Entscheidung des Eigentümers für Dependabot |
+| Renovate (ursprünglicher Vorschlag) | fügt nach grüner CI selbst zusammen und braucht keine Workflows mit Schreibrechten, wäre aber das einzige Repo mit einem anderen Werkzeug; Entscheidung des Betreibers für Dependabot |
 | Dependabot ohne eigene Workflows, nur GitHubs Auto-Merge | Auto-Merge wartet nur auf Prüfungen, die ein Branch-Schutz verlangt; den gibt es hier noch nicht (siehe Offen, Punkt 2) |
 | Atlas in der CI zwischenspeichern | 86 s für den ganzen Bau; ein Cache wäre eine Fehlerquelle ohne Nutzen |
 | Ein Job für alles | 10 Bestwege und 5 Oberflächenprüfungen nacheinander dauerten mehrere Minuten länger; getrennte Jobs zeigen außerdem einzeln, *was* rot ist |
@@ -152,15 +153,14 @@ Ohne diesen Auslöser sähe ein Strang die CI erst, wenn er schon auf `main` ist
 
 1. **Lizenz:** MIT für den Code, Figur, Bilder, Name und Wappen alle Rechte vorbehalten – wie
    vorgeschlagen, liegt als `LICENSE` bereit
-2. **Historie:** wird gezielt bereinigt (Serverangaben), nach dem Zusammenführen der offenen
-   Stränge; das übernimmt der Koordinator, nicht dieser Strang
+2. **Historie:** vor der Veröffentlichung geprüft
 3. **Dependabot statt Renovate**, siehe Punkt 5
 
-**Offen – entscheidet der Eigentümer**
+**Offen – entscheidet der Betreiber**
 
 1. **Repo-Einstellungen für Dependabot:** *Dependabot alerts* und *Dependabot security
    updates* einschalten, *Allow auto-merge* erlauben
 2. **Branch-Schutz** auf `main` wie in den anderen Repos – erst *nach* dem Umschalten, und erst,
-   wenn Stränge per Pull Request statt lokal zusammengeführt werden; sonst sperrt er die
+   wenn Arbeitszweige per Pull Request statt lokal zusammengeführt werden; sonst sperrt er die
    bisherige Arbeitsweise aus
 3. **Sichtbarkeit** umschalten und das Vorschaubild von Hand hochladen

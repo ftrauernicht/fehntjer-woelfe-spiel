@@ -24,7 +24,7 @@ import { auslieferung } from "./werkzeug/auslieferung-vite.mjs";
  *
  * `/api/...` reicht der Entwicklungsserver ohne das Praefix an den lokalen
  * Abgleich-Dienst weiter (ADR 0052): Mit `VITE_ABGLEICH_DIENST=/api` fragt das
- * Spiel lokal seinen eigenen Host und braucht kein CORS. Auf srv1 hat der Dienst
+ * Spiel lokal seinen eigenen Host und braucht kein CORS. Im Betrieb hat der Dienst
  * einen eigenen Host (ADR 0054). Ohne die Angabe fragt das Spiel nie.
  */
 

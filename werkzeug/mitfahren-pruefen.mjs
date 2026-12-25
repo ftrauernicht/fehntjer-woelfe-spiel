@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FAEHRT MIT, WAS AUF KLAPPE UND KAHN LIEGT? (Plan "nichts schwebt", R6)
+ * FAEHRT MIT, WAS AUF KLAPPE UND KAHN LIEGT? (ADR 0030)
  *
  * Aufruf:
  *   SPIEL_URL=http://localhost:5188/ node werkzeug/mitfahren-pruefen.mjs
@@ -31,7 +31,7 @@
  *      jede getragene Kugel messen. GRUEN, wenn |Luft| <= 2 px (R4), solange
  *      sie getragen wird, und wenn keine unterwegs verloren geht. Auf der
  *      Klappe dazu: Er bleibt auf 2 px an seinem Platz am Deck (die Leiste
- *      haelt ihn, Eigner 18.12.), und er beruehrt die Leiste - Abstand
+ *      haelt ihn, Betreiber 18.12.), und er beruehrt die Leiste - Abstand
  *      seiner Mitte zur oberen Leistenkante gleich r, auf 1 px; auch das aus
  *      der Lage des Leistenbildes gerechnet, nicht aus der Logik.
  *   B  der Wolf steht rechts vom Ball auf dem Kahn, dreht sich um, tritt.

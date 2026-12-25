@@ -10,9 +10,9 @@
 # Was in den Build-Kontext darf, steht in server/Dockerfile.dockerignore
 # (BuildKit nimmt die Datei neben dem Dockerfile): nur server/ und src/logik/.
 #
-# Auf srv1 laeuft es neben einem Postgres-Container (srv1-Repo,
-# config/fehntjer-woelfe/compose.yaml): PGHOST, PGPORT, PGDATABASE, PGUSER und
-# ABGLEICH_DB_PASSWORT_DATEI kommen von dort, ebenso ABGLEICH_VERTRAUTER_PROXY.
+# Im Betrieb laeuft es neben einem Postgres-Container: PGHOST, PGPORT, PGDATABASE,
+# PGUSER, ABGLEICH_DB_PASSWORT_DATEI und ABGLEICH_VERTRAUTER_PROXY kommen aus der
+# Umgebung des Containers.
 #
 # Node 26 entfernt die TypeScript-Typen selbst: src/logik/*.ts laeuft ohne Bau-Schritt.
 # Schreibt nirgends hin (laeuft mit read_only: true); nur /tmp waere beschreibbar.
@@ -33,7 +33,7 @@ RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
 COPY server/package.json server/abgleich-dienst.mjs server/datenbank.mjs ./server/
 COPY src/logik ./src/logik
-# Eigene UID statt "node" (1000): auf srv1 fest vergeben, gehoert dort niemandem sonst.
+# Eigene UID statt "node" (1000): ein unprivilegierter Benutzer, der sonst niemandem gehoert.
 USER 10001:10001
 EXPOSE 5290
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

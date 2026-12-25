@@ -41,11 +41,10 @@ Slipanlage, zwei Kanu-Einsetzstellen, drei Spielplätze, Sauna, Minigolf, **ein 
 Hochspannungsleitung am Hundestrand**, eine **Aussichtsstelle** am Südostufer, eine Brücke der
 Landstraße über den Zulauf.
 
-## Durch Street View gesehen
+## Angesehen
 
-Street View vom 24.12.2026, nur angesehen, nichts übernommen; die Bilder gehören Google und den
-Fotografen, gezeichnet wird neu. **Bilder des Google-Autos gibt es am See nicht:** In einem Raster von
-126 Punkten rund um das Ufer antwortete Street View überall „keine Street-View-Bilder“. Was es gibt, sind
+Angesehen am 24.12.2026, nichts übernommen; die Bilder gehören Google und den Fotografen,
+gezeichnet wird neu. **Straßenansichten gibt es am See nicht.** Was es gibt, sind
 **Rundumbilder von Besuchern**: eines im Hafenbecken (Aug. 2020) und vier Drohnenpanoramen (Juli 2022,
 Sept. 2024, Mai 2026). Dazu ein Foto auf Wikimedia Commons (Aug. 2011). [9][10]
 

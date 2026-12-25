@@ -1,16 +1,15 @@
 # Schleuse Westgroßefehn, Fehnmuseum und Fehntjer Tief
 
 **Recherche vom 24.12.2026** für das erste Koop-Level ([Plan](../plaene/2026-12-24-koop-level.md)).
-Angesehen in einem frischen, kopflosen Chrome mit leerem Profil: Wikipedia, Google-Maps-Karte,
-Luftbild und die Fotos an den Orten. Street View hat an der Schleuse selbst keine Bilder
-(„Hierzu gibt es keine Street View-Bilder“, an zwei Punkten der Leerer Landstraße). Angesehen,
-nicht übernommen: Die Bilder gehören ihren Urhebern, gezeichnet wird neu.
+Grundlage: Wikipedia, Karte, Luftbild und die Fotos an den Orten. Eine Straßenansicht gibt es
+an der Schleuse selbst nicht. Angesehen, nicht übernommen: Die Bilder gehören ihren Urhebern,
+gezeichnet wird neu.
 
 ## Was es dort gibt
 
 | Ort | Befund | Quelle |
 |---|---|---|
-| **Schleuse I** am Großefehnkanal | Baudenkmal, Leerer Landstraße, 53° 23′ 6″ N, 7° 31′ 15″ O. Auf der Karte „Schleuse Westgroßefehn“, Leerer Landstraße 58, als Sehenswürdigkeit | Liste der Baudenkmale in Großefehn; Google Maps |
+| **Schleuse I** am Großefehnkanal | Baudenkmal, Leerer Landstraße, 53° 23′ 6″ N, 7° 31′ 15″ O. Auf der Karte „Schleuse Westgroßefehn“ an der Leerer Landstraße, als Sehenswürdigkeit | Liste der Baudenkmale in Großefehn; Google Maps |
 | **Klappbrücke III und IV** | Baudenkmale, gleich südlich und nördlich der Schleuse | dito |
 | **Die erste Schleuse der Gemeinde** | 1717 aus Holz in Westgroßefehn gebaut, weil der Kanal zu wenig Wasser hatte; 1786 durch eine steinerne ersetzt | Wikipedia „Großefehn“ |
 | **Verlaat und Verlaatsmester** | Kammerschleusen heißen auf den Fehnen Verlaat. Der Schleusenwärter wohnte im Verlaatshus, oft mit kleinem Laden und Gastwirtschaft, im Winter Treffpunkt des Fehns | Wikipedia „Moorkolonisierung in Ostfriesland“ |

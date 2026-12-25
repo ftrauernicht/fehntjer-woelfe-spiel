@@ -207,7 +207,7 @@ try {
      *
      * Der erste Anlauf suchte ab 125,6 und meldete "keine Verbesserung" -
      * dabei kam er von dort aus nicht einmal bis zur Bruchstelle 135,6.
-     * Das Urteil war also keines ueber das Level, sondern ueber meinen
+     * Das Urteil war also keines ueber das Level, sondern ueber den
      * Kurzstart. Wer von einem Punkt misst, der nicht traegt, misst
      * nichts: derselbe Fehler wie beim Lueckenbericht, nur eine Ebene
      * hoeher. Also erst pruefen, dann suchen - und sonst den vollen

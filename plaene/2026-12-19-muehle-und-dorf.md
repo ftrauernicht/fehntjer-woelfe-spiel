@@ -1,6 +1,6 @@
 # Plan: Die Mühle, die obere Ebene und das Dorf
 
-*Freigegeben am 19.12.2026; Teil A ist gebaut. Ideen des Eigentümers: auf einem
+*Freigegeben am 19.12.2026; Teil A ist gebaut. Ideen des Betreibers: auf einem
 Mühlenflügel in eine Höhe fahren, die kein Sprung erreicht; Level 3 im Dorf, mit
 Straße, Autos und Einkaufsmarkt. Grundlage:
 [Großefehn als Schauplatz](../wissen/2026-12-19-grossefehn-als-schauplatz.md).*
@@ -34,7 +34,7 @@ Drei Abschnitte, angelehnt an die Kanalstraße in Ostgroßefehn, ohne sie nachzu
 sie statt der Mindestzahl Bälle. Bronze bleibt Bedingung. Dafür wird die Torregel
 (ADR 0032) eine Angabe des Levels.
 
-**Zwei Regeln, die ich dort setzen würde**
+**Zwei Regeln für das Dorf**
 
 - *Autos sind Verkehr, kein Spielgerät.* Sie halten am Zebrastreifen für den, der wartet.
   Auf Autos springen geht nicht, mitfahren nur auf dem langsamen Anhänger. Das Spiel ist

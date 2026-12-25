@@ -1,6 +1,6 @@
 # Plan: Auf dem Gallimarkt
 
-*Vom Eigentümer freigegeben am 20.12.2026: Ablauf wie hier, Geisterbahn bleibt, vorerst
+*Vom Betreiber freigegeben am 20.12.2026: Ablauf wie hier, Geisterbahn bleibt, vorerst
 Level 4, etwas länger als die anderen ist erlaubt. Mechanik:
 [ADR 0040](../decisions/0040-fahrgeschaefte-fahren-nach-der-uhr.md). Fakten dazu:
 [Großefehn als Schauplatz](../wissen/2026-12-19-grossefehn-als-schauplatz.md).*
@@ -50,7 +50,7 @@ im Lichtermeer mit Feuerwerk. Das hat kein anderes Level.
 
 ## Reihenfolge
 
-1. Graue Klötze, der Eigentümer spielt: erledigt
+1. Graue Klötze, der Betreiber spielt: erledigt
 2. Lerner: durchkommen in 60 s, Platin mit 50 von 50 Bällen in 111 s: erledigt
 3. Grafik, Tag bis Nacht: erledigt
 4. Zusammenführen: erledigt am 20.12.2026

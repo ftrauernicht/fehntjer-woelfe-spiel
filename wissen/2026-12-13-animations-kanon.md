@@ -64,7 +64,7 @@ Gewicht erzeugt. Eine Figur, die waagerecht dahingleitet, wirkt schwerelos.
 
 ### Rennzyklus
 
-Unterschiede zum Gehen, die ich *nicht* belegen konnte und die deshalb als Annahme
+Unterschiede zum Gehen, die sich *nicht* belegen liessen und die deshalb als Annahme
 gelten, bis sie gepruefts sind:
 
 - **Flugphase**: Beim Rennen ist zeitweise *kein* Fuss am Boden. Beim Gehen immer einer
@@ -137,7 +137,7 @@ kostet am wenigsten: Sie laeuft selten und darf ruhig aufwendig sein.
 - Sprungphasen: <https://docs.toonboom.com/help/game-studio-24/game-studio/GameStudio/templates/adventure-platformer.html>
 - 28 statt 12: <https://www.tvtropes.org/pmwiki/pmwiki.php/Main/TheTwelvePrinciplesOfAnimation>
 
-## Was ich NICHT belegen konnte
+## Was sich NICHT belegen liess
 
 - Konkrete Posen und Bildzahlen des **Rennzyklus**. Die Unterschiede oben sind
   Fachwissen, aber nicht aus diesen Quellen belegt

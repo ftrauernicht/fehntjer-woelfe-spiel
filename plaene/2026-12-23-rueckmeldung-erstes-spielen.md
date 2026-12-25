@@ -1,4 +1,4 @@
-# Rückmeldung vom ersten Spielen (23.12.2026)
+# Rückmeldung vom ersten Testspiel (23.12.2026)
 
 Beim ersten Testspiel mit Kindern wurden die Level 1 bis 5 gespielt. Was dabei auffiel, steht hier,
 geordnet nach Art. Level 1 bleibt, wie es ist: Dass es am Anfang Zeit kostet, ist richtig so.
@@ -45,7 +45,7 @@ geordnet nach Art. Level 1 bleibt, wie es ist: Dass es am Anfang Zeit kostet, is
 
 ## Stand 23.12.2026 abends
 
-Alle Punkte unter Fehler, Verständlichkeit und Aussehen sind auf `strang/s25-rueckmeldung`
+Alle Punkte unter Fehler, Verständlichkeit und Aussehen sind auf einem eigenen Arbeitszweig
 umgesetzt. Bestwege aller fünf Level spielen damit unverändert nach (Sammler und
 Durchkommer, je GLEICH bis ins Ziel). Die ruhenden Bälle verschieben also keinen
 bekannten Weg. Menü, Editor, Teilen und Fanshop: [ADR 0043](../decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md).

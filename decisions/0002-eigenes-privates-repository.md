@@ -1,6 +1,7 @@
 # 0002 — Eigenes privates Repository statt Ausbau der Website
 
-- **Status:** akzeptiert
+- **Status:** Teilweise ersetzt durch [0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md)
+  (das Repository wird öffentlich; die Trennung von der Website bleibt)
 - **Datum:** 2026-12-13
 - **Betrifft:** Repository-Aufteilung, CI, Veröffentlichungszeitpunkt
 
@@ -63,8 +64,7 @@ nicht.
 
 - Zwei Repositories für ein Vorhaben. Die Zusammenführung bleibt eine offene Aufgabe
 - Private Repositories verbrauchen GitHub-Actions-Kontingent, öffentliche nicht.
-  Bei 12 USD enthaltenem Guthaben und 0,006 USD je Linux-Minute ist das rechnerisch
-  irrelevant — gerechnet, nicht vermutet
+  Bei der Größe dieser CI ist das rechnerisch unerheblich — gerechnet, nicht vermutet
 
 **Hinweis zum Wappen**
 

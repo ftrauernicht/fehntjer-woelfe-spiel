@@ -9,7 +9,7 @@
  *
  * Zwei Ausfuehrungen davon:
  *
- *   postgres(ziel)  der Treiber `pg` gegen ein echtes Postgres (srv1: eigener
+ *   postgres(ziel)  der Treiber `pg` gegen ein echtes Postgres (im Betrieb: eigener
  *                   Container). Fuer den Betrieb. `ziel`: eine URL, oder ein
  *                   Objekt mit Feldern fuer pg.Pool - fehlende Felder nimmt pg
  *                   aus PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD.
@@ -109,7 +109,7 @@ export function zielAusUmgebung(e = process.env) {
 }
 
 /**
- * Wartet, bis die Datenbank antwortet: beim Start auf srv1 kann der Dienst vor
+ * Wartet, bis die Datenbank antwortet: beim Start im Betrieb kann der Dienst vor
  * Postgres bereit sein. Wartezeit verdoppelt sich bis `hoechstens`; `abbruch()`
  * beendet das Warten (SIGTERM). Gibt false zurueck, wenn abgebrochen.
  */

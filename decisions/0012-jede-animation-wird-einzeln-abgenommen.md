@@ -6,8 +6,8 @@
 
 ## Kontext
 
-Der Betreiber hat festgelegt: *„wir werden jede einzelne animation abnehmen lassen,
-bevor diese verwendet wird"* — und dazu verlangt, dass eindeutig markiert ist, welche
+Der Betreiber hat festgelegt, dass jede einzelne Animation abgenommen wird, bevor sie
+verwendet wird, und dazu verlangt, dass eindeutig markiert ist, welche
 Animation noch **nicht** fertig und noch **nicht** abgenommen ist.
 
 Der Anlass ist belegt. An einem Tag gingen drei fertig gemeldete Animationen zurück:
@@ -16,7 +16,7 @@ Der Anlass ist belegt. An einem Tag gingen drei fertig gemeldete Animationen zur
 - Die **Augen blieben stehen**, wenn der Kopf sich neigte
 - Der Grundblick war mit 4 px auf 73 px Augenbreite **unsichtbar**
 
-Alle drei hatte ich für fertig gehalten. Keiner davon wäre ohne seine Prüfung
+Alle drei galten als fertig. Keiner der Fehler wäre ohne die Prüfung des Betreibers
 aufgefallen.
 
 ## Entscheidung
@@ -28,15 +28,15 @@ sichtbar ist — als Punkt am Knopf und als Band über der Figur:
 | Reifegrad | Bedeutung |
 |---|---|
 | 🟠 `entwurf` | gebaut, aber nicht fertig. **Nicht verwenden** |
-| 🔵 `abnahme` | aus meiner Sicht fertig, wartet auf den Betreiber |
+| 🔵 `abnahme` | aus Sicht der Entwicklung fertig, wartet auf den Betreiber |
 | 🟢 `abgenommen` | vom Betreiber freigegeben |
 
 Dazu gehört ein Feld `offen` mit dem, was konkret noch aussteht. Es ist **keine
 Floskel**: Es nennt den tatsächlichen Zweifel, etwa dass die Flugphase des Rennzyklus
 in `wissen/` ausdrücklich als unbelegt vermerkt ist.
 
-**Nur ich setze `abnahme`. Nur der Betreiber setzt `abgenommen`** — ich trage es nach
-seiner ausdrücklichen Freigabe ein, nie vorgreifend.
+**`abnahme` setzt, wer die Animation baut. `abgenommen` gilt nur mit Freigabe des
+Betreibers** — eingetragen wird es nach seiner ausdrücklichen Freigabe, nie vorgreifend.
 
 ## Begründung
 
@@ -59,7 +59,7 @@ eine schlechte.
 **Negativ**
 
 - Jede Animation braucht einen gepflegten Eintrag mehr
-- Der Reifegrad veraltet, wenn ich ihn nach Änderungen nicht zurücksetze. **Eine
+- Der Reifegrad veraltet, wenn er nach Änderungen nicht zurückgesetzt wird. **Eine
   geänderte Animation fällt auf `entwurf` zurück** — auch eine abgenommene
 
 **Stand heute:** alle dreizehn auf `entwurf`. Sie hängen zusätzlich am Rig selbst, das

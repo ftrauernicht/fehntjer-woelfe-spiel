@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prueft das GEBAUTE Spiel so, wie srv1 es ausliefert (ADR 0054): die Dateien
+ * Prueft das GEBAUTE Spiel so, wie der Betrieb es ausliefert (ADR 0054): die Dateien
  * aus ausgabe/spiel hinter dem echten deploy/Caddyfile (Spiel-Host), der
  * Abgleich-Dienst auf einem ZWEITEN Host mit CORS, dazu eine Vereinsseite, die
  * das Spiel als iframe einbettet, und eine fremde Seite, die es nicht darf.
@@ -54,7 +54,7 @@ const bis = async (frage, frist = 15000) => { const ab = Date.now(); while (Date
 
 const aufraeumen = [];
 try {
-  console.log(`Auslieferung wie auf srv1, Phase ${PHASE} (ADR 0054)`);
+  console.log(`Auslieferung wie im Betrieb, Phase ${PHASE} (ADR 0054)`);
 
   // --- 1. Der Bau ----------------------------------------------------------
   const js = readdirSync(join(SPIEL, "assets")).filter((d) => d.endsWith(".js"));
@@ -76,7 +76,7 @@ try {
   const xdg = mkdtempSync(join(tmpdir(), "caddy-pruefen-"));
   const caddy = spawn(CADDY, ["run", "--config", join(WURZEL, "deploy", "Caddyfile"), "--adapter", "caddyfile"], {
     env: { ...process.env, SPIEL_PORT: String(caddyPort), SPIEL_WURZEL: SPIEL, XDG_CONFIG_HOME: xdg, XDG_DATA_HOME: xdg,
-      // Wie compose.yaml auf srv1: Phase 1 leer (nur 'self'), Phase 2 der Dienst.
+      // Wie im Betrieb: Phase 1 leer (nur 'self'), Phase 2 der Dienst.
       SPIEL_DIENST: PHASE === 2 ? DIENST : "", SPIEL_EINBETTEN: VEREIN },
     stdio: ["ignore", "ignore", "pipe"],
   });

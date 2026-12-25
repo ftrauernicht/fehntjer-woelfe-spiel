@@ -26,7 +26,7 @@ steht in der Kammer. Ist das obere Tor zu, sinkt das Wasser, und die Kammer fäh
 hinunter wie ein Aufzug. Unten öffnen beide das untere Tor.
 
 Neu ist dabei nur der **Kammerboden, der fährt, wenn beide drin sind** („Alle an Bord!“).
-Das wäre die vierte Koop-Mechanik und ist eine Frage an den Eigentümer. Ohne sie geht der
+Das wäre die vierte Koop-Mechanik und ist eine Frage an den Betreiber. Ohne sie geht der
 Ablauf auch: Dann ist die Kammer eine trockene Grube mit Treppe.
 
 ## Vier Abschnitte
@@ -68,7 +68,7 @@ beide Spieler**, dass das Level geht, auch mit allen Bällen. Dafür müssen Fol
 (M) die Tasten von Spieler 2 mitschreiben. Heute kennen sie nur einen Spieler; das wird vor dem
 Level gebaut.
 
-## Fragen an den Eigentümer
+## Fragen an den Betreiber
 
 1. **Ort:** die Schleuse in Westgroßefehn, mit Museum und Fehntjer Tief? Oder Kleinbahn oder Moor?
 2. **Zusätzlich oder statt:** Steht das Koop-Level neben den zwölf, wie der Gallimarkt, oder nimmt
@@ -84,7 +84,7 @@ Level gebaut.
 
 ## Reihenfolge nach Freigabe
 
-1. Graue Klötze, der Eigentümer spielt mit einem Kind
+1. Graue Klötze, der Betreiber spielt mit einem Kind
 2. Feste Tastenfolge zu zweit: durchkommen, dann alle Bälle, Länge messen
 3. Grafik: Schleuse, Haus, Scheune, Turm, Hintergrund mit Wiesen und Fluss
 4. Zusammenführen

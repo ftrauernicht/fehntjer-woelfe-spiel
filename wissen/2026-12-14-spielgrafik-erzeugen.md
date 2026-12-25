@@ -1,7 +1,7 @@
 # Kulisse erzeugen: was den Unterschied macht
 
 **Erster Lauf am 14.12.2026.** Sechs Szenen, sechs brauchbare Bilder, keine Wiederholung
-nötig, rund 0,30 USD. Das ist eine andere Trefferquote als bei der Figur (dort lag sie
+nötig. Das ist eine andere Trefferquote als bei der Figur (dort lag sie
 bei 70–80 %, siehe [ADR 0001](../decisions/0001-vektorfigur-statt-generierter-sprites.md)),
 und der Grund dafür ist einfach: **Ein Bretterstapel hat keine Anatomie, die falsch sein
 kann.** Ein Wolf hat Ohren, Pfoten, Augenfarbe und eine Schnauze, die jeweils einzeln
@@ -83,8 +83,8 @@ dass ein Bildmodell einen Kachelsatz ausgibt, hat die Aufgabe falsch verstanden.
 
 ## Kosten in dieser Größenordnung
 
-Sechs Bilder in 2K: rund 0,30 USD. Bei 12 € Monatsdeckel sind das etwa 240 Bilder im
-Monat. **Die Kostenfrage stellt sich hier nicht** — die Zeitfrage schon: Jedes Bild
+Bei wenigen Cent je Bild in 2K **stellt sich die Kostenfrage hier nicht** — die
+Zeitfrage schon: Jedes Bild
 muss einzeln und in voller Größe angesehen werden (Markenleitfaden), und das Schneiden
 danach ist die eigentliche Arbeit.
 
@@ -108,7 +108,7 @@ unter einem Gegenstand NICHTS gezeichnet wird — und das musste in BASIS und
 in NEGATIVE stehen, einmal reichte nicht.
 
 **Eine Breite, die man schaetzt, ist um den Faktor zwei daneben.** Beim
-ersten Fehn-Level habe ich die Teile nach Augenmass gesetzt. Der Bohlenweg
+ersten Fehn-Level wurden die Teile nach Augenmass gesetzt. Der Bohlenweg
 war dann 11,9 Kacheln lang statt der vermuteten sechs und spannte ueber den
 ganzen Kanal; der Torfkahn lag mit 10,2 Kacheln halb an Land. Die Breite
 folgt aus der Hoehe und dem Seitenverhaeltnis der Zeichnung — sie steht in
@@ -262,8 +262,8 @@ links gerückt, dass seine rechte Kante am Abschluss sitzt. Es überlappt
 das vorige — egal, die Stücke sind deckend. Kein Crop, keine blinde
 Stelle.
 
-Und als Regel für jede Messung: *Prüfe, ob das, was du misst, die Sache
-überhaupt erfassen kann.* Eine Messung, die systematisch blind ist,
+Und als Regel für jede Messung: *Erst prüfen, ob das, was gemessen wird,
+die Sache überhaupt erfassen kann.* Eine Messung, die systematisch blind ist,
 ist schlimmer als keine — sie gibt Sicherheit, wo keine ist.
 
 ## Hüftsenkung und Kniebeugung ziehen gegeneinander
@@ -290,8 +290,8 @@ Sperre dahinter. Technisch genau das Gewollte: eine Decke, unter der man
 sich ducken muss. Als Bild aber ein Weg — und im Fehn laufen Bohlenwege
 quer über das Moor, dafür sind sie da.
 
-Die Rückmeldung kam prompt: „als ob man auf den Stegen nicht laufen
-kann? Hier komme ich nicht drauf." Der Spieler sucht den Fehler bei
+Die Rückmeldung beim Testspiel kam prompt: Auf den Stegen scheint man nicht
+laufen zu können, man kommt nicht hinauf. Der Spieler sucht den Fehler bei
 sich, wenn das Bild etwas anderes sagt als die Physik.
 
 Dazu kam ein handfester Fehler, den dieselbe Sperre verursachte: Sie
@@ -396,7 +396,7 @@ Level dieselben drei Anlaeufe noch einmal.
 ## Eine Vorlage zeigt nicht, was im Auftrag stand
 
 Der Fuchs lief nach rechts und schaute nach links. Die Ursache war
-nicht der Code, sondern mein Glaube an den eigenen Auftrag: Im Auftrag
+nicht der Code, sondern das Vertrauen in den eigenen Auftrag: Im Auftrag
 an das Bildmodell stand "alle drei nach links gewandt", also stand im
 Code `blickLinks: true`. Das Modell hatte sich nicht daran gehalten.
 
@@ -479,8 +479,8 @@ nicht automatisch.
 
 ## Gegen welche Linie man misst, entscheidet das Ergebnis
 
-Die Kanalbrücken standen zweimal falsch. Beim ersten Mal maß ich gegen
-Zeile 13 (= 624) und bekam „reicht ins Wasser: ja". Die Wasseroberfläche
+Die Kanalbrücken standen zweimal falsch. Beim ersten Mal wurde gegen
+Zeile 13 (= 624) gemessen, mit dem Ergebnis „reicht ins Wasser: ja". Die Wasseroberfläche
 liegt aber bei Zeile 13 **plus** `WASSER_UNTER_KANTE`, also 640 — die
 Brücken hingen zehn Punkte darüber, und genau das hatte der Spieler
 gesehen.
@@ -520,11 +520,11 @@ braucht es Echtzeit. Zum Messen braucht es das Gegenteil.
 ## Zusehen findet, was Messen nicht sucht
 
 Während der Bot lief, fiel dem Zuschauer sofort auf: Der Wolf steht in
-der Luft. Keine meiner Messungen hatte danach gesucht, denn ich prüfte
+der Luft. Keine der Messungen hatte danach gesucht, denn geprüft wurden
 Erfolgsquoten, nicht Schwerkraft.
 
-Die Ursache: Beim Versetzen an den Anlaufpunkt hatte ich `lebt` wieder
-auf wahr gesetzt und die Deckkraft zurückgedreht — aber nicht die
+Die Ursache: Beim Versetzen an den Anlaufpunkt war `lebt` wieder
+auf wahr gesetzt worden und die Deckkraft zurückgedreht — aber nicht die
 Schwerkraft, die das Ausscheiden abgeschaltet hatte. Die Probe startete
 damit unter anderen Regeln als ein Mensch. Jede Zahl daraus hätte etwas
 gemessen, das es im Spiel nicht gibt.

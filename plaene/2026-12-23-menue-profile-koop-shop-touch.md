@@ -1,7 +1,7 @@
 # Menü, Profile, Freunde, Fanshop, Koop und Touch: Gesamtplan
 
 **Stand:** 23.12.2026. Entwurf, noch nichts davon gebaut.
-**Wünsche:** Rückmeldung des Eigentümers vom 23.12.2026. Vorgemerkt waren sie schon in
+**Wünsche:** Rückmeldung des Betreibers vom 23.12.2026. Vorgemerkt waren sie schon in
 [ADR 0043](../decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md).
 **Fakten:** [Koop](../wissen/2026-12-23-koop-in-plattformspielen.md) ·
 [Menü, Profile, Datenschutz, Touch](../wissen/2026-12-23-menue-profile-datenschutz-touch.md)
@@ -80,7 +80,7 @@ Das Debug-Menü (F2) bleibt, wie es ist, und nur im Entwicklungsbau.
 ## Stufe 4: Profile, lokal
 
 **Stand 24.12.2026:** gebaut, festgehalten in [ADR 0047](../decisions/0047-profile-auf-dem-geraet.md).
-[Wortlisten](2026-12-24-namen-wortlisten.md) vom Eigentümer freigegeben. „Neues Spiel“ ist dabei
+[Wortlisten](2026-12-24-namen-wortlisten.md) vom Betreiber freigegeben. „Neues Spiel“ ist dabei
 entfallen; von vorn heißt neues Profil. Zusammenführen für einen späteren Server ist vorbereitet.
 
 - **Auswahl beim Start:** Jedes Kind wählt sein Profil an einem Wolfsbild in seinen Farben und
@@ -136,7 +136,7 @@ Mechanik: `?level=schleuse&spieler=2`. Den Nachweis zu zweit liefert eine feste 
   - Tastatur geteilt: Spieler 1 WASD + F, Spieler 2 Pfeile + L.
   - Dazu Gamepads.
   - **Einstiegsbildschirm:** Wer auf seinem Gerät „Springen“ drückt, ist dabei.
-  - **Tastentest im Menü:** Billige Tastaturen verschlucken gleichzeitige Tasten.
+  - **Tastentest im Menü:** Einfache Tastaturen verschlucken gleichzeitige Tasten.
 - **Kamera:**
   - Sie folgt der Mitte beider Spieler und zoomt bis zu einer Grenze heraus.
   - Danach zieht der Bildrand den Zurückgebliebenen mit.
@@ -158,10 +158,10 @@ Mechanik: `?level=schleuse&spieler=2`. Den Nachweis zu zweit liefert eine feste 
 - **Bots:** Der Lerner spielt vorerst nur allein. Koop-Stellen prüft eine feste Tastenfolge für
   zwei Spieler, wie heute bei den Wegweisern.
 
-## Stufe 7: Server (später, auf srv1)
+## Stufe 7: Server (später, auf dem eigenen Server)
 
-Erst wenn Stufe 1 bis 6 sitzen, und nur mit der Freigabe des Eigentümers für Änderungen an
-srv1. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
+Erst wenn Stufe 1 bis 6 sitzen, und nur mit der Freigabe des Betreibers für Änderungen am
+Server. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
 
 - **Freunde:**
   - Jedes Profil bekommt einen Freundescode, Freundschaft entsteht nur, wenn beide den Code
@@ -180,7 +180,7 @@ srv1. Die offenen Rechtsfragen aus dem Wissensblatt gehören vorher geklärt.
   - Verfahren: Lockstep. Jeder schickt nur seine Eingaben, alle rechnen dasselbe, mit zwei bis
     vier Takten Verzögerung. Das Spiel rechnet schon heute exakt gleich, dazu gibt es
     Prüfsummen.
-  - Transport: ein kleines WebSocket-Relay auf srv1, das nur Eingaben weiterreicht und keine
+  - Transport: ein kleines WebSocket-Relay auf dem eigenen Server, das nur Eingaben weiterreicht und keine
     Spiellogik kennt.
   - Vorher muss die Rechnung über Browsergrenzen hinweg gleich sein. Dafür werden `Math.sin`,
     `cos`, `atan2` und `pow` in der Simulation durch eigene feste Rechnungen ersetzt (heute
@@ -213,7 +213,9 @@ Festgehalten in [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fans
    Anlegen „allein“ oder „zu zweit“. Danach richtet sich, was der Editor anbietet.
 3. **Fellfarbe und Fellmuster dürfen sich im Fanshop ändern.**
 4. **GitHub-Link:** noch nicht, nur vorgesehen. Das Repository bleibt privat.
-5. **Spendenweg des Vereins:** Der Eigentümer fragt nach. Bis dahin gibt es einen Platzhalter.
+   *Nachtrag 24.12.2026:* Das Repository wird öffentlich, siehe
+   [ADR 0055](../decisions/0055-repo-oeffentlich-lizenz-ci-dependabot.md).
+5. **Spendenweg des Vereins:** Der Betreiber fragt nach. Bis dahin gibt es einen Platzhalter.
 
 Stufe 1 und Stufe 3 beginnen parallel.
 
@@ -226,12 +228,12 @@ Stufe 1 und Stufe 3 beginnen parallel.
 3. **Bildcode** ist zuerst aus; jedes Kind kann ihn für sein Profil einschalten.
 4. **Landschaft und Touch gelten für das Gerät.** Zum Profil gehören Fortschritt, Erfolge,
    Punkte und Fanshop-Besitz.
-5. **Die Wortlisten für die Namen** sieht der Eigentümer vor dem Einbau durch.
+5. **Die Wortlisten für die Namen** sieht der Betreiber vor dem Einbau durch.
 
 ## Entschieden am 24.12.2026
 
 1. **Fanshop:** Umfärben über eine Bereichskarte (ADR 0048), Punkte und Preise wie vom
-   Fanshop-Strang vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
+   Fanshop-Entwurf vorgeschlagen (Mütze 15 als erster Artikel). Der Laden wird gebaut.
 2. **Ergebnisse zu zweit** bekommen später eine eigene Bestenliste; bis dahin werden sie nicht
    gespeichert. „Platin allein bleibt Platin allein.“
 3. **Kleinere Touch-Knöpfe**, in Ruhe nur ein Ring (in main).

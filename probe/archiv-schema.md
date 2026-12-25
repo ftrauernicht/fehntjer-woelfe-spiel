@@ -69,7 +69,7 @@ Schlüssel als Zeichenkette `"<kachel>|<hoehe>|<boden>"`:
 - `hoehe` = `round(y * 2)` (halbe Kacheln)
 - `boden` = `b` am Boden, `l` in der Luft
 
-Persona `durchkommer` hängt `|<fuellstufe>` an (seit 18.12., Strang S7):
+Persona `durchkommer` hängt `|<fuellstufe>` an (seit 18.12.):
 `0`–`4` je fünf Bälle im Pokal (`floor(gefuellt / 5)`, höchstens 4), `5` = Tor
 offen (`gefuellt >= TOR_BRAUCHT` und `getreten >= TOR_BAELLE`, [ADR 0032](../decisions/0032-das-tor-verlangt-baelle.md)). Beispiel `151|26|b|3`. Grund: Das Stadiontor
 geht erst bei `TOR_BRAUCHT` auf; eine Zelle nur nach Ort hielte je Ort den
@@ -130,7 +130,7 @@ Wer Zellen liest, nimmt die ersten drei Teile für den Ort
   `.tmp`, dann umbenennen), damit Lernkarte und Bestlauf-Anzeige jederzeit lesen
   können.
 
-### Erweiterungen durch den Lerner (18.12., Strang S7)
+### Erweiterungen durch den Lerner (18.12.)
 
 Was der Lerner zusätzlich schreibt und warum. Leser, die ein Feld nicht
 kennen, übergehen es.

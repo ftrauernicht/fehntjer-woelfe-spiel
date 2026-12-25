@@ -337,7 +337,7 @@ export const gehen = {
    *   Knie   "bein-*-u"  POSITIV  = Unterschenkel nach hinten = gebeugt
    *   Ellbogen "arm-*-u" NEGATIV  = Unterarm nach vorn        = gebeugt
    *
-   * Beim ersten Mal hatte ich die Schnittwinkel geraten und alle vier hatten
+   * Beim ersten Mal waren die Schnittwinkel geraten, und alle vier hatten
    * das falsche Vorzeichen. Deshalb steht die Herleitung hier.
    */
   bilder: [

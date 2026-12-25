@@ -2,10 +2,8 @@
 /**
  * DER TREIBER - verteilt Messaufträge auf mehrere Chrome-Instanzen.
  *
- * Warum eigene Chrome-Instanzen und nicht mehrere Browser-Panes: wmux gibt
- * jedem Agenten GENAU EINE Browserflaeche; ein zweites `browser_open` liefert
- * dieselbe zurueck. Mehrere Tabs derselben Herkunft teilen sich ausserdem
- * meist einen Renderer-Prozess, laufen also nicht wirklich nebeneinander -
+ * Warum eigene Chrome-Instanzen und nicht mehrere Tabs in einem Browser:
+ * Mehrere Tabs derselben Herkunft teilen sich meist einen Renderer-Prozess, laufen also nicht wirklich nebeneinander -
  * und ein Tab im Hintergrund wird gedrosselt.
  *
  * Darum: je Arbeiter eine eigene Chrome-Instanz mit eigenem Debug-Port. Die

@@ -743,7 +743,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     /**
-     * WAS STEHT, STEHT AUF ETWAS (Plan "nichts schwebt", R3).
+     * WAS STEHT, STEHT AUF ETWAS (ADR 0030).
      *
      * Keine Zeile in den Leveldaten sagt mehr, wie hoch ein Teil steht.
      * levelPlatzieren() rechnet es aus Gelaende, Wasser und den Bildmassen
@@ -1484,7 +1484,7 @@ export class SzeneProbe extends Phaser.Scene {
    * nur geschoben und hat keinen.
    *
    * WO EIN BALL AUF EINEM DREHENDEN DECK LIEGT, SITZT EINE LEISTE an seiner
-   * Talseite (Eigner, 18.12.; Masse und Gruende in mitfahren.ts, LEISTE).
+   * Talseite (Betreiber, 18.12.; Masse und Gruende in mitfahren.ts, LEISTE).
    * Auch das folgt aus der Lage, nicht aus einer Liste: Wer einen zweiten
    * Ball auf die Klappe legt, bekommt seine Leiste mit. Sie ist ein Bild
    * ohne Koerper - der Wolf geht ueber die Bruecke, nicht ueber die Leiste;
@@ -1636,7 +1636,7 @@ export class SzeneProbe extends Phaser.Scene {
    * Kanal noch einmal versuchen duerfen und nicht das ganze Level.
    */
   /**
-   * VERSTOESSE GEGEN DIE AUFLAGE-REGEL - LAUT (Plan "nichts schwebt", R5).
+   * VERSTOESSE GEGEN DIE AUFLAGE-REGEL - LAUT (ADR 0030).
    *
    * Die Szene korrigiert nichts still: Ein Teil, das nicht steht, steht da,
    * wo die Regel es hinrechnet, und wird gemeldet - in der Konsole mit dem
@@ -2387,7 +2387,7 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /**
-   * DIE SPIELSCHLEIFE ANHALTEN, SOLANGE ICH SELBST TAKTE.
+   * DIE SPIELSCHLEIFE ANHALTEN, SOLANGE DIE MESSUNG SELBST TAKTET.
    *
    * Beim Schnelllauf ruft die Messung `sys.step` auf - aber die Schleife
    * des Browsers taktet dieselbe Szene weiter. Die Szene bekam also beide

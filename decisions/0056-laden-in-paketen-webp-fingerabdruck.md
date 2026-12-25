@@ -2,7 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-12-24
-- **Ergänzt:** [0054](0054-spiel-und-abgleich-auf-srv1.md) (Auslieferung, Zwischenspeicher im
+- **Ergänzt:** [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) (Auslieferung, Zwischenspeicher im
   Caddyfile)
 - **Betrifft:** `src/index.html`, `src/spiel/laden.ts`, `src/spiel/ladeanzeige.ts`,
   `src/spiel/dateien.ts`, die Szenen (`preload`), `kunst/kulisse-pakete.mjs`,
@@ -61,7 +61,7 @@ Kulisse. Fünf der 17 Animationen (fragen, uhr, strecken, fuss-wippen, umsehen) 
 | zweiter Besuch | 0,8–1,1 s (48 × 304) | **0,3 s** (nichts übers Netz) |
 
 Slow 4G: erste Anzeige 0,5 s, Menü 94 s → 5,0 s, Level 1 100 s → 17,3 s. Die Live-Seite
-(Stand vor diesem Strang) maß sich wie der alte Bau: Menü nach 18,2 s, 16,8 MB. Einzelheiten und die Messmethode stehen im
+(Stand vor dieser Änderung) maß sich wie der alte Bau: Menü nach 18,2 s, 16,8 MB. Einzelheiten und die Messmethode stehen im
 Wissensblatt.
 
 ## Verworfene Alternativen

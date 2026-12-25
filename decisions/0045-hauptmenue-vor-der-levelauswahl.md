@@ -25,7 +25,7 @@
 5. **Touch „Auto / An / Aus“ steht in den Einstellungen.** Die Touch-Knöpfe
    (`src/spiel/touch-knoepfe.ts`) lesen `einstellungen().touch`.
 6. **Die Elternschranke ist eine Aufgabe zweistellig mal einstellig** (12–19 × 3–9; vom
-   Eigentümer am 23.12.2026 so bestätigt), mit
+   Betreiber am 23.12.2026 so bestätigt), mit
    großen Zifferntasten. Eine falsche Antwort führt zurück und zieht beim nächsten Mal eine neue
    Aufgabe. Es wird nichts gemerkt: Wer wieder hinein will, rechnet wieder.
 7. **Hinter der Schranke stehen zwei getrennt beschriftete Spendenwege und der Quellcode**, alle

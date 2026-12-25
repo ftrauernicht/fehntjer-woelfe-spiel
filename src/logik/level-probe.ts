@@ -9,7 +9,7 @@
  * importiert sie nur Typen. Braucht sie einmal mehr, dann mit `.ts`-Endung,
  * sonst findet Node es nicht.
  *
- * WIE EIN TEIL HIER STEHT (Plan "nichts schwebt", R3)
+ * WIE EIN TEIL HIER STEHT (ADR 0030)
  *
  * Ein Teil, das auf etwas steht, traegt hier KEINE Hoehe. Es traegt nur
  * sein x - und wo unter ihm zwei Ebenen liegen, welche:
@@ -82,8 +82,8 @@ export const LEVEL_BREITE = 504;
 /**
  * DIE GEMESSENEN BREITEN, in Kacheln - aus ausgabe/atlas/kulisse-teile.json.
  *
- * Hier stehen sie nur als Notiz. Beim ersten Entwurf habe ich sie geschaetzt
- * und mich um das Doppelte vertan: Ein Bohlenweg von 11,9 Kacheln spannte
+ * Hier stehen sie nur als Notiz. Beim ersten Entwurf waren sie geschaetzt
+ * und um das Doppelte daneben: Ein Bohlenweg von 11,9 Kacheln spannte
  * ueber den ganzen Kanal, ein Kahn von 10,2 lag halb an Land. Wer dieses
  * Level aendert, rechnet mit diesen Zahlen, nicht mit dem Augenmass.
  *

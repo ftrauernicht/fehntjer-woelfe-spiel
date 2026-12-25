@@ -8,7 +8,7 @@
 
 ## Anlass
 
-Der Eigentümer hat die offenen Fragen des Plans am 23.12.2026 beantwortet.
+Der Betreiber hat die offenen Fragen des Plans am 23.12.2026 beantwortet.
 
 ## Entscheidung
 
@@ -33,6 +33,8 @@ Der Eigentümer hat die offenen Fragen des Plans am 23.12.2026 beantwortet.
      Pfoten statt Handschuhe, keine Sponsorenlogos, keine echten Vereine.
 4. **Ein GitHub-Link ist vorgesehen, aber nicht da.** Das Repository bleibt privat. Im
    Über-Bereich steht ein Platz dafür, der erst gefüllt wird, wenn das entschieden ist.
+   *Nachtrag 24.12.2026:* Das Repository wird öffentlich, siehe
+   [ADR 0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md).
 5. **Der Spendenweg des Vereins ist ein Platzhalter**, bis der Verein seinen eigenen Weg
    nennt (ADR 0003). Die beiden Wege bleiben getrennt beschriftet.
 

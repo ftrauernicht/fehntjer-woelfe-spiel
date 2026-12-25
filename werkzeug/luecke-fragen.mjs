@@ -18,7 +18,7 @@
  *      Der Schluessel wird nur gelesen, nie ausgegeben oder gespeichert.
  *   2. Ohne Schluessel schreibt es die Frage nach ausgabe/fragen/ und
  *      nimmt die Antwort aus einer Datei entgegen. Dann beantwortet sie,
- *      wer gerade zur Hand ist - auch die Sitzung, in der wir arbeiten.
+ *      wer gerade zur Hand ist - ein Mensch oder ein anderes Werkzeug.
  *
  * Was hinausgeht, ist Gelaende und Spielmechanik. Nichts Persoenliches.
  */

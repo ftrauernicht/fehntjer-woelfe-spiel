@@ -43,7 +43,7 @@ export const SOHLE_X = 363;
  * Die Zahl haengt daran, WIE VIEL sich bewegt, nicht wie lange es dauert.
  * RUHIGE BEWEGUNG BRAUCHT NICHT WENIGER BILDER. Hier stand einmal das
  * Gegenteil, und `idle` lief mit 4,4 Bildern je Sekunde: Am Schwanz sah der
- * Eigentuemer jeden Sprung. Seitdem mindestens 16 je Sekunde, im Lauf 30.
+ * Betreiber jeden Sprung. Seitdem mindestens 16 je Sekunde, im Lauf 30.
  * Nach oben begrenzt das Blatt: 4096 Punkte Hoehe, das sind 17 Zeilen.
  *
  * Diese Werte sind ein Anfang. Sie werden am laufenden Spiel nachgestellt,

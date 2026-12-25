@@ -22,7 +22,7 @@ nicht neu gesucht.
 | Datei | Thema |
 |---|---|
 | [2026-12-13-2d-figuren-animieren.md](2026-12-13-2d-figuren-animieren.md) | Wie bekannte 2D-Spiele ihre Figuren animieren; Regeln fürs Zerschneiden |
-| [2026-12-13-bildgenerierung-kosten.md](2026-12-13-bildgenerierung-kosten.md) | Gemini-Anbindung, Preise je Bild, warum das Guthaben nicht abfragbar ist |
+| [2026-12-13-bildgenerierung-kosten.md](2026-12-13-bildgenerierung-kosten.md) | Gemini-Anbindung, Preise je Bild, Vorkasse, warum der Verbrauch nicht abfragbar ist |
 | [2026-12-13-animations-kanon.md](2026-12-13-animations-kanon.md) | Der feste Kanon der Figurenanimation |
 | [2026-12-14-spielgrafik-erzeugen.md](2026-12-14-spielgrafik-erzeugen.md) | Kulisse erzeugen: was den Unterschied macht |
 | [2026-12-16-ein-level-vermessen.md](2026-12-16-ein-level-vermessen.md) | Ein Level vermessen, statt einen Bot gewinnen zu lassen |
@@ -33,7 +33,7 @@ nicht neu gesucht.
 | [2026-12-19-hintergruende-in-plattformspielen.md](2026-12-19-hintergruende-in-plattformspielen.md) | Tiefe ohne Ablenkung: blasse Ebenen, keine Umrisse; drei Skizzen im Vergleich |
 | [2026-12-23-koop-in-plattformspielen.md](2026-12-23-koop-in-plattformspielen.md) | Koop bei Mario, Rayman, Kirby; Kamera, Blase, Eingabe zu zweit; Lockstep, Rollback, WebRTC |
 | [2026-12-23-menue-profile-datenschutz-touch.md](2026-12-23-menue-profile-datenschutz-touch.md) | Kindgerechtes Menü, Elternschranke, Profile ohne Passwort, DSGVO/JuSchG/UWG, Touch-Steuerung |
-| [2026-12-24-timmeler-meer.md](2026-12-24-timmeler-meer.md) | Timmeler Meer: Strand, Bojen, Hafen, Ferienhaus-Halbinsel, moorbraunes Wasser, Stromleitung; Street View und Badeordnung; woran man Böen erkennt |
+| [2026-12-24-timmeler-meer.md](2026-12-24-timmeler-meer.md) | Timmeler Meer: Strand, Bojen, Hafen, Ferienhaus-Halbinsel, moorbraunes Wasser, Stromleitung; Rundumbilder und Badeordnung; woran man Böen erkennt |
 | [2026-12-24-den-wolf-umfaerben.md](2026-12-24-den-wolf-umfaerben.md) | Wolf umfärben und ausstatten: Bereichskarte, Muster, Kopfmatrix; Größen und Zeiten im Browser |
 | [2026-12-24-fingertipps-in-phaser.md](2026-12-24-fingertipps-in-phaser.md) | Warum ein Fingertipp im Prüfwerkzeug verloren ging (Touch-Erkennung, Vollbild), Handballen und zweiter Finger, CDP-Touch |
 | [2026-12-24-gleiches-rechnen.md](2026-12-24-gleiches-rechnen.md) | Was ECMAScript nicht festlegt, wie Chrome, Firefox und Node runden, was im Spielablauf (und in Phaser) davon abhängt, Zeit und Zufall für Lockstep |
@@ -42,6 +42,4 @@ nicht neu gesucht.
 | [2026-12-24-schleuse-westgrossefehn.md](2026-12-24-schleuse-westgrossefehn.md) | Schleuse Westgroßefehn, Fehnmuseum Eiland, Fehntjer Tief: was dort steht, wie eine Kammerschleuse arbeitet; Kleinbahn, Moor, Wallhecken kurz |
 | [2026-12-24-koop-level-bauen-und-nachweisen.md](2026-12-24-koop-level-bauen-und-nachweisen.md) | Koop-Level nachweisen mit fester Folge und Regie (Ausdrücke, gehaltenes J, Fotos), ein Tor hinter allen trennt nicht, Wartehöhe, Schild und Fahne |
 | [2026-12-24-abgleich-dienst-und-qr.md](2026-12-24-abgleich-dienst-und-qr.md) | Postgres mit PGlite und pg, Container und Proxy-IP, CSP, Einbettung und Vollbild im iframe, CORS, Caddy-Variablen, CI-Freigabe, Git Bash und `/api`, node:sqlite, zu große HTTP-Anfragen, BarcodeDetector, Links mit #, Druckfenster; QR-Code selbst bauen mit Prüfwerten |
-| [2026-12-24-stil-der-oeffentlichen-repos.md](2026-12-24-stil-der-oeffentlichen-repos.md) | README, Lizenz, SECURITY, Workflows, Dependabot/Renovate, Branch-Schutz und Social Preview der öffentlichen Repos des Eigentümers |
-| [2026-12-24-veroeffentlichungs-pruefung.md](2026-12-24-veroeffentlichungs-pruefung.md) | Historie vor dem Veröffentlichen: Secrets, Autoren, persönliche Daten, Serverdetails, Bildrechte, Größe; Empfehlung zur Bereinigung |
 | [2026-12-24-ladezeit.md](2026-12-24-ladezeit.md) | Ladezeit messen mit gedrosseltem Chrome (Bildstrom statt FCP), Messwerte vorher/nachher, WebP und PNG mit sharp, exact unter Alpha 0, Kulisse in Pakete teilen, Phaser 4: Mipmaps nur POT, Zeichnen in Geräteauflösung über beginDraw, SDF-Linien |

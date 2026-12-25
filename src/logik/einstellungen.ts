@@ -13,8 +13,8 @@ export const VERSION = 1;
 
 /**
  * Touch-Knoepfe auf dem Bildschirm. "auto": erscheinen bei der ersten
- * Beruehrung (Plan Stufe 2). Hier nur die Wahl - die Knoepfe baut ein
- * anderer Strang.
+ * Beruehrung (Plan Stufe 2). Hier nur die Wahl - die Knoepfe entstehen
+ * anderswo.
  */
 export type TouchWahl = "auto" | "an" | "aus";
 export const TOUCH_WAHLEN: readonly TouchWahl[] = ["auto", "an", "aus"];

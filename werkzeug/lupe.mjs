@@ -6,12 +6,11 @@
  *
  * Fehler an dieser Figur sind klein - ein Fleck im Auge, eine Naht am
  * Hintern, ein paar graue Pixel im Fell. Auf dem ganzen Bild sieht man sie
- * nicht, und der Betreiber soll sie nicht fuer mich finden muessen.
+ * nicht, und sie sollen auffallen, bevor jemand anderes sie findet.
  *
  * Zwei Fallen, die dieses Werkzeug zuschuettet:
  *
- *  - WEISS VOR WEISS. Zweimal habe ich ein Teil fuer zerstoert gehalten,
- *    weil seine weissen Flaechen vor weissem Grund standen. Der Grund ist
+ *  - WEISS VOR WEISS. Zweimal schien ein Teil zerstoert, weil seine weissen Flaechen vor weissem Grund standen. Der Grund ist
  *    deshalb ein Schalter, und `--grund=probe` zeigt zwei Ausschnitte
  *    nebeneinander: einmal auf dem Grund der Schau, einmal auf Gruen.
  *  - FESTER RAHMEN. Ein Vergleich zweier Varianten taugt nur, wenn der

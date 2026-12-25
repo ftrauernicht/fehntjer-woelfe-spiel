@@ -5,7 +5,7 @@
 
 ## Kontext
 
-Der Eigentümer meldete eine ruckelnde Ruhe-Animation und einen beim Springen verwaschenen
+Der Betreiber meldete eine ruckelnde Ruhe-Animation und einen beim Springen verwaschenen
 Wolf. Gemessen an seinem Bildschirm (120 Hz):
 
 - `idle` hatte 16 Bilder für 3,6 s, also **4,4 je Sekunde**.

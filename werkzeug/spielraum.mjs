@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * WIE ENG IST EINE STELLE FUER EINEN MENSCHEN - nicht fuer einen Bot, der
- * aufs Bild genau drueckt (Paket A6, plaene/2026-12-18-lernender-bot.md).
+ * aufs Bild genau drueckt (Hintergrund: wissen/2026-12-16-ein-level-vermessen.md).
  *
  * Aufruf (Spielserver mit eigenem Port, siehe README "Wiederholbar messen"):
  *   node werkzeug/spielraum.mjs [probe] --url http://localhost:5193/

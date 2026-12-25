@@ -26,7 +26,7 @@ export const REGELN = [
   // Mitgenommen wird das GANZE Auge: dunkler Umriss, Lederhaut, Iris,
   // Pupille, Glanzpunkt.
   //
-  // Zuerst hatte ich nur Iris und Pupille geloest und den Umriss im Kopf
+  // Zuerst waren nur Iris und Pupille geloest und den Umriss im Kopf
   // gelassen. Das war falsch, und man sah es sofort: Zum Blinzeln wird ein
   // Lid darueber gelegt - aber der dunkle Umriss blieb stehen, und das
   // geschlossene Auge war ein dunkler Ring mit grauer Fuellung. Ein Loch.
