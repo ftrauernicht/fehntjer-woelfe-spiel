@@ -51,6 +51,6 @@ lesen nur Dateien aus diesem Repository.
 | `npm audit`: ausgeliefert ab `moderate` als Prüftor, Werkzeugkette als Hinweis | `.github/workflows/ci.yml` |
 | Statische Analyse (CodeQL, `security-extended`), wöchentlich und bei jedem Pull Request | `.github/workflows/codeql.yml` |
 | Workflows mit kleinsten Rechten (`contents: read`; schreiben dürfen nur CodeQL in den Sicherheitsbereich, `images.yml` nach GHCR und die beiden Dependabot-Workflows an dessen Pull Requests), Actions auf Commit-SHA gepinnt | `.github/workflows/` |
-| Abgleich-Dienst gegen PGlite und Postgres 18 geprüft, Images nur von `main` mit Freigabe nach `:betrieb` | `.github/workflows/images.yml` |
+| Abgleich-Dienst gegen PGlite und Postgres 18 geprüft, `:betrieb` nur von `main`, das sich nur per Pull Request mit allen Prüfungen ändert | `.github/workflows/images.yml` |
 | Abhängigkeiten: Dependabot wöchentlich (npm), monatlich (Actions, Basis-Images), Sicherheits-Updates sofort; nach grüner CI automatisch nur Patch und Werkzeuge | `.github/dependabot.yml`, `.github/workflows/dependabot-*.yml` |
 | Secret Scanning, Push Protection und private Meldung | Repository-Einstellungen |
