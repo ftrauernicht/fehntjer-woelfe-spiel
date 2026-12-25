@@ -224,6 +224,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fanshop-katalog.ts  die Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
@@ -241,7 +242,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
-                 szene-auswahl.ts  die Levelauswahl
+                 szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
                  szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
@@ -393,9 +394,17 @@ einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/lo
 dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
-Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Esc oder der
-Pfeil oben links führen zurück ins Menü. `?level=<name>` an der Adresse führt direkt ins Level,
-auch in ein gesperrtes; ohne Menü und ohne Auswahl.
+Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Oben stehen
+zwei Reiter, **„Saison“** und **„Nur zu zweit“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
+stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
+flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
+Rundpfeilen links und rechts ([ADR 0059](decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
+Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
+eine Kachel. Pfeiltasten wählen, links und rechts auch über den Seitenrand; hoch aus der oberen
+Reihe führt auf die Reiter. Bild auf/ab blättert, Tab wechselt den Reiter. Maus und Finger tippen
+Kachel, Reiter und Pfeil direkt an. Esc oder der Pfeil oben links führen zurück ins Menü.
+`?level=<name>` an der Adresse führt direkt ins Level, auch in ein gesperrtes; ohne Menü und ohne
+Auswahl.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
@@ -435,7 +444,7 @@ ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Taste
 
 **Was nur zu zweit geht** ([ADR 0053](decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
 Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
-in einer eigenen Reihe „Zu zweit“ unter der Saison, allein grau („Nur zu zweit“).
+unter dem Reiter „Nur zu zweit“, allein grau („Nur zu zweit“).
 `npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
@@ -513,7 +522,8 @@ schaffen, kein Gegner an einer Wasserkante ([ADR 0051](decisions/0051-wind-am-ti
 Es läuft in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
-Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke
+Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit
+Taste, Mausklick und Finger. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;

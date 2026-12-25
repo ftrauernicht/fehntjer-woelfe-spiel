@@ -69,6 +69,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0055](0055-repo-oeffentlich-lizenz-ci-dependabot.md) | Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Dependabot | teilweise angenommen | 2026-12-24 |
 | [0056](0056-laden-in-paketen-webp-fingerabdruck.md) | Laden: Ladeanzeige in HTML, Kulisse in Paketen, Menü nur mit wolf-titel, WebP (Wolf verlustfrei, Kulisse q 90), Fingerabdruck im Namen, nächstes Level vorholen | Angenommen | 2026-12-24 |
 | [0057](0057-zeichnen-in-geraeteaufloesung.md) | Zeichnen in Geräteauflösung: Canvas-Puffer × Faktor (höchstens 2, 4,2 MP), Spielpixel unverändert, Mipmaps für die Menü-Texturen | Angenommen | 2026-12-24 |
+| [0059](0059-levelauswahl-raster-reiter-blaettern.md) | Levelauswahl: Raster aus der Kachelzahl (höchstens 4 × 3), Reiter „Saison“ und „Nur zu zweit“, Blättern erst über zwölf und gleichmäßig, Band unten statt Hinweis über den Kacheln | Angenommen | 2026-12-25 |
 
 ## Status-Werte
 

@@ -7,9 +7,13 @@
  *
  *   1. Die Regel (logik/erfolge.ts) ohne Browser: was offen ist, was das
  *      Beste ist, was mit kaputtem und mit neuerem Speicher geschieht.
+ *      Dazu das Raster (logik/auswahl.ts, ADR 0059): fuer 1 bis 30 Kacheln
+ *      ganz in der Flaeche, gross genug fuer Finger, geblaettert erst ueber 12.
  *   2. Das Spiel mit echten Tastendruecken: waehlen, gesperrt bleiben,
  *      hinein, durchs Tor, weiter, neu laden. Und dass ein Lauf des Bots
- *      NICHT als Erfolg zaehlt.
+ *      NICHT als Erfolg zaehlt. Reiter „Saison“ und „Nur zu zweit“ mit
+ *      Tasten und Maus, das Band, das keine Kachel ueberdeckt, und Blaettern
+ *      mit Taste, Mausklick und Finger (14 Level, Attrappen nur in der Seite).
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -18,6 +22,7 @@ import { join } from "node:path";
 import { messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { abschnitte, KACHEL_FLAECHE, KACHEL_REGEL, rasterRechnen, rasterSchritt } from "../src/logik/auswahl.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9470)), FOTOS = arg("--fotos", null);
@@ -43,11 +48,45 @@ console.log("1. Die Regel");
   pruefe(zeitText(26.83) === "26,8 s" && zeitText(63.9) === "1:03 min", "Zeiten: 26,8 s und 1:03 min");
 }
 
+console.log("1b. Das Raster");
+{
+  const F = KACHEL_FLAECHE, R = KACHEL_REGEL;
+  let alleDrin = true, alleGross = true, keinUeber = true, gleichmaessig = true;
+  for (let n = 1; n <= 30; n++) {
+    const r = rasterRechnen(n, F);
+    alleGross &&= r.breite >= R.minBreite && r.hoehe >= R.minHoehe && r.jeSeite <= R.maxSpalten * R.maxZeilen;
+    alleDrin &&= r.plaetze.length === n && r.plaetze.every((p) => p.x - r.breite / 2 >= F.x - 0.01 && p.x + r.breite / 2 <= F.x + F.breite + 0.01
+      && p.y - r.hoehe / 2 >= F.y - 0.01 && p.y + r.hoehe / 2 <= F.y + F.hoehe + 0.01);
+    for (const [i, a] of r.plaetze.entries()) for (const b of r.plaetze.slice(i + 1))
+      if (a.seite === b.seite && Math.abs(a.x - b.x) < r.breite && Math.abs(a.y - b.y) < r.hoehe) keinUeber = false;
+    const jeSeite = Array.from({ length: r.seiten }, (_, s) => r.plaetze.filter((p) => p.seite === s).length);
+    gleichmaessig &&= r.seiten === Math.ceil(n / 12) && Math.max(...jeSeite) - Math.min(...jeSeite) <= 1;
+  }
+  pruefe(alleDrin && keinUeber, "1 bis 30 Kacheln: jede ganz in der Flaeche, keine ueber einer anderen");
+  pruefe(alleGross, `jede Kachel mindestens ${R.minBreite} × ${R.minHoehe} (iPad: gut 190 × 90 Punkte), hoechstens 12 je Seite`);
+  pruefe(gleichmaessig, "geblaettert wird erst ueber 12, und dann gleichmaessig (13 = 7 + 6, 14 = 7 + 7)");
+  const form = (n) => { const r = rasterRechnen(n, F); return `${r.spalten}x${r.zeilen}/${r.seiten}`; };
+  pruefe(form(6) === "3x2/1" && form(7) === "4x2/1" && form(12) === "4x3/1" && form(14) === "4x2/2",
+    `6: 3 × 2, 7: 4 + 3, 12: 4 × 3, 14: zwei Seiten zu 4 + 3 (${[6, 7, 12, 14].map(form).join(", ")})`);
+  const r7 = rasterRechnen(7, F);
+  pruefe(r7.plaetze[4].x - r7.plaetze[0].x > r7.breite / 2 - 1 && Math.abs((r7.plaetze[4].x + r7.plaetze[6].x) / 2 - 640) < 1,
+    "eine angefangene Reihe steht mittig");
+  const r14 = rasterRechnen(14, F);
+  pruefe(rasterSchritt(r14, 6, "rechts") === 7 && r14.plaetze[7].seite === 1 && rasterSchritt(r14, 7, "links") === 6
+    && rasterSchritt(r14, 13, "rechts") === null && rasterSchritt(r14, 0, "links") === null,
+    "links und rechts gehen ueber den Seitenrand, am Ende bleibt es stehen");
+  pruefe(rasterSchritt(r14, 1, "hoch") === null && rasterSchritt(r14, 1, "runter") === 5 && rasterSchritt(r14, 0, "runter") === 4 && rasterSchritt(r14, 5, "hoch") === 1
+    && rasterSchritt(r14, 4, "runter") === null && rasterSchritt(r14, 7, "hoch") === null,
+    "hoch und runter bleiben auf der Seite; aus der oberen Reihe hoch heisst: zu den Reitern");
+  pruefe(JSON.stringify(abschnitte([1, 2], [3], []).map((a) => [a.name, a.titel, a.eintraege.length]))
+    === JSON.stringify([["saison", "Saison", 2], ["zuzweit", "Nur zu zweit", 1]]), "Reiter: Saison und „Nur zu zweit“; ein leerer Abschnitt hat keinen");
+}
+
 console.log("2. Das Spiel");
 const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
 let nr = 1e6;
 const cdp = (method, params) => ws.send(JSON.stringify({ id: ++nr, method, params }));
-const TASTEN = { Enter: 13, Escape: 27, ArrowRight: 39, ArrowLeft: 37, KeyR: 82 };
+const TASTEN = { Enter: 13, Escape: 27, ArrowRight: 39, ArrowLeft: 37, ArrowUp: 38, ArrowDown: 40, PageUp: 33, PageDown: 34, KeyR: 82 };
 const bis = async (was, ausdruck, frist = 8000) => {
   const ab = Date.now();
   while (Date.now() - ab < frist) { if (await werten(`(() => { try { const g = messhaken, s = g.scene.getScene("probe"), w = g.scene.getScene("auswahl"); return !!(${ausdruck}); } catch { return false; } })()`)) return true;
@@ -76,6 +115,29 @@ const druck = async (code) => {
   cdp("Input.dispatchKeyEvent", { type: "keyUp", ...t });
   await new Promise((r) => setTimeout(r, 60));
 };
+/** Ein Ort im Spielbild (1280 × 720), umgerechnet auf die Seite. */
+const seitenOrt = (x, y) => werten(`(() => { const r = messhaken.canvas.getBoundingClientRect();
+  return { x: r.left + ${x} * r.width / 1280, y: r.top + ${y} * r.height / 720 }; })()`);
+const klick = async (x, y) => {
+  const p = await seitenOrt(x, y);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    cdp("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 70));
+  }
+};
+const tippen = async (x, y) => {
+  const p = await seitenOrt(x, y);
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+  await new Promise((r) => setTimeout(r, 90));
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await new Promise((r) => setTimeout(r, 90));
+};
+/** Wo ein Ding der Auswahl steht, zum Anklicken. */
+const ort = (ausdruck) => werten(`(() => { const w = messhaken.scene.getScene("auswahl"), o = ${ausdruck}; return { x: o.x, y: o.y }; })()`);
+/** Das Band unten und die sichtbaren Kacheln beruehren sich nicht; jede Kachel liegt ganz im Bild. */
+const BAND_FREI = `(() => { const b = w.band.getBounds(); return w.tafeln.filter((t) => t.rahmen.visible).every((t) => {
+  const r = t.rahmen.getBounds(); return r.bottom < b.top || r.top > b.bottom || r.right < b.left || r.left > b.right; }); })()`;
+const IM_BILD = `w.tafeln.every((t) => { const r = t.rahmen.getBounds(); return r.left >= 0 && r.right <= 1280 && r.top >= 0 && r.bottom <= 720; })`;
 /** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). Ohne Profilliste: nirgends. */
 const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
   return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
@@ -92,13 +154,35 @@ const [erstes, zweites] = LEVEL_LISTE;
 try {
   await werten(`localStorage.clear()`);
   const saison = LEVEL_LISTE.length, alle = saison + KOOP_LEVEL.length;
-  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${alle}
-      && w.tafeln.slice(${saison}).every((t) => t.reihe > w.tafeln[${saison - 1}].reihe && t.koop && !t.offen)`),
-    `ohne ?level= kommt das Menue, von dort die Auswahl mit ${saison} Tafeln der Saison und darunter, `
-    + `in eigener Reihe und allein zu, ${KOOP_LEVEL.length} zu zweit`);
+  pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${alle} && w.reiter.length === 2
+      && w.tafeln.slice(0, ${saison}).every((t) => t.abschnitt === 0 && t.rahmen.visible)
+      && w.tafeln.slice(${saison}).every((t) => t.abschnitt === 1 && t.koop && !t.offen && !t.rahmen.visible)`),
+    `ohne ?level= kommt das Menue, von dort die Auswahl: ${saison} Kacheln unter „Saison“, `
+    + `${KOOP_LEVEL.length} unter „Nur zu zweit“, allein zu und erst auf dem Reiter zu sehen`);
+  pruefe(await bis("im bild", `${IM_BILD} && ${BAND_FREI}`), "jede Kachel liegt ganz im Bild, das Band unten beruehrt keine");
   await foto("1-frisch");
+
+  // Abschnitte mit Tasten: hoch auf die Reiter, rechts zu „Nur zu zweit“, runter auf die Kachel.
+  await druck("ArrowUp");
+  pruefe(await bis("reiter", `w.obenAufReitern && w.reiter[0].ring.visible && !w.tafeln[w.wahl].ring.visible`), "Pfeil hoch aus der oberen Reihe fuehrt auf die Reiter");
+  await druck("ArrowRight");
+  pruefe(await bis("koop-reiter", `w.abschnitt === 1 && w.tafeln.some((t) => t.rahmen.visible) && w.tafeln.filter((t) => t.rahmen.visible).every((t) => t.koop)`),
+    "Pfeil rechts auf den Reitern zeigt „Nur zu zweit“, dort stehen nur Koop-Level");
+  await druck("ArrowDown");
+  pruefe(await bis("koop-kachel", `!w.obenAufReitern && w.tafeln[w.wahl].koop && w.hinweis.text.includes("„Zu zweit“") && ${BAND_FREI}`),
+    "Pfeil runter waehlt die Koop-Kachel; das Band sagt, wie es zu zweit geht, und ueberdeckt keine Kachel");
+  await foto("1b-koop-allein");
+  await druck("Enter");
+  pruefe(await bis("koop-zu", `g.scene.isActive("auswahl") && w.tafeln[w.wahl].koop`) && !(await werten(`messhaken.scene.isActive("probe")`)),
+    "allein startet Enter das Koop-Level nicht");
+  const saisonReiter = await ort(`w.reiter[0].rahmen`);
+  await klick(saisonReiter.x, saisonReiter.y);
+  pruefe(await bis("saison", `w.abschnitt === 0 && w.wahl === 0 && !w.obenAufReitern && w.tafeln[0].rahmen.visible`),
+    "Mausklick auf den Reiter „Saison“ fuehrt zurueck, die Wahl steht, wo sie war");
+
   await druck("ArrowRight"); await druck("Enter");
-  pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl")`) && !(await werten(`messhaken.scene.isActive("probe")`)), "ein gesperrtes Level laesst sich waehlen, aber nicht starten");
+  pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl") && w.hinweis.text === "Dieses Level ist noch zu." && ${BAND_FREI}`)
+    && !(await werten(`messhaken.scene.isActive("probe")`)), "ein gesperrtes Level laesst sich waehlen, aber nicht starten; das Band sagt es, ohne eine Kachel zu ueberdecken");
   await druck("ArrowLeft"); await druck("Enter");
   pruefe(await bis("erstes", `g.scene.isActive("probe") && s.levelName === "${erstes.name}" && s.wolf?.body`), `Enter startet „${erstes.titel}“`);
 
@@ -148,6 +232,36 @@ try {
   const offenSoll = new Set([erstes.name, zweites.name, LEVEL_LISTE[2]?.name, letztes.name]).size;
   pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll}`), `nach dem Neuladen ist alles noch da: ${offenSoll} Level offen`);
   await foto("4-alles");
+
+  // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.
+  // Die Seite gilt dafuer als Touch-Geraet (wie in fanshop-laden-pruefen.mjs): Sonst hoert Phaser keine Finger.
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await neuLaden();
+  await werten(`(async () => { const m = await import("/logik/level-liste.ts");
+    for (let i = m.LEVEL_LISTE.length; i < 14; i++) m.LEVEL_LISTE.push({ ...m.LEVEL_LISTE[0], name: "attrappe-" + (i + 1), titel: "Attrappe " + (i + 1) }); })()`);
+  await werten(`void messhaken.scene.getScene("auswahl").scene.restart({})`);
+  const SEITE = (s, von, bis) => `w.seite === ${s} && w.tafeln.filter((t) => t.rahmen.visible).map((t) => w.tafeln.indexOf(t)).join() === "${Array.from({ length: bis - von + 1 }, (_, i) => von + i).join()}"`;
+  pruefe(await bis("14", `w.tafeln.length === ${14 + KOOP_LEVEL.length} && w.raster[0].raster.seiten === 2 && w.punkte.length === 2 && g.device.input.touch && ${SEITE(0, 0, 6)} && ${IM_BILD}`),
+    "mit 14 Leveln (die Seite gilt als Touch-Geraet): zwei Seiten zu 7, darunter zwei Punkte, alles im Bild");
+  await werten(`messhaken.scene.getScene("auswahl").waehlen(6)`);
+  await druck("ArrowRight");
+  pruefe(await bis("umgeblaettert", `w.wahl === 7 && ${SEITE(1, 7, 13)} && w.pfeile.zurueck[0].visible && !w.pfeile.vor[0].visible && ${BAND_FREI}`),
+    "Pfeil rechts auf der letzten Kachel der Seite blaettert um");
+  await druck("ArrowLeft");
+  pruefe(await bis("zurueckgeblaettert", `w.wahl === 6 && ${SEITE(0, 0, 6)}`), "Pfeil links blaettert zurueck");
+  const vor = await ort(`w.pfeile.vor[0]`);
+  await klick(vor.x, vor.y);
+  pruefe(await bis("klick-vor", SEITE(1, 7, 13)), "Mausklick auf den Pfeil rechts blaettert um");
+  await druck("PageUp");
+  pruefe(await bis("bild-auf", SEITE(0, 0, 6)), "Bild auf blaettert zurueck");
+  await tippen(vor.x, vor.y);
+  pruefe(await bis("finger-vor", SEITE(1, 7, 13)), "ein Fingertipp auf den Pfeil blaettert um");
+  const zurueckPfeil = await ort(`w.pfeile.zurueck[0]`);
+  await tippen(zurueckPfeil.x, zurueckPfeil.y);
+  pruefe(await bis("finger-zurueck", SEITE(0, 0, 6)), "und einer auf den Pfeil links zurueck");
+  const kachel = await ort(`w.tafeln[0].rahmen`);
+  await tippen(kachel.x, kachel.y);
+  pruefe(await bis("finger-kachel", `g.scene.isActive("probe") && s.levelName === "${erstes.name}"`), `ein Fingertipp auf eine Kachel startet „${erstes.titel}“`);
 
   const neuer = '{"version":99,"level":{"x":1}}';
   await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${JSON.stringify(neuer)})`);
