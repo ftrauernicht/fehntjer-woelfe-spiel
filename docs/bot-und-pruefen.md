@@ -187,6 +187,10 @@ SPIEL_URL=http://localhost:5190/ node werkzeug/gleich-rechnen-pruefen.mjs --chro
 node werkzeug/gleich-rechnen-pruefen.mjs --regel     # kein Math.sin & Co. im Ablauf (in npm run level:pruefen)
 ```
 
+`node werkzeug/bildrate-pruefen.mjs` (in `npm run level:pruefen`) rechnet ohne Browser nach, wann
+das Spiel die Zeichenstufe senkt: 60 und 120 Hz nie, 40 Bilder je Sekunde nach drei Sekunden,
+Pausen und einzelne Ruckler nie ([ADR 0063](../decisions/0063-zeichenstufe-nach-bildrate.md)).
+
 Das erste spielt je Level den Weg aus dem Lerner-Archiv in jedem Browser und vergleicht die
 Prüfsummen alle 60 Bilder. Firefox läuft kopflos mit frischem Profil
 (`werkzeug/mess-firefox.mjs`). Safari geht von Hand, siehe

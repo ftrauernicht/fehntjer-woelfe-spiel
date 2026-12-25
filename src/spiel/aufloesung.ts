@@ -32,8 +32,14 @@
  * Die Obergrenze: Ein Faktor 2 auf 1280 x 720 sind 3,7 Megapixel - so viel
  * zeichnet ein iPad von 2018 noch fluessig; ein breites Handybild (1680)
  * bekommt hoechstens 1,86.
+ *
+ * Kommt ein Geraet damit nicht mit (im Mittel unter 50 Bildern je Sekunde,
+ * drei Sekunden lang), wird der Faktor stufenweise gesenkt (ADR 0063,
+ * logik/bildrate.ts) - bis hinunter auf 1, und in dieser Sitzung nicht wieder
+ * angehoben. `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
  */
 import Phaser from "phaser";
+import { Bildrate, bildrateZeile, stufeDarunter } from "../logik/bildrate.js";
 
 const HOECHSTENS = 2;
 const PIXEL_HOECHSTENS = 4.2e6;
@@ -41,6 +47,21 @@ const PIXEL_HOECHSTENS = 4.2e6;
 let faktor = 1;
 /** Bildpunkte je Spielpixel, wie gerade gezeichnet. */
 export const aufloesung = (): number => faktor;
+
+/** Was das Geraet zeigen koennte, ohne Obergrenze aus der Messung. */
+let geraetFaktor = 1;
+/** Obergrenze, seit das Geraet zu langsam war; Infinity: nie gesenkt. */
+let gesenktAuf = Infinity;
+/** Fester Faktor aus `?zeichnen=`, sonst null. */
+const fest = ((): number | null => {
+  const w = Number(new URLSearchParams(location.search).get("zeichnen"));
+  return w >= 1 && w <= 3 ? w : null;
+})();
+const rate = new Bildrate();
+
+/** Die Messzeile fuer die Debugzeilen. */
+export const bildrateText = (): string =>
+  bildrateZeile(rate.messung(), faktor, geraetFaktor, fest !== null ? "fest" : gesenktAuf < geraetFaktor ? "gesenkt" : "");
 
 /** Wie viele Bildpunkte je Spielpixel das Geraet zeigen kann. */
 function zielFaktor(spiel: Phaser.Game): number {
@@ -111,7 +132,8 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   };
 
   const anpassen = (): void => {
-    faktor = zielFaktor(spiel);
+    geraetFaktor = zielFaktor(spiel);
+    faktor = fest ?? Math.min(geraetFaktor, gesenktAuf);
     const b = Math.round(r.width * faktor), h = Math.round(r.height * faktor);
     const c = spiel.canvas;
     if (c.width !== b || c.height !== h) { c.width = b; c.height = h; }
@@ -121,4 +143,15 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   // auf die Spielgroesse zurueck und meldet dann RESIZE - hier wird er wieder gross.
   spiel.scale.on(Phaser.Scale.Events.RESIZE, anpassen);
   anpassen();
+
+  // Jedes gezeichnete Bild messen. Faehrt ein Bot (Spielschleife angehalten),
+  // kommt hier nichts an.
+  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => {
+    rate.bild(ms);
+    if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
+    gesenktAuf = stufeDarunter(faktor);
+    rate.neu();
+    console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
+    anpassen();
+  });
 }

@@ -61,6 +61,7 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Sitzungen ueber eine nachgebaute Leitung (CI)
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
                  fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
+                 bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -101,6 +102,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
                  fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Wünsche, Emotes, Abriss
+                 bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
@@ -124,6 +126,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)

@@ -82,7 +82,8 @@ eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich
 dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
 `VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
 (`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
-und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` bei jedem Push auf `main`
+([ADR 0062](../decisions/0062-betrieb-folgt-main.md)).
 
 ```bash
 docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
@@ -136,9 +137,16 @@ mehr. Die Spielregeln hängen nicht an der Bildgröße.
 **Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
 Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
 Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
-Platin, Tasten) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
-**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein. Sie
-liegen halb durchsichtig über der Anzeige und verschieben nichts. Im Entwicklungsbau geht es
+Platin, Tasten, Bildrate) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
+**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein, auch
+auf Handy und Tablet. Sie liegen halb durchsichtig über der Anzeige und verschieben nichts.
+
+Die letzte Zeile misst die Bildrate: Bilder in der letzten Sekunde, mittlere und längste
+Bilddauer, Aussetzer (Bilder über 25 ms, in denen das Spiel einen Rechenschritt nachholt, sichtbar
+als Ruck) und die Zeichenstufe (Bildpunkte je Spielpixel). Schafft ein Gerät drei Sekunden lang im
+Mittel keine 50 Bilder je Sekunde, senkt das Spiel die Stufe schrittweise von 2× bis 1× und hebt
+sie bis zum Neuladen nicht wieder an ([ADR 0063](../decisions/0063-zeichenstufe-nach-bildrate.md)).
+`?zeichnen=1` (oder `1.5`, `2`) setzt die Stufe fest, zum Vergleichen: `?debug&zeichnen=1`. Im Entwicklungsbau geht es
 auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich die Wahl; im gebauten
 Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
 das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).

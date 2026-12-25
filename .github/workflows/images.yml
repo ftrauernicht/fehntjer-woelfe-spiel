@@ -3,14 +3,15 @@
 # noch nicht in Betrieb). Die Test-Gates des Repos stehen in ci.yml; hier nur, was die
 # Images brauchen.
 #
-#   Push auf main oder einen Zweig    -> beide Images als :<commit>
+#   Push auf einen Zweig              -> beide Images als :<commit>
+#   Push auf main                     -> beide Images als :<commit>, dann :betrieb (ADR 0062)
 #   Montags                           -> der freigegebene Stand neu gebaut (frische Basis-Images)
-#                                        als :<commit>-<datum>, dann mit Freigabe :betrieb
-#   Von Hand ("Run workflow" auf main) -> ein :<commit> von main wird :betrieb, mit Freigabe
+#                                        als :<commit>-<datum>, dann :betrieb
+#   Von Hand ("Run workflow" auf main) -> ein :<commit> von main wird :betrieb (Zuruecksetzen)
 #
-# ":betrieb" setzt nur der Job "freigeben" im Environment "betrieb". Dort einmal in
-# den Einstellungen des Repos einen Pflicht-Pruefer eintragen (Settings ->
-# Environments -> betrieb -> Required reviewers); dann wartet jeder solche Lauf auf Freigabe.
+# ":betrieb" setzt nur der Job "freigeben" im Environment "betrieb", und das nimmt nur
+# geschuetzte Zweige. Die Sperre davor ist der Branch-Schutz: main aendert sich nur per
+# Pull Request mit allen Pruefungen aus ci.yml (ADR 0055, 0062).
 # Keine Geheimnisse: GHCR ueber GITHUB_TOKEN. Die Pakete sind oeffentlich.
 #
 # Phase 1 / Phase 2: Ohne die Repository-Variable ABGLEICH_DIENST baut das Spiel
@@ -196,14 +197,15 @@ jobs:
             org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
             org.opencontainers.image.title=fehntjer-woelfe-${{ matrix.name }}
 
-  # :betrieb weitersetzen - nur von main, nur im Environment "betrieb" (Freigabe).
+  # :betrieb weitersetzen - nur von main, nur im Environment "betrieb" (geschuetzte Zweige).
   freigeben:
     needs: [stand, bauen]
     if: >-
       always() && github.ref == 'refs/heads/main'
       && needs.stand.result == 'success'
       && (github.event_name == 'workflow_dispatch'
-          || (github.event_name == 'schedule' && needs.bauen.result == 'success'))
+          || ((github.event_name == 'push' || github.event_name == 'schedule')
+              && needs.bauen.result == 'success'))
     name: Als :betrieb freigeben
     runs-on: ubuntu-24.04
     timeout-minutes: 10
