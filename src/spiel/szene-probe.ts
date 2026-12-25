@@ -24,6 +24,7 @@ import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
+import { bildrateText } from "./aufloesung.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
 import { Dorf, dorfLaden } from "./dorf.js";
@@ -192,6 +193,15 @@ function anzeigeGemerkt(): boolean {
       try { anzeigeAn = localStorage.getItem(ANZEIGE_MERKER) === "an"; } catch { /* privat: dann aus */ }
   }
   return anzeigeAn;
+}
+
+/** Wann die Debugzeilen zuletzt neu geschrieben wurden (Wanduhr, nur Anzeige). */
+let anzeigeZuletzt = 0;
+function anzeigeFaellig(): boolean {
+  const t = performance.now();
+  if (t - anzeigeZuletzt < 250) return false;
+  anzeigeZuletzt = t;
+  return true;
 }
 
 /**
@@ -3703,7 +3713,8 @@ export class SzeneProbe extends Phaser.Scene {
       this.platinMoeglich ? W.PLATIN_FARBE : 0x2b2f36);
     this.platinMarke.setAlpha(this.platinMoeglich ? 1 : 0.35);
     // Verborgen wird nichts geschrieben: Ein Text zeichnet bei jeder Aenderung neu, und niemand liest ihn.
-    if (this.anzeige.visible) this.anzeige.setText(
+    // Sichtbar viermal je Sekunde: Jedes Neuschreiben laedt eine Textur hoch und verfaelschte die Bildrate darunter.
+    if (this.anzeige.visible && anzeigeFaellig()) this.anzeige.setText(
       `${soll.padEnd(9)} vx ${vx.toFixed(0).padStart(4)}  vy ${koerper.velocity.y.toFixed(0).padStart(5)}` +
       `  ${amBoden ? "Boden" : "Luft "}  ${this.klappen.length ? `Bruecke ${this.klappen.map((t) => (t.koerper.body as Phaser.Physics.Arcade.StaticBody).enable ? "zu " : "auf").join("/")}` : ""}` +
       `  Stuerze ${this.stuerze}` +
@@ -3715,7 +3726,8 @@ export class SzeneProbe extends Phaser.Scene {
         : `verspielt (${this.getreten}/${this.baelleGesamt})`}` +
       (lagen.length > 1 ? `\nSpieler 1: WASD, F schiesst  ·  Spieler 2: Pfeile, L schiesst`
         : `\nPfeile oder WASD  ·  Leertaste springt  ·  X schiesst`) +
-      `  ·  Baelle liegen im Weg - wegtreten!`);
+      `  ·  Baelle liegen im Weg - wegtreten!` +
+      `\n${bildrateText()}`);
   }
 
   /**

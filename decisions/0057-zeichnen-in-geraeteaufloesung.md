@@ -2,6 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-12-24
+- **Ergänzt durch:** [0063](0063-zeichenstufe-nach-bildrate.md) (Stufe senken auf langsamen Geräten)
 - **Ergänzt:** [0056](0056-laden-in-paketen-webp-fingerabdruck.md) (die Texturen, die hier gezeichnet werden)
 - **Betrifft:** `src/spiel/aufloesung.ts`, `src/haupt.ts`, `src/spiel/wolf-look.ts`,
   `werkzeug/atlas.mjs` (wolf-titel), `werkzeug/kulisse-bauen.mjs` (Paket menue),
