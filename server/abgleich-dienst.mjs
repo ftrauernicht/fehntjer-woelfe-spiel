@@ -24,6 +24,9 @@
  *                        vom selben Host (lokal: Vite reicht /api weiter).
  *   ABGLEICH_VERTRAUTER_PROXY  wem X-Forwarded-For geglaubt wird: IPs oder
  *                        IPv4-Netze, z. B. "192.0.2.10". Leer (Vorgabe): niemandem.
+ *   ABGLEICH_BESTENLISTE "an": die Wege der Bestenliste (server/bestenliste.mjs,
+ *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
+ *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
  *
  *   npm run abgleich-dienst          lokal, mit PGlite
  *
@@ -39,6 +42,7 @@
  *   POST   /profil/erneuern  {id, geheimnis, neu}         -> {ok}          altes Geheimnis ungueltig
  *   DELETE /profil           {id, geheimnis}              -> {ok}          alles weg
  *   GET    /gesund                                        -> {ok}          503, wenn die Datenbank nicht antwortet
+ *   POST   /bestenliste/...                               nur mit ABGLEICH_BESTENLISTE=an, siehe bestenliste.mjs
  *
  * Gespeichert wird je Profil: ID, Hash des Geheimnisses, der Stand (Name aus
  * der Wortliste, Farbe, Bildcode, Fortschritt, Fanshop-Besitz) und wann
@@ -58,6 +62,8 @@ import {
   KOPPEL_FRIST_MS, KOPPEL_LAENGE, STAND_HOECHSTENS, istGeheimnis, istId, istKoppelCode, koppelCodeAus, standPruefen, standText,
 } from "../src/logik/kopplung.ts";
 import { einrichten, pglite, postgres, wartenAuf, zielAusUmgebung } from "./datenbank.mjs";
+import { bestenlisteWege } from "./bestenliste.mjs";
+import { LAUF_HOECHSTENS_BYTES } from "../src/logik/lauf.ts";
 
 /** Voreinstellungen; das Pruefskript setzt kleinere, um sie zu erreichen. */
 export const GRENZEN = {
@@ -151,7 +157,7 @@ export function clientIp(req, vertraut) {
  */
 export async function dienstStarten({
   port = 5290, host = "127.0.0.1", datenbank, uhr = Date.now, grenzen = {},
-  pfad = "", herkunft = "", proxy = "",
+  pfad = "", herkunft = "", proxy = "", bestenliste = false, bestenlisteGrenzen = {},
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
@@ -247,6 +253,13 @@ export async function dienstStarten({
     },
   };
 
+  // Die Bestenliste (ADR 0060): eigene Wege, nur wenn eingeschaltet. Die Tabelle legt
+  // die Migration immer an; ohne die Wege bleibt sie leer.
+  const liste = bestenliste ? bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler }) : null;
+  if (liste) Object.assign(WEGE, liste.wege);
+  /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand. */
+  const hoechstens = (weg) => (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096;
+
   /**
    * CORS: Nur eine Herkunft aus der Liste bekommt sich selbst zurueck, nie "*".
    * Vary: Origin immer, sobald es eine Liste gibt - sonst koennte ein Zwischen-
@@ -274,7 +287,7 @@ export async function dienstStarten({
     const ip = clientIp(req, vertraut);
     const roh = (req.url ?? "").split("?")[0];
     const url = vorn && roh.startsWith(`${vorn}/`) ? roh.slice(vorn.length) : roh;
-    const weg = WEGE[`${req.method} ${url}`];
+    const schluessel = `${req.method} ${url}`, weg = WEGE[schluessel], grenze = hoechstens(schluessel);
     if (!weg) { antworten(req, res, 404, { fehler: "Unbekannter Weg" }); return; }
     if (proMinute.zaehlen(ip) > G.jeMinute) { antworten(req, res, 429, { fehler: "Zu viele Anfragen" }); return; }
     const teile = [];
@@ -282,9 +295,9 @@ export async function dienstStarten({
     req.on("data", (c) => {
       laenge += c.length;
       // Zu gross: sofort antworten, den Rest nur noch verwerfen - und wer nicht aufhoert, fliegt.
-      if (laenge > STAND_HOECHSTENS + 4096) {
+      if (laenge > grenze) {
         if (!zuGross) { zuGross = true; teile.length = 0; antworten(req, res, 413, { fehler: "Zu gross" }); }
-        if (laenge > 16 * STAND_HOECHSTENS) req.destroy();
+        if (laenge > 16 * grenze) req.destroy();
         return;
       }
       teile.push(c);
@@ -306,6 +319,7 @@ export async function dienstStarten({
   const zeitgeber = setInterval(() => {
     void aufraeumen().catch((f) => console.error("Aufraeumen:", f.message));
     proMinute.aufraeumen(); koppelnIp.aufraeumen(); koppelnFehler.aufraeumen();
+    if (liste) void liste.aufraeumen().catch((f) => console.error("Aufraeumen Bestenliste:", f.message));
   }, 3600_000);
   zeitgeber.unref();
   await new Promise((r) => server.listen(port, host, r));
@@ -345,6 +359,7 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   const d = await dienstStarten({
     datenbank, port: Number(e.ABGLEICH_PORT ?? 5290), host: e.ABGLEICH_HOST ?? "127.0.0.1",
     pfad: e.ABGLEICH_PFAD ?? "", herkunft: e.ABGLEICH_HERKUNFT ?? "", proxy: e.ABGLEICH_VERTRAUTER_PROXY ?? "",
+    bestenliste: e.ABGLEICH_BESTENLISTE === "an",
   });
   console.log(`Abgleich-Dienst laeuft: ${d.adresse} (${datenbank.art})`);
   // Sauber beenden: erst keine neuen Anfragen, laufende zu Ende, dann die Datenbank.

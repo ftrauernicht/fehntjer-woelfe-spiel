@@ -1,0 +1,14 @@
+# Build-Kontext fuer deploy/pruefer.Dockerfile: wie beim Spiel, dazu der Dienst
+# (ohne seine Abhaengigkeiten und Daten).
+.git
+node_modules
+**/node_modules
+ausgabe
+dist
+.vite
+server/daten
+probe/beispiel
+probe/*-frisch.json
+probe/*.lauf
+probe/*.halt
+*.log

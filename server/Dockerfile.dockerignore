@@ -4,5 +4,6 @@
 !server/package-lock.json
 !server/abgleich-dienst.mjs
 !server/datenbank.mjs
+!server/bestenliste.mjs
 !src/logik/
 !src/logik/**
