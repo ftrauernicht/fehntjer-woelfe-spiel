@@ -10,7 +10,7 @@ Dorf-Level aus dem echten Ort ziehen. Was daraus wird, steht in
 |---|---|---|
 | **Fünf Mühlen** | Alle fünf sind Galerie-Holländer, die Gemeinde nennt sich „Fünf-Mühlen-Land“. Ostgroßefehn 1804 (direkt am Kanal), Bagband 1812 (einstöckig), Felde 1866, Spetzerfehn 1885 (dreistöckig), Westgroßefehn 1898. Nur Spetzerfehn mahlt noch regelmäßig | Aufstieg, Wahrzeichen |
 | **Kanalstraße Nord und Süd** | Straße auf **beiden** Seiten des Kanals, dazwischen Klappbrücken | Grundriss des Dorf-Levels |
-| **Einkaufen** | Combi an der Kanalstraße Süd, Lidl am Postweg, Edeka und Aldi an Müllers Kamp | Markt als Innenraum, ohne echte Namen |
+| **Einkaufen** | Mehrere Supermärkte an der Kanalstraße und in der Nähe | Markt als Innenraum, ohne echte Namen |
 | **Museumsschiff „Frauke“** | Rund 100 Jahre alte Tjalk, im Ortszentrum auf dem Kanal vertäut | Schiff mit Mast und Rah als Kletterstück |
 | **Schleusen** | Werden instand gehalten und lassen kleine Boote durch | Kammer, die sich füllt: ein Aufzug aus Wasser |
 | **Gulfhöfe** | Große Bauernhäuser mit tief heruntergezogenem Dach | Dach als oberer Weg, Schräge als Rutsche |

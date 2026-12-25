@@ -44,9 +44,8 @@ Offline-First wird daraus ein Nicht-Problem: Eine Stunde Ausfall heißt eine Stu
 
 Daten auf eigenem Server in Deutschland statt bei Vercel und einem US-Datenbankanbieter erspart die
 Auftragsverarbeitungs-Kette, Standardvertragsklauseln und eine
-Unterauftragnehmer-Liste, die sich ändert, ohne dass es jemand merkt. Das ist der
-Unterschied zwischen einer Datenschutzerklärung, die man an einem Nachmittag schreibt,
-und einer, über die man nachdenken muss.
+Unterauftragnehmer-Liste, die sich ändert, ohne dass es jemand merkt. Das vereinfacht
+die Datenschutzerklärung erheblich.
 
 ## Verworfene Alternativen
 

@@ -6,8 +6,9 @@
 
 ## Kontext
 
-Erwogen wurde, das Spiel mit Werbung zu finanzieren — mit der Überlegung, die Accounts
-auf Volljährige auszulegen, sodass es „Sache der Eltern" wäre.
+Erwogen wurde, das Spiel mit Werbung zu finanzieren. Geprüft wurde dabei, ob es genügt,
+die Konten formal Erwachsenen zuzuordnen, damit die Werbung nicht als an Kinder gerichtet
+gilt.
 
 **Dieser Hebel existiert nicht.** Google Play Families Policies, wörtlich:
 
@@ -77,14 +78,14 @@ Was tatsächlich tragen könnte, sind **Sponsoren direkt**: eine Bande im Sportp
 oder ein Logo auf dem Ladebildschirm ist dieselbe Geschäftsbeziehung, die es mit den
 Trikots längst gibt — ohne SDK, ohne Tracking, ohne Families-Problematik. Das ist aber
 eine eigene Entscheidung für ein eigenes ADR, und sie setzt das Gespräch mit Verein und
-Sponsoren voraus. Dabei gehört offen geklärt, **wessen Einnahme das wäre.**
+Sponsoren voraus. **Einnahmen gingen an den Verein.**
 
 ## Verworfene Alternativen
 
 | Alternative | Warum verworfen |
 |---|---|
 | Nicht-personalisierte Werbung, sauber nach Families-Regeln | Technisch möglich, aber einige Dollar im Monat gegen erheblichen Aufwand und Reputationsrisiko |
-| Zielgruppe „18+" deklarieren | Falschangabe. Sanktion ist Entfernung oder Sperrung |
+| Eine erwachsene Zielgruppe angeben | Widerspricht dem Erscheinungsbild der App; die Store-Regeln sehen dafür Entfernung oder Sperrung vor |
 | Kostenpflichtige App | Vernichtet die Reichweite, die der eigentliche Zweck ist |
 | Kosmetik-Käufe im Spiel | In einem Kinderspiel mit Vereinsbezug ausgeschlossen |
 | Nur ein Spendenknopf | Wer nicht sieht, dass es getrennte Wege gibt, hält jede Spende für eine Vereinsspende |
