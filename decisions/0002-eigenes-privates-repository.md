@@ -16,8 +16,8 @@ Drei gemessene Eigenschaften dieses Repositorys sprachen gegen einen Ausbau dort
    Dependabot-Aktualisierungen benutzt sie als einziges Prüftor. Ein Spiel-Build mit
    Atlas-Erzeugung vervielfacht diese Zeit — und eine zähe CI ist die Vorstufe zu einer
    aufgeweichten.
-3. **Das Spiel trägt das Vereinswappen.** Solange das nicht mit Verein und Sponsoren
-   besprochen ist, gehört es nicht in ein öffentliches Repository.
+3. **Das Spiel trägt das Vereinswappen.** Halbfertige Arbeit unter dem Namen der Mannschaft
+   sollte nicht öffentlich stehen, bevor sie vorzeigbar ist.
 
 ## Entscheidung
 
@@ -51,7 +51,7 @@ nicht.
 |---|---|
 | Alles ins Website-Repository | öffentlich, und verlangsamt eine CI, an der eine Automatik hängt |
 | Monorepo mit Workspaces | Umbau eines funktionierenden Repositorys für einen Nutzen, der heute nicht existiert |
-| Öffentliches Spiel-Repository von Anfang an | Halbfertige Arbeit unter dem Namen der Mannschaft, mit fremdem Wappen, vor der Absprache |
+| Öffentliches Spiel-Repository von Anfang an | Halbfertige Arbeit unter dem Namen und Wappen der Mannschaft, bevor sie vorzeigbar ist |
 
 ## Konsequenzen
 
@@ -68,6 +68,6 @@ nicht.
 
 **Hinweis zum Wappen**
 
-Der Betreiber hat entschieden, das Vereinswappen hier abzulegen und das Risiko bewusst
-zu tragen. **Sponsorenlogos nicht** — die sind Vertragsrecht, nicht Goodwill, und
-warten auf das Gespräch mit den Sponsoren.
+Das Vereinswappen gehört zum Auftritt der Mannschaft und wird im Spiel gezeigt; die Rechte
+daran bleiben beim Verein (siehe [LICENSE](../LICENSE)). **Sponsorenlogos nicht** — sie
+unterliegen den Verträgen der Sponsoren und gehören nicht in dieses Repository.
