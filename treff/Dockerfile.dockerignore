@@ -1,0 +1,7 @@
+# Build-Kontext fuer treff/Dockerfile: alles weg, ausser dem Treff und der geteilten Logik.
+*
+!treff/package.json
+!treff/package-lock.json
+!treff/treff.mjs
+!src/logik/
+!src/logik/**

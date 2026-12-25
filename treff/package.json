@@ -1,0 +1,16 @@
+{
+  "name": "fehntjer-woelfe-treff",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Treff fuer Fehntjer Woelfe: vermittelt Online zu zweit, reicht Nachrichten zwischen zwei Geraeten weiter (ADR 0058)",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node treff.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
