@@ -151,7 +151,7 @@ Spiel ohne Abgleich, Phase 2 schaltet „Weiterspielen“ über `https://api.feh
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
-- Koop über das Netz: Die Rechnung ist in jedem Browser gleich, der Rest fehlt ([`wissen/2026-12-24-gleiches-rechnen.md`](wissen/2026-12-24-gleiches-rechnen.md))
+- Koop über das Netz: vorgeschlagen als Eingabe-Gleichlauf über einen eigenen Vermittler ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)). Chromium, Chrome, Firefox und WebKit rechnen alle Bestwege gleich, und ein Spielstand lässt sich zwischen ihnen übertragen. Der Netzcode fehlt noch ([`wissen/2026-12-25-online-koop-machbarkeit.md`](wissen/2026-12-25-online-koop-machbarkeit.md))
 
 ## Was hier liegt
 
@@ -730,6 +730,14 @@ Das erste spielt je Level den Weg aus dem Lerner-Archiv in jedem Browser und ver
 Prüfsummen alle 60 Bilder. Firefox läuft kopflos mit frischem Profil
 (`werkzeug/mess-firefox.mjs`). Safari geht von Hand, siehe
 [Wissensblatt](wissen/2026-12-24-gleiches-rechnen.md#wie-man-es-misst).
+
+Mit WebKit und mit Spielständen über Engines hinweg, Playwright außerhalb des Repos
+([ADR 0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Befund C1):
+
+```bash
+SPIEL_URL=http://localhost:5194/ PLAYWRIGHT_PFAD=<ordner> node werkzeug/browser-gleich.mjs alle \
+  --engines chromium,firefox,webkit,chrome
+```
 
 ### Spielstand: zurückkehren statt nachspielen
 
