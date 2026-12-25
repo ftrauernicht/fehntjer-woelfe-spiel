@@ -17,7 +17,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { aufgabeZiehen, naechster, richtig, tippen, weiterKachel } from "../src/logik/menue.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
@@ -114,15 +114,15 @@ const klick = async (x, y) => {
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 /** Eine Kachel dort anklicken, wo sie steht - das Raster richtet sich nach der Zahl der Kacheln. */
 const kachelKlick = async (name) => {
-  const p = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return { x: k.x, y: k.y }; })()`);
+  const p = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
   await klick(p.x, p.y);
 };
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
-const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
+const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 /** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). */
 const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
   return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
-const speicher = (k) => werten(`localStorage.getItem(${k === ERFOLGE ? PROFIL_ERFOLGE : JSON.stringify(k)})`).then((t) => t && JSON.parse(t));
+const speicher = (k) => werten(`localStorage.getItem(${k === ERFOLGE ? PROFIL_ERFOLGE : jsWert(k)})`).then((t) => t && JSON.parse(t));
 const neuLaden = async () => {
   await werten(`void (globalThis.alteSeite = true)`);
   cdp("Page.reload", {});
@@ -138,7 +138,7 @@ const foto = async (name) => {
 
 try {
   // --- Frisch, mit dem alten Landschafts-Merker auf "aus".
-  await werten(`(() => { localStorage.clear(); localStorage.setItem(${JSON.stringify(ALT)}, "aus"); })()`);
+  await werten(`(() => { localStorage.clear(); localStorage.setItem(${jsWert(ALT)}, "aus"); })()`);
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
@@ -161,7 +161,7 @@ try {
   const zweiter = await werten(`messhaken.scene.getScene("menue").entwurf`);
   pruefe((await gewaehlt()) === "wuerfeln" && (zweiter.name !== erster.name || zweiter.zahl !== erster.zahl), `„Neu würfeln“: ${erster.name} ${erster.zahl} → ${zweiter.name} ${zweiter.zahl}`);
   await druck("ArrowRight"); await druck("Enter");
-  pruefe(await bis(`g.scene.isActive("probe") && s.levelName === "${erstes.name}" && s.wolf?.body`), `„Das bin ich!“ startet „${erstes.titel}“`);
+  pruefe(await bis(`g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)} && s.wolf?.body`), `„Das bin ich!“ startet „${erstes.titel}“`);
   const liste = await speicher("fehntjer-woelfe:profile");
   pruefe(liste?.liste.length === 1 && liste.liste[0].name === zweiter.name && liste.aktiv === liste.liste[0].id, "das Profil ist angelegt und gewaehlt");
   await druck("Escape");
@@ -189,12 +189,12 @@ try {
   await druck("Escape"); await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
 
   // --- Mit Fortschritt.
-  await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${JSON.stringify(JSON.stringify(eintragen(keine(), erstes.name, { rang: "gold", baelle: 20, zeit: 50 })))})`);
+  await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${jsWert(JSON.stringify(eintragen(keine(), erstes.name, { rang: "gold", baelle: 20, zeit: 50 })))})`);
   await neuLaden();
   pruefe(await steht("Weiter") && !(await steht("Los!")), "mit Fortschritt heisst die Kachel „Weiter“");
   await foto("2-weiter");
   await druck("Space");
-  pruefe(await bis(`g.scene.isActive("probe") && s.levelName === "${zweites.name}"`), `„Weiter“ (Leertaste) startet „${zweites.titel}“`);
+  pruefe(await bis(`g.scene.isActive("probe") && s.levelName === ${jsWert(zweites.name)}`), `„Weiter“ (Leertaste) startet „${zweites.titel}“`);
   await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
   await klick(70, 62);
   pruefe(await bis(`g.scene.isActive("menue") && !g.scene.isActive("auswahl")`), "der Zurueck-Knopf der Levelauswahl fuehrt ins Menue (Mausklick)");
@@ -284,7 +284,7 @@ try {
   await druck("Enter");
   const g = await werten(`messhaken.scene.getScene("menue").aufgabe`);
   // Diesmal mit der Maus auf den Zifferntasten - erst eine falsche, dann loeschen.
-  const pos = (name) => werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return { x: k.x, y: k.y }; })()`);
+  const pos = (name) => werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
   const tasteKlick = async (name) => { const p = await pos(name); await klick(p.x, p.y); };
   await tasteKlick("ziffer-9"); await tasteKlick("loeschen");
   for (const z of String(g.a * g.b)) await tasteKlick(`ziffer-${z}`);

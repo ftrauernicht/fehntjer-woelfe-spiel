@@ -6,7 +6,7 @@
  * kommt mit Datum dazu, nichts wird ueberschrieben - damit man sieht, ob
  * eine Stelle nach einer Aenderung leichter oder schwerer geworden ist.
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const [, , level, was] = process.argv;
@@ -14,14 +14,24 @@ if (!level || !["stelle", "durchlauf", "lesen"].includes(was ?? "")) {
   console.error("Aufruf: bot-gedaechtnis.mjs <level> stelle|durchlauf|lesen");
   process.exit(2);
 }
+// Der Levelname wird zum Dateinamen unter probe/ - nur Kleinbuchstaben, Ziffern und Strich.
+if (!/^[a-z0-9-]+$/.test(level)) {
+  console.error(`Levelname "${level.replace(/[^\x20-\x7e]/g, "?")}": nur a-z, 0-9 und -`);
+  process.exit(2);
+}
 
 const ordner = "probe";
-if (!existsSync(ordner)) mkdirSync(ordner);
+mkdirSync(ordner, { recursive: true });
 const pfad = join(ordner, `${level}.json`);
 const heute = new Date().toISOString().slice(0, 10);
 
 const leer = { level, stand: heute, stellen: {}, durchlaeufe: [] };
-const g = existsSync(pfad) ? JSON.parse(readFileSync(pfad, "utf8")) : leer;
+/** Direkt lesen statt vorher nachsehen: Nur "gibt es nicht" heisst leer anfangen. */
+function gedaechtnisLesen() {
+  try { return JSON.parse(readFileSync(pfad, "utf8")); }
+  catch (f) { if (f.code === "ENOENT") return leer; throw f; }
+}
+const g = gedaechtnisLesen();
 
 /** Aus einem Namen wird ein Schluessel, der sich tippen laesst. */
 const schluessel = (n) => String(n).toLowerCase()

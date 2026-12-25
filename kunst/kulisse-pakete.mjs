@@ -59,13 +59,16 @@ function quellen() {
 /** Die Level mit eigener Datendatei - ohne die Hilfsdateien level-liste, level-pruefsumme. */
 const istLevel = (q) => q.level !== null && /\bexport const\s+GRENZEN\b|\bLEVEL_BREITE\b/.test(q.text);
 
+/** Ein Text woertlich im RegExp: alle Metazeichen samt Backslash maskiert. */
+const alsMuster = (text) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+
 /** name -> Paket, fuer alle Teile in `namen`. */
 export function paketeZuordnen(namen) {
   const q = quellen();
   const zuordnung = {};
   for (const name of namen) {
     if (MENUE.includes(name)) { zuordnung[name] = "menue"; continue; }
-    const muster = new RegExp(`["'\`]${name.replace(/[-]/g, "\\-")}["'\`]`);
+    const muster = new RegExp(`["'\`]${alsMuster(name)}["'\`]`);
     const wo = q.filter((x) => muster.test(x.text));
     const level = new Set(wo.filter(istLevel).map((x) => x.level));
     const eigen = new Set(wo.filter((x) => !NUR_MASSE.includes(x.datei)).map((x) => EIGENER_CODE[x.datei] ?? "?"));

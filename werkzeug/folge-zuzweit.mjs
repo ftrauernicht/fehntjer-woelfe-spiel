@@ -36,7 +36,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9838));
@@ -72,7 +72,7 @@ async function fotosMachen(folge, startwert, fotoBilder) {
       let rest = f.bild;
       for (const a of folge) { if (rest <= 0) break; const n = Math.min(a.n, rest); stueck.push({ t: a.t, n }); rest -= n; }
       const b = await werten(`(async () => { const s = ${S};
-        await s.botFolge(null, ${JSON.stringify(stueck)}, ${JSON.stringify({ startwert, abbrechenBeiTod: false, abbrechenBeiZiel: false, zellenAlle: 0 })});
+        await s.botFolge(null, ${jsWert(stueck)}, ${jsWert({ startwert, abbrechenBeiTod: false, abbrechenBeiZiel: false, zellenAlle: 0 })});
         await new Promise((r) => setTimeout(r, 60));
         return new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1]))); })()`);
       const ziel = join(FOTOS, `${level}-${f.name}.png`);
@@ -93,7 +93,7 @@ try {
     startwert = regie.startwert ?? 7;
     const r = await werten(`(async () => {
       const s = ${S};
-      const schritte = ${JSON.stringify(regie.schritte)};
+      const schritte = ${jsWert(regie.schritte)};
       const lage = (z) => { const k = z.wolf.body; return { x: z.wolf.x / 48, y: z.wolf.y / 48, unten: k.bottom / 48,
         boden: k.blocked.down || k.touching.down, lebt: z.lebt, blase: !!z.blase, vx: k.velocity.x, vy: k.velocity.y }; };
       const geh = (w, x) => w.x < x - 0.12 ? "R" : w.x > x + 0.12 ? "L" : "";
@@ -159,7 +159,7 @@ try {
 
   console.log("Nachweis: die feste Folge, ohne Regie");
   const lauf = (opt) => werten(`(async () => { const s = ${S};
-    const e = await s.botFolge(null, ${JSON.stringify(folge)}, ${JSON.stringify({ startwert, abbrechenBeiTod: false, abbrechenBeiZiel: true, zellenAlle: 0, ...opt })});
+    const e = await s.botFolge(null, ${jsWert(folge)}, ${jsWert({ startwert, abbrechenBeiTod: false, abbrechenBeiZiel: true, zellenAlle: 0, ...opt })});
     return ${AUSWERTEN}; })()`);
   const laeufe = [await lauf({}), await lauf({}), await lauf({ echtzeit: true, tempo: 6 })];
   laeufe.forEach((l, i) => console.log(`  Lauf ${i + 1}${i === 2 ? " (gezeichnet)" : ""}: ${l.ende}, ${l.sekunden} s, `

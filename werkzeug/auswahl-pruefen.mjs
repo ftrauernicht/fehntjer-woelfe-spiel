@@ -19,7 +19,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { abschnitte, KACHEL_FLAECHE, KACHEL_REGEL, rasterRechnen, rasterSchritt } from "../src/logik/auswahl.ts";
@@ -184,15 +184,15 @@ try {
   pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl") && w.hinweis.text === "Dieses Level ist noch zu." && ${BAND_FREI}`)
     && !(await werten(`messhaken.scene.isActive("probe")`)), "ein gesperrtes Level laesst sich waehlen, aber nicht starten; das Band sagt es, ohne eine Kachel zu ueberdecken");
   await druck("ArrowLeft"); await druck("Enter");
-  pruefe(await bis("erstes", `g.scene.isActive("probe") && s.levelName === "${erstes.name}" && s.wolf?.body`), `Enter startet „${erstes.titel}“`);
+  pruefe(await bis("erstes", `g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)} && s.wolf?.body`), `Enter startet „${erstes.titel}“`);
 
   // Ein Lauf des Bots bis durchs Tor zaehlt nicht.
   const a = JSON.parse(readFileSync(new URL(`../probe/${zweites.name}-archiv-durchkommer.json`, import.meta.url), "utf8"));
   const { folgenAufloesen } = await import("./lern-level.mjs");
   const ziel = folgenAufloesen(a).ziel;
-  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: "${zweites.name}" })`);
-  await bis("zweites", `s.levelName === "${zweites.name}" && g.scene.isActive("probe")`);
-  const e = await werten(`messhaken.scene.getScene("probe").botFolge(${JSON.stringify(a.startKachel)}, ${JSON.stringify(ziel.folge)},
+  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: ${jsWert(zweites.name)} })`);
+  await bis("zweites", `s.levelName === ${jsWert(zweites.name)} && g.scene.isActive("probe")`);
+  const e = await werten(`messhaken.scene.getScene("probe").botFolge(${jsWert(a.startKachel)}, ${jsWert(ziel.folge)},
     { startwert: ${a.startwert}, persona: "durchkommer", verwundbar: true, abbrechenBeiTod: true }).then((r) => r.ende)`, 120000);
   pruefe(e === "geschafft" && (await speicher()) === null, `der Bot schafft „${zweites.titel}“ (${e}), und es wird nichts gespeichert`);
 
@@ -200,7 +200,7 @@ try {
   await druck("Escape");
   pruefe(await bis("esc", `g.scene.isActive("auswahl") && !g.scene.isActive("probe")`), "Esc fuehrt zurueck zur Auswahl");
   await werten(`(() => { const w = messhaken.scene.getScene("auswahl"); w.waehlen(0); })()`);
-  await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.levelName === "${erstes.name}" && s.uhr > 0.2`);
+  await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)} && s.uhr > 0.2`);
   await druck("Enter");
   pruefe(await werten(`messhaken.scene.getScene("probe").uhr`) > 0.3, "Enter mitten im Lauf startet nicht mehr neu");
   // Gerade Silber und gerade genug Baelle - was das heisst, sagt das Level.
@@ -211,18 +211,18 @@ try {
   pruefe(st?.level[erstes.name]?.rang === "silber" && st.level[erstes.name].baelle === torBaelle, `gespeichert: ${JSON.stringify(st)}`);
   await new Promise((r) => setTimeout(r, 300)); await foto("2-geschafft");
   await druck("Enter");
-  pruefe(await bis("weiter", `s.levelName === "${zweites.name}" && !s.geschafft && s.uhr < 3`), `Enter am Ziel geht weiter zu „${zweites.titel}“`);
+  pruefe(await bis("weiter", `s.levelName === ${jsWert(zweites.name)} && !s.geschafft && s.uhr < 3`), `Enter am Ziel geht weiter zu „${zweites.titel}“`);
   await druck("KeyR");
-  pruefe(await bis("nochmal", `s.levelName === "${zweites.name}" && s.uhr < 1`), "R startet neu und bleibt im Level");
+  pruefe(await bis("nochmal", `s.levelName === ${jsWert(zweites.name)} && s.uhr < 1`), "R startet neu und bleibt im Level");
   await insTor(99, zweites.daten.BAELLE.length); await bis("tor2", `s.geschafft`);
   pruefe((await speicher())?.level[zweites.name]?.rang === "platin", "alle Baelle, keiner verloren: Platin gespeichert");
   await druck("Enter");
-  pruefe(await bis("drittes", `s.levelName === "${LEVEL_LISTE[2]?.name ?? ""}" && !s.geschafft`) || LEVEL_LISTE.length === 2,
+  pruefe(await bis("drittes", `s.levelName === ${jsWert(LEVEL_LISTE[2]?.name ?? "")} && !s.geschafft`) || LEVEL_LISTE.length === 2,
     "Enter am Ziel des zweiten geht ins dritte Level");
   // Das letzte Level direkt, wie ein Messwerkzeug es tut: Danach kommt kein weiteres.
   const letztes = LEVEL_LISTE.at(-1);
-  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: "${letztes.name}" })`);
-  await bis("letztes", `s.levelName === "${letztes.name}" && g.scene.isActive("probe") && s.uhr > 0.2`);
+  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: ${jsWert(letztes.name)} })`);
+  await bis("letztes", `s.levelName === ${jsWert(letztes.name)} && g.scene.isActive("probe") && s.uhr > 0.2`);
   await insTor(99, letztes.daten.BAELLE.length); await bis("tor3", `s.geschafft`);
   await new Promise((r) => setTimeout(r, 300)); await foto("3-letztes");
   await druck("Enter");
@@ -261,10 +261,10 @@ try {
   pruefe(await bis("finger-zurueck", SEITE(0, 0, 6)), "und einer auf den Pfeil links zurueck");
   const kachel = await ort(`w.tafeln[0].rahmen`);
   await tippen(kachel.x, kachel.y);
-  pruefe(await bis("finger-kachel", `g.scene.isActive("probe") && s.levelName === "${erstes.name}"`), `ein Fingertipp auf eine Kachel startet „${erstes.titel}“`);
+  pruefe(await bis("finger-kachel", `g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)}`), `ein Fingertipp auf eine Kachel startet „${erstes.titel}“`);
 
   const neuer = '{"version":99,"level":{"x":1}}';
-  await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${JSON.stringify(neuer)})`);
+  await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${jsWert(neuer)})`);
   await neuLaden();
   await druck("Enter"); await bis("drin", `g.scene.isActive("probe") && s.uhr > 0.2`); await insTor(silber, torBaelle); await bis("tor", `s.geschafft`);
   pruefe(await werten(`localStorage.getItem(${PROFIL_ERFOLGE})`) === neuer, "Speicher einer neueren Fassung bleibt auch nach einem Sieg unberuehrt");

@@ -30,6 +30,7 @@ import { createServer as netzServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { jsWert } from "./mess-chrome.mjs";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
@@ -48,7 +49,13 @@ const PHASE = Number(arg("--phase", 2));
 const DIENST = "http://127.0.0.1:5291";
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 let rot = 0;
-const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
+/**
+ * Eine Zeile je Pruefung. Im Text stehen auch Kopfzeilen, Adressen und Fehler
+ * aus Server und Seite; ein Zeilenumbruch darin koennte eine eigene "gruen"-Zeile
+ * vortaeuschen. Darum wird er zu " | ", und ein einzelnes CR faellt weg.
+ */
+const einzeilig = (text) => String(text).replace(/\r?\n\s*/g, " | ").replace(/\n|\r/g, "");
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${einzeilig(text)}`); };
 const freierPort = () => new Promise((r) => { const s = netzServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
 const bis = async (frage, frist = 15000) => { const ab = Date.now(); while (Date.now() - ab < frist) { if (await frage().catch(() => false)) return true; await schlaf(200); } return false; };
 
@@ -176,9 +183,9 @@ try {
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.__csp = [];
     addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.effectiveDirective + " " + e.blockedURI));
-    if (location.origin === ${JSON.stringify(new URL(SPIEL_URL).origin)} && !localStorage.getItem(${JSON.stringify(INDEX_SCHLUESSEL)})) {
-      localStorage.setItem(${JSON.stringify(INDEX_SCHLUESSEL)}, ${JSON.stringify(JSON.stringify(profile))});
-      localStorage.setItem("fehntjer-woelfe:einstellungen", ${JSON.stringify(JSON.stringify(einstellungen))});
+    if (location.origin === ${jsWert(new URL(SPIEL_URL).origin)} && !localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
+      localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(profile))});
+      localStorage.setItem("fehntjer-woelfe:einstellungen", ${jsWert(JSON.stringify(einstellungen))});
     }` });
   await cdp("Page.navigate", { url: SPIEL_URL });
   pruefe(await bis(() => werten(`!!document.querySelector("canvas")`)), "das Spiel startet unter der CSP");
@@ -210,7 +217,7 @@ try {
   const druck = await werten(`(async () => {
     const f = window.open("");
     if (!f) return { offen: false };
-    f.document.open(); f.document.write(${JSON.stringify(html)}); f.document.close();
+    f.document.open(); f.document.write(${jsWert(html)}); f.document.close();
     const verstoss = [];
     f.document.addEventListener("securitypolicyviolation", (e) => verstoss.push(e.effectiveDirective));
     const img = f.document.querySelector("img.bild");

@@ -26,7 +26,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { MAX_ABSTAND } from "../src/logik/koop.ts";
 
@@ -72,7 +72,7 @@ const beideImBild = () => frage(`(() => { const v = s.koopKamera.sicht();
   return s.woelfe.every((z) => z.wolf.x > v.x && z.wolf.x < v.x + v.breite
     && z.wolf.y - 96 >= v.y - 1 && z.wolf.y <= v.y + v.hoehe + 1); })()`);
 const neuStart = async (level) => {
-  await frage(`void s.scene.start("probe", { level: ${JSON.stringify(level)}, spieler: 2 })`);
+  await frage(`void s.scene.start("probe", { level: ${jsWert(level)}, spieler: 2 })`);
   await schlaf(300);
   return bis(`s.woelfe?.length === 2 && s.woelfe[1].wolf?.active && s.uhr > 0.2`, 15000);
 };
@@ -227,7 +227,7 @@ console.log("5. Spielstand zu zweit");
   await schlaf(300);
   pruefe(await bis(`s.woelfe?.length === 1 && s.spielerZahl === 1 && s.uhr > 0.1`, 8000),
     "ein Level ohne Spielerzahl gestartet (wie Lerner und Bot es tun) spielt allein");
-  const abgelehnt = await frage(`(() => { try { s.standLaden(JSON.parse(${JSON.stringify(zuZweit)})); return ""; }
+  const abgelehnt = await frage(`(() => { try { s.standLaden(JSON.parse(${jsWert(zuZweit)})); return ""; }
     catch (e) { return String(e.message); } })()`);
   pruefe(abgelehnt.includes("Woelfe"), `ein Stand zu zweit laesst sich allein nicht laden (${abgelehnt.slice(0, 60)})`);
 }

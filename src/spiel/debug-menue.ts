@@ -414,7 +414,9 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
   function karteLaden(): void {
     // Laeuft ein eigener Lerner, zeigt die Karte SEIN Level und Archiv.
     const l = letzterStand?.prozess?.laeuft ? letzterStand.prozess.einstellungen : null;
-    const q = `level=${l?.level ?? level()}&persona=${l?.persona ?? e.persona}&quelle=${l?.quelle ?? e.quelle}`;
+    // Jeder Wert einzeln maskiert: Sie kommen aus Auswahlfeldern und vom Server.
+    const q = [["level", l?.level ?? level()], ["persona", l?.persona ?? e.persona], ["quelle", l?.quelle ?? e.quelle]]
+      .map(([n, w]) => `${n}=${encodeURIComponent(String(w))}`).join("&");
     if (q === karteQuelle) return;
     karteQuelle = q;
     k<HTMLIFrameElement>("karte").src = `/__debug/lernkarte/?${q}&eingebettet=1`;

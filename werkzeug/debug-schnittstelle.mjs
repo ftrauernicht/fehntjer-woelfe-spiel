@@ -33,7 +33,7 @@
  * DEBUG_HALT_FRIST_MS die Frist bis zum harten Beenden (Standard 90 s).
  */
 import { spawn } from "node:child_process";
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { archivDatei, folgenAufloesen, NAME_OK, ORT } from "./lern-level.mjs";
 import { lernkarteBeantworten } from "./lernkarte.mjs";
@@ -77,23 +77,32 @@ export function debugSchnittstelle() {
 
   // ------------------------------------------------------------ Archiv --
 
-  /** Gelesen und zerlegt nur, wenn sich die Datei geaendert hat - es sind Megabytes. */
+  /**
+   * Gelesen und zerlegt nur, wenn sich die Datei geaendert hat - es sind Megabytes.
+   * Zeit, Groesse und Inhalt kommen aus derselben geoeffneten Datei; ein stat()
+   * auf den Namen vor dem Lesen saehe womoeglich noch die alte, die der Lerner
+   * gerade ersetzt.
+   */
   const speicher = new Map();
   function archivLesen(datei) {
-    let st;
-    try { st = statSync(datei); } catch { return null; }
     const alt = speicher.get(datei);
-    if (alt && alt.mtime === st.mtimeMs && alt.groesse === st.size) return alt;
     for (let i = 0; ; i++) {
+      let fd;
       try {
-        const a = JSON.parse(readFileSync(datei, "utf8"));
+        fd = openSync(datei, "r");
+        const st = fstatSync(fd);
+        if (alt && alt.mtime === st.mtimeMs && alt.groesse === st.size) return alt;
+        const a = JSON.parse(readFileSync(fd, "utf8"));
         const neu = { mtime: st.mtimeMs, groesse: st.size, a };
         speicher.set(datei, neu);
         return neu;
       } catch (f) {
+        if (f.code === "ENOENT") return null;
         // Unter Windows kann das Lesen genau beim Umbenennen scheitern.
         if (i >= 4) return alt ?? null;
         const t = Date.now(); while (Date.now() - t < 30);
+      } finally {
+        if (fd !== undefined) closeSync(fd);
       }
     }
   }

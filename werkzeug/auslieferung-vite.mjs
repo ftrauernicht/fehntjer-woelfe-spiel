@@ -36,20 +36,22 @@ const WERKZEUGBLATT = (d, alle) => d === "kulisse.png" || d === "kulisse.json" |
 
 /** Was ausgeliefert wird: logischer Name -> [Adresse, Bytes]. */
 export function dateienVerzeichnis(ordner, gehasht) {
-  const alle = new Set(readdirSync(ordner).filter((d) => statSync(join(ordner, d)).isFile()));
+  const alle = new Set(readdirSync(ordner, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name));
   const liste = {};
   const dateien = [];
   for (const d of [...alle].sort()) {
     if (FESTER_NAME(d) || WERKZEUGBLATT(d, alle)) continue;
     const pfad = join(ordner, d);
-    const bytes = statSync(pfad).size;
-    let adresse = d;
+    let adresse = d, bytes;
     if (gehasht) {
+      // Groesse und Fingerabdruck aus denselben gelesenen Bytes - nicht aus
+      // einem stat() davor, nach dem die Datei schon eine andere sein koennte.
       const inhalt = readFileSync(pfad);
+      bytes = inhalt.length;
       const punkt = d.lastIndexOf(".");
       adresse = `assets/${d.slice(0, punkt)}-${createHash("sha256").update(inhalt).digest("hex").slice(0, 10)}${d.slice(punkt)}`;
       dateien.push({ adresse, inhalt });
-    }
+    } else bytes = statSync(pfad).size;
     liste[d] = [adresse, bytes];
     // Der Code fragt nach dem PNG; wo es ein WebP gibt, bekommt er das.
     if (d.endsWith(".webp")) liste[d.replace(/\.webp$/, ".png")] = [adresse, bytes];

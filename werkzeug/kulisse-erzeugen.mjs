@@ -70,6 +70,23 @@ async function schluessel() {
     SCHLUESSEL_DATEI); }
 }
 
+/** Mehr als das ist kein Vorlagenbild, sondern eine kaputte Antwort (2K-PNG: wenige MB). */
+const BILD_HOECHSTENS = 40 * 1024 * 1024;
+
+/**
+ * WAS DA ANKOMMT, IST EIN BILD? An der Kennung am Anfang erkannt, nicht am
+ * Versprechen der Antwort. Gibt die Dateiendung zurueck oder null.
+ */
+function bildArt(bytes) {
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  if (bytes.length >= 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "webp";
+  return null;
+}
+
+/** Ein Szenenname wird zum Dateinamen in ZIEL: nur Kleinbuchstaben, Ziffern und Strich. */
+const NAME_OK = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /** Die Antwort schachtelt die Bilddaten unterschiedlich tief. */
 function bildFinden(knoten) {
   if (!knoten || typeof knoten !== "object") return null;
@@ -98,10 +115,16 @@ async function senden(key, prompt) {
         const text = (await antwort.text()).slice(0, 600);
         letzter = `HTTP ${antwort.status}: ${text}`;
         if (![429, 500, 502, 503, 504].includes(antwort.status)) throw new Error(letzter);
+      } else if (!(antwort.headers.get("content-type") ?? "").includes("application/json")) {
+        throw new Error(`HTTP ${antwort.status}: Antwort ist kein JSON (${antwort.headers.get("content-type")})`);
       } else {
         const daten = bildFinden(await antwort.json());
-        if (daten) return Buffer.from(daten, "base64");
-        letzter = "Keine Bilddaten in der Antwort";
+        const bytes = daten ? Buffer.from(daten, "base64") : null;
+        if (bytes && bytes.length > BILD_HOECHSTENS)
+          throw new Error(`HTTP ${antwort.status}: Bild zu gross (${bytes.length} Bytes)`);
+        const art = bytes && bildArt(bytes);
+        if (art) return { bytes, art };
+        letzter = bytes ? "Bilddaten ohne PNG-, JPEG- oder WebP-Kennung" : "Keine Bilddaten in der Antwort";
       }
     } catch (fehler) {
       if (String(fehler.message).startsWith("HTTP ")) throw fehler;
@@ -122,7 +145,9 @@ const szenen = (await readFile(SZENEN, "utf8")).split(/\r?\n/)
   .map(z => z.trim()).filter(z => z && !z.startsWith("#"))
   .map(z => { const i = z.indexOf("|");
     if (i < 0) throw new Error(`Zeile ohne Trenner: ${z}`);
-    return { name: z.slice(0, i).trim(), szene: z.slice(i + 1).trim() }; })
+    const name = z.slice(0, i).trim();
+    if (!NAME_OK.test(name)) throw new Error(`Szenenname "${name}": nur a-z, 0-9 und -`);
+    return { name, szene: z.slice(i + 1).trim() }; })
   .filter(s => nur.length === 0 || nur.includes(s.name));
 
 if (!szenen.length) throw new Error("Keine Szene gewaehlt");
@@ -136,10 +161,13 @@ for (const s of szenen) {
   const prompt = [b.BASIS, `SUBJECT: ${s.szene}`, b.STYLE, b.NEGATIVE].join("\n\n");
   if (trocken) { console.log(`--- ${s.name}\n${prompt}\n`); continue; }
   for (let i = 1; i <= anzahl; i++) {
-    const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.png`, ZIEL);
     process.stdout.write(`  ${s.name}${anzahl > 1 ? ` (${i})` : ""} ... `);
     try {
-      await writeFile(datei, await senden(key, prompt));
+      const { bytes, art } = await senden(key, prompt);
+      // Die Endung nach dem, was wirklich ankam; der Name ist geprueft, die Datei bleibt in ZIEL.
+      const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.${art}`, ZIEL);
+      if (!datei.href.startsWith(ZIEL.href)) throw new Error(`Ziel ausserhalb von ${ZIEL.pathname}`);
+      await writeFile(datei, bytes);
       console.log(`${datei.pathname.split("/").pop()}`);
     } catch (fehler) { console.log(`FEHLGESCHLAGEN: ${fehler.message}`); }
   }
