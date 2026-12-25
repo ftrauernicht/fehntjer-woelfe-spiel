@@ -28,7 +28,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 
 | Level | Datei | Durchkommer | Sammler |
 |---|---|---|---|
-| Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
+| Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 92 s |
 | An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
