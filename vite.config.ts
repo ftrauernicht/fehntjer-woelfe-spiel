@@ -28,12 +28,22 @@ import { auslieferung } from "./werkzeug/auslieferung-vite.mjs";
  * einen eigenen Host (ADR 0054). Ohne die Angabe fragt das Spiel nie.
  */
 
-export default defineConfig({
+/*
+ * `vite build --mode pruefen` baut statt des Spiels die Pruefseite der Bestenliste
+ * (src/pruefen.html, ADR 0060) nach ausgabe/pruefen/ - dieselbe Spielszene, aber
+ * ohne Menue, als EINE Datei, die der Pruef-Arbeiter laedt. Das ausgelieferte
+ * Spiel aendert sich dadurch nicht.
+ */
+export default defineConfig(({ mode }) => ({
   root: "src",
   publicDir: "../ausgabe/atlas",
   base: "./",
-  build: { outDir: "../ausgabe/spiel", emptyOutDir: true },
-  server: { open: false, proxy: { "/api": { target: "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
+  build: mode === "pruefen"
+    ? { outDir: "../ausgabe/pruefen", emptyOutDir: true,
+        rollupOptions: { input: "src/pruefen.html", output: { inlineDynamicImports: true } } }
+    : { outDir: "../ausgabe/spiel", emptyOutDir: true },
+  // ABGLEICH_ZIEL: wohin /api geht, wenn der Dienst nicht auf 5290 laeuft (Pruefwerkzeuge mit eigenem Port).
+  server: { open: false, proxy: { "/api": { target: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ABGLEICH_ZIEL ?? "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
   define: { __SPIEL_VERSION__: JSON.stringify(paket.version) },
   plugins: [debugSchnittstelle(), auslieferung()],
-});
+}));
