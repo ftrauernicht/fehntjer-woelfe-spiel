@@ -7,8 +7,9 @@
  *
  *   1. Die Regel (logik/menue.ts, logik/einstellungen.ts) ohne Browser.
  *   2. Das Spiel mit echten Tastendruecken und Mausklicks: Weiter/Los!
- *      mit der Namenswahl beim ersten Mal, Level, Einstellungen, Ueber, die
- *      Elternschranke falsch und richtig, Esc zurueck. Profile im Einzelnen
+ *      mit der Namenswahl beim ersten Mal, Level, Hilfe mit ihren Reitern,
+ *      Einstellungen mit dem Landschafts-Schalter (Taste H gibt es nicht
+ *      mehr), Ueber, die Elternschranke falsch und richtig, Esc zurueck. Profile im Einzelnen
  *      prueft werkzeug/profile-pruefen.mjs.
  *
  * Mit --fotos legt es von jeder Seite ein Bild in voller Groesse ab.
@@ -48,6 +49,12 @@ console.log("1. Die Regel");
   const K = [{ x: 316, y: 376 }, { x: 640, y: 376 }, { x: 964, y: 376 }, { x: 1100, y: 74 }, { x: 1200, y: 74 }];
   pruefe(naechster(K, 0, "rechts") === 1 && naechster(K, 1, "rechts") === 2 && naechster(K, 2, "rechts") === 2, "rechts: der Nachbar in der Reihe, am Rand bleibt es stehen");
   pruefe(naechster(K, 2, "hoch") === 3 && naechster(K, 3, "rechts") === 4 && naechster(K, 4, "runter") === 2, "hoch zum Zahnrad, weiter zum „i“, runter zurueck zu den Kacheln");
+  // Wie heute: vier Kacheln (drei oben, eine darunter), oben rechts Hilfe, Zahnrad, i.
+  const V = [{ x: 378, y: 282 }, { x: 640, y: 282 }, { x: 902, y: 282 }, { x: 640, y: 504 },
+             { x: 1000, y: 74 }, { x: 1100, y: 74 }, { x: 1200, y: 74 }];
+  pruefe(naechster(V, 2, "hoch") === 4 && naechster(V, 4, "rechts") === 5 && naechster(V, 5, "rechts") === 6
+    && naechster(V, 4, "runter") === 2 && naechster(V, 1, "hoch") === 1,
+    "vier Kacheln: hoch von der rechten zur Hilfe, rechts weiter zu Zahnrad und „i“, runter zurueck; von der mittleren geht hoch nichts");
 
   pruefe(gleich(lesen(null), VOR), "nichts gespeichert: Voreinstellung (Landschaft an, Touch auto)");
   pruefe(lesen(null, { landschaft: "aus" }).landschaft === false, "wer die Landschaft frueher mit H ausgeschaltet hat, behaelt sie aus");
@@ -135,13 +142,13 @@ try {
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
-  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", "einstellungen", "ueber", ...vollbild]),
-    `zu sehen: Weiter, Level, Zu zweit, Fanshop, Zahnrad, i${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht`);
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", "einstellungen", "ueber", "hilfe", ...vollbild]),
+    `zu sehen: Weiter, Level, Zu zweit, Fanshop, Zahnrad, i, Hilfe${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");
-  pruefe((await speicher(EINST))?.landschaft === true && await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`),
-    "Taste H schaltet sie ein und merkt es im gemeinsamen Schluessel");
+  pruefe((await speicher(EINST)) === null && !(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`)),
+    "Taste H schaltet nichts mehr: Die Landschaft gibt es nur noch in den Einstellungen");
   const kleinste = await werten(`Math.min(...messhaken.scene.getScene("menue").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(kleinste >= 72, `jede Trefferflaeche mindestens 72 px (kleinste: ${kleinste})`);
   await foto("1-los");
@@ -200,10 +207,49 @@ try {
   await druck("ArrowRight"); await druck("ArrowRight");
   pruefe((await gewaehlt()) === "zuzweit", "Pfeil rechts, rechts: „Zu zweit“, die rechte Kachel");
   await druck("ArrowUp");
-  pruefe((await gewaehlt()) === "einstellungen", "Pfeil hoch von „Zu zweit“ erreicht das Zahnrad");
+  pruefe((await gewaehlt()) === "hilfe", "Pfeil hoch von „Zu zweit“ erreicht die Hilfe");
+
+  // --- Hilfe: fuenf Reiter, mit Pfeilen und Enter, mit der Maus, Esc zurueck.
+  await druck("Enter");
+  pruefe((await seite()) === "hilfe" && (await gewaehlt()) === "hilfe-ziel" && await steht("Hilfe"),
+    "Enter oeffnet die Hilfe, der erste Reiter „Ziel“ ist gewaehlt");
+  const hilfeKleinste = await werten(`Math.min(...messhaken.scene.getScene("menue").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
+  pruefe(hilfeKleinste >= 72, `auch in der Hilfe jede Trefferflaeche mindestens 72 px (kleinste: ${hilfeKleinste})`);
+  pruefe(await steht("Tritt die Bälle weg, die im Weg liegen.") && await steht("Sammle Pokale: Bronze, Silber, Gold!"),
+    "„Ziel“: Baelle treten, Pokal fuellen, Stadion, Karten, Taste I");
+  await foto("3a-hilfe-ziel");
+  const REITER = [
+    ["tasten", ["laufen", "springen", "ducken", "Ball treten", "Leertaste", "X", "K"], "Pfeile oder WASD, Leertaste, X und K"],
+    ["zuzweit", ["Spieler 1", "Spieler 2", "F", "L", "W", "↑"], "Spieler 1 WASD und F, Spieler 2 Pfeile und L"],
+    ["tablet", ["Links unten", "Rechts unten", "Oben rechts", "⤒", "▼"], "die Touch-Knoepfe, wo sie im Spiel sitzen"],
+    ["gamepad", ["Der untere Knopf (A) springt."], "Steuerkreuz oder Stick, A springt, X oder B tritt"],
+  ];
+  for (const [i, [teil, woerter, was]] of REITER.entries()) {
+    await druck("ArrowRight"); await druck("Enter");
+    const da = [];
+    for (const w of woerter) if (!(await steht(w))) da.push(w);
+    pruefe(await werten(`messhaken.scene.getScene("menue").hilfeTeil`) === teil && (await gewaehlt()) === `hilfe-${teil}` && !da.length,
+      `Pfeil rechts, Enter: „${teil}“ - ${was}${da.length ? ` (fehlt: ${da.join(", ")})` : ""}`);
+    await foto(`3${"bcde"[i]}-hilfe-${teil}`);
+  }
+  pruefe(!(await steht("F3")) && !(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /debug/i.test(o.text ?? ""))`)),
+    "von den Debugzeilen steht in der Hilfe nichts");
+  await kachelKlick("hilfe-ziel");
+  pruefe(await werten(`messhaken.scene.getScene("menue").hilfeTeil`) === "ziel", "Mausklick auf „Ziel“ zeigt den ersten Reiter wieder");
+  await druck("ArrowDown");
+  pruefe((await gewaehlt()) === "zurueck", "Pfeil runter erreicht „Zurück“");
+  await druck("Escape");
+  pruefe((await seite()) === "start" && (await gewaehlt()) === "hilfe", "Esc: zurueck ins Menue, die Wahl steht auf der Hilfe");
+
+  // --- Einstellungen: von der Hilfe aus Pfeil rechts.
+  await druck("ArrowRight");
+  pruefe((await gewaehlt()) === "einstellungen", "Pfeil rechts von der Hilfe erreicht das Zahnrad");
   await druck("Enter");
   pruefe((await seite()) === "einstellungen", "Enter oeffnet die Einstellungen");
   await foto("4-einstellungen");
+  await druck("Enter");
+  pruefe((await speicher(EINST))?.landschaft === true && await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`)
+    && (await gewaehlt()) === "landschaft-an", "Landschaft „An“ (vorgewaehlt, Enter): sofort da und im gemeinsamen Schluessel gemerkt");
   await druck("ArrowRight"); await druck("Enter");
   pruefe((await speicher(EINST))?.landschaft === false && !(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`))
     && (await gewaehlt()) === "landschaft-aus", "Landschaft „Aus“: sofort weg und gemerkt, die Wahl bleibt auf dem Knopf");

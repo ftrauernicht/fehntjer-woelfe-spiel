@@ -321,7 +321,6 @@ export class SzeneFanshop extends Phaser.Scene {
       : k === "ArrowUp" || c === "KeyW" ? "hoch" : k === "ArrowDown" || c === "KeyS" ? "runter" : null;
     if (richtung) { this.fokus(naechster(this.knoepfe, this.wahl, richtung), true); return; }
     if (k === "Escape") { this.zurueck(); return; }
-    if (c === "KeyH") { this.landschaft.umschalten(); return; }
     if ((k === "Enter" || k === " ") && !ev.repeat) {
       const kn = this.knoepfe[this.wahl];
       // Enter auf einem Artikel tut, was der grosse Knopf anbietet.

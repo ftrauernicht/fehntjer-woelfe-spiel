@@ -21,7 +21,7 @@ export const TOUCH_WAHLEN: readonly TouchWahl[] = ["auto", "an", "aus"];
 
 export interface Einstellungen {
   readonly version: number;
-  /** Die Landschaft hinter dem Level (ADR 0038, Taste H). */
+  /** Die Landschaft hinter dem Level (ADR 0038). Geschaltet nur im Einstellungsmenue. */
   readonly landschaft: boolean;
   readonly touch: TouchWahl;
   /**
@@ -37,7 +37,7 @@ export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
  * es den gemeinsamen Schluessel noch nicht gibt - so behaelt, wer die
- * Landschaft mit H ausgeschaltet hatte, sie auch aus.
+ * Landschaft mit der frueheren Taste H ausgeschaltet hatte, sie auch aus.
  */
 export interface AlteMerker { readonly landschaft?: string | null }
 

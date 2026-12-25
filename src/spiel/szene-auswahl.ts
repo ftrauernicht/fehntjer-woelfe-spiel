@@ -144,7 +144,6 @@ export class SzeneAuswahl extends Phaser.Scene {
      */
     const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.spielen(); };
     t.on("keydown-ENTER", los); t.on("keydown-SPACE", los);
-    t.on("keydown-H", () => this.landschaft.umschalten());
     t.on("keydown-ESC", () => this.scene.start("menue"));
 
     // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
@@ -165,7 +164,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     const t = this.tafeln[i]!;
     this.hinweis.setText(!t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
-      : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü   ·   H: Landschaft an/aus");
+      : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü");
   }
 
   private spielen(): void {
