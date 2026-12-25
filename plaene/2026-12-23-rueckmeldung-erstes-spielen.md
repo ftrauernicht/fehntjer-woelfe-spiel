@@ -1,4 +1,4 @@
-# Rückmeldung vom ersten Spielen (23.12.2026)
+# Rückmeldung vom ersten Testspiel (23.12.2026)
 
 Beim ersten Testspiel mit Kindern wurden die Level 1 bis 5 gespielt. Was dabei auffiel, steht hier,
 geordnet nach Art. Level 1 bleibt, wie es ist: Dass es am Anfang Zeit kostet, ist richtig so.

@@ -96,7 +96,7 @@ muss allein zu schaffen sein, auch Platin.
 ## Vom Eigentümer entschieden (24.12.2026)
 
 - **Bälle drücken keine Platte.** Sonst ginge die Stelle allein.
-- **3 s je Pass** bleiben. Mit Kindern wird später getestet, ob das reicht.
+- **3 s je Pass** bleiben. Ob das reicht, wird später mit Kindern getestet.
 - Die Probierbühne bleibt hinter `?buehnen`.
 
 ## Nachtrag 24.12.2026: das erste Koop-Level
