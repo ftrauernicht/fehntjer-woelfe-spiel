@@ -85,8 +85,8 @@ treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterre
                  Dockerfile     der Treff als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeit (ws; npm install in treff/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
-                 pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium; Vorlage, nicht betrieben (ADR 0060)
-.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff (ADR 0054, 0058)
+                 pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
+.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer (ADR 0054, 0058, 0060)
 src/index.html   das Spiel
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start

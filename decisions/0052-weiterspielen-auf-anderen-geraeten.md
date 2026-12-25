@@ -3,7 +3,8 @@
 - **Status:** Angenommen für den lokalen Bau (Schritte 1 bis 3 des
   [Plans](../plaene/2026-12-24-fortschritt-auf-dem-server.md)) und als Container für den
   eigenen Server vorbereitet. Betrieb erst nach Freigabe des Betreibers und Klärung der Rechtsfragen
-  (Plan, „Was vorher geklärt sein muss“).
+  (Plan, „Was vorher geklärt sein muss“). **Seit 25.12.2026 als Proof of Concept im Betrieb**,
+  vor der Rechtsklärung, auf Entscheidung des Betreibers: [0064](0064-online-funktionen-als-poc-im-betrieb.md).
 - **Datum:** 2026-12-24
 - **Setzt um:** [Plan Fortschritt auf dem Server](../plaene/2026-12-24-fortschritt-auf-dem-server.md),
   dort „Entschieden am 24.12.2026“; [0047](0047-profile-auf-dem-geraet.md) Punkt 13
@@ -156,3 +157,11 @@ eigenen Postgres-Container.
 - Die Ratenbegrenzung lebt im Speicher des einen Prozesses. Laufen einmal zwei Container
   nebeneinander, hat jeder seine eigene; dann gehört sie in die Datenbank oder an den Proxy.
 - Offen vor dem Betrieb: Rechtsgrundlage und Texte (Plan, Schritt 4). Betrieb: 0054.
+
+## Nachtrag 25.12.2026: als Proof of Concept im Betrieb
+
+Der Betreiber hat entschieden, Weiterspielen vor der Rechtsklärung als Proof of Concept in
+Betrieb zu nehmen ([0064](0064-online-funktionen-als-poc-im-betrieb.md)). Der Dienst läuft unter
+`https://api.fehntjer-woelfe.de`, das ausgelieferte Spiel ist mit dieser Adresse gebaut. Der
+Schalter hinter der Elternschranke steht weiter zuerst auf Aus. Rechtsgrundlage und Texte bleiben
+offen; sie sind jetzt Bedingung für das Ende des PoC statt für dessen Beginn.

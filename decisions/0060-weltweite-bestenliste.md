@@ -1,7 +1,8 @@
 # 0060 — Weltweite Bestenliste: eine Liste je Level und Kategorie, eingetragen wird nur, was der Dienst nachgespielt hat
 
 - **Status:** Angenommen für den lokalen Bau. Betrieb erst nach Klärung der Rechtsfragen, wie
-  [0052](0052-weiterspielen-auf-anderen-geraeten.md). Rangfolge (Punkt 6), Grenzen und
+  [0052](0052-weiterspielen-auf-anderen-geraeten.md). **Seit 25.12.2026 als Proof of Concept im
+  Betrieb, der Prüfer läuft**, vor der Rechtsklärung: [0064](0064-online-funktionen-als-poc-im-betrieb.md). Rangfolge (Punkt 6), Grenzen und
   Fristen (Punkt 9) und die Zuordnung eines Laufs zu zweit (Punkt 10) hat der Betreiber am
   25.12.2026 bestätigt.
 - **Datum:** 2026-12-25
@@ -209,3 +210,12 @@ sollen in dieselbe Liste passen.
   ob Läufe aus Firefox und Safari geprüft angenommen werden –
   gemessen rechnen alle Engines gleich ([0058](0058-online-koop-eingabe-gleichlauf.md), Befund C1),
   im Betrieb sollte das trotzdem an echten Läufen beobachtet werden.
+
+## Nachtrag 25.12.2026: im Betrieb, der Prüfer läuft
+
+Die Bestenliste ist als Proof of Concept in Betrieb ([0064](0064-online-funktionen-als-poc-im-betrieb.md)).
+Der Dienst bietet die Wege unter `https://api.fehntjer-woelfe.de/bestenliste/…`; das ausgelieferte
+Spiel ist mit `VITE_BESTENLISTE=an` gebaut. Der Prüf-Arbeiter läuft als eigenes Image aus
+`deploy/pruefer.Dockerfile` mit einem Browser zugleich und ist von außen nicht erreichbar; die
+Vorlage oben ist damit betrieben. Der Schalter hinter der Elternschranke steht zuerst auf Aus.
+Offen bleiben Rechtsgrundlage und Texte und die Beobachtung echter Läufe aus Firefox und Safari.

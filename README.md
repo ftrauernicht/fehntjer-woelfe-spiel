@@ -74,7 +74,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
-| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann beide Container-Images nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)) |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)) |
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
@@ -116,6 +116,7 @@ an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, drei feste Emotes, kein Chat; nur in einem Bau mit
 Treff-Adresse und hinter der Elternschranke ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
@@ -143,32 +144,39 @@ sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbau
 `npm run kulisse` schneidet die Kulissenbogen und baut ihren Atlas; Häuser, Buden, Brücken und
 Landschaften sind Code.
 
-**Weiterspielen auf anderen Geräten** ist gebaut und geprüft: Abgleich-Dienst, Spielerkarte mit
-QR-Code, Kurzcode aus Bildzeichen, ein Schalter hinter der Elternschranke, voreingestellt aus
+**Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Spielerkarte mit QR-Code, Kurzcode aus
+Bildzeichen, ein Schalter hinter der Elternschranke, voreingestellt aus
 ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
 zeigt keinen Knopf dafür und fragt nie ein Netz.
 
-**Die weltweite Bestenliste** ist lokal gebaut und geprüft, aber in keinem ausgelieferten Bau:
-eine Liste je Level für allein und zu zweit (auch online), Namen aus den Wortlisten mit Nummer,
-eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium nachgespielt hat. Sie braucht
-den Bauschalter `VITE_BESTENLISTE=an` und einen Schalter hinter der Elternschranke
-([0060](decisions/0060-weltweite-bestenliste.md)).
+**Die weltweite Bestenliste:** eine Liste je Level für allein und zu zweit (auch online), Namen
+aus den Wortlisten mit Nummer, eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium
+nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und einen Schalter hinter der
+Elternschranke ([0060](decisions/0060-weltweite-bestenliste.md)).
 
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
-Vereinsseite. Die CI baut Spiel und Abgleich-Dienst als Container-Images; in Betrieb geht nur, was
-der Betreiber freigibt ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)). Phase 1, das
-Spiel ohne Abgleich, läuft; Phase 2 schaltet „Weiterspielen“ über `https://api.fehntjer-woelfe.de` ein.
+Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proof of Concept in
+Betrieb**, bevor Rechtsgrundlage und Texte stehen; die Absprachen folgen am Ende des PoC
+([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md)). Dienst und Bestenliste laufen
+unter `https://api.fehntjer-woelfe.de`, der Treff unter `wss://api.fehntjer-woelfe.de/treff`, der
+Prüfer spielt eingereichte Läufe nach. Die CI baut Spiel, Abgleich, Treff und Prüfer als
+Container-Images; jeder Push auf `main` setzt `:betrieb`
+([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
+[0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den
+Repository-Variablen `ABGLEICH_DIENST`, `TREFF_DIENST` und `BESTENLISTE`; leer gebaut, zeigt das
+Spiel keine Online-Funktion und fragt kein Netz.
 
 **Offen:**
 
-- Phase 2 des Betriebs: wartet auf Rechtsgrundlage und Texte ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md))
-- Bestenliste im Betrieb: wartet auf Rechtsgrundlage ([0060](decisions/0060-weltweite-bestenliste.md))
+- Rechtsgrundlage, Datenschutzerklärung und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
+- Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
+- Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
-- Online zu zweit: gebaut und lokal geprüft (Gleichlauf, Treff, Menü), noch nicht in Betrieb; wartet auf Rechtsklärung, Auslieferung des Treffs und CSP ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Stufe C6)
+- Online zu zweit: Safari auf einem echten Gerät messen ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Frage 8)
 
 ## Spielen
 

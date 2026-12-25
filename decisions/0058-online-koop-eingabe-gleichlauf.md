@@ -2,7 +2,9 @@
 
 - **Status:** Angenommen für den lokalen Bau (Stufen C2 bis C5, siehe „Umsetzung“ unten). In
   Betrieb geht es erst nach der Rechtsklärung (Datenschutz für Kinder) und der Freigabe des
-  Betreibers (C6). Ohne `VITE_TREFF_DIENST` beim Bauen fehlt die Funktion ganz.
+  Betreibers (C6). Ohne `VITE_TREFF_DIENST` beim Bauen fehlt die Funktion ganz. **C6 am
+  25.12.2026 ausgeliefert**, als Proof of Concept vor der Rechtsklärung: Treff unter
+  `wss://api.fehntjer-woelfe.de/treff`, siehe [0064](0064-online-funktionen-als-poc-im-betrieb.md).
 - **Datum:** 2026-12-25 (Vorschlag und Befund C1), Umsetzung C2 bis C5 am 2026-12-25
 - **Setzt fort:** [0049](0049-lokal-zu-zweit.md) (zu zweit an einem Gerät),
   [0050](0050-gleich-rechnen-korrekt-gerundet.md) (jeder Browser rechnet dasselbe),
@@ -404,3 +406,13 @@ Die Fragen 1 bis 7 hat der Betreiber am 25.12.2026 entschieden (oben). Offen ble
 8. **Safari auf echtem Gerät** (iPad, Mac mit Apple-Chip) einmal messen. Wer hat eins?
 9. **Rechtsklärung:** derselbe Weg wie beim Abgleich (0052)? Gibt es eine gemeinsame
    Datenschutzerklärung für beide Dienste?
+
+## Nachtrag 25.12.2026: C6 ausgeliefert
+
+Stufe C6 ist als Proof of Concept umgesetzt ([0064](0064-online-funktionen-als-poc-im-betrieb.md)):
+Der Treff läuft auf dem Server des Betreibers hinter der Kante, unter
+`wss://api.fehntjer-woelfe.de/treff` — unter dem Host des Dienstes, ohne eigenen DNS-Eintrag. Er
+nimmt nur Verbindungen mit der Herkunft `https://games.fehntjer-woelfe.de` an; eine fremde
+Herkunft bekommt beim Handshake 403. Das ausgelieferte Spiel ist mit `VITE_TREFF_DIENST` gebaut,
+die CSP erlaubt `wss://api.fehntjer-woelfe.de`. Der Schalter hinter der Elternschranke steht
+zuerst auf Aus. Offen aus der Zeile C6: Überwachung von außen, Datenschutzerklärung (Frage 9).
