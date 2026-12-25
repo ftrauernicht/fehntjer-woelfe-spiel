@@ -23,8 +23,8 @@ name: CI
 
 on:
   push:
-    # Auch die Arbeitszweige unter strang/: Sie werden bisher lokal zusammengeführt,
-    # nicht per Pull Request - ohne diesen Eintrag sähe ein Zweig die CI erst auf main.
+    # Auch die Arbeitszweige unter strang/: So sieht ein Zweig die CI schon vor dem
+    # Pull Request. main selbst nimmt Änderungen nur per Pull Request an (ADR 0055).
     branches: [main, "strang/**"]
   pull_request:
   # Von Hand startbar, z. B. nach einem automatischen Zusammenführen.
