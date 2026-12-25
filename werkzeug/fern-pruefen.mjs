@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+/**
+ * ONLINE ZU ZWEIT IM BROWSER (ADR 0058) - zwei Spiele, ein Treff, eine gestoerte Leitung.
+ *
+ *   cd treff && npm ci && cd ..
+ *   VITE_TREFF_DIENST=ws://127.0.0.1:8797 npm run spielen -- --port 5197 --strictPort
+ *   SPIEL_URL=http://localhost:5197/ node werkzeug/fern-pruefen.mjs [--nur schleuse,abriss] [--port 9400]
+ *
+ * Startet den Treff (treff/treff.mjs) auf TREFF_PORT (8797) und davor je Browser
+ * einen Stoerer: einen TCP-Durchreicher, der jedes Stueck um Laufzeit und
+ * Schwankung verzoegert, ab und zu staut (so sieht Paketverlust ueber TCP aus:
+ * alles kommt an, aber spaeter, in der Reihenfolge) und auf Wunsch die Leitung
+ * abreisst. Zwei kopflose Chrome (Ports --port und --port+1) spielen dann ueber
+ * die Pruefhaken des Entwicklungsbaus (spiel/fern-spiel.ts, `fernhaken`): Raum
+ * oeffnen, mit den drei Bildwoertern beitreten, Level waehlen. Gespielt wird
+ * eine feste Folge, je Geraet die Tasten seines Wolfs.
+ *
+ * Laeufe (alle, oder die mit --nur):
+ *   schleuse   Schleuse, ungestoert, vierfaches Tempo: probe/schleuse-zuzweit.json
+ *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 5503f588).
+ *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s.
+ *   abweichung Koop-Probe, 80 ms: beim Gast wird die Welt um ein Haar verstellt;
+ *              der Gastgeber muss es merken, den Stand schicken, danach gleich enden.
+ *   abriss     Koop-Probe, 80 ms: die Leitung des Gasts reisst 3 s ab; beide warten,
+ *              der Gast kommt wieder, der Lauf endet gleich.
+ *   probe      Level "probe": Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2
+ *              haelt rechts (dasselbe Ziel wie allein, Bild 4423). Danach spielt ein frisches Spiel die Aufzeichnung nach
+ *              (wie die Bestenliste es taete) und muss dasselbe Ende finden.
+ *   allein     Der Gast geht mitten im Lauf; der Gastgeber spielt allein weiter.
+ *
+ * In jedem Lauf gilt: Beide Geraete haben dieselben Pruefsummen (alle 60 Bilder)
+ * und dieselbe Endsumme, und beide Aufzeichnungen haben dieselbe Folge.
+ *
+ * Exit 0 gruen, 1 rot.
+ */
+import { createServer, connect } from "node:net";
+import { readFileSync } from "node:fs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
+import { treffStarten } from "../treff/treff.mjs";
+
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const PORT = Number(arg("--port", 9400));
+const TREFF_PORT = Number(process.env.TREFF_PORT ?? 8797);
+const NUR = arg("--nur", null)?.split(",") ?? null;
+const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5197/";
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+let rot = 0;
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); return ok; };
+
+// --- DER STOERER ------------------------------------------------------------------------------
+
+function zufallAus(s) {
+  return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/**
+ * Ein Durchreicher vor dem Treff. `stellen` aendert Laufzeit (hin und zurueck),
+ * Schwankung und Stau; `abreissen(ms)` trennt alle Verbindungen und weist neue
+ * so lange ab.
+ */
+async function stoerer(saat) {
+  const z = zufallAus(saat);
+  let wahl = { laufzeit: 0, schwankung: 0, stau: null }, gesperrtBis = 0;
+  const offen = new Set();
+  const server = createServer((client) => {
+    if (Date.now() < gesperrtBis) { client.destroy(); return; }
+    const treff = connect(TREFF_PORT, "127.0.0.1");
+    const paar = { client, treff };
+    offen.add(paar);
+    const weiter = (von, nach) => {
+      let zuletzt = 0;
+      von.on("data", (stueck) => {
+        const jetzt = Date.now();
+        let t = jetzt + wahl.laufzeit / 2 + z() * wahl.schwankung;
+        if (wahl.stau && jetzt % wahl.stau.alle < wahl.stau.dauer) t += wahl.stau.dauer - (jetzt % wahl.stau.alle);
+        t = Math.max(t, zuletzt);
+        zuletzt = t;
+        setTimeout(() => { if (!nach.destroyed) nach.write(stueck); }, t - jetzt);
+      });
+    };
+    weiter(client, treff); weiter(treff, client);
+    const zu = () => { offen.delete(paar); client.destroy(); treff.destroy(); };
+    client.on("close", zu); treff.on("close", zu); client.on("error", zu); treff.on("error", zu);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return {
+    port: server.address().port,
+    stellen: (w) => { wahl = { laufzeit: 0, schwankung: 0, stau: null, ...w }; },
+    abreissen: (ms) => { gesperrtBis = Date.now() + ms; for (const p of offen) { p.client.destroy(); p.treff.destroy(); } },
+    schliessen: () => new Promise((r) => { for (const p of offen) { p.client.destroy(); p.treff.destroy(); } server.close(() => r()); }),
+  };
+}
+
+// --- DIE GERAETE -------------------------------------------------------------------------------
+
+const treff = await treffStarten({ port: TREFF_PORT });
+const leitungen = [await stoerer(11), await stoerer(23)];
+const geraete = [];
+for (const i of [0, 1]) geraete.push(await messChrome({ url: SPIEL_URL, level: null, port: PORT + i }));
+const H = "globalThis.fernhaken";
+
+async function zustand(g) { return g.werten(`${H}.zustand()`); }
+async function warten(bedingung, frist, was) {
+  const bis = Date.now() + frist;
+  while (Date.now() < bis) {
+    const z = await Promise.all(geraete.map(zustand));
+    if (bedingung(z)) return z;
+    await schlaf(100);
+  }
+  const z = await Promise.all(geraete.map(zustand));
+  throw new Error(`${was}: nach ${frist / 1000} s nicht erreicht (${z.map((x) => `${x?.phase}/${x?.verbindung}/Bild ${x?.bild}`).join(", ")})`);
+}
+
+/** Zurueck ins Menue, frisch: jede Sitzung zu, beide Seiten neu geladen. */
+async function frisch() {
+  for (const g of geraete) {
+    await g.werten(`(() => { ${H}?.verlassen(); location.reload(); return true; })()`).catch(() => {});
+  }
+  await schlaf(500);
+  for (const g of geraete) {
+    for (let i = 0; i < 100; i++) {
+      const da = await g.werten(`!!(globalThis.fernhaken && globalThis.messhaken?.scene.isActive("menue"))`).catch(() => false);
+      if (da) break;
+      await schlaf(200);
+    }
+  }
+  for (const [i, g] of geraete.entries()) await g.werten(`${H}.treff(${jsWert(`ws://127.0.0.1:${leitungen[i].port}`)})`);
+}
+
+/** Raum oeffnen, beitreten, beide verbunden; dann die Folge setzen und das Level waehlen. */
+async function laufStarten({ level, folge, startwert, tempo = 1 }) {
+  await frisch();
+  const [a, b] = geraete;
+  await a.werten(`${H}.oeffnen()`);
+  const [za] = await warten((z) => !!z[0]?.code, 8000, "Raum offen");
+  await b.werten(`${H}.beitreten(${jsWert(za.code.split("-"))})`);
+  // Der Gastgeber misst die Laufzeit, bevor er D festlegt; ein Kind braucht fuer die Levelwahl ohnehin laenger.
+  await warten((z) => z.every((x) => x?.phase === "verbunden") && z[0].rundlauf.length >= 3, 15000, "beide verbunden, Laufzeit gemessen");
+  for (const g of geraete) await g.werten(`${H}.pruefen(${jsWert({ folge, startwert, tempo })})`);
+  await a.werten(`${H}.levelWaehlen(${jsWert(level)})`);
+  const z = await warten((x) => x.every((y) => y?.laeuft), 20000, "Lauf begonnen");
+  return { code: za.code, start: z[0].start };
+}
+
+/** Bis beide geschafft haben (oder `bild` erreicht ist), dann die Aufzeichnungen beider. */
+async function laufBeenden({ bilder, frist, geschafft = true }) {
+  await warten((z) => z.every((x) => (geschafft ? x.geschafft : x.bild >= bilder)), frist, geschafft ? "beide geschafft" : `Bild ${bilder}`);
+  return Promise.all(geraete.map((g) => g.werten(`${H}.aufzeichnung(${jsWert(geschafft ? "geschafft" : "abgebrochen")})`)));
+}
+
+/**
+ * `abBild`: Pruefsummen erst nach diesem Bild vergleichen. Nach einer Neu-Synchronisation
+ * stehen in der Aufzeichnung des Gasts davor seine eigenen, abweichenden Summen; die des
+ * Gastgebers gelten (probe/archiv-schema.md, Abschnitt 5).
+ */
+function gleichPruefen(l, erwartet, abBild = 0) {
+  const [a, b] = l;
+  pruefe(a && b, "beide Aufzeichnungen da");
+  if (!a || !b) return;
+  const ab = (x) => x.ergebnis.pruefsummen.filter((_, i) => (i + 1) * 60 > abBild).join();
+  pruefe(ab(a) === ab(b), `beide Geraete: dieselben Pruefsummen${abBild ? ` nach Bild ${abBild}` : ""} `
+    + `(${a.ergebnis.pruefsummen.length} insgesamt)`);
+  pruefe(a.ergebnis.endPruefsumme === b.ergebnis.endPruefsumme && a.ergebnis.bilder === b.ergebnis.bilder,
+    `beide enden bei Bild ${a.ergebnis.bilder} mit ${a.ergebnis.endPruefsumme} (${b.ergebnis.bilder}, ${b.ergebnis.endPruefsumme})`);
+  pruefe(JSON.stringify(a.folge) === JSON.stringify(b.folge), `beide Aufzeichnungen: dieselbe Folge (${a.folge.length} Abschnitte)`);
+  if (erwartet) {
+    pruefe(a.ergebnis.ende === erwartet.ende && a.ergebnis.bilder === erwartet.bilder && a.ergebnis.endPruefsumme === erwartet.endPruefsumme,
+      `wie die feste Folge: ${erwartet.ende}, Bild ${erwartet.bilder}, ${erwartet.endPruefsumme}`);
+    pruefe(JSON.stringify(normal(a.folge)) === JSON.stringify(normal(erwartet.folge)), "die Aufzeichnung ist die feste Folge, Bild fuer Bild");
+  }
+}
+
+/**
+ * Eine Folge in einheitlicher Schreibweise: "R|" und "R" sind dasselbe Bild, "JR" und "RJ" auch.
+ * (Die festen Folgen aus der Regie schreiben den Strich auch ohne Tasten fuer Spieler 2.)
+ */
+function normal(folge) {
+  const ORDNUNG = "RLJDS", ordnen = (t) => [...t].sort((x, y) => ORDNUNG.indexOf(x) - ORDNUNG.indexOf(y)).join("");
+  const aus = [];
+  for (const { t, n } of folge) {
+    const [e, z = ""] = t.split("|"), k = z ? `${ordnen(e)}|${ordnen(z)}` : ordnen(e);
+    const l = aus.at(-1);
+    if (l && l.t === k) l.n += n; else aus.push({ t: k, n });
+  }
+  return aus;
+}
+
+const SCHLEUSE = JSON.parse(readFileSync(new URL("../probe/schleuse-zuzweit.json", import.meta.url), "utf8"));
+const KOOP = JSON.parse(readFileSync(new URL("../probe/koop-probe-zuzweit.json", import.meta.url), "utf8"));
+const bis = (folge, n) => { const aus = []; for (const a of folge) { if (n <= 0) break; const k = Math.min(a.n, n); aus.push({ t: a.t, n: k }); n -= k; } return aus; };
+const erwartetAus = (d) => ({ ende: d.ergebnis.ende, bilder: d.ergebnis.bilder, endPruefsumme: d.ergebnis.endPruefsumme, folge: d.folge });
+
+/** Der Bestweg aus dem Archiv eines Levels (wie werkzeug/lerner.mjs `bestwegPruefen`). */
+function bestweg(level) {
+  const A = JSON.parse(readFileSync(new URL(`../probe/${level}-archiv-durchkommer.json`, import.meta.url), "utf8"));
+  const verketten = (a, b) => { const aus = a.map((x) => ({ ...x }));
+    for (const x of b) { const l = aus.at(-1); if (l && l.t === x.t) l.n += x.n; else aus.push({ ...x }); } return aus; };
+  const weg = (id, n) => { const w = A.wege[id];
+    if (w.von === null || w.von === undefined) return bis(w.rest, n);
+    if (n <= w.ab) return weg(w.von, n);
+    return verketten(weg(w.von, w.ab), bis(w.rest, n - w.ab)); };
+  return { folge: weg(A.ziel.weg, A.ziel.bilder), startwert: A.startwert, bilder: A.ziel.bilder };
+}
+
+const LAEUFE = {
+  async schleuse() {
+    leitungen.forEach((l) => l.stellen({}));
+    await laufStarten({ level: "schleuse", folge: SCHLEUSE.folge, startwert: SCHLEUSE.startwert, tempo: 4 });
+    gleichPruefen(await laufBeenden({ frist: 240_000 }), erwartetAus(SCHLEUSE));
+  },
+  async langsam() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 200, schwankung: 60, stau: { alle: 2000, dauer: 300 } }));
+    const { start } = await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    console.log(`         (gemessen: D = ${start.verzoegerung})`);
+    pruefe(start.verzoegerung === 5, "bei 200 ms Laufzeit waehlt der Gastgeber D = 5");
+    gleichPruefen(await laufBeenden({ frist: 120_000 }), erwartetAus(KOOP));
+  },
+  async abweichung() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 80, schwankung: 40 }));
+    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    await warten((z) => z[1].bild >= 300, 30_000, "Gast bei Bild 300");
+    await geraete[1].werten(`${H}.verstellen()`);
+    const l = await laufBeenden({ frist: 90_000 });
+    const meldungen = (await zustand(geraete[0])).meldungen, m = meldungen.map((x) => x.art);
+    pruefe(m.includes("abweichung") && m.includes("stand-gesendet") && m.includes("gleich-nach-laden"),
+      `der Gastgeber merkt es und schickt den Stand (${[...new Set(m)].join(", ")})`);
+    pruefe(l[0]?.ergebnis.neuSynchronisiert === 1, "genau eine Neu-Synchronisation");
+    gleichPruefen(l, erwartetAus(KOOP), meldungen.find((x) => x.art === "stand-gesendet")?.bild ?? 0);
+  },
+  async abriss() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 80, schwankung: 20 }));
+    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    await warten((z) => z[1].bild >= 400, 30_000, "Gast bei Bild 400");
+    leitungen[1].abreissen(3000);
+    const w = await warten((z) => z[0].verbindung === "partner-weg" && z[1].verbindung === "getrennt", 5000, "beide merken den Abriss");
+    pruefe(true, `waehrend des Abrisses: Gastgeber ${w[0].verbindung}, Gast ${w[1].verbindung}`);
+    await warten((z) => z.every((x) => x.verbindung === "verbunden"), 15_000, "wieder verbunden");
+    pruefe(true, "nach dem Abriss: beide wieder verbunden");
+    gleichPruefen(await laufBeenden({ frist: 90_000 }), erwartetAus(KOOP));
+  },
+  async probe() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 30 }));
+    const b = bestweg("probe");
+    // Spieler 2 haelt rechts. (Dieselben Tasten wie Spieler 1 gingen nicht: Die Woelfe stuenden sich im Weg.)
+    const folge = b.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+    await laufStarten({ level: "probe", folge, startwert: b.startwert, tempo: 3 });
+    const l = await laufBeenden({ frist: 240_000 });
+    gleichPruefen(l);
+    pruefe(l[0]?.ergebnis.ende === "geschafft" && l[0].ergebnis.bilder === b.bilder,
+      `Bestweg online geschafft, in Bild ${l[0]?.ergebnis.bilder} wie allein (${b.bilder})`);
+    // Wie die Bestenliste: ein frisches Spiel, die Aufzeichnung nachgespielt.
+    const lauf = l[0];
+    const g = geraete[0];
+    const url = new URL(SPIEL_URL); url.searchParams.set("level", lauf.level); url.searchParams.set("spieler", "2");
+    await g.werten(`(() => { ${H}.verlassen(); location.href = ${jsWert(url.href)}; return true; })()`);
+    await schlaf(800);
+    for (let i = 0; i < 150; i++) {
+      if (await g.werten(`!!messhaken?.scene.getScene("probe")?.woelfe?.[1]?.wolf?.body`).catch(() => false)) break;
+      await schlaf(200);
+    }
+    const n = await g.werten(`(async () => { const e = await messhaken.scene.getScene("probe").botFolge(null, ${jsWert(lauf.folge)},
+      ${jsWert({ startwert: lauf.startwert, pruefAlle: 60, zellenAlle: 0 })});
+      return { ende: e.ende, bilder: e.bilder, endPruefsumme: e.endPruefsumme, pruefsummen: e.pruefsummen }; })()`);
+    pruefe(n.ende === "geschafft" && n.bilder === lauf.ergebnis.bilder && n.endPruefsumme === lauf.ergebnis.endPruefsumme
+      && n.pruefsummen.join() === lauf.ergebnis.pruefsummen.join(),
+      `nachgespielt wie die Bestenliste: ${n.ende}, Bild ${n.bilder}, ${n.endPruefsumme}`);
+  },
+  async allein() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 40 }));
+    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    await warten((z) => z[1].bild >= 200, 30_000, "Gast bei Bild 200");
+    await geraete[1].werten(`${H}.verlassen()`);
+    const z = await warten((x) => x[0].verbindung === "allein", 5000, "Gastgeber allein");
+    const vorher = z[0].bild;
+    await schlaf(1500);
+    const nachher = (await zustand(geraete[0])).bild;
+    pruefe(nachher > vorher + 30, `der Gastgeber spielt allein weiter (Bild ${vorher} -> ${nachher})`);
+    const a = await geraete[0].werten(`${H}.aufzeichnung()`);
+    pruefe(a?.ergebnis.allein?.platz === 1, `Aufzeichnung: Spieler 2 drueckt ab Bild ${a?.ergebnis.allein?.ab} nichts mehr`);
+  },
+};
+
+try {
+  for (const [name, lauf] of Object.entries(LAEUFE)) {
+    if (NUR && !NUR.includes(name)) continue;
+    console.log(`${name}:`);
+    const t0 = Date.now();
+    try { await lauf(); } catch (e) { pruefe(false, e.message); }
+    console.log(`         (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  }
+} finally {
+  for (const g of geraete) g.schliessen();
+  for (const l of leitungen) await l.schliessen();
+  await treff.schliessen();
+}
+console.log(rot ? `\n${rot} ROT` : "\nALLES GRUEN");
+process.exit(rot ? 1 : 0);

@@ -2,6 +2,8 @@
 
 /** Version aus package.json, eingesetzt von vite.config.ts. */
 declare const __SPIEL_VERSION__: string;
+/** Version und Fingerabdruck der Quellen (vite.config.ts): nur gleiche Baue spielen online zusammen. */
+declare const __SPIEL_BAU__: string;
 
 interface ImportMetaEnv {
   /**
@@ -11,6 +13,12 @@ interface ImportMetaEnv {
    * nicht einmal die Knoepfe, und das Spiel fragt nie ein Netz.
    */
   readonly VITE_ABGLEICH_DIENST?: string;
+  /**
+   * Adresse des Treffs fuer Online zu zweit (ADR 0058), etwa "wss://…" im Betrieb
+   * oder "ws://127.0.0.1:8797" lokal. Fehlt sie, gibt es Online zu zweit nicht,
+   * auch keinen Schalter, und das Spiel oeffnet nie eine Verbindung.
+   */
+  readonly VITE_TREFF_DIENST?: string;
 }
 
 /**

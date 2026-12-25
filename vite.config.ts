@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import paket from "./package.json" with { type: "json" };
+import { bauKennung } from "./werkzeug/bau-kennung.mjs";
 import { debugSchnittstelle } from "./werkzeug/debug-schnittstelle.mjs";
 import { auslieferung } from "./werkzeug/auslieferung-vite.mjs";
 
@@ -22,6 +23,11 @@ import { auslieferung } from "./werkzeug/auslieferung-vite.mjs";
  * `__SPIEL_VERSION__` ist die Version aus package.json, fuer "Ueber das Spiel".
  * Eingesetzt beim Bauen: Das Spiel fragt dafuer nichts nach.
  *
+ * `__SPIEL_BAU__` kennzeichnet den Bau fuer Online zu zweit (ADR 0058): Version plus
+ * ein Fingerabdruck ueber alle Quellen in src/. Zwei Geraete spielen nur zusammen,
+ * wenn er gleich ist - ein Geraet mit altem Bau im Zwischenspeicher rechnet sonst
+ * vielleicht ein anderes Spiel. Kein Commit-Hash: Der Bau im Container hat kein .git.
+ *
  * `/api/...` reicht der Entwicklungsserver ohne das Praefix an den lokalen
  * Abgleich-Dienst weiter (ADR 0052): Mit `VITE_ABGLEICH_DIENST=/api` fragt das
  * Spiel lokal seinen eigenen Host und braucht kein CORS. Im Betrieb hat der Dienst
@@ -34,6 +40,6 @@ export default defineConfig({
   base: "./",
   build: { outDir: "../ausgabe/spiel", emptyOutDir: true },
   server: { open: false, proxy: { "/api": { target: "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
-  define: { __SPIEL_VERSION__: JSON.stringify(paket.version) },
+  define: { __SPIEL_VERSION__: JSON.stringify(paket.version), __SPIEL_BAU__: JSON.stringify(bauKennung(paket.version)) },
   plugins: [debugSchnittstelle(), auslieferung()],
 });
