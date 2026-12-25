@@ -1,21 +1,25 @@
 /**
  * DIE LEVELAUSWAHL (ADR 0034) - eine Ebene unter dem Hauptmenue (ADR 0045).
  *
- * Je Level eine Tafel: Nummer, Titel, was man dort schon geholt hat. Wer noch
+ * Je Level eine Kachel: Nummer, Titel, was man dort schon geholt hat. Wer noch
  * nicht hinein darf, liest, welches Level davor fehlt - ein Schloss allein
  * sagt nicht, was zu tun ist.
  *
  * Keine Regel steht hier: Was offen ist und wo es weitergeht, rechnet
- * logik/erfolge.ts. Platz ist fuer zehn Level, eine Saison (ADR 0005).
+ * logik/erfolge.ts; wie die Kacheln stehen, wann geblaettert wird und wohin
+ * eine Pfeiltaste springt, logik/auswahl.ts (ADR 0059).
  *
- * Die Koop-Level stehen in einer eigenen Reihe darunter, "Zu zweit" (ADR 0053):
- * Sie nehmen der Saison keinen Platz. Allein sind sie grau und sagen, warum.
+ * Oben Reiter: "Saison" und "Nur zu zweit" (ADR 0053), mit `?buehnen` dazu die
+ * Probebuehnen. Unten, auf der Wiese und nie ueber einer Kachel, ein Band mit
+ * dem, was gerade zu sagen ist: Tasten, oder warum ein Level zu ist.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
 import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/level-liste.js";
 import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
+import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
+import type { Richtung } from "../logik/menue.js";
 import { erfolge } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -24,22 +28,49 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 
 const SCHRIFT = "system-ui, sans-serif";
-const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099;
-const TAFEL = { breite: 224, hoehe: 206, abstand: 20, jeReihe: 5 };
+const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
 const BODEN_Y = 640;
+const FLAECHE = KACHEL_FLAECHE;
+const REITER = { y: 132, breite: 250, hoehe: 48, abstand: 16 };
+const PFEIL = { links: 50, rechts: W.BILD.breite - 50, y: FLAECHE.y + FLAECHE.hoehe / 2, radius: 34 };
+const PUNKTE_Y = 562;
+/** Das Band liegt auf der Wiese unter den Pfoten der Woelfe, wo keine Kachel hinkommt. */
+const BAND = { y: 680, hoehe: 46, maxBreite: 1000 };
+const RING = { abstand: 6, dicke: 6 };
 
 interface Tafel {
-  name: string; offen: boolean; koop: boolean; x: number; y: number; reihe: number;
-  rahmen: Phaser.GameObjects.Rectangle;
+  name: string; offen: boolean; koop: boolean;
+  abschnitt: number; seite: number; zeile: number; spalte: number;
+  x: number; y: number; breite: number; hoehe: number;
+  rahmen: Phaser.GameObjects.Rectangle; ring: Phaser.GameObjects.Rectangle;
+  teile: Phaser.GameObjects.GameObject[];
 }
+
+interface Reiter { name: AbschnittName; rahmen: Phaser.GameObjects.Rectangle; wort: Phaser.GameObjects.Text; ring: Phaser.GameObjects.Rectangle }
+
+type Sichtbar = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible;
 
 export class SzeneAuswahl extends Phaser.Scene {
   private tafeln: Tafel[] = [];
+  private reiter: Reiter[] = [];
+  /** Je Abschnitt sein Raster und welche Kacheln (Index in `tafeln`) dazugehoeren. */
+  private raster: { raster: Raster; tafeln: number[] }[] = [];
   private wahl = 0;
+  /** Steht der Fokus auf den Reitern statt auf einer Kachel? */
+  private obenAufReitern = false;
+  private abschnitt = 0;
+  private seite = 0;
   private hinweis!: Phaser.GameObjects.Text;
+  private band!: Phaser.GameObjects.Rectangle;
+  private pfeile!: { zurueck: Sichtbar[]; vor: Sichtbar[] };
+  private punkte: Phaser.GameObjects.Arc[] = [];
   private landschaft!: Hintergrund;
   /** Wie viele spielen (ADR 0049): zu zweit kommt man ueber die Kachel „Zu zweit“ hierher. */
   private spieler = 1;
+  /** Welcher Finger oder welche Maustaste worauf gedrueckt hat: Ausgeloest wird erst beim Loslassen auf demselben. */
+  private gedrueckt = new Map<number, object>();
+  /** Je Abschnitt die Kachel, auf der man zuletzt stand. */
+  private merker = new Map<number, number>();
 
   constructor() { super("auswahl"); }
 
@@ -51,17 +82,14 @@ export class SzeneAuswahl extends Phaser.Scene {
    */
   create(daten: { level?: string; spieler?: number }): void {
     this.spieler = daten.spieler === 2 ? 2 : 1;
+    this.tafeln = []; this.reiter = []; this.raster = []; this.punkte = []; this.gedrueckt.clear(); this.merker.clear();
+    this.obenAufReitern = false;
     const stand = erfolge();
     const reihe = LEVEL_LISTE.map((l) => l.name);
-    // Nach der Saison die Koop-Level; Testbuehnen nur mit ?buehnen (ADR 0053).
+    // Testbuehnen nur mit ?buehnen (ADR 0053).
     const buehnen = new URLSearchParams(location.search).has("buehnen") ? BUEHNEN : [];
-    const liste: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVEL, ...buehnen];
-    // Reihen: die Saison zu je fuenf, dann - in neuer Reihe - was nur zu zweit geht.
-    const stuecke = (l: readonly LevelEintrag[]) => Array.from({ length: Math.ceil(l.length / TAFEL.jeReihe) },
-      (_, k) => l.slice(k * TAFEL.jeReihe, (k + 1) * TAFEL.jeReihe));
-    const reihen = [...stuecke(LEVEL_LISTE), ...stuecke([...KOOP_LEVEL, ...buehnen])];
-    const platz = reihen.flatMap((zeile, rz) => zeile.map((_, sp) => ({ rz, sp, inReihe: zeile.length })));
-    const { zoom, teile } = this.cache.json.get("kulisse-info") as
+    const teile = abschnitte<LevelEintrag>(LEVEL_LISTE, KOOP_LEVEL, buehnen);
+    const { zoom, teile: kulisse } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
     const masz = 1 / zoom;
     this.cameras.main.setBackgroundColor("#8fc5e8");
@@ -73,7 +101,7 @@ export class SzeneAuswahl extends Phaser.Scene {
 
     // --- Ein Stueck Fehn als Buehne, aus denselben Teilen wie die Level.
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
-      -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, masz);
+      -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - kulisse["moor-links"]!.oberkante, masz);
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
     this.add.image(120, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
     if (this.spieler === 2)
@@ -83,89 +111,237 @@ export class SzeneAuswahl extends Phaser.Scene {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
 
-    // --- Tafeln
-    this.tafeln = liste.map((l, i) => {
-      const { rz, sp, inReihe } = platz[i]!;
-      const breit = inReihe * TAFEL.breite + (inReihe - 1) * TAFEL.abstand;
-      const x = (W.BILD.breite - breit) / 2 + sp * (TAFEL.breite + TAFEL.abstand) + TAFEL.breite / 2;
-      const zeilen = reihen.length;
-      // Zwei Reihen ruecken etwas zusammen: Die untere endet ueber der Hinweiszeile.
-      const y = (zeilen > 1 ? 220 : 310) + rz * (TAFEL.hoehe + (zeilen > 1 ? 12 : TAFEL.abstand));
-      // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Ihr Ergebnis wird nicht gespeichert.
-      const saison = i < LEVEL_LISTE.length, koop = leveltyp(l.daten) === "zuzweit";
-      const frei = saison ? offen(stand, reihe, l.name) : startbar(l.daten, this.spieler);
-      const e = saison ? stand.level[l.name] : undefined;
+    // --- Reiter: nur, wenn es mehr als einen Abschnitt gibt.
+    if (teile.length > 1)
+      for (const [k, a] of teile.entries()) {
+        const x = W.BILD.breite / 2 + (k - (teile.length - 1) / 2) * (REITER.breite + REITER.abstand);
+        const rahmen = this.add.rectangle(x, REITER.y, REITER.breite, REITER.hoehe, WEISS).setRounded(REITER.hoehe / 2)
+          .setStrokeStyle(3, SCHWARZ);
+        const ring = this.add.rectangle(x, REITER.y, REITER.breite + 2 * RING.abstand, REITER.hoehe + 2 * RING.abstand)
+          .setRounded(REITER.hoehe / 2 + RING.abstand).setStrokeStyle(RING.dicke, ROT).setVisible(false);
+        const wort = this.add.text(x, REITER.y, a.titel, { fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#18181b" })
+          .setOrigin(0.5);
+        // Getippt oder geklickt geht der Fokus gleich auf die Kacheln; auf die Reiter kommt nur, wer mit Pfeil hoch hinaufgeht.
+        this.tippbar(rahmen, () => {}, () => { this.obenAufReitern = false; this.abschnittZeigen(k); });
+        this.reiter.push({ name: a.name, rahmen, wort, ring });
+      }
 
-      const rahmen = this.add.rectangle(x, y, TAFEL.breite, TAFEL.hoehe, frei ? 0xffffff : 0xd5dade)
-        .setStrokeStyle(3, SCHWARZ).setInteractive({ useHandCursor: frei });
-      const text = (dy: number, t: string, groesse: number, farbe: string, fett = false) =>
-        this.add.text(x, y + dy, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: "center",
-          fontStyle: fett ? "bold" : "normal", wordWrap: { width: TAFEL.breite - 24 } }).setOrigin(0.5);
-      text(-80, saison ? `Level ${i + 1}` : koop ? "Zu zweit" : "Probe", 16, "#5b616a");
-      // Eine Zeile, notfalls kleiner: Umgebrochen wuchs "Auf dem Gallimarkt" nach oben in "Level 4".
-      const titel = text(-54, l.titel, 22, frei ? "#18181b" : "#5b616a", true).setWordWrapWidth(null);
-      for (let g = 21; titel.width > TAFEL.breite - 20 && g >= 16; g--) titel.setFontSize(g);
-      const pokal = this.add.image(x, y + 8, "kulisse",
-        e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze")
-        .setScale(masz * 0.9);
-      if (!e) pokal.setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
-      else if (e.rang === "platin") this.add.circle(x + 40, y - 18, 9, W.PLATIN_FARBE).setStrokeStyle(3, SCHWARZ);
-      text(74, !frei ? (saison ? `Erst „${LEVEL_LISTE[i - 1]!.titel}“ schaffen` : NUR_ZU_ZWEIT)
-        : !e ? "noch nicht geschafft"
-        : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`,
-        15, "#3a3f46");
+    // --- Kacheln, je Abschnitt in seinem Raster.
+    for (const [k, a] of teile.entries()) {
+      const raster = rasterRechnen(a.eintraege.length, FLAECHE);
+      const nummern: number[] = [];
+      for (const [j, l] of a.eintraege.entries()) {
+        nummern.push(this.tafeln.length);
+        this.tafelBauen(l, raster, j, k, a.name === "saison", stand, reihe, masz);
+      }
+      this.raster.push({ raster, tafeln: nummern });
+    }
 
-      rahmen.on("pointerover", () => this.waehlen(i));
-      rahmen.on("pointerdown", () => { this.waehlen(i); this.spielen(); });
-      return { name: l.name, offen: frei, koop, x, y, reihe: rz, rahmen };
-    });
+    // --- Blaettern: Pfeile links und rechts, darunter je Seite ein Punkt.
+    const pfeil = (x: number, nach: -1 | 1): Sichtbar[] => {
+      const kreis = this.add.circle(x, PFEIL.y, PFEIL.radius, WEISS).setStrokeStyle(3, SCHWARZ);
+      const s = 14 * nach, g = this.add.graphics().fillStyle(SCHWARZ)
+        .fillTriangle(x + s, PFEIL.y, x - s * 0.6, PFEIL.y - 16, x - s * 0.6, PFEIL.y + 16);
+      this.tippbar(kreis, () => {}, () => this.blaettern(nach));
+      return [kreis, g];
+    };
+    this.pfeile = { zurueck: pfeil(PFEIL.links, -1), vor: pfeil(PFEIL.rechts, 1) };
 
-    this.hinweis = this.add.text(W.BILD.breite / 2, 560, "", {
-      fontFamily: SCHRIFT, fontSize: "20px", fontStyle: "bold", color: "#18181b" }).setOrigin(0.5);
+    this.band = this.add.rectangle(W.BILD.breite / 2, BAND.y, 400, BAND.hoehe, WEISS, 0.94).setRounded(BAND.hoehe / 2)
+      .setStrokeStyle(3, SCHWARZ);
+    this.hinweis = this.add.text(W.BILD.breite / 2, BAND.y, "", {
+      fontFamily: SCHRIFT, fontSize: "19px", fontStyle: "bold", color: "#18181b" }).setOrigin(0.5);
 
-    const namen = liste.map((l) => l.name);
+    const namen = this.tafeln.map((t) => t.name);
     const start = daten.level && namen.includes(daten.level) ? daten.level : weiterBei(stand, reihe);
-    this.waehlen(namen.indexOf(start));
+    this.waehlen(Math.max(0, namen.indexOf(start)));
 
     const t = this.input.keyboard!;
-    const schritt = (n: number) => () => this.waehlen(Phaser.Math.Clamp(this.wahl + n, 0, this.tafeln.length - 1));
-    for (const [taste, n] of [["LEFT", -1], ["A", -1], ["RIGHT", 1], ["D", 1]] as const) t.on(`keydown-${taste}`, schritt(n));
-    // Hoch und runter: in die Reihe darueber oder darunter, auf die Tafel, die am naechsten steht.
-    const reihenSprung = (d: number) => () => {
-      const jetzt = this.tafeln[this.wahl]!, ziel = this.tafeln.filter((x) => x.reihe === jetzt.reihe + d);
-      if (!ziel.length) return;
-      const best = ziel.reduce((a, b) => (Math.abs(b.x - jetzt.x) < Math.abs(a.x - jetzt.x) ? b : a));
-      this.waehlen(this.tafeln.indexOf(best));
-    };
-    for (const [taste, d] of [["UP", -1], ["W", -1], ["DOWN", 1], ["S", 1]] as const) t.on(`keydown-${taste}`, reihenSprung(d));
+    const tasten: [string, Richtung][] = [["LEFT", "links"], ["A", "links"], ["RIGHT", "rechts"], ["D", "rechts"],
+      ["UP", "hoch"], ["W", "hoch"], ["DOWN", "runter"], ["S", "runter"]];
+    for (const [taste, r] of tasten) t.on(`keydown-${taste}`, () => this.schritt(r));
     /*
      * Nur ein FRISCHER Druck zaehlt: Wer das Tor mit gehaltener Enter-Taste
      * verlaesst, soll nicht ungesehen im naechsten Level landen.
      */
-    const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.spielen(); };
+    const los = (ev: KeyboardEvent) => { if (!ev.repeat) this.bestaetigen(); };
     t.on("keydown-ENTER", los); t.on("keydown-SPACE", los);
+    // Bild auf, Bild ab blaettern; Tab wechselt den Abschnitt.
+    t.on("keydown-PAGE_UP", () => this.blaettern(-1));
+    t.on("keydown-PAGE_DOWN", () => this.blaettern(1));
+    t.on("keydown-TAB", (ev: KeyboardEvent) => {
+      ev.preventDefault();
+      if (this.reiter.length > 1) this.abschnittZeigen((this.abschnitt + (ev.shiftKey ? -1 : 1) + this.reiter.length) % this.reiter.length);
+    });
     t.on("keydown-H", () => this.landschaft.umschalten());
     t.on("keydown-ESC", () => this.scene.start("menue"));
 
     // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
     // der hierher fuehrte, soll nicht gleich wieder zurueckfuehren.
-    const zurueck = this.add.circle(70, 62, 40, 0xffffff).setStrokeStyle(3, SCHWARZ).setInteractive({ useHandCursor: true });
+    const zurueck = this.add.circle(70, 62, 40, WEISS).setStrokeStyle(3, SCHWARZ);
     this.add.graphics().fillStyle(SCHWARZ).fillTriangle(52, 62, 72, 44, 72, 80).fillRect(70, 55, 20, 14);
-    let unten = false;
-    zurueck.on("pointerdown", () => { unten = true; });
-    zurueck.on("pointerout", () => { unten = false; });
-    zurueck.on("pointerup", () => { if (unten) this.scene.start("menue"); });
+    this.tippbar(zurueck, () => {}, () => this.scene.start("menue"));
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
 
+  /** Eine Kachel bauen, an ihren Platz im Raster ihres Abschnitts. */
+  private tafelBauen(l: LevelEintrag, raster: Raster, j: number, abschnitt: number, saison: boolean,
+                     stand: ReturnType<typeof erfolge>, reihe: string[], masz: number): void {
+    const i = this.tafeln.length, p = raster.plaetze[j]!, { breite: b, hoehe: h } = raster;
+    const { x, y } = p;
+    // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Ihr Ergebnis wird nicht gespeichert.
+    const koop = leveltyp(l.daten) === "zuzweit";
+    const frei = saison ? offen(stand, reihe, l.name) : startbar(l.daten, this.spieler);
+    const e = saison ? stand.level[l.name] : undefined;
+    const teile: Phaser.GameObjects.GameObject[] = [];
+    const neu = <T extends Phaser.GameObjects.GameObject>(o: T): T => { teile.push(o); return o; };
+
+    const rahmen = neu(this.add.rectangle(x, y, b, h, frei ? WEISS : 0xd5dade).setRounded(18).setStrokeStyle(3, SCHWARZ));
+    const ring = neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(18 + RING.abstand)
+      .setStrokeStyle(RING.dicke, ROT).setVisible(false));
+    /*
+     * Hoch genug: untereinander wie bisher, Pokal in der Mitte. Flach (ab neun
+     * Kacheln auf einer Seite): Schrift links, Pokal rechts unten.
+     */
+    const hoch = h >= 170;
+    const links = x - b / 2 + 16, schrift = (tx: number, ty: number, t: string, groesse: number, farbe: string, fett = false) =>
+      neu(this.add.text(tx, ty, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: hoch ? "center" : "left",
+        fontStyle: fett ? "bold" : "normal", lineSpacing: 2 }).setOrigin(hoch ? 0.5 : 0, 0.5));
+    const tx = hoch ? x : links;
+    const nummer = saison ? `Level ${reihe.indexOf(l.name) + 1}` : koop ? "Zu zweit" : "Probe";
+    schrift(tx, y - h / 2 + (hoch ? 22 : 18), nummer, hoch ? 16 : 15, "#5b616a");
+    // Eine Zeile, notfalls kleiner: Umgebrochen wuchs "Auf dem Gallimarkt" nach oben in die Nummer.
+    const titel = schrift(tx, y - h / 2 + (hoch ? 48 : 42), l.titel, hoch ? 22 : 21, frei ? "#18181b" : "#5b616a", true);
+    for (let g = (hoch ? 22 : 21) - 1; titel.width > b - 28 && g >= 15; g--) titel.setFontSize(g);
+
+    const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
+    const px = hoch ? x : x + b / 2 - 40, py = hoch ? y + 6 : y + h / 2 - 30;
+    const pokal = neu(this.add.image(px, py, "kulisse",
+      e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze"));
+    pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height));
+    if (!e) pokal.setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
+    else if (e.rang === "platin")
+      neu(this.add.circle(px + pokal.displayWidth / 2 + 6, py - pokal.displayHeight * 0.3, hoch ? 9 : 7, W.PLATIN_FARBE).setStrokeStyle(3, SCHWARZ));
+
+    const vorher = saison ? LEVEL_LISTE[reihe.indexOf(l.name) - 1] : undefined;
+    const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : NUR_ZU_ZWEIT)
+      : !e ? "noch nicht geschafft"
+      : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`;
+    const unten = schrift(tx, y + h / 2 - 30, zeile, hoch ? 15 : 14, "#3a3f46");
+    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - 64);
+
+    this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
+    rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });
+    this.tafeln.push({ name: l.name, offen: frei, koop, abschnitt, seite: p.seite, zeile: p.zeile, spalte: p.spalte,
+      x, y, breite: b, hoehe: h, rahmen, ring, teile });
+  }
+
+  /**
+   * Ausgeloest wird beim Loslassen auf demselben Ding, auf dem gedrueckt
+   * wurde - wie im Hauptmenue. Wer den Finger wegzieht, hat nichts getan.
+   */
+  private tippbar(ding: Phaser.GameObjects.Shape, druecken: () => void, loslassen: () => void): void {
+    ding.setInteractive({ useHandCursor: true });
+    ding.on("pointerdown", (p: Phaser.Input.Pointer) => { this.gedrueckt.set(p.id, ding); druecken(); });
+    ding.on("pointerout", (p: Phaser.Input.Pointer) => { if (this.gedrueckt.get(p.id) === ding) this.gedrueckt.delete(p.id); });
+    ding.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (this.gedrueckt.get(p.id) !== ding) return;
+      this.gedrueckt.delete(p.id); loslassen();
+    });
+  }
+
+  private schritt(r: Richtung): void {
+    if (this.obenAufReitern) {
+      if (r === "links" || r === "rechts") {
+        const k = this.abschnitt + (r === "links" ? -1 : 1);
+        if (k >= 0 && k < this.reiter.length) this.abschnittZeigen(k);
+      } else if (r === "runter") this.zuDenKacheln();
+      return;
+    }
+    const { raster, tafeln } = this.raster[this.abschnitt]!;
+    const von = tafeln.indexOf(this.wahl);
+    const ziel = rasterSchritt(raster, von, r);
+    if (ziel !== null) this.waehlen(tafeln[ziel]!);
+    else if (r === "hoch" && this.reiter.length > 1) { this.obenAufReitern = true; this.zeichnen(); }
+  }
+
+  private bestaetigen(): void {
+    if (this.obenAufReitern) this.zuDenKacheln();
+    else this.spielen();
+  }
+
+  private zuDenKacheln(): void {
+    this.obenAufReitern = false;
+    this.zeichnen();
+  }
+
+  /** In einen anderen Abschnitt: dorthin, wo man dort zuletzt war, sonst auf die erste Kachel. */
+  private abschnittZeigen(k: number): void {
+    if (k === this.abschnitt && this.tafeln[this.wahl]?.abschnitt === k) { this.zeichnen(); return; }
+    this.merker.set(this.abschnitt, this.wahl);
+    const ziel = this.merker.get(k) ?? this.raster[k]!.tafeln[0]!;
+    const oben = this.obenAufReitern;
+    this.waehlen(ziel);
+    this.obenAufReitern = oben;
+    this.zeichnen();
+  }
+
+  private blaettern(nach: -1 | 1): void {
+    const { raster, tafeln } = this.raster[this.abschnitt]!;
+    const seite = this.seite + nach;
+    if (seite < 0 || seite >= raster.seiten) return;
+    // Auf der neuen Seite die Kachel an derselben Stelle, sonst die letzte dort.
+    const jetzt = raster.plaetze[tafeln.indexOf(this.wahl)];
+    const dort = tafeln.filter((_, j) => raster.plaetze[j]!.seite === seite);
+    const gleich = dort.find((n) => { const q = raster.plaetze[tafeln.indexOf(n)]!; return q.zeile === jetzt?.zeile && q.spalte === jetzt.spalte; });
+    this.waehlen(gleich ?? dort.at(-1)!);
+  }
+
   private waehlen(i: number): void {
+    const t = this.tafeln[i];
+    if (!t) return;
     this.wahl = i;
-    for (const [n, t] of this.tafeln.entries()) t.rahmen.setStrokeStyle(n === i ? 7 : 3, n === i ? ROT : SCHWARZ);
-    const t = this.tafeln[i]!;
-    this.hinweis.setText(!t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+    this.abschnitt = t.abschnitt;
+    this.seite = t.seite;
+    this.obenAufReitern = false;
+    this.zeichnen();
+  }
+
+  /** Was zu sehen ist: Abschnitt, Seite, Fokus, Pfeile und das Band. */
+  private zeichnen(): void {
+    const t = this.tafeln[this.wahl]!;
+    for (const [n, k] of this.tafeln.entries()) {
+      const da = k.abschnitt === this.abschnitt && k.seite === this.seite;
+      for (const o of k.teile) (o as Sichtbar).setVisible(da);
+      k.ring.setVisible(da && n === this.wahl && !this.obenAufReitern);
+      if (k.rahmen.input) k.rahmen.input.enabled = da;
+    }
+    for (const [k, r] of this.reiter.entries()) {
+      const an = k === this.abschnitt;
+      r.rahmen.setFillStyle(an ? ROT : WEISS);
+      r.wort.setColor(an ? "#ffffff" : "#18181b");
+      r.ring.setVisible(an && this.obenAufReitern);
+    }
+    const { raster } = this.raster[this.abschnitt]!;
+    const zurueck = this.seite > 0, vor = this.seite < raster.seiten - 1;
+    for (const o of this.pfeile.zurueck) o.setVisible(zurueck);
+    for (const o of this.pfeile.vor) o.setVisible(vor);
+    for (const o of [...this.pfeile.zurueck, ...this.pfeile.vor]) if (o.input) o.input.enabled = o.visible;
+
+    for (const p of this.punkte) p.destroy();
+    this.punkte = raster.seiten < 2 ? [] : Array.from({ length: raster.seiten }, (_, s) =>
+      this.add.circle(W.BILD.breite / 2 + (s - (raster.seiten - 1) / 2) * 30, PUNKTE_Y, 8, s === this.seite ? ROT : WEISS)
+        .setStrokeStyle(3, SCHWARZ));
+
+    const warnung = !this.obenAufReitern && !t.offen;
+    this.hinweis.setText(this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
+      : !t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
       : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü   ·   H: Landschaft an/aus");
+    this.hinweis.setColor(warnung ? "#ffffff" : "#18181b");
+    this.band.setFillStyle(warnung ? ROT : WEISS, warnung ? 1 : 0.94);
+    this.band.setSize(Math.min(BAND.maxBreite, this.hinweis.width + 56), BAND.hoehe);
   }
 
   private spielen(): void {
