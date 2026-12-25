@@ -1034,8 +1034,8 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(190, 192, "Ist sie an, schickt das Spiel geschaffte Läufe an den Spiel-Dienst. Dort wird jeder Lauf "
       + "nachgespielt; nur was dabei herauskommt, steht in der Liste – mit dem Namen aus der Wortliste und einer Nummer.", 22,
       { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 300, "Geschickt werden nur die Tasten des Laufs, wie lang jedes Bild war, und das Level. Keine echten Namen, keine "
-      + "E-Mail, keine IP-Adresse. Schaltet „Weiterspielen“ mit ein.", 22,
+    this.schrift(190, 300, "Geschickt werden nur die Tasten des Laufs, wie lang jedes Bild war, und das Level. Gespeichert werden keine "
+      + "echten Namen, keine E-Mail, keine IP-Adresse. Schaltet „Weiterspielen“ mit ein.", 22,
       { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
     const y = 472, an = listeAn();
     this.schrift(232, y, "Bestenliste", 36, { fett: true, ursprung: [0, 0.5] });

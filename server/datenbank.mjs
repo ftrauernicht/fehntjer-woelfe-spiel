@@ -72,6 +72,9 @@ const MIGRATIONEN = [
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */
+/** Wie viele Migrationen es gibt - fuer die Pruefungen. */
+export const MIGRATIONEN_ZAHL = MIGRATIONEN.length;
+
 const SPERRE = 52_0052;
 
 export async function einrichten(db) {
