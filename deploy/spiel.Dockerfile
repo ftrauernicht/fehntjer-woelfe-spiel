@@ -20,11 +20,16 @@ WORKDIR /bau
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# Phase 1 (Vorgabe): ohne Dienstadresse - kein Abgleich, keine Knoepfe dafuer,
-# keine einzige Anfrage ins Netz. Phase 2, nach der Rechtsklaerung:
-#   --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de   (ADR 0054)
+# Vorgabe: ohne Adressen - kein Abgleich, kein Online zu zweit, keine Bestenliste,
+# keine einzige Anfrage ins Netz. Im Betrieb setzt die CI (images.yml, Repository-Variablen):
+#   --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de        (ADR 0054)
+#   --build-arg VITE_TREFF_DIENST=wss://api.fehntjer-woelfe.de/treff       (ADR 0058)
+#   --build-arg VITE_BESTENLISTE=an                                         (ADR 0060)
 ARG VITE_ABGLEICH_DIENST=""
-RUN VITE_ABGLEICH_DIENST="$VITE_ABGLEICH_DIENST" npm run spiel:bauen
+ARG VITE_TREFF_DIENST=""
+ARG VITE_BESTENLISTE=""
+RUN VITE_ABGLEICH_DIENST="$VITE_ABGLEICH_DIENST" VITE_TREFF_DIENST="$VITE_TREFF_DIENST" \
+    VITE_BESTENLISTE="$VITE_BESTENLISTE" npm run spiel:bauen
 
 # --- 2. Ausliefern -----------------------------------------------------------
 FROM caddy:2-alpine

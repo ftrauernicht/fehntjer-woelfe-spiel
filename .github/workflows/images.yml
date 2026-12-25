@@ -14,10 +14,12 @@
 # Pull Request mit allen Pruefungen aus ci.yml (ADR 0055, 0062).
 # Keine Geheimnisse: GHCR ueber GITHUB_TOKEN. Die Pakete sind oeffentlich.
 #
-# Phase 1 / Phase 2: Ohne die Repository-Variable ABGLEICH_DIENST baut das Spiel
-# ohne Dienstadresse (kein Abgleich, keine Knoepfe, keine Anfragen). Phase 2:
+# Ohne Repository-Variablen baut das Spiel ohne Adressen (kein Abgleich, kein Online
+# zu zweit, keine Bestenliste, keine Anfragen). Im Betrieb gesetzt unter
 # Settings -> Secrets and variables -> Actions -> Variables:
-#   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de
+#   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de       (ADR 0054)
+#   TREFF_DIENST    = wss://api.fehntjer-woelfe.de/treff   (ADR 0058)
+#   BESTENLISTE     = an                                   (ADR 0060)
 #
 # Actions per Commit-SHA gepinnt (Kommentar: die Version); Dependabot hebt sie.
 
@@ -44,6 +46,8 @@ concurrency:
 env:
   ABGLEICH: ghcr.io/ftrauernicht/fehntjer-woelfe-abgleich
   SPIEL: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
+  TREFF: ghcr.io/ftrauernicht/fehntjer-woelfe-treff
+  PRUEFER: ghcr.io/ftrauernicht/fehntjer-woelfe-pruefer
 
 jobs:
   # Was wird gebaut, unter welchem Tag?
@@ -156,17 +160,21 @@ jobs:
           - name: abgleich
             datei: server/Dockerfile
             bild: ghcr.io/ftrauernicht/fehntjer-woelfe-abgleich
-            bauargs: ""
+            adressen: false
           - name: spiel
             datei: deploy/spiel.Dockerfile
             bild: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
-            bauargs: VITE_ABGLEICH_DIENST
-          # Online zu zweit (ADR 0058). Gebaut wird er mit; ":betrieb" bekommt er erst,
-          # wenn er in Betrieb geht (Stufe C6) - bis dahin setzt "freigeben" nur die beiden oben.
+            adressen: true
+          # Online zu zweit (ADR 0058).
           - name: treff
             datei: treff/Dockerfile
             bild: ghcr.io/ftrauernicht/fehntjer-woelfe-treff
-            bauargs: ""
+            adressen: false
+          # Spielt Laeufe der Bestenliste nach (ADR 0060); dieselben Leveldaten wie das Spiel.
+          - name: pruefer
+            datei: deploy/pruefer.Dockerfile
+            bild: ghcr.io/ftrauernicht/fehntjer-woelfe-pruefer
+            adressen: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -190,8 +198,11 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           tags: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
-          # Leer in Phase 1 (Variable nicht gesetzt).
-          build-args: ${{ matrix.bauargs && format('{0}={1}', matrix.bauargs, vars.ABGLEICH_DIENST) || '' }}
+          # Nur das Spiel; ohne gesetzte Variablen leer.
+          build-args: |
+            VITE_ABGLEICH_DIENST=${{ matrix.adressen && vars.ABGLEICH_DIENST || '' }}
+            VITE_TREFF_DIENST=${{ matrix.adressen && vars.TREFF_DIENST || '' }}
+            VITE_BESTENLISTE=${{ matrix.adressen && vars.BESTENLISTE || '' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
@@ -223,7 +234,8 @@ jobs:
           TAG: ${{ needs.stand.outputs.tag }}
         run: |
           set -euo pipefail
-          # Erst beide pruefen, dann beide setzen: nie nur eines von zweien.
-          for b in "$ABGLEICH" "$SPIEL"; do docker buildx imagetools inspect "$b:$TAG" >/dev/null; done
-          for b in "$ABGLEICH" "$SPIEL"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
+          # Erst alle pruefen, dann alle setzen: nie nur einige. Spiel und Pruefer muessen
+          # aus demselben Commit stammen, sonst passen die Leveldaten nicht (ADR 0060).
+          for b in "$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER"; do docker buildx imagetools inspect "$b:$TAG" >/dev/null; done
+          for b in "$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
           echo "betrieb = $TAG" >> "$GITHUB_STEP_SUMMARY"
