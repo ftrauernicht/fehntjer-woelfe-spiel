@@ -182,10 +182,16 @@ const VERLAESST: ReadonlySet<Taste> = new Set<Laufende>(["nochmal", "weiter", "a
  */
 let ANGEKUENDIGT: { startwert: number } | null = null;
 
-/** Ob die Einblendung oben links zu sehen ist - siehe `anzeigeSichtbar`. */
+/** Ob die Debugzeilen oben links zu sehen sind - siehe `anzeigeSichtbar`. */
 const ANZEIGE_MERKER = "fehntjer-woelfe:einblendung";
+let anzeigeAn: boolean | null = null;
 function anzeigeGemerkt(): boolean {
-  try { return localStorage.getItem(ANZEIGE_MERKER) !== "aus"; } catch { return true; }
+  if (anzeigeAn === null) {
+    anzeigeAn = new URLSearchParams(location.search).has("debug");
+    if (!anzeigeAn && import.meta.env.DEV)
+      try { anzeigeAn = localStorage.getItem(ANZEIGE_MERKER) === "an"; } catch { /* privat: dann aus */ }
+  }
+  return anzeigeAn;
 }
 
 /**
@@ -1052,22 +1058,30 @@ export class SzeneProbe extends Phaser.Scene {
       // Ueberall: zurueck zur Levelauswahl.
       auswahl:  [T("ESC")],
     };
-    // Mitschnitt deiner Eingaben, nur im Entwicklungsbau. Der Hoerer muss
-    // bei jedem create() neu dran: Phaser raeumt beim Neustart alle
-    // Tastatur-Hoerer ab.
-    this.input.keyboard!.on("keydown-H", () => this.landschaft.umschalten());
+    // Die Hoerer muessen bei jedem create() neu dran: Phaser raeumt beim
+    // Neustart alle Tastatur-Hoerer ab.
     // Den Auftrag nochmal lesen, ohne mit R von vorn anzufangen.
     this.auftragBis = 0;
     this.input.keyboard!.on("keydown-I", () => { this.auftragBis = this.uhr + W.AUFTRAG_DAUER; });
+    // Mitschnitt deiner Eingaben, nur im Entwicklungsbau.
     if (import.meta.env.DEV)
       this.input.keyboard!.on("keydown-M", () => this.mitschnittUmschalten());
+    // F3: die Debugzeilen. Gefangen, weil der Browser auf F3 sonst die Suche oeffnet.
+    this.input.keyboard!.addCapture("F3");
+    this.input.keyboard!.on("keydown-F3", (ev: KeyboardEvent) => {
+      if (!ev.repeat) this.anzeigeSichtbar(!this.anzeige.visible);
+    });
 
+    /**
+     * DIE DEBUGZEILEN: Zustand, Tempo, Tor, Platin, Tasten. Zum Einstellen da,
+     * nicht fuer die Kinder - darum zuerst aus (F3, `?debug`, Taste ^ im
+     * Debug-Menue). Sie liegen halb durchsichtig UEBER Pokal und Karten: So
+     * verschieben sie nichts, und man sieht die Anzeige darunter weiter.
+     */
     this.anzeige = this.add.text(10, 8, "", {
       fontFamily: "monospace", fontSize: "15px", color: "#10243a",
-      backgroundColor: "#ffffffcc", padding: { x: 7, y: 4 },
-    }).setScrollFactor(0).setDepth(100);
-    // Taste ^ (Debug-Menue) blendet sie aus; das gilt ueber den Neustart hinweg.
-    if (import.meta.env.DEV) this.anzeige.setVisible(anzeigeGemerkt());
+      backgroundColor: "#ffffff70", padding: { x: 7, y: 4 },
+    }).setScrollFactor(0).setDepth(110).setVisible(anzeigeGemerkt());
 
     /**
      * DIE POKALANZEIGE.
@@ -1080,7 +1094,11 @@ export class SzeneProbe extends Phaser.Scene {
      * derselbe in Farbe, von unten her aufgedeckt. Dazu drei Striche an
      * den Marken fuer Bronze, Silber und Gold.
      */
-    const px = 20, py = 176, pm = masz * 1.1;
+    // Oben links in der Ecke, oben mit demselben Abstand wie links (`px`): Die
+    // Platinmarke ueber dem Pokal ist das oberste Stueck, ihr Rand (Radius 6,
+    // halber Strich 1) beruehrt die Linie y = px. Bis zum Pokal sind es 12.
+    const px = 20, pm = masz * 1.1;
+    const py = px + 7 + 12 + this.textures.getFrame("kulisse", "pokal-gold").realHeight * pm;
     // Der graue Pokal aendert sich nie - er braucht kein Feld.
     this.add.image(px, py, "kulisse", "pokal-gold")
       .setOrigin(0, 1).setScale(pm).setScrollFactor(0).setDepth(100)
@@ -1144,8 +1162,8 @@ export class SzeneProbe extends Phaser.Scene {
     /**
      * DIE LISTE FUERS STADION. Der Pokal zeigt, wie weit Bronze ist - aber
      * nicht, dass das Tor Bronze UND getretene Baelle will. Darum steht
-     * beides darunter, mit Haken, sobald es reicht. Sie haengt nicht an der
-     * Einblendung (Taste ^): Das ist der Auftrag, keine Messanzeige.
+     * beides darunter, mit Haken, sobald es reicht. Sie gehoert nicht zu den
+     * Debugzeilen (F3): Das ist der Auftrag, keine Messanzeige.
      */
     const ly = py + 50;
     const listenSchrift = { fontFamily: "system-ui, sans-serif", fontSize: "17px", fontStyle: "bold",
@@ -2689,19 +2707,22 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /**
-   * DIE EINBLENDUNG OBEN LINKS zeigen oder verbergen (Taste ^ im
-   * Entwicklungsbau, siehe spiel/debug-menue.ts). Gemerkt im localStorage,
-   * nicht in der Szene: Sie ist Anzeige (NUR_ANZEIGE in spielstand.ts),
-   * gehoert weder in einen Spielstand noch in die Pruefsumme, soll aber
-   * einen Neustart ueberleben.
+   * DIE DEBUGZEILEN OBEN LINKS zeigen oder verbergen: F3 im Spiel, Taste ^
+   * im Debug-Menue (spiel/debug-menue.ts), `?debug` an der Adresse schaltet
+   * sie gleich ein. Zuerst aus. Der Schalter lebt im Modul, nicht in der
+   * Szene: Er ist Anzeige (NUR_ANZEIGE in spielstand.ts), gehoert weder in
+   * einen Spielstand noch in die Pruefsumme, ueberlebt aber Neustart und
+   * Levelwechsel. Nur der Entwicklungsbau merkt ihn sich auch im
+   * localStorage - ein Kind, das F3 erwischt, soll ihn nach dem Neuladen
+   * wieder los sein.
    */
   anzeigeSichtbar(an?: boolean): boolean {
-    // Im gebauten Spiel gibt es Taste und Menue nicht; die Einblendung bleibt, wie sie ist.
-    if (!import.meta.env.DEV) return true;
-    // Vor dem ersten create() gibt es die Einblendung noch nicht - dann zaehlt, was gemerkt ist.
+    // Vor dem ersten create() gibt es die Zeilen noch nicht - dann zaehlt, was gemerkt ist.
     const da = this.anzeige as Phaser.GameObjects.Text | undefined;
     if (an !== undefined) {
-      try { localStorage.setItem(ANZEIGE_MERKER, an ? "an" : "aus"); } catch { /* privat: dann nur bis zum Neuladen */ }
+      anzeigeAn = an;
+      if (import.meta.env.DEV)
+        try { localStorage.setItem(ANZEIGE_MERKER, an ? "an" : "aus"); } catch { /* privat: dann nur bis zum Neuladen */ }
       da?.setVisible(an);
     }
     return da ? da.visible : anzeigeGemerkt();
@@ -3681,7 +3702,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.platinMarke.setFillStyle(
       this.platinMoeglich ? W.PLATIN_FARBE : 0x2b2f36);
     this.platinMarke.setAlpha(this.platinMoeglich ? 1 : 0.35);
-    this.anzeige.setText(
+    // Verborgen wird nichts geschrieben: Ein Text zeichnet bei jeder Aenderung neu, und niemand liest ihn.
+    if (this.anzeige.visible) this.anzeige.setText(
       `${soll.padEnd(9)} vx ${vx.toFixed(0).padStart(4)}  vy ${koerper.velocity.y.toFixed(0).padStart(5)}` +
       `  ${amBoden ? "Boden" : "Luft "}  ${this.klappen.length ? `Bruecke ${this.klappen.map((t) => (t.koerper.body as Phaser.Physics.Arcade.StaticBody).enable ? "zu " : "auf").join("/")}` : ""}` +
       `  Stuerze ${this.stuerze}` +

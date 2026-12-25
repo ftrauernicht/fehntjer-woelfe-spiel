@@ -3,8 +3,8 @@
  * (ADR 0043, Regel 2). Die Regel steht in logik/einstellungen.ts.
  *
  * Jede Stelle im Spiel, die eine Einstellung braucht oder aendert, geht durch
- * dieses Modul - das Einstellungsmenue genauso wie Taste H. Ausgenommen sind
- * nur die Merker des Entwicklungsbaus (Einblendung ^, Debug-Menue F2).
+ * dieses Modul. Ausgenommen sind nur die Merker des Entwicklungsbaus
+ * (Debugzeilen F3/^, Debug-Menue F2).
  */
 import { aendern, lesen, VOR, type Aenderung, type Einstellungen } from "../logik/einstellungen.js";
 

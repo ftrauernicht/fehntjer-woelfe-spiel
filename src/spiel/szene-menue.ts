@@ -69,18 +69,18 @@ const WOLF = "wolf-titel";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
-export type Seite = "start" | "einstellungen" | "ueber" | "schranke" | "erwachsene"
+export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene"
   | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
   | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage";
 /** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
-  { einstellungen: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
+  { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
-  { einstellungen: "einstellungen", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
+  { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda" };
 
@@ -108,6 +108,16 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
 ];
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
   { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", freunde: "Freunde" };
+
+/**
+ * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
+ * viel Text. Was dort ueber Tasten, Knoepfe und Gamepad steht, kommt aus
+ * spiel/eingabe-quellen.ts (BELEGUNG_*, GamepadQuelle) und
+ * spiel/touch-knoepfe.ts; wer dort etwas aendert, aendert es hier mit.
+ */
+type HilfeTeil = "ziel" | "tasten" | "zuzweit" | "tablet" | "gamepad";
+const HILFE_TEILE: ReadonlyArray<[HilfeTeil, string]> =
+  [["ziel", "Ziel"], ["tasten", "Tasten"], ["zuzweit", "Zu zweit"], ["tablet", "Tablet"], ["gamepad", "Gamepad"]];
 
 /** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
@@ -172,6 +182,8 @@ export class SzeneMenue extends Phaser.Scene {
   /** Wohin "Zurück" von der Seite "Weiterspielen" fuehrt, und von "Ich spiele schon". */
   private abgleichZurueck: Seite = "erwachsene";
   private schonDaZurueck: Seite = "profile";
+  /** Welcher Reiter der Hilfe offen ist. */
+  hilfeTeil: HilfeTeil = "ziel";
   /** Das Wolkenzeichen am Profilschild: noch nicht abgeglichen. */
   private wolke: Phaser.GameObjects.Graphics | null = null;
 
@@ -249,6 +261,7 @@ export class SzeneMenue extends Phaser.Scene {
     let vor = 0;
     if (seite === "start") this.startSeite();
     else if (seite === "einstellungen") this.einstellungsSeite();
+    else if (seite === "hilfe") vor = this.hilfeSeite();
     else if (seite === "ueber") this.ueberSeite(wie.falsch ?? false);
     else if (seite === "schranke") this.schrankenSeite();
     else if (seite === "erwachsene") this.erwachsenenSeite();
@@ -262,11 +275,12 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "schonda") this.schonDaSeite();
     else if (seite === "linkfrage") this.linkFrageSeite();
     else vor = this.loeschSeite();
-    this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los   ·   H: Landschaft an/aus"
+    this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
       : seite === "code" || seite === "codeneu" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
       : seite === "schonda" && eingeschaltet() ? "Bilder antippen   ·   Esc: zurück"
       : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
+      : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
     const i = this.knoepfe.findIndex((k) => k.name === wie.auf);
     this.fokus(i >= 0 ? i : vor);
@@ -288,6 +302,9 @@ export class SzeneMenue extends Phaser.Scene {
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
     this.rundKnopf("ueber", 1200, 74, () => this.zeigen("ueber"),
       (x, y) => this.schrift(x, y + 2, "i", 52, { fett: true, farbe: "#18181b" }).setFontFamily("Georgia, serif"));
+    // Links vom Zahnrad: Von „Zu zweit“ fuehrt Pfeil hoch jetzt hierher, Pfeil rechts weiter zum Zahnrad.
+    this.rundKnopf("hilfe", 1000, 74, () => { this.hilfeTeil = "ziel"; this.zeigen("hilfe"); },
+      (x, y) => this.schrift(x, y + 1, "?", 52, { fett: true, farbe: "#18181b" }));
     // Vollbild oben links, nur wo der Browser es kann (nicht auf dem iPhone, siehe vollbild.ts).
     // Nicht rechts bei den anderen: Dort fing er den Pfeil nach oben von „Level“ zum Zahnrad ab.
     if (vollbildMoeglich()) this.rundKnopf("vollbild", 80, 74, () => vollbildUmschalten(), (x, y) => this.vollbildZeichen(x, y));
@@ -349,6 +366,102 @@ export class SzeneMenue extends Phaser.Scene {
     }
 
     this.zurueckKnopf(586);
+  }
+
+  /**
+   * DIE HILFE: wie man spielt, in fuenf Reitern. Gross, kurz, mit Bildern statt
+   * Saetzen - die Tasten als Tasten, die Touch-Knoepfe so, wie sie im Spiel
+   * aussehen. Gibt den Knopf des offenen Reiters zurueck (vorgewaehlt).
+   */
+  private hilfeSeite(): number {
+    this.tafel();
+    this.schrift(640, 140, "Hilfe", 44, { fett: true });
+    for (const [i, [teil, wort]] of HILFE_TEILE.entries())
+      this.knopf(`hilfe-${teil}`, 260 + i * 190, 216, 176, 76, wort,
+        () => { this.hilfeTeil = teil; this.zeigen("hilfe", { auf: `hilfe-${teil}` }); }, this.hilfeTeil === teil);
+    const links = 196, text = 400, zeile = (y: number, wort: string, groesse = 28) =>
+      this.passend(this.schrift(text, y, wort, groesse, { fett: groesse >= 28, ursprung: [0, 0.5], mitte: false }), 1110 - text);
+    switch (this.hilfeTeil) {
+      case "ziel": {
+        const y = [292, 350, 408, 466, 524];
+        this.einpassen(this.neu(this.add.image(links + 34, y[0]!, "kulisse", "ball")), 44, 44);
+        zeile(y[0]!, "Tritt die Bälle weg, die im Weg liegen.");
+        this.einpassen(this.neu(this.add.image(links + 34, y[1]!, "kulisse", "pokal-gold")), 44, 50);
+        zeile(y[1]!, "Sammle Pokale: Bronze, Silber, Gold!");
+        this.torBild(links + 34, y[2]!);
+        zeile(y[2]!, "Genug Bälle und Bronze? Dann geht's ins Stadion!");
+        for (const [i, farbe] of [0xf2c200, 0xf2c200, 0xd6202a].entries())
+          this.neu(this.add.rectangle(links + 8 + i * 24, y[3]!, 16, 24, farbe).setStrokeStyle(1.5, SCHWARZ));
+        this.einpassen(this.neu(this.add.image(links + 112, y[3]! + 22, "kulisse", "eckfahne-an")), 40, 48, 0.5, 1);
+        zeile(y[3]!, "Pass auf! Bei Rot geht es zurück zur Eckfahne.");
+        this.kappe(links + 34, y[4]!, "I");
+        this.touchZeichen(links + 112, y[4]!, "?");
+        zeile(y[4]!, "zeigt dir, was du im Level tun sollst.");
+        break;
+      }
+      case "tasten": {
+        // Wie "Zu zweit": was man tut links, die Tasten daneben. Pfeile und Buchstaben mit "oder".
+        const reihen: Array<[number, string, string[], string[]]> = [
+          [298, "laufen", ["←", "→"], ["A", "D"]], [358, "springen", ["↑", "W", "Leertaste"], []],
+          [418, "ducken", ["↓", "S"], []], [478, "Ball treten", ["X", "K"], []]];
+        for (const [y, wort, tasten, oder] of reihen) {
+          this.schrift(links, y, wort, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
+          this.tastenReihe(440, y, tasten, oder);
+        }
+        this.schrift(640, 536, "R: nochmal   ·   Esc: zur Levelauswahl   ·   I: Auftrag", 22, { farbe: "#3a3f46" });
+        break;
+      }
+      case "zuzweit": {
+        const sp1 = 560, sp2 = 860;
+        for (const [x, wort, farbe] of [[sp1, "Spieler 1", ROT], [sp2, "Spieler 2", SCHWARZ]] as const) {
+          this.neu(this.add.rectangle(x, 278, 170, 44, farbe).setRounded(10));
+          this.schrift(x, 278, wort, 26, { fett: true, farbe: "#ffffff" });
+        }
+        const reihen: Array<[number, string, string[], string[]]> = [
+          [328, "laufen", ["A", "D"], ["←", "→"]], [382, "springen", ["W"], ["↑"]],
+          [436, "ducken", ["S"], ["↓"]], [490, "Ball treten", ["F"], ["L"]]];
+        for (const [y, wort, eins, zwei] of reihen) {
+          this.schrift(links, y, wort, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
+          this.tastenReihe(sp1, y, eins, [], true);
+          this.tastenReihe(sp2, y, zwei, [], true);
+        }
+        this.schrift(640, 544, "Mit zwei Gamepads hat jeder sein eigenes.", 22, { farbe: "#3a3f46" });
+        break;
+      }
+      case "tablet": {
+        const y = [300, 384, 468];
+        const gruppen: Array<[number, string, Array<[string, string]>]> = [
+          [y[0]!, "Links unten", [["◀", ""], ["▶", "laufen"], ["▼", "ducken"]]],
+          [y[1]!, "Rechts unten", [["⤒", "springen"], ["ball", "Ball treten"]]],
+          [y[2]!, "Oben rechts", [["?", "Auftrag"], ["↻", "nochmal"], ["☰", "Levels"]]]];
+        for (const [gy, kopf, knoepfe] of gruppen) {
+          this.schrift(links, gy, kopf, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
+          let x = 430;
+          for (const [zeichen, wort] of knoepfe) {
+            this.touchZeichen(x, gy, zeichen);
+            x += 34;
+            // Nach einem Wort Luft bis zum naechsten Knopf; ohne Wort gehoeren zwei Knoepfe zusammen.
+            if (wort) x += this.schrift(x, gy, wort, 26, { ursprung: [0, 0.5], mitte: false }).width + 24 + 34;
+            else x += 20;
+          }
+        }
+        this.schrift(640, 536, "Die Knöpfe kommen, sobald du den Bildschirm antippst.", 22, { farbe: "#3a3f46" });
+        break;
+      }
+      case "gamepad": {
+        const y = [300, 384, 468];
+        this.steuerkreuz(links + 34, y[0]!);
+        zeile(y[0]!, "Steuerkreuz oder linker Stick: laufen und ducken");
+        this.knopfRaute(links + 34, y[1]!, ["unten"]);
+        zeile(y[1]!, "Der untere Knopf (A) springt.");
+        this.knopfRaute(links + 34, y[2]!, ["links", "rechts"]);
+        zeile(y[2]!, "Links oder rechts (X, B): Ball treten");
+        this.schrift(640, 536, "Drück einmal einen Knopf, dann kennt das Spiel dein Gamepad.", 22, { farbe: "#3a3f46" });
+        break;
+      }
+    }
+    this.zurueckKnopf(600);
+    return HILFE_TEILE.findIndex(([t]) => t === this.hilfeTeil);
   }
 
   private ueberSeite(falsch: boolean): void {
@@ -933,11 +1046,6 @@ export class SzeneMenue extends Phaser.Scene {
       : k === "ArrowUp" || c === "KeyW" ? "hoch" : k === "ArrowDown" || c === "KeyS" ? "runter" : null;
     if (richtung) { this.fokus(naechster(this.knoepfe, this.wahl, richtung)); return; }
     if (k === "Escape") { this.zurueck(); return; }
-    if (c === "KeyH") {
-      this.landschaft.umschalten();
-      if (this.seite === "einstellungen") this.zeigen("einstellungen", { auf: this.knoepfe[this.wahl]?.name });
-      return;
-    }
     if (this.seite === "code" || this.seite === "codeneu") {
       if (/^[1-9]$/.test(k)) { this.zeichenTippen(BILDZEICHEN[Number(k) - 1]!); return; }
       if (k === "Backspace") { this.zeichenTippen(null); return; }
@@ -1120,6 +1228,69 @@ export class SzeneMenue extends Phaser.Scene {
       .fillStyle(0x8fc5e8).fillRect(x - 32, y - 23, 64, 46)
       .fillStyle(ROT).fillCircle(x + 10, y + 4, 9)
       .lineStyle(3, ROT, 0.5).strokeCircle(x + 10, y + 4, 16);
+  }
+
+  /** So breit wird die Taste mit diesem Wort. */
+  private kappenBreite(wort: string): number {
+    const t = this.make.text({ text: wort, style: { fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold" } }, false);
+    const b = Math.max(46, t.width + 26);
+    t.destroy();
+    return b;
+  }
+
+  /** Eine Taste der Tastatur, wie sie aussieht: hell, mit Kante und Schatten. Gibt ihre Breite zurueck. */
+  private kappe(x: number, y: number, wort: string, links = false): number {
+    const t = this.schrift(0, 0, wort, 24, { fett: true });
+    const b = this.kappenBreite(wort), mx = links ? x + b / 2 : x;
+    this.neu(this.add.rectangle(mx, y + 4, b, 46, GRAU).setRounded(8));
+    this.neu(this.add.rectangle(mx, y, b, 46, 0xf4f4f2).setRounded(8).setStrokeStyle(2.5, SCHWARZ));
+    this.ebene.bringToTop(t.setPosition(mx, y));
+    return b;
+  }
+
+  /** Tasten nebeneinander ab x; `oder`: eine zweite Gruppe, mit "oder" davor. `mitte`: um x herum. */
+  private tastenReihe(x: number, y: number, tasten: string[], oder: string[] = [], mitte = false): void {
+    if (mitte) x -= (tasten.reduce((a, w) => a + this.kappenBreite(w), 0) + (tasten.length - 1) * 8) / 2;
+    for (const w of tasten) x += this.kappe(x, y, w, true) + 8;
+    if (!oder.length) return;
+    x += this.schrift(x + 6, y, "oder", 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).width + 20;
+    for (const w of oder) x += this.kappe(x, y, w, true) + 8;
+  }
+
+  /** Ein Touch-Knopf, wie im Spiel (spiel/touch-knoepfe.ts): dunkler Kreis, helles Zeichen. */
+  private touchZeichen(x: number, y: number, zeichen: string): void {
+    this.neu(this.add.circle(x, y, 24, SCHWARZ, 0.85).setStrokeStyle(2.5, SCHWARZ));
+    if (zeichen === "ball") this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), 30, 30);
+    else this.schrift(x, y, zeichen, 24, { fett: true, farbe: "#ffffff" });
+  }
+
+  /** Ein Fussballtor mit Netz - fuer "ins Stadion". */
+  private torBild(x: number, y: number): void {
+    const g = this.neu(this.add.graphics());
+    g.lineStyle(1.5, GRAU);
+    for (let i = 1; i < 6; i++) g.lineBetween(x - 26 + i * 52 / 6, y - 16, x - 26 + i * 52 / 6, y + 20);
+    for (let i = 1; i < 4; i++) g.lineBetween(x - 26, y - 18 + i * 9.5, x + 26, y - 18 + i * 9.5);
+    g.lineStyle(5, SCHWARZ).beginPath().moveTo(x - 26, y + 20).lineTo(x - 26, y - 18)
+      .lineTo(x + 26, y - 18).lineTo(x + 26, y + 20).strokePath();
+  }
+
+  /** Das Steuerkreuz eines Gamepads. */
+  private steuerkreuz(x: number, y: number): void {
+    const g = this.neu(this.add.graphics());
+    g.fillStyle(SCHWARZ).fillRoundedRect(x - 9, y - 26, 18, 52, 4).fillRoundedRect(x - 26, y - 9, 52, 18, 4)
+      .fillStyle(WEISS).fillTriangle(x, y - 22, x - 5, y - 15, x + 5, y - 15).fillTriangle(x, y + 22, x - 5, y + 15, x + 5, y + 15)
+      .fillTriangle(x - 22, y, x - 15, y - 5, x - 15, y + 5).fillTriangle(x + 22, y, x + 15, y - 5, x + 15, y + 5);
+  }
+
+  /** Die vier Knoepfe rechts am Gamepad; die genannten rot. Beschriftet wie beim Xbox-Pad. */
+  private knopfRaute(x: number, y: number, an: ReadonlyArray<"unten" | "links" | "rechts">): void {
+    const lage: Array<["oben" | "unten" | "links" | "rechts", number, number, string]> =
+      [["oben", 0, -24, "Y"], ["links", -24, 0, "X"], ["rechts", 24, 0, "B"], ["unten", 0, 24, "A"]];
+    for (const [wo, dx, dy, wort] of lage) {
+      const rot = (an as readonly string[]).includes(wo);
+      this.neu(this.add.circle(x + dx, y + dy, 14, rot ? ROT : WEISS).setStrokeStyle(2.5, SCHWARZ));
+      this.schrift(x + dx, y + dy, wort, 16, { fett: true, farbe: rot ? "#ffffff" : "#18181b" });
+    }
   }
 
   private pfeil(x: number, y: number): void {
