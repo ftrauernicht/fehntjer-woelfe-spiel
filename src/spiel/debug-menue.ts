@@ -10,9 +10,10 @@
  * Tasten:
  *   F2   Menue auf/zu. F2 belegt im Spiel nichts und im Browser nur
  *        "umbenennen" in Eingabefeldern, die es hier nicht gibt.
- *   ^    (die Taste links der 1, `code` "Backquote") Einblendung oben links
- *        an/aus. Geprueft wird `code`, nicht `key`: Auf der deutschen
- *        Tastatur ist ^ eine Tottaste, `key` ist dort "Dead".
+ *   ^    (die Taste links der 1, `code` "Backquote") oder F3: die
+ *        Debugzeilen oben links an/aus (zuerst aus). Geprueft wird
+ *        `code`, nicht `key`: Auf der deutschen Tastatur ist ^ eine
+ *        Tottaste, `key` ist dort "Dead".
  *   Esc  einen laufenden Bot-Lauf anhalten.
  *
  * WARUM DAS MENUE DIE TASTEN SCHLUCKT: Phaser hoert am window auf keydown.
@@ -162,7 +163,7 @@ const HTML = `
   <b>Debug-Menü</b><span class="leise">Lerner</span>
   <span class="marke" data-k="marke">–</span>
   <span class="leise" data-k="kopfText"></span>
-  <span class="rechts"><span class="leise">F2 schließt · ^ Einblendung · Esc stoppt den Bot</span>
+  <span class="rechts"><span class="leise">F2 schließt · F3 oder ^ Debugzeilen · Esc stoppt den Bot</span>
     <button data-k="zu" title="Menü schließen (F2)">Schließen</button></span>
 </div>
 <iframe data-k="karte" title="Lernkarte"></iframe>
@@ -222,7 +223,7 @@ const HTML = `
     <h3>Mitschnitt (Taste M)</h3>
     <button data-k="aufnahme">Aufnahme starten</button><button data-k="aufnahmeAnsehen">Letzte ansehen</button>
     <hr>
-    <label><input type="checkbox" data-k="einblendung"> Einblendung oben links (^)</label>
+    <label><input type="checkbox" data-k="einblendung"> Debugzeilen oben links (F3 oder ^)</label>
   </section>
 </div>`;
 
@@ -293,11 +294,12 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     if (auf) { karteLaden(); void abfragen(); } else fokusZumSpiel();
   }
 
-  /** Die drei eigenen Tasten; true, wenn eine davon war. Auch aus der Karte (postMessage). */
+  /** Die eigenen Tasten; true, wenn eine davon war. Auch aus der Karte (postMessage). */
   const eigeneTaste = (code: string, wiederholt: boolean): boolean => {
     if (code === "F2") { oeffnen(!offen()); return true; }
-    if (code === "Backquote") {
-      if (!wiederholt) einblendungSetzen(!(szene()?.anzeigeSichtbar() ?? true));
+    // F3 schaltet sie auch ohne Debug-Menue (szene-probe.ts); hier gefangen, damit es nicht zweimal schaltet.
+    if (code === "Backquote" || code === "F3") {
+      if (!wiederholt) einblendungSetzen(!(szene()?.anzeigeSichtbar() ?? false));
       return true;
     }
     if (code === "Escape" && botLauf) { botLauf.halt = true; return true; }
@@ -307,7 +309,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     if (ev.type === "keydown" && eigeneTaste(ev.code, ev.repeat)) {
       ev.preventDefault(); ev.stopImmediatePropagation(); return;
     }
-    if (ev.type === "keyup" && ["F2", "Backquote"].includes(ev.code)) { ev.stopImmediatePropagation(); return; }
+    if (ev.type === "keyup" && ["F2", "F3", "Backquote"].includes(ev.code)) { ev.stopImmediatePropagation(); return; }
     if (offen() || botLauf) ev.stopImmediatePropagation();
   };
   window.addEventListener("keydown", fangen, true);
@@ -357,7 +359,7 @@ export function debugMenueEinbauen(spiel: Phaser.Game): void {
     k<HTMLInputElement>("sichtbar").checked = e.sichtbar;
     k<HTMLInputElement>("nurPruefen").checked = e.nurPruefen;
     k<HTMLInputElement>("port").value = String(e.port ?? letzterStand?.portVor ?? 9490);
-    k<HTMLInputElement>("einblendung").checked = szene()?.anzeigeSichtbar() ?? true;
+    k<HTMLInputElement>("einblendung").checked = szene()?.anzeigeSichtbar() ?? false;
   }
 
   k<HTMLSelectElement>("persona").onchange = (ev) => {
