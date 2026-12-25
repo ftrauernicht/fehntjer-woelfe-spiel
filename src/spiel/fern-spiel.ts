@@ -141,7 +141,13 @@ class FernSpiel {
       case "zurueck": s?.partnerZurueck(); break;
       case "getrennt": s?.getrennt(); break;
       case "wieder": s?.wiederverbunden(e.andere); break;
-      case "zu": if (s) s.raumZu(); else this.schliessen("verbindung"); break;
+      case "zu": {
+        // Gegangen oder nicht wiedergekommen ist der andere; abgelaufen oder Dienstende schliesst der Treff.
+        const ende = e.grund === "verlassen" || e.grund === "weg" ? "partner-verlassen" : e.grund === "getrennt" ? "verbindung" : "treff-zu";
+        if (e.grund === "abgelaufen") this.zustand.fehler = "abgelaufen";
+        if (s) s.raumZu(ende); else this.schliessen(ende);
+        break;
+      }
       case "fehler": this.zustand.fehler = e.grund; this.schliessen("verbindung"); break;
       case "nachricht": s?.empfangen(e.daten); break;
     }

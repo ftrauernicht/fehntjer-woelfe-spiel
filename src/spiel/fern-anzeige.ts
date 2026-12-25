@@ -66,7 +66,7 @@ export class FernAnzeige {
 
     const B = 620, H = 230;
     this.warten = szene.add.container(0, 0).setScrollFactor(0).setDepth(TIEFE + 1).setVisible(false);
-    const tafel = szene.add.rectangle(0, 0, B, H, 0xffffff, 0.97).setRounded(22).setStrokeStyle(4, 0x18181b);
+    const tafel = szene.add.rectangle(0, 0, B, H, 0xffffff).setRounded(22).setStrokeStyle(4, 0x18181b);
     this.wartenText = szene.add.text(0, -50, "", {
       fontFamily: SCHRIFT, fontSize: "26px", fontStyle: "bold", color: "#18181b", align: "center", wordWrap: { width: B - 60 },
     }).setOrigin(0.5);

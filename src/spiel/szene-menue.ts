@@ -729,6 +729,7 @@ export class SzeneMenue extends Phaser.Scene {
       : z?.fehler === "abgelaufen" ? "Der Raum ist abgelaufen."
       : z?.fehler === "fassung" ? "Das Spiel ist neuer oder älter als der Treff-Dienst. Lade die Seite neu."
       : z?.fehler === "netz" ? "Der Treff-Dienst ist gerade nicht erreichbar."
+      : z?.ende === "treff-zu" ? "Der Treff-Dienst hat den Raum geschlossen. Öffnet einfach einen neuen."
       : "Die Verbindung ist abgebrochen.";
     this.tafel();
     this.schrift(640, 140, "Online zu zweit", 44, { fett: true });

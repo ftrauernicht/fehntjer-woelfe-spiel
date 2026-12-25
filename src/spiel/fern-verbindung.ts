@@ -11,14 +11,15 @@
  * in einem Bau mit Treff-Adresse (VITE_TREFF_DIENST).
  */
 import {
-  FASSUNG, SCHLUSS, TREFF_ARTEN, WIEDERKOMMEN_MS, vomTreffLesen, type Raumzeichen, type TreffFehler,
+  FASSUNG, SCHLUSS, TREFF_ARTEN, WIEDERKOMMEN_MS, vomTreffLesen, type Raumzeichen, type TreffFehler, type VomTreff,
 } from "../logik/fern-protokoll.js";
 
 export type TreffEreignis =
   | { art: "raum"; code: Raumzeichen[]; platz: 0 | 1; andere: boolean }
   | { art: "fehler"; grund: TreffFehler | "netz" }
   | { art: "da" } | { art: "weg" } | { art: "zurueck" }
-  | { art: "zu" }
+  /** Der Raum ist weg; "getrennt": das eigene Wiederkommen ist gescheitert. */
+  | { art: "zu"; grund: Extract<VomTreff, { art: "zu" }>["grund"] | "getrennt" }
   /** Die eigene Leitung ist abgerissen; es wird versucht wiederzukommen. */
   | { art: "getrennt" }
   /** Wieder im Raum. */
@@ -107,10 +108,10 @@ export class TreffVerbindung {
       }
       case "fehler":
         // Kommt die Antwort auf ein Wiederkommen, ist der Raum weg.
-        if (this.raum) { this.endgueltig = true; this.ws?.close(); this.hoeren({ art: "zu" }); }
+        if (this.raum) { this.endgueltig = true; this.ws?.close(); this.hoeren({ art: "zu", grund: "getrennt" }); }
         else { this.endgueltig = true; this.ws?.close(); this.hoeren({ art: "fehler", grund: n.grund }); }
         return;
-      case "zu": this.endgueltig = true; this.hoeren({ art: "zu" }); return;
+      case "zu": this.endgueltig = true; this.hoeren({ art: "zu", grund: n.grund }); return;
       default: this.hoeren(n);
     }
   }
@@ -126,7 +127,7 @@ export class TreffVerbindung {
     const warten = WIEDER_MS[Math.min(this.versuch++, WIEDER_MS.length - 1)]!;
     if (Date.now() + warten - this.getrenntSeit > WIEDERKOMMEN_MS) {
       this.endgueltig = true;
-      this.hoeren({ art: "zu" });
+      this.hoeren({ art: "zu", grund: "getrennt" });
       return;
     }
     this.zeitgeber = setTimeout(() => {

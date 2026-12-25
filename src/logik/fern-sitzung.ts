@@ -43,7 +43,7 @@ export type Verbindung =
   | "zu";
 
 export type SitzungsEnde =
-  | "verlassen" | "partner-verlassen" | "verbindung" | "bau" | "level" | "zu-oft-abgewichen" | "fertig";
+  | "verlassen" | "partner-verlassen" | "verbindung" | "treff-zu" | "bau" | "level" | "zu-oft-abgewichen" | "fertig";
 
 export interface SitzungsSpiel {
   /** Einen Lauf beginnen: die Szene mit diesem Level und Startwert laden, dann `szeneBereit`. */
@@ -154,9 +154,9 @@ export class Sitzung {
   }
 
   /** Der Raum ist zu, oder der andere ist endgueltig gegangen. */
-  raumZu(): void {
+  raumZu(grund: SitzungsEnde = "partner-verlassen"): void {
     if (this.verbindung === "zu" || this.verbindung === "allein") return;
-    this.anderer("partner-verlassen");
+    this.anderer(grund);
   }
 
   // --- VOM ANDEREN GERAET -------------------------------------------------------------------
