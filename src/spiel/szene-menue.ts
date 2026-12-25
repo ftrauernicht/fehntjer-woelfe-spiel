@@ -57,6 +57,8 @@ import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
+import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
+import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -72,18 +74,21 @@ const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene"
   | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
-  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage" | "bestenliste";
+  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage"
+  | "fernschalter" | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
+  | "bestenliste";
 /** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
   { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
-    karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start" };
+    karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
+    fernschalter: "erwachsene", online: "start" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
-    karte: "karte", erneuern: "erneuern", schonda: "schonda" };
+    karte: "karte", erneuern: "erneuern", schonda: "schonda", fernschalter: "online", online: "online" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -93,7 +98,7 @@ const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a
 /** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
 const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
 
-type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde";
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde" | "online";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -108,10 +113,15 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   // Die weltweite Bestenliste (ADR 0060): nur im Bau mit VITE_BESTENLISTE, siehe `kachelDa`.
   { id: "bestenliste", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
+  // Online zu zweit (ADR 0058): nur in einem Bau mit Treff und nur, wenn ein Erwachsener es eingeschaltet hat.
+  { id: "online", da: true },
 ];
-const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa());
+/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter hinter der Elternschranke an. */
+const onlineDa = (): boolean => treffDa() && einstellungen().online;
+const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
+  k.da && (k.id !== "online" || onlineDa()) && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde", online: "Online" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -192,6 +202,9 @@ export class SzeneMenue extends Phaser.Scene {
   hilfeTeil: HilfeTeil = "ziel";
   /** Das Wolkenzeichen am Profilschild: noch nicht abgeglichen. */
   private wolke: Phaser.GameObjects.Graphics | null = null;
+  /** Online zu zweit: die drei Bilder, so weit getippt, und wer auf Aenderungen der Sitzung hoert. */
+  fernEingabe: Raumzeichen[] = [];
+  private fernAbmelden: (() => void) | null = null;
 
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -218,7 +231,7 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
-  create(daten?: { auf?: string; eltern?: "bestenliste" }): void {
+  create(daten?: { auf?: string; fern?: "warten" | "ende"; eltern?: "bestenliste" }): void {
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { oberkante: number }> };
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
@@ -246,13 +259,21 @@ export class SzeneMenue extends Phaser.Scene {
     }));
     abgleichBald();
     void einreichenBald();
-    if (wartenderLink()) this.zeigen("linkfrage");
+    this.fernAbmelden = null;
+    this.events.once("shutdown", () => { this.fernAbmelden?.(); this.fernAbmelden = null; });
+    const f = fernSitzung();
+    // Zurueck aus einer Sitzung online: Warten auf die Levelwahl, oder warum sie endete.
+    if (daten?.fern === "warten" && f) { this.fernHoeren(); this.zeigen("fernwarten"); }
+    else if (daten?.fern === "ende" && f && f.zustand.ende !== "verlassen" && f.zustand.ende !== "fertig") this.zeigen("fernende");
+    else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
+    else if (wartenderLink()) this.zeigen("linkfrage");
     else if (daten?.eltern === "bestenliste") {
       // Aus der Bestenliste: erst die Schranke, dann ihr Schalter; Zurueck fuehrt dorthin zurueck.
       this.nachSchranke = { dann: () => { this.bestenlisteZurueck = "liste"; this.zeigen("bestenliste"); }, zurueck: "start" };
       this.bestenlisteZurueck = "liste";
       this.zeigen("schranke");
-    } else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
+    }
+    else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -286,12 +307,20 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "erneuern") vor = this.erneuernSeite();
     else if (seite === "schonda") this.schonDaSeite();
     else if (seite === "linkfrage") this.linkFrageSeite();
+    else if (seite === "fernschalter") this.fernSchalterSeite();
+    else if (seite === "online") vor = this.onlineSeite();
+    else if (seite === "fernraum") this.fernRaumSeite();
+    else if (seite === "fernbeitreten") this.fernBeitretenSeite();
+    else if (seite === "fernwarten") this.fernWartenSeite();
+    else if (seite === "fernende") this.fernEndeSeite();
     else if (seite === "bestenliste") this.bestenlisteSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
       : seite === "code" || seite === "codeneu" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
       : seite === "schonda" && eingeschaltet() ? "Bilder antippen   ·   Esc: zurück"
+      : seite === "fernbeitreten" ? "Bilder antippen   ·   Esc: zurück"
+      : seite === "fernraum" || seite === "fernwarten" ? "Esc: Raum verlassen"
       : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
       : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
@@ -333,6 +362,7 @@ export class SzeneMenue extends Phaser.Scene {
       case "fanshop": this.erstProfil(() => this.scene.start("fanshop")); return;
       case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
       case "freunde": return;   // spaetere Stufe
+      case "online": this.erstProfil(() => this.zeigen("online")); return;
     }
   }
 
@@ -558,14 +588,170 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(640, 478, eingeschaltet()
       ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
         + "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst."
+      : onlineDa() ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
+        + "Online zu zweit ist an: Beim Spielen online gehen Tasten und Name über den Treff-Dienst."
       : "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
         + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
+    // Mit Treff (ADR 0058) eine Reihe aus bis zu vier Knoepfen; ohne bleibt alles, wie es war.
+    if (treffDa()) { this.erwachsenenKnoepfe(); return; }
     // Mit Dienst (ADR 0052) drei Knoepfe statt zwei.
     const drei = dienstDa();
     this.zurueckKnopf(560, drei ? 330 : 500);
     // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
     if (gespeichert()) this.knopf("profile", drei ? 620 : 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
     if (drei) this.knopf("abgleich", 950, 560, 320, 84, "Weiterspielen", () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); });
+  }
+
+  /** "Für Erwachsene" in einem Bau mit Treff: Zurück, Profile, Weiterspielen, Online - so viele es gibt. */
+  private erwachsenenKnoepfe(): void {
+    const reihe: Array<{ b: number; bauen: (x: number) => void }> = [{ b: 240, bauen: (x) => this.zurueckKnopf(560, x) }];
+    if (gespeichert()) reihe.push({ b: 220, bauen: (x) => this.knopf("profile", x, 560, 220, 84, "Profile", () => this.zeigen("verwalten")) });
+    if (dienstDa()) reihe.push({ b: 300, bauen: (x) => this.knopf("abgleich", x, 560, 300, 84, "Weiterspielen",
+      () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); }) });
+    reihe.push({ b: 220, bauen: (x) => this.knopf("online", x, 560, 220, 84, "Online", () => this.zeigen("fernschalter")) });
+    const abstand = 24, breit = reihe.reduce((s, k) => s + k.b, 0) + abstand * (reihe.length - 1);
+    let x = 640 - breit / 2;
+    for (const k of reihe) { k.bauen(x + k.b / 2); x += k.b + abstand; }
+  }
+
+  // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------
+
+  /** Hinter der Schranke: der Schalter fuer die Kachel "Online". Zuerst aus. Was dabei uebers Netz geht, steht dabei. */
+  private fernSchalterSeite(): void {
+    this.tafel();
+    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
+    this.schrift(190, 196, "Ist es an, steht im Hauptmenü „Online“. Zwei Kinder spielen dann zusammen ein Level, "
+      + "jedes an seinem eigenen Gerät – auch von zu Hause aus.", 22,
+      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    this.schrift(190, 284, "Über den Treff-Dienst gehen nur die Tasten, der Name aus der Wortliste und drei feste Grüße. "
+      + "Kein Chat, kein freier Text. Gespeichert wird nichts, ein Raum gilt höchstens 30 Minuten.", 22,
+      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    this.schrift(190, 380, `Dienst: ${treffAdresse() ?? ""}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
+    const y = 472, an = einstellungen().online;
+    this.schrift(232, y, "Online", 36, { fett: true, ursprung: [0, 0.5] });
+    this.knopf("online-an", 700, y, 144, 84, "An", () => { einstellen({ online: true }); this.zeigen("fernschalter", { auf: "online-an" }); }, an);
+    this.knopf("online-aus", 864, y, 144, 84, "Aus", () => { einstellen({ online: false }); this.zeigen("fernschalter", { auf: "online-aus" }); }, !an);
+    this.zurueckKnopf(586);
+  }
+
+  /** Raum oeffnen oder Code eingeben. */
+  private onlineSeite(): number {
+    this.tafel();
+    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
+    this.schrift(640, 206, "Ein Kind öffnet einen Raum und sagt die drei Bilder. Das andere tippt sie ein.", 24,
+      { farbe: "#3a3f46", breite: 860 });
+    this.knopf("raum-oeffnen", 420, 372, 380, 150, "Raum öffnen", () => {
+      this.fernHoeren(fernStarten(this.game, { art: "oeffnen" }));
+      this.zeigen("fernraum");
+    });
+    this.knopf("code-eingeben", 860, 372, 380, 150, "Code eingeben", () => { this.fernEingabe = []; this.zeigen("fernbeitreten"); });
+    this.zurueckKnopf(586);
+    return 0;
+  }
+
+  /** Auf Aenderungen der Sitzung hoeren: Die Seite baut sich dann neu. */
+  private fernHoeren(f = fernSitzung()): void {
+    this.fernAbmelden?.();
+    this.fernAbmelden = f?.beobachten(() => {
+      if (this.seite === "fernraum" || this.seite === "fernbeitreten" || this.seite === "fernwarten")
+        this.zeigen(this.seite, { auf: this.knoepfe[this.wahl]?.name });
+    }) ?? null;
+  }
+
+  /** Ein Raumbild mit seinem Wort darunter. */
+  private raumBild(z: Raumzeichen, x: number, y: number, g: number): void {
+    this.neu(this.add.rectangle(x, y, g * 1.35, g * 1.3, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
+    this.zeichenBild(z, x, y, g);
+    this.schrift(x, y + g * 0.65 + 26, RAUM_WORT[z], 24, { fett: true });
+  }
+
+  private fernRaumSeite(): void {
+    const z = fernSitzung()?.zustand;
+    this.tafel();
+    this.schrift(640, 132, "Dein Raum", 44, { fett: true });
+    if (z?.code) {
+      for (const [i, c] of z.code.entries()) this.raumBild(c, 440 + i * 200, 290, 110);
+      this.schrift(640, 438, "Sag dem anderen Kind diese drei Bilder.", 26, { farbe: "#3a3f46" });
+      this.schrift(640, 492, "Warte auf den zweiten Wolf …", 24, { fett: true, farbe: "#5b616a" });
+    } else this.schrift(640, 320, "Verbinde …", 30, { fett: true, farbe: "#5b616a" });
+    this.zurueckKnopf(586);
+  }
+
+  private fernBeitretenSeite(): void {
+    const f = fernSitzung();
+    this.tafel();
+    this.schrift(640, 132, "Code eingeben", 44, { fett: true });
+    this.schrift(380, 214, "Tippe die drei Bilder, die das andere Kind sagt.", 22, { farbe: "#3a3f46", breite: 440 });
+    this.codeSlots = this.neu(this.add.container(0, 0));
+    this.fernSlotsZeichnen();
+    if (f && f.zustand.phase !== "ende") this.schrift(380, 440, "Verbinde …", 24, { fett: true, farbe: "#5b616a" });
+    const spalten = [700, 810, 920, 1030], reihen = [214, 310, 406, 502];
+    for (const [i, z] of KOPPELZEICHEN.entries()) {
+      const x = spalten[i % 4]!, y = reihen[Math.floor(i / 4)]!;
+      this.knopf(`raum-${z}`, x, y, 100, 86, "", () => this.fernTippen(z));
+      this.zeichenBild(z, x, y, 64);
+    }
+    this.zurueckKnopf(590, 296);
+    this.knopf("raum-weg", 486, 590, 110, 84, "⌫", () => this.fernTippen(null));
+  }
+
+  private fernSlotsZeichnen(): void {
+    const c = this.codeSlots;
+    if (!c) return;
+    c.removeAll(true);
+    for (let i = 0; i < RAUM_LAENGE; i++) {
+      const x = 380 + (i - 1) * 120, y = 324;
+      c.add(this.add.rectangle(x, y, 104, 104, 0xf3f4f6).setRounded(14).setStrokeStyle(3, GRAU));
+      const z = this.fernEingabe[i];
+      if (z) for (const o of this.zeichenBild(z, x, y, 76, false)) c.add(o);
+    }
+  }
+
+  private fernTippen(z: Raumzeichen | null): void {
+    if (fernSitzung() && fernSitzung()!.zustand.phase !== "ende") return;   // es wird schon verbunden
+    if (!z) { this.fernEingabe.pop(); this.fernSlotsZeichnen(); return; }
+    if (this.fernEingabe.length >= RAUM_LAENGE) return;
+    this.fernEingabe.push(z);
+    this.fernSlotsZeichnen();
+    if (this.fernEingabe.length < RAUM_LAENGE) return;
+    const code = [...this.fernEingabe];
+    this.time.delayedCall(260, () => {
+      if (this.seite !== "fernbeitreten") return;
+      this.fernHoeren(fernStarten(this.game, { art: "beitreten", code }));
+      this.zeigen("fernbeitreten");
+    });
+  }
+
+  /** Der Gast wartet, bis der Gastgeber ein Level waehlt. */
+  private fernWartenSeite(): void {
+    const z = fernSitzung()?.zustand;
+    this.tafel();
+    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
+    const wer = z?.partner ?? "Der andere Wolf";
+    this.schrift(640, 270, `Du spielst mit ${wer}.`, 32, { fett: true });
+    this.schrift(640, 340, `${wer} wählt gleich das Level.`, 26, { farbe: "#3a3f46" });
+    this.knopf("verlassen", 640, 560, 320, 84, "Raum verlassen", () => fernSitzung()?.verlassen());
+  }
+
+  /** Warum die Sitzung endete. */
+  private fernEndeSeite(): void {
+    const z = fernSitzung()?.zustand;
+    const text = z?.ende === "partner-verlassen" ? "Der andere Wolf hat den Raum verlassen."
+      : z?.ende === "bau" ? "Ihr habt verschiedene Fassungen des Spiels. Ladet beide die Seite neu."
+      : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide die Seite neu."
+      : z?.ende === "zu-oft-abgewichen" ? "Die beiden Spiele sind auseinandergelaufen. Versucht es noch einmal."
+      : z?.fehler === "unbekannt" ? "Diesen Raum gibt es nicht. Stimmen die drei Bilder?"
+      : z?.fehler === "voll" ? "In diesem Raum spielen schon zwei."
+      : z?.fehler === "zu-oft" ? "Zu viele Versuche. Warte ein paar Minuten."
+      : z?.fehler === "abgelaufen" ? "Der Raum ist abgelaufen."
+      : z?.fehler === "fassung" ? "Das Spiel ist neuer oder älter als der Treff-Dienst. Lade die Seite neu."
+      : z?.fehler === "netz" ? "Der Treff-Dienst ist gerade nicht erreichbar."
+      : z?.ende === "treff-zu" ? "Der Treff-Dienst hat den Raum geschlossen. Öffnet einfach einen neuen."
+      : "Die Verbindung ist abgebrochen.";
+    this.tafel();
+    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
+    this.schrift(640, 320, text, 30, { fett: true, breite: 820 });
+    this.knopf("ok", 640, 560, 240, 84, "OK", () => { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); });
   }
 
   // --- PROFILE (ADR 0047) ------------------------------------------------------
@@ -1102,6 +1288,7 @@ export class SzeneMenue extends Phaser.Scene {
       if (k === "Backspace") { this.zeichenTippen(null); return; }
     }
     if (this.seite === "schonda" && k === "Backspace") { this.koppelTippen(null); return; }
+    if (this.seite === "fernbeitreten" && k === "Backspace") { this.fernTippen(null); return; }
     if (this.seite === "schranke") {
       if (/^[0-9]$/.test(k)) { this.tippe(Number(k)); return; }
       if (k === "Backspace") { this.tippe(-1); return; }
@@ -1133,6 +1320,12 @@ export class SzeneMenue extends Phaser.Scene {
       this.zeigen("abgleich", { auf: "bestenliste" });
       return;
     }
+    if (this.seite === "fernraum" || this.seite === "fernbeitreten" || this.seite === "fernende") {
+      fernVergessen();
+      this.zeigen("online", { auf: this.seite === "fernbeitreten" ? "code-eingeben" : "raum-oeffnen" });
+      return;
+    }
+    if (this.seite === "fernwarten") { fernSitzung()?.verlassen(); return; }
     const z = ZURUECK[this.seite];
     if (!z) return;
     const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
@@ -1253,6 +1446,16 @@ export class SzeneMenue extends Phaser.Scene {
         return;
       }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
+      case "online": {
+        // Zwei Woelfe, weit auseinander, dazwischen Funkboegen: zusammen, aber nicht am selben Geraet.
+        wolf(-b * 0.36, "idle-00", 0.7); wolf(b * 0.36, "idle-00", 0.7).setFlipX(true);
+        const g = this.neu(this.add.graphics()).lineStyle(5, ROT);
+        for (const r of [9, 18, 27]) {
+          g.beginPath().arc(x - 4, y + h * 0.05, r, -0.75, 0.75).strokePath();
+          g.beginPath().arc(x + 4, y + h * 0.05, r, Math.PI - 0.75, Math.PI + 0.75).strokePath();
+        }
+        return;
+      }
     }
   }
 

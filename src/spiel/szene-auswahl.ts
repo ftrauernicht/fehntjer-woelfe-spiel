@@ -26,6 +26,7 @@ import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
+import { fernLevelWaehlen, fernSitzung } from "./fern-spiel.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -67,6 +68,8 @@ export class SzeneAuswahl extends Phaser.Scene {
   private landschaft!: Hintergrund;
   /** Wie viele spielen (ADR 0049): zu zweit kommt man ueber die Kachel „Zu zweit“ hierher. */
   private spieler = 1;
+  /** Online zu zweit (ADR 0058): Der Gastgeber waehlt hier das Level fuer beide. */
+  private fern = false;
   /** Welcher Finger oder welche Maustaste worauf gedrueckt hat: Ausgeloest wird erst beim Loslassen auf demselben. */
   private gedrueckt = new Map<number, object>();
   /** Je Abschnitt die Kachel, auf der man zuletzt stand. */
@@ -80,8 +83,9 @@ export class SzeneAuswahl extends Phaser.Scene {
    * `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt.
    * `spieler`: zu zweit oder allein. Offen ist zu zweit dasselbe wie allein.
    */
-  create(daten: { level?: string; spieler?: number }): void {
+  create(daten: { level?: string; spieler?: number; fern?: boolean }): void {
     this.spieler = daten.spieler === 2 ? 2 : 1;
+    this.fern = daten.fern === true && this.spieler === 2 && fernSitzung()?.sitzung?.gastgeber === true;
     this.tafeln = []; this.reiter = []; this.raster = []; this.punkte = []; this.gedrueckt.clear(); this.merker.clear();
     this.obenAufReitern = false;
     const stand = erfolge();
@@ -107,7 +111,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     if (this.spieler === 2)
       this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
 
-    this.add.text(W.BILD.breite / 2, 62, this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
+    this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
 
@@ -173,13 +177,19 @@ export class SzeneAuswahl extends Phaser.Scene {
       ev.preventDefault();
       if (this.reiter.length > 1) this.abschnittZeigen((this.abschnitt + (ev.shiftKey ? -1 : 1) + this.reiter.length) % this.reiter.length);
     });
-    t.on("keydown-ESC", () => this.scene.start("menue"));
+    t.on("keydown-ESC", () => this.zumMenue());
 
     // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
     // der hierher fuehrte, soll nicht gleich wieder zurueckfuehren.
     const zurueck = this.add.circle(70, 62, 40, WEISS).setStrokeStyle(3, SCHWARZ);
     this.add.graphics().fillStyle(SCHWARZ).fillTriangle(52, 62, 72, 44, 72, 80).fillRect(70, 55, 20, 14);
-    this.tippbar(zurueck, () => {}, () => this.scene.start("menue"));
+    this.tippbar(zurueck, () => {}, () => this.zumMenue());
+  }
+
+  /** Zurueck ins Menue. Online heisst das: den Raum verlassen. */
+  private zumMenue(): void {
+    if (this.fern) { fernSitzung()?.verlassen(); return; }
+    this.scene.start("menue");
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -336,6 +346,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     const warnung = !this.obenAufReitern && !t.offen;
     this.hinweis.setText(this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
       : !t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+      : this.fern ? "Pfeiltasten: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
       : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü");
     this.hinweis.setColor(warnung ? "#ffffff" : "#18181b");
@@ -345,6 +356,8 @@ export class SzeneAuswahl extends Phaser.Scene {
 
   private spielen(): void {
     const t = this.tafeln[this.wahl]!;
-    if (t.offen) this.scene.start("probe", { level: t.name, spieler: this.spieler });
+    if (!t.offen) return;
+    if (this.fern) fernLevelWaehlen(t.name);
+    else this.scene.start("probe", { level: t.name, spieler: this.spieler });
   }
 }

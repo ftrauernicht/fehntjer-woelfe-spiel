@@ -7,6 +7,7 @@
   selbst bleibt auf Vercel“). Offline zuerst, Daten auf dem eigenen Server und ein
   eigener Host `api.fehntjer-woelfe.de` bleiben.
 - **Ergänzt:** [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Abgleich-Dienst)
+- **Teilweise ersetzt durch:** [0062](0062-betrieb-folgt-main.md) (`:betrieb` folgt main)
 - **Betrifft:** `deploy/`, `server/Dockerfile`, `.github/workflows/images.yml`,
   `src/spiel/karte-druck.ts`, `vite.config.ts`
 
@@ -79,8 +80,9 @@ beide Container als eigene, unprivilegierte Benutzer mit schreibgeschütztem Dat
 9. **CI** (`.github/workflows/images.yml`; die Test-Gates des Repos stehen getrennt in `ci.yml`):
    - jeder Push auf `main` oder einen Arbeitszweig: Prüfung des Dienstes (PGlite, über den Draht und
      gegen ein echtes **Postgres 18** als Service-Container), dann beide Images als `:<commit>`;
-   - `:betrieb` setzt nur der Job `freigeben` im Environment `betrieb`, nur von `main`: von Hand
-     („Run workflow“, ein Commit von `main`) oder montags nach dem Neubau des freigegebenen
+   - `:betrieb` setzt nur der Job `freigeben` im Environment `betrieb`, nur von `main`: bei jedem
+     Push auf `main` ([0062](0062-betrieb-folgt-main.md)), von Hand („Run workflow“, ein Commit von
+     `main`, zum Zurücksetzen) oder montags nach dem Neubau des freigegebenen
      Stands mit frischen Basis-Images (`:<commit>-<datum>`). Erst werden beide Quell-Tags geprüft,
      dann beide gesetzt. Von Arbeitszweigen gibt es nur `:<commit>`, nie `:betrieb`;
    - Actions per Commit-SHA gepinnt, `permissions` je Job so klein wie möglich, GHCR über
@@ -112,7 +114,8 @@ beide Container als eigene, unprivilegierte Benutzer mit schreibgeschütztem Dat
 - **Alpine für den Bau des Spiels:** sharp und resvg brauchten dort eigene Binärdateien für musl;
   Debian slim nimmt die fertigen.
 - **`:betrieb` bei jedem Push auf main:** Dann käme jede Änderung ohne Blick eines Menschen zu
-  den Kindern.
+  den Kindern. *Ersetzt durch [0062](0062-betrieb-folgt-main.md): Seit main nur per Pull Request
+  mit allen Prüfungen geändert wird, liegt dieser Blick vor dem Merge.*
 - **`'unsafe-inline'` für Skripte, um das `onclick` der Druckseite zu retten:** öffnet die ganze
   Seite für eingeschleuste Skripte – für einen einzigen Knopf.
 
@@ -125,13 +128,13 @@ beide Container als eigene, unprivilegierte Benutzer mit schreibgeschütztem Dat
   Schilder in den Kulissen brauchen eine Schrift (Liberation Sans im Bau-Image).
 - Ein neues Skript, das das Spiel einbettet oder nachlädt, braucht eine Zeile in der CSP; ein
   neuer Weg zu einem fremden Host ebenso. `werkzeug/auslieferung-pruefen.mjs` meldet es.
-- Einmalig in den Einstellungen des Repos (nicht im Code): das Environment `betrieb` mit einem
-  Pflicht-Prüfer anlegen – ohne diesen setzt `freigeben` ohne Rückfrage; die beiden GHCR-Pakete
+- Einmalig in den Einstellungen des Repos (nicht im Code): das Environment `betrieb` anlegen, nur
+  für geschützte Zweige (ohne Pflicht-Prüfer, [0062](0062-betrieb-folgt-main.md)); die beiden GHCR-Pakete
   nach dem ersten Lauf auf öffentlich stellen; für Phase 2 die Variable `ABGLEICH_DIENST`.
 - Im Betrieb: `ABGLEICH_HERKUNFT=https://games.fehntjer-woelfe.de`, `ABGLEICH_PFAD` leer,
   Gesundheitsprüfung auf `/gesund`.
 - Als Erstes braucht Phase 1 ein Spiel-Image ohne Dienstadresse: Der Push auf `main` baut es als
-  `:<commit>`, „Run workflow“ macht es nach Freigabe zu `:betrieb`.
+  `:<commit>` und setzt danach `:betrieb` ([0062](0062-betrieb-folgt-main.md)).
 - **Offene Frage für später: Speicher eingebettet.** Browser trennen den Speicher eines iframes
   nach der obersten Seite. Dann hätte das Spiel auf der Vereinsseite womöglich eigene Profile,
   getrennt von denen bei direktem Aufruf von games. Nach den Regeln, wie sie hier gelesen wurden,

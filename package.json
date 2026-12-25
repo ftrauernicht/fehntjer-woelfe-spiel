@@ -32,9 +32,10 @@
     "spielen": "npm run atlas && npm run kulisse && vite",
     "spiel:bauen": "npm run kulisse && npm run schweben && npm run level:pruefen && npm run atlas && vite build",
     "schweben": "node werkzeug/schweben-pruefen.mjs",
-    "level:pruefen": "node werkzeug/level-pruefen.mjs && node werkzeug/wind-pruefen.mjs && node werkzeug/gleich-rechnen-pruefen.mjs --regel",
+    "level:pruefen": "node werkzeug/level-pruefen.mjs && node werkzeug/wind-pruefen.mjs && node werkzeug/gleich-rechnen-pruefen.mjs --regel && node werkzeug/bildrate-pruefen.mjs",
     "typen": "tsc --noEmit",
     "abgleich-dienst": "node server/abgleich-dienst.mjs",
+    "treff": "node treff/treff.mjs",
     "dienst:pruefen": "node werkzeug/dienst-pruefen.mjs && node werkzeug/dienst-pruefen.mjs --pg-draht && node werkzeug/qr-pruefen.mjs",
     "kulisse": "node werkzeug/kulisse-schneiden.mjs && node werkzeug/kulisse-bauen.mjs && node kunst/hintergrund.mjs && node kunst/dorf-kulisse.mjs && node kunst/markt-kulisse.mjs && node kunst/hafen-kulisse.mjs && node kunst/meer-kulisse.mjs && node werkzeug/webp-bauen.mjs"
   },

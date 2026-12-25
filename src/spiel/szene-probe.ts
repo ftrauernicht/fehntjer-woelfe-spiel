@@ -9,7 +9,9 @@ import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
-import { type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { FernAnzeige } from "./fern-anzeige.js";
+import { fernLaeuft, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
@@ -24,6 +26,7 @@ import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
+import { bildrateText } from "./aufloesung.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
 import { Dorf, dorfLaden } from "./dorf.js";
@@ -44,7 +47,6 @@ import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
 import { laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
-import { ausByte } from "../logik/eingabe.js";
 import { Laufbuch } from "./laufbuch.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
@@ -197,6 +199,15 @@ function anzeigeGemerkt(): boolean {
       try { anzeigeAn = localStorage.getItem(ANZEIGE_MERKER) === "an"; } catch { /* privat: dann aus */ }
   }
   return anzeigeAn;
+}
+
+/** Wann die Debugzeilen zuletzt neu geschrieben wurden (Wanduhr, nur Anzeige). */
+let anzeigeZuletzt = 0;
+function anzeigeFaellig(): boolean {
+  const t = performance.now();
+  if (t - anzeigeZuletzt < 250) return false;
+  anzeigeZuletzt = t;
+  return true;
 }
 
 /**
@@ -383,6 +394,11 @@ export class SzeneProbe extends Phaser.Scene {
   private laufbuch?: Laufbuch;
   /** Wie viele Messlaeufe gerade laufen. Dann zaehlt kein Lauf fuer die Bestenliste. */
   private messend = 0;
+  /**
+   * Online zu zweit (ADR 0058): Anzeige und Eingabe dieses Geraets, solange ein
+   * Lauf online laeuft; sonst null. Gesetzt in init(), angelegt in create().
+   */
+  private fern: FernAnzeige | null = null;
 
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
@@ -394,7 +410,9 @@ export class SzeneProbe extends Phaser.Scene {
    * `scene.start("probe", { level })` waehlt; ein `restart()` ohne Angabe bleibt im Level.
    * Wer ein Level nennt und keine Spielerzahl, spielt allein.
    */
-  init(daten?: { level?: string; spieler?: number }): void {
+  init(daten?: { level?: string; spieler?: number; fern?: boolean }): void {
+    // Online nur mit laufender Sitzung (spiel/fern-spiel.ts) - nie aus einer Adresszeile.
+    this.fern = daten?.fern === true && fernLaeuft() ? new FernAnzeige() : null;
     if (daten?.level && daten.level !== this.levelName) this.levelSetzen(daten.level);
     if (daten?.spieler) this.spielerZahl = Math.max(1, Math.min(2, Math.floor(daten.spieler)));
     else if (daten?.level) this.spielerZahl = 1;
@@ -602,7 +620,8 @@ export class SzeneProbe extends Phaser.Scene {
     // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern, nur
     // fuer diesen Wolf. Ohne Look bleibt es der Atlas "wolf" (ADR 0048).
     {
-      const textur = lookTextur(this, meinLook());
+      // Online tragen beide Woelfe den ausgelieferten Look: Das andere Geraet kennt diesen nicht.
+      const textur = lookTextur(this, this.fern ? {} : meinLook());
       this.w.aussehen = { ...this.w.aussehen, textur };
       animationenAnlegen(this, textur, this.info);
       lookTexturenAufraeumen(this, [textur]);
@@ -1221,6 +1240,11 @@ export class SzeneProbe extends Phaser.Scene {
     this.laufbuch?.beginnen();
     // Nur im Entwicklungsbau: Pruefwerkzeuge uebernehmen hier, bevor das erste Bild laeuft.
     if (import.meta.env.DEV) (globalThis as { __nachCreate?: (s: SzeneProbe) => void }).__nachCreate?.(this);
+    // Online: Ab hier rechnet die Schleife von spiel/fern-spiel.ts, im Gleichlauf mit dem anderen Geraet.
+    if (this.fern && messung) {
+      this.fern.anlegen(this, () => this.woelfe.map((z) => z.wolf), this.touch);
+      fernSzeneDa(this.fernAnschluss());
+    } else this.fern = null;
   }
 
   /**
@@ -3012,6 +3036,40 @@ export class SzeneProbe extends Phaser.Scene {
     };
   }
 
+  /**
+   * ONLINE ZU ZWEIT (ADR 0058): was spiel/fern-spiel.ts zum Rechnen braucht.
+   * Gerechnet wird ueber den Anschluss der festen Folgen - derselbe Weg wie
+   * `botFolge`, darum ist ein Lauf online Bild fuer Bild seine Aufzeichnung.
+   */
+  private fernAnschluss(): FernSzenenAnschluss {
+    const f = this.folgeAnschluss(), anzeige = this.fern!;
+    return {
+      anzeige,
+      rechnen: (m0, m1, zeichnen) => {
+        f.tasten({ ...ausByte(m0), zwei: ausByte(m1) });
+        f.schritt(BILD_MS, zeichnen);
+      },
+      zeichnen: () => {
+        const g = this.game, r = g.renderer;
+        r.preRender();
+        g.events.emit(Phaser.Core.Events.PRE_RENDER, r, this.botTakt, 0);
+        g.scene.render(r);
+        r.postRender();
+        g.events.emit(Phaser.Core.Events.POST_RENDER, r, this.botTakt, 0);
+      },
+      summe: () => this.zustandsPruefsumme(),
+      standSichern: () => JSON.stringify(this.standSichern()),
+      standLaden: (text) => this.standLaden(JSON.parse(text) as Spielstand),
+      geschafft: () => this.geschafft,
+      befehl: (k) => !!this.touchKnoepfe?.befehl(k),
+      loslassen: () => {
+        if (this.bot) { this.bot.tastenSetzen(null); this.bot.anhalten(); }
+        this.schleifeWecken();
+      },
+      verstellen: () => { this.uhr += 1e-9; },
+    };
+  }
+
   private mitschnittAnschluss(): MitschnittAnschluss {
     const f = this.folgeAnschluss();
     return {
@@ -3799,7 +3857,8 @@ export class SzeneProbe extends Phaser.Scene {
       this.platinMoeglich ? W.PLATIN_FARBE : 0x2b2f36);
     this.platinMarke.setAlpha(this.platinMoeglich ? 1 : 0.35);
     // Verborgen wird nichts geschrieben: Ein Text zeichnet bei jeder Aenderung neu, und niemand liest ihn.
-    if (this.anzeige.visible) this.anzeige.setText(
+    // Sichtbar viermal je Sekunde: Jedes Neuschreiben laedt eine Textur hoch und verfaelschte die Bildrate darunter.
+    if (this.anzeige.visible && anzeigeFaellig()) this.anzeige.setText(
       `${soll.padEnd(9)} vx ${vx.toFixed(0).padStart(4)}  vy ${koerper.velocity.y.toFixed(0).padStart(5)}` +
       `  ${amBoden ? "Boden" : "Luft "}  ${this.klappen.length ? `Bruecke ${this.klappen.map((t) => (t.koerper.body as Phaser.Physics.Arcade.StaticBody).enable ? "zu " : "auf").join("/")}` : ""}` +
       `  Stuerze ${this.stuerze}` +
@@ -3811,7 +3870,8 @@ export class SzeneProbe extends Phaser.Scene {
         : `verspielt (${this.getreten}/${this.baelleGesamt})`}` +
       (lagen.length > 1 ? `\nSpieler 1: WASD, F schiesst  ·  Spieler 2: Pfeile, L schiesst`
         : `\nPfeile oder WASD  ·  Leertaste springt  ·  X schiesst`) +
-      `  ·  Baelle liegen im Weg - wegtreten!`);
+      `  ·  Baelle liegen im Weg - wegtreten!` +
+      `\n${bildrateText()}`);
   }
 
   /**

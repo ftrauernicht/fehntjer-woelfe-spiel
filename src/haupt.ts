@@ -87,3 +87,7 @@ if (import.meta.env.DEV) (globalThis as unknown as { messhaken: Phaser.Game }).m
  */
 if (import.meta.env.DEV)
   void import("./spiel/debug-menue.js").then((m) => m.debugMenueEinbauen(spiel));
+
+/** Pruefhaken fuer Online zu zweit (werkzeug/fern-pruefen.mjs) - nur im Entwicklungsbau und nur mit Treff. */
+if (import.meta.env.DEV && import.meta.env.VITE_TREFF_DIENST)
+  void import("./spiel/fern-spiel.js").then((m) => m.fernHakenEinbauen(spiel));

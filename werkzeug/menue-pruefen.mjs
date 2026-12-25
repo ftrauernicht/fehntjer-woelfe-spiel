@@ -263,7 +263,7 @@ try {
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
-  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
+  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel und die Elternschranke.
   await klick(1200, 74);
@@ -293,8 +293,14 @@ try {
   pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
   pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
-    && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich"), ["zurueck", "profile"]),
-    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“, wenn der Bau einen Dienst kennt)");
+    && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich" && n !== "online"), ["zurueck", "profile"]),
+    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“ oder „Online“, wenn der Bau einen Dienst kennt)");
+  {
+    // Online zu zweit (ADR 0058): nur in einem Bau mit Treff-Adresse, sonst weder Knopf noch Kachel.
+    const treffDa = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fern-spiel.ts")) ?? "/spiel/fern-spiel.ts").then((f) => f.treffDa())`);
+    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("online") === treffDa,
+      treffDa ? "der Bau kennt einen Treff: „Online“ ist da" : "Bau ohne Treff: kein Knopf „Online“");
+  }
   {
     const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
     const da = await dienstDa();

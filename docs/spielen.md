@@ -82,7 +82,8 @@ eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich
 dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
 `VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
 (`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
-und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` bei jedem Push auf `main`
+([ADR 0062](../decisions/0062-betrieb-folgt-main.md)).
 
 ```bash
 docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
@@ -97,7 +98,7 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“ und „Online“, für das ganze Gerät |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
@@ -136,9 +137,16 @@ mehr. Die Spielregeln hängen nicht an der Bildgröße.
 **Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
 Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
 Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
-Platin, Tasten) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
-**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein. Sie
-liegen halb durchsichtig über der Anzeige und verschieben nichts. Im Entwicklungsbau geht es
+Platin, Tasten, Bildrate) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
+**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein, auch
+auf Handy und Tablet. Sie liegen halb durchsichtig über der Anzeige und verschieben nichts.
+
+Die letzte Zeile misst die Bildrate: Bilder in der letzten Sekunde, mittlere und längste
+Bilddauer, Aussetzer (Bilder über 25 ms, in denen das Spiel einen Rechenschritt nachholt, sichtbar
+als Ruck) und die Zeichenstufe (Bildpunkte je Spielpixel). Schafft ein Gerät drei Sekunden lang im
+Mittel keine 50 Bilder je Sekunde, senkt das Spiel die Stufe schrittweise von 2× bis 1× und hebt
+sie bis zum Neuladen nicht wieder an ([ADR 0063](../decisions/0063-zeichenstufe-nach-bildrate.md)).
+`?zeichnen=1` (oder `1.5`, `2`) setzt die Stufe fest, zum Vergleichen: `?debug&zeichnen=1`. Im Entwicklungsbau geht es
 auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich die Wahl; im gebauten
 Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
 das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).
@@ -186,6 +194,43 @@ Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
 `node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs`.
 Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 `--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge.
+
+**Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
+Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse
+gebaut ist (`VITE_TREFF_DIENST`); sonst fehlen Kachel und Schalter, und das Spiel öffnet nie eine
+Verbindung. Hinter der Elternschranke steht dann „Online“: ein Schalter je Gerät, zuerst **aus**.
+Ist er an, steht im Hauptmenü die Kachel **„Online“**:
+
+| Schritt | |
+|---|---|
+| **Raum öffnen** | zeigt drei Bilder mit ihrem Wort, etwa „Ball – Mühle – Tee“. Das Kind sagt sie dem anderen und wartet |
+| **Code eingeben** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
+| Levelwahl | wer den Raum geöffnet hat, wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt gleich das Level“. Esc verlässt den Raum |
+| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl |
+| Emotes | **1**, **2**, **3** (Gamepad Y, LB, RB, oder die Knöpfe rechts): „Hierher!“, „Super!“, „Warte!“ als Sprechblase über dem eigenen Wolf, bei beiden. Einen Chat und freien Text gibt es nicht |
+| Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, geht es weiter, wo es stand. Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
+
+Oben im Bild steht, mit wem man spielt. Beide Wölfe tragen online den ausgelieferten Look.
+Online Geschafftes zählt, anders als allein, nicht für Erfolge und Fanshop des Profils.
+
+```bash
+(cd treff && npm install)                                      # einmal: Abhängigkeiten des Treffs, nur in treff/
+npm run treff                                                  # Treff auf ws://127.0.0.1:8797
+VITE_TREFF_DIENST=ws://127.0.0.1:8797 npm run spielen          # Spiel, das ihn kennt; zwei Fenster zum Ausprobieren
+```
+
+Der Treff speichert nichts. Einstellungen nur über Umgebungsvariablen:
+
+| Variable | |
+|---|---|
+| `TREFF_PORT`, `TREFF_HOST` | 8797, 127.0.0.1 (im Container 0.0.0.0) |
+| `TREFF_PFAD` | Pfad, unter dem er Verbindungen annimmt, etwa `/treff`; leer: jeder |
+| `TREFF_HERKUNFT` | von welchen Seiten Browser sich verbinden dürfen (`Origin`), kommagetrennt, genau verglichen; leer: jede (nur lokal) |
+| `TREFF_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+
+`GET /gesund` antwortet mit der Zahl offener Räume. Bei `SIGTERM` sagt er allen Räumen „zu“ und
+endet. Das Image baut `docker build -f treff/Dockerfile -t fehntjer-woelfe-treff .` aus dem
+Wurzelordner; in Betrieb ist er noch nicht.
 
 **M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
 ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.

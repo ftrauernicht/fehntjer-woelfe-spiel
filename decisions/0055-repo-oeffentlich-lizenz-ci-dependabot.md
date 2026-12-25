@@ -177,7 +177,8 @@ gitleaks findet in keinem Commit etwas.
   alle CI-Jobs (Typen und Build, Oberfläche, Abhängigkeiten, Bestweg je Level) und CodeQL; der
   Zweig muss aktuell sein, offene Kommentare müssen gelöst sein; kein Force-Push, kein Löschen.
   Arbeitszweige werden seitdem per Pull Request zusammengeführt, nicht mehr lokal.
-- **Umgebung `betrieb`:** verlangt die Freigabe des Betreibers und nimmt nur geschützte Zweige.
+- **Umgebung `betrieb`:** nimmt nur geschützte Zweige. Den Pflicht-Prüfer vom 25.12. ersetzt
+  [0062](0062-betrieb-folgt-main.md): Jeder Stand auf main geht ohne zweite Freigabe in den Betrieb.
 - **CodeQL** läuft, seit das Repository öffentlich ist.
 - Offen bleibt nur das Vorschaubild: *Settings → Social preview* nimmt es nur über die
   Oberfläche an (`docs/social-preview.png`).

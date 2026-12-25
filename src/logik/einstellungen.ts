@@ -37,9 +37,15 @@ export interface Einstellungen {
    * Fehlt das Feld (aeltere Fassung), ist sie aus.
    */
   readonly bestenliste: boolean;
+  /**
+   * Online zu zweit (ADR 0058): die Kachel "Online" im Hauptmenue. Zuerst AUS,
+   * einschalten nur hinter der Elternschranke - und nur in einem Bau mit
+   * Treff-Adresse (VITE_TREFF_DIENST); ohne sie gibt es auch den Schalter nicht.
+   */
+  readonly online: boolean;
 }
 
-export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false, bestenliste: false };
+export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false };
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -61,6 +67,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
     abgleich: roh.abgleich === true,
+    online: roh.online === true,
     bestenliste: roh.bestenliste === true,
   };
 }
