@@ -304,7 +304,8 @@ große Kacheln mit Bild und einem Wort.
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus, Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
+| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
 
@@ -408,10 +409,17 @@ Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schalte
 Das iPhone kennt kein Vollbild für Webseiten: Dort „Teilen → Zum Home-Bildschirm“, dann startet
 das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; auf einem
 längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
-mehr. Die Spielregeln hängen nicht an der Bildgröße. Die Einblendung oben links zeigt
-die laufende Animation, Tempo und Kojotenzeit — sie ist zum Einstellen da, nicht fürs
-fertige Spiel. **^** (die Taste links der 1) blendet sie aus und wieder ein, **F2**
-öffnet das Debug-Menü (beides nur im Entwicklungsbau, siehe „Das Debug-Menü").
+mehr. Die Spielregeln hängen nicht an der Bildgröße.
+
+**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
+Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
+Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
+Platin, Tasten) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
+**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein. Sie
+liegen halb durchsichtig über der Anzeige und verschieben nichts. Im Entwicklungsbau geht es
+auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich die Wahl; im gebauten
+Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
+das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).
 
 **Zu zweit** ([ADR 0049](decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
@@ -505,7 +513,7 @@ schaffen, kein Gegner an einer Wasserkante ([ADR 0051](decisions/0051-wind-am-ti
 Es läuft in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
-Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Einstellungen und Elternschranke
+Tastendrücken. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke
 mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
@@ -824,7 +832,7 @@ gebauten Spiel gibt es weder Menü noch Schnittstelle
 | Taste | |
 |---|---|
 | **F2** | Menü auf / zu. Solange es offen ist, gehen keine Tasten ins Spiel |
-| **^** | Einblendung oben links aus / ein (Taste links der 1; gemerkt über den Neustart, nicht im Spielstand) |
+| **F3** oder **^** | Debugzeilen oben links an / aus, zuerst aus (^ ist die Taste links der 1; gemerkt über den Neustart, nicht im Spielstand) |
 | **Esc** | einen Bot-Lauf im Spiel anhalten |
 
 Das Menü gilt dem Level, das im Spiel läuft. Für ein anderes erst dorthin wechseln.
