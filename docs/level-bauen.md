@@ -1,0 +1,61 @@
+# Ein Level dazubauen
+
+Wie ein neues Level entsteht und geprüft wird, mit Länge und Bestzeiten der vorhandenen Level.
+
+## Ein Level dazubauen
+
+Ein Level ist eine Datei und eine Zeile ([ADR 0033](../decisions/0033-level-sind-austauschbar.md)):
+
+1. `src/logik/level-<name>.ts` nach dem Format in `src/logik/level.ts`. Vorlage ist
+   `level-wieke.ts`; was die Zahlen bedeuten, steht im Kopf von `level-probe.ts`.
+2. Eine Zeile mit Name und Titel in `src/logik/level-liste.ts`. Die Reihenfolge dort ist
+   die Spielreihenfolge.
+
+```bash
+npm run schweben          # liegt jedes Teil auf? Nennt sonst die nächsten gültigen Plätze
+npm run level:pruefen     # Pokalgrenzen, Torbälle, Land/Kanal, Gegner, Rettungspunkte
+# ansehen: npm run spielen, dann /?level=<name>
+node werkzeug/lerner.mjs <name> durchkommer --bis-geschafft --url <server>   # kommt man durch?
+node werkzeug/lerner.mjs <name> sammler --minuten 5 --url <server>           # sind alle Bälle zu holen?
+```
+
+Die ersten beiden laufen in jedem Bau mit. Dass man durchkommt, beweist nur der Lerner.
+Liegt ein Ball erst nach einem Umweg zurück und nach oben, hilft `werkzeug/wegweiser.mjs`:
+Man nennt ihm die Etappen (`probe/<name>-etappen.json`), gesucht wird weiter mit Zufall,
+und jede Etappe wird vom Levelanfang aus nachgespielt. Ist ein genannter Ball weggerollt,
+sucht er ihn dort, wo er jetzt liegt.
+Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
+
+| Level | Datei | Durchkommer | Sammler |
+|---|---|---|---|
+| Durchs Fehn | `level-probe.ts`, 504 Kacheln | 74 s | 43 von 43 Bällen (Platin), 93 s |
+| An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
+| Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
+| Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 111 s |
+| Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | 52 von 52 Bällen (Platin), 130 s |
+| Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
+
+`werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
+eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
+schaffen, kein Gegner an einer Wasserkante ([ADR 0051](../decisions/0051-wind-am-timmeler-meer.md)).
+Es läuft in `npm run level:pruefen` mit.
+`werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
+`werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
+Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit
+Taste, Mausklick und Finger. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke
+mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
+`werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
+kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
+`--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei
+simulierten Geräten über HTTP (auseinander und wieder gleich, Kurzcode, Ablauf, Erneuern, Löschen,
+Grenzen, Proxy und CORS, Gesundheit, Beenden, was in der Datenbank steht) gegen PGlite, einmal
+direkt und einmal über den Treiber `pg`, und den QR-Code mit einem eigenen Leser;
+mit `PGHOST`, `PGUSER`, `PGDATABASE` und `ABGLEICH_DB_PASSWORT_DATEI` (oder `DATABASE_URL`) prüft
+`node werkzeug/dienst-pruefen.mjs` gegen ein echtes Postgres (die CI gegen Postgres 18).
+`werkzeug/auslieferung-pruefen.mjs --phase 1|2` prüft das gebaute Spiel hinter dem echten
+`deploy/Caddyfile` mit einem lokalen Caddy (`CADDY_PFAD`): Kopfzeilen und CSP, Abgleich über
+einen zweiten Host, Druckseite, Kamera, Einbettung mit und ohne Vollbild, keine Einbettung bei
+Fremden; in Phase 1, dass keine Anfrage das Gerät verlässt.
+`werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
+über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
+schreibt die [Übersicht der Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) neu.

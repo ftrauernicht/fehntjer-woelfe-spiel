@@ -34,7 +34,7 @@ npm run spiel:bauen          # Kulisse, Level-Regeln, Atlas, Build
 ```
 
 Wer an Spielablauf oder Physik arbeitet, spielt zusätzlich die Bestwege nach
-(eigener Spielserver, siehe README, „Wiederholbar messen“):
+(eigener Spielserver, siehe docs/bot-und-pruefen.md, „Wiederholbar messen“):
 
 ```bash
 npx vite --port 5216 --strictPort

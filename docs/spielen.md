@@ -1,0 +1,197 @@
+# Spielen
+
+Menü, Profile, Steuerung, zu zweit, Koop-Stellen, Fanshop und Debug-Hilfen im Einzelnen. Die Kurzfassung steht in der [README](../README.md#spielen).
+
+## Spielen
+
+```bash
+npm install
+npm run spielen     # baut den Atlas und startet den Entwicklungsserver
+```
+
+Das Spiel beginnt mit dem **Hauptmenü** ([ADR 0045](../decisions/0045-hauptmenue-vor-der-levelauswahl.md)):
+große Kacheln mit Bild und einem Wort.
+
+| Kachel | |
+|---|---|
+| **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
+| **Level** | zur Levelauswahl |
+| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
+| Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
+| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
+| Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
+| **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
+
+**Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
+frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
+[Wortlisten](../plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
+einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
+einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Der
+Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
+vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
+
+**„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
+Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein vergessener Bildcode
+ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
+zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
+[ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
+einen Spendenhinweis. Der Platz für „Freunde“ ist in
+`szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
+
+**Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
+gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
+das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
+das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
+**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
+„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
+`?level=` gleicht nie ab.
+
+```bash
+(cd server && npm install)                # einmal: Abhängigkeiten des Dienstes, nur in server/
+npm run abgleich-dienst                   # Dienst auf http://127.0.0.1:5290
+VITE_ABGLEICH_DIENST=/api npx vite        # Spiel, das ihn kennt; Vite reicht /api/… an 5290 weiter
+```
+
+In Git Bash `MSYS_NO_PATHCONV=1` davor, sonst wird aus `/api` ein Windows-Pfad.
+
+Der Dienst speichert in Postgres; ohne Datenbank-Variablen nimmt er PGlite in
+`server/daten/pglite` (nicht eingecheckt): je Profil ID, Hash des Geheimnisses, den Stand und
+den letzten Abgleich, keine IP. Das Schema legt er beim Start selbst an, auf die Datenbank wartet
+er. Einstellungen nur über Umgebungsvariablen:
+
+| Variable | |
+|---|---|
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` | die Datenbank (oder `DATABASE_URL`) |
+| `ABGLEICH_DB_PASSWORT_DATEI` | Datei mit dem Passwort (Docker-Secret) |
+| `ABGLEICH_PORT`, `ABGLEICH_HOST` | 5290, 127.0.0.1 (im Container 0.0.0.0) |
+| `ABGLEICH_PFAD` | Präfix vor allen Wegen, Vorgabe leer (`/profil/…`, `/gesund`) |
+| `ABGLEICH_HERKUNFT` | wer per Browser fragen darf (CORS), kommagetrennt, genau verglichen; leer: niemand von woanders |
+| `ABGLEICH_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+
+`GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
+zu Ende gehen.
+
+**Im Betrieb** ([ADR 0054](../decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)) laufen Spiel und Dienst
+als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
+mit CSP; einbetten darf die Vereinsseite), der Dienst unter `https://api.fehntjer-woelfe.de` mit
+eigenem Postgres. **Phase 1** ist das Spiel ohne Dienstadresse – ohne Abgleich, ohne Knöpfe
+dafür, ohne Anfragen ins Netz; **Phase 2** baut es mit
+`VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de`. Die CI
+(`.github/workflows/images.yml`) baut beide Images nach `ghcr.io/ftrauernicht/fehntjer-woelfe-spiel`
+und `…-abgleich`, `:<commit>` bei jedem Push, `:betrieb` nur nach Freigabe.
+
+```bash
+docker build -f server/Dockerfile -t fehntjer-woelfe-abgleich .        # aus dem Wurzelordner
+docker build -f deploy/spiel.Dockerfile -t fehntjer-woelfe-spiel .     # Phase 1
+docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de -t fehntjer-woelfe-spiel .
+```
+
+Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
+zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
+Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang an,
+[Fingertipps in Phaser](../wissen/2026-12-24-fingertipps-in-phaser.md)). Gespeichert wird nur im Browser:
+
+| Schlüssel | |
+|---|---|
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Weiterspielen“, für das ganze Gerät |
+| `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
+
+Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt
+einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
+dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
+
+In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
+Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Oben stehen
+zwei Reiter, **„Saison“** und **„Nur zu zweit“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
+stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
+flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
+Rundpfeilen links und rechts ([ADR 0059](../decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
+Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
+eine Kachel. Pfeiltasten wählen, links und rechts auch über den Seitenrand; hoch aus der oberen
+Reihe führt auf die Reiter. Bild auf/ab blättert, Tab wechselt den Reiter. Maus und Finger tippen
+Kachel, Reiter und Pfeil direkt an. Esc oder der Pfeil oben links führen zurück ins Menü.
+`?level=<name>` an der Adresse führt direkt ins Level, auch in ein gesperrtes; ohne Menü und ohne
+Auswahl.
+
+Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
+Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
+Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts „?“ (Auftrag
+nochmal), Neustart und Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus;
+das Zahnrad im Menü stellt sie auf Auto, An oder Aus. Solange sie zu sehen sind, spricht
+der Auftrag von Knöpfen statt von Tasten.
+
+**Handy und Tablet:** Das erste Tippen mit dem Finger schaltet einmal ins Vollbild und, wo der
+Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schaltet es wieder ein.
+Das iPhone kennt kein Vollbild für Webseiten: Dort „Teilen → Zum Home-Bildschirm“, dann startet
+das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; auf einem
+längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
+mehr. Die Spielregeln hängen nicht an der Bildgröße.
+
+**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
+Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
+Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
+Platin, Tasten) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
+**F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein. Sie
+liegen halb durchsichtig über der Anzeige und verschieben nichts. Im Entwicklungsbau geht es
+auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich die Wahl; im gebauten
+Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
+das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).
+
+**Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
+dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
+**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
+Esc gelten für beide. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+(„Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
+die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
+Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
+zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
+Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
+geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
+
+**Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
+Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
+unter dem Reiter „Nur zu zweit“, allein grau („Nur zu zweit“).
+`npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
+
+| Stelle | was man tut |
+|---|---|
+| **Räuberleiter** | einer duckt sich (S oder ↓), der andere springt ihm auf den Kopf und kommt über die Mauer; drüben schiebt er den Riegel der Pforte auf |
+| **Zwei Platten** | auf jeder Platte steht einer, dann senkt sich das Schleusentor; es bleibt kurz offen, schließt nie auf einem Wolf und bleibt offen, wenn beide durch sind |
+| **Doppelpass** | den gelb umrandeten Ball dem anderen zuspielen, der schießt ihn ins Tor, jedes Stück binnen 3 s; dann geht das Tor dahinter auf |
+| **Schleuse** | beide Platten auf dem oberen Ufer öffnen das obere Tor; stehen beide im Kahn und ist das Tor zu, fährt die Kammer hinunter („Alle an Bord!“), unten geht das untere Tor auf |
+
+Dazu gibt es **Türme**, auf deren Plattform man nur mit Räuberleiter kommt.
+
+Das erste Koop-Level ist **„An der Schleuse“** (`?level=schleuse&spieler=2`), in Westgroßefehn.
+Man läuft am Kanal entlang und kommt am Haus des Schleusenwärters über die Gartenmauer. Dann
+geht es durch die Schleuse und zum Doppelpass vor dem Scheunentor des Museums. Hinten liegen
+die Wiesen am Fehntjer Tief mit Aussichtsturm, Siel und einem letzten Doppelpass. Es laufen
+nur fünf Füchse, keiner an einer Koop-Stelle.
+
+Ausprobieren lassen sich die Stellen einzeln auf der Bühne: `?level=koop-probe&spieler=2`, in
+der Auswahl mit `?buehnen`. Prüfen:
+
+- `node werkzeug/koop-stellen-pruefen.mjs`: ohne Browser.
+- `node werkzeug/koop-buehne-pruefen.mjs`: im Browser, `--fotos <ordner>` für Bilder.
+
+Dass ein Koop-Level **zu zweit zu schaffen** ist, beweist eine feste Tastenfolge für beide.
+Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
+`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs`.
+Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
+`--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge.
+
+**M nimmt deinen Lauf auf** (nur im Entwicklungsbau): Das Spiel startet neu, ab dem
+ersten Bild wird mitgeschrieben; nochmal M beendet und lädt eine JSON-Datei herunter.
+Nichts geht ins Netz. Wozu: siehe „Eingabefolgen und Mitschnitt".
+
+Der Atlas wird bei jedem Start neu gebaut (`npm run atlas`, mit den Fanshop-Karten) und liegt in `ausgabe/` —
+erzeugte Binärdateien gehören nicht in die Versionsgeschichte. **Quelle der Animationen
+bleibt das Rig**, nicht der Atlas: Geändert wird in `kunst/animationen.mjs`, abgenommen
+wird in der Animations-Schau ([ADR 0011](../decisions/0011-animation-schau-als-verstaendigungswerkzeug.md)).

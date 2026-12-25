@@ -3,7 +3,7 @@
  * WIE ENG IST EINE STELLE FUER EINEN MENSCHEN - nicht fuer einen Bot, der
  * aufs Bild genau drueckt (Hintergrund: wissen/2026-12-16-ein-level-vermessen.md).
  *
- * Aufruf (Spielserver mit eigenem Port, siehe README "Wiederholbar messen"):
+ * Aufruf (Spielserver mit eigenem Port, siehe docs/bot-und-pruefen.md, "Wiederholbar messen"):
  *   node werkzeug/spielraum.mjs [probe] --url http://localhost:5193/
  *        [--arbeiter 3] [--port 9510] [--je-stelle 3] [--nur-ziel]
  *        [--personen erwachsen:2,kind:4] [--wiederholungen 200] [--saat 1]

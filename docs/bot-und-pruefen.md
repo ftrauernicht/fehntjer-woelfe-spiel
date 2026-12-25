@@ -1,0 +1,401 @@
+# Bot, Lerner und Prüfwerkzeuge
+
+Wie das Spiel sich selbst prüft: der lernende Bot, der Entwurfsbericht, die Auflage-Regel und wiederholbares Messen.
+
+## Der Bot, der selbst spielt
+
+Das Spiel kann sich selbst spielen — über dieselben Tasten wie ein Mensch,
+angeschlossen an der einzigen Stelle, an der das Spiel nach einer Taste fragt.
+Er findet, was keine Standmessung findet: wo man hängenbleibt, wo der
+naheliegende Sprung der tödliche ist, was ein Fehlschlag kostet.
+
+Gesteuert wird er über den Messhaken auf der laufenden Seite:
+
+```js
+const s = messhaken.scene.getScene("probe");
+s.botStarten();                 // zusehen, in Echtzeit
+s.botBericht();                 // Tode, Treffer, zäheste Abschnitte
+
+// Eine Stelle so oft anfahren, bis klar ist, wie eng sie ist:
+await s.botKampagne({ name: "Kanal 36-41", startKachel: 33, zielKachel: 42,
+  versuche: 4, schrauben: [{ haltedauer: 0.1, absprungVor: 0.5 },
+                           { haltedauer: 0.2, absprungVor: 0.5 }] });
+```
+
+**Gemessen wird im Schnelllauf**, der die Szene selbst Schritt für Schritt
+treibt — rund achtmal so schnell wie Echtzeit und unabhängig vom Bildtakt des
+Fensters. Echtzeit ist zum Zusehen da. Eine Messung, bei der das Spiel
+gedrosselt lief, meldet sich selbst als `MESSUNG UNGÜLTIG`
+([ADR 0028](../decisions/0028-der-bot-spielt-selbst.md)).
+
+Was dabei herauskommt, liegt **pro Level** in [`probe/`](../probe/README.md):
+
+```bash
+node werkzeug/bot-gedaechtnis.mjs probe lesen
+```
+
+**Für Entwurfsfragen taugt der Bot aber nicht.** Wer reagiert, misst sich
+selbst: Dieselbe Stelle, an der er 0 % meldete, hat in Wahrheit unbegrenzten
+Spielraum. Dafür gibt es den Entwurfsbericht.
+
+## Der Entwurfsbericht — wie eng ist jede Lücke
+
+Nicht „schafft der Bot das Level", sondern **je Lücke eine Zahl**: wie weit
+darf man den entscheidenden Tastendruck verschieben, bevor es bricht. Abgespielt
+wird eine feste Tastenfolge, der Bot entscheidet nichts.
+
+```bash
+node werkzeug/level-bericht.mjs probe              # messen, Fenster sichtbar
+node werkzeug/level-bericht.mjs probe 0 320 --kopflos
+node werkzeug/vorfuehren.mjs probe                 # in Echtzeit ansehen
+```
+
+Das Fenster läuft **sichtbar mit**, damit man sieht, wenn etwas hängt.
+Zusätzlich meldet das Werkzeug einen Hänger selbst: eine **Startprobe** vor
+jeder Lücke prüft, ob die Figur dort überhaupt vom Fleck kommt, ein
+**Zeitwächter** bricht nach 180 s ab und schreibt „keine Aussage" statt stumm
+weiterzumahlen, und jede Generation nennt ihre Versuchszahl, jede Lücke ihre
+Dauer.
+
+| Spielraum | Urteil |
+|---|---|
+| unter 60 ms | SEHR ENG — Glückssache, auch für Geübte |
+| 60–120 ms | ENG — für Geübte, nicht für Gelegenheitsspieler |
+| 120–400 ms | GUT — spürbar, aber fair |
+| über 400 ms | LASCH — niemand merkt, dass da eine Hürde war |
+
+Findet eine Generation keine Folge, kommt die nächste mit größerem Vorrat: nur
+laufen · ein bis drei Sprünge · erst zurück für Anlauf · anstoßen und aus dem
+Stand · und zuletzt **fragen** — ein Modell bekommt Gelände, Spielregeln und die
+gescheiterten Versuche und schlägt einen anderen *Ansatz* vor, keinen anderen
+Zeitpunkt. Mit `ANTHROPIC_API_KEY` fragt es selbst, sonst legt es die Frage
+unter `ausgabe/fragen/` ab.
+
+Ein zweiter Lauf liest die Folgen des ersten aus `probe/<szene>-abschnitte.json`
+und probiert sie zuerst. Das spart das Suchen, nicht das Ausmessen — der
+Spielraum wird weiterhin vollständig gerastert, sonst stünde dort „geht noch"
+ohne Zahl. Der eigentliche Zweck ist ein anderer: Fällt eine Folge durch, die
+vorher trug, meldet der Bericht **welche Lücke deine Leveländerung getroffen
+hat** und misst sie neu. Mit `--ohne-gedaechtnis` bleibt es aus,
+mit `--nicht-speichern` unverändert.
+
+Hilfswerkzeuge: `gelaende-lesen.mjs` (Tritte, Lücken, Höhen), `stand-pruefen.mjs`
+(trägt dieser Startpunkt?), `mess-fenster-zu.mjs` (Notbremse für
+stehengebliebene Messfenster; mit `--ports 9410-9419` nur die eines Strangs).
+Wie die Zahlen zustande kommen und welche fünf
+Fehler ein Messwerkzeug unglaubwürdig machen, steht in
+[wissen/2026-12-16-ein-level-vermessen.md](../wissen/2026-12-16-ein-level-vermessen.md).
+
+## Nichts schwebt — die Auflage-Regel
+
+**Was steht, steht auf etwas** ([ADR 0030](../decisions/0030-was-steht-steht-auf-etwas.md)).
+In den Leveldaten (`src/logik/level-probe.ts`) trägt ein Teil, das aufliegt,
+keine Höhe — nur sein x (linke Bildkante, in Kacheln) und, wo unter ihm zwei
+Ebenen liegen, `"oben"`, `"mitte"` (die zweite von oben) oder `"unten"`. Die Höhe rechnet `levelPlatzieren()` in
+`src/logik/auflage.ts`, dieselbe Funktion für Szene und Prüfung.
+
+Jedes Teil hat eine Auflage-Art (`AUFLAGE` in `kunst/vorlage/regeln-kulisse.mjs`,
+ohne Eintrag `steht`):
+
+| Auflage | Regel |
+|---|---|
+| `steht` | mindestens **80 %** der gemessenen Fußspanne liegen auf, höchstens **2 px** Luft — auf Gelände gemessen an der gemalten Narbe, Spalte für Spalte |
+| `schwimmt` | Fuß zu mindestens 80 % über Wasser, auf dem Spiegel |
+| `steckt` | um `eintauchen.wasser` bzw. `eintauchen.land` eingetaucht (Pfähle, Bülten, Eckfahnen) |
+| `frei` | darf schweben — heute nur die Pokale |
+
+Auf Klappe, Kahn und Schranke darf nichts stehen; nur Bälle liegen dort und
+fahren mit.
+
+**Prüfen:**
+
+```bash
+npm run schweben                            # Bauprobe, ohne Browser, unter 1 s
+node werkzeug/auflage-vorab.mjs --alle      # jedes Teil mit Höhe und Unterlage
+node werkzeug/auflage-faelle.mjs            # die festen Fälle der Regel, ausführlich
+```
+
+Im Entwicklungsbau zeigt die Szene jeden Verstoß als roten Rahmen am Teil und in
+der Konsole; `npm run spielen` startet trotzdem, damit man die Stelle sieht.
+
+**Was den Bau anhält:** `npm run spiel:bauen` läuft `kulisse` → `schweben` →
+`atlas` → `vite build`. Rot und damit kein Bau bei
+
+- einem Verstoß im Level (Meldung mit Tabelle, Eintrag, x und Grund),
+- einer Ausnahme, zu der es keinen Verstoß gibt,
+- einem roten festen Fall — dann rechnet die Regel selbst anders als festgelegt,
+- fehlendem `ausgabe/atlas/kulisse-teile.json` (Exit 2).
+
+Bekannte Ausnahmen und mitfahrende Bälle stehen in jeder Ausgabe, halten aber
+nicht an.
+
+**Ausnahme erklären** — nur, wenn Verschieben im Level nicht geht: in
+`AUSNAHMEN` in `src/logik/level-probe.ts` ein Eintrag mit der Tabelle, dem x
+**genau** wie in der Tabelle, und dem Grund:
+
+```ts
+{ tabelle: "SCHMUCK", x: 14.7, grund: "warum dieser Halm so stehen muss" },
+```
+
+**Nach einer Änderung an Kulissenbildern**, `regeln-kulisse.mjs` oder
+`kulisse-bauen.mjs` zusätzlich im laufenden Spiel messen — die Bauprobe kennt
+nur die Zahlen aus `kulisse-teile.json`, nicht das gerenderte Bild:
+
+```bash
+# Spielserver muss laufen; SPIEL_URL zeigt auf ihn (hier der von npm run spielen)
+SPIEL_URL=http://localhost:5173/ node werkzeug/schweben-messen.mjs      # jedes gezeichnete Teil gegen die sichtbare Oberfläche
+SPIEL_URL=http://localhost:5173/ node werkzeug/mitfahren-pruefen.mjs   # Bälle auf Klappe und Kahn, Wolf auf den Bohlen
+SPIEL_URL=http://localhost:5173/ node werkzeug/auflage-abgleich.mjs    # Flächenmodell gegen die Körper der Szene
+```
+
+## Wiederholbar messen
+
+Jede Messung beruht darauf, dass dieselben Tasten ab demselben Anfang denselben
+Lauf ergeben. Dafür gilt:
+
+- **Messung ankündigen** vor dem Neustart: `szene.messungAnkuendigen(startwert)`.
+  Das legt den Zufall fest (ob ein Fuchs flach schießt oder flankt, wohin Bälle
+  fliegen) und hält die Browserschleife ab dem Aufbau an — sonst laufen zwischen
+  Neustart und Messung Bilder unbestimmter Zahl und Länge.
+- **Messläufe takten die Szene selbst** und wecken die Schleife erst am Ende
+  wieder (`messlauf`, auch bei einem Fehler).
+- **Durchläufe sind verwundbar.** `botLauf` zählt Gegnertreffer wie im Spiel;
+  nur Stellenmessungen (`botDrehbuch`, `botSpur`, `botKampagne`) schalten
+  Gegner ab, damit die Stelle gemessen wird und nicht der Zufall.
+
+```bash
+node werkzeug/gleichlauf-pruefen.mjs probe                 # der gelernte Weg, 3 Läufe, Prüfsumme über die ganze Welt
+node werkzeug/gleichlauf-pruefen.mjs probe --start 114     # ab einer Eckfahne, nach Marken
+node werkzeug/zeichnen-pruefen.mjs probe                   # dasselbe Spiel mit und ohne Bild? (Der Lerner übt ohne)
+node werkzeug/gleichlauf-pruefen.mjs probe --ohne-ankuendigung   # zum Vergleich: ohne Ankündigung
+```
+
+Die Prüfung vergleicht alle 60 Bilder eine Prüfsumme über Wolf, Gegner, Bälle,
+Kahn, Klappe, Uhr und Zufall und meldet die erste Abweichung. Mehrere Messungen
+gleichzeitig brauchen getrennte Debug-Ports (`--port`) und, wenn am Code
+gearbeitet wird, einen eigenen Spielserver (`SPIEL_URL=http://localhost:5190/`),
+damit kein Neuladen per HMR in eine laufende Messung fährt.
+
+### Gleich in jedem Browser
+
+Für Online-Koop muss auch ein anderer Browser aus denselben Tasten dasselbe Spiel rechnen
+([ADR 0050](../decisions/0050-gleich-rechnen-korrekt-gerundet.md)):
+
+```bash
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleichlauf-browser.mjs alle --browser chrome,firefox
+SPIEL_URL=http://localhost:5190/ node werkzeug/gleich-rechnen-pruefen.mjs --chrome   # oder --firefox, ohne: Node
+node werkzeug/gleich-rechnen-pruefen.mjs --regel     # kein Math.sin & Co. im Ablauf (in npm run level:pruefen)
+```
+
+Das erste spielt je Level den Weg aus dem Lerner-Archiv in jedem Browser und vergleicht die
+Prüfsummen alle 60 Bilder. Firefox läuft kopflos mit frischem Profil
+(`werkzeug/mess-firefox.mjs`). Safari geht von Hand, siehe
+[Wissensblatt](../wissen/2026-12-24-gleiches-rechnen.md#wie-man-es-misst).
+
+Mit WebKit und mit Spielständen über Engines hinweg, Playwright außerhalb des Repos
+([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md), Befund C1):
+
+```bash
+SPIEL_URL=http://localhost:5194/ PLAYWRIGHT_PFAD=<ordner> node werkzeug/browser-gleich.mjs alle \
+  --engines chromium,firefox,webkit,chrome
+```
+
+### Spielstand: zurückkehren statt nachspielen
+
+`szene.standSichern()` liefert die ganze Welt als reines JSON (Wolf, Gegner,
+Bälle samt der zur Laufzeit erzeugten, feste Körper, Zähler, Zufall,
+Ereignisbuch, Zeitgeber, Kamera), `szene.standLaden(stand)` setzt sie wieder
+ein — in dieselbe oder in eine frisch gestartete Szene. Was dazugehört und
+warum, steht in `src/spiel/spielstand.ts`. Bekommt die Szene ein neues Feld,
+das dort nicht eingeordnet ist, **verweigert `standSichern` den Dienst** und
+nennt es: Ein vergessenes Feld soll auffallen, nicht still einen anderen Lauf
+ergeben.
+
+```bash
+node werkzeug/stand-treue.mjs --bilder 24000         # sichern, laden, gleiche Tasten: gleiche Welt?
+node werkzeug/stand-treue.mjs --vergessen letzteRettung --ohne-zeit   # Gegenprobe: muss ROT werden
+node werkzeug/stand-treue.mjs --folge probe/probe-archiv-durchkommer.json --ohne-zeit
+#   Tasten = Zielweg des Lerners statt der Fahrregel: deckt das ganze Level ab,
+#   auch wenn die Regel nach einer Levelaenderung irgendwo ertrinkt.
+```
+
+Geprüft wird nicht nur die Prüfsumme, sondern auch das Ereignisbuch und der
+volle Stand 120 Bilder nach dem Laden — die Gegenprobe zeigt, dass ein
+vergessener Haltezeit- oder Bildzähler **nur** dort auffällt. Laden kostet
+rund 3 ms, Abspielen bis Kachel 250 rund 1 s in enger Schleife und über 40 s
+so, wie `botLauf` taktet (`setTimeout` je Bild).
+
+Gegnerbälle eines besiegten Gegners schrumpfen im Spieltakt, nicht mit einem
+Phaser-Tween: Tweens rechnen mit der Wanduhr (`Date.now`) und sind im
+Schnelllauf weder wiederholbar noch sicherbar.
+
+### Eingabefolgen und Mitschnitt
+
+- **`szene.botFolge(startKachel, folge, optionen)`** spielt eine Folge nach
+  [`probe/archiv-schema.md`](../probe/archiv-schema.md) (`[{t:"RJ", n:12}, …]`) Bild für
+  Bild mit festen 1/60 s, nach demselben Vorlauf wie `botLauf` (9 Bilder ohne Taste
+  nach dem Einsetzen), meldet alle 6 Bilder die Zelle und gibt das Ereignisbuch ab
+  Bild 1 zurück. Mit `startwert` in den Optionen kündigt es selbst an und startet
+  neu; `startKachel: null` heißt: nicht einsetzen, kein Vorlauf (Levelanfang, wie
+  `create()` ihn stellt). Weitere Optionen: `pruefAlle`, `nachEnde`,
+  `echtzeit`/`tempo` (auch als Funktion, unter 1 Zeitlupe), `echtzeitAb` (bis dahin
+  ungezeichnet vorspulen), `halt` (Abbruch, Ende `abgebrochen`), `verwundbar`,
+  `abbrechenBeiTod`, `spur`, `vorlauf`.
+  Logik in `src/spiel/bot-folge.ts`, ohne Phaser — der Lerner kann `zelleVon` &
+  Co. direkt aus Node laden.
+- **Der Mitschnitt** (Taste M) schreibt je Bild die Tasten **und die tatsächliche
+  Bildlänge** mit, dazu Startwert, Physikrest und `levelPruefsumme`
+  (`src/logik/level-pruefsumme.ts`). Ein Mensch spielt mit ungleich langen Bildern;
+  dieselben Tasten mit festen 1/60 s wären ein anderer Lauf.
+  Das Ereignisbuch am Ende kommt mit (wo du gestorben bist, getroffen wurdest).
+  `mitschnittAbspielen(daten)` spielt bitgenau nach, samt Ereignisbuch, `mitschnittAlsFolge(daten)` macht
+  daraus eine Folge mit festen Bildern als Startgerüst für den Lerner — und misst, ab
+  wann sie dem Original davonläuft (gemessen nach 1–6 s, Toleranz 0,25 Kacheln).
+- **Zu zweit** steht in einer Folge vor den Tasten von Spieler 2 ein Strich (`"RJ|LS"`); ohne
+  Strich drückt Spieler 2 nichts. Der Mitschnitt schreibt zu zweit beide mit (`start.spieler: 2`).
+  `szene.botRegie(waehle, bilder)` fragt je Bild eine Funktion nach den Tasten und gibt die
+  gespielte Folge zurück. Darauf baut `werkzeug/folge-zuzweit.mjs` (siehe „Was nur zu zweit geht“).
+
+```bash
+node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
+node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
+node werkzeug/mitschnitt-pruefen.mjs --zuzweit   # dasselbe mit zwei Spielern an einer Tastatur
+```
+
+**Wache gegen Tweens.** Phasers `TweenManager` rechnet mit der Wanduhr (`Date.now()`),
+nicht mit der Bildlänge (siehe oben). Folge und Mitschnitt melden in `warnungen`, wenn
+während eines Laufs ein Tween lief — heute läuft im Spiel keiner, ein neuer fiele so auf.
+
+### Der Lerner: zurückkehren, erkunden, merken
+
+`werkzeug/lerner.mjs` sucht wie Go-Explore: ein **Archiv aus Zellen** (Ort, Höhe,
+Boden — beim Durchkommer dazu die **Füllstufe** des Pokals, sonst stünde er vor dem
+geschlossenen Stadiontor), aus dem er eine Zelle wählt, ihren **Spielstand lädt**
+und von dort 30–120 Bilder aus **Bausteinen** probiert (laufen, warten, kurz/lang
+springen, Absprung verschieben, ducken, Anlauf nehmen, schießen …) — gewichtet nach
+dem Grund, den die Szene dort zuletzt gemeldet hat. Der Wolf ist dabei verwundbar.
+
+```bash
+# Spielserver eines Strangs: npx vite --port 5191 --strictPort
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --minuten 10   # lernt, 3 Arbeiter (--arbeiter: höchstens halbe Threads minus 2)
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --bestweg 3    # Zielweg 3x vom Levelanfang
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --nur-pruefen  # jede Zelle nachspielen
+SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs --vergessen-ab 325   # Level ab dort umgebaut
+node werkzeug/lernkarte.mjs        # zusehen: http://localhost:5199/
+node werkzeug/lern-bericht.mjs probe   # probe/probe-erkenntnisse.md
+```
+
+- **Das Archiv** `probe/probe-archiv-durchkommer.json` bleibt über Sitzungen und
+  wird alle zwei Sekunden geschrieben (`laeuft`, Arbeiter, Versuche — die Lernkarte
+  zeigt, wenn es steht). Es enthält **Folgen, keine Spielstände**: Ein Stand ist an
+  den Bau gebunden; die Folge ist der Beweis. Beim Start und beim ersten Gebrauch
+  einer Zelle wird ihre Folge vom Levelanfang nachgespielt — landet sie woanders,
+  steht die **erste Abweichung** in `veraendert`, und alles dahinter auf diesem Weg
+  fliegt aus dem Archiv und wird neu erschlossen.
+- **Stichprobe** jede Minute: eine geladen gefundene Zelle am Stück nachspielen.
+  Nur wenn das stimmt, beweisen die Folgen etwas.
+- Sanft anhalten: Datei `probe/probe-archiv-durchkommer.json.halt` anlegen
+  (Strg+C beendet sofort; geschrieben ist dann der Stand von vor höchstens 2 s).
+  Der Lerner verbraucht die Datei und löscht sie. Solange er läuft, liegt daneben
+  `….json.lauf` mit seiner pid — ein zweiter Lerner auf dasselbe Archiv startet
+  dann nicht (Code 4).
+- Schema und alle Erweiterungen: [`probe/archiv-schema.md`](../probe/archiv-schema.md).
+
+### Das Debug-Menü
+
+Den Lerner aus dem laufenden Spiel starten, ihm zusehen und seine Wege im Spiel
+abspielen — **nur im Entwicklungsbau** (`npm run spielen` oder `npx vite`); im
+gebauten Spiel gibt es weder Menü noch Schnittstelle
+([ADR 0031](../decisions/0031-debug-menue-im-spiel.md)).
+
+| Taste | |
+|---|---|
+| **F2** | Menü auf / zu. Solange es offen ist, gehen keine Tasten ins Spiel |
+| **F3** oder **^** | Debugzeilen oben links an / aus, zuerst aus (^ ist die Taste links der 1; gemerkt über den Neustart, nicht im Spielstand) |
+| **Esc** | einen Bot-Lauf im Spiel anhalten |
+
+Das Menü gilt dem Level, das im Spiel läuft. Für ein anderes erst dorthin wechseln.
+
+Oben die **Lernkarte** (dieselbe wie `lernkarte.mjs`, eingebettet): Level als Streifen,
+Zellen, Ereignisse, Bestwert, Arbeiter. Ein Klick ohne Ziehen wählt die Stelle für
+„Lauf ab hier". Darunter vier Spalten:
+
+- **Lerner starten** — Persona, *Aus Archiv weiterlernen* oder *Frisch anfangen*,
+  Arbeiter 1–3, Minuten (0 = ohne Grenze), Startwert (gilt nur frisch — ein Archiv
+  bringt seinen mit), *bis geschafft*, *Arbeiter sichtbar* (Chrome-Fenster),
+  *nur nachprüfen* (nach einer Leveländerung), erster Debug-Port (Standard 9490).
+  **Frisch schreibt in eine eigene Datei** `probe/<level>-archiv-<persona>-frisch.json`
+  (in `.gitignore`) und überschreibt nur einen früheren Frisch-Lauf, nie das
+  gewachsene Archiv. *Anhalten* legt die Halt-Datei an; der Lerner beendet seine
+  Runde, schreibt das Archiv mit `laeuft: false` und schließt seine Chromes. Wirkt
+  das nach 90 s nicht, wird der Prozessbaum beendet und das Archiv auf
+  `laeuft: false` gesetzt (Stand des letzten Zwei-Sekunden-Schreibens).
+  Es läuft immer nur ein Lerner; einer aus dem Terminal wird erkannt
+  (Sperrdatei oder frisch geschriebenes `laeuft: true`) und kann von hier
+  angehalten werden.
+- **Stand** — Bestwert, durchs Stadiontor ja/nein, Pokal des Bestwegs gegen die
+  Torgrenze, Versuche, Zellen, „Stand vor N s", Arbeiter mit Zelle und Dauer. Eine
+  rote Warnung erscheint, wenn der Lerner läuft, das Archiv sich aber über 60 s
+  nicht geändert hat (dann mit seiner letzten Ausgabezeile), oder wenn ein Archiv
+  „läuft" sagt, aber niemand mehr schreibt.
+- **Letzte Ereignisse** (mit Grund) und die **Ausgabe des Lerners**.
+- **Im Spiel ansehen** — Tempo 0,5× / 1× / 2× / 4× (auch während des Laufs),
+  *Bestlauf ansehen* (Zielweg, sonst der Weg zum Bestwert, vom Levelanfang),
+  *Neueste Entdeckung ansehen* (Weg zur zuletzt gefundenen Zelle), *Lauf ab hier*
+  (Weg zur gewählten Zelle; bis 3 s davor vorgespult, danach gehört die Tastatur
+  dir — dort weiterspielen). Das Menü geht dabei zu, oben rechts zeigt eine
+  Plakette „Bot spielt" mit Tempo und Stopp. Dazu der **Mitschnitt** (wie Taste M)
+  starten/beenden und den letzten abspielen.
+
+Die Schnittstelle (`werkzeug/debug-schnittstelle.mjs`, nur von diesem Rechner,
+Starten/Anhalten nur als JSON ohne fremden Origin):
+
+```text
+GET  /__debug/lerner/stand?level=&persona=&quelle=archiv|frisch
+POST /__debug/lerner/start   {level, persona, quelle, arbeiter, minuten, startwert, bisGeschafft, sichtbar, nurPruefen, port}
+POST /__debug/lerner/stop    {level, persona, quelle}
+GET  /__debug/lerner/weg?level=&persona=&quelle=&art=best|neueste|zelle[&zelle=|&x=]
+GET  /__debug/lernkarte/?level=&persona=&quelle=&eingebettet=1
+```
+
+Zum Ausprobieren ohne das echte Archiv: `DEBUG_ARCHIV_ORDNER=<ordner mit einer Kopie>`
+und `DEBUG_LERNER_PORT=<erster Port>` beim Start von Vite setzen.
+
+### Wie eng ist es für einen Menschen?
+
+Der Lerner drückt aufs Bild genau. `werkzeug/spielraum.mjs` fragt an jeder Stelle
+des Berichts (Kanal, Steg, Kante, Gegnerhäufung) und an mehreren Lösungen des
+Archivs (Zielweg plus die drei häufigsten), wie viel Ungenauigkeit sie verträgt:
+
+- **Fenster:** Jedes Ereignis der Passage (Druck und Loslassen von Springen,
+  Ducken, Schießen; jeder Richtungswechsel) wird allein um ±1…±12 Bilder
+  verschoben. Das zusammenhängende Stück um 0 in ms, mit den Schwellen des
+  Lückenberichts; das engste Ereignis ist das Fenster der Lösung. LASCH heißt
+  „mindestens 400 ms".
+- **Ungenauigkeit:** alle Ereignisse zugleich, normalverteilt, 200-mal je Persona
+  mit fester Saat. σ = 2 Bilder (Erwachsener) und 4 Bilder (Kind) sind
+  **Annahmen**, nicht gemessen (`--personen erwachsen:2,kind:4`).
+- **Geglättet:** jede Lösung zusätzlich ohne die Tasten, die sie nicht braucht
+  (Anhalten, kurzes Links, Schüsse ins Leere …) — der Lerner drückt sie, ein
+  Mensch nicht, und im Modell wiegen sie schwer.
+- **Methodenprobe:** die feste Folge des Lückenberichts, mit derselben Messung,
+  dazu ein Nachbau seiner eigenen Rechnung. Sie muss dieselbe Kategorie ergeben,
+  sonst misst A6 etwas anderes (`--nur-probe` rechnet nur sie neu, ~1 min).
+
+```bash
+# Spielserver eines Strangs: npx vite --port 5193 --strictPort
+node werkzeug/spielraum.mjs --url http://localhost:5193/          # alles, 3 Chromes, ~25 min
+node werkzeug/spielraum.mjs --url http://localhost:5193/ --nur-ziel --stellen kanal-214-232
+node werkzeug/lern-bericht.mjs probe   # Spalte "Spielraum: Mensch (Lückenbericht)"
+```
+
+Gespielt wird aus Spielständen: Jeder Weg einmal vom Levelanfang, dann ein Stand
+kurz vor der Stelle, und jede Variante lädt ihn. Vorher muss die unveränderte
+Passage aus dem Stand im selben Bild ankommen wie am Stück. Ergebnis:
+`probe/probe-spielraum.json`.
+
+**Was das Modell nicht kann:** Der Mensch darin drückt blind nach der Uhr. Wer
+einen Sprung verpatzt, gleicht beim nächsten nicht aus; solange er „rechts" hält,
+ist das gleichgültig, bei Anhalten und Wenden unterschätzt es ihn. Die σ prüft erst
+ein Mitschnitt (Taste M). Und gemessen werden Lösungen des Lerners — gibt es einen
+bequemeren Weg, den er nicht kennt, kennt ihn auch diese Messung nicht.

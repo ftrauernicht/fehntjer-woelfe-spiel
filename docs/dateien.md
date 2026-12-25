@@ -1,0 +1,139 @@
+# Was wo liegt
+
+Der Dateibaum des Repositorys mit einer Zeile je Datei.
+
+## Was hier liegt
+
+```
+kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
+kunst/teile/     die zerschnittenen Koerperteile + teile.json
+kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (stillgelegt)
+kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
+                 ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
+kunst/muster/    Fellmuster je Koerperteil (Fanshop)
+kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
+werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
+                 vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette,
+                                    mit Mehrheitsfilter gegen Dithering
+                 zerschneiden.mjs   Kurven auf Koerperteile verteilen
+                 teile-mischen.mjs  Teile aus mehreren Vorlagen zusammensetzen
+                 loecher-fuellen.mjs verdeckte Flaechen rekonstruieren
+                 strichwerk.mjs     das Schwarz der Vorlage auf die Teile
+                                    auftragen
+                 abgleich.mjs       Figur gegen Vorlage messen (npm run
+                                    abgleich)
+                 loecher-zaehlen.mjs wo fehlt Flaeche, die die Vorlage hat
+                                    (npm run loecher)
+                 scheiben-messen.mjs wie gross eine Gelenkscheibe sein darf,
+                                    ohne beim Drehen hervorzustehen
+                 figur-bauen.mjs    die ganze Kette (npm run figur)
+                 film.mjs           eine Animation als FOLGE ansehen: GIF
+                                    und nummerierter Streifen (npm run film)
+                 lupe.mjs           Ausschnitte gross, auf hellem UND
+                                    farbigem Grund
+                 vergleich.mjs      Figur neben und ueber der Vorlage
+                 wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
+                 atlas.mjs          Animationen aus dem Rig zu einem
+                                    Sprite-Atlas fuer Phaser (npm run atlas)
+                 symbol.mjs         App-Symbol und Manifest fuer den
+                                    Home-Bildschirm (laeuft mit npm run atlas)
+                 vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
+                                    dem Rig nach docs/social-preview.png
+                 fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
+                                    mit npm run atlas, neu nur bei Aenderung)
+                 fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
+                 fanshop-messen.mjs was das Umfaerben im Browser kostet
+                 fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
+                 fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
+                 webp-bauen.mjs     ausgelieferte WebP neben jedes PNG (ADR 0056;
+                                    laeuft mit npm run atlas und kulisse)
+                 auslieferung-vite.mjs Vite-Plugin: Dateien mit Fingerabdruck
+                                    unter assets/, virtual:dateien
+                 ladezeit-pruefen.mjs Ladezeit mit gedrosseltem Netz messen
+                 pakete-pruefen.mjs fehlt einem Level ein Kulissenteil?
+                 bilder-vergleichen.mjs WebP gegen PNG: verlustfrei bitgleich,
+                                    Kulisse je Teil mit Vergleichsbild
+                 schaerfe-fotos.mjs Fotos in Geraeteaufloesung (ADR 0057)
+decisions/       Architecture Decision Records - das Warum
+wissen/          Recherchiertes - damit nichts zweimal gesucht wird
+server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
+                 package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
+deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+.github/workflows/images.yml  baut die beiden Images für den Betrieb (ADR 0054)
+src/index.html   das Spiel
+src/haupt.ts     Phaser-Start
+src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
+                 bewegung.ts  welche Animation zu welchem Zustand
+                 level-liste.ts, level-<name>.ts  die Level (ADR 0033)
+                 erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
+                 fanshop-katalog.ts  die Artikel als Daten
+                 umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
+                 menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
+                 namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
+                 abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
+                 kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
+                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
+                 einstellungen.ts  Landschaft, Touch: lesen, ändern, alte Merker übernehmen (ADR 0045)
+                 schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
+                 bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
+                 dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
+                 markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
+                 hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
+                 wind.ts, meer.ts  Böen nach der Uhr, Tretboote, Jollen, Bootshaus (ADR 0051)
+                 eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
+                 bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
+                 gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
+                 - keine davon kennt Phaser (ADR 0006)
+src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
+                 szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
+                 szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
+                 wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
+                 einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
+                 profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
+                 fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
+                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
+                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
+                 szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
+                 markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
+                 hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
+                 meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
+                 eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
+                 touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
+                 vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
+                 sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
+                 hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
+                 tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
+                 fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
+                 gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
+kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
+kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs, kunst/meer-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
+ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
+```
+
+**Die Figur bewegt sich.** Siebzehn Animationen nach dem
+[Kanon](../wissen/2026-12-13-animations-kanon.md), alle einzeln abgenommen
+([ADR 0012](../decisions/0012-jede-animation-wird-einzeln-abgenommen.md)): `idle` und fünf
+Leerlaufgesten, `gehen`, `rennen`, `ducken`, die fünf Sprungphasen einzeln, `schuss`, `autsch`
+und `jubel`. Dazu Blinzeln und eine Blickrichtung, die der Bewegung folgt statt dem Spieler.
+
+Vier der zwölf Grundsätze der Animation sind umgesetzt:
+
+| Grundsatz | wie |
+|---|---|
+| Slow In / Slow Out | Smoothstep beim Zwischenrechnen |
+| Follow Through | je Teil ein Versatz beim Ablesen — der Schwanz hinkt 0,14 Zyklen nach |
+| Anticipation | eigene Phase vor Sprung und Strecken |
+| Squash and Stretch | Drehpunkt am **Boden**, sonst heben sich die Füße beim Landen |
+
+Neue Mechanik kommt vor neuer Grafik, getestet wird aber am echten Modell statt am Grauklotz
+([ADR 0010](../decisions/0010-mechanik-vor-grafik-grauklotz-zuerst.md)).

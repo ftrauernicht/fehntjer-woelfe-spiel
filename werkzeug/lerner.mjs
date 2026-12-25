@@ -2,7 +2,7 @@
 /**
  * DER LERNER - Go-Explore fuer ein Level: Archiv, zurueckkehren, erkunden.
  *
- * Aufruf (Spielserver mit eigenem Port, siehe README "Wiederholbar messen"):
+ * Aufruf (Spielserver mit eigenem Port, siehe docs/bot-und-pruefen.md, "Wiederholbar messen"):
  *   SPIEL_URL=http://localhost:5191/ node werkzeug/lerner.mjs [probe] [durchkommer]
  *        [--arbeiter 3] [--port 9490] [--minuten 60] [--startwert 7]
  *        [--archiv <pfad>] [--ohne-archiv] [--bis-x 250] [--bis-geschafft]
