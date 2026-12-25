@@ -28,6 +28,16 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   im Speicher für die Ratenbegrenzung), kein Gerät, kein Alter.
   Er läuft als Container gegen Postgres und wird in `images.yml` gegen ein echtes
   Postgres geprüft.
+- **Der Treff für „Online zu zweit“ ist freiwillig und speichert nichts** (`treff/`,
+  [ADR 0058](decisions/0058-online-koop-eingabe-gleichlauf.md)): Ein Bau ohne Treff-Adresse
+  öffnet nie eine Verbindung. Er hält Räume nur im Speicher (höchstens 30 Minuten), höchstens
+  zwei Plätze je Raum, und reicht zwischen den beiden Geräten nur Nachrichten bekannter Art und
+  Größe weiter: Tasten je Bild, Prüfsummen, bei Bedarf den Spielstand, den Namen als Nummer in
+  der Wortliste und drei feste Emotes. Kein Chat, kein freier Text; das Spiel zeigt nie Text an,
+  der über das Netz kam. Die Geräte sehen einander nicht, nur den Treff. IP-Adressen kennt er nur
+  flüchtig im Speicher für die Ratenbegrenzung und schreibt sie nirgends hin. Je Verbindung
+  höchstens 200 Nachrichten je Sekunde (Vorrat 400), 1 KB je Steuernachricht, 256 KB je Stand,
+  10 falsche Raumcodes je IP in 10 Minuten.
 - **Keine Werbung, keine Analyse, keine Anfrage an einen fremden Server**
   ([ADR 0003](decisions/0003-keine-werbung-sondern-spenden.md)).
 - **Keine freien Texteingaben.** Profilnamen werden aus festen Wortlisten
@@ -39,7 +49,7 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   nur Anfragen von `127.0.0.1` an, POST nur vom eigenen Origin und nur als JSON
   (`werkzeug/debug-schnittstelle.mjs`).
 
-Bleiben: der Abgleich-Dienst, die ausgelieferte Abhängigkeit Phaser, die Build-Kette und die
+Bleiben: der Abgleich-Dienst, der Treff, die ausgelieferten Abhängigkeiten Phaser und `ws`, die Build-Kette und die
 Werkzeuge unter `werkzeug/`, die lokal und in der CI laufen. Die Werkzeuge
 lesen nur Dateien aus diesem Repository.
 
@@ -52,5 +62,6 @@ lesen nur Dateien aus diesem Repository.
 | Statische Analyse (CodeQL, `security-extended`), wöchentlich und bei jedem Pull Request | `.github/workflows/codeql.yml` |
 | Workflows mit kleinsten Rechten (`contents: read`; schreiben dürfen nur CodeQL in den Sicherheitsbereich, `images.yml` nach GHCR und die beiden Dependabot-Workflows an dessen Pull Requests), Actions auf Commit-SHA gepinnt | `.github/workflows/` |
 | Abgleich-Dienst gegen PGlite und Postgres 18 geprüft, Images nur von `main` mit Freigabe nach `:betrieb` | `.github/workflows/images.yml` |
+| Treff ohne Browser geprüft (Räume, Fristen, Grenzen, Herkunft, keine IP in der Ausgabe), dazu der Gleichlauf über eine gestörte Leitung | `.github/workflows/ci.yml`, `werkzeug/treff-pruefen.mjs`, `werkzeug/fern-logik-pruefen.mjs` |
 | Abhängigkeiten: Dependabot wöchentlich (npm), monatlich (Actions, Basis-Images), Sicherheits-Updates sofort; nach grüner CI automatisch nur Patch und Werkzeuge | `.github/dependabot.yml`, `.github/workflows/dependabot-*.yml` |
 | Secret Scanning, Push Protection und private Meldung | Repository-Einstellungen |

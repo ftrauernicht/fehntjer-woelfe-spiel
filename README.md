@@ -63,7 +63,7 @@ Alles, was im Spiel abläuft, rechnet in jedem Browser dieselben Bits: feste sec
 Rechenschritte je Sekunde, eigener Zufall, selbst gerundete Winkelfunktionen
 ([ADR 0041](decisions/0041-sechzig-schritte-und-zwischenbilder.md),
 [ADR 0050](decisions/0050-gleich-rechnen-korrekt-gerundet.md)). Darauf beruhen der
-lernende Bot, die Bestweg-Prüfung und der geplante Koop über das Netz ([ADR 0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
 
 ## Prüftore
 
@@ -113,7 +113,10 @@ Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten s
 **Spielmodi.** Allein spielt man die Saison der Reihe nach, mit Fortschritt je Profil. Zu zweit
 an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 ([0049](decisions/0049-lokal-zu-zweit.md)). Koop-Level stehen in einer eigenen Reihe und starten
-nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). Tasten und Ablauf: [Spielen](#spielen).
+nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online zu zweit“ ist für zwei
+Geräte gebaut: Raum mit drei Bildwörtern, drei feste Emotes, kein Chat; nur in einem Bau mit
+Treff-Adresse und hinter der Elternschranke ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
 (Landschaft, Touch-Knöpfe, Bildcode) und „Für Erwachsene“ hinter einer Rechenaufgabe
@@ -158,7 +161,7 @@ Spiel ohne Abgleich, läuft; Phase 2 schaltet „Weiterspielen“ über `https:/
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
-- Koop über das Netz: vorgeschlagen als Eingabe-Gleichlauf über einen eigenen Vermittler ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)). Chromium, Chrome, Firefox und WebKit rechnen alle Bestwege gleich, und ein Spielstand lässt sich zwischen ihnen übertragen. Der Netzcode fehlt noch ([`wissen/2026-12-25-online-koop-machbarkeit.md`](wissen/2026-12-25-online-koop-machbarkeit.md))
+- Online zu zweit: gebaut und lokal geprüft (Gleichlauf, Treff, Menü), noch nicht in Betrieb; wartet auf Rechtsklärung, Auslieferung des Treffs und CSP ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Stufe C6)
 
 ## Spielen
 

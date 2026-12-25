@@ -1,8 +1,9 @@
 # 0058 — Online-Koop im Eingabe-Gleichlauf: Tasten je Bild über einen eigenen Vermittler, Prüfsumme alle 60 Bilder, Stand vom Gastgeber
 
-- **Status:** Vorgeschlagen. Gebaut und geprüft wird nur lokal. Online geht es erst nach der
-  Rechtsklärung (Datenschutz für Kinder) und der Freigabe des Betreibers.
-- **Datum:** 2026-12-25
+- **Status:** Angenommen für den lokalen Bau (Stufen C2 bis C5, siehe „Umsetzung“ unten). In
+  Betrieb geht es erst nach der Rechtsklärung (Datenschutz für Kinder) und der Freigabe des
+  Betreibers (C6). Ohne `VITE_TREFF_DIENST` beim Bauen fehlt die Funktion ganz.
+- **Datum:** 2026-12-25 (Vorschlag und Befund C1), Umsetzung C2 bis C5 am 2026-12-25
 - **Setzt fort:** [0049](0049-lokal-zu-zweit.md) (zu zweit an einem Gerät),
   [0050](0050-gleich-rechnen-korrekt-gerundet.md) (jeder Browser rechnet dasselbe),
   [0053](0053-koop-stellen-und-leveltyp.md) (Koop-Stellen und Koop-Level); Stufe 7 im
@@ -11,10 +12,13 @@
   [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Riegel, Elternschranke, nichts gespeichert),
   [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) (eigene Images, eigener Server des Betreibers in
   Deutschland, CI)
-- **Betrifft (geplant):** `src/logik/eingabe.ts`, `src/spiel/eingabe-quellen.ts`,
-  `src/spiel/szene-probe.ts` (`eingabe`, `update`, `folgeAnschluss`), `src/spiel/spielstand.ts`,
-  `src/spiel/bot-folge.ts`, neu `src/logik/fern.ts`, `server/treff/`, `werkzeug/fern-pruefen.mjs`;
-  heute schon `werkzeug/browser-gleich.mjs`
+- **Betrifft:** neu `src/logik/fern-protokoll.ts`, `src/logik/fern.ts`, `src/logik/fern-sitzung.ts`,
+  `src/spiel/fern-verbindung.ts`, `src/spiel/fern-spiel.ts`, `src/spiel/fern-anzeige.ts`, `treff/`,
+  `werkzeug/fern-logik-pruefen.mjs`, `werkzeug/treff-pruefen.mjs`, `werkzeug/fern-pruefen.mjs`,
+  `werkzeug/bau-kennung.mjs`; geändert `src/spiel/szene-probe.ts` (`init`, `create`,
+  `fernAnschluss`), `src/spiel/spielstand.ts` (`fern`, ohne `body.angle`), `src/spiel/szene-menue.ts`,
+  `src/spiel/szene-auswahl.ts`, `src/logik/einstellungen.ts` (`online`), `vite.config.ts`
+  (`__SPIEL_BAU__`); dazu `werkzeug/browser-gleich.mjs` (C1)
 
 ## Kontext
 
@@ -254,18 +258,148 @@ kopflos, frische Profile). Einzelheiten und Zahlen im
 | **C5 Prüfwerkzeug** | `werkzeug/fern-pruefen.mjs`: zwei kopflose Browser, ein lokaler Vermittler, dazwischen ein Störer mit künstlicher Latenz, Schwankung, Stau (so zeigt sich Paketverlust über TCP) und Abriss; dazu zwei verschiedene Engines. Läuft in der CI | GLEICH auf allen Koop-Folgen bei 0, 80 und 200 ms, mit Neu-Synchronisation und sauberem Abbruch |
 | **C6 Betrieb** | Vermittler auf dem eigenen Server des Betreibers hinter der Kante (WebSocket-Upgrade), CSP, Überwachung ohne IP, Datenschutzerklärung, Freigabe | nach der Rechtsklärung und mit Freigabe des Betreibers |
 
+## Umsetzung C2 bis C5 (25.12.2026)
+
+### Entscheidungen des Betreibers
+
+Am 25.12.2026 hat der Betreiber die Offenen Fragen 1 bis 7 entschieden:
+
+1. **Drei feste Emotes**, kein Chat, kein freier Text. Gebaut: „Hierher!“, „Super!“, „Warte!“,
+   als Sprechblase über dem Wolf, der es schickt, bei beiden Geräten (Tasten 1 bis 3, Gamepad Y,
+   LB, RB, Knöpfe rechts im Bild). Höchstens eines je 400 ms.
+2. **Wiederkommen binnen 20 Sekunden.** Der Treff hält den Platz frei; wer mit dem Schlüssel
+   seines Platzes wiederkommt (32 Hex-Zeichen, nur im Speicher), sitzt wieder drin. Beide
+   schicken danach nach, was der andere noch nicht hat, und der Lauf geht weiter, wo er stand.
+3. **Bricht die Verbindung ab, spielt der Verbliebene allein weiter.** Nach 20 Sekunden ohne den
+   anderen (oder sofort mit „Allein weiterspielen“) drückt der andere Wolf ab dem nächsten Bild
+   nichts mehr. Ersetzt den Satz „endet das Level für beide“ in Abschnitt 3. Außerhalb eines
+   Laufs (Levelwahl, Warten) endet die Sitzung dann. R, Enter und Esc gelten danach wie in jedem
+   Spiel allein.
+4. **Raumcode aus drei Bildwörtern**, gezeigt als Bild mit Wort, leicht zu tippen.
+5. **Es gibt eine weltweite Online-Bestenliste** (eigener Strang, ADR 0060). Ein Lauf online wird
+   darum mit beiden Eingabeströmen und Startzustand aufgezeichnet, im Format der festen Folgen
+   zu zweit: `fern-lauf`, beschrieben in [probe/archiv-schema.md](../probe/archiv-schema.md),
+   Abschnitt 5. Die Bestenliste spielt ihn mit `botFolge` nach.
+6. **Playwright darf Entwicklungsabhängigkeit werden.** Noch nicht eingebaut, siehe unten.
+7. **`body.angle` kommt aus dem Spielstand.** `spielstand.ts` lässt das Feld aus
+   (`KOERPER_UNGELESEN`); das nächste `Body.update` schreibt es ohnehin neu.
+
+### Wie es gebaut ist
+
+- **Kein eigener Netztakt in `update()`, keine `NetzQuelle`:** Online rechnet die Szene über
+  denselben Anschluss wie `botFolge` (`folgeAnschluss().tasten` und `.schritt`). Ein Lauf beginnt
+  wie ein Bot-Lauf mit angekündigtem Startwert (`messungAnkuendigen`), Phasers Schleife schläft,
+  und eine eigene Bildschleife in `spiel/fern-spiel.ts` rechnet je Browserbild höchstens zwei
+  Spielbilder, oder sie zeichnet nur, wenn der andere noch fehlt. So ist ein Lauf online Bild für
+  Bild derselbe wie seine Aufzeichnung, nachgespielt mit `botFolge(null, folge, { startwert })`.
+  Allein und lokal zu zweit rechnen unverändert; `update()` ist nicht angefasst. R, Enter und Esc
+  erreichen die Szene online nicht (`gedrueckt` fragt sie nur ohne Bot ab).
+- **R, Enter und Esc sind Wünsche an den Gastgeber** (`wunsch`), keine Steuerung mit Bildnummer:
+  Der Gastgeber beginnt neu, geht ins nächste Level oder zurück zur Wahl, und zwar für beide mit
+  einem neuen `start`. Eine Pause gibt es online nicht (vorläufig, siehe unten).
+- **Drei Schichten ohne Phaser:** `logik/fern-protokoll.ts` (Nachrichten, Grenzen, Raumcode),
+  `logik/fern.ts` (`Gleichlauf`: Eingabepuffer mit Lücken, D, Summenvergleich,
+  Neu-Synchronisation, allein weiter, Aufzeichnung) und `logik/fern-sitzung.ts` (`Sitzung`: hallo,
+  Laufzeit messen, Start, Wünsche, Emotes, Abriss, Abschied). Der Treff nimmt dieselbe
+  Protokolldatei.
+- **Der Vermittler heißt Treff und liegt in `treff/`** (eigenes `package.json` mit `ws`, eigenes
+  Dockerfile), nicht in `server/treff/`: Er teilt nichts mit dem Abgleich-Dienst außer
+  `src/logik/`. Image `fehntjer-woelfe-treff`, Node 26 alpine, UID 10001, schreibt nirgends hin,
+  `GET /gesund`, `SIGTERM` sagt allen Räumen „zu“. `images.yml` baut es mit; `:betrieb` bekommt es
+  erst mit C6.
+- **Kennung des Baus:** `__SPIEL_BAU__` aus `werkzeug/bau-kennung.mjs`, Version plus SHA-256 über
+  alle Dateien in `src/` (Zeilenenden vereinheitlicht). Kein Commit-Hash, weil der Container-Bau
+  kein `.git` hat.
+- **Beide Wölfe tragen online den ausgelieferten Look.** Das andere Gerät kennt den eigenen nicht.
+- **Online Geschafftes zählt nicht** für Erfolge und Fanshop (der Lauf fährt über den Bot,
+  `botDabei`), wie lokal zu zweit.
+- **Ohne Netz oder Treff** endet der Versuch mit einer Seite „Der Treff-Dienst ist gerade nicht
+  erreichbar.“ und „OK“; allein und lokal zu zweit bleiben, wie sie sind.
+- **Geht ein Tab in den Hintergrund,** steht die Rechnung bei beiden (der Browser ruft keine
+  Bilder mehr ab); nach 20 Sekunden spielt der andere allein weiter.
+
+### Protokoll, wie gebaut (ersetzt die Tabellen in Abschnitt 3)
+
+**Zum Treff** (JSON, alles andere vor dem Raum schließt die Verbindung):
+
+| Nachricht | Inhalt | Antwort |
+|---|---|---|
+| `oeffnen` | `fassung` | `raum` (`code`, `platz: 0`, `schluessel`, `andere`) oder `fehler` (`fassung`, `voll`, `zu-oft`) |
+| `beitreten` | `fassung`, `code` (drei Bildwörter) | `raum` mit `platz: 1`; der andere bekommt `da`. Oder `fehler` (`unbekannt`, `voll`, `zu-oft`) |
+| `wiederkommen` | `fassung`, `code`, `platz`, `schluessel` | `raum`; der andere bekommt `zurueck`. Oder `fehler` (`abgelaufen`, `schluessel`) |
+| Verbindung zu, Code 4000 | – | endgültig: beide bekommen `zu` (`verlassen`), der Raum ist weg |
+| Verbindung zu, sonst | – | der andere bekommt `weg`; nach 20 s ohne Rückkehr `zu` (`weg`) |
+| – | – | `zu` (`abgelaufen`) nach 30 Minuten, oder nach 10 Minuten ohne Gast; `zu` (`ende`) bei `SIGTERM` |
+
+Ein Raum nimmt genau einen Gast, einmal; danach kommt nur zurück, wer den Schlüssel hat. Danach
+reicht der Treff weiter, was `weiterreichbar` erlaubt: JSON bis 1024 Zeichen mit einer Art der
+Geräte, Eingaben bis 64 Byte, Stände bis 256 KB. Je Verbindung ein Vorrat von 400 Nachrichten, der
+mit 200 je Sekunde nachwächst; wer ihn leert, fliegt (4008), sein Platz bleibt frei.
+
+**Zwischen den Geräten:**
+
+| Nachricht | Richtung | Inhalt |
+|---|---|---|
+| `hallo` | beide | `fassung`, `bau`, `name` (Nummer in `alleNamen()`), `zahl` |
+| `ping`, `pong` | Gastgeber ↔ Gast | `t`; fünfmal nach `hallo`, der Median gibt D |
+| `start` | Gastgeber → Gast | `lauf` (0 bis 255), `level`, `levelPruefsumme`, `startwert`, `verzoegerung` |
+| `bereit` | beide | `lauf`; sind beide bereit, nimmt jedes Gerät seine Eingaben für Bild 1 bis D |
+| EINGABE (binär) | beide | `0x01`, `lauf` (u8), erstes Bild (u32 LE), n (1 bis 32), n Masken wie `alsByte` |
+| `empfangen` | beide | `lauf`, `bis`: nach dem Wiederkommen, was angekommen ist; der andere schickt den Rest |
+| `summe` | beide | `lauf`, `epoche`, `bild`, `summe`, alle 60 Bilder |
+| STAND (binär) | Gastgeber → Gast | `0x02`, `lauf`, `epoche` (u8), Bild (u32 LE), Stand als JSON mit `deflate-raw` |
+| `geladen` | Gast → Gastgeber | `lauf`, `epoche`, `bild`, `summe` nach dem Laden |
+| `emote` | beide | `nr` (0 bis 2) |
+| `wunsch` | Gast → Gastgeber | `was`: `nochmal`, `weiter`, `auswahl` |
+| `wahl` | Gastgeber → Gast | zurück zur Levelwahl |
+| `tschuess` | beide | `grund`: `verlassen`, `allein`, `bau`, `level`, `zu-oft-abgewichen`, `fehler` |
+
+Eingaben gehen gesammelt einmal je Browserbild, nicht je Spielbild. Eine Neu-Synchronisation
+erhöht `epoche`; Summen einer alten Epoche zählen nicht mehr.
+
+### Vorläufig (vom Bau gewählt, nicht vom Betreiber)
+
+1. **Raumcode: drei aus den 16 Bildzeichen des Kurzcodes** (`KOPPELZEICHEN`, 4096 Codes) statt
+   aus 64 Wörtern (ersetzt Abschnitt 4 Punkt 4). Die Bilder gibt es schon gezeichnet und kindgerecht, ein Kind tippt sie auf
+   einer Seite. 4096 reichen, weil ein Raum nur bis zu 10 Minuten auf seinen Gast wartet, ein
+   Code nur einmal einen Gast nimmt und Fehlversuche begrenzt sind (10 je IP in 10 Minuten, 200
+   aller IPs zusammen). Mehr Bilder (32) oder vier Zeichen lassen sich ohne neues Protokoll
+   nachziehen (`RAUM_ZEICHEN`, `RAUM_LAENGE`).
+2. **Keine Pause online.** Wer anhalten will, geht zurück zur Levelwahl.
+3. **Die Wörter der Emotes:** „Hierher!“, „Super!“, „Warte!“.
+4. **Ohne Laufzeitmessung D = 4.** Der Gastgeber misst fünfmal; wählt er schneller ein Level,
+   gilt die Voreinstellung.
+5. **Die Aufzeichnung des Gastgebers gilt.** Nach einer Neu-Synchronisation stehen in der des
+   Gasts bis zum geladenen Bild seine eigenen, abweichenden Summen.
+6. **Playwright** kommt noch nicht dazu. `werkzeug/fern-pruefen.mjs` nimmt zwei Chrome über CDP
+   (`mess-chrome.mjs`); dass Firefox und WebKit dasselbe rechnen, zeigt Befund C1. Mit Playwright
+   ließe sich einer der beiden Browser durch Firefox oder WebKit ersetzen.
+7. **`fern-pruefen.mjs` läuft nicht in der CI**, nur lokal: Es braucht einen Spielserver, der mit
+   `VITE_TREFF_DIENST` gebaut ist, und der Job „oberflaeche“ prüft gerade den Bau ohne. In der CI
+   laufen die Prüfungen ohne Browser (`fern-logik-pruefen.mjs`, `treff-pruefen.mjs`, Job „bauen“).
+
+### Prüfungen
+
+| Werkzeug | was es zeigt |
+|---|---|
+| `werkzeug/fern-logik-pruefen.mjs` | ohne Browser, in der CI: Nachrichten und Grenzen, D, zwei Sitzungen bei 0, 80 und 200 ms mit Schwankung und Stau, erzwungene Abweichung, Abriss mit Wiederkommen, langer Abriss (allein weiter), drei Abweichungen beenden, anderer Bau, Wünsche, Emotes; jede Aufzeichnung nachgespielt |
+| `werkzeug/treff-pruefen.mjs` | ohne Browser, in der CI: Räume, zwei Plätze, Weiterreichen, Fehlversuche, Wiederkommen mit Schlüssel, Fristen mit vorgestellter Uhr, Ratengrenze, Größe, Herkunft, `/gesund`, `SIGTERM`, keine IP in der Ausgabe |
+| `werkzeug/fern-pruefen.mjs` | zwei kopflose Chrome, lokaler Treff, je Browser ein Störer (Laufzeit, Schwankung, Stau, Abriss): Schleuse bitgleich zu `probe/schleuse-zuzweit.json` (5532 Bilder, `5503f588`), Koop-Probe bei 200 ms, mit Abweichung und mit Abriss bitgleich zu `probe/koop-probe-zuzweit.json`, der Bestweg von „probe“ online geschafft und von einem frischen Spiel aus der Aufzeichnung nachgespielt, Gast geht und der Gastgeber spielt allein weiter |
+
 ## Offene Fragen
 
-1. **Feste Zeichen statt Chat?** Etwa „Daumen hoch“, „Hier!“ oder „Warte“ als Bild. Oder gar
+Die Fragen 1 bis 7 hat der Betreiber am 25.12.2026 entschieden (oben). Offen bleiben 8 und 9:
+
+1. *(Entschieden, siehe „Umsetzung“.)* **Feste Zeichen statt Chat?** Etwa „Daumen hoch“, „Hier!“ oder „Warte“ als Bild. Oder gar
    nichts?
-2. **Wiederverbinden:** Darf ein Kind nach einem kurzen Abriss (bis 20 Sekunden) mit einem
+2. *(Entschieden, siehe „Umsetzung“.)* **Wiederverbinden:** Darf ein Kind nach einem kurzen Abriss (bis 20 Sekunden) mit einem
    Platz-Schlüssel zurück in denselben Raum? Oder endet es sofort?
-3. **Nach einem Abbruch:** Endet das Level für beide, oder spielt der Verbliebene allein weiter?
+3. *(Entschieden, siehe „Umsetzung“.)* **Nach einem Abbruch:** Endet das Level für beide, oder spielt der Verbliebene allein weiter?
    Allein weiter geht in einem Koop-Level nicht.
-4. **Raumcode:** drei aus 64 Bildwörtern oder vier aus den 16 Bildzeichen des Kurzcodes (65 536)?
-5. **Eine Online-Bestenliste** für Koop-Zeiten, wenn die lokale kommt?
-6. **Playwright als Entwicklungsabhängigkeit** für C5, damit die CI auch WebKit prüft?
-7. **`body.angle` aus dem Spielstand nehmen?** Die Rechnung ändert sich dadurch nicht, aber
+4. *(Entschieden, siehe „Umsetzung“.)* **Raumcode:** drei aus 64 Bildwörtern oder vier aus den 16 Bildzeichen des Kurzcodes (65 536)?
+5. *(Entschieden, siehe „Umsetzung“.)* **Eine Online-Bestenliste** für Koop-Zeiten, wenn die lokale kommt?
+6. *(Entschieden, siehe „Umsetzung“.)* **Playwright als Entwicklungsabhängigkeit** für C5, damit die CI auch WebKit prüft?
+7. *(Entschieden, siehe „Umsetzung“.)* **`body.angle` aus dem Spielstand nehmen?** Die Rechnung ändert sich dadurch nicht, aber
    `spielstand.ts` ist spielnah.
 8. **Safari auf echtem Gerät** (iPad, Mac mit Apple-Chip) einmal messen. Wer hat eins?
 9. **Rechtsklärung:** derselbe Weg wie beim Abgleich (0052)? Gibt es eine gemeinsame
