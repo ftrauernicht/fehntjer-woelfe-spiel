@@ -34,13 +34,14 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { jsWert } from "./mess-chrome.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
 
 const require = createRequire(import.meta.url);
@@ -79,8 +80,9 @@ function serverStarten(ordner) {
     if (!datei.startsWith(ordner)) { res.writeHead(403).end(); return; }
     let eintrag = vorrat.get(datei);
     if (!eintrag) {
-      try { statSync(datei); } catch { res.writeHead(404).end(); return; }
-      const roh = readFileSync(datei);
+      let roh;
+      // Direkt lesen statt vorher nachsehen: Fehlt sie oder ist es ein Ordner, gibt es 404.
+      try { roh = readFileSync(datei); } catch { res.writeHead(404).end(); return; }
       const etag = `"${createHash("sha1").update(roh).digest("hex").slice(0, 16)}"`;
       eintrag = { roh, etag, gz: TEXT.has(extname(datei)) && roh.length > 512 ? gzipSync(roh, { level: 6 }) : null };
       vorrat.set(datei, eintrag);
@@ -191,9 +193,9 @@ async function lauf(basis, netz, ablauf) {
     // und das Spiel fragt kein Netz ausser seinen eigenen Dateien.
     const profile = anlegen(leer(), { id: "ladezeit01", name: "Flinker Wolf", zahl: 7 }, () => 0.5);
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
-      try { if (!localStorage.getItem(${JSON.stringify(INDEX_SCHLUESSEL)})) {
-        localStorage.setItem(${JSON.stringify(INDEX_SCHLUESSEL)}, ${JSON.stringify(JSON.stringify(profile))});
-        localStorage.setItem("fehntjer-woelfe:einstellungen", ${JSON.stringify(JSON.stringify({ version: 1, landschaft: true, touch: "auto", abgleich: false }))});
+      try { if (!localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
+        localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(profile))});
+        localStorage.setItem("fehntjer-woelfe:einstellungen", ${jsWert(JSON.stringify({ version: 1, landschaft: true, touch: "auto", abgleich: false }))});
       } } catch {}
       // Abgefragt statt beobachtet: Beim Einspielen dieses Skripts gibt es <html> noch nicht.
       window.__marken = []; let __zuletzt;

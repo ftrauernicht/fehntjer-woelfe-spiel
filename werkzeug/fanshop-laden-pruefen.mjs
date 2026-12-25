@@ -17,7 +17,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
@@ -108,12 +108,12 @@ const tippenMitZweitemFinger = async (x, y, bx, by, wie = "dazwischen") => {
   }
   await ruhig();
 };
-const knopf = (szene, name) => werten(`(() => { const k = messhaken.scene.getScene(${JSON.stringify(szene)}).knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return k ? { x: k.x, y: k.y } : null; })()`);
+const knopf = (szene, name) => werten(`(() => { const k = messhaken.scene.getScene(${jsWert(szene)}).knoepfe.find((k) => k.name === ${jsWert(name)}); return k ? { x: k.x, y: k.y } : null; })()`);
 const knopfKlick = async (szene, name, wie = klick) => { const p = await knopf(szene, name); if (p) await wie(p.x, p.y); return !!p; };
 const shop = () => werten(`(() => { const f = messhaken.scene.getScene("fanshop"); return { reiter: f.reiter, gewaehlt: f.gewaehlt?.id,
   wahl: f.knoepfe[f.wahl]?.name, textur: f.vorschauTextur, kontostand: f.ebene.list.find((o) => o.name === "kontostand")?.text,
   angebot: f.ebene.list.filter((o) => o.text !== undefined).map((o) => o.text) }; })()`);
-const gespeichert = () => werten(`localStorage.getItem(${JSON.stringify(SHOP_KEY)})`).then((t) => t && JSON.parse(t));
+const gespeichert = () => werten(`localStorage.getItem(${jsWert(SHOP_KEY)})`).then((t) => t && JSON.parse(t));
 const neuLaden = async (vorher) => {
   await werten(`(() => { ${vorher ?? ""}; globalThis.alteSeite = true; })()`);
   cdp("Page.reload", {});
@@ -126,7 +126,7 @@ const foto = async (name) => {
   const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
   writeFileSync(join(FOTOS, `fanshop-${name}.png`), Buffer.from(b, "base64"));
 };
-const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
+const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 
 // Die Seite als Touch-Geraet: `ontouchstart` und maxTouchPoints, wie auf dem
 // Tablet. Ohne das hoert Phaser keine Beruehrung, nur die nachgemachten
@@ -137,8 +137,8 @@ await schlaf(100);
 
 try {
   console.log("1. Ins Laden");
-  await neuLaden(`localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(PROFILE)});
-    localStorage.setItem("fehntjer-woelfe:profil:${ID}:erfolge", ${JSON.stringify(SILBER)})`);
+  await neuLaden(`localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${jsWert(PROFILE)});
+    localStorage.setItem(${jsWert(`fehntjer-woelfe:profil:${ID}:erfolge`)}, ${jsWert(SILBER)})`);
   pruefe(await werten(`messhaken.device.input.touch`), "die Seite gilt als Touch-Geraet: Phaser liest Beruehrungen selbst");
   const kacheln = await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
   pruefe(kacheln.includes("fanshop"), "die Kachel „Fanshop“ steht im Menue");
@@ -155,7 +155,7 @@ try {
   // Die Bilder auf Reitern und Karten kommen aus dem Rig (fanshop-bilder); nur das Trikot ist gezeichnet.
   const ohneBild = await werten(`(() => {
     const t = messhaken.textures.exists("fanshop-bilder") ? messhaken.textures.get("fanshop-bilder") : null;
-    const noetig = [${JSON.stringify(KATALOG.filter((a) => a.platz !== "trikot").map((a) => a.id))},
+    const noetig = [${jsWert(KATALOG.filter((a) => a.platz !== "trikot").map((a) => a.id))},
                     ["reiter-schuhe", "reiter-kopf", "reiter-fell"]].flat();
     return noetig.filter((n) => !t || !t.has(n));
   })()`);
@@ -185,7 +185,7 @@ try {
   pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Antippen allein kauft nicht");
   await schlaf(200);   // die Seite ist nach dem Antippen neu gebaut
   await knopfKlick("fanshop", "angebot", tippen);
-  await bis(`(localStorage.getItem(${JSON.stringify(SHOP_KEY)}) ?? "").includes("hat:muetze")`, 3000);
+  await bis(`(localStorage.getItem(${jsWert(SHOP_KEY)}) ?? "").includes("hat:muetze")`, 3000);
   const nach = await gespeichert();
   z = await shop();
   pruefe(nach?.dinge?.includes("hat:muetze:15") && nach.dinge.some((d) => /^trage:kopf:\d+:muetze$/.test(d)),
@@ -215,7 +215,7 @@ try {
   console.log("4. Im Spiel");
   await druck("ArrowLeft"); await druck("ArrowLeft"); await druck("ArrowUp");
   await neuLaden();   // Stand frisch aus dem Speicher - wie beim naechsten Mal
-  await werten(`messhaken.scene.getScene("menue").scene.start("probe", { level: ${JSON.stringify(erstes.name)} })`);
+  await werten(`messhaken.scene.getScene("menue").scene.start("probe", { level: ${jsWert(erstes.name)} })`);
   pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body`, 20000), "das Level startet");
   const tex = await werten(`messhaken.scene.getScene("probe").wolf.texture.key`);
   pruefe(tex.startsWith("wolf~"), `Spieler 1 traegt den Look des Profils (Textur ${tex})`);
@@ -228,7 +228,7 @@ try {
     await werten(`(() => { const s = messhaken.scene.getScene("probe"); s.cameras.main.setZoom(2.5); })()`);
     await foto("5-im-level");
   }
-  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: ${JSON.stringify(erstes.name)}, spieler: 2 })`);
+  await werten(`messhaken.scene.getScene("probe").scene.start("probe", { level: ${jsWert(erstes.name)}, spieler: 2 })`);
   pruefe(await bis(`g.scene.isActive("probe") && s.woelfe?.length === 2 && s.woelfe[1].wolf?.body`, 20000), "zu zweit gestartet");
   const zwei = await werten(`messhaken.scene.getScene("probe").woelfe.map((z) => z.wolf.texture.key)`);
   pruefe(zwei[0].startsWith("wolf~") && zwei[1] === "wolf", `zu zweit: Spieler 1 im Look, Spieler 2 im ausgelieferten Wolf (${zwei.join(", ")})`);

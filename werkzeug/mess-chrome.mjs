@@ -36,6 +36,32 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 
+/**
+ * EIN WERT ALS JAVASCRIPT-TEXT, sicher zum Einsetzen in einen Ausdruck, den
+ * die Seite ausfuehrt (CDP `Runtime.evaluate`, `addScriptToEvaluateOnNewDocument`).
+ *
+ * `JSON.stringify` allein liefert gueltiges JSON, aber nicht immer sicheren
+ * Code: `</script>` in einem String beendet ein umgebendes Skript-Element,
+ * und U+2028/U+2029 waren in aelteren Engines Zeilenenden mitten im String.
+ * Darum werden diese Zeichen und die Steuerzeichen danach als \u-Folge
+ * geschrieben - wie im CodeQL-Hilfetext zu js/bad-code-sanitization. Der
+ * Wert in der Seite bleibt derselbe: Ausserhalb von Strings kommen diese
+ * Zeichen in JSON nicht vor, und in einem String bedeutet "\u003C" dasselbe
+ * wie "<". Der Backslash bleibt, wie er ist; JSON.stringify hat ihn schon
+ * richtig maskiert.
+ */
+const UNSICHER = {
+  "<": "\\u003C", ">": "\\u003E", "/": "\\u002F",
+  "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\0": "\\u0000",
+  "\u2028": "\\u2028", "\u2029": "\\u2029",
+};
+export function jsWert(wert) {
+  const json = JSON.stringify(wert);
+  // undefined (und Funktionen) haben kein JSON; im Ausdruck heisst das undefined.
+  if (json === undefined) return "undefined";
+  return json.replace(/[<>/\b\f\n\r\t\0\u2028\u2029]/g, (z) => UNSICHER[z]);
+}
+
 /** Das Level in die Adresse: Ohne `?level=` (level: null) zeigt das Spiel sein Hauptmenue. */
 export function mitLevel(url, level = "probe") {
   const u = new URL(url);

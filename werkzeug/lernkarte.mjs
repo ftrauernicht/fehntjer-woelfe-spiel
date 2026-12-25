@@ -33,7 +33,7 @@
  * unter /__debug/lernkarte/ in den Vite-Server - eine Karte, nicht zwei.
  */
 import { createServer } from "node:http";
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { archivDatei, levelLaden, NAME_OK, ORT } from "./lern-level.mjs";
@@ -56,15 +56,23 @@ function senden(antwort, code, inhalt, typ = "application/json; charset=utf-8", 
  * Die Datei lesen - und wenn sie gerade umbenannt wird, kurz nochmal.
  * Unter Windows kann ein Lesen genau im Augenblick des Umbenennens mit
  * EBUSY/EPERM scheitern; das ist kein Fehler des Lerners.
+ *
+ * Zeit und Inhalt kommen aus DERSELBEN geoeffneten Datei: Zwischen einem
+ * stat() auf den Namen und dem Lesen koennte der Lerner sie schon ersetzt
+ * haben, und die Karte zeigte den neuen Inhalt mit der alten Zeit.
  */
 function lesen(pfad) {
   for (let i = 0; ; i++) {
+    let fd;
     try {
-      const st = statSync(pfad);
-      return { text: readFileSync(pfad, "utf8"), geaendert: st.mtimeMs };
+      fd = openSync(pfad, "r");
+      const geaendert = fstatSync(fd).mtimeMs;
+      return { text: readFileSync(fd, "utf8"), geaendert };
     } catch (f) {
       if (f.code === "ENOENT" || i >= 4) throw f;
       const t = Date.now(); while (Date.now() - t < 30);
+    } finally {
+      if (fd !== undefined) closeSync(fd);
     }
   }
 }
@@ -110,7 +118,9 @@ export async function lernkarteBeantworten(pfad, url, antwort, { ordner, beispie
     }
     senden(antwort, 404, { fehler: "unbekannter Pfad" });
   } catch (f) {
-    senden(antwort, 500, { fehler: String(f.message ?? f) });
+    // Einzelheiten (Pfade, Stapel) nur ins eigene Protokoll, nicht in die Antwort.
+    console.error("Lernkarte: Anfrage gescheitert:", f);
+    senden(antwort, 500, { fehler: "Interner Fehler der Lernkarte, Einzelheiten im Server-Protokoll" });
   }
 }
 

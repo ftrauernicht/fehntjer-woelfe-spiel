@@ -15,7 +15,7 @@
  * Wolkenzeichen, Erneuern, Loeschen - und dass `?level=` nie abgleicht.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { standText } from "../src/logik/kopplung.ts";
@@ -53,7 +53,7 @@ async function geraet(port, name) {
       ea = await ${MODUL("erfolge-ablage")}; ${rumpf} })()`),
     seite: () => werten(`messhaken.scene.getScene("menue").seite`),
     namen: () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`),
-    steht: (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => typeof o.text === "string" && o.text.includes(${JSON.stringify(wort)}))`),
+    steht: (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => typeof o.text === "string" && o.text.includes(${jsWert(wort)}))`),
     async klick(x, y) {
       const p = await werten(`(() => { const r = messhaken.canvas.getBoundingClientRect(), c = messhaken.scene.getScene("menue").cameras.main;
         return { x: r.left + (${x} - c.scrollX) * r.width / messhaken.scale.width, y: r.top + ${y} * r.height / messhaken.scale.height }; })()`);
@@ -63,7 +63,7 @@ async function geraet(port, name) {
       await schlaf(140);
     },
     async auf(knopf) {
-      const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(knopf)}); return k && { x: k.x, y: k.y }; })()`);
+      const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(knopf)}); return k && { x: k.x, y: k.y }; })()`);
       if (!k) { pruefe(false, `${name}: Knopf „${knopf}“ ist nicht da (Seite ${await g.seite()}: ${await g.namen()})`); return; }
       await g.klick(k.x, k.y);
     },
@@ -188,7 +188,7 @@ try {
   pruefe(await A.bis(`ab.zustand() === "gleich"`) && await B.bis(`ab.zustand() === "gleich"`), "nach jedem Erfolg gleicht jedes Geraet still ab");
   await B.mod(`await ab.abgleichBald();`);
   await A.mod(`await ab.abgleichBald();`);
-  const tA = await A.mod(`return JSON.stringify(pa.standLesen("${id}"));`), tB = await B.mod(`return JSON.stringify(pa.standLesen("${id}"));`);
+  const tA = await A.mod(`return JSON.stringify(pa.standLesen(${jsWert(id)}));`), tB = await B.mod(`return JSON.stringify(pa.standLesen(${jsWert(id)}));`);
   const lev = JSON.parse(tA).teile.erfolge.level;
   pruefe(Object.keys(lev).sort().join() === "dorf,probe,wieke" && lev.probe.rang === "gold" && lev.probe.baelle === 3,
     "beide haben alle drei Level, je Level das Beste");
@@ -235,7 +235,7 @@ try {
   pruefe((await A.seite()) === "erneuern" && (await A.m("m.knoepfe[m.wahl].name")) === "nein", "„Karte erneuern?“ - Nein ist vorgewaehlt");
   await A.foto("11-erneuern");
   await A.auf("ja");
-  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.link && m.karte.link !== ${JSON.stringify(alteKarte.link)}`), "erneuert: eine neue Karte mit neuem Link");
+  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.link && m.karte.link !== ${jsWert(alteKarte.link)}`), "erneuert: eine neue Karte mit neuem Link");
   await B.mod(`ab.abgleichBald();`);
   pruefe(await B.bis(`ab.zustand() === "getrennt"`), "das Handy mit der alten Karte ist getrennt ...");
   pruefe(await B.mod(`return Object.keys(ea.erfolge().level).length;`) === 4, "... und behaelt seinen Stand");
@@ -265,7 +265,7 @@ try {
     "mit ?level=: kein Dienst, auch wenn der Schalter an ist");
   await C.werten(`${MODUL("erfolge-ablage")}.then((ea) => ea.erfolgMerken("probe", { rang: "gold", baelle: 1, zeit: 1 }))`);
   await schlaf(800);
-  pruefe(!(await C.werten(`performance.getEntriesByType("resource").some((e) => e.name.startsWith(${JSON.stringify(adresse)}))`)),
+  pruefe(!(await C.werten(`performance.getEntriesByType("resource").some((e) => e.name.startsWith(${jsWert(adresse)}))`)),
     "... und keine einzige Anfrage an den Dienst");
 } catch (f) {
   rot++;

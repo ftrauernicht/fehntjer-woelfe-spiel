@@ -24,6 +24,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
+import { jsWert } from "./mess-chrome.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -62,7 +63,8 @@ if (!ziel) throw new Error(`Chrome auf ${PORT} kam nicht hoch`);
 const ws = new WebSocket(ziel.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let nr = 0; const offen = new Map();
-ws.onmessage = (e) => { const n = JSON.parse(e.data); if (n.id) offen.get(n.id)?.(n); };
+// Nur Antworten auf eigene Anfragen: die Nummer muss eine offene sein, und sie wird danach geloescht.
+ws.onmessage = (e) => { const n = JSON.parse(e.data); if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); } };
 const cdp = (method, params = {}) => new Promise((r) => { const i = ++nr; offen.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const werten = async (a) => (await cdp("Runtime.evaluate", { expression: a, returnByValue: true })).result?.result?.value;
 const taste = async (key, code, vk) => { for (const type of ["keyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: vk }); };
@@ -70,9 +72,9 @@ const taste = async (key, code, vk) => { for (const type of ["keyDown", "keyUp"]
 await cdp("Page.enable");
 await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: DPR, mobile: false });
 const p = anlegen(leer(), { id: "schaerfe01", name: "Flinker Wolf", zahl: 7 }, () => 0.5);
-await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem(${JSON.stringify(INDEX_SCHLUESSEL)})) {
-  localStorage.setItem(${JSON.stringify(INDEX_SCHLUESSEL)}, ${JSON.stringify(JSON.stringify(p))});
-  localStorage.setItem("fehntjer-woelfe:einstellungen", ${JSON.stringify(JSON.stringify({ version: 1, landschaft: true, touch: "auto", abgleich: false }))});
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `try { if (!localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
+  localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(p))});
+  localStorage.setItem("fehntjer-woelfe:einstellungen", ${jsWert(JSON.stringify({ version: 1, landschaft: true, touch: "auto", abgleich: false }))});
 } } catch {}` });
 
 /** Bis die Szene steht: neuer Bau meldet data-spiel, alter nicht - dann reicht Geduld. */

@@ -19,6 +19,7 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { argv } from "node:process";
+import sharp from "sharp";
 
 const ENDPUNKT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const ORT = new URL("..", import.meta.url);
@@ -70,6 +71,21 @@ async function schluessel() {
     SCHLUESSEL_DATEI); }
 }
 
+/** Mehr als das ist kein Vorlagenbild, sondern eine kaputte Antwort (2K-PNG: wenige MB). */
+const BILD_HOECHSTENS = 40 * 1024 * 1024;
+
+/**
+ * WAS DA ANKOMMT, IST EIN BILD? Nicht der Antwort geglaubt, sondern mit sharp
+ * dekodiert und als PNG neu geschrieben: Was sich nicht als Bild lesen laesst,
+ * wirft hier, und in kunst/vorlage/kulisse/ landet immer ein echtes PNG mit
+ * genau den Bildpunkten der Antwort - auch wenn die API einmal JPEG oder WebP
+ * schickt. Mehr als 64 Millionen Bildpunkte sind keine 2K-Vorlage.
+ */
+const alsPng = (bytes) => sharp(bytes, { limitInputPixels: 64_000_000 }).png().toBuffer();
+
+/** Ein Szenenname wird zum Dateinamen in ZIEL: nur Kleinbuchstaben, Ziffern und Strich. */
+const NAME_OK = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 /** Die Antwort schachtelt die Bilddaten unterschiedlich tief. */
 function bildFinden(knoten) {
   if (!knoten || typeof knoten !== "object") return null;
@@ -98,9 +114,17 @@ async function senden(key, prompt) {
         const text = (await antwort.text()).slice(0, 600);
         letzter = `HTTP ${antwort.status}: ${text}`;
         if (![429, 500, 502, 503, 504].includes(antwort.status)) throw new Error(letzter);
+      } else if (!(antwort.headers.get("content-type") ?? "").includes("application/json")) {
+        throw new Error(`HTTP ${antwort.status}: Antwort ist kein JSON (${antwort.headers.get("content-type")})`);
       } else {
         const daten = bildFinden(await antwort.json());
-        if (daten) return Buffer.from(daten, "base64");
+        const bytes = daten ? Buffer.from(daten, "base64") : null;
+        if (bytes && bytes.length > BILD_HOECHSTENS)
+          throw new Error(`HTTP ${antwort.status}: Bild zu gross (${bytes.length} Bytes)`);
+        if (bytes) {
+          try { return await alsPng(bytes); }
+          catch (f) { throw new Error(`HTTP ${antwort.status}: Bilddaten lassen sich nicht als Bild lesen (${f.message})`); }
+        }
         letzter = "Keine Bilddaten in der Antwort";
       }
     } catch (fehler) {
@@ -122,7 +146,9 @@ const szenen = (await readFile(SZENEN, "utf8")).split(/\r?\n/)
   .map(z => z.trim()).filter(z => z && !z.startsWith("#"))
   .map(z => { const i = z.indexOf("|");
     if (i < 0) throw new Error(`Zeile ohne Trenner: ${z}`);
-    return { name: z.slice(0, i).trim(), szene: z.slice(i + 1).trim() }; })
+    const name = z.slice(0, i).trim();
+    if (!NAME_OK.test(name)) throw new Error(`Szenenname "${name}": nur a-z, 0-9 und -`);
+    return { name, szene: z.slice(i + 1).trim() }; })
   .filter(s => nur.length === 0 || nur.includes(s.name));
 
 if (!szenen.length) throw new Error("Keine Szene gewaehlt");
@@ -136,10 +162,13 @@ for (const s of szenen) {
   const prompt = [b.BASIS, `SUBJECT: ${s.szene}`, b.STYLE, b.NEGATIVE].join("\n\n");
   if (trocken) { console.log(`--- ${s.name}\n${prompt}\n`); continue; }
   for (let i = 1; i <= anzahl; i++) {
-    const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.png`, ZIEL);
     process.stdout.write(`  ${s.name}${anzahl > 1 ? ` (${i})` : ""} ... `);
     try {
-      await writeFile(datei, await senden(key, prompt));
+      const png = await senden(key, prompt);
+      // Der Name ist geprueft; die Datei bleibt in ZIEL.
+      const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.png`, ZIEL);
+      if (!datei.href.startsWith(ZIEL.href)) throw new Error(`Ziel ausserhalb von ${ZIEL.pathname}`);
+      await writeFile(datei, png);
       console.log(`${datei.pathname.split("/").pop()}`);
     } catch (fehler) { console.log(`FEHLGESCHLAGEN: ${fehler.message}`); }
   }

@@ -17,7 +17,7 @@
  *
  * Exit 0 gruen, 1 rot.
  */
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { GESTRICHEN } from "./namen-uebersicht.mjs";
 import { ADJEKTIVE, GESPERRTE_PAARE, GESPERRTE_ZAHLEN, NOMEN, alleNamen, gebeugt, nameAus, nameWuerfeln, zahlWuerfeln } from "../src/logik/namen.ts";
 import {
@@ -173,7 +173,7 @@ const neuLaden = async (vorher = "") => {
 };
 const alles = () => werten(`Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)]))`);
 const liste = async () => JSON.parse((await alles())["fehntjer-woelfe:profile"] ?? "null");
-const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${JSON.stringify(wort)})`);
+const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
@@ -194,7 +194,7 @@ const klick = async (x, y) => {
   await schlaf(120);
 };
 const klickAuf = async (name) => {
-  const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${JSON.stringify(name)}); return k && { x: k.x, y: k.y }; })()`);
+  const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return k && { x: k.x, y: k.y }; })()`);
   if (!k) { pruefe(false, `Knopf „${name}“ ist nicht da`); return; }
   await klick(k.x, k.y);
 };
@@ -221,7 +221,7 @@ try {
 
   // --- Die Umstellung des alten Fortschritts.
   const alt = JSON.stringify(eintragen(keine(), ERSTES, { rang: "gold", baelle: 20, zeit: 50 }));
-  await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:erfolge", ${JSON.stringify(alt)}); })()`);
+  await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:erfolge", ${jsWert(alt)}); })()`);
   let l = await liste(), a = await alles();
   pruefe(l?.liste.length === 1 && l.aktiv === l.liste[0].id, `der alte Fortschritt ist das erste Profil: „${l?.liste[0]?.name} ${l?.liste[0]?.zahl}“, gewaehlt`);
   const id1 = l.liste[0].id;
@@ -233,14 +233,14 @@ try {
   // --- Ein zweites Profil, Wechsel, Loeschen.
   const nach = await ablage(`(a, e) => { const p = a.profilAnlegen(a.namensVorschlag()); return { id: p.id, weiter: Object.keys(e.erfolge().level).length }; }`);
   pruefe(nach.weiter === 0, "ein neues Profil beginnt ohne Fortschritt");
-  await ablage(`(a, e) => e.erfolgMerken("${ERSTES}", { rang: "bronze", baelle: 1, zeit: 99 })`);
+  await ablage(`(a, e) => e.erfolgMerken(${jsWert(ERSTES)}, { rang: "bronze", baelle: 1, zeit: 99 })`);
   a = await alles();
   pruefe(JSON.parse(a[`fehntjer-woelfe:profil:${nach.id}:erfolge`]).level[ERSTES].rang === "bronze"
     && JSON.parse(a[`fehntjer-woelfe:profil:${id1}:erfolge`]).level[ERSTES].rang === "gold", "jedes Profil merkt in seinem eigenen Namensraum");
-  const zurueck = await ablage(`(a, e) => { a.profilWaehlen("${id1}"); return e.erfolge().level["${ERSTES}"]?.rang; }`);
+  const zurueck = await ablage(`(a, e) => { a.profilWaehlen(${jsWert(id1)}); return e.erfolge().level[${jsWert(ERSTES)}]?.rang; }`);
   pruefe(zurueck === "gold", "zurueck zum ersten Profil: sein Gold ist da");
-  await werten(`localStorage.setItem("fehntjer-woelfe:profil:${nach.id}:punkte", "42")`);
-  await ablage(`(a) => a.profilLoeschen("${nach.id}")`);
+  await werten(`localStorage.setItem(${jsWert(`fehntjer-woelfe:profil:${nach.id}:punkte`)}, "42")`);
+  await ablage(`(a) => a.profilLoeschen(${jsWert(nach.id)})`);
   a = await alles(); l = await liste();
   pruefe(!Object.keys(a).some((k) => k.includes(nach.id)) && l.liste.length === 1 && l.aktiv === id1,
     "Loeschen raeumt den ganzen Namensraum, auch Teile, die die Ablage nicht kennt");
@@ -252,9 +252,9 @@ try {
 
   // --- Eine neuere Fassung hat die Liste geschrieben.
   const neuer = JSON.stringify({ version: 99, liste: [{ id: id1 }] });
-  await neuLaden(`localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(neuer)})`);
+  await neuLaden(`localStorage.setItem("fehntjer-woelfe:profile", ${jsWert(neuer)})`);
   const vorher = await alles();
-  const geschrieben = await ablage(`(a, e) => { e.erfolgMerken("${ERSTES}", { rang: "platin", baelle: 9, zeit: 9 });
+  const geschrieben = await ablage(`(a, e) => { e.erfolgMerken(${jsWert(ERSTES)}, { rang: "platin", baelle: 9, zeit: 9 });
     return [a.teilSchreiben("punkte", "1"), a.profilAnlegen({ name: "Flinker Wolf", zahl: 1 })]; }`);
   pruefe(gleich(geschrieben, [false, null]) && gleich(await alles(), vorher), "Liste einer neueren Fassung: nichts wird geschrieben, auch kein Fortschritt");
 
@@ -263,8 +263,8 @@ try {
   const P1 = { id: "erst111", name: "Flinker Wolf", zahl: 7, farbe: 1, code: null };
   const P2 = { id: "zweit22", name: "Flinke Möwe", zahl: 12, farbe: 3, code: ["ball", "wolf", "stern"] };
   const gold = JSON.stringify(eintragen(keine(), ERSTES, { rang: "gold", baelle: 20, zeit: 50 }));
-  await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${JSON.stringify(JSON.stringify({ version: 1, aktiv: P2.id, liste: [P1, P2] }))});
-    localStorage.setItem("fehntjer-woelfe:profil:${P2.id}:erfolge", ${JSON.stringify(gold)}); })()`).catch(() => {});
+  await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${jsWert(JSON.stringify({ version: 1, aktiv: P2.id, liste: [P1, P2] }))});
+    localStorage.setItem(${jsWert(`fehntjer-woelfe:profil:${P2.id}:erfolge`)}, ${jsWert(gold)}); })()`).catch(() => {});
   await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
   pruefe((await seite()) === "profile" && !(await namen()).includes("zurueck"), "zwei Profile, eines mit Bildcode: Es beginnt mit „Wer spielt?“, ohne Zurück");
   // "schonda" (Ich spiele schon, ADR 0052) gibt es nur, wenn der Bau einen Abgleich-Dienst kennt.

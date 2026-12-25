@@ -41,7 +41,7 @@
  * Levelanfang bis zu Kachel ~150 und ~250.
  */
 import { readFileSync } from "node:fs";
-import { messChrome } from "./mess-chrome.mjs";
+import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { folgenAufloesen } from "./lern-level.mjs";
 
 const schalter = (n, vor) => {
@@ -245,9 +245,9 @@ try {
   // --- 1. Der Referenzlauf: Tasten mitschreiben, Stellen aussuchen, sichern.
   const ref = await werten(`(async () => {
     const T = __treue;
-    const FOLGE_MASKEN = ${FOLGE ? JSON.stringify(FOLGE.masken) : "null"};
+    const FOLGE_MASKEN = ${jsWert(FOLGE ? FOLGE.masken : null)};
     const s = await T.neustart(${STARTWERT});
-    const marken = ${JSON.stringify([...MARKEN, ...ZUSATZ])}.sort((a, b) => a[0] - b[0])
+    const marken = ${jsWert([...MARKEN, ...ZUSATZ])}.sort((a, b) => a[0] - b[0])
       .map(([beiX, halten, art]) => ({ beiX, n: Math.round(halten * 60), art, rest: 0, benutzt: false }));
     const masken = [], stellen = [], offen = [];
     const zuletzt = {};
@@ -338,8 +338,8 @@ try {
   // --- 2. Derselbe Lauf ohne ein einziges Sichern: Sichern darf nichts aendern.
   const sauber = await werten(`(async () => {
     const T = __treue; const s = await T.neustart(${STARTWERT});
-    const masken = ${JSON.stringify(masken)};
-    const t2 = new Set(${JSON.stringify(ref.stellen.map((o) => o.t2))});
+    const masken = ${jsWert(masken)};
+    const t2 = new Set(${jsWert(ref.stellen.map((o) => o.t2))});
     const P = {};
     for (let f = 0; f < masken.length; f++) {
       T.schritt(s, masken[f]);
@@ -364,12 +364,12 @@ try {
         let s = T.hol();
         ${wie === "frisch" ? `s = await T.neustart(${STARTWERT + 1000 + nr});` : ""}
         ${VERGESSEN && wie === "dieselbe" ? `
-        const pfad = ${JSON.stringify(VERGESSEN)};
+        const pfad = ${jsWert(VERGESSEN)};
         const teile = pfad.split(".");
         const ziel = () => teile.slice(0, -1).reduce((o, k) => o[k], s);
         const alt = ["koerperfolge", "suchbaum"].includes(pfad) ? null
           : structuredClone(ziel()[teile.at(-1)]);
-        s.standLaden(${JSON.stringify(o.stand1)});
+        s.standLaden(${jsWert(o.stand1)});
         const welt = s.physics.world;
         if (pfad === "koerperfolge") {
           const alle = [...welt.bodies];
@@ -381,8 +381,8 @@ try {
           welt.staticTree.clear();
           for (const b of fest) welt.staticTree.insert(b);
         } else ziel()[teile.at(-1)] = alt;` : `
-        s.standLaden(${JSON.stringify(o.stand1)});`}
-        const masken = ${JSON.stringify(masken.slice(o.t1, o.t2))};
+        s.standLaden(${jsWert(o.stand1)});`}
+        const masken = ${jsWert(masken.slice(o.t1, o.t2))};
         for (const m of masken) T.schritt(s, m);
         return { P: s.zustandsPruefsumme(), teile: s.zustandsTeile(),
                  stand2: s.standSichern(), buch: s.ereignisbuch() };
@@ -422,7 +422,7 @@ try {
     for (const ziel of [150, 250]) {
       const ort = await werten(`(async () => {
         const T = __treue; const s = await T.neustart(${STARTWERT});
-        const masken = ${JSON.stringify(masken)};
+        const masken = ${jsWert(masken)};
         for (let f = 0; f < masken.length; f++) {
           T.schritt(s, masken[f]);
           if (s.wolf.x / ${KACHEL} >= ${ziel})
@@ -432,13 +432,13 @@ try {
         return null;
       })()`, 900_000);
       if (!ort) { console.log(`Zeit bis Kachel ${ziel}: diese Tastenfolge kommt nicht hin - nicht gemessen.`); continue; }
-      const json = JSON.stringify(ort.stand);
+      const standJs = jsWert(ort.stand);
       const spielen = [], spielenGesamt = [], laden = [], ladenGesamt = [], frisch = [], frischGesamt = [];
       for (let w = 0; w < 5; w++) {
         let a = performance.now();
         const e1 = await werten(`(async () => {
           const T = __treue; const s = await T.neustart(${STARTWERT});
-          const masken = ${JSON.stringify(masken.slice(0, ort.t))};
+          const masken = ${jsWert(masken.slice(0, ort.t))};
           const a = performance.now();
           for (const m of masken) T.schritt(s, m);
           return { ms: performance.now() - a, P: s.zustandsPruefsumme() };
@@ -447,12 +447,12 @@ try {
         if (e1.P !== ort.P) { console.log(`ROT  Abspielen bis ${ziel} landet woanders.`); rot++; }
         a = performance.now();
         const e2 = await werten(`(() => { const s = __treue.hol(); const a = performance.now();
-          s.standLaden(${json}); return { ms: performance.now() - a, P: s.zustandsPruefsumme() }; })()`);
+          s.standLaden(${standJs}); return { ms: performance.now() - a, P: s.zustandsPruefsumme() }; })()`);
         ladenGesamt.push(performance.now() - a); laden.push(e2.ms);
         if (e2.P !== ort.P) { console.log(`ROT  Laden bei ${ziel} gibt eine andere Pruefsumme.`); rot++; }
         a = performance.now();
         const e3 = await werten(`(async () => { const s = await __treue.neustart(${STARTWERT + 77});
-          const a = performance.now(); s.standLaden(${json});
+          const a = performance.now(); s.standLaden(${standJs});
           return { ms: performance.now() - a, P: s.zustandsPruefsumme() }; })()`);
         frischGesamt.push(performance.now() - a); frisch.push(e3.ms);
         if (e3.P !== ort.P) { console.log(`ROT  Laden (frisch) bei ${ziel} gibt eine andere Pruefsumme.`); rot++; }
@@ -461,14 +461,14 @@ try {
       let a = performance.now();
       const e4 = await werten(`(async () => {
         const T = __treue; const s = await T.neustart(${STARTWERT});
-        const masken = ${JSON.stringify(masken.slice(0, ort.t))};
+        const masken = ${jsWert(masken.slice(0, ort.t))};
         const a = performance.now();
         for (const m of masken) { T.schritt(s, m); await new Promise((r) => setTimeout(r, 0)); }
         return { ms: performance.now() - a };
       })()`, 900_000);
       const mitPause = performance.now() - a;
       const f = (x) => `${x.toFixed(1)} ms`;
-      console.log(`Zeit bis Kachel ${ziel} (erreicht ${ort.x} in Bild ${ort.t}, Stand ${(json.length / 1024).toFixed(0)} KB JSON), Median aus 5:`);
+      console.log(`Zeit bis Kachel ${ziel} (erreicht ${ort.x} in Bild ${ort.t}, Stand ${(standJs.length / 1024).toFixed(0)} KB JSON), Median aus 5:`);
       console.log(`  Abspielen vom Levelanfang, enge Schleife: ${f(median(spielen))} in der Seite, `
         + `${f(median(spielenGesamt))} mit Neustart und CDP`);
       console.log(`  Abspielen mit setTimeout(0) je Bild (wie botLauf): ${f(e4.ms)} in der Seite, ${f(mitPause)} gesamt (1 Lauf)`);
