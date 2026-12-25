@@ -55,6 +55,7 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  bilder-vergleichen.mjs WebP gegen PNG: verlustfrei bitgleich,
                                     Kulisse je Teil mit Vergleichsbild
                  schaerfe-fotos.mjs Fotos in Geraeteaufloesung (ADR 0057)
+                 bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -89,6 +90,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
+                 bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
@@ -109,6 +111,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)

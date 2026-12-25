@@ -72,6 +72,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0058](0058-online-koop-eingabe-gleichlauf.md) | Online-Koop im Eingabe-Gleichlauf: Tasten je Bild über einen eigenen Vermittler (kein Peer-to-Peer), Verzögerung 4 Bilder, Prüfsumme alle 60 Bilder, Stand vom Gastgeber; Befund C1: alle Engines gleich | Vorgeschlagen | 2026-12-25 |
 | [0059](0059-levelauswahl-raster-reiter-blaettern.md) | Levelauswahl: Raster aus der Kachelzahl (höchstens 4 × 3), Reiter „Saison“ und „Nur zu zweit“, Blättern erst über zwölf und gleichmäßig, Band unten statt Hinweis über den Kacheln | Angenommen | 2026-12-25 |
 | [0062](0062-betrieb-folgt-main.md) | `:betrieb` folgt main: jeder Push auf main setzt nach gebauten Images `:betrieb`, kein Pflicht-Prüfer mehr in der Umgebung `betrieb`, „Run workflow“ zum Zurücksetzen | Angenommen | 2026-12-25 |
+| [0063](0063-zeichenstufe-nach-bildrate.md) | Zeichenstufe nach Bildrate: Messung in den Debugzeilen, unter 50 Bildern je Sekunde drei Sekunden lang eine Stufe tiefer (2 → 1,75 → 1,5 → 1,25 → 1), `?zeichnen=` zum Festsetzen | Angenommen | 2026-12-25 |
 
 ## Status-Werte
 
