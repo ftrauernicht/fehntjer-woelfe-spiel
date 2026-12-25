@@ -74,6 +74,11 @@ jobs:
           npm ci --prefix treff --no-audit --no-fund
           node werkzeug/treff-pruefen.mjs
 
+      - name: Bestenliste (Format, Urteil, Rangfolge, Namen)
+        # Ohne Browser und ohne Dienst (ADR 0060). Von Ende zu Ende pruefen
+        # werkzeug/bestenliste-pruefen.mjs und bestenliste-spiel-pruefen.mjs.
+        run: node werkzeug/bestenliste-einheit.mjs
+
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.

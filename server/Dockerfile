@@ -12,7 +12,8 @@
 #
 # Im Betrieb laeuft es neben einem Postgres-Container: PGHOST, PGPORT, PGDATABASE,
 # PGUSER, ABGLEICH_DB_PASSWORT_DATEI und ABGLEICH_VERTRAUTER_PROXY kommen aus der
-# Umgebung des Containers.
+# Umgebung des Containers. Die Wege der Bestenliste (ADR 0060) gibt es nur mit
+# ABGLEICH_BESTENLISTE=an; nachgespielt wird im eigenen Container (deploy/pruefer.Dockerfile).
 #
 # Node 26 entfernt die TypeScript-Typen selbst: src/logik/*.ts laeuft ohne Bau-Schritt.
 # Schreibt nirgends hin (laeuft mit read_only: true); nur /tmp waere beschreibbar.
@@ -31,7 +32,7 @@ WORKDIR /app
 # "type": "module" fuer src/logik/*.ts - im Repo steht es in der package.json der Wurzel.
 RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
-COPY server/package.json server/abgleich-dienst.mjs server/datenbank.mjs ./server/
+COPY server/package.json server/abgleich-dienst.mjs server/datenbank.mjs server/bestenliste.mjs ./server/
 COPY src/logik ./src/logik
 # Eigene UID statt "node" (1000): ein unprivilegierter Benutzer, der sonst niemandem gehoert.
 USER 10001:10001

@@ -152,6 +152,8 @@ const NICHT_IM_STAND: Record<string, string> = {
   w: "Zeiger auf den Wolf, der gerade rechnet - ausserhalb eines Bildes immer Spieler 1, "
     + "und dessen Werte stehen unter FELDER",
   spielerZahl: "wie viele spielen - kommt mit scene.start; der Stand prueft, ob die Zahl der Woelfe passt",
+  laufbuch: "Aufnahme fuer die Bestenliste (Tasten und Bildlaengen), nicht die Welt",
+  messend: "Zaehler laufender Messungen, nur damit sie nicht in die Bestenliste geraten",
   mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
     + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",
   traeger: "Verweise auf Klappe und Kahn samt Deck aus den Atlasdaten, dazu die Bilder "

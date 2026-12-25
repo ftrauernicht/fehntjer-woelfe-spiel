@@ -241,6 +241,49 @@ Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten sei
 In jedem Lauf haben beide Geräte dieselben Prüfsummen alle 60 Bilder, dieselbe Endsumme und
 dieselbe Aufzeichnung. Ohne Treff im Bau gibt es die Prüfhaken nicht.
 
+### Bestenliste: nachspielen statt glauben
+
+Die weltweite Bestenliste trägt nur ein, was ein Prüf-Arbeiter in kopflosem Chromium nachgespielt
+hat ([ADR 0060](../decisions/0060-weltweite-bestenliste.md),
+[Messungen](../wissen/2026-12-25-bestenliste-nachspielen.md)). Vier Werkzeuge prüfen das:
+
+```bash
+node werkzeug/bestenliste-einheit.mjs        # ohne Browser, in der CI: Format, Urteil, Rangfolge, Namen
+
+# Spielserver mit Prüfseite (Entwicklungsbau genügt) oder --gebaut für ausgabe/pruefen/
+SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-pruefen.mjs [--gebaut] [--port 9520]
+
+# Spielserver mit Bestenliste; der Dienst kommt vom Werkzeug selbst (--dienst 8798)
+MSYS_NO_PATHCONV=1 ABGLEICH_ZIEL=http://127.0.0.1:8798 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an \
+  npx vite --port 5198 --strictPort
+SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-spiel-pruefen.mjs [--port 9540] [--fotos]
+
+# dazu mit Treff (VITE_TREFF_DIENST=ws://127.0.0.1:9560 beim Spielserver, npm ci in treff/)
+SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-fern-pruefen.mjs [--port 9545] [--treff 9560]
+```
+
+`bestenliste-einheit.mjs` prüft Form und Grenzen eines Laufs, das Urteil mit gemessenen
+Ergebnissen des Nachspielens, die Rangfolge, die Namen und die Schalter; `fern-lauf` und
+`laufAusFern` für alle 32 × 32 Tastenpaare. `bestenliste-pruefen.mjs` startet Dienst
+(PGlite im Speicher) und Arbeiter im selben Prozess:
+
+| Abschnitt | grün, wenn |
+|---|---|
+| echte Läufe | Bestwege (probe allein, Sammler, schleuse zu zweit, ein Lauf online zu zweit, meer im Takt eines Menschen) eingetragen, Pokal, Bälle und Zeit aus dem Nachspielen, nicht vom Gerät |
+| Liste | Reihenfolge, Name aus der Wortliste mit Nummer, eigener Platz, keine Profil-ID |
+| ein Platz je Profil | der bessere Lauf zählt, der andere „überholt“; derselbe Lauf zweimal ist einer |
+| Fälschungen | halbierte Zeit (eingetragen mit der echten), geleerte oder veränderte Tasten, abgeschnitten, verlängert, falsche Leveldaten, verkürzte Bildlängen: nicht eingetragen; kaputte Form gar nicht angenommen |
+| Identität, Grenzen | 403, 404, Name nicht aus der Liste, 2 MiB, offene Läufe je Profil, ohne Schalter keine Wege |
+| neue Spielfassung | eingetragene Läufe werden nachgeprüft |
+| Profil gelöscht, Speicher | Läufe gehen mit; keine Eingaben bei abgelehnten, Aufräumen nach sieben Tagen |
+
+`bestenliste-spiel-pruefen.mjs` spielt im echten Spiel: Kachel, Zustand „aus“ ohne Netz,
+Elternschranke, Schalter; 1500 Bilder mit unregelmäßigen Bildlängen werden mitgeschrieben und auf
+der Prüfseite bitgleich nachgespielt; ein ganzer Lauf geht durchs Tor, in die Ablage, an den Dienst,
+durch den Arbeiter und in die Liste; Liste mit Tasten bedienen. `bestenliste-fern-pruefen.mjs`
+spielt den Bestweg von probe online zu zweit: Beide Geräte legen denselben Lauf ab, die Prüfseite
+erkennt ihn an.
+
 ### Spielstand: zurückkehren statt nachspielen
 
 `szene.standSichern()` liefert die ganze Welt als reines JSON (Wolf, Gegner,

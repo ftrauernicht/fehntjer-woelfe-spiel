@@ -47,9 +47,34 @@ const MIGRATIONEN = [
      id_hash   text   PRIMARY KEY,       -- nur der Hash der ID eines geloeschten Profils
      zeit      bigint NOT NULL
    );`,
+  // 2: die weltweite Bestenliste (ADR 0060, server/bestenliste.mjs).
+  `CREATE TABLE bestenliste_lauf (
+     nr          bigserial PRIMARY KEY,
+     profil      text     NOT NULL REFERENCES abgleich_profil (id) ON DELETE CASCADE,
+     level       text     NOT NULL,
+     level_summe text     NOT NULL,          -- Pruefsumme der Leveldaten: eine Liste je Fassung
+     kategorie   text     NOT NULL,          -- allein | zuzweit
+     status      text     NOT NULL,          -- wartet | pruefen | eingetragen | ueberholt | abgelehnt
+     grund       text,                       -- warum abgelehnt
+     kennung     text     NOT NULL,          -- SHA-256 des Laufs: derselbe Lauf zweimal ist einer
+     eingereicht bigint   NOT NULL,
+     geaendert   bigint   NOT NULL,
+     versuche    integer  NOT NULL DEFAULT 0,
+     rang        smallint,                   -- 1 Bronze .. 4 Platin, aus dem Nachspielen
+     baelle      integer,
+     zeit_ms     integer,
+     pruefbau    text,                       -- welcher Bau der Pruefseite nachgespielt hat
+     lauf        text                        -- der Lauf, solange er gebraucht wird
+   );
+   CREATE UNIQUE INDEX bestenliste_einmal ON bestenliste_lauf (profil, kennung);
+   CREATE INDEX bestenliste_offen ON bestenliste_lauf (status, nr);
+   CREATE INDEX bestenliste_liste ON bestenliste_lauf (level, level_summe, kategorie, status);`,
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */
+/** Wie viele Migrationen es gibt - fuer die Pruefungen. */
+export const MIGRATIONEN_ZAHL = MIGRATIONEN.length;
+
 const SPERRE = 52_0052;
 
 export async function einrichten(db) {

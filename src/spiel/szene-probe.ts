@@ -11,7 +11,7 @@ import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
-import { fernLaeuft, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
+import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
@@ -46,6 +46,10 @@ import { folgeAbspielen, abspielen, tastenAus, folgeVerdichten, BILD_MS,
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
+import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
+import { Laufbuch } from "./laufbuch.js";
+import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
+import { aktiv, gespeichert } from "./profil-ablage.js";
 import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
@@ -386,6 +390,10 @@ export class SzeneProbe extends Phaser.Scene {
   private steckWache = new Steckwaechter();
   /** Taste M im Entwicklungsbau. Lebt ueber den Neustart hinweg. Siehe mitschnitt.ts. */
   private mitschnitt?: Mitschnitt;
+  /** Schreibt jeden Lauf fuer die Bestenliste mit (ADR 0060) - nur, wenn der Bau sie hat. Siehe laufbuch.ts. */
+  private laufbuch?: Laufbuch;
+  /** Wie viele Messlaeufe gerade laufen. Dann zaehlt kein Lauf fuer die Bestenliste. */
+  private messend = 0;
   /**
    * Online zu zweit (ADR 0058): Anzeige und Eingabe dieses Geraets, solange ein
    * Lauf online laeuft; sonst null. Gesetzt in init(), angelegt in create().
@@ -591,7 +599,10 @@ export class SzeneProbe extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.PRE_UPDATE, this.bildZaehlen, this);
     const messung = ANGEKUENDIGT;
     ANGEKUENDIGT = null;
-    this.startwert = messung ? messung.startwert : freierStartwert();
+    // `__naechsterStartwert`: nur im Entwicklungsbau, fuer werkzeug/bestenliste-spiel-pruefen.mjs -
+    // ein "menschlicher" Lauf mit dem Startwert eines gelernten Weges, ohne dass er als Messung gilt.
+    const vorgabe = import.meta.env.DEV ? (globalThis as { __naechsterStartwert?: number }).__naechsterStartwert : undefined;
+    this.startwert = messung ? messung.startwert : vorgabe ?? freierStartwert();
     this.zufall = zufallAus(this.startwert);
 
     this.info = this.cache.json.get("wolf-info") as AtlasInfo;
@@ -1222,6 +1233,13 @@ export class SzeneProbe extends Phaser.Scene {
 
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
     if (messung) this.schleifeSchlafen();
+    // Die Bestenliste (ADR 0060): ab dem ersten Bild mitschreiben - nur im Bau mit Bestenliste.
+    // Je create() ein neues: Dieselbe Szene spielt nacheinander verschiedene Level.
+    this.laufbuch?.weg();
+    this.laufbuch = bestenlisteDa() && !messung ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
+    this.laufbuch?.beginnen();
+    // Nur im Entwicklungsbau: Pruefwerkzeuge uebernehmen hier, bevor das erste Bild laeuft.
+    if (import.meta.env.DEV) (globalThis as { __nachCreate?: (s: SzeneProbe) => void }).__nachCreate?.(this);
     // Online: Ab hier rechnet die Schleife von spiel/fern-spiel.ts, im Gleichlauf mit dem anderen Geraet.
     if (this.fern && messung) {
       this.fern.anlegen(this, () => this.woelfe.map((z) => z.wolf), this.touch);
@@ -2713,8 +2731,10 @@ export class SzeneProbe extends Phaser.Scene {
    * anzuhalten - dort wurde bis zum 18.12. doppelt geschaltet.
    */
   private async messlauf<T>(schlafen: boolean, f: () => Promise<T>): Promise<T> {
+    this.messend++;
+    this.laufbuch?.weg();
     if (schlafen) this.schleifeSchlafen();
-    try { return await f(); } finally { this.schleifeWecken(); }
+    try { return await f(); } finally { this.messend--; this.schleifeWecken(); }
   }
 
   botDrehbuch(...a: Parameters<SzeneProbe["botDrehbuchKern"]>) {
@@ -2829,6 +2849,53 @@ export class SzeneProbe extends Phaser.Scene {
       mitschnittAlsFolgeMessen(this.folgeAnschluss(), d, this.levelSumme, toleranz)));
   }
 
+  /**
+   * EINEN LAUF DER BESTENLISTE NACHSPIELEN (ADR 0060, logik/lauf.ts).
+   *
+   * Derselbe Ablauf wie Folge und Mitschnitt (`abspielen`): Neustart mit dem
+   * Startwert des Laufs, kein Einsetzen, kein Vorlauf, der Physikrest von
+   * vorher. Im Takt "mensch" mit den Bildlaengen des Laufs und wie ein Mensch
+   * gerechnet (`wieMensch`), im Takt "fest" wie Bot und Netztakt. Verwundbar,
+   * und ein Sturz bricht nicht ab - das Kind hat ja auch weitergespielt.
+   * Schluss ist am Tor oder am Ende der Eingaben.
+   *
+   * Was zaehlt, liest die Szene selbst ab: Pokal und Baelle in dem Bild, in
+   * dem das Tor durchschritten ist. Die Pruefseite (src/pruefen.ts) ruft das.
+   */
+  laufAbspielen(roh: unknown, optionen: FolgeOptionen = {}):
+      Promise<Nachgespielt & { pruefsummen: string[]; uhr: number; warnungen: string[] }> {
+    const p = laufPruefen(roh);
+    if (!p.ok) throw new Error(`Kein gueltiger Lauf (${p.fehler}).`);
+    const d = p.daten;
+    if (d.lauf.level !== this.levelName) throw new Error(`Lauf fuer ${d.lauf.level}, die Szene hat ${this.levelName}.`);
+    this.spielerZahlPruefen(d.lauf.spieler);
+    const zwei = d.lauf.spieler === 2;
+    // Abgelesen wird IM Lauf, solange die Schleife noch schlaeft: Das Wecken danach
+    // rechnet sofort ein Bild nach der Uhr dieses Rechners (siehe `beiZelle` in bot-folge.ts).
+    const nachspielen = () => this.messlauf(true, async () => {
+      const e = await abspielen(this.folgeAnschluss(), {
+        bilder: d.lauf.bilder,
+        tasten: (i) => ({ ...ausByte(maskeBei(d, i, 0)), ...(zwei ? { zwei: ausByte(maskeBei(d, i, 1)) } : {}) }),
+        deltaMs: (i) => d.deltaMs?.[i] ?? BILD_MS,
+      }, { kachel: null, physikRest: d.lauf.physikRest }, {
+        zellenAlle: 0, pruefAlle: 60, ...optionen,
+        abbrechenBeiTod: false, abbrechenBeiZiel: true, startwert: d.lauf.startwert, verwundbar: true,
+      });
+      return {
+        ende: e.ende, bilder: e.bilder, levelPruefsumme: this.levelSumme,
+        rang: e.ende === "geschafft" ? rangAmTor(this.torStand(), metall(this.gefuellt, this.level.GRENZEN)) : null,
+        baelle: this.getreten, endPruefsumme: e.endPruefsumme, pruefsummen: e.pruefsummen ?? [],
+        uhr: this.uhr, warnungen: e.warnungen ?? [],
+      };
+    });
+    return d.deltaMs ? this.wieMensch(nachspielen) : nachspielen();
+  }
+
+  /** Was am Tor ueber den Pokal entscheidet (logik/lauf.ts, `rangAmTor`). */
+  private torStand() {
+    return { platinMoeglich: this.platinMoeglich, getreten: this.getreten, baelleGesamt: this.baelleGesamt };
+  }
+
   /** Waehrend `lauf` rechnet die Szene im Takt eines Menschen (siehe `menschTakt`). */
   private async wieMensch<T>(lauf: () => Promise<T>): Promise<T> {
     this.menschTakt = true;
@@ -2941,6 +3008,31 @@ export class SzeneProbe extends Phaser.Scene {
       tweensLaufen: () => this.tweens.getTweens().length > 0,
       ereignisbuch: () => this.ereignisbuch(),
       ereignisbuchLeeren: () => { this.ereignisbuchLeeren(); },
+    };
+  }
+
+  /** Der bisher mitgeschriebene Lauf und der Zustand genau danach - fuer die Pruefwerkzeuge. */
+  laufbuchStand(): { lauf: ReturnType<Laufbuch["stand"]>; pruefsumme: string } {
+    return { lauf: this.laufbuch?.stand() ?? null, pruefsumme: this.zustandsPruefsumme() };
+  }
+
+  private laufbuchAnschluss() {
+    const f = this.folgeAnschluss();
+    return {
+      ereignisse: this.events,
+      tasten: () => ({
+        links: this.gedrueckt("links"), rechts: this.gedrueckt("rechts"),
+        springen: this.gedrueckt("springen"), hocken: this.gedrueckt("hocken"),
+        schiessen: this.gedrueckt("schiessen"),
+        ...(this.woelfe.length > 1 ? { zwei: { ...this.eingabe(1) } } : {}),
+      }),
+      spieler: () => this.woelfe.length,
+      startwert: () => this.startwert,
+      physikRest: () => f.physikRest(),
+      zaehlt: () => this.messend === 0 && !this.bot?.aktiv && !this.botDabei && this.verwundbar && !this.menschTakt,
+      level: this.levelName,
+      levelPruefsumme: this.levelSumme,
+      bau: __SPIEL_BAU__.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "spiel",
     };
   }
 
@@ -3684,8 +3776,23 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
       // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
       if (!this.botDabei && lagen.length === 1) {
-        erfolgMerken(this.levelName, { rang: alle ? "platin" : m ?? "bronze", baelle: this.getreten, zeit: this.uhr });
+        erfolgMerken(this.levelName, { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr });
         abschlussMerken(this.levelName);
+      }
+      // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
+      const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
+      if (lauf && !this.botDabei && gespeichert()) void laufMerken(aktiv().id, lauf);
+      // Online zu zweit (ADR 0058) hat kein Laufbuch: Dort zeichnet der Gleichlauf auf. Seine
+      // Aufzeichnung steht erst, wenn dieses Bild fertig gerechnet ist (fern-spiel.ts) - darum danach.
+      // Kein Blick auf botDabei: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss herein.
+      if (this.fern && bestenlisteDa() && this.verwundbar && gespeichert()) {
+        const rangHier = rangAmTor(this.torStand(), m), baelle = this.getreten, profil = aktiv().id;
+        queueMicrotask(() => {
+          const f = fernSitzung()?.letzterLauf;
+          // Zeit wie auf dem Dienst: Takt "fest", jedes Bild 1/60 s.
+          const l = f ? laufAusFern(f, { rang: rangHier, baelle, zeitMs: Math.round(f.ergebnis.bilder * FEST_MS) }) : null;
+          if (l && laufPruefen(l).ok) void laufMerken(profil, l);
+        });
       }
       const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")

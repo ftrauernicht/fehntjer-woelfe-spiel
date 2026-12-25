@@ -1,0 +1,280 @@
+/**
+ * DIE WELTWEITE BESTENLISTE (ADR 0060) - eine Ebene unter dem Hauptmenue.
+ *
+ * Oben das Level (blaettern mit den Pfeilknoepfen), darunter die Kategorie
+ * ("Allein", "Zu zweit"), dann die ersten zehn und der eigene Platz. Unten,
+ * was aus den eigenen Laeufen geworden ist: noch nicht eingereicht, wird
+ * geprueft, eingetragen, nicht anerkannt.
+ *
+ * Die Szene gibt es nur im Bau mit Bestenliste (spiel/lauf-ablage.ts,
+ * `bestenlisteDa`); ohne den Schalter hinter der Elternschranke zeigt sie nur,
+ * dass die Liste aus ist, und fragt kein Netz.
+ *
+ * Bedienung wie im Hauptmenue: Pfeile oder WASD waehlen einen Knopf, Enter
+ * oder Leertaste drueckt ihn, Esc geht zurueck; Maus und Finger tippen. Dazu
+ * das Gamepad: Steuerkreuz oder linker Stick waehlen, A drueckt, B geht zurueck.
+ */
+import Phaser from "phaser";
+import * as W from "../logik/werte.js";
+import { grundText, listen, listenZeit, statusText, type LaufStatus } from "../logik/bestenliste.js";
+import type { Kategorie, Rang } from "../logik/lauf.js";
+import { naechster, type Richtung } from "../logik/menue.js";
+import { aktiv, gespeichert } from "./profil-ablage.js";
+import { einreichenBald, eintraege, listeAn, listeHolen, statusHolen, type LaufEintrag, type Liste } from "./lauf-ablage.js";
+import { flaecheKacheln } from "./kulisse-bauen.js";
+import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
+import { menueLaden } from "./laden.js";
+import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
+import { mittigHalten, RAND } from "./buehne.js";
+
+const SCHRIFT = "system-ui, sans-serif";
+const ROT = 0xbf0b02, SCHWARZ = 0x18181b, WEISS = 0xffffff;
+const BODEN_Y = 640;
+const RING = { abstand: 6, dicke: 6 };
+const TAFEL = { x: 640, y: 432, breite: 1000, hoehe: 356 };
+const POKAL: Record<Rang, string> = { bronze: "pokal-bronze", silber: "pokal-silber", gold: "pokal-gold", platin: "pokal-gold" };
+const RANG_WORT: Record<Rang, string> = { bronze: "Bronze", silber: "Silber", gold: "Gold", platin: "Platin" };
+
+interface Knopf {
+  name: string; x: number; y: number;
+  rahmen: Phaser.GameObjects.Rectangle; ring: Phaser.GameObjects.Rectangle; tun: () => void;
+}
+interface SchriftWahl { farbe?: string; fett?: boolean; ursprung?: [number, number]; breite?: number }
+
+export class SzeneBestenliste extends Phaser.Scene {
+  /** Fuer Pruefwerkzeuge lesbar. */
+  knoepfe: Knopf[] = [];
+  wahl = 0;
+  level = 0;
+  kategorie: Kategorie = "allein";
+  /** "aus" | "laden" | "netz" (keine Verbindung) | "da" */
+  zustand: "aus" | "laden" | "netz" | "da" = "laden";
+  liste: Liste | null = null;
+  eigene: LaufEintrag[] = [];
+
+  private ebene!: Phaser.GameObjects.Container;
+  private landschaft!: Hintergrund;
+  private gedrueckt = new Map<number, Knopf>();
+  /** Antworten, die zu einer frueheren Wahl gehoeren, werden verworfen. */
+  private anfrageNr = 0;
+  private pad = { richtung: null as Richtung | null, seit: 0, a: false, b: false };
+
+  constructor() { super("bestenliste"); }
+
+  preload(): void { ladeanzeigeAnhaengen(this, "bestenliste"); menueLaden(this); hintergrundLaden(this, "spetzerfehn"); }
+
+  create(daten: { level?: string; kategorie?: Kategorie }): void {
+    const l = listen();
+    this.level = Math.max(0, l.findIndex((x) => x.level === daten.level));
+    this.kategorie = daten.kategorie && l[this.level]!.kategorien.includes(daten.kategorie)
+      ? daten.kategorie : l[this.level]!.kategorien[0]!;
+    this.gedrueckt.clear();
+    this.pad = { richtung: null, seit: 0, a: true, b: true };   // gedrueckt gehaltene Knoepfe vom Menue nicht gleich werten
+    const { zoom, teile } = this.cache.json.get("kulisse-info") as { zoom: number; teile: Record<string, { oberkante: number }> };
+    this.cameras.main.setBackgroundColor("#8fc5e8");
+    mittigHalten(this);
+    this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
+    flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
+      -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, 1 / zoom);
+    this.add.text(W.BILD.breite / 2, 52, "Bestenliste", {
+      fontFamily: SCHRIFT, fontSize: "50px", fontStyle: "bold", color: "#ffffff", stroke: "#18181b", strokeThickness: 10,
+    }).setOrigin(0.5);
+    this.ebene = this.add.container(0, 0).setDepth(10);
+    this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
+    this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
+    this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
+    this.zeigen("level-vor");
+    this.laden();
+  }
+
+  update(zeit: number): void {
+    this.landschaft.stellen(zeit / 1000);
+    this.gamepad(zeit);
+  }
+
+  // --- DATEN ---------------------------------------------------------------------
+
+  private laden(): void {
+    const nr = ++this.anfrageNr;
+    const profil = gespeichert() ? aktiv().id : null;
+    if (!listeAn() || !profil) {
+      this.zustand = "aus"; this.liste = null;
+      void (profil ? eintraege(profil) : Promise.resolve([])).then((e) => { if (nr === this.anfrageNr) { this.eigene = e; this.zeigen(); } });
+      return;
+    }
+    this.zustand = "laden";
+    const { level } = listen()[this.level]!;
+    void (async () => {
+      await einreichenBald();
+      const [eigene, liste] = await Promise.all([statusHolen(profil), listeHolen(level, this.kategorie, profil)]);
+      if (nr !== this.anfrageNr || !this.sys.isActive()) return;
+      this.eigene = eigene;
+      this.liste = liste;
+      this.zustand = liste ? "da" : "netz";
+      this.zeigen();
+    })();
+  }
+
+  // --- ZEICHNEN ------------------------------------------------------------------
+
+  /** Alles neu; `auf`: der Knopf, der gewaehlt sein soll (sonst bleibt die Wahl, wo sie war). */
+  private zeigen(auf?: string): void {
+    const vorher = auf ?? this.knoepfe[this.wahl]?.name;
+    this.ebene.removeAll(true);
+    this.knoepfe = [];
+    const l = listen(), eintrag = l[this.level]!;
+
+    // Level: zurueck, Titel, vor.
+    this.knopf("level-zurueck", 230, 128, 96, 72, "◀", () => this.levelWechseln(-1));
+    this.neu(this.add.rectangle(640, 128, 620, 72, WEISS, 0.97).setRounded(18).setStrokeStyle(3, SCHWARZ));
+    this.schrift(640, 128, `${this.level + 1}. ${eintrag.titel}`, 32, { fett: true });
+    this.knopf("level-vor", 1050, 128, 96, 72, "▶", () => this.levelWechseln(1));
+
+    // Kategorie.
+    const ks = eintrag.kategorien;
+    for (const [i, k] of ks.entries()) {
+      const x = 640 + (i - (ks.length - 1) / 2) * 260;
+      this.knopf(`kategorie-${k}`, x, 208, 240, 64, k === "allein" ? "Allein" : "Zu zweit",
+        () => { this.kategorie = k; this.laden(); this.zeigen(); }, k === this.kategorie);
+    }
+
+    this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
+    if (this.zustand === "aus") this.ausZeigen();
+    else if (this.zustand === "laden") this.schrift(640, TAFEL.y, "Einen Moment …", 30, { farbe: "#5b616a" });
+    else if (this.zustand === "netz") this.schrift(640, TAFEL.y - 20,
+      "Gerade keine Verbindung zum Spiel-Dienst.\nDeine Läufe bleiben hier und werden später eingereicht.", 26, { farbe: "#3a3f46" });
+    else this.listeZeigen();
+    this.eigenZeigen(eintrag.level);
+
+    const z = this.knopf("zurueck", 150, 654, 220, 64, "", () => this.zurueck());
+    this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
+    this.schrift(W.BILD.breite / 2 + 80, 700, "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück", 20, { fett: true, farbe: "#ffffff" })
+      .setStroke("#18181b", 5);
+    const i = this.knoepfe.findIndex((k) => k.name === vorher);
+    this.fokus(i >= 0 ? i : 0);
+  }
+
+  private ausZeigen(): void {
+    this.schrift(640, TAFEL.y - 90, "Die Bestenliste ist aus.", 34, { fett: true });
+    this.schrift(640, TAFEL.y - 20, gespeichert()
+      ? "Einschalten können sie Erwachsene – dann kommen deine geschafften Läufe\nin die Liste aller Kinder, die Fehntjer Wölfe spielen."
+      : "Erst brauchst du ein Profil.", 24, { farbe: "#3a3f46" });
+    if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 90, 320, 76, "Für Erwachsene",
+      () => this.scene.start("menue", { eltern: "bestenliste" }));
+  }
+
+  private listeZeigen(): void {
+    const li = this.liste!;
+    const oben = TAFEL.y - TAFEL.hoehe / 2 + 30, zeile = 29;
+    if (!li.eintraege.length) {
+      this.schrift(640, TAFEL.y - 30, "Hier steht noch niemand.\nSchaff das Level – dann bist du vielleicht die Nummer 1!", 26, { farbe: "#3a3f46" });
+    }
+    for (const [i, e] of li.eintraege.entries()) {
+      const y = oben + i * zeile;
+      if (e.eigen) this.neu(this.add.rectangle(640, y, TAFEL.breite - 40, zeile - 2, 0xfde8e7).setRounded(8));
+      this.schrift(190, y, `${e.platz}.`, 22, { fett: true, ursprung: [1, 0.5] });
+      this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5] });
+      this.pokal(e.rang, 760, y, 24);
+      this.schrift(784, y, RANG_WORT[e.rang], 20, { ursprung: [0, 0.5], farbe: "#3a3f46" });
+      this.schrift(960, y, `${e.baelle} Bälle`, 20, { ursprung: [1, 0.5], farbe: "#3a3f46" });
+      this.schrift(1110, y, listenZeit(e.zeitMs), 22, { fett: true, ursprung: [1, 0.5] });
+    }
+    const unten = TAFEL.y + TAFEL.hoehe / 2 - 24;
+    const g = li.eigen;
+    this.schrift(640, unten, g
+      ? `Dein Platz: ${g.platz} von ${li.gesamt}  ·  ${RANG_WORT[g.rang]}, ${g.baelle} Bälle, ${listenZeit(g.zeitMs)}`
+      : li.gesamt ? `${li.gesamt} in dieser Liste – du noch nicht.` : "", 22, { fett: true });
+  }
+
+  /** Unter der Tafel: was aus dem eigenen Lauf in genau dieser Liste geworden ist. */
+  private eigenZeigen(level: string): void {
+    const e = this.eigene.find((x) => x.level === level && x.kategorie === this.kategorie);
+    if (!e) return;
+    const teile: string[] = [];
+    if (e.nr !== null) {
+      const s: LaufStatus = e.status;
+      teile.push(`Dein Lauf: ${statusText(s)}`);
+      if (s === "abgelehnt") teile.push(grundText(e.grund));
+    }
+    if (e.offen) teile.push(this.zustand === "aus" ? "Ein geschaffter Lauf wartet hier." : "Ein neuer Lauf wird gleich eingereicht.");
+    if (!teile.length) return;
+    this.schrift(300, 654, teile.join("  ·  "), 22, { fett: true, farbe: "#ffffff", ursprung: [0, 0.5] }).setStroke("#18181b", 5);
+  }
+
+  private levelWechseln(um: number): void {
+    const l = listen();
+    this.level = (this.level + um + l.length) % l.length;
+    if (!l[this.level]!.kategorien.includes(this.kategorie)) this.kategorie = l[this.level]!.kategorien[0]!;
+    this.laden();
+    this.zeigen();
+  }
+
+  private zurueck(): void { this.scene.start("menue", { auf: "bestenliste" }); }
+
+  // --- BEDIENUNG -----------------------------------------------------------------
+
+  private taste(ev: KeyboardEvent): void {
+    const k = ev.key, c = ev.code;
+    const r: Richtung | null = k === "ArrowLeft" || c === "KeyA" ? "links" : k === "ArrowRight" || c === "KeyD" ? "rechts"
+      : k === "ArrowUp" || c === "KeyW" ? "hoch" : k === "ArrowDown" || c === "KeyS" ? "runter" : null;
+    if (r) { this.fokus(naechster(this.knoepfe, this.wahl, r)); return; }
+    if (k === "Escape") { this.zurueck(); return; }
+    if ((k === "Enter" || k === " ") && !ev.repeat) this.knoepfe[this.wahl]?.tun();
+  }
+
+  /** Standardbelegung: Steuerkreuz 12-15, linker Stick, A = 0, B = 1. Halten wiederholt nach 400 ms alle 180 ms. */
+  private gamepad(zeit: number): void {
+    const pad = typeof navigator !== "undefined" && navigator.getGamepads
+      ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === "standard") : null;
+    if (!pad) return;
+    const knopf = (i: number) => !!pad.buttons[i]?.pressed;
+    const x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
+    const r: Richtung | null = knopf(14) || x < -0.6 ? "links" : knopf(15) || x > 0.6 ? "rechts"
+      : knopf(12) || y < -0.6 ? "hoch" : knopf(13) || y > 0.6 ? "runter" : null;
+    if (r !== this.pad.richtung) { this.pad.richtung = r; this.pad.seit = zeit + 400; if (r) this.fokus(naechster(this.knoepfe, this.wahl, r)); }
+    else if (r && zeit >= this.pad.seit) { this.pad.seit = zeit + 180; this.fokus(naechster(this.knoepfe, this.wahl, r)); }
+    const a = knopf(0), b = knopf(1);
+    if (a && !this.pad.a) this.knoepfe[this.wahl]?.tun();
+    if (b && !this.pad.b) this.zurueck();
+    this.pad.a = a; this.pad.b = b;
+  }
+
+  private fokus(i: number): void {
+    this.wahl = i;
+    for (const [n, k] of this.knoepfe.entries()) k.ring.setVisible(n === i);
+  }
+
+  // --- BAUSTEINE -----------------------------------------------------------------
+
+  private neu<T extends Phaser.GameObjects.GameObject>(ding: T): T { this.ebene.add(ding); return ding; }
+
+  private schrift(x: number, y: number, text: string, groesse: number, wahl: SchriftWahl = {}): Phaser.GameObjects.Text {
+    return this.neu(this.add.text(x, y, text, {
+      fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: wahl.farbe ?? "#18181b",
+      fontStyle: wahl.fett ? "bold" : "normal", align: "center", lineSpacing: Math.round(groesse * 0.2),
+      ...(wahl.breite ? { wordWrap: { width: wahl.breite } } : {}),
+    }).setOrigin(...(wahl.ursprung ?? [0.5, 0.5])));
+  }
+
+  private pokal(rang: Rang, x: number, y: number, hoehe: number): void {
+    const b = this.neu(this.add.image(x, y, "kulisse", POKAL[rang]));
+    b.setScale(hoehe / b.height);
+    if (rang === "platin") b.setTint(0xe8f4ff);
+  }
+
+  private knopf(name: string, x: number, y: number, b: number, h: number, wort: string, tun: () => void, an = false): Knopf {
+    const rund = Math.min(18, h / 4);
+    const rahmen = this.neu(this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(rund).setStrokeStyle(3, SCHWARZ));
+    if (wort) this.schrift(x, y, wort, h >= 72 ? 32 : 28, { fett: true, farbe: an ? "#ffffff" : "#18181b" });
+    const ring = this.neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(rund + RING.abstand)
+      .setStrokeStyle(RING.dicke, ROT).setVisible(false));
+    const i = this.knoepfe.length;
+    const k: Knopf = { name, x, y, rahmen, ring, tun };
+    this.knoepfe.push(k);
+    rahmen.setInteractive({ useHandCursor: true });
+    rahmen.on("pointerover", () => this.fokus(i));
+    rahmen.on("pointerdown", (p: Phaser.Input.Pointer) => { this.gedrueckt.set(p.id, k); this.fokus(i); });
+    rahmen.on("pointerup", (p: Phaser.Input.Pointer) => { if (this.gedrueckt.get(p.id) === k) { this.gedrueckt.delete(p.id); k.tun(); } });
+    return k;
+  }
+}

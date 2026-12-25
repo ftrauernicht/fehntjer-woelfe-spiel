@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * Prueft die Regeln der Bestenliste (ADR 0060) ohne Browser und ohne Dienst -
+ * schnell genug fuer jeden CI-Lauf:
+ *
+ *   node werkzeug/bestenliste-einheit.mjs
+ *
+ * Das Format eines Laufs (src/logik/lauf.ts): was es annimmt, was nicht. Das
+ * Urteil nach dem Nachspielen: Werte nur aus dem Nachspielen, gefaelschte
+ * Laeufe abgelehnt. Die Rangfolge und die Namen (src/logik/bestenliste.ts).
+ *
+ * Ob ein gefaelschter Lauf beim Nachspielen wirklich scheitert, kann nur ein
+ * Browser zeigen: werkzeug/bestenliste-pruefen.mjs. Hier wird das Urteil mit
+ * den Ergebnissen gefuettert, die das Nachspielen dort liefert.
+ */
+import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, levelSumme, LAUF } from "./bestenliste-laeufe.mjs";
+import { bildZeichen } from "../src/logik/fern.ts";
+import { anzeigeName, besser, grundText, listen, listenName, listenZeit, unterscheidung, vergleichen } from "../src/logik/bestenliste.ts";
+import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
+
+let rot = 0, gruen = 0;
+const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
+const abschnitt = (t) => console.log(`\n${t}`);
+const { laufPruefen, urteilen, base64Aus, base64Lesen, zahlenAus, zahlenLesen, FEST_MS, HOECHSTENS_BILDER, LISTEN_LEVEL } = LAUF;
+const fehler = (lauf) => { const p = laufPruefen(lauf); return p.ok ? "ok" : p.fehler; };
+
+// --- 1. Format -------------------------------------------------------------------------
+abschnitt("1. Das Format eines Laufs");
+const probe = laufAusArchiv("probe", "durchkommer");
+const schleuse = laufAusZuzweit("schleuse");
+pruefe(fehler(probe) === "ok" && fehler(schleuse) === "ok", "echte Bestwege (allein, zu zweit) halten die Form");
+const pd = laufPruefen(probe).daten;
+pruefe(pd.kategorie === "allein" && laufPruefen(schleuse).daten.kategorie === "zuzweit", "Kategorie aus der Spielerzahl");
+pruefe(pd.zeitMs === Math.round(probe.bilder * FEST_MS), `Zeit im festen Takt: Bilder × 1/60 s (${pd.zeitMs} ms)`);
+const mensch = alsMensch(probe, (i) => (i % 2 ? 16 : 17.5));
+pruefe(laufPruefen(mensch).daten.zeitMs === Math.round(Math.ceil(probe.bilder / 2) * 17.5 + Math.floor(probe.bilder / 2) * 16),
+  "Zeit im Takt eines Menschen: Summe der Bildlaengen");
+const zuf = Uint8Array.from({ length: 1000 }, (_, i) => (i * 37) & 255);
+pruefe(base64Aus(zuf) === Buffer.from(zuf).toString("base64") && Buffer.from(base64Lesen(base64Aus(zuf))).equals(Buffer.from(zuf)),
+  "Base64 wie Node, hin und zurueck");
+const zahlen = Float64Array.from([16.66, 0, 250, 1e-9, 33.333333333]);
+pruefe(zahlenLesen(zahlenAus(zahlen)).every((z, i) => z === zahlen[i]), "Bildlaengen bitgenau hin und zurueck");
+pruefe(base64Lesen("ab$=") === null && base64Lesen("abc") === null, "kaputtes Base64 wird nicht gelesen");
+const KAPUTT = [
+  ["kein Objekt", null, "form"], ["falsche Art", { ...probe, art: "x" }, "form"], ["Version 2", { ...probe, version: 2 }, "form"],
+  ["Bau mit Leerzeichen", { ...probe, bau: "a b" }, "form"], ["Pruefsumme kein Hex", { ...probe, levelPruefsumme: "xyz" }, "form"],
+  ["Startwert negativ", { ...probe, startwert: -1 }, "form"], ["Physikrest zu gross", { ...probe, physikRest: 17 }, "form"],
+  ["unbekanntes Level", { ...probe, level: "mond" }, "level"], ["Testbuehne", { ...probe, level: "koop-probe" }, "level"],
+  ["drei Spieler", { ...probe, spieler: 3 }, "spieler"], ["allein im Level fuer zwei", { ...probe, level: "schleuse" }, "spieler"],
+  ["Eingaben zu kurz", { ...probe, bilder: probe.bilder + 1 }, "eingaben"],
+  ["unbenutzte Bits", { ...probe, bilder: 2, eingaben: base64Aus(Uint8Array.from([1, 32])) }, "eingaben"],
+  ["fest mit Bildlaengen", { ...probe, deltaMs: zahlenAus(new Float64Array(probe.bilder)) }, "takt"],
+  ["mensch ohne Bildlaengen", { ...probe, takt: "mensch" }, "takt"],
+  ["Bild ueber 250 ms", alsMensch(probe, (i) => (i === 9 ? 251 : 16)), "takt"],
+  ["Bildlaenge NaN", alsMensch(probe, (i) => (i === 9 ? NaN : 16)), "takt"],
+  ["Bildlaenge negativ", alsMensch(probe, (i) => (i === 9 ? -1 : 16)), "takt"],
+  ["zu viele Bilder", { ...probe, bilder: HOECHSTENS_BILDER + 1 }, "zu-lang"],
+  ["ueber 15 Minuten", (() => { const n = 4000; return { ...probe, takt: "mensch", bilder: n,
+    eingaben: base64Aus(new Uint8Array(n)), deltaMs: zahlenAus(new Float64Array(n).fill(240)) }; })(), "zu-lang"],
+  ["Geraetewerte unlesbar", { ...probe, geraet: { rang: "diamant", baelle: 1, zeitMs: 1 } }, "form"],
+];
+for (const [name, lauf, erwartet] of KAPUTT) pruefe(fehler(lauf) === erwartet, `${name}: ${fehler(lauf)}`);
+const extra = laufPruefen({ ...probe, boese: "<script>" });
+pruefe(extra.ok && !("boese" in extra.daten.lauf), "unbekannte Felder fallen weg");
+pruefe(LISTEN_LEVEL.length === 7 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
+pruefe(listen().find((l) => l.level === "schleuse").kategorien.join() === "zuzweit"
+  && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Schleuse nur zu zweit, sonst beides");
+
+// Online zu zweit (ADR 0058): fern-lauf -> Lauf
+const { laufAusFern } = LAUF;
+const fl = fernLaufAus("schleuse");
+const ausFern = laufAusFern(fl);
+pruefe(ausFern && ausFern.eingaben === schleuse.eingaben && ausFern.bilder === schleuse.bilder && ausFern.startwert === schleuse.startwert
+  && ausFern.takt === "fest" && ausFern.physikRest === 0 && fehler(ausFern) === "ok", "fern-lauf wird derselbe Lauf wie die Folge zu zweit");
+let rund = true;
+for (let a = 0; a < 32 && rund; a++) for (let b = 0; b < 32; b++) {
+  const l = laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, bilder: 1 }, folge: [{ t: bildZeichen(a, b), n: 1 }] });
+  const m = l && laufPruefen(l).ok ? laufPruefen(l).daten.masken : null;
+  if (!m || m[0] !== a || m[1] !== b) { rund = false; break; }
+}
+pruefe(rund, "alle 32 × 32 Tastenpaare: bildZeichen und laufAusFern passen zusammen");
+pruefe(laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, ende: "abgebrochen" } }) === null, "abgebrochener Lauf online wird keiner");
+pruefe(laufAusFern({ ...fl, ergebnis: { ...fl.ergebnis, bilder: fl.ergebnis.bilder + 1 } }) === null, "Folge kuerzer als die Bilder: keiner");
+pruefe(laufAusFern({ ...fl, folge: [{ t: "RX", n: fl.ergebnis.bilder }] }) === null, "fremdes Tastenzeichen: keiner");
+pruefe(laufAusFern({ ...fl, art: "lauf" }) === null && laufAusFern(null) === null, "keine Aufzeichnung: keiner");
+
+// --- 2. Urteil -------------------------------------------------------------------------
+abschnitt("2. Das Urteil: nur was das Nachspielen ergibt");
+// So meldet die Pruefseite probe/durchkommer (gemessen, wissen/2026-12-25-bestenliste-nachspielen.md).
+const echt = { ende: "geschafft", bilder: 4423, levelPruefsumme: levelSumme("probe"), rang: "bronze", baelle: 11, endPruefsumme: "d943395d" };
+let u = urteilen(pd, echt);
+pruefe(u.eingetragen && u.rang === "bronze" && u.baelle === 11 && u.zeitMs === pd.zeitMs, "echter Lauf: eingetragen, Werte aus dem Nachspielen");
+const NACH = {   // was das Nachspielen je Faelschung ergibt (Messung mit Chromium)
+  "Zeit vom Geraet halbiert": echt,
+  "Eingaben ab einem Viertel geleert": { ...echt, ende: "fertig", rang: null, baelle: 2 },
+  "jede zweite Sekunde ohne Sprung": { ...echt, ende: "fertig", rang: null, baelle: 1 },
+  "200 Bilder am Ende abgeschnitten": { ...echt, ende: "fertig", bilder: 4223, rang: null },
+  "60 leere Bilder angehaengt": echt,
+  "falsche Leveldaten-Pruefsumme": echt,
+  "Takt mensch mit halb so langen Bildern": { ...echt, ende: "fertig", rang: null, baelle: 3 },
+};
+for (const f of faelschungen(probe)) {
+  const d = laufPruefen(f.lauf);
+  if (!d.ok) { pruefe(false, `${f.name}: Form ${d.fehler}`); continue; }
+  u = urteilen(d.daten, NACH[f.name]);
+  const ok = f.erwartet.status === "eingetragen"
+    ? u.eingetragen && u.zeitMs === f.erwartet.zeitMs && u.rang === "bronze"
+    : !u.eingetragen && u.grund === f.erwartet.grund;
+  pruefe(ok, `${f.name}: ${u.eingetragen ? `eingetragen mit ${u.zeitMs} ms, ${u.rang}` : `abgelehnt (${u.grund})`}`);
+}
+pruefe(urteilen(pd, { ...echt, ende: "gestorben", rang: null }).grund === "nicht-geschafft", "gestorben: nicht anerkannt");
+pruefe(urteilen(pd, { ...echt, rang: null }).grund === "nicht-geschafft", "geschafft ohne Pokal: nicht anerkannt");
+pruefe(grundText("laenge").length > 10 && grundText("???").length > 10, "jeder Grund hat einen Satz");
+
+// --- 3. Rangfolge ----------------------------------------------------------------------
+abschnitt("3. Rangfolge: Pokal, Baelle, Zeit, wer zuerst da war");
+const e = (rang, baelle, zeitMs, eingereicht = 0) => ({ rang, baelle, zeitMs, eingereicht });
+const liste = [e("gold", 30, 60000), e("platin", 40, 90000), e("gold", 30, 55000), e("gold", 31, 99000), e("bronze", 50, 1000),
+               e("platin", 40, 90000, 5), e("platin", 40, 90000, 2)];
+const sortiert = [...liste].sort(vergleichen).map((x) => `${x.rang}/${x.baelle}/${x.zeitMs}/${x.eingereicht}`);
+pruefe(sortiert.join(" ") === "platin/40/90000/0 platin/40/90000/2 platin/40/90000/5 gold/31/99000/0 gold/30/55000/0 gold/30/60000/0 bronze/50/1000/0",
+  sortiert.join("  "));
+pruefe(besser(e("silber", 1, 1), e("bronze", 99, 1)) && !besser(e("gold", 5, 100), e("gold", 5, 100)), "besser: streng, Gleichstand ist nicht besser");
+
+// --- 4. Namen ---------------------------------------------------------------------------
+abschnitt("4. Namen nur aus den Wortlisten, dazu eine Nummer");
+pruefe(listenName({ name: "Flinker Wolf", zahl: 7 }) === "Flinker Wolf 7", "Name aus der Wortliste");
+pruefe(listenName({ name: "Kevin", zahl: 7 }) === null, "frei getippt: nicht in der Liste");
+pruefe(listenName({ name: "Flinker Wolf", zahl: 88 }) === null && listenName({ name: "Flinker Wolf", zahl: 0 }) === null
+  && listenName({ name: "Flinker Wolf", zahl: 100 }) === null, "gesperrte oder unmoegliche Zahl: nicht in der Liste");
+pruefe(/^\d{4}$/.test(unterscheidung("abc123def456")) && unterscheidung("abc123def456") === unterscheidung("abc123def456")
+  && unterscheidung("abc123def456") !== unterscheidung("abc123def457"), `Nummer: vier Ziffern, fest je Profil (${unterscheidung("abc123def456")})`);
+pruefe(anzeigeName({ name: "Kevin", zahl: 1 }, "x").startsWith("Treuer Wolf · "), "zur Sicherheit ein Ersatzname, nie ein fremder Text");
+pruefe(listenZeit(73717) === "1:13,72" && listenZeit(9990) === "9,99 s" && listenZeit(60000) === "1:00,00", "Zeit: 1:13,72 und 9,99 s");
+
+// --- 5. Schalter -----------------------------------------------------------------------
+abschnitt("5. Der Schalter");
+pruefe(VOR.bestenliste === false && einstellungenLesen(null).bestenliste === false, "zuerst aus");
+pruefe(einstellungenLesen(JSON.stringify({ version: 1, abgleich: true })).bestenliste === false, "aeltere Einstellungen: aus");
+pruefe(einstellungenLesen(JSON.stringify({ version: 1, bestenliste: "ja" })).bestenliste === false
+  && einstellungenLesen(JSON.stringify({ version: 1, bestenliste: true })).bestenliste === true, "nur true schaltet ein");
+
+console.log(`\n${gruen} gruen, ${rot} rot`);
+process.exit(rot ? 1 : 0);

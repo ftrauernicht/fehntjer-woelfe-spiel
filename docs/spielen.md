@@ -91,6 +91,39 @@ docker build -f deploy/spiel.Dockerfile -t fehntjer-woelfe-spiel .     # Phase 1
 docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de -t fehntjer-woelfe-spiel .
 ```
 
+**Die weltweite Bestenliste** ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) gibt es nur
+in einem Bau mit Dienstadresse **und** `VITE_BESTENLISTE=an`; sonst fehlen Kachel, Szene und das
+Mitschreiben ganz. In diesem Bau schreibt das Spiel jeden Lauf mit (Tasten und Bildlänge je Bild) und
+legt beim Tor den besten je Profil, Level und Kategorie in IndexedDB ab, auch ohne Netz. Eingereicht
+wird erst, wenn hinter der Elternschranke „Bestenliste“ eingeschaltet ist (das schaltet
+„Weiterspielen“ mit ein). Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
+die ersten zehn, den eigenen Platz und den Status des eigenen Laufs („noch nicht eingereicht“,
+„wird geprüft“, „eingetragen“, „nicht anerkannt“). Das Level wechseln ◀ und ▶, die Kategorie zwei
+Knöpfe darunter; Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
+oder Stick, A und B. Läufe online zu zweit kommen aus
+der Aufzeichnung des Gleichlaufs in dieselbe Liste „zu zweit“.
+
+Eingetragen wird nur, was ein **Prüf-Arbeiter** nachgespielt hat: Er holt Läufe aus der Datenbank
+des Dienstes und spielt sie in kopflosem Chromium auf einer eigenen Prüfseite nach.
+
+```bash
+npx vite build --mode pruefen                                  # Prüfseite nach ausgabe/pruefen/
+ABGLEICH_BESTENLISTE=an npm run abgleich-dienst                # Dienst mit den Wegen /bestenliste/…
+(cd server && PRUEFER_SEITE=../ausgabe/pruefen node pruefer/arbeiter.mjs)   # Arbeiter, gleiche Datenbank
+MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
+```
+
+| Variable | |
+|---|---|
+| `ABGLEICH_BESTENLISTE` | `an`: der Dienst bietet `/bestenliste/lauf`, `/stand`, `/liste`; sonst gibt es sie nicht |
+| `ABGLEICH_ZIEL` | nur Vite: wohin `/api` geht, Vorgabe `http://127.0.0.1:5290` |
+| `PRUEFER_SEITE` | Ordner der gebauten Prüfseite oder ihre Adresse |
+| `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
+| `PRUEFER_PORT`, `CHROMIUM_PFAD`, `PRUEFER_CHROMIUM_SCHALTER` | erster DevTools-Port (9520), Chromium, zusätzliche Schalter |
+
+Die Datenbank-Variablen sind dieselben wie beim Dienst. Eine Container-Vorlage für den Arbeiter
+liegt in `deploy/pruefer.Dockerfile` (nicht betrieben).
+
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender
 Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang an,
@@ -98,10 +131,11 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“ und „Online“, für das ganze Gerät |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“, „Online“ und „Bestenliste“, für das ganze Gerät |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
+| IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt
 einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);

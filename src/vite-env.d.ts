@@ -14,6 +14,12 @@ interface ImportMetaEnv {
    */
   readonly VITE_ABGLEICH_DIENST?: string;
   /**
+   * "an": die weltweite Bestenliste (ADR 0060) - Laeufe mitschreiben, der
+   * Menuepunkt und ihr Schalter hinter der Elternschranke. Wirkt nur mit
+   * VITE_ABGLEICH_DIENST; fehlt es, gibt es nichts davon.
+   */
+  readonly VITE_BESTENLISTE?: string;
+  /**
    * Adresse des Treffs fuer Online zu zweit (ADR 0058), etwa "wss://…" im Betrieb
    * oder "ws://127.0.0.1:8797" lokal. Fehlt sie, gibt es Online zu zweit nicht,
    * auch keinen Schalter, und das Spiel oeffnet nie eine Verbindung.

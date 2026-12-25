@@ -248,8 +248,10 @@ const inhalt = await tabellen();
 pruefe(!inhalt.includes(a.geheimnis) && !inhalt.includes(vorher), "kein Geheimnis im Klartext");
 pruefe(!inhalt.includes("127.0.0.1") && !inhalt.includes("::1") && !inhalt.includes("ffff"), "keine IP");
 pruefe(![c2, offen, frisch].some((k) => inhalt.includes(k.join("-")) || inhalt.includes(JSON.stringify(k))), "kein Kurzcode im Klartext");
-await (await import("../server/datenbank.mjs")).einrichten(db);
-pruefe((await db.abfrage("SELECT count(*)::int AS n FROM abgleich_migration")).rows[0].n === 1, "das Schema anzulegen ist wiederholbar (Migration einmal)");
+const { einrichten, MIGRATIONEN_ZAHL } = await import("../server/datenbank.mjs");
+await einrichten(db);
+pruefe((await db.abfrage("SELECT count(*)::int AS n FROM abgleich_migration")).rows[0].n === MIGRATIONEN_ZAHL,
+  `das Schema anzulegen ist wiederholbar (jede der ${MIGRATIONEN_ZAHL} Migrationen einmal)`);
 dienst = await starten();
 const c = new Geraet(); c.stand = structuredClone(a.stand); c.geheimnis = a.geheimnis;
 pruefe(await c.abgleichen() === 200 && c.text() === a.text(), "nach dem Neustart ist alles noch da");
