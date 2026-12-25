@@ -30,9 +30,16 @@ export interface Einstellungen {
    * Elternschranke, solange die Rechtsfrage offen ist (Plan vom 24.12.2026).
    */
   readonly abgleich: boolean;
+  /**
+   * Die weltweite Bestenliste (ADR 0060): geschaffte Laeufe einreichen und die
+   * Liste ansehen. Zuerst AUS, nur hinter der Elternschranke, und nur zusammen
+   * mit `abgleich` wirksam - die Bestenliste braucht das Profil beim Dienst.
+   * Fehlt das Feld (aeltere Fassung), ist sie aus.
+   */
+  readonly bestenliste: boolean;
 }
 
-export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false };
+export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false, bestenliste: false };
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -54,6 +61,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
     abgleich: roh.abgleich === true,
+    bestenliste: roh.bestenliste === true,
   };
 }
 

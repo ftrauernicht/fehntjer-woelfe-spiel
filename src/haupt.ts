@@ -6,6 +6,8 @@ import { SzeneAuswahl } from "./spiel/szene-auswahl.js";
 import { SzeneFanshop } from "./spiel/szene-fanshop.js";
 import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
+import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
+import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
@@ -49,7 +51,9 @@ const spiel = new Phaser.Game({
   // (Die Touch-Knoepfe im Level legten bisher erst dort weitere Zeiger an.)
   input: { activePointers: 4 },
   scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
-    : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop()],
+    : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop(),
+       // Die weltweite Bestenliste nur im Bau, der sie hat (VITE_BESTENLISTE, ADR 0060).
+       ...(bestenlisteDa() ? [new SzeneBestenliste()] : [])],
 });
 
 kulisseZusammenfuehren(spiel);

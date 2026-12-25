@@ -56,6 +56,7 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
+import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -71,7 +72,7 @@ const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene"
   | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
-  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage";
+  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage" | "bestenliste";
 /** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
   { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
@@ -92,7 +93,7 @@ const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a
 /** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
 const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
 
-type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "freunde";
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -104,10 +105,13 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "level", da: true },
   { id: "zuzweit", da: true },    // Stufe 6: lokaler Koop (ADR 0049)
   { id: "fanshop", da: true },    // Stufe 5 (ADR 0048)
+  // Die weltweite Bestenliste (ADR 0060): nur im Bau mit VITE_BESTENLISTE, siehe `kachelDa`.
+  { id: "bestenliste", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
 ];
+const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", freunde: "Freunde" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -181,6 +185,8 @@ export class SzeneMenue extends Phaser.Scene {
   private nachSchranke: { dann: () => void; zurueck: Seite } | null = null;
   /** Wohin "Zurück" von der Seite "Weiterspielen" fuehrt, und von "Ich spiele schon". */
   private abgleichZurueck: Seite = "erwachsene";
+  /** Wohin "Zurück" vom Schalter der Bestenliste fuehrt: zur Seite "Weiterspielen" oder in die Liste. */
+  private bestenlisteZurueck: "abgleich" | "liste" = "abgleich";
   private schonDaZurueck: Seite = "profile";
   /** Welcher Reiter der Hilfe offen ist. */
   hilfeTeil: HilfeTeil = "ziel";
@@ -212,7 +218,7 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
-  create(daten?: { auf?: string }): void {
+  create(daten?: { auf?: string; eltern?: "bestenliste" }): void {
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { oberkante: number }> };
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
@@ -239,8 +245,14 @@ export class SzeneMenue extends Phaser.Scene {
       if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "abgleich") this.zeigen("linkfrage");
     }));
     abgleichBald();
+    void einreichenBald();
     if (wartenderLink()) this.zeigen("linkfrage");
-    else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
+    else if (daten?.eltern === "bestenliste") {
+      // Aus der Bestenliste: erst die Schranke, dann ihr Schalter; Zurueck fuehrt dorthin zurueck.
+      this.nachSchranke = { dann: () => { this.bestenlisteZurueck = "liste"; this.zeigen("bestenliste"); }, zurueck: "start" };
+      this.bestenlisteZurueck = "liste";
+      this.zeigen("schranke");
+    } else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
 
   update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
@@ -274,6 +286,7 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "erneuern") vor = this.erneuernSeite();
     else if (seite === "schonda") this.schonDaSeite();
     else if (seite === "linkfrage") this.linkFrageSeite();
+    else if (seite === "bestenliste") this.bestenlisteSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
@@ -291,7 +304,7 @@ export class SzeneMenue extends Phaser.Scene {
       .setStroke("#18181b", 10);
     const reihe = LEVEL_LISTE.map((l) => l.name);
     const weiter = weiterKachel(erfolge(), reihe);
-    const sichtbar = KACHELN.filter((k) => k.da);
+    const sichtbar = KACHELN.filter(kachelDa);
     for (const [i, platz] of raster(sichtbar.length).entries()) {
       const id = sichtbar[i]!.id;
       this.kachel(id, platz.x, platz.y, platz.b, platz.h, id === "weiter" ? weiter.wort : WORT[id],
@@ -318,6 +331,7 @@ export class SzeneMenue extends Phaser.Scene {
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
       case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
       case "fanshop": this.erstProfil(() => this.scene.start("fanshop")); return;
+      case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
       case "freunde": return;   // spaetere Stufe
     }
   }
@@ -754,6 +768,7 @@ export class SzeneMenue extends Phaser.Scene {
       : "Alle Pokale dieses Profils sind dann weg, auch beim Spiel-Dienst.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
+      void laeufeVergessen(p.id);      // die Laeufe fuer die Bestenliste auf diesem Geraet (beim Dienst: mit dem Profil)
       profilLoeschen(p.id);
       this.profilId = null;
       this.zeigen(gespeichert() ? "verwalten" : "erwachsene", { auf: "profile" });
@@ -811,7 +826,43 @@ export class SzeneMenue extends Phaser.Scene {
       else if (this.abgleichZurueck === "schonda") { this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); }
       else this.zeigen("abgleich", { auf: "abgleich-an" });
     }, an);
-    this.knopf("abgleich-aus", 864, y, 144, 84, "Aus", () => { einstellen({ abgleich: false }); this.zeigen("abgleich", { auf: "abgleich-aus" }); }, !an);
+    // Ohne Weiterspielen auch keine Bestenliste: Sie braucht das Profil beim Dienst.
+    this.knopf("abgleich-aus", 864, y, 144, 84, "Aus", () => {
+      einstellen({ abgleich: false, bestenliste: false });
+      this.zeigen("abgleich", { auf: "abgleich-aus" });
+    }, !an);
+    if (bestenlisteDa()) {
+      this.zurueckKnopf(586, 500);
+      this.knopf("bestenliste", 800, 586, 280, 84, "Bestenliste", () => { this.bestenlisteZurueck = "abgleich"; this.zeigen("bestenliste"); });
+    } else this.zurueckKnopf(586);
+  }
+
+  /**
+   * Hinter der Schranke: der Schalter der weltweiten Bestenliste (ADR 0060).
+   * Zuerst aus. Er schaltet "Weiterspielen" mit ein und sagt das dazu - die
+   * Liste braucht das Profil beim Dienst.
+   */
+  private bestenlisteSeite(): void {
+    this.tafel();
+    this.schrift(640, 140, "Weltweite Bestenliste", 40, { fett: true });
+    this.schrift(190, 192, "Ist sie an, schickt das Spiel geschaffte Läufe an den Spiel-Dienst. Dort wird jeder Lauf "
+      + "nachgespielt; nur was dabei herauskommt, steht in der Liste – mit dem Namen aus der Wortliste und einer Nummer.", 22,
+      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    this.schrift(190, 300, "Geschickt werden nur die Tasten des Laufs, wie lang jedes Bild war, und das Level. Keine echten Namen, keine "
+      + "E-Mail, keine IP-Adresse. Schaltet „Weiterspielen“ mit ein.", 22,
+      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
+    const y = 472, an = listeAn();
+    this.schrift(232, y, "Bestenliste", 36, { fett: true, ursprung: [0, 0.5] });
+    this.knopf("bestenliste-an", 700, y, 144, 84, "An", () => {
+      einstellen({ abgleich: true, bestenliste: true });
+      abgleichBald();
+      void einreichenBald();
+      this.zeigen("bestenliste", { auf: "bestenliste-an" });
+    }, an);
+    this.knopf("bestenliste-aus", 864, y, 144, 84, "Aus", () => {
+      einstellen({ bestenliste: false });
+      this.zeigen("bestenliste", { auf: "bestenliste-aus" });
+    }, !an);
     this.zurueckKnopf(586);
   }
 
@@ -1077,6 +1128,11 @@ export class SzeneMenue extends Phaser.Scene {
       return;
     }
     if (this.seite === "schonda") { this.zeigen(this.schonDaZurueck, { auf: "schonda" }); return; }
+    if (this.seite === "bestenliste") {
+      if (this.bestenlisteZurueck === "liste") { this.scene.start("bestenliste", {}); return; }
+      this.zeigen("abgleich", { auf: "bestenliste" });
+      return;
+    }
     const z = ZURUECK[this.seite];
     if (!z) return;
     const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
@@ -1181,6 +1237,19 @@ export class SzeneMenue extends Phaser.Scene {
         if (gibtNeues(fanshopStand(), KATALOG, punkte())) {
           this.neu(this.add.circle(x + b * 0.62, y - h * 0.42, 16, ROT).setStrokeStyle(3, WEISS)).setName("fanshop-neu");
         }
+        return;
+      }
+      case "bestenliste": {
+        // Ein Siegertreppchen 2-1-3, oben der goldene Pokal.
+        const g = this.neu(this.add.graphics());
+        const boden = y + h / 2, breite = b * 0.24;
+        for (const [stelle, hoehe, platz] of [[-1, 0.3, "2"], [0, 0.44, "1"], [1, 0.2, "3"]] as const) {
+          const sx = x + stelle * breite, sh = h * hoehe;
+          g.fillStyle(platz === "1" ? ROT : 0xdfe2e6).fillRect(sx - breite / 2, boden - sh, breite, sh)
+            .lineStyle(3, SCHWARZ).strokeRect(sx - breite / 2, boden - sh, breite, sh);
+          this.schrift(sx, boden - sh / 2, platz, Math.round(sh * 0.5), { fett: true, farbe: platz === "1" ? "#ffffff" : "#18181b" });
+        }
+        this.einpassen(this.neu(this.add.image(x, boden - h * 0.44, "kulisse", "pokal-gold")), breite * 0.9, h * 0.5, 0.5, 1);
         return;
       }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;

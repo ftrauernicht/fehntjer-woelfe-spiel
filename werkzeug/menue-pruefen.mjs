@@ -263,7 +263,7 @@ try {
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
-  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false }), "nach dem Neuladen ist alles noch so");
+  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel und die Elternschranke.
   await klick(1200, 74);

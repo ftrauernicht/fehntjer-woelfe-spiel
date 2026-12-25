@@ -60,9 +60,20 @@ export function zustand(id: string = aktiv().id): Zustand {
 
 // --- ANFRAGEN ---------------------------------------------------------------------
 
-interface Antwort { status: number; daten: Record<string, unknown> }
+export interface Antwort { status: number; daten: Record<string, unknown> }
 
-async function anfrage(weg: string, methode: "POST" | "DELETE", koerper: unknown): Promise<Antwort> {
+/**
+ * Womit sich dieses Geraet fuer ein Profil beim Dienst ausweist - erst, wenn
+ * der Dienst das Profil kennt (ein Abgleich hat geklappt) und die Karte nicht
+ * anderswo erneuert wurde. Fuer die Bestenliste (spiel/lauf-ablage.ts).
+ */
+export function zugang(id: string): { id: string; geheimnis: string } | null {
+  if (!eingeschaltet()) return null;
+  const v = verbindung(id);
+  return v && !v.getrennt && v.zuletzt ? { id, geheimnis: v.geheimnis } : null;
+}
+
+export async function anfrage(weg: string, methode: "POST" | "DELETE", koerper: unknown): Promise<Antwort> {
   try {
     const r = await fetch(DIENST + weg, {
       method: methode, headers: { "content-type": "application/json" }, body: JSON.stringify(koerper),

@@ -11,6 +11,12 @@ interface ImportMetaEnv {
    * nicht einmal die Knoepfe, und das Spiel fragt nie ein Netz.
    */
   readonly VITE_ABGLEICH_DIENST?: string;
+  /**
+   * "an": die weltweite Bestenliste (ADR 0060) - Laeufe mitschreiben, der
+   * Menuepunkt und ihr Schalter hinter der Elternschranke. Wirkt nur mit
+   * VITE_ABGLEICH_DIENST; fehlt es, gibt es nichts davon.
+   */
+  readonly VITE_BESTENLISTE?: string;
 }
 
 /**
