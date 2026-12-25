@@ -19,6 +19,7 @@
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { argv } from "node:process";
+import sharp from "sharp";
 
 const ENDPUNKT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const ORT = new URL("..", import.meta.url);
@@ -74,15 +75,13 @@ async function schluessel() {
 const BILD_HOECHSTENS = 40 * 1024 * 1024;
 
 /**
- * WAS DA ANKOMMT, IST EIN BILD? An der Kennung am Anfang erkannt, nicht am
- * Versprechen der Antwort. Gibt die Dateiendung zurueck oder null.
+ * WAS DA ANKOMMT, IST EIN BILD? Nicht der Antwort geglaubt, sondern mit sharp
+ * dekodiert und als PNG neu geschrieben: Was sich nicht als Bild lesen laesst,
+ * wirft hier, und in kunst/vorlage/kulisse/ landet immer ein echtes PNG mit
+ * genau den Bildpunkten der Antwort - auch wenn die API einmal JPEG oder WebP
+ * schickt. Mehr als 64 Millionen Bildpunkte sind keine 2K-Vorlage.
  */
-function bildArt(bytes) {
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (bytes.length >= 12 && bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "webp";
-  return null;
-}
+const alsPng = (bytes) => sharp(bytes, { limitInputPixels: 64_000_000 }).png().toBuffer();
 
 /** Ein Szenenname wird zum Dateinamen in ZIEL: nur Kleinbuchstaben, Ziffern und Strich. */
 const NAME_OK = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -122,9 +121,11 @@ async function senden(key, prompt) {
         const bytes = daten ? Buffer.from(daten, "base64") : null;
         if (bytes && bytes.length > BILD_HOECHSTENS)
           throw new Error(`HTTP ${antwort.status}: Bild zu gross (${bytes.length} Bytes)`);
-        const art = bytes && bildArt(bytes);
-        if (art) return { bytes, art };
-        letzter = bytes ? "Bilddaten ohne PNG-, JPEG- oder WebP-Kennung" : "Keine Bilddaten in der Antwort";
+        if (bytes) {
+          try { return await alsPng(bytes); }
+          catch (f) { throw new Error(`HTTP ${antwort.status}: Bilddaten lassen sich nicht als Bild lesen (${f.message})`); }
+        }
+        letzter = "Keine Bilddaten in der Antwort";
       }
     } catch (fehler) {
       if (String(fehler.message).startsWith("HTTP ")) throw fehler;
@@ -163,11 +164,11 @@ for (const s of szenen) {
   for (let i = 1; i <= anzahl; i++) {
     process.stdout.write(`  ${s.name}${anzahl > 1 ? ` (${i})` : ""} ... `);
     try {
-      const { bytes, art } = await senden(key, prompt);
-      // Die Endung nach dem, was wirklich ankam; der Name ist geprueft, die Datei bleibt in ZIEL.
-      const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.${art}`, ZIEL);
+      const png = await senden(key, prompt);
+      // Der Name ist geprueft; die Datei bleibt in ZIEL.
+      const datei = new URL(`${s.name}${anzahl > 1 ? `-${i}` : ""}.png`, ZIEL);
       if (!datei.href.startsWith(ZIEL.href)) throw new Error(`Ziel ausserhalb von ${ZIEL.pathname}`);
-      await writeFile(datei, bytes);
+      await writeFile(datei, png);
       console.log(`${datei.pathname.split("/").pop()}`);
     } catch (fehler) { console.log(`FEHLGESCHLAGEN: ${fehler.message}`); }
   }
