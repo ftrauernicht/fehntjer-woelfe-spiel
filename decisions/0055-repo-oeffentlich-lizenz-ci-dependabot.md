@@ -1,6 +1,6 @@
 # 0055 — Das Repository wird öffentlich: Code unter MIT, Prüftore in der CI, Dependabot
 
-- **Status:** vorgeschlagen; **akzeptiert** sind Lizenz (Punkt 1), Dependabot (Punkt 5) und der Umgang mit der Historie (Entscheidungen des Betreibers vom 24.12.2026, siehe „Entschieden“ unten)
+- **Status:** Angenommen; umgesetzt am 25.12.2026 (siehe „Umgesetzt“ am Ende)
 - **Datum:** 2026-12-24
 - **Betrifft:** Sichtbarkeit, Lizenz, CI, Abhängigkeiten, Gemeinschaftsdateien
 - **Löst ab, sobald angenommen:** den Teil „zunächst privat“ aus [ADR 0002](0002-eigenes-privates-repository.md)
@@ -162,5 +162,22 @@ Request. Ohne diesen Auslöser sähe ein Zweig die CI erst, wenn er schon auf `m
    updates* einschalten, *Allow auto-merge* erlauben
 2. **Branch-Schutz** auf `main` wie in den anderen Repos – erst *nach* dem Umschalten, und erst,
    wenn Arbeitszweige per Pull Request statt lokal zusammengeführt werden; sonst sperrt er die
-   bisherige Arbeitsweise aus
+   bisherige Arbeitsweise aus (erledigt, siehe „Umgesetzt“)
 3. **Sichtbarkeit** umschalten und das Vorschaubild von Hand hochladen
+
+## Umgesetzt (25.12.2026)
+
+Das Repository ist öffentlich. Vorher wurden die Texte in `wissen/`, `plaene/` und `decisions/`
+auf Personenbezug, Betriebsdetails und Ton geprüft und die Historie ein zweites Mal gefiltert;
+gitleaks findet in keinem Commit etwas.
+
+- **Einstellungen:** Secret Scanning mit Push-Schutz, private Sicherheitsmeldungen,
+  Dependabot-Alarme und -Sicherheitsupdates, *Allow auto-merge*.
+- **Branch-Schutz auf `main`:** nur per Pull Request, auch für Administratoren; Pflicht sind
+  alle CI-Jobs (Typen und Build, Oberfläche, Abhängigkeiten, Bestweg je Level) und CodeQL; der
+  Zweig muss aktuell sein, offene Kommentare müssen gelöst sein; kein Force-Push, kein Löschen.
+  Arbeitszweige werden seitdem per Pull Request zusammengeführt, nicht mehr lokal.
+- **Umgebung `betrieb`:** verlangt die Freigabe des Betreibers und nimmt nur geschützte Zweige.
+- **CodeQL** läuft, seit das Repository öffentlich ist.
+- Offen bleibt nur das Vorschaubild: *Settings → Social preview* nimmt es nur über die
+  Oberfläche an (`docs/social-preview.png`).

@@ -44,6 +44,12 @@ SPIEL_URL=http://localhost:5216/ node werkzeug/lerner.mjs probe durchkommer --be
 Die CI (`.github/workflows/ci.yml`) prüft dasselbe für alle Level, dazu Menü,
 Levelauswahl, Profile, Fanshop und das Spiel zu zweit im kopflosen Chrome.
 
+## Nach main
+
+`main` nimmt Änderungen nur per Pull Request an, auch vom Betreuer. Pflicht sind alle Jobs
+der CI und die statische Analyse (CodeQL); der Zweig muss auf dem Stand von `main` sein.
+Zusammengeführt wird per Squash, der Titel folgt den Conventional Commits.
+
 ## Abhängigkeiten
 
 Updates kommen von Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) mit
