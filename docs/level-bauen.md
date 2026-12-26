@@ -32,7 +32,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | An der Wieke | `level-wieke.ts`, 434 Kacheln | 58 s | 39 von 39 Bällen (Platin), 92 s |
 | Im Dorf | `level-dorf.ts`, 446 Kacheln | 67 s | 49 von 49 Bällen (Platin), 109 s |
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 122 s |
-| Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | offen: 34 von 52 Bällen bis Kachel 304 |
+| Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | offen: 36 von 52 Bällen bis Kachel 333; die Bälle bei 227 und 229 (Kranbahn, nur über den Fischer) findet der Zufallssucher nicht |
 | Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
 
 `werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
