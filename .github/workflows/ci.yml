@@ -84,6 +84,11 @@ jobs:
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.
         run: npm run spiel:bauen
 
+      - name: Impressum und Datenschutz
+        # ADR 0070: mit Platzhaltern oder als Entwurf nichts ausliefern; im Bau keine
+        # Debug-Meldung der Entwicklung und kein "Probelauf".
+        run: node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel
+
       - name: Atlas weiterreichen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

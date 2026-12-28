@@ -1,0 +1,40 @@
+/*
+ * Impressum und Datenschutz (ADR 0070): gewoehnliche Seiten zum Lesen, zuerst
+ * fuer das Handy. Systemschrift wie das Spiel, keine fremden Dateien (CSP).
+ */
+:root { color-scheme: light; --rot: #bf0b02; --schwarz: #18181b; --grau: #5b616a; --linie: #d9dce1; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: #fff; color: var(--schwarz);
+  font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header {
+  background: var(--rot); color: #fff;
+  padding: max(.9rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) .9rem max(1.25rem, env(safe-area-inset-left));
+}
+header a { color: #fff; font-weight: 800; font-size: 1.25rem; text-decoration: none; letter-spacing: .01em; }
+main {
+  max-width: 42rem; margin: 0 auto;
+  padding: 1.25rem max(1.25rem, env(safe-area-inset-right)) 2.5rem max(1.25rem, env(safe-area-inset-left));
+}
+h1 { font-size: 1.75rem; line-height: 1.2; margin: .4rem 0 1rem; }
+h2 { font-size: 1.2rem; line-height: 1.3; margin: 2rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--linie); }
+h3 { font-size: 1.05rem; margin: 1.4rem 0 .3rem; }
+p, ul, dl { margin: 0 0 .9rem; }
+ul { padding-left: 1.25rem; }
+li { margin-bottom: .35rem; }
+a { color: var(--rot); text-underline-offset: .15em; }
+a:focus-visible { outline: 3px solid var(--schwarz); outline-offset: 2px; }
+address { font-style: normal; margin: 0 0 .9rem; }
+.kurz { background: #f3f4f6; border-left: 5px solid var(--rot); border-radius: 6px; padding: .9rem 1rem .2rem; margin: 0 0 1.2rem; }
+.stand { color: var(--grau); font-size: .95rem; }
+dl.speicher dt { font-weight: 700; margin-top: .7rem; }
+dl.speicher dd { margin: .1rem 0 0; }
+code { font-size: .85em; background: #f3f4f6; padding: .05em .3em; border-radius: 4px; overflow-wrap: anywhere; }
+footer { border-top: 1px solid var(--linie); margin-top: 2rem; padding-top: 1rem; }
+footer a { margin-right: 1.2rem; display: inline-block; padding: .3rem 0; }
+mark { background: #ffe14d; color: var(--schwarz); padding: 0 .2em; }
+/* Nur im Entwicklungsserver: warum diese Seite (noch) nicht ausgeliefert wird. */
+.nicht-ausgeliefert { margin: 0; padding: .7rem 1.25rem; background: #ffe14d; color: var(--schwarz); font-weight: 700; }
+.offen { background: #ffe14d; }
