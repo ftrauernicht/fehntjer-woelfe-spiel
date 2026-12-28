@@ -11,6 +11,7 @@
  */
 import Phaser from "phaser";
 import { type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter, oder } from "../logik/eingabe.js";
+import { eingabeGemeldet } from "./eingabeart.js";
 
 export interface EingabeQuelle { lesen(): Eingabe }
 
@@ -63,10 +64,13 @@ export class GamepadQuelle implements EingabeQuelle {
     const pad = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads()[this.nr] : null;
     if (!pad) return { ...KEINE_EINGABE };
     const k = (i: number) => !!pad.buttons[i]?.pressed, x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
-    return {
+    const raus = {
       links: k(14) || x < -TOTZONE, rechts: k(15) || x > TOTZONE,
       springen: k(0) || k(12), hocken: k(13) || y > TOTZONE, schiessen: k(2) || k(1),
     };
+    // Wer am Pad etwas drueckt, spielt mit dem Pad: Die Hinweise sollen keine Tasten mehr nennen.
+    if (SCHALTER.some((s) => raus[s])) eingabeGemeldet("pad");
+    return raus;
   }
 }
 const TOTZONE = 0.5;

@@ -57,6 +57,7 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
+import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
 import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
@@ -269,6 +270,11 @@ export class SzeneMenue extends Phaser.Scene {
     void einreichenBald();
     this.fernAbmelden = null;
     this.events.once("shutdown", () => { this.fernAbmelden?.(); this.fernAbmelden = null; });
+    // Tastenzeile und Hilfe richten sich danach, womit gespielt wird (spiel/eingabeart.ts).
+    this.events.once("shutdown", beiWechsel(() => {
+      if (this.seite === "hilfe") this.zeigen("hilfe", { auf: this.knoepfe[this.wahl]?.name });
+      else this.tastenZeile?.setVisible(tastenHinweise());
+    }));
     const f = fernSitzung();
     // Zurueck aus einer Sitzung online: Warten auf die Levelwahl, oder warum sie endete.
     if (daten?.fern === "warten" && f) { this.fernHoeren(); this.zeigen("fernwarten"); }
@@ -452,8 +458,9 @@ export class SzeneMenue extends Phaser.Scene {
           this.neu(this.add.rectangle(links + 8 + i * 24, y[3]!, 16, 24, farbe).setStrokeStyle(1.5, SCHWARZ));
         this.einpassen(this.neu(this.add.image(links + 112, y[3]! + 22, "kulisse", "eckfahne-an")), 40, 48, 0.5, 1);
         zeile(y[3]!, "Pass auf! Bei Rot geht es zurück zur Eckfahne.");
-        this.kappe(links + 34, y[4]!, "I");
-        this.touchZeichen(links + 112, y[4]!, "?");
+        // Der Knopf, den es auf diesem Geraet gibt: die Taste I oder der ?-Knopf oben rechts.
+        if (eingabeart() === "touch") this.touchZeichen(links + 34, y[4]!, "?");
+        else this.kappe(links + 34, y[4]!, "I");
         zeile(y[4]!, "zeigt dir, was du im Level tun sollst.");
         break;
       }
@@ -503,7 +510,7 @@ export class SzeneMenue extends Phaser.Scene {
             else x += 20;
           }
         }
-        this.schrift(640, 536, "Die Knöpfe kommen, sobald du den Bildschirm antippst.", 22, { farbe: "#3a3f46" });
+        this.schrift(640, 536, "Auf Handy und Tablet sind die Knöpfe gleich da.", 22, { farbe: "#3a3f46" });
         break;
       }
       case "gamepad": {
@@ -1381,8 +1388,11 @@ export class SzeneMenue extends Phaser.Scene {
     this.neu(this.add.rectangle(TAFEL.x, y, breite, hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
   }
 
+  /** Die Tastenzeile unten. Auf Handy, Tablet und mit Gamepad bleibt sie weg: Dort nennt sie Tasten, die es nicht gibt. */
+  private tastenZeile: Phaser.GameObjects.Text | null = null;
   private hinweis(text: string): void {
-    this.schrift(W.BILD.breite / 2, 690, text, 20, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+    this.tastenZeile = this.schrift(W.BILD.breite / 2, 690, text, 20, { fett: true, farbe: "#ffffff" })
+      .setStroke("#18181b", 5).setVisible(tastenHinweise());
   }
 
   /** Ein Knopf mit Rahmen. `an`: in einer Wahlreihe (An/Aus) der, der gilt - rot gefuellt. */

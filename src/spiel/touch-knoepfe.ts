@@ -11,15 +11,17 @@
  * So wechselt ein Finger, der von links nach rechts rutscht, die Richtung,
  * ohne abzuheben - wie auf einem echten Steuerkreuz.
  *
- * Sichtbar wird die Steuerung bei der ersten Beruehrung und verschwindet
- * wieder, sobald jemand eine Taste drueckt. Die Einstellung kann das
- * erzwingen (`modus`).
+ * Sichtbar ist die Steuerung, solange mit dem Finger gespielt wird
+ * (spiel/eingabeart.ts): auf einem Handy oder Tablet von Anfang an, sonst ab
+ * der ersten Beruehrung. Sie verschwindet, sobald jemand eine Taste oder das
+ * Gamepad drueckt. Die Einstellung kann das erzwingen (`modus`).
  */
 import Phaser from "phaser";
 import type { Schalter } from "../logik/eingabe.js";
 import type { TouchQuelle } from "./eingabe-quellen.js";
 import type { TouchWahl } from "../logik/einstellungen.js";
 import { einstellungen } from "./einstellungen.js";
+import { beiWechsel, eingabeart } from "./eingabeart.js";
 
 export type TouchModus = TouchWahl;
 
@@ -51,7 +53,7 @@ export class TouchKnoepfe {
   get sichtbar(): boolean { return this.sichtbar_; }
   private befehle = new Set<TouchBefehl>();
 
-  constructor(private szene: Phaser.Scene, private quelle: TouchQuelle, private modus: TouchModus,
+  constructor(private szene: Phaser.Scene, private quelle: TouchQuelle, modus: TouchModus,
               private amZiel: () => boolean) {
     // Mehrere Finger zugleich: laufen, springen und treten.
     szene.input.addPointer(3);
@@ -69,11 +71,11 @@ export class TouchKnoepfe {
     szene.scale.on("resize", this.anordnen);
     szene.events.once("shutdown", () => szene.scale.off("resize", this.anordnen));
 
-    szene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-      if (this.modus === "auto" && p.wasTouch) this.zeigen(true);
-    });
-    szene.input.keyboard?.on("keydown", () => { if (this.modus === "auto") this.zeigen(false); });
-    this.zeigen(modus === "an");
+    if (modus === "auto") {
+      const ab = beiWechsel((a) => this.zeigen(a === "touch"));
+      szene.events.once("shutdown", ab);
+    }
+    this.zeigen(modus === "an" || (modus === "auto" && eingabeart() === "touch"));
     szene.events.on("preupdate", this.lesen);
     szene.events.once("shutdown", () => szene.events.off("preupdate", this.lesen));
   }

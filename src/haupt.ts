@@ -9,6 +9,7 @@ import { SzeneProbe } from "./spiel/szene-probe.js";
 import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
+import { eingabeartBeobachten } from "./spiel/eingabeart.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
@@ -70,6 +71,7 @@ addEventListener("resize", () => {
   if (b !== spiel.scale.width) spiel.scale.setGameSize(b, W.BILD.hoehe);
 });
 vollbildBeimErstenTippen();
+eingabeartBeobachten();
 
 /**
  * Nur im Entwicklungslauf: Das Spiel haengt am Fenster, damit sich Sprunghoehe,

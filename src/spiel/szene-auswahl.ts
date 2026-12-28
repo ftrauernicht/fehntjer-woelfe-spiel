@@ -14,6 +14,7 @@
  * dem, was gerade zu sagen ist: Tasten, oder warum ein Level zu ist.
  */
 import Phaser from "phaser";
+import { beiWechsel, tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
 import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/level-liste.js";
@@ -178,6 +179,8 @@ export class SzeneAuswahl extends Phaser.Scene {
       if (this.reiter.length > 1) this.abschnittZeigen((this.abschnitt + (ev.shiftKey ? -1 : 1) + this.reiter.length) % this.reiter.length);
     });
     t.on("keydown-ESC", () => this.zumMenue());
+    // Wechselt jemand von Finger auf Tastatur oder zurueck, passt das Band sich an.
+    this.events.once("shutdown", beiWechsel(() => this.zeichnen()));
 
     // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
     // der hierher fuehrte, soll nicht gleich wieder zurueckfuehren.
@@ -344,11 +347,17 @@ export class SzeneAuswahl extends Phaser.Scene {
         .setStrokeStyle(3, SCHWARZ));
 
     const warnung = !this.obenAufReitern && !t.offen;
-    this.hinweis.setText(this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
-      : !t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+    // Tasten nennt das Band nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
+    // Warum ein Level zu ist, steht auf jedem Geraet da.
+    const tasten = tastenHinweise();
+    this.hinweis.setText(!t.offen && !this.obenAufReitern
+      ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+      : !tasten ? ""
+      : this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
       : this.fern ? "Pfeiltasten: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
       : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü");
+    this.band.setVisible(this.hinweis.text !== "");
     this.hinweis.setColor(warnung ? "#ffffff" : "#18181b");
     this.band.setFillStyle(warnung ? ROT : WEISS, warnung ? 1 : 0.94);
     this.band.setSize(Math.min(BAND.maxBreite, this.hinweis.width + 56), BAND.hoehe);
