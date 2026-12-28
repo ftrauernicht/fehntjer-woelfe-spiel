@@ -7,8 +7,8 @@
  * geprueft, eingetragen, nicht anerkannt.
  *
  * Die Szene gibt es nur im Bau mit Bestenliste (spiel/lauf-ablage.ts,
- * `bestenlisteDa`); ohne den Schalter hinter der Elternschranke zeigt sie nur,
- * dass die Liste aus ist, und fragt kein Netz.
+ * `bestenlisteDa`); solange "Online" hinter der Elternschranke aus ist, sagt
+ * sie dem Kind, dass die Liste mit Online kommt, und fragt kein Netz (ADR 0066).
  *
  * Bedienung wie im Hauptmenue: Pfeile oder WASD waehlen einen Knopf, Enter
  * oder Leertaste drueckt ihn, Esc geht zurueck; Maus und Finger tippen. Dazu
@@ -143,7 +143,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     if (this.zustand === "aus") this.ausZeigen();
     else if (this.zustand === "laden") this.schrift(640, TAFEL.y, "Einen Moment …", 30, { farbe: "#5b616a" });
     else if (this.zustand === "netz") this.schrift(640, TAFEL.y - 20,
-      "Gerade keine Verbindung zum Spiel-Dienst.\nDeine Läufe bleiben hier und werden später eingereicht.", 26, { farbe: "#3a3f46" });
+      "Gerade klappt die Verbindung nicht.\nDeine Läufe bleiben hier und kommen später in die Liste.", 26, { farbe: "#3a3f46" });
     else this.listeZeigen();
     this.eigenZeigen(eintrag.level);
 
@@ -155,12 +155,18 @@ export class SzeneBestenliste extends Phaser.Scene {
     this.fokus(i >= 0 ? i : 0);
   }
 
+  /**
+   * Online ist aus. "Die Bestenliste ist aus" las ein Kind als "kaputt" - darum
+   * steht hier, womit sie kommt und wer sie anschaltet (ADR 0066).
+   */
   private ausZeigen(): void {
-    this.schrift(640, TAFEL.y - 90, "Die Bestenliste ist aus.", 34, { fett: true });
-    this.schrift(640, TAFEL.y - 20, gespeichert()
-      ? "Einschalten können sie Erwachsene – dann kommen deine geschafften Läufe\nin die Liste aller Kinder, die Fehntjer Wölfe spielen."
+    const p = this.neu(this.add.image(640, TAFEL.y - 108, "kulisse", "pokal-gold"));
+    p.setScale(64 / p.height);
+    this.schrift(640, TAFEL.y - 40, "Die Bestenliste kommt mit Online.", 34, { fett: true });
+    this.schrift(640, TAFEL.y + 16, gespeichert()
+      ? "Dort stehen alle Kinder, die Fehntjer Wölfe spielen. Frag einen Erwachsenen."
       : "Erst brauchst du ein Profil.", 24, { farbe: "#3a3f46" });
-    if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 90, 320, 76, "Für Erwachsene",
+    if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 106, 320, 76, "Für Erwachsene",
       () => this.scene.start("menue", { eltern: "bestenliste" }));
   }
 

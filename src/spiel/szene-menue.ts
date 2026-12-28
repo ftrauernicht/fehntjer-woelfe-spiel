@@ -3,7 +3,7 @@
  *
  * Kinder von 6 bis 12 lesen hier wenig: Jede Kachel hat ein Bild und EIN
  * Wort. Was nur Erwachsene angeht, liegt hinter einer Rechenaufgabe (ADR 0065):
- * die Schalter (Profile, Weiterspielen, Online) unter dem Zahnrad bei den
+ * die Schalter (Profile, Online) unter dem Zahnrad bei den
  * Einstellungen, die Spendenwege unter "i" bei den Infos.
  *
  * Eine Szene, mehrere Seiten: Die Landschaft dahinter bleibt stehen, nur der
@@ -21,8 +21,13 @@
  * Loeschen liegt hinter der Elternschranke.
  *
  * Weiterspielen auf anderen Geraeten (ADR 0052): nur, wenn der Bau eine
- * Dienstadresse hat. Einschalten, Spielerkarte und Erneuern liegen hinter der
+ * Dienstadresse hat. Spielerkarte und Erneuern liegen hinter der
  * Elternschranke; "Ich spiele schon" steht bei "Wer spielt?".
+ *
+ * Online (ADR 0066): EIN Schalter fuer Weiterspielen, Online zu zweit und
+ * Bestenliste, dazu oeffnet er den Fanshop. Ist er aus, zeigt die Kachel
+ * "Fanshop" ein Schloss. Kinder werden an Erwachsene verwiesen, nie zum
+ * Einschalten gedraengt.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
@@ -41,7 +46,7 @@ import { lookLaden, lookTextur } from "./wolf-look.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
 import {
-  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstAdresse, dienstDa, eingeschaltet, karteEinloesen,
+  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstDa, eingeschaltet, karteEinloesen,
   karteErneuern, kopplungHolen, linkVergessen, wartenderLink, zustand, type EinloesErgebnis, type KopplungErgebnis,
 } from "./abgleich-ablage.js";
 import { karteDrucken } from "./karte-druck.js";
@@ -58,8 +63,9 @@ import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
-import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
-import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
+import { bestenlisteDa, einreichenBald, laeufeVergessen } from "./lauf-ablage.js";
+import { fernSitzung, fernStarten, fernVergessen, treffDa } from "./fern-spiel.js";
+import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
 import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
@@ -80,9 +86,9 @@ const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
-  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage"
-  | "fernschalter" | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
-  | "bestenliste";
+  | "karte" | "erneuern" | "schonda" | "linkfrage"
+  | "onlineschalter" | "fanshopzu"
+  | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
  * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
@@ -93,13 +99,13 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
-    fernschalter: "erwachsene", online: "start" };
+    fanshopzu: "start", online: "start" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
     spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
-    karte: "karte", erneuern: "erneuern", schonda: "schonda", fernschalter: "online", online: "online" };
+    karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop", online: "online" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -127,10 +133,12 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   // Online zu zweit (ADR 0058): nur in einem Bau mit Treff und nur, wenn ein Erwachsener es eingeschaltet hat.
   { id: "online", da: true },
 ];
-/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter hinter der Elternschranke an. */
-const onlineDa = (): boolean => treffDa() && einstellungen().online;
-/** Gibt es hinter "Für Erwachsene" etwas? Profile, Weiterspielen oder Online (ADR 0065). */
-const erwachsenenDa = (): boolean => gespeichert() || dienstDa() || treffDa();
+/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter "Online" hinter der Elternschranke an. */
+const onlineDa = (): boolean => treffDa() && onlineAn();
+/** Gibt es hinter "Für Erwachsene" etwas? Profile oder Online (ADR 0065, 0066). */
+const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut();
+/** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
+type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop";
 const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
   k.da && (k.id !== "online" || onlineDa()) && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
@@ -205,13 +213,12 @@ export class SzeneMenue extends Phaser.Scene {
   private koppelMeldung: string | null = null;
   /**
    * Was nach richtig geloester Elternschranke kommt, wenn nicht "Für Erwachsene" -
-   * und wohin es bei Falsch oder Zurueck geht (statt nach "Über").
+   * und wohin es bei Falsch oder Zurueck geht (statt zu den Einstellungen), mit
+   * der Wahl auf `auf`.
    */
-  private nachSchranke: { dann: () => void; zurueck: Seite } | null = null;
-  /** Wohin "Zurück" von der Seite "Weiterspielen" fuehrt, und von "Ich spiele schon". */
-  private abgleichZurueck: Seite = "erwachsene";
-  /** Wohin "Zurück" vom Schalter der Bestenliste fuehrt: zur Seite "Weiterspielen" oder in die Liste. */
-  private bestenlisteZurueck: "abgleich" | "liste" = "abgleich";
+  private nachSchranke: { dann: () => void; zurueck: Seite; auf?: string } | null = null;
+  /** Von wo der Schalter "Online" kam (ADR 0066). */
+  onlineVon: OnlineVon = "erwachsene";
   private schonDaZurueck: Seite = "profile";
   /** Welcher Reiter der Hilfe offen ist. */
   hilfeTeil: HilfeTeil = "ziel";
@@ -270,7 +277,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.events.once("shutdown", beiAenderung(() => {
       this.wolkeStellen();
       // Die Karte als Link, waehrend das Spiel schon offen war.
-      if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "abgleich") this.zeigen("linkfrage");
+      if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "onlineschalter") this.zeigen("linkfrage");
     }));
     abgleichBald();
     void einreichenBald();
@@ -288,10 +295,8 @@ export class SzeneMenue extends Phaser.Scene {
     else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
     else if (wartenderLink()) this.zeigen("linkfrage");
     else if (daten?.eltern === "bestenliste") {
-      // Aus der Bestenliste: erst die Schranke, dann ihr Schalter; Zurueck fuehrt dorthin zurueck.
-      this.nachSchranke = { dann: () => { this.bestenlisteZurueck = "liste"; this.zeigen("bestenliste"); }, zurueck: "start" };
-      this.bestenlisteZurueck = "liste";
-      this.zeigen("schranke");
+      // Aus der Bestenliste: erst die Schranke, dann der Schalter "Online"; "An" und "Zurück" fuehren in die Liste.
+      this.zurSchranke("bestenliste", "start", "bestenliste");
     }
     else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
@@ -323,18 +328,17 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "profilneu") vor = this.neuesProfilSeite();
     else if (seite === "code" || seite === "codeneu") this.codeSeite(seite === "codeneu", wie.falsch ?? false);
     else if (seite === "elternprofil") this.elternProfilSeite();
-    else if (seite === "abgleich") this.abgleichSeite();
     else if (seite === "karte") this.karteSeite();
     else if (seite === "erneuern") vor = this.erneuernSeite();
     else if (seite === "schonda") this.schonDaSeite();
     else if (seite === "linkfrage") this.linkFrageSeite();
-    else if (seite === "fernschalter") this.fernSchalterSeite();
+    else if (seite === "onlineschalter") vor = this.onlineSchalterSeite();
+    else if (seite === "fanshopzu") vor = this.fanshopZuSeite(wie.falsch ?? false);
     else if (seite === "online") vor = this.onlineSeite();
     else if (seite === "fernraum") this.fernRaumSeite();
     else if (seite === "fernbeitreten") this.fernBeitretenSeite();
     else if (seite === "fernwarten") this.fernWartenSeite();
     else if (seite === "fernende") this.fernEndeSeite();
-    else if (seite === "bestenliste") this.bestenlisteSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
@@ -360,6 +364,8 @@ export class SzeneMenue extends Phaser.Scene {
       this.kachel(id, platz.x, platz.y, platz.b, platz.h, id === "weiter" ? weiter.wort : WORT[id],
         () => this.kachelTun(id, weiter.level));
       this.kachelBild(id, platz.x, platz.y - platz.h * 0.1, platz.b * 0.66, platz.h * 0.52);
+      // Offen zeigt der Fanshop oben links den Punktestand (ADR 0066).
+      if (id === "fanshop" && fanshopOffen()) this.punkteBild(platz.x - platz.b / 2 + 18, platz.y - platz.h / 2 + 26, punkte());
     }
     // Klein in der Ecke, aber gross genug fuer einen Finger (80 px).
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
@@ -380,7 +386,8 @@ export class SzeneMenue extends Phaser.Scene {
       case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
       case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
-      case "fanshop": this.erstProfil(() => this.scene.start("fanshop")); return;
+      // Ohne Online ein Schloss (ADR 0066): Antippen erklaert es, in den Laden geht es nicht.
+      case "fanshop": if (fanshopOffen()) this.erstProfil(() => this.scene.start("fanshop")); else this.zeigen("fanshopzu"); return;
       case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
       case "freunde": return;   // spaetere Stufe
       case "online": this.erstProfil(() => this.zeigen("online")); return;
@@ -559,7 +566,7 @@ export class SzeneMenue extends Phaser.Scene {
     // Spenden nur hinter der Rechenaufgabe (ADR 0045) und nur mit einem echten Spendenweg (ADR 0070).
     if (mitSpenden) {
       this.knopf("spenden", 820, unten, 320, 84, "Spenden", () => {
-        this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber" };
+        this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber", auf: "spenden" };
         this.zeigen("schranke");
       });
       if (falsch) this.schrift(820, unten + 70, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
@@ -607,7 +614,7 @@ export class SzeneMenue extends Phaser.Scene {
     const nach = this.nachSchranke;
     this.nachSchranke = null;
     if (!richtig(this.aufgabe, this.eingabe)) {
-      if (nach) this.zeigen(nach.zurueck, { falsch: true, auf: HERKUNFT[nach.zurueck] === "ueber" ? "spenden" : undefined });
+      if (nach) this.zeigen(nach.zurueck, { falsch: true, auf: nach.auf });
       else this.zeigen("einstellungen", { falsch: true, auf: "erwachsene" });
     } else if (nach) nach.dann();
     else this.zeigen("erwachsene");
@@ -637,8 +644,8 @@ export class SzeneMenue extends Phaser.Scene {
 
   /**
    * Die Schalter fuer Erwachsene, unter dem Zahnrad hinter der Rechenaufgabe
-   * (ADR 0065). Je Zeile ein Knopf und ein Satz, was er tut; darunter, was
-   * gerade uebers Netz geht.
+   * (ADR 0065). Je Zeile ein Knopf und ein Satz, was er tut; darunter, ob
+   * gerade etwas ins Internet geht.
    */
   private erwachsenenSeite(): void {
     this.tafel();
@@ -647,45 +654,133 @@ export class SzeneMenue extends Phaser.Scene {
     // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
     if (gespeichert()) zeilen.push(["profile", "Profile", "Bildcode vergessen? Profile verwalten und löschen.",
       () => this.zeigen("verwalten")]);
-    if (dienstDa()) zeilen.push(["abgleich", "Weiterspielen", "Mit demselben Profil auf einem anderen Gerät weiterspielen.",
-      () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); }]);
-    if (treffDa()) zeilen.push(["online", "Online", "Zu zweit an zwei Geräten spielen, auch von zu Hause aus.",
-      () => this.zeigen("fernschalter")]);
+    if (onlineGebaut()) zeilen.push(["online", "Online", this.onlineUmfang(),
+      () => { this.onlineVon = "erwachsene"; this.zeigen("onlineschalter"); }]);
     const oben = 236, abstand = 96;
     for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
       const y = oben + i * abstand;
       this.knopf(name, 330, y, 300, 80, wort, tun);
-      this.passend(this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }), 600);
+      this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false, breite: 600 });
     }
-    const netz = [
-      eingeschaltet() ? "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst." : "",
-      onlineDa() ? "Online ist an: Beim Spielen online gehen Tasten und Name über den Treff-Dienst." : "",
-    ].filter(Boolean);
-    this.schrift(640, 512, netz.length ? netz.join("\n")
-      : "Alles aus: Das Spiel braucht kein Internet, der Spielstand liegt nur in diesem Browser.",
+    this.schrift(640, 512, onlineAn() ? "Online ist an. Was dabei ins Internet geht, steht unter „Online“."
+      : "Das Spiel braucht kein Internet, der Spielstand liegt nur in diesem Browser.",
       20, { farbe: "#3a3f46", breite: 900 });
     this.zurueckKnopf(596);
   }
 
-  // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------
-
-  /** Hinter der Schranke: der Schalter fuer die Kachel "Online". Zuerst aus. Was dabei uebers Netz geht, steht dabei. */
-  private fernSchalterSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
-    this.schrift(190, 196, "Ist es an, steht im Hauptmenü „Online“. Zwei Kinder spielen dann zusammen ein Level, "
-      + "jedes an seinem eigenen Gerät – auch von zu Hause aus.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 284, "Über den Treff-Dienst gehen nur die Tasten, der Name aus der Wortliste und drei feste Grüße. "
-      + "Kein Chat, kein freier Text. Gespeichert wird nichts, ein Raum gilt höchstens 30 Minuten.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 380, `Dienst: ${treffAdresse() ?? ""}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
-    const y = 472, an = einstellungen().online;
-    this.schrift(232, y, "Online", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("online-an", 700, y, 144, 84, "An", () => { einstellen({ online: true }); this.zeigen("fernschalter", { auf: "online-an" }); }, an);
-    this.knopf("online-aus", 864, y, 144, 84, "Aus", () => { einstellen({ online: false }); this.zeigen("fernschalter", { auf: "online-aus" }); }, !an);
-    this.zurueckKnopf(586);
+  /** Was der Schalter "Online" in diesem Bau alles anschaltet, in einem Satz. */
+  private onlineUmfang(): string {
+    const teile = ["Fanshop", ...(bestenlisteDa() ? ["Bestenliste"] : []), ...(treffDa() ? ["zu zweit an zwei Geräten"] : []),
+      ...(dienstDa() ? ["Weiterspielen auf anderen Geräten"] : [])];
+    return `${teile.slice(0, -1).join(", ")} und ${teile.at(-1)}.`;
   }
+
+  // --- ONLINE (ADR 0066) -----------------------------------------------------------
+
+  /** Erst die Rechenaufgabe, dann der Schalter "Online". Falsch und Zurueck fuehren nach `zurueck`. */
+  private zurSchranke(von: OnlineVon, zurueck: Seite, auf?: string): void {
+    this.nachSchranke = { dann: () => { this.onlineVon = von; this.zeigen("onlineschalter"); }, zurueck, auf };
+    this.zeigen("schranke");
+  }
+
+  /**
+   * DER SCHALTER "ONLINE", hinter der Schranke. Oben in einfachen Saetzen, was
+   * er anschaltet und was dabei ins Internet geht - nur, was dieser Bau kennt,
+   * und ohne Adressen: Eltern sollen lesen, was passiert, nicht wohin.
+   * Was gerade gilt, steht als Satz da und ist rot gefuellt mit Haken; die
+   * Wahl steht beim Oeffnen auf genau diesem Knopf (sonst stand der Ring auf
+   * "An" und die Fuellung auf "Aus", und Enter schaltete versehentlich ein).
+   */
+  private onlineSchalterSeite(): number {
+    this.tafel();
+    this.schrift(640, 132, "Online", 44, { fett: true });
+    const zeilen: Array<[bild: (x: number, y: number) => void, satz: string]> = [];
+    if (dienstDa()) zeilen.push([(x, y) => this.wolkeZeichnen(this.neu(this.add.graphics()), x, y, 1.5),
+      "Auf jedem Gerät mit demselben Profil weiterspielen. Name, Farbe, Pokale und Fanshop liegen dafür auch auf dem Server des Spiels."]);
+    if (treffDa()) zeilen.push([(x, y) => {
+      for (const s of [-1, 1]) this.einpassen(this.neu(this.add.image(x + s * 14, y, WOLF, "idle-00")), 30, 44).setFlipX(s > 0);
+    }, "Zu zweit an zwei Geräten spielen. Mitspielen kann nur, wem Ihr Kind den Code aus drei Bildern sagt. Einen Chat gibt es nicht."]);
+    if (bestenlisteDa()) zeilen.push([(x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "pokal-gold")), 40, 46),
+      "Die Bestenliste zeigt alle Kinder, die Fehntjer Wölfe spielen. Geschaffte Läufe gehen dafür als Tastendrücke an den Server."]);
+    zeilen.push([(x, y) => this.einpassen(this.neu(this.add.image(x, y, this.kappenWolf(), "idle-00")), 40, 48),
+      "Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf."]);
+    for (const [i, [bild, satz]] of zeilen.entries()) {
+      const y = 196 + i * 60;
+      bild(196, y);
+      this.schrift(250, y, satz, 21, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false, breite: 870 });
+    }
+    this.schrift(640, 196 + zeilen.length * 60 + 4,
+      "Der Name im Spiel ist ausgewürfelt, etwa „Flinker Wolf 7“. Ist Online aus, schickt das Spiel nichts ins Internet.",
+      20, { fett: true, breite: 900 });
+    const y = 512, an = onlineAn();
+    this.schrift(180, y, an ? "Online ist an." : "Online ist aus.", 34, { fett: true, ursprung: [0, 0.5], mitte: false });
+    this.knopf("online-an", 780, y, 150, 76, an ? "✓ An" : "An", () => {
+      onlineSchalten(true);
+      this.onlineWeiter(true);
+    }, an);
+    this.knopf("online-aus", 950, y, 150, 76, an ? "Aus" : "✓ Aus", () => {
+      onlineSchalten(false);
+      this.zeigen("onlineschalter", { auf: "online-aus" });
+    }, !an);
+    this.zurueckKnopf(604);
+    // Die Datenschutzerklaerung, sobald sie ausgeliefert wird (ADR 0070); sonst kein Knopf, der ins Leere fuehrt.
+    if (rechtliches().datenschutz) this.knopf("datenschutz", 990, 604, 250, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+    return an ? 0 : 1;
+  }
+
+  /**
+   * Vom Schalter "Online" weiter. "Zurück" fuehrt dorthin, woher er kam. Nach
+   * "An" geht es gleich dorthin, wohin das Kind wollte; nur von "Für
+   * Erwachsene" aus bleibt die Seite stehen und zeigt, was jetzt gilt.
+   */
+  private onlineWeiter(angeschaltet: boolean): void {
+    if (angeschaltet && wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); return; }
+    switch (this.onlineVon) {
+      case "erwachsene": this.zeigen(angeschaltet ? "onlineschalter" : "erwachsene", { auf: angeschaltet ? "online-an" : "online" }); return;
+      case "schonda": this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); return;
+      case "linkfrage": this.zeigen("linkfrage", { auf: "ja" }); return;
+      case "bestenliste": this.scene.start("bestenliste", {}); return;
+      case "fanshop":
+        if (angeschaltet) this.erstProfil(() => this.scene.start("fanshop"));
+        else this.zeigen("fanshopzu", { auf: "erwachsene" });
+        return;
+    }
+  }
+
+  /**
+   * Der Fanshop ist zu, solange Online aus ist (ADR 0066). Fuer das Kind ein
+   * Bild und ein Satz, und der Weg zu einem Erwachsenen. Vorgewaehlt ist
+   * "Zurück": Wer aus Versehen Enter drueckt, landet nicht bei der Rechenaufgabe.
+   */
+  private fanshopZuSeite(falsch: boolean): number {
+    this.tafel();
+    this.schrift(640, 132, "Fanshop", 44, { fett: true });
+    this.neu(this.add.image(350, 520, this.kappenWolf(), "idle-00").setScale(this.wolfMasz * 2)
+      .setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    this.schloss(480, 300, 3.2);
+    this.schrift(820, 320, "Der Fanshop geht mit Online auf. Frag einen Erwachsenen.", 34, { fett: true, breite: 560 });
+    const z = this.zurueckKnopf(586, 500);
+    this.knopf("erwachsene", 820, 586, 320, 84, "Für Erwachsene", () => this.zurSchranke("fanshop", "fanshopzu", "erwachsene"));
+    if (falsch) this.schrift(820, 528, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
+    return this.knoepfe.indexOf(z);
+  }
+
+  /** Der Wolf mit der Kappe aus dem Laden, wenn ihr Bild schon da ist. */
+  private kappenWolf(): string {
+    return this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
+  }
+
+  /**
+   * Der Punktestand: Pokal und Zahl, ab (x, y) nach rechts. Bewusst klein und
+   * an einer Stelle - ein einheitliches Punkte-Bild fuer alle Szenen soll ihn
+   * spaeter ersetzen.
+   */
+  private punkteBild(x: number, y: number, wert: number): void {
+    this.einpassen(this.neu(this.add.image(x + 14, y, "kulisse", "pokal-gold")), 28, 32);
+    this.schrift(x + 34, y, String(wert), 26, { fett: true, ursprung: [0, 0.5], mitte: false }).setName("fanshop-punkte");
+  }
+
+  // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------
 
   /** Raum oeffnen oder Code eingeben. */
   private onlineSeite(): number {
@@ -797,9 +892,9 @@ export class SzeneMenue extends Phaser.Scene {
       : z?.fehler === "voll" ? "In diesem Raum spielen schon zwei."
       : z?.fehler === "zu-oft" ? "Zu viele Versuche. Warte ein paar Minuten."
       : z?.fehler === "abgelaufen" ? "Der Raum ist abgelaufen."
-      : z?.fehler === "fassung" ? "Das Spiel ist neuer oder älter als der Treff-Dienst. Lade die Seite neu."
-      : z?.fehler === "netz" ? "Der Treff-Dienst ist gerade nicht erreichbar."
-      : z?.ende === "treff-zu" ? "Der Treff-Dienst hat den Raum geschlossen. Öffnet einfach einen neuen."
+      : z?.fehler === "fassung" ? "Das Spiel ist nicht auf dem neuesten Stand. Lade die Seite neu."
+      : z?.fehler === "netz" ? "Gerade klappt die Verbindung nicht. Versucht es gleich noch einmal."
+      : z?.ende === "treff-zu" ? "Der Raum ist zu. Öffnet einfach einen neuen."
       : "Die Verbindung ist abgebrochen.";
     this.tafel();
     this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
@@ -868,6 +963,10 @@ export class SzeneMenue extends Phaser.Scene {
     if (eltern || angemeldet()) this.rundKnopf("zurueck", 80, 74, () => this.zurueck(), (x, y) => this.pfeil(x - 9, y));
     // Oben rechts, damit die Kacheln stehen bleiben, wo sie sind (ADR 0052).
     if (!eltern && dienstDa()) this.schonDaKnopf(74, "profile");
+    // Ein Hinweis auf Online, von sich aus nur einmal je Sitzung (ADR 0066). Er blockiert nichts.
+    if (!eltern && dienstDa() && !eingeschaltet() && liste.length && hinweisEinmal("profile"))
+      this.schrift(W.BILD.breite / 2, n <= jeReihe ? 560 : 618, "Mit Online spielst du auch auf einem anderen Gerät weiter. Frag einen Erwachsenen.", 22,
+        { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5).setName("online-hinweis");
     return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
   }
 
@@ -986,7 +1085,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
     this.schrift(380, 512, p.code ? "mit Bildcode" : "ohne Bildcode", 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
-    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "abgeglichen" : z === "offen" ? "noch nicht abgeglichen"
+    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "online gespeichert" : z === "offen" ? "noch nicht online gespeichert"
       : "getrennt: Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
     if (eingeschaltet()) this.knopf("karte", 840, 196, 360, 84, "Weiterspielen", () => this.karteHolen(p.id));
     // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
@@ -1004,7 +1103,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.profilBild(p.farbe, 640, y - 110, 64);
     this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
     this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
-      : "Alle Pokale dieses Profils sind dann weg, auch beim Spiel-Dienst.", 26, { farbe: "#3a3f46", breite: 700 });
+      : "Alle Pokale dieses Profils sind dann weg, auch online.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
       void laeufeVergessen(p.id);      // die Laeufe fuer die Bestenliste auf diesem Geraet (beim Dienst: mit dem Profil)
@@ -1040,70 +1139,6 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   // --- WEITERSPIELEN AUF ANDEREN GERAETEN (ADR 0052) -----------------------------
-
-  /**
-   * Hinter der Schranke: der Schalter, mit dem dieses Geraet den Stand mit dem
-   * Dienst teilt. Zuerst aus. Was dort liegt, steht dabei.
-   */
-  private abgleichSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Auf anderen Geräten weiterspielen", 40, { fett: true });
-    this.schrift(190, 196, "Ist es an, liegt der Spielstand auch beim Spiel-Dienst. Mit der Spielerkarte spielt ein Kind "
-      + "dann auf einem anderen Gerät weiter – zu Hause, beim Training, in der Schule.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 296, "Dort liegen nur: der Name aus der Wortliste, die Farbe, die Pokale und der Fanshop. "
-      + "Keine echten Namen, keine E-Mail, keine IP-Adresse.", 22, { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 380, `Dienst: ${dienstAdresse()}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
-    const y = 472, an = eingeschaltet();
-    const g = this.neu(this.add.graphics());
-    this.wolkeZeichnen(g, 232, y, 2);
-    this.schrift(300, y, "Weiterspielen", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("abgleich-an", 700, y, 144, 84, "An", () => {
-      einstellen({ abgleich: true });
-      abgleichBald();
-      if (wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); }
-      else if (this.abgleichZurueck === "schonda") { this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); }
-      else this.zeigen("abgleich", { auf: "abgleich-an" });
-    }, an);
-    // Ohne Weiterspielen auch keine Bestenliste: Sie braucht das Profil beim Dienst.
-    this.knopf("abgleich-aus", 864, y, 144, 84, "Aus", () => {
-      einstellen({ abgleich: false, bestenliste: false });
-      this.zeigen("abgleich", { auf: "abgleich-aus" });
-    }, !an);
-    if (bestenlisteDa()) {
-      this.zurueckKnopf(586, 500);
-      this.knopf("bestenliste", 800, 586, 280, 84, "Bestenliste", () => { this.bestenlisteZurueck = "abgleich"; this.zeigen("bestenliste"); });
-    } else this.zurueckKnopf(586);
-  }
-
-  /**
-   * Hinter der Schranke: der Schalter der weltweiten Bestenliste (ADR 0060).
-   * Zuerst aus. Er schaltet "Weiterspielen" mit ein und sagt das dazu - die
-   * Liste braucht das Profil beim Dienst.
-   */
-  private bestenlisteSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Weltweite Bestenliste", 40, { fett: true });
-    this.schrift(190, 192, "Ist sie an, schickt das Spiel geschaffte Läufe an den Spiel-Dienst. Dort wird jeder Lauf "
-      + "nachgespielt; nur was dabei herauskommt, steht in der Liste – mit dem Namen aus der Wortliste und einer Nummer.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 300, "Geschickt werden nur die Tasten des Laufs, wie lang jedes Bild war, und das Level. Gespeichert werden keine "
-      + "echten Namen, keine E-Mail, keine IP-Adresse. Schaltet „Weiterspielen“ mit ein.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    const y = 472, an = listeAn();
-    this.schrift(232, y, "Bestenliste", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("bestenliste-an", 700, y, 144, 84, "An", () => {
-      einstellen({ abgleich: true, bestenliste: true });
-      abgleichBald();
-      void einreichenBald();
-      this.zeigen("bestenliste", { auf: "bestenliste-an" });
-    }, an);
-    this.knopf("bestenliste-aus", 864, y, 144, 84, "Aus", () => {
-      einstellen({ bestenliste: false });
-      this.zeigen("bestenliste", { auf: "bestenliste-aus" });
-    }, !an);
-    this.zurueckKnopf(586);
-  }
 
   /** Den Kurzcode beim Dienst holen und die Karte zeigen. Laeuft er ab, gibt es einen neuen. */
   private karteHolen(id: string): void {
@@ -1158,7 +1193,7 @@ export class SzeneMenue extends Phaser.Scene {
     } else {
       const text = k === "getrennt" ? "Diese Karte wurde auf einem anderen Gerät erneuert oder das Profil dort gelöscht. "
         + "Hier ist es nicht mehr verbunden."
-        : k === "fehler" ? "Der Spiel-Dienst ist gerade nicht erreichbar. Später noch einmal versuchen."
+        : k === "fehler" ? "Gerade klappt die Verbindung nicht. Später noch einmal versuchen."
         : "Einen Augenblick …";
       this.schrift(640, 440, text, 24, { farbe: k === "laden" ? "#3a3f46" : "#bf0b02", breite: 800 });
     }
@@ -1202,8 +1237,8 @@ export class SzeneMenue extends Phaser.Scene {
 
   /**
    * "Ich spiele schon": die acht Bilder vom anderen Geraet tippen, oder - wo
-   * der Browser QR-Codes kennt - die Karte vor die Kamera halten. Ist das
-   * Weiterspielen hier noch aus, fuehrt der Weg ueber die Elternschranke.
+   * der Browser QR-Codes kennt - die Karte vor die Kamera halten. Ist Online
+   * hier noch aus, fuehrt der Weg ueber die Elternschranke (ADR 0066).
    */
   private schonDaKnopf(y: number, von: Seite): void {
     this.knopf("schonda", 1075, y, 310, 72, "Ich spiele schon", () => {
@@ -1216,13 +1251,10 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(640, 140, "Ich spiele schon", 44, { fett: true });
     if (!eingeschaltet()) {
       this.schloss(640, 250, 2.4);
-      this.schrift(640, 360, "Auf diesem Gerät ist „Weiterspielen“ noch aus. Hol dir einen Erwachsenen dazu.", 26,
+      this.schrift(640, 360, "Mit deinem Profil auf einem anderen Gerät weiterspielen geht mit Online. Frag einen Erwachsenen.", 26,
         { farbe: "#3a3f46", breite: 760 });
       this.zurueckKnopf(560, 500);
-      this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => {
-        this.nachSchranke = { dann: () => { this.abgleichZurueck = "schonda"; this.zeigen("abgleich"); }, zurueck: "schonda" };
-        this.zeigen("schranke");
-      });
+      this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => this.zurSchranke("schonda", "schonda", "erwachsene"));
       return;
     }
     this.schrift(380, 214, "Tippe die acht Bilder von der Karte oder vom anderen Gerät.", 22, { farbe: "#3a3f46", breite: 440 });
@@ -1280,10 +1312,10 @@ export class SzeneMenue extends Phaser.Scene {
       this.zeigen("start", { auf: "profil" });
       return;
     }
-    this.koppelMeldung = e === "unbekannt" ? "Diesen Code kennt der Spiel-Dienst nicht. Vielleicht ist er abgelaufen?"
+    this.koppelMeldung = e === "unbekannt" ? "Diesen Code gibt es nicht. Vielleicht ist er abgelaufen?"
       : e === "zuviel" ? "Zu viele Versuche. Warte ein paar Minuten."
       : e === "voll" ? "Auf diesem Gerät ist kein Platz mehr für ein weiteres Profil."
-      : "Der Spiel-Dienst ist gerade nicht erreichbar.";
+      : "Gerade klappt die Verbindung nicht.";
     this.koppelEingabe = [];
     this.zeigen(seite);
   }
@@ -1297,8 +1329,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.koppelMeldung) this.schrift(640, y + 30, this.koppelMeldung, 22, { farbe: "#bf0b02", fett: true, breite: 740 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       if (eingeschaltet()) { this.linkEinloesen(); return; }
-      this.nachSchranke = { dann: () => { this.abgleichZurueck = "linkfrage"; this.zeigen("abgleich"); }, zurueck: "linkfrage" };
-      this.zeigen("schranke");
+      this.zurSchranke("linkfrage", "linkfrage", "ja");
     });
     this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => { linkVergessen(); this.koppelMeldung = null; this.zeigen("start"); });
   }
@@ -1356,23 +1387,14 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.seite === "profile" && !angemeldet()) return;
     if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }
     if (this.seite === "schranke" && this.nachSchranke) {
-      const z = this.nachSchranke.zurueck;
+      const { zurueck, auf } = this.nachSchranke;
       this.nachSchranke = null;
-      this.zeigen(z, { auf: z === "ueber" ? "spenden" : undefined });
+      this.zeigen(zurueck, { auf });
       return;
     }
     if (this.seite === "linkfrage") linkVergessen();
-    if (this.seite === "abgleich") {
-      const z = this.abgleichZurueck;
-      this.zeigen(z, { auf: z === "erwachsene" ? "abgleich" : undefined });
-      return;
-    }
+    if (this.seite === "onlineschalter") { this.onlineWeiter(false); return; }
     if (this.seite === "schonda") { this.zeigen(this.schonDaZurueck, { auf: "schonda" }); return; }
-    if (this.seite === "bestenliste") {
-      if (this.bestenlisteZurueck === "liste") { this.scene.start("bestenliste", {}); return; }
-      this.zeigen("abgleich", { auf: "bestenliste" });
-      return;
-    }
     if (this.seite === "fernraum" || this.seite === "fernbeitreten" || this.seite === "fernende") {
       fernVergessen();
       this.zeigen("online", { auf: this.seite === "fernbeitreten" ? "code-eingeben" : "raum-oeffnen" });
@@ -1479,10 +1501,15 @@ export class SzeneMenue extends Phaser.Scene {
       case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
       case "fanshop": {
         // Der Wolf mit der Kappe aus dem Laden, daneben ein Ball. Ein roter Punkt, wenn es dort etwas Neues gibt.
-        const mitKappe = this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
-        this.neu(this.add.image(x - b * 0.1, y + h / 2, mitKappe, "idle-00")
+        const wolfBild = this.neu(this.add.image(x - b * 0.1, y + h / 2, this.kappenWolf(), "idle-00")
           .setScale(Math.min(h / 118, 1.6) * this.wolfMasz).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
-        this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
+        const ball = this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
+        if (!fanshopOffen()) {
+          // Zu, bis Online an ist (ADR 0066): blasser Laden, davor ein grosses Schloss.
+          wolfBild.setAlpha(0.4); ball.setAlpha(0.4);
+          this.schloss(x + b * 0.26, y + h * 0.05, Math.min(2.6, h / 44)).setName("fanshop-schloss");
+          return;
+        }
         if (gibtNeues(fanshopStand(), KATALOG, punkte())) {
           this.neu(this.add.circle(x + b * 0.62, y - h * 0.42, 16, ROT).setStrokeStyle(3, WEISS)).setName("fanshop-neu");
         }
@@ -1714,9 +1741,9 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** Ein kleines Schloss: Dieses Profil hat einen Bildcode. */
-  private schloss(x: number, y: number, s = 1): void {
+  private schloss(x: number, y: number, s = 1): Phaser.GameObjects.Graphics {
     const g = this.neu(this.add.graphics());
-    g.lineStyle(5 * s, SCHWARZ).beginPath().arc(x, y - 6 * s, 9 * s, Math.PI, 0).strokePath()
+    return g.lineStyle(5 * s, SCHWARZ).beginPath().arc(x, y - 6 * s, 9 * s, Math.PI, 0).strokePath()
       .fillStyle(0xf2c230).fillRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s)
       .lineStyle(3 * s, SCHWARZ).strokeRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s);
   }

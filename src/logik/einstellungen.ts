@@ -25,27 +25,30 @@ export interface Einstellungen {
   readonly landschaft: boolean;
   readonly touch: TouchWahl;
   /**
-   * Weiterspielen auf anderen Geraeten (ADR 0052): den Stand mit dem
-   * Abgleich-Dienst teilen. Zuerst AUS - einschalten nur hinter der
-   * Elternschranke, solange die Rechtsfrage offen ist (Plan vom 24.12.2026).
-   */
-  readonly abgleich: boolean;
-  /**
-   * Die weltweite Bestenliste (ADR 0060): geschaffte Laeufe einreichen und die
-   * Liste ansehen. Zuerst AUS, nur hinter der Elternschranke, und nur zusammen
-   * mit `abgleich` wirksam - die Bestenliste braucht das Profil beim Dienst.
-   * Fehlt das Feld (aeltere Fassung), ist sie aus.
-   */
-  readonly bestenliste: boolean;
-  /**
-   * Online zu zweit (ADR 0058): die Kachel "Online" im Hauptmenue. Zuerst AUS,
-   * einschalten nur hinter der Elternschranke - und nur in einem Bau mit
-   * Treff-Adresse (VITE_TREFF_DIENST); ohne sie gibt es auch den Schalter nicht.
+   * Online (ADR 0066): EIN Schalter fuer Weiterspielen auf anderen Geraeten
+   * (ADR 0052), Online zu zweit (ADR 0058) und die Bestenliste (ADR 0060);
+   * dazu geht der Fanshop auf. Zuerst AUS, einschalten nur hinter der
+   * Elternschranke. Was davon es gibt, entscheidet der Bau - kennt er nichts
+   * davon, gibt es auch den Schalter nicht.
    */
   readonly online: boolean;
 }
 
-export const VOR: Einstellungen = { version: VERSION, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false };
+/**
+ * Bis ADR 0066 waren es drei Schalter: `abgleich` (Weiterspielen), `online`
+ * (nur Online zu zweit) und `bestenliste`. Gelesen wird: Online ist an, wenn
+ * irgendeiner davon an war - wer eine Funktion hatte, behaelt sie.
+ *
+ * Geschrieben werden die beiden alten Felder weiter, gleich `online`. Das hat
+ * zwei Gruende: Eine aeltere Fassung (Zuruecksetzen nach ADR 0062) liest
+ * dann denselben Stand, und ein altes `abgleich: true` kann ein spaeteres
+ * Ausschalten nicht wieder umwerfen.
+ */
+const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
+const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
+  Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
+
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -61,19 +64,17 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
   try { roh = JSON.parse(text) as typeof roh; } catch { return vorher; }
   if (!roh || typeof roh !== "object" || Array.isArray(roh)) return vorher;
   if (typeof roh.version === "number" && roh.version > VERSION) return null;
-  return {
+  return mitAltenSchaltern({
     ...roh,
     version: VERSION,
     landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
-    abgleich: roh.abgleich === true,
-    online: roh.online === true,
-    bestenliste: roh.bestenliste === true,
-  };
+    online: roh.online === true || ALTE_SCHALTER.some((k) => roh[k] === true),
+  });
 }
 
 export type Aenderung = Partial<Omit<Einstellungen, "version">>;
 
 export function aendern(e: Einstellungen, neu: Aenderung): Einstellungen {
-  return { ...e, ...neu, version: VERSION };
+  return mitAltenSchaltern({ ...e, ...neu, version: VERSION });
 }

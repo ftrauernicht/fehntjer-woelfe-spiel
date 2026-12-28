@@ -176,6 +176,7 @@ const liste = async () => JSON.parse((await alles())["fehntjer-woelfe:profile"] 
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+const onlineHinweis = () => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-hinweis")`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const TASTEN = { Enter: 13, Escape: 27 };
 const druck = async (code) => {
@@ -275,6 +276,9 @@ try {
     const da = await dienstDa();
     pruefe((await namen()).includes("schonda") === da,
       da ? "der Bau kennt einen Abgleich-Dienst: „Ich spiele schon“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich spiele schon“");
+    // Ein Hinweis auf Online, von sich aus nur einmal je Sitzung (ADR 0066).
+    pruefe((await onlineHinweis()) === da, da ? "Online aus: unten der Hinweis, dass es mit Online auch auf einem anderen Geraet geht"
+      : "ohne Weiterspielen im Bau: kein Hinweis auf Online");
   }
   await druck("Escape");
   pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
@@ -289,6 +293,7 @@ try {
   // Wechsel mit der Maus auf das Profil ohne Code.
   await klickAuf("profil");
   pruefe((await seite()) === "profile" && (await namen()).includes("zurueck"), "das Schild oben links fuehrt zu „Wer spielt?“, jetzt mit Zurück");
+  pruefe(!(await onlineHinweis()), "der Hinweis auf Online kommt in dieser Sitzung nicht noch einmal");
   await klickAuf(`profil-${P1.id}`);
   pruefe((await seite()) === "start" && await steht("Los!") && (await liste()).aktiv === P1.id, "Mausklick auf das Profil ohne Code: sofort dran, ohne Fortschritt „Los!“");
 
@@ -330,6 +335,8 @@ try {
   pruefe((await seite()) === "verwalten" && (await namen()).filter((n) => n.startsWith("profil-")).length === 3, "hinter der Schranke: „Profile“ mit allen drei");
   await klickAuf(`profil-${P2.id}`);
   await foto("profile-eltern");
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "").filter((t) => /Dienst|bgleich/.test(t))`), []),
+    "beim Profil hinter der Schranke kein „Dienst“ und kein „abgeglichen“ (ADR 0066)");
   await klickAuf("code-weg");
   pruefe((await liste()).liste.find((p) => p.id === P2.id).code === null, "Bildcode vergessen? Erwachsene schalten ihn aus, das Profil bleibt");
   await klickAuf("loeschen");

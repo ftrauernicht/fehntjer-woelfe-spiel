@@ -7,7 +7,7 @@
  *
  *   1. der Bau kennt einen Dienst (VITE_ABGLEICH_DIENST) und die Bestenliste
  *      (VITE_BESTENLISTE=an), und es ist kein Direktstart mit `?level=`;
- *   2. "Weiterspielen" UND "Bestenliste" sind hinter der Elternschranke an;
+ *   2. "Online" ist hinter der Elternschranke an (ADR 0066);
  *   3. der Dienst kennt das Profil schon (ein Abgleich hat geklappt).
  *
  * Je Profil, Level und Kategorie liegt hoechstens EIN noch nicht eingereichter
@@ -25,13 +25,12 @@
 import { besser, type LaufStatus } from "../logik/bestenliste.js";
 import { kategorieVon, type Kategorie, type Lauf, type Rang } from "../logik/lauf.js";
 import { abgleichBald, anfrage, dienstDa, eingeschaltet, zugang } from "./abgleich-ablage.js";
-import { einstellungen } from "./einstellungen.js";
 import { profile } from "./profil-ablage.js";
 
 /** Gibt es die Bestenliste in diesem Bau und diesem Start? Sonst kein Menuepunkt, kein Mitschreiben. */
 export const bestenlisteDa = (): boolean => dienstDa() && import.meta.env.VITE_BESTENLISTE === "an";
-/** Und ist sie auf diesem Geraet eingeschaltet (beide Schalter)? */
-export const listeAn = (): boolean => bestenlisteDa() && eingeschaltet() && einstellungen().bestenliste;
+/** Und ist sie auf diesem Geraet eingeschaltet? Das macht der Schalter "Online", wie das Weiterspielen (ADR 0066). */
+export const listeAn = (): boolean => bestenlisteDa() && eingeschaltet();
 
 export interface Werte { readonly rang: Rang; readonly baelle: number; readonly zeitMs: number }
 
