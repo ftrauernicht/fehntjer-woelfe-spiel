@@ -29,7 +29,7 @@ Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des 
 | **Level** | sechs in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer; dazu das Koop-Level An der Schleuse |
 | **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät, im Koop-Level nur zu zweit |
 | **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
-| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Augenfarbe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
 | **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
 | **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
 
@@ -125,9 +125,9 @@ Tasten und Ablauf: [Spielen](#spielen).
 Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
-kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung und Fell; der Wolf wird im
-Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
-[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)).
+kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe und Fell; der Wolf
+wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
+[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md)).
 
 **Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
 Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen

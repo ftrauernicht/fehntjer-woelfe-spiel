@@ -11,8 +11,13 @@
  */
 import { lage } from "./figur-bau.mjs";
 
-/** Die Bereiche. Die Zahl ist der Rotwert in der Bereichskarte. */
-export const BEREICHE = { sonst: 0, fell: 1, trikot: 2, schuh: 3 };
+/**
+ * Die Bereiche. Fell, Trikot und Schuh teilen sich die Bereichskarte (je ein
+ * Kanal), die Iris hat eine eigene Karte (ADR 0071): Die drei Kanaele sind
+ * belegt, und eine Mischfarbe waere an jeder Kante zwischen Fell und Schuh
+ * nicht von der Iris zu unterscheiden.
+ */
+export const BEREICHE = { sonst: 0, fell: 1, trikot: 2, schuh: 3, iris: 4 };
 
 const hex = (f) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(f ?? "");
@@ -33,6 +38,8 @@ export const helligkeit = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
  *  - TRIKOT ist das Rot an Rumpf und Aermeln.
  *  - SCHUH ist das Rot an den Beinen (Stutzenring und Schuh).
  *  - Das Rosa in Ohr und Maul ist rot, gehoert aber zum Kopf und bleibt.
+ *  - IRIS ist das Blau in den Augenteilen (istIris). Pupille, Lederhaut und
+ *    Glanzlicht bleiben, wie sie sind.
  *
  * Drei Grautoene sind kein Fell, alle am Bild gefunden:
  *  - Ein Glanzpunkt ist NEUTRAL grau (#BDBDBD). Das Fell der Vorlage hat immer
@@ -43,13 +50,22 @@ export const helligkeit = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
  *    Fell ist dort nur, was ganz oberhalb liegt (Ruhelage des Teils, y 682).
  */
 export const BEIN_FELL_BIS = 682;
+
+/**
+ * DIE IRIS ist das kraeftige Blau im Augenteil: #4295CD, #4A96CA, #3D97D3,
+ * #4895CA - Blau rund 140 ueber Rot. Lederhaut und ihr Schatten (#BABFC5,
+ * #BFC3C7) haben einen Blaustich von hoechstens 11, Pupille und Ring sind
+ * fast schwarz, die Glanzlichter weiss. Die Grenze 60 liegt weit von beiden.
+ */
+const istIris = ([r, g, b]) => b - r >= 60 && g - r >= 40;
 export const NASENGLANZ = { x: 350, y: 250, bisX: 405, bisY: 280 };
 const inFeld = (wo, f) => !!wo && wo.xi >= f.x && wo.xa <= f.bisX && wo.yi >= f.y && wo.ya <= f.bisY;
 
 export function bereichVon(teil, fuellung, wo = null) {
   const c = hex(fuellung);
-  if (!c || teil.startsWith("auge")) return "sonst";
+  if (!c) return "sonst";
   const [r, g, b] = c;
+  if (teil.startsWith("auge")) return istIris(c) ? "iris" : "sonst";
   const l = helligkeit(c);
   const bunt = Math.max(r, g, b) - Math.min(r, g, b);
   if (bunt < 40 && b - r >= 4 && l >= 95 && l <= 215) {
@@ -75,7 +91,13 @@ export function teileUmfaerben(teile, neu) {
       const f = /fill="(#[0-9A-Fa-f]{6})"/.exec(pfad)?.[1];
       if (!f) return pfad;
       const n = neu(teil, f, bereichVon(teil, f, lage(pfad)));
-      return n === undefined ? pfad : pfad.replace(`fill="${f}"`, `fill="${n}"`);
+      if (n === undefined) return pfad;
+      // Die alte Farbe bleibt am Pfad stehen: figurSvg entscheidet an ihr, was
+      // mit dem Blick wandert (PUPILLEN.aus). Ohne sie wanderten in jeder Karte
+      // Irisstuecke mit, die im Atlas stillstehen - und die Augenkarte laege
+      // neben der Iris.
+      const alt = pfad.includes("data-vorlage=") ? "" : ` data-vorlage="${f}"`;
+      return pfad.replace(`fill="${f}"`, `fill="${n}"${alt}`);
     });
   }
   return aus;
@@ -93,8 +115,14 @@ export function bauUmfaerben(bau, neu) {
   return { ...bau, SCHEIBEN: scheiben };
 }
 
-/** Die Farben der Bereichskarte: je Bereich ein Kanal, alles andere schwarz. */
-export const KARTENFARBE = { fell: "#FF0000", trikot: "#00FF00", schuh: "#0000FF", sonst: "#000000" };
+/**
+ * Die Farben der Bereichskarte: je Bereich ein Kanal, alles andere schwarz.
+ * Die Iris steht in ihrer eigenen Karte (AUGENFARBE) und ist hier schwarz.
+ */
+export const KARTENFARBE = { fell: "#FF0000", trikot: "#00FF00", schuh: "#0000FF", iris: "#000000", sonst: "#000000" };
+
+/** Die Farben der Augenkarte: Iris rot, alles andere schwarz - gelesen wie eine Musterkarte. */
+export const AUGENFARBE = { iris: "#FF0000" };
 
 /**
  * DIE TEILE FUER EINE MUSTERKARTE.

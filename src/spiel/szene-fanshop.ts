@@ -2,8 +2,8 @@
  * DER FANSHOP - Laden fuer den Look des Wolfs (ADR 0048).
  *
  * Links steht der Wolf und zeigt, was gerade gewaehlt ist - zur Probe, auch
- * was man noch nicht hat. Rechts die Reiter (Trikot, Schuhe, Kopf, Fell) und
- * die Artikel. Der grosse Knopf unten sagt, was geht: Kaufen, Anziehen,
+ * was man noch nicht hat. Rechts die Reiter (Trikot, Schuhe, Kopf mit den
+ * Augen, Fell) und die Artikel. Der grosse Knopf unten sagt, was geht: Kaufen, Anziehen,
  * Ausziehen - oder wie viele Punkte noch fehlen.
  *
  * Gerechnet wird in logik/fanshop.ts, gespeichert in spiel/fanshop-ablage.ts,
@@ -168,9 +168,11 @@ export class SzeneFanshop extends Phaser.Scene {
     for (const [i, kat] of KATEGORIEN.entries()) this.reiterKnopf(kat, SPALTEN[i]!, REITER_Y);
 
     const artikel = KATALOG.filter((a) => a.kategorie === this.reiter);
-    // Fell: oben die Farben, unten die Muster. Sonst der Reihe nach.
-    const reihen = this.reiter === "fell"
-      ? [artikel.filter((a) => a.platz === "fellfarbe"), artikel.filter((a) => a.platz === "fellmuster")]
+    // Je Platz eine Reihe, wo ein Reiter zwei hat: Fell oben die Farben, unten
+    // die Muster; Kopf oben Muetze und Kappe, unten die Augen. Sonst der Reihe nach.
+    const plaetze = [...new Set(artikel.map((a) => a.platz))];
+    const reihen = plaetze.length > 1
+      ? plaetze.map((pl) => artikel.filter((a) => a.platz === pl))
       : [artikel.slice(0, 4), artikel.slice(4, 8)];
     for (const [r, reihe] of reihen.entries())
       for (const [i, a] of reihe.entries()) this.artikelKarte(a, SPALTEN[i]!, REIHEN_Y[r]!, s, p);
@@ -372,7 +374,8 @@ export class SzeneFanshop extends Phaser.Scene {
 
   /**
    * Das Bild auf der Karte: das Stueck Wolf, das der Artikel aendert, aus dem
-   * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell. Nur das
+   * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell, die Augen
+ * aus der Naehe. Nur das
    * Trikot ist hier gezeichnet (siehe werkzeug/fanshop-atlas.mjs).
    */
   private artikelBild(a: Artikel, x: number, y: number): void {
@@ -381,6 +384,8 @@ export class SzeneFanshop extends Phaser.Scene {
     if (a.platz === "trikot") this.trikot(x, y, 1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
     // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
     else if (a.platz === "schuhe") this.bild(a.id, x, y + 6, 132, 82);
+    // Die Augen aus der Naehe, im Oval: so breit wie die Karte es erlaubt.
+    else if (a.platz === "augen") this.bild(a.id, x, y, 146, 94);
     else this.bild(a.id, x, y, 140, 98);
   }
 

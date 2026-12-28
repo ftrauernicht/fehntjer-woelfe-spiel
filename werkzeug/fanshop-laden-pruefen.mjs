@@ -8,7 +8,9 @@
  * Ein Profil mit Silber im ersten Level (22 Punkte) geht in den Laden:
  * Kachel mit "Neu"-Punkt, Reiter, Vorschau zur Probe, zu teuer, kaufen,
  * anziehen, gemerkt im Profil, Look im Level fuer Spieler 1, Spieler 2 zu
- * zweit im ausgelieferten Look. Dass Abschlusspunkte nur allein zaehlen,
+ * zweit im ausgelieferten Look. Dazu die Augenfarbe (ADR 0071): kaufen,
+ * anziehen, in der Vorschau und im Level gruen - gemessen an den Bildpunkten,
+ * die die Augenkarte als Iris ausweist. Dass Abschlusspunkte nur allein zaehlen,
  * haengt an derselben Bedingung wie der Fortschritt (szene-probe.ts, am Tor).
  * Die Rechnung ohne Browser prueft werkzeug/fanshop-pruefen.mjs.
  *
@@ -31,6 +33,8 @@ const ID = "fanshoptest1";
 const PROFILE = JSON.stringify({ version: 1, aktiv: ID, liste: [{ id: ID, name: "Flinker Wolf", zahl: 7, farbe: 0, code: null }] });
 const [erstes] = LEVEL_LISTE;
 const SILBER = JSON.stringify(eintragen(keine(), erstes.name, { rang: "silber", baelle: 12, zeit: 70 }));
+// Spaeter ein zweites Level auf Silber: 20 Punkte mehr, genug fuer gruene Augen.
+const ZWEI_SILBER = JSON.stringify(eintragen(JSON.parse(SILBER), LEVEL_LISTE[1].name, { rang: "silber", baelle: 12, zeit: 70 }));
 const SHOP_KEY = `fehntjer-woelfe:profil:${ID}:fanshop`;
 
 const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
@@ -127,6 +131,31 @@ const foto = async (name) => {
   writeFileSync(join(FOTOS, `fanshop-${name}.png`), Buffer.from(b, "base64"));
 };
 const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
+/**
+ * Welche Farbe die Iris im Bild "idle-00" einer Textur hat. Wo Iris ist, sagt
+ * die Augenkarte (wolf-augen, Bildpunkt fuer Bildpunkt auf dem Atlas "wolf");
+ * gezaehlt werden die Punkte, die ueberwiegend Iris sind.
+ */
+const irisFarbe = (textur) => werten(`(() => {
+  const t = messhaken.textures;
+  if (!t.exists("wolf-augen") || !t.exists(${jsWert(textur)})) return null;
+  const k = t.getFrame("wolf", "idle-00"), f = t.getFrame(${jsWert(textur)}, "idle-00");
+  const punkte = (bild, x, y) => {
+    const c = document.createElement("canvas"); c.width = k.cutWidth; c.height = k.cutHeight;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bild, x, y, k.cutWidth, k.cutHeight, 0, 0, k.cutWidth, k.cutHeight);
+    return ctx.getImageData(0, 0, c.width, c.height).data;
+  };
+  const a = punkte(t.get(${jsWert(textur)}).getSourceImage(), f.cutX, f.cutY);
+  const m = punkte(t.get("wolf-augen").getSourceImage(), k.cutX, k.cutY);
+  let n = 0, gruen = 0, blau = 0;
+  for (let i = 0; i < a.length; i += 4) if (m[i] >= 128) {
+    n++;
+    if (a[i + 1] > a[i + 2] + 30) gruen++; else if (a[i + 2] > a[i + 1] + 30) blau++;
+  }
+  return { n, gruen, blau };
+})()`);
+const irisText = (z) => (z ? `${z.gruen} gruen, ${z.blau} blau von ${z.n}` : "keine Augenkarte");
 
 // Die Seite als Touch-Geraet: `ontouchstart` und maxTouchPoints, wie auf dem
 // Tablet. Ohne das hoert Phaser keine Beruehrung, nur die nachgemachten
@@ -216,6 +245,37 @@ try {
   pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "Esc: zurueck ins Menue, die Wahl steht auf „Fanshop“");
   pruefe(!(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`)), "nichts Neues mehr: kein roter Punkt");
 
+  console.log("3b. Augenfarbe");
+  await neuLaden(`localStorage.setItem(${jsWert(`fehntjer-woelfe:profil:${ID}:erfolge`)}, ${jsWert(ZWEI_SILBER)})`);
+  await knopfKlick("menue", "fanshop");
+  pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "noch ein Level auf Silber, wieder im Laden");
+  await knopfKlick("fanshop", "reiter-kopf");
+  const muetzeKarte = await knopf("fanshop", "artikel-muetze"), augenKarten = await werten(`messhaken.scene.getScene("fanshop").knoepfe
+    .filter((k) => k.name.startsWith("artikel-augen-")).map((k) => ({ name: k.name, y: k.y }))`);
+  pruefe(augenKarten.length === 4 && augenKarten.every((k) => k.y > muetzeKarte.y),
+    `im Reiter „Kopf“ unten eine Reihe Augen (${augenKarten.map((k) => k.name.slice(14)).join(", ")})`);
+  z = await shop();
+  pruefe(z.kontostand === "25 Punkte", `Kontostand „25 Punkte“ (steht: ${z.kontostand})`);
+  const vorlage = await irisFarbe("wolf");
+  pruefe(vorlage && vorlage.n > 20 && vorlage.blau / vorlage.n > 0.95, `der ausgelieferte Wolf hat blaue Augen (${irisText(vorlage)})`);
+  await knopfKlick("fanshop", "artikel-augen-gruen", tippen);
+  z = await shop();
+  pruefe(z.gewaehlt === "augen-gruen" && await steht("Kaufen für 20"), "gruene Augen gewaehlt: „Kaufen für 20“");
+  await bis(`f.vorschauTextur.startsWith("wolf~") && f.textures.exists(f.vorschauTextur)`, 3000);
+  const probe = await irisFarbe((await shop()).textur);
+  pruefe(probe && probe.gruen / probe.n > 0.95 && probe.blau === 0, `die Vorschau zeigt sie zur Probe, ohne Blau (${irisText(probe)})`);
+  await foto("4e-augen-probe");
+  await schlaf(200);
+  await knopfKlick("fanshop", "angebot", tippen);
+  await bis(`(localStorage.getItem(${jsWert(SHOP_KEY)}) ?? "").includes("hat:augen-gruen")`, 3000);
+  const mitAugen = await gespeichert();
+  pruefe(mitAugen?.dinge?.includes("hat:augen-gruen:20") && mitAugen.dinge.some((d) => /^trage:augen:\d+:augen-gruen$/.test(d))
+    && mitAugen.dinge.some((d) => /^trage:kopf:\d+:muetze$/.test(d)), "gekauft und angezogen (Menge im Profil), die Muetze bleibt auf");
+  pruefe(await steht("Trägst du schon") && !(await steht("Ausziehen")), "Augen zieht man nicht aus: „Trägst du schon“");
+  await foto("4f-augen-gekauft");
+  await druck("Escape");
+  pruefe(await bis(`g.scene.isActive("menue")`), "zurueck ins Menue");
+
   console.log("4. Im Spiel");
   await druck("ArrowLeft"); await druck("ArrowLeft"); await druck("ArrowUp");
   await neuLaden();   // Stand frisch aus dem Speicher - wie beim naechsten Mal
@@ -228,6 +288,8 @@ try {
   pruefe(gleichGross, "dieselbe Bildgroesse wie der Atlas: Hitbox und Anker unveraendert");
   await schlaf(500);
   pruefe((await werten(`messhaken.scene.getScene("probe").wolf.anims.currentAnim?.key ?? ""`)).startsWith(tex + ":"), "seine Animationen laufen aus der Look-Textur");
+  const imLevel = await irisFarbe(tex);
+  pruefe(imLevel && imLevel.gruen / imLevel.n > 0.95 && imLevel.blau === 0, `im Level hat er gruene Augen (${irisText(imLevel)})`);
   if (FOTOS) {
     await werten(`(() => { const s = messhaken.scene.getScene("probe"); s.cameras.main.setZoom(2.5); })()`);
     await foto("5-im-level");
