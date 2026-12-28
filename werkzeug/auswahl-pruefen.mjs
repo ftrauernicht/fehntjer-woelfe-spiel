@@ -23,6 +23,7 @@ import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { abschnitte, KACHEL_FLAECHE, KACHEL_REGEL, rasterRechnen, rasterSchritt } from "../src/logik/auswahl.ts";
+import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9470)), FOTOS = arg("--fotos", null);
@@ -195,6 +196,7 @@ try {
   const e = await werten(`messhaken.scene.getScene("probe").botFolge(${jsWert(a.startKachel)}, ${jsWert(ziel.folge)},
     { startwert: ${a.startwert}, persona: "durchkommer", verwundbar: true, abbrechenBeiTod: true }).then((r) => r.ende)`, 120000);
   pruefe(e === "geschafft" && (await speicher()) === null, `der Bot schafft „${zweites.titel}“ (${e}), und es wird nichts gespeichert`);
+  pruefe(await werten(`messhaken.scene.getScene("probe").punkteFlug.seit === null`), "und es fliegen keine Punkte in den Zaehler (ADR 0067)");
 
   // Ein Mensch im ersten Level.
   await druck("Escape");
@@ -209,6 +211,12 @@ try {
   pruefe(await bis("tor", `s.geschafft`), "durchs Tor: geschafft");
   const st = await speicher();
   pruefe(st?.level[erstes.name]?.rang === "silber" && st.level[erstes.name].baelle === torBaelle, `gespeichert: ${JSON.stringify(st)}`);
+  // Die Pokalanzeige und die Punkte am Ende (ADR 0067): Bronze und Silber leuchten, Gold nicht; "+22" fliegt in den Zaehler.
+  const verdient = rangPunkte("silber") + ABSCHLUSSPUNKTE;
+  pruefe(await werten(`messhaken.scene.getScene("probe").pokalSchau.medaillen.map((m) => m.an).join()`) === "true,true,false",
+    "oben links leuchten die Medaillen Bronze und Silber, Gold bleibt hohl");
+  pruefe(await bis("punkte", `s.punkteFlug.vorher === 0 && s.punkteFlug.dazu === ${verdient} && s.punkteFlug.zaehler?.bild.zahl.text === "${verdient}"`, 6000),
+    `am Ziel fliegen +${verdient} Punkte in den Zaehler, und er zaehlt bis ${verdient}`);
   await new Promise((r) => setTimeout(r, 300)); await foto("2-geschafft");
   await druck("Enter");
   pruefe(await bis("weiter", `s.levelName === ${jsWert(zweites.name)} && !s.geschafft && s.uhr < 3`), `Enter am Ziel geht weiter zu „${zweites.titel}“`);
@@ -231,6 +239,10 @@ try {
   // Geschafft: die ersten beiden und das letzte. Offen dazu das dritte (sein Vorgaenger ist geschafft).
   const offenSoll = new Set([erstes.name, zweites.name, LEVEL_LISTE[2]?.name, letztes.name]).size;
   pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll}`), `nach dem Neuladen ist alles noch da: ${offenSoll} Level offen`);
+  const plaetze = (i) => `w.tafeln[${i}].teile.filter((o) => o.name?.startsWith("medaille-")).map((o) => o.name.slice(9)).join()`;
+  pruefe(await bis("medaillen", `${plaetze(0)} === "bronze,silber,leer,leer" && ${plaetze(1)} === "bronze,silber,gold,platin"
+      && ${plaetze(saison)} === ""`),
+    "die Kacheln zeigen die Medaillenplaetze: Silber heisst zwei farbig und zwei hohl, Platin alle vier; die Koop-Kachel keine");
   await foto("4-alles");
 
   // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.

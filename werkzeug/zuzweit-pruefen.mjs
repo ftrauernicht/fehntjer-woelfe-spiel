@@ -203,6 +203,10 @@ console.log("4. Gemeinsam zaehlt");
   await halten(["ArrowRight"], 900);
   pruefe(await bis(`s.geschafft`, 3000), "durchs Tor reicht einer - geschafft fuer beide");
   pruefe(await frage(`s.ausText.text.startsWith("Zu zweit geschafft")`), "die Tafel sagt „Zu zweit geschafft“");
+  // Zu zweit gibt es keine Punkte fuer den Fanshop (ADR 0048), also fliegt auch keine Zahl (ADR 0067).
+  // Die Pokalanzeige oben links ist eine fuer beide: Bei 999 leuchten alle drei Medaillen.
+  pruefe(await frage(`s.punkteFlug.seit === null && s.pokalSchau.medaillen.every((m) => m.an)`),
+    "keine Punkte zu zweit, aber alle drei Medaillen am gemeinsamen Pokal leuchten");
   await foto("tor");
 }
 

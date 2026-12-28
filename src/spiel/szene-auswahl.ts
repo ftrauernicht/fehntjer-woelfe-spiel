@@ -28,6 +28,7 @@ import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { fernLevelWaehlen, fernSitzung } from "./fern-spiel.js";
+import { medaille, type Medaillenart } from "./punkte-bild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -213,8 +214,8 @@ export class SzeneAuswahl extends Phaser.Scene {
     const ring = neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(18 + RING.abstand)
       .setStrokeStyle(RING.dicke, ROT).setVisible(false));
     /*
-     * Hoch genug: untereinander wie bisher, Pokal in der Mitte. Flach (ab neun
-     * Kacheln auf einer Seite): Schrift links, Pokal rechts unten.
+     * Hoch genug: untereinander wie bisher, Medaillen (oder Pokal) in der Mitte.
+     * Flach (ab neun Kacheln auf einer Seite): Schrift links, Bild rechts unten.
      */
     const hoch = h >= 170;
     const links = x - b / 2 + 16, schrift = (tx: number, ty: number, t: string, groesse: number, farbe: string, fett = false) =>
@@ -227,21 +228,33 @@ export class SzeneAuswahl extends Phaser.Scene {
     const titel = schrift(tx, y - h / 2 + (hoch ? 48 : 42), l.titel, hoch ? 22 : 21, frei ? "#18181b" : "#5b616a", true);
     for (let g = (hoch ? 22 : 21) - 1; titel.width > b - 28 && g >= 15; g--) titel.setFontSize(g);
 
-    const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
-    const px = hoch ? x : x + b / 2 - 40, py = hoch ? y + 6 : y + h / 2 - 30;
-    const pokal = neu(this.add.image(px, py, "kulisse",
-      e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze"));
-    pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height));
-    if (!e) pokal.setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
-    else if (e.rang === "platin")
-      neu(this.add.circle(px + pokal.displayWidth / 2 + 6, py - pokal.displayHeight * 0.3, hoch ? 9 : 7, W.PLATIN_FARBE).setStrokeStyle(3, SCHWARZ));
+    /*
+     * DIE MEDAILLENPLAETZE (ADR 0067): je Saison-Level vier, Bronze bis Platin.
+     * Erreicht ist farbig, offen grau und hohl - so sieht man, wo noch Punkte
+     * fuer den Fanshop zu holen sind. Vorher stand hier ein Pokal im besten
+     * Metall und fuer Platin ein weisser Punkt daneben, den niemand verstand.
+     * Koop-Level und Probebuehnen merken sich kein Ergebnis und bringen keine
+     * Punkte: Sie behalten den grauen Pokal.
+     */
+    if (saison) {
+      const reihe4: Medaillenart[] = ["bronze", "silber", "gold", "platin"];
+      const r = hoch ? 14 : 8, schritt = 2.6 * r, erreicht = e ? reihe4.indexOf(e.rang) : -1;
+      const mx = hoch ? x - 1.5 * schritt : x + b / 2 - 16 - 1.05 * r - 3 * schritt, my = (hoch ? y + 6 : y + h / 2 - 30) + 0.7 * r;
+      for (const [k, art] of reihe4.entries())
+        neu(medaille(this, mx + k * schritt, my, r, k <= erreicht ? art : null)).setAlpha(frei ? 1 : 0.6)
+          .setName(`medaille-${k <= erreicht ? art : "leer"}`);
+    } else {
+      const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
+      const pokal = neu(this.add.image(hoch ? x : x + b / 2 - 40, hoch ? y + 6 : y + h / 2 - 30, "kulisse", "pokal-bronze"));
+      pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height)).setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
+    }
 
     const vorher = saison ? LEVEL_LISTE[reihe.indexOf(l.name) - 1] : undefined;
     const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : NUR_ZU_ZWEIT)
       : !e ? "noch nicht geschafft"
       : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`;
     const unten = schrift(tx, y + h / 2 - 30, zeile, hoch ? 15 : 14, "#3a3f46");
-    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - 64);
+    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - (saison ? 100 : 64));
 
     this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
     rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });
