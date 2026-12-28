@@ -44,7 +44,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "sharp": "^0.35.6",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "phaser": "^4.3.0"
