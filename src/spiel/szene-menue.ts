@@ -2,8 +2,9 @@
  * DAS HAUPTMENUE - der Startbildschirm (ADR 0045).
  *
  * Kinder von 6 bis 12 lesen hier wenig: Jede Kachel hat ein Bild und EIN
- * Wort. Was nur Erwachsene angeht (Spenden, Quellcode), liegt unter "i"
- * hinter einer Rechenaufgabe.
+ * Wort. Was nur Erwachsene angeht, liegt hinter einer Rechenaufgabe (ADR 0065):
+ * die Schalter (Profile, Weiterspielen, Online) unter dem Zahnrad bei den
+ * Einstellungen, die Spendenwege unter "i" bei den Infos.
  *
  * Eine Szene, mehrere Seiten: Die Landschaft dahinter bleibt stehen, nur der
  * Vordergrund wird neu gebaut. Entschieden wird hier nichts - was "Weiter"
@@ -72,14 +73,18 @@ const WOLF = "wolf-titel";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
-export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene"
+export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
   | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage"
   | "fernschalter" | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
   | "bestenliste";
-/** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
+/**
+ * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
+ * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
+ */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
-  { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
+  { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "einstellungen", erwachsene: "einstellungen",
+    spenden: "ueber",
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
@@ -87,6 +92,7 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
+    spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", fernschalter: "online", online: "online" };
 
@@ -118,6 +124,8 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
 ];
 /** Die Kachel "Online": Bau mit Treff-Adresse und Schalter hinter der Elternschranke an. */
 const onlineDa = (): boolean => treffDa() && einstellungen().online;
+/** Gibt es hinter "Für Erwachsene" etwas? Profile, Weiterspielen oder Online (ADR 0065). */
+const erwachsenenDa = (): boolean => gespeichert() || dienstDa() || treffDa();
 const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
   k.da && (k.id !== "online" || onlineDa()) && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
@@ -293,11 +301,12 @@ export class SzeneMenue extends Phaser.Scene {
     this.seite = seite;
     let vor = 0;
     if (seite === "start") this.startSeite();
-    else if (seite === "einstellungen") this.einstellungsSeite();
+    else if (seite === "einstellungen") this.einstellungsSeite(wie.falsch ?? false);
     else if (seite === "hilfe") vor = this.hilfeSeite();
     else if (seite === "ueber") this.ueberSeite(wie.falsch ?? false);
     else if (seite === "schranke") this.schrankenSeite();
     else if (seite === "erwachsene") this.erwachsenenSeite();
+    else if (seite === "spenden") this.spendenSeite();
     else if (seite === "profile" || seite === "verwalten") vor = this.profilSeite(seite === "verwalten");
     else if (seite === "profilneu") vor = this.neuesProfilSeite();
     else if (seite === "code" || seite === "codeneu") this.codeSeite(seite === "codeneu", wie.falsch ?? false);
@@ -374,7 +383,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.zeigen("profilneu");
   }
 
-  private einstellungsSeite(): void {
+  private einstellungsSeite(falsch: boolean): void {
     this.tafel();
     this.schrift(640, 140, "Einstellungen", 44, { fett: true });
     const e = einstellungen();
@@ -409,7 +418,12 @@ export class SzeneMenue extends Phaser.Scene {
         () => { codeSetzen(p.id, null); this.zeigen("einstellungen", { auf: "code-aus" }); }, p.code === null);
     }
 
-    this.zurueckKnopf(586);
+    // Die Schalter fuer Erwachsene (ADR 0065): hinter der Rechenaufgabe, nur wenn es dort etwas gibt.
+    if (erwachsenenDa()) {
+      this.zurueckKnopf(586, 470);
+      this.knopf("erwachsene", 810, 586, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
+      if (falsch) this.schrift(810, 528, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
+    } else this.zurueckKnopf(586);
   }
 
   /**
@@ -519,7 +533,11 @@ export class SzeneMenue extends Phaser.Scene {
       { breite, ursprung: [0, 0], mitte: false });
     this.schrift(links, 418, `Version ${__SPIEL_VERSION__}`, 22, { farbe: "#5b616a", ursprung: [0, 0], mitte: false });
     this.zurueckKnopf(560, 500);
-    this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
+    // Spenden nur hinter der Rechenaufgabe (ADR 0045): Kinder landen nicht auf einem Zahlweg.
+    this.knopf("spenden", 820, 560, 320, 84, "Spenden", () => {
+      this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber" };
+      this.zeigen("schranke");
+    });
     if (falsch) this.schrift(820, 500, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
   }
 
@@ -557,21 +575,21 @@ export class SzeneMenue extends Phaser.Scene {
     const nach = this.nachSchranke;
     this.nachSchranke = null;
     if (!richtig(this.aufgabe, this.eingabe)) {
-      if (nach) this.zeigen(nach.zurueck);
-      else this.zeigen("ueber", { falsch: true, auf: "erwachsene" });
+      if (nach) this.zeigen(nach.zurueck, { falsch: true, auf: HERKUNFT[nach.zurueck] === "ueber" ? "spenden" : undefined });
+      else this.zeigen("einstellungen", { falsch: true, auf: "erwachsene" });
     } else if (nach) nach.dann();
     else this.zeigen("erwachsene");
   }
 
   /**
-   * Was nur Erwachsene angeht. Zwei Spendenwege, getrennt beschriftet (ADR 0003),
-   * und der Quellcode (ADR 0044) - alle drei noch ohne Ziel. Bewusst kein Link:
-   * Keiner dieser Wege ist entschieden, und eine erfundene Adresse waere schlimmer
-   * als keine.
+   * Die Spendenwege, unter "i" hinter der Rechenaufgabe. Zwei Wege, getrennt
+   * beschriftet (ADR 0003), und der Quellcode (ADR 0044) - alle drei noch ohne
+   * Ziel. Bewusst kein Link: Keiner dieser Wege ist entschieden, und eine
+   * erfundene Adresse waere schlimmer als keine.
    */
-  private erwachsenenSeite(): void {
+  private spendenSeite(): void {
     this.tafel();
-    this.schrift(640, 132, "Für Erwachsene", 44, { fett: true });
+    this.schrift(640, 132, "Spenden", 44, { fett: true });
     const WEGE = [
       ["Für die Entwicklung (privat)", "Geht privat an den Macher dieses Spiels, nicht an den Verein."],
       ["Für den SV Großefehn", "Über den eigenen Spendenweg des Vereins. Geht direkt an den Verein."],
@@ -585,33 +603,41 @@ export class SzeneMenue extends Phaser.Scene {
       this.neu(this.add.rectangle(x, y + 76, 170, 44, 0xdfe2e6).setRounded(22));
       this.schrift(x, y + 76, "kommt bald", 20, { fett: true, farbe: "#5b616a" });
     }
-    this.schrift(640, 478, eingeschaltet()
-      ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
-        + "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst."
-      : onlineDa() ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
-        + "Online zu zweit ist an: Beim Spielen online gehen Tasten und Name über den Treff-Dienst."
-      : "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
-        + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
-    // Mit Treff (ADR 0058) eine Reihe aus bis zu vier Knoepfen; ohne bleibt alles, wie es war.
-    if (treffDa()) { this.erwachsenenKnoepfe(); return; }
-    // Mit Dienst (ADR 0052) drei Knoepfe statt zwei.
-    const drei = dienstDa();
-    this.zurueckKnopf(560, drei ? 330 : 500);
-    // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
-    if (gespeichert()) this.knopf("profile", drei ? 620 : 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
-    if (drei) this.knopf("abgleich", 950, 560, 320, 84, "Weiterspielen", () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); });
+    this.schrift(640, 478, "Das Spiel zeigt keine Werbung und verkauft nichts. Eine Spende schaltet nichts frei.",
+      20, { farbe: "#3a3f46", breite: 900 });
+    this.zurueckKnopf(586);
   }
 
-  /** "Für Erwachsene" in einem Bau mit Treff: Zurück, Profile, Weiterspielen, Online - so viele es gibt. */
-  private erwachsenenKnoepfe(): void {
-    const reihe: Array<{ b: number; bauen: (x: number) => void }> = [{ b: 240, bauen: (x) => this.zurueckKnopf(560, x) }];
-    if (gespeichert()) reihe.push({ b: 220, bauen: (x) => this.knopf("profile", x, 560, 220, 84, "Profile", () => this.zeigen("verwalten")) });
-    if (dienstDa()) reihe.push({ b: 300, bauen: (x) => this.knopf("abgleich", x, 560, 300, 84, "Weiterspielen",
-      () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); }) });
-    reihe.push({ b: 220, bauen: (x) => this.knopf("online", x, 560, 220, 84, "Online", () => this.zeigen("fernschalter")) });
-    const abstand = 24, breit = reihe.reduce((s, k) => s + k.b, 0) + abstand * (reihe.length - 1);
-    let x = 640 - breit / 2;
-    for (const k of reihe) { k.bauen(x + k.b / 2); x += k.b + abstand; }
+  /**
+   * Die Schalter fuer Erwachsene, unter dem Zahnrad hinter der Rechenaufgabe
+   * (ADR 0065). Je Zeile ein Knopf und ein Satz, was er tut; darunter, was
+   * gerade uebers Netz geht.
+   */
+  private erwachsenenSeite(): void {
+    this.tafel();
+    this.schrift(640, 132, "Für Erwachsene", 44, { fett: true });
+    const zeilen: Array<[name: string, wort: string, satz: string, tun: () => void]> = [];
+    // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
+    if (gespeichert()) zeilen.push(["profile", "Profile", "Bildcode vergessen? Profile verwalten und löschen.",
+      () => this.zeigen("verwalten")]);
+    if (dienstDa()) zeilen.push(["abgleich", "Weiterspielen", "Mit demselben Profil auf einem anderen Gerät weiterspielen.",
+      () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); }]);
+    if (treffDa()) zeilen.push(["online", "Online", "Zu zweit an zwei Geräten spielen, auch von zu Hause aus.",
+      () => this.zeigen("fernschalter")]);
+    const oben = 236, abstand = 96;
+    for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
+      const y = oben + i * abstand;
+      this.knopf(name, 330, y, 300, 80, wort, tun);
+      this.passend(this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }), 600);
+    }
+    const netz = [
+      eingeschaltet() ? "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst." : "",
+      onlineDa() ? "Online ist an: Beim Spielen online gehen Tasten und Name über den Treff-Dienst." : "",
+    ].filter(Boolean);
+    this.schrift(640, 512, netz.length ? netz.join("\n")
+      : "Alles aus: Das Spiel braucht kein Internet, der Spielstand liegt nur in diesem Browser.",
+      20, { farbe: "#3a3f46", breite: 900 });
+    this.zurueckKnopf(596);
   }
 
   // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------
@@ -1305,7 +1331,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.seite === "schranke" && this.nachSchranke) {
       const z = this.nachSchranke.zurueck;
       this.nachSchranke = null;
-      this.zeigen(z);
+      this.zeigen(z, { auf: z === "ueber" ? "spenden" : undefined });
       return;
     }
     if (this.seite === "linkfrage") linkVergessen();

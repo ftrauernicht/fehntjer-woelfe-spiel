@@ -123,7 +123,7 @@ try {
   await A.gehe(SPIEL_URL);
   pruefe(await A.mod(`return ab.dienstDa() && !ab.eingeschaltet() && ab.zustand() === "aus";`), "zuerst: Dienst bekannt, Weiterspielen AUS, nichts geschickt");
   pruefe(!(await A.m("m.wolke?.visible")), "ausgeschaltet: keine Wolke am Profilschild");
-  await A.auf("ueber"); await A.auf("erwachsene"); await A.schranke();
+  await A.auf("einstellungen"); await A.auf("erwachsene"); await A.schranke();
   pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("abgleich"), "hinter der Elternschranke: „Weiterspielen“");
   await A.auf("abgleich");
   pruefe((await A.seite()) === "abgleich" && await A.steht("Keine echten Namen"), "die Seite sagt, was beim Dienst liegt");
@@ -136,7 +136,7 @@ try {
   pruefe((await A.seite()) === "start" && (await A.m("m.wolke?.visible")) === false, "abgeglichen: keine Wolke");
 
   // --- 2. Spielerkarte.
-  await A.auf("ueber"); await A.auf("erwachsene"); await A.schranke(); await A.auf("profile"); await A.auf(`profil-${id}`);
+  await A.auf("einstellungen"); await A.auf("erwachsene"); await A.schranke(); await A.auf("profile"); await A.auf(`profil-${id}`);
   pruefe((await A.seite()) === "elternprofil" && await A.steht("abgeglichen"), "Profil hinter der Schranke: „abgeglichen“");
   await A.auf("karte");
   pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.code?.length === 8`), "„Weiterspielen“ zeigt die Spielerkarte mit acht Bildzeichen");
