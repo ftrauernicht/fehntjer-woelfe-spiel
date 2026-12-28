@@ -3797,8 +3797,11 @@ export class SzeneProbe extends Phaser.Scene {
       const naechstes = naechstesLevel(this.levelName);
       this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
-        + (naechstes ? `\n\nEnter: weiter zu „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
-        + `\nR: nochmal   ·   ${naechstes ? "Esc" : "Enter"}: Levelauswahl`).setVisible(true);
+        // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.
+        + (this.touchKnoepfe?.sichtbar
+          ? (naechstes ? `\n\nAls Nächstes: „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
+          : (naechstes ? `\n\nEnter: weiter zu „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
+            + `\nR: nochmal   ·   ${naechstes ? "Esc" : "Enter"}: Levelauswahl`)).setVisible(true);
       for (const l of lagen) l.koerper.setVelocityX(0);
     }
 

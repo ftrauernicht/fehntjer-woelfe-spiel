@@ -345,6 +345,32 @@ try {
   pruefe((await seite()) === "einstellungen" && (await gewaehlt()) === "erwachsene", "Esc: zurueck zu den Einstellungen, die Wahl auf „Für Erwachsene“");
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck ins Menue, die Wahl steht auf dem Zahnrad");
+
+  // --- Womit gespielt wird (spiel/eingabeart.ts): Mit dem Finger nennt kein Hinweis eine Taste.
+  pruefe(await werten(`messhaken.scene.getScene("menue").tastenZeile.visible`), "mit der Tastatur steht die Tastenzeile unten");
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  const fingerAuf = async (x, y) => {
+    const p = await werten(`(() => { const r = messhaken.canvas.getBoundingClientRect();
+      return { x: r.left + ${x} * r.width / 1280, y: r.top + ${y} * r.height / 720 }; })()`);
+    cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+    await schlaf(90);
+    cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await schlaf(90);
+  };
+  await fingerAuf(30, 700);
+  pruefe(await bis(`!m.tastenZeile.visible`), "nach einer Beruehrung ist die Tastenzeile weg");
+  const weiterOrt = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === "weiter"); return { x: k.x, y: k.y }; })()`);
+  await fingerAuf(weiterOrt.x, weiterOrt.y);
+  pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.hinweisText?.visible`), "mit dem Finger auf „Weiter“ startet das Level");
+  pruefe(await werten(`(() => { const s = messhaken.scene.getScene("probe"), t = s.hinweisText.text;
+    return s.touchKnoepfe.sichtbar && t.includes("Ball-Knopf") && t.includes("?-Knopf") && !/Taste/.test(t); })()`),
+    "im Level sind die Knoepfe sofort da, und der Auftrag nennt Knoepfe statt Tasten");
+  await druck("ArrowLeft");
+  pruefe(await bis(`!s.touchKnoepfe.sichtbar`), "eine Taste nimmt die Knoepfe wieder weg");
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
+  await druck("Escape");
+  pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0 && m.tastenZeile.visible`), "zurueck im Menue mit der Tastatur: die Tastenzeile ist wieder da");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Menue, Einstellungen und Elternschranke stimmen.");
 process.exit(rot ? 1 : 0);

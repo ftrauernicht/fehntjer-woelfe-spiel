@@ -17,6 +17,7 @@
  * nie: Dafuer ist der grosse Knopf da.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { naechster, type Richtung } from "../logik/menue.js";
 import {
@@ -177,8 +178,9 @@ export class SzeneFanshop extends Phaser.Scene {
     this.zurueckKnopf(600, KNOPF_Y);
     if (this.gewaehlt) this.angebotKnopf(angebot(s, KATALOG, this.gewaehlt, p), 1020, KNOPF_Y);
 
+    // Die Tastenzeile nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
     this.schrift(W.BILD.breite / 2, 690, "Pfeile: wählen   ·   Enter: kaufen oder anziehen   ·   Esc: zurück", 20,
-      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5).setVisible(tastenHinweise());
     const i = this.knoepfe.findIndex((k) => k.name === auf);
     this.fokus(i >= 0 ? i : 0, false);
   }

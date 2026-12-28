@@ -18,6 +18,7 @@
  * (VITE_TREFF_DIENST) wird dieses Modul nie benutzt; das Menue fragt `treffDa()`.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import { TreffVerbindung, type TreffEreignis } from "./fern-verbindung.js";
 import { Sitzung, type SitzungsEnde, type Verbindung } from "../logik/fern-sitzung.js";
 import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
@@ -371,7 +372,7 @@ class FernSpiel {
         a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nNeuer Versuch läuft – noch ${rest()} Sekunden.`, false);
         return;
       case "allein":
-        a.anzeige.zeigen("Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl", null, false);
+        a.anzeige.zeigen(tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl" : "Allein weiter", null, false);
         return;
       default: {
         const wartet = gl && !gl.kannRechnen() && (gl.stockt() ?? 0) > 1500;

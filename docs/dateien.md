@@ -145,6 +145,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
+                 eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig

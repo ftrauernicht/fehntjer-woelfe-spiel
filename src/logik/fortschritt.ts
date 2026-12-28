@@ -98,6 +98,9 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
  */
 /** Unter dem Auftrag: wie man ihn wiederfindet - mit Tasten oder mit den Touch-Knoepfen. */
 const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)", NOCHMAL_TOUCH = "\n\n(Der ?-Knopf zeigt das nochmal.)";
+/** Am geschlossenen Tor: wie man neu anfaengt - mit der Taste R oder dem ↻-Knopf oben rechts. */
+const neuerAnlauf = (touch?: boolean): string =>
+  `\nGeh zurück - oder ${touch ? "tipp auf ↻" : "drück R"} für einen neuen Anlauf.`;
 
 export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string; touch?: boolean; zuZweit?: boolean; gefuellt: number; getreten: number;
                                 kachelnBisTor: number; seitOffen: number | null;
@@ -111,11 +114,11 @@ export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string;
     const f = torFehlt(l.gefuellt, l.getreten, g, z);
     if (z.fehlt.length)
       return `Das Stadiontor ist noch zu.\nEs fehlt: ${aufzaehlen(z.fehlt)}${f.punkte ? ` und ${punkte(f.punkte)} bis Bronze` : ""}.`
-        + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
+        + neuerAnlauf(l.touch);
     const tritt = `ritt noch ${baelle(f.baelle)} weg`, hol = `ol noch ${punkte(f.punkte)} bis Bronze`;
     return "Das Stadiontor ist noch zu.\n"
       + (f.baelle ? `T${tritt}${f.punkte ? ` und h${hol}` : ""}.` : `H${hol}.`)
-      + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
+      + neuerAnlauf(l.touch);
   }
   if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
   // Der Name obenan: Ohne ihn hielt ein Kind Level 2 fuer Level 1, bis die Muehle kam.

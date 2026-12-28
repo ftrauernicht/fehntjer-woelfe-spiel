@@ -15,6 +15,7 @@
  * das Gamepad: Steuerkreuz oder linker Stick waehlen, A drueckt, B geht zurueck.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { grundText, listen, listenZeit, statusText, type LaufStatus } from "../logik/bestenliste.js";
 import type { Kategorie, Rang } from "../logik/lauf.js";
@@ -149,7 +150,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     const z = this.knopf("zurueck", 150, 654, 220, 64, "", () => this.zurueck());
     this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
     this.schrift(W.BILD.breite / 2 + 80, 700, "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück", 20, { fett: true, farbe: "#ffffff" })
-      .setStroke("#18181b", 5);
+      .setStroke("#18181b", 5).setVisible(tastenHinweise());
     const i = this.knoepfe.findIndex((k) => k.name === vorher);
     this.fokus(i >= 0 ? i : 0);
   }
