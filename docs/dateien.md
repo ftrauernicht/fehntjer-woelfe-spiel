@@ -149,6 +149,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 szene-pause.ts    die Pause im Level: Weiterspielen, Nochmal, Levels (ADR 0069)
+                 schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild

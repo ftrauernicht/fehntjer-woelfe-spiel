@@ -34,8 +34,10 @@ export class FernAnzeige {
   private wartenText: Phaser.GameObjects.Text | null = null;
   private knoepfe: Phaser.GameObjects.Container[] = [];
   private blasen: Array<{ blase: Sprechblase; bis: number; platz: number }> = [];
-  /** Angetippt seit der letzten Abfrage: Emote-Nummer oder "allein". */
-  private getippt: Array<number | "allein"> = [];
+  /** Angetippt seit der letzten Abfrage: Emote-Nummer, "allein" oder "levels" (die Nachfrage). */
+  private getippt: Array<number | "allein" | "levels"> = [];
+  /** "☰ Levels?" - online haelt ☰ nicht an, es fragt nur nach (fern-spiel.ts, ADR 0069). */
+  private frage: Phaser.GameObjects.Container | null = null;
 
   /** In create() der Szene, nach allem anderen. */
   anlegen(szene: Phaser.Scene, woelfe: () => ReadonlyArray<Phaser.GameObjects.Sprite>, touch: EingabeQuelle): void {
@@ -79,6 +81,17 @@ export class FernAnzeige {
       this.getippt.push("allein");
     });
     this.warten.add([tafel, this.wartenText, knopf, wort]);
+
+    this.frage = szene.add.container(0, 0).setScrollFactor(0).setDepth(TIEFE + 1).setVisible(false);
+    const frageKnopf = szene.add.rectangle(0, 0, 300, 76, 0xbf0b02).setRounded(20).setStrokeStyle(4, 0xffffff);
+    const frageWort = szene.add.text(0, 0, "☰  Levels?", {
+      fontFamily: SCHRIFT, fontSize: "32px", fontStyle: "bold", color: "#ffffff" }).setOrigin(0.5);
+    frageKnopf.setInteractive({ useHandCursor: true });
+    frageKnopf.on("pointerdown", (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      this.getippt.push("levels");
+    });
+    this.frage.add([frageKnopf, frageWort]);
     this.ordnen();
     szene.scale.on("resize", this.ordnen, this);
     szene.events.once("shutdown", () => { szene.scale.off("resize", this.ordnen, this); this.szene = null; });
@@ -88,7 +101,10 @@ export class FernAnzeige {
   lesen(): number { return this.quelle ? alsByte(this.quelle.lesen()) : 0; }
 
   /** Was seit dem letzten Mal angetippt wurde. */
-  abholen(): Array<number | "allein"> { const g = this.getippt; this.getippt = []; return g; }
+  abholen(): Array<number | "allein" | "levels"> { const g = this.getippt; this.getippt = []; return g; }
+
+  /** Die Nachfrage zeigen oder wegnehmen. */
+  nachfragen(an: boolean): void { this.frage?.setVisible(an); }
 
   /** Oben die Zeile; `wartet`: die Tafel in der Mitte, mit diesem Text. */
   zeigen(zeile: string, wartet: string | null, emotes: boolean): void {
@@ -130,5 +146,6 @@ export class FernAnzeige {
     // Rechts, unter dem Auftragsknopf der Touch-Steuerung und ueber Springen und Treten.
     for (const [i, k] of this.knoepfe.entries()) k.setPosition(B - 86, 150 + i * 66);
     this.warten?.setPosition(B / 2, H / 2 - 20);
+    this.frage?.setPosition(B / 2, 100);
   }
 }

@@ -479,7 +479,7 @@ export class SzeneMenue extends Phaser.Scene {
           this.schrift(links, y, wort, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
           this.tastenReihe(440, y, tasten, oder);
         }
-        this.schrift(640, 536, "R: nochmal   ·   Esc: zur Levelauswahl   ·   I: Auftrag", 22, { farbe: "#3a3f46" });
+        this.schrift(640, 536, "R: nochmal   ·   Esc: Pause   ·   I: Auftrag", 22, { farbe: "#3a3f46" });
         break;
       }
       case "zuzweit": {
@@ -504,7 +504,7 @@ export class SzeneMenue extends Phaser.Scene {
         const gruppen: Array<[number, string, Array<[string, string]>]> = [
           [y[0]!, "Links unten", [["◀", ""], ["▶", "laufen"], ["▼", "ducken"]]],
           [y[1]!, "Rechts unten", [["⤒", "springen"], ["ball", "Ball treten"]]],
-          [y[2]!, "Oben rechts", [["?", "Auftrag"], ["↻", "nochmal"], ["☰", "Levels"]]]];
+          [y[2]!, "Oben rechts", [["?", "Auftrag"], ["↻", "nochmal"], ["☰", "Pause"]]]];
         for (const [gy, kopf, knoepfe] of gruppen) {
           this.schrift(links, gy, kopf, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
           let x = 430;
