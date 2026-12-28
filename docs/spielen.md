@@ -193,8 +193,8 @@ der Taste I.
 
 **Der Auftrag** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
 (laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
-holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R
-oder ↻ kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
+holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R,
+↻ oder „Nochmal“ in der Pause kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
 
 **Pause** ([ADR 0069](../decisions/0069-pause-im-level.md)): **Esc**, ☰ oben rechts oder **Start**
 am Gamepad halten das Level an. Drei große Knöpfe: **▶ Weiterspielen** (vorgewählt), **↻ Nochmal**
