@@ -27,6 +27,8 @@
  *              haelt rechts (dasselbe Ziel wie allein, Bild 4423). Danach spielt ein frisches Spiel die Aufzeichnung nach
  *              (wie die Bestenliste es taete) und muss dasselbe Ende finden.
  *   allein     Der Gast geht mitten im Lauf; der Gastgeber spielt allein weiter.
+ *   nachfrage  Esc beim Gast (ADR 0069): Das Spiel laeuft weiter, oben steht "☰ Levels?" und
+ *              verschwindet nach drei Sekunden; Esc zweimal fuehrt beide zur Levelwahl.
  *
  * In jedem Lauf gilt: Beide Geraete haben dieselben Pruefsummen (alle 60 Bilder)
  * und dieselbe Endsumme, und beide Aufzeichnungen haben dieselbe Folge.
@@ -278,6 +280,24 @@ const LAEUFE = {
     pruefe(nachher > vorher + 30, `der Gastgeber spielt allein weiter (Bild ${vorher} -> ${nachher})`);
     const a = await geraete[0].werten(`${H}.aufzeichnung()`);
     pruefe(a?.ergebnis.allein?.platz === 1, `Aufzeichnung: Spieler 2 drueckt ab Bild ${a?.ergebnis.allein?.ab} nichts mehr`);
+  },
+  async nachfrage() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 40 }));
+    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    await warten((z) => z[1].bild >= 120, 30_000, "Gast bei Bild 120");
+    const esc = () => geraete[1].werten(`void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
+    const frage = (g) => g.werten(`!!messhaken.scene.getScene("probe").fern?.frage?.visible`);
+    await esc();
+    const vorher = (await zustand(geraete[0])).bild;
+    await schlaf(1000);
+    const z = await Promise.all(geraete.map(zustand));
+    pruefe(await frage(geraete[1]) && !(await frage(geraete[0])), "Esc beim Gast: dort steht „☰ Levels?“, beim Gastgeber nicht");
+    pruefe(z.every((x) => x.phase === "lauf") && z[0].bild > vorher + 20, `online haelt nichts an: beide spielen weiter (Bild ${vorher} -> ${z[0].bild})`);
+    await schlaf(2600);
+    pruefe(!(await frage(geraete[1])) && (await zustand(geraete[0])).phase === "lauf", "nach drei Sekunden ist die Frage weg, das Spiel laeuft");
+    await esc(); await schlaf(200); await esc();
+    await warten((x) => x.every((y) => y?.phase === "verbunden"), 8000, "beide zur Levelwahl");
+    pruefe(true, "Esc zweimal beim Gast: beide gehen zur Levelwahl");
   },
 };
 

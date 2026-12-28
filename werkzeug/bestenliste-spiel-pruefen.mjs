@@ -13,8 +13,8 @@
  *
  * 1. Ohne Schalter: Kachel da, Liste aus, kein Netz. Schalter hinter der Elternschranke.
  * 2. Mitschreiben bitgenau: ein Stueck Spiel mit unregelmaessigen Bildlaengen und
- *    Tasten, mitten im Lauf abgegriffen und auf der Pruefseite nachgespielt -
- *    der Zustand danach muss derselbe sein.
+ *    Tasten, in der Mitte 120 Bilder Pause (ADR 0069), mitten im Lauf abgegriffen
+ *    und auf der Pruefseite nachgespielt - der Zustand danach muss derselbe sein.
  * 3. Ein ganzer Lauf bis durchs Tor, "von Hand" gespielt (Tasten je Bild aus dem
  *    gelernten Weg, Bildlaenge 1/60 s): Er landet in der Ablage, wird eingereicht,
  *    nachgespielt, eingetragen - und steht in der Liste, mit Platz.
@@ -142,7 +142,19 @@ try {
     const kb = s.input.keyboard, K = [kb.addKey("LEFT"), kb.addKey("RIGHT"), kb.addKey("SPACE"), kb.addKey("DOWN"), kb.addKey("X")];
     let t = s.game.loop.time, z = 7;
     const zufall = () => { z = (z * 1103515245 + 12345) >>> 0; return z / 4294967296; };
+    let n = 0, pause = null;
+    const zaehlen = () => { n++; };
+    s.events.on("preupdate", zaehlen);
     for (let i = 0; i < 1500; i++) {
+      if (i === 700) {
+        // Mittendrin die Pause (ADR 0069): 120 Bilder mit gedrueckten Tasten, die nicht ins Laufbuch duerfen.
+        // Die Pruefung taktet selbst - pauseErlaubt sperrt dann; fuer den Aufruf gibt sie sich als wach aus.
+        s.schleifeSchlaeft = false; const auf = s.pauseOeffnen(); s.schleifeSchlaeft = true;
+        const vorher = n;
+        for (let p = 0; p < 120; p++) { K.forEach((k) => { k.isDown = true; }); t += 16.7; s.game.step(t, 16.7); }
+        pause = { auf, bilder: n - vorher, zu: s.game.scene.isActive("pause") && !s.sys.isActive() };
+        s.game.scene.getScene("pause").waehlen("weiter");
+      }
       // Tasten wie ein Kind: meist rechts, ab und zu springen, kurz links, treten.
       const m = (i % 300 < 20 ? 1 : 2) | (i % 45 < 14 || zufall() < 0.04 ? 4 : 0) | (zufall() < 0.02 ? 16 : 0) | (i % 500 > 480 ? 8 : 0);
       K.forEach((k, b) => { k.isDown = !!(m & (1 << b)); });
@@ -151,10 +163,13 @@ try {
       s.game.step(t, d);
     }
     K.forEach((k) => { k.isDown = false; });
-    const r = { ...s.laufbuchStand(), x: Math.round(s.wolf.x) };
+    s.events.off("preupdate", zaehlen);
+    const r = { ...s.laufbuchStand(), x: Math.round(s.wolf.x), n, pause };
     s.schleifeWecken();
     return r;
   })()`, 300000);
+  pruefe(stueck?.pause?.auf && stueck.pause.zu && stueck.pause.bilder === 0 && stueck.lauf?.bilder === stueck.n,
+    `mit Pause in der Mitte: 120 Bilder angehalten, keins davon im Level oder im Laufbuch (${stueck?.lauf?.bilder} Bilder mitgeschrieben, ${stueck?.n} im Level)`);
   pruefe(stueck?.lauf?.takt === "mensch" && stueck.lauf.bilder > 1400 && stueck.x > 600, `abgegriffen: ${stueck?.lauf?.bilder} Bilder im Takt eines Menschen, der Wolf ist bis x ${stueck?.x} gelaufen`);
   pruefseite = await chromiumStarten({ url: `${SPIEL_URL}pruefen.html`, port: PORT + 5, bereit: "!!globalThis.__pruefseite?.bereit()" });
   const nach = await pruefseite.werten(`__pruefseite.nachspielen(${JSON.stringify(stueck.lauf)})`, 300000);

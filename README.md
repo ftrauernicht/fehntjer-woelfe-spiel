@@ -189,7 +189,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 | springen | ↑, W oder Leertaste | W · ↑ |
 | ducken | ↓ oder S | S · ↓ |
 | Ball treten | X oder K | F · L |
-| nochmal, Levelauswahl, Auftrag | R, Esc, I | |
+| nochmal, Pause, Auftrag | R, Esc, I | |
 
 Ein Gamepad mit Standardbelegung geht ebenso (Steuerkreuz oder Stick, A springt, X oder B tritt),
 zu zweit jeder mit seinem. Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung. Die

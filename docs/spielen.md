@@ -181,7 +181,7 @@ Auswahl.
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
 Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker
-Pfeil nach oben) und Treten, oben rechts „?“ (Auftrag nochmal), Neustart und Levelauswahl, am
+Pfeil nach oben) und Treten, oben rechts „?“ (Auftrag nochmal), Neustart und ☰ (Pause), am
 Ziel „weiter“. Nur ihre Fläche ist durchscheinend; Ring und Zeichen sind weiß mit dunklem Rand,
 damit man sie auf Himmel und Erde findet ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)).
 Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie auf Auto, An oder Aus.
@@ -193,8 +193,24 @@ der Taste I.
 
 **Der Auftrag** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
 (laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
-holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R
-oder ↻ kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
+holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R,
+↻ oder „Nochmal“ in der Pause kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
+
+**Pause** ([ADR 0069](../decisions/0069-pause-im-level.md)): **Esc**, ☰ oben rechts oder **Start**
+am Gamepad halten das Level an. Drei große Knöpfe: **▶ Weiterspielen** (vorgewählt), **↻ Nochmal**
+und **☰ Levels**. Pfeile wählen, Enter nimmt, Esc spielt weiter; mit dem Finger tippt man den Knopf,
+am Gamepad A nimmt, B oder Start spielt weiter. Verschwindet die Seite (anderer Tab, Anruf), geht
+die Pause von selbst auf. Zu zweit hält die Pause beide an. Die Pause hält das ganze Level an:
+Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer ohne. Am Ziel führen
+Esc und ☰ direkt zur Levelauswahl. Wenn das Spiel sich selbst taktet (Bot, Messung, Nachspielen),
+geht keine Pause auf. R startet weiterhin sofort neu.
+
+**Karten und zurück zum Start:** Bei einem Treffer springt eine gelbe Karte groß über dem Wolf auf
+und fliegt in ihr Feld oben links; die dritte ist rot, ebenso die Karte fürs Auto. Die Punkte, die
+ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal. Geht es zurück an die Fahne, zeigt
+eine Punktspur den Weg vom Platz des Unglücks zur Eckfahne, die Kamera fährt mit, und um die Fahne
+gehen zwei Ringe auf. Die Regeln selbst ändern sich dadurch nicht; alles davon ist reine Anzeige
+(`spiel/schiri.ts`), getaktet von der Spieluhr.
 
 **Handy und Tablet:** Das erste Tippen mit dem Finger schaltet einmal ins Vollbild und, wo der
 Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schaltet es wieder ein.
@@ -230,7 +246,7 @@ das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau)
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
 **Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
-Esc gelten für beide. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+Esc gelten für beide, die Pause hält beide an. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
 („Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
@@ -282,7 +298,7 @@ Ist er an, steht im Hauptmenü die Kachel **„Online“**:
 | **Raum öffnen** | zeigt drei Bilder mit ihrem Wort, etwa „Ball – Mühle – Tee“. Das Kind sagt sie dem anderen und wartet |
 | **Code eingeben** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
 | Levelwahl | wer den Raum geöffnet hat, wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt gleich das Level“. Esc verlässt den Raum |
-| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl |
+| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl. Eine Pause gibt es online nicht: Esc oder ☰ zeigen drei Sekunden lang „☰ Levels?“, das Spiel läuft weiter; noch einmal Esc oder ☰, Enter oder ein Tipp auf die Frage führen beide zur Wahl (ADR 0069) |
 | Emotes | **1**, **2**, **3** (Gamepad Y, LB, RB, oder die Knöpfe rechts): „Hierher!“, „Super!“, „Warte!“ als Sprechblase über dem eigenen Wolf, bei beiden. Einen Chat und freien Text gibt es nicht |
 | Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, geht es weiter, wo es stand. Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
 
