@@ -46,6 +46,8 @@ Töne hat das Spiel nicht: Es gibt keine Tonausgabe, keine Tondateien und keinen
 6. **Punkte am Levelende.** Allein gespielt steigt am Ziel „+N“ mit der Medaille am Wolf auf,
    fliegt im Bogen in einen Zähler oben in der Mitte, und der zählt vom alten zum neuen Stand.
    Zu zweit und nach einem Lauf des Bots gibt es keine Punkte und keinen Flug.
+   Bei einem Treffer fallen die verlorenen Punkte (ADR 0069) aus dem Umriss des Pokals, in der
+   Farbe der Füllung: aus einem silbernen Pokal silberne Tropfen. Das Kartenfach liegt darunter.
 7. **Medaillenplätze auf den Kacheln.** Jede Saison-Kachel der Levelauswahl zeigt vier Plätze,
    Bronze bis Platin: erreicht farbig, offen grau. Die Platin-Medaille trägt einen Funken wie der
    Pokal im Spiel. Koop-Kacheln und Probebühnen behalten den grauen Pokal; sie merken sich kein

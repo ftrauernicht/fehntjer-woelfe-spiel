@@ -25,7 +25,7 @@ import Phaser from "phaser";
 import type { Grenzen } from "../logik/level.js";
 import { fuellstand, metall, type Pokalart } from "../logik/fortschritt.js";
 import { metallFaerben } from "../logik/metallfarbe.js";
-import { MEDAILLE_TEXT, medaille, medailleMalen, punkteBild, sternPunkte, type PunkteBild } from "./punkte-bild.js";
+import { MEDAILLE, MEDAILLE_TEXT, medaille, medailleMalen, punkteBild, sternPunkte, type PunkteBild } from "./punkte-bild.js";
 
 const ARTEN: readonly Pokalart[] = ["bronze", "silber", "gold"];
 const WORT: Readonly<Record<Pokalart, string>> = { bronze: "Bronze!", silber: "Silber!", gold: "Gold!" };
@@ -59,6 +59,15 @@ function metallTextur(szene: Phaser.Scene, art: Pokalart): { textur: string; bil
   return { textur: key };
 }
 
+/**
+ * Die Farbe der Fuellung bei `gefuellt` - fuer die Tropfen, die bei einem Treffer
+ * herausfallen (spiel/schiri.ts): aus einem silbernen Pokal fallen silberne.
+ */
+export function fuellFarbe(gefuellt: number, g: Grenzen): { flaeche: number; rand: number } {
+  const m = metall(gefuellt, g);
+  return MEDAILLE[m === "gold" ? "gold" : m === "silber" ? "silber" : "bronze"];
+}
+
 /** Sanft hinein, kurz drueber hinaus, zurueck (wie Back.Out). */
 const zurueckschwingen = (p: number): number => { const s = 1.9; return 1 + (s + 1) * (p - 1) ** 3 + s * (p - 1) ** 2; };
 
@@ -67,6 +76,8 @@ export class PokalAnzeige {
   readonly hoehe: number;
   /** Unterkante des Pokals; darunter legt die Szene Karten und Liste. */
   readonly unten: number;
+  /** Der ganze Pokal in Grau, ungeschnitten: Daraus fallen verlorene Punkte (spiel/schiri.ts). */
+  readonly umriss: Phaser.GameObjects.Image;
   private readonly voll: Phaser.GameObjects.Image;
   private readonly medaillen: { g: Phaser.GameObjects.Graphics; x: number; y: number; an: boolean; seit: number | null }[] = [];
   private readonly funken: Phaser.GameObjects.Graphics;
@@ -91,8 +102,9 @@ export class PokalAnzeige {
     this.unten = rand + 2.4 * R + bh;
     this.oben = this.unten - bh;
     this.breite = f.realWidth * masz;
-    // Der graue Pokal aendert sich nie - er braucht kein Feld.
-    szene.add.image(this.links, this.unten, "kulisse", "pokal-gold")
+    // Der graue Pokal aendert sich nie. Er bleibt als Feld, weil aus seinem Umriss die
+    // verlorenen Punkte fallen (spiel/schiri.ts, punkteWeg).
+    this.umriss = szene.add.image(this.links, this.unten, "kulisse", "pokal-gold")
       .setOrigin(0, 1).setScale(masz).setScrollFactor(0).setDepth(100)
       .setTint(0x2b2f36).setAlpha(0.45);
     for (const a of ["bronze", "silber"] as const) metallTextur(szene, a);

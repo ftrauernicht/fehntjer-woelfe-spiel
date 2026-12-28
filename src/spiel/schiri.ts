@@ -123,17 +123,19 @@ export class Schiri {
   }
 
   /**
-   * DIE PUNKTE FALLEN AUS DEM POKAL: je verlorenem Punkt ein Tropfen in Gold,
+   * DIE PUNKTE FALLEN AUS DEM POKAL: je verlorenem Punkt ein Tropfen im Metall der Fuellung,
    * dazu "-5". Der Pokal selbst wird im selben Bild leerer - das zeichnet die
    * Szene wie immer aus `gefuellt`.
    */
-  punkteWeg(anzahl: number, pokal: Phaser.GameObjects.Image, uhr: number): void {
+  punkteWeg(anzahl: number, pokal: Phaser.GameObjects.Image, uhr: number,
+            farbe: { flaeche: number; rand: number } = { flaeche: 0xf0c419, rand: 0x8a5a00 }): void {
     const r = pokal.getBounds();
     const mitteX = r.centerX, obenY = r.y + r.height * 0.3;
     const n = Math.min(anzahl, 8);
     const tropfen = Array.from({ length: n }, (_, i) => {
       const anteil = n > 1 ? i / (n - 1) - 0.5 : 0;
-      const t = this.szene.add.circle(mitteX, obenY, 6, 0xf0c419).setStrokeStyle(2, 0x8a5a00)
+      // In der Farbe der Fuellung (ADR 0067): bronzen, silbern oder golden.
+      const t = this.szene.add.circle(mitteX, obenY, 6, farbe.flaeche).setStrokeStyle(2, farbe.rand)
         .setScrollFactor(0).setDepth(TIEFE);
       return { t, vx: anteil * 220, vy: -160 - (i % 2) * 60 };
     });

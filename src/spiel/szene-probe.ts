@@ -13,7 +13,7 @@ import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from ".
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
-import { PokalAnzeige, PunkteFlug } from "./pokal-anzeige.js";
+import { fuellFarbe, PokalAnzeige, PunkteFlug } from "./pokal-anzeige.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
@@ -1816,8 +1816,9 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     const verloren = Math.min(this.gefuellt, W.GEGNER_KOSTET);
+    const farbe = fuellFarbe(this.gefuellt, this.level.GRENZEN);
     this.gefuellt -= verloren;
-    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalVoll, this.uhr);
+    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalSchau.umriss, this.uhr, farbe);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
 
     // Die verlorenen Baelle spritzen heraus und sind weg.

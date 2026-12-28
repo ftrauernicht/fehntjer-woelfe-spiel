@@ -247,7 +247,7 @@ geht keine Pause auf. R startet weiterhin sofort neu.
 
 **Karten und zurück zum Start:** Bei einem Treffer springt eine gelbe Karte groß über dem Wolf auf
 und fliegt in ihr Feld oben links; die dritte ist rot, ebenso die Karte fürs Auto. Die Punkte, die
-ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal. Geht es zurück an die Fahne, zeigt
+ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal, in seinem Metall. Geht es zurück an die Fahne, zeigt
 eine Punktspur den Weg vom Platz des Unglücks zur Eckfahne, die Kamera fährt mit, und um die Fahne
 gehen zwei Ringe auf. Die Regeln selbst ändern sich dadurch nicht; alles davon ist reine Anzeige
 (`spiel/schiri.ts`), getaktet von der Spieluhr.
