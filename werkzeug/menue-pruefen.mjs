@@ -9,7 +9,8 @@
  *   2. Das Spiel mit echten Tastendruecken und Mausklicks: Weiter/Los!
  *      mit der Namenswahl beim ersten Mal, Level, Hilfe mit ihren Reitern,
  *      Einstellungen mit dem Landschafts-Schalter (Taste H gibt es nicht
- *      mehr), Ueber, die Elternschranke falsch und richtig, Esc zurueck. Profile im Einzelnen
+ *      mehr), Ueber mit den Spenden und „Für Erwachsene" unter dem Zahnrad,
+ *      je mit der Elternschranke falsch und richtig, Esc zurueck. Profile im Einzelnen
  *      prueft werkzeug/profile-pruefen.mjs.
  *
  * Mit --fotos legt es von jeder Seite ein Bild in voller Groesse ab.
@@ -265,24 +266,54 @@ try {
   await neuLaden();
   pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
 
-  // --- Ueber das Spiel und die Elternschranke.
+  // --- Ueber das Spiel und die Spenden (ADR 0065): "i", dann die Rechenaufgabe.
+  const aufgabe = () => werten(`messhaken.scene.getScene("menue").aufgabe`);
   await klick(1200, 74);
   pruefe((await seite()) === "ueber", "Mausklick auf „i“ oeffnet „Über das Spiel“");
   const version = (await import("../package.json", { with: { type: "json" } })).default.version;
   pruefe(await steht(`Version ${version}`), `die Version aus package.json steht da (${version})`);
+  pruefe(!(await steht("Für Erwachsene")), "unter „i“ kein „Für Erwachsene“ mehr, nur „Spenden“");
   await foto("5-ueber");
   await druck("ArrowRight"); await druck("Enter");
-  pruefe((await seite()) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
-  const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+  pruefe((await seite()) === "schranke", "„Spenden“ fuehrt zur Elternschranke");
+  const f = await aufgabe();
   pruefe(f.a >= 12 && f.a <= 19 && f.b >= 3 && f.b <= 9, `Aufgabe ${f.a} × ${f.b}`);
   const falsch = String(f.a * f.b + 1);
   for (const z of falsch) await druck(`Digit${z}`);
   pruefe(await werten(`messhaken.scene.getScene("menue").eingabe`) === falsch, `getippt: ${falsch}`);
   await foto("6-schranke");
   await druck("Enter");
-  pruefe((await seite()) === "ueber" && await steht("Das war leider nicht richtig."), "falsch: zurueck zu „Über“, mit Hinweis");
+  pruefe((await seite()) === "ueber" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "spenden",
+    "falsch: zurueck zu „Über“, mit Hinweis, die Wahl auf „Spenden“");
   await druck("Enter");
-  const g = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+  const s1 = await aufgabe();
+  for (const z of String(s1.a * s1.b)) await druck(`Digit${z}`);
+  await druck("Enter");
+  pruefe((await seite()) === "spenden", `richtig (${s1.a} × ${s1.b}): die Spendenwege`);
+  pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
+    "zwei getrennte Spendenwege und der Quellcode stehen da");
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
+    && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["zurueck"]),
+    "alle drei „kommt bald“, nichts davon anklickbar; keine Schalter auf dieser Seite");
+  await foto("7-spenden");
+  await druck("Escape");
+  pruefe((await seite()) === "ueber" && (await gewaehlt()) === "spenden", "Esc: zurueck zu „Über“, die Wahl auf „Spenden“");
+  await druck("Escape");
+  pruefe((await seite()) === "start" && (await gewaehlt()) === "ueber", "Esc: zurueck ins Menue, die Wahl steht auf „i“");
+
+  // --- Für Erwachsene unter dem Zahnrad (ADR 0065).
+  await kachelKlick("einstellungen");
+  pruefe((await seite()) === "einstellungen" && (await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("erwachsene"),
+    "Einstellungen: unten „Für Erwachsene“ (es gibt ein Profil)");
+  await kachelKlick("erwachsene");
+  pruefe((await seite()) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
+  const f2 = await aufgabe();
+  for (const z of String(f2.a * f2.b + 1)) await druck(`Digit${z}`);
+  await druck("Enter");
+  pruefe((await seite()) === "einstellungen" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "erwachsene",
+    "falsch: zurueck zu den Einstellungen, mit Hinweis, die Wahl auf „Für Erwachsene“");
+  await druck("Enter");
+  const g = await aufgabe();
   // Diesmal mit der Maus auf den Zifferntasten - erst eine falsche, dann loeschen.
   const pos = (name) => werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
   const tasteKlick = async (name) => { const p = await pos(name); await klick(p.x, p.y); };
@@ -290,11 +321,9 @@ try {
   for (const z of String(g.a * g.b)) await tasteKlick(`ziffer-${z}`);
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${g.a} × ${g.b} = ${g.a * g.b}, mit der Maus getippt): die Seite für Erwachsene`);
-  pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
-    "zwei getrennte Spendenwege und der Quellcode stehen da");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
-    && gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich" && n !== "online"), ["zurueck", "profile"]),
-    "alle drei „kommt bald“, nichts davon anklickbar; dazu „Profile“ (und „Weiterspielen“ oder „Online“, wenn der Bau einen Dienst kennt)");
+  pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich" && n !== "online"), ["profile", "zurueck"]),
+    "„Profile“ (und „Weiterspielen“ oder „Online“, wenn der Bau einen Dienst kennt), dazu „Zurück“");
   {
     // Online zu zweit (ADR 0058): nur in einem Bau mit Treff-Adresse, sonst weder Knopf noch Kachel.
     const treffDa = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fern-spiel.ts")) ?? "/spiel/fern-spiel.ts").then((f) => f.treffDa())`);
@@ -309,11 +338,13 @@ try {
     if (!da) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
       "Phase 1: kein Wort von Weiterspielen, keine Anfrage an einen Dienst");
   }
-  await foto("7-erwachsene");
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^Alles aus: Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
+    "alles aus: der Satz sagt, dass kein Internet noetig ist");
+  await foto("8-erwachsene");
   await druck("Escape");
-  pruefe((await seite()) === "ueber", "Esc: zurueck zu „Über“");
+  pruefe((await seite()) === "einstellungen" && (await gewaehlt()) === "erwachsene", "Esc: zurueck zu den Einstellungen, die Wahl auf „Für Erwachsene“");
   await druck("Escape");
-  pruefe((await seite()) === "start" && (await gewaehlt()) === "ueber", "Esc: zurueck ins Menue, die Wahl steht auf „i“");
+  pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck ins Menue, die Wahl steht auf dem Zahnrad");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Menue, Einstellungen und Elternschranke stimmen.");
 process.exit(rot ? 1 : 0);

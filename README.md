@@ -120,8 +120,8 @@ Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
-(Landschaft, Touch-Knöpfe, Bildcode) und „Für Erwachsene“ hinter einer Rechenaufgabe
-([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)). Bis zu acht Profile je Gerät, Namen
+(Landschaft, Touch-Knöpfe, Bildcode) und darunter „Für Erwachsene“ hinter einer Rechenaufgabe
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung und Fell; der Wolf wird im
 Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),

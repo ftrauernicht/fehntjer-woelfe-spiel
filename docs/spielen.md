@@ -19,9 +19,9 @@ große Kacheln mit Bild und einem Wort.
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
+| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
-| **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
+| **i**, oben rechts | Über das Spiel, Version, Dank. Darunter „Spenden“ |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
 frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
@@ -31,10 +31,13 @@ einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kach
 Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
 vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
 
-**„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
-Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein vergessener Bildcode
-ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
-zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
+**„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter einer Rechenaufgabe (zweistellig
+mal einstellig, große Zifferntasten; falsch führt zurück) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
+Dort lassen sich unter „Profile“ ein vergessener Bildcode ausschalten und Profile löschen (mit
+Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff stehen dort auch
+„Weiterspielen“ und „Online“. Darunter steht, was gerade über das Netz geht. **„Spenden“** unter
+„i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, alle drei
+noch als „kommt bald“ ohne Link ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
 einen Spendenhinweis. Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).

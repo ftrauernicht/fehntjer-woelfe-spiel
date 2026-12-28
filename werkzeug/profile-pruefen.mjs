@@ -322,7 +322,7 @@ try {
   await neuLaden().catch(() => {}); await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
   pruefe((await seite()) === "profile", "nach dem Neuladen: wieder „Wer spielt?“");
   await klickAuf(`profil-${P1.id}`);
-  await klickAuf("ueber"); await klickAuf("erwachsene");
+  await klickAuf("einstellungen"); await klickAuf("erwachsene");
   const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
   for (const z of String(f.a * f.b)) await druck(`Digit${z}`);
   await druck("Enter");
