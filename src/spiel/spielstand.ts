@@ -126,7 +126,9 @@ const INHALT = new Set([
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
 const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
+                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb",
+                             // Der Auftrag geht beim ersten Schritt (ADR 0068): nur, ob er in der Mitte steht.
+                             "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
                              // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
                              "koopKamera"]);
 

@@ -9,7 +9,7 @@ import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
-import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
@@ -50,6 +50,7 @@ import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespie
 import { Laufbuch } from "./laufbuch.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
+import { drehHinweisWieder } from "./dreh-hinweis.js";
 import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
@@ -355,6 +356,17 @@ export class SzeneProbe extends Phaser.Scene {
   private hinweisText!: Phaser.GameObjects.Text;
   /** Bis zu dieser Uhrzeit steht der Auftrag nochmal da - Taste I. Reine Anzeige. */
   private auftragBis = 0;
+  /**
+   * DER AUFTRAG GEHT BEIM ERSTEN SCHRITT (Rueckmeldung 28.12.2026): Er stand mitten im Bild,
+   * bis der Wolf ein paar Kacheln weit war, und kam nach jedem Neustart wieder. Jetzt steht er,
+   * bis jemand zum ersten Mal laeuft, springt, hockt oder tritt; Taste I und der ?-Knopf holen
+   * ihn bis zur naechsten Bewegung zurueck. Reine Anzeige - die Spielrechnung sieht nichts davon.
+   */
+  private auftragWeg = false;
+  /** Was im letzten Bild gedrueckt war, je Spieler; null bis zum ersten Bild des Laufs. */
+  private auftragTasten: Eingabe[] | null = null;
+  /** Neustart (R, ↻) nach dem ersten Schritt: Im selben Level kommt der Auftrag nicht wieder gross. */
+  private auftragNichtWieder = false;
   /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
   private torOffenAb: number | null = null;
   private gegner!: Phaser.Physics.Arcade.Group;
@@ -1093,6 +1105,11 @@ export class SzeneProbe extends Phaser.Scene {
     // Neustart alle Tastatur-Hoerer ab.
     // Den Auftrag nochmal lesen, ohne mit R von vorn anzufangen.
     this.auftragBis = 0;
+    // Hochkant auf dem Handy: Der Dreh-Hinweis kommt bei jedem Levelstart wieder (ADR 0068).
+    drehHinweisWieder();
+    this.auftragWeg = this.auftragNichtWieder;
+    this.auftragNichtWieder = false;
+    this.auftragTasten = null;
     this.input.keyboard!.on("keydown-I", () => { this.auftragBis = this.uhr + W.AUFTRAG_DAUER; });
     // Mitschnitt deiner Eingaben, nur im Entwicklungsbau.
     if (import.meta.env.DEV)
@@ -2929,10 +2946,10 @@ export class SzeneProbe extends Phaser.Scene {
       eintrag(this.torListe.punkte, this.gefuellt, this.level.GRENZEN.bronze, fehlt.punkte);
     }
     this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN, zettel));
+    this.auftragBewegung();
     // Nach dem Tod und nach dem Tor redet `ausText`.
     const h = this.lebt && !this.geschafft ? torHinweis({
-      auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
-        || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      auftrag: !this.auftragWeg || this.uhr < this.auftragBis,
       touch: !!this.touchKnoepfe?.sichtbar,
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
       // Koop-Level und Testbuehnen stehen nicht in der Saison und haben keine Nummer.
@@ -2947,6 +2964,21 @@ export class SzeneProbe extends Phaser.Scene {
     }, this.level.GRENZEN) : null;
     if (h) this.hinweisText.setText(h);
     this.hinweisText.setVisible(h !== null);
+  }
+
+  /**
+   * Hat gerade jemand eine Bewegungstaste NEU gedrueckt (auch Touch, Gamepad, Bot)? Dann geht
+   * der Auftrag weg, auch einer, den I oder ? zurueckgeholt haben. Gezaehlt wird nur der
+   * Wechsel von los zu gedrueckt: Ein Gamepad-Knopf, der vom Menue her noch unten ist, raeumt
+   * den Auftrag nicht ab, bevor jemand ihn gelesen hat.
+   */
+  private auftragBewegung(): void {
+    const jetzt = this.woelfe.map((z) => this.eingabe(z.nr));
+    const vorher = this.auftragTasten;
+    this.auftragTasten = jetzt;
+    if (!vorher || !jetzt.some((e, i) => SCHALTER.some((s) => e[s] && !vorher[i]?.[s]))) return;
+    this.auftragWeg = true;
+    this.auftragBis = 0;
   }
 
   /** Die Lage des Wolfs, wie Folge und Mitschnitt sie lesen. x, y in Kacheln. */
@@ -3821,7 +3853,7 @@ export class SzeneProbe extends Phaser.Scene {
      */
     if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
     const spieler = this.spielerZahl;
-    if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
+    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
     if (this.geschafft && this.gedrueckt("weiter")) {
       const n = naechstesLevel(this.levelName);

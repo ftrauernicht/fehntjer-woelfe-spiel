@@ -10,8 +10,9 @@
  *      mit der Namenswahl beim ersten Mal, Level, Hilfe mit ihren Reitern,
  *      Einstellungen mit dem Landschafts-Schalter (Taste H gibt es nicht
  *      mehr), Ueber mit den Spenden und „Für Erwachsene" unter dem Zahnrad,
- *      je mit der Elternschranke falsch und richtig, Esc zurueck. Profile im Einzelnen
- *      prueft werkzeug/profile-pruefen.mjs.
+ *      je mit der Elternschranke falsch und richtig, Esc zurueck. Im ersten Level
+ *      der Auftrag (geht beim ersten Schritt) und der Dreh-Hinweis auf einem
+ *      emulierten Handy (ADR 0068). Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
  *
  * Mit --fotos legt es von jeder Seite ein Bild in voller Groesse ab.
  * Exit 0 gruen, 1 rot.
@@ -92,10 +93,10 @@ const zweiBilder = async (frist = 1500) => {
   const ab = Date.now(), von = await werten(`messhaken.loop.frame`);
   while (Date.now() - ab < frist && (await werten(`messhaken.loop.frame`)) < von + 2) await schlaf(16);
 };
-const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72 };
+const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72, KeyI: 73, KeyR: 82 };
 const druck = async (code) => {
   const ziffer = /^Digit(\d)$/.exec(code)?.[1];
-  const key = ziffer ?? (code === "KeyH" ? "h" : code === "Space" ? " " : code);
+  const key = ziffer ?? (/^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : code === "Space" ? " " : code);
   const t = { code, key, windowsVirtualKeyCode: ziffer ? 48 + Number(ziffer) : TASTEN[code] };
   cdp("Input.dispatchKeyEvent", { type: "keyDown", ...t });
   await schlaf(80);
@@ -165,6 +166,49 @@ try {
   pruefe(await bis(`g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)} && s.wolf?.body`), `„Das bin ich!“ startet „${erstes.titel}“`);
   const liste = await speicher("fehntjer-woelfe:profile");
   pruefe(liste?.liste.length === 1 && liste.liste[0].name === zweiter.name && liste.aktiv === liste.liste[0].id, "das Profil ist angelegt und gewaehlt");
+
+  // --- Der Auftrag (ADR 0068): steht am Anfang, geht beim ersten Schritt, I holt ihn bis zur
+  //     naechsten Bewegung zurueck, nach R kommt er nicht wieder gross, beim neuen Start schon.
+  pruefe(await bis(`s.hinweisText?.visible && s.hinweisText.text.includes("Stadion")`), "am Levelstart steht der Auftrag in der Mitte");
+  await druck("ArrowRight");
+  pruefe(await bis(`!s.hinweisText.visible`), "der erste Schritt nimmt den Auftrag weg");
+  await druck("KeyI");
+  pruefe(await bis(`s.hinweisText.visible && s.hinweisText.text.includes("Stadion")`), "Taste I zeigt ihn wieder");
+  await druck("ArrowLeft");
+  pruefe(await bis(`!s.hinweisText.visible`), "die naechste Bewegung nimmt ihn wieder weg");
+  const vorR = await werten(`void (messhaken.scene.getScene("probe").wolf.vorNeustart = true)`);
+  await druck("KeyR");
+  pruefe(vorR === undefined && await bis(`s.wolf?.body && !s.wolf.vorNeustart && s.uhr > 0.3`) && !(await werten(`messhaken.scene.getScene("probe").hinweisText.visible`)),
+    "nach R im selben Level kommt der Auftrag nicht wieder gross");
+
+  // --- Der Dreh-Hinweis (ADR 0068): nur mit dem Finger und hochkant, antippen schiebt ihn weg,
+  //     beim naechsten Levelstart und beim Drehen ins Hochformat kommt er wieder.
+  const drehen = `getComputedStyle(document.getElementById("drehen")).display !== "none" && !document.getElementById("drehen").classList.contains("weg")`;
+  const handy = async (hoch) => {
+    cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    cdp("Emulation.setDeviceMetricsOverride", { width: hoch ? 390 : 844, height: hoch ? 844 : 390, deviceScaleFactor: 1, mobile: true,
+      screenOrientation: hoch ? { type: "portraitPrimary", angle: 0 } : { type: "landscapePrimary", angle: 90 } });
+    await schlaf(400);
+  };
+  pruefe(!(await werten(drehen)), "am Rechner (Maus, quer) gibt es keinen Dreh-Hinweis");
+  await handy(true);
+  pruefe(await bis(drehen), "Handy hochkant: der Dreh-Hinweis ist da");
+  pruefe(await werten(`(() => { const d = document.getElementById("drehen").getBoundingClientRect(), c = messhaken.canvas.getBoundingClientRect();
+    return d.bottom <= c.top + 1 && Math.abs(c.top - (innerHeight - c.bottom)) < 2; })()`),
+    "er steht ueber dem Spielbild, das Spielbild mittig");
+  await foto("0a-dreh-hinweis");
+  await werten(`document.getElementById("drehen").dispatchEvent(new PointerEvent("pointerup", { bubbles: true }))`);
+  pruefe(await bis(`!(${drehen})`), "antippen schiebt ihn weg");
+  await druck("KeyR");
+  pruefe(await bis(drehen), "beim naechsten Levelstart ist er wieder da");
+  await handy(false);
+  pruefe(await bis(`!(${drehen})`), "quer gedreht verschwindet er");
+  await handy(true);
+  pruefe(await bis(drehen), "wieder hochkant kommt er zurueck");
+  cdp("Emulation.clearDeviceMetricsOverride", {});
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  pruefe(await bis(`!(${drehen}) && innerWidth > innerHeight`), "ohne Handy wieder weg");
+  await bis(`s.wolf?.body`);
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("auswahl") && !g.scene.isActive("probe")`), "Esc im Level fuehrt zur Levelauswahl");
   await druck("Escape");
@@ -222,7 +266,7 @@ try {
   const REITER = [
     ["tasten", ["laufen", "springen", "ducken", "Ball treten", "Leertaste", "X", "K"], "Pfeile oder WASD, Leertaste, X und K"],
     ["zuzweit", ["Spieler 1", "Spieler 2", "F", "L", "W", "↑"], "Spieler 1 WASD und F, Spieler 2 Pfeile und L"],
-    ["tablet", ["Links unten", "Rechts unten", "Oben rechts", "⤒", "▼"], "die Touch-Knoepfe, wo sie im Spiel sitzen"],
+    ["tablet", ["Links unten", "Rechts unten", "Oben rechts", "springen", "ducken", "nochmal"], "die Touch-Knoepfe, wo sie im Spiel sitzen"],
     ["gamepad", ["Der untere Knopf (A) springt."], "Steuerkreuz oder Stick, A springt, X oder B tritt"],
   ];
   for (const [i, [teil, woerter, was]] of REITER.entries()) {

@@ -10,6 +10,7 @@ import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 import { eingabeartBeobachten } from "./spiel/eingabeart.js";
+import { drehHinweisEinbauen } from "./spiel/dreh-hinweis.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
@@ -45,7 +46,9 @@ const spiel = new Phaser.Game({
   // Das sind genau die, die das Menue stark verkleinert zeigt - wolf-titel und
   // das Kulissenpaket "menue" (ADR 0057). Alle anderen bleiben, wie sie waren.
   render: { mipmapFilter: "LINEAR_MIPMAP_LINEAR" },
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  // Mittig stellt das Raster in index.html (#spiel). Phasers eigene Mitte kam bis zum 28.12.2026
+  // dazu und rueckte das Bild doppelt: hochkant auf dem Handy weit unter die Mitte.
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
   // Vier Finger zugleich, von Anfang an. Phaser kennt sonst nur EINEN: Lag der
   // Handballen schon auf dem Tablet, ging der Tipp des Fingers im Menue verloren.
@@ -72,6 +75,8 @@ addEventListener("resize", () => {
 });
 vollbildBeimErstenTippen();
 eingabeartBeobachten();
+// Hochkant auf dem Handy: ein Handy, das sich quer dreht (ADR 0068).
+drehHinweisEinbauen();
 
 /**
  * Nur im Entwicklungslauf: Das Spiel haengt am Fenster, damit sich Sprunghoehe,
