@@ -3344,6 +3344,14 @@ export class SzeneProbe extends Phaser.Scene {
     // Ein Mitschnitt spielt mit den Bildlaengen des Menschen nach und rechnet darum wie er.
     const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv && !this.menschTakt;
     this.angespart = bot ? deltaMs : this.angespart + deltaMs;
+    /*
+     * ☰ UND ESC HALTEN AN (ADR 0069) - in jedem Bild gefragt, nicht erst im
+     * Rechenschritt: Der Finger auf ☰ zaehlt nur in einem Bild, und in dem
+     * rechnet die Welt nicht immer (Schirme ueber 60 Hz, spiel/fluessig.ts;
+     * der Wolf im Aus). Die Pause aendert an der Welt nichts, sie haelt sie an.
+     */
+    const padStart = this.padStartGedrueckt();
+    if (!this.geschafft && (padStart || this.gedrueckt("auswahl")) && this.pauseOeffnen()) return;
     if (!bot && !rechnen) return;
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     this.angespart = 0;
@@ -3943,16 +3951,10 @@ export class SzeneProbe extends Phaser.Scene {
     const spieler = this.spielerZahl;
     if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
     /*
-     * ☰ UND ESC HALTEN AN (ADR 0069). Vorher fuehrten beide sofort zur
-     * Levelauswahl, und der Lauf war weg - meist aus Versehen. Am Ziel ist
-     * nichts mehr zu verlieren: Dort geht es weiter direkt zur Auswahl, wie
-     * es im Bild steht.
+     * ☰ und Esc halten vor dem Tor an (update, ADR 0069). Am Ziel ist nichts
+     * mehr zu verlieren: Dort fuehren sie direkt zur Auswahl, wie es im Bild steht.
      */
-    const padStart = this.padStartGedrueckt();
-    if (this.gedrueckt("auswahl")) {
-      if (this.geschafft) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
-      if (this.pauseOeffnen()) return;
-    } else if (padStart && this.pauseOeffnen()) return;
+    if (this.geschafft && this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
     if (this.geschafft && this.gedrueckt("weiter")) {
       const n = naechstesLevel(this.levelName);
       if (n) this.scene.start("probe", { level: n.name, spieler });
