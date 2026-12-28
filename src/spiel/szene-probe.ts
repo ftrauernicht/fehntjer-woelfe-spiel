@@ -48,6 +48,8 @@ import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
 import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
 import { Laufbuch } from "./laufbuch.js";
+import { Schiri } from "./schiri.js";
+import type { PausenDaten, PausenWahl } from "./szene-pause.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
 import { drehHinweisWieder } from "./dreh-hinweis.js";
@@ -411,6 +413,10 @@ export class SzeneProbe extends Phaser.Scene {
    * Lauf online laeuft; sonst null. Gesetzt in init(), angelegt in create().
    */
   private fern: FernAnzeige | null = null;
+  /** Karten, verlorene Punkte, der Weg zurueck an die Fahne - reine Anzeige (spiel/schiri.ts, ADR 0069). */
+  private schiri!: Schiri;
+  /** War Start am Gamepad im letzten Bild gedrueckt? Er oeffnet die Pause beim Druecken, nicht beim Halten. */
+  private padStartVorher = true;
 
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
@@ -1245,6 +1251,23 @@ export class SzeneProbe extends Phaser.Scene {
     this.scale.on("resize", mittig);
     this.events.once("shutdown", () => this.scale.off("resize", mittig));
 
+    // Allein faehrt die Kamera den Weg zurueck an die Fahne mit: Sie folgt kurz einem Punkt auf
+    // der Spur, Totzone und Nachziehen bleiben. Ueber `_follow`, weil startFollow die Kamera
+    // sofort auf das Ziel setzen wuerde - das waere ein Sprung statt einer Fahrt.
+    this.schiri = new Schiri(this, this.spielerZahl === 1
+      ? (ziel) => { (this.cameras.main as unknown as { _follow: object | null })._follow = ziel ?? this.wolf; }
+      : null);
+
+    // DIE PAUSE (ADR 0069): Geht das Spiel in den Hintergrund (Anruf, anderer Tab), haelt es an.
+    this.padStartVorher = true;
+    const versteckt = (): void => { this.pauseOeffnen(); };
+    this.game.events.on(Phaser.Core.Events.HIDDEN, versteckt);
+    this.events.once("shutdown", () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, versteckt);
+      // Verlaesst jemand das Level auf anderem Weg, geht die Pause mit.
+      if (this.scene.isActive("pause")) this.scene.stop("pause");
+    });
+
     this.mitfahrerSuchen();
     if (this.spielerZahl > 1) this.koopAnlegen(breite, hoehe, oben);
 
@@ -1750,7 +1773,7 @@ export class SzeneProbe extends Phaser.Scene {
   private aus(grund: TodGrund): void {
     // Zu zweit: Steht noch ein anderer, geht es in die Blase statt vom Platz (ADR 0049).
     if (this.woelfe.length > 1 && this.woelfe.some((z) => z !== this.w && z.lebt)) {
-      if (grund === "auto") this.karteZeigen(true);
+      if (grund === "auto") { this.karteZeigen(true); this.karteFliegt(true, W.TREFFER_BIS_AUS - 1); }
       this.blaseStarten();
       return;
     }
@@ -1759,7 +1782,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.stuerze++;
     this.ausText.setText(grund === "auto" ? "Platzverweis!\nErst warten, bis das Auto hält."
       : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
-    if (grund === "auto") this.karteZeigen(true);
+    if (grund === "auto") { this.karteZeigen(true); this.karteFliegt(true, W.TREFFER_BIS_AUS - 1); }
     this.melden({ art: "tod", grund });
     this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -1801,6 +1824,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.seitAutsch = 0;
     this.treffer_zahl++;
     this.karteZeigen();
+    this.karteFliegt(this.treffer_zahl >= W.TREFFER_BIS_AUS, this.treffer_zahl - 1);
     this.melden({ art: "treffer", grund });
 
     // Der Fuchs, der es war, freut sich - sichtbar und kurz. Ein Keiler
@@ -1816,6 +1840,7 @@ export class SzeneProbe extends Phaser.Scene {
 
     const verloren = Math.min(this.gefuellt, W.GEGNER_KOSTET);
     this.gefuellt -= verloren;
+    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalVoll, this.uhr);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
 
     // Die verlorenen Baelle spritzen heraus und sind weg.
@@ -1924,6 +1949,22 @@ export class SzeneProbe extends Phaser.Scene {
       karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c);
       karte.setAlpha(dran ? 1 : 0.4);
     }
+  }
+
+  /** Die Karte gross ueber dem Wolf, der gerade dran ist, und dann in ihr Feld `nr` (spiel/schiri.ts). */
+  private karteFliegt(rot: boolean, nr: number): void {
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    this.schiri.karte(rot, this.aufSchirm(this.wolf.x, b.top - 70), this.karten[nr], this.uhr);
+  }
+
+  /** Wo ein Weltpunkt auf dem Bildschirm liegt - allein wie zu zweit (gezoomt). Nur fuer Anzeigen. */
+  private aufSchirm(x: number, y: number): { x: number; y: number } {
+    if (this.koopKamera) {
+      const s = this.koopKamera.sicht();
+      return { x: (x - s.x) * s.zoom, y: (y - s.y) * s.zoom };
+    }
+    const k = this.cameras.main;
+    return { x: x - k.scrollX, y: y - k.scrollY };
   }
 
   /**
@@ -2309,7 +2350,10 @@ export class SzeneProbe extends Phaser.Scene {
   private zurueck(): void {
     // Zurueck an die zuletzt GEHOLTE Fahne - nicht an die naechstgelegene.
     // Zu zweit kommt Spieler 2 etwas dahinter hin.
+    const von = { x: this.wolf.x, y: this.wolf.y };
     this.einsetzen(einsetzKachel(this.level.RETTUNG[this.letzteRettung]!, this.w.nr));
+    // Den Weg dorthin zeigen - wer ploetzlich woanders steht, soll sehen, warum und wohin (ADR 0069).
+    this.schiri.zurueck(von, { x: this.wolf.x, y: this.wolf.y }, this.fahnen[this.letzteRettung]?.bild, this.uhr);
   }
 
   /**
@@ -3253,6 +3297,46 @@ export class SzeneProbe extends Phaser.Scene {
     return Math.max(0, raum);
   }
 
+  /**
+   * DIE PAUSE OEFFNEN (spiel/szene-pause.ts, ADR 0069). Angehalten wird die
+   * ganze Szene: Physik, Uhr, Zeitgeber und das Laufbuch stehen, bis
+   * weitergespielt wird - der Lauf ist danach Bild fuer Bild derselbe.
+   *
+   * Nie fuer einen Bot, eine Messung, einen Mitschnitt oder online: Die laufen
+   * nach ihrer eigenen Uhr, und online kann einer allein nicht anhalten.
+   */
+  pauseOeffnen(): boolean {
+    if (!this.pauseErlaubt()) return false;
+    this.touch.loslassen();
+    // Der Auftrag in der Mitte stuende unter "Pause"; das naechste Bild nach dem Weiterspielen stellt ihn wieder.
+    this.hinweisText.setVisible(false);
+    this.scene.pause();
+    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was) } satisfies PausenDaten);
+    return true;
+  }
+
+  /** Darf jetzt angehalten werden? Nur im freien Spiel eines Menschen, vor dem Tor. */
+  pauseErlaubt(): boolean {
+    return this.sys.isActive() && !this.fern && !this.geschafft && !this.bot?.aktiv && this.messend === 0
+      && !this.menschTakt && !this.schleifeSchlaeft && !!this.scene.manager.keys["pause"];
+  }
+
+  private nachPause(was: PausenWahl): void {
+    if (was === "weiter") { this.touch.loslassen(); this.scene.resume(); return; }
+    // Wie R: Der Auftrag kommt im selben Level nicht wieder gross (ADR 0068).
+    if (was === "nochmal") { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
+    this.scene.start("auswahl", { level: this.levelName, spieler: this.spielerZahl });
+  }
+
+  /** Start an einem Gamepad, eben gedrueckt (nicht gehalten). Nur Bedienung, nie Spieleingabe. */
+  private padStartGedrueckt(): boolean {
+    const pads = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : [];
+    const jetzt = [...pads].some((p) => !!p?.connected && !!p.buttons[9]?.pressed);
+    const neu = jetzt && !this.padStartVorher;
+    this.padStartVorher = jetzt;
+    return neu;
+  }
+
   update(_zeit: number, deltaMs: number): void {
     // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
     // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
@@ -3288,6 +3372,7 @@ export class SzeneProbe extends Phaser.Scene {
     });
     const uhrVorher = this.uhr;
     this.uhr += dt;
+    this.schiri.stellen(this.uhr);
     this.landschaftStellen();
     for (const l of lagen) this.alsWolf(l.z, () => this.schraegeSchritt(l.koerper, l.amBoden, uhrVorher));
     // Wo Klappe und Kahn eben noch standen - daraus die Geschwindigkeit
@@ -3857,7 +3942,17 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
     const spieler = this.spielerZahl;
     if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
-    if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
+    /*
+     * ☰ UND ESC HALTEN AN (ADR 0069). Vorher fuehrten beide sofort zur
+     * Levelauswahl, und der Lauf war weg - meist aus Versehen. Am Ziel ist
+     * nichts mehr zu verlieren: Dort geht es weiter direkt zur Auswahl, wie
+     * es im Bild steht.
+     */
+    const padStart = this.padStartGedrueckt();
+    if (this.gedrueckt("auswahl")) {
+      if (this.geschafft) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
+      if (this.pauseOeffnen()) return;
+    } else if (padStart && this.pauseOeffnen()) return;
     if (this.geschafft && this.gedrueckt("weiter")) {
       const n = naechstesLevel(this.levelName);
       if (n) this.scene.start("probe", { level: n.name, spieler });

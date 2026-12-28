@@ -14,6 +14,9 @@
  *      je mit der Elternschranke falsch und richtig, Esc zurueck. Im ersten Level
  *      der Auftrag (geht beim ersten Schritt) und der Dreh-Hinweis auf einem
  *      emulierten Handy (ADR 0068). Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
+ *   3. Die Pause im Level (ADR 0069): Esc haelt an, drei Knoepfe mit Tasten und
+ *      Maus, die Uhr steht, zu zweit stehen beide - und ein Lauf mit Pause ist
+ *      Bild fuer Bild derselbe wie einer ohne.
  *
  * Mit --fotos legt es von jeder Seite ein Bild in voller Groesse ab.
  * Exit 0 gruen, 1 rot.
@@ -124,6 +127,16 @@ const klick = async (x, y) => {
   }
 };
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
+/** Die Pause (ADR 0069): offen, das Level angehalten, gewaehlt ist `wahl`. */
+const PAUSE = (wahl = "weiter") => `g.scene.isActive("pause") && g.scene.isPaused("probe")
+  && g.scene.getScene("pause").knoepfe[g.scene.getScene("pause").wahl]?.name === ${jsWert(wahl)}`;
+/** Aus dem Level zur Levelauswahl, wie ein Kind: Esc oeffnet die Pause, rechts, rechts auf „Levels“, Enter. */
+const levelVerlassen = async () => {
+  await druck("Escape"); await bis(PAUSE());
+  await druck("ArrowRight"); await druck("ArrowRight"); await bis(PAUSE("levels"));
+  await druck("Enter");
+  return bis(`g.scene.isActive("auswahl") && !g.scene.isActive("probe") && !g.scene.isActive("pause")`);
+};
 /** Eine Kachel dort anklicken, wo sie steht - das Raster richtet sich nach der Zahl der Kacheln. */
 const kachelKlick = async (name) => {
   const p = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
@@ -219,8 +232,33 @@ try {
   cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   pruefe(await bis(`!(${drehen}) && innerWidth > innerHeight`), "ohne Handy wieder weg");
   await bis(`s.wolf?.body`);
+
+  // --- Die Pause (ADR 0069): Esc haelt an, statt den Lauf wegzuwerfen.
+  await bis(`s.uhr > 0.5`);
   await druck("Escape");
-  pruefe(await bis(`g.scene.isActive("auswahl") && !g.scene.isActive("probe")`), "Esc im Level fuehrt zur Levelauswahl");
+  pruefe(await bis(PAUSE()), "Esc im Level oeffnet die Pause, „Weiterspielen“ ist gewaehlt");
+  pruefe(gleich(await werten(`messhaken.scene.getScene("pause").knoepfe.map((k) => k.name)`), ["weiter", "nochmal", "levels"]),
+    "drei Knoepfe: Weiterspielen, Nochmal, Levels");
+  const kleinstePause = await werten(`Math.min(...messhaken.scene.getScene("pause").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
+  pruefe(kleinstePause >= 120, `grosse Knoepfe fuer Finger (kleinste Kante ${kleinstePause} px)`);
+  const uhrInPause = await werten(`messhaken.scene.getScene("probe").uhr`);
+  await schlaf(600);
+  pruefe(await werten(`messhaken.scene.getScene("probe").uhr`) === uhrInPause, `in der Pause steht die Uhr (${uhrInPause.toFixed(3)} s)`);
+  await foto("3-pause");
+  await druck("Escape");
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause") && s.uhr > ${uhrInPause}`), "Esc in der Pause spielt weiter, die Uhr laeuft wieder");
+  await druck("Escape"); await bis(PAUSE());
+  const weiterKnopf = await werten(`(() => { const k = messhaken.scene.getScene("pause").knoepfe[0]; return { x: k.x + (messhaken.scale.width - 1280) / 2, y: k.y }; })()`);
+  await druck("ArrowRight");
+  pruefe(await bis(PAUSE("nochmal")), "Pfeil rechts waehlt „Nochmal“");
+  await klick(weiterKnopf.x, weiterKnopf.y);
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Mausklick auf „Weiterspielen“ spielt weiter");
+  await bis(`s.uhr > 1.2`);
+  await druck("Escape"); await bis(PAUSE());
+  await druck("ArrowRight"); await druck("Enter");
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause") && s.uhr < 1 && s.levelName === ${jsWert(erstes.name)}`),
+    "„Nochmal“ startet das Level neu");
+  pruefe(await levelVerlassen(), "Esc, rechts, rechts, Enter: „Levels“ fuehrt zur Levelauswahl");
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue") && !g.scene.isActive("auswahl")`), "Esc in der Levelauswahl fuehrt ins Hauptmenue");
 
@@ -234,13 +272,21 @@ try {
   await foto("1c-zu-zweit");
   await druck("Enter");
   pruefe(await bis(`g.scene.isActive("probe") && s.spielerZahl === 2 && s.woelfe.length === 2 && s.woelfe[1].wolf?.body`), "Enter startet das Level mit zwei Woelfen");
+  await bis(`s.uhr > 0.5`);
   await druck("Escape");
-  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Esc fuehrt zurueck in die Levelauswahl zu zweit");
+  pruefe(await bis(PAUSE()), "zu zweit: Esc oeffnet die Pause");
+  const beide = `(() => { const s = messhaken.scene.getScene("probe");
+    return JSON.stringify([s.uhr, ...s.woelfe.map((z) => [z.wolf.x, z.wolf.y, z.wolf.body.velocity.x, z.wolf.body.velocity.y])]); })()`;
+  const vorher = await werten(beide);
+  await schlaf(500);
+  pruefe(await werten(beide) === vorher, "und haelt beide Woelfe an, die Uhr steht");
+  await druck("ArrowRight"); await druck("ArrowRight"); await druck("Enter");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Levels“ fuehrt zurueck in die Levelauswahl zu zweit");
   await druck("Escape");
   await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
   await druck("Enter");
   pruefe(await bis(`g.scene.isActive("probe") && s.spielerZahl === 1 && s.woelfe.length === 1`), "„Los!“ danach spielt wieder allein");
-  await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
+  await levelVerlassen();
   await druck("Escape"); await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
 
   // --- Mit Fortschritt.
@@ -250,7 +296,7 @@ try {
   await foto("2-weiter");
   await druck("Space");
   pruefe(await bis(`g.scene.isActive("probe") && s.levelName === ${jsWert(zweites.name)}`), `„Weiter“ (Leertaste) startet „${zweites.titel}“`);
-  await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
+  await levelVerlassen();
   await klick(70, 62);
   pruefe(await bis(`g.scene.isActive("menue") && !g.scene.isActive("auswahl")`), "der Zurueck-Knopf der Levelauswahl fuehrt ins Menue (Mausklick)");
   await kachelKlick("level");
@@ -463,9 +509,71 @@ try {
   await druck("ArrowLeft");
   pruefe(await bis(`!s.touchKnoepfe.sichtbar`), "eine Taste nimmt die Knoepfe wieder weg");
   cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
-  await druck("Escape"); await bis(`g.scene.isActive("auswahl")`);
+  await levelVerlassen();
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0 && m.tastenZeile.visible`), "zurueck im Menue mit der Tastatur: die Tastenzeile ist wieder da");
+
+  console.log("3. Die Pause veraendert den Lauf nicht (ADR 0069)");
+  /*
+   * Zweimal dasselbe Stueck Spiel, Bild fuer Bild selbst getaktet wie in
+   * bestenliste-spiel-pruefen.mjs: gleicher Startwert, je Bild des Levels
+   * dieselben Tasten und dieselbe Bildlaenge. Beim zweiten Mal geht in der
+   * Mitte die Pause auf, und 150 Bilder vergehen, in denen Tasten gedrueckt
+   * sind. Danach muss die Welt dieselbe sein - sonst haette die Pause die
+   * Uhr, die Physik oder den Zufall bewegt.
+   */
+  await werten(`messhaken.scene.getScenes(true)[0].scene.start("probe", { level: ${jsWert(erstes.name)} })`);
+  await bis(`g.scene.isActive("probe") && s.wolf?.body && s.uhr > 0.2`, 20000);
+  const stueck = (mitPause) => werten(`(async () => {
+    const g = messhaken, s = g.scene.getScene("probe");
+    globalThis.__naechsterStartwert = 4711;
+    await new Promise((fertig) => { globalThis.__nachCreate = () => { delete globalThis.__nachCreate; s.schleifeSchlafen();
+      s.physics.world._elapsed = 0; fertig(); }; s.scene.restart(); });
+    delete globalThis.__naechsterStartwert;
+    const kb = s.input.keyboard, K = [kb.addKey("LEFT"), kb.addKey("RIGHT"), kb.addKey("SPACE"), kb.addKey("DOWN"), kb.addKey("X")];
+    let n = 0, t = g.loop.time, gesperrt = null, pausenBilder = 0, inPause = false;
+    const zaehlen = () => { n++; };
+    s.events.on("preupdate", zaehlen);
+    const maske = (i) => (i % 260 < 18 ? 1 : 2) | (i % 50 < 13 ? 4 : 0) | (i % 170 === 90 ? 16 : 0);
+    const laenge = (i) => i % 89 === 40 ? 37.3 : 1000 / 60 + ((i * 7919) % 11 - 5) * 0.4;
+    for (let schritt = 0; n < 700 && schritt < 2000; schritt++) {
+      if (${mitPause} && n === 350 && pausenBilder === 0) {
+        gesperrt = s.pauseErlaubt();
+        // Die Pruefung taktet selbst (Schleife schlaeft) - dann sperrt pauseErlaubt. Hier gibt sie sich kurz als wach aus.
+        s.schleifeSchlaeft = false; const auf = s.pauseOeffnen(); s.schleifeSchlaeft = true;
+        if (!auf) { s.schleifeWecken(); return { fehler: "Pause ging nicht auf" }; }
+        inPause = true;
+      }
+      // Phaser haelt die Szene zu Beginn des naechsten Bildes an - ab da zaehlen die Bilder der Pause.
+      const imSpiel = !inPause;
+      const m = imSpiel ? maske(n) : 31;
+      K.forEach((k, b) => { k.isDown = !!(m & (1 << b)); });
+      const d = imSpiel ? laenge(n) : 16.7;
+      t += d;
+      g.step(t, d);
+      if (!imSpiel && ++pausenBilder === 150) {
+        if (!g.scene.isActive("pause") || g.scene.isActive("probe")) { s.schleifeWecken(); return { fehler: "keine Pause zu sehen" }; }
+        g.scene.getScene("pause").waehlen("weiter"); inPause = false;
+      }
+    }
+    s.events.off("preupdate", zaehlen);
+    K.forEach((k) => { k.isDown = false; });
+    const r = { summe: s.zustandsPruefsumme(), uhr: s.uhr, x: Math.round(s.wolf.x), bilder: n, pausenBilder, gesperrt };
+    s.schleifeWecken();
+    return r;
+  })()`, 120000);
+  const ohne = await stueck(false), mit = await stueck(true);
+  if (mit.fehler || ohne.fehler) console.log(mit.fehler ?? ohne.fehler);
+  pruefe(mit.gesperrt === false, "waehrend sich das Spiel selbst taktet (Bot, Messung, Nachspielen), geht keine Pause auf");
+  pruefe(mit.pausenBilder >= 150 && ohne.bilder === mit.bilder, `${mit.pausenBilder} Bilder Pause, beide Laeufe ${mit.bilder} Bilder im Level (Wolf bis x ${mit.x})`);
+  pruefe(ohne.summe === mit.summe && ohne.uhr === mit.uhr, `mit und ohne Pause dieselbe Welt: ${mit.summe} / ${ohne.summe}, Uhr ${mit.uhr} / ${ohne.uhr}`);
+
+  // Geht das Spiel in den Hintergrund (Anruf, anderer Tab), haelt es an.
+  await bis(`g.scene.isActive("probe") && s.uhr > 0.2`);
+  await werten(`(() => { messhaken.events.emit("hidden"); messhaken.events.emit("visible"); })()`);
+  pruefe(await bis(PAUSE()), "verschwindet die Seite, geht die Pause auf");
+  await druck("Enter");
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Enter auf „Weiterspielen“ spielt weiter");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Menue, Einstellungen und Elternschranke stimmen.");
 process.exit(rot ? 1 : 0);

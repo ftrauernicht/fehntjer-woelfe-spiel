@@ -263,6 +263,23 @@ try {
   await tippen(kachel.x, kachel.y);
   pruefe(await bis("finger-kachel", `g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)}`), `ein Fingertipp auf eine Kachel startet „${erstes.titel}“`);
 
+  // Die Pause mit dem Finger (ADR 0069): ☰ oben rechts haelt an, statt den Lauf wegzuwerfen.
+  const PAUSE = `g.scene.isActive("pause") && g.scene.isPaused("probe")`;
+  const pausenKnopf = async (name) => { const p = await werten(`(() => { const k = messhaken.scene.getScene("pause").knoepfe.find((k) => k.name === ${jsWert(name)});
+    return { x: k.x + (messhaken.scale.width - 1280) / 2, y: k.y }; })()`); await tippen(p.x, p.y); };
+  const menueKnopf = async () => { const b = await werten(`messhaken.scale.width`); await tippen(b - 46, 46); };
+  await bis("laeuft", `s.uhr > 0.5`);
+  await menueKnopf();
+  pruefe(await bis("finger-pause", PAUSE), "ein Fingertipp auf ☰ haelt das Level an und zeigt die Pause");
+  await foto("5-pause-finger");
+  await pausenKnopf("weiter");
+  pruefe(await bis("finger-weiter", `g.scene.isActive("probe") && !g.scene.isActive("pause")`), "ein Fingertipp auf „Weiterspielen“ spielt weiter");
+  await menueKnopf();
+  await bis("finger-pause-2", PAUSE);
+  await pausenKnopf("levels");
+  pruefe(await bis("finger-levels", `g.scene.isActive("auswahl") && !g.scene.isActive("probe") && !g.scene.isActive("pause")`),
+    "☰, dann „Levels“: zur Levelauswahl");
+
   const neuer = '{"version":99,"level":{"x":1}}';
   await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${jsWert(neuer)})`);
   await neuLaden();

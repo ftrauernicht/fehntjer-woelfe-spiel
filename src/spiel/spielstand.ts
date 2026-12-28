@@ -130,7 +130,9 @@ const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
                              // Der Auftrag geht beim ersten Schritt (ADR 0068): nur, ob er in der Mitte steht.
                              "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
                              // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
-                             "koopKamera"]);
+                             "koopKamera",
+                             // Karten, verlorene Punkte, Weg zur Fahne (spiel/schiri.ts): laeuft nach der Uhr aus.
+                             "schiri"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
@@ -149,6 +151,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
   pruefTakt: "Schalter der Messung",
+  padStartVorher: "Start am Gamepad im letzten Bild - Bedienung der Pause, nicht die Welt",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
   w: "Zeiger auf den Wolf, der gerade rechnet - ausserhalb eines Bildes immer Spieler 1, "
