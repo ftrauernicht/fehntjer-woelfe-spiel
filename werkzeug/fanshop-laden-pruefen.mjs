@@ -168,6 +168,10 @@ try {
   pruefe(z.gewaehlt === "trikot-blau" && z.wahl === "artikel-trikot-blau", "Pfeile: runter, rechts waehlt das Auswaertstrikot");
   await bis(`f.vorschauTextur.startsWith("wolf~")`, 3000);
   pruefe((await shop()).textur.startsWith("wolf~"), "die Vorschau zeigt es zur Probe (eigene Textur)");
+  // Erst jedes zweite Bild der Ruhe (schnell), gleich danach alle: Mit der Haelfte ruckelte der Wolf.
+  pruefe(await bis(`(() => { const a = f.wolf.anims.currentAnim, n = f.cache.json.get("wolf-info").animationen.idle.bilder.length;
+    return a?.key.endsWith(":idle") && a.frames.length === n && f.wolf.anims.isPlaying; })()`, 3000),
+    "kurz darauf laeuft die Ruhe der Probe mit allen Bildern");
   pruefe(await steht("noch 20 Punkte"), "40 kostet es: „noch 20 Punkte“ statt Kaufen");
   await foto("2-zu-teuer");
   await druck("Enter");
