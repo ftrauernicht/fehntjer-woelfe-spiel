@@ -163,14 +163,21 @@ Auswahl.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
-Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen und Treten,
-oben rechts „?“ (Auftrag nochmal), Neustart und Levelauswahl, am Ziel „weiter“. Eine Taste
-blendet sie wieder aus; das Zahnrad im Menü stellt sie auf Auto, An oder Aus.
+Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker
+Pfeil nach oben) und Treten, oben rechts „?“ (Auftrag nochmal), Neustart und Levelauswahl, am
+Ziel „weiter“. Nur ihre Fläche ist durchscheinend; Ring und Zeichen sind weiß mit dunklem Rand,
+damit man sie auf Himmel und Erde findet ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)).
+Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie auf Auto, An oder Aus.
 
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
 Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Auftrag,
 Tor und Ziel Tasten. Mit dem Finger sprechen sie von Knöpfen, die Hilfe zeigt den ?-Knopf statt
 der Taste I.
+
+**Der Auftrag** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
+(laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
+holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R
+oder ↻ kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
 
 **Handy und Tablet:** Das erste Tippen mit dem Finger schaltet einmal ins Vollbild und, wo der
 Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schaltet es wieder ein.
@@ -178,6 +185,13 @@ Das iPhone kennt kein Vollbild für Webseiten: Dort „Teilen → Zum Home-Bilds
 das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; auf einem
 längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
 mehr. Die Spielregeln hängen nicht an der Bildgröße.
+
+Hochkant ist das Bild nur ein Streifen in der Mitte. Dann steht darüber ein gezeichnetes
+Handy, das sich quer dreht, ohne Wort und schon während des Ladens
+([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)). Es verdeckt nichts; das
+Spiel bleibt hochkant bedienbar. Antippen schiebt es weg, beim nächsten Levelstart und beim
+nächsten Drehen ins Hochformat kommt es wieder. Mit Maus und Tastatur erscheint es nie, auch
+nicht in einem schmalen Fenster.
 
 **Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
 Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner

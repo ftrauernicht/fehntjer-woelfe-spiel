@@ -39,12 +39,41 @@ interface Knopf {
 const TIEFE = 120;
 /** Etwas groesser als gezeichnet: Kinderfinger treffen nicht auf den Punkt. */
 const GNADE = 1.5;
-const RUHE = 0.55, GEDRUECKT = 0.85;
 /**
  * In Ruhe nur ein Ring mit einem Hauch Fuellung: Voll gefuellte Kreise nahmen auf dem Handy zu
  * viel vom Bild (Rueckmeldung 24.12.2026). Getroffen wird trotzdem grosszuegig (GNADE).
+ *
+ * Bis zum 28.12.2026 war dafuer der ganze Knopf halb durchsichtig (0,55) - mit ihm das
+ * Zeichen, und den Sprungpfeil fand am Handy niemand mehr. Jetzt bleibt nur die FLAECHE
+ * zurueckhaltend; Ring und Zeichen sind voll deckend weiss mit dunklem Rand, so stehen sie
+ * auf hellem Himmel wie auf dunkler Erde. Das Bild dahinter verdecken sie kaum mehr als vorher:
+ * Ein Ring und ein Zeichen sind wenig Flaeche.
  */
-const FUELLUNG_RUHE = 0.18;
+const RUHE = 0.92, GEDRUECKT = 1;
+const FUELLUNG_RUHE = 0.2;
+const WEISS = 0xffffff, DUNKEL = 0x18181b, ROT = 0xbf0b02;
+/** Ring: weiss, innen und aussen ein duenner dunkler Saum gegen hellen Himmel. */
+const RING = 4, SAUM = 1.5;
+/**
+ * Die Zeichen der Spielknoepfe als Flaechen (je Punktfolge, Einheit: Radius). Als Schriftzeichen
+ * hingen sie an der Schrift des Geraets: "⤒" war duenn und klein und fehlt mancher Schrift ganz.
+ * Der Sprung ist ein dicker Pfeil nach oben - anders als die drei Laufdreiecke, damit man ihn
+ * nicht mit "nach rechts" verwechselt.
+ */
+export const ZEICHEN: Partial<Record<Schalter, ReadonlyArray<readonly [number, number]>>> = {
+  links: [[-0.44, 0], [0.3, -0.42], [0.3, 0.42]],
+  rechts: [[0.44, 0], [-0.3, -0.42], [-0.3, 0.42]],
+  hocken: [[0, 0.42], [-0.44, -0.3], [0.44, -0.3]],
+  springen: [[0, -0.56], [0.46, -0.04], [0.18, -0.04], [0.18, 0.46], [-0.18, 0.46], [-0.18, -0.04], [-0.46, -0.04]],
+};
+
+/** Ein Zeichen aus ZEICHEN, weiss mit dunklem Rand, um (x, y) bei Radius r. Auch fuer die Hilfe im Menue. */
+export function zeichenMalen(g: Phaser.GameObjects.Graphics, form: ReadonlyArray<readonly [number, number]>,
+                             x: number, y: number, r: number): Phaser.GameObjects.Graphics {
+  const punkte = form.map(([a, b]) => new Phaser.Math.Vector2(x + a * r, y + b * r));
+  return g.fillStyle(WEISS, 1).lineStyle(Math.max(2.5, r * 0.07), DUNKEL, 0.9)
+    .fillPoints(punkte, true).strokePoints(punkte, true, true);
+}
 
 export class TouchKnoepfe {
   private knoepfe: Knopf[] = [];
@@ -57,10 +86,11 @@ export class TouchKnoepfe {
               private amZiel: () => boolean) {
     // Mehrere Finger zugleich: laufen, springen und treten.
     szene.input.addPointer(3);
+    // Die vier Spielknoepfe zeichnen ihr Zeichen selbst (ZEICHEN); hier steht es nur zum Lesen.
     this.knopf("links", 54, "◀");
     this.knopf("rechts", 54, "▶");
     this.knopf("hocken", 42, "▼");
-    this.knopf("springen", 68, "⤒");
+    this.knopf("springen", 68, "⬆");
     this.knopf("schiessen", 50, "ball");
     this.knopf("auftrag", 30, "?");
     this.knopf("nochmal", 30, "↻");
@@ -107,14 +137,19 @@ export class TouchKnoepfe {
 
   private knopf(was: Knopf["was"], r: number, zeichen: string): void {
     const x = 0, y = 0;
-    const kreis = this.szene.add.circle(0, 0, r, 0x18181b, FUELLUNG_RUHE).setStrokeStyle(3, 0xffffff, 0.9);
+    const saum = this.szene.add.circle(0, 0, r, 0, 0).setStrokeStyle(RING + 2 * SAUM, DUNKEL, 0.6);
+    const kreis = this.szene.add.circle(0, 0, r, DUNKEL, FUELLUNG_RUHE).setStrokeStyle(RING, WEISS, 1);
+    const form = ZEICHEN[was as Schalter];
     // "ball" ist der Spielball aus dem Atlas - als Schriftzeichen war er kaum zu erkennen.
-    const zeichenBild = zeichen === "ball"
-      ? this.szene.add.image(0, 0, "kulisse", "ball").setDisplaySize(r * 1.1, r * 1.1)
-      : this.szene.add.text(0, 0, zeichen, {
-        fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(r * 0.8)}px`, color: "#ffffff",
-      }).setOrigin(0.5);
-    const bild = this.szene.add.container(x, y, [kreis, zeichenBild]).setScrollFactor(0).setDepth(TIEFE).setAlpha(RUHE);
+    const zeichenBild = form
+      ? zeichenMalen(this.szene.add.graphics(), form, 0, 0, r)
+      : zeichen === "ball"
+        ? this.szene.add.image(0, 0, "kulisse", "ball").setDisplaySize(r * 1.15, r * 1.15)
+        : this.szene.add.text(0, 0, zeichen, {
+          fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(r * 0.85)}px`, fontStyle: "bold",
+          color: "#ffffff", stroke: "#18181b", strokeThickness: Math.max(3, Math.round(r * 0.12)),
+        }).setOrigin(0.5);
+    const bild = this.szene.add.container(x, y, [saum, kreis, zeichenBild]).setScrollFactor(0).setDepth(TIEFE).setAlpha(RUHE);
     this.knoepfe.push({ was, x, y, r, bild, kreis });
   }
 
@@ -152,7 +187,7 @@ export class TouchKnoepfe {
   private stellen(unter: Set<Knopf["was"]>): void {
     for (const k of this.knoepfe) {
       k.bild.setVisible(this.sichtbar && this.da(k)).setAlpha(unter.has(k.was) ? GEDRUECKT : RUHE);
-      k.kreis.setFillStyle(unter.has(k.was) ? 0xbf0b02 : 0x18181b, unter.has(k.was) ? 1 : FUELLUNG_RUHE);
+      k.kreis.setFillStyle(unter.has(k.was) ? ROT : DUNKEL, unter.has(k.was) ? 1 : FUELLUNG_RUHE);
     }
   }
 }

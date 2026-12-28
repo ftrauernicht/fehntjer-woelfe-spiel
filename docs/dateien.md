@@ -147,6 +147,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen

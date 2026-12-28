@@ -61,6 +61,8 @@ import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
 import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
+import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
+import type { Schalter } from "../logik/eingabe.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -173,6 +175,8 @@ interface Knopf {
 }
 /** So weit steht der Ring vom Knopf ab, und so dick ist er. */
 const RING = { abstand: 6, dicke: 6 };
+/** Welche Zeichen der Hilfe die gezeichneten Touch-Knoepfe sind. */
+const TOUCH_FORM: Readonly<Record<string, Schalter>> = { "◀": "links", "▶": "rechts", "▼": "hocken", "⤒": "springen" };
 interface SchriftWahl { farbe?: string; fett?: boolean; breite?: number; ursprung?: [number, number]; mitte?: boolean }
 
 export class SzeneMenue extends Phaser.Scene {
@@ -1568,7 +1572,10 @@ export class SzeneMenue extends Phaser.Scene {
   /** Ein Touch-Knopf, wie im Spiel (spiel/touch-knoepfe.ts): dunkler Kreis, helles Zeichen. */
   private touchZeichen(x: number, y: number, zeichen: string): void {
     this.neu(this.add.circle(x, y, 24, SCHWARZ, 0.85).setStrokeStyle(2.5, SCHWARZ));
+    // Laufen, ducken, springen sehen aus wie die Knoepfe im Level (touch-knoepfe.ts, ZEICHEN).
+    const wie = TOUCH_FORM[zeichen], form = wie && ZEICHEN[wie];
     if (zeichen === "ball") this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), 30, 30);
+    else if (form) this.neu(zeichenMalen(this.add.graphics(), form, x, y, 24));
     else this.schrift(x, y, zeichen, 24, { fett: true, farbe: "#ffffff" });
   }
 

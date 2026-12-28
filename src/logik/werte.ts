@@ -239,14 +239,14 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
  * `torBaelle` weggetretene Baelle - beides aus GRENZEN des Levels.
  */
 /**
- * Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden.
- * Acht Sekunden waren fuer ein Kind zu kurz: Es drueckte R, um den Auftrag
- * nochmal zu sehen (Rueckmeldung 23.12.2026). Darum laenger, und solange der
- * Wolf noch am Start steht, bleibt er ohnehin stehen; mit I kommt er wieder.
+ * Wie lange der Auftrag hoechstens steht, wenn Taste I oder der ?-Knopf ihn
+ * zurueckholt, in Sekunden; die naechste Bewegung nimmt ihn schon vorher weg.
+ * Am Levelanfang steht er, bis der Wolf sich zum ersten Mal bewegt
+ * (szene-probe.ts, `auftragWeg`; Rueckmeldung 28.12.2026: Er verdeckte die
+ * Mitte zu lange). Acht Sekunden waren fuer ein Kind zu kurz zum Lesen
+ * (Rueckmeldung 23.12.2026).
  */
 export const AUFTRAG_DAUER = 14;
-/** So viele Kacheln vom Start weg, bis der Auftrag nach AUFTRAG_DAUER geht. */
-export const AUFTRAG_START_NAH = 6;
 export const TOR_OFFEN_MELDUNG = 3;
 /** Ab so vielen Kacheln vor dem Tor sagt das Spiel, was noch fehlt. */
 export const TOR_HINWEIS_AB = 9;
