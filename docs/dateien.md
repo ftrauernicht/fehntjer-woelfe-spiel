@@ -113,7 +113,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Landschaft, Touch, Weiterspielen, Online, Bestenliste: lesen, ändern, alte Merker übernehmen (ADR 0045)
+                 einstellungen.ts  Landschaft, Touch, Online: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -146,6 +146,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
                  fern-anzeige.ts   Online zu zweit im Level: Zeile oben, Emotes, Warte-Tafel
                  szene-bestenliste.ts die Bestenliste: Level, Kategorie, Top 10, eigener Platz (ADR 0060)
+                 online.ts         der eine Schalter „Online“: was der Bau kennt, Fanshop offen oder zu, Hinweise einmal je Sitzung (ADR 0066)
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level

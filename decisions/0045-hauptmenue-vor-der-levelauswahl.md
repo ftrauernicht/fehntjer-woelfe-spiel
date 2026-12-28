@@ -5,6 +5,7 @@
 - **Ersetzt:** Punkt 1 von [0034](0034-levelauswahl-und-fortschritt.md) („Das Spiel beginnt mit der Levelauswahl“)
 - **Punkt 3 ersetzt durch:** [0047](0047-profile-auf-dem-geraet.md) („Neues Spiel“ gibt es nicht mehr; von vorn heißt neues Profil)
 - **Punkt 7 geändert durch:** [0065](0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md) (Schalter für Erwachsene unter dem Zahnrad, Spenden unter „i“)
+- **Punkt 7 weiter geändert durch:** [0066](0066-ein-schalter-online.md) (ein Schalter „Online“ statt „Weiterspielen“ und „Online“)
 - **Setzt um:** [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md) Regel 2, [0044](0044-profile-koop-level-und-fell-im-fanshop.md) Punkt 4 und 5, Stufe 3 des [Plans](../plaene/2026-12-23-menue-profile-koop-shop-touch.md)
 - **Betrifft:** Spielstart, Tasten, Speicher im Browser, Spendenwege
 

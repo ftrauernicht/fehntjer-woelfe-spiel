@@ -2,6 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-12-28
+- **Punkt 1 geändert durch:** [0066](0066-ein-schalter-online.md) (die Zeilen „Weiterspielen“ und „Online“ sind ein Schalter „Online“)
 - **Ändert:** Punkt 7 von [0045](0045-hauptmenue-vor-der-levelauswahl.md) (was hinter der
   Elternschranke steht und wo sie liegt)
 - **Hält fest an:** der Rechenaufgabe aus 0045 Punkt 6, den Schaltern „zuerst aus“ aus

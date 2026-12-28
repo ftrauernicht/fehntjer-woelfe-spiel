@@ -13,7 +13,9 @@
  *      Bau sie hat, ADR 0070) und „Für Erwachsene" unter dem Zahnrad,
  *      je mit der Elternschranke falsch und richtig, Esc zurueck. Im ersten Level
  *      der Auftrag (geht beim ersten Schritt) und der Dreh-Hinweis auf einem
- *      emulierten Handy (ADR 0068). Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
+ *      emulierten Handy (ADR 0068). Kennt der Bau etwas, das online geht, auch
+ *      der eine Schalter „Online" (ADR 0066): Wahl auf dem, was gilt, Text ohne
+ *      Adressen und Fachwoerter, An und Aus. Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
  *   3. Die Pause im Level (ADR 0069): Esc haelt an, drei Knoepfe mit Tasten und
  *      Maus, die Uhr steht, zu zweit stehen beide - und ein Lauf mit Pause ist
  *      Bild fuer Bild derselbe wie einer ohne.
@@ -78,6 +80,16 @@ console.log("1. Die Regel");
   pruefe(lesen('{"version":1,"touch":"vielleicht","neu":3}').touch === "auto" && lesen('{"version":1,"neu":3}').neu === 3,
     "eine unbekannte Touch-Wahl faellt auf auto, unbekannte Felder bleiben stehen");
   pruefe(lesen('{"version":9}') === null, "Einstellungen einer neueren Fassung werden nicht angefasst");
+
+  // Ein Schalter „Online" statt drei (ADR 0066): Wer einen der alten an hatte, behaelt die Funktion.
+  const alt = (o) => lesen(JSON.stringify({ version: 1, landschaft: true, touch: "auto", ...o })).online;
+  pruefe(alt({ abgleich: true }) && alt({ bestenliste: true, abgleich: true }) && alt({ online: true }) && alt({ online: true, abgleich: true, bestenliste: true }),
+    "Migration: war Weiterspielen, Bestenliste oder Online zu zweit an, ist Online an");
+  pruefe(!alt({}) && !alt({ abgleich: false, online: false, bestenliste: false }) && !lesen(null).online, "war nichts an, ist Online aus; zuerst aus");
+  const an = aendern(VOR, { online: true }), aus = aendern(lesen(JSON.stringify({ version: 1, abgleich: true })), { online: false });
+  pruefe(an.abgleich === true && an.bestenliste === true && aus.abgleich === false && aus.bestenliste === false && aus.online === false,
+    "die alten Felder werden mitgeschrieben, gleich Online: Eine aeltere Fassung liest dasselbe");
+  pruefe(lesen(JSON.stringify(aus)).online === false, "ausgeschaltet bleibt aus: Ein altes „abgleich: true“ schaltet nichts wieder ein");
 }
 
 console.log("2. Das Spiel");
@@ -167,8 +179,11 @@ try {
   pruefe(await neuLaden(), "ohne ?level= beginnt das Spiel im Hauptmenue");
   // Den Vollbild-Knopf gibt es nur, wo der Browser Vollbild kann (Chrome ja, iPhone nein).
   const vollbild = (await werten(`!!document.fullscreenEnabled`)) ? ["vollbild"] : [];
-  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", "einstellungen", "ueber", "hilfe", ...vollbild]),
-    `zu sehen: Weiter, Level, Zu zweit, Fanshop, Zahnrad, i, Hilfe${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht`);
+  // Die Bestenliste (ADR 0060) gibt es nur im Bau mit VITE_BESTENLISTE; ihre Kachel steht dann nach dem Fanshop.
+  const listeKachel = (await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/lauf-ablage.ts")) ?? "/spiel/lauf-ablage.ts").then((la) => la.bestenlisteDa())`))
+    ? ["bestenliste"] : [];
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", ...listeKachel, "einstellungen", "ueber", "hilfe", ...vollbild]),
+    `zu sehen: Weiter, Level, Zu zweit, Fanshop${listeKachel.length ? ", Bestenliste" : ""}, Zahnrad, i, Hilfe${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht, Online erst mit dem Schalter`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");
@@ -364,7 +379,9 @@ try {
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
-  pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
+  const sortiert = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, bestenliste: false, landschaft: true, online: false, touch: "auto", version: 1 }),
+    "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
   // Was ein Bau mit oder ohne Spendenwege und Impressum zeigt, stellt der Pruefhaken in spiel/fuer-eltern.ts ein.
@@ -463,25 +480,55 @@ try {
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${g.a} × ${g.b} = ${g.a * g.b}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
-  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "abgleich" && n !== "online"), ["profile", "zurueck"]),
-    "„Profile“ (und „Weiterspielen“ oder „Online“, wenn der Bau einen Dienst kennt), dazu „Zurück“");
-  {
-    // Online zu zweit (ADR 0058): nur in einem Bau mit Treff-Adresse, sonst weder Knopf noch Kachel.
-    const treffDa = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fern-spiel.ts")) ?? "/spiel/fern-spiel.ts").then((f) => f.treffDa())`);
-    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("online") === treffDa,
-      treffDa ? "der Bau kennt einen Treff: „Online“ ist da" : "Bau ohne Treff: kein Knopf „Online“");
-  }
-  {
-    const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
-    const da = await dienstDa();
-    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("abgleich") === da,
-      da ? "der Bau kennt einen Abgleich-Dienst: „Weiterspielen“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Weiterspielen“, kein Text dazu");
-    if (!da) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
-      "Phase 1: kein Wort von Weiterspielen, keine Anfrage an einen Dienst");
-  }
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^Alles aus: Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
-    "alles aus: der Satz sagt, dass kein Internet noetig ist");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "zurueck"]),
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), dazu „Zurück“");
+  // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
+  const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
+  const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);
+  pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("online") === onlineGebaut,
+    onlineGebaut ? "der Bau kennt etwas, das online geht: ein Knopf „Online“" : "Bau ohne Online: kein Knopf „Online“");
+  if (!onlineGebaut) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
+    "Bau ohne Online: kein Wort von Weiterspielen, keine Anfrage ins Netz");
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
+    "Online aus: der Satz sagt, dass kein Internet noetig ist");
+  /** Woerter, die Eltern nicht verstehen muessen (ADR 0066), und keine Adressen. */
+  const fachwoerter = () => werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "")
+    .filter((t) => /Dienst|Treff|bgleich|:\\/\\/|wss?:|https?:|[()]/.test(t))`);
+  pruefe(gleich(await fachwoerter(), []), "keine Adressen, kein „Dienst“, „Treff“, „Abgleich“, nichts in Klammern");
   await foto("8-erwachsene");
+
+  if (onlineGebaut) {
+    // --- Der eine Schalter „Online" (ADR 0066).
+    await kachelKlick("online");
+    pruefe((await seite()) === "onlineschalter" && await steht("Online ist aus."), "„Online“ oeffnet den Schalter; dort steht „Online ist aus.“");
+    const knopfFarbe = (n) => werten(`messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(n)}).rahmen.fillColor`);
+    pruefe((await gewaehlt()) === "online-aus" && (await knopfFarbe("online-aus")) === 0xbf0b02 && (await knopfFarbe("online-an")) === 0xffffff
+      && await steht("✓ Aus") && await steht("An"),
+      "die Wahl steht auf dem, was gilt: „✓ Aus“, rot gefuellt; „An“ weiss");
+    pruefe(gleich(await fachwoerter(), []), "die Erklaerung ohne Adressen, ohne „Dienst“, „Treff“, „Abgleich“, ohne Klammern");
+    pruefe(await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf."),
+      "sie sagt, dass der Fanshop mit Online aufgeht");
+    {
+      const ds = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fuer-eltern.ts")) ?? "/spiel/fuer-eltern.ts").then((f) => f.rechtliches().datenschutz)`);
+      pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("datenschutz") === ds,
+        ds ? "die Datenschutzerklaerung ist da: ein Knopf „Datenschutz“" : "ohne ausgelieferte Datenschutzerklaerung kein Knopf dafuer");
+    }
+    await foto("9-online-aus");
+    await druck("Enter");
+    pruefe(!(await speicher(EINST))?.online && (await seite()) === "onlineschalter", "Enter auf „Aus“ laesst Online aus");
+    await druck("ArrowLeft"); await druck("Enter");
+    const e = await speicher(EINST);
+    pruefe(e?.online === true && e.abgleich === true && e.bestenliste === true, "Pfeil links, Enter: Online an (die alten Felder mit)");
+    pruefe((await gewaehlt()) === "online-an" && (await knopfFarbe("online-an")) === 0xbf0b02 && await steht("Online ist an.") && await steht("✓ An"),
+      "danach steht da „Online ist an.“, „✓ An“ rot gefuellt, die Wahl darauf");
+    await foto("9b-online-an");
+    await druck("Escape");
+    pruefe((await seite()) === "erwachsene" && (await gewaehlt()) === "online" && await steht("Online ist an. Was dabei ins Internet geht, steht unter „Online“."),
+      "Esc: zurueck zu „Für Erwachsene“, die Wahl auf „Online“, unten: Online ist an");
+    await kachelKlick("online"); await kachelKlick("online-aus");
+    pruefe((await speicher(EINST))?.online === false && (await gewaehlt()) === "online-aus", "„Aus“ mit der Maus: wieder aus");
+    await druck("Escape");
+  }
   await druck("Escape");
   pruefe((await seite()) === "einstellungen" && (await gewaehlt()) === "erwachsene", "Esc: zurueck zu den Einstellungen, die Wahl auf „Für Erwachsene“");
   await druck("Escape");

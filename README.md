@@ -115,7 +115,7 @@ an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 ([0049](decisions/0049-lokal-zu-zweit.md)). Koop-Level stehen in einer eigenen Reihe und starten
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, drei feste Emotes, kein Chat; nur in einem Bau mit
-Treff-Adresse und hinter der Elternschranke ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+Treff-Adresse und mit dem Schalter „Online“ ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
 Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
@@ -127,7 +127,15 @@ Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibe
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe und Fell; der Wolf
 wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
-[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md)).
+[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md)). In einem Bau mit Online-Funktionen
+geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne.
+
+**Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
+kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste und den Fanshop. Die
+Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht. Ist er aus, schicken Fanshop,
+Bestenliste und „Ich spiele schon“ Kinder freundlich zu einem Erwachsenen
+([0066](decisions/0066-ein-schalter-online.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
+Fanshop ist offen.
 
 **Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
 Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen
@@ -147,14 +155,14 @@ sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbau
 Landschaften sind Code.
 
 **Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Spielerkarte mit QR-Code, Kurzcode aus
-Bildzeichen, ein Schalter hinter der Elternschranke, voreingestellt aus
+Bildzeichen, eingeschaltet mit „Online“
 ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
 zeigt keinen Knopf dafür und fragt nie ein Netz.
 
 **Die weltweite Bestenliste:** eine Liste je Level für allein und zu zweit (auch online), Namen
 aus den Wortlisten mit Nummer, eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium
-nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und einen Schalter hinter der
-Elternschranke ([0060](decisions/0060-weltweite-bestenliste.md)).
+nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und den Schalter „Online“
+([0060](decisions/0060-weltweite-bestenliste.md)).
 
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
 Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proof of Concept in

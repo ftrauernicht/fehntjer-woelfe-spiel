@@ -17,7 +17,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
-| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten |
+| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
@@ -35,8 +35,8 @@ vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein 
 **„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter einer Rechenaufgabe (zweistellig
 mal einstellig, große Zifferntasten; falsch führt zurück) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
 Dort lassen sich unter „Profile“ ein vergessener Bildcode ausschalten und Profile löschen (mit
-Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff stehen dort auch
-„Weiterspielen“ und „Online“. Darunter steht, was gerade über das Netz geht. **„Spenden“** unter
+Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
+„Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
 „i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, jede Karte
 mit „Öffnen“ zu ihrem Ziel ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Den Knopf gibt es nur,
@@ -57,7 +57,9 @@ Seiten immer da, mit markierten Platzhaltern und einem Hinweis, was zum Ausliefe
 ```bash
 SPIEL_BETREIBER='{"name":"…","anschrift":["…","…"],"email":"…"}' npm run spiel:bauen   # mit Impressum
 node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel                              # was ist ausgeliefert?
-``` Der Platz für „Freunde“ ist in
+```
+
+Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 **Im Fanshop** ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)) kauft jedes
@@ -79,10 +81,26 @@ auf der Kachel und „NEU“ an der Karte heißen: Das kannst du dir jetzt leist
 nicht gesehen. Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
 online den ausgelieferten.
 
+**Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
+Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
+Geräten, Online zu zweit, die Bestenliste, und er öffnet den Fanshop. Kennt der Bau nichts davon
+(keine der Variablen `VITE_ABGLEICH_DIENST`, `VITE_TREFF_DIENST`), gibt es den Schalter nicht und der
+Fanshop ist offen. Die Seite erklärt Eltern in einfachen Sätzen, was online passiert, ohne Adressen,
+und führt mit „Datenschutz“ zur Datenschutzerklärung, sobald der Bau sie ausliefert;
+was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken, und die Wahl steht beim
+Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
+
+Ist Online aus, zeigt das Spiel Kindern an drei Stellen, dass es etwas mit Online gibt, und schickt
+sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop geht mit
+Online auf. Frag einen Erwachsenen.“; die Bestenliste sagt „Die Bestenliste kommt mit Online.“;
+„Ich spiele schon“ sagt, dass Weiterspielen mit Online geht. Von sich aus erscheint einmal je
+Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
+Wolf trägt, behält er, auch im Level. Über „Für Erwachsene“ auf diesen Seiten geht es über die
+Rechenaufgabe zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin das Kind wollte.
+
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
 gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
-das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
-das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+das Spiel fragt nie ein Netz. Ist „Online“ an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
 Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
 **Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
 „Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
@@ -139,8 +157,7 @@ docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https:/
 in einem Bau mit Dienstadresse **und** `VITE_BESTENLISTE=an`; sonst fehlen Kachel, Szene und das
 Mitschreiben ganz. In diesem Bau schreibt das Spiel jeden Lauf mit (Tasten und Bildlänge je Bild) und
 legt beim Tor den besten je Profil, Level und Kategorie in IndexedDB ab, auch ohne Netz. Eingereicht
-wird erst, wenn hinter der Elternschranke „Bestenliste“ eingeschaltet ist (das schaltet
-„Weiterspielen“ mit ein). Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
+wird erst, wenn hinter der Elternschranke „Online“ an ist. Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
 die ersten zehn, den eigenen Platz und den Status des eigenen Laufs („noch nicht eingereicht“,
 „wird geprüft“, „eingetragen“, „nicht anerkannt“). Das Level wechseln ◀ und ▶, die Kategorie zwei
 Knöpfe darunter; Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
@@ -175,7 +192,7 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“, „Online“ und „Bestenliste“, für das ganze Gerät |
+| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
@@ -310,8 +327,7 @@ Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 **Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
 Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse
 gebaut ist (`VITE_TREFF_DIENST`); sonst fehlen Kachel und Schalter, und das Spiel öffnet nie eine
-Verbindung. Hinter der Elternschranke steht dann „Online“: ein Schalter je Gerät, zuerst **aus**.
-Ist er an, steht im Hauptmenü die Kachel **„Online“**:
+Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü die Kachel **„Online“**:
 
 | Schritt | |
 |---|---|

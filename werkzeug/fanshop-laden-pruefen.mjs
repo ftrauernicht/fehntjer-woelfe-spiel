@@ -10,7 +10,11 @@
  * anziehen, gemerkt im Profil, Look im Level fuer Spieler 1, Spieler 2 zu
  * zweit im ausgelieferten Look. Dazu die Augenfarbe (ADR 0071): kaufen,
  * anziehen, in der Vorschau und im Level gruen - gemessen an den Bildpunkten,
- * die die Augenkarte als Iris ausweist. Dass Abschlusspunkte nur allein zaehlen,
+ * die die Augenkarte als Iris ausweist. Kennt der Bau etwas, das online geht, ist der
+ * Laden zuerst zu (ADR 0066): Schloss auf der Kachel, Antippen erklaert es,
+ * „Online" hinter der Elternschranke schliesst auf; ausgeschaltet behaelt der
+ * Wolf, was er traegt. Ohne Online im Bau ist der Laden offen. Offen zeigt die
+ * Kachel den Punktestand. Dass Abschlusspunkte nur allein zaehlen,
  * haengt an derselben Bedingung wie der Fortschritt (szene-probe.ts, am Tor).
  * Die Rechnung ohne Browser prueft werkzeug/fanshop-pruefen.mjs.
  *
@@ -171,7 +175,38 @@ try {
   pruefe(await werten(`messhaken.device.input.touch`), "die Seite gilt als Touch-Geraet: Phaser liest Beruehrungen selbst");
   const kacheln = await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
   pruefe(kacheln.includes("fanshop"), "die Kachel „Fanshop“ steht im Menue");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`), "mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel");
+  const menueHat = (name) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === ${jsWert(name)})`);
+  const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
+  const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);
+  if (onlineGebaut) {
+    console.log("   (der Bau kennt Online: der Laden ist zuerst zu)");
+    pruefe(await menueHat("fanshop-schloss") && !(await menueHat("fanshop-neu")) && !(await menueHat("fanshop-punkte")),
+      "Online aus: ein Schloss auf der Kachel, kein roter Punkt, kein Punktestand");
+    await foto("0a-zu");
+    await knopfKlick("menue", "fanshop");
+    await schlaf(300);
+    const menue = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return { seite: m.seite, wahl: m.knoepfe[m.wahl]?.name }; })()`);
+    pruefe(!(await werten(`messhaken.scene.isActive("fanshop")`)) && (await menue()).seite === "fanshopzu", "Antippen fuehrt nicht in den Laden, sondern zur Erklaerung");
+    pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === "Der Fanshop geht mit Online auf. Frag einen Erwachsenen.")`)
+      && (await menue()).wahl === "zurueck", "dort ein Satz fuers Kind; vorgewaehlt ist „Zurück“");
+    await foto("0b-zu-erklaert");
+    await druck("Escape");
+    pruefe((await menue()).seite === "start" && (await menue()).wahl === "fanshop", "Esc: zurueck, die Wahl steht auf „Fanshop“");
+    await knopfKlick("menue", "fanshop"); await schlaf(200);
+    await knopfKlick("menue", "erwachsene");
+    pruefe((await menue()).seite === "schranke", "„Für Erwachsene“ fuehrt zur Rechenaufgabe");
+    const { a, b } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+    for (const z of String(a * b)) await knopfKlick("menue", `ziffer-${z}`);
+    await knopfKlick("menue", "pruefen");
+    pruefe((await menue()).seite === "onlineschalter" && (await menue()).wahl === "online-aus", "richtig gerechnet: der Schalter „Online“, die Wahl auf „Aus“");
+    await knopfKlick("menue", "online-an");
+    pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "„An“: gleich in den Laden");
+    await druck("Escape");
+    await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
+  }
+  pruefe(await menueHat("fanshop-neu") && !(await menueHat("fanshop-schloss")), "offen, mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel, kein Schloss");
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.text`) === "20",
+    "die Kachel zeigt den Punktestand: 20");
   await foto("0-menue");
   await knopfKlick("menue", "fanshop");
   pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "Mausklick auf die Kachel oeffnet den Laden");
@@ -278,11 +313,17 @@ try {
 
   console.log("4. Im Spiel");
   await druck("ArrowLeft"); await druck("ArrowLeft"); await druck("ArrowUp");
-  await neuLaden();   // Stand frisch aus dem Speicher - wie beim naechsten Mal
+  // Online wieder aus: Der Laden ist dann zu, aber was der Wolf traegt, behaelt er (ADR 0066).
+  const onlineAus = (await werten(`${`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/online.ts")) ?? "/spiel/online.ts")`}.then((o) => o.onlineGebaut())`))
+    ? `{ const e = JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")); e.online = false; e.abgleich = false; e.bestenliste = false;
+         localStorage.setItem("fehntjer-woelfe:einstellungen", JSON.stringify(e)); }` : "";
+  await neuLaden(onlineAus);   // Stand frisch aus dem Speicher - wie beim naechsten Mal
+  if (onlineAus) pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-schloss")`),
+    "Online wieder aus: Schloss auf der Kachel");
   await werten(`messhaken.scene.getScene("menue").scene.start("probe", { level: ${jsWert(erstes.name)} })`);
   pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body`, 20000), "das Level startet");
   const tex = await werten(`messhaken.scene.getScene("probe").wolf.texture.key`);
-  pruefe(tex.startsWith("wolf~"), `Spieler 1 traegt den Look des Profils (Textur ${tex})`);
+  pruefe(tex.startsWith("wolf~"), `Spieler 1 traegt den Look des Profils (Textur ${tex})${onlineAus ? ", auch mit Online aus" : ""}`);
   const gleichGross = await werten(`(() => { const w = messhaken.scene.getScene("probe").wolf, a = messhaken.textures.getFrame("wolf", "idle-00");
     return w.frame.cutWidth === a.cutWidth && w.frame.cutHeight === a.cutHeight; })()`);
   pruefe(gleichGross, "dieselbe Bildgroesse wie der Atlas: Hitbox und Anker unveraendert");
