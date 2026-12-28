@@ -30,6 +30,8 @@ import { createServer as netzServer } from "node:net";
 import { pglite, postgres, wartenAuf, zielAusUmgebung } from "../server/datenbank.mjs";
 import { profilZusammen } from "../src/logik/abgleich.ts";
 import { geheimnisText, KOPPEL_FRIST_MS, KOPPELZEICHEN, standPruefen, standText } from "../src/logik/kopplung.ts";
+import { lesen as fanshopLesen, look } from "../src/logik/fanshop.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 
 let fehler = 0, gut = 0;
 const pruefe = (ok, text) => { if (ok) gut++; else fehler++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -141,6 +143,17 @@ pruefe(e.probe.rang === "gold" && e.probe.baelle === 3 && e.probe.zeit === 70, "
 pruefe(a.stand.teile.fanshop.dinge.join() === "muetze,schal", "Fanshop: beide Kaeufe (Vereinigung)");
 pruefe(a.stand.profil.name === "Mutiger Wolf", "Name: der juengere gewinnt");
 pruefe(await a.abgleichen() === 200 && a.text() === b.text(), "noch ein Abgleich aendert nichts");
+
+// Fanshop-Eintraege, wie das Spiel sie schreibt - auch die Augenfarben (ADR 0071). Der Dienst
+// prueft Teile nur auf Form und Groesse; neue Artikel muessen durchgehen, ohne ihn anzufassen.
+a.kaufen("hat:augen-gruen:20"); a.kaufen(`trage:augen:${uhr}:augen-gruen`);
+uhr += 1000;
+b.kaufen("hat:augen-bernstein:25"); b.kaufen(`trage:augen:${uhr}:augen-bernstein`);
+pruefe(await a.abgleichen() === 200 && await b.abgleichen() === 200 && await a.abgleichen() === 200 && a.text() === b.text(),
+  "Augenfarben gehen durch den Dienst (Tablet gruen, Handy spaeter Bernstein)");
+const augen = fanshopLesen(JSON.stringify(a.stand.teile.fanshop));
+pruefe(augen && augen.besitz["augen-gruen"] === 20 && augen.besitz["augen-bernstein"] === 25 && look(augen, KATALOG).augen === "#E0A020",
+  "danach gehoeren beide Augenfarben dem Profil, die juengere Wahl (Bernstein) ist angezogen");
 
 // Andere Reihenfolge, gleiches Ergebnis: zwei frische Geraete, Handy zuerst.
 {

@@ -7,7 +7,8 @@
  * Geprueft wird, worauf sich ein Kind verlassen muss: Punkte kommen nur vom
  * Spielen, der erste Artikel ist nach ein, zwei Leveln erreichbar, gekauft ist
  * gekauft, und nichts Kaputtes im Speicher haelt das Spiel an. Dazu der
- * Katalog (jede Zeichnung da?) und das Umfaerben (Augen bleiben blau).
+ * Katalog (jede Zeichnung da?) und das Umfaerben (Augen bleiben blau, bis
+ * ein Kind eine Augenfarbe anzieht - dann ohne blauen Saum, ADR 0071).
  * Exit 0 gruen, 1 rot.
  */
 import { existsSync } from "node:fs";
@@ -15,7 +16,8 @@ import * as F from "../src/logik/fanshop.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { faerben, tafel, VORLAGE, rgb, SCHWELLE } from "../src/logik/umfaerben.ts";
+import { faerben, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
+import { bereichVon } from "../kunst/ausstattung.mjs";
 import { mengeZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 
 let rot = 0;
@@ -81,6 +83,46 @@ console.log("\n  Kaufen und Anlegen");
   pruefe(l.fell?.mittel === "#8A5D3E" && l.muster?.name === "streifen" && l.kopf === "kappe" && !l.trikot,
          "Look: Fell, Muster und Kappe zugleich, Trikot wie die Vorlage");
   pruefe(F.lookSchluessel(F.look(F.leer(), KATALOG)) === F.lookSchluessel({}), "Grundausstattung = Vorlage, nichts zu faerben");
+}
+
+console.log("\n  Augen (ADR 0071)");
+{
+  const w = (id) => ({ id, zeit: 5 });
+  const blau = F.getragen(F.leer(), KATALOG, "augen");
+  pruefe(blau?.id === "augen-blau" && blau.grund && blau.aussehen.art === "vorlage", "Grundausstattung sind blaue Augen, so wie der Wolf ausgeliefert wird");
+  pruefe(F.look(F.leer(), KATALOG).augen === undefined, "ohne Augenfarbe steht im Look nichts: nichts zu faerben, die Augen bleiben blau");
+  const augen = KATALOG.filter((a) => a.platz === "augen");
+  pruefe(augen.length >= 4 && augen.length <= 4 && augen.every((a) => a.kategorie === "kopf"),
+         `vier Augenfarben im Reiter „Kopf“, eine Reihe (${augen.map((a) => a.name).join(", ")})`);
+  pruefe(augen.filter((a) => !a.grund).every((a) => a.preis >= billigster && a.preis <= 30), "Augen kosten so viel wie Schuhe oder Kappe (20 bis 25)");
+  const gruen = artikel("augen-gruen");
+  const k = F.kaufen(F.leer(), gruen, gruen.preis, 1000);
+  pruefe(k.ok && F.look(k.stand, KATALOG).augen === "#3FA34D", "gekauft und angezogen: der Look traegt gruene Augen");
+  pruefe(k.ok && F.angebot(k.stand, KATALOG, gruen, 0).art === "traegt", "Augen lassen sich nicht ausziehen, nur wechseln (wie das Fell)");
+  pruefe(k.ok && F.angebot(k.stand, KATALOG, blau, 0).art === "anziehen", "zurueck zu Blau geht jederzeit, kostenlos");
+  const mitKappe = F.kaufen(k.stand, artikel("kappe"), 99, 2000);
+  const l = mitKappe.ok && F.look(mitKappe.stand, KATALOG);
+  pruefe(l && l.kopf === "kappe" && l.augen === "#3FA34D", "Kappe und Augenfarbe zugleich: zwei Plaetze in einem Reiter");
+  pruefe(F.lookSchluessel({ kopf: "kappe" }) === JSON.stringify([undefined, undefined, undefined, undefined, "kappe"]),
+         "ein Look ohne Augen behaelt seinen alten Schluessel (Texturname)");
+  pruefe(F.lookSchluessel({ augen: "#3FA34D" }) !== F.lookSchluessel({}), "andere Augen sind ein eigener Look");
+  // Ein Speicherstand von vor den Augen: gilt unveraendert, die Augen sind blau.
+  const alt = JSON.stringify({ version: 1, dinge: ["hat:kappe:25", "sah:kappe", "trage:kopf:7:kappe", "ziel:probe:2"], geaendert: 9 });
+  const s = F.lesen(alt);
+  pruefe(s && s.besitz.kappe === 25 && F.look(s, KATALOG).kopf === "kappe" && F.look(s, KATALOG).augen === undefined,
+         "alter Speicherstand ohne Augen: gelesen wie vorher, Augen blau");
+  pruefe(s && F.alsText(s, 9) === alt, "alter Speicherstand: unveraendert zurueckgeschrieben");
+  const text = F.alsText(mitKappe.stand, 3000);
+  pruefe(/"trage:augen:\d+:augen-gruen"/.test(text) && text.includes("hat:augen-gruen:20"), "gespeichert als hat:augen-gruen und trage:augen");
+  pruefe(JSON.stringify(F.lesen(text)) === JSON.stringify(mitKappe.stand), "Augen: Schreiben und Lesen ergibt dasselbe");
+  // Zwei Geraete: eines gruen, eines spaeter Bernstein - die juengste Wahl gilt, beide gekauft.
+  const b = F.kaufen(F.leer(), artikel("augen-bernstein"), 99, 4000).stand;
+  const z = F.lesen(JSON.stringify(mengeZusammen(JSON.parse(F.alsText(k.stand, 1)), JSON.parse(F.alsText(b, 2)))));
+  pruefe(z.besitz["augen-gruen"] === 20 && z.besitz["augen-bernstein"] === 25 && F.look(z, KATALOG).augen === "#E0A020",
+         "Abgleich: beide Augenfarben gehoeren dem Profil, die juengere ist angezogen");
+  pruefe(F.getragen({ ...F.leer(), angelegt: { augen: w("augen-gruen") } }, KATALOG, "augen")?.id === "augen-blau",
+         "angelegt, aber nicht besessen: blau");
+  pruefe(F.katalogFehler([{ ...gruen, id: "augen-x", aussehen: { art: "augen", farbe: "gruen" } }]).length > 0, "Pruefung findet eine kaputte Augenfarbe");
 }
 
 console.log("\n  Neu");
@@ -174,6 +216,38 @@ console.log("\n  Umfaerben");
   const mt = tafel(VORLAGE.fell, { dunkel: "#000000", mittel: "#000000", hell: "#FF0000" });
   faerben(fleck, new Uint8ClampedArray([255, 0, 0, 255]), new Uint8ClampedArray([255, 0, 0, 255]), { muster: mt });
   pruefe(fleck[0] === 255 && fleck[1] === 0, "Muster ohne Fellfarbe: der Fleck sitzt auf dem grauen Fell");
+
+  // Augen: eigene Karte; der Iris-Anteil eines Punktes wird gegen die neue Farbe getauscht.
+  pruefe(["#4295CD", "#4A96CA", "#3D97D3", "#4895CA"].every((f) => bereichVon("auge-vorn", f) === "iris" && bereichVon("auge-hinten", f) === "iris"),
+         "alle vier Blautoene der Iris gehoeren zur Iris");
+  pruefe(["#18181B", "#1E1E22", "#BABFC5", "#BFC3C7", "#F5F5F6", "#F9F9F9"].every((f) => bereichVon("auge-vorn", f) === "sonst"),
+         "Pupille, Ring, Lederhaut und Glanzlicht nicht");
+  pruefe(bereichVon("kopf", "#4295CD") !== "iris", "Iris gibt es nur im Augenteil");
+  const zielFarbe = "#3FA34D", z0 = rgb(zielFarbe), ta = z0, iris = rgb(IRIS);
+  // Iris; Iris halb mit Schwarz (Pupille), halb mit Weiss (Lederhaut), ein Viertel mit Grau
+  // (Lederhautschatten); Lederhaut; Fell
+  const grau = rgb("#BABFC5");
+  const mix = (c, m, a = 0.5) => c.map((v, k) => Math.round(v * a + m[k] * (1 - a)));
+  const augenBild = () => new Uint8ClampedArray([...iris, 255, ...mix(iris, [0, 0, 0]), 255, ...mix(iris, [255, 255, 255]), 255,
+                                                 ...mix(iris, grau, 0.25), 255, 245, 245, 246, 255, 185, 191, 199, 255]);
+  const augenKarte = new Uint8ClampedArray([255, 255, 255, 255, 128, 128, 128, 255, 128, 128, 128, 255, 64, 64, 64, 255,
+                                            0, 0, 0, 255, 0, 0, 0, 255]);
+  const ab = augenBild();
+  faerben(ab, null, null, { augen: ta }, augenKarte);
+  const nah = (a, b, d = 3) => a.every((v, k) => Math.abs(v - b[k]) <= d);
+  const px = (b, i) => [b[i * 4], b[i * 4 + 1], b[i * 4 + 2]];
+  pruefe(nah(px(ab, 0), z0, 0), "die Iris wird die neue Farbe");
+  pruefe(nah(px(ab, 1), mix(z0, [0, 0, 0])), `Kante zur Pupille: halb neue Farbe, halb Schwarz - kein blauer Saum (${px(ab, 1)})`);
+  pruefe(nah(px(ab, 2), mix(z0, [255, 255, 255])), `Kante zur Lederhaut: halb neue Farbe, halb Weiss (${px(ab, 2)})`);
+  pruefe(nah(px(ab, 3), mix(z0, grau, 0.25)), `wenig Iris im grauen Schatten: bleibt grau mit einem Hauch Gruen (${px(ab, 3)})`);
+  pruefe(ab[16] === 245 && ab[20] === 185, "Lederhaut und Fell bleiben, ohne Bereichskarte wird nur die Iris gefaerbt");
+  const ohneKarte = augenBild();
+  faerben(ohneKarte, null, null, { augen: ta }, null);
+  pruefe(ohneKarte[0] === iris[0] && ohneKarte[2] === iris[2], "ohne Augenkarte bleibt die Iris blau");
+  const zusammen = augenBild();
+  faerben(zusammen, new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 0, 0, 255]),
+          null, { augen: ta, fell: t }, augenKarte);
+  pruefe(nah(px(zusammen, 0), z0, 0) && zusammen[20] !== 185, "Augen und Fell zugleich: beide gefaerbt");
 }
 
 console.log(`\n  ${rot ? `${rot} ROT` : "alles GRUEN"}\n`);

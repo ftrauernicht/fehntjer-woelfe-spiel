@@ -59,7 +59,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0045](0045-hauptmenue-vor-der-levelauswahl.md) | Ein Hauptmenü vor der Levelauswahl, Einstellungen an einer Stelle, Elternschranke | Angenommen | 2026-12-23 |
 | [0046](0046-vollbild-und-breites-bild-auf-dem-handy.md) | Vollbild und breiteres Bild auf Handy und Tablet | Angenommen | 2026-12-23 |
 | [0047](0047-profile-auf-dem-geraet.md) | Profile auf dem Gerät: eine Liste, ein Namensraum je Kind, Namen aus Wortlisten, kein „Neues Spiel“ | Angenommen | 2026-12-24 |
-| [0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md) | Der Wolf wird im Spiel umgefärbt, Kopf-Artikel folgen einer Kopfmatrix | Angenommen | 2026-12-24 |
+| [0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md) | Der Wolf wird im Spiel umgefärbt, Kopf-Artikel folgen einer Kopfmatrix | Angenommen; Augen nicht mehr immer blau (0071) | 2026-12-24 |
 | [0049](0049-lokal-zu-zweit.md) | Lokal zu zweit: zweiter Wolf, Kamera für zwei, Blase statt Neustart | Angenommen | 2026-12-24 |
 | [0050](0050-gleich-rechnen-korrekt-gerundet.md) | Winkelfunktionen korrekt gerundet und selbst gerechnet, damit jeder Browser dasselbe Spiel rechnet | Angenommen | 2026-12-24 |
 | [0051](0051-wind-am-timmeler-meer.md) | Wind am Timmeler Meer: angekündigt durch Fahnen, nach der Uhr, schiebt nur den Wolf und nur im Sprung | Angenommen | 2026-12-24 |
@@ -79,6 +79,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0068](0068-handy-drehen-knoepfe-auftrag.md) | Auf dem Handy: Dreh-Hinweis ohne Wort über dem Spielbild, deutlichere Touch-Knöpfe, Auftrag bis zum ersten Schritt | Angenommen | 2026-12-28 |
 | [0069](0069-pause-im-level.md) | Pause im Level: Esc, ☰ und Start halten an (Weiterspielen, Nochmal, Levels), am Ziel direkt zur Auswahl, keine Pause online (kurze Nachfrage) und beim Selbsttakt; Karte, Punktverlust und Weg zur Fahne als reine Anzeige | Angenommen | 2026-12-28 |
 | [0070](0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md) | Impressum und Datenschutz als eigene HTML-Seiten, Angaben des Betreibers an einer Stelle, ausgeliefert erst ohne Platzhalter und ohne Entwurf; Spenden nur mit echtem Ziel, Stand statt Version, kein „Probelauf“, leere Konsole | Angenommen; Angaben und Prüfung der Datenschutzerklärung offen | 2026-12-28 |
+| [0071](0071-augenfarben-im-fanshop.md) | Augenfarben im Fanshop: Blau bleibt Grundausstattung, Braun, Grün und Bernstein als zweite Reihe im Reiter „Kopf“, eigene Augenkarte aus dem Rig, der Iris-Anteil jedes Bildpunkts wird gegen die neue Farbe getauscht | Angenommen | 2026-12-28 |
 
 ## Status-Werte
 

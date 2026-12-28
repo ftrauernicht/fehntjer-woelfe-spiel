@@ -51,8 +51,8 @@ Verbindlich, nicht Geschmackssache:
 | Keine echten Nachbarvereine | Gegnermannschaften sind erfunden |
 | Maßstab | Kleinfeld. Kein Riesenpokal, kein Konfettiregen |
 
-Eine Ausnahme: Im Fanshop darf ein Kind Fellfarbe und Fellmuster seines Wolfs selbst wählen
-([ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Ausgeliefert und auf
+Eine Ausnahme: Im Fanshop darf ein Kind Fellfarbe, Fellmuster und Augenfarbe seines Wolfs selbst wählen
+([ADR 0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md), [ADR 0071](decisions/0071-augenfarben-im-fanshop.md)). Ausgeliefert und auf
 jedem Bild außerhalb des Spiels bleibt der Wolf, wie oben beschrieben.
 
 Sponsorenlogos werden **nie** nachgebaut und liegen nicht im Repository. Das

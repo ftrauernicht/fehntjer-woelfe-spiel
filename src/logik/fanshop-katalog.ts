@@ -12,7 +12,9 @@
  * frei sein (ADR 0044). Ein Verlauf nennt drei Toene - Schatten, Grundton,
  * Licht -, die an die Stelle der drei Toene der Vorlage treten.
  *
- * STAND: Auswahl und Preise freigegeben am 24.12.2026 (ADR 0048).
+ * STAND: Auswahl und Preise freigegeben am 24.12.2026 (ADR 0048). Die
+ * Augenfarben kamen am 28.12.2026 dazu (ADR 0071); ihre Preise liegen wie
+ * Schuhe und Kappe bei 20 bis 25.
  */
 import type { Artikel } from "./fanshop.ts";
 
@@ -35,6 +37,13 @@ export const KATALOG: readonly Artikel[] = [
   { id: "kopf-frei", kategorie: "kopf", platz: "kopf", name: "Ohne", preis: 0, grund: true, aussehen: { art: "vorlage" } },
   { id: "muetze", kategorie: "kopf", platz: "kopf", name: "Mütze", preis: 15, aussehen: { art: "kopf", bild: "muetze" } },
   { id: "kappe", kategorie: "kopf", platz: "kopf", name: "Kappe", preis: 25, aussehen: { art: "kopf", bild: "kappe" } },
+
+  // --- Augen (im Reiter Kopf, zweite Reihe; ADR 0071). Blau ist die Grundausstattung.
+  { id: "augen-blau", kategorie: "kopf", platz: "augen", name: "Blau", preis: 0, grund: true, aussehen: { art: "vorlage" } },
+  { id: "augen-braun", kategorie: "kopf", platz: "augen", name: "Braun", preis: 20, aussehen: { art: "augen", farbe: "#8B5A2B" } },
+  { id: "augen-gruen", kategorie: "kopf", platz: "augen", name: "Grün", preis: 20, aussehen: { art: "augen", farbe: "#3FA34D" } },
+  { id: "augen-bernstein", kategorie: "kopf", platz: "augen", name: "Bernstein", preis: 25,
+    aussehen: { art: "augen", farbe: "#E0A020" } },
 
   // --- Fell
   { id: "fell-grau", kategorie: "fell", platz: "fellfarbe", name: "Wolfsgrau", preis: 0, grund: true,

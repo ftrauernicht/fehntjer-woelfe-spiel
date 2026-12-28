@@ -9,7 +9,7 @@ kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
 kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (stillgelegt)
 kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
-                 ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
+                 ausstattung.mjs   welcher Pfad Fell, Trikot, Schuh oder Iris ist; Muster, Kopfmatrix
 kunst/muster/    Fellmuster je Koerperteil (Fanshop)
 kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
@@ -39,8 +39,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Home-Bildschirm (laeuft mit npm run atlas)
                  vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
                                     dem Rig nach docs/social-preview.png
-                 fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
-                                    Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
+                 fanshop-atlas.mjs  Bereichs-, Augen- und Musterkarten, Kopfmatrizen und
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048, 0071; laeuft
                                     mit npm run atlas, neu nur bei Aenderung)
                  fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
                  fanshop-messen.mjs was das Umfaerben im Browser kostet
@@ -104,7 +104,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
                  fanshop-katalog.ts  die Artikel als Daten
-                 umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
+                 umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
                  spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)

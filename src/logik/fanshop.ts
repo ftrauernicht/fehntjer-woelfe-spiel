@@ -72,9 +72,10 @@ export type Kategorie = (typeof KATEGORIEN)[number];
 /**
  * Was man gleichzeitig tragen kann: je Platz genau eines. Fellfarbe und
  * Fellmuster stehen im selben Reiter, sind aber zwei Plaetze - ein brauner
- * Wolf mit Streifen traegt beides.
+ * Wolf mit Streifen traegt beides. Ebenso Kopf und Augen im Reiter "Kopf"
+ * (ADR 0071): eine Kappe und gruene Augen zugleich.
  */
-export const PLAETZE = ["trikot", "schuhe", "kopf", "fellfarbe", "fellmuster"] as const;
+export const PLAETZE = ["trikot", "schuhe", "kopf", "fellfarbe", "fellmuster", "augen"] as const;
 export type Platz = (typeof PLAETZE)[number];
 
 /** Wie ein Artikel aussieht. Mehr als diese Daten braucht ein neuer Artikel nicht. */
@@ -86,6 +87,8 @@ export type Aussehen =
   | { readonly art: "schuhe"; readonly verlauf: Verlauf }
   /** `bild` ist der Dateiname in kunst/artikel/ ohne .svg. */
   | { readonly art: "kopf"; readonly bild: string }
+  /** Eine Farbe fuer die Iris - sie ist flach, ohne Schatten und Licht (logik/umfaerben.ts, IRIS). */
+  | { readonly art: "augen"; readonly farbe: string }
   /** So, wie der Wolf ausgeliefert wird - nichts umfaerben, nichts aufsetzen. */
   | { readonly art: "vorlage" };
 
@@ -115,6 +118,7 @@ export function katalogFehler(k: readonly Artikel[]): string[] {
     if (a.grund && a.preis !== 0) f.push(`${a.id}: Grundausstattung kostet nichts`);
     if (a.aussehen.art !== "vorlage" && a.aussehen.art !== a.platz) f.push(`${a.id}: Aussehen ${a.aussehen.art} passt nicht zu Platz ${a.platz}`);
     if (!a.name.trim() || a.name.length > 14) f.push(`${a.id}: Name leer oder laenger als 14 Zeichen`);
+    if (a.aussehen.art === "augen" && !/^#[0-9A-F]{6}$/.test(a.aussehen.farbe)) f.push(`${a.id}: Augenfarbe als #RRGGBB (grosse Buchstaben)`);
   }
   for (const p of PLAETZE)
     if (k.filter((a) => a.platz === p && a.grund).length > 1) f.push(`${p}: mehr als eine Grundausstattung`);
@@ -316,6 +320,8 @@ export interface Look {
   readonly trikot?: Verlauf;
   readonly schuhe?: Verlauf;
   readonly kopf?: string;
+  /** Die Farbe der Iris (#RRGGBB). Fehlt sie, bleiben die Augen blau. */
+  readonly augen?: string;
 }
 
 export function look(s: FanshopStand, k: readonly Artikel[]): Look {
@@ -328,12 +334,18 @@ export function look(s: FanshopStand, k: readonly Artikel[]): Look {
     else if (a.art === "trikot") l.trikot = a.verlauf;
     else if (a.art === "schuhe") l.schuhe = a.verlauf;
     else if (a.art === "kopf") l.kopf = a.bild;
+    else if (a.art === "augen") l.augen = a.farbe;
   }
   return l;
 }
 
-/** Ein kurzer, fester Schluessel fuer ein Aussehen - gleiche Looks teilen sich eine Textur. */
-export const lookSchluessel = (l: Look): string => JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.kopf]);
+/**
+ * Ein kurzer, fester Schluessel fuer ein Aussehen - gleiche Looks teilen sich
+ * eine Textur. Die Augen haengen nur an, wenn sie anders sind: So behaelt
+ * jeder Look ohne Augenfarbe seinen alten Schluessel und Texturnamen.
+ */
+export const lookSchluessel = (l: Look): string =>
+  JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.kopf, ...(l.augen ? [l.augen] : [])]);
 
 /**
  * Zur Probe: der Look, wenn `a` angelegt waere - auch wenn man ihn noch nicht

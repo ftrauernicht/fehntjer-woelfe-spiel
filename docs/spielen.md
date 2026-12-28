@@ -17,6 +17,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
+| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
@@ -58,6 +59,25 @@ SPIEL_BETREIBER='{"name":"…","anschrift":["…","…"],"email":"…"}' npm run
 node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel                              # was ist ausgeliefert?
 ``` Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
+
+**Im Fanshop** ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)) kauft jedes
+Profil mit Punkten, die es beim Spielen verdient hat: Ränge, Meilensteine und 2 je geschafftes
+Level. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liegen vier Reiter.
+
+| Reiter | oben | unten |
+|---|---|---|
+| **Trikot** | Heim, Auswärts (40) | |
+| **Schuhe** | Rot, Gelb (20), Schwarz (20) | |
+| **Kopf** | Ohne, Mütze (15), Kappe (25) | Augen: Blau, Braun (20), Grün (20), Bernstein (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
+| **Fell** | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) | Ohne Muster, Flecken (50), Streifen (50) |
+
+Gratis von Anfang an ist, was der ausgelieferte Wolf trägt: Heimtrikot, rote Schuhe, nichts auf
+dem Kopf, blaue Augen, wolfsgraues Fell. Antippen einer Karte wählt nur; der große Knopf darunter
+kauft („Kaufen für 20“), zieht an oder aus, oder sagt, wie viele Punkte noch fehlen. Kopf-Artikel
+und Muster lassen sich ausziehen, Trikot, Schuhe, Augen und Fell nur wechseln. Ein roter Punkt
+auf der Kachel und „NEU“ an der Karte heißen: Das kannst du dir jetzt leisten und hast es noch
+nicht gesehen. Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
+online den ausgelieferten.
 
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
 gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
