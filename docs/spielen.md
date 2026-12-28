@@ -21,7 +21,7 @@ große Kacheln mit Bild und einem Wort.
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
-| **i**, oben rechts | Über das Spiel, Version, Dank. Darunter „Spenden“ |
+| **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten) |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
 frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
@@ -36,10 +36,27 @@ mal einstellig, große Zifferntasten; falsch führt zurück) ([ADR 0065](../deci
 Dort lassen sich unter „Profile“ ein vergessener Bildcode ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff stehen dort auch
 „Weiterspielen“ und „Online“. Darunter steht, was gerade über das Netz geht. **„Spenden“** unter
-„i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, alle drei
-noch als „kommt bald“ ohne Link ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
-[ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Der Platz für „Freunde“ ist in
+„i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, jede Karte
+mit „Öffnen“ zu ihrem Ziel ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
+[ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Den Knopf gibt es nur,
+wenn beim Bauen mindestens ein Spendenweg gesetzt ist (`VITE_SPENDE_ENTWICKLUNG`,
+`VITE_SPENDE_VEREIN`, je eine `https`-Adresse; [ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)).
+Sonst gibt es nirgends einen Spendenhinweis.
+
+**Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+sind eigene Seiten neben dem Spiel, `/impressum.html` und `/datenschutz.html`, am Handy lesbar. Unter
+„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Rechenaufgabe. Name, Anschrift und E-Mail des
+Betreibers stehen an einer Stelle: `deploy/betreiber.json` oder die Bauvariable `SPIEL_BETREIBER`
+(dasselbe JSON, schlägt die Datei). Solange dort ein Platzhalter „[BITTE EINSETZEN: …]“ steht, lässt der
+Bau beide Seiten weg und das Spiel zeigt keinen Knopf dafür. Die Datenschutzerklärung ist zusätzlich
+ein Entwurf (Kommentar `<!-- ENTWURF` oben in `src/datenschutz.html`, offene Stellen als „[offen: …]“):
+Sie geht erst hinaus, wenn beides nach der Prüfung entfernt ist. Im Entwicklungsserver sind beide
+Seiten immer da, mit markierten Platzhaltern und einem Hinweis, was zum Ausliefern fehlt.
+
+```bash
+SPIEL_BETREIBER='{"name":"…","anschrift":["…","…"],"email":"…"}' npm run spiel:bauen   # mit Impressum
+node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel                              # was ist ausgeliefert?
+``` Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
 
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
@@ -140,7 +157,7 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 |---|---|
 | `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“, „Online“ und „Bestenliste“, für das ganze Gerät |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
-| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 

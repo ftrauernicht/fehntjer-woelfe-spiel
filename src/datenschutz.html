@@ -1,0 +1,169 @@
+<!doctype html>
+<!-- ENTWURF - noch nicht rechtlich geprueft (ADR 0070).
+  Solange diese Zeile steht oder irgendwo "[offen" vorkommt, liefert der Bau diese Seite
+  nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
+  [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
+
+  Grundlage ist, was der Code tut (Stand 28.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
+  an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
+  Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
+  server/bestenliste.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts, ADR 0004, 0052, 0054,
+  0058, 0060, 0064.
+
+  Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
+  oder SPIEL_BETREIBER).
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#BF0B02">
+<link rel="icon" type="image/png" href="/symbol-192.png">
+<title>Datenschutz – Fehntjer Wölfe</title>
+<link rel="stylesheet" href="./rechtliches.css">
+</head>
+<body>
+<header><a href="./">Fehntjer Wölfe</a></header>
+<main>
+<h1>Datenschutz</h1>
+<p class="stand">Stand: 28. Dezember 2026</p>
+
+<div class="kurz">
+<p><strong>Das Wichtigste in Kürze</strong></p>
+<ul>
+<li>Das Spiel braucht kein Konto. Es setzt keine Cookies, zeigt keine Werbung und benutzt keine
+Werkzeuge zur Auswertung oder Verfolgung.</li>
+<li>Ohne die Online-Funktionen bleibt alles im Browser auf Ihrem Gerät.</li>
+<li>Die Online-Funktionen sind zuerst ausgeschaltet. Einschalten kann sie nur ein Erwachsener,
+hinter einer Rechenaufgabe (Zahnrad, dann „Für Erwachsene“).</li>
+<li>Namen im Spiel kommen aus Wortlisten, etwa „Flinker Wolf 7“. Ein Kind kann keinen echten Namen
+eintippen.</li>
+</ul>
+</div>
+
+<h2>Wer verantwortlich ist</h2>
+<address>
+{{name}}<br>
+{{anschrift}}<br>
+E-Mail: {{email-link}}
+</address>
+<p>Das Spiel wird privat betrieben. Mehr dazu im <a href="./impressum.html">Impressum</a>.</p>
+
+<h2>Beim Aufrufen der Seite</h2>
+<p>Wie bei jeder Webseite schickt Ihr Browser beim Laden technisch nötige Angaben an den Server,
+darunter Ihre IP-Adresse und die angefragte Datei. Der Webserver des Spiels schreibt darüber kein
+Protokoll. <span class="offen">[offen: Vor dem Webserver des Spiels und vor den Online-Diensten
+sitzt ein weiterer Server, der die verschlüsselte Verbindung annimmt (Reverse Proxy). Ob und wie
+lange er Zugriffe protokolliert, ist hier nicht belegt. Klären und eintragen.]</span></p>
+<p>Alle Dateien des Spiels kommen vom eigenen Server, als Schrift nimmt es die des Geräts. Fremde
+Server fragt das Spiel nie an.</p>
+
+<h2>Was im Browser gespeichert wird</h2>
+<p>Damit sich das Spiel den Fortschritt merkt, speichert es im Browser auf Ihrem Gerät
+(„localStorage“). Diese Daten verlassen das Gerät nicht, solange die Online-Funktionen aus sind.</p>
+<dl class="speicher">
+<dt>Einstellungen</dt>
+<dd>Landschaft, Touch-Knöpfe und die Schalter für Erwachsene. Schlüssel
+<code>fehntjer-woelfe:einstellungen</code>.</dd>
+<dt>Profile</dt>
+<dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt, ein
+Bildcode aus drei Bildern. Schlüssel <code>fehntjer-woelfe:profile</code>.</dd>
+<dt>Fortschritt je Profil</dt>
+<dd>Pokale, Bälle und Zeiten je Level, dazu was im Fanshop gekauft und angezogen ist. Schlüssel
+<code>fehntjer-woelfe:profil:…</code>.</dd>
+<dt>Beste Läufe für die Bestenliste</dt>
+<dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
+der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
+ausgeschaltet ist. Verschickt wird er nur, wenn sie eingeschaltet ist.</dd>
+</dl>
+<p><strong>Löschen:</strong> Profile löschen Sie im Spiel unter Zahnrad, „Für Erwachsene“,
+„Profile“. Alles auf einmal verschwindet, wenn Sie in den Einstellungen Ihres Browsers die
+gespeicherten Daten dieser Seite löschen.</p>
+<p><strong>Kamera:</strong> Wer eine Spielerkarte mit der Kamera einliest, erlaubt dem Browser den
+Zugriff auf die Kamera. Das Bild wird nur im Browser ausgewertet und weder verschickt noch
+gespeichert.</p>
+
+<h2>Die Online-Funktionen</h2>
+<p>Es gibt drei, alle zuerst aus. Sie laufen auf einem eigenen Server des Betreibers in Deutschland
+unter <code>api.fehntjer-woelfe.de</code>. Andere Firmen oder Dienste bekommen die Daten nicht.
+<span class="offen">[offen: Steht der Server in einem Rechenzentrum oder bei einem Hoster? Dann
+dessen Rolle (Auftragsverarbeitung) hier nennen.]</span></p>
+
+<h3>Weiterspielen auf anderen Geräten</h3>
+<p>Damit ein Kind auf einem zweiten Gerät mit demselben Profil weiterspielen kann, liegt eine
+Kopie des Profils beim Spiel-Dienst:</p>
+<ul>
+<li>eine zufällige Kennung des Profils und ein Prüfwert (Hash) seines Geheimnisses,</li>
+<li>Name aus der Wortliste mit Zahl, Farbe und Bildcode,</li>
+<li>Pokale, Bälle, Zeiten und Fanshop,</li>
+<li>wann zuletzt abgeglichen wurde.</li>
+</ul>
+<p>Eine IP-Adresse, ein Gerät oder ein Alter speichert der Dienst nicht. Der Kurzcode zum Koppeln
+eines zweiten Geräts gilt zehn Minuten.</p>
+<p><strong>Wie lange:</strong> bis das Profil im Spiel gelöscht wird. Dann löscht das Spiel es auch
+beim Dienst, wenn das Gerät gerade online ist. Ein Profil, das 548 Tage (etwa 18 Monate) nicht
+abgeglichen wurde, löscht der Dienst von selbst. <span class="offen">[offen: Frist bestätigen. In
+den Datensicherungen des Servers bleiben gelöschte Daten, bis die Sicherung abläuft. Deren Frist
+ist hier nicht belegt.]</span></p>
+
+<h3>Weltweite Bestenliste</h3>
+<p>Wer einen Lauf einreicht, schickt die Tasten je Bild, die Länge jedes Bildes, das Level und das
+Ergebnis, zusammen mit der Kennung des Profils. Ein Prüfprogramm auf dem Server spielt den Lauf
+nach. Nur wenn er dasselbe Ergebnis bringt, kommt er in die Liste.</p>
+<p><strong>Öffentlich zu sehen</strong> sind je Level die ersten zehn: Name aus der Wortliste mit
+Zahl und einer vierstelligen Nummer, Pokal, Bälle, Zeit und der Tag der Einreichung.</p>
+<p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
+Eingetragene Läufe bleiben, bis das Profil gelöscht wird.</p>
+
+<h3>Online zu zweit</h3>
+<p>Zwei Kinder spielen an zwei Geräten zusammen. Über den Treff-Dienst gehen dabei nur die Tasten,
+der Name aus der Wortliste, drei feste Grüße und der Spielstand, damit beide Geräte dasselbe
+zeigen. Es gibt keinen Chat und keinen freien Text. Der Treff speichert nichts. Ein Raum gilt
+höchstens 30 Minuten.</p>
+
+<h3>Schutz vor Missbrauch</h3>
+<p>Spiel-Dienst und Treff zählen, wie viele Anfragen von einer IP-Adresse kommen, und bremsen bei zu
+vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens etwa zehn Minuten,
+beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
+nicht protokolliert.</p>
+
+<h2>Rechtsgrundlagen</h2>
+<p class="offen">[offen: rechtlich prüfen lassen und hier eintragen.
+Fragen dazu: (1) Speichern im Browser: ohne Einwilligung zulässig, weil für das gewünschte Spiel
+unbedingt nötig (§ 25 Abs. 2 Nr. 2 TDDDG)? (2) Online-Funktionen: Einwilligung der Eltern nach
+Art. 6 Abs. 1 lit. a in Verbindung mit Art. 8 DSGVO? Reicht dafür der Schalter hinter der
+Rechenaufgabe, oder braucht es mehr? Oder trägt Art. 6 Abs. 1 lit. b oder f? (3) Zählen der
+IP-Adressen gegen Missbrauch: berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO?
+(4) Öffentliche Bestenliste mit Wortlisten-Namen: welche Grundlage?]</p>
+
+<h2>Ihre Rechte</h2>
+<p>Sie haben das Recht auf Auskunft über die gespeicherten Daten (Art. 15 DSGVO), auf Berichtigung
+(Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit
+(Art. 20) und Widerspruch (Art. 21). Eine Einwilligung können Sie jederzeit widerrufen
+(Art. 7 Abs. 3): Schalter aus, und das Profil im Spiel löschen.</p>
+<p>Am schnellsten geht Löschen im Spiel selbst. Für alles andere genügt eine E-Mail an
+{{email-link}}. Weil der Dienst keine Namen oder Kontaktdaten kennt, hilft es, den Namen des
+Profils oder den Eintrag in der Bestenliste zu nennen. <span class="offen">[offen: Wie findet der
+Betreiber ein Profil zu einer Anfrage, und wie prüft er, dass sie von den Eltern kommt?]</span></p>
+
+<h2>Beschwerde</h2>
+<p>Sie können sich bei einer Aufsichtsbehörde für den Datenschutz beschweren (Art. 77 DSGVO).
+<span class="offen">[offen: zuständige Behörde nach dem Wohnsitz des Betreibers nennen, mit
+Anschrift; für Niedersachsen die Landesbeauftragte oder der Landesbeauftragte für den
+Datenschutz Niedersachsen.]</span></p>
+
+<h2>Wenn das Spiel eingebettet ist</h2>
+<p>Zeigt eine andere Webseite das Spiel in einem Rahmen, etwa die Seite der Mannschaft, gilt für
+diese Seite ihre eigene Datenschutzerklärung.</p>
+
+<h2>Änderungen</h2>
+<p>Ändert sich, was das Spiel mit Daten tut, ändert sich diese Seite mit. Das Datum oben zeigt den
+Stand.</p>
+
+<footer>
+<a href="./">Zum Spiel</a>
+<a href="./impressum.html">Impressum</a>
+</footer>
+</main>
+</body>
+</html>

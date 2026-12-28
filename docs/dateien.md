@@ -72,6 +72,12 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     bis in die Liste, Menue mit Tasten
                  bestenliste-fern-pruefen.mjs online zu zweit: Lauf in beiden
                                     Ablagen, von der Pruefseite anerkannt
+                 rechtliches-vite.mjs Vite-Plugin: Impressum und Datenschutz mit
+                                    den Angaben des Betreibers, nur vollstaendig
+                                    und ohne Entwurf ausgeliefert (ADR 0070)
+                 rechtliches-pruefen.mjs die Regel dazu und der gebaute Ordner:
+                                    kein Platzhalter, kein Entwurf, keine
+                                    Debug-Meldung (CI, ADR 0070)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -85,9 +91,11 @@ treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterre
                  Dockerfile     der Treff als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeit (ws; npm install in treff/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+                 betreiber.json  Name, Anschrift, E-Mail fuer Impressum und Datenschutz; im Repo Platzhalter (ADR 0070)
                  pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
 .github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer (ADR 0054, 0058, 0060)
 src/index.html   das Spiel
+src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -97,6 +105,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
                  fanshop-katalog.ts  die Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
+                 spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
@@ -122,6 +131,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke
+                 fuer-eltern.ts    Impressum, Datenschutz und Spendenwege: was dieser Bau hat, Seite oeffnen (ADR 0070)
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
                  szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen

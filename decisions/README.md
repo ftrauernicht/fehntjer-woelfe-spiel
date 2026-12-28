@@ -75,8 +75,9 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0062](0062-betrieb-folgt-main.md) | `:betrieb` folgt main: jeder Push auf main setzt nach gebauten Images `:betrieb`, kein Pflicht-Prüfer mehr in der Umgebung `betrieb`, „Run workflow“ zum Zurücksetzen | Angenommen | 2026-12-25 |
 | [0063](0063-zeichenstufe-nach-bildrate.md) | Zeichenstufe nach Bildrate: Messung in den Debugzeilen, unter 50 Bildern je Sekunde drei Sekunden lang eine Stufe tiefer (2 → 1,75 → 1,5 → 1,25 → 1), `?zeichnen=` zum Festsetzen | Angenommen | 2026-12-25 |
 | [0064](0064-online-funktionen-als-poc-im-betrieb.md) | Online-Funktionen als Proof of Concept im Betrieb, bevor Rechtsgrundlage und Texte stehen: Weiterspielen, Online zu zweit und Bestenliste unter `api`, Treff als WebSocket unter `/treff` ohne eigenen Host, Prüfer, Rückweg über die Repository-Variablen | Angenommen, umgesetzt 25.12.2026 | 2026-12-25 |
-| [0065](0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md) | Schalter für Erwachsene (Profile, Weiterspielen, Online) unter dem Zahnrad, Spenden unter „i“, je hinter der Rechenaufgabe | Angenommen | 2026-12-28 |
+| [0065](0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md) | Schalter für Erwachsene (Profile, Weiterspielen, Online) unter dem Zahnrad, Spenden unter „i“, je hinter der Rechenaufgabe | Angenommen; Spendenseite geändert durch 0070 | 2026-12-28 |
 | [0068](0068-handy-drehen-knoepfe-auftrag.md) | Auf dem Handy: Dreh-Hinweis ohne Wort über dem Spielbild, deutlichere Touch-Knöpfe, Auftrag bis zum ersten Schritt | Angenommen | 2026-12-28 |
+| [0070](0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md) | Impressum und Datenschutz als eigene HTML-Seiten, Angaben des Betreibers an einer Stelle, ausgeliefert erst ohne Platzhalter und ohne Entwurf; Spenden nur mit echtem Ziel, Stand statt Version, kein „Probelauf“, leere Konsole | Angenommen; Angaben und Prüfung der Datenschutzerklärung offen | 2026-12-28 |
 
 ## Status-Werte
 

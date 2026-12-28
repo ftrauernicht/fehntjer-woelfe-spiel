@@ -1706,11 +1706,14 @@ export class SzeneProbe extends Phaser.Scene {
    * Warnung und keinen Rahmen: Sie sind gewusst, aber nicht vergessen.
    *
    * Die Konsole nur einmal je Seitenaufruf - Messungen starten die Szene
-   * hunderte Male neu, und dieselbe Liste hundertmal hilft niemandem.
+   * hunderte Male neu, und dieselbe Liste hundertmal hilft niemandem. Und nur
+   * im Entwicklungsbau: Eltern, die das Spiel ausprobierten, fanden die
+   * Meldungen in der Konsole der ausgelieferten Seite (ADR 0070).
+   * Jeder Bau prueft die Regel ohnehin vorher (npm run level:pruefen).
    */
   private auflageMelden(platz: Platzierung, masse: Teile): void {
     const verstoesse = platz.teile.filter((p) => p.verstoss && !p.ausnahme);
-    if (!auflageGemeldet) {
+    if (import.meta.env.DEV && !auflageGemeldet) {
       auflageGemeldet = true;
       for (const p of verstoesse)
         console.error(`Auflage-Regel: ${p.tabelle} ${p.nr} - ${p.verstoss}`);

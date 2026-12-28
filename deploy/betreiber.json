@@ -1,0 +1,6 @@
+{
+  "zweck": "Angaben des Betreibers fuer Impressum und Datenschutz (ADR 0070). Solange hier ein Platzhalter steht, liefert der Bau beide Seiten nicht aus. Alternativ dieselben Angaben als Bauvariable SPIEL_BETREIBER (JSON), dann gilt diese Datei nicht.",
+  "name": "[BITTE EINSETZEN: Vor- und Nachname]",
+  "anschrift": ["[BITTE EINSETZEN: Straße und Hausnummer]", "[BITTE EINSETZEN: Postleitzahl und Ort]"],
+  "email": "[BITTE EINSETZEN: E-Mail-Adresse]"
+}

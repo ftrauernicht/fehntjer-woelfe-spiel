@@ -198,11 +198,15 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           tags: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
-          # Nur das Spiel; ohne gesetzte Variablen leer.
+          # Nur das Spiel; ohne gesetzte Variablen leer. SPIEL_BETREIBER (einzeiliges JSON) und die
+          # Spendenwege fuer Eltern (ADR 0070): leer heisst kein Impressum aus der Variable, kein Knopf "Spenden".
           build-args: |
             VITE_ABGLEICH_DIENST=${{ matrix.adressen && vars.ABGLEICH_DIENST || '' }}
             VITE_TREFF_DIENST=${{ matrix.adressen && vars.TREFF_DIENST || '' }}
             VITE_BESTENLISTE=${{ matrix.adressen && vars.BESTENLISTE || '' }}
+            SPIEL_BETREIBER=${{ matrix.adressen && vars.SPIEL_BETREIBER || '' }}
+            VITE_SPENDE_ENTWICKLUNG=${{ matrix.adressen && vars.SPENDE_ENTWICKLUNG || '' }}
+            VITE_SPENDE_VEREIN=${{ matrix.adressen && vars.SPENDE_VEREIN || '' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}

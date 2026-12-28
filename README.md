@@ -9,8 +9,8 @@ Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf de
 an der Wieke, im Dorf, auf dem Gallimarkt, im Hafen und am Timmeler Meer, zu zweit auch an
 der Schleuse. Für Kinder gemacht: ohne Werbung, ohne Konto, offline.
 
-Das Spiel wird **privat** von einem Fan betrieben und ist kein offizielles Angebot des
-Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelfe.de); die
+Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des Vereins. Es wird
+**privat** betrieben und ist kein offizielles Angebot des Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelfe.de); die
 [Seite der Mannschaft](https://github.com/ftrauernicht/fehntjer-woelfe) darf es einbetten.
 
 > **In English:** A browser platformer starring the mascot of a youth football team in East
@@ -121,7 +121,9 @@ Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
 (Landschaft, Touch-Knöpfe, Bildcode) und darunter „Für Erwachsene“ hinter einer Rechenaufgabe
-([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)). Bis zu acht Profile je Gerät, Namen
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)). Unter „i“ stehen für Eltern Impressum und
+Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
+([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung und Fell; der Wolf wird im
 Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
@@ -168,13 +170,14 @@ Spiel keine Online-Funktion und fragt kein Netz.
 
 **Offen:**
 
-- Rechtsgrundlage, Datenschutzerklärung und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
+- Rechtsgrundlage, Prüfung der Datenschutzerklärung (Entwurf in `src/datenschutz.html`) und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
-- Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
+- Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+- Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
 - Online zu zweit: Safari auf einem echten Gerät messen ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Frage 8)
 

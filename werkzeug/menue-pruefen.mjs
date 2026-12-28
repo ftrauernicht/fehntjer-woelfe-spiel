@@ -9,7 +9,8 @@
  *   2. Das Spiel mit echten Tastendruecken und Mausklicks: Weiter/Los!
  *      mit der Namenswahl beim ersten Mal, Level, Hilfe mit ihren Reitern,
  *      Einstellungen mit dem Landschafts-Schalter (Taste H gibt es nicht
- *      mehr), Ueber mit den Spenden und „Für Erwachsene" unter dem Zahnrad,
+ *      mehr), Ueber mit Stand, Impressum, Datenschutz und Spenden (nur, wo der
+ *      Bau sie hat, ADR 0070) und „Für Erwachsene" unter dem Zahnrad,
  *      je mit der Elternschranke falsch und richtig, Esc zurueck. Im ersten Level
  *      der Auftrag (geht beim ersten Schritt) und der Dreh-Hinweis auf einem
  *      emulierten Handy (ADR 0068). Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
@@ -24,6 +25,7 @@ import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { aufgabeZiehen, naechster, richtig, tippen, weiterKachel } from "../src/logik/menue.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { QUELLCODE, spendenDa, spendenWege } from "../src/logik/spenden.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9710)), FOTOS = arg("--fotos", null);
@@ -58,6 +60,14 @@ console.log("1. Die Regel");
     && naechster(V, 4, "runter") === 2 && naechster(V, 1, "hoch") === 1,
     "vier Kacheln: hoch von der rechten zur Hilfe, rechts weiter zu Zahnrad und „i“, runter zurueck; von der mittleren geht hoch nichts");
 
+  // Spendenwege (ADR 0070): nur mit echter https-Adresse, der Quellcode nie allein.
+  pruefe(gleich(spendenWege({}), []) && !spendenDa(spendenWege({})), "ohne Spendenadresse: keine Karte, kein Knopf „Spenden“ (auch nicht fuer den Quellcode allein)");
+  pruefe(gleich(spendenWege({ entwicklung: "http://example.org/x", verein: "kommt bald" }), []) && gleich(spendenWege({ verein: " " }), []),
+    "http, Unsinn und Leerzeichen zaehlen nicht als Spendenweg");
+  pruefe(gleich(spendenWege({ verein: "https://example.org/v" }).map((w) => w.id), ["verein", "quellcode"])
+    && gleich(spendenWege({ entwicklung: "https://example.org/e", verein: "https://example.org/v" }).map((w) => w.id), ["entwicklung", "verein", "quellcode"])
+    && spendenWege({ verein: "https://example.org/v" })[1].adresse === QUELLCODE,
+    "mit Adresse: die Wege in fester Reihenfolge, der Quellcode mit seinem echten Link dahinter");
   pruefe(gleich(lesen(null), VOR), "nichts gespeichert: Voreinstellung (Landschaft an, Touch auto)");
   pruefe(lesen(null, { landschaft: "aus" }).landschaft === false, "wer die Landschaft frueher mit H ausgeschaltet hat, behaelt sie aus");
   pruefe(lesen(JSON.stringify(aendern(VOR, { landschaft: true })), { landschaft: "aus" }).landschaft === true, "gibt es den neuen Schluessel, gilt er, nicht der alte Merker");
@@ -310,16 +320,46 @@ try {
   await neuLaden();
   pruefe(gleich(await speicher(EINST), { version: 1, landschaft: true, touch: "auto", abgleich: false, online: false, bestenliste: false }), "nach dem Neuladen ist alles noch so");
 
-  // --- Ueber das Spiel und die Spenden (ADR 0065): "i", dann die Rechenaufgabe.
-  const aufgabe = () => werten(`messhaken.scene.getScene("menue").aufgabe`);
+  // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
+  // Was ein Bau mit oder ohne Spendenwege und Impressum zeigt, stellt der Pruefhaken in spiel/fuer-eltern.ts ein.
+  const eltern = (probe) => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fuer-eltern.ts")) ?? "/spiel/fuer-eltern.ts").then((m) => m.fuerElternZurProbe(${jsWert(probe)}))`);
+  // Ein neues Fenster oeffnet die Pruefung nicht; sie merkt sich nur, welche Adresse es haben sollte.
+  await werten(`void (window.open = (u) => { globalThis.geoeffnet = String(u); return null; })`);
+  const geoeffnet = () => werten(`globalThis.geoeffnet ?? null`);
+  const knopfNamen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+  const stehtMuster = (muster) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => ${muster}.test(o.text ?? ""))`);
+  await eltern({ spenden: {}, rechtliches: { impressum: false, datenschutz: false } });
   await klick(1200, 74);
   pruefe((await seite()) === "ueber", "Mausklick auf „i“ oeffnet „Über das Spiel“");
-  const version = (await import("../package.json", { with: { type: "json" } })).default.version;
-  pruefe(await steht(`Version ${version}`), `die Version aus package.json steht da (${version})`);
-  pruefe(!(await steht("Für Erwachsene")), "unter „i“ kein „Für Erwachsene“ mehr, nur „Spenden“");
+  pruefe(await stehtMuster("/^Stand \\d\\d\\.\\d\\d\\.20\\d\\d$/") && !(await stehtMuster("/Version/")), "„Stand TT.MM.JJJJ“ steht da, keine Versionsnummer");
+  pruefe(await steht("Ein Spiel von Eltern und Fans für die Jugend des SV\u00a0Großefehn, mit Wissen des Vereins."), "wer das Spiel macht, steht da");
+  pruefe(gleich(await knopfNamen(), ["zurueck"]), "Bau ohne Impressum und ohne Spendenweg: nur „Zurück“, kein toter Knopf");
+  await foto("5a-ueber-ohne-alles");
+  await druck("Escape");
+  await eltern({ spenden: { entwicklung: "https://example.org/entwicklung", verein: "https://example.org/verein" },
+    rechtliches: { impressum: true, datenschutz: true } });
+  await kachelKlick("ueber");
+  pruefe(gleich(await knopfNamen(), ["zurueck", "spenden", "impressum", "datenschutz"]) && (await gewaehlt()) === "zurueck",
+    "mit allem: „Zurück“ (vorgewaehlt), „Spenden“, „Impressum“, „Datenschutz“");
+  pruefe(!(await steht("Für Erwachsene")), "unter „i“ kein „Für Erwachsene“, nur „Spenden“");
   await foto("5-ueber");
-  await druck("ArrowRight"); await druck("Enter");
+  for (const [knopf, datei, titel] of [["impressum", "impressum.html", "<h1>Impressum</h1>"], ["datenschutz", "datenschutz.html", "<h1>Datenschutz</h1>"]]) {
+    await werten(`void (globalThis.geoeffnet = null)`);
+    await kachelKlick(knopf);
+    const da = await werten(`fetch(${jsWert(datei)}).then((r) => r.ok ? r.text() : "").then((t) => t.includes(${jsWert(titel)}))`);
+    pruefe((await geoeffnet()) === datei && da && (await seite()) === "ueber", `„${knopf}“ oeffnet ${datei} in einem eigenen Fenster, das Spiel bleibt auf „Über“`);
+  }
+  await eltern({ rechtliches: { impressum: true, datenschutz: false } });
+  await druck("Escape"); await kachelKlick("ueber");
+  pruefe((await knopfNamen()).includes("impressum") && !(await knopfNamen()).includes("datenschutz"),
+    "Datenschutzerklaerung noch nicht freigegeben: nur „Impressum“");
+  await eltern({ rechtliches: { impressum: true, datenschutz: true } });
+  await druck("Escape"); await kachelKlick("ueber");
+  await druck("ArrowRight");
+  pruefe((await gewaehlt()) === "spenden", "Pfeil rechts von „Zurück“: „Spenden“");
+  await druck("Enter");
   pruefe((await seite()) === "schranke", "„Spenden“ fuehrt zur Elternschranke");
+  const aufgabe = () => werten(`messhaken.scene.getScene("menue").aufgabe`);
   const f = await aufgabe();
   pruefe(f.a >= 12 && f.a <= 19 && f.b >= 3 && f.b <= 9, `Aufgabe ${f.a} × ${f.b}`);
   const falsch = String(f.a * f.b + 1);
@@ -329,6 +369,7 @@ try {
   await druck("Enter");
   pruefe((await seite()) === "ueber" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "spenden",
     "falsch: zurueck zu „Über“, mit Hinweis, die Wahl auf „Spenden“");
+  await foto("5b-ueber-falsch");
   await druck("Enter");
   const s1 = await aufgabe();
   for (const z of String(s1.a * s1.b)) await druck(`Digit${z}`);
@@ -336,12 +377,22 @@ try {
   pruefe((await seite()) === "spenden", `richtig (${s1.a} × ${s1.b}): die Spendenwege`);
   pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => o.text === "kommt bald").length`) === 3
-    && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["zurueck"]),
-    "alle drei „kommt bald“, nichts davon anklickbar; keine Schalter auf dieser Seite");
+  pruefe(!(await steht("kommt bald")) && gleich(await knopfNamen(), ["spende-entwicklung", "spende-verein", "spende-quellcode", "zurueck"]),
+    "kein „kommt bald“: jede Karte hat einen Knopf zu ihrem Ziel, keine Schalter auf dieser Seite");
   await foto("7-spenden");
+  await kachelKlick("spende-verein");
+  pruefe((await geoeffnet()) === "https://example.org/verein" && (await seite()) === "spenden", "„Öffnen“ beim Verein oeffnet dessen Spendenweg in einem eigenen Fenster");
   await druck("Escape");
   pruefe((await seite()) === "ueber" && (await gewaehlt()) === "spenden", "Esc: zurueck zu „Über“, die Wahl auf „Spenden“");
+  await eltern({ spenden: { verein: "https://example.org/verein" } });
+  await druck("Enter");
+  const s2 = await aufgabe();
+  for (const z of String(s2.a * s2.b)) await druck(`Digit${z}`);
+  await druck("Enter");
+  pruefe((await seite()) === "spenden" && gleich(await knopfNamen(), ["spende-verein", "spende-quellcode", "zurueck"]) && !(await steht("Für die Entwicklung (privat)")),
+    "nur der Spendenweg des Vereins eingerichtet: seine Karte und der Quellcode, sonst nichts");
+  await foto("7b-spenden-nur-verein");
+  await druck("Escape");
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "ueber", "Esc: zurueck ins Menue, die Wahl steht auf „i“");
 

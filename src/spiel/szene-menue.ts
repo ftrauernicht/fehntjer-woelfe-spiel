@@ -60,6 +60,8 @@ import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
 import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
+import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
+import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
 import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
 import type { Schalter } from "../logik/eingabe.js";
@@ -533,23 +535,42 @@ export class SzeneMenue extends Phaser.Scene {
     return HILFE_TEILE.findIndex(([t]) => t === this.hilfeTeil);
   }
 
+  /**
+   * UEBER DAS SPIEL: wer es macht, Dank, Stand. Fuer Eltern Impressum und
+   * Datenschutz als eigene Seiten (ADR 0070) - nur, wenn der Bau sie hat. Sie
+   * liegen NICHT hinter der Rechenaufgabe: Ein Impressum muss ohne Huerde zu
+   * erreichen sein, und dort steht nichts, was ein Kind nicht sehen darf.
+   */
   private ueberSeite(falsch: boolean): void {
     this.tafel();
     this.schrift(640, 140, "Über das Spiel", 44, { fett: true });
+    const [j, m, t] = __SPIEL_STAND__.split("-");
+    this.schrift(TAFEL.x + TAFEL.breite / 2 - 28, 124, `Stand ${t}.${m}.${j}`, 18, { farbe: "#5b616a", ursprung: [1, 0.5] });
     this.neu(this.add.image(300, 470, WOLF, "jubel-06").setScale(this.wolfMasz * 1.5).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
     const links = 440, breite = 640;
-    this.schrift(links, 220, "Fehntjer Wölfe ist ein Spiel von Fans für die Jugend des SV Großefehn.", 28,
+    // Geschuetzte Leerzeichen: "SV Großefehn" und "e. V." brechen nicht auseinander.
+    this.schrift(links, 192, "Ein Spiel von Eltern und Fans für die Jugend des SV\u00a0Großefehn, mit Wissen des Vereins.", 28,
       { breite, ursprung: [0, 0], mitte: false });
-    this.schrift(links, 318, "Danke an alle Kinder, die mitgespielt und gesagt haben, was ihnen gefällt!", 28,
+    this.schrift(links, 284, "Danke an alle Kinder, die mitgespielt und gesagt haben, was ihnen gefällt!", 28,
       { breite, ursprung: [0, 0], mitte: false });
-    this.schrift(links, 418, `Version ${__SPIEL_VERSION__}`, 22, { farbe: "#5b616a", ursprung: [0, 0], mitte: false });
-    this.zurueckKnopf(560, 500);
-    // Spenden nur hinter der Rechenaufgabe (ADR 0045): Kinder landen nicht auf einem Zahlweg.
-    this.knopf("spenden", 820, 560, 320, 84, "Spenden", () => {
-      this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber" };
-      this.zeigen("schranke");
-    });
-    if (falsch) this.schrift(820, 500, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
+    // Zurueck zuerst: Er ist vorgewaehlt, ein Kind mit Enter landet nicht auf einer fremden Seite.
+    const unten = 556, mitSpenden = spendenDa(spenden());
+    this.zurueckKnopf(unten, mitSpenden ? 500 : 640);
+    // Spenden nur hinter der Rechenaufgabe (ADR 0045) und nur mit einem echten Spendenweg (ADR 0070).
+    if (mitSpenden) {
+      this.knopf("spenden", 820, unten, 320, 84, "Spenden", () => {
+        this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber" };
+        this.zeigen("schranke");
+      });
+      if (falsch) this.schrift(820, unten + 70, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
+    }
+    const r = rechtliches();
+    if (r.impressum) {
+      this.passend(this.schrift(links, 386, r.datenschutz ? "Eltern lesen hier, wer das Spiel macht und was es speichert."
+        : "Eltern lesen hier, wer das Spiel macht.", 20, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }), breite);
+      this.knopf("impressum", links + 120, 450, 240, 68, "Impressum", () => seiteOeffnen("impressum.html"));
+      if (r.datenschutz) this.knopf("datenschutz", links + 400, 450, 260, 68, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+    }
   }
 
   /**
@@ -594,25 +615,20 @@ export class SzeneMenue extends Phaser.Scene {
 
   /**
    * Die Spendenwege, unter "i" hinter der Rechenaufgabe. Zwei Wege, getrennt
-   * beschriftet (ADR 0003), und der Quellcode (ADR 0044) - alle drei noch ohne
-   * Ziel. Bewusst kein Link: Keiner dieser Wege ist entschieden, und eine
-   * erfundene Adresse waere schlimmer als keine.
+   * beschriftet (ADR 0003), und der Quellcode (ADR 0044). Nur Karten mit echtem
+   * Ziel (ADR 0070, logik/spenden.ts); jede oeffnet ihre Seite in einem eigenen Fenster.
    */
   private spendenSeite(): void {
+    const wege = spenden();
+    if (!spendenDa(wege)) { this.zeigen("ueber"); return; }
     this.tafel();
     this.schrift(640, 132, "Spenden", 44, { fett: true });
-    const WEGE = [
-      ["Für die Entwicklung (privat)", "Geht privat an den Macher dieses Spiels, nicht an den Verein."],
-      ["Für den SV Großefehn", "Über den eigenen Spendenweg des Vereins. Geht direkt an den Verein."],
-      ["Quellcode auf GitHub", "Wie das Spiel gebaut ist."],
-    ] as const;
-    for (const [i, [titel, text]] of WEGE.entries()) {
-      const x = 330 + i * 310, y = 318;
+    for (const [i, w] of wege.entries()) {
+      const x = 640 + (i - (wege.length - 1) / 2) * 310, y = 318;
       this.neu(this.add.rectangle(x, y, 286, 236, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
-      this.schrift(x, y - 78, titel, 24, { fett: true, breite: 250 });
-      this.schrift(x, y - 6, text, 19, { farbe: "#3a3f46", breite: 250 });
-      this.neu(this.add.rectangle(x, y + 76, 170, 44, 0xdfe2e6).setRounded(22));
-      this.schrift(x, y + 76, "kommt bald", 20, { fett: true, farbe: "#5b616a" });
+      this.schrift(x, y - 78, w.titel, 24, { fett: true, breite: 250 });
+      this.schrift(x, y - 6, w.text, 19, { farbe: "#3a3f46", breite: 250 });
+      this.knopf(`spende-${w.id}`, x, y + 76, 190, 60, "Öffnen", () => seiteOeffnen(w.adresse));
     }
     this.schrift(640, 478, "Das Spiel zeigt keine Werbung und verkauft nichts. Eine Spende schaltet nichts frei.",
       20, { farbe: "#3a3f46", breite: 900 });

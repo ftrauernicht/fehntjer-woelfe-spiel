@@ -54,6 +54,8 @@ const spiel = new Phaser.Game({
   // Handballen schon auf dem Tablet, ging der Tipp des Fingers im Menue verloren.
   // (Die Touch-Knoepfe im Level legten bisher erst dort weitere Zeiger an.)
   input: { activePointers: 4 },
+  // Kein "Phaser v4 ..." in der Konsole der ausgelieferten Seite (ADR 0070).
+  banner: import.meta.env.DEV,
   scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop(),
        // Die weltweite Bestenliste nur im Bau, der sie hat (VITE_BESTENLISTE, ADR 0060).
