@@ -53,8 +53,8 @@ Töne hat das Spiel nicht: Es gibt keine Tonausgabe, keine Tondateien und keinen
    Pokal im Spiel. Koop-Kacheln und Probebühnen behalten den grauen Pokal; sie merken sich kein
    Ergebnis und bringen keine Punkte.
 8. **Für weitere Stellen** zeichnet `punkteBild()` in `spiel/punkte-bild.ts` Medaille und Zahl,
-   zum Hochzählen mit `zahl.setText()` und `neuMitte()`. Die Fanshop-Kachel im Hauptmenü bleibt
-   in diesem Schritt, wie sie ist.
+   zum Hochzählen mit `zahl.setText()` und `neuMitte()`. Auch der Punktestand auf der
+   Fanshop-Kachel im Hauptmenü (ADR 0066) nutzt es; die eigene Zeichnung dort entfällt.
 
 ## Begründung
 
@@ -96,5 +96,4 @@ Töne hat das Spiel nicht: Es gibt keine Tonausgabe, keine Tondateien und keinen
 - Neue Prüfungen: Medaillen nach dem Ziel und „+22“ im Zähler (`auswahl-pruefen.mjs`),
   Medaillenplätze auf den Kacheln (ebenda), Medaille statt Ball im Laden
   (`fanshop-laden-pruefen.mjs`), kein Flug und alle Medaillen zu zweit (`zuzweit-pruefen.mjs`).
-- Offen: Die Fanshop-Kachel im Hauptmenü zeigt weiter einen Ball; sie kann `punkteBild()`
-  übernehmen. „Fürs Stadion“ zeigt für den Füllstand weiter den kleinen Bronzepokal.
+- Offen: „Fürs Stadion“ zeigt für den Füllstand weiter den kleinen Bronzepokal.

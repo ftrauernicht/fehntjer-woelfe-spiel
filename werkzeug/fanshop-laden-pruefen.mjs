@@ -205,7 +205,7 @@ try {
     await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
   }
   pruefe(await menueHat("fanshop-neu") && !(await menueHat("fanshop-schloss")), "offen, mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel, kein Schloss");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.text`) === "20",
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.getByName("zahl")?.text`) === "20",
     "die Kachel zeigt den Punktestand: 20");
   await foto("0-menue");
   await knopfKlick("menue", "fanshop");

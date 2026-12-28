@@ -88,8 +88,8 @@ export const medailleHoehe = (r: number): number => 3.4 * r;
 
 /**
  * DAS PUNKTE-BILD MIT ZAHL: goldene Medaille, daneben die Zahl. Fuer jede
- * Stelle, die einen Kontostand zeigt (Fanshop, Levelende, spaeter die
- * Fanshop-Kachel im Hauptmenue).
+ * Stelle, die einen Kontostand zeigt (Fanshop, Levelende, die Fanshop-Kachel
+ * im Hauptmenue).
  *
  * `x`, `y`: die Mitte des Ganzen. `hoehe`: so hoch wird die Medaille samt
  * Band; die Schrift richtet sich danach. Die Zahl laesst sich spaeter ueber
@@ -111,7 +111,7 @@ export function punkteBild(szene: Phaser.Scene, x: number, y: number, punkte: nu
   const zahl = szene.add.text(0, 0, String(punkte), {
     fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(hoehe * 0.72)}px`, fontStyle: "bold", color: farbe,
     ...(rand ? { stroke: rand, strokeThickness: Math.max(3, Math.round(hoehe / 9)) } : {}),
-  }).setOrigin(0, 0.5);
+  }).setOrigin(0, 0.5).setName("zahl");
   const ding = szene.add.container(x, y, [m, zahl]);
   const neuMitte = (): void => {
     const breite = 2.1 * r + abstand + zahl.width;
