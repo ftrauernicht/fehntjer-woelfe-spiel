@@ -523,7 +523,8 @@ const LAEUFE = {
     leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
     const [a, b] = geraete;
     const bw = bestweg("probe");
-    const folge = bw.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+    // Spieler 2 drueckt nichts, wie im Lauf "probe": Mit rechts gehalten schafft Spieler 1 den Bestweg nicht.
+    const folge = bw.folge.map(({ t, n }) => ({ t: `${t}|`, n }));
     const { start } = await laufStarten({ level: "probe", folge, startwert: bw.startwert, tempo: 3 });
     let z = await Promise.all(geraete.map(zustand));
     const [n0, n1] = z[0].namen.namen;
