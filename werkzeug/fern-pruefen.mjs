@@ -460,7 +460,7 @@ const LAEUFE = {
     const za = await zustand(a);
     const tafel = await a.werten(`(() => { const f = messhaken.scene.getScene("probe").fern; return f.warten?.visible ? f.wartenText.text : null; })()`);
     pruefe(za.phase === "lauf" && za.verbindung === "verbunden" && /ist kurz weg\.\nWir warten noch \d+ (Sekunden|Minuten)\./.test(tafel ?? ""),
-      `nach 30 s: Gastgeber wartet noch, nicht allein („${(tafel ?? "").replace("\n", " ")}“)`);
+      `nach 30 s: Gastgeber wartet noch, nicht allein („${(tafel ?? "").replaceAll("\n", " ")}“)`);
     const zg = await anzeige(a);
     pruefe(zg?.farbe === FARBE.gelb, `oben gelb („${zg?.text}“)`);
     await cdpB("Debugger.resume");
