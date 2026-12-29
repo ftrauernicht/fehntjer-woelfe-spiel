@@ -32,7 +32,7 @@ gestaucht.
    Muster (0044).
 2. **Ein neuer Platz „augen“ im Reiter „Kopf“, zweite Reihe.** Oben stehen „Ohne“, Mütze und
    Kappe, darunter vier Augenfarben: **Blau** (gratis), **Braun** 20, **Grün** 20,
-   **Bernstein** 25. Kopf-Artikel und Augen sind zwei Plätze wie Fellfarbe und Muster im
+   **Gold** 25 (im Code `augen-bernstein`). Kopf-Artikel und Augen sind zwei Plätze wie Fellfarbe und Muster im
    Reiter „Fell“: eine Kappe und grüne Augen zugleich. Augen zieht man nicht aus, man wechselt
    sie (wie das Fell).
 3. **Die Iris bekommt eine eigene Karte** (`wolf-augen.png`), gebaut aus dem Rig wie die
@@ -81,7 +81,7 @@ gestaucht.
   mit je 170 Punkten Breite. Ein fünfter hätte alle schmaler gemacht. Im Reiter „Kopf“ war
   die zweite Reihe frei, und Augen gehören zum Kopf.
 - **Vier Farben, nicht fünf:** Eine Reihe hat vier Plätze. Grau fiel weg, weil graue Augen in
-  grauem Fell kaum zu sehen sind; Bernstein ist die Augenfarbe echter Wölfe.
+  grauem Fell kaum zu sehen sind. Die gelbe Farbe ist die Augenfarbe echter Wölfe; sie heißt im Laden „Gold“, weil Kinder das Wort kennen (ursprünglich „Bernstein“).
 - **Preise wie Schuhe und Kappe:** Augen sind ein kleines Stück Wolf. Der billigste Artikel
   bleibt die Mütze (15).
 

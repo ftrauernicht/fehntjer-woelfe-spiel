@@ -70,7 +70,7 @@ Level. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liege
 |---|---|---|
 | **Trikot** | Heim, Auswärts (40) | |
 | **Schuhe** | Rot, Gelb (20), Schwarz (20) | |
-| **Kopf** | Ohne, Mütze (15), Kappe (25) | Augen: Blau, Braun (20), Grün (20), Bernstein (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
+| **Kopf** | Ohne, Mütze (15), Kappe (25) | Augen: Blau, Braun (20), Grün (20), Gold (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
 | **Fell** | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) | Ohne Muster, Flecken (50), Streifen (50) |
 
 Gratis von Anfang an ist, was der ausgelieferte Wolf trägt: Heimtrikot, rote Schuhe, nichts auf

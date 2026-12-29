@@ -42,7 +42,8 @@ export const KATALOG: readonly Artikel[] = [
   { id: "augen-blau", kategorie: "kopf", platz: "augen", name: "Blau", preis: 0, grund: true, aussehen: { art: "vorlage" } },
   { id: "augen-braun", kategorie: "kopf", platz: "augen", name: "Braun", preis: 20, aussehen: { art: "augen", farbe: "#8B5A2B" } },
   { id: "augen-gruen", kategorie: "kopf", platz: "augen", name: "Grün", preis: 20, aussehen: { art: "augen", farbe: "#3FA34D" } },
-  { id: "augen-bernstein", kategorie: "kopf", platz: "augen", name: "Bernstein", preis: 25,
+  // Die id bleibt "augen-bernstein": sie steht in Speicherstaenden und auf dem Server.
+  { id: "augen-bernstein", kategorie: "kopf", platz: "augen", name: "Gold", preis: 25,
     aussehen: { art: "augen", farbe: "#E0A020" } },
 
   // --- Fell
