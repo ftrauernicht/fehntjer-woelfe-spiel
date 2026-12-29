@@ -105,7 +105,10 @@ ohne Eintrag `steht`):
 | `frei` | darf schweben — heute nur die Pokale |
 
 Auf Klappe, Kahn und Schranke darf nichts stehen; nur Bälle liegen dort und
-fahren mit.
+fahren mit. Das gilt auch für einen Ball, der angestoßen wurde und auf einem
+fahrenden Deck liegen bleibt: Er wird wieder Teil des Decks, wie einer, der dort
+von Anfang an lag. Was einen ruhenden Ball hält, muss gerade tragen; eine offene
+Klappe hält keinen.
 
 **Prüfen:**
 
@@ -144,7 +147,7 @@ nur die Zahlen aus `kulisse-teile.json`, nicht das gerenderte Bild:
 ```bash
 # Spielserver muss laufen; SPIEL_URL zeigt auf ihn (hier der von npm run spielen)
 SPIEL_URL=http://localhost:5173/ node werkzeug/schweben-messen.mjs      # jedes gezeichnete Teil gegen die sichtbare Oberfläche
-SPIEL_URL=http://localhost:5173/ node werkzeug/mitfahren-pruefen.mjs   # Bälle auf Klappe und Kahn, Wolf auf den Bohlen
+SPIEL_URL=http://localhost:5173/ node werkzeug/mitfahren-pruefen.mjs   # Bälle auf Klappe und Kahn, Wolf auf den Bohlen (CI: Bestweg probe)
 SPIEL_URL=http://localhost:5173/ node werkzeug/auflage-abgleich.mjs    # Flächenmodell gegen die Körper der Szene
 ```
 

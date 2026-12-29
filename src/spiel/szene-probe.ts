@@ -1602,28 +1602,46 @@ export class SzeneProbe extends Phaser.Scene {
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
-      for (const t of this.traeger) {
-        const u = liegtAuf(t.deck, this.lageVon(t.bild), b.x, b.y, r);
-        if (u === null) continue;
-        const p = inWelt(this.lageVon(t.bild), u, ruhelage(t.deck, u, r));
-        b.setPosition(p.x, p.y);
-        b.setData("traeger", t.name).setData("u", u).setData("vu", 0);
-        const d = dreht.get(t.name);
-        if (d) {
-          const a = leisteAn(u, r, d.tal);
-          d.anschlaege.push(a);
-          // Unterkante eine Zeile IN der Bohlen-Umrisslinie, wie im Atlas
-          // gebaut (kulisse-bauen.mjs, leisteBauen).
-          const mitte = (a.von + a.bis) / 2;
-          const bild = this.add.image(0, 0, "kulisse", "klappen-leiste")
-            .setOrigin(0.5, 1).setScale(this.masz);
-          this.children.moveAbove(bild, t.bild);
-          t.leisten.push({ bild, u: mitte, v: deckOben(t.deck, mitte) + 1 });
-        }
-        break;
+      const t = this.aufsteigen(b);
+      if (!t) continue;
+      const d = dreht.get(t.name);
+      if (d) {
+        const a = leisteAn(b.getData("u") as number, r, d.tal);
+        d.anschlaege.push(a);
+        // Unterkante eine Zeile IN der Bohlen-Umrisslinie, wie im Atlas
+        // gebaut (kulisse-bauen.mjs, leisteBauen).
+        const mitte = (a.von + a.bis) / 2;
+        const bild = this.add.image(0, 0, "kulisse", "klappen-leiste")
+          .setOrigin(0.5, 1).setScale(this.masz);
+        this.children.moveAbove(bild, t.bild);
+        t.leisten.push({ bild, u: mitte, v: deckOben(t.deck, mitte) + 1 });
       }
     }
     this.leistenSetzen();
+  }
+
+  /**
+   * LIEGT DER BALL AUF ETWAS, DAS SICH BEWEGT? Dann wird er dessen Kind (R6):
+   * auf die sichtbare Oberflaeche gelegt, mit seinem Platz am Deck in den
+   * Daten. Gibt die Unterlage zurueck, sonst null.
+   *
+   * Beim Start fuer jeden Ball (mitfahrerSuchen), danach fuer jeden, der
+   * irgendwo zur Ruhe kommt: Ein Ball, den ein anderer von der Klappe
+   * gestossen hat und der auf ihr liegen bleibt, faehrt genauso mit wie
+   * einer, der dort von Anfang an lag. Vorher blieb er an seinem Weltplatz
+   * stehen, und die Klappe schwenkte unter ihm weg (siehe Ruhe in update).
+   */
+  private aufsteigen(b: Phaser.Physics.Arcade.Image): (typeof this.traeger)[number] | null {
+    const r = b.displayHeight / 2;
+    for (const t of this.traeger) {
+      const u = liegtAuf(t.deck, this.lageVon(t.bild), b.x, b.y, r);
+      if (u === null) continue;
+      const p = inWelt(this.lageVon(t.bild), u, ruhelage(t.deck, u, r));
+      b.setPosition(p.x, p.y);
+      b.setData("traeger", t.name).setData("u", u).setData("vu", 0);
+      return t;
+    }
+    return null;
   }
 
   /** Die Leisten dorthin, wo ihr Deck gerade steht - und so gedreht. */
@@ -3845,6 +3863,15 @@ export class SzeneProbe extends Phaser.Scene {
      * Darum: Am Boden und so langsam federt er nicht mehr, und steht er, RUHT er ganz - ohne
      * Schwerkraft, solange etwas unter ihm ist. Mit Schwerkraft sank er sonst alle zwei, drei
      * Bilder einen halben Pixel ein. Ein Tritt, ein Stoss oder ein fehlender Boden weckt ihn.
+     *
+     * WAS UNTER IHM IST, MUSS AUCH TRAGEN. Die Klappe schaltet ihren Koerper ab, wenn sie
+     * aufgeht (`enable`), bleibt dabei aber im Suchbaum der festen Koerper, und overlapRect
+     * fragt nur den Baum. Ohne die Frage nach `enable` hielt ein abgeschalteter Klappenkoerper
+     * den Ball, und er hing ueber dem Wasser, wo eben noch die Klappe lag
+     * (Rueckmeldung 29.12.2026, Level 2).
+     *
+     * KOMMT ER AUF ETWAS ZUR RUHE, DAS SICH BEWEGT, faehrt er mit (aufsteigen, R6): Dann liegt
+     * er wie ein Ball, der dort von Anfang an lag - fest, ohne Schwerkraft, als Kind des Decks.
      */
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const bk = b.body as Phaser.Physics.Arcade.Body;
@@ -3852,7 +3879,7 @@ export class SzeneProbe extends Phaser.Scene {
       if (b.getData("ruht")) {
         const traegt = bk.velocity.x === 0 && bk.velocity.y === 0 && !bk.allowGravity
           && this.physics.overlapRect(bk.x + 2, bk.bottom + 0.5, bk.width - 4, 3, true, true)
-            .some((o) => o !== bk && !this.woelfe.some((z) => o === z.wolf.body));
+            .some((o) => o !== bk && o.enable && !this.woelfe.some((z) => o === z.wolf.body));
         if (traegt) continue;
         b.setData("ruht", false);
         bk.setAllowGravity(true);
@@ -3866,7 +3893,8 @@ export class SzeneProbe extends Phaser.Scene {
         bk.bounce.y = 0;
         if (Math.abs(bk.velocity.x) < W.BALL_RUHE_X) {
           bk.setVelocityX(0).setAllowGravity(false).setAngularVelocity(0);
-          b.setData("ruht", true);
+          if (this.aufsteigen(b)) bk.setImmovable(true);
+          else b.setData("ruht", true);
         }
       } else if (!liegt) bk.bounce.y = W.BALL_ABPRALL;
     }

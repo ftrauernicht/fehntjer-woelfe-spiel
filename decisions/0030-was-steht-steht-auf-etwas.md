@@ -220,3 +220,36 @@ dort stand:
   https://community.bistudio.com/wiki/Arma_Reforger:Floaters_Finder_Plugin ·
   https://ldtk.io/docs/general/auto-layers/auto-layer-rules ·
   https://doc.mapeditor.org/en/latest/manual/automapping/
+
+## Nachtrag 29.12.2026: Ein Ball, der auf der Klappe zur Ruhe kommt
+
+Rückmeldung aus Level 2: ein Ball, der sich nicht mit der Brücke bewegte und über
+dem Wasser schwebte. Die Leveldaten waren richtig; jeder Ball, der dort von Anfang
+an auf einer Klappe liegt, fährt mit. Es traf einen Ball, den ein anderer Ball
+geweckt hatte. Er rollte über das geschlossene Deck, blieb liegen und ruhte, und
+die Ruheprüfung der Szene fragte `overlapRect` nach einem Körper unter ihm. Die
+Klappe schaltet ihren Körper beim Öffnen nur ab (`enable`), im Suchbaum der festen
+Körper bleibt er. So hielt der abgeschaltete Körper den Ball für immer an der
+Stelle, an der das geschlossene Deck lag. Ein geweckter Ball verblasst nicht wie
+ein angestoßener; er blieb, bis man ihn trat. Auch der gelernte Sammlerweg in
+`dorf` führte über so einen Ball: Ball 18 an der Klappe bei 124 hing dort in der
+Luft, als die Klappe aufging. Seitdem fährt der Ball mit, und dieser Weg endet
+bei Kachel 224 statt im Ziel, in beiden Läufen bitgleich. Er muss neu gelernt
+werden; bis dahin meldet die CI dort einen Hinweis, keinen Fehler.
+
+Seitdem:
+
+- **Getragen wird nur von einem Körper, der trägt** (`enable`), wie es die
+  Prüfung beim Zusammenhalten zu zweit schon tat.
+- **Wer auf einem fahrenden Deck zur Ruhe kommt, wird wieder dessen Kind**
+  (`aufsteigen` in der Szene, dieselbe Erkennung wie beim Start, `liegtAuf`).
+  Auf der Klappe rollt er beim Heben bis an die nächste Leiste oder ans
+  Scharnier, auf dem Kahn fährt er mit. Eine neue Leiste bekommt er nicht;
+  die gibt es nur für Bälle aus den Leveldaten.
+- **Verworfen:** nur `enable` prüfen. Dann fiele der Ball beim Öffnen durch das
+  Deck, das sich gerade unter ihm hebt, ins Wasser, und Platin wäre verloren,
+  obwohl er auf der Brücke lag.
+- **Geprüft** in `werkzeug/mitfahren-pruefen.mjs`, Lauf G: Ball 7 auf der Klappe
+  und Ball 8 auf dem Kahn in probe werden geweckt und angeschoben und müssen
+  danach wieder mitfahren, mit höchstens 2 px Luft. Die Prüfung läuft in der CI
+  im Job „Bestweg probe“. Ohne die Änderung ist Lauf G rot.

@@ -23,7 +23,7 @@
  * senkrechter Abstand (im Rahmen der Unterlage) zwischen Kreisrand und Deck
  * ueber die Spalten unter dem Ball: positiv schwebt er, negativ steckt er.
  *
- * Sechs Laeufe, alle angekuendigt und mit festem Bildtakt (1/60 s, der
+ * Die Laeufe, alle angekuendigt und mit festem Bildtakt (1/60 s, der
  * Wolf steht fern bei Kachel 2 und ruehrt sich nicht, ausser in B, C, F):
  *
  *   A  ungestoert bis `--bis` Sekunden - zwei Klappenzyklen (8,4 s) und
@@ -47,6 +47,13 @@
  *      hinauf geht es nur im Sprung) bis 60. GRUEN, wenn er ankommt, ohne stehenzubleiben oder zu fallen - die
  *      Leiste ist nur ein Bild, sie darf ihn nicht aufhalten. Ball 58,5
  *      liegt ihm dabei im Weg; dass er ihn anstoesst, ist gewollt.
+ *   G  Ball 7 auf der geschlossenen Klappe und Ball 8 auf dem Kahn werden
+ *      geweckt und angeschoben, wie es der Zusammenstoss mit einem anderen
+ *      Ball tut, und bleiben auf ihrem Deck liegen. GRUEN, wenn jeder vor
+ *      4 s wieder aufliegt und von da an bis `--bis` getragen bleibt, mit
+ *      |Luft| <= 2 px, der auf der Klappe auch, waehrend sie offen ist. Bis
+ *      zum 29.12. blieb so ein Ball an seinem Weltplatz und hing bei offener
+ *      Klappe ueber dem Wasser (Rueckmeldung aus Level 2).
  *   E  Bilder fuer das Auge (nicht gewertet): Klappe zu, im Schwenk, offen,
  *      wieder zu, Leiste und Ball aus der Naehe (zu und offen, vierfach),
  *      der Wolf auf der Bruecke; Kahn links, Mitte, rechts.
@@ -489,6 +496,46 @@ try {
   })()`);
   urteil(trittK.getreten === trittK.vorher + 1, `Tritt auf der Klappe: getreten ${trittK.vorher} -> ${trittK.getreten}`);
   huepfer("Tritt auf der Klappe", trittK.spur, trittK.klappeOben);
+
+  // --- G: gestossen, liegen geblieben - faehrt er wieder mit? ---------------------
+  // Ein Ball, den ein anderer trifft, wird nur geweckt (collider beute/beute in der
+  // Szene: ballWecken, kein "angestossen", er verblasst nie). Bleibt er auf der
+  // Klappe liegen, muss er beim naechsten Schwenk mitgehen - bis zum 29.12. blieb
+  // er an seinem Weltplatz und hing bei offener Klappe ueber dem Wasser, fuer
+  // immer. Dasselbe auf dem Kahn. Gestossen wird hier wie vom Collider: wecken
+  // und Schwung geben; danach rechnet allein das Spiel.
+  for (const [nr, vx, art, auf] of [[7, 60, "Klappe", "auf der Klappe"], [8, 30, "Kahn", "auf dem Kahn"]]) {
+    const g = await werten(`(async () => {
+      const M = globalThis.__mit; const s = await M.neustart(${STARTWERT});
+      while (s.uhr < 0.5) M.schritt(s);
+      const ball = () => s.beute.getChildren().find((b) => b.getData("nr") === ${nr});
+      const b = ball(); const u0 = b.getData("u");
+      s.ballWecken(b); b.body.setVelocity(${vx}, -40);
+      const aus = []; let n = 0;
+      while (s.uhr < ${BIS}) { M.schritt(s); if (++n % ${ALLE} === 0) aus.push(M.erfassen(s)); }
+      return { u0, aus };
+    })()`);
+    const reihe = g.aus.map((p) => {
+      const b = p.baelle.find((x) => x.nr === nr);
+      if (!b) return { uhr: p.uhr, weg: true };
+      if (!b.traeger) return { uhr: p.uhr, getragen: false, b };
+      return { uhr: p.uhr, getragen: true, ...luft(p.unterlagen[b.traeger], b), b,
+               winkel: Math.abs(p.unterlagen[b.traeger].winkel * 180 / Math.PI) };
+    });
+    const ab = reihe.findIndex((r) => r.getragen);
+    const danach = ab < 0 ? [] : reihe.slice(ab);
+    const los = danach.filter((r) => !r.getragen);
+    const max = danach.filter((r) => r.getragen).reduce((m, r) => Math.max(m, Math.abs(r.luft)), 0);
+    const gekippt = danach.filter((r) => r.getragen && r.winkel > 1).length;
+    urteil(ab >= 0 && reihe[ab].uhr < 4 && !los.length && max <= ERLAUBT && (art === "Kahn" || gekippt > 0),
+      `Ball ${nr} ${auf} gestossen (${vx} px/s): `
+      + (ab < 0 ? "faehrt danach NIE wieder mit"
+        : `liegt ab ${fmt(reihe[ab].uhr)} s wieder auf und faehrt mit, `
+          + `${danach.length - los.length}/${danach.length} Proben bis ${BIS} s getragen`
+          + (art === "Klappe" ? ` (${gekippt} davon mit gehobener Klappe)` : "")
+          + `, groesste |Luft| ${fmt(max)} px (erlaubt ${ERLAUBT})`
+          + (los.length ? ` - LOS ab ${fmt(los[0].uhr)} s${los[0].weg ? " (verloren)" : ` bei y ${fmt(los[0].b.y, 1)}`}` : "")));
+  }
 
   // --- E: Bilder -----------------------------------------------------------------
   if (MIT_BILDERN) {
