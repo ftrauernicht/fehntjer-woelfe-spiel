@@ -144,7 +144,8 @@ bringt 510 Punkte.
   tiefer, damit das Zahnrad von der rechten Kachel aus noch „hoch“ liegt.
 - **Links der Wolf zur Probe:** Er trägt, was gewählt ist, auch was man noch nicht hat,
   und bewegt sich (jedes zweite Ruhebild, nach dem Kauf der Jubel). Gerechnet werden nur
-  diese 54 Bilder, nicht der ganze Atlas.
+  diese 54 Bilder, nicht der ganze Atlas. (Geändert durch
+  [0085](0085-fanshop-vorschau-in-scheiben.md): alle Bilder, in Scheiben gebaut.)
 - **Rechts vier große Reiter** (Trikot, Schuhe, Kopf, Fell) mit Bild und einem Wort, darunter
   die Artikel als Karten: Bild, Name, Preis oder „Gehört dir“ / „Trägst du“, „NEU“-Schild.
   Fell hat oben die Farben, unten die Muster.

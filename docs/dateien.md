@@ -48,6 +48,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     mit npm run atlas, neu nur bei Aenderung)
                  fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
                  fanshop-messen.mjs was das Umfaerben im Browser kostet
+                 fanshop-tempo.mjs  wie schnell der Laden antwortet: Tablet-Masse, gebremste
+                                    CPU, Tipp bis Markierung und Vorschau, lange Aufgaben,
+                                    mit --fotos eine Bildfolge (ADR 0085)
                  fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
                  webp-bauen.mjs     ausgelieferte WebP neben jedes PNG (ADR 0056;
@@ -157,6 +160,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
                  szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
+                 look-probe.ts     der Wolf zur Probe im Laden, Bild fuer Bild in Scheiben gebaut (ADR 0085)
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078)

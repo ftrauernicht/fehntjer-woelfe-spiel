@@ -137,14 +137,20 @@ try {
   })()`);
 
   // Wie im Spiel: spiel/wolf-look.ts in der laufenden Seite, mit dem schwersten Look
-  // (Fell, Muster, Trikot, Kappe) - einmal der ganze Atlas, einmal die Vorschau im Laden.
+  // (Fell, Muster, Trikot, Kappe) - einmal der ganze Atlas (so baut ihn das Level),
+  // einmal die Vorschau im Laden auf dem alten Weg (54 Bilder in einem Stueck) und
+  // auf dem neuen (spiel/look-probe.ts: Vorrat einmal lesen, dann 90 Bilder).
+  // Gemessen in der Szene "fanshop": Nur sie hat den ganzen Atlas "wolf" und alle
+  // Karten geladen. (Bis 12/2026 lief das im Menue, das nur "wolf-titel" kennt -
+  // daher "getImageData: source height is 0".)
   const spiel = await werten(`(async () => {
-    const g = messhaken, sz = g.scene.getScene("menue");
-    for (const [k, d] of [["wolf-bereiche", "wolf-bereiche.png"], ["wolf-muster-streifen", "wolf-muster-streifen.png"], ["artikel-kappe", "artikel-kappe.png"]])
-      if (!g.textures.exists(k)) sz.load.image(k, d);
-    sz.load.json("wolf-ausstattung", "wolf-ausstattung.json");
-    await new Promise((r) => { sz.load.once("complete", r); sz.load.start(); });
-    const wl = await import("/spiel/wolf-look.ts");
+    const g = messhaken;
+    g.scene.getScene("menue").scene.start("fanshop");
+    await new Promise((r) => { const i = setInterval(() => { const f = g.scene.getScene("fanshop");
+      if (g.scene.isActive("fanshop") && f.knoepfe?.length) { clearInterval(i); r(); } }, 50); });
+    const sz = g.scene.getScene("fanshop");
+    const wl = await import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/wolf-look.ts")) ?? "/spiel/wolf-look.ts");
+    const { LookProbe } = await import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/look-probe.ts")) ?? "/spiel/look-probe.ts");
     const info = sz.cache.json.get("wolf-info");
     const look = { fell: { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" },
                    muster: { name: "streifen", verlauf: { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" } },
@@ -159,14 +165,27 @@ try {
     const k2 = wl.lookTextur(sz, look, bilder);
     const vorschau = performance.now() - t;
     g.textures.remove(k2);
-    return { ganz, vorschau, bilder: bilder.length };
+    const p = new LookProbe(sz, { idle: info.animationen.idle, jubel: info.animationen.jubel }, () => "");
+    t = performance.now();
+    while (!p.vorratVoll) p.arbeiten(performance.now() + 1000);
+    const vorrat = performance.now() - t;
+    let fertig = null;
+    p.bestellen(look, "idle-00", { erstesBild: () => {}, ruhe: () => {}, fertig: (x) => { fertig = x; } });
+    p.auftrag.bereit = true;
+    t = performance.now();
+    while (!fertig) p.arbeiten(performance.now() + 1000);
+    const probe = performance.now() - t;
+    g.textures.remove(fertig);
+    return { ganz, vorschau, bilder: bilder.length, vorrat, probe };
   })()`);
 
   // So viele Bilder hat der Atlas gerade (ADR 0056: 180 statt frueher 384).
   const n = Object.keys(JSON.parse(readFileSync(new URL("../ausgabe/atlas/wolf.json", import.meta.url), "utf8")).frames).length;
   console.log(`  Wie im Spiel (spiel/wolf-look.ts, Fell + Muster + Trikot + Kappe):`);
   console.log(`    ganzer Atlas                       ${spiel.ganz.toFixed(0).padStart(6)} ms`);
-  console.log(`    Vorschau im Laden (${spiel.bilder} Bilder)      ${spiel.vorschau.toFixed(0).padStart(6)} ms`);
+  console.log(`    Vorschau bis 12/2026 (${spiel.bilder} Bilder)   ${spiel.vorschau.toFixed(0).padStart(6)} ms  in einem Stueck`);
+  console.log(`    Vorschau jetzt: Vorrat lesen       ${spiel.vorrat.toFixed(0).padStart(6)} ms  einmal je Ladenbesuch, in Scheiben`);
+  console.log(`                    90 Bilder bauen    ${spiel.probe.toFixed(0).padStart(6)} ms  je Look, in Scheiben`);
   console.log(`\n  Umfaerben im Browser${bremse > 1 ? ` (CPU ${bremse}x gebremst)` : ""}, Atlas ${ergebnis.bildpunkte} Bildpunkte, ${ergebnis.speicherMB} MB je Textur`);
   console.log(`    Atlas + Karte laden und entpacken  ${ergebnis.ladenMs.toFixed(0).padStart(6)} ms`);
   console.log(`    Bildpunkte holen                   ${ergebnis.holenMs.toFixed(0).padStart(6)} ms`);
