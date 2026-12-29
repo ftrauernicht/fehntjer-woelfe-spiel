@@ -167,6 +167,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
+                 koop-bauten.ts    Haus, Laternen, Museum und Kiebitze an der Schleuse; die Kiebitze fliegen auf (ADR 0053)
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
