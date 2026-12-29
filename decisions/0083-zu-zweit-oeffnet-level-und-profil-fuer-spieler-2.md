@@ -104,7 +104,8 @@ Betreiber entschieden:
 - Prüfungen: `vereint` und `offen` (`auswahl-pruefen.mjs`, dort auch im Spiel: zu zweit Geschafftes
   öffnet das nächste Level); Mitspielerregel und Ablage (`profile-pruefen.mjs`); Spieler 2 mit Profil
   bekommt Punkte, zwei „+N“, Namen über den Wölfen, nächstes Level für beide offen, Gast ohne Profil
-  nur Spieler 1 (`zuzweit-pruefen.mjs`); die Seite „Wer ist Spieler 2?“ mit Tasten, Finger,
-  Geheimbildern und „Neu“ (`menue-pruefen.mjs`); beide Profile eines Geräts beim Dienst
+  nur Spieler 1 (`zuzweit-pruefen.mjs`); die Seite „Wer ist Spieler 2?“ mit Pfeilen, L, einem
+  nachgebauten Gamepad 2, Geheimbildern und „Neu“ (`profile-pruefen.mjs`), mit Maus und Finger
+  (`menue-pruefen.mjs`); beide Profile eines Geräts beim Dienst
   (`weiterspielen-pruefen.mjs`).
 - Offen: der Look von Spieler 2 im Level; ob die Bestenliste zu zweit lokal beide Namen zeigen soll.
