@@ -15,6 +15,13 @@
  * (spiel/eingabeart.ts): auf einem Handy oder Tablet von Anfang an, sonst ab
  * der ersten Beruehrung. Sie verschwindet, sobald jemand eine Taste oder das
  * Gamepad drueckt. Die Einstellung kann das erzwingen (`modus`).
+ *
+ * ZWEI GRUPPEN. Die Steuerknoepfe (laufen, hocken, springen, treten) folgen der
+ * Einstellung. ?, ↻ und ☰ (und ▶▶ am Ziel) stehen da, sobald mit dem Finger
+ * gespielt wird - auch bei "Aus". Ein Kind hatte "Aus" gewaehlt und stand auf
+ * dem Tablet ohne einen einzigen Knopf im Level: kein Weg zurueck ins Menue,
+ * und die Einstellung blieb gespeichert (Testrunde 29.12.2026). "Aus" nimmt
+ * darum nur noch die Steuerknoepfe weg.
  */
 import Phaser from "phaser";
 import type { Schalter } from "../logik/eingabe.js";
@@ -50,6 +57,8 @@ const GNADE = 1.5;
  * Ein Ring und ein Zeichen sind wenig Flaeche.
  */
 const RUHE = 0.92, GEDRUECKT = 1;
+/** Die Steuerknoepfe; alles andere ist Bedienung (?, ↻, ☰, ▶▶). */
+const STEUER: ReadonlySet<Knopf["was"]> = new Set<Schalter>(["links", "rechts", "hocken", "springen", "schiessen"]);
 const FUELLUNG_RUHE = 0.2;
 const WEISS = 0xffffff, DUNKEL = 0x18181b, ROT = 0xbf0b02;
 /** Ring: weiss, innen und aussen ein duenner dunkler Saum gegen hellen Himmel. */
@@ -77,9 +86,12 @@ export function zeichenMalen(g: Phaser.GameObjects.Graphics, form: ReadonlyArray
 
 export class TouchKnoepfe {
   private knoepfe: Knopf[] = [];
-  private sichtbar_ = false;
-  /** Sind die Knoepfe gerade da? Dann redet der Hinweis von Knoepfen statt Tasten. */
-  get sichtbar(): boolean { return this.sichtbar_; }
+  /** Stehen ?, ↻ und ☰ da? Dann redet der Hinweis von Knoepfen statt Tasten. */
+  private bedienung = false;
+  /** Stehen die Steuerknoepfe da? */
+  private steuer = false;
+  get sichtbar(): boolean { return this.bedienung; }
+  get steuerSichtbar(): boolean { return this.steuer; }
   private befehle = new Set<TouchBefehl>();
 
   constructor(private szene: Phaser.Scene, private quelle: TouchQuelle, modus: TouchModus,
@@ -101,11 +113,13 @@ export class TouchKnoepfe {
     szene.scale.on("resize", this.anordnen);
     szene.events.once("shutdown", () => szene.scale.off("resize", this.anordnen));
 
-    if (modus === "auto") {
-      const ab = beiWechsel((a) => this.zeigen(a === "touch"));
+    // "an": immer alles. Sonst entscheidet, womit gerade gespielt wird - bei "aus" nur fuer ?, ↻ und ☰.
+    const stellen = (finger: boolean): void => this.zeigen(modus === "an" || (modus === "auto" && finger), modus === "an" || finger);
+    if (modus !== "an") {
+      const ab = beiWechsel((a) => stellen(a === "touch"));
       szene.events.once("shutdown", ab);
     }
-    this.zeigen(modus === "an" || (modus === "auto" && eingabeart() === "touch"));
+    stellen(eingabeart() === "touch");
     szene.events.on("preupdate", this.lesen);
     szene.events.once("shutdown", () => szene.events.off("preupdate", this.lesen));
   }
@@ -153,9 +167,10 @@ export class TouchKnoepfe {
     this.knoepfe.push({ was, x, y, r, bild, kreis });
   }
 
-  private zeigen(an: boolean): void {
-    this.sichtbar_ = an;
-    if (!an) this.quelle.loslassen();
+  private zeigen(steuer: boolean, bedienung: boolean): void {
+    this.steuer = steuer;
+    this.bedienung = bedienung;
+    if (!steuer) this.quelle.loslassen();
     this.stellen(new Set());
   }
 
@@ -182,11 +197,13 @@ export class TouchKnoepfe {
   };
   private vorher = new Set<Knopf["was"]>();
 
-  private da(k: Knopf): boolean { return k.was === "weiter" ? this.amZiel() : true; }
+  private da(k: Knopf): boolean {
+    return STEUER.has(k.was) ? this.steuer : this.bedienung && (k.was !== "weiter" || this.amZiel());
+  }
 
   private stellen(unter: Set<Knopf["was"]>): void {
     for (const k of this.knoepfe) {
-      k.bild.setVisible(this.sichtbar && this.da(k)).setAlpha(unter.has(k.was) ? GEDRUECKT : RUHE);
+      k.bild.setVisible(this.da(k)).setAlpha(unter.has(k.was) ? GEDRUECKT : RUHE);
       k.kreis.setFillStyle(unter.has(k.was) ? ROT : DUNKEL, unter.has(k.was) ? 1 : FUELLUNG_RUHE);
     }
   }

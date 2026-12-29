@@ -3333,7 +3333,8 @@ export class SzeneProbe extends Phaser.Scene {
      */
     const padStart = this.padStartGedrueckt();
     if (!this.geschafft && (padStart || this.gedrueckt("auswahl")) && this.pauseOeffnen()) return;
-    if (!bot && !rechnen) return;
+    // Ohne Rechenschritt fragt `bedienen` hier; mit fragt es der Schritt an seiner alten Stelle.
+    if (!bot && !rechnen) { this.bedienen(); return; }
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     this.angespart = 0;
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
@@ -3345,6 +3346,42 @@ export class SzeneProbe extends Phaser.Scene {
     this.punkteFlug.stellen(this.uhr);
     // Zu zweit: Kamera, Schilder und Blasen - nach allem anderen, reine Anzeige.
     if (this.koopKamera) this.koopZeigen(dt);
+  }
+
+  /**
+   * ?, ↻, UND AM ZIEL ▶▶ UND ☰ - in jedem Bild gefragt, wie ☰ vor dem Tor.
+   *
+   * Ein Fingertipp zaehlt nur in dem einen Bild, in dem der Finger aufsetzt
+   * (touch-knoepfe.ts). Bis zum 29.12.2026 stand diese Abfrage nur im
+   * Rechenschritt, und der laeuft auf einem 120-Hz-Schirm nur in jedem
+   * zweiten Bild (spiel/fluessig.ts): ↻ und ? reagierten dort meist nicht
+   * (Testrunde). Jetzt fragt der Schritt an derselben Stelle wie vorher, und
+   * in den Bildern ohne Schritt fragt update(). So bleibt ein Bild mit Schritt
+   * genau, wie es war - auch fuer den Mitschnitt, der nach einem "nochmal" den
+   * Stand nach diesem Bild festhaelt (spiel/mitschnitt.ts). Nichts davon
+   * veraendert die Welt: ? stellt nur die Anzeige, die anderen verlassen den
+   * Lauf. Faehrt ein Bot, antwortet `gedrueckt` fuer diese Tasten immer nein.
+   * Gibt wahr zurueck, wenn die Szene gewechselt wird.
+   */
+  private bedienen(): boolean {
+    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
+    const spieler = this.spielerZahl;
+    /*
+     * NOCHMAL. Vorher war nach dem Tor Schluss im Wortsinn - es half nur
+     * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
+     * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
+     */
+    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true; }
+    if (!this.geschafft) return false;
+    // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
+    if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }
+    if (this.gedrueckt("weiter")) {
+      const n = naechstesLevel(this.levelName);
+      if (n) this.scene.start("probe", { level: n.name, spieler });
+      else this.scene.start("auswahl", { level: this.levelName, spieler });
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -3932,25 +3969,7 @@ export class SzeneProbe extends Phaser.Scene {
       if (grund) this.melden({ art: "steckt", grund });
     }
 
-    /**
-     * NOCHMAL. Vorher war nach dem Tor Schluss im Wortsinn - es half nur
-     * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
-     * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
-     */
-    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
-    const spieler = this.spielerZahl;
-    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
-    /*
-     * ☰ und Esc halten vor dem Tor an (update, ADR 0069). Am Ziel ist nichts
-     * mehr zu verlieren: Dort fuehren sie direkt zur Auswahl, wie es im Bild steht.
-     */
-    if (this.geschafft && this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
-    if (this.geschafft && this.gedrueckt("weiter")) {
-      const n = naechstesLevel(this.levelName);
-      if (n) this.scene.start("probe", { level: n.name, spieler });
-      else this.scene.start("auswahl", { level: this.levelName, spieler });
-      return;
-    }
+    if (this.bedienen()) return;
 
     this.alsWolf(weiter[0]!.z, () => this.torZeigen(offen));
 

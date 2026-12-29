@@ -16,13 +16,13 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
+| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten. Am Tablet ohne Controller kommt vorher ein Hinweis |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
-| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller |
-| Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus, Geheimbilder des Profils an/aus. Darunter „Für Erwachsene“ |
+| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
+| Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
-| **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten) |
+| **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten). Solange keine Datenschutzerklärung ausgeliefert wird, steht dort ein Absatz für Eltern: kostenlos, ohne Werbung, kein Chat, ausgewürfelte Namen, und wo steht, was mit „Online“ ins Internet geht |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
 frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
@@ -33,7 +33,7 @@ Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel
 vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
 
 **„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter einer Rechenaufgabe (zweistellig
-mal einstellig, große Zifferntasten; falsch führt zurück) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
+mal einstellig, große Zifferntasten; falsch führt zurück, und beim nächsten Versuch kommt eine andere Aufgabe) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
 Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
 „Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
@@ -53,6 +53,14 @@ Bau beide Seiten weg und das Spiel zeigt keinen Knopf dafür. Die Datenschutzerk
 ein Entwurf (Kommentar `<!-- ENTWURF` oben in `src/datenschutz.html`, offene Stellen als „[offen: …]“):
 Sie geht erst hinaus, wenn beides nach der Prüfung entfernt ist. Im Entwicklungsserver sind beide
 Seiten immer da, mit markierten Platzhaltern und einem Hinweis, was zum Ausliefern fehlt.
+Das Impressum sagt in einem Satz, wo man nachliest, was das Spiel speichert: mit Datenschutzerklärung
+dort, ohne im Spiel unter Zahnrad → Für Erwachsene → Online. `werkzeug/rechtliches-vite.mjs` lässt je
+nach Fall den Block `<!--nur-mit-datenschutz-->` oder `<!--nur-ohne-datenschutz-->` stehen.
+
+**Geteilte Links** (WhatsApp, Messenger) zeigen Titel, einen Satz und ein Bild aus `src/index.html`
+(`og:*`, `twitter:card`). Das Bild `docs/link-vorschau.png` (1200 × 630) macht `werkzeug/link-vorschau.mjs`
+aus der Menü-Landschaft des Spiels und dem Wolf aus dem Rig; ausgeliefert wird es unter festem Namen
+als `/link-vorschau.png`. `rechtliches-pruefen.mjs --bau` prüft Angaben und Datei.
 
 ```bash
 SPIEL_BETREIBER='{"name":"…","anschrift":["…","…"],"email":"…"}' npm run spiel:bauen   # mit Impressum
@@ -226,6 +234,11 @@ Pfeil nach oben) und Treten, oben rechts „?“ (Aufgabe nochmal), Neustart und
 Ziel „weiter“. Nur ihre Fläche ist durchscheinend; Ring und Zeichen sind weiß mit dunklem Rand,
 damit man sie auf Himmel und Erde findet ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)).
 Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie unter „Knöpfe zum Antippen“ auf Von selbst, An oder Aus.
+„Aus“ nimmt nur die Steuerknöpfe weg (◀ ▶ ▼, Springen, Treten). „?“, Neustart und ☰ bleiben, solange
+mit dem Finger gespielt wird; sonst kommt ein Kind am Tablet nicht mehr aus dem Level. Mit dem
+Finger bietet das Zahnrad „Aus“ darum nicht an, nur wenn es schon gespeichert ist. Auf Bildschirmen
+mit 120 Hz rechnet das Level nur jedes zweite Bild; die Knöpfe „?“, Neustart, ☰ und „weiter“
+gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4).
 
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
 Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,
@@ -261,7 +274,7 @@ längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht se
 mehr. Die Spielregeln hängen nicht an der Bildgröße.
 
 Hochkant ist das Bild nur ein Streifen in der Mitte. Dann steht darüber ein gezeichnetes
-Handy, das sich quer dreht, ohne Wort und schon während des Ladens
+Handy, das sich quer dreht, darunter „Quer halten“, schon während des Ladens
 ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)). Es verdeckt nichts; das
 Spiel bleibt hochkant bedienbar. Antippen schiebt es weg, beim nächsten Levelstart und beim
 nächsten Drehen ins Hochformat kommt es wieder. Mit Maus und Tastatur erscheint es nie, auch
@@ -301,7 +314,9 @@ und wenn der Bot gespielt hat, gibt es keine Punkte, und es fliegt nichts.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
-**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
+**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1; am Tablet ohne
+Controller sagt darum ein Hinweis vor der Levelauswahl, dass Spieler 2 eine Tastatur oder einen
+Controller braucht. Weiter geht es trotzdem. Die Hilfe sagt dasselbe unter „Zu zweit“. R, Enter und
 Esc gelten für beide, die Pause hält beide an. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
 („Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.

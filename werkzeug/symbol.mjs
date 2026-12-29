@@ -10,10 +10,12 @@
  *   symbol-192.png   Android
  *   symbol-512.png   Android, Startbild
  *   manifest.webmanifest
+ *   link-vorschau.png  Bild fuer geteilte Links (og:image), eingecheckt unter docs/,
+ *                      gemacht mit werkzeug/link-vorschau.mjs; hier nur hineinkopiert
  *
  * Aufruf: node werkzeug/symbol.mjs (laeuft mit `npm run atlas` mit).
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
@@ -63,4 +65,5 @@ const manifest = {
   ],
 };
 await writeFile(`${ZIEL}manifest.webmanifest`, JSON.stringify(manifest, null, 2) + "\n");
-console.log("symbol: 3 Bilder und manifest.webmanifest in ausgabe/atlas/");
+await copyFile(fileURLToPath(new URL("../docs/link-vorschau.png", import.meta.url)), `${ZIEL}link-vorschau.png`);
+console.log("symbol: 3 Bilder, manifest.webmanifest und link-vorschau.png in ausgabe/atlas/");

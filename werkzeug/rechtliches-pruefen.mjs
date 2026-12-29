@@ -40,6 +40,15 @@ const gefuellt = seiteFuellen("<p>{{name}}</p><p>{{anschrift}}</p><p>{{email-lin
 pruefe(gefuellt.includes("&lt;b&gt;Erika&lt;/b&gt;") && gefuellt.includes("Musterweg 1<br>26629 Musterort")
   && gefuellt.includes('<a href="mailto:post@example.org">') && !gefuellt.includes("DS"),
   "eingesetzt wird maskiert, die Anschrift zeilenweise, die E-Mail als Link; ohne Datenschutz kein Verweis darauf");
+{
+  // Was gespeichert ist, steht im Impressum: mit Datenschutzerklaerung als Link, ohne als Verweis ins Spiel.
+  const impressum = readFileSync("src/impressum.html", "utf8");
+  const ohne = seiteFuellen(impressum, voll, { datenschutz: false }), mit = seiteFuellen(impressum, voll, { datenschutz: true });
+  pruefe(!ohne.includes("datenschutz.html") && ohne.includes("Zahnrad → Für Erwachsene → Online") && !/nur-(mit|ohne)-datenschutz/.test(ohne),
+    "Impressum ohne Datenschutzerklaerung: kein Link darauf, dafuer wo es im Spiel steht (Zahnrad → Für Erwachsene → Online)");
+  pruefe(mit.includes('<a href="./datenschutz.html">Datenschutzerklärung</a>') && !mit.includes("Zahnrad →"),
+    "Impressum mit Datenschutzerklaerung: der Link darauf statt des Verweises ins Spiel");
+}
 
 const bau = arg("--bau");
 if (bau) {
@@ -58,6 +67,15 @@ if (bau) {
   pruefe(mit((t) => /Auflage-Regel|\[Mitschnitt\]|aufloesung: /.test(t)).length === 0, "keine Debug-Meldung der Entwicklung im ausgelieferten Code");
   const index = readFileSync(join(bau, "index.html"), "utf8");
   pruefe(/<title>Fehntjer Wölfe<\/title>/.test(index) && !index.includes("Probelauf"), "Tab-Titel „Fehntjer Wölfe“, ohne „Probelauf“");
+  // Vorschau fuer geteilte Links: Messenger lesen nur absolute Adressen, und das Bild muss mit ausgeliefert sein.
+  const meta = (schluessel) => index.match(new RegExp(`<meta (?:property|name)="${schluessel}" content="([^"]*)"`))?.[1];
+  const fehlt = ["description", "og:title", "og:description", "og:image", "og:url", "og:type", "twitter:card"].filter((k) => !meta(k));
+  pruefe(fehlt.length === 0, `Link-Vorschau: alle Angaben im Kopf${fehlt.length ? ` (fehlt: ${fehlt.join(", ")})` : ""}`);
+  const bild = meta("og:image") ?? "";
+  const datei = join(bau, new URL(bild || "https://x/").pathname.slice(1));
+  const kopf = bild.startsWith("https://") && existsSync(datei) ? readFileSync(datei).subarray(16, 24) : null;
+  pruefe(kopf !== null && kopf.readUInt32BE(0) === 1200 && kopf.readUInt32BE(4) === 630,
+    `Link-Vorschau: ${bild || "og:image"} ist absolut, liegt im Bau und misst 1200x630`);
 }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Impressum und Datenschutz werden nur fertig ausgeliefert.");
 process.exit(rot ? 1 : 0);
