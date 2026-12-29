@@ -9,7 +9,9 @@
  *
  * Jedes Bild wird neu gerechnet, welcher Knopf unter einem Finger liegt.
  * So wechselt ein Finger, der von links nach rechts rutscht, die Richtung,
- * ohne abzuheben - wie auf einem echten Steuerkreuz.
+ * ohne abzuheben - wie auf einem echten Steuerkreuz. Gezaehlt wird dabei nur
+ * ein Finger, den der Browser noch auf dem Glas fuehrt (`fingerLiegt`): Ein
+ * Zeiger, dessen Loslassen verloren ging, drueckt sonst ewig weiter.
  *
  * Sichtbar ist die Steuerung, solange mit dem Finger gespielt wird
  * (spiel/eingabeart.ts): auf einem Handy oder Tablet von Anfang an, sonst ab
@@ -25,7 +27,7 @@
  */
 import Phaser from "phaser";
 import type { Schalter } from "../logik/eingabe.js";
-import type { TouchQuelle } from "./eingabe-quellen.js";
+import { eingabeBewachen, fingerLiegt, type TouchQuelle } from "./eingabe-quellen.js";
 import type { TouchWahl } from "../logik/einstellungen.js";
 import { einstellungen } from "./einstellungen.js";
 import { beiWechsel, eingabeart } from "./eingabeart.js";
@@ -98,6 +100,8 @@ export class TouchKnoepfe {
               private amZiel: () => boolean) {
     // Mehrere Finger zugleich: laufen, springen und treten.
     szene.input.addPointer(3);
+    // haupt.ts hat das schon getan; hier, falls eine andere Seite die Knoepfe zeigt.
+    eingabeBewachen(szene.game);
     // Die vier Spielknoepfe zeichnen ihr Zeichen selbst (ZEICHEN); hier steht es nur zum Lesen.
     this.knopf("links", 54, "◀");
     this.knopf("rechts", 54, "▶");
@@ -180,7 +184,7 @@ export class TouchKnoepfe {
     const unter = new Set<Knopf["was"]>();
     this.befehle.clear();
     for (const p of this.szene.input.manager.pointers) {
-      if (!p.isDown || !p.wasTouch) continue;
+      if (!p.isDown || !p.wasTouch || !fingerLiegt(p.identifier)) continue;
       // Je Finger nur EIN Knopf, der naechste (gemessen am Radius): Die grosszuegigen
       // Trefferflaechen von links und rechts ueberschneiden sich in der Mitte.
       let bester: Knopf | null = null, besterAnteil = GNADE;
