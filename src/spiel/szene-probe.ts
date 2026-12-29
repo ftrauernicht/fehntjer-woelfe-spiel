@@ -23,8 +23,8 @@ import { KoopStellen } from "./koop-stellen.js";
 import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, KOOP, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
-import { erfolgMerken, zusammenMerken } from "./erfolge-ablage.js";
-import { abschlussMerken, meinLook, punkte } from "./fanshop-ablage.js";
+import { erfolgMerken, zusammenMerken, zusammenMerkenFuer } from "./erfolge-ablage.js";
+import { abschlussMerken, abschlussMerkenFuer, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
@@ -53,7 +53,8 @@ import { Laufbuch } from "./laufbuch.js";
 import { Schiri } from "./schiri.js";
 import type { PausenDaten, PausenWahl } from "./szene-pause.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
-import { aktiv, gespeichert } from "./profil-ablage.js";
+import { aktiv, gespeichert, mitspieler } from "./profil-ablage.js";
+import type { Profil } from "../logik/profile.js";
 import { drehHinweisWieder } from "./dreh-hinweis.js";
 import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
@@ -357,6 +358,13 @@ export class SzeneProbe extends Phaser.Scene {
   private pokalSchau!: PokalAnzeige;
   /** Die Punkte fuer den Fanshop am Levelende, allein und zu zweit (ADR 0078). Nur Anzeige. */
   private punkteFlug!: PunkteFlug;
+  /** Zu zweit am selben Geraet, wenn Spieler 2 ein Profil hat: sein "+N" (ADR 0083). */
+  private punkteFlug2!: PunkteFlug;
+  /**
+   * Zu zweit am selben Geraet: das Profil von Spieler 2, oder null (ohne Profil,
+   * allein, online). Gelesen in init(), damit es sich im Lauf nicht aendert.
+   */
+  private profil2: Profil | null = null;
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
    * ganze Zeit, als Hinweis in der Bildmitte am Anfang und vor dem Tor, und
@@ -449,6 +457,7 @@ export class SzeneProbe extends Phaser.Scene {
     else if (daten?.level) this.spielerZahl = 1;
     // Ein Koop-Level startet nur zu zweit (ADR 0053) - wer es direkt aufruft, spielt es zu zweit.
     if (!startbar(this.level, this.spielerZahl)) this.spielerZahl = 2;
+    this.profil2 = !this.fern && this.spielerZahl > 1 ? mitspieler() : null;
   }
 
   private levelSetzen(name: string): void {
@@ -1168,6 +1177,7 @@ export class SzeneProbe extends Phaser.Scene {
     const px = 20, pm = masz * 1.4;
     this.pokalSchau = new PokalAnzeige(this, px, pm);
     this.punkteFlug = new PunkteFlug(this);
+    this.punkteFlug2 = new PunkteFlug(this);
     const py = this.pokalSchau.unten;
     /**
      * setCrop rechnet in BILDpunkten, nicht in Spielpunkten.
@@ -1360,14 +1370,16 @@ export class SzeneProbe extends Phaser.Scene {
      * Online stehen die Spielnamen ueber den Woelfen (ADR 0076), "Spieler 1" und
      * "Spieler 2" verwirrten zwei Kinder an zwei Geraeten. Die Farben bleiben je
      * Platz (Gastgeber rot, Gast schwarz), auf beiden Geraeten gleich; ueber dem
-     * eigenen Wolf steht dazu "Du". Lokal bleibt es bei "Spieler 1" und "Spieler 2":
-     * So heissen sie auch bei den Tasten, und ein Profil hat nur Spieler 1.
+     * eigenen Wolf steht dazu "Du". Am selben Geraet ebenso, wenn Spieler 2 ein
+     * eigenes Profil gewaehlt hat (ADR 0083); sonst bleibt es bei "Spieler 1" und
+     * "Spieler 2", wie bei den Tasten.
      */
     const online = this.fern ? fernSitzung()?.namen() ?? null : null;
+    const lokal = !this.fern && this.profil2 ? [aktiv(), this.profil2].map((p) => `${p.name} ${p.zahl}`) : null;
     for (const z of this.woelfe) {
       const farbe = `#${z.aussehen.schild.farbe.toString(16).padStart(6, "0")}`;
       const name = online?.namen[z.nr];
-      const text = name ? (online!.ich === z.nr ? `Du · ${name}` : name) : z.aussehen.schild.text;
+      const text = name ? (online!.ich === z.nr ? `Du · ${name}` : name) : lokal?.[z.nr] ?? z.aussehen.schild.text;
       z.schild = this.add.text(0, 0, text, {
         fontFamily: "system-ui, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#ffffff",
         backgroundColor: farbe, padding: { x: 7, y: 3 },
@@ -3453,6 +3465,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Pokal, Medaillen, Funkeln und die Punkte am Ende - reine Anzeige, nach der Spieluhr (ADR 0067).
     this.pokalSchau.stellen(this.uhr, this.gefuellt, this.level.GRENZEN, this.platinMoeglich);
     this.punkteFlug.stellen(this.uhr);
+    this.punkteFlug2.stellen(this.uhr);
     // Zu zweit: Kamera, Schilder und Blasen - nach allem anderen, reine Anzeige.
     if (this.koopKamera) this.koopZeigen(dt);
   }
@@ -4081,10 +4094,11 @@ export class SzeneProbe extends Phaser.Scene {
       const rang = alle ? "PLATIN" : m?.toUpperCase();
       // Unter Bronze geht das Tor nicht auf - `m` gibt es hier immer.
       /*
-       * WEM ES GUTGESCHRIEBEN WIRD (ADR 0078). Allein: dem aktiven Profil, als
+       * WEM ES GUTGESCHRIEBEN WIRD (ADR 0078, 0083). Allein: dem aktiven Profil, als
        * Erfolg. Zu zweit: ebenfalls dem aktiven Profil, aber im eigenen Teil
        * "zusammen" - Platin allein bleibt Platin allein (ADR 0049), Punkte gibt
-       * es trotzdem. Lokal ist das Spieler 1 (Spieler 2 hat kein Profil), online
+       * es trotzdem. Lokal ist das Spieler 1, und hat Spieler 2 sich ein Profil
+       * gewaehlt, auch seinem, nach denselben Regeln (ADR 0083). Online
        * schreibt jedes Geraet seinem eigenen aktiven Profil gut: Beide rechnen
        * dasselbe Bild, beide kommen hier an.
        * Kein Bot: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss
@@ -4093,19 +4107,26 @@ export class SzeneProbe extends Phaser.Scene {
        */
       const zuZweit = lagen.length > 1;
       if (this.fern ? this.verwundbar : !this.botDabei) {
-        const vorher = punkte(), erfolg = { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr };
+        const zweiter = zuZweit ? this.profil2 : null;
+        const vorher = punkte(), vorher2 = zweiter ? punkteVon(zweiter.id) : 0;
+        const erfolg = { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr };
         if (zuZweit) zusammenMerken(this.levelName, erfolg);
         else erfolgMerken(this.levelName, erfolg);
         abschlussMerken(this.levelName);
+        if (zweiter) { zusammenMerkenFuer(zweiter.id, this.levelName, erfolg); abschlussMerkenFuer(zweiter.id, this.levelName); }
         // Was neu verdient ist, fliegt vom Wolf in den Zaehler (ADR 0067), zu zweit vom eigenen. Nur Anzeige.
-        const meiner = this.woelfe[this.fern ? fernSitzung()?.zustand.platz ?? 0 : 0]?.wolf ?? this.wolf;
         // Zu zweit zeichnet die Weltkamera das Level, nicht die Hauptkamera (spiel/koop-kamera.ts).
-        const kopf = meiner.getTopCenter(), cam = this.cameras.main;
-        const v = this.koopKamera?.sicht() ?? { x: cam.worldView.x, y: cam.worldView.y, zoom: cam.zoom };
+        const cam = this.cameras.main, v = this.koopKamera?.sicht() ?? { x: cam.worldView.x, y: cam.worldView.y, zoom: cam.zoom };
+        const imBild = (w: Phaser.GameObjects.Sprite) => { const k = w.getTopCenter(); return { x: (k.x - v.x) * v.zoom, y: (k.y - v.y) * v.zoom }; };
+        const meiner = this.woelfe[this.fern ? fernSitzung()?.zustand.platz ?? 0 : 0]?.wolf ?? this.wolf;
         this.pokalSchau.tafelWeg();
         // Online steht oben in der Mitte schon die Zeile mit dem Partner: Der Zaehler rueckt darunter.
-        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher, { x: (kopf.x - v.x) * v.zoom, y: (kopf.y - v.y) * v.zoom },
-          this.fern ? 44 : 0);
+        // Mit zwei Profilen am Geraet steht jeder Zaehler zur Seite seines Schilds, Spieler 1 links.
+        const zwei = zweiter && this.woelfe[1];
+        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher, imBild(meiner), this.fern ? 44 : 0,
+          zwei ? { x: -140, rand: this.woelfe[0]!.aussehen.schild.farbe, name: this.woelfe[0]!.schild?.text ?? "" } : undefined);
+        if (zweiter && zwei) this.punkteFlug2.starten(this.uhr, vorher2, punkteVon(zweiter.id) - vorher2, imBild(zwei.wolf), 0,
+          { x: 140, rand: zwei.aussehen.schild.farbe, name: zwei.schild?.text ?? "" });
       }
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });

@@ -37,8 +37,10 @@ import {
   aufgabeText, aufgabeZiehen, naechster, richtig, tippen, weiterKachel,
   type Aufgabe, type Richtung,
 } from "../logik/menue.js";
-import { BILDZEICHEN, CODE_LAENGE, codeStimmt, FARBEN, freieFarbe, zeilen, type Bildzeichen, type Profil } from "../logik/profile.js";
-import { erfolge } from "./erfolge-ablage.js";
+import {
+  BILDZEICHEN, CODE_LAENGE, codeStimmt, FARBEN, freieFarbe, mitspielerWahl, voll, zeilen, type Bildzeichen, type Profil,
+} from "../logik/profile.js";
+import { geschafft } from "./erfolge-ablage.js";
 import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { fanshopStand, punkte } from "./fanshop-ablage.js";
@@ -53,7 +55,8 @@ import {
 import { karteDrucken } from "./karte-druck.js";
 import { kameraDa, kameraScannen } from "./qr-kamera.js";
 import {
-  aktiv, angemeldet, codeSetzen, gespeichert, namensVorschlag, profilAnlegen, profile, profilLoeschen, profilWaehlen,
+  aktiv, angemeldet, codeSetzen, gespeichert, mitspieler, mitspielerSetzen, namensVorschlag, profilAnlegen, profile,
+  profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
@@ -91,7 +94,7 @@ const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
   | "karte" | "erneuern" | "schonda" | "linkfrage"
-  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu"
+  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
@@ -104,14 +107,15 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
     fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
-    zuzweit: "start", onlinezu: "zuzweit" };
+    zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
     spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
-    zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online" };
+    zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
+    spieler2: "zuzweit-hier" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -232,6 +236,13 @@ export class SzeneMenue extends Phaser.Scene {
   private codeErst: Bildzeichen[] | null = null;
   /** Um welches Profil es auf "code", "elternprofil" und "loeschen" geht. */
   private profilId: string | null = null;
+  /**
+   * Zu zweit am Geraet (ADR 0083): "Neues Profil" und die Geheimbilder gelten gerade
+   * Spieler 2. Gesetzt auf "Wer ist Spieler 2?", geloescht auf "Wer spielt?" und im Menue.
+   */
+  private fuerSpieler2 = false;
+  /** Gamepad 2 auf "Wer ist Spieler 2?": was im letzten Bild gedrueckt war (wie in der Bestenliste). */
+  private pad2 = { richtung: null as Richtung | null, seit: 0, a: true, b: true };
   /** Wohin es nach "Neues Profil" geht, wenn "Los!" oder "Level" danach gefragt hat. */
   private nachProfil: (() => void) | null = null;
   private codeSlots: Phaser.GameObjects.Container | null = null;
@@ -297,7 +308,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.cameras.main.setBackgroundColor("#8fc5e8");
     mittigHalten(this);
     // Was "Los!" startet, schon holen, waehrend das Kind noch schaut (ADR 0056).
-    vorholen(this.game, (s) => levelLaden(s, weiterKachel(erfolge(), LEVEL_LISTE.map((l) => l.name)).level));
+    vorholen(this.game, (s) => levelLaden(s, weiterKachel(geschafft(), LEVEL_LISTE.map((l) => l.name)).level));
 
     // Dieselbe Buehne wie die Levelauswahl: Wer von dort zurueckkommt, sieht keinen Sprung.
     this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
@@ -307,6 +318,7 @@ export class SzeneMenue extends Phaser.Scene {
 
     this.ebene = this.add.container(0, 0).setDepth(10);
     this.gedrueckt.clear();
+    this.fuerSpieler2 = false;
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
@@ -346,7 +358,10 @@ export class SzeneMenue extends Phaser.Scene {
     else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
 
-  update(zeit: number): void { this.landschaft.stellen(zeit / 1000); }
+  update(zeit: number): void {
+    this.landschaft.stellen(zeit / 1000);
+    if (this.seite === "spieler2") this.gamepad2(zeit);
+  }
 
   // --- SEITEN ----------------------------------------------------------------
 
@@ -383,6 +398,7 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "fanshopzu") vor = this.fanshopZuSeite(wie.falsch ?? false);
     else if (seite === "zuzweitfrage") vor = this.zuZweitFrageSeite();
     else if (seite === "zuzweit") vor = this.zuZweitSeite();
+    else if (seite === "spieler2") vor = this.spieler2Seite();
     else if (seite === "onlinezu") vor = this.onlineZuSeite(wie.falsch ?? false);
     else if (seite === "online") vor = this.onlineSeite();
     else if (seite === "fernraum") this.fernRaumSeite();
@@ -398,6 +414,7 @@ export class SzeneMenue extends Phaser.Scene {
       : seite === "fernraum" ? "Esc: Raum verlassen"
       : seite === "fernwarten" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
+      : seite === "spieler2" ? "Spieler 2: Pfeile wählen   ·   Enter oder L: das bin ich   ·   Esc: zurück"
       : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
     const i = this.knoepfe.findIndex((k) => k.name === wie.auf);
@@ -408,7 +425,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(W.BILD.breite / 2, 78, "Fehntjer Wölfe", 60, { fett: true, farbe: "#ffffff" })
       .setStroke("#18181b", 10);
     const reihe = LEVEL_LISTE.map((l) => l.name);
-    const weiter = weiterKachel(erfolge(), reihe);
+    const weiter = weiterKachel(geschafft(), reihe);
     const sichtbar = KACHELN.filter(kachelDa);
     for (const [i, platz] of raster(sichtbar.length).entries()) {
       const id = sichtbar[i]!.id;
@@ -453,7 +470,88 @@ export class SzeneMenue extends Phaser.Scene {
     else this.zuZweitStarten();
   }
 
-  private zuZweitStarten(): void { this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); }
+  /** Erst waehlt Spieler 2 sein Profil (ADR 0083), dann geht es in die Levelauswahl zu zweit. */
+  private zuZweitStarten(): void { this.erstProfil(() => this.zeigen("spieler2")); }
+
+  private zuZweitLos(): void { this.fuerSpieler2 = false; this.scene.start("auswahl", { spieler: 2 }); }
+
+  /**
+   * WER IST SPIELER 2? (ADR 0083) Je Profil auf diesem Geraet eine Kachel, ausser
+   * dem von Spieler 1, dazu "Ohne Profil" und "Neu". Oben steht, wer Spieler 1 ist,
+   * im Rot seines Schilds im Level. Vorgewaehlt ist, wen Spieler 2 zuletzt gewaehlt
+   * hat, sonst "Ohne Profil": So bekommt niemand aus Versehen Punkte.
+   * Spieler 2 bedient mit seinen Tasten (Pfeile, Enter oder L), seinem Controller
+   * (Gamepad 2) oder dem Finger. Geheimbilder fragt die Seite wie "Wer spielt?".
+   */
+  private spieler2Seite(): number {
+    this.fuerSpieler2 = true;
+    this.pad2 = { richtung: null, seit: 0, a: true, b: true };   // gehaltene Knoepfe von vorher nicht werten
+    const s = profile(), eins = aktiv(), andere = mitspielerWahl(s, eins.id), neu = !voll(s);
+    this.schrift(W.BILD.breite / 2, 78, "Wer ist Spieler 2?", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
+    this.neu(this.add.text(W.BILD.breite / 2, 150, `Spieler 1: ${eins.name} ${eins.zahl}`, {
+      fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#bf0b02",
+      padding: { x: 12, y: 5 } }).setOrigin(0.5));
+    const n = andere.length + 1 + (neu ? 1 : 0);
+    const jeReihe = n <= 4 ? n : Math.ceil(n / 2), B = 200, H = 200, ABSTAND = 24;
+    const platz = (i: number) => {
+      const reihe = Math.floor(i / jeReihe), inReihe = Math.min(jeReihe, n - reihe * jeReihe);
+      const breit = inReihe * B + (inReihe - 1) * ABSTAND;
+      return { x: (W.BILD.breite - breit) / 2 + (i % jeReihe) * (B + ABSTAND) + B / 2,
+               y: n <= jeReihe ? 390 : 300 + reihe * (H + ABSTAND) };
+    };
+    for (const [i, p] of andere.entries()) {
+      const { x, y } = platz(i);
+      this.profilKachel(p, x, y, B, H, () => {
+        if (p.code) { this.profilId = p.id; this.codeEingabe = []; this.zeigen("code"); return; }
+        mitspielerSetzen(p.id);
+        this.zuZweitLos();
+      });
+    }
+    {
+      // Ohne Profil: der Wolf vor Grau, wie ein Gast. Er spielt mit, Punkte bekommt nur Spieler 1.
+      const { x, y } = platz(andere.length);
+      const rahmen = this.neu(this.add.rectangle(x, y, B, H, WEISS).setRounded(22));
+      const r = H * 0.27;
+      this.neu(this.add.circle(x, y - H * 0.16, r, 0xd5dade).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
+      this.einpassen(this.neu(this.add.image(x, y - H * 0.16 + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
+      this.schrift(x, y + H * 0.24, "Ohne", 23, { fett: true });
+      this.schrift(x, y + H * 0.38, "Profil", 23);
+      this.anmelden("ohne", rahmen, this.eckRing(x, y, B, H, 22), () => { mitspielerSetzen(null); this.zuZweitLos(); });
+    }
+    if (neu) {
+      const { x, y } = platz(andere.length + 1);
+      const rahmen = this.neu(this.add.rectangle(x, y, B, H, WEISS).setRounded(22));
+      const g = this.neu(this.add.graphics()).fillStyle(SCHWARZ);
+      g.fillRoundedRect(x - 40, y - 42, 80, 16, 8).fillRoundedRect(x - 8, y - 74, 16, 80, 8);
+      this.schrift(x, y + 58, "Neu", 34, { fett: true });
+      this.anmelden("profil-neu", rahmen, this.eckRing(x, y, B, H, 22), () => {
+        this.nachProfil = null; this.entwurf = null; this.zeigen("profilneu");
+      });
+    }
+    this.rundKnopf("zurueck", 80, 74, () => this.zurueck(), (x, y) => this.pfeil(x - 9, y));
+    const zuletzt = mitspieler();
+    return Math.max(0, this.knoepfe.findIndex((k) => k.name === (zuletzt ? `profil-${zuletzt.id}` : "ohne")));
+  }
+
+  /**
+   * Gamepad 2 auf "Wer ist Spieler 2?": Steuerkreuz oder linker Stick waehlen, A
+   * waehlt, B geht zurueck - wie in der Bestenliste, aber nur das zweite Pad: Mit
+   * ihm spielt Spieler 2 auch im Level (szene-probe.ts, GamepadQuelle(1)).
+   */
+  private gamepad2(zeit: number): void {
+    const pad = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads()[1] : null;
+    if (!pad || !pad.connected) return;
+    const knopf = (i: number) => !!pad.buttons[i]?.pressed;
+    const x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
+    const r: Richtung | null = knopf(14) || x < -0.5 ? "links" : knopf(15) || x > 0.5 ? "rechts"
+      : knopf(12) || y < -0.5 ? "hoch" : knopf(13) || y > 0.5 ? "runter" : null;
+    if (r !== this.pad2.richtung) { this.pad2.richtung = r; this.pad2.seit = zeit + 400; if (r) this.fokus(naechster(this.knoepfe, this.wahl, r)); }
+    else if (r && zeit >= this.pad2.seit) { this.pad2.seit = zeit + 180; this.fokus(naechster(this.knoepfe, this.wahl, r)); }
+    const a = knopf(0), b = knopf(1), warA = this.pad2.a, warB = this.pad2.b;
+    this.pad2.a = a; this.pad2.b = b;
+    if (a && !warA) this.knoepfe[this.wahl]?.tun();
+    else if (b && !warB) this.zurueck();
+  }
 
   /**
    * ZU ZWEIT: HIER ODER ONLINE (ADR 0076). Vorher stand "Zu zweit online" als
@@ -1234,6 +1332,7 @@ export class SzeneMenue extends Phaser.Scene {
    * Elternschranke, zum Verwalten statt zum Spielen.
    */
   private profilSeite(eltern: boolean): number {
+    this.fuerSpieler2 = false;
     const liste = profile().liste;
     this.schrift(W.BILD.breite / 2, 78, eltern ? "Profile verwalten" : "Wer spielt?", 56, { fett: true, farbe: "#ffffff" })
       .setStroke("#18181b", 10);
@@ -1280,7 +1379,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     // Auf einem frischen Geraet der einzige Weg zu "Ich spiele schon" (ADR 0052). In der Kopfzeile der
     // Tafel, rechts neben dem Titel: Ueber der Tafel ragte er aus dem Kasten heraus (Testrunde 29.12.2026).
-    if (dienstDa()) {
+    if (dienstDa() && !this.fuerSpieler2) {
       this.schrift(180, 140, "Dein Name im Spiel", 44, { fett: true, ursprung: [0, 0.5] });
       this.schonDaKnopf(140, "profilneu", TAFEL.x + TAFEL.breite / 2 - 20 - 190);
     } else this.schrift(640, 140, "Dein Name im Spiel", 44, { fett: true });
@@ -1303,6 +1402,8 @@ export class SzeneMenue extends Phaser.Scene {
     this.wuerfel(w.x - 96, w.y);
     this.schrift(w.x + 22, w.y, "Neu würfeln", 30, { fett: true });
     this.knopf("fertig", 950, 586, 280, 84, "Das bin ich!", () => {
+      // Spieler 2 legt sich an (ADR 0083): Spieler 1 bleibt, Geheimbilder spaeter, wenn er selbst Spieler 1 ist.
+      if (this.fuerSpieler2) { this.entwurf = null; profilAnlegen(e, true); this.zuZweitLos(); return; }
       const geschwister = profile().liste.length > 0;
       const neu = profilAnlegen(e);    // null nur, wenn das Geraet voll ist oder eine neuere Fassung die Liste hat
       this.entwurf = null;
@@ -1422,7 +1523,8 @@ export class SzeneMenue extends Phaser.Scene {
       return;
     }
     const p = profile().liste.find((q) => q.id === this.profilId);
-    if (p && codeStimmt(p, code)) { profilWaehlen(p.id); this.zeigen("start", { auf: "profil" }); }
+    if (p && codeStimmt(p, code) && this.fuerSpieler2) { mitspielerSetzen(p.id); this.zuZweitLos(); }
+    else if (p && codeStimmt(p, code)) { profilWaehlen(p.id); this.zeigen("start", { auf: "profil" }); }
     else this.zeigen("code", { falsch: true });
   }
 
@@ -1769,6 +1871,7 @@ export class SzeneMenue extends Phaser.Scene {
       if (/^[1-9]$/.test(k)) { this.zeichenTippen(BILDZEICHEN[Number(k) - 1]!); return; }
       if (k === "Backspace") { this.zeichenTippen(null); return; }
     }
+    if (this.seite === "spieler2" && c === "KeyL" && !ev.repeat) { this.knoepfe[this.wahl]?.tun(); return; }
     if (this.seite === "schonda" && k === "Backspace") { this.koppelTippen(null); return; }
     if (this.seite === "fernbeitreten" && k === "Backspace") { this.fernTippen(null); return; }
     if (this.seite === "schranke") {
@@ -1784,6 +1887,10 @@ export class SzeneMenue extends Phaser.Scene {
     // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
     if (this.seite === "profile" && !angemeldet()) return;
     if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }
+    if (this.fuerSpieler2 && (this.seite === "profilneu" || this.seite === "code")) {
+      this.zeigen("spieler2", { auf: this.seite === "code" ? `profil-${this.profilId}` : "profil-neu" });
+      return;
+    }
     if (this.seite === "schranke" && this.nachSchranke) {
       const { zurueck, auf } = this.nachSchranke;
       this.nachSchranke = null;

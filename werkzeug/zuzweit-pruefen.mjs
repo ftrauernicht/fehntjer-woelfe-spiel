@@ -20,6 +20,9 @@
  *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer. Geschafft
  *      bringt Spieler 1 (dem aktiven Profil) Punkte, im Teil "zusammen" (ADR 0078),
  *      und "+N" fliegt wie allein; ein zweites Platin bringt nur das Tor.
+ *  4b. Spieler 2 mit eigenem Profil (ADR 0083): Namen ueber den Woelfen, beide
+ *      Profile bekommen ihre Punkte im Teil "zusammen", zwei "+N", das naechste
+ *      Level ist fuer beide offen. Ohne Profil (Gast) bekommt nur Spieler 1 etwas.
  *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
  *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
  *   7. Am Timmeler Meer: Das Tretboot nimmt beide mit, die Boee schiebt beide.
@@ -40,12 +43,14 @@ import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { MAX_ABSTAND } from "../src/logik/koop.ts";
 import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
+import { offen, vereint } from "../src/logik/erfolge.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9832)), FOTOS = arg("--fotos", null);
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
+const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const url = new URL(SPIEL_URL);
@@ -355,6 +360,76 @@ console.log("4. Gemeinsam zaehlt");
   await bis(`s.geschafft`, 3000);
   const nochmal = await konto();
   pruefe(nochmal.punkte - kontoNachher.punkte === ABSCHLUSSPUNKTE, `zweites Mal Platin zu zweit: nur +${nochmal.punkte - kontoNachher.punkte} fuers Tor`);
+}
+
+console.log("4b. Spieler 2 mit eigenem Profil (ADR 0083)");
+{
+  const P = (js) => werten(`Promise.all([${MODUL("fanshop-ablage")}, ${MODUL("erfolge-ablage")}, ${MODUL("profil-ablage")}])
+    .then(([f, e, p]) => (${js}))`);
+  const REIHE = LEVEL_LISTE.map((l) => l.name), [, zweites, drittes] = REIHE;
+  const ids = await P(`(() => { const p2 = p.profilAnlegen(p.namensVorschlag(), true), p1 = p.aktiv();
+    return { p1: p1.id, p2: p2.id, name1: p1.name + " " + p1.zahl, name2: p2.name + " " + p2.zahl, mit: p.mitspieler()?.id }; })()`);
+  pruefe(ids.mit === ids.p2 && ids.p1 !== ids.p2, `Spieler 2 hat ein eigenes Profil („${ids.name2}“), Spieler 1 bleibt „${ids.name1}“`);
+  const stand = (id) => P(`({ punkte: f.punkteVon(${jsWert(id)}), allein: e.erfolgeVon(${jsWert(id)}), zusammen: e.zusammenVon(${jsWert(id)}) })`);
+  const insZiel = async () => {
+    await frage(`(() => { s.verwundbar = false; s.gefuellt = 999; s.getreten = 999;
+      const z = s.woelfe[1]; z.wolf.setPosition(48 * s.level.STADION.x + 120, z.wolf.y - 200); z.wolf.body.setVelocity(0, 0);
+      const e = s.woelfe[0]; e.wolf.setPosition(48 * s.level.STADION.x - 40, e.wolf.y - 200); e.wolf.body.setVelocity(0, 0); })()`);
+    await schlaf(1500);
+    await halten(["ArrowRight"], 900);
+    return bis(`s.geschafft`, 3000);
+  };
+  const vorher = [await stand(ids.p1), await stand(ids.p2)];
+  await neuStart(zweites);
+  pruefe(gleich(await frage(`s.woelfe.map((z) => z.schild.text)`), [ids.name1, ids.name2]), `ueber den Woelfen stehen die Spielnamen`);
+  await foto("zwei-profile-start");
+  pruefe(await insZiel(), `${zweites}: zu zweit geschafft`);
+  const nachher = [await stand(ids.p1), await stand(ids.p2)];
+  const dazu = nachher.map((n, i) => n.punkte - vorher[i].punkte), soll = rangPunkte("platin") + ABSCHLUSSPUNKTE;
+  pruefe(dazu[0] === soll && dazu[1] === soll, `beide Profile bekommen ihre Punkte: +${dazu[0]} und +${dazu[1]} (soll je +${soll})`);
+  pruefe(nachher.every((n) => n.zusammen.level[zweites]?.rang === "platin" && !n.allein.level[zweites]),
+    "bei beiden steht es im Teil „zusammen“, nicht bei den Erfolgen allein");
+  pruefe(await bis(`s.punkteFlug.dazu === ${dazu[0]} && s.punkteFlug2.dazu === ${dazu[1]} && s.punkteFlug.seit !== null && s.punkteFlug2.seit !== null`, 2000),
+    `zwei „+N“ steigen auf, je eines je Profil`);
+  await schlaf(250);
+  await foto("tor-zwei-plus");
+  const flug = await frage(`(() => { const v = s.koopKamera.sicht(), bei = (w) => { const k = w.getTopCenter(); return { x: (k.x - v.x) * v.zoom }; };
+    return { von: [s.punkteFlug.von.x, s.punkteFlug2.von.x], wolf: s.woelfe.map((z) => bei(z.wolf).x),
+      ziel: [s.punkteFlug.ziel().x, s.punkteFlug2.ziel().x], schild: [s.punkteFlug.zaehler?.schild?.text, s.punkteFlug2.zaehler?.schild?.text] }; })()`);
+  pruefe(flug.von.every((x, i) => Math.abs(x - Math.min(Math.max(flug.wolf[i], 90), 1190)) < 40) && flug.ziel[0] < flug.ziel[1],
+    `jedes steigt bei seinem Wolf auf (${flug.von.map((x) => x.toFixed(0))} / Woelfe ${flug.wolf.map((x) => x.toFixed(0))}), Spieler 1 links, Spieler 2 rechts`);
+  pruefe(gleich(flug.schild, [ids.name1, ids.name2]), "unter jedem Zaehler steht, wem er gehoert");
+  await schlaf(1400);
+  await foto("tor-zwei-profile");
+  pruefe(await bis(`s.punkteFlug2.zaehler?.bild.zahl.text === "${nachher[1].punkte}"`, 6000), `der Zaehler von Spieler 2 zaehlt bis ${nachher[1].punkte}`);
+  // Zu zweit geschafft oeffnet das naechste Level - fuer beide Profile (ADR 0083).
+  pruefe(nachher.every((n) => offen(vereint(n.allein, n.zusammen), REIHE, drittes)) && !offen(vereint(vorher[1].allein, vorher[1].zusammen), REIHE, drittes),
+    `danach ist „${drittes}“ fuer beide offen`);
+  // Die Levelauswahl beider Profile (Bilder fuer die Abnahme).
+  const auswahlFoto = async (id, name) => {
+    await P(`p.profilWaehlen(${jsWert(id)})`);
+    await werten(`void messhaken.scene.getScene("probe").scene.start("auswahl", {})`);
+    await bis(`(() => { const w = messhaken.scene.getScene("auswahl"); return messhaken.scene.isActive("auswahl") && w.tafeln?.length > 0; })()`, 15000);
+    const offenDa = await werten(`messhaken.scene.getScene("auswahl").tafeln.find((t) => t.name === ${jsWert(drittes)})?.offen`);
+    await foto(name);
+    return offenDa;
+  };
+  const offen1 = await auswahlFoto(ids.p1, "auswahl-spieler1"), offen2 = await auswahlFoto(ids.p2, "auswahl-spieler2");
+  pruefe(offen1 && offen2, `in der Levelauswahl ist „${drittes}“ bei beiden Profilen offen`);
+  await P(`p.profilWaehlen(${jsWert(ids.p1)})`);
+  await werten(`void messhaken.scene.getScene("auswahl").scene.start("probe", { level: "probe", spieler: 2 })`);
+  await schlaf(300);
+
+  // Ohne Profil (Gast): nur Spieler 1 bekommt etwas, die Schilder heissen wieder "Spieler 1" und "Spieler 2".
+  await P(`p.mitspielerSetzen(null)`);
+  const gast = [await stand(ids.p1), await stand(ids.p2)];
+  await neuStart("probe");
+  pruefe(gleich(await frage(`s.woelfe.map((z) => z.schild.text)`), ["Spieler 1", "Spieler 2"]), "ohne Profil: „Spieler 1“ und „Spieler 2“");
+  pruefe(await insZiel(), "probe: zu zweit geschafft, Spieler 2 ohne Profil");
+  const gastNach = [await stand(ids.p1), await stand(ids.p2)];
+  pruefe(gastNach[0].punkte - gast[0].punkte === ABSCHLUSSPUNKTE && gastNach[1].punkte === gast[1].punkte && !gastNach[1].zusammen.level.probe,
+    `nur Spieler 1 bekommt etwas (+${gastNach[0].punkte - gast[0].punkte} fuers Tor, Platin war schon da); das Profil von Spieler 2 bleibt unberuehrt`);
+  pruefe(await frage(`s.punkteFlug2.seit === null`), "und es steigt nur ein „+N“ auf");
 }
 
 console.log("5. Spielstand zu zweit");

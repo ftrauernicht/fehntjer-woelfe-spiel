@@ -16,7 +16,7 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zur Levelauswahl zu zweit. Am Tablet ohne Controller kommt vor „Hier am Gerät“ ein Hinweis |
+| **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
@@ -245,7 +245,8 @@ Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt
 einen Änderungszeitpunkt und lässt sich ohne Konflikt zusammenführen (`src/logik/abgleich.ts`);
 dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
-In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
+In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist, allein
+oder zu zweit ([ADR 0083](../decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)); dorthin führt auch „Weiter“. Je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Oben stehen
 zwei Reiter, **„Level“** und **„Zusammen“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
 stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
@@ -410,7 +411,11 @@ allein oder zusammen geholt ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-
 Wer „Durchs Fehn“ zu zweit auf Gold schafft, hat die 35 Punkte; Gold allein bringt danach nur noch
 die 2 fürs Tor. Koop-Level bringen ihre Medaillen wie ein Level der Saison. Meilensteine gibt es nur
 allein. Lokal zu zweit bekommt das Profil, das spielt (Spieler 1), die Punkte, und „+N“ steigt bei
-Spieler 1 auf; online schreibt jedes Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
+Spieler 1 auf. Hat Spieler 2 ein eigenes Profil gewählt, bekommt sein Profil nach denselben Regeln seine
+Punkte, und bei ihm steigt ein zweites „+N“ auf: Spieler 1 zählt links, Spieler 2 rechts, jeder Zähler mit
+dem Rand in der Farbe seines Schilds und dem Namen darunter
+([ADR 0083](../decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Online schreibt jedes
+Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
 `punkteBild()` in `src/spiel/punkte-bild.ts` zeichnet Medaille und Zahl für weitere Stellen.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
@@ -418,14 +423,26 @@ dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spiele
 **Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1; am Tablet ohne
 Controller sagt darum ein Hinweis vor der Levelauswahl, dass Spieler 2 eine Tastatur oder einen
 Controller braucht. Weiter geht es trotzdem. Die Hilfe sagt dasselbe unter „Zu zweit“. R, Enter und
-Esc gelten für beide, die Pause hält beide an; neu starten und zu den Leveln geht nur, wenn beide ja sagen (siehe Pause). Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
-(„Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
+Esc gelten für beide, die Pause hält beide an; neu starten und zu den Leveln geht nur, wenn beide ja sagen (siehe Pause). Direkt: `?level=<name>&spieler=2`.
+
+Vor der Levelauswahl fragt das Spiel **„Wer ist Spieler 2?“**
+([ADR 0083](../decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Oben steht, wer
+Spieler 1 ist; darunter je Profil auf diesem Gerät eine Kachel (außer Spieler 1), **„Ohne Profil“** und,
+solange Platz ist, **„Neu“**. Vorgewählt ist, wen Spieler 2 in dieser Sitzung zuletzt gewählt hat, sonst
+„Ohne Profil“. Spieler 2 wählt mit den Pfeilen und Enter oder L, mit dem zweiten Gamepad (Steuerkreuz
+oder Stick, A, zurück mit B) oder mit dem Finger. Hat das Profil Geheimbilder, tippt er sie. „Neu“ führt
+zu „Dein Name im Spiel“; das neue Profil spielt gleich als Spieler 2, Spieler 1 bleibt. Die Wahl gilt
+bis zum Neuladen der Seite.
+
+Über jedem Wolf steht sein Schild: mit Profil für Spieler 2 die Spielnamen beider Profile, sonst
+„Spieler 1“ und „Spieler 2“ (rot und schwarz). Oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm auf demselben Boden – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
 geht nicht in die eigene Bestenliste und bringt keine Medaille allein, aber Punkte für den Fanshop
-(siehe oben). Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+(siehe oben), und es öffnet das nächste Level, bei Spieler 1 und, wenn er eins hat, im Profil von
+Spieler 2. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
 ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in

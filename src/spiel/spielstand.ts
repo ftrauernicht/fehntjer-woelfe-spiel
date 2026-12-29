@@ -125,7 +125,7 @@ const INHALT = new Set([
  * (Pokalfuellung, Medaillen, Platin-Funkeln, Textzeile) oder nach dem Laden neu
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
-const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "karten",
+const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "punkteFlug2", "karten",
                              "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb",
                              // Der Auftrag geht beim ersten Schritt (ADR 0068): nur, ob er in der Mitte steht.
                              "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
@@ -151,6 +151,7 @@ const NICHT_IM_STAND: Record<string, string> = {
     + "die Tasten beider kommen ueber den Bot in die Rechnung (ADR 0058)",
   menschTakt: "wie eine Wiedergabe getaktet wird, nicht die Welt - gilt nur waehrend mitschnittAbspielen",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
+  profil2: "wer als Spieler 2 am Geraet mitspielt (ADR 0083), nicht die Welt - entscheidet nur, wem ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
   pruefTakt: "Schalter der Messung",
   padStartVorher: "Start am Gamepad im letzten Bild - Bedienung der Pause, nicht die Welt",

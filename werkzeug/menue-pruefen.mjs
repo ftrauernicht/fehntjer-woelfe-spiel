@@ -388,7 +388,12 @@ try {
     await bis(`m.seite === "zuzweit"`);
     await kachelKlick("zuzweit-hier");
   } else pruefe(true, "Bau ohne Treff: „Zu zweit“ fuehrt gleich zum Spiel an diesem Geraet");
-  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Mausklick auf „Zu zweit“ oeffnet die Levelauswahl zu zweit");
+  // Erst waehlt Spieler 2 sein Profil (ADR 0083). Hier gibt es nur das von Spieler 1: also „Ohne Profil“ oder „Neu“.
+  pruefe(await bis(`m.seite === "spieler2"`) && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["ohne", "profil-neu", "zurueck"])
+    && (await gewaehlt()) === "ohne", "am Geraet: „Wer ist Spieler 2?“ mit „Ohne Profil“ (vorgewaehlt) und „Neu“");
+  await foto("1c-spieler2");
+  await kachelKlick("ohne");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Mausklick auf „Ohne Profil“ oeffnet die Levelauswahl zu zweit");
   await foto("1c-zu-zweit");
   await druck("Enter");
   pruefe(await bis(`g.scene.isActive("probe") && s.spielerZahl === 2 && s.woelfe.length === 2 && s.woelfe[1].wolf?.body`), "Enter startet das Level mit zwei Woelfen");
@@ -873,7 +878,9 @@ try {
     "„Zu zweit“ am Touch-Geraet ohne Controller: erst der Hinweis, „Weiter“ ist gewaehlt");
   await foto("10c-zuzweit-hinweis");
   await fingerKnopf("weiter");
-  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Weiter“ fuehrt trotzdem zur Levelauswahl zu zweit");
+  pruefe(await bis(`m.seite === "spieler2"`), "„Weiter“ fuehrt trotzdem weiter, zu „Wer ist Spieler 2?“ (ADR 0083)");
+  await fingerKnopf("ohne");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "mit dem Finger auf „Ohne Profil“: die Levelauswahl zu zweit");
   await werten(`messhaken.scene.getScene("auswahl").scene.start("menue")`);
   await bis(`g.scene.isActive("menue") && m.seite === "start" && m.knoepfe.length > 0`);
   const weiterOrt = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === "weiter"); return { x: k.x, y: k.y }; })()`);

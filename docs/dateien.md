@@ -129,7 +129,7 @@ src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst au
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
-                 erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
+                 erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
                  fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
                  fanshop-katalog.ts  die Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
@@ -137,7 +137,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
                  menue.ts     was "Weiter" startet, die Elternschranke mit Zahlwort (ADR 0074), Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
-                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder (ADR 0047)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder, wer Spieler 2 sein kann (ADR 0047, 0083)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
@@ -168,8 +168,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  look-probe.ts     der Wolf zur Probe im Laden, Bild fuer Bild in Scheiben gebaut (ADR 0085)
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
-                 profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
-                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078)
+                 profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum; wer am Gerät Spieler 2 ist (ADR 0083)
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078); „zusammen“ auch für das Profil von Spieler 2 (ADR 0083)
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
                  karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
@@ -185,7 +185,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
-                 pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende (ADR 0067)
+                 pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende, zu zweit mit zwei Profilen zwei Zähler (ADR 0067, 0083)
                  punkte-bild.ts    Medaille mit Band in Code, mit Schild „2“ für zu zweit geholt; das Punkte-Bild mit Zahl (ADR 0067, 0078)
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild

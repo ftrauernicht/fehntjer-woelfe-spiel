@@ -13,9 +13,10 @@
  */
 import { abschlussZaehlen, alsText, kontostand, leer, lesen, look, type FanshopStand, type Look } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
+import { keine } from "../logik/erfolge.js";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../logik/level-liste.js";
-import { erfolge, zusammen } from "./erfolge-ablage.js";
-import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
+import { erfolge, erfolgeVon, zusammen, zusammenVon } from "./erfolge-ablage.js";
+import { aktiv, beiWechsel, profilTeilLesen, profilTeilSchreiben, teilLesen, teilSchreiben } from "./profil-ablage.js";
 import { abgleichBald } from "./abgleich-ablage.js";
 
 const TEIL = "fanshop";
@@ -48,6 +49,30 @@ export function abschlussMerken(level: string): void {
 /** Was das aktive Profil gerade ausgeben kann. */
 export const punkte = (): number => kontostand(fanshopStand(), erfolge(), LEVEL_LISTE.map((l) => l.name),
   zusammen(), KOOP_LEVEL.map((l) => l.name));
+
+// --- SPIELER 2 MIT EIGENEM PROFIL (ADR 0083) ------------------------------------
+// Ohne Zwischenspeicher: Er ist nie das aktive Profil, und gelesen wird nur am Ziel.
+
+/** Der Fanshop-Stand eines bestimmten gespeicherten Profils; null: eine neuere Fassung hat geschrieben. */
+function fanshopVon(id: string): FanshopStand | null {
+  return id === aktiv().id ? fanshopStand() : lesen(profilTeilLesen(id, TEIL));
+}
+
+/** Wie `abschlussMerken`, fuer das Profil von Spieler 2. */
+export function abschlussMerkenFuer(id: string, level: string): void {
+  if (id === aktiv().id) { abschlussMerken(level); return; }
+  const f = fanshopVon(id);
+  if (!f) return;
+  profilTeilSchreiben(id, TEIL, alsText(abschlussZaehlen(f, level), Date.now()));
+  abgleichBald(id);
+}
+
+/** Was ein bestimmtes Profil ausgeben kann - fuer "+N" bei Spieler 2. */
+export function punkteVon(id: string): number {
+  if (id === aktiv().id) return punkte();
+  return kontostand(fanshopVon(id) ?? leer(), erfolgeVon(id), LEVEL_LISTE.map((l) => l.name),
+    zusammenVon(id) ?? keine(), KOOP_LEVEL.map((l) => l.name));
+}
 
 /** Was der Wolf des aktiven Profils traegt. */
 export const meinLook = (): Look => look(fanshopStand(), KATALOG);
