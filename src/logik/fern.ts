@@ -309,7 +309,7 @@ export class Gleichlauf {
     const meine = this.summen.get(bild), seine = this.fremdeSummen.get(bild);
     if (meine === undefined || seine === undefined) return;
     this.fremdeSummen.delete(bild);
-    // Die eigenen Summen bleiben: Die Aufzeichnung nimmt sie mit (hoechstens 1800 in 30 Minuten).
+    // Die eigenen Summen bleiben: Die Aufzeichnung nimmt sie mit (eine je Sekunde; laenger als der Raum lebt kein Lauf).
     if (meine === seine || this.wartetGeladen) return;
     this.o.melden?.({ art: "abweichung", bild, meine, seine });
     this.neuSynchronisieren();

@@ -64,7 +64,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  fern-logik-pruefen.mjs Online zu zweit ohne Browser: zwei
                                     Sitzungen ueber eine nachgebaute Leitung (CI)
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
-                 fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
+                 fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung;
+                                    Fragen mit Zustimmung, Raum bleibt, Namen, Anzeige
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
                  rueckstoss-pruefen.mjs feste Tastenfolgen am ersten Ufer von
                                     Level 1: ein Treffer stoesst nicht mehr ins
@@ -146,7 +147,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
                  fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
-                 fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Wünsche, Emotes, Abriss
+                 fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Fragen mit Zustimmung, Lebenszeichen, Ampel, Emotes, Abriss (ADR 0076)
                  bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063); Mittel über eine Minute (ADR 0084)
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
@@ -164,8 +165,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
-                 fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
-                 fern-anzeige.ts   Online zu zweit im Level: Zeile oben, Emotes, Warte-Tafel
+                 fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, Raum, die eigene Bildschleife, Tasten, Namen
+                 fern-anzeige.ts   Online zu zweit im Level: Verbindungsanzeige, Emotes, Warte-Tafel, Frage-Tafel ✓/✗
+                 verbindung-zeichen.ts die Verbindungsanzeige: beide Wölfe, Punkt grün/gelb/rot, Name des anderen (ADR 0076)
                  szene-bestenliste.ts die Bestenliste: Level, Kategorie, Top 10, eigener Platz (ADR 0060)
                  online.ts         der eine Schalter „Online“: was der Bau kennt, Fanshop offen oder zu, Hinweise einmal je Sitzung (ADR 0066)
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild

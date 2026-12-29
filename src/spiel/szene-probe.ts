@@ -1356,9 +1356,19 @@ export class SzeneProbe extends Phaser.Scene {
       this.wolfTrifftFuechse();
       this.karteZeigen();
     });
+    /*
+     * Online stehen die Spielnamen ueber den Woelfen (ADR 0076), "Spieler 1" und
+     * "Spieler 2" verwirrten zwei Kinder an zwei Geraeten. Die Farben bleiben je
+     * Platz (Gastgeber rot, Gast schwarz), auf beiden Geraeten gleich; ueber dem
+     * eigenen Wolf steht dazu "Du". Lokal bleibt es bei "Spieler 1" und "Spieler 2":
+     * So heissen sie auch bei den Tasten, und ein Profil hat nur Spieler 1.
+     */
+    const online = this.fern ? fernSitzung()?.namen() ?? null : null;
     for (const z of this.woelfe) {
       const farbe = `#${z.aussehen.schild.farbe.toString(16).padStart(6, "0")}`;
-      z.schild = this.add.text(0, 0, z.aussehen.schild.text, {
+      const name = online?.namen[z.nr];
+      const text = name ? (online!.ich === z.nr ? `Du · ${name}` : name) : z.aussehen.schild.text;
+      z.schild = this.add.text(0, 0, text, {
         fontFamily: "system-ui, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#ffffff",
         backgroundColor: farbe, padding: { x: 7, y: 3 },
       }).setOrigin(0.5, 1).setDepth(TIEFE_WOLF + 6);
@@ -3329,14 +3339,18 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * Nie fuer einen Bot, eine Messung, einen Mitschnitt oder online: Die laufen
    * nach ihrer eigenen Uhr, und online kann einer allein nicht anhalten.
+   *
+   * Zu zweit an einem Geraet fragt die Pause vor "Nochmal" und "Zu den Leveln"
+   * beide (ADR 0076); `frage` oeffnet sie gleich mit dieser Frage (R und ↻).
    */
-  pauseOeffnen(): boolean {
+  pauseOeffnen(frage?: "nochmal"): boolean {
     if (!this.pauseErlaubt()) return false;
     this.touch.loslassen();
     // Der Auftrag in der Mitte stuende unter "Pause"; das naechste Bild nach dem Weiterspielen stellt ihn wieder.
     this.hinweisText.setVisible(false);
     this.scene.pause();
-    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was) } satisfies PausenDaten);
+    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was), zuZweit: this.spielerZahl === 2,
+      ...(frage ? { frage } : {}) } satisfies PausenDaten);
     return true;
   }
 
@@ -3442,7 +3456,16 @@ export class SzeneProbe extends Phaser.Scene {
      * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
      * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
      */
-    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true; }
+    if (this.gedrueckt("nochmal")) {
+      /*
+       * Zu zweit an einem Geraet nimmt "nochmal" den Lauf auch dem anderen:
+       * erst die Frage an beide (ADR 0076). Die Pause haelt nur an, sie aendert
+       * nichts, und dieses Bild rechnet zu Ende wie ohne sie (scene.pause wirkt
+       * erst vor dem naechsten). Am Ziel ist nichts mehr zu verlieren.
+       */
+      if (this.spielerZahl === 2 && !this.geschafft && this.pauseErlaubt()) { this.pauseOeffnen("nochmal"); return false; }
+      this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true;
+    }
     if (!this.geschafft) return false;
     // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }

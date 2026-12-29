@@ -4,8 +4,14 @@
  * Eine Sitzung beginnt, wenn beide im Raum des Treffs sind, und endet, wenn einer
  * geht. Dazwischen liegen beliebig viele Laeufe: Der Gastgeber waehlt ein Level,
  * beide spielen es im Gleichlauf (logik/fern.ts), danach geht es weiter, nochmal
- * oder zurueck zur Wahl. R, Enter und Esc des Gasts sind Wuensche an den
- * Gastgeber; so beginnen beide jeden Lauf zusammen.
+ * oder zurueck zur Wahl. R, Enter und Esc sind Fragen an den anderen: Erst wenn
+ * er zustimmt, fuehrt der Gastgeber sie fuer beide aus (ADR 0076). So beginnt
+ * jeder Lauf auf beiden Geraeten mit Bild 1, und keiner wird ueberrumpelt.
+ *
+ * Nach einem Lauf bleibt die Sitzung offen: Levelwahl, naechstes Level oder
+ * nochmal, so oft beide wollen, bis einer den Raum verlaesst oder die
+ * Verbindung abreisst. Ein Lebenszeichen je Sekunde (ping) zeigt auch ausserhalb
+ * eines Laufs, ob der andere noch da ist (`ampel`).
  *
  * Ablauf eines Laufs:
  *
@@ -26,6 +32,7 @@
  */
 import { ART_EINGABE, ART_STAND, EMOTES, FASSUNG, steuerLesen, type Steuer, type Tschuess, type Wunsch, WIEDERKOMMEN_MS }
   from "./fern-protokoll.ts";
+export type { Wunsch } from "./fern-protokoll.ts";
 import { Gleichlauf, verzoegerungAus, type FernLauf, type FernSzene, type LaufStart, type Meldung, type Packer } from "./fern.ts";
 
 export type Verbindung =
@@ -81,10 +88,42 @@ export interface SitzungsWahl {
   melden?: (m: Meldung | { art: "rundlauf"; ms: number }) => void;
 }
 
+/** Eine offene Frage (ADR 0076): Wer will was, seit wann. */
+export interface Frage { von: 0 | 1; nr: number; was: Wunsch; lauf: number; seit: number }
+/** Was aus der eigenen Frage wurde, fuer eine kurze Meldung. */
+export type FrageAusgang = "abgelehnt" | "keine-antwort";
+
+/** So lange steht eine Frage; ohne Antwort spielen beide einfach weiter. */
+export const FRAGE_MS = 10_000;
+/** Ein Lebenszeichen je so viele ms. */
+export const PULS_MS = 1000;
+/** So lange still, und die Anzeige wird gelb: Es hakt. */
+export const STILLE_GELB_MS = 2500;
+
+/**
+ * DIE VERBINDUNGSANZEIGE (ADR 0076) in vier Farben, aus dem Zustand der Sitzung
+ * und wie lange vom anderen nichts kam:
+ *   warten  grau, ein Wolf: Der andere ist noch nicht da.
+ *   gruen   beide Woelfe, gruener Punkt: verbunden.
+ *   gelb    es hakt: still seit STILLE_GELB_MS, der andere ist weg, oder die eigene Leitung.
+ *   rot     vorbei: allein weiter oder die Sitzung ist zu.
+ */
+export type Ampel = "warten" | "gruen" | "gelb" | "rot";
+export function ampel(verbindung: Verbindung, stilleMs: number): Ampel {
+  switch (verbindung) {
+    case "wartet": return "warten";
+    case "verbunden": return stilleMs >= STILLE_GELB_MS ? "gelb" : "gruen";
+    case "partner-weg": case "getrennt": return "gelb";
+    default: return "rot";
+  }
+}
+
 /** Ein Emote je so viele ms, mehr zeigt das Spiel nicht an. */
 const EMOTE_ABSTAND_MS = 400;
-/** So oft misst der Gastgeber die Laufzeit, bevor er D festlegt. */
+/** So oft misst der Gastgeber die Laufzeit gleich nach "hallo", bevor er D festlegt. */
 const PINGS = 5;
+/** So viele Laufzeiten bleiben im Blick; D folgt so der Leitung von gerade eben. */
+const RUNDLAEUFE = 9;
 
 export class Sitzung {
   readonly platz: 0 | 1;
@@ -96,9 +135,17 @@ export class Sitzung {
   gleichlauf: Gleichlauf | null = null;
   /** Was dieses Geraet fuer Bild f drueckt. Setzt das Spiel (Geraete) oder eine Pruefung (Folge). */
   lokal: (bild: number) => number = () => 0;
-  /** Gemessene Laufzeiten hin und zurueck, ms. */
+  /** Gemessene Laufzeiten hin und zurueck, ms (die letzten RUNDLAEUFE). */
   rundlauf: number[] = [];
+  /** Die offene Frage, eigene oder die des anderen (ADR 0076). */
+  frage: Frage | null = null;
+  /** Was aus der letzten eigenen Frage wurde, und wann. */
+  ausgang: { was: FrageAusgang; seit: number } | null = null;
+  /** Wann zuletzt etwas vom anderen kam (uhr), fuer die Anzeige. */
+  zuletztGehoert: number | null = null;
   private lauf = 0;
+  private frageNr = 0;
+  private letzterPuls = -Infinity;
   private erBereit = -1;
   private wegSeit: number | null = null;
   private letztesEmote = -Infinity;
@@ -109,6 +156,10 @@ export class Sitzung {
 
   get gastgeber(): boolean { return this.platz === 0; }
   get laeuft(): boolean { return this.gleichlauf !== null; }
+  /** Wie lange vom anderen nichts kam, ms. */
+  get stille(): number { return this.zuletztGehoert === null ? 0 : Math.max(0, this.o.uhr() - this.zuletztGehoert); }
+  /** Die Farbe der Verbindungsanzeige. */
+  get ampel(): Ampel { return ampel(this.verbindung, this.stille); }
 
   // --- VOM TREFF ----------------------------------------------------------------------------
 
@@ -163,6 +214,7 @@ export class Sitzung {
 
   empfangen(n: string | Uint8Array): void {
     if (this.verbindung === "zu") return;
+    this.zuletztGehoert = this.o.uhr();
     if (typeof n !== "string") {
       if (n[0] === ART_EINGABE) this.gleichlauf?.eingabeEmpfangen(n);
       else if (n[0] === ART_STAND) this.gleichlauf?.standEmpfangen(n);
@@ -184,7 +236,11 @@ export class Sitzung {
       case "ping": this.steuer({ art: "pong", t: s.t }); return;
       case "pong": {
         const ms = this.o.uhr() - s.t;
-        if (ms >= 0 && ms < 60_000) { this.rundlauf.push(ms); this.o.melden?.({ art: "rundlauf", ms }); }
+        if (ms >= 0 && ms < 60_000) {
+          this.rundlauf.push(ms);
+          if (this.rundlauf.length > RUNDLAEUFE) this.rundlauf.shift();
+          this.o.melden?.({ art: "rundlauf", ms });
+        }
         if (this.rundlauf.length < PINGS) this.ping();
         return;
       }
@@ -211,7 +267,11 @@ export class Sitzung {
         this.gleichlauf?.steuerEmpfangen(s);
         return;
       case "emote": this.emoteZeigen(this.platz === 0 ? 1 : 0, s.nr); return;
-      case "wunsch": if (this.gastgeber) this.ausfuehren(s.was); return;
+      case "frage": this.frageEmpfangen(s); return;
+      case "antwort": this.antwortEmpfangen(s); return;
+      case "frage-weg":
+        if (this.frage && this.frage.von !== this.platz && this.frage.nr === s.nr) { this.frage = null; this.o.spiel.geaendert(); }
+        return;
       case "wahl":
         if (this.gastgeber) return;
         this.laufEnde();
@@ -257,28 +317,83 @@ export class Sitzung {
   }
 
   /**
-   * R, Enter oder Esc im Lauf. Der Gast fragt beim Gastgeber an; der fuehrt es
-   * fuer beide aus. Allein weiter gilt die Taste nur noch hier (siehe fern-spiel.ts).
+   * R, Enter oder Esc im Lauf (ADR 0076): eine Frage an den anderen. Erst wenn er
+   * zustimmt, fuehrt der Gastgeber sie fuer beide aus. Hat der andere dasselbe
+   * schon gefragt, ist das die Zustimmung. "weiter" geht nur am Ziel. Allein
+   * weiter gilt die Taste nur noch hier (siehe fern-spiel.ts). Gibt zurueck, ob
+   * jetzt eine Frage steht oder etwas geschieht.
    */
-  wunsch(was: Wunsch): void {
-    if (this.verbindung === "zu" || this.verbindung === "allein") return;
-    if (this.gastgeber) this.ausfuehren(was);
-    else this.steuer({ art: "wunsch", was });
+  fragen(was: Wunsch): boolean {
+    if (this.verbindung !== "verbunden" || !this.gleichlauf || !this.start) return false;
+    if (was === "weiter" && !this.o.spiel.geschafft()) return false;
+    const f = this.frage;
+    if (f && f.von !== this.platz && f.was === was) { this.antworten(true); return true; }
+    if (f && f.von === this.platz) return f.was === was;
+    this.frage = { von: this.platz, nr: this.frageNr = (this.frageNr + 1) & 0xffff, was, lauf: this.start.lauf, seit: this.o.uhr() };
+    this.ausgang = null;
+    this.steuer({ art: "frage", lauf: this.frage.lauf, nr: this.frage.nr, was });
+    this.o.spiel.geaendert();
+    return true;
   }
 
+  /** Auf die Frage des anderen antworten. Ja beim Gastgeber fuehrt sie gleich aus. */
+  antworten(ja: boolean): void {
+    const f = this.frage;
+    if (!f || f.von === this.platz) return;
+    this.frage = null;
+    this.steuer({ art: "antwort", lauf: f.lauf, nr: f.nr, ja });
+    if (ja && this.gastgeber) this.ausfuehren(f.was);
+    else this.o.spiel.geaendert();
+  }
+
+  /** Die eigene Frage zuruecknehmen. */
+  frageAbbrechen(): void {
+    const f = this.frage;
+    if (!f || f.von !== this.platz) return;
+    this.frage = null;
+    this.steuer({ art: "frage-weg", nr: f.nr });
+    this.o.spiel.geaendert();
+  }
+
+  private frageEmpfangen(s: Extract<Steuer, { art: "frage" }>): void {
+    // Eine Frage aus einem anderen Lauf ist veraltet.
+    if (!this.gleichlauf || this.gleichlauf.start.lauf !== s.lauf) return;
+    const f = this.frage;
+    // Beide wollten dasselbe zugleich: Das ist Zustimmung auf beiden Seiten.
+    if (f && f.von === this.platz && f.was === s.was) {
+      this.frage = null;
+      this.steuer({ art: "antwort", lauf: s.lauf, nr: s.nr, ja: true });
+      if (this.gastgeber) this.ausfuehren(s.was);
+      return;
+    }
+    // Sonst gilt die neue Frage; eine eigene, andere ist damit vom Tisch.
+    if (f && f.von === this.platz) this.steuer({ art: "frage-weg", nr: f.nr });
+    this.frage = { von: this.platz === 0 ? 1 : 0, nr: s.nr, was: s.was, lauf: s.lauf, seit: this.o.uhr() };
+    this.o.spiel.geaendert();
+  }
+
+  private antwortEmpfangen(s: Extract<Steuer, { art: "antwort" }>): void {
+    const f = this.frage;
+    if (!f || f.von !== this.platz || f.nr !== s.nr || f.lauf !== s.lauf) return;
+    this.frage = null;
+    if (s.ja) { if (this.gastgeber) this.ausfuehren(f.was); else this.o.spiel.geaendert(); return; }
+    this.ausgang = { was: "abgelehnt", seit: this.o.uhr() };
+    this.o.spiel.geaendert();
+  }
+
+  /** Gastgeber: was beide wollen. Ob "weiter" am Ziel steht, hat die Frage schon geprueft. */
   private ausfuehren(was: Wunsch): void {
     const start = this.start;
     if (was === "auswahl" || !start) { this.zurWahl(); return; }
     if (was === "nochmal") { this.levelWaehlen(start.level); return; }
-    if (!this.o.spiel.geschafft()) return;
     const n = this.o.naechstesLevel(start.level);
     if (n) this.levelWaehlen(n);
     else this.zurWahl();
   }
 
-  /** Gastgeber: beide zurueck zur Levelwahl. */
+  /** Gastgeber: beide zurueck zur Levelwahl. Der Gast fragt dafuer (`fragen`). */
   zurWahl(): void {
-    if (!this.gastgeber) { this.wunsch("auswahl"); return; }
+    if (!this.gastgeber) return;
     this.steuer({ art: "wahl" });
     this.laufEnde();
     this.o.spiel.zurWahl();
@@ -330,6 +445,14 @@ export class Sitzung {
   takt(): void {
     if (this.verbindung === "zu" || this.verbindung === "allein") return;
     const jetzt = this.o.uhr();
+    if (this.verbindung === "verbunden" && jetzt - this.letzterPuls >= PULS_MS) { this.letzterPuls = jetzt; this.ping(); }
+    const f = this.frage;
+    if (f && jetzt - f.seit >= FRAGE_MS) {
+      // Beide Seiten lassen sie zur selben Zeit fallen; wer gefragt hat, sagt es noch einmal ausdruecklich.
+      this.frage = null;
+      if (f.von === this.platz) { this.steuer({ art: "frage-weg", nr: f.nr }); this.ausgang = { was: "keine-antwort", seit: jetzt }; }
+      this.o.spiel.geaendert();
+    }
     const weg = this.wegSeit !== null && jetzt - this.wegSeit >= WIEDERKOMMEN_MS;
     const stockt = this.verbindung === "verbunden" && (this.gleichlauf?.stockt() ?? 0) >= WIEDERKOMMEN_MS;
     if (weg || stockt) this.anderer("verbindung");
@@ -340,9 +463,10 @@ export class Sitzung {
     return this.gleichlauf?.aufzeichnung(ende, endPruefsumme, bis) ?? null;
   }
 
-  /** Der Lauf ist vorbei (neuer Lauf, Wahl, Ende): kein Gleichlauf mehr. */
+  /** Der Lauf ist vorbei (neuer Lauf, Wahl, Ende): kein Gleichlauf mehr, keine Frage. */
   laufEnde(): void {
     this.gleichlauf = null;
+    this.frage = null;
   }
 
   // --- INTERN --------------------------------------------------------------------------------
@@ -350,11 +474,14 @@ export class Sitzung {
   private laufBeginnen(start: LaufStart): void {
     this.start = start;
     this.gleichlauf = null;
+    this.frage = null;
+    this.ausgang = null;
     this.o.spiel.laufBeginnen(start);
   }
 
   /** Der andere ist weg: im Lauf allein weiter, sonst ist die Sitzung vorbei. */
   private anderer(grund: SitzungsEnde): void {
+    this.frage = null;
     if (this.gleichlauf) {
       this.gleichlauf.alleinWeiter();
       this.verbindung = "allein";

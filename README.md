@@ -113,9 +113,11 @@ Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten s
 **Spielmodi.** Allein spielt man die Saison der Reihe nach, mit Fortschritt je Profil. Zu zweit
 an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 ([0049](decisions/0049-lokal-zu-zweit.md)). Koop-Level stehen in einer eigenen Reihe und starten
-nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online zu zweit“ ist für zwei
-Geräte gebaut: Raum mit drei Bildwörtern, drei feste Emotes, kein Chat; nur in einem Bau mit
-Treff-Adresse und mit dem Schalter „Online“ ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online“ unter „Zu zweit“ ist für zwei
+Geräte gebaut: Raum mit drei Bildwörtern, Spielnamen über den Wölfen, drei feste Emotes, kein Chat; der
+Raum bleibt über mehrere Level, oben zeigt eine Ampel, ob der andere da ist, und neu gestartet wird
+nur, wenn beide zustimmen (auch an einem Gerät). Nur in einem Bau mit Treff-Adresse und mit dem
+Schalter „Online“ ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), [0076](decisions/0076-raum-bleibt-und-zustimmung-zu-zweit.md)).
 Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 

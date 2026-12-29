@@ -33,8 +33,15 @@
  *              Gastgeber Spieler 1 in die Blase. Nach dem Wiederverbinden reicht ein Stand,
  *              danach ist Spieler 1 auf beiden Geraeten gleich (ADR 0075).
  *   blasegast  dasselbe, aber beim Gast: Danach haengt keine Blase an Spieler 1.
- *   nachfrage  Esc beim Gast (ADR 0069): Das Spiel laeuft weiter, oben steht "☰ Zu den Leveln?" und
- *              verschwindet nach drei Sekunden; Esc zweimal fuehrt beide zur Levelwahl.
+ *   fragen     Zustimmung (ADR 0076): R beim Gast fragt den Gastgeber, das Spiel laeuft weiter;
+ *              ✗ (Esc) und zehn Sekunden ohne Antwort aendern nichts; der Fragende kann
+ *              zuruecknehmen; Enter beim Gastgeber startet beide neu, und der neue Lauf
+ *              endet bitgleich wie die feste Folge (beide fingen also im selben Bild an).
+ *   raum       Der Raum bleibt (ADR 0076): Namen ueber den Woelfen ("Du · …" beim eigenen),
+ *              die Verbindungsanzeige gruen, gelb beim Abriss, wieder gruen; nach dem Ziel
+ *              mit Zustimmung zur Levelwahl, eine halbe Minute im Raum ohne Abbruch,
+ *              Zurueck aus der Levelwahl fuehrt in den Raum, ein zweites Level im selben
+ *              Raum; geht einer, steht beim anderen die Anzeige rot.
  *
  * In jedem Lauf gilt: Beide Geraete haben dieselben Pruefsummen (alle 60 Bilder)
  * und dieselbe Endsumme, und beide Aufzeichnungen haben dieselbe Folge.
@@ -51,6 +58,7 @@ import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9400));
 const TREFF_PORT = Number(process.env.TREFF_PORT ?? 8797);
+const FRAGE_MS = 10_000;
 const NUR = arg("--nur", null)?.split(",") ?? null;
 const FOTOS = arg("--fotos", null);
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5197/";
@@ -119,6 +127,25 @@ const konto = (g) => g.werten(`Promise.all([${MODUL("fanshop-ablage")}, ${MODUL(
     schluessel: Object.keys(localStorage).filter((k) => k.startsWith("fehntjer-woelfe:profil:")).sort() }))`);
 
 async function zustand(g) { return g.werten(`${H}.zustand()`); }
+/** Was die Verbindungsanzeige des Geraets gerade zeigt: Farbe des Punkts und Text (oder null). */
+async function anzeige(g) {
+  return g.werten(`(() => { const such = (l) => { for (const o of l) { if (o.name === "verbindung" && o.active && o.visible) return o;
+      if (o.list) { const t = such(o.list); if (t) return t; } } return null; };
+    for (const sz of messhaken.scene.getScenes(true)) { const c = such(sz.children.list);
+      if (c) return { szene: sz.sys.settings.key, farbe: c.list[2].fillColor, text: c.list[4].text }; }
+    return null; })()`);
+}
+const FARBE = { warten: 0x9aa0a8, gruen: 0x2f9e44, gelb: 0xf2b705, rot: 0xbf0b02 };
+/** Eine Taste wie vom Kind: mit keyCode, denn Phasers Tastatur (Menue, Levelwahl) liest nur den. */
+const CODE = { Escape: 27, Enter: 13, r: 82 };
+const taste = async (g, key) => {
+  for (const art of ["keydown", "keyup"]) {
+    await g.werten(`(() => { const e = new KeyboardEvent(${jsWert(art)}, { key: ${jsWert(key)}, bubbles: true });
+      Object.defineProperty(e, "keyCode", { get: () => ${CODE[key]} }); Object.defineProperty(e, "which", { get: () => ${CODE[key]} });
+      dispatchEvent(e); return true; })()`);
+    await schlaf(40);
+  }
+};
 async function warten(bedingung, frist, was) {
   const bis = Date.now() + frist;
   while (Date.now() < bis) {
@@ -365,23 +392,110 @@ const LAEUFE = {
     const a = await geraete[0].werten(`${H}.aufzeichnung()`);
     pruefe(a?.ergebnis.allein?.platz === 1, `Aufzeichnung: Spieler 2 drueckt ab Bild ${a?.ergebnis.allein?.ab} nichts mehr`);
   },
-  async nachfrage() {
-    leitungen.forEach((l) => l.stellen({ laufzeit: 40 }));
-    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+  async fragen() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
+    const [a, b] = geraete;
+    const { start } = await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
     await warten((z) => z[1].bild >= 120, 30_000, "Gast bei Bild 120");
-    const esc = () => geraete[1].werten(`void dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))`);
-    const frage = (g) => g.werten(`!!messhaken.scene.getScene("probe").fern?.frage?.visible`);
-    await esc();
-    const vorher = (await zustand(geraete[0])).bild;
-    await schlaf(1000);
-    const z = await Promise.all(geraete.map(zustand));
-    pruefe(await frage(geraete[1]) && !(await frage(geraete[0])), "Esc beim Gast: dort steht „☰ Zu den Leveln?“, beim Gastgeber nicht");
-    pruefe(z.every((x) => x.phase === "lauf") && z[0].bild > vorher + 20, `online haelt nichts an: beide spielen weiter (Bild ${vorher} -> ${z[0].bild})`);
-    await schlaf(2600);
-    pruefe(!(await frage(geraete[1])) && (await zustand(geraete[0])).phase === "lauf", "nach drei Sekunden ist die Frage weg, das Spiel laeuft");
-    await esc(); await schlaf(200); await esc();
-    await warten((x) => x.every((y) => y?.phase === "verbunden"), 8000, "beide zur Levelwahl");
-    pruefe(true, "Esc zweimal beim Gast: beide gehen zur Levelwahl");
+    // Nein.
+    await taste(b, "r");
+    let z = await warten((x) => x[0].frage?.von === 1, 3000, "Frage beim Gastgeber");
+    const vorher = z[0].bild;
+    pruefe(z[0].frage.was === "nochmal" && z[1].frage?.von === 1, "R beim Gast: beim Gastgeber steht „will nochmal von vorn“");
+    pruefe(await a.werten(`messhaken.scene.getScene("probe").fern.frage.visible`), "die Frage ist zu sehen");
+    await schlaf(800);
+    z = await Promise.all(geraete.map(zustand));
+    pruefe(z.every((x) => x.phase === "lauf") && z[0].bild > vorher + 20, `waehrend der Frage laeuft das Spiel (Bild ${vorher} -> ${z[0].bild})`);
+    await taste(a, "Escape");
+    z = await warten((x) => !x[0].frage && x[1].ausgang === "abgelehnt", 3000, "nein angekommen");
+    pruefe(z.every((x) => x.start.lauf === start.lauf && x.phase === "lauf"), "Esc beim Gastgeber heisst nein: kein Neustart, beim Gast „sagt nein“");
+    // Keine Antwort.
+    await taste(a, "Escape");
+    await warten((x) => x[1].frage?.von === 0 && x[1].frage.was === "auswahl", 3000, "Frage beim Gast");
+    await schlaf(FRAGE_MS - 1500);
+    pruefe(!!(await zustand(b)).frage, "kurz vor zehn Sekunden steht die Frage noch");
+    z = await warten((x) => !x[0].frage && !x[1].frage, 4000, "Frage abgelaufen");
+    pruefe(z[0].ausgang === "keine-antwort" && z.every((x) => x.phase === "lauf" && x.start.lauf === start.lauf),
+      "nach zehn Sekunden ohne Antwort: Frage weg, „hat nicht geantwortet“, beide spielen weiter");
+    // Zuruecknehmen mit dem roten Knopf.
+    await taste(b, "r");
+    await warten((x) => x[0].frage?.von === 1, 3000, "Frage beim Gastgeber");
+    // Der rote Knopf, wie angetippt (das Kreuz unter "Warte auf …").
+    await b.werten(`(() => { const r = messhaken.scene.getScene("probe").fern.frage.getByName("frage-nein").list[0];
+      r.emit("pointerdown", {}, 0, 0, { stopPropagation() {} }); return true; })()`);
+    z = await warten((x) => !x[0].frage && !x[1].frage, 3000, "Frage zurueckgenommen");
+    pruefe(z.every((x) => x.start.lauf === start.lauf), "der Gast nimmt seine Frage zurueck: beim Gastgeber ist sie weg");
+    // Ja.
+    await taste(b, "r");
+    await warten((x) => x[0].frage?.von === 1, 3000, "Frage beim Gastgeber");
+    await taste(a, "Enter");
+    z = await warten((x) => x.every((y) => y.laeuft && y.start?.lauf === start.lauf + 1), 8000, "beide im neuen Lauf");
+    pruefe(z[0].bild < 300 && z[1].bild < 300, `Enter beim Gastgeber heisst ja: beide beginnen neu (Bild ${z[0].bild}, ${z[1].bild})`);
+    gleichPruefen(await laufBeenden({ frist: 120_000 }), erwartetAus(KOOP));
+  },
+  async raum() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
+    const [a, b] = geraete;
+    const bw = bestweg("probe");
+    const folge = bw.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+    const { start } = await laufStarten({ level: "probe", folge, startwert: bw.startwert, tempo: 3 });
+    let z = await Promise.all(geraete.map(zustand));
+    const [n0, n1] = z[0].namen.namen;
+    pruefe(!!n0 && !!n1 && !/Spieler/.test(n0 + n1) && JSON.stringify(z[0].namen.namen) === JSON.stringify(z[1].namen.namen),
+      `beide kennen dieselben Spielnamen (${n0}, ${n1})`);
+    const schilder = (g) => g.werten(`messhaken.scene.getScene("probe").woelfe.map((w) => w.schild.text)`);
+    const sa = await schilder(a), sb = await schilder(b);
+    pruefe(sa[0] === `Du · ${n0}` && sa[1] === n1 && sb[0] === n0 && sb[1] === `Du · ${n1}`,
+      `ueber den Woelfen: beim Gastgeber ${sa.join(" / ")}, beim Gast ${sb.join(" / ")}`);
+    let za = await anzeige(a), zb = await anzeige(b);
+    pruefe(za?.farbe === FARBE.gruen && zb?.farbe === FARBE.gruen && za.text === n1 && zb.text === n0,
+      `im Level oben: gruen, mit dem Namen des anderen („${za?.text}“, „${zb?.text}“)`);
+    await warten((x) => x[1].bild >= 300, 30_000, "Gast bei Bild 300");
+    leitungen[1].abreissen(3000);
+    await warten((x) => x[0].verbindung === "partner-weg" && x[1].verbindung === "getrennt", 5000, "beide merken den Abriss");
+    za = await anzeige(a); zb = await anzeige(b);
+    pruefe(za?.farbe === FARBE.gelb && zb?.farbe === FARBE.gelb, `beim Abriss: beide gelb („${za?.text}“, „${zb?.text}“)`);
+    await warten((x) => x.every((y) => y.verbindung === "verbunden"), 15_000, "wieder verbunden");
+    await schlaf(500);
+    za = await anzeige(a); zb = await anzeige(b);
+    pruefe(za?.farbe === FARBE.gruen && zb?.farbe === FARBE.gruen, "danach wieder gruen");
+    const l = await laufBeenden({ frist: 240_000 });
+    gleichPruefen(l);
+    // Am Ziel: der Gastgeber fragt nach den Leveln, der Gast sagt ja.
+    await taste(a, "Escape");
+    await warten((x) => x[1].frage?.was === "auswahl", 3000, "Frage beim Gast");
+    await taste(b, "Enter");
+    z = await warten((x) => x.every((y) => y.phase === "verbunden"), 8000, "beide aus dem Level");
+    pruefe(z[0].szene.includes("auswahl") && z[1].szene.includes("menue"), `nach dem Ziel mit Ja: Gastgeber in der Levelwahl, Gast im Raum (${z[0].szene} / ${z[1].szene})`);
+    // Eine halbe Minute im Raum: laenger als die 20 s, nach denen eine stille Leitung als weg gilt.
+    await schlaf(30_000);
+    z = await Promise.all(geraete.map(zustand));
+    za = await anzeige(a); zb = await anzeige(b);
+    pruefe(z.every((x) => x.phase === "verbunden" && x.verbindung === "verbunden" && x.ampel === "gruen"),
+      `nach 30 s im Raum: beide noch verbunden und gruen (${z.map((x) => `${x.verbindung}/${x.ampel}`).join(", ")})`);
+    pruefe(za?.szene === "auswahl" && za.farbe === FARBE.gruen && zb?.szene === "menue" && zb.farbe === FARBE.gruen,
+      "die Anzeige steht auch in Levelwahl und Raum, gruen");
+    // Zurueck aus der Levelwahl: in den Raum, nicht hinaus.
+    await taste(a, "Escape");
+    z = await warten((x) => x[0].szene.includes("menue"), 5000, "Gastgeber im Raum");
+    const knoepfe = await a.werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+    pruefe(z.every((x) => x.phase === "verbunden") && await a.werten(`messhaken.scene.getScene("menue").seite`) === "fernwarten"
+      && knoepfe.includes("levelwahl") && knoepfe.includes("verlassen"), `Esc in der Levelwahl: zurueck in den Raum (${knoepfe.join(", ")})`);
+    // Esc im Raum fuehrt nicht hinaus.
+    await taste(a, "Escape");
+    await schlaf(500);
+    pruefe((await zustand(a)).phase === "verbunden", "Esc im Raum: der Raum bleibt offen");
+    // Ein zweites Level im selben Raum.
+    await a.werten(`${H}.zurLevelwahl()`);
+    await warten((x) => x[0].szene.includes("auswahl"), 5000, "Gastgeber in der Levelwahl");
+    await a.werten(`${H}.levelWaehlen("probe")`);
+    z = await warten((x) => x.every((y) => y.laeuft && y.start?.lauf === start.lauf + 1), 15_000, "zweiter Lauf");
+    pruefe(true, `derselbe Raum, zweiter Lauf (Lauf ${z[0].start.lauf})`);
+    // Einer geht.
+    await b.werten(`${H}.verlassen()`);
+    await warten((x) => x[0].verbindung === "allein", 5000, "Gastgeber allein");
+    za = await anzeige(a);
+    pruefe(za?.farbe === FARBE.rot, `der Gast geht: beim Gastgeber steht die Anzeige rot („${za?.text}“)`);
   },
 };
 

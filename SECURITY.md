@@ -30,7 +30,7 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   Postgres geprüft.
 - **Der Treff für „Online zu zweit“ ist freiwillig und speichert nichts** (`treff/`,
   [ADR 0058](decisions/0058-online-koop-eingabe-gleichlauf.md)): Ein Bau ohne Treff-Adresse
-  öffnet nie eine Verbindung. Er hält Räume nur im Speicher (höchstens 30 Minuten), höchstens
+  öffnet nie eine Verbindung. Er hält Räume nur im Speicher (höchstens zwei Stunden, [ADR 0076](decisions/0076-raum-bleibt-und-zustimmung-zu-zweit.md)), höchstens
   zwei Plätze je Raum, und reicht zwischen den beiden Geräten nur Nachrichten bekannter Art und
   Größe weiter: Tasten je Bild, Prüfsummen, bei Bedarf den Spielstand, den Namen als Nummer in
   der Wortliste und drei feste Emotes. Kein Chat, kein freier Text; das Spiel zeigt nie Text an,

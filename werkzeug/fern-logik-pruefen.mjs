@@ -24,7 +24,12 @@
  *   6. Langer Abriss (ueber 20 s): Beide spielen allein weiter, die Aufzeichnung
  *      des Gastgebers ergibt nachgespielt sein Ende.
  *   7. Drei Abweichungen in fuenf Minuten beenden die Sitzung.
- *   8. Anderer Bau: kein Start. Ein Wunsch des Gasts startet den Lauf neu.
+ *   8. Anderer Bau: kein Start. Eine Frage des Gasts, bejaht, startet den Lauf neu.
+ *   9. Fragen (ADR 0076): Erst das Ja des anderen startet neu oder fuehrt zur Wahl;
+ *      Nein und zehn Sekunden ohne Antwort aendern nichts; fragen beide dasselbe,
+ *      gilt es; veraltete Fragen zaehlen nicht; "weiter" nur am Ziel.
+ *  10. Der Raum bleibt: nach der Wahl ein neuer Lauf, gleich wie der erste; das
+ *      Lebenszeichen haelt die Anzeige ausserhalb des Laufs gruen, Stille macht sie gelb.
  *
  * Laeuft in der CI (Job "bauen"). Exit 0 gruen, 1 rot.
  */
@@ -34,7 +39,7 @@ import {
   istRaumCode, raumCodeAus, GRENZE, EINGABE_BILDER,
 } from "../src/logik/fern-protokoll.ts";
 import { verzoegerungAus, bildZeichen, SUMME_ALLE } from "../src/logik/fern.ts";
-import { Sitzung } from "../src/logik/fern-sitzung.ts";
+import { Sitzung, ampel, FRAGE_MS, STILLE_GELB_MS } from "../src/logik/fern-sitzung.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -67,6 +72,15 @@ console.log("Nachrichten:");
       && anTreffLesen('{"art":"beitreten","fassung":1,"code":["ball","wolf"]}') === null, "Raumcode: drei Bildwoerter");
   pruefe(istRaumCode(raumCodeAus([0, 15, 16])) && raumCodeAus([0, 15, 16]).join() === "ball,heuballen,ball", "Raumcode aus Zufall");
   pruefe(bildZeichen(0b00011, 0) === "RL" && bildZeichen(0b10010, 0b00101) === "RS|LJ", "Bildzeichen wie tastenZeichen");
+  pruefe(steuerLesen('{"art":"frage","lauf":2,"nr":1,"was":"nochmal"}')?.art === "frage"
+      && steuerLesen('{"art":"frage","lauf":2,"nr":1,"was":"loeschen"}') === null, "Frage: nur nochmal, weiter, auswahl");
+  pruefe(steuerLesen('{"art":"antwort","lauf":2,"nr":1,"ja":true}')?.art === "antwort"
+      && steuerLesen('{"art":"antwort","lauf":2,"nr":1,"ja":"ja"}') === null, "Antwort: ja als Wahrheitswert");
+  pruefe(steuerLesen('{"art":"frage-weg","nr":3}')?.art === "frage-weg" && steuerLesen('{"art":"wunsch","was":"nochmal"}') === null,
+    "Frage zurueck lesbar; den alten Wunsch ohne Zustimmung gibt es nicht mehr");
+  pruefe(ampel("wartet", 0) === "warten" && ampel("verbunden", 0) === "gruen" && ampel("verbunden", STILLE_GELB_MS) === "gelb"
+      && ampel("partner-weg", 0) === "gelb" && ampel("getrennt", 0) === "gelb" && ampel("allein", 0) === "rot" && ampel("zu", 0) === "rot",
+    "Verbindungsanzeige: warten, gruen, gelb (Stille, weg, getrennt), rot (allein, zu)");
 }
 
 // --- 2. D -------------------------------------------------------------------------------
@@ -173,7 +187,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
         zurWahl: () => { g.wahl++; g.gl = null; },
         ende: (grund) => { g.ende = grund; },
         emote: (p, nr) => g.emotes.push([p, nr]),
-        geschafft: () => false,
+        geschafft: () => !!g.geschafft,
         geaendert: () => {},
       },
     });
@@ -217,6 +231,9 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
   /** Beide Sitzungen kennen sich (wie nach "da" vom Treff). */
   const verbinden = () => { geraete[0].sitzung.partnerDa(); geraete[1].sitzung.partnerDa(); };
 
+  /** Die Leitung schweigt `ms` lang, ohne dass einer es merkt (ein schlafender Tab). */
+  const stumm = (ms) => { abrissNr++; getrenntBis = jetzt + ms; zuletzt[0] = zuletzt[1] = jetzt; };
+
   /** Die Verbindung von `wer` reisst fuer `ms` ab. Was unterwegs ist, geht verloren. */
   const abriss = (wer, ms) => {
     abrissNr++;
@@ -248,7 +265,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     });
   };
 
-  return { geraete, laufen, verbinden, abriss, abrissSpaet, jetzt: () => jetzt, bilder };
+  return { geraete, laufen, verbinden, abriss, abrissSpaet, stumm, jetzt: () => jetzt, bilder };
 }
 
 const fertig = (w) => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= w.bilder || g.ende);
@@ -401,21 +418,110 @@ console.log("Bau und Wunsch:");
   w.verbinden(); await w.laufen(2000);
   w.geraete[0].sitzung.levelWaehlen("probe");
   await w.laufen(600_000, () => (w.geraete[1].sitzung.gleichlauf?.bild ?? 0) >= 300);
-  w.geraete[1].sitzung.wunsch("nochmal");
+  w.geraete[1].sitzung.fragen("nochmal");
+  await w.laufen(w.jetzt() + 500);
+  pruefe(w.geraete.every((g) => g.laeufe === 1) && w.geraete[0].sitzung.frage?.von === 1, "R des Gasts: erst eine Frage beim Gastgeber");
+  w.geraete[0].sitzung.antworten(true);
   await w.laufen(w.jetzt() + 2000, () => w.geraete.every((g) => g.laeufe === 2));
-  pruefe(w.geraete.every((g) => g.laeufe === 2), "R des Gasts: beide beginnen einen neuen Lauf");
+  pruefe(w.geraete.every((g) => g.laeufe === 2), "Gastgeber sagt ja: beide beginnen einen neuen Lauf");
   await w.laufen(600_000, () => fertig(w));
   gleichPruefen(w, "zweiter Lauf");
   w.geraete[1].sitzung.emote(2);
   await w.laufen(w.jetzt() + 500);
   pruefe(w.geraete[0].emotes.some(([p, nr]) => p === 1 && nr === 2) && w.geraete[1].emotes.length === 1,
     "Emote des Gasts erscheint bei beiden ueber Spieler 2");
-  w.geraete[1].sitzung.wunsch("auswahl");
+  w.geraete[1].sitzung.fragen("auswahl");
+  await w.laufen(w.jetzt() + 300);
+  w.geraete[0].sitzung.antworten(true);
   await w.laufen(w.jetzt() + 1000);
-  pruefe(w.geraete.every((g) => g.wahl === 1), "Esc des Gasts: beide zurueck zur Levelwahl");
+  pruefe(w.geraete.every((g) => g.wahl === 1), "Esc des Gasts, ja des Gastgebers: beide zurueck zur Levelwahl");
   w.geraete[1].sitzung.verlassen();
   await w.laufen(w.jetzt() + 1000);
   pruefe(w.geraete[1].ende === "verlassen" && w.geraete[0].ende === "partner-verlassen", "Gast geht: Sitzung fuer beide vorbei");
+}
+
+// --- 9. FRAGEN (ADR 0076) -------------------------------------------------------------------------
+console.log("Fragen mit Zustimmung:");
+{
+  const w = welt({ laufzeit: 60, schwankung: 20, saat: 9, bilder: 3000 });
+  const [a, b] = w.geraete;
+  w.verbinden(); await w.laufen(2000);
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => (b.sitzung.gleichlauf?.bild ?? 0) >= 300);
+  // Nein.
+  a.sitzung.fragen("nochmal");
+  await w.laufen(w.jetzt() + 400);
+  pruefe(b.sitzung.frage?.von === 0 && b.sitzung.frage.was === "nochmal" && a.sitzung.frage?.von === 0,
+    "Gastgeber fragt nochmal: beim Gast steht die Frage, beim Gastgeber wartet sie");
+  const bildVorher = b.sitzung.gleichlauf.bild;
+  b.sitzung.antworten(false);
+  await w.laufen(w.jetzt() + 400);
+  pruefe(a.laeufe === 1 && b.laeufe === 1 && !a.sitzung.frage && !b.sitzung.frage && a.sitzung.ausgang?.was === "abgelehnt",
+    "Gast sagt nein: kein Neustart, beim Gastgeber kurz „sagt nein“");
+  pruefe(b.sitzung.gleichlauf.bild > bildVorher + 10, "das Spiel lief waehrend der Frage weiter");
+  // Keine Antwort.
+  b.sitzung.fragen("auswahl");
+  await w.laufen(w.jetzt() + 300);
+  pruefe(a.sitzung.frage?.von === 1, "Gast fragt nach den Leveln: beim Gastgeber steht die Frage");
+  await w.laufen(w.jetzt() + FRAGE_MS + 200);
+  pruefe(!a.sitzung.frage && !b.sitzung.frage && b.sitzung.ausgang?.was === "keine-antwort" && a.wahl === 0 && b.wahl === 0,
+    "zehn Sekunden ohne Antwort: Frage weg auf beiden, „hat nicht geantwortet“, keiner geht zur Wahl");
+  // Zuruecknehmen.
+  b.sitzung.fragen("nochmal");
+  await w.laufen(w.jetzt() + 300);
+  b.sitzung.frageAbbrechen();
+  await w.laufen(w.jetzt() + 300);
+  pruefe(!a.sitzung.frage && !b.sitzung.frage && a.laeufe === 1, "Gast nimmt seine Frage zurueck: beim Gastgeber ist sie weg");
+  // Weiter nur am Ziel.
+  pruefe(a.sitzung.fragen("weiter") === false && !a.sitzung.frage, "„weiter“ vor dem Ziel: keine Frage");
+  // Beide wollen dasselbe zugleich: Das ist das Ja.
+  a.sitzung.fragen("nochmal"); b.sitzung.fragen("nochmal");
+  await w.laufen(w.jetzt() + 2000, () => w.geraete.every((g) => g.laeufe === 2));
+  pruefe(a.laeufe === 2 && b.laeufe === 2 && !a.sitzung.frage && !b.sitzung.frage, "beide fragen zugleich nochmal: beide beginnen neu");
+  // Eine veraltete Frage (aus Lauf 1) zaehlt im Lauf 2 nicht.
+  await w.laufen(w.jetzt() + 1500);
+  b.sitzung.empfangen(JSON.stringify({ art: "frage", lauf: 1, nr: 99, was: "auswahl" }));
+  pruefe(!b.sitzung.frage, "eine Frage aus dem vorigen Lauf wird nicht gezeigt");
+  // Der neue Lauf rechnet auf beiden gleich: beide fingen mit Bild 1 an.
+  await w.laufen(600_000, () => fertig(w));
+  gleichPruefen(w, "nach dem bejahten Neustart");
+  // Am Ziel: weiter, und ja.
+  a.geschafft = b.geschafft = true;
+  pruefe(b.sitzung.fragen("weiter") === true, "am Ziel fragt der Gast „weiter“");
+  await w.laufen(w.jetzt() + 300);
+  a.sitzung.antworten(true);
+  await w.laufen(w.jetzt() + 1000);
+  pruefe(a.wahl === 1 && b.wahl === 1, "ja am Ziel: Ohne naechstes Level gehen beide zur Wahl");
+}
+
+// --- 10. DER RAUM BLEIBT (ADR 0076) ----------------------------------------------------------------
+console.log("Der Raum bleibt nach dem Lauf:");
+{
+  const w = welt({ laufzeit: 70, schwankung: 20, saat: 10, bilder: 900 });
+  const [a, b] = w.geraete;
+  w.verbinden(); await w.laufen(2000);
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => fertig(w));
+  gleichPruefen(w, "erster Lauf");
+  a.sitzung.zurWahl();
+  await w.laufen(w.jetzt() + 1000);
+  pruefe(a.wahl === 1 && b.wahl === 1 && !a.sitzung.gleichlauf && !b.sitzung.gleichlauf, "nach dem Lauf: beide in der Wahl, ohne Lauf");
+  // Eine Minute im Raum: nur Lebenszeichen, die Anzeige bleibt gruen, und keiner geht.
+  await w.laufen(w.jetzt() + 60_000);
+  pruefe(a.sitzung.verbindung === "verbunden" && b.sitzung.verbindung === "verbunden" && !a.ende && !b.ende && !a.zu && !b.zu,
+    "eine Minute in der Wahl: beide noch verbunden, keiner hat den Raum verlassen");
+  pruefe(a.sitzung.ampel === "gruen" && b.sitzung.ampel === "gruen" && a.sitzung.stille < 1500,
+    `Lebenszeichen: die Anzeige bleibt gruen (zuletzt vor ${Math.round(a.sitzung.stille)} ms etwas gehoert)`);
+  w.stumm(4000);
+  await w.laufen(w.jetzt() + 3200);
+  pruefe(a.sitzung.ampel === "gelb" && b.sitzung.ampel === "gelb", "die Leitung schweigt 3 s: beide gelb");
+  await w.laufen(w.jetzt() + 3000);
+  pruefe(a.sitzung.ampel === "gruen" && b.sitzung.ampel === "gruen", "danach wieder gruen");
+  // Ein zweiter Lauf im selben Raum.
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => fertig(w));
+  pruefe(a.laeufe === 2 && b.laeufe === 2, "derselbe Raum: zweiter Lauf");
+  gleichPruefen(w, "zweiter Lauf im selben Raum");
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nALLES GRUEN");

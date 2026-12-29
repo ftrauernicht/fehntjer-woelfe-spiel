@@ -16,9 +16,8 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten. Am Tablet ohne Controller kommt vorher ein Hinweis |
+| **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zur Levelauswahl zu zweit. Am Tablet ohne Controller kommt vor „Hier am Gerät“ ein Hinweis |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
-| **Zu zweit online** | nur in einem Bau mit Treff und mit „Online“ an: zu zweit an zwei Geräten, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
 | Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
@@ -110,9 +109,10 @@ führt zur Datenschutzerklärung, sobald der Bau sie ausliefert;
 was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken, und die Wahl steht beim
 Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
 
-Ist Online aus, zeigt das Spiel Kindern an drei Stellen, dass es etwas mit Online gibt, und schickt
+Ist Online aus, zeigt das Spiel Kindern an vier Stellen, dass es etwas mit Online gibt, und schickt
 sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop braucht
-eine Internetverbindung. Das kann ein Erwachsener einschalten.“; die Bestenliste sagt „Die
+eine Internetverbindung. Das kann ein Erwachsener einschalten.“; unter „Zu zweit“ trägt „Online“ ein
+Schloss und sagt dasselbe für Online zu zweit; die Bestenliste sagt „Die
 Bestenliste ist noch nicht eingeschaltet.“; „Ich hab schon einen Wolf“ sagt „Das muss hier erst ein
 Erwachsener einschalten.“ Von sich aus erscheint einmal je
 Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
@@ -304,7 +304,15 @@ am Gamepad A nimmt, B oder Start spielt weiter. Verschwindet die Seite (anderer 
 die Pause von selbst auf. Zu zweit hält die Pause beide an. Die Pause hält das ganze Level an:
 Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer ohne. Am Ziel führen
 Esc und ☰ direkt zur Levelauswahl. Wenn das Spiel sich selbst taktet (Bot, Messung, Nachspielen),
-geht keine Pause auf. R startet weiterhin sofort neu.
+geht keine Pause auf. Allein startet R weiterhin sofort neu.
+
+**Zu zweit fragt die Pause beide** ([ADR 0076](../decisions/0076-raum-bleibt-und-zustimmung-zu-zweit.md)):
+„↻ Nochmal“ und „☰ Zu den Leveln“ nehmen den Lauf auch dem anderen, darum steht dann groß die Frage
+(„↻ Nochmal von vorn?“) mit zwei Wölfen und „Beide springen für Ja.“ Spieler 1 sagt ja mit W,
+Leertaste, Enter, dem Finger auf seinem Wolf oder A am ersten Gamepad, Spieler 2 mit Pfeil hoch oder
+A am zweiten. Unter jedem Wolf steht seine Taste, nur wenn mit der Tastatur gespielt wird. ✗, Esc oder B
+heißt nein. R und ↻ öffnen vor dem Ziel gleich diese Frage; nein spielt dann sofort weiter. Am Ziel
+gilt R ohne Frage, es ist nichts mehr zu verlieren.
 
 **Was ein Treffer kostet:** fünf Punkte, eine Karte und eine halbe Sekunde Taumeln ohne Steuerung.
 Der Stoß wirft den Wolf ein Stück zurück, aber nie über eine Kante: Am Ufer, am Rand eines Pfahls oder
@@ -404,7 +412,7 @@ dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spiele
 **Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1; am Tablet ohne
 Controller sagt darum ein Hinweis vor der Levelauswahl, dass Spieler 2 eine Tastatur oder einen
 Controller braucht. Weiter geht es trotzdem. Die Hilfe sagt dasselbe unter „Zu zweit“. R, Enter und
-Esc gelten für beide, die Pause hält beide an. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+Esc gelten für beide, die Pause hält beide an; neu starten und zu den Leveln geht nur, wenn beide ja sagen (siehe Pause). Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
 („Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
@@ -449,18 +457,27 @@ Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 **Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
 Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse
 gebaut ist (`VITE_TREFF_DIENST`); sonst fehlen Kachel und Schalter, und das Spiel öffnet nie eine
-Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü die Kachel **„Zu zweit online“**:
+Verbindung. Der Weg ist **Zu zweit → Online**; ist der Schalter „Online“ aus (siehe oben), trägt die
+Kachel ein Schloss ([ADR 0076](../decisions/0076-raum-bleibt-und-zustimmung-zu-zweit.md)):
 
 | Schritt | |
 |---|---|
 | **Raum öffnen** | zeigt drei Bilder mit ihrem Wort, etwa „Ball – Mühle – Tee“. Das Kind sagt sie dem anderen und wartet |
-| **Bilder eintippen** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
-| Levelwahl | wer den Raum geöffnet hat, wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt gleich das Level“. Esc verlässt den Raum |
-| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl. Eine Pause gibt es online nicht: Esc oder ☰ zeigen drei Sekunden lang „☰ Zu den Leveln?“, das Spiel läuft weiter; noch einmal Esc oder ☰, Enter oder ein Tipp auf die Frage führen beide zur Wahl (ADR 0069) |
+| **Bilder eintippen** | die drei Bilder aus den sechzehn antippen, jedes mit seinem Wort darunter (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück). Gibt es den Raum nicht, bleibt die Seite stehen, leer, mit „Diesen Raum gibt es nicht. Stimmen die drei Bilder?“ |
+| **Euer Raum** | beide Wölfe mit ihren Spielnamen, über dem eigenen „Du · …“. Wer den Raum geöffnet hat, hat **„Level wählen“** und wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt das Level.“ Hinaus geht es nur mit **„Raum verlassen“**; Esc wählt diesen Knopf nur aus. Zurück aus der Levelwahl führt hierher |
+| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. Über jedem Wolf steht sein Spielname, über dem eigenen „Du · …“, in der Farbe seines Platzes (Gastgeber rot, Gast schwarz) |
+| fragen | ↻, R und „Nochmal“ (neu starten), Enter am Ziel (nächstes Level), Esc und ☰ (zu den Leveln) fragen den anderen. Er sieht oben eine Tafel, Bild vor Wort, etwa „↻ Lustige Robbe 71 will nochmal von vorn.“, mit großem ✓ und ✗ (Enter/Esc, Gamepad A/B, oder antippen). Wer fragt, sieht „Warte auf …“ mit ✗ zum Zurücknehmen. Erst nach dem Ja beginnen beide neu, im selben Bild. Nein oder zehn Sekunden ohne Antwort: Es geht weiter, kurz steht „… sagt nein.“ oder „… hat nicht geantwortet.“ Das Spiel läuft währenddessen weiter; eine Pause gibt es online nicht. Fragen beide dasselbe, gilt es gleich |
+| nach dem Level | ein Ja zu „Zu den Leveln“ oder ein letztes Level führt beide zurück in **Euer Raum** (Gastgeber: Levelwahl). Der Raum bleibt offen, bis jemand „Raum verlassen“ wählt oder die Verbindung abbricht, höchstens zwei Stunden |
 | Emotes | **1**, **2**, **3** (Gamepad Y, LB, RB, oder die Knöpfe rechts): „Hierher!“, „Super!“, „Warte!“ als Sprechblase über dem eigenen Wolf, bei beiden. Einen Chat und freien Text gibt es nicht |
 | Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, gezählt ab dem Augenblick, in dem der Abriss gemerkt wird, geht es weiter, wo es stand ([ADR 0075](../decisions/0075-blase-und-wiederkommen-online.md)). Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
 
-Oben im Bild steht, mit wem man spielt. Beide Wölfe tragen online den ausgelieferten Look.
+**Die Verbindungsanzeige** steht immer oben, im Level, in der Levelwahl, im Raum und beim Warten:
+beide Wölfe, dazwischen ein Punkt, daneben der Name des anderen. Grün heißt verbunden. Gelb blinkt,
+wenn seit gut zwei Sekunden nichts vom anderen kam oder die Verbindung weg ist („Warte auf …“).
+Rot heißt vorbei („Nicht mehr verbunden“, allein weiter); der Grund steht dann groß darunter, etwa
+„Lustige Robbe 71 hat den Raum verlassen.“ Grau heißt: Der zweite Wolf ist noch nicht da. Damit die
+Anzeige auch zwischen den Leveln weiß, ob der andere noch da ist, schicken beide Geräte jede Sekunde
+ein Lebenszeichen über den Treff. Beide Wölfe tragen online den ausgelieferten Look.
 Online Geschafftes zählt wie lokal zu zweit: Jedes Gerät merkt es sich im eigenen Profil als
 „zusammen geschafft“, mit Punkten für den Fanshop ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)).
 

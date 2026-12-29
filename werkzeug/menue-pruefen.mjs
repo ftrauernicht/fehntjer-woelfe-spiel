@@ -160,7 +160,7 @@ const zweiBilder = async (frist = 1500) => {
   const ab = Date.now(), von = await werten(`messhaken.loop.frame`);
   while (Date.now() - ab < frist && (await werten(`messhaken.loop.frame`)) < von + 2) await schlaf(16);
 };
-const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72, KeyI: 73, KeyR: 82 };
+const TASTEN = { Enter: 13, Escape: 27, Space: 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, KeyH: 72, KeyI: 73, KeyR: 82, KeyW: 87 };
 const druck = async (code) => {
   const ziffer = /^Digit(\d)$/.exec(code)?.[1];
   const key = ziffer ?? (/^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : code === "Space" ? " " : code);
@@ -358,8 +358,36 @@ try {
     "im Menue steht oben links, wer spielt");
 
   // --- Zu zweit (ADR 0049): die Kachel fuehrt in die Levelauswahl zu zweit, von dort ins Level.
+  // Kennt der Bau einen Treff (ADR 0076), fragt sie erst: hier am Geraet oder online.
   await bis(`m.knoepfe.length > 0`);
+  const treffDa = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fern-spiel.ts"))
+    ?? "/spiel/fern-spiel.ts").then((f) => f.treffDa())`);
+  pruefe(!(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).some((n) => n === "online" || n === "zuzweit-online"),
+    "im Menue keine eigene Kachel „Zu zweit online“");
   await kachelKlick("zuzweit");
+  if (treffDa) {
+    const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+    pruefe(await bis(`m.seite === "zuzweit"`) && gleich(await namen(), ["zuzweit-hier", "zuzweit-online", "zurueck"]) && (await gewaehlt()) === "zuzweit-hier",
+      "Bau mit Treff: „Zu zweit“ fragt „Hier am Gerät“ oder „Online“, vorgewaehlt ist „Hier am Gerät“");
+    pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-schloss")`), "Online ist aus: „Online“ blass, mit Schloss");
+    await foto("1b-zu-zweit-wahl");
+    await druck("ArrowRight"); await druck("Enter");
+    pruefe(await bis(`m.seite === "onlinezu"`) && await steht("Online zu zweit braucht eine Internetverbindung.\nDas kann ein Erwachsener einschalten.")
+      && (await gewaehlt()) === "zurueck" && (await namen()).includes("erwachsene"),
+      "Pfeil rechts, Enter: „braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“, Zurück vorgewaehlt, daneben „Für Erwachsene“");
+    await foto("1b-online-zu");
+    await kachelKlick("erwachsene");
+    pruefe(await bis(`m.seite === "schranke"`), "„Für Erwachsene“ fuehrt zur Elternschranke");
+    await druck("Escape");
+    pruefe(await bis(`m.seite === "onlinezu"`), "Esc an der Schranke: zurueck zur Seite mit dem Schloss");
+    await druck("Escape");
+    pruefe(await bis(`m.seite === "zuzweit"`) && (await gewaehlt()) === "zuzweit-online", "Esc: zurueck zur Wahl, auf „Online“");
+    await druck("Escape");
+    pruefe(await bis(`m.seite === "start"`) && (await gewaehlt()) === "zuzweit", "Esc: zurueck ins Menue, auf „Zu zweit“");
+    await kachelKlick("zuzweit");
+    await bis(`m.seite === "zuzweit"`);
+    await kachelKlick("zuzweit-hier");
+  } else pruefe(true, "Bau ohne Treff: „Zu zweit“ fuehrt gleich zum Spiel an diesem Geraet");
   pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "Mausklick auf „Zu zweit“ oeffnet die Levelauswahl zu zweit");
   await foto("1c-zu-zweit");
   await druck("Enter");
@@ -373,7 +401,14 @@ try {
   await schlaf(500);
   pruefe(await werten(beide) === vorher, "und haelt beide Woelfe an, die Uhr steht");
   await druck("ArrowRight"); await druck("ArrowRight"); await druck("Enter");
-  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Zu den Leveln“ fuehrt zurueck in die Levelauswahl zu zweit");
+  // Zu zweit fragt "Zu den Leveln" beide (ADR 0076): Beide springen fuer ja.
+  pruefe(await bis(`g.scene.getScene("pause")?.frage?.was === "levels"`)
+    && await werten(`messhaken.scene.getScene("pause").children.list.flatMap((o) => o.list ?? [o]).some((o) => o.text === "Beide springen für Ja.")`),
+    "zu zweit: „Zu den Leveln“ fragt erst beide („Beide springen für Ja.“)");
+  await druck("KeyW"); await schlaf(300);
+  pruefe(await werten(`messhaken.scene.isActive("pause")`), "ein Ja allein reicht nicht");
+  await druck("ArrowUp");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "W und Pfeil hoch: „Zu den Leveln“ fuehrt zurueck in die Levelauswahl zu zweit");
   await druck("Escape");
   await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
   await druck("Enter");
@@ -833,6 +868,7 @@ try {
   await bis(`m.seite === "start"`);
   // Zu zweit am Tablet ohne Controller: ein Hinweis, der nichts sperrt.
   await fingerKnopf("zuzweit");
+  if (treffDa) { await bis(`m.seite === "zuzweit"`); await fingerKnopf("zuzweit-hier"); }
   pruefe(await bis(`m.seite === "zuzweitfrage"`) && await steht("Spieler 2 braucht eine Tastatur oder einen Controller.") && (await gewaehlt()) === "weiter",
     "„Zu zweit“ am Touch-Geraet ohne Controller: erst der Hinweis, „Weiter“ ist gewaehlt");
   await foto("10c-zuzweit-hinweis");

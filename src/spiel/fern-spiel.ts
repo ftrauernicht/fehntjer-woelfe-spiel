@@ -6,6 +6,12 @@
  * ein Bot-Lauf), wer rechnet (eine eigene Bildschleife statt der von Phaser)
  * und was die Tasten ausserhalb des Spiels tun (R, Enter, Esc, Emotes).
  *
+ * DER RAUM BLEIBT (ADR 0076): Nach einem Lauf sind beide weiter verbunden.
+ * Am Ziel und mitten im Lauf fragen R, Enter und Esc den anderen; zur Levelwahl
+ * geht der Gastgeber, der Gast wartet im Raum. "Zurueck" aus der Levelwahl fuehrt
+ * den Gastgeber in denselben Raum (Menue, Seite "fernwarten"), nicht hinaus.
+ * Hinaus geht es nur ueber "Raum verlassen" oder wenn die Verbindung abreisst.
+ *
  * WARUM EINE EIGENE SCHLEIFE: Im Gleichlauf darf ein Bild erst gerechnet werden,
  * wenn die Tasten beider da sind. Die Szene laeuft darum wie bei einer Messung:
  * Phasers Schleife schlaeft (szene-probe.ts, `messungAnkuendigen`), und diese
@@ -20,7 +26,7 @@
 import Phaser from "phaser";
 import { tastenHinweise } from "./eingabeart.js";
 import { TreffVerbindung, type TreffEreignis } from "./fern-verbindung.js";
-import { Sitzung, type SitzungsEnde, type Verbindung } from "../logik/fern-sitzung.js";
+import { Sitzung, type Ampel, type SitzungsEnde, type Verbindung, type Wunsch } from "../logik/fern-sitzung.js";
 import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
 import { EMOTES, raumCodeText, type Raumzeichen, type TreffFehler } from "../logik/fern-protokoll.js";
 import { levelEintrag, naechstesLevel } from "../logik/level-liste.js";
@@ -29,7 +35,8 @@ import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
 import { tastenAus } from "./bot-folge.js";
 import { aktiv } from "./profil-ablage.js";
-import type { FernAnzeige } from "./fern-anzeige.js";
+import type { FernAnzeige, FrageTafel } from "./fern-anzeige.js";
+import type { ZeichenStand } from "./verbindung-zeichen.js";
 
 /** Nur im Entwicklungsbau: eine andere Adresse je Browser (werkzeug/fern-pruefen.mjs, ueber eine gestoerte Leitung). */
 let pruefAdresse: string | null = null;
@@ -73,15 +80,18 @@ export interface FernZustand {
   ende: SitzungsEnde | null;
 }
 
-type Wunschtaste = "nochmal" | "weiter" | "auswahl";
+type Wunschtaste = Wunsch;
 
-/**
- * Online haelt keiner an (ADR 0069): Das andere Geraet rechnet im Gleichlauf
- * weiter. ☰ und Esc fragen darum nur nach, waehrend das Spiel weiterlaeuft -
- * so lange steht oben "☰ Zu den Leveln?". Erst ein zweites ☰ oder Esc, ein Tipp auf
- * die Frage oder Enter geht zur Levelauswahl, fuer beide wie bisher.
- */
-const NACHFRAGE_MS = 3000;
+/** Was eine Frage zeigt: Zeichen und was der andere will (ADR 0076). */
+const FRAGE_BILD: Readonly<Record<Wunsch, { zeichen: string; will: string }>> = {
+  nochmal: { zeichen: "↻", will: "will nochmal von vorn." },
+  weiter: { zeichen: "▶▶", will: "will weiter zum nächsten Level." },
+  auswahl: { zeichen: "☰", will: "will zu den Leveln." },
+};
+/** So lange steht "... sagt nein." oder "... hat nicht geantwortet." */
+const AUSGANG_MS = 2500;
+/** So oft schaut der Puls nach Fristen und Farbe, wenn keine Bildschleife laeuft (Menue, Levelwahl). */
+const PULS_MS = 250;
 
 /** Im Browser: deflate-raw ueber CompressionStream. */
 const PACKER: Packer = {
@@ -112,8 +122,9 @@ class FernSpiel {
   /** Touch-Befehle und Gamepad-Knoepfe vom letzten Bild: ausgeloest wird beim Druecken, nicht beim Halten. */
   private vorher = new Set<string>();
   private tasteHoeren = (ev: KeyboardEvent): void => this.taste(ev);
-  /** Bis wann die Frage "☰ Zu den Leveln?" steht (performance.now); 0: keine. */
-  private levelsGefragtBis = 0;
+  /** Der Puls ausserhalb der Bildschleife: Fristen, Lebenszeichen, Farbe der Anzeige. */
+  private puls: ReturnType<typeof setInterval> | null = null;
+  private letzteAmpel: Ampel | null = null;
   /** Pruefhaken (nur Entwicklungsbau): feste Tasten je Bild statt der Geraete, Halt, Tempo. */
   pruef: { folge: number[] | null; haltBei: number; tempo: number; startwert: number | null } =
     { folge: null, haltBei: Infinity, tempo: 1, startwert: null };
@@ -123,6 +134,53 @@ class FernSpiel {
   constructor(game: Phaser.Game, adresse: string) {
     this.game = game;
     this.treff = new TreffVerbindung(adresse, (e) => this.vomTreff(e));
+    this.puls = setInterval(() => this.pulsen(), PULS_MS);
+  }
+
+  /** Ausserhalb eines Laufs (Raum, Levelwahl) laeuft keine Bildschleife: Der Puls haelt Fristen und Anzeige. */
+  private pulsen(): void {
+    const s = this.sitzung;
+    if (this.zustand.phase === "ende") { this.pulsAus(); return; }
+    if (!s) return;
+    if (this.raf === null) s.takt();
+    const a = s.ampel;
+    if (a !== this.letzteAmpel) { this.letzteAmpel = a; this.geaendert(); }
+  }
+
+  private pulsAus(): void { if (this.puls) clearInterval(this.puls); this.puls = null; }
+
+  /** Die Namen ueber den Woelfen (ADR 0076): Platz 0 ist der Gastgeber. Nur aus den Wortlisten. */
+  namen(): { ich: 0 | 1; namen: [string, string] } | null {
+    const s = this.sitzung;
+    if (!s) return null;
+    const ich = nameVon({ name: Math.max(0, alleNamen().indexOf(aktiv().name)), zahl: aktiv().zahl }) ?? "Wolf";
+    const er = this.zustand.partner ?? "Wolf";
+    return { ich: s.platz, namen: s.platz === 0 ? [ich, er] : [er, ich] };
+  }
+
+  /** Was die Verbindungsanzeige gerade zeigt (spiel/verbindung-zeichen.ts). */
+  zeichenStand(): ZeichenStand | null {
+    const s = this.sitzung, wer = this.zustand.partner ?? "den anderen Wolf";
+    if (this.zustand.phase === "ende") return { ampel: "rot", text: "Nicht mehr verbunden" };
+    if (!s) return { ampel: "warten", text: "Verbinde …" };
+    const a = s.ampel;
+    return a === "warten" ? { ampel: a, text: "Warte auf den zweiten Wolf …" }
+      : a === "gruen" ? { ampel: a, text: wer }
+      : a === "gelb" ? { ampel: a, text: `Warte auf ${wer} …` }
+      : { ampel: a, text: "Nicht mehr verbunden" };
+  }
+
+  /** Gastgeber: aus der Levelwahl zurueck in den Raum - nicht hinaus. */
+  zumRaum(): void {
+    if (!this.sitzung?.gastgeber || this.zustand.phase === "ende") return;
+    this.zustand.phase = "verbunden";
+    this.wechseln("menue", { fern: "warten" });
+  }
+
+  /** Gastgeber: aus dem Raum in die Levelwahl. */
+  zurLevelwahl(): void {
+    if (!this.sitzung?.gastgeber || this.zustand.phase === "ende") return;
+    this.wechseln("auswahl", { spieler: 2, fern: true });
   }
 
   oeffnen(): void { this.treff.oeffnen(); }
@@ -254,7 +312,7 @@ class FernSpiel {
     const s = this.sitzung;
     if (!s) return;
     s.szeneBereit({ summe: () => a.summe(), standSichern: () => a.standSichern(), standLaden: (t) => a.standLaden(t) });
-    this.zuletzt = null; this.akku = 0; this.vorher.clear(); this.levelsGefragtBis = 0;
+    this.zuletzt = null; this.akku = 0; this.vorher.clear();
     addEventListener("keydown", this.tasteHoeren);
     this.raf = requestAnimationFrame(this.schleife);
     this.anzeigen();
@@ -265,6 +323,7 @@ class FernSpiel {
     if (this.zustand.phase === "ende") return;
     this.zustand.phase = "ende";
     this.zustand.ende = grund;
+    this.pulsAus();
     this.treff.schliessen();
     this.wechseln("menue", { fern: "ende" });
     for (const b of [...this.beobachter]) b();
@@ -318,9 +377,13 @@ class FernSpiel {
   private taste(ev: KeyboardEvent): void {
     if (ev.repeat) return;
     if (ev.key === "1" || ev.key === "2" || ev.key === "3") { this.sitzung?.emote(Number(ev.key) - 1); return; }
-    if (ev.key === "r" || ev.key === "R") this.wunsch("nochmal");
-    // Steht die Frage, nimmt Enter sie an - wie einen gewaehlten Knopf.
-    else if (ev.key === "Enter") this.wunsch(this.levelsGefragtBis ? "auswahl" : "weiter");
+    const f = this.sitzung?.frage, gefragt = !!f && f.von !== this.sitzung!.platz, wartet = !!f && !gefragt;
+    // Fragt der andere: Enter ist ja, Esc ist nein. Wartet man selbst: Esc nimmt die Frage zurueck.
+    if (gefragt && ev.key === "Enter") this.sitzung!.antworten(true);
+    else if (gefragt && ev.key === "Escape") this.sitzung!.antworten(false);
+    else if (wartet && ev.key === "Escape") this.sitzung!.frageAbbrechen();
+    else if (ev.key === "r" || ev.key === "R") this.wunsch("nochmal");
+    else if (ev.key === "Enter") this.wunsch("weiter");
     else if (ev.key === "Escape") this.wunsch("auswahl");
   }
 
@@ -331,39 +394,37 @@ class FernSpiel {
     const jetzt = new Set<string>();
     for (const k of ["nochmal", "weiter", "auswahl"] as const) if (a.befehl(k)) jetzt.add(k);
     const pad = navigator.getGamepads?.()[0];
-    // Y, LB, RB: die drei Emotes. Start: wie Enter.
-    if (pad) for (const [knopf, was] of [[3, "e0"], [4, "e1"], [5, "e2"], [9, "weiter"]] as const)
+    // Y, LB, RB: die drei Emotes. Start: wie Enter. Fragt der andere: A ja, B nein.
+    if (pad) for (const [knopf, was] of [[3, "e0"], [4, "e1"], [5, "e2"], [9, "weiter"], [0, "a"], [1, "b"]] as const)
       if (pad.buttons[knopf]?.pressed) jetzt.add(was);
     const neu = [...jetzt].filter((k) => !this.vorher.has(k));
     this.vorher = jetzt;
+    const s = this.sitzung, gefragt = (): boolean => !!s?.frage && s.frage.von !== s.platz;
+    // Das Rot (Taste B, Knopf X) heisst "nein", solange der andere fragt, und
+    // "doch nicht", solange man selbst auf eine Antwort wartet: dieselbe Stelle, derselbe Sinn.
+    const rot = (): void => { if (gefragt()) s!.antworten(false); else if (s?.frage) s.frageAbbrechen(); };
     for (const k of neu) {
-      if (k.startsWith("e")) this.sitzung?.emote(Number(k.slice(1)));
+      if (k === "a") { if (gefragt()) s!.antworten(true); }
+      else if (k === "b") rot();
+      else if (k.startsWith("e")) s?.emote(Number(k.slice(1)));
       else this.wunsch(k as Wunschtaste);
     }
-    if (this.levelsGefragtBis && performance.now() > this.levelsGefragtBis) this.nachfragen(false);
     for (const t of a.anzeige.abholen()) {
-      if (t === "allein") this.sitzung?.alleinWeiter();
-      else if (t === "levels") this.wunsch("auswahl");
-      else if (t >= 0 && t < EMOTES) this.sitzung?.emote(t);
+      if (t === "allein") s?.alleinWeiter();
+      else if (t === "ja") { if (gefragt()) s!.antworten(true); }
+      else if (t === "nein") rot();
+      else if (t === "abbrechen") s?.frageAbbrechen();
+      else if (typeof t === "number" && t >= 0 && t < EMOTES) s?.emote(t);
     }
-  }
-
-  private nachfragen(an: boolean): void {
-    this.levelsGefragtBis = an ? performance.now() + NACHFRAGE_MS : 0;
-    this.anschluss?.anzeige.nachfragen(an);
   }
 
   private wunsch(was: Wunschtaste): void {
     const s = this.sitzung, a = this.anschluss;
     if (!s || !a) return;
-    // Zur Levelauswahl erst nach der Nachfrage - am Ziel nicht mehr, da ist nichts zu verlieren.
-    if (was === "auswahl" && !a.geschafft()) {
-      if (!this.levelsGefragtBis) { this.nachfragen(true); return; }
-      this.nachfragen(false);
-    } else if (this.levelsGefragtBis) this.nachfragen(false);
     // Wartet das Spiel auf den anderen, heisst Enter: nicht mehr warten.
     if (was === "weiter" && (s.verbindung === "partner-weg" || s.verbindung === "getrennt")) { s.alleinWeiter(); return; }
-    if (s.verbindung !== "allein") { s.wunsch(was); return; }
+    // Verbunden: eine Frage an den anderen (ADR 0076). Fragt er gerade dasselbe, ist das ja.
+    if (s.verbindung !== "allein") { s.fragen(was); this.anzeigen(); return; }
     // Allein weiter ist es ein Spiel wie jedes andere: Die Online-Sitzung ist vorbei.
     const level = s.start?.level;
     if (!level || (was === "weiter" && !a.geschafft())) return;
@@ -381,27 +442,37 @@ class FernSpiel {
   private anzeigen(): void {
     const a = this.anschluss, s = this.sitzung;
     if (!a || !s) return;
-    const wer = this.zustand.partner ?? "dem anderen Wolf";
+    const wer = this.zustand.partner ?? "Der andere Wolf";
     const gl = s.gleichlauf;
-    const rest = (): number => {
-      const st = gl?.stockt() ?? 0;
-      return Math.max(0, Math.ceil(20 - st / 1000));
-    };
+    const rest = (): number => Math.max(0, Math.ceil(20 - (gl?.stockt() ?? 0) / 1000));
+    const zeichen = this.zeichenStand();
     switch (s.verbindung) {
       case "partner-weg":
-        a.anzeige.zeigen(`Online mit ${wer}`, `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, false);
+        a.anzeige.zeigen({ zeichen, warten: `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, frage: null, emotes: false });
         return;
       case "getrennt":
-        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nWir versuchen es noch ${rest()} Sekunden.`, false);
+        a.anzeige.zeigen({ zeichen, warten: `Die Verbindung ist weg.\nWir versuchen es noch ${rest()} Sekunden.`, frage: null, emotes: false });
         return;
       case "allein":
-        a.anzeige.zeigen(tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl" : "Allein weiter", null, false);
+        a.anzeige.zeigen({ zeichen: { ampel: "rot", text: tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Level" : "Allein weiter" },
+          warten: null, frage: null, emotes: false });
         return;
-      default: {
-        const wartet = gl && !gl.kannRechnen() && (gl.stockt() ?? 0) > 1500;
-        a.anzeige.zeigen(wartet ? `Warte auf ${wer} …` : `Online mit ${wer}`, null, true);
-      }
+      default:
+        a.anzeige.zeigen({ zeichen, warten: null, frage: this.frageTafel(), emotes: true });
     }
+  }
+
+  /** Die Tafel zur offenen Frage, oder kurz danach, was daraus wurde (ADR 0076). */
+  private frageTafel(): FrageTafel | null {
+    const s = this.sitzung;
+    if (!s) return null;
+    const wer = this.zustand.partner ?? "Der andere Wolf", f = s.frage;
+    if (f && f.von !== s.platz) return { art: "gefragt", zeichen: FRAGE_BILD[f.was].zeichen, text: `${wer} ${FRAGE_BILD[f.was].will}` };
+    if (f) return { art: "wartet", zeichen: FRAGE_BILD[f.was].zeichen, text: `Warte auf ${wer} …` };
+    const aus = s.ausgang;
+    if (aus && performance.now() - aus.seit < AUSGANG_MS)
+      return { art: "meldung", zeichen: "✗", text: aus.was === "abgelehnt" ? `${wer} sagt nein.` : `${wer} hat nicht geantwortet.` };
+    return null;
   }
 }
 
@@ -434,6 +505,9 @@ export function fernSzeneDa(a: FernSzenenAnschluss): void { fern?.szeneDa(a); }
 
 /** Fuer die Levelauswahl (Gastgeber). */
 export function fernLevelWaehlen(level: string): void { fern?.sitzung?.levelWaehlen(level); }
+
+/** Die Verbindungsanzeige fuer Menue und Levelwahl: null ohne Sitzung (spiel/verbindung-zeichen.ts). */
+export const fernZeichen = (): ZeichenStand | null => fern?.zeichenStand() ?? null;
 
 /**
  * PRUEFHAKEN, nur im Entwicklungsbau (werkzeug/fern-pruefen.mjs): Raeume oeffnen
@@ -470,6 +544,9 @@ export function fernHakenEinbauen(game: Phaser.Game): void {
         bild: gl?.bild ?? 0, laeuft: !!gl, stand: gl?.stand() ?? null, start: s?.start ?? null,
         rundlauf: s?.rundlauf ?? [], meldungen: fern.meldungen.filter((m) => m.art !== "rundlauf"),
         geschafft: !!fern.letzterLauf,
+        frage: s?.frage ? { von: s.frage.von, was: s.frage.was } : null, ausgang: s?.ausgang?.was ?? null,
+        ampel: s?.ampel ?? null, zeichen: fern.zeichenStand(), namen: fern.namen(),
+        szene: game.scene.getScenes(true).map((x) => x.sys.settings.key).join(),
       } : null;
     },
     aufzeichnung: (ende: "geschafft" | "abgebrochen" = "abgebrochen") => {
@@ -480,7 +557,11 @@ export function fernHakenEinbauen(game: Phaser.Game): void {
     },
     verstellen: () => { (fern as unknown as { anschluss: FernSzenenAnschluss | null } | null)?.anschluss?.verstellen(); },
     emote: (nr: number) => fern?.sitzung?.emote(nr),
-    wunsch: (was: Wunschtaste) => fern?.sitzung?.wunsch(was),
+    fragen: (was: Wunschtaste) => fern?.sitzung?.fragen(was),
+    antworten: (ja: boolean) => fern?.sitzung?.antworten(ja),
+    frageAbbrechen: () => fern?.sitzung?.frageAbbrechen(),
+    zumRaum: () => fern?.zumRaum(),
+    zurLevelwahl: () => fern?.zurLevelwahl(),
     alleinWeiter: () => fern?.sitzung?.alleinWeiter(),
     verlassen: () => fern?.verlassen(),
   };
