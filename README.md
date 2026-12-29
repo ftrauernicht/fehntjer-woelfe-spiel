@@ -70,7 +70,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | Workflow | Job | prüft |
 |---|---|---|
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build |
-| | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an |
+| | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
