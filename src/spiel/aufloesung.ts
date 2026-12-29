@@ -39,7 +39,8 @@
  * angehoben. `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
  */
 import Phaser from "phaser";
-import { Bildrate, bildrateZeile, stufeDarunter } from "../logik/bildrate.js";
+import { Bildrate, bildrateZeile, Dauerrate, stufeDarunter } from "../logik/bildrate.js";
+import { LANGSAM_FENSTER_MS } from "../logik/browser.js";
 
 const HOECHSTENS = 2;
 const PIXEL_HOECHSTENS = 4.2e6;
@@ -58,6 +59,14 @@ const fest = ((): number | null => {
   return w >= 1 && w <= 3 ? w : null;
 })();
 const rate = new Bildrate();
+/** Die Bildrate im Level ueber eine Minute, fuer den Tipp "anderer Browser" (ADR 0084). */
+const dauer = new Dauerrate(LANGSAM_FENSTER_MS);
+let mitWebgl = false;
+
+/** Bilder je Sekunde im Mittel ueber eine Minute Spielzeit im Level; null, solange nicht so lange gespielt. */
+export const bilderImLevel = (): number | null => dauer.bilderJeSekunde();
+/** Zeichnet Phaser mit WebGL? Ohne (Canvas) ist das Spiel viel langsamer. */
+export const zeichnetMitWebgl = (): boolean => mitWebgl;
 
 /** Die Messzeile fuer die Debugzeilen. */
 export const bildrateText = (): string =>
@@ -88,6 +97,9 @@ type Kontext = { useCanvas: boolean; texture: unknown; state: { scissor: { box: 
 /** Nach dem Start (der Renderer muss stehen) einmal aufrufen. */
 export function scharfZeichnen(spiel: Phaser.Game): void {
   const r = spiel.renderer;
+  // Nur im Level gemessen: Das Menue zeichnet weniger und saehe zu gut aus. Faehrt ein Bot, kommt nichts an.
+  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => { if (spiel.scene.isActive("probe")) dauer.bild(ms); });
+  mitWebgl = r instanceof Phaser.Renderer.WebGL.WebGLRenderer;
   if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;   // Canvas-Renderer: bleibt, wie er war
 
   const kontext = Object.getPrototypeOf(r.baseDrawingContext) as Kontext;

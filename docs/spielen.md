@@ -339,6 +339,20 @@ beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften
 zeigt die Kachel nur einen Hinweis. Als App fehlt der Vollbild-Knopf, das Spiel hat ohnehin keine
 Browserleiste.
 
+**Tipp zum Browser** ([ADR 0084](../decisions/0084-tipp-anderer-browser.md)): Manche Tablets haben
+als Standardbrowser nur eine einfache Hülle um die Android System WebView, etwa Jelly unter LineageOS.
+Dort ruckelt das Spiel eher, und als App installieren lässt es sich nicht. Erkennt das Spiel so einen
+Browser, sagt es den Eltern einmal, an Stelle des App-Angebots und ebenfalls erst nach dem ersten
+geschafften Level: „In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt
+sich als App installieren.“ Dazu der Hinweis, dass der Spielstand in diesem Browser bleibt und mit der Karte zum
+Weiterspielen mitkommt (Zahnrad → Für Erwachsene → Profile, dafür muss „Online“ an sein). Ein Knopf
+„Verstanden“, keine Links. Unter Zahnrad → Für Erwachsene → „Als App installieren“ steht derselbe
+Tipp danach dauerhaft als Abschnitt „Anderer Browser“. Läuft das Spiel in einem unbekannten Browser
+eine Minute lang im Level deutlich langsam (im Mittel unter 45 Bildern je Sekunde), kommt der Tipp
+auch. In Chrome, Firefox, Samsung Internet, Edge und Safari kommt er nie, auf iPhone und iPad auch
+nicht: Dort nutzt jeder Browser dieselbe Technik. Für die Erkennung liest das Spiel nur, was der
+Browser über sich sagt, und misst die Bildrate. Nichts davon verlässt das Gerät.
+
 Hochkant ist das Bild nur ein Streifen in der Mitte. Dann steht darüber ein gezeichnetes
 Handy, das sich quer dreht, darunter „Quer halten“, schon während des Ladens
 ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)). Es verdeckt nichts; das

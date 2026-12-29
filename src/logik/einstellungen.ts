@@ -41,6 +41,12 @@ export interface Einstellungen {
    * Zurueckrollen kaeme das Angebot so hoechstens noch einmal.
    */
   readonly appGefragt: boolean;
+  /**
+   * Der Tipp "anderer Browser" (ADR 0084) kam schon einmal von selbst: Er kommt
+   * nicht wieder, steht aber unter "Fuer Erwachsene" weiter. Ein Feld mehr ohne
+   * neue Version, wie appGefragt.
+   */
+  readonly browserTippGezeigt: boolean;
 }
 
 /**
@@ -57,7 +63,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, browserTippGezeigt: false });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -80,6 +86,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
     online: roh.online === true || ALTE_SCHALTER.some((k) => roh[k] === true),
     appGefragt: roh.appGefragt === true,
+    browserTippGezeigt: roh.browserTippGezeigt === true,
   });
 }
 

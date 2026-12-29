@@ -91,7 +91,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     aller ausgelieferten Dateien (ADR 0079)
                  app-pruefen.mjs    als App: Liste gegen den Bau, offline bis ins
                                     Menue, das Angebot auf Tablet, iPhone und
-                                    iPad, ein neuer Stand wartet (CI, ADR 0079)
+                                    iPad, ein neuer Stand wartet; die Erkennung
+                                    des Browsers für den Tipp (CI, ADR 0079, 0084)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -131,8 +132,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, ob das App-Angebot beantwortet ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079)
+                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084)
                  app.ts       welcher Weg zur App (Knopf, Anleitung für iPhone oder iPad, Hinweis) und wann das Angebot kommt (ADR 0079)
+                 browser.ts   WebView oder guter Browser? Wann der Tipp „anderer Browser“ kommt (ADR 0084)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -145,7 +147,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
                  fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Wünsche, Emotes, Abriss
-                 bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063)
+                 bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063); Mittel über eine Minute (ADR 0084)
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
                  - keine davon kennt Phaser (ADR 0006)
@@ -182,8 +184,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü; als App nicht
-                 app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? (ADR 0079)
-                 app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad (ADR 0079)
+                 app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? Welcher Browser? (ADR 0079, 0084)
+                 app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, und der Tipp „anderer Browser“ (ADR 0079, 0084)
                  dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
