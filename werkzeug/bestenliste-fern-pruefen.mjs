@@ -101,6 +101,8 @@ try {
     }
     pruefe(e?.offen?.bilder === b.bilder && e.status === "lokal",
       `${i ? "Gast" : "Gastgeber"}: Lauf zu zweit in der Ablage, ${e?.offen?.bilder} Bilder, ${e?.offen?.geraet?.rang}, Status ${e?.status}`);
+    // Jedes Geraet reicht fuer sein eigenes Profil ein, mit seinem Platz (ADR 0086): Daraus wird ein Eintrag mit beiden Namen.
+    pruefe(e?.rolle?.spieler === i + 1 && !e.rolle.gast, `... als Spieler ${e?.rolle?.spieler ?? "?"} gemerkt`);
     laeufe.push(e?.offen ?? null);
   }
   pruefe(!!laeufe[0] && laeufe[0].eingaben === laeufe[1]?.eingaben && laeufe[0].startwert === laeufe[1]?.startwert,

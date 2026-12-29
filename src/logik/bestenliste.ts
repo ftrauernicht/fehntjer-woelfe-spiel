@@ -1,8 +1,9 @@
 /**
  * DIE WELTWEITE BESTENLISTE - Rangfolge, Namen, Anzeige (ADR 0060).
  *
- * Eine Liste je Level, Leveldaten und Kategorie ("allein", "zuzweit"). Ein
- * Profil steht darin hoechstens einmal, mit seinem besten Lauf. Die Werte
+ * Eine Liste je Level, Leveldaten und Kategorie ("allein", "zuzweit"). Allein
+ * steht ein Profil darin hoechstens einmal, mit seinem besten Lauf; zu zweit
+ * steht jedes Paar einmal, mit seinem besten Lauf und beiden Namen (ADR 0086). Die Werte
  * eines Eintrags kommen aus dem Nachspielen auf dem Dienst (logik/lauf.ts).
  * Bis dahin darf ein Lauf mit den Werten des Geraets VORLAEUFIG darin stehen,
  * wenn sie moeglich sind (`vorabWerte`, ADR 0080); eingetragen wird davon nie
@@ -131,6 +132,21 @@ export function unterscheidung(id: string): string {
 /** "Flinker Wolf 7 · 4821" - oder der Ersatz, wenn der Name nicht aus den Listen kommt. */
 export function anzeigeName(profil: { name?: unknown; zahl?: unknown } | null | undefined, id: string): string {
   return `${listenName(profil) ?? "Treuer Wolf"} · ${unterscheidung(id)}`;
+}
+
+/** So heisst in der Liste, wer zu zweit ohne Profil mitgespielt hat (ADR 0086). */
+export const GAST_NAME = "Gast";
+
+/**
+ * DER NAME EINES EINTRAGS ZU ZWEIT (ADR 0086): die Namen der Profile, die den
+ * Lauf eingereicht haben, Spieler 1 zuerst, mit "&" verbunden - "Flinker
+ * Wolf 7 · 4821 & Kluge Möwe 3 · 1234". Spielte der andere ohne Profil, steht
+ * "& Gast" dabei. Fehlt die zweite Einreichung noch (oder ist ihr Profil
+ * geloescht), steht nur der eine Name da: Einen Namen, den sein Profil nicht
+ * selbst eingereicht hat, schreibt der Dienst nie in die Liste.
+ */
+export function paarName(namen: readonly string[], gast: boolean): string {
+  return [...namen, ...(gast && namen.length === 1 ? [GAST_NAME] : [])].join(" & ");
 }
 
 /** 1:23,45 - Minuten, Sekunden, Hundertstel; unter einer Minute 23,45 s. */

@@ -107,8 +107,10 @@ Kopf-Artikel und Muster lassen sich ausziehen, Trikot, Schuhe, Augen und Fell nu
 Pfeile und Steuerkreuz bewegen nur den Rahmen, Enter oder A tippt an, Esc oder B geht zurück.
 Ein roter Punkt auf Kachel, Reiter oder Unterreiter und „NEU“ an der Karte heißen: Das kannst du
 dir jetzt leisten und hast es noch nicht gesehen. Wie ein neuer Artikel entsteht:
-[Artikel anlegen](fanshop-artikel-anlegen.md). Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
-online den ausgelieferten.
+[Artikel anlegen](fanshop-artikel-anlegen.md). Im Level trägt jeder Wolf den Look seines Profils
+([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)): Spieler 1
+immer, Spieler 2 am selben Gerät, wenn er ein Profil gewählt hat, und online jeder Wolf auf beiden
+Geräten. Spieler 2 ohne Profil trägt den ausgelieferten.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
@@ -201,6 +203,17 @@ Knöpfe darunter. Gibt es ein Level nur zu zweit (die Schleuse), steht dort ein 
 „Nur zu zweit“; beim Weiterblättern kehrt die gewählte Kategorie zurück. Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
 oder Stick, A und B. Läufe online zu zweit kommen aus
 der Aufzeichnung des Gleichlaufs in dieselbe Liste „zu zweit“.
+
+In der Liste **„zu zweit“** steht ein Lauf unter beiden Namen, etwa „Flinker Wolf 7 · 4821 &
+Mutiger Otter 12 · 9310“, Spieler 1 vorn ([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)).
+Jedes Kind reicht den Lauf für sein eigenes Profil ein: am selben Gerät das Gerät für beide Profile,
+online jedes Gerät für seins. Erst wenn beide eingereicht haben, stehen beide Namen da; bis dahin
+steht der Eintrag unter dem einen. Je Paar gibt es einen Eintrag mit seinem besten Lauf; wer mit
+verschiedenen Partnern spielt, kann mehrmals in der Liste stehen. Der Eintrag gilt für beide als
+eigener: hervorgehoben, und unten steht „Dein Platz“. Spielt Spieler 2 ohne Profil, heißt der
+Eintrag „Flinker Wolf 7 · 4821 & Gast“. Wird ein Profil gelöscht, verschwindet sein Name, der Lauf
+bleibt unter dem anderen stehen. Lange Namen werden kleiner geschrieben, damit sie in die Zeile
+passen.
 
 Eingetragen wird nur, was ein **Prüf-Arbeiter** nachgespielt hat: Er holt Läufe aus der Datenbank
 des Dienstes und spielt sie in kopflosem Chromium auf einer eigenen Prüfseite nach. Technische
@@ -447,7 +460,10 @@ zu „Dein Name im Spiel“; das neue Profil spielt gleich als Spieler 2, Spiele
 bis zum Neuladen der Seite.
 
 Über jedem Wolf steht sein Schild: mit Profil für Spieler 2 die Spielnamen beider Profile, sonst
-„Spieler 1“ und „Spieler 2“ (rot und schwarz). Oben links hat jeder seine Karten. Die Kamera schaut auf
+„Spieler 1“ und „Spieler 2“ (rot und schwarz). Mit Profil trägt Spieler 2 auch seinen Look aus dem
+Fanshop ([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)). Ohne
+Profil trägt er den ausgelieferten Wolf; auseinanderhalten lassen sich die beiden dann am schwarzen
+Schild „Spieler 2“, am schwarzen Ring seiner Blase und am schwarzen Strich unter seiner Kartenreihe. Oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm auf demselben Boden – erst wenn beide draußen sind, geht es zurück an die Fahne.
@@ -512,7 +528,12 @@ wenn seit gut zwei Sekunden nichts vom anderen kam oder die Verbindung weg ist (
 Rot heißt vorbei („Nicht mehr verbunden“, allein weiter); der Grund steht dann groß darunter, etwa
 „Lustige Robbe 71 hat den Raum verlassen.“ Grau heißt: Der zweite Wolf ist noch nicht da. Damit die
 Anzeige auch zwischen den Leveln weiß, ob der andere noch da ist, schicken beide Geräte jede Sekunde
-ein Lebenszeichen über den Treff. Beide Wölfe tragen online den ausgelieferten Look.
+ein Lebenszeichen über den Treff. Online trägt jeder Wolf auf beiden Geräten seinen eigenen Look:
+Beim Beitreten schickt jedes Gerät, was sein Wolf trägt, als Liste von Artikelnamen (etwa
+„trikot-blau“, „kappe“), keine Bilder. Das andere Gerät färbt daraus den Wolf selbst um; was es
+nicht kennt, lässt es weg. Mit dem Gleichlauf und den Prüfsummen hat der Look nichts zu tun
+([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)). Im Raum und in
+der Verbindungsanzeige stehen weiter die ausgelieferten Wölfe.
 Online Geschafftes zählt wie lokal zu zweit: Jedes Gerät merkt es sich im eigenen Profil als
 „zusammen geschafft“, mit Punkten für den Fanshop ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)).
 

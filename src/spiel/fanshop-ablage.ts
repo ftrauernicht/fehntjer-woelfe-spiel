@@ -13,6 +13,7 @@
  */
 import { abschlussZaehlen, alsText, kontostand, leer, lesen, look, type FanshopStand, type Look } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
+import { lookKennungen } from "../logik/look-teilen.js";
 import { keine } from "../logik/erfolge.js";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../logik/level-liste.js";
 import { erfolge, erfolgeVon, zusammen, zusammenVon } from "./erfolge-ablage.js";
@@ -76,3 +77,13 @@ export function punkteVon(id: string): number {
 
 /** Was der Wolf des aktiven Profils traegt. */
 export const meinLook = (): Look => look(fanshopStand(), KATALOG);
+
+/** Dasselbe als Kennungen der Artikel - so geht es online ueber die Leitung (ADR 0086). */
+export const meineLookKennungen = (): string[] => lookKennungen(fanshopStand(), KATALOG);
+
+/**
+ * Was der Wolf eines bestimmten Profils traegt - fuer Spieler 2 mit eigenem
+ * Profil am selben Geraet (ADR 0086). Hat eine neuere Fassung seinen Stand
+ * geschrieben, laeuft er im ausgelieferten Look.
+ */
+export const lookVon = (id: string): Look => look(fanshopVon(id) ?? leer(), KATALOG);

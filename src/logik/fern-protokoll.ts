@@ -16,15 +16,29 @@
  *                    auf Art und Groesse.
  *
  * Text, der ueber das Netz kam, zeigt das Spiel nie an. Namen gehen als
- * Nummern in den Wortlisten (logik/namen.ts), Emotes als Nummer 0 bis 2.
+ * Nummern in den Wortlisten (logik/namen.ts), Emotes als Nummer 0 bis 2, der
+ * Look als Kennungen von Artikeln aus dem Katalog (logik/look-teilen.ts).
  */
 import { KOPPELZEICHEN } from "./kopplung.ts";
 
 /**
  * Fassung des Protokolls. Wer eine andere spricht, kommt nicht in den Raum.
  * 2 (ADR 0076): Fragen mit Zustimmung statt Wuenschen, Lebenszeichen, Raum bis zwei Stunden.
+ * 3 (ADR 0086): "hallo" traegt den Look des Wolfs als Kennungen von Artikeln.
  */
-export const FASSUNG = 2;
+export const FASSUNG = 3;
+
+/**
+ * DER LOOK UEBER DIE LEITUNG (ADR 0086): nur die Kennungen der angelegten
+ * Artikel, je Platz hoechstens eine, keine Farben und keine Bilder. Beide
+ * Geraete haben denselben Bau (sonst "bau") und damit denselben Katalog; jedes
+ * faerbt den Wolf des anderen selbst. Die Rechnung des Spiels kennt den Look
+ * nicht: Gleichlauf und Pruefsumme haengen nicht an ihm.
+ */
+export const LOOK_HOECHSTENS = 12;
+export const istLookKennung = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,40}$/.test(v);
+const istLook = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= LOOK_HOECHSTENS && v.every(istLookKennung) && new Set(v).size === v.length;
 
 // --- RAUMCODE ---------------------------------------------------------------------
 
@@ -186,8 +200,11 @@ export type Wunsch = "nochmal" | "weiter" | "auswahl";
 export type Tschuess = "verlassen" | "fehler" | "bau" | "level" | "allein" | "zu-oft-abgewichen";
 
 export type Steuer =
-  /** Zuerst, beide: welcher Bau, und wer man ist (Nummern in den Wortlisten). */
-  | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number }
+  /**
+   * Zuerst, beide: welcher Bau, wer man ist (Nummern in den Wortlisten) und was
+   * der eigene Wolf traegt (Kennungen von Artikeln, ADR 0086; leer: wie ausgeliefert).
+   */
+  | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number; look: string[] }
   /** Laufzeit messen und Lebenszeichen, einmal je Sekunde (Verbindungsanzeige, ADR 0076). */
   | { art: "ping"; t: number }
   /**
@@ -233,8 +250,12 @@ export function steuerLesen(text: unknown): Steuer | null {
   const lauf = o["lauf"];
   switch (o["art"]) {
     case "hallo":
+      // Ohne `look` (eine aeltere Fassung): Dann kommt "hallo" trotzdem an, und die Sitzung
+      // verabschiedet sich mit "bau". Ein kaputter Look macht das ganze "hallo" ungueltig.
+      if (o["look"] !== undefined && !istLook(o["look"])) return null;
       return nat(o["fassung"], 1000) && kurz(o["bau"], /^[0-9a-z.-]{1,40}$/) && nat(o["name"], 100_000) && nat(o["zahl"], 999)
-        ? { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"] } : null;
+        ? { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"],
+            look: (o["look"] as string[] | undefined) ?? [] } : null;
     case "ping":
       return typeof o["t"] === "number" && Number.isFinite(o["t"]) ? { art: "ping", t: o["t"] } : null;
     case "pong":

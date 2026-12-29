@@ -15,7 +15,7 @@
  */
 import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, levelSumme, LAUF } from "./bestenliste-laeufe.mjs";
 import { bildZeichen } from "../src/logik/fern.ts";
-import { anzeigeName, besser, grundText, listen, listenName, listenZeit, statusText, unterscheidung, untergrenzeMs, vergleichen, vorabWerte } from "../src/logik/bestenliste.ts";
+import { anzeigeName, besser, GAST_NAME, grundText, listen, listenName, listenZeit, paarName, statusText, unterscheidung, untergrenzeMs, vergleichen, vorabWerte } from "../src/logik/bestenliste.ts";
 import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
 import { chmodSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -136,6 +136,13 @@ pruefe(/^\d{4}$/.test(unterscheidung("abc123def456")) && unterscheidung("abc123d
   && unterscheidung("abc123def456") !== unterscheidung("abc123def457"), `Nummer: vier Ziffern, fest je Profil (${unterscheidung("abc123def456")})`);
 pruefe(anzeigeName({ name: "Kevin", zahl: 1 }, "x").startsWith("Treuer Wolf · "), "zur Sicherheit ein Ersatzname, nie ein fremder Text");
 pruefe(listenZeit(73717) === "1:13,72" && listenZeit(9990) === "9,99 s" && listenZeit(60000) === "1:00,00", "Zeit: 1:13,72 und 9,99 s");
+
+// Zu zweit (ADR 0086): beide Namen, Spieler 1 zuerst; ohne Profil fuer den anderen "& Gast".
+pruefe(paarName(["Flinker Wolf 7 · 4821", "Kluge Möwe 3 · 1234"], false) === "Flinker Wolf 7 · 4821 & Kluge Möwe 3 · 1234",
+  "zu zweit: Name & Name");
+pruefe(paarName(["Flinker Wolf 7 · 4821"], true) === `Flinker Wolf 7 · 4821 & ${GAST_NAME}`, "zu zweit mit Gast: Name & Gast");
+pruefe(paarName(["Flinker Wolf 7 · 4821"], false) === "Flinker Wolf 7 · 4821",
+  "zu zweit, der andere hat (noch) nicht eingereicht: nur der eine Name");
 
 // --- 4b. Vorlaeufig ---------------------------------------------------------------------
 abschnitt("4b. Vorlaeufig in der Liste: nur moegliche Werte des Geraets (ADR 0080)");

@@ -36,6 +36,8 @@
  *      braucht es kein Ja, auch wenn der Gastgeber ein paar Bilder spaeter ankommt.
  *  10. Der Raum bleibt: nach der Wahl ein neuer Lauf, gleich wie der erste; das
  *      Lebenszeichen haelt die Anzeige ausserhalb des Laufs gruen, Stille macht sie gelb.
+ *      Dazu der Look jedes Wolfs im "hallo" (ADR 0086); gelesen wird nur, was eine
+ *      Kennung sein kann (Abschnitt 1, mit `lookAusKennungen`).
  *
  * Laeuft in der CI (Job "bauen"). Exit 0 gruen, 1 rot.
  */
@@ -46,6 +48,10 @@ import {
 } from "../src/logik/fern-protokoll.ts";
 import { verzoegerungAus, bildZeichen, SUMME_ALLE, BILD_MS } from "../src/logik/fern.ts";
 import { Sitzung, ampel, FRAGE_MS, STILLE_GELB_MS } from "../src/logik/fern-sitzung.ts";
+import { LOOK_HOECHSTENS } from "../src/logik/fern-protokoll.ts";
+import { lookAusKennungen, lookKennungen } from "../src/logik/look-teilen.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { leer, look } from "../src/logik/fanshop.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -71,6 +77,26 @@ console.log("Nachrichten:");
   pruefe(steuerLesen('{"art":"text","text":"hallo"}') === null, "unbekannte Art (etwa freier Text): verworfen");
   pruefe(steuerLesen("x".repeat(GRENZE.text + 1)) === null, "zu lang: verworfen");
   pruefe(steuerLesen('{"art":"hallo","fassung":1,"bau":"<b>","name":1,"zahl":2}') === null, "Bau mit fremden Zeichen: verworfen");
+  // Der Look (ADR 0086): nur Kennungen von Artikeln, je hoechstens LOOK_HOECHSTENS, keine doppelt.
+  const hallo = (look) => steuerLesen(JSON.stringify({ art: "hallo", fassung: 3, bau: "b-1", name: 1, zahl: 2, look }));
+  pruefe(hallo(["fell-braun", "kappe"])?.look.join() === "fell-braun,kappe" && hallo(undefined)?.look.length === 0,
+    "hallo mit Look: Kennungen kommen an; ohne Look (aeltere Fassung): leer");
+  pruefe(hallo(["<img>"]) === null && hallo("kappe") === null && hallo([1]) === null && hallo(["kappe", "kappe"]) === null
+      && hallo(new Array(LOOK_HOECHSTENS + 1).fill(0).map((_, i) => `a${i}`)) === null,
+    "hallo mit kaputtem Look (fremde Zeichen, kein Feld, Zahl, doppelt, zu viele): verworfen");
+  // Aus Kennungen ein Look - Unbekanntes faellt weg, je Platz die erste, Grundausstattung zaehlt nicht.
+  const trikot = KATALOG.find((a) => a.platz === "trikot" && !a.grund), augen = KATALOG.find((a) => a.platz === "augen" && !a.grund);
+  const zweiteAugen = KATALOG.find((a) => a.platz === "augen" && !a.grund && a.id !== augen.id);
+  const grundTrikot = KATALOG.find((a) => a.platz === "trikot" && a.grund);
+  const l = lookAusKennungen([trikot.id, "gibt-es-nicht", augen.id, zweiteAugen.id, grundTrikot.id], KATALOG);
+  pruefe(JSON.stringify(l.trikot) === JSON.stringify(trikot.aussehen.verlauf) && l.augen === augen.aussehen.farbe && !l.fell,
+    "Look aus Kennungen: Trikot und Augen, Unbekanntes, zweite Augen und Grundausstattung fallen weg");
+  pruefe(Object.keys(lookAusKennungen([], KATALOG)).length === 0, "keine Kennungen: der ausgelieferte Look");
+  const stand = { ...leer(), besitz: { [trikot.id]: 10, [augen.id]: 10 },
+                  angelegt: { trikot: { id: trikot.id, zeit: 1 }, augen: { id: augen.id, zeit: 2 } } };
+  pruefe(lookKennungen(stand, KATALOG).sort().join() === [trikot.id, augen.id].sort().join()
+      && JSON.stringify(lookAusKennungen(lookKennungen(stand, KATALOG), KATALOG)) === JSON.stringify(look(stand, KATALOG)),
+    "Kennungen aus dem Stand und zurueck: derselbe Look wie beim Besitzer");
   pruefe(!weiterreichbar('{"art":"raum"}') && weiterreichbar('{"art":"summe"}'), "Treff reicht keine eigene Art weiter");
   pruefe(!weiterreichbar(new Uint8Array([3, 0, 0])) && !weiterreichbar(new Uint8Array(GRENZE.eingabe + 1).fill(1)),
     "Treff: unbekannte Art und zu grosse Eingabe nicht");
@@ -151,7 +177,7 @@ function nachspielen(lauf) {
  * ansparen, je 1/60 s ein Spielbild, hoechstens drei; wartet es auf den anderen, spart
  * es hoechstens ein Bild an. `wartet` zaehlt diese Browserbilder (ADR 0077).
  */
-function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1, langsamB = null } = {}) {
+function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1, langsamB = null, looks = null } = {}) {
   /** Die Leitung mitten im Lauf aendern (`stellen`). */
   const stellen = (w) => { ({ laufzeit = laufzeit, schwankung = schwankung } = w); };
   let jetzt = 0;
@@ -178,7 +204,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     const g = { platz, spiel: null, gl: null, ende: null, laeufe: 0, meldungen: [], emotes: [], wahl: 0, haltBei: bilder,
                 akku: 0, takte: 0, wartet: 0 };
     g.sitzung = new Sitzung({
-      platz, bau: platz === 0 ? "bau-1" : bauB, name: 10 + platz, zahl: 7,
+      platz, bau: platz === 0 ? "bau-1" : bauB, name: 10 + platz, zahl: 7, ...(looks ? { look: looks[platz] } : {}),
       senden: (n) => leitung(platz, n), schliessen: () => { g.zu = true; },
       uhr: () => jetzt, startwert: () => 4242 + g.laeufe, packer,
       levelPruefsumme: (l) => (l === "probe" ? "0badf00d" : null), naechstesLevel: () => null,
@@ -612,9 +638,12 @@ console.log("Fragen mit Zustimmung:");
 // --- 10. DER RAUM BLEIBT (ADR 0076) ----------------------------------------------------------------
 console.log("Der Raum bleibt nach dem Lauf:");
 {
-  const w = welt({ laufzeit: 70, schwankung: 20, saat: 10, bilder: 900 });
+  // Jeder Wolf in seinem Look (ADR 0086): Er reist im "hallo" mit, und der Lauf rechnet ohne ihn gleich.
+  const w = welt({ laufzeit: 70, schwankung: 20, saat: 10, bilder: 900, looks: [["kappe", "fell-braun"], []] });
   const [a, b] = w.geraete;
   w.verbinden(); await w.laufen(2000);
+  pruefe(b.sitzung.partner?.look.join() === "kappe,fell-braun" && a.sitzung.partner?.look.length === 0,
+    "Look im hallo: der Gast kennt den des Gastgebers, der Gastgeber den leeren des Gasts");
   a.sitzung.levelWaehlen("probe");
   await w.laufen(600_000, () => fertig(w));
   gleichPruefen(w, "erster Lauf");
