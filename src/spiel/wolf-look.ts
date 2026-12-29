@@ -15,12 +15,12 @@
  * gibt es darum eigene Animationen mit vorangestelltem Texturnamen
  * (`animName`); die des Atlas "wolf" heissen wie immer.
  */
-import type Phaser from "phaser";
+import Phaser from "phaser";
 import { lookSchluessel, type Look } from "../logik/fanshop.js";
 import { artikelLage, faerben, rgb, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
 
 /** Was werkzeug/fanshop-atlas.mjs in wolf-ausstattung.json schreibt. */
-interface Ausstattung {
+export interface Ausstattung {
   karte: string;
   muster: Record<string, string>;
   artikel: Record<string, { bild: string; breite: number; hoehe: number; ecke: { x: number; y: number }; massstab: number }>;
@@ -30,12 +30,53 @@ interface Ausstattung {
 /** Die Animationsdaten aus wolf-animationen.json, soweit hier gebraucht. */
 interface WolfInfo { animationen: Record<string, { bilder: string[]; bildrate: number; schleife?: boolean }> }
 
-const AUSSTATTUNG = "wolf-ausstattung";
-const BEREICHE = "wolf-bereiche";
+export const AUSSTATTUNG = "wolf-ausstattung";
+export const BEREICHE = "wolf-bereiche";
 /** Die Iris, eigene Karte (ADR 0071): Wer nur andere Augen traegt, laedt die grosse Bereichskarte nicht. */
-const AUGEN = "wolf-augen";
-const musterBild = (n: string): string => `wolf-muster-${n}`;
-const artikelBild = (n: string): string => `artikel-${n}`;
+export const AUGEN = "wolf-augen";
+export const musterBild = (n: string): string => `wolf-muster-${n}`;
+export const artikelBild = (n: string): string => `artikel-${n}`;
+
+/**
+ * DIE KARTEN LIEGEN ALS BILD IM SPEICHER, NICHT AUF DER GRAFIKKARTE.
+ *
+ * Bereichs-, Augen- und Musterkarten sind so gross wie der Atlas (gut
+ * 4000 x 1900), werden aber nie gezeichnet - nur ihre Bildpunkte gelesen.
+ * Als Phaser-Textur wurde jede beim Laden entpackt und hochgeladen, alles in
+ * einem Rutsch im Hauptthread: Beim Oeffnen des Ladens stand das Spiel so
+ * gut eine halbe Sekunde (am Rechner gemessen, auf dem Tablet ein Mehrfaches).
+ * Jetzt landet das Bild in einem eigenen Phaser-Cache ("wolf-karten"), und
+ * entpackt wird es mit `decode()` neben dem Spiel. Die Bildpunkte sind
+ * dieselben; die Tests lesen die Karten ueber `messhaken.cache.custom`.
+ */
+export const KARTEN = "wolf-karten";
+const kartenCache = (szene: Phaser.Scene): Phaser.Cache.BaseCache =>
+  szene.cache.custom[KARTEN] ?? szene.cache.addCustom(KARTEN);
+export const karteDa = (szene: Phaser.Scene, key: string): boolean => kartenCache(szene).exists(key);
+export const karteBild = (szene: Phaser.Scene, key: string): HTMLImageElement =>
+  kartenCache(szene).get(key) as HTMLImageElement;
+
+/** Ein Bild ueber den Phaser-Lader, aber in den Karten-Cache statt als Textur. */
+class KartenDatei extends Phaser.Loader.FileTypes.ImageFile {
+  constructor(loader: Phaser.Loader.LoaderPlugin, key: string, url: string, private readonly karten: Phaser.Cache.BaseCache) {
+    super(loader, key, url);
+    // Dass der Schluessel schon da ist, prueft der Lader an `cache` (hasCacheConflict).
+    this.cache = karten;
+  }
+  override addToCache(): void {
+    const bild = this.data as HTMLImageElement;
+    this.karten.add(this.key, bild);
+    // Schon jetzt entpacken, neben dem Spiel: Sonst entpackt der erste
+    // Lesezugriff das ganze Bild im Hauptthread.
+    bild.decode?.().catch(() => { /* dann eben beim ersten Lesen */ });
+  }
+}
+
+function karteLaden(szene: Phaser.Scene, key: string, datei: string): void {
+  const cache = kartenCache(szene);
+  if (cache.exists(key)) return;
+  szene.load.addFile(new KartenDatei(szene.load, key, datei, cache));
+}
 
 export const istVorlage = (l: Look): boolean => lookSchluessel(l) === lookSchluessel({});
 
@@ -48,10 +89,10 @@ export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
   const noetig = looks.filter((l) => !istVorlage(l));
   if (!noetig.length) return;
   szene.load.json(AUSSTATTUNG, "wolf-ausstattung.json");
-  if (noetig.some((l) => l.fell || l.trikot || l.schuhe || l.muster)) szene.load.image(BEREICHE, "wolf-bereiche.png");
-  if (noetig.some((l) => l.augen)) szene.load.image(AUGEN, "wolf-augen.png");
+  if (noetig.some((l) => l.fell || l.trikot || l.schuhe || l.muster)) karteLaden(szene, BEREICHE, "wolf-bereiche.png");
+  if (noetig.some((l) => l.augen)) karteLaden(szene, AUGEN, "wolf-augen.png");
   for (const l of noetig) {
-    if (l.muster) szene.load.image(musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
+    if (l.muster) karteLaden(szene, musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
     if (l.kopf) szene.load.image(artikelBild(l.kopf), `artikel-${l.kopf}.png`);
   }
 }
@@ -59,7 +100,7 @@ export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
 const zweierPotenz = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 
 /** Kurzer, fester Name aus dem Look-Schluessel (FNV-1a), damit Texturnamen lesbar bleiben. */
-function kurz(text: string): string {
+export function kurz(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h.toString(36);
@@ -82,7 +123,7 @@ export function animationenAnlegen(szene: Phaser.Scene, textur: string, info: Wo
   }
 }
 
-function faerbung(l: Look): Faerbung {
+export function faerbung(l: Look): Faerbung {
   return {
     ...(l.fell ? { fell: tafel(VORLAGE.fell, l.fell) } : {}),
     ...(l.muster ? { muster: tafel(VORLAGE.fell, l.muster.verlauf) } : {}),
@@ -98,8 +139,9 @@ const quelle = (szene: Phaser.Scene, key: string): CanvasImageSource =>
 
 /**
  * DIE TEXTUR FUER EINEN LOOK. Ohne `bilder` der ganze Atlas (fuers Spiel),
- * mit `bilder` nur diese, dicht gepackt (fuer die Vorschau im Laden: wenige
- * Bilder sind schnell genug, um bei jedem Antippen neu zu rechnen).
+ * mit `bilder` nur diese, dicht gepackt (das Menue: ein Standbild). Die
+ * Vorschau im Laden baut look-probe.ts, in Scheiben und mit denselben
+ * Bildpunkten (ADR 0085).
  * `atlas`: aus welchem Atlas - das Menue hat nur "wolf-titel" (ADR 0056).
  *
  * Gefaerbt wird in Streifen: Nur die fertige Leinwand liegt ganz im
@@ -133,17 +175,17 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 
   const aus = szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
   const f = faerbung(l);
-  const mitKarte = !!(f.fell || f.trikot || f.schuh || f.muster) && szene.textures.exists(BEREICHE);
-  const mitAugen = !!f.augen && szene.textures.exists(AUGEN);
+  const mitKarte = !!(f.fell || f.trikot || f.schuh || f.muster) && karteDa(szene, BEREICHE);
+  const mitAugen = !!f.augen && karteDa(szene, AUGEN);
   const zuFaerben = mitKarte || mitAugen;
-  const muster = mitKarte && l.muster && szene.textures.exists(musterBild(l.muster.name)) ? quelle(szene, musterBild(l.muster.name)) : null;
+  const muster = mitKarte && l.muster && karteDa(szene, musterBild(l.muster.name)) ? karteBild(szene, musterBild(l.muster.name)) : null;
   const neueLeinwand = (b: number, h: number): CanvasRenderingContext2D => {
     const c = document.createElement("canvas");
     c.width = b; c.height = h;
     return c.getContext("2d", { willReadFrequently: true })!;
   };
-  const karte = mitKarte ? quelle(szene, BEREICHE) : null;
-  const augen = mitAugen ? quelle(szene, AUGEN) : null;
+  const karte = mitKarte ? karteBild(szene, BEREICHE) : null;
+  const augen = mitAugen ? karteBild(szene, AUGEN) : null;
   /** Zwischenspeicher fuer eine Karte nur, wenn der Look sie braucht: Ein Streifen kostet knapp 4 MB. */
   const noetig = (k: CanvasImageSource | null, b: number, h: number): CanvasRenderingContext2D =>
     (k ? neueLeinwand(b, h) : neueLeinwand(1, 1));
