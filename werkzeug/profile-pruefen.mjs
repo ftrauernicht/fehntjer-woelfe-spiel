@@ -15,6 +15,8 @@
  *   4. Die Oberflaeche mit Tasten und Mausklicks: "Wer spielt?", Bildcode
  *      falsch und richtig, Neues Profil, Bildcode einrichten, hinter der
  *      Elternschranke Bildcode aus und Loeschen. --fotos <ordner> legt Bilder ab.
+ *   5. "Wer ist Spieler 2?" (ADR 0083): Kacheln ohne Spieler 1, "Ohne Profil", "Neu",
+ *      Geheimbilder, vorgewaehlt die letzte Wahl, Pfeile und L, Gamepad 2, Esc.
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -188,7 +190,7 @@ const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
 const onlineHinweis = () => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-hinweis")`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
-const TASTEN = { Enter: 13, Escape: 27 };
+const TASTEN = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39, KeyL: 76 };
 const druck = async (code) => {
   const ziffer = /^Digit(\d)$/.exec(code)?.[1];
   const t = { code, key: ziffer ?? code, windowsVirtualKeyCode: ziffer ? 48 + Number(ziffer) : TASTEN[code] };
@@ -434,6 +436,86 @@ try {
   const nachher = await alles();
   pruefe((await seite()) === "verwalten" && (await liste()).liste.length === 2 && !Object.keys(nachher).some((k) => k.includes(P2.id)),
     "Ja: Profil weg, samt Fortschritt");
+
+  // --- 5. Wer ist Spieler 2? (ADR 0083)
+  console.log("5. Wer ist Spieler 2?");
+  {
+    const A = { id: "aaaa11", name: "Flinker Wolf", zahl: 7, farbe: 0, code: null };
+    const B = { id: "bbbb22", name: "Flinke Möwe", zahl: 12, farbe: 3, code: ["ball", "wolf", "stern"] };
+    const C = { id: "cccc33", name: "Muntere Ente", zahl: 4, farbe: 2, code: null };
+    await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile",
+      ${jsWert(JSON.stringify({ version: 1, aktiv: A.id, liste: [A, B, C] }))}); })()`).catch(() => {});
+    await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
+    await klickAuf(`profil-${A.id}`);
+    const mit = () => ablage(`(a) => ({ aktiv: a.aktiv().id, mit: a.mitspieler()?.id ?? null, zahl: a.profile().liste.length })`);
+    const zuZweit = async () => {
+      await bis(`m.seite === "start"`);
+      await klickAuf("zuzweit");
+      if (await seite() === "zuzweit") await klickAuf("zuzweit-hier");
+      return bis(`m.seite === "spieler2"`);
+    };
+    const zurueckInsMenue = async () => {
+      await werten(`void messhaken.scene.getScene("auswahl").scene.start("menue")`);
+      return bis(`g.scene.isActive("menue") && m.seite === "start"`);
+    };
+    const inAuswahl = () => bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`);
+    pruefe(await zuZweit(), "„Zu zweit“ am Geraet fragt „Wer ist Spieler 2?“");
+    pruefe(gleich(await namen(), [`profil-${B.id}`, `profil-${C.id}`, "ohne", "profil-neu", "zurueck"]) && (await gewaehlt()) === "ohne"
+      && await steht(`Spieler 1: ${A.name} ${A.zahl}`),
+      "Kacheln fuer die anderen Profile (nicht Spieler 1), „Ohne Profil“ und „Neu“; vorgewaehlt „Ohne Profil“; oben steht Spieler 1");
+    await foto("spieler2-wahl");
+    await druck("Escape");
+    pruefe(["zuzweit", "start"].includes(await seite()), "Esc fuehrt zurueck");
+    await zuZweit();
+    await druck("ArrowLeft"); await druck("ArrowLeft");
+    pruefe((await gewaehlt()) === `profil-${B.id}`, "Pfeil links, links: das Profil mit Geheimbildern");
+    await druck("Enter");
+    pruefe((await seite()) === "code" && await steht("Deine Geheimbilder"), "ein Profil mit Geheimbildern fragt auch Spieler 2 danach");
+    for (const d of ["3", "2", "1"]) await druck(`Digit${d}`);
+    await schlaf(500);
+    pruefe((await seite()) === "code" && await steht("Das waren nicht deine Bilder.") && (await mit()).mit === null,
+      "falsche Bilder: bleibt, niemand ist Spieler 2");
+    await druck("Escape");
+    pruefe((await seite()) === "spieler2" && (await gewaehlt()) === `profil-${B.id}`, "Esc: zurueck zu „Wer ist Spieler 2?“, auf demselben Profil");
+    await druck("Enter");
+    for (const d of ["1", "2", "3"]) await druck(`Digit${d}`);
+    pruefe(await inAuswahl(), "die richtigen Bilder: weiter in die Levelauswahl zu zweit");
+    pruefe(gleich(await mit(), { aktiv: A.id, mit: B.id, zahl: 3 }), "Spieler 1 bleibt, Spieler 2 ist das gewaehlte Profil");
+
+    await zurueckInsMenue(); await zuZweit();
+    pruefe((await gewaehlt()) === `profil-${B.id}`, "beim naechsten Mal ist die letzte Wahl vorgewaehlt");
+    await druck("ArrowRight"); await druck("KeyL");
+    pruefe(await inAuswahl() && (await mit()).mit === C.id, "Pfeil rechts und L (die Schusstaste von Spieler 2) waehlen das Profil ohne Geheimbilder");
+
+    // Gamepad 2: ein nachgebautes Pad an zweiter Stelle, wie es der Browser liefert.
+    await zurueckInsMenue(); await zuZweit();
+    await werten(`(() => { const knoepfe = Array.from({ length: 17 }, () => ({ pressed: false }));
+      globalThis.pad2 = { connected: true, mapping: "standard", buttons: knoepfe, axes: [0, 0] };
+      globalThis.echteGamepads = navigator.getGamepads.bind(navigator);
+      navigator.getGamepads = () => [null, globalThis.pad2]; })()`);
+    const padDruck = async (i) => {
+      await werten(`void (pad2.buttons[${i}].pressed = true)`); await schlaf(150);
+      await werten(`void (pad2.buttons[${i}].pressed = false)`); await schlaf(150);
+    };
+    await schlaf(150);
+    await padDruck(15);
+    pruefe((await gewaehlt()) === "ohne", "Gamepad 2: Steuerkreuz rechts waehlt „Ohne Profil“");
+    await padDruck(0);
+    pruefe(await inAuswahl() && (await mit()).mit === null, "A: Spieler 2 spielt ohne Profil");
+    await werten(`void (navigator.getGamepads = globalThis.echteGamepads)`);
+
+    // Neu: der vorhandene Weg "Dein Name im Spiel", Spieler 1 bleibt.
+    await zurueckInsMenue(); await zuZweit();
+    await klickAuf("profil-neu");
+    pruefe((await seite()) === "profilneu" && !(await namen()).includes("schonda"), "„Neu“ fuehrt zu „Dein Name im Spiel“, ohne „Ich hab schon einen Wolf“");
+    await foto("spieler2-neu");
+    await druck("Escape");
+    pruefe((await seite()) === "spieler2" && (await gewaehlt()) === "profil-neu", "Esc: zurueck zu „Wer ist Spieler 2?“");
+    await klickAuf("profil-neu"); await klickAuf("fertig");
+    const neu = await mit();
+    pruefe(await inAuswahl() && neu.zahl === 4 && neu.aktiv === A.id && neu.mit !== null && ![A.id, B.id, C.id].includes(neu.mit),
+      "„Das bin ich!“: ein viertes Profil, es spielt als Spieler 2, Spieler 1 bleibt");
+  }
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Namen, Profilregel und Speicher stimmen.");
 process.exit(rot ? 1 : 0);
