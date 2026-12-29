@@ -99,6 +99,18 @@ export interface Faerbung {
 export const SCHWELLE = 24;
 
 /**
+ * Welcher Bereich ein Bildpunkt der Bereichskarte ist: 0 keiner, 1 Fell,
+ * 2 Trikot, 3 Schuh - dieselbe Regel wie in faerben: Ein Bereich hebt
+ * seinen Kanal um SCHWELLE ueber den kleinsten der drei.
+ */
+export function bereichAus(kr: number, kg: number, kb: number): 0 | 1 | 2 | 3 {
+  const unten = kr < kg ? (kr < kb ? kr : kb) : (kg < kb ? kg : kb);
+  return kr - unten >= SCHWELLE && kr >= kg && kr >= kb ? 1
+    : kg - unten >= SCHWELLE && kg >= kb ? 2
+    : kb - unten >= SCHWELLE ? 3 : 0;
+}
+
+/**
  * Faerbt `bild` an Ort und Stelle um. Alle Felder sind RGBA, gleich gross,
  * Bildpunkt fuer Bildpunkt aufeinander: Atlas, Bereichskarte, Musterkarte,
  * Augenkarte. Muster- und Augenkarte sind grau; ihr Rotwert sagt, wie viel
@@ -147,6 +159,61 @@ export function faerben(bild: Uint8ClampedArray, karte: Uint8ClampedArray | null
     }
     // Am Rand eines Flecks die beiden Verlaeufe mischen: Beide faerben
     // denselben Fellpunkt, die Mischung ist also richtig, nicht verwaschen.
+    const a = m / 255, mu = f.muster;
+    for (let k = 0; k < 3; k++) {
+      const grund = t ? t[l + k]! : bild[i + k]!;
+      bild[i + k] = Math.round(grund * (1 - a) + mu[l + k]! * a);
+    }
+  }
+}
+
+/**
+ * DIE KARTEN IN KURZFORM: ein Byte je Bildpunkt statt vier. Die Bereichskarte
+ * als Bereich (bereichAus), Muster- und Augenkarte als ihr Rotwert. So liest
+ * die Vorschau im Laden (spiel/look-probe.ts) jede Karte nur einmal und haelt
+ * sie mit einem Viertel des Speichers.
+ */
+export function bereicheKurz(karte: Uint8ClampedArray, ziel: Uint8Array = new Uint8Array(karte.length >> 2)): Uint8Array {
+  for (let i = 0, j = 0; i < karte.length; i += 4, j++) ziel[j] = bereichAus(karte[i]!, karte[i + 1]!, karte[i + 2]!);
+  return ziel;
+}
+export function rotKurz(karte: Uint8ClampedArray, ziel: Uint8Array = new Uint8Array(karte.length >> 2)): Uint8Array {
+  for (let i = 0, j = 0; i < karte.length; i += 4, j++) ziel[j] = karte[i]!;
+  return ziel;
+}
+
+/**
+ * Wie faerben, aber mit den Karten in Kurzform (bereicheKurz, rotKurz): je
+ * Bildpunkt ein Byte, der Bereich schon bestimmt. Die Rechnung ist Zeile fuer
+ * Zeile die von faerben - dort steht, warum sie so ist. Bewusst nicht
+ * zusammengelegt: faerben faerbt den ganzen Atlas fuers Level und soll dabei
+ * nicht langsamer werden. Dass beide Bildpunkt fuer Bildpunkt dasselbe
+ * liefern, prueft werkzeug/fanshop-pruefen.mjs.
+ */
+export function faerbenKompakt(bild: Uint8ClampedArray, bereiche: Uint8Array | null,
+                               muster: Uint8Array | null, f: Faerbung, augenKarte: Uint8Array | null = null): void {
+  const n = bild.length;
+  const augen = augenKarte && f.augen ? f.augen : null;
+  const [ir, ig, ib] = rgb(IRIS);
+  for (let i = 0, j = 0; i < n; i += 4, j++) {
+    if (bild[i + 3] === 0) continue;
+    if (augen && augenKarte![j]! > 0) {
+      const a = augenKarte![j]! / 255;
+      bild[i] = bild[i]! + a * (augen[0] - ir);
+      bild[i + 1] = bild[i + 1]! + a * (augen[1] - ig);
+      bild[i + 2] = bild[i + 2]! + a * (augen[2] - ib);
+    }
+    if (!bereiche) continue;
+    const bereich = bereiche[j]!;
+    if (!bereich) continue;
+    const t = bereich === 1 ? f.fell : bereich === 2 ? f.trikot : f.schuh;
+    const m = bereich === 1 && f.muster && muster ? muster[j]! : 0;
+    if (!t && m < SCHWELLE) continue;
+    const l = hell(bild[i]!, bild[i + 1]!, bild[i + 2]!) * 3;
+    if (m < SCHWELLE || !f.muster) {
+      bild[i] = t![l]!; bild[i + 1] = t![l + 1]!; bild[i + 2] = t![l + 2]!;
+      continue;
+    }
     const a = m / 255, mu = f.muster;
     for (let k = 0; k < 3; k++) {
       const grund = t ? t[l + k]! : bild[i + k]!;

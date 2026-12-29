@@ -16,7 +16,7 @@ import * as F from "../src/logik/fanshop.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { faerben, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
+import { faerben, faerbenKompakt, bereicheKurz, rotKurz, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
 import { bereichVon } from "../kunst/ausstattung.mjs";
 import { mengeZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 
@@ -280,6 +280,34 @@ console.log("\n  Umfaerben");
   faerben(zusammen, new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 0, 0, 255]),
           null, { augen: ta, fell: t }, augenKarte);
   pruefe(nah(px(zusammen, 0), z0, 0) && zusammen[20] !== 185, "Augen und Fell zugleich: beide gefaerbt");
+
+  // Die Vorschau im Laden rechnet mit faerbenKompakt (Karten ein Byte je Bildpunkt,
+  // spiel/look-probe.ts). Sie muss Bildpunkt fuer Bildpunkt liefern, was faerben
+  // fuer den Wolf im Level liefert - auf Zufallsdaten mit Werten rund um die
+  // Schwelle, fuer jede Mischung aus Fell, Muster, Trikot, Schuh und Augen.
+  let x = 12345;
+  const zufall = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) >>> 16) & 255;
+  const n = 4 * 20000;
+  const um = (v) => (zufall() < 96 ? Math.max(0, Math.min(255, 26 + SCHWELLE + (zufall() % 5) - 2)) : v);
+  const atlas = Uint8ClampedArray.from({ length: n }, (_, i) => (i % 4 === 3 ? (zufall() < 40 ? 0 : zufall()) : zufall()));
+  const kk = Uint8ClampedArray.from({ length: n }, () => um(zufall()));
+  const mk = Uint8ClampedArray.from({ length: n }, () => um(zufall()));
+  const ak = Uint8ClampedArray.from({ length: n }, () => (zufall() < 128 ? 0 : zufall()));
+  const teile = { fell: t, muster: tafel(VORLAGE.fell, { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" }),
+                  trikot: tr, schuh: tafel(VORLAGE.trikot, { dunkel: "#B08A00", mittel: "#E0B400", hell: "#FFE066" }), augen: z0 };
+  const namen = Object.keys(teile);
+  let gleich = 0, faelle = 0;
+  for (let maske = 0; maske < 1 << namen.length; maske++) {
+    const f = Object.fromEntries(namen.filter((_, i) => maske & (1 << i)).map((k) => [k, teile[k]]));
+    for (const mitKarte of [true, false]) {
+      const a = atlas.slice(), b = atlas.slice();
+      faerben(a, mitKarte ? kk : null, mk, f, ak);
+      faerbenKompakt(b, mitKarte ? bereicheKurz(kk) : null, rotKurz(mk), f, rotKurz(ak));
+      faelle++;
+      if (a.every((v, i) => v === b[i])) gleich++;
+    }
+  }
+  pruefe(gleich === faelle, `faerbenKompakt = faerben, Bildpunkt fuer Bildpunkt (${gleich} von ${faelle} Mischungen)`);
 }
 
 console.log(`\n  ${rot ? `${rot} ROT` : "alles GRUEN"}\n`);

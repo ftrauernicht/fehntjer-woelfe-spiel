@@ -28,6 +28,7 @@ import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { leer, look } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9821)), FOTOS = arg("--fotos", null);
@@ -135,15 +136,22 @@ const foto = async (name) => {
   const b = await werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
   writeFileSync(join(FOTOS, `fanshop-${name}.png`), Buffer.from(b, "base64"));
 };
-const steht = (wort) => werten(`messhaken.scene.getScene("fanshop").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
+/**
+ * Was im Laden zu sehen ist, flach: die feste Ebene und die Seite des offenen
+ * Reiters (jede Reiterseite ist ein eigener Behaelter, die verborgenen zaehlen nicht).
+ */
+const SICHTBAR = `((l) => { const flach = (xs) => xs.flatMap((o) => o.list ? (o.visible ? flach(o.list) : []) : [o]); return flach(l); })(messhaken.scene.getScene("fanshop").ebene.list)`;
+const steht = (wort) => werten(`${SICHTBAR}.some((o) => o.text === ${jsWert(wort)})`);
 /**
  * Welche Farbe die Iris im Bild "idle-00" einer Textur hat. Wo Iris ist, sagt
  * die Augenkarte (wolf-augen, Bildpunkt fuer Bildpunkt auf dem Atlas "wolf");
- * gezaehlt werden die Punkte, die ueberwiegend Iris sind.
+ * gezaehlt werden die Punkte, die ueberwiegend Iris sind. Die Karten liegen
+ * nicht als Textur vor, sondern im Cache "wolf-karten" (spiel/wolf-look.ts);
+ * jedes Bild einer Probe hat seine eigene Quelle (spiel/look-probe.ts).
  */
 const irisFarbe = (textur) => werten(`(() => {
-  const t = messhaken.textures;
-  if (!t.exists("wolf-augen") || !t.exists(${jsWert(textur)})) return null;
+  const t = messhaken.textures, karten = messhaken.cache.custom["wolf-karten"];
+  if (!karten?.exists("wolf-augen") || !t.exists(${jsWert(textur)})) return null;
   const k = t.getFrame("wolf", "idle-00"), f = t.getFrame(${jsWert(textur)}, "idle-00");
   const punkte = (bild, x, y) => {
     const c = document.createElement("canvas"); c.width = k.cutWidth; c.height = k.cutHeight;
@@ -151,14 +159,54 @@ const irisFarbe = (textur) => werten(`(() => {
     ctx.drawImage(bild, x, y, k.cutWidth, k.cutHeight, 0, 0, k.cutWidth, k.cutHeight);
     return ctx.getImageData(0, 0, c.width, c.height).data;
   };
-  const a = punkte(t.get(${jsWert(textur)}).getSourceImage(), f.cutX, f.cutY);
-  const m = punkte(t.get("wolf-augen").getSourceImage(), k.cutX, k.cutY);
+  const a = punkte(f.source.image, f.cutX, f.cutY);
+  const m = punkte(karten.get("wolf-augen"), k.cutX, k.cutY);
   let n = 0, gruen = 0, blau = 0;
   for (let i = 0; i < a.length; i += 4) if (m[i] >= 128) {
     n++;
     if (a[i + 1] > a[i + 2] + 30) gruen++; else if (a[i + 2] > a[i + 1] + 30) blau++;
   }
   return { n, gruen, blau };
+})()`);
+/** Der Look, wenn der Wolf diese Artikel traegt (ohne Kauf - nur fuer den Vergleich unten). */
+const lookAus = (...ids) => look(ids.reduce((s, id) => {
+  const a = KATALOG.find((x) => x.id === id);
+  return { ...s, besitz: { ...s.besitz, [id]: 0 }, angelegt: { ...s.angelegt, [a.platz]: { id, zeit: 0 } } };
+}, leer()), KATALOG);
+/**
+ * DIE PROBE IM LADEN IST DERSELBE WOLF WIE IM LEVEL: spiel/look-probe.ts baut
+ * einen Look Bild fuer Bild, spiel/wolf-look.ts (lookTextur, wie fuer das
+ * Level) rechnet dieselben Bilder auf dem alten Weg. Verglichen wird Bildpunkt
+ * fuer Bildpunkt; der Kopf-Artikel wird gedreht und skaliert gezeichnet, und
+ * eine grosse und eine kleine Leinwand duerfen dabei um Rundung auseinanderliegen.
+ */
+const probeWieImLevel = (l) => werten(`(async () => {
+  const f = messhaken.scene.getScene("fanshop");
+  const url = performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/wolf-look.ts")) ?? "/spiel/wolf-look.ts";
+  const wl = await import(url);
+  let textur = null;
+  f.probe.bestellen(${jsWert(l)}, "idle-00", { erstesBild: () => {}, ruhe: () => {}, fertig: (t) => { textur = t; } });
+  const ab = performance.now();
+  while (!textur && performance.now() - ab < 20000) await new Promise((r) => requestAnimationFrame(r));
+  if (!textur) return null;
+  const a = f.cache.json.get("wolf-info").animationen;
+  const namen = [a.idle.bilder[0], a.idle.bilder[37], a.jubel.bilder[5]];
+  const alt = wl.lookTextur(f, ${jsWert(l)}, namen);
+  const punkte = (fr) => {
+    const c = document.createElement("canvas"); c.width = fr.cutWidth; c.height = fr.cutHeight;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(fr.source.image, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, fr.cutWidth, fr.cutHeight);
+    return x.getImageData(0, 0, c.width, c.height).data;
+  };
+  let n = 0, anders = 0, max = 0, groesse = true;
+  for (const name of namen) {
+    const p = f.textures.getFrame(textur, name), q = f.textures.getFrame(alt, name);
+    groesse &&= p.cutWidth === q.cutWidth && p.cutHeight === q.cutHeight;
+    const u = punkte(p), v = punkte(q);
+    for (let i = 0; i < u.length; i++) { const d = Math.abs(u[i] - v[i]); n++; if (d) anders++; if (d > max) max = d; }
+  }
+  f.textures.remove(alt);
+  return { n, anders, max, groesse };
 })()`);
 const irisText = (z) => (z ? `${z.gruen} gruen, ${z.blau} blau von ${z.n}` : "keine Augenkarte");
 
@@ -211,10 +259,10 @@ try {
   await foto("0-menue");
   await knopfKlick("menue", "fanshop");
   pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "Mausklick auf die Kachel oeffnet den Laden");
-  await bis(`f.vorschauTextur !== "wolf"`, 3000);
+  await bis(`f.wolf.anims.isPlaying`, 3000);
   let z = await shop();
   pruefe(z.reiter === "trikot" && z.kontostand === "20 Punkte", `Reiter „Trikot“ offen, Kontostand „20 Punkte“ (steht: ${z.kontostand})`);
-  pruefe(await werten(`(() => { const l = messhaken.scene.getScene("fanshop").ebene.list;
+  pruefe(await werten(`(() => { const l = ${SICHTBAR};
       return !l.some((o) => o.frame?.name === "ball") && l.filter((o) => o.name === "punkte-medaille").length >= 2; })()`),
     "Punkte zeigt die goldene Medaille, am Kontostand und am Preis - kein Ball mehr (ADR 0067)");
   pruefe(z.gewaehlt === "trikot-heim" && await steht("Trägst du schon"), "gewaehlt ist das Heimtrikot, das er traegt");
@@ -241,9 +289,69 @@ try {
     return a?.key.endsWith(":idle") && a.frames.length === n && f.wolf.anims.isPlaying; })()`, 3000),
     "kurz darauf laeuft die Ruhe der Probe mit allen Bildern");
   pruefe(await steht("noch 20 Punkte"), "40 kostet es: „noch 20 Punkte“ statt Kaufen");
+  for (const [name, l, grenze] of [["Fell, Muster, Augen, Trikot, Schuhe", lookAus("fell-braun", "muster-streifen", "augen-gruen", "trikot-blau", "schuhe-gelb"), 0],
+                                    ["Muetze", lookAus("muetze"), 2]]) {
+    const v = await probeWieImLevel(l);
+    pruefe(v && v.groesse && v.max <= grenze, `Probe = Wolf im Level (${name}): ${v ? `${v.anders} von ${v.n} Werten anders, hoechstens um ${v.max}` : "nicht fertig geworden"}`);
+  }
   await foto("2-zu-teuer");
   await druck("Enter");
   pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Enter bei zu wenig Punkten kauft nichts");
+
+  console.log("2b. Antwortzeit bei vierfach gebremster CPU (wie ein schwaecheres Tablet)");
+  // Ab dem Abheben des Fingers bis zum ersten gezeichneten Bild, in dem die
+  // Karte markiert ist. Bis 12/2026 baute jedes Antippen die ganze Seite neu und
+  // rechnete die Vorschau in einem Stueck: gemessen 130 bis 320 ms bis zur
+  // Markierung, bis zu 1,5 s lange Aufgaben. Gezaehlt wird der Median aus fuenf
+  // Tipps, damit ein einzelner Ausreisser der Maschine nicht rot macht.
+  await knopfKlick("fanshop", "reiter-fell");
+  // Gemessen wird der Laden, der steht: Vorrat gelesen, nichts im Bau, die
+  // grossen Pufferflaechen aus dem Vergleich oben weggeraeumt. Sonst faellt eine
+  // Muellabfuhr von gut 100 MB in die Messung, und die gilt dem Pruefen, nicht
+  // dem Laden. Wie schnell er gleich nach dem Oeffnen antwortet, misst
+  // werkzeug/fanshop-tempo.mjs.
+  await bis(`f.probe.vorratVoll && !f.probe.beschaeftigt`, 15000);
+  await cdp("HeapProfiler.collectGarbage");
+  await schlaf(300);
+  await werten(`(() => { const g = messhaken, T = globalThis.__tempo = { log: [], finger: [] };
+    window.addEventListener("touchend", (e) => T.finger.push(e.timeStamp), { capture: true, passive: true });
+    T.haken = () => { const f = g.scene.getScene("fanshop"); T.log.push({ t: performance.now(), gew: f.gewaehlt?.id, tex: f.wolf.texture.key,
+      anim: f.wolf.anims.currentAnim?.key ?? "", n: f.wolf.anims.currentAnim?.frames.length ?? 0, spielt: f.wolf.anims.isPlaying }); };
+    g.events.on("postrender", T.haken); })()`);
+  const median = (xs) => { const v = xs.filter((x) => x !== null).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  // Eine Reihe aus fuenf Tipps; reisst der Median die Grenze, gilt eine zweite
+  // Reihe. Auf einem ausgelasteten Rechner (andere Prozesse, Muellabfuhr) kam
+  // eine einzelne Reihe auf 400 ms, die naechste auf 77. Wird der Laden wirklich
+  // langsam (etwa wieder die ganze Seite je Tipp), reissen beide.
+  const ARTIKEL = ["fell-braun", "fell-schwarz", "muster-streifen", "fell-blau", "muster-flecken"];
+  const reihe = async (ids) => {
+    const tempo = [];
+    for (const id of ids) {
+      await werten(`(() => { globalThis.__tempo.log.length = 0; globalThis.__tempo.finger.length = 0; })()`);
+      await knopfKlick("fanshop", `artikel-${id}`, tippen);
+      await bis(`(() => { const a = f.wolf.anims.currentAnim; return a?.key.endsWith(":idle") && f.wolf.anims.isPlaying && f.gewaehlt?.id === ${jsWert(id)}; })()`, 8000);
+      await schlaf(100);
+      tempo.push(await werten(`(() => { const T = globalThis.__tempo, ab = T.finger.at(-1), vorher = T.log.find((e) => e.t < ab)?.tex;
+        const nach = T.log.filter((e) => e.t >= ab), ms = (e) => (e ? Math.round(e.t - ab) : null);
+        return { id: ${jsWert(id)}, markiert: ms(nach.find((e) => e.gew === ${jsWert(id)})),
+                 erstes: ms(nach.find((e) => e.tex.startsWith("wolf~") && e.tex !== vorher)),
+                 voll: ms(nach.find((e) => e.anim.endsWith(":idle") && e.tex !== vorher && e.spielt
+                   && e.n === messhaken.cache.json.get("wolf-info").animationen.idle.bilder.length)) }; })()`));
+    }
+    return tempo;
+  };
+  cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await schlaf(500);
+  let tempo = await reihe(ARTIKEL), mark = median(tempo.map((m) => m.markiert)), versuche = 1;
+  if (mark === null || mark >= 100) {
+    await bis(`f.probe.vorratVoll && !f.probe.beschaeftigt`, 15000);
+    tempo = await reihe(["fell-schwarz", "fell-braun", "muster-streifen", "fell-blau", "muster-flecken"]); mark = median(tempo.map((m) => m.markiert)); versuche = 2;
+  }
+  cdp("Emulation.setCPUThrottlingRate", { rate: 1 });
+  await werten(`messhaken.events.off("postrender", globalThis.__tempo.haken)`);
+  const zeile = (k) => tempo.map((m) => m[k] ?? "-").join(", ");
+  pruefe(mark !== null && mark < 100, `die Markierung kommt im Median nach ${mark} ms (unter 100 ms; je Tipp: ${zeile("markiert")}${versuche > 1 ? "; zweite Reihe" : ""})`);
+  console.log(`         zur Auskunft: erstes Vorschaubild ${zeile("erstes")} ms, volle Ruhe ${zeile("voll")} ms`);
 
   console.log("3. Kaufen und anziehen");
   await knopfKlick("fanshop", "reiter-kopf");
