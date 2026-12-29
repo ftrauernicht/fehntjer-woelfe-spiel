@@ -6,6 +6,11 @@
  * was aus den eigenen Laeufen geworden ist: noch nicht eingereicht, wird
  * geprueft, eingetragen, nicht anerkannt.
  *
+ * Ein Lauf, den der Dienst noch nicht nachgespielt hat, steht schon mit den
+ * Werten des Geraets in der Liste, mit einer kleinen Sanduhr davor und etwas
+ * blasser (ADR 0080). Unter der Tafel erklaert die Sanduhr sich selbst
+ * ("wird noch geprüft"), sobald eine zu sehen ist.
+ *
  * Die Szene gibt es nur im Bau mit Bestenliste (spiel/lauf-ablage.ts,
  * `bestenlisteDa`); solange "Online" hinter der Elternschranke aus ist, sagt
  * sie dem Kind, dass die Liste mit Online kommt, und fragt kein Netz (ADR 0066).
@@ -30,6 +35,9 @@ import { mittigHalten, RAND } from "./buehne.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, WEISS = 0xffffff;
+/** Vorlaeufige Zeilen: blasser, aber gut lesbar auf Weiss. */
+const BLASS = "#6b7079";
+const SAND = 0xe0a020;
 const BODEN_Y = 640;
 const RING = { abstand: 6, dicke: 6 };
 const TAFEL = { x: 640, y: 432, breite: 1000, hoehe: 356 };
@@ -178,19 +186,32 @@ export class SzeneBestenliste extends Phaser.Scene {
     }
     for (const [i, e] of li.eintraege.entries()) {
       const y = oben + i * zeile;
+      const v = !!e.vorlaeufig, stark = v ? BLASS : "#18181b", leise = v ? BLASS : "#3a3f46";
       if (e.eigen) this.neu(this.add.rectangle(640, y, TAFEL.breite - 40, zeile - 2, 0xfde8e7).setRounded(8));
-      this.schrift(190, y, `${e.platz}.`, 22, { fett: true, ursprung: [1, 0.5] });
-      this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5] });
+      this.schrift(190, y, `${e.platz}.`, 22, { fett: true, ursprung: [1, 0.5], farbe: stark });
+      this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5], farbe: stark });
+      if (v) this.sanduhr(728, y, 24);
       this.pokal(e.rang, 760, y, 24);
-      this.schrift(784, y, RANG_WORT[e.rang], 20, { ursprung: [0, 0.5], farbe: "#3a3f46" });
-      this.schrift(960, y, `${e.baelle} Bälle`, 20, { ursprung: [1, 0.5], farbe: "#3a3f46" });
-      this.schrift(1110, y, listenZeit(e.zeitMs), 22, { fett: true, ursprung: [1, 0.5] });
+      this.schrift(784, y, RANG_WORT[e.rang], 20, { ursprung: [0, 0.5], farbe: leise });
+      this.schrift(960, y, `${e.baelle} Bälle`, 20, { ursprung: [1, 0.5], farbe: leise });
+      this.schrift(1110, y, listenZeit(e.zeitMs), 22, { fett: true, ursprung: [1, 0.5], farbe: stark });
     }
     const unten = TAFEL.y + TAFEL.hoehe / 2 - 24;
     const g = li.eigen;
-    this.schrift(640, unten, g
+    const text = g
       ? `Dein Platz: ${g.platz} von ${li.gesamt}  ·  ${RANG_WORT[g.rang]}, ${g.baelle} Bälle, ${listenZeit(g.zeitMs)}`
-      : li.gesamt ? `${li.gesamt} in dieser Liste, du noch nicht.` : "", 22, { fett: true });
+      : li.gesamt ? `${li.gesamt} in dieser Liste, du noch nicht.` : "";
+    // Die Erklaerung der Sanduhr, sobald eine zu sehen ist: Bild vor Wort, hinten an derselben Zeile.
+    const legende = li.eintraege.some((e) => e.vorlaeufig) || !!g?.vorlaeufig;
+    const haupt = this.schrift(640, unten, text, 22, { fett: true });
+    if (!legende) return;
+    const erklaerung = this.schrift(0, unten, "wird noch geprüft", 20, { ursprung: [0, 0.5], farbe: "#3a3f46" });
+    const luecke = text ? 36 : 0, uhrBreite = 26;
+    const breite = haupt.width + luecke + uhrBreite + erklaerung.width;
+    const links = 640 - breite / 2;
+    haupt.setOrigin(0, 0.5).setX(links);
+    this.sanduhr(links + haupt.width + luecke + 10, unten, 22);
+    erklaerung.setX(links + haupt.width + luecke + uhrBreite);
   }
 
   /** Unter der Tafel: was aus dem eigenen Lauf in genau dieser Liste geworden ist. */
@@ -200,7 +221,9 @@ export class SzeneBestenliste extends Phaser.Scene {
     const teile: string[] = [];
     if (e.nr !== null) {
       const s: LaufStatus = e.status;
-      teile.push(statusText(s));
+      // Steht er schon vorlaeufig in der Liste? Dann ist es sein Eintrag (ein Profil steht einmal darin).
+      const drin = (s === "wartet" || s === "pruefen") && this.zustand === "da" && !!this.liste?.eigen?.vorlaeufig;
+      teile.push(statusText(s, drin));
       if (s === "abgelehnt") teile.push(grundText(e.grund));
     }
     if (e.offen) teile.push(this.zustand === "aus" ? "Deine Zeit wartet, bis die Liste an ist." : "Deine neue Zeit wird gleich geschickt.");
@@ -261,6 +284,28 @@ export class SzeneBestenliste extends Phaser.Scene {
       fontStyle: wahl.fett ? "bold" : "normal", align: "center", lineSpacing: Math.round(groesse * 0.2),
       ...(wahl.breite ? { wordWrap: { width: wahl.breite } } : {}),
     }).setOrigin(...(wahl.ursprung ?? [0.5, 0.5])));
+  }
+
+  /**
+   * Die Sanduhr fuer "wird noch geprueft" - gezeichnet statt als Zeichen
+   * aus der Schrift, damit sie auf jedem Geraet gleich aussieht (ein Emoji
+   * hat nicht jede Schrift).
+   */
+  private sanduhr(x: number, y: number, hoehe: number): void {
+    const g = this.neu(this.add.graphics());
+    const h = hoehe / 2, b = hoehe * 0.32, kappe = Math.max(2, hoehe * 0.12);
+    // Oben ein Rest Sand, unten ein Haeufchen.
+    g.fillStyle(SAND);
+    g.fillTriangle(x - b * 0.45, -h * 0.35 + y, x + b * 0.45, -h * 0.35 + y, x, y - 1);
+    g.fillTriangle(x - b * 0.85, y + h - kappe, x + b * 0.85, y + h - kappe, x, y + h * 0.3);
+    // Das Glas: zwei Dreiecke, die sich in der Mitte beruehren.
+    g.lineStyle(Math.max(1.5, hoehe / 14), SCHWARZ);
+    g.strokeTriangle(x - b, y - h + kappe, x + b, y - h + kappe, x, y);
+    g.strokeTriangle(x - b, y + h - kappe, x + b, y + h - kappe, x, y);
+    // Oben und unten die Kappen.
+    g.fillStyle(SCHWARZ);
+    g.fillRoundedRect(x - b - 3, y - h, 2 * b + 6, kappe, 1);
+    g.fillRoundedRect(x - b - 3, y + h - kappe, 2 * b + 6, kappe, 1);
   }
 
   private pokal(rang: Rang, x: number, y: number, hoehe: number): void {

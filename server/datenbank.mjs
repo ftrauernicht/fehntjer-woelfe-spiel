@@ -69,6 +69,16 @@ const MIGRATIONEN = [
    CREATE UNIQUE INDEX bestenliste_einmal ON bestenliste_lauf (profil, kennung);
    CREATE INDEX bestenliste_offen ON bestenliste_lauf (status, nr);
    CREATE INDEX bestenliste_liste ON bestenliste_lauf (level, level_summe, kategorie, status);`,
+  // 3: vorlaeufig in der Liste und Pruefen ohne Verwerfen (ADR 0080). Aeltere Zeilen bleiben
+  // gueltig: ohne Vorab-Werte stehen sie wie bisher erst nach der Pruefung in der Liste.
+  // vorab_*: was das Geraet sah, plausibilisiert, nur bis zur Pruefung; die Zeit aus den Bildlaengen
+  // des Laufs wie nach der Pruefung. nicht_vor: Rueckoff, vorher nicht wieder nachspielen.
+  // haenger: wie oft ein Arbeiter ueber diesem Lauf weggestorben ist.
+  `ALTER TABLE bestenliste_lauf ADD COLUMN vorab_rang smallint;
+   ALTER TABLE bestenliste_lauf ADD COLUMN vorab_baelle integer;
+   ALTER TABLE bestenliste_lauf ADD COLUMN vorab_zeit_ms integer;
+   ALTER TABLE bestenliste_lauf ADD COLUMN nicht_vor bigint;
+   ALTER TABLE bestenliste_lauf ADD COLUMN haenger integer NOT NULL DEFAULT 0;`,
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */

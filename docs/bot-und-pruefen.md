@@ -252,7 +252,7 @@ hat ([ADR 0060](../decisions/0060-weltweite-bestenliste.md),
 [Messungen](../wissen/2026-12-25-bestenliste-nachspielen.md)). Vier Werkzeuge prüfen das:
 
 ```bash
-node werkzeug/bestenliste-einheit.mjs        # ohne Browser, in der CI: Format, Urteil, Rangfolge, Namen
+node werkzeug/bestenliste-einheit.mjs        # ohne Browser, in der CI: Format, Urteil, Rangfolge, Namen, Vorab-Werte
 
 # Spielserver mit Prüfseite (Entwicklungsbau genügt) oder --gebaut für ausgabe/pruefen/
 SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-pruefen.mjs [--gebaut] [--port 9520]
@@ -280,11 +280,14 @@ Ergebnissen des Nachspielens, die Rangfolge, die Namen und die Schalter; `fern-l
 | Identität, Grenzen | 403, 404, Name nicht aus der Liste, 2 MiB, offene Läufe je Profil, ohne Schalter keine Wege |
 | neue Spielfassung | eingetragene Läufe werden nachgeprüft |
 | Profil gelöscht, Speicher | Läufe gehen mit; keine Eingaben bei abgelehnten, Aufräumen nach sieben Tagen |
+| Browser kaputt, vorläufig ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)) | „Chromium“ bricht beim Start ab (hier Node mit falschen Schaltern, HOME zeigt ins Leere): kein Lauf abgelehnt, Versuche zählen nicht, Selbsttest und `gesund.mjs` melden ungesund samt stderr; die Läufe stehen sofort vorläufig in der Liste (unmögliche Werte nicht, höchstens zwei je Profil, ein Profil einmal); ein hängen gebliebener Lauf kommt mit Rückoff zurück, nie abgelehnt; nach der Heilung eingetragen mit den nachgespielten Werten, die Fälschung verschwindet; eine Frist, die ein gesunder Browser sprengt, bleibt eine Ablehnung |
 
 `bestenliste-spiel-pruefen.mjs` spielt im echten Spiel: Kachel, Zustand „aus“ ohne Netz,
 Elternschranke, Schalter; 1500 Bilder mit unregelmäßigen Bildlängen werden mitgeschrieben und auf
 der Prüfseite bitgleich nachgespielt; ein ganzer Lauf geht durchs Tor, in die Ablage, an den Dienst,
-durch den Arbeiter und in die Liste; Liste mit Tasten bedienen. `bestenliste-fern-pruefen.mjs`
+durch den Arbeiter und in die Liste, vorher (Arbeiter kurz aus) vorläufig mit Sanduhr und dem Satz
+„Deine Zeit steht schon drin und wird noch geprüft.“, danach bestätigt ohne Sanduhr; eine gemischte
+Liste ordnet bestätigte und vorläufige Einträge ein; Liste mit Tasten bedienen. `bestenliste-fern-pruefen.mjs`
 spielt den Bestweg von probe online zu zweit: Beide Geräte legen denselben Lauf ab, die Prüfseite
 erkennt ihn an.
 

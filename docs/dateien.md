@@ -98,7 +98,9 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
                  pruefer/arbeiter.mjs  der Pruef-Arbeiter: spielt Laeufe in kopflosem Chromium nach
-                 pruefer/chromium.mjs  Chromium starten und ueber DevTools steuern, ohne Puppeteer
+                 pruefer/chromium.mjs  Chromium starten und ueber DevTools steuern, ohne Puppeteer;
+                                       eigenes HOME im Wegwerf-Ordner, stderr bei Startabbruch (ADR 0080)
+                 pruefer/gesund.mjs    Gesundheitsauskunft des Arbeiters, als Programm der HEALTHCHECK (ADR 0080)
                  Dockerfile     der Dienst als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeiten des Dienstes (npm install in server/)
 treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterreichen, nichts gespeichert (ADR 0058)

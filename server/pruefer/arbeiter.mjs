@@ -14,9 +14,22 @@
  * (Vorgabe 120 s; der laengste erlaubte Lauf braucht gemessen unter 90 s), und
  * nach `laeufeJeBrowser` Laeufen ein frischer Browser - ein Lauf, der den
  * Browser in einen schlechten Zustand bringt, trifft hoechstens die naechsten
- * wenigen. Scheitert das Nachspielen selbst (Browser haengt, Frist um), geht
- * der Lauf zurueck in die Warteschlange; nach drei Versuchen gilt er als
- * nicht anerkannt.
+ * wenigen.
+ *
+ * Technische Fehler verwerfen nie einen Lauf (ADR 0080):
+ *   - Beim Start prueft sich der Arbeiter selbst (Browser starten, Pruefseite
+ *     laden). Scheitert das, sagt er es laut, versucht es alle
+ *     `wiederholenMs` wieder und fasst bis dahin keinen Lauf an. Ohne Laeufe
+ *     prueft er sich alle `selbsttestMs` (der offene Browser antwortet, oder
+ *     ein frischer kommt hoch).
+ *   - Kommt der Browser fuer einen Lauf nicht hoch, geht der Lauf zurueck nach
+ *     "wartet", der Versuch zaehlt nicht.
+ *   - Scheitert das Nachspielen mittendrin (Frist um, Browser weg), folgt
+ *     sofort ein Selbsttest. Ist der Browser danach kaputt: wie oben. Ist er
+ *     gesund, lag es am Lauf; das zaehlt, nach drei Malen ist er nicht
+ *     anerkannt ("zeit" oder "absturz").
+ * Wie es ihm geht, schreibt er in eine kleine Datei (server/pruefer/gesund.mjs)
+ * - fuer den HEALTHCHECK im Container und eine Ueberwachung.
  *
  * Ist nichts zu tun, prueft der Arbeiter eingetragene Laeufe nach, die ein
  * anderer Bau der Pruefseite gerechnet hat (neue Spielfassung, gleiche
@@ -32,6 +45,9 @@
  *   CHROMIUM_PFAD      wo Chromium liegt
  *   PRUEFER_CHROMIUM_SCHALTER  weitere Schalter, mit Leerzeichen getrennt
  *                      (im Container: --no-sandbox, siehe deploy/pruefer.Dockerfile)
+ *   PRUEFER_GESUND_DATEI   wohin die Gesundheitsauskunft geht (Vorgabe unter os.tmpdir())
+ *   PRUEFER_SELBSTTEST_MS  Selbsttest ohne Laeufe (300000)
+ *   PRUEFER_WIEDERHOLEN_MS kaputt: so oft wieder versuchen (60000)
  */
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -39,6 +55,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromiumStarten } from "./chromium.mjs";
+import { gesundDatei as gesundDateiAusUmgebung, gesundSchreiben } from "./gesund.mjs";
 import { haengendeLoesen, nachpruefungEintragen, nachzupruefen, naechsterLauf, urteilEintragen, zurueckstellen } from "../bestenliste.mjs";
 import { einrichten, pglite, postgres, wartenAuf, zielAusUmgebung } from "../datenbank.mjs";
 import { laufPruefen, urteilen } from "../../src/logik/lauf.ts";
@@ -68,6 +85,7 @@ const bauVon = (html) => createHash("sha256").update(html).digest("hex").slice(0
 export async function arbeiterStarten({
   datenbank, seite, uhr = Date.now, parallel = 1, fristMs = 120_000, portAb = 9520,
   laeufeJeBrowser = 50, ruhenMs = 2000, nachpruefen = true, schalter = [], melden = console.log,
+  selbsttestMs = 300_000, wiederholenMs = 60_000, gesundDatei = gesundDateiAusUmgebung(), rueckoffMs,
 } = {}) {
   const db = datenbank;
   await einrichten(db);
@@ -83,19 +101,51 @@ export async function arbeiterStarten({
 
   let aus = false;
   const plaetze = [];
+  const bereitAusdruck = "!!globalThis.__pruefseite?.bereit()";
+  const rueckoff = rueckoffMs === undefined ? {} : { rueckoffMs };
+
+  // --- GESUNDHEIT (ADR 0080) ---------------------------------------------------------
+  // Mit Wanduhr, nicht mit `uhr`: Die Pruefwerkzeuge stellen `uhr` fuer die Datenbank, die
+  // Auskunft liest Docker mit der echten Zeit.
+  const gesundheit = { gesund: false, zeit: 0, geprueft: 0, fehler: "noch kein Selbsttest" };
+  const auskunft = () => {
+    if (!gesundDatei) return;
+    try { gesundSchreiben(gesundDatei, gesundheit); }
+    catch (f) { melden(`Pruef-Arbeiter: Gesundheitsauskunft ${gesundDatei} nicht schreibbar (${f.message})`); }
+  };
+  const gelungen = () => {
+    Object.assign(gesundheit, { gesund: true, zeit: Date.now(), geprueft: Date.now(), fehler: undefined });
+    auskunft();
+  };
+  const gescheitert = (f) => {
+    Object.assign(gesundheit, { gesund: false, geprueft: Date.now(), fehler: f.message });
+    auskunft();
+  };
 
   /** Ein Browserplatz: startet bei Bedarf, rechnet einen Lauf, wird nach Fehlern neu gestartet. */
   function platz(i) {
     let browser = null, gerechnet = 0;
     const weg = () => { browser?.schliessen(); browser = null; };
+    const starten = async () => {
+      browser = await chromiumStarten({ url, port: portAb + i, bereit: bereitAusdruck, schalter });
+      gerechnet = 0;
+    };
     return {
       weg,
+      /**
+       * Der Selbsttest: Der offene Browser antwortet, oder ein frischer kommt mit der
+       * Pruefseite hoch (und bleibt fuer den naechsten Lauf offen). Wirft sonst.
+       */
+      async bereitMachen() {
+        if (browser) {
+          try { if (await browser.werten(bereitAusdruck, 10_000)) return; } catch { /* dann frisch */ }
+          weg();
+        }
+        await starten();
+      },
       async nachspielen(lauf) {
         if (browser && gerechnet >= laeufeJeBrowser) weg();
-        if (!browser) {
-          browser = await chromiumStarten({ url, port: portAb + i, bereit: "!!globalThis.__pruefseite?.bereit()", schalter });
-          gerechnet = 0;
-        }
+        if (!browser) await starten();   // ein StartFehler: der Lauf hat noch nichts damit zu tun
         gerechnet++;
         try {
           const r = await browser.werten(`__pruefseite.nachspielen(${JSON.stringify(lauf)})`, fristMs);
@@ -106,21 +156,45 @@ export async function arbeiterStarten({
     };
   }
 
-  /** Einen Lauf aus der Schlange: true, wenn es etwas zu tun gab. */
+  /** Gleich nach einem Fehler mittendrin: Ist der Browser gesund? Dann lag es am Lauf. */
+  async function gesundDanach(p) {
+    try { await p.bereitMachen(); gelungen(); return true; }
+    catch (f) { return f; }
+  }
+
+  /** Einen Lauf aus der Schlange: true, wenn es etwas zu tun gab. Wirft bei kaputtem Browser. */
   async function einer(p) {
     const offen = await naechsterLauf(db, uhr);
     if (offen) {
       const g = laufPruefen(offen.lauf);
       if (!g.ok) { await urteilEintragen(db, uhr, offen.nr, { eingetragen: false, grund: g.fehler }, pruefbau); return true; }
+      const ab = Date.now();
+      let n;
       try {
-        const n = await p.nachspielen(g.daten.lauf);
-        const urteil = urteilen(g.daten, n);
-        const status = await urteilEintragen(db, uhr, offen.nr, urteil, pruefbau);
-        melden(`Lauf ${offen.nr} (${g.daten.lauf.level}, ${g.daten.kategorie}): ${status}${urteil.eingetragen ? "" : ` - ${urteil.grund}`} in ${n.ms} ms`);
+        n = await p.nachspielen(g.daten.lauf);
       } catch (f) {
-        melden(`Lauf ${offen.nr}: Nachspielen gescheitert (${f.message}) - zurueck in die Schlange`);
-        await zurueckstellen(db, uhr, offen.nr, { grund: /Zeitlimit|Frist|timeout/i.test(f.message) ? "zeit" : "pruefung-gescheitert" });
+        if (f.start) {
+          await zurueckstellen(db, uhr, offen.nr, { technisch: true });
+          melden(`Lauf ${offen.nr}: Browser kam nicht hoch - der Lauf wartet weiter, der Versuch zaehlt nicht`);
+          throw f;
+        }
+        const zeit = Date.now() - ab >= fristMs || /Zeitlimit/.test(f.message);
+        const danach = await gesundDanach(p);
+        if (danach !== true) {
+          await zurueckstellen(db, uhr, offen.nr, { technisch: true });
+          melden(`Lauf ${offen.nr}: Nachspielen gescheitert (${f.message}), und der Browser kommt nicht wieder - der Lauf wartet weiter`);
+          throw danach;
+        }
+        const status = await zurueckstellen(db, uhr, offen.nr, { grund: zeit ? "zeit" : "absturz", ...rueckoff });
+        melden(`Lauf ${offen.nr}: Nachspielen gescheitert (${f.message}) bei gesundem Browser - ${status === "abgelehnt" ? "nicht anerkannt" : "spaeter noch einmal"}`);
+        return true;
       }
+      gelungen();
+      // Ausserhalb des try: Scheitert hier die Datenbank, ist das nicht die Schuld des Laufs. Er bleibt
+      // "pruefen" und kommt nach der Frist ohne gezaehlten Versuch zurueck (haengendeLoesen).
+      const urteil = urteilen(g.daten, n);
+      const status = await urteilEintragen(db, uhr, offen.nr, urteil, pruefbau);
+      melden(`Lauf ${offen.nr} (${g.daten.lauf.level}, ${g.daten.kategorie}): ${status}${urteil.eingetragen ? "" : ` - ${urteil.grund}`} in ${n.ms} ms`);
       return true;
     }
     if (!nachpruefen) return false;
@@ -129,34 +203,74 @@ export async function arbeiterStarten({
     const g = laufPruefen(alt.lauf);
     try {
       const n = g.ok ? await p.nachspielen(g.daten.lauf) : null;
+      if (n) gelungen();
       const urteil = g.ok ? urteilen(g.daten, n) : { eingetragen: false, grund: g.fehler };
       const bleibt = await nachpruefungEintragen(db, uhr, alt.nr, urteil, alt.vorher, pruefbau);
       melden(`Nachpruefung Lauf ${alt.nr}: ${bleibt ? "bleibt" : "faellt heraus"}`);
     } catch (f) {
       melden(`Nachpruefung Lauf ${alt.nr} gescheitert (${f.message}) - spaeter wieder`);
+      if (f.start) throw f;
       return false;
     }
     return true;
   }
+
+  const schlafen = async (ms) => { for (const bis = Date.now() + ms; !aus && Date.now() < bis;) await new Promise((r) => setTimeout(r, Math.min(100, ms))); };
 
   const fertig = [];
   for (let i = 0; i < parallel; i++) {
     const p = platz(i);
     plaetze.push(p);
     fertig.push((async () => {
+      let gesund = false, naechsterTest = 0, fehlversuche = 0, letzterFehler = null;
+      const krank = (f) => {
+        gescheitert(f);
+        gesund = false;
+        fehlversuche++;
+        // Laut beim ersten Mal und wenn sich der Grund aendert, danach eine kurze Zeile je Versuch.
+        const kurz = f.kurz ?? f.message;
+        if (kurz !== letzterFehler) melden(`PRUEF-ARBEITER KAPUTT (Platz ${i + 1}): ${f.message} - kein Lauf wird angefasst, neuer Versuch alle ${Math.round(wiederholenMs / 1000)} s`);
+        else melden(`Pruef-Arbeiter (Platz ${i + 1}): immer noch kaputt (Versuch ${fehlversuche})`);
+        letzterFehler = kurz;
+      };
       while (!aus) {
+        if (!gesund || Date.now() >= naechsterTest) {
+          try {
+            // Der Selbsttest: Datenbank antwortet, Browser mit Pruefseite ist da.
+            await db.abfrage("SELECT 1");
+            await p.bereitMachen();
+            gelungen();
+            if (!gesund && fehlversuche) melden(`Pruef-Arbeiter (Platz ${i + 1}): wieder gesund nach ${fehlversuche} Fehlversuchen`);
+            gesund = true; fehlversuche = 0; letzterFehler = null;
+            naechsterTest = Date.now() + selbsttestMs;
+          } catch (f) {
+            krank(f);
+            await schlafen(wiederholenMs);
+            continue;
+          }
+        }
         let getan = false;
-        try { getan = await einer(p); } catch (f) { melden(`Pruef-Arbeiter: ${f.message}`); }
-        if (!getan && !aus) await new Promise((r) => setTimeout(r, ruhenMs));
+        try {
+          getan = await einer(p);
+        } catch (f) {
+          if (f.start) { krank(f); await schlafen(wiederholenMs); continue; }
+          // Etwas anderes (meist die Datenbank): gleich den Selbsttest, der sagt, ob es weitergeht.
+          melden(`Pruef-Arbeiter: ${f.message}`);
+          gescheitert(f);
+          naechsterTest = 0;
+        }
+        if (!getan && !aus) await schlafen(ruhenMs);
       }
     })());
   }
-  // Haengen gebliebene Pruefungen (Arbeiter abgestuerzt) nach doppelter Frist zurueck.
-  const waechter = setInterval(() => void haengendeLoesen(db, uhr, 2 * fristMs).catch(() => {}), fristMs);
+  // Haengen gebliebene Pruefungen (Arbeiter abgestuerzt) nach doppelter Frist zurueck - nie verworfen.
+  const waechter = setInterval(() => void haengendeLoesen(db, uhr, 2 * fristMs, rueckoff).catch(() => {}), fristMs);
   waechter.unref();
 
   return {
     pruefbau,
+    /** Wie es dem Arbeiter geht (dasselbe steht in der Gesundheitsauskunft). */
+    gesundheit: () => ({ ...gesundheit }),
     /** Bis nichts mehr wartet (fuer Pruefwerkzeuge). */
     async bisLeer(hoechstensMs = 600_000) {
       const bis = Date.now() + hoechstensMs;
@@ -201,5 +315,6 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     parallel: Number(e.PRUEFER_PARALLEL ?? 1), fristMs: Number(e.PRUEFER_FRIST_MS ?? 120_000),
     portAb: Number(e.PRUEFER_PORT ?? 9520),
     schalter: String(e.PRUEFER_CHROMIUM_SCHALTER ?? "").split(/\s+/).filter(Boolean),
+    selbsttestMs: Number(e.PRUEFER_SELBSTTEST_MS ?? 300_000), wiederholenMs: Number(e.PRUEFER_WIEDERHOLEN_MS ?? 60_000),
   });
 }

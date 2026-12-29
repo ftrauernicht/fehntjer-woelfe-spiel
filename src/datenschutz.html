@@ -4,7 +4,7 @@
   nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
   [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
 
-  Grundlage ist, was der Code tut (Stand 28.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
+  Grundlage ist, was der Code tut (Stand 29.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts, ADR 0004, 0052, 0054,
@@ -26,7 +26,7 @@
 <header><a href="./">Fehntjer Wölfe</a></header>
 <main>
 <h1>Datenschutz</h1>
-<p class="stand">Stand: 28. Dezember 2026</p>
+<p class="stand">Stand: 29. Dezember 2026</p>
 <p>Hier steht, was das Spiel speichert und was es verschickt.</p>
 
 <div class="kurz">
@@ -110,9 +110,12 @@ ist hier nicht belegt.]</span></p>
 <h3>Weltweite Bestenliste</h3>
 <p>Wer einen Lauf einreicht, schickt die Tasten je Bild, die Länge jedes Bildes, das Level und das
 Ergebnis, zusammen mit der Kennung des Profils. Ein Prüfprogramm auf dem Server spielt den Lauf
-nach. Nur wenn er dasselbe Ergebnis bringt, kommt er in die Liste.</p>
+nach. Nur wenn er dasselbe Ergebnis bringt, bleibt er in der Liste. Bis die Prüfung fertig ist,
+steht er dort schon vorläufig mit dem Ergebnis, das das Gerät geschickt hat, mit einer Sanduhr
+markiert. Fällt er bei der Prüfung durch, verschwindet er wieder.</p>
 <p><strong>Öffentlich zu sehen</strong> sind je Level die ersten zehn: Name aus der Wortliste mit
-Zahl und einer vierstelligen Nummer, Pokal, Bälle, Zeit und der Tag der Einreichung.</p>
+Zahl und einer vierstelligen Nummer, Pokal, Bälle, Zeit, ob der Eintrag noch geprüft wird, und der
+Tag der Einreichung.</p>
 <p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
 Eingetragene Läufe bleiben, bis das Profil gelöscht wird.</p>
 

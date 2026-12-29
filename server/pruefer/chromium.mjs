@@ -6,17 +6,32 @@
  * braucht der Arbeiter nicht; dafuer waere Puppeteer eine grosse Abhaengigkeit
  * mit eigenem Browser-Download.
  *
- * Jede Instanz hat ein frisches Profil in einem Temp-Ordner, der beim
+ * Jede Instanz hat einen frischen Wegwerf-Ordner unter os.tmpdir(), der beim
  * Schliessen geloescht wird, und einen eigenen Debug-Port. Wo Chromium liegt:
  * CHROMIUM_PFAD, sonst die ueblichen Orte (Container: /usr/bin/chromium).
+ *
+ * Warum der Wegwerf-Ordner mehr ist als das Profil (ADR 0080): Chromium
+ * schreibt nicht nur ins Profil, sondern auch nach $HOME (~/.config, ~/.cache,
+ * ~/.local, ~/.pki) und startet einen Absturzmelder (crashpad), der eine
+ * eigene Ablage braucht. Im Container ohne beschreibbares HOME (read_only,
+ * fremde User-ID, HOME=/) brach Chromium darum gleich nach dem Start ab, und
+ * der Arbeiter sah nur "kam nicht hoch". Darum bekommt das Kind hier selbst
+ * HOME und XDG_* im Wegwerf-Ordner, egal was der Betrieb setzt, und der
+ * Absturzmelder bleibt aus. Bricht der Start trotzdem ab, steht in der
+ * Fehlermeldung, was Chromium auf stderr gesagt hat.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const WINDOWS = process.platform === "win32";
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** So viel von stderr wird aufgehoben (der Anfang erklaert einen Startabbruch; danach kommt nur Rauschen). */
+const STDERR_HOECHSTENS = 8192;
+/** So viele Zeilen davon kommen in die Fehlermeldung. */
+const STDERR_ZEILEN = 8;
 
 export function chromiumPfad(e = process.env) {
   if (e.CHROMIUM_PFAD) return e.CHROMIUM_PFAD;
@@ -28,21 +43,62 @@ export function chromiumPfad(e = process.env) {
 }
 
 /**
+ * Der Browser kam nicht hoch - weder ein Lauf noch die Seite sind daran
+ * schuld. Der Arbeiter unterscheidet daran "Arbeiter kaputt" von "Lauf
+ * ungueltig" (ADR 0080). `zeilen`: die ersten Zeilen von stderr.
+ */
+export class StartFehler extends Error {
+  constructor(text, zeilen = []) {
+    super(zeilen.length ? `${text} Chromium sagt: ${zeilen.join(" | ")}` : text);
+    this.name = "StartFehler";
+    this.start = true;
+    /** Ohne die Zeilen von stderr - zum Vergleichen, ob es derselbe Fehler ist. */
+    this.kurz = text;
+    this.zeilen = zeilen;
+  }
+}
+
+/** Die ersten nicht leeren Zeilen, je hoechstens 200 Zeichen. */
+const ersteZeilen = (text) => text.split(/\r?\n/).map((z) => z.trim()).filter(Boolean)
+  .slice(0, STDERR_ZEILEN).map((z) => (z.length > 200 ? `${z.slice(0, 200)}…` : z));
+
+/**
  * Startet Chromium mit `url` und gibt `werten(ausdruck, fristMs)` und
  * `schliessen()` zurueck. `bereit`: ein Ausdruck, der true liefern muss, bevor
- * die Seite als geladen gilt.
+ * die Seite als geladen gilt. Scheitert der Start, wirft es einen StartFehler.
  */
-export async function chromiumStarten({ url, port, bereit = "true", startFristMs = 60_000, schalter = [] }) {
-  const profil = mkdtempSync(join(tmpdir(), `wolf-pruefer-${port}-`));
-  const kind = spawn(chromiumPfad(), [
-    "--headless=new", `--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1",
-    `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check",
-    "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
-    "--disable-renderer-backgrounding", "--disable-extensions", "--mute-audio", "--window-size=640,480",
-    ...schalter, url,
-  ], { stdio: "ignore", detached: !WINDOWS });
-  let fehlerBeimStart = null;
+export async function chromiumStarten({ url, port, bereit = "true", startFristMs = 60_000, schalter = [], pfad = chromiumPfad() }) {
+  const ordner = mkdtempSync(join(tmpdir(), `wolf-pruefer-${port}-`));
+  const profil = join(ordner, "profil"), heim = join(ordner, "heim"), absturz = join(ordner, "absturz");
+  const xdg = { XDG_CONFIG_HOME: join(heim, ".config"), XDG_CACHE_HOME: join(heim, ".cache"),
+                XDG_DATA_HOME: join(heim, ".local", "share"), XDG_STATE_HOME: join(heim, ".local", "state") };
+  for (const d of [profil, absturz, ...Object.values(xdg)]) mkdirSync(d, { recursive: true });
+  // Muss dem Nutzer allein gehoeren, sonst verwerfen ihn manche Bibliotheken (dbus, dconf).
+  const laufzeit = join(ordner, "laufzeit");
+  mkdirSync(laufzeit, { mode: 0o700 });
+  const umgebung = { ...process.env, HOME: heim, ...xdg, XDG_RUNTIME_DIR: laufzeit };
+
+  let fehlerBeimStart = null, beendet = null, stderr = "";
+  let kind;
+  try {
+    kind = spawn(pfad, [
+      "--headless=new", `--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1",
+      `--user-data-dir=${profil}`, "--no-first-run", "--no-default-browser-check",
+      "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
+      "--disable-renderer-backgrounding", "--disable-extensions", "--mute-audio", "--window-size=640,480",
+      // Kein Absturzmelder: Er braucht eine eigene beschreibbare Ablage und meldet ohnehin nirgendwohin.
+      "--disable-breakpad", "--disable-crash-reporter", `--crash-dumps-dir=${absturz}`,
+      ...schalter, url,
+    ], { stdio: ["ignore", "ignore", "pipe"], detached: !WINDOWS, env: umgebung });
+  } catch (f) {
+    rmSync(ordner, { recursive: true, force: true });
+    throw new StartFehler(`Chromium startet nicht (${pfad}): ${f.message}.`);
+  }
   kind.on("error", (f) => { fehlerBeimStart = f; });
+  kind.on("exit", (code, signal) => { beendet = { code, signal }; });
+  // Immer lesen, sonst blockiert Chromium, wenn die Leitung voll ist; aufheben nur den Anfang.
+  kind.stderr.on("data", (b) => { if (stderr.length < STDERR_HOECHSTENS) stderr += b.toString(); });
+  kind.stderr.on("error", () => {});
 
   let zu = false;
   const schliessen = () => {
@@ -55,23 +111,32 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
     } else {
       try { process.kill(-kind.pid, "SIGKILL"); } catch { /* schon weg */ }
     }
-    setTimeout(() => { try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ } }, 500);
+    try { kind.stderr.destroy(); } catch { /* egal */ }
+    setTimeout(() => { try { rmSync(ordner, { recursive: true, force: true }); } catch { /* egal */ } }, 500);
   };
+  const scheitern = (text) => { schliessen(); return new StartFehler(text, ersteZeilen(stderr)); };
 
   let ziel = null, ws = null;
   const bis = Date.now() + startFristMs;
   while (!ziel && Date.now() < bis) {
-    if (fehlerBeimStart) { schliessen(); throw new Error(`Chromium startet nicht: ${fehlerBeimStart.message}`); }
+    if (fehlerBeimStart) throw scheitern(`Chromium startet nicht (${pfad}): ${fehlerBeimStart.message}.`);
+    // Beendet mit Fehler, bevor der Debug-Port da ist: nicht die ganze Frist warten.
+    if (beendet && (beendet.code !== 0 || beendet.signal)) {
+      await schlaf(100);   // die letzten Zeilen von stderr noch abholen
+      throw scheitern(`Chromium hat sich gleich wieder beendet (${beendet.signal ?? `Code ${beendet.code}`}).`);
+    }
     await schlaf(200);
     try {
       const l = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1000) })).json();
       ziel = l.find((t) => t.type === "page" && t.webSocketDebuggerUrl && t.url !== "about:blank");
     } catch { /* noch nicht da */ }
   }
-  if (!ziel) { schliessen(); throw new Error(`Chromium auf Port ${port} kam nicht hoch.`); }
+  if (!ziel) throw scheitern(`Chromium auf Port ${port} kam nicht hoch.`);
 
   ws = new WebSocket(ziel.webSocketDebuggerUrl);
-  await new Promise((r, f) => { ws.onopen = r; ws.onerror = () => f(new Error("CDP-Verbindung scheitert")); });
+  try {
+    await new Promise((r, f) => { ws.onopen = r; ws.onerror = () => f(new Error("CDP-Verbindung scheitert")); });
+  } catch (f) { throw scheitern(f.message); }
   let nr = 0;
   const offen = new Map();
   ws.onmessage = (e) => {
@@ -98,6 +163,5 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
     try { if (await werten(bereit, 5000)) return { werten, schliessen, pid: kind.pid }; } catch { /* noch nicht */ }
     await schlaf(250);
   }
-  schliessen();
-  throw new Error("Die Pruefseite kam nicht hoch.");
+  throw scheitern("Die Pruefseite kam nicht hoch.");
 }

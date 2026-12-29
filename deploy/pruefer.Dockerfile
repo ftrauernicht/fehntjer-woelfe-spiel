@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# DER PRUEF-ARBEITER DER BESTENLISTE ALS IMAGE (ADR 0060) - nur die Vorlage,
-# noch nirgends betrieben (Betrieb erst nach der Rechtsklaerung).
+# DER PRUEF-ARBEITER DER BESTENLISTE ALS IMAGE (ADR 0060, 0080).
 #
 #   docker build -f deploy/pruefer.Dockerfile -t fehntjer-woelfe-pruefer .     # aus dem Wurzelordner
 #
@@ -11,7 +10,10 @@
 #
 # Im Betrieb (Vorschlag):
 #   - eigenes Netz nur zur Datenbank, kein Weg ins Internet;
-#   - read_only: true, tmpfs fuer /tmp (Chromium legt dort sein Wegwerf-Profil an);
+#   - read_only: true, tmpfs fuer /tmp: Chromium legt dort sein Wegwerf-Profil an,
+#     dazu HOME und XDG_* fuer sich selbst (server/pruefer/chromium.mjs, ADR 0080) -
+#     ein HOME fuer den Container braucht es nicht; der Arbeiter schreibt dorthin
+#     auch seine Gesundheitsauskunft (server/pruefer/gesund.mjs);
 #   - Speicher begrenzen, etwa 1,5 GB je Browser (gemessen: JS-Heap der Seite um
 #     55 MB, alle Chromium-Prozesse zusammen bis 1,3 GB, wissen/2026-12-25-bestenliste-nachspielen.md),
 #     PRUEFER_PARALLEL entsprechend klein (1 bis 2);
@@ -59,6 +61,11 @@ COPY server/pruefer ./server/pruefer
 COPY src/logik ./src/logik
 COPY --from=bau /bau/ausgabe/pruefen ./ausgabe/pruefen
 USER 10003:10003
+# Gesund, wenn der letzte Selbsttest oder das letzte Nachspielen geklappt hat und nicht
+# laenger als 15 Minuten her ist (ohne Laeufe prueft er sich alle 5 Minuten). Kommt kein
+# Browser hoch, ist der Container "unhealthy" - die Laeufe warten derweil (ADR 0080).
+HEALTHCHECK --interval=60s --timeout=15s --start-period=180s --retries=3 \
+  CMD ["node", "server/pruefer/gesund.mjs"]
 # Direkt node: So kommt SIGTERM beim Arbeiter an; er rechnet den laufenden Lauf nicht zu Ende,
 # sondern laesst ihn liegen - er geht nach der Frist zurueck in die Warteschlange.
 CMD ["node", "server/pruefer/arbeiter.mjs"]

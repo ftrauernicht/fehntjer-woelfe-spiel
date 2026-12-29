@@ -180,13 +180,22 @@ Mitschreiben ganz. In diesem Bau schreibt das Spiel jeden Lauf mit (Tasten und B
 legt beim Tor den besten je Profil, Level und Kategorie in IndexedDB ab, auch ohne Netz. Eingereicht
 wird erst, wenn hinter der Elternschranke „Online“ an ist. Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
 die ersten zehn, den eigenen Platz und den Status des eigenen Laufs („noch nicht eingereicht“,
-„wird geprüft“, „eingetragen“, „nicht anerkannt“). Das Level wechseln ◀ und ▶, die Kategorie zwei
+„wird geprüft“, „eingetragen“, „nicht anerkannt“). Ein eingereichter Lauf steht sofort mit den
+Werten des Geräts in der Liste, etwas blasser und mit einer kleinen Sanduhr („wird noch geprüft“),
+bis die Prüfung ihn bestätigt oder verwirft; unten steht dann „Deine Zeit steht schon drin und wird
+noch geprüft.“ Vorläufig kommen nur mögliche Werte hinein (nicht mehr Bälle, als das Level hat,
+Platin nur mit allen, keine Zeit unter einer Untergrenze je Level) und höchstens zwei Läufe je
+Profil zugleich ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)). Das Level wechseln ◀ und ▶, die Kategorie zwei
 Knöpfe darunter; Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
 oder Stick, A und B. Läufe online zu zweit kommen aus
 der Aufzeichnung des Gleichlaufs in dieselbe Liste „zu zweit“.
 
 Eingetragen wird nur, was ein **Prüf-Arbeiter** nachgespielt hat: Er holt Läufe aus der Datenbank
-des Dienstes und spielt sie in kopflosem Chromium auf einer eigenen Prüfseite nach.
+des Dienstes und spielt sie in kopflosem Chromium auf einer eigenen Prüfseite nach. Technische
+Fehler verwerfen keinen Lauf ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)):
+Kommt der Browser nicht hoch, bleibt der Lauf in der Warteschlange, der Arbeiter meldet sich
+ungesund und versucht es regelmäßig wieder. Abgelehnt wird nur, was beim Nachspielen nicht ins Ziel
+kommt oder bei gesundem Browser dreimal die Frist sprengt.
 
 ```bash
 npx vite build --mode pruefen                                  # Prüfseite nach ausgabe/pruefen/
@@ -202,9 +211,22 @@ MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
 | `PRUEFER_SEITE` | Ordner der gebauten Prüfseite oder ihre Adresse |
 | `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
 | `PRUEFER_PORT`, `CHROMIUM_PFAD`, `PRUEFER_CHROMIUM_SCHALTER` | erster DevTools-Port (9520), Chromium, zusätzliche Schalter |
+| `PRUEFER_SELBSTTEST_MS`, `PRUEFER_WIEDERHOLEN_MS` | Selbsttest ohne Läufe (300000); kaputt: neuer Versuch (60000) |
+| `PRUEFER_GESUND_DATEI` | Gesundheitsauskunft, Vorgabe im Temp-Ordner (`fehntjer-woelfe-pruefer-gesund.json`) |
+| `PRUEFER_GESUND_HOECHSTENS_MS` | nur für die Abfrage: so alt darf der letzte Erfolg sein (900000) |
 
 Die Datenbank-Variablen sind dieselben wie beim Dienst. Das Image des Arbeiters baut
-`deploy/pruefer.Dockerfile`; im Betrieb läuft es seit dem 25.12.2026.
+`deploy/pruefer.Dockerfile`; im Betrieb läuft es seit dem 25.12.2026. Chromium bekommt vom Arbeiter
+selbst ein beschreibbares HOME im Temp-Ordner; der Container braucht dafür nur ein beschreibbares
+`/tmp`. Ob der Arbeiter arbeiten kann, sagt
+
+```bash
+node server/pruefer/gesund.mjs    # Exitcode 0 gesund, 1 nicht; eine Zeile, warum
+```
+
+Das Image nutzt es als `HEALTHCHECK`: gesund, wenn der letzte Selbsttest (Datenbank antwortet,
+Browser mit Prüfseite kommt hoch) oder das letzte Nachspielen geklappt hat und höchstens
+15 Minuten her ist. Ohne Läufe prüft sich der Arbeiter alle fünf Minuten selbst.
 
 Im Menü: **Pfeile** oder WASD wählen, **Enter** oder Leertaste nimmt, **Esc** geht eine Ebene
 zurück. Maus und Finger lösen beim Loslassen aus, je Finger für sich: Ein aufliegender

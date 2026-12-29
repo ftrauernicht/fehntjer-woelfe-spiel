@@ -13,8 +13,9 @@
  * Je Profil, Level und Kategorie liegt hoechstens EIN noch nicht eingereichter
  * Lauf hier: der beste nach den Angaben des Geraets. Ein schlechterer als der
  * schon eingetragene wird gar nicht erst aufgehoben. Die Werte des Geraets
- * entscheiden nur, was aufgehoben wird - was in der Liste steht, rechnet der
- * Dienst beim Nachspielen selbst.
+ * entscheiden, was aufgehoben wird, und stehen bis zur Pruefung vorlaeufig in
+ * der Liste (ADR 0080) - was danach drin steht, rechnet der Dienst beim
+ * Nachspielen selbst.
  *
  * Abgelegt wird in IndexedDB, nicht im localStorage: Ein Lauf ist einige
  * hundert Kilobyte gross (Tasten und Bildlaengen), und der localStorage teilt
@@ -167,10 +168,11 @@ export async function statusHolen(profil: string): Promise<LaufEintrag[]> {
   return eintraege(profil);
 }
 
-export interface ListenZeile { platz: number; name: string; rang: Rang; baelle: number; zeitMs: number; eigen?: boolean }
+/** `vorlaeufig`: noch nicht geprueft, mit den Werten des Geraets (ADR 0080). */
+export interface ListenZeile { platz: number; name: string; rang: Rang; baelle: number; zeitMs: number; eigen?: boolean; vorlaeufig?: boolean }
 export interface Liste {
   eintraege: ListenZeile[];
-  eigen: ({ platz: number } & Werte) | null;
+  eigen: ({ platz: number; vorlaeufig?: boolean } & Werte) | null;
   gesamt: number;
 }
 

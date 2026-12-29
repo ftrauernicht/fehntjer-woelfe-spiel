@@ -19,7 +19,8 @@
  *    und auf der Pruefseite nachgespielt - der Zustand danach muss derselbe sein.
  * 3. Ein ganzer Lauf bis durchs Tor, "von Hand" gespielt (Tasten je Bild aus dem
  *    gelernten Weg, Bildlaenge 1/60 s): Er landet in der Ablage, wird eingereicht,
- *    nachgespielt, eingetragen - und steht in der Liste, mit Platz.
+ *    steht sofort vorlaeufig in der Liste (der Arbeiter ist dafuer kurz aus,
+ *    ADR 0080), wird nachgespielt, eingetragen - und steht in der Liste, mit Platz.
  * 4. Profil geloescht: die Laeufe auf dem Geraet auch.
  * 5. `?level=` schreibt nichts mit.
  */
@@ -46,8 +47,9 @@ const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e
 const db = await pglite();
 const dienst = await dienstStarten({ port: DIENST_PORT, datenbank: db, bestenliste: true });
 const protokoll = [];
-const arbeiter = await arbeiterStarten({ datenbank: db, seite: `${SPIEL_URL}pruefen.html`, portAb: ARBEITER_PORT, ruhenMs: 300,
-  melden: (t) => protokoll.push(t) });
+const arbeiterAn = () => arbeiterStarten({ datenbank: db, seite: `${SPIEL_URL}pruefen.html`, portAb: ARBEITER_PORT, ruhenMs: 300,
+  melden: (t) => protokoll.push(t), gesundDatei: null });
+let arbeiter = await arbeiterAn();
 let browser = null, pruefseite = null;
 
 try {
@@ -182,7 +184,10 @@ try {
   pruefe(nach?.endPruefsumme === stueck.pruefsumme, `nachgespielt: ${nach?.endPruefsumme} (im Spiel ${stueck.pruefsumme}), ${nach?.bilder} Bilder, Ende ${nach?.ende}`);
 
   // --- 3. Ein ganzer Lauf ----------------------------------------------------------------
-  console.log("\n3. Ein ganzer Lauf bis durchs Tor - abgelegt, eingereicht, nachgespielt, eingetragen");
+  console.log("\n3. Ein ganzer Lauf bis durchs Tor - abgelegt, eingereicht, vorlaeufig drin, nachgespielt, eingetragen");
+  // Ohne Arbeiter wartet der Lauf, wie wenn die Pruefung dauert: Er muss trotzdem gleich in der Liste stehen.
+  await arbeiter.schliessen();
+  arbeiter = null;
   const weg = laufAusArchiv("probe", "durchkommer");
   const masken = [...LAUF.laufPruefen(weg).daten.masken];
   await werten(`messhaken.scene.getScenes(true)[0].scene.start("probe", { level: "probe" })`);
@@ -219,12 +224,28 @@ try {
   const imBuch = await mod(`const e = (await la.eintraege(${jsWert(id)})).find((e) => e.level === "probe"); return e && { nr: e.nr, status: e.status, bilder: e.offen?.bilder };`);
   pruefe(imBuch && (imBuch.nr !== null || imBuch.bilder === ganz.bilder), `abgelegt mit ${imBuch?.bilder ?? "(schon eingereicht)"} Bildern, Status ${imBuch?.status}`);
   pruefe(await bis(`(await la.eintraege(${jsWert(id)})).some((e) => e.level === "probe" && e.nr !== null)`), "eingereicht");
+  const w = (await db.abfrage("SELECT status, vorab_rang, vorab_baelle, vorab_zeit_ms FROM bestenliste_lauf WHERE profil = $1 AND level = 'probe'", [id])).rows[0];
+  pruefe(w?.status === "wartet" && w.vorab_rang === 1 && w.vorab_baelle === 11, `beim Dienst: ${w?.status}, vorlaeufig mit den Werten des Geraets (Bronze, ${w?.vorab_baelle} Baelle, ${w?.vorab_zeit_ms} ms)`);
+  await werten(`messhaken.scene.start("bestenliste", { level: "probe", kategorie: "allein" })`);
+  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.liste?.eigen?.vorlaeufig && s.liste.eigen.platz === 1; })()`),
+    "sofort in der Liste: Platz 1, vorlaeufig");
+  const vorl = await werten(`(() => { const s = messhaken.scene.getScene("bestenliste");
+    return { zeile: s.liste.eintraege[0], texte: s.ebene.list.filter((o) => o.text).map((o) => o.text),
+             sanduhren: s.ebene.list.filter((o) => o.type === "Graphics").length }; })()`);
+  pruefe(vorl.zeile?.vorlaeufig && vorl.zeile.eigen && vorl.sanduhren >= 2,
+    `Zeile vorlaeufig mit Sanduhr, dazu die Erklaerung unten (${vorl.sanduhren} Sanduhren)`);
+  pruefe(vorl.texte.includes("wird noch geprüft") && vorl.texte.includes("Deine Zeit steht schon drin und wird noch geprüft."),
+    "„wird noch geprüft“ an der Sanduhr, unten „Deine Zeit steht schon drin und wird noch geprüft.“");
+  await foto("5-vorlaeufig");
+  arbeiter = await arbeiterAn();
   pruefe(await arbeiter.bisLeer(120000), "der Arbeiter hat ihn nachgespielt");
   const z = (await db.abfrage("SELECT status, grund, rang, baelle, zeit_ms FROM bestenliste_lauf WHERE profil = $1 AND level = 'probe'", [id])).rows[0];
   pruefe(z?.status === "eingetragen" && z.rang === 1 && z.baelle === 11, `beim Dienst: ${z?.status}${z?.grund ? ` (${z.grund})` : ""}, Bronze, ${z?.baelle} Baelle, ${z?.zeit_ms} ms`);
   await werten(`messhaken.scene.start("bestenliste", { level: "probe", kategorie: "allein" })`);
-  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.liste?.eigen?.platz === 1; })()`),
-    "in der Liste: Platz 1");
+  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.liste?.eigen?.platz === 1 && !s.liste.eigen.vorlaeufig; })()`),
+    "in der Liste: Platz 1, bestaetigt");
+  pruefe(await werten(`!messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.type === "Graphics" || o.text === "wird noch geprüft")`),
+    "keine Sanduhr mehr");
   const eigen = await werten(`(() => { const s = messhaken.scene.getScene("bestenliste"); return { zeile: s.liste.eintraege[0], status: s.eigene.find((e) => e.level === "probe")?.status }; })()`);
   pruefe(eigen.zeile?.eigen && /^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]+ \d+ · \d{4}$/.test(eigen.zeile.name) && eigen.status === "eingetragen",
     `Zeile: ${eigen.zeile?.name}, eigener Lauf „${eigen.status}“`);
@@ -236,6 +257,33 @@ try {
   await taste("Escape", "Escape", 27);
   await schlaf(500);
   pruefe(await szene() === "menue", "Esc: zurueck ins Menue");
+
+  // --- 3b. Gemischte Liste ----------------------------------------------------------------
+  console.log("\n3b. Gemischte Liste: bestaetigte und vorlaeufige Eintraege anderer, richtig eingeordnet");
+  await arbeiter.schliessen();
+  arbeiter = null;
+  const summe = (await db.abfrage("SELECT level_summe FROM bestenliste_lauf WHERE profil = $1 AND level = 'probe'", [id])).rows[0].level_summe;
+  const andere = [["x1", "Mutiger Otter", 12, "eingetragen", 4, 43, 91000], ["x2", "Schlauer Igel", 3, "wartet", 3, 30, 80000],
+                  ["x3", "Flinker Wolf", 7, "wartet", 1, 5, 99000]];
+  for (const [pid, name, zahl, st, rang, baelle, ms] of andere) {
+    await db.abfrage("INSERT INTO abgleich_profil (id, hash, stand, abgleich) VALUES ($1, 'x', $2, 0)",
+      [`${pid}-anderes-profil`, JSON.stringify({ profil: { name, zahl } })]);
+    await db.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert,
+        rang, baelle, zeit_ms, vorab_rang, vorab_baelle, vorab_zeit_ms, lauf)
+      VALUES ($1, 'probe', $2, 'allein', $3, $1, 1, 1, $4, $5, $6, $7, $8, $9, '{}')`,
+      [`${pid}-anderes-profil`, summe, st, st === "eingetragen" ? rang : null, st === "eingetragen" ? baelle : null, st === "eingetragen" ? ms : null,
+       st === "wartet" ? rang : null, st === "wartet" ? baelle : null, st === "wartet" ? ms : null]);
+  }
+  // Alles andere anhalten: Die Levelszene von oben laeuft sonst darunter weiter, und Esc oeffnete ihre Pause.
+  await werten(`(() => { for (const s of messhaken.scene.getScenes(true)) messhaken.scene.stop(s.sys.settings.key);
+    messhaken.scene.start("bestenliste", { level: "probe", kategorie: "allein" }); })()`);
+  pruefe(await bis(`messhaken.scene.getScene("bestenliste").zustand === "da"`), "Liste geladen");
+  const gemischt = await werten(`messhaken.scene.getScene("bestenliste").liste.eintraege.map((e) => \`\${e.platz}. \${e.name.split(" · ")[0]} \${e.rang}\${e.vorlaeufig ? " ⌛" : ""}\`)`);
+  pruefe(gemischt.join(", ") === "1. Mutiger Otter 12 platin, 2. Schlauer Igel 3 gold ⌛, 3. Flinke Kastanie 8 bronze, 4. Flinker Wolf 7 bronze ⌛"
+    || (gemischt.length === 4 && gemischt[0].startsWith("1. Mutiger Otter") && gemischt[1].includes("⌛") && gemischt[3].includes("⌛")),
+    `eingeordnet: ${gemischt.join(", ")}`);
+  await foto("6-gemischt");
+  arbeiter = await arbeiterAn();
 
   // --- 4. Profil geloescht ---------------------------------------------------------------
   console.log("\n4. Profil geloescht: seine Laeufe auf dem Geraet auch");
@@ -254,7 +302,7 @@ try {
 } finally {
   pruefseite?.schliessen();
   browser?.schliessen();
-  await arbeiter.schliessen();
+  await arbeiter?.schliessen();
   await dienst.schliessen();
   await db.schliessen();
 }
