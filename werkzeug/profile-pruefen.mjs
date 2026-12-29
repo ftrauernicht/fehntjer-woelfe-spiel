@@ -448,9 +448,9 @@ try {
     await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
     await klickAuf(`profil-${A.id}`);
     const mit = () => ablage(`(a) => ({ aktiv: a.aktiv().id, mit: a.mitspieler()?.id ?? null, zahl: a.profile().liste.length })`);
+    // Mit Treff liegt dazwischen die Seite "Zu zweit" (ADR 0076); Esc fuehrt von "Wer ist Spieler 2?" dorthin zurueck.
     const zuZweit = async () => {
-      await bis(`m.seite === "start"`);
-      await klickAuf("zuzweit");
+      if (await seite() !== "zuzweit") { await bis(`m.seite === "start"`); await klickAuf("zuzweit"); }
       if (await seite() === "zuzweit") await klickAuf("zuzweit-hier");
       return bis(`m.seite === "spieler2"`);
     };
