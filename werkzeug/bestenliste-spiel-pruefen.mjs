@@ -99,7 +99,7 @@ try {
   }
 
   // --- 1. Kachel, aus, Schalter ---------------------------------------------------------
-  console.log("\n1. Online aus: Kachel da, Liste kommt mit Online; Schalter hinter der Elternschranke");
+  console.log("\n1. Online aus: Kachel da, Liste noch nicht eingeschaltet; Schalter hinter der Elternschranke");
   if (!(await mod(`return la.bestenlisteDa();`))) throw new Error("Der Entwicklungsserver laeuft ohne VITE_BESTENLISTE=an und VITE_ABGLEICH_DIENST.");
   const id = await mod(`return pa.profilAnlegen(pa.namensVorschlag()).id;`);
   await neuLaden();
@@ -109,9 +109,9 @@ try {
   pruefe(await szene() === "bestenliste", "die Kachel oeffnet die Bestenliste");
   await schlaf(300);
   pruefe(await werten(`messhaken.scene.getScene("bestenliste").zustand`) === "aus"
-    && await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Die Bestenliste kommt mit Online.")`),
-    "Online aus: „Die Bestenliste kommt mit Online.“ - nicht „ist aus“, das las ein Kind als kaputt");
-  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Dort stehen alle Kinder, die Fehntjer Wölfe spielen. Frag einen Erwachsenen.")`),
+    && await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Die Bestenliste ist noch nicht eingeschaltet.")`),
+    "Online aus: „Die Bestenliste ist noch nicht eingeschaltet.“ - nicht „ist aus“, das las ein Kind als kaputt");
+  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Das kann ein Erwachsener machen.\\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe.")`),
     "darunter: wer dort steht, und dass ein Erwachsener sie anschaltet");
   const anfragen = await werten(`performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/bestenliste")).length`);
   pruefe(anfragen === 0, "und keine Anfrage an den Dienst");

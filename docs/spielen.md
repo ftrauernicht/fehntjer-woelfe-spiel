@@ -19,8 +19,8 @@ große Kacheln mit Bild und einem Wort.
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
-| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
+| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller |
+| Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus, Geheimbilder des Profils an/aus. Darunter „Für Erwachsene“ |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
 | **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten) |
 
@@ -28,13 +28,13 @@ große Kacheln mit Bild und einem Wort.
 frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
 [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
 einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
-einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Der
-Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
+Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Die
+**Geheimbilder** (drei von neun Bildern, zuerst aus) schützen vor Verwechslung unter Geschwistern, nicht
 vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
 
 **„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter einer Rechenaufgabe (zweistellig
 mal einstellig, große Zifferntasten; falsch führt zurück) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
-Dort lassen sich unter „Profile“ ein vergessener Bildcode ausschalten und Profile löschen (mit
+Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
 „Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
 „i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, jede Karte
@@ -91,9 +91,10 @@ was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken,
 Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
 
 Ist Online aus, zeigt das Spiel Kindern an drei Stellen, dass es etwas mit Online gibt, und schickt
-sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop geht mit
-Online auf. Frag einen Erwachsenen.“; die Bestenliste sagt „Die Bestenliste kommt mit Online.“;
-„Ich spiele schon“ sagt, dass Weiterspielen mit Online geht. Von sich aus erscheint einmal je
+sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop braucht
+eine Internetverbindung. Das kann ein Erwachsener einschalten.“; die Bestenliste sagt „Die
+Bestenliste ist noch nicht eingeschaltet.“; „Ich hab schon einen Wolf“ sagt „Das muss hier erst ein
+Erwachsener einschalten.“ Von sich aus erscheint einmal je
 Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
 Wolf trägt, behält er, auch im Level. Über „Für Erwachsene“ auf diesen Seiten geht es über die
 Rechenaufgabe zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin das Kind wollte.
@@ -101,10 +102,10 @@ Rechenaufgabe zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin d
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
 gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
 das Spiel fragt nie ein Netz. Ist „Online“ an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
-Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
-**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
-„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
-oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt der Knopf **„Karte zum
+Weiterspielen“** die Karte: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code
+(gilt bis „Neue Karte“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich hab schon einen Wolf“** und die acht Bilder tippen, die Karte vor die
 Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
 `?level=` gleicht nie ab.
 
@@ -192,7 +193,7 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
+| `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
@@ -204,11 +205,11 @@ dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Oben stehen
-zwei Reiter, **„Saison“** und **„Nur zu zweit“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
+zwei Reiter, **„Level“** und **„Zusammen“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
 stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
 flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
 Rundpfeilen links und rechts ([ADR 0059](../decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
-Jede Saison-Kachel zeigt die vier Medaillenplätze des Levels, Bronze bis Platin: erreicht farbig,
+Jede Kachel unter „Level“ zeigt die vier Medaillenplätze des Levels, Bronze bis Platin: erreicht farbig,
 offen grau. So sieht man, wo noch Punkte zu holen sind. Koop-Kacheln merken sich kein Ergebnis und
 zeigen einen grauen Pokal.
 Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
@@ -221,24 +222,24 @@ Auswahl.
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
 Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker
-Pfeil nach oben) und Treten, oben rechts „?“ (Auftrag nochmal), Neustart und ☰ (Pause), am
+Pfeil nach oben) und Treten, oben rechts „?“ (Aufgabe nochmal), Neustart und ☰ (Pause), am
 Ziel „weiter“. Nur ihre Fläche ist durchscheinend; Ring und Zeichen sind weiß mit dunklem Rand,
 damit man sie auf Himmel und Erde findet ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)).
-Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie auf Auto, An oder Aus.
+Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie unter „Knöpfe zum Antippen“ auf Von selbst, An oder Aus.
 
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
-Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Auftrag,
+Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,
 Tor und Ziel Tasten. Mit dem Finger sprechen sie von Knöpfen, die Hilfe zeigt den ?-Knopf statt
 der Taste I.
 
-**Der Auftrag** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
+**Die Aufgabe** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
 (laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
-holen ihn zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R,
-↻ oder „Nochmal“ in der Pause kommt er im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
+holen sie zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R,
+↻ oder „Nochmal“ in der Pause kommt sie im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
 
 **Pause** ([ADR 0069](../decisions/0069-pause-im-level.md)): **Esc**, ☰ oben rechts oder **Start**
-am Gamepad halten das Level an. Drei große Knöpfe: **▶ Weiterspielen** (vorgewählt), **↻ Nochmal**
-und **☰ Levels**. Pfeile wählen, Enter nimmt, Esc spielt weiter; mit dem Finger tippt man den Knopf,
+am Gamepad halten das Level an. Drei große Knöpfe: **▶ Weiter** (vorgewählt), **↻ Nochmal**
+und **☰ Zu den Leveln**. Pfeile wählen, Enter nimmt, Esc spielt weiter; mit dem Finger tippt man den Knopf,
 am Gamepad A nimmt, B oder Start spielt weiter. Verschwindet die Seite (anderer Tab, Anruf), geht
 die Pause von selbst auf. Zu zweit hält die Pause beide an. Die Pause hält das ganze Level an:
 Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer ohne. Am Ziel führen
@@ -312,7 +313,7 @@ ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Taste
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
 Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
-unter dem Reiter „Nur zu zweit“, allein grau („Nur zu zweit“).
+unter dem Reiter „Zusammen“, allein grau („Geht nur zu zweit“).
 `npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
@@ -350,9 +351,9 @@ Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü d
 | Schritt | |
 |---|---|
 | **Raum öffnen** | zeigt drei Bilder mit ihrem Wort, etwa „Ball – Mühle – Tee“. Das Kind sagt sie dem anderen und wartet |
-| **Code eingeben** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
+| **Bilder eintippen** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
 | Levelwahl | wer den Raum geöffnet hat, wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt gleich das Level“. Esc verlässt den Raum |
-| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl. Eine Pause gibt es online nicht: Esc oder ☰ zeigen drei Sekunden lang „☰ Levels?“, das Spiel läuft weiter; noch einmal Esc oder ☰, Enter oder ein Tipp auf die Frage führen beide zur Wahl (ADR 0069) |
+| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl. Eine Pause gibt es online nicht: Esc oder ☰ zeigen drei Sekunden lang „☰ Zu den Leveln?“, das Spiel läuft weiter; noch einmal Esc oder ☰, Enter oder ein Tipp auf die Frage führen beide zur Wahl (ADR 0069) |
 | Emotes | **1**, **2**, **3** (Gamepad Y, LB, RB, oder die Knöpfe rechts): „Hierher!“, „Super!“, „Warte!“ als Sprechblase über dem eigenen Wolf, bei beiden. Einen Chat und freien Text gibt es nicht |
 | Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, geht es weiter, wo es stand. Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
 

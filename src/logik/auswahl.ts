@@ -137,13 +137,14 @@ export type AbschnittName = "saison" | "zuzweit" | "proben";
 export interface Abschnitt<T> { readonly name: AbschnittName; readonly titel: string; readonly eintraege: readonly T[] }
 
 /**
- * Die Reiter der Auswahl: die Saison, was nur zu zweit geht (ADR 0053) und -
+ * Die Reiter der Auswahl: die Saison (fuer Kinder "Level"), was nur zu zweit geht
+ * ("Zusammen", ADR 0053) und -
  * nur mit `?buehnen` - die Testbuehnen. Ein leerer Abschnitt bekommt keinen Reiter.
  */
 export function abschnitte<T>(saison: readonly T[], zuZweit: readonly T[], proben: readonly T[]): Abschnitt<T>[] {
   const alle: Abschnitt<T>[] = [
-    { name: "saison", titel: "Saison", eintraege: saison },
-    { name: "zuzweit", titel: "Nur zu zweit", eintraege: zuZweit },
+    { name: "saison", titel: "Level", eintraege: saison },
+    { name: "zuzweit", titel: "Zusammen", eintraege: zuZweit },
     { name: "proben", titel: "Probebühnen", eintraege: proben },
   ];
   return alle.filter((a) => a.eintraege.length > 0);

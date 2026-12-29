@@ -275,7 +275,7 @@ try {
     const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
     const da = await dienstDa();
     pruefe((await namen()).includes("schonda") === da,
-      da ? "der Bau kennt einen Abgleich-Dienst: „Ich spiele schon“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich spiele schon“");
+      da ? "der Bau kennt einen Abgleich-Dienst: „Ich hab schon einen Wolf“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich hab schon einen Wolf“");
     // Ein Hinweis auf Online, von sich aus nur einmal je Sitzung (ADR 0066).
     pruefe((await onlineHinweis()) === da, da ? "Online aus: unten der Hinweis, dass es mit Online auch auf einem anderen Geraet geht"
       : "ohne Weiterspielen im Bau: kein Hinweis auf Online");
@@ -284,9 +284,9 @@ try {
   pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
   await foto("profile-wer");
   await druck("Enter");
-  pruefe((await seite()) === "code", "ein Profil mit Bildcode fragt nach dem Code");
+  pruefe((await seite()) === "code" && await steht("Deine Geheimbilder"), "ein Profil mit Bildcode fragt nach seinen Geheimbildern");
   await druck("Digit3"); await druck("Digit2"); await druck("Digit1"); await schlaf(500);
-  pruefe((await seite()) === "code" && await steht("Das war nicht der Code."), "falscher Code: bleibt, mit Hinweis");
+  pruefe((await seite()) === "code" && await steht("Das waren nicht deine Bilder."), "falsche Bilder: bleibt, mit Hinweis");
   await druck("Digit1"); await druck("Digit2"); await druck("Digit3");
   pruefe(await bis(`m.seite === "start"`) && await steht("Weiter") && await steht("Flinke"), "richtiger Code: Menue mit „Weiter“ fuer dieses Profil");
 
@@ -312,13 +312,15 @@ try {
   await klickAuf("einstellungen");
   pruefe((await namen()).includes("code-aus") && (await gewaehlt()) !== "code-an", "Einstellungen: Bildcode fuer dieses Profil, zuerst aus");
   await klickAuf("code-an");
-  pruefe((await seite()) === "codeneu", "„An“ fuehrt zum Bildcode-Waehlen");
+  pruefe((await seite()) === "codeneu" && await steht("Such dir Geheimbilder aus")
+    && await steht("Merk dir drei Bilder. Dann spielt keiner aus Versehen mit deinem Wolf."), "„An“ fuehrt zu „Such dir Geheimbilder aus“");
   await foto("profile-codeneu");
   for (const d of ["7", "8", "9"]) await druck(`Digit${d}`);
   await bis(`m.seite === "codeneu" && m.codeEingabe.length === 0`); await schlaf(300);
+  pruefe(await steht("Noch einmal tippen"), "zur Probe: „Noch einmal tippen“");
   for (const d of ["7", "8", "1"]) await druck(`Digit${d}`);
   await schlaf(500);
-  pruefe(await steht("Nicht gleich. Noch einmal von vorn.") && (await liste()).liste[2].code === null, "zweites Mal anders: nichts gemerkt, von vorn");
+  pruefe(await steht("Das waren andere Bilder. Noch mal von vorn.") && (await liste()).liste[2].code === null, "zweites Mal anders: nichts gemerkt, von vorn");
   for (const d of ["7", "8", "9", "7", "8", "9"]) { await druck(`Digit${d}`); if (d === "9") await schlaf(450); }
   await bis(`m.seite === "einstellungen"`);
   pruefe(gleich((await liste()).liste[2].code, ["sonne", "schuh", "boot"]), "zweimal gleich: Bildcode Sonne, Schuh, Boot gemerkt");
@@ -335,6 +337,7 @@ try {
   pruefe((await seite()) === "verwalten" && (await namen()).filter((n) => n.startsWith("profil-")).length === 3, "hinter der Schranke: „Profile“ mit allen drei");
   await klickAuf(`profil-${P2.id}`);
   await foto("profile-eltern");
+  pruefe(await steht("mit Geheimbildern") && await steht("Geheimbilder aus"), "hinter der Schranke: „mit Geheimbildern“ und der Knopf „Geheimbilder aus“");
   pruefe(gleich(await werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "").filter((t) => /Dienst|bgleich/.test(t))`), []),
     "beim Profil hinter der Schranke kein „Dienst“ und kein „abgeglichen“ (ADR 0066)");
   await klickAuf("code-weg");

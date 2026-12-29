@@ -13,6 +13,7 @@ import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from ".
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
+import { eingabeart } from "./eingabeart.js";
 import { fuellFarbe, PokalAnzeige, PunkteFlug } from "./pokal-anzeige.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
@@ -2976,6 +2977,8 @@ export class SzeneProbe extends Phaser.Scene {
     const h = this.lebt && !this.geschafft ? torHinweis({
       auftrag: !this.auftragWeg || this.uhr < this.auftragBis,
       touch: !!this.touchKnoepfe?.sichtbar,
+      // Nur fuer den Text: Am Gamepad nennt der Hinweis Knoepfe statt Tasten.
+      ...(eingabeart() === "pad" ? { pad: true } : {}),
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
       // Koop-Level und Testbuehnen stehen nicht in der Saison und haben keine Nummer.
       titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
@@ -3910,7 +3913,7 @@ export class SzeneProbe extends Phaser.Scene {
         });
       }
       const naechstes = naechstesLevel(this.levelName);
-      this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
+      this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
         // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.
         + (this.touchKnoepfe?.sichtbar

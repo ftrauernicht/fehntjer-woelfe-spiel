@@ -128,7 +128,7 @@ try {
   pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("online") && !(await A.namen()).includes("abgleich"),
     "hinter der Elternschranke: ein Schalter „Online“, kein eigener fuer Weiterspielen (ADR 0066)");
   await A.auf("online");
-  pruefe((await A.seite()) === "onlineschalter" && await A.steht("Auf jedem Gerät mit demselben Profil weiterspielen."), "die Seite sagt, was online liegt");
+  pruefe((await A.seite()) === "onlineschalter" && await A.steht("Auf einem anderen Gerät weiterspielen."), "die Seite sagt, was online liegt");
   pruefe(await A.m(`m.knoepfe.find((k) => k.name === "online-aus").rahmen.fillColor === 0xbf0b02 && m.knoepfe[m.wahl].name === "online-aus"`),
     "der Schalter steht auf Aus, die Wahl auch");
   await A.foto("1-online-aus");
@@ -144,9 +144,9 @@ try {
 
   // --- 2. Spielerkarte.
   await A.auf("einstellungen"); await A.auf("erwachsene"); await A.schranke(); await A.auf("profile"); await A.auf(`profil-${id}`);
-  pruefe((await A.seite()) === "elternprofil" && await A.steht("online gespeichert"), "Profil hinter der Schranke: „online gespeichert“");
+  pruefe((await A.seite()) === "elternprofil" && await A.steht("auf dem Server aktuell"), "Profil hinter der Schranke: „auf dem Server aktuell“");
   await A.auf("karte");
-  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.code?.length === 8`), "„Weiterspielen“ zeigt die Spielerkarte mit acht Bildzeichen");
+  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.code?.length === 8`), "„Karte zum Weiterspielen“ zeigt die Karte mit acht Bildzeichen");
   const karte = await A.m("m.karte");
   pruefe(/#koppeln=[a-z0-9]+\.[a-z2-7]{26}$/.test(karte.link) && karte.link.includes(id), "der QR-Code traegt den Link mit ID und Geheimnis");
   pruefe(await A.steht("Die Bilder gelten bis"), "die Karte sagt, bis wann die Bilder gelten");
@@ -162,7 +162,7 @@ try {
       return img && d.querySelector(".qr svg") ? { html: d.documentElement.outerHTML, bild: img.src.slice(0, 22), titel: d.title } : null; })()`);
   }
   pruefe(!!druck && druck.bild === "data:image/png;base64," && druck.html.includes("<svg"), "„Drucken“ oeffnet eine eigene Druckseite: Bild aus dem Spiel, QR als SVG");
-  pruefe(!!druck && druck.titel.startsWith("Spielerkarte"), `Druckseite: „${druck?.titel}“`);
+  pruefe(!!druck && druck.titel.startsWith("Karte zum Weiterspielen"), `Druckseite: „${druck?.titel}“`);
   await schlaf(500);
   pruefe(await A.werten(`globalThis.gedruckt === true`), "... und ruft den Druckdialog");
   if (FOTOS && druck) writeFileSync(`${FOTOS}/3-druckansicht.html`, `<!DOCTYPE html>${druck.html}`);
@@ -171,16 +171,16 @@ try {
   // --- 3. Handy: frisch, "Ich spiele schon".
   const B = await geraet(PORT + 1, "Handy"); geraete.push(B);
   await B.auf("weiter");
-  pruefe((await B.seite()) === "profilneu" && (await B.namen()).includes("schonda"), "frisches Geraet: „Los!“ fragt nach dem Namen, daneben „Ich spiele schon“");
+  pruefe((await B.seite()) === "profilneu" && (await B.namen()).includes("schonda"), "frisches Geraet: „Los!“ fragt nach dem Namen, daneben „Ich hab schon einen Wolf“");
   await B.foto("4-name-mit-schonda");
   await B.auf("schonda");
-  pruefe((await B.seite()) === "schonda" && await B.steht("geht mit Online. Frag einen Erwachsenen."), "dort noch aus: Ein Erwachsener muss Online einschalten");
+  pruefe((await B.seite()) === "schonda" && await B.steht("Das muss hier erst ein Erwachsener einschalten."), "dort noch aus: Ein Erwachsener muss Online einschalten");
   await B.foto("5-schonda-aus");
   await B.auf("erwachsene"); await B.schranke();
   pruefe((await B.seite()) === "onlineschalter", "Elternschranke fuehrt direkt zum Schalter „Online“");
   await B.auf("online-an");
   pruefe((await B.seite()) === "schonda" && (await B.namen()).filter((n) => n.startsWith("zeichen-")).length === 17,
-    "eingeschaltet: zurueck bei „Ich spiele schon“, sechzehn Bildzeichen und ⌫");
+    "eingeschaltet: zurueck bei „Ich hab schon einen Wolf“, sechzehn Bildzeichen und ⌫");
   for (const z of karte.code.slice(0, 5)) await B.auf(`zeichen-${z}`);
   await B.foto("6-schonda-tippen");
   for (const z of karte.code.slice(5)) await B.auf(`zeichen-${z}`);
@@ -216,7 +216,7 @@ try {
   // --- 6. Falscher Code.
   await B.auf("profil"); await B.auf("schonda");
   for (let i = 0; i < 8; i++) await B.auf("zeichen-tee");
-  pruefe(await B.bis(`m.seite === "schonda" && m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diesen Code gibt es nicht"))`),
+  pruefe(await B.bis(`m.seite === "schonda" && m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diese Bilder kennt das Spiel nicht"))`),
     "ein falscher Code: eine Zeile, warum, und von vorn");
   await B.foto("9-falscher-code");
   await B.esc();
@@ -250,13 +250,13 @@ try {
   pruefe(await B.m("m.wolke?.visible") === true, "... die Wolke zeigt es");
   const nachher = await C.gehe(alteKarte.link).then(() => C.seite());
   if (nachher === "linkfrage") await C.auf("ja");
-  pruefe(await C.bis(`m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diesen Code gibt es nicht"))`), "die alte Karte als Link: unbekannt");
+  pruefe(await C.bis(`m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diese Bilder kennt das Spiel nicht"))`), "die alte Karte als Link: unbekannt");
 
   // --- 9. Loeschen.
   await A.esc();
   pruefe((await A.seite()) === "elternprofil", "zurueck beim Profil");
   await A.auf("loeschen");
-  pruefe(await A.steht("auch online"), "„Löschen?“ sagt: auch online");
+  pruefe(await A.steht("auch auf dem Server"), "„Löschen?“ sagt: auch auf dem Server");
   await A.auf("ja");
   await schlaf(600);
   await C.m(`m.zeigen("start")`);

@@ -142,7 +142,7 @@ const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 /** Die Pause (ADR 0069): offen, das Level angehalten, gewaehlt ist `wahl`. */
 const PAUSE = (wahl = "weiter") => `g.scene.isActive("pause") && g.scene.isPaused("probe")
   && g.scene.getScene("pause").knoepfe[g.scene.getScene("pause").wahl]?.name === ${jsWert(wahl)}`;
-/** Aus dem Level zur Levelauswahl, wie ein Kind: Esc oeffnet die Pause, rechts, rechts auf „Levels“, Enter. */
+/** Aus dem Level zur Levelauswahl, wie ein Kind: Esc oeffnet die Pause, rechts, rechts auf „Zu den Leveln“, Enter. */
 const levelVerlassen = async () => {
   await druck("Escape"); await bis(PAUSE());
   await druck("ArrowRight"); await druck("ArrowRight"); await bis(PAUSE("levels"));
@@ -156,6 +156,14 @@ const kachelKlick = async (name) => {
 };
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
+/**
+ * Woerter, die ueber den Rand ihres Knopfes laufen: je Knopf die Texte, deren Mitte darin liegt
+ * und die breiter sind als er (abzueglich 12 px Rand). Leer heisst: alles passt.
+ */
+const zuBreit = () => werten(`(() => { const m = messhaken.scene.getScene("menue");
+  return m.knoepfe.flatMap((k) => { const r = k.rahmen, b = r.displayWidth, h = r.displayHeight;
+    return m.ebene.list.filter((o) => typeof o.text === "string" && o.text && Math.abs(o.x - r.x) < b / 2 && Math.abs(o.y - r.y) < h / 2
+      && o.displayWidth > b - 12).map((o) => k.name + ": " + o.text); }); })()`);
 /** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). */
 const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
   return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
@@ -207,11 +215,14 @@ try {
 
   // --- Der Auftrag (ADR 0068): steht am Anfang, geht beim ersten Schritt, I holt ihn bis zur
   //     naechsten Bewegung zurueck, nach R kommt er nicht wieder gross, beim neuen Start schon.
-  pruefe(await bis(`s.hinweisText?.visible && s.hinweisText.text.includes("Stadion")`), "am Levelstart steht der Auftrag in der Mitte");
+  pruefe(await bis(`s.hinweisText?.visible && s.hinweisText.text.includes("Füll den Pokal bis Bronze.")`), "am Levelstart steht der Auftrag in der Mitte");
+  pruefe(await werten(`(() => { const t = messhaken.scene.getScene("probe").hinweisText.text;
+    return t.includes("mit X oder K weg.") && t.includes("Taste I zeigt das wieder.") && !/[()]|mindestens|Punkte/.test(t); })()`),
+    "der Auftrag mit der Tastatur: „mit X oder K“ wie in der Hilfe, Taste I, keine Klammern, keine Punktzahl");
   await druck("ArrowRight");
   pruefe(await bis(`!s.hinweisText.visible`), "der erste Schritt nimmt den Auftrag weg");
   await druck("KeyI");
-  pruefe(await bis(`s.hinweisText.visible && s.hinweisText.text.includes("Stadion")`), "Taste I zeigt ihn wieder");
+  pruefe(await bis(`s.hinweisText.visible && s.hinweisText.text.includes("Füll den Pokal bis Bronze.")`), "Taste I zeigt ihn wieder");
   await druck("ArrowLeft");
   pruefe(await bis(`!s.hinweisText.visible`), "die naechste Bewegung nimmt ihn wieder weg");
   const vorR = await werten(`void (messhaken.scene.getScene("probe").wolf.vorNeustart = true)`);
@@ -251,9 +262,13 @@ try {
   // --- Die Pause (ADR 0069): Esc haelt an, statt den Lauf wegzuwerfen.
   await bis(`s.uhr > 0.5`);
   await druck("Escape");
-  pruefe(await bis(PAUSE()), "Esc im Level oeffnet die Pause, „Weiterspielen“ ist gewaehlt");
+  pruefe(await bis(PAUSE()), "Esc im Level oeffnet die Pause, „Weiter“ ist gewaehlt");
   pruefe(gleich(await werten(`messhaken.scene.getScene("pause").knoepfe.map((k) => k.name)`), ["weiter", "nochmal", "levels"]),
-    "drei Knoepfe: Weiterspielen, Nochmal, Levels");
+    "drei Knoepfe: Weiter, Nochmal, Zu den Leveln");
+  pruefe(await werten(`(() => { const p = messhaken.scene.getScene("pause"), t = p.children.list.filter((o) => typeof o.text === "string");
+    return ["Weiter", "Nochmal", "Zu den Leveln"].every((w, i) => { const o = t.find((x) => x.text === w), k = p.knoepfe[i];
+      return o && Math.abs(o.x - k.x) < 1 && o.displayWidth <= k.rahmen.displayWidth - 12; }); })()`),
+    "die Woerter „Weiter“, „Nochmal“, „Zu den Leveln“ stehen in ihren Knoepfen und passen hinein");
   const kleinstePause = await werten(`Math.min(...messhaken.scene.getScene("pause").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(kleinstePause >= 120, `grosse Knoepfe fuer Finger (kleinste Kante ${kleinstePause} px)`);
   const uhrInPause = await werten(`messhaken.scene.getScene("probe").uhr`);
@@ -267,13 +282,13 @@ try {
   await druck("ArrowRight");
   pruefe(await bis(PAUSE("nochmal")), "Pfeil rechts waehlt „Nochmal“");
   await klick(weiterKnopf.x, weiterKnopf.y);
-  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Mausklick auf „Weiterspielen“ spielt weiter");
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Mausklick auf „Weiter“ spielt weiter");
   await bis(`s.uhr > 1.2`);
   await druck("Escape"); await bis(PAUSE());
   await druck("ArrowRight"); await druck("Enter");
   pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause") && s.uhr < 1 && s.levelName === ${jsWert(erstes.name)}`),
     "„Nochmal“ startet das Level neu");
-  pruefe(await levelVerlassen(), "Esc, rechts, rechts, Enter: „Levels“ fuehrt zur Levelauswahl");
+  pruefe(await levelVerlassen(), "Esc, rechts, rechts, Enter: „Zu den Leveln“ fuehrt zur Levelauswahl");
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue") && !g.scene.isActive("auswahl")`), "Esc in der Levelauswahl fuehrt ins Hauptmenue");
 
@@ -296,7 +311,7 @@ try {
   await schlaf(500);
   pruefe(await werten(beide) === vorher, "und haelt beide Woelfe an, die Uhr steht");
   await druck("ArrowRight"); await druck("ArrowRight"); await druck("Enter");
-  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Levels“ fuehrt zurueck in die Levelauswahl zu zweit");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Zu den Leveln“ fuehrt zurueck in die Levelauswahl zu zweit");
   await druck("Escape");
   await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
   await druck("Enter");
@@ -331,15 +346,20 @@ try {
     "Enter oeffnet die Hilfe, der erste Reiter „Ziel“ ist gewaehlt");
   const hilfeKleinste = await werten(`Math.min(...messhaken.scene.getScene("menue").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(hilfeKleinste >= 72, `auch in der Hilfe jede Trefferflaeche mindestens 72 px (kleinste: ${hilfeKleinste})`);
-  pruefe(await steht("Tritt die Bälle weg, die im Weg liegen.") && await steht("Sammle Pokale: Bronze, Silber, Gold!"),
+  pruefe(await steht("Tritt die Bälle weg, die im Weg liegen.") && await steht("Hol dir Bronze, Silber oder Gold!"),
     "„Ziel“: Baelle treten, Pokal fuellen, Stadion, Karten, Taste I");
   await foto("3a-hilfe-ziel");
   const REITER = [
     ["tasten", ["laufen", "springen", "ducken", "Ball treten", "Leertaste", "X", "K"], "Pfeile oder WASD, Leertaste, X und K"],
     ["zuzweit", ["Spieler 1", "Spieler 2", "F", "L", "W", "↑"], "Spieler 1 WASD und F, Spieler 2 Pfeile und L"],
     ["tablet", ["Links unten", "Rechts unten", "Oben rechts", "springen", "ducken", "nochmal"], "die Touch-Knoepfe, wo sie im Spiel sitzen"],
-    ["gamepad", ["Der untere Knopf (A) springt."], "Steuerkreuz oder Stick, A springt, X oder B tritt"],
+    ["gamepad", ["Der untere Knopf springt.", "Linker oder rechter Knopf: Ball treten"], "Steuerkreuz oder Stick, unterer Knopf springt, linker oder rechter tritt"],
   ];
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.filter((k) => k.name.startsWith("hilfe-")).map((k) => k.name)`),
+    ["hilfe-ziel", "hilfe-tasten", "hilfe-zuzweit", "hilfe-tablet", "hilfe-gamepad"])
+    && await steht("Ziel") && await steht("Tastatur") && await steht("Zu zweit") && await steht("Finger") && await steht("Controller"),
+    "die Reiter heissen Ziel, Tastatur, Zu zweit, Finger, Controller");
+  pruefe(gleich(await zuBreit(), []), "jedes Wort passt in seinen Knopf (Hilfe)");
   for (const [i, [teil, woerter, was]] of REITER.entries()) {
     await druck("ArrowRight"); await druck("Enter");
     const da = [];
@@ -348,6 +368,8 @@ try {
       `Pfeil rechts, Enter: „${teil}“ - ${was}${da.length ? ` (fehlt: ${da.join(", ")})` : ""}`);
     await foto(`3${"bcde"[i]}-hilfe-${teil}`);
   }
+  pruefe(!(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^[ABXY]$/.test(o.text ?? ""))`)),
+    "„Controller“: keine Knopfbuchstaben, die je nach Controller woanders liegen");
   pruefe(!(await steht("F3")) && !(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /debug/i.test(o.text ?? ""))`)),
     "von den Debugzeilen steht in der Hilfe nichts");
   await kachelKlick("hilfe-ziel");
@@ -363,18 +385,22 @@ try {
   await druck("Enter");
   pruefe((await seite()) === "einstellungen", "Enter oeffnet die Einstellungen");
   await foto("4-einstellungen");
+  pruefe(await steht("Hintergrund") && await steht("Knöpfe") && await steht("zum Antippen") && await steht("Von selbst")
+    && !(await steht("Landschaft")) && !(await steht("Touch")) && !(await steht("Auto")),
+    "Einstellungen mit Kinderwörtern: Hintergrund, Knöpfe zum Antippen, Von selbst");
+  pruefe(gleich(await zuBreit(), []), "jedes Wort passt in seinen Knopf (Einstellungen, auch „Von selbst“)");
   await druck("Enter");
   pruefe((await speicher(EINST))?.landschaft === true && await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`)
-    && (await gewaehlt()) === "landschaft-an", "Landschaft „An“ (vorgewaehlt, Enter): sofort da und im gemeinsamen Schluessel gemerkt");
+    && (await gewaehlt()) === "landschaft-an", "Hintergrund „An“ (vorgewaehlt, Enter): sofort da und im gemeinsamen Schluessel gemerkt");
   await druck("ArrowRight"); await druck("Enter");
   pruefe((await speicher(EINST))?.landschaft === false && !(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`))
-    && (await gewaehlt()) === "landschaft-aus", "Landschaft „Aus“: sofort weg und gemerkt, die Wahl bleibt auf dem Knopf");
+    && (await gewaehlt()) === "landschaft-aus", "Hintergrund „Aus“: sofort weg und gemerkt, die Wahl bleibt auf dem Knopf");
   await druck("ArrowDown"); await druck("Enter");
-  pruefe((await speicher(EINST))?.touch === "an" && (await gewaehlt()) === "touch-an", "Touch „An“ gemerkt");
+  pruefe((await speicher(EINST))?.touch === "an" && (await gewaehlt()) === "touch-an", "Knöpfe „An“ gemerkt");
   await druck("ArrowLeft"); await druck("Enter");
-  pruefe((await speicher(EINST))?.touch === "auto", "Touch „Auto“ gemerkt");
+  pruefe((await speicher(EINST))?.touch === "auto", "Knöpfe „Von selbst“ gemerkt");
   await druck("ArrowUp"); await druck("Enter");
-  pruefe((await speicher(EINST))?.landschaft === true, "Landschaft wieder „An“");
+  pruefe((await speicher(EINST))?.landschaft === true, "Hintergrund wieder „An“");
   await foto("4b-einstellungen-geaendert");
   await druck("Escape");
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
@@ -438,8 +464,10 @@ try {
   for (const z of String(s1.a * s1.b)) await druck(`Digit${z}`);
   await druck("Enter");
   pruefe((await seite()) === "spenden", `richtig (${s1.a} × ${s1.b}): die Spendenwege`);
-  pruefe(await steht("Für die Entwicklung (privat)") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
+  pruefe(await steht("Für die Entwicklung") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
+  pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein.") && await steht("Geht direkt an den Verein, über seinen eigenen Spendenweg."),
+    "jede Karte sagt, wohin das Geld geht: privat an den Macher oder direkt an den Verein");
   pruefe(!(await steht("kommt bald")) && gleich(await knopfNamen(), ["spende-entwicklung", "spende-verein", "spende-quellcode", "zurueck"]),
     "kein „kommt bald“: jede Karte hat einen Knopf zu ihrem Ziel, keine Schalter auf dieser Seite");
   await foto("7-spenden");
@@ -452,7 +480,7 @@ try {
   const s2 = await aufgabe();
   for (const z of String(s2.a * s2.b)) await druck(`Digit${z}`);
   await druck("Enter");
-  pruefe((await seite()) === "spenden" && gleich(await knopfNamen(), ["spende-verein", "spende-quellcode", "zurueck"]) && !(await steht("Für die Entwicklung (privat)")),
+  pruefe((await seite()) === "spenden" && gleich(await knopfNamen(), ["spende-verein", "spende-quellcode", "zurueck"]) && !(await steht("Für die Entwicklung")),
     "nur der Spendenweg des Vereins eingerichtet: seine Karte und der Quellcode, sonst nichts");
   await foto("7b-spenden-nur-verein");
   await druck("Escape");
@@ -489,12 +517,13 @@ try {
     onlineGebaut ? "der Bau kennt etwas, das online geht: ein Knopf „Online“" : "Bau ohne Online: kein Knopf „Online“");
   if (!onlineGebaut) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
     "Bau ohne Online: kein Wort von Weiterspielen, keine Anfrage ins Netz");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^(Online ist aus\. )?Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
     "Online aus: der Satz sagt, dass kein Internet noetig ist");
   /** Woerter, die Eltern nicht verstehen muessen (ADR 0066), und keine Adressen. */
   const fachwoerter = () => werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "")
     .filter((t) => /Dienst|Treff|bgleich|:\\/\\/|wss?:|https?:|[()]/.test(t))`);
   pruefe(gleich(await fachwoerter(), []), "keine Adressen, kein „Dienst“, „Treff“, „Abgleich“, nichts in Klammern");
+  pruefe(gleich(await zuBreit(), []), "jedes Wort passt in seinen Knopf (Für Erwachsene)");
   await foto("8-erwachsene");
 
   if (onlineGebaut) {
@@ -506,6 +535,9 @@ try {
       && await steht("✓ Aus") && await steht("An"),
       "die Wahl steht auf dem, was gilt: „✓ Aus“, rot gefuellt; „An“ weiss");
     pruefe(gleich(await fachwoerter(), []), "die Erklaerung ohne Adressen, ohne „Dienst“, „Treff“, „Abgleich“, ohne Klammern");
+    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), t = m.ebene.list.filter((o) => o.text && o.y < 470);
+      return t.every((o) => o.y + o.displayHeight <= 472) && !m.ebene.list.some((o) => /nur das Level|jedem geschafften/.test(o.text ?? "")); })()`),
+      "die Erklaerung endet ueber dem Schalter und verspricht beim Senden nichts mit „nur“");
     pruefe(await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf."),
       "sie sagt, dass der Fanshop mit Online aufgeht");
     {
@@ -620,7 +652,7 @@ try {
   await werten(`(() => { messhaken.events.emit("hidden"); messhaken.events.emit("visible"); })()`);
   pruefe(await bis(PAUSE()), "verschwindet die Seite, geht die Pause auf");
   await druck("Enter");
-  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Enter auf „Weiterspielen“ spielt weiter");
+  pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Enter auf „Weiter“ spielt weiter");
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Menue, Einstellungen und Elternschranke stimmen.");
 process.exit(rot ? 1 : 0);

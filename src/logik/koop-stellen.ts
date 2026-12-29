@@ -66,7 +66,7 @@ export const hatKoopStellen = (L: KoopDaten): boolean =>
   !!(L.LEITERN?.length || L.PLATTEN?.length || L.PAESSE?.length || L.KAMMERN?.length || L.TUERME?.length);
 /** Ein Koop-Level startet nur zu zweit. */
 export const startbar = (L: KoopDaten, spieler: number): boolean => leveltyp(L) === "allein" || spieler >= 2;
-export const NUR_ZU_ZWEIT = "Nur zu zweit";
+export const NUR_ZU_ZWEIT = "Geht nur zu zweit";
 
 // --- Raeuberleiter -------------------------------------------------------------
 

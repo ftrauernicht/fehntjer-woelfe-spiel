@@ -143,7 +143,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     if (this.zustand === "aus") this.ausZeigen();
     else if (this.zustand === "laden") this.schrift(640, TAFEL.y, "Einen Moment …", 30, { farbe: "#5b616a" });
     else if (this.zustand === "netz") this.schrift(640, TAFEL.y - 20,
-      "Gerade klappt die Verbindung nicht.\nDeine Läufe bleiben hier und kommen später in die Liste.", 26, { farbe: "#3a3f46" });
+      "Gerade keine Verbindung.\nDeine Zeiten schickt das Spiel später.", 26, { farbe: "#3a3f46" });
     else this.listeZeigen();
     this.eigenZeigen(eintrag.level);
 
@@ -157,15 +157,15 @@ export class SzeneBestenliste extends Phaser.Scene {
 
   /**
    * Online ist aus. "Die Bestenliste ist aus" las ein Kind als "kaputt" - darum
-   * steht hier, womit sie kommt und wer sie anschaltet (ADR 0066).
+   * steht hier, dass sie noch nicht eingeschaltet ist und wer das kann (ADR 0066).
    */
   private ausZeigen(): void {
     const p = this.neu(this.add.image(640, TAFEL.y - 108, "kulisse", "pokal-gold"));
     p.setScale(64 / p.height);
-    this.schrift(640, TAFEL.y - 40, "Die Bestenliste kommt mit Online.", 34, { fett: true });
-    this.schrift(640, TAFEL.y + 16, gespeichert()
-      ? "Dort stehen alle Kinder, die Fehntjer Wölfe spielen. Frag einen Erwachsenen."
-      : "Erst brauchst du ein Profil.", 24, { farbe: "#3a3f46" });
+    this.schrift(640, TAFEL.y - 40, "Die Bestenliste ist noch nicht eingeschaltet.", 34, { fett: true });
+    this.schrift(640, TAFEL.y + 24, gespeichert()
+      ? "Das kann ein Erwachsener machen.\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe."
+      : "Erst brauchst du einen Namen im Spiel.", 24, { farbe: "#3a3f46" });
     if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 106, 320, 76, "Für Erwachsene",
       () => this.scene.start("menue", { eltern: "bestenliste" }));
   }
@@ -174,7 +174,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     const li = this.liste!;
     const oben = TAFEL.y - TAFEL.hoehe / 2 + 30, zeile = 29;
     if (!li.eintraege.length) {
-      this.schrift(640, TAFEL.y - 30, "Hier steht noch niemand.\nSchaff das Level – dann bist du vielleicht die Nummer 1!", 26, { farbe: "#3a3f46" });
+      this.schrift(640, TAFEL.y - 30, "Hier steht noch niemand.\nSchaff das Level und werde Nummer 1!", 26, { farbe: "#3a3f46" });
     }
     for (const [i, e] of li.eintraege.entries()) {
       const y = oben + i * zeile;
@@ -190,7 +190,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     const g = li.eigen;
     this.schrift(640, unten, g
       ? `Dein Platz: ${g.platz} von ${li.gesamt}  ·  ${RANG_WORT[g.rang]}, ${g.baelle} Bälle, ${listenZeit(g.zeitMs)}`
-      : li.gesamt ? `${li.gesamt} in dieser Liste – du noch nicht.` : "", 22, { fett: true });
+      : li.gesamt ? `${li.gesamt} in dieser Liste, du noch nicht.` : "", 22, { fett: true });
   }
 
   /** Unter der Tafel: was aus dem eigenen Lauf in genau dieser Liste geworden ist. */
@@ -200,10 +200,10 @@ export class SzeneBestenliste extends Phaser.Scene {
     const teile: string[] = [];
     if (e.nr !== null) {
       const s: LaufStatus = e.status;
-      teile.push(`Dein Lauf: ${statusText(s)}`);
+      teile.push(statusText(s));
       if (s === "abgelehnt") teile.push(grundText(e.grund));
     }
-    if (e.offen) teile.push(this.zustand === "aus" ? "Ein geschaffter Lauf wartet hier." : "Ein neuer Lauf wird gleich eingereicht.");
+    if (e.offen) teile.push(this.zustand === "aus" ? "Deine Zeit wartet, bis die Liste an ist." : "Deine neue Zeit wird gleich geschickt.");
     if (!teile.length) return;
     this.schrift(300, 654, teile.join("  ·  "), 22, { fett: true, farbe: "#ffffff", ursprung: [0, 0.5] }).setStroke("#18181b", 5);
   }

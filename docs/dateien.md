@@ -109,12 +109,12 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
                  menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
-                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
-                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Landschaft, Touch, Online: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066)
+                 qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
+                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -141,7 +141,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
-                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
                  fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
@@ -151,7 +151,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
-                 szene-pause.ts    die Pause im Level: Weiterspielen, Nochmal, Levels (ADR 0069)
+                 szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
                  pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, Punkte am Levelende (ADR 0067)
                  punkte-bild.ts    Medaille mit Band in Code; das Punkte-Bild mit Zahl (ADR 0067)

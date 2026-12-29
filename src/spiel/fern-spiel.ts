@@ -78,7 +78,7 @@ type Wunschtaste = "nochmal" | "weiter" | "auswahl";
 /**
  * Online haelt keiner an (ADR 0069): Das andere Geraet rechnet im Gleichlauf
  * weiter. ☰ und Esc fragen darum nur nach, waehrend das Spiel weiterlaeuft -
- * so lange steht oben "☰ Levels?". Erst ein zweites ☰ oder Esc, ein Tipp auf
+ * so lange steht oben "☰ Zu den Leveln?". Erst ein zweites ☰ oder Esc, ein Tipp auf
  * die Frage oder Enter geht zur Levelauswahl, fuer beide wie bisher.
  */
 const NACHFRAGE_MS = 3000;
@@ -112,7 +112,7 @@ class FernSpiel {
   /** Touch-Befehle und Gamepad-Knoepfe vom letzten Bild: ausgeloest wird beim Druecken, nicht beim Halten. */
   private vorher = new Set<string>();
   private tasteHoeren = (ev: KeyboardEvent): void => this.taste(ev);
-  /** Bis wann die Frage "☰ Levels?" steht (performance.now); 0: keine. */
+  /** Bis wann die Frage "☰ Zu den Leveln?" steht (performance.now); 0: keine. */
   private levelsGefragtBis = 0;
   /** Pruefhaken (nur Entwicklungsbau): feste Tasten je Bild statt der Geraete, Halt, Tempo. */
   pruef: { folge: number[] | null; haltBei: number; tempo: number; startwert: number | null } =
@@ -392,7 +392,7 @@ class FernSpiel {
         a.anzeige.zeigen(`Online mit ${wer}`, `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, false);
         return;
       case "getrennt":
-        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nNeuer Versuch läuft – noch ${rest()} Sekunden.`, false);
+        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nWir versuchen es noch ${rest()} Sekunden.`, false);
         return;
       case "allein":
         a.anzeige.zeigen(tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl" : "Allein weiter", null, false);
