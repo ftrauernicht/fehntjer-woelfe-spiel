@@ -50,6 +50,14 @@ console.log("1. Die Regel");
   let alle = true;
   for (let i = 0; i < 2000; i++) { const f = aufgabeZiehen(Math.random); alle &&= f.a >= 12 && f.a <= 19 && f.b >= 3 && f.b <= 9; }
   pruefe(alle, "2000 gezogene Aufgaben bleiben in diesem Bereich");
+  let nieGleich = true;
+  for (let i = 0; i < 500; i++) {
+    const vorher = aufgabeZiehen(Math.random), neu = aufgabeZiehen(Math.random, vorher);
+    nieGleich &&= !gleich(vorher, neu) && neu.a >= 12 && neu.a <= 19 && neu.b >= 3 && neu.b <= 9;
+  }
+  const stur = aufgabeZiehen(() => 0, { a: 12, b: 3 });
+  pruefe(nieGleich && !gleich(stur, { a: 12, b: 3 }) && stur.b <= 9,
+    "nach einer falschen Antwort kommt eine andere Aufgabe, auch wenn der Zufall dieselbe zieht");
   pruefe(richtig({ a: 14, b: 7 }, "98") && !richtig({ a: 14, b: 7 }, "97") && !richtig({ a: 14, b: 7 }, "") && !richtig({ a: 14, b: 7 }, "098x"),
     "14 × 7: 98 ist richtig, 97, leer und Unsinn nicht");
   pruefe(tippen(tippen(tippen(tippen("", 1), 2), 3), 4) === "123" && tippen("0", 5) === "5" && tippen("1", 12) === "1", "die Eingabe hat hoechstens drei Ziffern, keine fuehrende Null");
@@ -154,6 +162,7 @@ const kachelKlick = async (name) => {
   const p = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
   await klick(p.x, p.y);
 };
+const knopfNamen0 = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 /**
@@ -164,6 +173,17 @@ const zuBreit = () => werten(`(() => { const m = messhaken.scene.getScene("menue
   return m.knoepfe.flatMap((k) => { const r = k.rahmen, b = r.displayWidth, h = r.displayHeight;
     return m.ebene.list.filter((o) => typeof o.text === "string" && o.text && Math.abs(o.x - r.x) < b / 2 && Math.abs(o.y - r.y) < h / 2
       && o.displayWidth > b - 12).map((o) => k.name + ": " + o.text); }); })()`);
+/**
+ * DIE MELDUNG „Das war leider nicht richtig.“ steht frei (Testrunde 2): mindestens 24 px gross und mit
+ * 8 px Abstand zu jedem Knopf und jedem anderen Text. Liefert, woran sie stoesst; leer heisst frei.
+ */
+const falschFrei = () => werten(`(() => { const m = messhaken.scene.getScene("menue");
+  const f = m.ebene.list.find((o) => o.text === "Das war leider nicht richtig.");
+  if (!f) return ["keine Meldung"];
+  if (parseFloat(f.style.fontSize) < 24) return ["zu klein: " + f.style.fontSize];
+  const b = f.getBounds(), n = 8, ueber = (c) => b.x - n < c.x + c.width && c.x < b.x + b.width + n && b.y - n < c.y + c.height && c.y < b.y + b.height + n;
+  return [...m.knoepfe.map((k) => [k.name, k.rahmen]), ...m.ebene.list.filter((o) => o !== f && typeof o.text === "string" && o.text).map((o) => [o.text, o])]
+    .filter(([, o]) => ueber(o.getBounds())).map(([name]) => name); })()`);
 /** Der Fortschritt liegt im Namensraum des Profils, das spielt (ADR 0047). */
 const PROFIL_ERFOLGE = `(() => { const p = JSON.parse(localStorage.getItem("fehntjer-woelfe:profile") ?? "null");
   return p?.aktiv ? "fehntjer-woelfe:profil:" + p.aktiv + ":erfolge" : "-"; })()`;
@@ -203,6 +223,14 @@ try {
 
   await druck("Enter");
   pruefe((await seite()) === "profilneu" && (await gewaehlt()) === "fertig", "das erste „Los!“ fragt nach dem Namen, „Das bin ich!“ ist gewaehlt");
+  // Testrunde 2: „Ich hab schon einen Wolf“ ragte oben aus dem Kasten. Es gibt ihn nur, wenn der Bau Weiterspielen kennt.
+  pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), k = m.knoepfe.find((k) => k.name === "schonda");
+    if (!k) return true;
+    // Der Kasten (TAFEL in szene-menue.ts): 1000 × 556 um (640, 372).
+    const r = k.rahmen.getBounds(), titel = m.ebene.list.find((o) => o.text === "Dein Name im Spiel")?.getBounds();
+    const drin = r.x >= 140 && r.x + r.width <= 1140 && r.y >= 94 && r.y + r.height <= 650;
+    return drin && !!titel && (titel.x + titel.width < r.x || titel.y > r.y + r.height || titel.y + titel.height < r.y); })()`),
+    "„Ich hab schon einen Wolf“ (wenn es ihn gibt) liegt ganz im Kasten und stoesst nicht an den Titel");
   const erster = await werten(`messhaken.scene.getScene("menue").entwurf`);
   await foto("1b-name");
   await druck("ArrowLeft"); await druck("Enter");
@@ -348,6 +376,7 @@ try {
   pruefe(hilfeKleinste >= 72, `auch in der Hilfe jede Trefferflaeche mindestens 72 px (kleinste: ${hilfeKleinste})`);
   pruefe(await steht("Tritt die Bälle weg, die im Weg liegen.") && await steht("Hol dir Bronze, Silber oder Gold!"),
     "„Ziel“: Baelle treten, Pokal fuellen, Stadion, Karten, Taste I");
+  pruefe(await steht("Tritt jeden Ball im Level weg. Dann gibt es Platin!"), "„Ziel“ erklaert Platin: jeden Ball im Level wegtreten");
   await foto("3a-hilfe-ziel");
   const REITER = [
     ["tasten", ["laufen", "springen", "ducken", "Ball treten", "Leertaste", "X", "K"], "Pfeile oder WASD, Leertaste, X und K"],
@@ -385,9 +414,14 @@ try {
   await druck("Enter");
   pruefe((await seite()) === "einstellungen", "Enter oeffnet die Einstellungen");
   await foto("4-einstellungen");
-  pruefe(await steht("Hintergrund") && await steht("Knöpfe") && await steht("zum Antippen") && await steht("Von selbst")
+  pruefe(await steht("Hintergrund") && await steht("Knöpfe") && await steht("zum Antippen") && await steht("✓ Von selbst")
     && !(await steht("Landschaft")) && !(await steht("Touch")) && !(await steht("Auto")),
     "Einstellungen mit Kinderwörtern: Hintergrund, Knöpfe zum Antippen, Von selbst");
+  pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), haken = m.ebene.list.filter((o) => /^✓ /.test(o.text ?? "")).map((o) => o.text);
+    const zeilen = m.knoepfe.some((k) => k.name === "code-an") ? 3 : 2;
+    return haken.length === zeilen && haken.includes("✓ Von selbst") && haken.includes(m.landschaft.sichtbar ? "✓ An" : "✓ Aus"); })()`)
+    && (await knopfNamen0()).includes("touch-aus"),
+    "was gilt, traegt ein Haekchen, eins je Zeile; mit der Tastatur gibt es bei den Knoepfen auch „Aus“");
   pruefe(gleich(await zuBreit(), []), "jedes Wort passt in seinen Knopf (Einstellungen, auch „Von selbst“)");
   await druck("Enter");
   pruefe((await speicher(EINST))?.landschaft === true && await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`)
@@ -430,6 +464,8 @@ try {
   await kachelKlick("ueber");
   pruefe(gleich(await knopfNamen(), ["zurueck", "spenden", "impressum", "datenschutz"]) && (await gewaehlt()) === "zurueck",
     "mit allem: „Zurück“ (vorgewaehlt), „Spenden“, „Impressum“, „Datenschutz“");
+  const elternAbsatz = () => werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "eltern-absatz")?.text ?? null`);
+  pruefe((await elternAbsatz()) === null, "mit Datenschutzerklaerung kein eigener Absatz: Das steht dort");
   pruefe(!(await steht("Für Erwachsene")), "unter „i“ kein „Für Erwachsene“, nur „Spenden“");
   await foto("5-ueber");
   for (const [knopf, datei, titel] of [["impressum", "impressum.html", "<h1>Impressum</h1>"], ["datenschutz", "datenschutz.html", "<h1>Datenschutz</h1>"]]) {
@@ -442,6 +478,16 @@ try {
   await druck("Escape"); await kachelKlick("ueber");
   pruefe((await knopfNamen()).includes("impressum") && !(await knopfNamen()).includes("datenschutz"),
     "Datenschutzerklaerung noch nicht freigegeben: nur „Impressum“");
+  {
+    const a = await elternAbsatz() ?? "";
+    pruefe(/kostenlos und ohne Werbung/.test(a) && /Chat gibt es nicht/.test(a) && /ausgewürfelten Namen/.test(a)
+      && /Zahnrad → Für Erwachsene → Online|Alles bleibt auf diesem Gerät/.test(a),
+      "ohne Datenschutzerklaerung ein Absatz fuer Eltern: kostenlos, ohne Werbung, kein Chat, ausgewuerfelte Namen, und wo steht, was online geht");
+    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), a = m.ebene.list.find((o) => o.name === "eltern-absatz").getBounds();
+      return m.knoepfe.every((k) => a.y + a.height + 12 <= k.rahmen.getBounds().y); })()`) && gleich(await zuBreit(), []),
+      "der Absatz endet ueber den Knoepfen, jedes Wort passt in seinen Knopf");
+    await foto("5c-ueber-eltern");
+  }
   await eltern({ rechtliches: { impressum: true, datenschutz: true } });
   await druck("Escape"); await kachelKlick("ueber");
   await druck("ArrowRight");
@@ -458,9 +504,11 @@ try {
   await druck("Enter");
   pruefe((await seite()) === "ueber" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "spenden",
     "falsch: zurueck zu „Über“, mit Hinweis, die Wahl auf „Spenden“");
+  { const frei = await falschFrei(); pruefe(gleich(frei, []), `die Meldung ist gross genug und stoesst an nichts (Über)${frei.length ? ": " + frei.join(", ") : ""}`); }
   await foto("5b-ueber-falsch");
   await druck("Enter");
   const s1 = await aufgabe();
+  pruefe(!gleich(s1, f), `nach der falschen Antwort eine neue Aufgabe: ${f.a} × ${f.b}, dann ${s1.a} × ${s1.b}`);
   for (const z of String(s1.a * s1.b)) await druck(`Digit${z}`);
   await druck("Enter");
   pruefe((await seite()) === "spenden", `richtig (${s1.a} × ${s1.b}): die Spendenwege`);
@@ -498,6 +546,7 @@ try {
   await druck("Enter");
   pruefe((await seite()) === "einstellungen" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "erwachsene",
     "falsch: zurueck zu den Einstellungen, mit Hinweis, die Wahl auf „Für Erwachsene“");
+  { const frei = await falschFrei(); pruefe(gleich(frei, []), `die Meldung ist gross genug und stoesst an nichts (Einstellungen)${frei.length ? ": " + frei.join(", ") : ""}`); }
   await druck("Enter");
   const g = await aufgabe();
   // Diesmal mit der Maus auf den Zifferntasten - erst eine falsche, dann loeschen.
@@ -579,12 +628,53 @@ try {
   };
   await fingerAuf(30, 700);
   pruefe(await bis(`!m.tastenZeile.visible`), "nach einer Beruehrung ist die Tastenzeile weg");
+  const fingerKnopf = async (name) => {
+    const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return k && { x: k.x, y: k.y }; })()`);
+    if (k) await fingerAuf(k.x, k.y);
+    return !!k;
+  };
+  // Hilfe mit dem Finger: "Finger" ist der zweite Reiter, und "Zu zweit" sagt, was Spieler 2 am Tablet braucht.
+  await fingerKnopf("hilfe");
+  pruefe(await bis(`m.seite === "hilfe"`) && gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.filter((k) => k.name.startsWith("hilfe-")).map((k) => k.name)`),
+    ["hilfe-ziel", "hilfe-tablet", "hilfe-zuzweit", "hilfe-tasten", "hilfe-gamepad"]), "Hilfe am Touch-Geraet: „Finger“ ist der zweite Reiter");
+  await fingerKnopf("hilfe-zuzweit");
+  pruefe(await bis(`m.hilfeTeil === "zuzweit"`) && await steht("Am Tablet braucht Spieler 2 eine Tastatur oder einen Controller."), "„Zu zweit“ am Touch-Geraet: Spieler 2 braucht Tastatur oder Controller");
+  await foto("10-hilfe-zuzweit-touch");
+  await fingerKnopf("zurueck");
+  await bis(`m.seite === "start"`);
+  // Einstellungen mit dem Finger: "Aus" fuer die Knoepfe gibt es hier nicht - sonst sperrt sich ein Kind aus.
+  await fingerKnopf("einstellungen");
+  pruefe(await bis(`m.seite === "einstellungen"`) && (await knopfNamen0()).includes("touch-an") && !(await knopfNamen0()).includes("touch-aus") && await steht("✓ Von selbst"),
+    "Einstellungen am Touch-Geraet: Knöpfe „Von selbst“ und „An“, kein „Aus“");
+  await foto("10b-einstellungen-touch");
+  await fingerKnopf("zurueck");
+  await bis(`m.seite === "start"`);
+  // Zu zweit am Tablet ohne Controller: ein Hinweis, der nichts sperrt.
+  await fingerKnopf("zuzweit");
+  pruefe(await bis(`m.seite === "zuzweitfrage"`) && await steht("Spieler 2 braucht eine Tastatur oder einen Controller.") && (await gewaehlt()) === "weiter",
+    "„Zu zweit“ am Touch-Geraet ohne Controller: erst der Hinweis, „Weiter“ ist gewaehlt");
+  await foto("10c-zuzweit-hinweis");
+  await fingerKnopf("weiter");
+  pruefe(await bis(`g.scene.isActive("auswahl") && g.scene.getScene("auswahl").spieler === 2`), "„Weiter“ fuehrt trotzdem zur Levelauswahl zu zweit");
+  await werten(`messhaken.scene.getScene("auswahl").scene.start("menue")`);
+  await bis(`g.scene.isActive("menue") && m.seite === "start" && m.knoepfe.length > 0`);
   const weiterOrt = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === "weiter"); return { x: k.x, y: k.y }; })()`);
   await fingerAuf(weiterOrt.x, weiterOrt.y);
   pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.hinweisText?.visible`), "mit dem Finger auf „Weiter“ startet das Level");
   pruefe(await werten(`(() => { const s = messhaken.scene.getScene("probe"), t = s.hinweisText.text;
     return s.touchKnoepfe.sichtbar && t.includes("Ball-Knopf") && t.includes("?-Knopf") && !/Taste/.test(t); })()`),
     "im Level sind die Knoepfe sofort da, und der Auftrag nennt Knoepfe statt Tasten");
+  // Steht "Aus" schon von frueher im Speicher (oder am Laptop mit Touchscreen gewaehlt), bleiben ?, ↻ und ☰ trotzdem.
+  const EINSTELLEN = (touch) => `${MODUL("einstellungen")}.then((e) => { e.einstellen({ touch: ${jsWert(touch)} }); messhaken.scene.getScene("probe").scene.restart(); })`;
+  await werten(EINSTELLEN("aus"));
+  await bis(`s.wolf?.body && s.uhr > 0.2`);
+  pruefe(await werten(`(() => { const t = messhaken.scene.getScene("probe").touchKnoepfe, da = (w) => !!t.knoepfe.find((k) => k.was === w)?.bild.visible;
+    return t.sichtbar && !t.steuerSichtbar && da("auftrag") && da("nochmal") && da("auswahl")
+      && !["links", "rechts", "hocken", "springen", "schiessen"].some(da); })()`),
+    "Knöpfe „Aus“ mit dem Finger: ?, ↻ und ☰ bleiben, nur die Steuerknoepfe sind weg");
+  await foto("10d-level-touch-aus");
+  await werten(EINSTELLEN("auto"));
+  await bis(`s.wolf?.body && s.uhr > 0.2 && s.touchKnoepfe.steuerSichtbar`);
   await druck("ArrowLeft");
   pruefe(await bis(`!s.touchKnoepfe.sichtbar`), "eine Taste nimmt die Knoepfe wieder weg");
   cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
@@ -653,6 +743,89 @@ try {
   pruefe(await bis(PAUSE()), "verschwindet die Seite, geht die Pause auf");
   await druck("Enter");
   pruefe(await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`), "Enter auf „Weiter“ spielt weiter");
+
+  console.log("4. Finger-Knoepfe auf einem 120-Hz-Schirm (Testrunde 2)");
+  /*
+   * Auf 120 Hz rechnet das Level nur jedes zweite Bild (spiel/fluessig.ts). Die Finger-Befehle
+   * gelten nur im Bild des Aufsetzens; lag das auf einem Bild ohne Rechenschritt, gingen ↻ und ?
+   * verloren. Hier taktet die Pruefung selbst, 8,33 ms je Bild, und setzt einen Finger einmal auf
+   * ein Bild ohne und einmal auf eins mit Rechenschritt. Jeder Tipp muss wirken, vor dem Tor und am Ziel.
+   * Der Finger ist ein Zeiger des Spiels, gedrueckt fuer zwei Bilder - so liest TouchKnoepfe ihn auch.
+   */
+  // Erst wenn das neue Level gebaut ist (Pruefhaken in szene-probe.ts); vorher passte die Bedingung noch aufs alte.
+  const levelFrisch = async (name = erstes.name) => {
+    await werten(`(() => { globalThis.__levelNeu = false; globalThis.__nachCreate = () => { delete globalThis.__nachCreate; globalThis.__levelNeu = true; };
+      (messhaken.scene.getScenes(true)[0] ?? messhaken.scene.getScene("probe")).scene.start("probe", { level: ${jsWert(name)} }); })()`);
+    return bis(`globalThis.__levelNeu && g.scene.isActive("probe") && !g.scene.isActive("pause") && s.levelName === ${jsWert(name)} && s.wolf?.body && s.uhr > 0.2`, 20000);
+  };
+  const tippen120 = (was, mitSchritt) => werten(`(() => {
+    const g = messhaken, s = g.scene.getScene("probe"), welt = s.physics.world;
+    const k = s.touchKnoepfe.knoepfe.find((k) => k.was === ${jsWert(was)});
+    if (!k?.bild.visible) return { fehler: "Knopf ${was} nicht zu sehen" };
+    const p = g.input.pointers.find((p) => p.id > 0) ?? g.input.addPointer(1)[0];
+    s.schleifeSchlafen();
+    let t = g.loop.time, neu = false;
+    const d = 1000 / 120, bild = () => { t += d; g.step(t, d); };
+    s.events.once("shutdown", () => { neu = true; });
+    const vorher = s.auftragBis;
+    // Bis zum naechsten Bild mit Rechenschritt; danach wechseln Bilder ohne und mit Schritt ab.
+    // stepsLastFrame ist nach dem Bild schon wieder 0; einen Schritt verraet der Zeitrest, der faellt.
+    const schritt = () => { const rest = welt._elapsed; bild(); return welt._elapsed < rest + d - 0.01; };
+    for (let i = 0; i < 8; i++) if (schritt()) break;
+    if (${mitSchritt}) bild();
+    // ☰ oeffnet die Pause nur, wenn das Spiel nicht selbst getaktet wird; hier gibt es sich kurz als wach aus.
+    s.schleifeSchlaeft = false;
+    p.wasTouch = true; p.isDown = true; p.position.set(k.x, k.y);
+    const ohneSchritt = !schritt();
+    bild();
+    p.isDown = false;
+    for (let i = 0; i < 6; i++) bild();
+    s.schleifeSchlaeft = true;
+    const r = { ohneSchritt, neu, pause: g.scene.isActive("pause"), // Die Auswahl laedt nach dem Wechsel noch; Status 1 bis 5 heisst: sie ist unterwegs oder laeuft.
+      auswahl: g.scene.getScene("auswahl").sys.settings.status,
+      probe: g.scene.isActive("probe"),
+      level: s.levelName, auftrag: s.auftragBis > vorher };
+    s.schleifeWecken();
+    return r;
+  })()`);
+  const zumZiel = async () => {
+    await levelFrisch();
+    await werten(`(() => { const s = messhaken.scene.getScene("probe");
+      s.gefuellt = 99; s.getreten = s.level.BAELLE.length; s.wolf.setPosition(s.level.STADION.x * 48 + 170, 13 * 48 - 60); })()`);
+    const da = await bis(`s.geschafft && s.touchKnoepfe.knoepfe.find((k) => k.was === "weiter").bild.visible`, 10000);
+    if (!da) console.log("    am Ziel nicht bereit:", await werten(`(() => { const g = messhaken, s = g.scene.getScene("probe"), t = s.touchKnoepfe;
+      return JSON.stringify({ szenen: g.scene.getScenes(true).map((x) => x.sys.settings.key), level: s.levelName, geschafft: s.geschafft,
+        x: Math.round(s.wolf?.x ?? -1), sichtbar: t?.sichtbar, weiter: t?.knoepfe.find((k) => k.was === "weiter")?.bild.visible }); })()`));
+    return da;
+  };
+  /** Zweimal tippen, einmal auf ein Bild ohne, einmal auf eins mit Rechenschritt; jedes Mal muss es wirken. */
+  const zweimal = async (text, was, wirkt, vor, nach) => {
+    const r = [];
+    for (const mitSchritt of [false, true]) {
+      const bereit = await vor();
+      const e = bereit === false ? { fehler: "nicht bereit" } : await tippen120(was, mitSchritt);
+      r.push(e);
+      if (nach) await nach();
+    }
+    const fehler = r.find((e) => e.fehler)?.fehler;
+    pruefe(!fehler && r[0].ohneSchritt && !r[1].ohneSchritt && r.every(wirkt),
+      `120 Hz: ${text} (Bild ohne Schritt: ${fehler ?? (wirkt(r[0]) ? "wirkt" : "wirkt NICHT")}, mit Schritt: ${fehler ?? (wirkt(r[1]) ? "wirkt" : "wirkt NICHT")})`);
+  };
+  await levelFrisch();
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await fingerAuf(640, 150);
+  pruefe(await bis(`s.touchKnoepfe.sichtbar`), "ein Finger im Level: die Knoepfe sind da");
+  const imLevel = () => bis(`g.scene.isActive("probe") && !g.scene.isActive("pause") && s.wolf?.body && s.uhr > 0.2 && s.touchKnoepfe.sichtbar`, 20000);
+  await zweimal("? zeigt den Auftrag", "auftrag", (e) => e.auftrag && !e.neu, imLevel);
+  await zweimal("↻ faengt das Level neu an", "nochmal", (e) => e.neu && e.level === erstes.name, imLevel);
+  await zweimal("☰ oeffnet die Pause", "auswahl", (e) => e.pause, imLevel, async () => {
+    await werten(`messhaken.scene.getScene("pause")?.waehlen?.("weiter")`);
+    await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`);
+  });
+  await zweimal("am Ziel fuehrt ▶▶ ins naechste Level", "weiter", (e) => e.neu && e.level === zweites.name, zumZiel);
+  await zweimal("am Ziel faengt ↻ das Level neu an", "nochmal", (e) => e.neu && e.level === erstes.name, zumZiel);
+  await zweimal("am Ziel fuehrt ☰ zur Levelauswahl", "auswahl", (e) => e.neu && !e.probe && e.auswahl >= 1 && e.auswahl <= 5, zumZiel);
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Menue, Einstellungen und Elternschranke stimmen.");
 process.exit(rot ? 1 : 0);

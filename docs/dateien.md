@@ -36,9 +36,13 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  atlas.mjs          Animationen aus dem Rig zu einem
                                     Sprite-Atlas fuer Phaser (npm run atlas)
                  symbol.mjs         App-Symbol und Manifest fuer den
-                                    Home-Bildschirm (laeuft mit npm run atlas)
+                                    Home-Bildschirm (laeuft mit npm run atlas);
+                                    legt docs/link-vorschau.png mit dazu
                  vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
                                     dem Rig nach docs/social-preview.png
+                 link-vorschau.mjs  Bild fuer geteilte Links (og:image, 1200x630):
+                                    Menue-Landschaft aus dem Spiel, Wolf aus dem
+                                    Rig, Schriftzug; nach docs/link-vorschau.png
                  fanshop-atlas.mjs  Bereichs-, Augen- und Musterkarten, Kopfmatrizen und
                                     Kopf-Artikel fuer den Fanshop (ADR 0048, 0071; laeuft
                                     mit npm run atlas, neu nur bei Aenderung)
@@ -77,7 +81,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     und ohne Entwurf ausgeliefert (ADR 0070)
                  rechtliches-pruefen.mjs die Regel dazu und der gebaute Ordner:
                                     kein Platzhalter, kein Entwurf, keine
-                                    Debug-Meldung (CI, ADR 0070)
+                                    Debug-Meldung, Link-Vorschau im Kopf und
+                                    ihr Bild im Bau (CI, ADR 0070)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)

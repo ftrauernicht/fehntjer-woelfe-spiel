@@ -37,6 +37,8 @@ const ENTWURF = /<!--\s*ENTWURF\b/;
 const LUECKE = /\{\{\s*(name|anschrift|email)\s*\}\}/g;
 /** Ein Block, der nur stehen bleibt, wenn auch die Datenschutzerklaerung ausgeliefert wird. */
 const NUR_MIT_DATENSCHUTZ = /<!--\s*nur-mit-datenschutz\s*-->([\s\S]*?)<!--\s*\/nur-mit-datenschutz\s*-->/g;
+/** Und sein Gegenstueck: was nur dasteht, solange es keine Datenschutzerklaerung gibt (Verweis ins Spiel). */
+const NUR_OHNE_DATENSCHUTZ = /<!--\s*nur-ohne-datenschutz\s*-->([\s\S]*?)<!--\s*\/nur-ohne-datenschutz\s*-->/g;
 
 /** Woher die Angaben kommen: SPIEL_BETREIBER schlaegt die Datei. */
 export function betreiberLesen(wurzel, umgebung = process.env) {
@@ -71,7 +73,8 @@ const zeigen = (s, markieren) => (markieren && String(s).includes(PLATZHALTER) ?
 
 /**
  * Setzt die Angaben ein. `datenschutz`: wird die Datenschutzerklaerung mit
- * ausgeliefert? Sonst fallen die Verweise darauf weg - kein Link ins Leere.
+ * ausgeliefert? Sonst fallen die Verweise darauf weg - kein Link ins Leere -,
+ * und an ihrer Stelle steht, wo im Spiel nachzulesen ist, was es sendet.
  */
 export function seiteFuellen(html, a, { datenschutz = true, markieren = false } = {}) {
   const werte = {
@@ -83,6 +86,7 @@ export function seiteFuellen(html, a, { datenschutz = true, markieren = false } 
   const mail = text(a?.email) ? `<a href="mailto:${maskieren(a.email)}">${werte.email}</a>` : werte.email;
   return html
     .replace(NUR_MIT_DATENSCHUTZ, (_g, innen) => (datenschutz ? innen : ""))
+    .replace(NUR_OHNE_DATENSCHUTZ, (_g, innen) => (datenschutz ? "" : innen))
     .replace(/\{\{\s*email-link\s*\}\}/g, mail)
     .replace(LUECKE, (_g, n) => werte[n]);
 }

@@ -30,7 +30,7 @@ import { join, resolve } from "node:path";
 const MODUL = "virtual:dateien";
 const AUFGELOEST = "\0" + MODUL;
 
-export const FESTER_NAME = (d) => d === "manifest.webmanifest" || /^symbol-.*\.png$/.test(d);
+export const FESTER_NAME = (d) => d === "manifest.webmanifest" || d === "link-vorschau.png" || /^symbol-.*\.png$/.test(d);
 const WERKZEUGBLATT = (d, alle) => d === "kulisse.png" || d === "kulisse.json" || d.startsWith("kulisse-vorrat.")
   || (d.endsWith(".png") && !FESTER_NAME(d) && alle.has(d.replace(/\.png$/, ".webp")));
 

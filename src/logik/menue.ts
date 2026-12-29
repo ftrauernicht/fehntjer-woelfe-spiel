@@ -25,10 +25,20 @@ export interface Aufgabe { readonly a: number; readonly b: number }
  * kennt es nicht aus dem Einmaleins. `zahl` liefert [0, 1) - die Szene gibt
  * Math.random, die Pruefung eine feste Folge. Mit der Simulation hat das
  * nichts zu tun: Deren Zufall (logik/zufall.ts) wird hier nicht beruehrt.
+ *
+ * `nicht`: die letzte Aufgabe. Die naechste ist eine andere - wer falsch
+ * geraten hat, soll nicht dieselbe Aufgabe gleich noch einmal raten koennen
+ * (Testrunde 29.12.2026). Liefert `zahl` stur dasselbe, kommt nach einigen
+ * Versuchen die naechste Aufgabe der Reihe.
  */
-export function aufgabeZiehen(zahl: () => number): Aufgabe {
+export function aufgabeZiehen(zahl: () => number, nicht: Aufgabe | null = null): Aufgabe {
   const ziehen = (von: number, bis: number) => von + Math.min(bis - von, Math.floor(zahl() * (bis - von + 1)));
-  return { a: ziehen(12, 19), b: ziehen(3, 9) };
+  const gleich = (f: Aufgabe) => !!nicht && f.a === nicht.a && f.b === nicht.b;
+  for (let i = 0; i < 8; i++) {
+    const f = { a: ziehen(12, 19), b: ziehen(3, 9) };
+    if (!gleich(f)) return f;
+  }
+  return { a: nicht!.a, b: nicht!.b === 9 ? 3 : nicht!.b + 1 };
 }
 
 export const aufgabeText = (f: Aufgabe): string => `${f.a} × ${f.b} = ?`;

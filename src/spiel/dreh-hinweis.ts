@@ -9,6 +9,11 @@
  * im leeren Band UEBER dem Spielbild und verdeckt nichts davon: Wer hochkant
  * weiterspielen oder lesen will, kann das.
  *
+ * Unter dem Handy steht "Quer halten" (Testrunde 2: Nicht jedes Kind las das
+ * Bild allein als Aufforderung). Handy und Wort teilen sich das Band in einer
+ * Flex-Spalte; das Handy schrumpft zuerst, so ragt auf hohen Tablets
+ * (iPad hochkant) nichts mehr ins Spielbild.
+ *
  * Hier nur, was CSS nicht kann:
  * - Antippen schiebt ihn weg.
  * - Beim naechsten Levelstart (`drehHinweisWieder`) und bei jedem neuen Drehen

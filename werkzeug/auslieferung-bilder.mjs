@@ -40,5 +40,6 @@ export const kulisse = (ein, aus) =>
 /** Die naechste Zweierpotenz - nur solche Texturen bekommen in WebGL 1 Mipmaps. */
 export const zweierPotenz = (n) => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
 
-/** PNGs, die KEIN WebP bekommen (werkzeug/webp-bauen.mjs): die ganzen Blaetter und die Startsymbole. */
-export const NICHT_UMWANDELN = (name) => /^(wolf|kulisse)\.png$/.test(name) || /^symbol-/.test(name);
+/** PNGs, die KEIN WebP bekommen (werkzeug/webp-bauen.mjs): die ganzen Blaetter, die Startsymbole und das
+ * Bild fuer geteilte Links - Messenger holen es unter festem Namen, nicht jeder liest WebP. */
+export const NICHT_UMWANDELN = (name) => /^(wolf|kulisse)\.png$/.test(name) || /^symbol-/.test(name) || name === "link-vorschau.png";
