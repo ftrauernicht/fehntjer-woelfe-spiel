@@ -218,6 +218,21 @@ export function mussWaehlen(stand: Profile): boolean {
   return stand.liste.length > 1 || stand.liste.some((p) => p.code !== null);
 }
 
+// --- SPIELER 2 AM SELBEN GERAET (ADR 0083) ------------------------------------
+
+/** Wen Spieler 2 waehlen kann: jedes Profil auf dem Geraet ausser dem, das als Spieler 1 spielt. */
+export const mitspielerWahl = (stand: Profile, spieler1: string | null): Profil[] =>
+  stand.liste.filter((p) => p.id !== spieler1);
+
+/**
+ * Gilt die Wahl fuer Spieler 2 noch? Nein, wenn das Profil geloescht ist oder
+ * inzwischen selbst Spieler 1 spielt: Ein Profil bekommt nie zweimal Punkte
+ * fuer denselben Lauf. null heisst: Spieler 2 spielt ohne Profil.
+ */
+export function mitspielerGilt(stand: Profile, spieler1: string | null, id: string | null): string | null {
+  return id !== null && id !== spieler1 && finden(stand, id) ? id : null;
+}
+
 /**
  * Profile wiederfinden, deren Daten im Speicher liegen, die aber in der
  * Liste fehlen - weil die Liste kaputt war oder ein Loeschen mittendrin

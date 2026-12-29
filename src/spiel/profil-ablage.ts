@@ -18,8 +18,8 @@
  * oeffnet, hinterlaesst nichts. Bis dahin ist das Profil vorlaeufig.
  */
 import {
-  aendern, aktivesProfil, anlegen, entfernen, idAus, INDEX_SCHLUESSEL, lesen, leer, mussWaehlen, neueId, praefix,
-  schluessel, uebernehmen, umstellen, vorschlag, waehlen, wiederfinden,
+  aendern, aktivesProfil, anlegen, entfernen, finden, idAus, INDEX_SCHLUESSEL, lesen, leer, mitspielerGilt, mussWaehlen,
+  neueId, praefix, schluessel, uebernehmen, umstellen, vorschlag, waehlen, wiederfinden,
   type Bildcode, type Profil, type Profile,
 } from "../logik/profile.js";
 import { lesen as erfolgeLesen } from "../logik/erfolge.js";
@@ -46,6 +46,12 @@ let altNurGelesen: string | null = null;
  * naechste Kind wieder selbst.
  */
 let gewaehlt = false;
+/**
+ * Spieler 2 am selben Geraet (ADR 0083): das Profil, das er sich vor dem Spiel
+ * zu zweit ausgesucht hat, oder null fuer "Ohne Profil". Wie `gewaehlt` nur im
+ * Speicher der Seite - nach dem Neuladen waehlt er wieder.
+ */
+let zweiter: string | null = null;
 
 const holen = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const setzen = (k: string, v: string): boolean => {
@@ -161,15 +167,44 @@ const gewechselt = (): void => { for (const tun of beobachter) tun(); };
 /** Der Vorschlag fuer "Neues Profil". "Neu würfeln" ruft es noch einmal. */
 export const namensVorschlag = (): { name: string; zahl: number } => vorschlag(laden(), wuerfel);
 
-/** Legt an und waehlt es. null: Das Geraet ist voll, oder eine neuere Fassung hat die Liste. */
-export function profilAnlegen(neu: { name: string; zahl: number; farbe?: number; code?: Bildcode | null }): Profil | null {
+/**
+ * Legt an und waehlt es. null: Das Geraet ist voll, oder eine neuere Fassung hat die Liste.
+ * `fuerSpieler2`: Spieler 2 legt sich an (ADR 0083). Dann bleibt Spieler 1, wer er ist,
+ * und das neue Profil spielt als Spieler 2.
+ */
+export function profilAnlegen(neu: { name: string; zahl: number; farbe?: number; code?: Bildcode | null },
+                              fuerSpieler2 = false): Profil | null {
   if (nurLesen) return null;
   const s = laden();
   const angelegt = anlegen(s, { id: neueId(s, wuerfel), ...neu }, wuerfel, Date.now());
   if (!angelegt) return null;
+  if (fuerSpieler2) {
+    const p = finden(angelegt, angelegt.aktiv);
+    stand = { ...angelegt, aktiv: s.aktiv };
+    listeMerken();
+    zweiter = p?.id ?? null;
+    return p;
+  }
   stand = angelegt; vorlaeufig = null; gewaehlt = true;
   listeMerken(); gewechselt();
   return aktivesProfil(stand);
+}
+
+// --- SPIELER 2 AM SELBEN GERAET (ADR 0083) -------------------------------------
+
+/**
+ * Wer als Spieler 2 spielt, oder null: ohne Profil. Spielt sein Profil
+ * inzwischen als Spieler 1 oder ist es geloescht, gilt die Wahl nicht mehr.
+ */
+export function mitspieler(): Profil | null {
+  const s = laden();
+  zweiter = mitspielerGilt(s, aktiv().id, zweiter);
+  return finden(s, zweiter);
+}
+
+/** Erst rufen, wenn der Bildcode stimmt. null: Spieler 2 spielt ohne Profil. */
+export function mitspielerSetzen(id: string | null): void {
+  zweiter = mitspielerGilt(laden(), aktiv().id, id);
 }
 
 /** Erst rufen, wenn der Bildcode stimmt (logik/profile.ts, `codeStimmt`). */

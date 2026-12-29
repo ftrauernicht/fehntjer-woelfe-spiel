@@ -15,7 +15,8 @@
  *      Tasten und Maus, das Band, das keine Kachel ueberdeckt, und Blaettern
  *      mit Taste, Mausklick und Finger (14 Level, Attrappen nur in der Seite).
  *      Was zusammen geschafft ist (Teil "zusammen", ADR 0078): Medaillen mit
- *      Schild auf den Saison-Kacheln, Medaillen auf der Koop-Kachel.
+ *      Schild auf den Saison-Kacheln, Medaillen auf der Koop-Kachel; zu zweit
+ *      Geschafftes oeffnet das naechste Level wie allein (ADR 0083).
  *      Kein haengender Knopf: Finger auf Springen, Seite verborgen und wieder da,
  *      „Weiter“ - der Wolf springt nicht weiter; pointercancel laesst los.
  *
@@ -24,7 +25,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
-import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
+import { eintragen, keine, lesen, offen, vereint, weiterBei, zeitText } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { abschnitte, KACHEL_FLAECHE, KACHEL_REGEL, rasterRechnen, rasterSchritt } from "../src/logik/auswahl.ts";
 import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
@@ -44,6 +45,13 @@ console.log("1. Die Regel");
   pruefe(offen(eintragen(keine(), "c", e("bronze", 5, 9)), R, "c"), "ein selbst geschafftes bleibt offen");
   pruefe(!offen(eins, R, "fremd"), "ein unbekanntes Level ist nie offen");
   pruefe(weiterBei(keine(), R) === "a" && weiterBei(eins, R) === "b", "weiter geht es beim ersten offenen, das fehlt");
+  // Zu zweit geschafft oeffnet das naechste wie allein (ADR 0083): offen rechnet mit beiden Teilen vereint.
+  const zuZweitA = eintragen(keine(), "a", e("gold", 3, 70));
+  pruefe(gleich(R.map((n) => offen(vereint(keine(), zuZweitA), R, n)), [true, true, false]), "zu zweit geschafft oeffnet das naechste (vereint)");
+  pruefe(weiterBei(vereint(keine(), zuZweitA), R) === "b", "und „Weiter“ geht dorthin");
+  pruefe(gleich(vereint(eins, zuZweitA).level.a, e("gold", 9, 50)), "vereint nimmt je Zahl das Beste aus allein und zu zweit");
+  pruefe(gleich(vereint(eins, keine()).level, eins.level) && vereint(eins, zuZweitA).geaendert === undefined,
+    "ohne Zusammen bleibt es bei allein; vereint wird nie gespeichert (kein Zeitstempel)");
   pruefe(gleich(eintragen(eins, "a", e("bronze", 12, 40)).level.a, e("silber", 12, 40)), "je Zahl das Beste: Rang bleibt, Baelle und Zeit verbessern sich");
   pruefe(eintragen(eins, "a", e("platin", 1, 99)).level.a.rang === "platin", "Platin steht ueber Gold und Silber");
   pruefe(gleich(lesen(JSON.stringify(eins)), eins), "gespeichert und gelesen ist dasselbe");
@@ -275,10 +283,14 @@ try {
     await werten(`messhaken.scene.getScene("auswahl").waehlen(0)`);
     await new Promise((r) => setTimeout(r, 200)); await foto("6-zusammen-saison");
   }
-  // Was nur zu zweit geschafft ist, oeffnet kein Level allein: offen rechnet weiter mit den Erfolgen allein.
+  // Zu zweit Geschafftes oeffnet das naechste Level wie allein (ADR 0083); die Medaillen allein bleiben, wie sie sind.
   await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify({ ...zusammen, level: { ...zusammen.level, [LEVEL_LISTE[2]?.name ?? "x"]: { rang: "gold", baelle: 1, zeit: 9 } } }))})`);
-  pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll} && ${plaetze(2)} === "bronze-zusammen,silber-zusammen,gold-zusammen,leer"`),
-    `zu zweit Geschafftes oeffnet kein weiteres Level (${offenSoll} offen wie vorher), zeigt aber seine Medaillen mit Schild`);
+  const offenZuZweit = new Set([...[erstes.name, zweites.name, LEVEL_LISTE[2]?.name, letztes.name], LEVEL_LISTE[3]?.name]).size;
+  pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenZuZweit} && w.tafeln[3].offen && ${plaetze(2)} === "bronze-zusammen,silber-zusammen,gold-zusammen,leer"`),
+    `zu zweit Geschafftes oeffnet das naechste Level (${offenZuZweit} offen statt ${offenSoll}) und zeigt seine Medaillen mit Schild`);
+  pruefe(await werten(`(() => { const w = messhaken.scene.getScene("auswahl"); return ${unten(3)}; })()`).then((t) => t === "noch nicht geschafft"),
+    `„${LEVEL_LISTE[3]?.titel}“ ist offen und noch nicht geschafft`);
+  await foto("7-zusammen-offen");
   await werten(`localStorage.removeItem(${PROFIL_ZUSAMMEN})`);
 
   // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.

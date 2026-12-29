@@ -10,7 +10,8 @@
  *   2b. Zwei Staende desselben Profils zusammenfuehren (logik/abgleich.ts).
  *   3. Der Speicher im Spiel: Umstellung des alten Fortschritts, nichts
  *      geschrieben ohne Anlass, kaputte Liste, neuere Fassung, Wechsel und
- *      Loeschen eines Profils samt Namensraum.
+ *      Loeschen eines Profils samt Namensraum. Spieler 2 am selben Geraet mit
+ *      eigenem Profil (ADR 0083): angelegt ohne Wechsel, Punkte in seinem Namensraum.
  *   4. Die Oberflaeche mit Tasten und Mausklicks: "Wer spielt?", Bildcode
  *      falsch und richtig, Neues Profil, Bildcode einrichten, hinter der
  *      Elternschranke Bildcode aus und Loeschen. --fotos <ordner> legt Bilder ab.
@@ -21,9 +22,10 @@ import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { GESTRICHEN } from "./namen-uebersicht.mjs";
 import { ADJEKTIVE, GESPERRTE_PAARE, GESPERRTE_ZAHLEN, NOMEN, alleNamen, gebeugt, nameAus, nameWuerfeln, zahlWuerfeln } from "../src/logik/namen.ts";
 import {
-  anlegen, codeStimmt, entfernen, ERSATZNAME, freieFarbe, HOECHSTENS, idAus, leer, lesen, mussWaehlen, neueId,
-  schluessel, umstellen, waehlen, wiederfinden, zeilen,
+  anlegen, codeStimmt, entfernen, ERSATZNAME, freieFarbe, HOECHSTENS, idAus, leer, lesen, mitspielerGilt, mitspielerWahl,
+  mussWaehlen, neueId, schluessel, umstellen, waehlen, wiederfinden, zeilen,
 } from "../src/logik/profile.ts";
+import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 import { eintragen, keine, lesen as erfolgeLesen } from "../src/logik/erfolge.ts";
 import { erfolgeZusammen, mengeZusammen, profilZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 import { zufallAus } from "../src/logik/zufall.ts";
@@ -113,6 +115,14 @@ console.log("2. Die Profilregel");
   pruefe(wiederfinden(eins, ["a1b2c3"], z) === eins, "nichts verwaist: alles bleibt, wie es ist");
   const u = umstellen(leer(), "alt000", z);
   pruefe(u.liste.length === 1 && u.aktiv === "alt000", "Umstellung: ein erstes Profil, und es ist gewaehlt");
+
+  // Spieler 2 am selben Geraet (ADR 0083).
+  const mitZweitem = anlegen(eins, { id: "d4e5f6", name: "Flinke Möwe", zahl: 1 }, z);
+  pruefe(gleich(mitspielerWahl(mitZweitem, "a1b2c3").map((p) => p.id), ["d4e5f6"]) && mitspielerWahl(eins, "a1b2c3").length === 0,
+    "Spieler 2 waehlt aus allen Profilen ausser dem von Spieler 1");
+  pruefe(mitspielerGilt(mitZweitem, "a1b2c3", "d4e5f6") === "d4e5f6" && mitspielerGilt(mitZweitem, "d4e5f6", "d4e5f6") === null
+    && mitspielerGilt(mitZweitem, "a1b2c3", "zzz999") === null && mitspielerGilt(mitZweitem, "a1b2c3", null) === null,
+    "die Wahl gilt nicht mehr, wenn das Profil selbst Spieler 1 ist oder fehlt; null heisst ohne Profil");
 }
 
 console.log("2b. Zwei Staende zusammenfuehren (fuer den spaeteren Server-Abgleich)");
@@ -245,6 +255,29 @@ try {
   a = await alles(); l = await liste();
   pruefe(!Object.keys(a).some((k) => k.includes(nach.id)) && l.liste.length === 1 && l.aktiv === id1,
     "Loeschen raeumt den ganzen Namensraum, auch Teile, die die Ablage nicht kennt");
+
+  // --- Spieler 2 am selben Geraet (ADR 0083): ein eigenes Profil, ohne dass Spieler 1 wechselt.
+  const zwei = await ablage(`(a) => { const p = a.profilAnlegen(a.namensVorschlag(), true);
+    return { id: p.id, aktiv: a.aktiv().id, mit: a.mitspieler()?.id ?? null }; }`);
+  l = await liste();
+  pruefe(zwei.aktiv === id1 && zwei.mit === zwei.id && l.aktiv === id1 && l.liste.length === 2,
+    "Spieler 2 legt sich ein Profil an: Spieler 1 bleibt aktiv, das neue spielt als Spieler 2");
+  const platin = `{ rang: "platin", baelle: 9, zeit: 80 }`;
+  const konten = await werten(`Promise.all([${MODUL("fanshop-ablage")}, ${MODUL("erfolge-ablage")}]).then(([f, e]) => {
+    const vorher = [f.punkte(), f.punkteVon(${jsWert(zwei.id)})];
+    e.zusammenMerkenFuer(${jsWert(zwei.id)}, ${jsWert(ERSTES)}, ${platin}); f.abschlussMerkenFuer(${jsWert(zwei.id)}, ${jsWert(ERSTES)});
+    return { vorher, nachher: [f.punkte(), f.punkteVon(${jsWert(zwei.id)})], allein1: e.erfolge().level[${jsWert(ERSTES)}]?.rang,
+      zusammen1: e.zusammen().level[${jsWert(ERSTES)}]?.rang ?? null }; })`);
+  a = await alles();
+  pruefe(konten.nachher[1] - konten.vorher[1] === rangPunkte("platin") + ABSCHLUSSPUNKTE && konten.nachher[0] === konten.vorher[0]
+    && JSON.parse(a[`fehntjer-woelfe:profil:${zwei.id}:zusammen`]).level[ERSTES].rang === "platin" && konten.zusammen1 === null,
+    `Punkte fuer Spieler 2 landen in seinem Namensraum (+${konten.nachher[1] - konten.vorher[1]}), Spieler 1 bleibt unberuehrt`);
+  const danach = await ablage(`(a) => { a.mitspielerSetzen(${jsWert(id1)}); const selbst = a.mitspieler()?.id ?? null;
+    a.mitspielerSetzen(${jsWert(zwei.id)}); a.profilWaehlen(${jsWert(zwei.id)}); const getauscht = a.mitspieler()?.id ?? null;
+    a.profilWaehlen(${jsWert(id1)}); return { selbst, getauscht, spaeter: a.mitspieler()?.id ?? null }; }`);
+  pruefe(gleich(danach, { selbst: null, getauscht: null, spaeter: null }),
+    "Spieler 1 kann nicht zugleich Spieler 2 sein; wird das Profil von Spieler 2 selbst Spieler 1, ist die Wahl weg");
+  await ablage(`(a) => a.profilLoeschen(${jsWert(zwei.id)})`);
 
   // --- Kaputte Liste: Die Daten bleiben und finden ihr Profil wieder.
   await neuLaden(`localStorage.setItem("fehntjer-woelfe:profile", "{kaputt")`);

@@ -21,7 +21,7 @@ import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/le
 import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
 import type { Richtung } from "../logik/menue.js";
-import { erfolge, zusammen } from "./erfolge-ablage.js";
+import { erfolge, geschafft, zusammen } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
@@ -92,6 +92,8 @@ export class SzeneAuswahl extends Phaser.Scene {
     this.tafeln = []; this.reiter = []; this.raster = []; this.punkte = []; this.gedrueckt.clear(); this.merker.clear();
     this.obenAufReitern = false;
     const stand = erfolge();
+    // Offen ist, was nach einem geschafften Level kommt, allein oder zu zweit geschafft (ADR 0083).
+    const offenNach = geschafft();
     const reihe = LEVEL_LISTE.map((l) => l.name);
     // Testbuehnen nur mit ?buehnen (ADR 0053).
     const buehnen = new URLSearchParams(location.search).has("buehnen") ? BUEHNEN : [];
@@ -150,7 +152,7 @@ export class SzeneAuswahl extends Phaser.Scene {
       const nummern: number[] = [];
       for (const [j, l] of a.eintraege.entries()) {
         nummern.push(this.tafeln.length);
-        this.tafelBauen(l, raster, j, k, a.name === "saison", stand, reihe, masz);
+        this.tafelBauen(l, raster, j, k, a.name === "saison", stand, offenNach, reihe, masz);
       }
       this.raster.push({ raster, tafeln: nummern });
     }
@@ -171,7 +173,7 @@ export class SzeneAuswahl extends Phaser.Scene {
       fontFamily: SCHRIFT, fontSize: "19px", fontStyle: "bold", color: "#18181b" }).setOrigin(0.5);
 
     const namen = this.tafeln.map((t) => t.name);
-    const start = daten.level && namen.includes(daten.level) ? daten.level : weiterBei(stand, reihe);
+    const start = daten.level && namen.includes(daten.level) ? daten.level : weiterBei(offenNach, reihe);
     this.waehlen(Math.max(0, namen.indexOf(start)));
 
     const t = this.input.keyboard!;
@@ -218,13 +220,13 @@ export class SzeneAuswahl extends Phaser.Scene {
 
   /** Eine Kachel bauen, an ihren Platz im Raster ihres Abschnitts. */
   private tafelBauen(l: LevelEintrag, raster: Raster, j: number, abschnitt: number, saison: boolean,
-                     stand: ReturnType<typeof erfolge>, reihe: string[], masz: number): void {
+                     stand: ReturnType<typeof erfolge>, offenNach: ReturnType<typeof erfolge>, reihe: string[], masz: number): void {
     const i = this.tafeln.length, p = raster.plaetze[j]!, { breite: b, hoehe: h } = raster;
     const { x, y } = p;
     // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Koop-Level merken sich, was zusammen
     // geschafft ist (ADR 0078); Testbuehnen merken sich nichts.
     const koop = leveltyp(l.daten) === "zuzweit";
-    const frei = saison ? offen(stand, reihe, l.name) : startbar(l.daten, this.spieler);
+    const frei = saison ? offen(offenNach, reihe, l.name) : startbar(l.daten, this.spieler);
     const e = saison ? stand.level[l.name] : undefined;
     // Gemerkt wird fuer die Saison und die Koop-Level; die Koop-Probe unter den Testbuehnen zeigt nichts.
     const merkt = saison || KOOP_LEVEL.includes(l);

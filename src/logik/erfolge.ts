@@ -88,6 +88,18 @@ export function eintragen(stand: Erfolge, name: string, neu: Erfolg, jetzt?: num
 }
 
 /**
+ * Was ein Profil ueberhaupt geschafft hat, allein ODER zusammen, je Level das
+ * Beste aus beiden (ADR 0083). Danach richtet sich, welche Level offen sind und
+ * wo es weitergeht; Medaillen, Meilensteine und Bestenliste allein lesen
+ * weiter nur "erfolge". Ohne `geaendert`: Das hier wird nie gespeichert.
+ */
+export function vereint(allein: Erfolge, zusammen: Erfolge): Erfolge {
+  const level: Record<string, Erfolg> = { ...allein.level };
+  for (const [name, e] of Object.entries(zusammen.level)) level[name] = bester(level[name], e);
+  return { version: VERSION, level };
+}
+
+/**
  * Darf man hinein? Das erste immer, jedes weitere, wenn das davor geschafft
  * ist. Ein selbst geschafftes bleibt offen - auch wenn spaeter eines davor
  * eingeschoben wird.

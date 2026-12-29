@@ -112,22 +112,32 @@ async function einmal(id: string): Promise<Zustand> {
 }
 
 let laeuft: Promise<void> | null = null;
-let nochmal = false;
+/**
+ * Welche Profile noch abzugleichen sind, in der Reihenfolge des Rufens. Meist
+ * nur das aktive; zu zweit am selben Geraet auch das von Spieler 2 (ADR 0083).
+ * Jedes Profil hat sein eigenes Geheimnis in seinem Teil "abgleich".
+ */
+const warteschlange = new Set<string>();
 const hoerer = new Set<() => void>();
 /** Fuer das Menue: Bescheid, wenn ein Abgleich fertig ist (Wolke an oder aus). Gibt das Abmelden zurueck. */
 export function beiAenderung(tun: () => void): () => void { hoerer.add(tun); return () => hoerer.delete(tun); }
 const melden = (): void => { for (const tun of hoerer) tun(); };
 
 /**
- * Den aktiven Stand abgleichen, sobald es geht. Mehrfach rufen schadet nicht:
- * Laeuft schon einer, kommt danach genau einer nach. Das Versprechen ist
- * erfuellt, wenn alles durch ist (fuer Werkzeuge; das Spiel wartet nie).
+ * Einen Stand abgleichen, sobald es geht - ohne `id` den aktiven. Mehrfach
+ * rufen schadet nicht: Laeuft schon einer, kommt danach genau einer je Profil
+ * nach. Das Versprechen ist erfuellt, wenn alles durch ist (fuer Werkzeuge;
+ * das Spiel wartet nie).
  */
-export function abgleichBald(): Promise<void> {
+export function abgleichBald(id?: string): Promise<void> {
   if (!eingeschaltet() || !gespeichert()) return Promise.resolve();
-  if (laeuft) { nochmal = true; return laeuft; }
+  warteschlange.add(id ?? aktiv().id);
+  if (laeuft) return laeuft;
   laeuft = (async () => {
-    do { nochmal = false; await einmal(aktiv().id); } while (nochmal);
+    for (let naechstes = warteschlange.values().next(); !naechstes.done; naechstes = warteschlange.values().next()) {
+      warteschlange.delete(naechstes.value);
+      await einmal(naechstes.value);
+    }
   })().finally(() => { laeuft = null; melden(); });
   return laeuft;
 }

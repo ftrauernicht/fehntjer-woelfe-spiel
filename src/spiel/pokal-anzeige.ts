@@ -258,6 +258,10 @@ export class PokalAnzeige {
  *
  * Allein und zu zweit (ADR 0078), nicht nach einem Lauf des Bots. Ebenfalls
  * nur Anzeige, nach der Spieluhr.
+ *
+ * Hat zu zweit am selben Geraet auch Spieler 2 ein Profil (ADR 0083), gibt es
+ * zwei davon: Jeder Zaehler steht etwas zur Seite und traegt den Rand in der
+ * Farbe des Schilds ueber seinem Wolf (rot Spieler 1, schwarz Spieler 2).
  */
 export class PunkteFlug {
   private seit: number | null = null;
@@ -267,44 +271,54 @@ export class PunkteFlug {
   private gezeigt = -1;
   /** Wie weit der Zaehler tiefer steht als sonst - online steht oben die Zeile mit dem Partner (spiel/fern-anzeige.ts). */
   private tiefer = 0;
-  private zaehler: { rahmen: Phaser.GameObjects.Rectangle; bild: PunkteBild } | null = null;
+  /** Zu zweit mit zwei Profilen: so weit neben der Mitte steht der Zaehler. */
+  private seitlich = 0;
+  private zaehler: { rahmen: Phaser.GameObjects.Rectangle; bild: PunkteBild; schild: Phaser.GameObjects.Text | null } | null = null;
   private flug: PunkteBild | null = null;
 
   constructor(private readonly szene: Phaser.Scene) {}
 
   /**
    * Los geht's: `vorher` stand auf dem Konto, `dazu` kommt hinzu; `von` ist die Stelle im Bild, wo es aufsteigt.
-   * `tiefer`: so viel tiefer als sonst steht der Zaehler.
+   * `tiefer`: so viel tiefer als sonst steht der Zaehler. `neben`: zu zweit mit zwei Profilen
+   * die Verschiebung zur Seite und die Farbe des Rands.
    */
-  starten(uhr: number, vorher: number, dazu: number, von: { x: number; y: number }, tiefer = 0): void {
+  starten(uhr: number, vorher: number, dazu: number, von: { x: number; y: number }, tiefer = 0,
+          neben?: { x: number; rand: number; name: string }): void {
     if (dazu <= 0) return;
     const s = this.szene;
-    this.tiefer = tiefer;
+    this.tiefer = tiefer; this.seitlich = neben?.x ?? 0;
     this.seit = uhr; this.vorher = vorher; this.dazu = dazu; this.gezeigt = vorher;
     // Im Bild halten: Steht der Wolf am Rand oder hinkt die Kamera nach, steigt es trotzdem sichtbar auf.
     this.von = { x: Phaser.Math.Clamp(von.x, 90, s.scale.width - 90), y: Phaser.Math.Clamp(von.y, 200, s.scale.height - 60) };
-    const rahmen = s.add.rectangle(0, 0, 200, 64, 0xffffff).setRounded(32).setStrokeStyle(3, 0x18181b)
+    const rahmen = s.add.rectangle(0, 0, 200, 64, 0xffffff).setRounded(32).setStrokeStyle(neben ? 6 : 3, neben?.rand ?? 0x18181b)
       .setScrollFactor(0).setDepth(106);
     const bild = punkteBild(s, 0, 0, vorher, { hoehe: 44 });
     bild.ding.setScrollFactor(0).setDepth(107);
-    this.zaehler = { rahmen, bild };
+    // Darunter, wem er gehoert: dasselbe Schild wie ueber dem Wolf.
+    const schild = neben ? s.add.text(0, 0, neben.name, {
+      fontFamily: "system-ui, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#ffffff",
+      backgroundColor: `#${neben.rand.toString(16).padStart(6, "0")}`, padding: { x: 7, y: 3 },
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(107) : null;
+    this.zaehler = { rahmen, bild, schild };
     this.flug = punkteBild(s, this.von.x, this.von.y, `+${dazu}`, { hoehe: 52, farbe: "#ffffff", rand: "#18181b" });
     this.flug.ding.setScrollFactor(0).setDepth(108);
     this.stellen(uhr);
   }
 
   /** Wo der Zaehler steht: oben in der Mitte, ueber der Tafel "Geschafft". */
-  private ziel(): { x: number; y: number } { return { x: this.szene.scale.width / 2, y: 64 + this.tiefer }; }
+  private ziel(): { x: number; y: number } { return { x: this.szene.scale.width / 2 + this.seitlich, y: 64 + this.tiefer }; }
 
   stellen(uhr: number): void {
     if (this.seit === null || !this.zaehler || !this.flug) return;
-    const t = uhr - this.seit, z = this.ziel(), { rahmen, bild } = this.zaehler;
+    const t = uhr - this.seit, z = this.ziel(), { rahmen, bild, schild } = this.zaehler;
     // 0 bis 0,3 s: der Zaehler springt auf.
     const auf = zurueckschwingen(Math.min(1, t / 0.3));
     // 1,3 s: "+20" ist angekommen, der Zaehler federt einmal.
     const stoss = t >= 1.3 && t < 1.6 ? Math.sin(Math.PI * (t - 1.3) / 0.3) * 0.18 : 0;
     rahmen.setPosition(z.x, z.y).setScale(auf + stoss);
     bild.ding.setPosition(z.x, z.y).setScale(auf + stoss);
+    schild?.setPosition(z.x, z.y + 38).setScale(auf);
     // Hochzaehlen von 1,3 bis 2,1 s. Nur neu schreiben, wenn sich die Zahl aendert.
     const n = this.vorher + Math.round(this.dazu * Math.min(1, Math.max(0, (t - 1.3) / 0.8)));
     if (n !== this.gezeigt) { this.gezeigt = n; bild.zahl.setText(String(n)); bild.neuMitte(); }

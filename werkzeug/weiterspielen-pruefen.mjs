@@ -128,7 +128,7 @@ try {
   pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("online") && !(await A.namen()).includes("abgleich"),
     "hinter der Elternschranke: ein Schalter „Online“, kein eigener fuer Weiterspielen (ADR 0066)");
   await A.auf("online");
-  pruefe((await A.seite()) === "onlineschalter" && await A.steht("Auf einem anderen Gerät weiterspielen."), "die Seite sagt, was online liegt");
+  pruefe((await A.seite()) === "onlineschalter" && await A.steht("auf einem anderen Gerät weiterspielen."), "die Seite sagt, was online liegt");
   pruefe(await A.m(`m.knoepfe.find((k) => k.name === "online-aus").rahmen.fillColor === 0xbf0b02 && m.knoepfe[m.wahl].name === "online-aus"`),
     "der Schalter steht auf Aus, die Wahl auch");
   await A.foto("1-online-aus");
@@ -207,6 +207,22 @@ try {
   pruefe(Object.keys(lev).sort().join() === "dorf,probe,wieke" && lev.probe.rang === "gold" && lev.probe.baelle === 3,
     "beide haben alle drei Level, je Level das Beste");
   pruefe(standText(JSON.parse(tA)) === standText(JSON.parse(tB)), "Tablet und Handy sind gleich (bis auf die Reihenfolge der Felder)");
+
+  // --- 4b. Zwei Profile auf einem Geraet (ADR 0083): Spieler 2 spielt mit eigenem Profil, das Tablet
+  //     gleicht beide ab, jedes mit seinem eigenen Geheimnis. Spieler 1 bleibt dabei aktiv.
+  const id2 = await A.mod(`const p = pa.profilAnlegen(pa.namensVorschlag(), true);
+    ea.zusammenMerkenFuer(p.id, "wieke", { rang: "gold", baelle: 4, zeit: 120 }); return p.id;`);
+  pruefe(await A.bis(`ab.zustand(${jsWert(id2)}) === "gleich" && ab.zustand() === "gleich"`),
+    "Spieler 2 mit eigenem Profil: nach seinem Ergebnis zu zweit sind beide Profile beim Dienst");
+  pruefe(await A.mod(`return pa.aktiv().id;`) === id, "Spieler 1 bleibt dabei das aktive Profil");
+  {
+    const geheim = await A.mod(`return [JSON.parse(pa.profilTeilLesen(${jsWert(id)}, "abgleich")).geheimnis,
+      JSON.parse(pa.profilTeilLesen(${jsWert(id2)}, "abgleich")).geheimnis];`);
+    const beimDienst = await fetch(`${adresse}/profil/abgleich`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: id2, geheimnis: geheim[1], stand: null }) }).then((r) => r.json());
+    pruefe(geheim[0] !== geheim[1] && beimDienst.stand?.teile?.zusammen?.level?.wieke?.rang === "gold",
+      "jedes Profil hat sein eigenes Geheimnis, und der Dienst haelt das Ergebnis von Spieler 2 in dessen Profil");
+  }
 
   // --- 5. Ohne Netz: die Wolke.
   await B.werten(`(() => { globalThis.echtesFetch = fetch; globalThis.fetch = () => Promise.reject(new Error("kein Netz")); })()`);
