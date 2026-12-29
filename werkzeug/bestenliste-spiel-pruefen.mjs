@@ -21,6 +21,8 @@
  *    gelernten Weg, Bildlaenge 1/60 s): Er landet in der Ablage, wird eingereicht,
  *    steht sofort vorlaeufig in der Liste (der Arbeiter ist dafuer kurz aus,
  *    ADR 0080), wird nachgespielt, eingetragen - und steht in der Liste, mit Platz.
+ *    Wer allein ueber ein Level blaettert, das es nur zu zweit gibt, steht danach
+ *    wieder in "Allein" und findet sich selbst.
  * 4. Profil geloescht: die Laeufe auf dem Geraet auch.
  * 5. `?level=` schreibt nichts mit.
  */
@@ -285,6 +287,31 @@ try {
     || (gemischt.length === 4 && gemischt[0].startsWith("1. Mutiger Otter") && gemischt[1].includes("⌛") && gemischt[3].includes("⌛")),
     `eingeordnet: ${gemischt.join(", ")}`);
   await foto("6-gemischt");
+
+  // --- 3c. Ueber ein Level nur zu zweit blaettern -------------------------------------------
+  // Die Schleuse gibt es nur zu zweit. Wer allein in Level 1 steht, dorthin blaettert und
+  // zurueck, muss wieder "Allein" sehen - und sich selbst. Frueher blieb "Zu zweit" haengen.
+  console.log("\n3c. Ueber ein Level nur zu zweit blaettern: danach wieder „Allein“, der eigene Eintrag ist da");
+  const listeStand = () => werten(`(() => { const s = messhaken.scene.getScene("bestenliste");
+    return { level: s.level, kategorie: s.kategorie, knoepfe: s.knoepfe.map((k) => k.name), zustand: s.zustand,
+             eigen: s.liste?.eigen?.platz ?? null }; })()`);
+  let vor = 0, st = await listeStand();
+  while (st.knoepfe.includes("kategorie-allein") && vor < 20) { await klick("bestenliste", "level-vor"); vor++; st = await listeStand(); }
+  pruefe(!st.knoepfe.includes("kategorie-allein") && st.kategorie === "zuzweit",
+    `nach ${vor} × ▶: Level ${st.level + 1} nur zu zweit, gezeigt „${st.kategorie}“`);
+  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Nur zu zweit")`),
+    "der einzige Knopf sagt „Nur zu zweit“");
+  await bis(`messhaken.scene.getScene("bestenliste").zustand !== "laden"`);
+  await foto("7-nur-zu-zweit");
+  await klick("bestenliste", "level-zurueck");
+  st = await listeStand();
+  pruefe(st.kategorie === "allein", `◀ zurueck in Level ${st.level + 1}: „${st.kategorie}“ gewaehlt (erwartet „allein“)`);
+  await bis(`messhaken.scene.getScene("bestenliste").zustand !== "laden"`);
+  await foto("8-zurueck-allein");
+  for (let i = 1; i < vor; i++) await klick("bestenliste", "level-zurueck");
+  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.level === 0; })()`)
+    && (st = await listeStand()).kategorie === "allein" && st.eigen !== null,
+    `zurueck in Level 1: „${st.kategorie}“, eigener Platz ${st.eigen ?? "fehlt"}`);
   arbeiter = await arbeiterAn();
 
   // --- 4. Profil geloescht ---------------------------------------------------------------

@@ -303,7 +303,8 @@ Elternschranke, Schalter; 1500 Bilder mit unregelmäßigen Bildlängen werden mi
 der Prüfseite bitgleich nachgespielt; ein ganzer Lauf geht durchs Tor, in die Ablage, an den Dienst,
 durch den Arbeiter und in die Liste, vorher (Arbeiter kurz aus) vorläufig mit Sanduhr und dem Satz
 „Deine Zeit steht schon drin und wird noch geprüft.“, danach bestätigt ohne Sanduhr; eine gemischte
-Liste ordnet bestätigte und vorläufige Einträge ein; Liste mit Tasten bedienen. `bestenliste-fern-pruefen.mjs`
+Liste ordnet bestätigte und vorläufige Einträge ein; Liste mit Tasten bedienen; über ein Level nur zu zweit
+blättern und zurück, danach wieder „Allein“ mit dem eigenen Platz. `bestenliste-fern-pruefen.mjs`
 spielt den Bestweg von probe online zu zweit: Beide Geräte legen denselben Lauf ab, die Prüfseite
 erkennt ihn an.
 
