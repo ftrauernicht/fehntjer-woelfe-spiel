@@ -9,20 +9,34 @@
  * Die echten muessen eingetragen werden, mit den Werten aus dem Nachspielen;
  * die gefaelschten duerfen es nicht.
  *
+ * Abschnitt 9 (ADR 0080): Ein Arbeiter, dessen Browser nicht hochkommt
+ * ("Chromium" ist hier Node, das mit einer Meldung abbricht; HOME zeigt ins
+ * Leere), verwirft keinen Lauf, meldet sich ungesund und heilt, sobald der
+ * Browser wieder da ist. Bis dahin stehen die Laeufe vorlaeufig in der Liste;
+ * ein gefaelschter verschwindet nach der Pruefung, ein echter steht dann mit
+ * den nachgespielten Werten drin. Eine Frist, die ein gesunder Browser
+ * ueberschreitet, bleibt eine Ablehnung.
+ *
  *   SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-pruefen.mjs
  *        Pruefseite vom laufenden Vite (npm run spielen)
  *   node werkzeug/bestenliste-pruefen.mjs --gebaut
  *        Pruefseite aus ausgabe/pruefen/ (vorher: npx vite build --mode pruefen)
- *   --port <n>   erster Debug-Port fuer Chromium (Vorgabe 9520)
+ *   --port <n>   erster Debug-Port fuer Chromium (Vorgabe 9520; Abschnitt 9 nimmt die zwei danach)
  *
  * Braucht die Abhaengigkeiten des Dienstes: einmal `npm install` in server/.
  * Erfundene Profile, keine echten Daten.
  */
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
+import { gesundLesen } from "../server/pruefer/gesund.mjs";
+import { haengendeLoesen } from "../server/bestenliste.mjs";
 import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { unterscheidung } from "../src/logik/bestenliste.ts";
@@ -41,13 +55,25 @@ const seite = process.argv.includes("--gebaut")
   ? fileURLToPath(new URL("../ausgabe/pruefen", import.meta.url))
   : `${process.env.SPIEL_URL ?? "http://localhost:5198/"}pruefen.html`;
 const protokoll = [];
-const arbeiter = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: Number(arg("--port", 9520)),
-  ruhenMs: 200, melden: (t) => protokoll.push(t) });
+const PORT = Number(arg("--port", 9520));
+const GESUND_ORDNER = mkdtempSync(join(tmpdir(), "bestenliste-pruefen-gesund-"));
+const GESUND = join(GESUND_ORDNER, "gesund.json");
+const arbeiter = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT,
+  ruhenMs: 200, melden: (t) => protokoll.push(t), gesundDatei: GESUND });
+let weitere = [];
 console.log(`Dienst ${dienst.adresse}, Pruefseite ${seite}, Bau ${arbeiter.pruefbau}`);
 
-async function rufe(weg, koerper) {
-  const r = await fetch(dienst.adresse + weg, { method: "POST", headers: { "content-type": "application/json" },
-    body: typeof koerper === "string" ? koerper : JSON.stringify(koerper) });
+async function rufe(weg, koerper, nochmal = true) {
+  let r;
+  try {
+    r = await fetch(dienst.adresse + weg, { method: "POST", headers: { "content-type": "application/json" },
+      body: typeof koerper === "string" ? koerper : JSON.stringify(koerper) });
+  } catch (f) {
+    // Eine Keep-Alive-Verbindung, die der Dienst gerade schliesst, als der Aufruf sie nimmt (nach langer Pause).
+    if (!nochmal) throw f;
+    console.log(`  (Netz: ${f.cause?.code ?? f.message} - noch einmal)`);
+    return rufe(weg, koerper, false);
+  }
   return { status: r.status, daten: await r.json().catch(() => ({})) };
 }
 
@@ -62,6 +88,7 @@ async function profil(id, name, zahl = 7) {
 const einreichen = (p, lauf) => rufe("/bestenliste/lauf", { ...p, lauf });
 const stand = async (p, nummern) => (await rufe("/bestenliste/stand", { ...p, nummern })).daten.laeufe ?? [];
 const status = async (p, nr) => (await stand(p, [nr]))[0];
+const laufPruefenZeit = (lauf) => LAUF.laufPruefen(lauf).daten.zeitMs;
 const leer = async () => { pruefe(await arbeiter.bisLeer(), "Warteschlange abgearbeitet"); };
 
 try {
@@ -90,7 +117,9 @@ try {
     "fern-lauf -> Lauf: dieselben Eingaben wie die Folge zu zweit, Takt fest");
   const n4b = (await einreichen(ben, fern)).daten;
   pruefe(n4b.status === "wartet", "Lauf online zu zweit eingereicht (anderes Profil)");
-  pruefe((await status(anna, n1.nr)).status === "wartet", "Status vor der Pruefung: wartet (\"wird geprueft\")");
+  // Der Browser ist seit dem Selbsttest beim Start schon offen; der erste Lauf kann also schon "pruefen" sein.
+  const vor = (await status(anna, n1.nr)).status;
+  pruefe(vor === "wartet" || vor === "pruefen", `Status vor der Pruefung: ${vor} ("wird geprueft")`);
   await leer();
   let s = await status(anna, n1.nr);
   pruefe(s.status === "eingetragen" && s.rang === "bronze" && s.baelle === 11 && s.zeitMs === Math.round(4423 * 1000 / 60),
@@ -224,10 +253,110 @@ try {
   await bestenlisteWege({ db, uhr: () => uhr, anmelden: null, Fehler: Error, zaehler: () => ({ aufraeumen() {} }) }).aufraeumen();
   const rest = (await db.abfrage("SELECT status, count(*)::int AS n FROM bestenliste_lauf GROUP BY status ORDER BY status")).rows;
   pruefe(!rest.some((z) => z.status === "abgelehnt" || z.status === "ueberholt"), `nach acht Tagen: ${rest.map((z) => `${z.n} ${z.status}`).join(", ")}`);
+
+  // --- 9. Browser kaputt, vorlaeufig, Heilung (ADR 0080) ----------------------------------
+  abschnitt("9. Browser kaputt: kein Lauf verworfen, vorlaeufig in der Liste, Selbsttest, Heilung (ADR 0080)");
+  await arbeiter.schliessen();
+  uhr += 60_000;
+  const UMGEBUNG = { pfad: process.env.CHROMIUM_PFAD, home: process.env.HOME };
+  // "Chromium" ist Node: bricht sofort ab, mit einer Meldung auf stderr - wie Chromium ohne beschreibbares HOME.
+  process.env.CHROMIUM_PFAD = process.execPath;
+  // Und HOME zeigt ins Leere. chromium.mjs setzt dem Kind ein eigenes; das zeigt sich nach der Heilung.
+  process.env.HOME = process.platform === "win32" ? "Z:\\nirgends" : "/nirgends";
+  const prot9 = [];
+  const arbeiter9 = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT + 1, ruhenMs: 100,
+    wiederholenMs: 300, nachpruefen: false, gesundDatei: GESUND, rueckoffMs: 0, melden: (t) => prot9.push(t) });
+  weitere.push(arbeiter9);
+  const gesundCli = () => spawnSync(process.execPath, [fileURLToPath(new URL("../server/pruefer/gesund.mjs", import.meta.url))],
+    { env: { ...process.env, PRUEFER_GESUND_DATEI: GESUND }, encoding: "utf8" });
+  for (let i = 0; i < 100 && prot9.filter((t) => /immer noch kaputt/.test(t)).length < 3; i++) await new Promise((r) => setTimeout(r, 100));
+  const g1 = gesundLesen(GESUND), c1 = gesundCli();
+  pruefe(!g1.ok && /Chromium/.test(g1.stand?.fehler ?? "") && c1.status === 1,
+    `Selbsttest: ungesund, Gesundheitsprogramm Exitcode ${c1.status} („${c1.stdout.trim().slice(0, 110)}…“)`);
+  pruefe(prot9.some((t) => /PRUEF-ARBEITER KAPUTT/.test(t) && /Chromium sagt: .*bad option/.test(t)),
+    `laut im Log, mit dem, was der Browser auf stderr sagte: ${prot9.find((t) => /KAPUTT/.test(t))?.slice(0, 160)}…`);
+  pruefe(prot9.filter((t) => /immer noch kaputt/.test(t)).length >= 3, "versucht es regelmaessig wieder");
+
+  const dora = await profil("dora0000005e", "Flinker Wolf", 21);
+  const emil = await profil("emil0000006f", "Mutiger Otter", 22);
+  const fritz = await profil("fritz000007a", "Schlauer Igel", 23);
+  const wiekeD = laufAusArchiv("wieke", "durchkommer"), wiekeS = laufAusArchiv("wieke", "sammler");
+  const leergeraeumt = faelschungen(wiekeD).find((f) => f.name === "Eingaben ab einem Viertel geleert").lauf;
+  const v1 = (await einreichen(dora, { ...wiekeD, geraet: { rang: "gold", baelle: 20, zeitMs: 1 } })).daten;
+  const v2 = (await einreichen(emil, { ...leergeraeumt, geraet: { rang: "platin", baelle: 39, zeitMs: 1 } })).daten;
+  const v3 = (await einreichen(fritz, { ...wiekeD, geraet: { rang: "gold", baelle: 999, zeitMs: 1 } })).daten;
+  const v4 = (await einreichen(cara, { ...wiekeS, geraet: { rang: "platin", baelle: 39, zeitMs: 1 } })).daten;
+  const d2 = (await einreichen(dora, { ...laufAusArchiv("dorf", "durchkommer"), geraet: { rang: "bronze", baelle: 5, zeitMs: 1 } })).daten;
+  const d3 = (await einreichen(dora, { ...laufAusArchiv("gallimarkt", "durchkommer"), geraet: { rang: "bronze", baelle: 5, zeitMs: 1 } })).daten;
+  pruefe(v1.vorlaeufig && v2.vorlaeufig && !v3.vorlaeufig && v4.vorlaeufig, "eingereicht: moegliche Werte vorlaeufig, 999 Baelle nicht");
+  pruefe(d2.vorlaeufig && !d3.vorlaeufig, "hoechstens zwei vorlaeufige je Profil zugleich, der dritte wartet unsichtbar");
+  l = (await rufe("/bestenliste/liste", { level: "wieke", kategorie: "allein", ...cara })).daten;
+  const zeile = (name) => l.eintraege.find((e) => e.name.startsWith(name));
+  pruefe(zeile("Mutiger Otter 22")?.vorlaeufig && zeile("Mutiger Otter 22").platz === 1 && zeile("Mutiger Otter 22").rang === "platin",
+    `sofort in der Liste, vorlaeufig: ${l.eintraege.map((e) => `${e.platz}. ${e.name.split(" · ")[0]} ${e.rang}${e.vorlaeufig ? " (vorlaeufig)" : ""}`).join(", ")}`);
+  pruefe(zeile("Flinker Wolf 21")?.vorlaeufig && zeile("Flinker Wolf 21").zeitMs === laufPruefenZeit(wiekeD),
+    "die Zeit vorlaeufiger Eintraege kommt aus den Bildlaengen des Laufs, nicht vom Geraet (1 ms)");
+  pruefe(!zeile("Schlauer Igel 23"), "unmoegliche Geraetewerte: nicht vorlaeufig in der Liste");
+  pruefe(l.eintraege.filter((e) => e.name.startsWith("Schlauer Igel 3")).length === 1 && l.eigen?.vorlaeufig && l.eigen.rang === "platin",
+    `ein Profil einmal: Caras vorlaeufig besserer Lauf statt ihres eingetragenen (Platz ${l.eigen?.platz})`);
+  pruefe(l.gesamt === l.eintraege.length, `gesamt zaehlt jedes Profil einmal (${l.gesamt})`);
+  const st = await status(cara, v4.nr);
+  pruefe(st.status === "wartet", "der Status des Laufs bleibt „wartet“");
+
+  // Ein Arbeiter, der mittendrin stirbt: haengt nach der Frist, kommt zurueck - nie abgelehnt.
+  await db.abfrage("UPDATE bestenliste_lauf SET status = 'pruefen', versuche = 5, geaendert = $2 WHERE nr = $1", [v3.nr, uhr - 600_000]);
+  await haengendeLoesen(db, () => uhr, 60_000, { rueckoffMs: 30_000 });
+  const h = (await db.abfrage("SELECT status, versuche, haenger, nicht_vor, lauf IS NOT NULL AS hat FROM bestenliste_lauf WHERE nr = $1", [v3.nr])).rows[0];
+  pruefe(h.status === "wartet" && h.hat && h.versuche === 4 && h.haenger === 1 && h.nicht_vor === uhr + 30_000,
+    `haengen geblieben nach fuenf Versuchen: ${h.status}, Lauf noch da, Rueckoff ${(h.nicht_vor - uhr) / 1000} s`);
+  const w = (await db.abfrage("SELECT status, count(*)::int AS n, max(versuche)::int AS v FROM bestenliste_lauf WHERE profil = ANY($1) GROUP BY status",
+    [[dora.id, emil.id, fritz.id]])).rows;
+  pruefe(w.length === 1 && w[0].status === "wartet" && w[0].n === 5 && w[0].v <= 4,
+    `kein Lauf abgelehnt, solange der Browser kaputt ist (${w.map((z) => `${z.n} ${z.status}`).join(", ")})`);
+
+  // Heilung: der echte Browser ist wieder da (HOME zeigt weiter ins Leere).
+  uhr += 120_000;
+  if (UMGEBUNG.pfad === undefined) delete process.env.CHROMIUM_PFAD; else process.env.CHROMIUM_PFAD = UMGEBUNG.pfad;
+  pruefe(await arbeiter9.bisLeer(240_000), "nach der Heilung: Warteschlange abgearbeitet");
+  const g2 = gesundLesen(GESUND), c2 = gesundCli();
+  pruefe(g2.ok && c2.status === 0 && prot9.some((t) => /wieder gesund/.test(t)), `wieder gesund: Exitcode ${c2.status}, „${c2.stdout.trim()}“`);
+  const ende = async (p, nr) => (await status(p, nr));
+  pruefe((await ende(dora, v1.nr)).status === "eingetragen" && (await ende(emil, v2.nr)).status === "abgelehnt"
+    && (await ende(fritz, v3.nr)).status === "eingetragen" && (await ende(cara, v4.nr)).status === "eingetragen"
+    && (await ende(dora, d3.nr)).status === "eingetragen",
+    "danach: echte eingetragen (auch der unsichtbar wartende), die Faelschung nicht anerkannt");
+  l = (await rufe("/bestenliste/liste", { level: "wieke", kategorie: "allein", ...cara })).daten;
+  pruefe(!l.eintraege.some((e) => e.vorlaeufig) && !zeile("Mutiger Otter 22"), "die Faelschung ist aus der Liste verschwunden, nichts mehr vorlaeufig");
+  const dz = zeile("Flinker Wolf 21"), ds = await status(dora, v1.nr);
+  pruefe(dz && dz.rang === ds.rang && dz.baelle === ds.baelle && !(dz.rang === "gold" && dz.baelle === 20),
+    `Doras Eintrag mit den nachgespielten Werten (${dz?.rang}, ${dz?.baelle} Baelle) statt Gold, 20`);
+  pruefe(l.eintraege.filter((e) => e.name.startsWith("Schlauer Igel 3")).length === 1 && !l.eigen?.vorlaeufig,
+    `Cara steht einmal drin, bestaetigt (${l.eigen?.rang}, ${l.eigen?.baelle} Baelle, Platz ${l.eigen?.platz})`);
+  const rest9 = (await db.abfrage("SELECT count(*)::int AS n FROM bestenliste_lauf WHERE status NOT IN ('wartet', 'pruefen') AND vorab_rang IS NOT NULL")).rows[0].n;
+  pruefe(rest9 === 0, "nach der Pruefung keine Geraetewerte mehr gespeichert");
+  await arbeiter9.schliessen();
+  weitere = [];
+  if (UMGEBUNG.home === undefined) delete process.env.HOME; else process.env.HOME = UMGEBUNG.home;
+
+  // Eine Frist, die ein GESUNDER Browser ueberschreitet: bleibt eine Ablehnung (nach drei Versuchen).
+  const prot9b = [];
+  const knapp9 = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT + 2, ruhenMs: 100, fristMs: 30,
+    nachpruefen: false, gesundDatei: null, rueckoffMs: 0, melden: (t) => prot9b.push(t) });
+  weitere.push(knapp9);
+  const gerd = await profil("gerd0000008b", "Flinker Wolf", 24);
+  const k1 = (await einreichen(gerd, laufAusArchiv("hafen", "durchkommer"))).daten;
+  pruefe(await knapp9.bisLeer(120_000), "Frist 30 ms: abgearbeitet");
+  const ks = await status(gerd, k1.nr);
+  pruefe(ks.status === "abgelehnt" && ks.grund === "zeit" && prot9b.filter((t) => /bei gesundem Browser/.test(t)).length === 3,
+    `zu lang bei gesundem Browser: ${ks.status} (${ks.grund}) nach drei Versuchen`);
+  await knapp9.schliessen();
+  weitere = [];
 } catch (f) {
   fehler++;
   console.error(f);
 } finally {
+  for (const w of weitere) await w.schliessen().catch(() => {});
+  rmSync(GESUND_ORDNER, { recursive: true, force: true });
   await arbeiter.schliessen();
   await dienst.schliessen();
   await db.schliessen();

@@ -7,6 +7,9 @@
   25.12.2026 bestätigt.
 - **Datum:** 2026-12-25
 - **Schalter in Punkt 8 geändert durch:** [0066](0066-ein-schalter-online.md) (kein eigener Schalter mehr, die Liste kommt mit „Online“)
+- **Punkt 5 (Scheitern des Nachspielens) und Punkt 8 (was die Liste zeigt) geändert durch:**
+  [0080](0080-pruefer-heilt-und-bestenliste-vorlaeufig.md) (technische Fehler verwerfen keinen Lauf;
+  bis zur Prüfung steht ein Lauf vorläufig mit den Werten des Geräts in der Liste)
 - **Setzt um:** Entscheidungen des Betreibers vom 25.12.2026 (eine Liste, Namen aus den
   Wortlisten, Nachspielen auf dem Dienst); [0049](0049-lokal-zu-zweit.md) Punkt 7
   („eine eigene Koop-Ablage gibt es noch nicht“)

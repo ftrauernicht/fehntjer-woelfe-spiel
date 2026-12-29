@@ -15,8 +15,12 @@
  */
 import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, levelSumme, LAUF } from "./bestenliste-laeufe.mjs";
 import { bildZeichen } from "../src/logik/fern.ts";
-import { anzeigeName, besser, grundText, listen, listenName, listenZeit, unterscheidung, vergleichen } from "../src/logik/bestenliste.ts";
+import { anzeigeName, besser, grundText, listen, listenName, listenZeit, statusText, unterscheidung, untergrenzeMs, vergleichen, vorabWerte } from "../src/logik/bestenliste.ts";
 import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
+import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gesundDatei, gesundLesen, gesundSchreiben } from "../server/pruefer/gesund.mjs";
 
 let rot = 0, gruen = 0;
 const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -133,6 +137,29 @@ pruefe(/^\d{4}$/.test(unterscheidung("abc123def456")) && unterscheidung("abc123d
 pruefe(anzeigeName({ name: "Kevin", zahl: 1 }, "x").startsWith("Treuer Wolf · "), "zur Sicherheit ein Ersatzname, nie ein fremder Text");
 pruefe(listenZeit(73717) === "1:13,72" && listenZeit(9990) === "9,99 s" && listenZeit(60000) === "1:00,00", "Zeit: 1:13,72 und 9,99 s");
 
+// --- 4b. Vorlaeufig ---------------------------------------------------------------------
+abschnitt("4b. Vorlaeufig in der Liste: nur moegliche Werte des Geraets (ADR 0080)");
+const mitGeraet = (lauf, geraet) => laufPruefen({ ...lauf, geraet }).daten;
+const probeS = laufAusArchiv("probe", "sammler");
+let v = vorabWerte(mitGeraet(probe, { rang: "bronze", baelle: 11, zeitMs: 1 }));
+pruefe(v && v.rang === "bronze" && v.baelle === 11 && v.zeitMs === pd.zeitMs,
+  `Pokal und Baelle vom Geraet, die Zeit aus den Bildlaengen des Laufs (${v?.zeitMs} ms, nicht die 1 ms des Geraets)`);
+pruefe(vorabWerte(laufPruefen(probe).daten) === null, "ohne Werte des Geraets: nicht vorlaeufig");
+pruefe(vorabWerte(mitGeraet(probe, { rang: "gold", baelle: 44, zeitMs: 1 })) === null, "mehr Baelle, als das Level hat (43): nicht vorlaeufig");
+pruefe(vorabWerte(mitGeraet(probe, { rang: "gold", baelle: -1, zeitMs: 1 })) === null, "negative Baelle: nicht vorlaeufig");
+pruefe(vorabWerte(mitGeraet(probe, { rang: "platin", baelle: 42, zeitMs: 1 })) === null, "Platin ohne alle Baelle: nicht vorlaeufig");
+pruefe(vorabWerte(mitGeraet(probeS, { rang: "platin", baelle: 43, zeitMs: 1 }))?.rang === "platin", "Platin mit allen 43 Baellen: vorlaeufig");
+const kurz = { ...probe, bilder: 600, eingaben: base64Aus(new Uint8Array(600)), geraet: { rang: "gold", baelle: 30, zeitMs: 10000 } };
+pruefe(fehler(kurz) === "ok" && vorabWerte(laufPruefen(kurz).daten) === null,
+  `10 s fuer Durchs Fehn (Untergrenze ${Math.round(untergrenzeMs("probe") / 1000)} s): nicht vorlaeufig`);
+const BESTWEGE = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer"].map((l) => laufAusArchiv(l, "durchkommer")).concat([schleuse]);
+const knapp = BESTWEGE.map((w) => ({ level: w.level, anteil: laufPruefen(w).daten.zeitMs / untergrenzeMs(w.level) }));
+pruefe(knapp.every((k) => k.anteil > 1.3),
+  `jeder gelernte Bestweg liegt weit ueber der Untergrenze (${knapp.map((k) => `${k.level} ${k.anteil.toFixed(2)}`).join(", ")})`);
+pruefe(statusText("wartet", true) === "Deine Zeit steht schon drin und wird noch geprüft." && statusText("pruefen") === "Deine Zeit wird geprüft.",
+  "eigener Status: „steht schon drin und wird noch geprüft“, solange er vorlaeufig drin steht");
+pruefe(grundText("absturz") !== grundText("???") && grundText("zeit") !== grundText("???"), "eigener Satz fuer Frist und Absturz bei gesundem Browser");
+
 // --- 5. Schalter -----------------------------------------------------------------------
 // Seit ADR 0066 kommt die Liste mit dem einen Schalter "Online"; `bestenliste` wird nur noch
 // fuer aeltere Fassungen gleich `online` mitgeschrieben.
@@ -143,6 +170,31 @@ pruefe(lies({ abgleich: true }).online === true && lies({ abgleich: true }).best
   "aeltere Einstellungen mit Weiterspielen an: Online an, die Liste kommt mit (Migration, ADR 0066)");
 pruefe(lies({ bestenliste: "ja" }).online === false && lies({ bestenliste: true }).online === true
   && lies({ online: true }).bestenliste === true, "nur true schaltet ein; Online und Liste gehen zusammen");
+
+// --- Gesundheitsauskunft des Pruef-Arbeiters (ADR 0080): eigener Ordner, nur fuer diesen Nutzer ---
+{
+  const basis = mkdtempSync(join(tmpdir(), "bestenliste-einheit-"));
+  try {
+    pruefe(/fehntjer-woelfe-pruefer[\\/]gesund\.json$/.test(gesundDatei({})) && gesundDatei({ PRUEFER_GESUND_DATEI: "x" }) === "x",
+      "Gesundheitsauskunft: Vorgabe im eigenen Unterordner, sonst PRUEFER_GESUND_DATEI");
+    const datei = join(basis, "neu", "gesund.json"), jetzt = Date.now();
+    gesundSchreiben(datei, { gesund: true, zeit: jetzt, geprueft: jetzt });
+    writeFileSync(`${datei}.${process.pid}.neu`, "Rest", { mode: 0o600 });
+    gesundSchreiben(datei, { gesund: false, zeit: jetzt, geprueft: jetzt, fehler: "kaputt" });
+    const r = gesundLesen(datei, { jetzt });
+    pruefe(!r.ok && r.stand?.fehler === "kaputt", "Gesundheitsauskunft: Ordner angelegt, Rest einer Nebendatei stoert nicht, wird ueberschrieben");
+    if (process.platform !== "win32") {
+      pruefe((statSync(join(basis, "neu")).mode & 0o777) === 0o700 && (statSync(datei).mode & 0o777) === 0o600,
+        "Gesundheitsauskunft: Ordner 0700, Datei 0600");
+      const offen = join(basis, "offen");
+      gesundSchreiben(join(offen, "gesund.json"), { gesund: true, zeit: jetzt });
+      chmodSync(offen, 0o777);
+      let abgelehnt = null;
+      try { gesundSchreiben(join(offen, "gesund.json"), { gesund: true, zeit: jetzt }); } catch (f) { abgelehnt = f.message; }
+      pruefe(/andere schreiben/.test(abgelehnt ?? ""), `Gesundheitsauskunft: Ordner, in den andere schreiben duerfen, wird verweigert (${abgelehnt})`);
+    }
+  } finally { rmSync(basis, { recursive: true, force: true }); }
+}
 
 console.log(`\n${gruen} gruen, ${rot} rot`);
 process.exit(rot ? 1 : 0);
