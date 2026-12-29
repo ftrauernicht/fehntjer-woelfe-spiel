@@ -131,6 +131,8 @@ const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "karten",
                              "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
                              // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
                              "koopKamera",
+                             // Allein am Touch-Geraet: wie weit die Kamera links ueber den Rand darf; folgt jedes Bild den Knoepfen.
+                             "kameraLinks",
                              // Karten, verlorene Punkte, Weg zur Fahne (spiel/schiri.ts): laeuft nach der Uhr aus.
                              "schiri"]);
 

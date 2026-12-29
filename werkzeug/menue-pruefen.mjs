@@ -27,7 +27,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { aufgabeZiehen, naechster, richtig, tippen, weiterKachel } from "../src/logik/menue.ts";
+import { aufgabeText, aufgabeZiehen, naechster, richtig, tippen, weiterKachel, zahlwort } from "../src/logik/menue.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { QUELLCODE, spendenDa, spendenWege } from "../src/logik/spenden.ts";
@@ -45,22 +45,33 @@ console.log("1. Die Regel");
   pruefe(gleich(weiterKachel(eins, R), { wort: "Weiter", level: "b" }), "mit Fortschritt „Weiter“ ins naechste offene Level");
   pruefe(weiterKachel(eintragen(keine(), "fremd", { rang: "gold", baelle: 1, zeit: 1 }), R).wort === "Los!", "ein Level, das dieses Spiel nicht kennt, ist kein Fortschritt");
 
+  // Die Elternschranke (ADR 0074): eine vierstellige Zahl als Wort, in Ziffern zu tippen.
+  pruefe(["eins", "zwölf", "sechzehn", "siebzehn", "einundzwanzig", "dreißig", "sechsundsechzig", "siebenundsiebzig", "einhunderteins",
+    "eintausend", "dreitausendsiebenundvierzig", "fünftausenddreihundertvierundneunzig", "neuntausendneunhundertneunundneunzig"]
+    .every((w, i) => zahlwort([1, 12, 16, 17, 21, 30, 66, 77, 101, 1000, 3047, 5394, 9999][i]) === w),
+    "Zahlwoerter wie im Duden: eins, zwölf, sechzehn, siebzehn, einundzwanzig, dreitausendsiebenundvierzig ...");
   const klein = aufgabeZiehen(() => 0), gross = aufgabeZiehen(() => 0.99999);
-  pruefe(gleich(klein, { a: 12, b: 3 }) && gleich(gross, { a: 19, b: 9 }), "die Aufgabe liegt zwischen 12 × 3 und 19 × 9");
-  let alle = true;
-  for (let i = 0; i < 2000; i++) { const f = aufgabeZiehen(Math.random); alle &&= f.a >= 12 && f.a <= 19 && f.b >= 3 && f.b <= 9; }
-  pruefe(alle, "2000 gezogene Aufgaben bleiben in diesem Bereich");
+  pruefe(gleich(klein, { zahl: 1021 }) && gleich(gross, { zahl: 9999 }) && aufgabeText(klein) === "eintausendeinundzwanzig",
+    "die Zahl liegt zwischen 1021 und 9999; 1021 heisst „eintausendeinundzwanzig“");
+  let alle = true, ohneHunderter = 0;
+  for (let i = 0; i < 4000; i++) {
+    const f = aufgabeZiehen(Math.random), w = aufgabeText(f);
+    alle &&= f.zahl >= 1021 && f.zahl <= 9999 && f.zahl % 10 > 0 && f.zahl % 100 > 20 && w.includes("und") && w.includes("tausend");
+    if (Math.floor(f.zahl / 100) % 10 === 0) ohneHunderter++;
+  }
+  pruefe(alle, "4000 gezogene Zahlen: vierstellig, mit „und“ zwischen Einern und Zehnern");
+  pruefe(ohneHunderter > 700 && ohneHunderter < 1300, `etwa jede vierte ohne Hunderter, eine Null im Wort unsichtbar (${ohneHunderter} von 4000)`);
   let nieGleich = true;
   for (let i = 0; i < 500; i++) {
     const vorher = aufgabeZiehen(Math.random), neu = aufgabeZiehen(Math.random, vorher);
-    nieGleich &&= !gleich(vorher, neu) && neu.a >= 12 && neu.a <= 19 && neu.b >= 3 && neu.b <= 9;
+    nieGleich &&= !gleich(vorher, neu) && neu.zahl >= 1021 && neu.zahl <= 9999;
   }
-  const stur = aufgabeZiehen(() => 0, { a: 12, b: 3 });
-  pruefe(nieGleich && !gleich(stur, { a: 12, b: 3 }) && stur.b <= 9,
-    "nach einer falschen Antwort kommt eine andere Aufgabe, auch wenn der Zufall dieselbe zieht");
-  pruefe(richtig({ a: 14, b: 7 }, "98") && !richtig({ a: 14, b: 7 }, "97") && !richtig({ a: 14, b: 7 }, "") && !richtig({ a: 14, b: 7 }, "098x"),
-    "14 × 7: 98 ist richtig, 97, leer und Unsinn nicht");
-  pruefe(tippen(tippen(tippen(tippen("", 1), 2), 3), 4) === "123" && tippen("0", 5) === "5" && tippen("1", 12) === "1", "die Eingabe hat hoechstens drei Ziffern, keine fuehrende Null");
+  const stur = aufgabeZiehen(() => 0, { zahl: 1021 }), stur9 = aufgabeZiehen(() => 0.99999, { zahl: 9999 });
+  pruefe(nieGleich && gleich(stur, { zahl: 1022 }) && gleich(stur9, { zahl: 9991 }),
+    "nach einer falschen Antwort kommt eine andere Zahl, auch wenn der Zufall dieselbe zieht");
+  pruefe(richtig({ zahl: 3047 }, "3047") && !richtig({ zahl: 3047 }, "3470") && !richtig({ zahl: 3047 }, "") && !richtig({ zahl: 3047 }, "3047x"),
+    "3047: 3047 ist richtig, 3470, leer und Unsinn nicht");
+  pruefe(tippen(tippen(tippen(tippen(tippen("", 1), 2), 3), 4), 5) === "1234" && tippen("0", 5) === "5" && tippen("1", 12) === "1", "die Eingabe hat hoechstens vier Ziffern, keine fuehrende Null");
 
   // Drei Kacheln in einer Reihe, darueber rechts zwei Eckknoepfe.
   const K = [{ x: 316, y: 376 }, { x: 640, y: 376 }, { x: 964, y: 376 }, { x: 1100, y: 74 }, { x: 1200, y: 74 }];
@@ -106,6 +117,27 @@ const [erstes, zweites] = LEVEL_LISTE;
 const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
 let nr = 1e6;
 const cdp = (method, params) => ws.send(JSON.stringify({ id: ++nr, method, params }));
+// Der Auftrag mit Stand (Taste I oder ?): Haken, wenn es reicht, sonst was fehlt - erst, wenn etwas geschafft ist.
+  {
+    const G = { bronze: 38, silber: 60, gold: 80, torBaelle: 8 };
+    // logik/fortschritt.ts holt werte.js; das laedt Node nicht ohne Vite - darum im Browser gerechnet.
+    const FAELLE = [{}, { getreten: 8, gefuellt: 26 }, { getreten: 7, gefuellt: 37 }, { touch: true }, { touch: true, ohneSteuer: true }];
+    const texte = await werten(`import("/logik/fortschritt.ts").then((f) => ${jsWert(FAELLE)}.map((o) =>
+      f.torHinweis({ auftrag: true, gefuellt: 0, getreten: 0, kachelnBisTor: 999, seitOffen: null, ...o }, ${jsWert(G)})))`);
+    const auftrag = (o) => texte[FAELLE.findIndex((x) => gleich(x, o))];
+    pruefe(auftrag({}).includes("Tritt 8 Bälle mit X oder K weg.\nFüll den Pokal bis Bronze.") && !auftrag({}).includes("Noch"),
+      "am Anfang der Auftrag ohne Stand");
+    pruefe(auftrag({ getreten: 8, gefuellt: 26 }).includes("Tritt 8 Bälle mit X oder K weg.  ✓\nFüll den Pokal bis Bronze.  Noch 12 Punkte."),
+      "mitten im Level: „8 Bälle ✓“ und „Noch 12 Punkte“");
+    pruefe(auftrag({ getreten: 7, gefuellt: 37 }).includes("weg.  Noch 1 Ball.\nFüll den Pokal bis Bronze.  Noch 1 Punkt."), "Einzahl: noch 1 Ball, noch 1 Punkt");
+    pruefe(auftrag({ touch: true }).includes("Tritt 8 Bälle mit dem Ball-Knopf weg.") && auftrag({ touch: true }).includes("?-Knopf"),
+      "mit dem Finger: Ball-Knopf und ?-Knopf");
+    const aus = auftrag({ touch: true, ohneSteuer: true });
+    pruefe(aus.includes("Tritt 8 Bälle weg.") && !aus.includes("Ball-Knopf") && aus.includes("?-Knopf") && !/Taste/.test(aus),
+      "„Knöpfe: Aus“ mit dem Finger: kein Ball-Knopf, der fehlt, und keine Taste");
+  }
+
+
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 const bis = async (ausdruck, frist = 8000) => {
   const ab = Date.now();
@@ -496,8 +528,14 @@ try {
   pruefe((await seite()) === "schranke", "„Spenden“ fuehrt zur Elternschranke");
   const aufgabe = () => werten(`messhaken.scene.getScene("menue").aufgabe`);
   const f = await aufgabe();
-  pruefe(f.a >= 12 && f.a <= 19 && f.b >= 3 && f.b <= 9, `Aufgabe ${f.a} × ${f.b}`);
-  const falsch = String(f.a * f.b + 1);
+  pruefe(f.zahl >= 1021 && f.zahl <= 9999 && await steht(aufgabeText(f)), `Aufgabe: ${aufgabeText(f)} (${f.zahl})`);
+  // Die Ziffern in zwei Reihen zu sechs, gross genug fuer den Finger auch am Handy hochkant (ADR 0074).
+  pruefe(await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.filter((k) => /^ziffer-|^loeschen$|^pruefen$/.test(k.name));
+    return k.length === 12 && k.every((x) => x.rahmen.displayWidth >= 140 && x.rahmen.displayHeight >= 110) && new Set(k.map((x) => x.y)).size === 2; })()`),
+    "zwoelf Tasten in zwei Reihen, jede mindestens 140 x 110");
+  pruefe(await werten(`(() => { const t = messhaken.scene.getScene("menue").ebene.getByName("zahlwort"); return t.displayWidth <= 940; })()`),
+    "das Zahlwort passt in die Tafel");
+  const falsch = String(f.zahl === 9999 ? 1000 : f.zahl + 1);
   for (const z of falsch) await druck(`Digit${z}`);
   pruefe(await werten(`messhaken.scene.getScene("menue").eingabe`) === falsch, `getippt: ${falsch}`);
   await foto("6-schranke");
@@ -508,10 +546,10 @@ try {
   await foto("5b-ueber-falsch");
   await druck("Enter");
   const s1 = await aufgabe();
-  pruefe(!gleich(s1, f), `nach der falschen Antwort eine neue Aufgabe: ${f.a} × ${f.b}, dann ${s1.a} × ${s1.b}`);
-  for (const z of String(s1.a * s1.b)) await druck(`Digit${z}`);
+  pruefe(!gleich(s1, f), `nach der falschen Antwort eine neue Aufgabe: ${f.zahl}, dann ${s1.zahl}`);
+  for (const z of String(s1.zahl)) await druck(`Digit${z}`);
   await druck("Enter");
-  pruefe((await seite()) === "spenden", `richtig (${s1.a} × ${s1.b}): die Spendenwege`);
+  pruefe((await seite()) === "spenden", `richtig (${s1.zahl}): die Spendenwege`);
   pruefe(await steht("Für die Entwicklung") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
   pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein.") && await steht("Geht direkt an den Verein, über seinen eigenen Spendenweg."),
@@ -526,7 +564,7 @@ try {
   await eltern({ spenden: { verein: "https://example.org/verein" } });
   await druck("Enter");
   const s2 = await aufgabe();
-  for (const z of String(s2.a * s2.b)) await druck(`Digit${z}`);
+  for (const z of String(s2.zahl)) await druck(`Digit${z}`);
   await druck("Enter");
   pruefe((await seite()) === "spenden" && gleich(await knopfNamen(), ["spende-verein", "spende-quellcode", "zurueck"]) && !(await steht("Für die Entwicklung")),
     "nur der Spendenweg des Vereins eingerichtet: seine Karte und der Quellcode, sonst nichts");
@@ -542,7 +580,7 @@ try {
   await kachelKlick("erwachsene");
   pruefe((await seite()) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
   const f2 = await aufgabe();
-  for (const z of String(f2.a * f2.b + 1)) await druck(`Digit${z}`);
+  for (const z of String(f2.zahl === 9999 ? 1000 : f2.zahl + 1)) await druck(`Digit${z}`);
   await druck("Enter");
   pruefe((await seite()) === "einstellungen" && await steht("Das war leider nicht richtig.") && (await gewaehlt()) === "erwachsene",
     "falsch: zurueck zu den Einstellungen, mit Hinweis, die Wahl auf „Für Erwachsene“");
@@ -553,9 +591,9 @@ try {
   const pos = (name) => werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return { x: k.x, y: k.y }; })()`);
   const tasteKlick = async (name) => { const p = await pos(name); await klick(p.x, p.y); };
   await tasteKlick("ziffer-9"); await tasteKlick("loeschen");
-  for (const z of String(g.a * g.b)) await tasteKlick(`ziffer-${z}`);
+  for (const z of String(g.zahl)) await tasteKlick(`ziffer-${z}`);
   await tasteKlick("pruefen");
-  pruefe((await seite()) === "erwachsene", `richtig (${g.a} × ${g.b} = ${g.a * g.b}, mit der Maus getippt): die Seite für Erwachsene`);
+  pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
   pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "zurueck"]),
     "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), dazu „Zurück“");
@@ -584,11 +622,31 @@ try {
       && await steht("✓ Aus") && await steht("An"),
       "die Wahl steht auf dem, was gilt: „✓ Aus“, rot gefuellt; „An“ weiss");
     pruefe(gleich(await fachwoerter(), []), "die Erklaerung ohne Adressen, ohne „Dienst“, „Treff“, „Abgleich“, ohne Klammern");
-    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), t = m.ebene.list.filter((o) => o.text && o.y < 470);
-      return t.every((o) => o.y + o.displayHeight <= 472) && !m.ebene.list.some((o) => /nur das Level|jedem geschafften/.test(o.text ?? "")); })()`),
+    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), oben = m.knoepfe.find((k) => k.name === "online-an").rahmen.getBounds().y;
+      const t = m.ebene.list.filter((o) => o.text && o.y < oben && !/^Online ist/.test(o.text));
+      return t.length > 0 && t.every((o) => o.getBounds().bottom <= oben - 4) && !m.ebene.list.some((o) => /nur das Level|jedem geschafften/.test(o.text ?? "")); })()`),
       "die Erklaerung endet ueber dem Schalter und verspricht beim Senden nichts mit „nur“");
-    pruefe(await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf."),
-      "sie sagt, dass der Fanshop mit Online aufgeht");
+    pruefe(await steht("Im Fanshop holt sich Ihr Kind mit seinen Punkten Sachen für den Wolf."),
+      "sie sagt, dass der Fanshop mit Online aufgeht - Sachen fuer den Wolf, nicht nur Kleidung");
+    // Je Funktion EIN kurzer Satz; die Einzelheiten stehen unter "Mehr dazu" (Testrunde 2).
+    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue");
+      return m.ebene.list.filter((o) => o.text && o.y < 440 && o.y > 170).every((o) => o.text.split(/[.!?](\\s|$)/).filter((x) => x && x.trim()).length === 1
+        && !/IP-|Server|nach und trägt|Nummer/.test(o.text)); })()`),
+      "je Funktion ein Satz, ohne „IP-Adressen“, „Server“ und „Spielname und Nummer“");
+    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("mehr"), "ein Knopf „Mehr dazu“");
+    await foto("9a-online-kurz");
+    await kachelKlick("mehr");
+    pruefe((await seite()) === "onlinemehr" && await steht("Mehr zu Online")
+      && await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe.")
+      && !(await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf.")),
+      "„Mehr dazu“: die genauen Saetze, der Fanshop mit allem, was es dort gibt");
+    pruefe(gleich(await fachwoerter(), []) && await werten(`(() => { const m = messhaken.scene.getScene("menue"), z = m.knoepfe.find((k) => k.name === "zurueck").rahmen.getBounds();
+      return m.ebene.list.filter((o) => o.text && o.y > 160 && o.y < 540).every((o) => o.y + o.displayHeight <= z.y - 4); })()`),
+      "ohne Adressen und Klammern; der Text endet ueber „Zurück“");
+    await foto("9c-online-mehr");
+    await druck("Escape");
+    pruefe((await seite()) === "onlineschalter" && (await gewaehlt()) === "mehr", "Esc: zurueck zum Schalter, die Wahl auf „Mehr dazu“");
+    await kachelKlick("online-aus");
     {
       const ds = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fuer-eltern.ts")) ?? "/spiel/fuer-eltern.ts").then((f) => f.rechtliches().datenschutz)`);
       pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("datenschutz") === ds,
@@ -664,17 +722,27 @@ try {
   pruefe(await werten(`(() => { const s = messhaken.scene.getScene("probe"), t = s.hinweisText.text;
     return s.touchKnoepfe.sichtbar && t.includes("Ball-Knopf") && t.includes("?-Knopf") && !/Taste/.test(t); })()`),
     "im Level sind die Knoepfe sofort da, und der Auftrag nennt Knoepfe statt Tasten");
+  // Die Kamera zeigt am Start links etwas mehr, damit der Wolf rechts neben den Knoepfen steht - die Welt bleibt gleich.
+  pruefe(await bis(`s.cameras.main.scrollX < -150 && s.wolf.x - s.cameras.main.scrollX > 290`) && await werten(`(() => { const s = messhaken.scene.getScene("probe");
+    return s.physics.world.bounds.x === 0 && s.cameras.main.getBounds().x < -150; })()`),
+    "mit Knoepfen steht der Wolf am Start rechts neben ihnen; nur die Kamera reicht weiter nach links, die Welt nicht");
+  await foto("10e-level-start-touch");
   // Steht "Aus" schon von frueher im Speicher (oder am Laptop mit Touchscreen gewaehlt), bleiben ?, ↻ und ☰ trotzdem.
-  const EINSTELLEN = (touch) => `${MODUL("einstellungen")}.then((e) => { e.einstellen({ touch: ${jsWert(touch)} }); messhaken.scene.getScene("probe").scene.restart(); })`;
+  // Der alte Wolf bekommt ein Zeichen: Erst wenn ein Wolf ohne Zeichen steht, ist das Level neu gestartet.
+  const EINSTELLEN = (touch) => `${MODUL("einstellungen")}.then((e) => { e.einstellen({ touch: ${jsWert(touch)} });
+    const s = messhaken.scene.getScene("probe"); s.wolf.vorNeustart = true; s.scene.restart(); })`;
   await werten(EINSTELLEN("aus"));
-  await bis(`s.wolf?.body && s.uhr > 0.2`);
+  await bis(`s.wolf?.body && !s.wolf.vorNeustart && s.uhr > 0.2`);
   pruefe(await werten(`(() => { const t = messhaken.scene.getScene("probe").touchKnoepfe, da = (w) => !!t.knoepfe.find((k) => k.was === w)?.bild.visible;
     return t.sichtbar && !t.steuerSichtbar && da("auftrag") && da("nochmal") && da("auswahl")
       && !["links", "rechts", "hocken", "springen", "schiessen"].some(da); })()`),
     "Knöpfe „Aus“ mit dem Finger: ?, ↻ und ☰ bleiben, nur die Steuerknoepfe sind weg");
+  pruefe(await bis(`s.hinweisText.visible`) && await werten(`(() => { const s = messhaken.scene.getScene("probe"), t = s.hinweisText.text;
+    return !t.includes("Ball-Knopf") && t.includes("?-Knopf") && !/Taste/.test(t) && s.cameras.main.getBounds().x === 0; })()`),
+    "... und der Auftrag nennt keinen Ball-Knopf, die Kamera bleibt am Levelrand");
   await foto("10d-level-touch-aus");
   await werten(EINSTELLEN("auto"));
-  await bis(`s.wolf?.body && s.uhr > 0.2 && s.touchKnoepfe.steuerSichtbar`);
+  await bis(`s.wolf?.body && !s.wolf.vorNeustart && s.uhr > 0.2 && s.touchKnoepfe.steuerSichtbar`);
   await druck("ArrowLeft");
   pruefe(await bis(`!s.touchKnoepfe.sichtbar`), "eine Taste nimmt die Knoepfe wieder weg");
   cdp("Emulation.setTouchEmulationEnabled", { enabled: false });

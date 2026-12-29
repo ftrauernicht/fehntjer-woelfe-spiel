@@ -13,7 +13,9 @@
  *   - Beim Erreichen steht kurz gross "Bronze!", "Silber!" oder "Gold!" im
  *     Bild. Einen Ton gibt es nicht: Das Spiel hat keine Tonausgabe.
  *   - Platin funkelt am Pokal, solange kein Ball verloren ist. Beim ersten
- *     verlorenen Ball fallen die Funken grau herunter und gehen aus.
+ *     verlorenen Ball fallen die Funken grau herunter und gehen aus, und
+ *     neben dem Pokal steht kurz "Platin weg!" mit der Platin-Medaille. Das
+ *     Erloeschen allein bemerkte ein Kind nicht (Testrunde 2).
  *
  * NUR ANZEIGE. Alles hier liest den Stand (gefuellt, platinMoeglich) und
  * die Spieluhr und schreibt nichts zurueck. Bewegt wird nach der Spieluhr,
@@ -32,7 +34,7 @@ const WORT: Readonly<Record<Pokalart, string>> = { bronze: "Bronze!", silber: "S
 const TIEFE = 102;
 
 /** Wie lange was dauert, in Sekunden Spieluhr. */
-const HUEPFEN = 0.7, TAFEL = 1.6, ERLOESCHEN = 1.4;
+const HUEPFEN = 0.7, TAFEL = 1.6, ERLOESCHEN = 1.4, PLATIN_WEG = 2.6;
 /** Hoehe der Tafel "Gold!" im Bild: ueber dem Kasten mit dem Auftrag, der bei 150 beginnt. */
 const TAFEL_Y = 98;
 /** Halbmesser der kleinen Medaillen an den Marken. */
@@ -88,6 +90,9 @@ export class PokalAnzeige {
   private fuellArt: Pokalart | null = null;
   private platin: boolean | null = null;
   private erloschenSeit: number | null = null;
+  /** "Platin weg!" neben dem Pokal, und seit wann es dort steht. */
+  private readonly wegZeichen: Phaser.GameObjects.Container;
+  private wegSeit: number | null = null;
   private readonly links: number;
   private readonly breite: number;
   private readonly oben: number;
@@ -118,6 +123,13 @@ export class PokalAnzeige {
       this.medaillen.push({ g: medaille(szene, x, y, R, null).setScrollFactor(0).setDepth(TIEFE), x, y, an: false, seit: null });
     }
     this.funken = szene.add.graphics().setScrollFactor(0).setDepth(TIEFE + 1);
+    // Rechts neben dem Pokal, auf halber Hoehe: dort ist Himmel, und das Auge ist gerade beim Pokal.
+    const wegText = szene.add.text(2 * R + 6, 0, "Platin weg!", {
+      fontFamily: "system-ui, sans-serif", fontSize: "22px", fontStyle: "bold", color: "#ffffff",
+      stroke: "#18181b", strokeThickness: 5,
+    }).setOrigin(0, 0.5);
+    this.wegZeichen = szene.add.container(this.links + this.breite + 8 + R, this.oben + (this.unten - this.oben) * 0.45,
+      [medaille(szene, 0, 0, R, "platin"), wegText]).setScrollFactor(0).setDepth(TIEFE + 1).setVisible(false);
 
     // Die grosse Tafel "Gold!": Medaille und Wort, mittig im oberen Drittel.
     this.tafelMedaille = szene.add.graphics();
@@ -169,10 +181,23 @@ export class PokalAnzeige {
     this.tafelStellen(uhr);
 
     // --- Platin funkelt, oder geht gerade aus.
-    if (this.platin === true && !platinMoeglich) this.erloschenSeit = uhr;
-    if (platinMoeglich) this.erloschenSeit = null;
+    if (this.platin === true && !platinMoeglich) this.erloschenSeit = this.wegSeit = uhr;
+    if (platinMoeglich) this.erloschenSeit = this.wegSeit = null;
     this.platin = platinMoeglich;
     this.funkenZeichnen(uhr, platinMoeglich);
+    this.wegStellen(uhr);
+  }
+
+  /**
+   * "Platin weg!": springt auf, wackelt kurz wie ein Kopfschuetteln, steht und
+   * verblasst. Geht die Uhr zurueck (ein geladener Stand), ist es vorbei.
+   */
+  private wegStellen(uhr: number): void {
+    const t = this.wegSeit === null ? -1 : uhr - this.wegSeit;
+    if (t < 0 || t >= PLATIN_WEG) { this.wegSeit = null; this.wegZeichen.setVisible(false); return; }
+    const auf = zurueckschwingen(Math.min(1, t / 0.3)), weg = Math.max(0, (t - (PLATIN_WEG - 0.5)) / 0.5);
+    const wackeln = t < 0.9 ? Math.sin(t * Math.PI * 8) * 0.12 * (1 - t / 0.9) : 0;
+    this.wegZeichen.setVisible(true).setScale(0.4 + 0.6 * auf).setRotation(wackeln).setAlpha(1 - weg);
   }
 
   /** Am Levelende geht die Tafel sofort weg: Dort steht der Zaehler der Punkte (PunkteFlug). */

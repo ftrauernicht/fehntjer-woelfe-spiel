@@ -121,8 +121,8 @@ try {
   await taste("Enter", "Enter", 13);
   await schlaf(400);
   pruefe(await szene() === "menue" && await werten(`messhaken.scene.getScene("menue").seite`) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
-  const { a, b } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
-  for (const z of String(a * b)) await klick("menue", `ziffer-${z}`);
+  const { zahl } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+  for (const z of String(zahl)) await klick("menue", `ziffer-${z}`);
   await klick("menue", "pruefen");
   pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "onlineschalter", "nach der Schranke: der Schalter „Online“");
   await foto("3-schalter");

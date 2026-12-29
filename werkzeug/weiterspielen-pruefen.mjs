@@ -75,8 +75,8 @@ async function geraet(port, name) {
     },
     /** Die Elternschranke loesen, mit der Maus. */
     async schranke() {
-      const { a, b } = await g.m("m.aufgabe");
-      for (const z of String(a * b)) await g.auf(`ziffer-${z}`);
+      const { zahl } = await g.m("m.aufgabe");
+      for (const z of String(zahl)) await g.auf(`ziffer-${z}`);
       await g.auf("pruefen");
     },
     async foto(datei) {

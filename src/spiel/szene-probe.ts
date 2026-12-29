@@ -102,6 +102,12 @@ const nurVonOben = (b: Phaser.Physics.Arcade.StaticBody) => {
 
 /** Zu zweit: so weit stehen die Kartenreihen der Spieler nebeneinander (Bildpunkte). */
 const KARTEN_ABSTAND = 84;
+/**
+ * So weit darf die Kamera allein am Touch-Geraet links ueber den Levelrand
+ * hinaus (kameraRandStellen): Die Knoepfe links unten reichen bis x 276, der
+ * Wolf startet bei etwa x 100. Mit diesem Rand steht er rechts daneben.
+ */
+const KAMERA_RAND_TOUCH = 200;
 
 /** Wie lange die Baelle eines besiegten Gegners wegschrumpfen, in Sekunden. */
 const SCHWINDEN_DAUER = 0.22;
@@ -361,6 +367,8 @@ export class SzeneProbe extends Phaser.Scene {
                      punkte: Phaser.GameObjects.Text } | null = null;
   private torTuch!: Phaser.GameObjects.Text;
   private hinweisText!: Phaser.GameObjects.Text;
+  /** So weit darf die Kamera gerade links ueber den Levelrand hinaus (kameraRandStellen). Reine Anzeige. */
+  private kameraLinks = 0;
   /** Bis zu dieser Uhrzeit steht der Auftrag nochmal da - Taste I. Reine Anzeige. */
   private auftragBis = 0;
   /**
@@ -1104,6 +1112,8 @@ export class SzeneProbe extends Phaser.Scene {
       : [new Buendel([new TastaturQuelle(kb, BELEGUNG_SPIELER_1), new GamepadQuelle(0), this.touch]),
          new Buendel([new TastaturQuelle(kb, BELEGUNG_SPIELER_2), new GamepadQuelle(1)])];
     this.touchKnoepfe = new TouchKnoepfe(this, this.touch, touchModusLesen(), () => this.geschafft);
+    this.kameraLinks = 0;
+    this.kameraRandStellen(true);
     this.tasten = {
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
       nochmal:  [T("R")],
@@ -2977,6 +2987,8 @@ export class SzeneProbe extends Phaser.Scene {
     const h = this.lebt && !this.geschafft ? torHinweis({
       auftrag: !this.auftragWeg || this.uhr < this.auftragBis,
       touch: !!this.touchKnoepfe?.sichtbar,
+      // "Knöpfe: Aus" mit dem Finger: ? steht da, der Ball-Knopf nicht - dann ohne ihn.
+      ...(this.touchKnoepfe?.sichtbar && !this.touchKnoepfe.steuerSichtbar ? { ohneSteuer: true } : {}),
       // Nur fuer den Text: Am Gamepad nennt der Hinweis Knoepfe statt Tasten.
       ...(eingabeart() === "pad" ? { pad: true } : {}),
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
@@ -3319,6 +3331,7 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   update(_zeit: number, deltaMs: number): void {
+    this.kameraRandStellen(false);
     // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
     // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
     // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
@@ -3346,6 +3359,32 @@ export class SzeneProbe extends Phaser.Scene {
     this.punkteFlug.stellen(this.uhr);
     // Zu zweit: Kamera, Schilder und Blasen - nach allem anderen, reine Anzeige.
     if (this.koopKamera) this.koopZeigen(dt);
+  }
+
+  /**
+   * DIE KAMERA NEBEN DEN TOUCH-KNOEPFEN - reine Anzeige.
+   *
+   * Am Levelanfang steht der Wolf ganz links, und die Kamera kann nicht
+   * weiter nach links als bis zum Levelrand. Auf Handy und Tablet lagen
+   * darum die Knoepfe links unten genau auf dem Wolf (Testrunde 2). Allein
+   * und mit sichtbaren Steuerknoepfen darf die Kamera so weit ueber den
+   * linken Rand hinaus, dass der Wolf rechts neben den Knoepfen steht. Die
+   * Welt bleibt, wie sie ist: Ihre Grenzen (physics.world) aendern sich
+   * nicht, der Wolf startet an derselben Stelle, und nichts im Spiel liest
+   * die Kamera (Bestweg-Pruefung mit erzwungenem Rand, ADR 0074). Zu zweit
+   * fuehrt die Kamera fuer zwei (koop-kamera.ts), dort bleibt es beim Alten.
+   *
+   * `start`: beim Levelstart gleich hinstellen, statt hinzufahren.
+   */
+  private kameraRandStellen(start: boolean): void {
+    if (this.spielerZahl !== 1) return;
+    const rand = this.touchKnoepfe?.steuerSichtbar ? KAMERA_RAND_TOUCH : 0;
+    if (rand === this.kameraLinks) return;
+    const k = this.cameras.main, b = k.getBounds();
+    k.setBounds(b.x + this.kameraLinks - rand, b.y, b.width - this.kameraLinks + rand, b.height);
+    // Stand die Kamera am linken Rand, steht sie am neuen.
+    if (start && k.scrollX <= b.x + 0.5) k.setScroll(b.x + this.kameraLinks - rand, k.scrollY);
+    this.kameraLinks = rand;
   }
 
   /**
