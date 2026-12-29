@@ -526,6 +526,58 @@ try {
   pruefe((await gewaehlt()) === "spenden", "Pfeil rechts von „Zurück“: „Spenden“");
   await druck("Enter");
   pruefe((await seite()) === "schranke", "„Spenden“ fuehrt zur Elternschranke");
+  /*
+   * DIE BREITESTEN ZAHLWOERTER, nicht irgendeins (CI 29.12.2026): Welche Zahl kommt, ist Zufall, und
+   * „sechstausendsiebenhundertzweiundachtzig“ war in der CI einmal rot. Gemessen wird in der Schrift
+   * dieses Browsers, denn system-ui ist unter Linux breiter als unter Windows. Die Szene zieht ihre
+   * Zahl mit crypto.getRandomValues (wuerfel in szene-menue.ts); die Pruefung gibt ihr fuer die
+   * breitesten Woerter eine feste Folge vor und danach den echten Zufall zurueck.
+   */
+  {
+    const alle = [];
+    for (let t = 1; t <= 9; t++) for (let h = 0; h <= 9; h++) for (let z = 2; z <= 9; z++) for (let e = 1; e <= 9; e++)
+      alle.push(t * 1000 + h * 100 + z * 10 + e);
+    // Je Stelle die Mitte ihres Bereichs, wie aufgabeZiehen zieht; h = 0 heisst: der Wurf unter 0,25.
+    const folge = (n) => {
+      const mitte = (v, von, bis) => (v - von + 0.5) / (bis - von + 1), h = Math.floor(n / 100) % 10;
+      return [mitte(Math.floor(n / 1000), 1, 9), ...(h ? [0.5, mitte(h, 1, 9)] : [0.1]), mitte(Math.floor(n / 10) % 10, 2, 9), mitte(n % 10, 1, 9)];
+    };
+    pruefe(alle.every((n) => { const q = folge(n); return aufgabeZiehen(() => q.shift()).zahl === n && q.length === 0; }),
+      `alle ${alle.length} moeglichen Zahlen lassen sich der Schranke vorgeben`);
+    const breiteste = await werten(`(() => { const s = messhaken.scene.getScene("menue").ebene.getByName("zahlwort").style;
+      const c = document.createElement("canvas").getContext("2d"); c.font = s.fontStyle + " " + s.fontSize + " " + s.fontFamily;
+      return ${jsWert(alle.map((n) => [n, zahlwort(n)]))}.map(([n, w]) => [n, c.measureText(w).width])
+        .sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n]) => n); })()`);
+    const schranke = (n) => werten(`(() => { const folge = ${jsWert(folge(n))};
+      crypto.getRandomValues = (a) => { a[0] = Math.floor(folge.shift() * 4294967296); return a; };
+      const m = messhaken.scene.getScene("menue");
+      try { m.zeigen("schranke"); } finally { delete crypto.getRandomValues; }
+      const t = m.ebene.getByName("zahlwort"), b = t.getBounds(), n = 6;
+      const stoesst = m.ebene.list.filter((o) => o !== t && o.visible && o.getBounds).map((o) => [o.text ?? o.type, o.getBounds()])
+        .filter(([, c]) => !(c.x <= b.x && c.y <= b.y && c.right >= b.right && c.bottom >= b.bottom))
+        .filter(([, c]) => b.x - n < c.right && c.x < b.right + n && b.y - n < c.bottom && c.y < b.bottom + n).map(([w]) => w);
+      return { zahl: m.aufgabe.zahl, text: t.text, breite: t.displayWidth, groesse: parseFloat(t.style.fontSize) * t.scaleY, stoesst }; })()`);
+    for (const n of breiteste) {
+      const z = await schranke(n);
+      pruefe(z.zahl === n && z.text === zahlwort(n) && z.breite <= 940 && z.groesse >= 30 && gleich(z.stoesst, []),
+        `${zahlwort(n)}: passt in die Tafel (${z.breite.toFixed(1)} von 940), eine Zeile, ${z.groesse.toFixed(1)} px gross, stoesst an nichts${z.stoesst.length ? " - " + z.stoesst.join(", ") : ""}`);
+      if (n === breiteste[0]) await foto("6a-schranke-breitestes-wort");
+    }
+    // Und jedes andere Wort so, wie die Schranke es setzt: Auf 940 verkleinert, rechnete der Browser
+    // fuer etwa jede zehnte Breite 940.0000000000001 - welche das trifft, haengt an der Schrift.
+    const zuBreiteWoerter = await werten(`(() => { const m = messhaken.scene.getScene("menue");
+      return ${jsWert(alle.map(zahlwort))}.filter((w) => { const t = m.passend(m.schrift(640, 240, w, 50, { fett: true }), 940);
+        const zuBreit = t.displayWidth > 940; t.destroy(); return zuBreit; }); })()`);
+    pruefe(gleich(zuBreiteWoerter, []), `alle ${alle.length} Zahlwoerter, so gesetzt wie in der Schranke, sind hoechstens 940 breit${zuBreiteWoerter.length ? ": " + zuBreiteWoerter.slice(0, 3).join(", ") + (zuBreiteWoerter.length > 3 ? ` und ${zuBreiteWoerter.length - 3} weitere` : "") : ""}`);
+    // Die Schrift hier hat womoeglich keine solche Breite (Windows: keine, Linux: einige). Darum dasselbe
+    // fuer jede ganze Breite von 941 bis 2000, unabhaengig von der Schrift.
+    const ueber = await werten(`(() => { const m = messhaken.scene.getScene("menue"), r = [];
+      for (let b = 941; b <= 2000; b++) { const t = m.passend(m.add.text(0, 0, "x", { fixedWidth: b }), 940); if (t.displayWidth > 940) r.push(b); t.destroy(); }
+      return r; })()`);
+    pruefe(gleich(ueber, []), `jede Breite von 941 bis 2000 wird auf hoechstens 940 verkleinert${ueber.length ? ": nicht " + ueber.slice(0, 5).join(", ") : ""}`);
+    await werten(`messhaken.scene.getScene("menue").zeigen("schranke")`);
+    pruefe((await seite()) === "schranke" && await werten(`crypto.getRandomValues === Crypto.prototype.getRandomValues`), "danach wieder eine Zahl vom Zufall des Browsers");
+  }
   const aufgabe = () => werten(`messhaken.scene.getScene("menue").aufgabe`);
   const f = await aufgabe();
   pruefe(f.zahl >= 1021 && f.zahl <= 9999 && await steht(aufgabeText(f)), `Aufgabe: ${aufgabeText(f)} (${f.zahl})`);
@@ -686,6 +738,17 @@ try {
   };
   await fingerAuf(30, 700);
   pruefe(await bis(`!m.tastenZeile.visible`), "nach einer Beruehrung ist die Tastenzeile weg");
+  /*
+   * DER ERSTE FINGER SCHALTET DAS VOLLBILD EIN (spiel/vollbild.ts): Das Fenster waechst (kopflos von
+   * 622 x 384 auf 800 x 600), und das Spielbild rueckt ein, zwei Bilder spaeter nach. Wer den Ort des
+   * naechsten Knopfes vorher rechnet, tippt daneben - so ging in der CI „Hilfe“ verloren, und alles
+   * danach auf der Hilfeseite mit (CI 29.12.2026). Also abwarten, bis das Vollbild da ist und das
+   * Spielbild wieder genau ins Fenster passt.
+   */
+  pruefe(await bis(`(!document.fullscreenEnabled || !!document.fullscreenElement) && (() => { const r = g.canvas.getBoundingClientRect();
+    return Math.abs(r.width - Math.min(innerWidth, innerHeight * g.scale.width / g.scale.height)) < 1.5
+      && Math.abs(r.left + r.right - innerWidth) < 1.5 && Math.abs(r.top + r.bottom - innerHeight) < 1.5; })()`),
+    "der erste Finger schaltet das Vollbild ein, das Spielbild passt danach ins Fenster");
   const fingerKnopf = async (name) => {
     const k = await werten(`(() => { const k = messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(name)}); return k && { x: k.x, y: k.y }; })()`);
     if (k) await fingerAuf(k.x, k.y);
