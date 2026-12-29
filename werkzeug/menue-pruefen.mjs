@@ -906,10 +906,16 @@ try {
     if (${mitSchritt}) bild();
     // ☰ oeffnet die Pause nur, wenn das Spiel nicht selbst getaktet wird; hier gibt es sich kurz als wach aus.
     s.schleifeSchlaeft = false;
-    p.wasTouch = true; p.isDown = true; p.position.set(k.x, k.y);
+    // Ein Finger zaehlt nur, wenn ihn auch der Browser fuehrt (fingerLiegt, spiel/eingabe-quellen.ts):
+    // Ein touchstart nur fuers Fenster melden, ohne Aufsteigen - Phasers Hoerer bekommen es nicht.
+    const finger = new Touch({ identifier: 77, target: document.body });
+    const melden = (art, liegt) => document.dispatchEvent(new TouchEvent(art, { touches: liegt ? [finger] : [], changedTouches: [finger] }));
+    melden("touchstart", true);
+    p.wasTouch = true; p.isDown = true; p.identifier = 77; p.position.set(k.x, k.y);
     const ohneSchritt = !schritt();
     bild();
     p.isDown = false;
+    melden("touchend", false);
     for (let i = 0; i < 6; i++) bild();
     s.schleifeSchlaeft = true;
     const r = { ohneSchritt, neu, pause: g.scene.isActive("pause"), // Die Auswahl laedt nach dem Wechsel noch; Status 1 bis 5 heisst: sie ist unterwegs oder laeuft.

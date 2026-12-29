@@ -14,6 +14,8 @@
  *      NICHT als Erfolg zaehlt. Reiter „Saison“ und „Nur zu zweit“ mit
  *      Tasten und Maus, das Band, das keine Kachel ueberdeckt, und Blaettern
  *      mit Taste, Mausklick und Finger (14 Level, Attrappen nur in der Seite).
+ *      Kein haengender Knopf: Finger auf Springen, Seite verborgen und wieder da,
+ *      „Weiter“ - der Wolf springt nicht weiter; pointercancel laesst los.
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -286,6 +288,85 @@ try {
   await foto("5-pause-finger");
   await pausenKnopf("weiter");
   pruefe(await bis("finger-weiter", `g.scene.isActive("probe") && !g.scene.isActive("pause")`), "ein Fingertipp auf „Weiter“ spielt weiter");
+
+  /*
+   * KEIN HAENGENDER SPRUNG. Ein Kind hielt den Sprungknopf, das Tablet ging kurz aus und wieder
+   * an - danach sprang der Wolf ohne Ende: Das Loslassen kam nie an, Phasers Zeiger blieb unten.
+   * Nachgestellt: Finger auf den Sprungknopf (bleibt fuer Chrome liegen, wie ein verlorenes
+   * touchend), die Seite gilt als verborgen, dann wieder sichtbar, „Weiter“ mit Enter.
+   */
+  const sprungKnopf = await werten(`(() => { const s = messhaken.scene.getScene("probe"), r = messhaken.canvas.getBoundingClientRect();
+    const k = s.touchKnoepfe.knoepfe.find((k) => k.was === "springen");
+    return { x: r.left + k.x * r.width / messhaken.scale.width, y: r.top + k.y * r.height / messhaken.scale.height }; })()`);
+  const verbergen = (weg) => werten(`(() => {
+    if (${weg}) { Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); }
+    else { delete document.hidden; delete document.visibilityState; }
+    document.dispatchEvent(new Event("visibilitychange")); })()`);
+  const SPRUNG_GEDRUECKT = `s.touch.lesen().springen`;
+  /** Ueber gut eine Sekunde: steigt der Wolf irgendwann (springt er)? */
+  const steigt = async () => {
+    let hoch = false;
+    for (let i = 0; i < 24; i++) { hoch ||= await werten(`messhaken.scene.getScene("probe").wolf.body.velocity.y < -50`); await new Promise((r) => setTimeout(r, 50)); }
+    return hoch;
+  };
+  await werten(`void (globalThis.zeigerUnten = new Set(), addEventListener("pointerdown", (e) => zeigerUnten.add(e.pointerId), true),
+    addEventListener("pointerup", (e) => zeigerUnten.delete(e.pointerId), true))`);
+  // Erst das Gegenteil: Ein echter Finger bleibt gedrueckt, auch wenn ein zweiter kommt und geht.
+  const rechtsKnopf = await werten(`(() => { const s = messhaken.scene.getScene("probe"), r = messhaken.canvas.getBoundingClientRect();
+    const k = s.touchKnoepfe.knoepfe.find((k) => k.was === "rechts");
+    return { x: r.left + k.x * r.width / messhaken.scale.width, y: r.top + k.y * r.height / messhaken.scale.height }; })()`);
+  const rechtsFinger = { x: rechtsKnopf.x, y: rechtsKnopf.y, id: 5 };
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rechtsFinger] });
+  await new Promise((r) => setTimeout(r, 700));
+  const sprungFinger = { x: sprungKnopf.x, y: sprungKnopf.y, id: 6 };
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [rechtsFinger, sprungFinger] });
+  const beide = await bis("zwei-finger", `s.touch.lesen().rechts && ${SPRUNG_GEDRUECKT}`);
+  // touchEnd mit Punkten hebt genau diese hoch, die anderen bleiben liegen.
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [sprungFinger] });
+  await new Promise((r) => setTimeout(r, 300));
+  pruefe(beide && await werten(`(() => { const t = messhaken.scene.getScene("probe").touch.lesen(); return t.rechts && !t.springen; })()`),
+    "zwei Finger: ▶ gehalten, ⬆ dazu und wieder weg - ▶ bleibt gedrueckt");
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await new Promise((r) => setTimeout(r, 150));
+
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sprungKnopf.x, y: sprungKnopf.y, id: 2 }] });
+  await new Promise((r) => setTimeout(r, 700));
+  pruefe(await bis("sprung-gehalten", SPRUNG_GEDRUECKT), "ein gehaltener Finger auf ⬆ drueckt Springen, auch nach einer Weile");
+  await verbergen(true);
+  pruefe(await bis("verborgen-pause", PAUSE), "verborgen (Bildschirm aus): die Pause geht auf");
+  await verbergen(false);
+  // Mit der Maus, nicht mit Enter: Eine Taste blendet die Knoepfe aus und liesse sie dabei los.
+  // Ein zweiter Finger ginge auch nicht - Chrome nimmt dafuer den liegenden zuerst hoch.
+  const weiterOrt = await werten(`(() => { const k = messhaken.scene.getScene("pause").knoepfe.find((k) => k.name === "weiter");
+    return { x: k.x + (messhaken.scale.width - 1280) / 2, y: k.y }; })()`);
+  await klick(weiterOrt.x, weiterOrt.y);
+  pruefe(await bis("verborgen-weiter", `g.scene.isActive("probe") && !g.scene.isActive("pause")`), "wieder sichtbar, „Weiter“: es geht weiter");
+  pruefe(!(await bis("haengt", SPRUNG_GEDRUECKT, 600)) && !(await steigt()),
+    "danach haengt der Sprung nicht: ⬆ ist los, und der Wolf springt nicht von selbst");
+  await foto("5b-nach-verborgen");
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Nimmt der Browser den Finger fuer eine Geste weg, meldet er pointercancel; mancher nur das.
+  // Ebenso lostpointercapture, solange der Finger noch als unten gilt. Beides heisst: los.
+  for (const art of ["pointercancel", "lostpointercapture"]) {
+    cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sprungKnopf.x, y: sprungKnopf.y, id: 3 }] });
+    const unten = await bis(`${art}-gehalten`, SPRUNG_GEDRUECKT);
+    await werten(`(() => { const id = [...zeigerUnten].at(-1) ?? 1;
+      messhaken.canvas.dispatchEvent(new PointerEvent(${jsWert(art)}, { pointerId: id, pointerType: "touch", bubbles: true })); })()`);
+    pruefe(unten && await bis(`${art}-los`, `!${SPRUNG_GEDRUECKT}`, 600), `${art} laesst ⬆ los`);
+    cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  // Die Tastatur ebenso: Leertaste unten, das Fenster verliert den Fokus - das keyup kaeme nie.
+  const leer = { code: "Space", key: " ", windowsVirtualKeyCode: 32 };
+  cdp("Input.dispatchKeyEvent", { type: "keyDown", ...leer });
+  const leerUnten = await bis("leertaste", `s.spieler[0].lesen().springen`);
+  await werten(`void dispatchEvent(new Event("blur"))`);
+  pruefe(leerUnten && await bis("leertaste-los", `!s.spieler[0].lesen().springen`, 600), "Fenster ohne Fokus: die gehaltene Leertaste ist los");
+  cdp("Input.dispatchKeyEvent", { type: "keyUp", ...leer });
+  await new Promise((r) => setTimeout(r, 100));
   await menueKnopf();
   await bis("finger-pause-2", PAUSE);
   await pausenKnopf("levels");
