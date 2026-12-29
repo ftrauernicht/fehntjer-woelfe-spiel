@@ -69,6 +69,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
                  fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung;
                                     Fragen mit Zustimmung, Raum bleibt, Namen, Anzeige
+                 fern-fluessig-messen.mjs wie fluessig laeuft online zu zweit:
+                                    Bildzeit, Standbilder, Ruck je Bild (ADR 0077)
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
                  rueckstoss-pruefen.mjs feste Tastenfolgen am ersten Ufer von
                                     Level 1: ein Treffer stoesst nicht mehr ins

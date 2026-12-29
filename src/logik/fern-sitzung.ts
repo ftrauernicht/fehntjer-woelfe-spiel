@@ -33,7 +33,7 @@
 import { ART_EINGABE, ART_STAND, EMOTES, FASSUNG, steuerLesen, type Steuer, type Tschuess, type Wunsch, WIEDERKOMMEN_MS }
   from "./fern-protokoll.ts";
 export type { Wunsch } from "./fern-protokoll.ts";
-import { Gleichlauf, verzoegerungAus, type FernLauf, type FernSzene, type LaufStart, type Meldung, type Packer } from "./fern.ts";
+import { Gleichlauf, VERZOEGERUNG, verzoegerungAus, type FernLauf, type FernSzene, type LaufStart, type Meldung, type Packer } from "./fern.ts";
 
 export type Verbindung =
   /** Im Raum, der andere ist noch nicht da oder hat noch nicht "hallo" gesagt. */
@@ -122,8 +122,16 @@ export function ampel(verbindung: Verbindung, stilleMs: number): Ampel {
 const EMOTE_ABSTAND_MS = 400;
 /** So oft misst der Gastgeber die Laufzeit gleich nach "hallo", bevor er D festlegt. */
 const PINGS = 5;
-/** So viele Laufzeiten bleiben im Blick; D folgt so der Leitung von gerade eben. */
-const RUNDLAEUFE = 9;
+/**
+ * Im Lauf misst jedes Geraet weiter, so oft: fuer D und den gleichen Takt (logik/fern.ts,
+ * `taktMessen`, ADR 0077). Ein Ping sind rund 40 Byte - zweimal je Sekunde faellt neben
+ * sechzig Eingaben je Sekunde nicht ins Gewicht.
+ */
+const PING_IM_LAUF_MS = 500;
+/** So viele Laufzeiten behaelt die Sitzung (Anzeige, Pruefungen). */
+const RUNDLAEUFE = 50;
+/** Aus so vielen der letzten nimmt der Gastgeber D beim Start; D folgt so der Leitung von gerade eben. */
+const RUNDLAEUFE_FUER_D = 9;
 
 export class Sitzung {
   readonly platz: 0 | 1;
@@ -149,6 +157,8 @@ export class Sitzung {
   private erBereit = -1;
   private wegSeit: number | null = null;
   private letztesEmote = -Infinity;
+  /** Im Lauf: welches Bild man bei welchem Ping hatte. */
+  private pingBilder = new Map<number, { lauf: number; bild: number }>();
 
   private o: SitzungsWahl;
 
@@ -250,15 +260,27 @@ export class Sitzung {
         if (this.gastgeber) this.ping();
         this.o.spiel.geaendert();
         return;
-      case "ping": this.steuer({ art: "pong", t: s.t }); return;
+      case "ping": {
+        const gl = this.gleichlauf;
+        this.steuer(!gl ? { art: "pong", t: s.t }
+          : gl.blick === null ? { art: "pong", t: s.t, lauf: gl.start.lauf, bild: gl.bild }
+          : { art: "pong", t: s.t, lauf: gl.start.lauf, bild: gl.bild, blick: Math.round(gl.blick * 100) / 100 });
+        return;
+      }
       case "pong": {
         const ms = this.o.uhr() - s.t;
+        const vorher = this.pingBilder.get(s.t);
+        this.pingBilder.delete(s.t);
         if (ms >= 0 && ms < 60_000) {
           this.rundlauf.push(ms);
           if (this.rundlauf.length > RUNDLAEUFE) this.rundlauf.shift();
           this.o.melden?.({ art: "rundlauf", ms });
+          // Beide im selben Lauf: Wer liegt vorn? Das eigene Bild in der Mitte zwischen Ping und Pong.
+          const gl = this.gleichlauf;
+          if (gl && vorher && s.lauf === gl.start.lauf && vorher.lauf === gl.start.lauf && s.bild !== undefined)
+            gl.taktMessen(ms, (vorher.bild + gl.bild) / 2, s.bild, s.blick ?? null);
         }
-        if (this.rundlauf.length < PINGS) this.ping();
+        if (this.rundlauf.length < PINGS && !this.gleichlauf) this.ping();
         return;
       }
       case "start":
@@ -268,7 +290,8 @@ export class Sitzung {
           if (this.gleichlauf) this.steuer({ art: "bereit", lauf: s.lauf });
           return;
         }
-        if (this.o.levelPruefsumme(s.level) !== s.levelPruefsumme || s.verzoegerung < 3 || s.verzoegerung > 5) {
+        if (this.o.levelPruefsumme(s.level) !== s.levelPruefsumme
+            || s.verzoegerung < VERZOEGERUNG.kleinste || s.verzoegerung > VERZOEGERUNG.groesste) {
           this.abschied("level", "level");
           return;
         }
@@ -475,7 +498,9 @@ export class Sitzung {
   takt(): void {
     if (this.verbindung === "zu" || this.verbindung === "allein") return;
     const jetzt = this.o.uhr();
-    if (this.verbindung === "verbunden" && jetzt - this.letzterPuls >= PULS_MS) { this.letzterPuls = jetzt; this.ping(); }
+    // Lebenszeichen je PULS_MS; im Lauf oefter, fuer D und den gleichen Takt (ADR 0077).
+    const abstand = this.gleichlauf ? PING_IM_LAUF_MS : PULS_MS;
+    if (this.verbindung === "verbunden" && jetzt - this.letzterPuls >= abstand) { this.letzterPuls = jetzt; this.ping(); }
     const f = this.frage;
     // Die Frage des Gasts kam an, bevor der Gastgeber selbst am Ziel war: jetzt ist er es.
     if (f && f.von !== this.platz && this.gastgeber && this.gleichlauf && this.o.spiel.geschafft()) { this.antworten(true); return; }
@@ -537,11 +562,19 @@ export class Sitzung {
     this.o.spiel.ende(grund);
   }
 
-  private ping(): void { this.steuer({ art: "ping", t: this.o.uhr() }); }
+  private ping(): void {
+    const t = this.o.uhr(), gl = this.gleichlauf;
+    if (gl) {
+      this.pingBilder.set(t, { lauf: gl.start.lauf, bild: gl.bild });
+      // Verlorene Pings (Abriss) nicht ewig behalten.
+      if (this.pingBilder.size > 8) this.pingBilder.delete(this.pingBilder.keys().next().value!);
+    }
+    this.steuer({ art: "ping", t });
+  }
 
   private mittlererRundlauf(): number | null {
     if (!this.rundlauf.length) return null;
-    const s = [...this.rundlauf].sort((a, b) => a - b);
+    const s = this.rundlauf.slice(-RUNDLAEUFE_FUER_D).sort((a, b) => a - b);
     return s[Math.floor(s.length / 2)]!;
   }
 

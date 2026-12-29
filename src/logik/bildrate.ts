@@ -13,12 +13,22 @@
  * hier geht es nur darum, wie viele Bildpunkte je Bild gezeichnet werden.
  */
 
-/** Laenger als das ist kein langsames Bild, sondern eine Pause (Tab im Hintergrund, Laden). */
-export const PAUSE_MS = 250;
+/** Laenger als das ist kein langsames Bild, sondern eine Pause (Tab im Hintergrund). */
+export const PAUSE_MS = 1000;
+/**
+ * Fuer die Frage "zu langsam?" zaehlt ein Bild hoechstens so lange. Bis zum 29.12.2026 galt
+ * alles ueber 250 ms als Pause und zaehlte gar nicht - auf einem Geraet, das fuer jedes Bild
+ * 300 ms und mehr brauchte (ein altes Tablet mit schwacher Grafik, nachgestellt mit
+ * werkzeug/fern-fluessig-messen.mjs --geraet tablet --ohne-gpu), sank der Faktor darum nie.
+ * Gekappt, damit ein einzelner Ladestoss zwischen fluessigen Bildern nichts ausloest.
+ */
+export const LANG_MS = 100;
 /** Ein Bild ueber dieser Dauer hat mindestens einen Physikschritt nachgeholt: ein sichtbarer Ruck. */
 export const AUSSETZER_MS = 1000 / 60 * 1.5;
 /** Im Mittel langsamer als 50 Bilder je Sekunde: zu langsam fuer diese Aufloesung. */
 export const ZU_LANGSAM_MS = 20;
+/** Im Mittel langsamer als 25 Bilder je Sekunde: gleich auf 1, statt Stufe um Stufe drei Sekunden zu warten. */
+export const SEHR_LANGSAM_MS = 40;
 /** So lange wird gemessen, bevor entschieden wird - und nach jeder Aenderung neu. */
 export const FENSTER_MS = 3000;
 /** Die Stufen, auf denen gezeichnet wird; gesenkt wird immer auf die naechste darunter. */
@@ -36,8 +46,10 @@ export interface Messung {
 }
 
 export class Bildrate {
-  /** Bilddauern, neueste hinten; reicht immer etwas ueber FENSTER_MS zurueck. */
+  /** Bilddauern, neueste hinten, gekappt auf LANG_MS; reicht immer etwas ueber FENSTER_MS zurueck. */
   private dauern: number[] = [];
+  /** Dieselben Bilder ungekappt, fuer die Anzeige. */
+  private roh: number[] = [];
   private summe = 0;
   /** Gemessene Zeit seit dem letzten `neu()`: Erst ein volles Fenster danach zaehlt. */
   private seitNeu = 0;
@@ -45,10 +57,12 @@ export class Bildrate {
   /** Ein gezeichnetes Bild. Pausen zaehlen nicht und fangen die Messung nicht neu an. */
   bild(ms: number): void {
     if (!(ms > 0) || ms > PAUSE_MS) return;
-    this.dauern.push(ms);
-    this.summe += ms;
-    this.seitNeu += ms;
-    while (this.dauern.length > 1 && this.summe - this.dauern[0]! >= FENSTER_MS) this.summe -= this.dauern.shift()!;
+    const d = Math.min(ms, LANG_MS);
+    this.dauern.push(d);
+    this.roh.push(ms);
+    this.summe += d;
+    this.seitNeu += d;
+    while (this.dauern.length > 1 && this.summe - this.dauern[0]! >= FENSTER_MS) { this.summe -= this.dauern.shift()!; this.roh.shift(); }
   }
 
   /** Neu entscheiden, etwa nachdem die Aufloesung gewechselt hat. Die Anzeige laeuft weiter. */
@@ -57,8 +71,8 @@ export class Bildrate {
   /** Die letzte Sekunde. Vor dem ersten Bild alles 0. */
   messung(): Messung {
     let zeit = 0, bilder = 0, laengstes = 0, aussetzer = 0;
-    for (let i = this.dauern.length - 1; i >= 0; i--) {
-      const d = this.dauern[i]!;
+    for (let i = this.roh.length - 1; i >= 0; i--) {
+      const d = this.roh[i]!;
       if (zeit + d > 1000 + 1e-6) break;
       zeit += d; bilder++;
       if (d > laengstes) laengstes = d;
@@ -70,6 +84,11 @@ export class Bildrate {
   /** Volles Fenster gemessen und im Mittel langsamer als ZU_LANGSAM_MS. */
   zuLangsam(): boolean {
     return this.seitNeu >= FENSTER_MS && this.summe >= FENSTER_MS && this.summe / this.dauern.length > ZU_LANGSAM_MS;
+  }
+
+  /** Zu langsam, und das deutlich (SEHR_LANGSAM_MS). */
+  sehrLangsam(): boolean {
+    return this.zuLangsam() && this.summe / this.dauern.length > SEHR_LANGSAM_MS;
   }
 }
 

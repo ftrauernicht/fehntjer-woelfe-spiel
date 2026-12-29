@@ -6,7 +6,8 @@
  *
  * Rechnet logik/bildrate.ts mit erfundenen Bilddauern nach: 60 und 120 Hz sind
  * fluessig, 40 Bilder je Sekunde nicht, Pausen und einzelne Ruckler loesen
- * nichts aus, entschieden wird erst nach vollem Fenster, gesenkt in Stufen bis 1.
+ * nichts aus, entschieden wird erst nach vollem Fenster, gesenkt in Stufen bis 1;
+ * auch 300 ms je Bild sind zu langsam, unter 25 Bildern je Sekunde sehr (ADR 0077).
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -24,6 +25,14 @@ pruef(!lauf(wieder(25, FENSTER_MS / 1000 * 0.9)).zuLangsam(), "entschieden vor v
 // Ein Ladestoss: lauter Pausen und einzelne lange Bilder zwischen fluessigen.
 const stoss = [...wieder(1000 / 60, 2), 900, 400, 1200, 40, 60, ...wieder(1000 / 60, 3)];
 pruef(!lauf(stoss).zuLangsam(), "Pausen und einzelne Ruckler loesen das Senken aus");
+// Auch in keinem Bild waehrend des Stosses (das Spiel fragt nach jedem Bild).
+{ const r = new Bildrate(); let je = false; for (const d of stoss) { r.bild(d); je ||= r.zuLangsam(); }
+  pruef(!je, "ein Ladestoss loest das Senken unterwegs aus"); }
+// Ein sehr langsames Geraet, jedes Bild 300 ms und mehr: Bis zum 29.12.2026 zaehlte das als Pause (ADR 0077).
+pruef(lauf(wieder(320, 15)).zuLangsam() && lauf(wieder(320, 15)).sehrLangsam(), "300 ms je Bild gelten nicht als (sehr) zu langsam");
+pruef(lauf(wieder(320, 15)).messung().laengstes === 320, "die Anzeige zeigt das laengste Bild gekappt");
+pruef(lauf(wieder(25, 4)).zuLangsam() && !lauf(wieder(25, 4)).sehrLangsam(), "40 Bilder je Sekunde gelten als sehr langsam");
+pruef(lauf(wieder(50, 4)).sehrLangsam(), "20 Bilder je Sekunde gelten nicht als sehr langsam");
 // Erst langsam, dann fluessig: Das Fenster vergisst das Alte.
 pruef(!lauf([...wieder(30, 5), ...wieder(1000 / 60, 4)]).zuLangsam(), "das Fenster vergisst alte Bilder nicht");
 

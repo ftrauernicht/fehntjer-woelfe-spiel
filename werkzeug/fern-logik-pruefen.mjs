@@ -16,6 +16,10 @@
  *   2. D aus der Laufzeit.
  *   3. Bei 0, 80 und 200 ms mit Schwankung und Stau enden beide Geraete gleich,
  *      und die Aufzeichnung (fern-lauf) ergibt nachgespielt dasselbe Ende.
+ *   3b. Gleicher Takt (ADR 0077): Bei 120 ms mit Schwankung waechst D mit, beide
+ *      liegen gleichauf, das Spiel laeuft in Echtzeit und wartet kaum.
+ *   3c. Langsames Handy (ADR 0077): Schafft B nur 45 Bilder je Sekunde, rechnet A
+ *      gleichmaessig mit, statt anzuhalten; kommt B wieder mit, laeuft es in Echtzeit.
  *   4. Eine erzwungene Abweichung: Der Gastgeber merkt sie, schickt den Stand,
  *      danach sind beide wieder gleich.
  *   5. Kurzer Abriss: Beide warten, danach geht es gleich weiter. Ein Abriss, den Geraet
@@ -40,7 +44,7 @@ import {
   eingabeKodieren, eingabeLesen, standKodieren, standLesen, steuerLesen, weiterreichbar, anTreffLesen,
   istRaumCode, raumCodeAus, GRENZE, EINGABE_BILDER, WIEDERKOMMEN_MS,
 } from "../src/logik/fern-protokoll.ts";
-import { verzoegerungAus, bildZeichen, SUMME_ALLE } from "../src/logik/fern.ts";
+import { verzoegerungAus, bildZeichen, SUMME_ALLE, BILD_MS } from "../src/logik/fern.ts";
 import { Sitzung, ampel, FRAGE_MS, STILLE_GELB_MS } from "../src/logik/fern-sitzung.ts";
 
 let rot = 0;
@@ -88,7 +92,8 @@ console.log("Nachrichten:");
 // --- 2. D -------------------------------------------------------------------------------
 console.log("Eingabeverzoegerung:");
 pruefe(verzoegerungAus(null) === 4, "ohne Messung 4");
-pruefe(verzoegerungAus(10) === 3 && verzoegerungAus(70) === 5 && verzoegerungAus(400) === 5, "aus 10/70/400 ms: 3/5/5");
+pruefe(verzoegerungAus(10) === 3 && verzoegerungAus(70) === 5 && verzoegerungAus(160) === 7 && verzoegerungAus(400) === 8,
+  "aus 10/70/160/400 ms: 3/5/7/8");
 
 // --- DIE NACHGEBAUTE WELT ------------------------------------------------------------------
 
@@ -141,11 +146,14 @@ function nachspielen(lauf) {
 }
 
 /**
- * ZWEI GERAETE UND EINE LEITUNG, nach einer nachgebauten Uhr. Jedes Geraet macht
- * je Browserbild (B ist etwas langsamer) hoechstens zwei Spielbilder, wie
- * src/spiel/fern-spiel.ts.
+ * ZWEI GERAETE UND EINE LEITUNG, nach einer nachgebauten Uhr. Jedes Geraet rechnet
+ * je Browserbild (B ist etwas langsamer) wie src/spiel/fern-spiel.ts: Zeit mal Tempo
+ * ansparen, je 1/60 s ein Spielbild, hoechstens drei; wartet es auf den anderen, spart
+ * es hoechstens ein Bild an. `wartet` zaehlt diese Browserbilder (ADR 0077).
  */
-function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1 } = {}) {
+function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1, langsamB = null } = {}) {
+  /** Die Leitung mitten im Lauf aendern (`stellen`). */
+  const stellen = (w) => { ({ laufzeit = laufzeit, schwankung = schwankung } = w); };
   let jetzt = 0;
   const ereignisse = [];
   const spaeter = (t, f) => { ereignisse.push({ t, f }); };
@@ -167,7 +175,8 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
   };
 
   for (const platz of [0, 1]) {
-    const g = { platz, spiel: null, gl: null, ende: null, laeufe: 0, meldungen: [], emotes: [], wahl: 0, haltBei: bilder };
+    const g = { platz, spiel: null, gl: null, ende: null, laeufe: 0, meldungen: [], emotes: [], wahl: 0, haltBei: bilder,
+                akku: 0, takte: 0, wartet: 0 };
     g.sitzung = new Sitzung({
       platz, bau: platz === 0 ? "bau-1" : bauB, name: 10 + platz, zahl: 7,
       senden: (n) => leitung(platz, n), schliessen: () => { g.zu = true; },
@@ -197,24 +206,35 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     geraete.push(g);
   }
 
-  const takt = (g, ms) => {
+  /** `langsamB`: B schafft hoechstens so viele Spielbilder je Sekunde (ein langsames Handy); `g.takt` aendert das. */
+  const takt = (g) => {
+    const { ms, hoechstens } = g.takt;
     spaeter(jetzt + ms, () => {
       g.sitzung.takt();
       const gl = g.sitzung.gleichlauf;
       if (gl && g.spiel) {
-        for (let i = 0; i < 2 && gl.bild < g.haltBei; i++) {
+        g.akku = Math.min(g.akku + ms * gl.tempo(), BILD_MS * 3);
+        let n = 0;
+        while (g.akku >= BILD_MS - 0.5 && n < hoechstens && gl.bild < g.haltBei) {
           const m = gl.bildHolen();
           if (!m) break;
+          g.akku -= BILD_MS; n++;
           g.spiel.schritt(m[0], m[1]);
           gl.nachBild();
         }
+        if (gl.bild > 0 && gl.bild < g.haltBei && !gl.allein) {
+          g.takte++;
+          if (!n && g.akku >= BILD_MS - 0.5) g.wartet++;
+        }
+        if (!n) g.akku = Math.min(g.akku, BILD_MS);
         gl.abschicken();
       }
-      takt(g, ms);
+      takt(g);
     });
   };
-  takt(geraete[0], 1000 / 60);
-  takt(geraete[1], 1000 / 59);
+  geraete[0].takt = { ms: 1000 / 60, hoechstens: 3 };
+  geraete[1].takt = langsamB ? { ms: 1000 / langsamB, hoechstens: 1 } : { ms: 1000 / 59, hoechstens: 3 };
+  takt(geraete[0]); takt(geraete[1]);
 
   /**
    * Die Zeit laufen lassen. Packen und Entpacken des Stands sind asynchron wie im
@@ -267,7 +287,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     });
   };
 
-  return { geraete, laufen, verbinden, abriss, abrissSpaet, stumm, jetzt: () => jetzt, bilder };
+  return { geraete, laufen, verbinden, abriss, abrissSpaet, stumm, stellen, jetzt: () => jetzt, bilder };
 }
 
 const fertig = (w) => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= w.bilder || g.ende);
@@ -298,10 +318,64 @@ for (const [name, wahl] of [
   w.geraete[0].sitzung.levelWaehlen("probe");
   await w.laufen(600_000, () => fertig(w));
   const D = w.geraete[0].sitzung.start?.verzoegerung;
-  pruefe(D === w.geraete[1].sitzung.start?.verzoegerung, `beide mit derselben Verzoegerung D = ${D}`);
+  pruefe(D === w.geraete[1].sitzung.start?.verzoegerung, `beide beginnen mit derselben Verzoegerung D = ${D}`);
   gleichPruefen(w, name);
   pruefe(!w.geraete.some((g) => g.meldungen.some((m) => m.art === "abweichung")), "keine Abweichung");
-  console.log(`         (${(w.jetzt() / 1000).toFixed(1)} s nachgebaute Zeit fuer ${w.bilder} Bilder)`);
+  console.log(`         (${(w.jetzt() / 1000).toFixed(1)} s nachgebaute Zeit fuer ${w.bilder} Bilder; `
+    + `gewartet ${w.geraete.map((g) => `${(100 * g.wartet / Math.max(1, g.takte)).toFixed(1)} %`).join(" / ")} der Browserbilder, `
+    + `D am Ende ${w.geraete.map((g) => g.sitzung.gleichlauf.verzoegerung).join(" / ")})`);
+}
+
+// --- 3b. GLEICHER TAKT -------------------------------------------------------------------------
+console.log("Gleicher Takt (ADR 0077):");
+{
+  // Erst WLAN (40 ms), ab Bild 300 ein Weg wie ueber den echten Treff mit dem Handy:
+  // 120 ms hin und zurueck, 40 ms Schwankung je Richtung. Vorher (D fest, hoechstens 5,
+  // kein Takt) wartete dabei mehr als jedes dritte Browserbild auf den anderen.
+  const w = welt({ laufzeit: 40, schwankung: 10, bilder: 3600, saat: 9 });
+  w.verbinden(); await w.laufen(2000);
+  w.geraete[0].sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 300));
+  w.stellen({ laufzeit: 120, schwankung: 40 });
+  // Die ersten Sekunden misst und gleicht der Takt noch; gezaehlt wird danach.
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 600));
+  for (const g of w.geraete) { g.takte = 0; g.wartet = 0; }
+  const t0 = w.jetzt(), b0 = w.geraete[0].sitzung.gleichlauf.bild;
+  await w.laufen(600_000, () => fertig(w));
+  gleichPruefen(w, "gleicher Takt");
+  const anteil = w.geraete.map((g) => g.wartet / Math.max(1, g.takte));
+  pruefe(anteil.every((a) => a < 0.03), `kaum Warten: ${anteil.map((a) => `${(100 * a).toFixed(1)} %`).join(" / ")} der Browserbilder (unter 3 %)`);
+  const tempo = ((w.bilder - b0) / (w.jetzt() - t0)) * 1000;
+  pruefe(tempo > 57, `das Spiel laeuft in Echtzeit: ${tempo.toFixed(1)} Bilder je Sekunde`);
+  const d = w.geraete.map((g) => g.sitzung.gleichlauf.verzoegerung);
+  pruefe(d.every((x) => x >= 6 && x <= 8), `D folgt der Laufzeit: ${d.join(" / ")} (Start ${w.geraete[0].sitzung.start.verzoegerung})`);
+  const v = w.geraete.map((g) => g.sitzung.gleichlauf.stand().vorsprung);
+  pruefe(v.every((x) => x !== null && Math.abs(x) < 2), `beide im gleichen Takt: Vorsprung ${v.map((x) => x?.toFixed(1)).join(" / ")} Bilder`);
+}
+
+console.log("Langsames Handy (ADR 0077):");
+{
+  // B schafft nur 45 Spielbilder je Sekunde. Dann kann das Spiel nicht schneller sein -
+  // A soll aber gleichmaessig langsamer rechnen, statt immer wieder anzuhalten.
+  const w = welt({ laufzeit: 60, schwankung: 20, bilder: 3600, saat: 12, langsamB: 45 });
+  w.verbinden(); await w.laufen(2000);
+  w.geraete[0].sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 600));
+  for (const g of w.geraete) { g.takte = 0; g.wartet = 0; }
+  const t0 = w.jetzt(), b0 = w.geraete[0].sitzung.gleichlauf.bild;
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 2000));
+  const a = w.geraete[0], tempo = ((a.sitzung.gleichlauf.bild - b0) / (w.jetzt() - t0)) * 1000;
+  console.log(`         (${tempo.toFixed(1)} Bilder je Sekunde, A wartet in ${(100 * a.wartet / Math.max(1, a.takte)).toFixed(1)} % `
+    + `seiner Browserbilder, Tempo A ${a.sitzung.gleichlauf.tempo().toFixed(2)})`);
+  pruefe(a.wartet / Math.max(1, a.takte) < 0.05, "A rechnet gleichmaessig langsamer, statt anzuhalten (unter 5 % Wartebilder)");
+  // Kommt das Handy wieder mit, geht es zurueck zur Echtzeit.
+  w.geraete[1].takt = { ms: 1000 / 59, hoechstens: 3 };
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 2600));
+  const t1 = w.jetzt(), b1 = a.sitzung.gleichlauf.bild;
+  await w.laufen(600_000, () => fertig(w));
+  gleichPruefen(w, "langsames Handy");
+  const danach = ((w.bilder - b1) / (w.jetzt() - t1)) * 1000;
+  pruefe(danach > 58, `das Handy kommt wieder mit: ${danach.toFixed(1)} Bilder je Sekunde, Tempo A ${a.sitzung.gleichlauf.tempo().toFixed(2)}`);
 }
 
 // --- 4. ERZWUNGENE ABWEICHUNG ------------------------------------------------------------------

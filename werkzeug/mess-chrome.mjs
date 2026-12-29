@@ -69,7 +69,7 @@ export function mitLevel(url, level = "probe") {
 }
 
 async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
-                                   port = 9340, sichtbar = false } = {}) {
+                                   port = 9340, sichtbar = false, schalter = [] } = {}) {
   /**
    * SITZT DA SCHON JEMAND? Dann nicht danebensetzen.
    *
@@ -105,6 +105,8 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
     "--disable-renderer-backgrounding",
     "--window-size=640,480",
     ...CHROME_SCHALTER,
+    // Nur fuer diesen einen Browser, etwa --disable-gpu fuer ein Geraet mit schwacher Grafik.
+    ...schalter,
     mitLevel(url, level),
   ], { stdio: "ignore", detached: !WINDOWS });
   // Ein fehlendes Programm meldet spawn als Ereignis; unbehandelt beendet es den Prozess.

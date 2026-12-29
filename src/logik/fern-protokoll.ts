@@ -190,7 +190,12 @@ export type Steuer =
   | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number }
   /** Laufzeit messen und Lebenszeichen, einmal je Sekunde (Verbindungsanzeige, ADR 0076). */
   | { art: "ping"; t: number }
-  | { art: "pong"; t: number }
+  /**
+   * Die Antwort; im Lauf auch, welches Bild der Antwortende gerade hat (`lauf`, `bild`), und
+   * wie weit er sich selbst vorn sieht (`blick`, Bilder). Daraus misst der Gleichlauf, wer
+   * vorn liegt (logik/fern.ts, `taktMessen`, ADR 0077).
+   */
+  | { art: "pong"; t: number; lauf?: number; bild?: number; blick?: number }
   /** Gastgeber -> Gast: ein Lauf beginnt. */
   | { art: "start"; lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number }
   /** Beide: Die Szene steht, es kann losgehen. */
@@ -230,8 +235,13 @@ export function steuerLesen(text: unknown): Steuer | null {
     case "hallo":
       return nat(o["fassung"], 1000) && kurz(o["bau"], /^[0-9a-z.-]{1,40}$/) && nat(o["name"], 100_000) && nat(o["zahl"], 999)
         ? { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"] } : null;
-    case "ping": case "pong":
-      return typeof o["t"] === "number" && Number.isFinite(o["t"]) ? { art: o["art"], t: o["t"] } : null;
+    case "ping":
+      return typeof o["t"] === "number" && Number.isFinite(o["t"]) ? { art: "ping", t: o["t"] } : null;
+    case "pong":
+      if (typeof o["t"] !== "number" || !Number.isFinite(o["t"])) return null;
+      if (!nat(lauf, 255) || !nat(o["bild"])) return { art: "pong", t: o["t"] };
+      return typeof o["blick"] === "number" && Number.isFinite(o["blick"]) && Math.abs(o["blick"]) < 100_000
+        ? { art: "pong", t: o["t"], lauf, bild: o["bild"], blick: o["blick"] } : { art: "pong", t: o["t"], lauf, bild: o["bild"] };
     case "start":
       return nat(lauf, 255) && kurz(o["level"], /^[a-z0-9-]{1,32}$/) && summeForm(o["levelPruefsumme"])
           && nat(o["startwert"]) && nat(o["verzoegerung"], 60)

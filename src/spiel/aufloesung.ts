@@ -36,7 +36,11 @@
  * Kommt ein Geraet damit nicht mit (im Mittel unter 50 Bildern je Sekunde,
  * drei Sekunden lang), wird der Faktor stufenweise gesenkt (ADR 0063,
  * logik/bildrate.ts) - bis hinunter auf 1, und in dieser Sitzung nicht wieder
- * angehoben. `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
+ * angehoben; unter 25 Bildern je Sekunde gleich auf 1 (ADR 0077). Ein Geraet
+ * mit hoechstens 2 GB Speicher (navigator.deviceMemory) zeichnet von Anfang an
+ * mit 1: So eines hat auch eine schwache Grafik, und gemessen zeichnete ein
+ * nachgestelltes altes Tablet mit 1,5 nur halb so viele Bilder wie mit 1.
+ * `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
  */
 import Phaser from "phaser";
 import { Bildrate, bildrateZeile, Dauerrate, stufeDarunter } from "../logik/bildrate.js";
@@ -74,6 +78,8 @@ export const bildrateText = (): string =>
 
 /** Wie viele Bildpunkte je Spielpixel das Geraet zeigen kann. */
 function zielFaktor(spiel: Phaser.Game): number {
+  const speicher = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof speicher === "number" && speicher <= 2) return 1;
   const { width: w, height: h } = spiel.scale.baseSize;
   const css = spiel.scale.displaySize.width || w;
   const f = Math.min(HOECHSTENS, (css * (window.devicePixelRatio || 1)) / w, Math.sqrt(PIXEL_HOECHSTENS / (w * h)));
@@ -97,8 +103,23 @@ type Kontext = { useCanvas: boolean; texture: unknown; state: { scissor: { box: 
 /** Nach dem Start (der Renderer muss stehen) einmal aufrufen. */
 export function scharfZeichnen(spiel: Phaser.Game): void {
   const r = spiel.renderer;
-  // Nur im Level gemessen: Das Menue zeichnet weniger und saehe zu gut aus. Faehrt ein Bot, kommt nichts an.
-  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => { if (spiel.scene.isActive("probe")) dauer.bild(ms); });
+  // Jedes gezeichnete Bild messen - aber nur aus Phasers eigener Schleife. Steht
+  // sie still (ein Bot, online zu zweit), ruft eine andere Schleife `game.step`
+  // mit einer festen Bilddauer auf; die sagt nichts ueber das Geraet. Online
+  // misst darum spiel/fern-spiel.ts selbst und meldet ueber `bildGemessen`.
+  // Gemessen wird `rawDelta`, nicht die Bilddauer, die STEP mitgibt: Die glaettet
+  // Phaser (smoothStep) - nach dem Start und nach jedem Zurueckkommen 120 Bilder
+  // lang hoechstens 16,7 ms, danach jedes Bild ueber 200 ms durch ein frueheres
+  // ersetzt. Ein Tablet mit drei Bildern je Sekunde sah so eine halbe Minute lang
+  // aus wie eines mit sechzig (gemessen am 29.12.2026, ADR 0077).
+  messen = (ms: number): void => {
+    // Die Dauerrate nur im Level: Das Menue zeichnet weniger und saehe zu gut aus.
+    if (spiel.scene.isActive("probe")) dauer.bild(ms);
+    senken(ms);
+  };
+  spiel.events.on(Phaser.Core.Events.STEP, () => {
+    if (spiel.loop.running) messen(spiel.loop.rawDelta);
+  });
   mitWebgl = r instanceof Phaser.Renderer.WebGL.WebGLRenderer;
   if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;   // Canvas-Renderer: bleibt, wie er war
 
@@ -157,14 +178,24 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   spiel.scale.on(Phaser.Scale.Events.RESIZE, anpassen);
   anpassen();
 
-  // Jedes gezeichnete Bild messen. Faehrt ein Bot (Spielschleife angehalten),
-  // kommt hier nichts an.
-  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => {
+  senken = (ms: number): void => {
     rate.bild(ms);
     if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
-    gesenktAuf = stufeDarunter(faktor);
+    gesenktAuf = rate.sehrLangsam() ? 1 : stufeDarunter(faktor);
     rate.neu();
     if (import.meta.env.DEV) console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
     anpassen();
-  });
+  };
 }
+
+let messen: (ms: number) => void = () => {};
+/** Die Zeichenstufe senken, wenn das Geraet nicht mitkommt; nur mit WebGL. */
+let senken: (ms: number) => void = () => {};
+
+/**
+ * Ein Bild, gezeichnet von einer eigenen Schleife (online zu zweit, fern-spiel.ts):
+ * wie lange es seit dem letzten wirklich gedauert hat. Ohne diese Meldung sah die
+ * Messung online nur die feste Schrittdauer, zeigte immer 60 Bilder je Sekunde und
+ * senkte auf einem langsamen Handy nie den Faktor (gemessen am 29.12.2026).
+ */
+export function bildGemessen(ms: number): void { messen(ms); }

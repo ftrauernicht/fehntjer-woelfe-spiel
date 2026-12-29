@@ -3039,12 +3039,16 @@ export class SzeneProbe extends Phaser.Scene {
     else this.torOffenAb ??= this.uhr;
     const zettel = this.dorf?.zettel();
     const fehlt = torFehlt(this.gefuellt, this.getreten, this.level.GRENZEN, zettel);
+    // Die Farbe nur setzen, wenn sie sich aendert: Anders als setText malt setColor den Text
+    // jedes Mal neu und laedt ihn als Bild hoch - hier in jedem Schritt, fuer jeden Eintrag.
+    // Auf einem gedrosselten Handy war das online ein Vierzehntel der Rechenzeit (ADR 0077).
+    const farbe = (t: Phaser.GameObjects.Text, f: string) => { if (t.style.color !== f) t.setColor(f); };
     const eintrag = (t: Phaser.GameObjects.Text, ist: number, soll: number, rest: number) =>
-      t.setText(rest ? `${ist} / ${soll}` : `${ist} / ${soll}  ✓`).setColor(rest ? "#ffffff" : "#b6f2a0");
+      farbe(t.setText(rest ? `${ist} / ${soll}` : `${ist} / ${soll}  ✓`), rest ? "#ffffff" : "#b6f2a0");
     if (this.torListe) {
       for (const [i, t] of this.torListe.zettel.entries()) {
         const n = zettel!.alle[i]!, da = !zettel!.fehlt.includes(n);
-        t.setText(da ? `${n}  ✓` : n).setColor(da ? "#b6f2a0" : "#ffffff");
+        farbe(t.setText(da ? `${n}  ✓` : n), da ? "#b6f2a0" : "#ffffff");
       }
       if (this.torListe.baelle) eintrag(this.torListe.baelle, this.getreten, this.level.GRENZEN.torBaelle, fehlt.baelle);
       eintrag(this.torListe.punkte, this.gefuellt, this.level.GRENZEN.bronze, fehlt.punkte);
@@ -3183,14 +3187,34 @@ export class SzeneProbe extends Phaser.Scene {
    */
   private fernAnschluss(): FernSzenenAnschluss {
     const f = this.folgeAnschluss(), anzeige = this.fern!;
+    /*
+     * ZWISCHENBILDER ONLINE (ADR 0077). spiel/fluessig.ts und die Koop-Kamera lesen aus
+     * dem Physik-Rest (`_elapsed`), wie weit das gezeichnete Bild zwischen zwei Schritten
+     * liegt. Online rechnet jeder Schritt genau 1/60 s, der Rest ist danach null - die
+     * Zeit dazwischen kennt nur fern-spiel.ts. Fuer die Dauer des Zeichnens steht darum
+     * dessen Rest dort und danach wieder genau der alte Wert: Der naechste Schritt, der
+     * Stand und die Pruefsumme sehen davon nichts.
+     */
+    const g = this.game, welt = this.physics.world as unknown as { _elapsed: number };
+    let rest = 0, gemerkt = 0;
+    const vor = (): void => { gemerkt = welt._elapsed; welt._elapsed = rest; };
+    const nach = (): void => { welt._elapsed = gemerkt; rest = 0; };
+    g.events.on(Phaser.Core.Events.PRE_RENDER, vor);
+    g.events.on(Phaser.Core.Events.POST_RENDER, nach);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      g.events.off(Phaser.Core.Events.PRE_RENDER, vor);
+      g.events.off(Phaser.Core.Events.POST_RENDER, nach);
+    });
     return {
       anzeige,
-      rechnen: (m0, m1, zeichnen) => {
+      rechnen: (m0, m1, zeichnen, r) => {
         f.tasten({ ...ausByte(m0), zwei: ausByte(m1) });
+        rest = zeichnen ? r : 0;
         f.schritt(BILD_MS, zeichnen);
       },
-      zeichnen: () => {
-        const g = this.game, r = g.renderer;
+      zeichnen: (ms) => {
+        rest = ms;
+        const r = g.renderer;
         r.preRender();
         g.events.emit(Phaser.Core.Events.PRE_RENDER, r, this.botTakt, 0);
         g.scene.render(r);
