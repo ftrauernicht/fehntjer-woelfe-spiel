@@ -296,7 +296,7 @@ export class SzeneMenue extends Phaser.Scene {
     menueLaden(this);
     hintergrundLaden(this, "spetzerfehn");
     // Fuer die Fanshop-Kachel: der Wolf mit Kappe (klein, nichts umzufaerben).
-    lookLaden(this, [{ kopf: "kappe" }]);
+    lookLaden(this, [{ aufsaetze: ["kappe"] }]);
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
@@ -1131,7 +1131,7 @@ export class SzeneMenue extends Phaser.Scene {
 
   /** Der Wolf mit der Kappe aus dem Laden, wenn ihr Bild schon da ist. */
   private kappenWolf(): string {
-    return this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
+    return this.textures.exists("artikel-kappe") ? lookTextur(this, { aufsaetze: ["kappe"] }, ["idle-00"], WOLF) : WOLF;
   }
 
   /**

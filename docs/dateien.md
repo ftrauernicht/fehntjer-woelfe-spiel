@@ -11,7 +11,7 @@ kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (stillgelegt)
 kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
                  ausstattung.mjs   welcher Pfad Fell, Trikot, Schuh oder Iris ist; Muster, Kopfmatrix
 kunst/muster/    Fellmuster je Koerperteil (Fanshop)
-kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
+kunst/artikel/   Aufsaetze (Kopf-Artikel) in Kopfkoordinaten (Fanshop)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  vektorisieren.mjs  Pixelbild zu Kurven, auf Markenpalette,
                                     mit Mehrheitsfilter gegen Dithering
@@ -51,7 +51,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  fanshop-tempo.mjs  wie schnell der Laden antwortet: Tablet-Masse, gebremste
                                     CPU, Tipp bis Markierung und Vorschau, lange Aufgaben,
                                     mit --fotos eine Bildfolge (ADR 0085)
-                 fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus und Finger
+                 fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus, Finger und Gamepad
+                 fanshop-kombinationen.mjs jede Kombination im Browser gerechnet und geprueft (ADR 0081)
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
                  webp-bauen.mjs     ausgelieferte WebP neben jedes PNG (ADR 0056;
                                     laeuft mit npm run atlas und kulisse)
@@ -130,8 +131,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
-                 fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
-                 fanshop-katalog.ts  die Artikel als Daten
+                 fanshop.ts   Punkte, Plaetze, Katalog-Schema, Probe, Konflikte, Kauf, Anlegen, "Neu" (ADR 0048, 0081)
+                 fanshop-katalog.ts  Reiter, Unterreiter und Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
                  spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
                  metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
@@ -164,7 +165,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke
                  fuer-eltern.ts    Impressum, Datenschutz und Spendenwege: was dieser Bau hat, Seite oeffnen (ADR 0070)
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
-                 szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
+                 szene-fanshop.ts  der Fanshop: Reiter, Unterreiter, Artikel, ganzer Wolf zur Probe (ADR 0048, 0081)
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  look-probe.ts     der Wolf zur Probe im Laden, Bild fuer Bild in Scheiben gebaut (ADR 0085)
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)

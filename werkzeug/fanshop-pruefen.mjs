@@ -13,10 +13,10 @@
  */
 import { existsSync } from "node:fs";
 import * as F from "../src/logik/fanshop.ts";
-import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { BEREICHE, KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { faerben, faerbenKompakt, bereicheKurz, rotKurz, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
+import { abstufen, faerben, faerbenKompakt, bereicheKurz, rotKurz, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
 import { bereichVon } from "../kunst/ausstattung.mjs";
 import { mengeZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 
@@ -101,11 +101,11 @@ console.log("\n  Kaufen und Anlegen");
   pruefe(F.getragen(grau, KATALOG, "fellfarbe")?.id === "fell-grau" && grau.angelegt.fellfarbe?.id === "", "Grundausstattung anlegen leert den Platz");
   pruefe(grau.angelegt.fellfarbe?.zeit === 6, "eine neue Wahl ist juenger als die alte, auch wenn die Uhr zurueckspringt");
   pruefe(F.getragen(F.ablegen(ja.stand, "kopf", 2000), KATALOG, "kopf")?.id === "kopf-frei", "Muetze ab: nichts auf dem Kopf");
-  pruefe(F.look(F.ablegen(ja.stand, "kopf", 2000), KATALOG).kopf === undefined, "ohne Kopf-Artikel steht im Look nichts am Kopf");
+  pruefe(F.look(F.ablegen(ja.stand, "kopf", 2000), KATALOG).aufsaetze === undefined, "ohne Kopf-Artikel steht im Look nichts am Kopf");
   pruefe(F.getragen({ ...F.leer(), angelegt: { kopf: w("kappe") } }, KATALOG, "kopf")?.id === "kopf-frei", "angelegt, aber nicht besessen, zaehlt nicht");
   const l = F.look({ ...F.leer(), besitz: { "fell-braun": 30, "muster-streifen": 50, kappe: 25 },
                      angelegt: { fellfarbe: w("fell-braun"), fellmuster: w("muster-streifen"), kopf: w("kappe") } }, KATALOG);
-  pruefe(l.fell?.mittel === "#8A5D3E" && l.muster?.name === "streifen" && l.kopf === "kappe" && !l.trikot,
+  pruefe(l.fell?.mittel === "#8A5D3E" && l.muster?.name === "streifen" && l.aufsaetze?.join() === "kappe" && !l.trikot,
          "Look: Fell, Muster und Kappe zugleich, Trikot wie die Vorlage");
   pruefe(F.lookSchluessel(F.look(F.leer(), KATALOG)) === F.lookSchluessel({}), "Grundausstattung = Vorlage, nichts zu faerben");
 }
@@ -117,8 +117,8 @@ console.log("\n  Augen (ADR 0071)");
   pruefe(blau?.id === "augen-blau" && blau.grund && blau.aussehen.art === "vorlage", "Grundausstattung sind blaue Augen, so wie der Wolf ausgeliefert wird");
   pruefe(F.look(F.leer(), KATALOG).augen === undefined, "ohne Augenfarbe steht im Look nichts: nichts zu faerben, die Augen bleiben blau");
   const augen = KATALOG.filter((a) => a.platz === "augen");
-  pruefe(augen.length >= 4 && augen.length <= 4 && augen.every((a) => a.kategorie === "kopf"),
-         `vier Augenfarben im Reiter „Kopf“, eine Reihe (${augen.map((a) => a.name).join(", ")})`);
+  pruefe(augen.length >= 4 && F.bereichVon(BEREICHE, "augen")?.id === "kopf",
+         `Augenfarben im Reiter „Kopf“, eigener Unterreiter (${augen.map((a) => a.name).join(", ")})`);
   pruefe(augen.filter((a) => !a.grund).every((a) => a.preis >= billigster && a.preis <= 30), "Augen kosten so viel wie Schuhe oder Kappe (20 bis 25)");
   const gruen = artikel("augen-gruen");
   const k = F.kaufen(F.leer(), gruen, gruen.preis, 1000);
@@ -127,14 +127,14 @@ console.log("\n  Augen (ADR 0071)");
   pruefe(k.ok && F.angebot(k.stand, KATALOG, blau, 0).art === "anziehen", "zurueck zu Blau geht jederzeit, kostenlos");
   const mitKappe = F.kaufen(k.stand, artikel("kappe"), 99, 2000);
   const l = mitKappe.ok && F.look(mitKappe.stand, KATALOG);
-  pruefe(l && l.kopf === "kappe" && l.augen === "#3FA34D", "Kappe und Augenfarbe zugleich: zwei Plaetze in einem Reiter");
-  pruefe(F.lookSchluessel({ kopf: "kappe" }) === JSON.stringify([undefined, undefined, undefined, undefined, "kappe"]),
+  pruefe(l && l.aufsaetze?.join() === "kappe" && l.augen === "#3FA34D", "Kappe und Augenfarbe zugleich: zwei Plaetze in einem Reiter");
+  pruefe(F.lookSchluessel({ aufsaetze: ["kappe"] }) === JSON.stringify([undefined, undefined, undefined, undefined, "kappe"]),
          "ein Look ohne Augen behaelt seinen alten Schluessel (Texturname)");
   pruefe(F.lookSchluessel({ augen: "#3FA34D" }) !== F.lookSchluessel({}), "andere Augen sind ein eigener Look");
   // Ein Speicherstand von vor den Augen: gilt unveraendert, die Augen sind blau.
   const alt = JSON.stringify({ version: 1, dinge: ["hat:kappe:25", "sah:kappe", "trage:kopf:7:kappe", "ziel:probe:2"], geaendert: 9 });
   const s = F.lesen(alt);
-  pruefe(s && s.besitz.kappe === 25 && F.look(s, KATALOG).kopf === "kappe" && F.look(s, KATALOG).augen === undefined,
+  pruefe(s && s.besitz.kappe === 25 && F.look(s, KATALOG).aufsaetze?.join() === "kappe" && F.look(s, KATALOG).augen === undefined,
          "alter Speicherstand ohne Augen: gelesen wie vorher, Augen blau");
   pruefe(s && F.alsText(s, 9) === alt, "alter Speicherstand: unveraendert zurueckgeschrieben");
   const text = F.alsText(mitKappe.stand, 3000);
@@ -156,10 +156,10 @@ console.log("\n  Neu");
   pruefe(!F.gibtNeues(F.leer(), k, 0), "ohne Punkte ist nichts neu (kein Punkt auf der Kachel)");
   pruefe(F.gibtNeues(F.leer(), k, billigster), "kann man sich etwas leisten, ist es neu");
   const billig = k.find((a) => !a.grund && a.preis === billigster);
-  const s = F.ansehen(F.leer(), k, billig.kategorie, billigster);
-  pruefe(!F.istNeu(s, billig, billigster), "nach dem Ansehen des Reiters nicht mehr neu");
-  pruefe(F.ansehen(s, k, billig.kategorie, billigster) === s, "zweimal ansehen aendert nichts");
-  const teuer = k.find((a) => a.preis > billigster && a.kategorie !== billig.kategorie);
+  const s = F.ansehen(F.leer(), k, billig.platz, billigster);
+  pruefe(!F.istNeu(s, billig, billigster), "nach dem Ansehen des Unterreiters nicht mehr neu");
+  pruefe(F.ansehen(s, k, billig.platz, billigster) === s, "zweimal ansehen aendert nichts");
+  const teuer = k.find((a) => a.preis > billigster && a.platz !== billig.platz);
   pruefe(F.istNeu(s, teuer, teuer.preis), "wird spaeter ein teurerer erreichbar, ist der neu");
   pruefe(!F.istNeu(F.leer(), k.find((a) => a.grund), 999), "Grundausstattung ist nie neu");
 }
@@ -173,9 +173,11 @@ console.log("\n  Speicher (Menge fuer den Abgleich)");
   const s = F.lesen(JSON.stringify({ version: 1, dinge: ["hat:kappe:25", "hat:boese:-5", "hat:wort:x", "trage:kopf:7:kappe",
     "trage:fluegel:1:x", "sah:kappe", 7, "ziel:probe:3", "ziel:wieke:zwei", "glitzer:neu"] }));
   pruefe(s.besitz.kappe === 25 && !("boese" in s.besitz) && !("wort" in s.besitz), "Besitz: Kaputtes faellt weg");
-  pruefe(s.angelegt.kopf?.id === "kappe" && !("fluegel" in s.angelegt), "Angelegt: unbekannter Platz faellt weg");
+  pruefe(s.angelegt.kopf?.id === "kappe" && !("fluegel" in s.angelegt), "Angelegt: unbekannter Platz wird nicht angelegt");
+  pruefe(s.fremd.includes("trage:fluegel:1:x") && F.alsText(s, 1).includes("trage:fluegel:1:x"),
+    "... aber behalten: ein Platz einer neueren Fassung (etwa eine Brille) geht beim Schreiben nicht verloren");
   pruefe(s.gesehen.length === 1 && s.abschluesse.probe === 3 && !("wieke" in s.abschluesse), "Gesehen und Abschluesse: nur Gueltiges");
-  pruefe(s.fremd.length === 1 && F.alsText(s, 1).includes("glitzer:neu"), "Eintrag einer neueren Fassung bleibt beim Schreiben erhalten");
+  pruefe(s.fremd.length === 2 && F.alsText(s, 1).includes("glitzer:neu"), "Eintrag einer neueren Fassung bleibt beim Schreiben erhalten");
   const hin = F.abschlussZaehlen(F.kaufen(F.leer(), artikel("muetze"), 99, 1000).stand, "probe");
   const text = F.alsText(hin, 1234);
   pruefe(JSON.stringify(F.lesen(text)) === JSON.stringify(hin), "Schreiben und Lesen ergibt dasselbe");
@@ -212,15 +214,129 @@ console.log("\n  Katalog");
 {
   const f = F.katalogFehler(KATALOG);
   pruefe(!f.length, `Katalog ohne Fehler${f.length ? ": " + f.join("; ") : ""}`);
-  for (const kat of F.KATEGORIEN) pruefe(KATALOG.some((a) => a.kategorie === kat), `Reiter "${kat}" ist nicht leer`);
+  const b = F.bereicheFehler(BEREICHE, KATALOG);
+  pruefe(!b.length, `Aufbau des Ladens ohne Fehler${b.length ? ": " + b.join("; ") : ""}`);
+  for (const r of BEREICHE) for (const u of r.plaetze)
+    pruefe(KATALOG.some((a) => a.platz === u.platz && !a.grund), `Reiter "${r.name}" › "${u.name}" hat etwas zu kaufen`);
   const wurzel = new URL("..", import.meta.url);
   for (const a of KATALOG) {
     const d = a.aussehen.art === "fellmuster" ? `kunst/muster/${a.aussehen.muster}.svg`
-      : a.aussehen.art === "kopf" ? `kunst/artikel/${a.aussehen.bild}.svg` : null;
+      : a.aussehen.art === "aufsatz" ? `kunst/artikel/${a.aussehen.bild}.svg` : null;
     if (d) pruefe(existsSync(new URL(d, wurzel)), `${a.id}: Zeichnung ${d} ist da`);
   }
   pruefe(F.katalogFehler([...KATALOG, KATALOG[1]]).some((x) => x.includes("doppelt")), "Pruefung findet doppelte Kennungen");
-  pruefe(F.katalogFehler([{ ...KATALOG[1], id: "x", aussehen: { art: "kopf", bild: "kappe" } }]).length > 0, "Pruefung findet Aussehen auf falschem Platz");
+  pruefe(F.katalogFehler([{ ...KATALOG[1], id: "x", aussehen: { art: "aufsatz", bild: "kappe" } }]).length > 0, "Pruefung findet Aussehen auf falschem Platz");
+  const fm = artikel("muster-flecken");
+  pruefe(F.katalogFehler([fm, { ...fm, id: "m2", aussehen: { art: "fellmuster", muster: "flecken" } }]).some((x) => x.includes("ton oder verlauf")),
+    "Pruefung: ein Muster ohne Ton und ohne Farbe");
+  pruefe(F.katalogFehler([artikel("muster-ohne"), fm, { ...fm, id: "m3", nichtMit: ["gibts-nicht"] }]).some((x) => x.includes("gibt es nicht")),
+    "Pruefung: ein Konflikt mit etwas, das es nicht gibt");
+  pruefe(F.katalogFehler([artikel("muster-ohne"), fm, { ...fm, id: "m4", nichtMit: ["augen-blau"] }, artikel("augen-blau")]).some((x) => x.includes("Grundausstattung")),
+    "Pruefung: ein Konflikt mit der Grundausstattung (auf die faellt ein Platz zurueck)");
+  pruefe(F.katalogFehler([fm]).some((x) => x.includes("keine Grundausstattung")), "Pruefung: ein Platz ohne Grundausstattung");
+  pruefe(F.bereicheFehler([...BEREICHE, { id: "x", name: "X", bild: "kappe", plaetze: [{ platz: "kopf", name: "K", bild: "kappe" }] }], KATALOG)
+    .some((x) => x.includes("Platz kopf")), "Pruefung: ein Platz in zwei Bereichen");
+  pruefe(F.bereicheFehler(BEREICHE.filter((r) => r.id !== "fell"), KATALOG).some((x) => x.includes("in keinem Bereich")),
+    "Pruefung: ein Platz, der in keinem Reiter steht");
+}
+
+console.log("\n  Baukasten (ADR 0081)");
+{
+  const w = (id, zeit = 5) => ({ id, zeit });
+  // Muster sind Masken auf jeder Fellfarbe; ihr Ton ist eine Stufe dieser Farbe.
+  const blauStreifen = F.look({ ...F.leer(), besitz: { "fell-blau": 60, "muster-streifen": 50 },
+    angelegt: { fellfarbe: w("fell-blau"), fellmuster: w("muster-streifen") } }, KATALOG);
+  const [r, g, b] = rgb(blauStreifen.muster?.verlauf.mittel ?? "#000000"), [fr, , fb] = rgb(artikel("fell-blau").aussehen.verlauf.mittel);
+  pruefe(blauStreifen.fell?.mittel === "#4F84C2" && b > r + 40 && b > g && b < fb && r < fr,
+    `blaues Fell mit Streifen: die Streifen sind dunkelblau (${blauStreifen.muster?.verlauf.mittel})`);
+  const nah = (x, y, d = 3) => rgb(x).every((v, i) => Math.abs(v - rgb(y)[i]) <= d);
+  const grauFlecken = F.look({ ...F.leer(), besitz: { "muster-flecken": 50 }, angelegt: { fellmuster: w("muster-flecken") } }, KATALOG);
+  const braunStreifen = F.look({ ...F.leer(), besitz: { "fell-braun": 30, "muster-streifen": 50 },
+    angelegt: { fellfarbe: w("fell-braun"), fellmuster: w("muster-streifen") } }, KATALOG);
+  pruefe(nah(grauFlecken.muster.verlauf.mittel, "#43464E") && nah(braunStreifen.muster.verlauf.mittel, "#4A3324"),
+    `wo es sie vorher gab, sehen die Muster aus wie vorher: graue Flecken ${grauFlecken.muster.verlauf.mittel}, braune Streifen ${braunStreifen.muster.verlauf.mittel}`);
+  const hell = F.look({ ...F.leer(), besitz: { "muster-hell": 50, "fell-schwarz": 30 },
+    angelegt: { fellmuster: w("muster-hell"), fellfarbe: w("fell-schwarz") } }, KATALOG);
+  pruefe(hell.muster?.name === "flecken" && rgb(hell.muster.verlauf.mittel)[0] > rgb("#3A3D45")[0] + 60,
+    `helle Flecken: dieselbe Maske wie die Flecken, heller als das Fell (${hell.muster?.verlauf.mittel} auf #3A3D45)`);
+  pruefe(JSON.stringify(abstufen(VORLAGE.fell, -1)) === JSON.stringify({ dunkel: "#000000", mittel: "#000000", hell: "#000000" })
+    && abstufen(VORLAGE.fell, 1).mittel === "#FFFFFF" && abstufen(VORLAGE.fell, 0.0001).mittel === "#9AA1AA",
+    "abstufen: -1 ist Schwarz, 1 ist Weiss, fast 0 die Farbe selbst");
+  const eigen = F.look({ ...F.leer(), besitz: { m: 1, "fell-blau": 60 }, angelegt: { fellmuster: w("m"), fellfarbe: w("fell-blau") } },
+    [...KATALOG, { id: "m", platz: "fellmuster", name: "Gold", preis: 1, aussehen: { art: "fellmuster", muster: "streifen", verlauf: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } } }]);
+  pruefe(eigen.muster?.verlauf.mittel === "#F2B705", "ein Muster mit eigener Farbe behaelt sie auf jedem Fell");
+
+  // Zur Probe: der ganze Wolf, auch was man noch nicht hat - und jeder Platz fuer sich.
+  let p = F.probieren({}, artikel("muetze"));
+  p = F.probieren(p, artikel("augen-gruen"));
+  const probe = F.look(F.leer(), KATALOG, p);
+  pruefe(probe.aufsaetze?.join() === "muetze" && probe.augen === "#3FA34D",
+    "Muetze zur Probe, dann gruene Augen zur Probe: die Vorschau zeigt beides");
+  pruefe(F.look(F.leer(), KATALOG).aufsaetze === undefined && F.getragen(F.leer(), KATALOG, "kopf")?.id === "kopf-frei",
+    "die Probe aendert am Stand nichts");
+  const mitKappe = F.kaufen(F.leer(), artikel("kappe"), 99, 1000).stand;
+  pruefe(F.look(mitKappe, KATALOG, F.probieren({}, artikel("kopf-frei"))).aufsaetze === undefined
+    && F.look(mitKappe, KATALOG, F.probieren({}, artikel("augen-lila"))).aufsaetze?.join() === "kappe",
+    "„Ohne“ zur Probe nimmt die Kappe ab; Augen zur Probe lassen sie auf");
+  pruefe(F.angebot(mitKappe, KATALOG, artikel("kappe"), 0).art === "ausziehen"
+    && F.angebot(F.kaufen(F.leer(), artikel("muster-hell"), 99, 1).stand, KATALOG, artikel("muster-hell"), 0).art === "ausziehen"
+    && F.angebot(F.kaufen(F.leer(), artikel("fell-blau"), 99, 1).stand, KATALOG, artikel("fell-blau"), 0).art === "traegt",
+    "Ausziehen, wo die Grundausstattung „nichts“ ist (Kopf, Muster) - beim Fell nicht");
+
+  // Konflikte stehen im Katalog. Eine Probebrille, die sich mit gruenen Augen nicht vertraegt.
+  const K = [...KATALOG, { id: "probebrille", platz: "kopf", name: "Brille", preis: 1, nichtMit: ["augen-gruen"], aussehen: { art: "aufsatz", bild: "kappe" } }];
+  pruefe(!F.katalogFehler(K).length, "ein Katalog mit Konflikt ist gueltig");
+  const s0 = { ...F.leer(), besitz: { probebrille: 1, "augen-gruen": 20 } };
+  const s1 = { ...s0, angelegt: { augen: w("augen-gruen", 1), kopf: w("probebrille", 2) } };
+  const s2 = { ...s0, angelegt: { augen: w("augen-gruen", 3), kopf: w("probebrille", 2) } };
+  pruefe(F.getragen(s1, K, "augen")?.id === "augen-blau" && F.getragen(s1, K, "kopf")?.id === "probebrille",
+    "Konflikt: die zuletzt angelegte Brille bleibt, die Augen fallen auf Blau");
+  pruefe(F.getragen(s2, K, "kopf")?.id === "kopf-frei" && F.getragen(s2, K, "augen")?.id === "augen-gruen",
+    "Konflikt: danach gruene Augen angelegt - die Brille faellt ab");
+  pruefe(F.getragen(s1, K, "kopf", F.probieren({}, K.find((a) => a.id === "augen-gruen")))?.id === "kopf-frei",
+    "Konflikt auch zur Probe: die Probe ist juenger als alles Angelegte");
+  pruefe(F.getragen({ ...s1, angelegt: { ...s1.angelegt, augen: w("augen-braun", 9) } }, K, "kopf")?.id === "probebrille",
+    "braune Augen vertragen sich mit der Brille - die Regel nennt nur Gruen");
+
+  // JEDE KOMBINATION aus je einem Artikel pro Platz ist ein eigener, vollstaendiger Look.
+  const plaetze = F.PLAETZE.filter((pl) => KATALOG.some((a) => a.platz === pl));
+  const je = plaetze.map((pl) => KATALOG.filter((a) => a.platz === pl));
+  const besitz = Object.fromEntries(KATALOG.filter((a) => !a.grund).map((a) => [a.id, a.preis]));
+  let anzahl = 0, falsch = [];
+  const schluessel = new Set();
+  const erwartet = (a) => a.aussehen.art === "vorlage" ? undefined : a.aussehen;
+  const rekursiv = (i, wahl) => {
+    if (i === plaetze.length) {
+      anzahl++;
+      const angelegt = Object.fromEntries(wahl.map((a, n) => [a.platz, w(a.grund ? "" : a.id, n)]));
+      const s = { ...F.leer(), besitz, angelegt };
+      const l = F.look(s, KATALOG);
+      for (const a of wahl) {
+        const au = erwartet(a);
+        const ok = F.getragen(s, KATALOG, a.platz)?.id === a.id && (
+          a.platz === "fellfarbe" ? l.fell === au?.verlauf
+          : a.platz === "fellmuster" ? (au ? l.muster?.name === au.muster && !!l.muster.verlauf : l.muster === undefined)
+          : a.platz === "trikot" ? l.trikot === au?.verlauf
+          : a.platz === "schuhe" ? l.schuhe === au?.verlauf
+          : a.platz === "augen" ? l.augen === au?.farbe
+          : a.platz === "kopf" ? (au ? l.aufsaetze?.includes(au.bild) : !l.aufsaetze) : false);
+        if (!ok && falsch.length < 5) falsch.push(`${wahl.map((x) => x.id).join("+")}: ${a.id}`);
+      }
+      schluessel.add(F.lookSchluessel(l));
+      return;
+    }
+    for (const a of je[i]) rekursiv(i + 1, [...wahl, a]);
+  };
+  rekursiv(0, []);
+  pruefe(!falsch.length, `alle ${anzahl} Kombinationen (je ein Artikel pro Platz) tragen jeden ihrer Artikel${falsch.length ? " - falsch: " + falsch.join("; ") : ""}`);
+  pruefe(schluessel.size === anzahl, `und jede sieht anders aus: ${schluessel.size} verschiedene Looks`);
+
+  // Alte Speicherstaende: dieselben Kennungen, nichts zu uebersetzen.
+  const alt = JSON.stringify({ version: 1, dinge: ["hat:augen-bernstein:25", "hat:muster-streifen:50", "trage:augen:3:augen-bernstein",
+    "trage:fellmuster:4:muster-streifen"], geaendert: 9 });
+  const s = F.lesen(alt), l = s && F.look(s, KATALOG);
+  pruefe(l && l.augen === "#E0A020" && l.muster?.name === "streifen" && F.alsText(s, 9) === alt,
+    "ein Stand von vorher (augen-bernstein, Streifen) gilt unveraendert und wird unveraendert zurueckgeschrieben");
 }
 
 console.log("\n  Umfaerben");

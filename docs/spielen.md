@@ -82,21 +82,32 @@ Der Platz für „Freunde“ ist in
 
 **Im Fanshop** ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)) kauft jedes
 Profil mit Punkten, die es beim Spielen verdient hat: Ränge, Meilensteine und 2 je geschafftes
-Level, allein oder zu zweit. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liegen vier Reiter.
+Level, allein oder zu zweit. Links steht der ganze Wolf mit allem, was er trägt und was gerade
+zur Probe dran ist. Rechts liegen vier Reiter, darunter je Platz ein Unterreiter
+([ADR 0081](../decisions/0081-fanshop-als-baukasten.md)).
 
-| Reiter | oben | unten |
+| Reiter | Unterreiter | Artikel |
 |---|---|---|
-| **Trikot** | Heim, Auswärts (40) | |
-| **Schuhe** | Rot, Gelb (20), Schwarz (20) | |
-| **Kopf** | Ohne, Mütze (15), Kappe (25) | Augen: Blau, Braun (20), Grün (20), Gold (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
-| **Fell** | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) | Ohne Muster, Flecken (50), Streifen (50) |
+| **Trikot** | | Heim, Auswärts (40) |
+| **Schuhe** | | Rot, Gelb (20), Schwarz (20), Blau (20) |
+| **Kopf** | Mützen | Ohne, Mütze (15), Kappe (25) |
+| | Augen | Blau, Braun (20), Grün (20), Gold (25), Lila (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
+| **Fell** | Farbe | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) |
+| | Muster | Ohne Muster, Flecken (50), Streifen (50), Helle Flecken (50) |
 
-Gratis von Anfang an ist, was der ausgelieferte Wolf trägt: Heimtrikot, rote Schuhe, nichts auf
-dem Kopf, blaue Augen, wolfsgraues Fell. Antippen einer Karte wählt nur; der große Knopf darunter
-kauft („Kaufen für 20“), zieht an oder aus, oder sagt, wie viele Punkte noch fehlen. Kopf-Artikel
-und Muster lassen sich ausziehen, Trikot, Schuhe, Augen und Fell nur wechseln. Ein roter Punkt
-auf der Kachel und „NEU“ an der Karte heißen: Das kannst du dir jetzt leisten und hast es noch
-nicht gesehen. Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
+Jeder Platz lässt sich mit jedem anderen kombinieren. Muster nehmen ihren Ton aus der
+Fellfarbe: Ein blauer Wolf bekommt dunkelblaue Streifen, und die Musterkarten zeigen das Muster
+im Fell, das der Wolf gerade hat. Gratis von Anfang an ist, was der
+ausgelieferte Wolf trägt: Heimtrikot, rote Schuhe, nichts auf dem Kopf, blaue Augen, wolfsgraues
+Fell. **Antippen legt an, nur auf seinem Platz:** Was einem gehört, zieht der Wolf sofort an; was
+man noch nicht hat, probiert er an, und die Probe bleibt, während man auf anderen Plätzen sucht.
+Antippen kauft nie. Der große Knopf kauft das zuletzt Angetippte („Kaufen für 20“), zieht aus
+oder sagt, wie viele Punkte noch fehlen. Was beim Verlassen nur zur Probe dran war, fällt ab.
+Kopf-Artikel und Muster lassen sich ausziehen, Trikot, Schuhe, Augen und Fell nur wechseln.
+Pfeile und Steuerkreuz bewegen nur den Rahmen, Enter oder A tippt an, Esc oder B geht zurück.
+Ein roter Punkt auf Kachel, Reiter oder Unterreiter und „NEU“ an der Karte heißen: Das kannst du
+dir jetzt leisten und hast es noch nicht gesehen. Wie ein neuer Artikel entsteht:
+[Artikel anlegen](fanshop-artikel-anlegen.md). Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
 online den ausgelieferten.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der

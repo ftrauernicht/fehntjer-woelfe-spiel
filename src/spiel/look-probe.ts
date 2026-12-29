@@ -28,7 +28,7 @@
  *
  * Gerechnet wird dasselbe wie fuer den Wolf im Level (spiel/wolf-look.ts):
  * faerbenKompakt liefert Bildpunkt fuer Bildpunkt, was faerben liefert, und
- * der Kopf-Artikel kommt mit derselben Kopfmatrix. Der Wolf im Level wird
+ * die Aufsaetze kommen mit derselben Kopfmatrix und in derselben Reihenfolge. Der Wolf im Level wird
  * hier nicht gebaut und bleibt, wie er ist.
  */
 import Phaser from "phaser";
@@ -60,7 +60,8 @@ interface Auftrag {
   /** Welche Ebenen dieser Look braucht ("wolf" ist der Atlas). */
   ebenen: string[];
   bereiche: boolean; augen: boolean; muster: string | null;
-  kopf: { bild: CanvasImageSource; ecke: { x: number; y: number }; massstab: number } | null;
+  /** Die Aufsaetze am Kopf, der spaetere oben (ADR 0081). */
+  aufsaetze: { bild: CanvasImageSource; ecke: { x: number; y: number }; massstab: number }[];
   /** Die Bilder in Bau-Reihenfolge: zuerst das Standbild, dann der Rest der Ruhe, dann der Jubel. */
   reihe: string[];
   gebaut: number;
@@ -172,16 +173,18 @@ export class LookProbe {
     const augen = !!f.augen && karteDa(this.szene, AUGEN);
     const muster = bereiche && l.muster && karteDa(this.szene, musterBild(l.muster.name)) ? musterBild(l.muster.name) : null;
     const aus = this.szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
-    const art = l.kopf ? aus?.artikel[l.kopf] : undefined;
-    const kopf = art && l.kopf && this.szene.textures.exists(artikelBild(l.kopf))
-      ? { bild: this.szene.textures.get(artikelBild(l.kopf)).getSourceImage() as CanvasImageSource, ecke: art.ecke, massstab: art.massstab }
-      : null;
+    const aufsaetze = (l.aufsaetze ?? []).flatMap((name) => {
+      const art = aus?.artikel[name];
+      return art && this.szene.textures.exists(artikelBild(name))
+        ? [{ bild: this.szene.textures.get(artikelBild(name)).getSourceImage() as CanvasImageSource, ecke: art.ecke, massstab: art.massstab }]
+        : [];
+    });
     // Die Ruhe ab der Stelle, an der der Wolf gerade steht, dann der Rest.
     const ruhe = this.animationen.idle!.bilder, start = Math.max(0, ruhe.indexOf(erstes));
     const a: Auftrag = {
       schluessel, textur: `wolf~${kurz(schluessel)}~probe${++this.nr}`, f,
       ebenen: ["wolf", ...(bereiche ? [BEREICHE] : []), ...(augen ? [AUGEN] : []), ...(muster ? [muster] : [])],
-      bereiche, augen, muster, kopf,
+      bereiche, augen, muster, aufsaetze,
       reihe: [...ruhe.slice(start), ...ruhe.slice(0, start), ...this.bilder.slice(ruhe.length)],
       gebaut: 0, bereit: false, b,
     };
@@ -302,12 +305,12 @@ export class LookProbe {
       faerbenKompakt(bild.data, a.bereiche ? this.aus(BEREICHE, n) : null, a.muster ? this.aus(a.muster, n) : null, a.f,
                      a.augen ? this.aus(AUGEN, n) : null);
     ctx.putImageData(bild, 0, 0);
-    // Der Kopf-Artikel mit derselben Kopfmatrix wie in wolf-look.ts.
-    const km = a.kopf && (this.szene.cache.json.get(AUSSTATTUNG) as Ausstattung).kopf[n];
-    if (a.kopf && km) {
-      const m = artikelLage(km, a.kopf.ecke, a.kopf.massstab);
+    // Die Aufsaetze mit derselben Kopfmatrix wie in wolf-look.ts.
+    const km = a.aufsaetze.length ? (this.szene.cache.json.get(AUSSTATTUNG) as Ausstattung).kopf[n] : undefined;
+    if (km) for (const auf of a.aufsaetze) {
+      const m = artikelLage(km, auf.ecke, auf.massstab);
       ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-      ctx.drawImage(a.kopf.bild, 0, 0);
+      ctx.drawImage(auf.bild, 0, 0);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     const t = this.szene.textures;

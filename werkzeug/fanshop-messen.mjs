@@ -154,7 +154,7 @@ try {
     const info = sz.cache.json.get("wolf-info");
     const look = { fell: { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" },
                    muster: { name: "streifen", verlauf: { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" } },
-                   trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, kopf: "kappe" };
+                   trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, aufsaetze: ["kappe"] };
     let t = performance.now();
     const key = wl.lookTextur(sz, look);
     g.renderer.snapshot(() => {});
