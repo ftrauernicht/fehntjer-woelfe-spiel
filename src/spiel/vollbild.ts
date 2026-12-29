@@ -8,11 +8,15 @@
  * - Mit Maus und Tastatur passiert nichts von selbst.
  * - Das iPhone kennt kein Vollbild fuer Webseiten. Dort hilft "Zum Home-
  *   Bildschirm": Die Angaben dafuer stehen in index.html und im Manifest.
+ * - Als App vom Home-Bildschirm (ADR 0079) ist das Spiel schon randlos
+ *   (Manifest: display fullscreen). Dann gibt es weder das Umschalten beim
+ *   ersten Tippen noch den Knopf im Menue; der Dreh-Hinweis bleibt.
  */
+import { alsApp } from "./app.js";
 
 type Ausrichtung = ScreenOrientation & { lock?: (art: string) => Promise<void> };
 
-export const vollbildMoeglich = (): boolean => !!document.fullscreenEnabled;
+export const vollbildMoeglich = (): boolean => !!document.fullscreenEnabled && !alsApp();
 export const imVollbild = (): boolean => !!document.fullscreenElement;
 
 export async function vollbildAn(): Promise<void> {
@@ -33,6 +37,9 @@ export function vollbildBeimErstenTippen(): void {
   if (!vollbildMoeglich()) return;
   const tippen = (e: PointerEvent): void => {
     if (e.pointerType !== "touch") return;
+    // Ein Tipp im Kasten "Als App?" bleibt dem Kasten: Vollbild verbraucht die Erlaubnis
+    // des Tipps, und "Installieren" braucht sie selbst (spiel/app-dialog.ts).
+    if (e.target instanceof Element && e.target.closest("#app-dialog")) return;
     removeEventListener("pointerup", tippen, true);
     void vollbildAn();
   };

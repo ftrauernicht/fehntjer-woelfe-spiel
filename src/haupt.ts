@@ -10,6 +10,7 @@ import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
 import { SzenePause } from "./spiel/szene-pause.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
+import { appVorbereiten } from "./spiel/app.js";
 import { eingabeartBeobachten } from "./spiel/eingabeart.js";
 import { eingabeBewachen } from "./spiel/eingabe-quellen.js";
 import { drehHinweisEinbauen } from "./spiel/dreh-hinweis.js";
@@ -27,6 +28,9 @@ const adresse = new URLSearchParams(location.search);
 const direkt = levelEintrag(adresse.get("level"));
 const spieler = adresse.get("spieler") === "2" ? 2 : 1;
 
+// Als App: erkennen, ob sie es schon ist, die Installation abfangen, Service Worker (ADR 0079).
+// Vor allem anderen, sonst ist die Meldung des Browsers vielleicht schon vorbei.
+appVorbereiten();
 // Jede Datei unter ihrer ausgelieferten Adresse (WebP, Fingerabdruck; ADR 0056).
 adressenEinsetzen();
 // Texte in der Aufloesung des Bildschirms, nicht der Spielpixel (ADR 0057).
