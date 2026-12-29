@@ -175,6 +175,8 @@ export class SzeneFanshop extends Phaser.Scene {
                           medaille: Phaser.GameObjects.Graphics; x: number } | null = null;
   private kontostand: Phaser.GameObjects.Text | null = null;
   private tastenZeile: Phaser.GameObjects.Text | null = null;
+  /** Ein Tipp wartet darauf, dass sein Bild gezeichnet ist (waehlen, nachTipp). */
+  private nachTippOffen = false;
   /** Gamepad wie in szene-bestenliste.ts: gehaltene Knoepfe aus dem Menue nicht gleich werten. */
   private pad = { richtung: null as Richtung | null, seit: 0, a: true, b: true };
 
@@ -213,11 +215,13 @@ export class SzeneFanshop extends Phaser.Scene {
     this.gedrueckt.clear();
     this.vorschauTextur = "wolf";
     this.anprobe = {};
+    this.nachTippOffen = false;
     this.pad = { richtung: null, seit: 0, a: true, b: true };
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
     this.events.once("shutdown", () => {
+      this.nachTippOffen = false;
       this.probe.aufgeben();
       lookTexturenAufraeumen(this, []);
     });
@@ -233,6 +237,8 @@ export class SzeneFanshop extends Phaser.Scene {
   update(zeit: number): void {
     this.landschaft.stellen(zeit / 1000);
     this.gamepad(zeit);
+    // Im Bild eines Tipps keine Arbeit nebenher: Es gehoert der Markierung.
+    if (this.nachTippOffen) return;
     const frist = performance.now() + BAU_MS;
     if (!this.probe.beschaeftigt) this.vorbauen(frist);
     this.probe.arbeiten(frist);
@@ -363,20 +369,44 @@ export class SzeneFanshop extends Phaser.Scene {
 
   /**
    * ANTIPPEN: Der Artikel kommt auf seinen Platz - zur Probe, und wenn er
-   * einem gehoert, gleich richtig angelegt. Die anderen Plaetze bleiben. Die
-   * Seite wird dafuer NICHT neu gebaut - nur die Karten, an denen sich etwas
-   * aendert, und der grosse Knopf (ADR 0085).
+   * einem gehoert, gleich richtig angelegt. Die anderen Plaetze bleiben.
+   *
+   * IM BILD DES TIPPS NUR RAHMEN UND GROSSER KNOPF (ADR 0085): Das Kind soll
+   * zuerst sehen, dass sein Tipp angekommen ist. Was sonst noch folgt - die
+   * anderen Karten (zur Probe, getragen, Musterkarten in der Fellfarbe) und der
+   * Auftrag fuer die Vorschau -, kommt erst, nachdem dieses Bild gezeichnet ist
+   * (nachTipp). Der Stand selbst (Probe, Anlegen) ist sofort richtig: Er ist
+   * nur Rechnung, und der grosse Knopf haengt daran.
    */
   private waehlen(a: Artikel): void {
     const s = fanshopStand();
     if (this.gewaehlt?.id === a.id && getragen(s, KATALOG, a.platz, this.anprobe)?.id === a.id) return;
+    const vorher = this.gewaehlt;
     this.gewaehlt = a;
     this.anprobe = probieren(this.anprobe, a);
     if (besitzt(s, a)) fanshopMerken(anlegen(s, a, Date.now()));
     const seite = this.seiten.get(seitenName(this.unter, this.seite));
-    if (seite) this.seiteStellen(seite);
+    if (vorher && vorher.id !== a.id) this.rahmenSetzen(seite?.karten.get(vorher.id), false);
+    this.rahmenSetzen(seite?.karten.get(a.id), true);
     this.angebotStellen();
-    this.vorschau();
+    if (this.nachTippOffen) return;
+    this.nachTippOffen = true;
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.nachTipp());
+  }
+
+  /** Nur der rote Rand der Wahl; den Rest der Karte stellt karteStellen im naechsten Bild. */
+  private rahmenSetzen(k: Karte | undefined, an: boolean): void {
+    k?.rahmen.setStrokeStyle(an ? 5 : 3, an ? ROT : SCHWARZ);
+  }
+
+  /** Was nach dem Bild des Tipps folgt: die Karten auf den Stand, dann der Auftrag fuer die Vorschau. */
+  private nachTipp(): void {
+    if (!this.nachTippOffen) return;
+    this.nachTippOffen = false;
+    const seite = this.seiten.get(seitenName(this.unter, this.seite));
+    if (seite) this.seiteStellen(seite);
+    // Das Bild mit der Markierung ist schon gezeichnet: Der Bau darf gleich beginnen.
+    this.vorschau(false, true);
   }
 
   /** Was der grosse Knopf tut. Jubelt der Wolf, hat sich etwas geaendert. */
@@ -412,7 +442,9 @@ export class SzeneFanshop extends Phaser.Scene {
    * neuen Look an der Stelle, an der er gerade war, dann laeuft er von dort
    * weiter. Wer schnell durch die Artikel geht, bricht den unfertigen Bau ab.
    */
-  private vorschau(jubeln = false): void {
+  private vorschau(jubeln = false, sofort = false): void {
+    // Wer selbst die Vorschau bestellt, macht einen wartenden Tipp ueberfluessig.
+    this.nachTippOffen = false;
     const l = look(fanshopStand(), KATALOG, this.anprobe);
     const bild = this.wolf.frame.name;
     this.probe.bestellen(l, this.info.animationen.idle!.bilder.includes(bild) ? bild : "idle-00", {
@@ -428,7 +460,7 @@ export class SzeneFanshop extends Phaser.Scene {
       // Die Ruhe laeuft, sobald sie ganz da ist; gejubelt wird, wenn auch der Jubel da ist.
       ruhe: (textur) => { if (!jubeln) { this.vorschauSpielen(textur, false); this.probe.zeigt(this.wolf.texture.key); } },
       fertig: (textur) => { if (jubeln) { this.vorschauSpielen(textur, true); this.probe.zeigt(this.wolf.texture.key); } },
-    });
+    }, sofort);
   }
 
   private jubeltGerade(): boolean {

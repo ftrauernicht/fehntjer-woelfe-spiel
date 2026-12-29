@@ -148,9 +148,11 @@ export class LookProbe {
   /**
    * Der Wolf soll diesen Look zeigen. Ist er fertig (oder die Vorlage), kommt
    * `fertig` sofort; sonst beginnt der Bau, und ein unfertiger anderer bricht ab.
-   * `erstes`: das Bild, das als Standbild zuerst kommt.
+   * `erstes`: das Bild, das als Standbild zuerst kommt. `sofort`: Das Bild mit
+   * der Markierung ist schon gezeichnet, der Bau darf im naechsten Schritt
+   * beginnen (sonst erst nach dem naechsten gezeichneten Bild).
    */
-  bestellen(l: Look, erstes: string, b: Bestellung): void {
+  bestellen(l: Look, erstes: string, b: Bestellung, sofort = false): void {
     const schluessel = lookSchluessel(l);
     const da = this.fertigeTextur(l);
     if (da) {
@@ -189,7 +191,8 @@ export class LookProbe {
       gebaut: 0, bereit: false, b,
     };
     this.auftrag = a;
-    this.szene.game.events.once(Phaser.Core.Events.POST_RENDER, () => { a.bereit = true; });
+    if (sofort) a.bereit = true;
+    else this.szene.game.events.once(Phaser.Core.Events.POST_RENDER, () => { a.bereit = true; });
   }
 
   /** Der Wolf zeigt jetzt `textur`: Was abgebrochen wurde und er nicht mehr zeigt, darf weg. */
