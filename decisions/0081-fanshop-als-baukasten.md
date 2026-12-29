@@ -84,7 +84,12 @@ Muster eine feste Farbe, die nicht zur Fellfarbe passte.
    Preis, zur Probe, gewählt, neu, Fellfarbe des Musters), wird an der fertigen Karte umgestellt,
    und nur bei den Karten, an denen sich etwas ändert. Neu gebaut wird nichts, auch nicht, wenn
    Antippen etwas Eigenes anlegt. `look-probe.ts` zeichnet die Aufsätze als Liste wie
-   `wolf-look.ts`.
+   `wolf-look.ts`. Im Bild des Tipps ändern sich nur der rote Rand der alten und der neuen Wahl
+   und der große Knopf. Die übrigen Karten und der Auftrag für die Vorschau folgen, wenn dieses
+   Bild gezeichnet ist; in ihm läuft auch nichts nebenher. Probe und Anlegen sind als Rechnung
+   sofort richtig. Anlass: In der CI kam die Markierung zuerst im Median nach 111 ms (Grenze aus
+   0085: 100 ms bei vierfach gebremster CPU), als ein Tipp alle Karten der Seite umstellte und
+   die Vorschau im selben Aufruf bestellte.
 
 ## Geprüft
 
