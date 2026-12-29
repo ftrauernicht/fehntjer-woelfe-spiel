@@ -115,7 +115,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
                  spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
                  metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
-                 menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 menue.ts     was "Weiter" startet, die Elternschranke mit Zahlwort (ADR 0074), Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
@@ -161,7 +161,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
-                 pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, Punkte am Levelende (ADR 0067)
+                 pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende (ADR 0067)
                  punkte-bild.ts    Medaille mit Band in Code; das Punkte-Bild mit Zahl (ADR 0067)
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild

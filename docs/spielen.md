@@ -18,6 +18,7 @@ große Kacheln mit Bild und einem Wort.
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten. Am Tablet ohne Controller kommt vorher ein Hinweis |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
+| **Zu zweit online** | nur in einem Bau mit Treff und mit „Online“ an: zu zweit an zwei Geräten, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
 | Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
@@ -31,9 +32,18 @@ einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile
 Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Die
 **Geheimbilder** (drei von neun Bildern, zuerst aus) schützen vor Verwechslung unter Geschwistern, nicht
 vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
+Wer neben einem anderen Profil ein neues anlegt, wird kurz gefragt, ob er Geheimbilder möchte
+(„Später“ oder „Aussuchen“). Hat ein Profil schon Geheimbilder, fragen „An“ (neue aussuchen) und
+„Aus“ im Zahnrad zuerst nach den alten, oder ein Erwachsener geht über die Elternschranke: So
+stellt kein Geschwister einem anderen die Bilder um. Wer seine Bilder falsch tippt, liest, dass ein
+Erwachsener sie ausschalten kann, und hat den Knopf „Für Erwachsene“ gleich daneben; er führt über
+die Elternschranke zu diesem Profil mit „Geheimbilder aus“.
 
-**„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter einer Rechenaufgabe (zweistellig
-mal einstellig, große Zifferntasten; falsch führt zurück, und beim nächsten Versuch kommt eine andere Aufgabe) ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)).
+**„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter der **Elternschranke**: Eine
+vierstellige Zahl steht als Wort da, etwa „dreitausendsiebenundvierzig“, und wird in Ziffern
+getippt (3047). Die Zifferntasten stehen in zwei Reihen zu sechs, damit sie auch am Handy hochkant
+groß genug sind. Falsch führt zurück, und beim nächsten Versuch kommt eine andere Zahl
+([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
 Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
 „Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
@@ -46,7 +56,7 @@ Sonst gibt es nirgends einen Spendenhinweis.
 
 **Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 sind eigene Seiten neben dem Spiel, `/impressum.html` und `/datenschutz.html`, am Handy lesbar. Unter
-„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Rechenaufgabe. Name, Anschrift und E-Mail des
+„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Elternschranke. Name, Anschrift und E-Mail des
 Betreibers stehen an einer Stelle: `deploy/betreiber.json` oder die Bauvariable `SPIEL_BETREIBER`
 (dasselbe JSON, schlägt die Datei). Solange dort ein Platzhalter „[BITTE EINSETZEN: …]“ steht, lässt der
 Bau beide Seiten weg und das Spiel zeigt keinen Knopf dafür. Die Datenschutzerklärung ist zusätzlich
@@ -93,8 +103,9 @@ online den ausgelieferten.
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
 Geräten, Online zu zweit, die Bestenliste, und er öffnet den Fanshop. Kennt der Bau nichts davon
 (keine der Variablen `VITE_ABGLEICH_DIENST`, `VITE_TREFF_DIENST`), gibt es den Schalter nicht und der
-Fanshop ist offen. Die Seite erklärt Eltern in einfachen Sätzen, was online passiert, ohne Adressen,
-und führt mit „Datenschutz“ zur Datenschutzerklärung, sobald der Bau sie ausliefert;
+Fanshop ist offen. Die Seite erklärt Eltern je Funktion in einem kurzen Satz, was sie bringt;
+**„Mehr dazu“** zeigt die genauen Sätze, was dafür ins Internet geht, ohne Adressen. „Datenschutz“
+führt zur Datenschutzerklärung, sobald der Bau sie ausliefert;
 was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken, und die Wahl steht beim
 Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
 
@@ -105,7 +116,7 @@ Bestenliste ist noch nicht eingeschaltet.“; „Ich hab schon einen Wolf“ sag
 Erwachsener einschalten.“ Von sich aus erscheint einmal je
 Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
 Wolf trägt, behält er, auch im Level. Über „Für Erwachsene“ auf diesen Seiten geht es über die
-Rechenaufgabe zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin das Kind wollte.
+Elternschranke zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin das Kind wollte.
 
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
 gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
@@ -238,7 +249,10 @@ Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie unter „Knö
 mit dem Finger gespielt wird; sonst kommt ein Kind am Tablet nicht mehr aus dem Level. Mit dem
 Finger bietet das Zahnrad „Aus“ darum nicht an, nur wenn es schon gespeichert ist. Auf Bildschirmen
 mit 120 Hz rechnet das Level nur jedes zweite Bild; die Knöpfe „?“, Neustart, ☰ und „weiter“
-gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4).
+gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4). Allein und mit
+Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus: Am Start steht der
+Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
+Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
 
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
 Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,
@@ -247,7 +261,10 @@ der Taste I.
 
 **Die Aufgabe** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
 (laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
-holen sie zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Nach einem Neustart mit R,
+holen sie zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Ist schon etwas geschafft,
+steht der Stand dabei: ein Haken hinter „Tritt 8 Bälle … weg.“, sonst etwa „Noch 3 Bälle.“ und
+„Noch 12 Punkte.“ hinter „Füll den Pokal bis Bronze.“. Sind die Steuerknöpfe aus („Knöpfe: Aus“
+mit dem Finger), nennt die Aufgabe keinen Ball-Knopf. Nach einem Neustart mit R,
 ↻ oder „Nochmal“ in der Pause kommt sie im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
 
 **Pause** ([ADR 0069](../decisions/0069-pause-im-level.md)): **Esc**, ☰ oben rechts oder **Start**
@@ -292,7 +309,8 @@ Links am Pokal hängen drei Medaillen auf den Dritteln, unten Bronze, dann Silbe
 sind grau und hohl, bis die Füllung ihre Marke erreicht; dann leuchten sie in ihrem Metall und
 hüpfen, und kurz steht groß „Bronze!“, „Silber!“ oder „Gold!“ im Bild. Der Pokal füllt sich
 bronzefarben, ab Silber silbern, ab Gold golden. Solange kein Ball verloren ist, funkelt er; das
-ist Platin. Beim ersten verlorenen Ball fallen die Funken grau herunter und gehen aus. Töne gibt
+ist Platin. Beim ersten verlorenen Ball fallen die Funken grau herunter und gehen aus, und neben
+dem Pokal steht kurz „Platin weg!“ mit der Platin-Medaille. Töne gibt
 es keine. Zu zweit ist es ein Pokal für beide. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
 Platin, Tasten, Bildrate) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
 **F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein, auch
@@ -366,7 +384,7 @@ Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 **Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
 Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse
 gebaut ist (`VITE_TREFF_DIENST`); sonst fehlen Kachel und Schalter, und das Spiel öffnet nie eine
-Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü die Kachel **„Online“**:
+Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü die Kachel **„Zu zweit online“**:
 
 | Schritt | |
 |---|---|

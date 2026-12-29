@@ -120,8 +120,8 @@ Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
-(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Rechenaufgabe
-([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)). Unter „i“ stehen für Eltern Impressum und
+(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Elternschranke
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [0074](decisions/0074-elternschranke-zahl-als-wort.md)). Unter „i“ stehen für Eltern Impressum und
 Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop

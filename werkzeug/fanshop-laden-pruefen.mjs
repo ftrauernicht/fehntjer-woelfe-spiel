@@ -194,11 +194,11 @@ try {
     pruefe((await menue()).seite === "start" && (await menue()).wahl === "fanshop", "Esc: zurueck, die Wahl steht auf „Fanshop“");
     await knopfKlick("menue", "fanshop"); await schlaf(200);
     await knopfKlick("menue", "erwachsene");
-    pruefe((await menue()).seite === "schranke", "„Für Erwachsene“ fuehrt zur Rechenaufgabe");
-    const { a, b } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
-    for (const z of String(a * b)) await knopfKlick("menue", `ziffer-${z}`);
+    pruefe((await menue()).seite === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
+    const { zahl } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+    for (const z of String(zahl)) await knopfKlick("menue", `ziffer-${z}`);
     await knopfKlick("menue", "pruefen");
-    pruefe((await menue()).seite === "onlineschalter" && (await menue()).wahl === "online-aus", "richtig gerechnet: der Schalter „Online“, die Wahl auf „Aus“");
+    pruefe((await menue()).seite === "onlineschalter" && (await menue()).wahl === "online-aus", "richtig getippt: der Schalter „Online“, die Wahl auf „Aus“");
     await knopfKlick("menue", "online-an");
     pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "„An“: gleich in den Laden");
     await druck("Escape");
