@@ -19,15 +19,23 @@
  * wie der Fortschritt (szene-probe.ts, am Tor).
  * Die Rechnung ohne Browser prueft werkzeug/fanshop-pruefen.mjs.
  *
+ * Der Baukasten (ADR 0081): Unterreiter je Platz, Antippen legt nur auf seinem
+ * Platz an, und die Vorschau zeigt alles zugleich - blaues Fell zur Probe und
+ * Streifen zur Probe ergibt dunkelblaue Streifen auf blauem Fell, Muetze und
+ * lila Augen zur Probe beides. Zuletzt wird JEDE Kombination aus je einem
+ * Artikel pro Platz mit dem echten Weg gerechnet und Bildpunkt fuer Bildpunkt
+ * geprueft (werkzeug/fanshop-kombinationen.mjs).
+ *
  * Mit --fotos legt es von jedem Schritt ein Bild in voller Groesse ab.
  * Exit 0 gruen, 1 rot.
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
+import { KOMBI_MESSEN } from "./fanshop-kombinationen.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
-import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { BEREICHE, KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { leer, look } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
@@ -120,7 +128,7 @@ const tippenMitZweitemFinger = async (x, y, bx, by, wie = "dazwischen") => {
 };
 const knopf = (szene, name) => werten(`(() => { const k = messhaken.scene.getScene(${jsWert(szene)}).knoepfe.find((k) => k.name === ${jsWert(name)}); return k ? { x: k.x, y: k.y } : null; })()`);
 const knopfKlick = async (szene, name, wie = klick) => { const p = await knopf(szene, name); if (p) await wie(p.x, p.y); return !!p; };
-const shop = () => werten(`(() => { const f = messhaken.scene.getScene("fanshop"); return { reiter: f.reiter, gewaehlt: f.gewaehlt?.id,
+const shop = () => werten(`(() => { const f = messhaken.scene.getScene("fanshop"); return { reiter: f.reiter, unter: f.unter, gewaehlt: f.gewaehlt?.id,
   wahl: f.knoepfe[f.wahl]?.name, textur: f.vorschauTextur, kontostand: f.ebene.list.find((o) => o.name === "kontostand")?.text,
   angebot: f.ebene.list.filter((o) => o.text !== undefined).map((o) => o.text) }; })()`);
 const gespeichert = () => werten(`localStorage.getItem(${jsWert(SHOP_KEY)})`).then((t) => t && JSON.parse(t));
@@ -209,6 +217,17 @@ const probeWieImLevel = (l) => werten(`(async () => {
   return { n, anders, max, groesse };
 })()`);
 const irisText = (z) => (z ? `${z.gruen} gruen, ${z.blau} blau von ${z.n}` : "keine Augenkarte");
+/** Kraeftig rote Bildpunkte im Bild "idle-00" einer Textur: Trikot, Schuhe - und eine rote Muetze oder Kappe. */
+const rotePunkte = (textur) => werten(`(() => {
+  const t = messhaken.textures, f = t.getFrame(${jsWert(textur)}, "idle-00");
+  const c = document.createElement("canvas"); c.width = f.cutWidth; c.height = f.cutHeight;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 150 && d[i + 1] < 70 && d[i + 2] < 70) n++;
+  return n;
+})()`);
 
 // Die Seite als Touch-Geraet: `ontouchstart` und maxTouchPoints, wie auf dem
 // Tablet. Ohne das hoert Phaser keine Beruehrung, nur die nachgemachten
@@ -269,19 +288,27 @@ try {
   const kleinste = await werten(`Math.min(...messhaken.scene.getScene("fanshop").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(kleinste >= 72, `jede Trefferflaeche mindestens 72 px (kleinste: ${kleinste})`);
   // Die Bilder auf Reitern und Karten kommen aus dem Rig (fanshop-bilder); nur das Trikot ist gezeichnet.
+  // Reiter und Unterreiter zeigen das Bild eines ihrer Artikel (BEREICHE im Katalog).
   const ohneBild = await werten(`(() => {
     const t = messhaken.textures.exists("fanshop-bilder") ? messhaken.textures.get("fanshop-bilder") : null;
-    const noetig = [${jsWert(KATALOG.filter((a) => a.platz !== "trikot").map((a) => a.id))},
-                    ["reiter-schuhe", "reiter-kopf", "reiter-fell"]].flat();
+    const noetig = ${jsWert(KATALOG.filter((a) => a.platz !== "trikot").map((a) => a.id))};
     return noetig.filter((n) => !t || !t.has(n));
   })()`);
-  pruefe(ohneBild.length === 0, `jeder Reiter und jede Karte (ausser Trikot) hat ihr Bild aus dem Rig${ohneBild.length ? ` - fehlt: ${ohneBild.join(", ")}` : ""}`);
+  pruefe(ohneBild.length === 0, `jede Karte (ausser Trikot) hat ihr Bild aus dem Rig${ohneBild.length ? ` - fehlt: ${ohneBild.join(", ")}` : ""}`);
+  const reiterNamen = await werten(`messhaken.scene.getScene("fanshop").knoepfe.filter((k) => k.name.startsWith("reiter-")).map((k) => k.name.slice(7))`);
+  pruefe(reiterNamen.join() === BEREICHE.map((b) => b.id).join(), `die grossen Reiter kommen aus dem Katalog (${reiterNamen.join(", ")})`);
+  pruefe(!(await werten(`messhaken.scene.getScene("fanshop").knoepfe.some((k) => k.name.startsWith("unter-"))`)),
+    "Trikot hat nur einen Platz: keine Unterreiter");
   await foto("1-trikot");
 
   console.log("2. Zur Probe, zu teuer");
   await druck("ArrowDown"); await druck("ArrowRight");
   z = await shop();
-  pruefe(z.gewaehlt === "trikot-blau" && z.wahl === "artikel-trikot-blau", "Pfeile: runter, rechts waehlt das Auswaertstrikot");
+  pruefe(z.gewaehlt === "trikot-heim" && z.wahl === "artikel-trikot-blau" && z.textur === (await shop()).textur,
+    "Pfeile: runter, rechts - der Rahmen steht auf dem Auswaertstrikot, angetippt ist es noch nicht");
+  await druck("Enter");
+  z = await shop();
+  pruefe(z.gewaehlt === "trikot-blau", "Enter tippt es an: gewaehlt");
   await bis(`f.vorschauTextur.startsWith("wolf~")`, 3000);
   pruefe((await shop()).textur.startsWith("wolf~"), "die Vorschau zeigt es zur Probe (eigene Textur)");
   // Erst jedes zweite Bild der Ruhe (schnell), gleich danach alle: Mit der Haelfte ruckelte der Wolf.
@@ -296,7 +323,8 @@ try {
   }
   await foto("2-zu-teuer");
   await druck("Enter");
-  pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Enter bei zu wenig Punkten kauft nichts");
+  await knopfKlick("fanshop", "angebot");
+  pruefe(!(await gespeichert())?.dinge?.some((d) => d.startsWith("hat:")), "Enter auf der Karte und der grosse Knopf kaufen bei zu wenig Punkten nichts");
 
   console.log("2b. Antwortzeit bei vierfach gebremster CPU (wie ein schwaecheres Tablet)");
   // Ab dem Abheben des Fingers bis zum ersten gezeichneten Bild, in dem die
@@ -327,19 +355,26 @@ try {
   const reihe = async (ids) => {
     const tempo = [];
     for (const id of ids) {
+      // Farben und Muster liegen auf zwei Unterreitern (ADR 0081): erst hin, dann messen.
+      const platz = KATALOG.find((a) => a.id === id).platz;
+      if ((await shop()).unter !== platz) { await knopfKlick("fanshop", `unter-${platz}`, tippen); await schlaf(200); }
       await werten(`(() => { globalThis.__tempo.log.length = 0; globalThis.__tempo.finger.length = 0; })()`);
       await knopfKlick("fanshop", `artikel-${id}`, tippen);
       await bis(`(() => { const a = f.wolf.anims.currentAnim; return a?.key.endsWith(":idle") && f.wolf.anims.isPlaying && f.gewaehlt?.id === ${jsWert(id)}; })()`, 8000);
       await schlaf(100);
       tempo.push(await werten(`(() => { const T = globalThis.__tempo, ab = T.finger.at(-1), vorher = T.log.find((e) => e.t < ab)?.tex;
         const nach = T.log.filter((e) => e.t >= ab), ms = (e) => (e ? Math.round(e.t - ab) : null);
-        return { id: ${jsWert(id)}, markiert: ms(nach.find((e) => e.gew === ${jsWert(id)})),
+        const vor = T.log.filter((e) => e.t < ab).map((e) => e.t), abst = vor.slice(1).map((t, i) => t - vor[i]).sort((a, b) => a - b);
+        return { id: ${jsWert(id)}, abstand: abst.length ? Math.round(abst[abst.length >> 1]) : null, markiert: ms(nach.find((e) => e.gew === ${jsWert(id)})),
                  erstes: ms(nach.find((e) => e.tex.startsWith("wolf~") && e.tex !== vorher)),
                  voll: ms(nach.find((e) => e.anim.endsWith(":idle") && e.tex !== vorher && e.spielt
                    && e.n === messhaken.cache.json.get("wolf-info").animationen.idle.bilder.length)) }; })()`));
     }
     return tempo;
   };
+  // Zur Auskunft: Ist im Hintergrund noch etwas zu bauen (Seiten, Vorrat)? Das kostet jedes Bild Zeit.
+  const vorStand = await werten(`(() => { const f = messhaken.scene.getScene("fanshop");
+    return [...f.seiten.values()].reduce((n, s) => n + s.offen.length, 0) + " Bauschritte offen, Vorrat " + (f.probe.vorratVoll ? "voll" : "nicht voll"); })()`);
   cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
   await schlaf(500);
   let tempo = await reihe(ARTIKEL), mark = median(tempo.map((m) => m.markiert)), versuche = 1;
@@ -352,6 +387,7 @@ try {
   const zeile = (k) => tempo.map((m) => m[k] ?? "-").join(", ");
   pruefe(mark !== null && mark < 100, `die Markierung kommt im Median nach ${mark} ms (unter 100 ms; je Tipp: ${zeile("markiert")}${versuche > 1 ? "; zweite Reihe" : ""})`);
   console.log(`         zur Auskunft: erstes Vorschaubild ${zeile("erstes")} ms, volle Ruhe ${zeile("voll")} ms`);
+  console.log(`         zur Auskunft: Bildabstand vor dem Tipp ${zeile("abstand")} ms; vor der Messung ${vorStand}`);
 
   console.log("3. Kaufen und anziehen");
   await knopfKlick("fanshop", "reiter-kopf");
@@ -376,15 +412,21 @@ try {
   const kappe = await knopf("fanshop", "artikel-kappe");
   await tippenMitZweitemFinger(kappe.x, kappe.y, 250, 420);
   pruefe((await shop()).gewaehlt === "kappe", "ein zweiter Finger, der zwischendurch woanders tippt, schluckt den Tipp nicht");
+  pruefe(!(await gespeichert()).dinge.some((d) => /^trage:kopf:\d+:kappe$/.test(d)), "die Kappe ist nur zur Probe auf - gespeichert bleibt die Muetze");
   const ohne = await knopf("fanshop", "artikel-kopf-frei");
   await tippenMitZweitemFinger(ohne.x, ohne.y, 250, 420, "ballen");
   pruefe((await shop()).gewaehlt === "kopf-frei", "liegt der Handballen schon auf, zaehlt der Tipp des Fingers trotzdem");
+  pruefe((await gespeichert()).dinge.some((d) => /^trage:kopf:\d+:$/.test(d)), "„Ohne“ gehoert jedem: Antippen nimmt die Muetze gleich ab");
+  await knopfKlick("fanshop", "artikel-muetze", tippen);
+  pruefe((await gespeichert()).dinge.some((d) => /^trage:kopf:\d+:muetze$/.test(d)) && await steht("Ausziehen"),
+    "die eigene Muetze antippen setzt sie gleich wieder auf (Antippen legt an, was einem gehoert)");
   await foto("4-gekauft");
   if (FOTOS) {
     // Rundgang fuer die Fotos: die beiden anderen Reiter, ein Fell und ein Muster zur Probe.
     await knopfKlick("fanshop", "reiter-schuhe"); await foto("4b-schuhe");
     await knopfKlick("fanshop", "reiter-fell"); await knopfKlick("fanshop", "artikel-fell-braun");
     await bis(`f.vorschauTextur.startsWith("wolf~")`, 3000); await foto("4c-fell-braun");
+    await knopfKlick("fanshop", "unter-fellmuster");
     await knopfKlick("fanshop", "artikel-muster-streifen"); await schlaf(300); await foto("4d-streifen");
     await knopfKlick("fanshop", "reiter-kopf");
   }
@@ -397,10 +439,13 @@ try {
   await knopfKlick("menue", "fanshop");
   pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "noch ein Level auf Silber, wieder im Laden");
   await knopfKlick("fanshop", "reiter-kopf");
-  const muetzeKarte = await knopf("fanshop", "artikel-muetze"), augenKarten = await werten(`messhaken.scene.getScene("fanshop").knoepfe
-    .filter((k) => k.name.startsWith("artikel-augen-")).map((k) => ({ name: k.name, y: k.y }))`);
-  pruefe(augenKarten.length === 4 && augenKarten.every((k) => k.y > muetzeKarte.y),
-    `im Reiter „Kopf“ unten eine Reihe Augen (${augenKarten.map((k) => k.name.slice(14)).join(", ")})`);
+  const unterKopf = await werten(`messhaken.scene.getScene("fanshop").knoepfe.filter((k) => k.name.startsWith("unter-")).map((k) => k.name.slice(6))`);
+  pruefe(unterKopf.join() === "kopf,augen", `im Reiter „Kopf“ zwei Unterreiter (${unterKopf.join(", ")})`);
+  await knopfKlick("fanshop", "unter-augen", tippen);
+  const augenKarten = await werten(`messhaken.scene.getScene("fanshop").knoepfe.filter((k) => k.name.startsWith("artikel-")).map((k) => k.name.slice(8))`);
+  const augenIm = KATALOG.filter((a) => a.platz === "augen").map((a) => a.id);
+  pruefe((await shop()).unter === "augen" && augenKarten.join() === augenIm.join(),
+    `Unterreiter „Augen“: alle Augenfarben (${augenKarten.join(", ")})`);
   z = await shop();
   pruefe(z.kontostand === "25 Punkte", `Kontostand „25 Punkte“ (steht: ${z.kontostand})`);
   const vorlage = await irisFarbe("wolf");
@@ -411,6 +456,8 @@ try {
   await bis(`f.vorschauTextur.startsWith("wolf~") && f.textures.exists(f.vorschauTextur)`, 3000);
   const probe = await irisFarbe((await shop()).textur);
   pruefe(probe && probe.gruen / probe.n > 0.95 && probe.blau === 0, `die Vorschau zeigt sie zur Probe, ohne Blau (${irisText(probe)})`);
+  const rotMehr = (await rotePunkte((await shop()).textur)) - (await rotePunkte("wolf"));
+  pruefe(rotMehr > 300, `... und die Muetze bleibt dabei auf (${rotMehr} rote Punkte mehr als der Wolf ohne)`);
   await foto("4e-augen-probe");
   await schlaf(200);
   await knopfKlick("fanshop", "angebot", tippen);
@@ -440,6 +487,121 @@ try {
     await foto("4g-zusammen-kontostand");
     await druck("Escape");
     pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "zurueck ins Menue");
+  }
+
+  console.log("3d. Baukasten (ADR 0081)");
+  {
+    await knopfKlick("menue", "fanshop");
+    await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`);
+    const vorher = (await gespeichert()).dinge.filter((d) => d.startsWith("trage:")).join();
+    await knopfKlick("fanshop", "reiter-fell", tippen);
+    pruefe((await werten(`messhaken.scene.getScene("fanshop").knoepfe.filter((k) => k.name.startsWith("unter-")).map((k) => k.name).join()`))
+      === "unter-fellfarbe,unter-fellmuster", "Reiter „Fell“: Unterreiter Farbe und Muster");
+    // Die Musterkarten zeigen das Muster in der Fellfarbe, die der Wolf gerade hat (ADR 0081).
+    const kartenBild = (id) => werten(`messhaken.scene.getScene("fanshop").seiten.get("fellmuster#0")?.karten.get(${jsWert(id)})?.bild?.frame.name ?? null`);
+    await knopfKlick("fanshop", "unter-fellmuster", tippen);
+    const grauKarte = await kartenBild("muster-streifen");
+    await knopfKlick("fanshop", "unter-fellfarbe", tippen);
+    await knopfKlick("fanshop", "artikel-fell-blau", tippen);
+    await knopfKlick("fanshop", "unter-fellmuster", tippen);
+    const blauKarte = await kartenBild("muster-streifen");
+    pruefe(grauKarte === "muster-streifen" && blauKarte === "muster-streifen@fell-blau",
+      `Musterkarte in der Fellfarbe: auf Wolfsgrau „${grauKarte}“, mit blauem Fell zur Probe „${blauKarte}“`);
+    await knopfKlick("fanshop", "artikel-muster-streifen", tippen);
+    // Die Probe entsteht in Scheiben (ADR 0085): warten, bis ihre Ruhe laeuft.
+    await bis(`f.gewaehlt?.id === "muster-streifen" && f.vorschauTextur.startsWith("wolf~") && f.wolf.anims.isPlaying && f.wolf.anims.currentAnim?.key === f.vorschauTextur + ":idle"`, 8000);
+    // Im Bild "idle-00" der Vorschau: Fell (Bereichskarte rot, kein Muster) und Streifen (Musterkarte voll).
+    const fell = await werten(`(() => {
+      const t = messhaken.textures, key = messhaken.scene.getScene("fanshop").vorschauTextur;
+      const k = t.getFrame("wolf", "idle-00"), v = t.getFrame(key, "idle-00");
+      const lies = (q, x, y) => { const c = document.createElement("canvas"); c.width = k.cutWidth; c.height = k.cutHeight;
+        const x2 = c.getContext("2d", { willReadFrequently: true }); x2.drawImage(q, x, y, k.cutWidth, k.cutHeight, 0, 0, k.cutWidth, k.cutHeight);
+        return x2.getImageData(0, 0, c.width, c.height).data; };
+      const R = lies(v.source.image, v.cutX, v.cutY), KB = lies(messhaken.cache.custom["wolf-karten"].get("wolf-bereiche"), k.cutX, k.cutY);
+      const KM = lies(messhaken.cache.custom["wolf-karten"].get("wolf-muster-streifen"), k.cutX, k.cutY);
+      const z = { fell: 0, fellBlau: 0, streifen: 0, streifenDunkelblau: 0 };
+      for (let i = 0; i < R.length; i += 4) {
+        if (R[i + 3] < 255 || KB[i] - Math.min(KB[i + 1], KB[i + 2]) < 24) continue;
+        const blau = R[i + 2] > R[i] + 30, l = (77 * R[i] + 150 * R[i + 1] + 29 * R[i + 2]) >> 8;
+        if (KM[i] >= 250) { z.streifen++; if (blau && l < 110) z.streifenDunkelblau++; }
+        else if (KM[i] === 0) { z.fell++; if (blau) z.fellBlau++; }
+      }
+      return z;
+    })()`);
+    // Die Muetze (gekauft in 3.) deckt einen Teil des Kopffells: darum drei Viertel, nicht alles.
+    // Vor dem Baukasten war hier nichts blau - die Probe des Musters nahm die Probe der Farbe weg.
+    pruefe(fell.fell > 500 && fell.fellBlau / fell.fell > 0.75 && fell.streifen > 100 && fell.streifenDunkelblau / fell.streifen > 0.65,
+      `blaues Fell und Streifen zur Probe, nichts gekauft: blaues Fell (${fell.fellBlau}/${fell.fell}), dunkelblaue Streifen (${fell.streifenDunkelblau}/${fell.streifen})`);
+    await foto("6a-blau-gestreift-probe");
+    await knopfKlick("fanshop", "reiter-kopf", tippen);
+    await knopfKlick("fanshop", "unter-augen", tippen);
+    await knopfKlick("fanshop", "artikel-augen-lila", tippen);
+    await bis(`f.gewaehlt?.id === "augen-lila" && f.vorschauTextur.startsWith("wolf~") && f.wolf.anims.isPlaying && f.wolf.anims.currentAnim?.key === f.vorschauTextur + ":idle"`, 8000);
+    const tx = (await shop()).textur, lila = await werten(`(() => {
+      const t = messhaken.textures, k = t.getFrame("wolf", "idle-00"), v = t.getFrame(${jsWert(tx)}, "idle-00");
+      const lies = (q, x, y) => { const c = document.createElement("canvas"); c.width = k.cutWidth; c.height = k.cutHeight;
+        const x2 = c.getContext("2d", { willReadFrequently: true }); x2.drawImage(q, x, y, k.cutWidth, k.cutHeight, 0, 0, k.cutWidth, k.cutHeight);
+        return x2.getImageData(0, 0, c.width, c.height).data; };
+      const R = lies(v.source.image, v.cutX, v.cutY), KA = lies(messhaken.cache.custom["wolf-karten"].get("wolf-augen"), k.cutX, k.cutY);
+      let n = 0, ok = 0;
+      for (let i = 0; i < R.length; i += 4) if (KA[i] >= 250) { n++; if (Math.abs(R[i] - 0x8e) < 30 && Math.abs(R[i + 1] - 0x5b) < 30 && Math.abs(R[i + 2] - 0xd0) < 30) ok++; }
+      return { n, ok };
+    })()`);
+    const rot = (await rotePunkte(tx)) - (await rotePunkte("wolf"));
+    pruefe(lila.n > 20 && lila.ok / lila.n > 0.95 && rot > 300,
+      `lila Augen zur Probe, die eigene Muetze bleibt auf: Iris lila (${lila.ok}/${lila.n}), ${rot} rote Punkte mehr`);
+    pruefe(fell.fell > 0 && (await werten(`(() => { const p = messhaken.scene.getScene("fanshop").anprobe; return !!p.fellfarbe && !!p.fellmuster && !!p.augen; })()`)),
+      "die Proben auf Fell und Augen bleiben, waehrend man auf anderen Plaetzen sucht");
+    await foto("6b-muetze-lila-probe");
+    pruefe((await gespeichert()).dinge.filter((d) => d.startsWith("trage:")).join() === vorher, "zur Probe ist nichts gekauft und nichts gespeichert");
+
+    console.log("   jede Kombination rechnen (dauert)");
+    const e = await werten(KOMBI_MESSEN, 600000);
+    const r = e.ergebnisse, ohne = r.filter((x) => !x.aufsatz), mit = r.filter((x) => x.aufsatz);
+    const min = (liste, k) => Math.min(...liste.map((x) => x[k]).filter((x) => x !== null));
+    const zeig = (x) => x.wahl.join("+");
+    const erwartet = [...new Set(KATALOG.map((a) => a.platz))].reduce((n, p) => n * KATALOG.filter((a) => a.platz === p).length, 1);
+    pruefe(e.anzahl === erwartet, `${e.anzahl} Kombinationen gerechnet (je ein Artikel pro Platz), ${(e.ms / 1000).toFixed(1)} s`);
+    const irisFalsch = r.filter((x) => x.iris < 0.98);
+    pruefe(!irisFalsch.length, `in jeder Kombination ist die Iris zu sehen und hat ihre Farbe (schlechteste ${min(r, "iris")})${irisFalsch.length ? " - z. B. " + zeig(irisFalsch[0]) : ""}`);
+    const farbe = (liste, k, grenze) => { const f = liste.filter((x) => x[k] !== null && x[k] < grenze); return [f, min(liste, k)]; };
+    for (const [k, gOhne, gMit] of [["fell", 0.98, 0.7], ["muster", 0.98, 0.5], ["trikot", 0.98, 0.98], ["schuhe", 0.98, 0.98]]) {
+      const [f1, m1] = farbe(ohne, k, gOhne), [f2, m2] = farbe(mit, k, gMit);
+      pruefe(!f1.length && !f2.length, `${k}: ueberall die Farbe des Looks (ohne Aufsatz schlechteste ${m1}, mit Aufsatz ${m2} - der Aufsatz deckt Kopf ab)${f1.length || f2.length ? " - z. B. " + zeig(f1[0] ?? f2[0]) : ""}`);
+    }
+    pruefe(ohne.every((x) => x.fremd <= 5) && mit.every((x) => x.fremd >= 300),
+      `ohne Aufsatz nichts, was nicht dorthin gehoert; mit Aufsatz ist er zu sehen (${Math.min(...mit.map((x) => x.fremd))} bis ${Math.max(...mit.map((x) => x.fremd))} Punkte)`);
+    for (const a of e.aufsaetze)
+      pruefe(a.bilder > 100 && a.schlechteste.anteil >= 0.9,
+        `${a.id}: in allen ${a.bilder} Bildern mit Augen bleibt die Iris frei (schlechtestes Bild ${a.schlechteste.bild ?? "-"}: ${a.schlechteste.anteil})`);
+    await druck("Escape");
+    pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "Esc: zurueck ins Menue");
+    pruefe((await gespeichert()).dinge.filter((d) => d.startsWith("trage:")).join() === vorher, "beim Verlassen fallen die Proben ab");
+
+    // Gamepad (Standardbelegung), nachgestellt: navigator.getGamepads liefert ein Pad, dessen Knoepfe der Test drueckt.
+    await werten(`(() => { const pad = { connected: true, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+      globalThis.testPad = pad; navigator.getGamepads = () => [pad]; })()`);
+    const padDruck = async (i) => { await werten(`testPad.buttons[${i}].pressed = true`); await schlaf(150); await werten(`testPad.buttons[${i}].pressed = false`); await schlaf(150); };
+    await knopfKlick("menue", "fanshop");
+    await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`);
+    await schlaf(300);
+    await werten(`(() => { const f = messhaken.scene.getScene("fanshop"); f.fokus(f.knoepfe.findIndex((k) => k.name === "reiter-kopf"), false); })()`);
+    await padDruck(15);
+    z = await shop();
+    pruefe(z.reiter === "fell" && z.wahl === "reiter-fell", "Gamepad: Steuerkreuz rechts geht auf den Reiter „Fell“ und oeffnet ihn");
+    const wege = [];
+    for (let n = 0; n < 4 && !(await shop()).wahl.startsWith("artikel-"); n++) { await padDruck(13); wege.push((await shop()).wahl); }
+    z = await shop();
+    const vorA = z.gewaehlt, karte = z.wahl;
+    pruefe(z.gewaehlt === vorA && wege[0] === "unter-fellfarbe",
+      `Gamepad: runter bewegt nur den Rahmen, vom Reiter zuerst auf den Unterreiter (${wege.join(" > ")}), angetippt ist noch nichts`);
+    await padDruck(0);
+    z = await shop();
+    pruefe(karte.startsWith("artikel-") && z.gewaehlt === karte.slice(8),
+      `Gamepad: A tippt die Karte an (${karte})`);
+    await padDruck(1);
+    pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "Gamepad: B geht zurueck ins Menue");
+    await werten(`delete navigator.getGamepads; delete globalThis.testPad`);
   }
 
   console.log("4. Im Spiel");

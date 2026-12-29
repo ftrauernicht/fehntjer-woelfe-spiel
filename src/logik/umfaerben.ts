@@ -43,6 +43,21 @@ export const VORLAGE = {
   trikot: { dunkel: "#8F0801", mittel: "#BF0B02", hell: "#E4675C" },
 } as const satisfies Record<string, Verlauf>;
 
+const hex = (c: Rgb): string => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+
+/**
+ * DERSELBE VERLAUF, DUNKLER ODER HELLER (ADR 0081): `ton` unter null mischt
+ * jeden der drei Toene um diesen Anteil zu Schwarz, ueber null zu Weiss.
+ * Daraus entsteht die Farbe eines Fellmusters: Es ist eine Maske, die auf
+ * jeder Fellfarbe sitzt, und sein Ton ist eine Stufe dieser Fellfarbe - ein
+ * blauer Wolf bekommt dunkelblaue Streifen, ein brauner dunkelbraune.
+ */
+export function abstufen(v: Verlauf, ton: number): Verlauf {
+  const t = Math.max(-1, Math.min(1, ton)), ziel = t < 0 ? 0 : 255, a = Math.abs(t);
+  const eins = (f: string): string => hex(rgb(f).map((c) => c + (ziel - c) * a) as unknown as Rgb);
+  return { dunkel: eins(v.dunkel), mittel: eins(v.mittel), hell: eins(v.hell) };
+}
+
 /**
  * DIE IRIS DER VORLAGE: ein flaches Blau ohne Schatten und Licht (ADR 0071).
  * Die vier Toene der Zeichnung (#4295CD, #4A96CA, #3D97D3, #4895CA) liegen

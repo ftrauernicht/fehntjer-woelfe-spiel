@@ -93,7 +93,7 @@ export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
   if (noetig.some((l) => l.augen)) karteLaden(szene, AUGEN, "wolf-augen.png");
   for (const l of noetig) {
     if (l.muster) karteLaden(szene, musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
-    if (l.kopf) szene.load.image(artikelBild(l.kopf), `artikel-${l.kopf}.png`);
+    for (const a of l.aufsaetze ?? []) szene.load.image(artikelBild(a), `artikel-${a}.png`);
   }
 }
 
@@ -227,10 +227,11 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
     }
   }
 
-  // Der Kopf-Artikel, Bild fuer Bild an die Stelle des Kopfes (Kopfmatrix).
-  const art = l.kopf && aus?.artikel[l.kopf];
-  if (art && l.kopf && szene.textures.exists(artikelBild(l.kopf))) {
-    const ab = quelle(szene, artikelBild(l.kopf));
+  // Die Aufsaetze, Bild fuer Bild an die Stelle des Kopfes (Kopfmatrix), der spaetere oben.
+  for (const name of l.aufsaetze ?? []) {
+    const art = aus?.artikel[name];
+    if (!art || !szene.textures.exists(artikelBild(name))) continue;
+    const ab = quelle(szene, artikelBild(name));
     for (const n of namen) {
       const kopf = aus.kopf[n];
       if (!kopf) continue;

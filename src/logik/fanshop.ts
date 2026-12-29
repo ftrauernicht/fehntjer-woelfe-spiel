@@ -16,7 +16,7 @@
  * (logik/abgleich.ts).
  */
 import { besserer, keine, type Erfolge, type Rang } from "./erfolge.ts";
-import type { Verlauf } from "./umfaerben.ts";
+import { abstufen, VORLAGE, type Verlauf } from "./umfaerben.ts";
 
 // --- PUNKTE ------------------------------------------------------------------
 
@@ -80,28 +80,39 @@ export function verdient(e: Erfolge, reihe: readonly string[], abschluesse: Read
 
 // --- KATALOG -----------------------------------------------------------------
 
-/** Die Reiter im Laden. Reihenfolge = Reihenfolge der Reiter. */
-export const KATEGORIEN = ["trikot", "schuhe", "kopf", "fell"] as const;
-export type Kategorie = (typeof KATEGORIEN)[number];
-
 /**
- * Was man gleichzeitig tragen kann: je Platz genau eines. Fellfarbe und
- * Fellmuster stehen im selben Reiter, sind aber zwei Plaetze - ein brauner
- * Wolf mit Streifen traegt beides. Ebenso Kopf und Augen im Reiter "Kopf"
- * (ADR 0071): eine Kappe und gruene Augen zugleich.
+ * DER BAUKASTEN (ADR 0081): Was man gleichzeitig tragen kann, ist je PLATZ
+ * genau eines, und jeder Platz ist von jedem anderen unabhaengig - eine Kappe
+ * und gruene Augen, blaues Fell und Streifen. Im Laden stehen die Plaetze als
+ * Unterreiter unter den grossen Reitern (BEREICHE in logik/fanshop-katalog.ts).
+ *
+ * Ein Platz aendert den Wolf mit genau einer TECHNIK. Ein neuer Platz mit
+ * einer vorhandenen Technik (etwa eine Brille als zweiter Aufsatz) ist eine
+ * Zeile hier und eine im Katalog; nur eine neue Technik braucht Code.
+ * Die Reihenfolge ist die Reihenfolge der Aufsaetze: ein spaeterer liegt oben.
  */
 export const PLAETZE = ["trikot", "schuhe", "kopf", "fellfarbe", "fellmuster", "augen"] as const;
 export type Platz = (typeof PLAETZE)[number];
 
+export type Technik = "fellfarbe" | "fellmuster" | "trikot" | "schuhe" | "aufsatz" | "augen";
+export const TECHNIK: Readonly<Record<Platz, Technik>> = {
+  trikot: "trikot", schuhe: "schuhe", kopf: "aufsatz", fellfarbe: "fellfarbe", fellmuster: "fellmuster", augen: "augen",
+};
+
 /** Wie ein Artikel aussieht. Mehr als diese Daten braucht ein neuer Artikel nicht. */
 export type Aussehen =
   | { readonly art: "fellfarbe"; readonly verlauf: Verlauf }
-  /** `muster` ist der Dateiname in kunst/muster/ ohne .svg. */
-  | { readonly art: "fellmuster"; readonly muster: string; readonly verlauf: Verlauf }
+  /**
+   * `muster` ist der Dateiname in kunst/muster/ ohne .svg - eine Maske, die auf
+   * jeder Fellfarbe sitzt. Ihr Ton ist ENTWEDER eine Stufe der Fellfarbe
+   * (`ton`, -1 bis 1: unter null dunkler, ueber null heller; siehe abstufen)
+   * ODER eine eigene, feste Farbe (`verlauf`), die auf jedem Fell gleich bleibt.
+   */
+  | { readonly art: "fellmuster"; readonly muster: string; readonly ton?: number; readonly verlauf?: Verlauf }
   | { readonly art: "trikot"; readonly verlauf: Verlauf }
   | { readonly art: "schuhe"; readonly verlauf: Verlauf }
-  /** `bild` ist der Dateiname in kunst/artikel/ ohne .svg. */
-  | { readonly art: "kopf"; readonly bild: string }
+  /** Etwas, das auf dem Kopf sitzt und ihm folgt. `bild` ist der Dateiname in kunst/artikel/ ohne .svg. */
+  | { readonly art: "aufsatz"; readonly bild: string }
   /** Eine Farbe fuer die Iris - sie ist flach, ohne Schatten und Licht (logik/umfaerben.ts, IRIS). */
   | { readonly art: "augen"; readonly farbe: string }
   /** So, wie der Wolf ausgeliefert wird - nichts umfaerben, nichts aufsetzen. */
@@ -109,15 +120,41 @@ export type Aussehen =
 
 export interface Artikel {
   readonly id: string;
-  readonly kategorie: Kategorie;
   readonly platz: Platz;
   /** Ein Wort oder zwei, fuer Kinder. */
   readonly name: string;
   readonly preis: number;
   /** Gehoert jedem von Anfang an, kostet nichts - das Aussehen der Vorlage. */
   readonly grund?: true;
+  /**
+   * Nur an der Grundausstattung: Sie heisst "nichts" (nichts auf dem Kopf,
+   * kein Muster). Dann laesst sich alles andere auf dem Platz ausziehen; wo
+   * die Grundausstattung eine Farbe ist (Fell, Trikot), zieht man etwas
+   * anderes an.
+   */
+  readonly leer?: true;
+  /**
+   * KONFLIKTE, DEKLARATIV: Kennungen von Artikeln oder Namen von Plaetzen, die
+   * nicht zugleich getragen werden koennen (etwa eine Taucherbrille und den
+   * Platz "brille"). Gilt in beide Richtungen; es bleibt, was zuletzt
+   * angelegt wurde, der andere Platz faellt auf seine Grundausstattung
+   * (`getrageneAlle`). Code braucht ein Konflikt nicht.
+   */
+  readonly nichtMit?: readonly string[];
   readonly aussehen: Aussehen;
 }
+
+/**
+ * Ein grosser Reiter im Laden mit seinen Unterreitern. `bild` ist die
+ * Kennung des Artikels, dessen Kartenbild auf dem Reiter steht - so braucht
+ * ein Reiter kein eigenes Bild.
+ */
+export interface Unterbereich { readonly platz: Platz; readonly name: string; readonly bild: string }
+export interface Bereich { readonly id: string; readonly name: string; readonly bild: string; readonly plaetze: readonly Unterbereich[] }
+
+const KENNUNG_TEXT = /^[a-z0-9-]+$/;
+const FARBE = /^#[0-9A-F]{6}$/;
+const verlaufOk = (v: Verlauf | undefined): boolean => !!v && [v.dunkel, v.mittel, v.hell].every((c) => FARBE.test(c));
 
 /** Fehler im Katalog als Liste - leer heisst gut. Fuer werkzeug/fanshop-pruefen.mjs. */
 export function katalogFehler(k: readonly Artikel[]): string[] {
@@ -126,19 +163,70 @@ export function katalogFehler(k: readonly Artikel[]): string[] {
   for (const a of k) {
     if (ids.has(a.id)) f.push(`${a.id}: doppelt`);
     ids.add(a.id);
-    if (!/^[a-z0-9-]+$/.test(a.id)) f.push(`${a.id}: Kennung nur aus a-z, 0-9 und -`);
-    if (!KATEGORIEN.includes(a.kategorie)) f.push(`${a.id}: unbekannte Kategorie ${a.kategorie}`);
+    if (!KENNUNG_TEXT.test(a.id)) f.push(`${a.id}: Kennung nur aus a-z, 0-9 und -`);
+    if ((PLAETZE as readonly string[]).includes(a.id)) f.push(`${a.id}: Kennung darf kein Platzname sein (nichtMit kennt beides)`);
     if (!PLAETZE.includes(a.platz)) f.push(`${a.id}: unbekannter Platz ${a.platz}`);
     if (!Number.isInteger(a.preis) || a.preis < 0) f.push(`${a.id}: Preis muss eine ganze Zahl ab 0 sein`);
     if (a.grund && a.preis !== 0) f.push(`${a.id}: Grundausstattung kostet nichts`);
-    if (a.aussehen.art !== "vorlage" && a.aussehen.art !== a.platz) f.push(`${a.id}: Aussehen ${a.aussehen.art} passt nicht zu Platz ${a.platz}`);
+    if (a.leer && !a.grund) f.push(`${a.id}: nur die Grundausstattung kann "nichts" sein`);
+    const au = a.aussehen;
+    if (au.art !== "vorlage" && au.art !== TECHNIK[a.platz]) f.push(`${a.id}: Aussehen ${au.art} passt nicht zu Platz ${a.platz}`);
     if (!a.name.trim() || a.name.length > 14) f.push(`${a.id}: Name leer oder laenger als 14 Zeichen`);
-    if (a.aussehen.art === "augen" && !/^#[0-9A-F]{6}$/.test(a.aussehen.farbe)) f.push(`${a.id}: Augenfarbe als #RRGGBB (grosse Buchstaben)`);
+    if (au.art === "augen" && !FARBE.test(au.farbe)) f.push(`${a.id}: Augenfarbe als #RRGGBB (grosse Buchstaben)`);
+    if ((au.art === "fellfarbe" || au.art === "trikot" || au.art === "schuhe") && !verlaufOk(au.verlauf))
+      f.push(`${a.id}: Verlauf mit drei Farben #RRGGBB (grosse Buchstaben)`);
+    if (au.art === "fellmuster") {
+      if ((au.ton === undefined) === (au.verlauf === undefined)) f.push(`${a.id}: Muster braucht genau eines - ton oder verlauf`);
+      if (au.ton !== undefined && !(au.ton >= -1 && au.ton <= 1 && au.ton !== 0)) f.push(`${a.id}: ton zwischen -1 und 1, nicht 0`);
+      if (au.verlauf !== undefined && !verlaufOk(au.verlauf)) f.push(`${a.id}: Verlauf mit drei Farben #RRGGBB (grosse Buchstaben)`);
+      if (!KENNUNG_TEXT.test(au.muster)) f.push(`${a.id}: Mustername nur aus a-z, 0-9 und -`);
+    }
+    if (au.art === "aufsatz" && !KENNUNG_TEXT.test(au.bild)) f.push(`${a.id}: Bildname nur aus a-z, 0-9 und -`);
+    for (const n of a.nichtMit ?? []) {
+      const ziel = k.find((x) => x.id === n);
+      if (!ziel && !(PLAETZE as readonly string[]).includes(n)) f.push(`${a.id}: nichtMit ${n} gibt es nicht`);
+      if (ziel?.grund || a.grund) f.push(`${a.id}: Grundausstattung kann keinen Konflikt haben (sie ist, worauf ein Platz zurueckfaellt)`);
+      if (ziel?.platz === a.platz || n === a.platz) f.push(`${a.id}: nichtMit auf dem eigenen Platz ist ueberfluessig`);
+    }
   }
-  for (const p of PLAETZE)
-    if (k.filter((a) => a.platz === p && a.grund).length > 1) f.push(`${p}: mehr als eine Grundausstattung`);
+  for (const p of PLAETZE) {
+    const g = k.filter((a) => a.platz === p && a.grund);
+    if (g.length > 1) f.push(`${p}: mehr als eine Grundausstattung`);
+    if (k.some((a) => a.platz === p) && g.length === 0) f.push(`${p}: keine Grundausstattung`);
+  }
   return f;
 }
+
+/**
+ * Fehler im Aufbau des Ladens: Jeder Platz mit Artikeln steht in genau einem
+ * Bereich, jedes Bild ist ein Artikel, nichts doppelt.
+ */
+export function bereicheFehler(bereiche: readonly Bereich[], k: readonly Artikel[]): string[] {
+  const f: string[] = [];
+  const gesehen = new Map<string, string>();
+  const ids = new Set<string>();
+  for (const b of bereiche) {
+    if (ids.has(b.id)) f.push(`Bereich ${b.id}: doppelt`);
+    ids.add(b.id);
+    if (!b.plaetze.length) f.push(`Bereich ${b.id}: ohne Platz`);
+    if (!k.some((a) => a.id === b.bild)) f.push(`Bereich ${b.id}: Bild ${b.bild} ist kein Artikel`);
+    if (!b.name.trim() || b.name.length > 8) f.push(`Bereich ${b.id}: Name leer oder laenger als 8 Zeichen`);
+    for (const u of b.plaetze) {
+      if (gesehen.has(u.platz)) f.push(`Platz ${u.platz}: in ${gesehen.get(u.platz)} und ${b.id}`);
+      gesehen.set(u.platz, b.id);
+      if (!PLAETZE.includes(u.platz)) f.push(`Bereich ${b.id}: unbekannter Platz ${u.platz}`);
+      const bild = k.find((a) => a.id === u.bild);
+      if (!bild || bild.platz !== u.platz) f.push(`Platz ${u.platz}: Bild ${u.bild} ist kein Artikel dieses Platzes`);
+      if (!u.name.trim() || u.name.length > 8) f.push(`Platz ${u.platz}: Name leer oder laenger als 8 Zeichen`);
+    }
+  }
+  for (const p of new Set(k.map((a) => a.platz))) if (!gesehen.has(p)) f.push(`Platz ${p}: steht in keinem Bereich`);
+  return f;
+}
+
+/** Der Bereich (grosse Reiter), in dem ein Platz steht. */
+export const bereichVon = (bereiche: readonly Bereich[], platz: Platz): Bereich | undefined =>
+  bereiche.find((b) => b.plaetze.some((u) => u.platz === platz));
 
 // --- STAND -------------------------------------------------------------------
 
@@ -218,6 +306,12 @@ export function lesen(text: string | null): FanshopStand | null {
                && ganz(teil[1]) !== null && (teil[2] === "" || KENNUNG.test(teil[2]!))) {
       const w = { id: teil[2]!, zeit: ganz(teil[1])! }, platz = teil[0] as Platz;
       if (spaeterGewaehlt(angelegt[platz], w)) angelegt[platz] = w;
+    } else if (art === "trage" && teil.length === 3 && KENNUNG.test(teil[0]!) && ganz(teil[1]) !== null
+               && (teil[2] === "" || KENNUNG.test(teil[2]!))) {
+      // Ein Platz, den erst eine neuere Fassung kennt (etwa eine Brille): nicht
+      // verstanden, aber beim Schreiben behalten - sonst nimmt ein altes Geraet
+      // dem Wolf beim naechsten Abgleich die Brille wieder ab.
+      fremd.add(d);
     } else if (!["hat", "sah", "ziel", "trage"].includes(art!)) {
       fremd.add(d);
     }
@@ -289,11 +383,63 @@ export function ablegen(s: FanshopStand, platz: Platz, jetzt: number): FanshopSt
   return s.angelegt[platz] ? waehlen(s, platz, "", jetzt) : s;
 }
 
+/**
+ * ZUR PROBE IM LADEN: je Platz eine Wahl, auch was man noch nicht hat. Wird
+ * nie gespeichert. Eine Probe ist juenger als alles Angelegte; untereinander
+ * zaehlt die Reihenfolge des Antippens (`zeit` ist ein Zaehler). So zeigt die
+ * Vorschau den GANZEN Wolf: Wer die Muetze antippt und dann gruene Augen,
+ * sieht beides - auch bevor er etwas gekauft hat.
+ */
+export type Probe = Readonly<Partial<Record<Platz, Wahl>>>;
+
+/** `a` kommt zur Probe auf seinen Platz; die anderen Plaetze bleiben, wie sie sind. */
+export function probieren(p: Probe, a: Artikel): Probe {
+  const zeit = Math.max(0, ...Object.values(p).map((w) => w!.zeit)) + 1;
+  return { ...p, [a.platz]: { id: a.grund ? "" : a.id, zeit } };
+}
+
+/** Kann `a` nicht zugleich mit `b` getragen werden? In beide Richtungen, siehe Artikel.nichtMit. */
+export const konflikt = (a: Artikel, b: Artikel): boolean =>
+  a.platz !== b.platz && !a.grund && !b.grund
+  && !!(a.nichtMit?.some((n) => n === b.id || n === b.platz) || b.nichtMit?.some((n) => n === a.id || n === a.platz));
+
+/**
+ * WAS DER WOLF AUF JEDEM PLATZ TRAEGT - mit Probe, wenn eine da ist.
+ *
+ * Angelegt zaehlt nur, was man besitzt; zur Probe zaehlt alles. Danach die
+ * Konflikte aus dem Katalog: Der Reihe nach vom Juengsten zum Aeltesten
+ * bleibt jeder Artikel, der sich mit keinem schon gebliebenen beisst; die
+ * anderen Plaetze fallen auf ihre Grundausstattung. Das geschieht beim
+ * LESEN, nicht beim Anlegen: So stimmt es auch, wenn der Abgleich die Wahl
+ * zweier Geraete zusammenlegt oder der Katalog spaeter eine Regel bekommt.
+ */
+export function getrageneAlle(s: FanshopStand, k: readonly Artikel[], probe: Probe = {}): Map<Platz, Artikel> {
+  const kandidaten: Array<{ a: Artikel; rang: [number, number, string] }> = [];
+  const grund = new Map<Platz, Artikel>();
+  for (const p of PLAETZE) {
+    const g = k.find((x) => x.platz === p && x.grund);
+    if (g) grund.set(p, g);
+    const pr = probe[p], an = s.angelegt[p];
+    const wahl = pr ?? an;
+    if (!wahl?.id) continue;
+    const a = k.find((x) => x.id === wahl.id && x.platz === p);
+    if (!a || (!pr && !besitzt(s, a))) continue;
+    kandidaten.push({ a, rang: [pr ? 1 : 0, wahl.zeit, a.id] });
+  }
+  kandidaten.sort((x, y) => y.rang[0] - x.rang[0] || y.rang[1] - x.rang[1] || (x.rang[2] < y.rang[2] ? 1 : -1));
+  const aus = new Map(grund);
+  const geblieben: Artikel[] = [];
+  for (const { a } of kandidaten) {
+    if (geblieben.some((b) => konflikt(a, b))) continue;
+    geblieben.push(a);
+    aus.set(a.platz, a);
+  }
+  return aus;
+}
+
 /** Was auf einem Platz getragen wird - ein Artikel aus dem Katalog oder keiner. */
-export function getragen(s: FanshopStand, k: readonly Artikel[], platz: Platz): Artikel | undefined {
-  const id = s.angelegt[platz]?.id;
-  const a = id ? k.find((x) => x.id === id && x.platz === platz) : undefined;
-  return a && besitzt(s, a) ? a : k.find((x) => x.platz === platz && x.grund);
+export function getragen(s: FanshopStand, k: readonly Artikel[], platz: Platz, probe: Probe = {}): Artikel | undefined {
+  return getrageneAlle(s, k, probe).get(platz);
 }
 
 // --- NEU ---------------------------------------------------------------------
@@ -315,9 +461,9 @@ export function istNeu(s: FanshopStand, a: Artikel, punkte: number): boolean {
 export const gibtNeues = (s: FanshopStand, k: readonly Artikel[], punkte: number): boolean =>
   k.some((a) => istNeu(s, a, punkte));
 
-/** Ein Reiter war offen: Was darin neu war, ist jetzt gesehen. */
-export function ansehen(s: FanshopStand, k: readonly Artikel[], kategorie: Kategorie, punkte: number): FanshopStand {
-  const neu = k.filter((a) => a.kategorie === kategorie && istNeu(s, a, punkte)).map((a) => a.id);
+/** Ein Unterreiter war offen: Was auf seinem Platz neu war, ist jetzt gesehen. */
+export function ansehen(s: FanshopStand, k: readonly Artikel[], platz: Platz, punkte: number): FanshopStand {
+  const neu = k.filter((a) => a.platz === platz && istNeu(s, a, punkte)).map((a) => a.id);
   return neu.length ? { ...s, gesehen: [...s.gesehen, ...neu].sort() } : s;
 }
 
@@ -333,44 +479,55 @@ export const fehltText = (fehlt: number): string => `noch ${fehlt} ${fehlt === 1
  */
 export interface Look {
   readonly fell?: Verlauf;
+  /** Der Verlauf ist schon fertig gerechnet - bei `ton` aus der Fellfarbe dieses Looks. */
   readonly muster?: { readonly name: string; readonly verlauf: Verlauf };
   readonly trikot?: Verlauf;
   readonly schuhe?: Verlauf;
-  readonly kopf?: string;
+  /** Was auf dem Kopf sitzt, von unten nach oben (Reihenfolge der PLAETZE). */
+  readonly aufsaetze?: readonly string[];
   /** Die Farbe der Iris (#RRGGBB). Fehlt sie, bleiben die Augen blau. */
   readonly augen?: string;
 }
 
-export function look(s: FanshopStand, k: readonly Artikel[]): Look {
+/** Der Look aus dem Stand - mit `probe` so, wie die Vorschau im Laden ihn zeigt. */
+export function look(s: FanshopStand, k: readonly Artikel[], probe: Probe = {}): Look {
   const l: { -readonly [K in keyof Look]: Look[K] } = {};
+  const getragene = getrageneAlle(s, k, probe);
+  let muster: { name: string; ton?: number; verlauf?: Verlauf } | null = null;
+  const aufsaetze: string[] = [];
   for (const p of PLAETZE) {
-    const a = getragen(s, k, p)?.aussehen;
+    const a = getragene.get(p)?.aussehen;
     if (!a) continue;
     if (a.art === "fellfarbe") l.fell = a.verlauf;
-    else if (a.art === "fellmuster") l.muster = { name: a.muster, verlauf: a.verlauf };
+    else if (a.art === "fellmuster") muster = { name: a.muster, ...(a.ton !== undefined ? { ton: a.ton } : {}), ...(a.verlauf ? { verlauf: a.verlauf } : {}) };
     else if (a.art === "trikot") l.trikot = a.verlauf;
     else if (a.art === "schuhe") l.schuhe = a.verlauf;
-    else if (a.art === "kopf") l.kopf = a.bild;
+    else if (a.art === "aufsatz") aufsaetze.push(a.bild);
     else if (a.art === "augen") l.augen = a.farbe;
   }
+  // Das Muster erst nach der Fellfarbe: Sein Ton ist eine Stufe genau dieses Fells.
+  if (muster) l.muster = { name: muster.name, verlauf: muster.verlauf ?? abstufen(l.fell ?? VORLAGE.fell, muster.ton ?? 0) };
+  if (aufsaetze.length) l.aufsaetze = aufsaetze;
   return l;
 }
 
 /**
  * Ein kurzer, fester Schluessel fuer ein Aussehen - gleiche Looks teilen sich
- * eine Textur. Die Augen haengen nur an, wenn sie anders sind: So behaelt
- * jeder Look ohne Augenfarbe seinen alten Schluessel und Texturnamen.
+ * eine Textur. Die Augen haengen nur an, wenn sie anders sind, und ein
+ * einzelner Aufsatz steht da, wo frueher der Kopf-Artikel stand: So behaelt
+ * jeder Look ohne Augenfarbe und mit hoechstens einem Aufsatz seinen alten
+ * Schluessel und Texturnamen.
  */
 export const lookSchluessel = (l: Look): string =>
-  JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.kopf, ...(l.augen ? [l.augen] : [])]);
+  JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.aufsaetze?.length ? l.aufsaetze.join("+") : undefined,
+                  ...(l.augen ? [l.augen] : [])]);
 
 /**
  * Zur Probe: der Look, wenn `a` angelegt waere - auch wenn man ihn noch nicht
- * hat. Fuer die Vorschau im Laden; am Stand aendert sich nichts.
+ * hat. Fuer die Kartenbilder und das Vorladen; am Stand aendert sich nichts.
  */
-export function anprobieren(s: FanshopStand, k: readonly Artikel[], a: Artikel): Look {
-  return look({ ...s, besitz: { ...s.besitz, [a.id]: 0 },
-                angelegt: { ...s.angelegt, [a.platz]: { id: a.grund ? "" : a.id, zeit: 0 } } }, k);
+export function anprobieren(s: FanshopStand, k: readonly Artikel[], a: Artikel, probe: Probe = {}): Look {
+  return look(s, k, probieren(probe, a));
 }
 
 /** Was der grosse Knopf im Laden zu einem Artikel anbietet. */
@@ -382,11 +539,12 @@ export type Angebot =
   | { readonly art: "traegt" };
 
 /**
- * Ausziehen gibt es nur, wo "nichts" ein Aussehen ist (Kopf, Muster) - ein
- * Wolf ohne Trikot oder Fell gibt es nicht. Dort zieht man etwas anderes an.
+ * Ausziehen gibt es nur, wo "nichts" ein Aussehen ist (Grundausstattung mit
+ * `leer`: Kopf, Muster) - ein Wolf ohne Trikot oder Fell gibt es nicht. Dort
+ * zieht man etwas anderes an.
  */
 export function angebot(s: FanshopStand, k: readonly Artikel[], a: Artikel, punkte: number): Angebot {
   if (!besitzt(s, a)) return a.preis <= punkte ? { art: "kaufen", preis: a.preis } : { art: "fehlt", fehlt: a.preis - punkte };
   if (getragen(s, k, a.platz)?.id !== a.id) return { art: "anziehen" };
-  return !a.grund && (a.platz === "kopf" || a.platz === "fellmuster") ? { art: "ausziehen" } : { art: "traegt" };
+  return !a.grund && k.some((x) => x.platz === a.platz && x.grund && x.leer) ? { art: "ausziehen" } : { art: "traegt" };
 }

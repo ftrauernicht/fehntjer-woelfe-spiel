@@ -93,7 +93,7 @@ const MITSCHREIBER = `(() => {
     if (!g.scene.isActive("fanshop")) { T.log.push({ t, aktiv: false }); return; }
     const f = g.scene.getScene("fanshop"), w = f.wolf, a = w?.anims?.currentAnim;
     const ring = f.knoepfe?.[f.wahl]?.name;
-    T.log.push({ t, aktiv: true, knoepfe: f.knoepfe?.length ?? 0, reiter: f.reiter, gew: f.gewaehlt?.id ?? null, ring,
+    T.log.push({ t, aktiv: true, knoepfe: f.knoepfe?.length ?? 0, reiter: f.reiter, unter: f.unter, gew: f.gewaehlt?.id ?? null, ring,
       vorschau: f.vorschauTextur, tex: w?.texture?.key ?? null, anim: a?.key ?? null, bilder: a?.frames?.length ?? 0,
       spielt: !!w?.anims?.isPlaying, bild: w?.frame?.name ?? null });
   });
@@ -192,16 +192,22 @@ try {
   // 3. Artikel einzeln
   await einzeln("Reiter fell", "reiter-fell", (e) => e.reiter === "fell");
   const artikel = [];
-  for (const id of ["fell-braun", "fell-schwarz", "muster-streifen", "fell-blau", "muster-flecken"])
+  // Farben und Muster, Muetzen und Augen liegen je auf einem Unterreiter (ADR 0081).
+  for (const id of ["fell-braun", "fell-schwarz", "fell-blau"])
+    artikel.push(await einzeln(`Artikel ${id}`, `artikel-${id}`, (e) => e.gew === id));
+  await einzeln("Unterreiter Muster", "unter-fellmuster", (e) => e.unter === "fellmuster");
+  for (const id of ["muster-streifen", "muster-flecken"])
     artikel.push(await einzeln(`Artikel ${id}`, `artikel-${id}`, (e) => e.gew === id));
   await einzeln("Reiter kopf", "reiter-kopf", (e) => e.reiter === "kopf");
-  for (const id of ["muetze", "augen-gruen", "kappe"])
+  for (const id of ["muetze", "kappe"])
     artikel.push(await einzeln(`Artikel ${id}`, `artikel-${id}`, (e) => e.gew === id));
+  await einzeln("Unterreiter Augen", "unter-augen", (e) => e.unter === "augen");
+  artikel.push(await einzeln("Artikel augen-gruen", "artikel-augen-gruen", (e) => e.gew === "augen-gruen"));
 
   // 4. Schnell hintereinander: alle 400 ms ein anderer Artikel. Gemessen je Tipp bis zum naechsten.
   await einzeln("Reiter fell", "reiter-fell", (e) => e.reiter === "fell");
   await leeren();
-  const folge = ["fell-braun", "fell-schwarz", "fell-blau", "fell-grau", "muster-streifen", "muster-flecken", "fell-braun"];
+  const folge = ["fell-braun", "fell-schwarz", "fell-blau", "fell-grau", "fell-schwarz", "fell-blau", "fell-braun"];
   for (const id of folge) { await tippen(`artikel-${id}`); await schlaf(400); }
   await schlaf(6000);
   {
