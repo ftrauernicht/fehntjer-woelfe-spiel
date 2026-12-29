@@ -5,7 +5,7 @@ import type { HafenStand } from "../logik/hafen.js";
 import type { MeerStand } from "../logik/meer.js";
 import type { MarktStand } from "../logik/markt.js";
 import type { KoopStand } from "../logik/koop-stellen.js";
-import { WOLF_WERTE, type WolfZustand } from "./woelfe.js";
+import { WOLF_FELDER, WOLF_WERTE, type WolfZustand } from "./woelfe.js";
 
 /**
  * SPIELSTAND SICHERN UND LADEN - zurueckkehren, ohne den Weg nachzuspielen.
@@ -170,6 +170,20 @@ const NICHT_IM_STAND: Record<string, string> = {
     + "(traeger, u, vu) in den Daten der Baelle.",
 };
 
+/**
+ * Was ein Wolf (spiel/woelfe.ts) ausser den WOLF_FELDERN hat, und wo es steht.
+ * Die WOLF_FELDER selbst stehen fuer Spieler 1 unter FELDER, `wolf` und `karten`,
+ * fuer jeden weiteren unter `weitere`.
+ */
+const WOLF_SONST: Record<string, string> = {
+  nr: "der Platz des Wolfs, fest",
+  blase: "Spieler 1 unter `blase`, jeder weitere unter `weitere`",
+  schubs: "Spieler 1 im Stand des Markts, jeder weitere unter `weitere`",
+  aussehen: "Textur und Schild, fest je Platz",
+  schild: "nur Anzeige, aus der Lage des Wolfs gestellt",
+  blasenBild: "nur Anzeige, aus `blase` und der Lage des Wolfs gestellt",
+};
+
 /** Was Arcade-Koerper an Verweisen tragen - die gehoeren nicht in einen Stand. */
 const KOERPER_VERWEISE = new Set([
   "world", "gameObject", "customBoundsRectangle", "_bounds", "physicsType", "isBody",
@@ -244,6 +258,13 @@ interface Inhalt {
   koop?: { stand: KoopStand; baelle: ObjektStand[] };
   /** Zu zweit: Spieler 2 und folgende. Allein fehlt das Feld. */
   weitere?: Array<{ werte: Record<string, Einfach>; objekt: ObjektStand; blase: number | null; schubs: number }>;
+  /**
+   * Zu zweit: die Blase von Spieler 1 (seine anderen Werte stehen unter `felder`).
+   * Fehlte bis zum 29.12.2026: Lud der Gast online den Stand des Gastgebers, behielt
+   * Spieler 1 seine alte Blase - oder bekam keine, obwohl er beim Gastgeber in einer
+   * flog. Allein fehlt das Feld.
+   */
+  blase?: number | null;
 }
 
 /**
@@ -282,6 +303,12 @@ function felderPruefen(s: SzeneIntern): void {
       + "In src/spiel/spielstand.ts entscheiden, ob sie in den Stand gehoeren.");
   const fehlt = [...FELDER, ...FESTWERTE, ...INHALT].filter((k) => !(k in roh));
   if (fehlt.length) nein(`Felder fehlen in der Szene (umbenannt?): ${fehlt.join(", ")}`);
+  // Dasselbe fuer jeden Wolf: Ein neues Feld soll hier auffallen, nicht online als Abweichung.
+  const wolfBekannt = new Set<string>([...WOLF_FELDER, ...Object.keys(WOLF_SONST)]);
+  const wolfFremd = Object.keys(s.woelfe[0] ?? {}).filter((k) => !wolfBekannt.has(k));
+  if (wolfFremd.length)
+    nein(`Ein Wolf hat Felder, die hier nicht eingeordnet sind: ${wolfFremd.join(", ")}. `
+      + "In src/spiel/spielstand.ts (WOLF_SONST) entscheiden, wo sie in den Stand gehoeren.");
 }
 
 // --- Einzelteile ---------------------------------------------------------------
@@ -649,6 +676,7 @@ export function spielstandSichern(s: SzeneIntern): Spielstand {
   };
   if (s.koopStellen)
     inhalt.koop = { stand: structuredClone(s.koopStellen.stand), baelle: s.koopStellen.baelle.map((b) => objektSichern(b.bild, feinde)) };
+  if (s.woelfe.length > 1) inhalt.blase = s.woelfe[0]!.blase?.seit ?? null;
   if (s.woelfe.length > 1)
     inhalt.weitere = s.woelfe.slice(1).map((z) => {
       const roh = z as unknown as Record<string, unknown>, werte: Record<string, Einfach> = {};
@@ -731,6 +759,7 @@ export function spielstandLaden(s: SzeneIntern, stand: Spielstand): void {
   if (st.wolf.anim) animLaden(s, s.wolf, st.wolf.anim);
   bildLaden(s.wolf, st.wolf.bild);
   koerperLaden(s.wolf.body!, st.wolf.koerper);
+  if (s.woelfe.length > 1) s.woelfe[0]!.blase = st.blase == null ? null : { seit: st.blase };
   for (const [i, w] of (st.weitere ?? []).entries()) {
     const z = s.woelfe[i + 1]!, roh = z as unknown as Record<string, unknown>;
     for (const f of WOLF_WERTE) roh[f] = w.werte[f];

@@ -319,12 +319,19 @@ export class Sitzung {
   /**
    * Einmal je Browserbild: Fristen pruefen. Nach 20 Sekunden ohne den anderen geht
    * es allein weiter, auch wenn die Leitung offen scheint (sein Tab schlaeft).
+   *
+   * Ist die Leitung als weg gemeldet, zaehlen die 20 Sekunden ab der Meldung, wie
+   * beim Treff, das den Platz so lange freihaelt - nicht ab dem Augenblick, in dem
+   * die Rechnung stehen blieb. Am Handy liegen zwischen beidem Sekunden; bis zum
+   * 29.12.2026 gab der Gastgeber darum auf, waehrend der Gast noch zurueckkommen
+   * durfte, und beide spielten getrennt weiter (werkzeug/fern-logik-pruefen.mjs,
+   * "Spaet gemerkter Abriss").
    */
   takt(): void {
     if (this.verbindung === "zu" || this.verbindung === "allein") return;
     const jetzt = this.o.uhr();
     const weg = this.wegSeit !== null && jetzt - this.wegSeit >= WIEDERKOMMEN_MS;
-    const stockt = (this.gleichlauf?.stockt() ?? 0) >= WIEDERKOMMEN_MS;
+    const stockt = this.verbindung === "verbunden" && (this.gleichlauf?.stockt() ?? 0) >= WIEDERKOMMEN_MS;
     if (weg || stockt) this.anderer("verbindung");
   }
 

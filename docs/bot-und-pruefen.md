@@ -221,8 +221,8 @@ SPIEL_URL=http://localhost:5197/ node werkzeug/fern-pruefen.mjs [--nur schleuse,
 `fern-logik-pruefen.mjs` lässt zwei `Sitzung`en (`src/logik/fern-sitzung.ts`) über eine Leitung
 mit Laufzeit, Schwankung, Stau und Abriss reden, nach einer nachgebauten Uhr; statt des Spiels
 rechnet ein Spielzeug, das jede vertauschte oder fehlende Taste merkt. Geprüft wird bei 0, 80
-und 200 ms, mit erzwungener Abweichung, kurzem und langem Abriss, und jede Aufzeichnung wird
-nachgespielt. `treff-pruefen.mjs` startet den Treff im selben Prozess mit vorstellbarer Uhr:
+und 200 ms, mit erzwungener Abweichung, kurzem und langem Abriss, einem Abriss, den Gerät und
+Treff erst nach Sekunden merken, und einem schlafenden Tab; jede Aufzeichnung wird nachgespielt. `treff-pruefen.mjs` startet den Treff im selben Prozess mit vorstellbarer Uhr:
 Räume, Plätze, Fristen, Grenzen, Herkunft, keine IP in der Ausgabe.
 
 `fern-pruefen.mjs` startet den Treff (`TREFF_PORT`, 8797) und vor ihm je Browser einen Störer,
@@ -237,6 +237,7 @@ Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten sei
 | `abriss` | 80 ms; die Leitung des Gasts reißt 3 s ab | beide warten, der Gast kommt wieder, gleich bis zum Ende |
 | `probe` | 60 ms | Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2 hält rechts: geschafft in Bild 4423 wie allein; ein frisches Spiel spielt die Aufzeichnung nach und endet gleich |
 | `allein` | 40 ms | der Gast geht, der Gastgeber spielt allein weiter |
+| `blase`, `blasegast` | 80 ms; 3 s Abriss, dabei kommt beim Gastgeber (beim Gast) Spieler 1 in die Blase | nach dem Wiederverbinden genügt ein Stand, bei Bild 900 sind Summe und Spieler 1 (Blase, Lage) auf beiden Geräten gleich ([ADR 0075](../decisions/0075-blase-und-wiederkommen-online.md)) |
 
 In jedem Lauf haben beide Geräte dieselben Prüfsummen alle 60 Bilder, dieselbe Endsumme und
 dieselbe Aufzeichnung. Ohne Treff im Bau gibt es die Prüfhaken nicht.

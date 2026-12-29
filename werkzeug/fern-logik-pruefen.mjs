@@ -18,7 +18,9 @@
  *      und die Aufzeichnung (fern-lauf) ergibt nachgespielt dasselbe Ende.
  *   4. Eine erzwungene Abweichung: Der Gastgeber merkt sie, schickt den Stand,
  *      danach sind beide wieder gleich.
- *   5. Kurzer Abriss: Beide warten, danach geht es gleich weiter.
+ *   5. Kurzer Abriss: Beide warten, danach geht es gleich weiter. Ein Abriss, den Geraet
+ *      und Treff erst nach Sekunden merken, endet nicht allein, solange das Treff den Platz
+ *      freihaelt; ein schlafender Tab bei offener Leitung nach 20 s schon (ADR 0075).
  *   6. Langer Abriss (ueber 20 s): Beide spielen allein weiter, die Aufzeichnung
  *      des Gastgebers ergibt nachgespielt sein Ende.
  *   7. Drei Abweichungen in fuenf Minuten beenden die Sitzung.
@@ -228,7 +230,25 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     });
   };
 
-  return { geraete, laufen, verbinden, abriss, jetzt: () => jetzt, bilder };
+  /**
+   * Ein Abriss, wie er am Handy aussieht: Die Leitung von `wer` ist ab sofort tot,
+   * aber gemerkt wird es spaeter - vom Geraet selbst nach `gemerkt` ms, vom Treff
+   * (und damit vom anderen, "weg") nach `gemeldet` ms. Nach `zurueck` ms ist `wer`
+   * wieder da. Das Treff haelt den Platz WIEDERKOMMEN_MS ab seiner Meldung frei.
+   */
+  const abrissSpaet = (wer, { gemerkt, gemeldet, zurueck }) => {
+    abrissNr++;
+    getrenntBis = jetzt + zurueck;
+    zuletzt[0] = zuletzt[1] = jetzt;
+    spaeter(jetzt + gemerkt, () => geraete[wer].sitzung.getrennt());
+    spaeter(jetzt + gemeldet, () => geraete[1 - wer].sitzung.partnerWeg());
+    spaeter(jetzt + zurueck, () => {
+      geraete[wer].sitzung.wiederverbunden(true);
+      geraete[1 - wer].sitzung.partnerZurueck();
+    });
+  };
+
+  return { geraete, laufen, verbinden, abriss, abrissSpaet, jetzt: () => jetzt, bilder };
 }
 
 const fertig = (w) => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= w.bilder || g.ende);
@@ -299,6 +319,41 @@ console.log("Kurzer Abriss (3 s):");
   await w.laufen(600_000, () => fertig(w));
   pruefe(w.geraete.every((g) => g.sitzung.verbindung === "verbunden"), "danach wieder verbunden");
   gleichPruefen(w, "nach dem Abriss");
+}
+
+// --- 5b. SPAET GEMERKTER ABRISS -----------------------------------------------------------------
+/*
+ * Am Handy merkt niemand sofort, dass die Leitung weg ist: Das Geraet selbst erst
+ * nach ein paar Sekunden, das Treff spaeter (Lebenszeichen alle 15 s). Die Rechnung
+ * steht aber vom ersten Augenblick an. Bis zum 29.12.2026 zaehlten die 20 Sekunden
+ * beim Gastgeber ab diesem Stehen: Er spielte allein weiter, waehrend das Treff den
+ * Platz noch freihielt, und der Gast kam in einen Raum zurueck, den es nicht mehr gab -
+ * auf beiden Geraeten ging es getrennt weiter, die Woelfe standen verschieden.
+ */
+console.log("Spaet gemerkter Abriss (Gast merkt es nach 4 s, das Treff nach 6 s, zurueck nach 22 s):");
+{
+  const w = welt({ laufzeit: 80, schwankung: 30, saat: 9 });
+  w.verbinden(); await w.laufen(2000);
+  w.geraete[0].sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => (w.geraete[0].sitzung.gleichlauf?.bild ?? 0) >= 900);
+  w.abrissSpaet(1, { gemerkt: 4000, gemeldet: 6000, zurueck: 22_000 });
+  await w.laufen(w.jetzt() + 21_000);
+  pruefe(w.geraete[0].sitzung.verbindung === "partner-weg" && w.geraete[1].sitzung.verbindung === "getrennt",
+    `nach 21 s wartet der Gastgeber noch, der Platz ist frei (${w.geraete[0].sitzung.verbindung}, ${w.geraete[1].sitzung.verbindung})`);
+  await w.laufen(600_000, () => fertig(w));
+  pruefe(w.geraete.every((g) => g.sitzung.verbindung === "verbunden"),
+    `danach wieder verbunden, nicht allein (${w.geraete.map((g) => g.sitzung.verbindung).join(", ")})`);
+  gleichPruefen(w, "nach dem spaet gemerkten Abriss");
+}
+console.log("Schlafender Tab (keine Eingaben, Leitung offen): nach 20 s allein weiter");
+{
+  const w = welt({ laufzeit: 40, saat: 10 });
+  w.verbinden(); await w.laufen(2000);
+  w.geraete[0].sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => (w.geraete[0].sitzung.gleichlauf?.bild ?? 0) >= 600);
+  w.geraete[1].haltBei = w.geraete[1].sitzung.gleichlauf.bild;       // der Gast rechnet und schickt nichts mehr
+  await w.laufen(w.jetzt() + 25_000);
+  pruefe(w.geraete[0].sitzung.verbindung === "allein", `der Gastgeber spielt allein weiter (${w.geraete[0].sitzung.verbindung})`);
 }
 
 // --- 6. LANGER ABRISS: ALLEIN WEITER ----------------------------------------------------------

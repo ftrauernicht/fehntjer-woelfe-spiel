@@ -13,6 +13,8 @@
  *      dabei immer beide ganz im Bild.
  *   3. Wer ausscheidet, kommt in der Blase zum anderen und steht wieder.
  *      Scheiden beide aus, geht es zusammen an die Fahne.
+ *  3b. Keine Blase haengt fest: nicht an der Fahne, nicht bei zwei Blasen zugleich, und
+ *      ein Stand traegt die Blase von Spieler 1 hin und zurueck (ADR 0075).
  *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer.
  *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
  *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
@@ -180,6 +182,64 @@ console.log("3. Die Blase");
   const fahne = await frage(`48 * s.level.RETTUNG[s.letzteRettung]`);
   pruefe(beide && Math.abs(e[0].x - fahne) < 1 && e[1].x < e[0].x && e[0].x - e[1].x < 48 * 1.5 && e[1].an,
     `beide stehen wieder an der Fahne, Spieler 2 knapp dahinter (${(e[0].x / 48).toFixed(1)} / ${(e[1].x / 48).toFixed(1)})`);
+}
+
+/*
+ * Online (Betreiber, 29.12.2026): Spieler 2 kam nicht mehr aus der Blase, auch nicht,
+ * nachdem beide an der Fahne neu standen. Eine Blase, die zu keinem passt, entsteht im
+ * Spiel selbst nicht - wohl aber, wenn ein Geraet den Stand des anderen laedt und der
+ * Stand die Blase von Spieler 1 nicht traegt. Hier wird der Stand von Hand so gebaut.
+ */
+console.log("3b. Keine Blase haengt fest");
+{
+  await neuStart("probe");
+  await bis(`s.woelfe.every((z) => z.wolf.body.blocked.down)`, 4000);
+  const fahne = await frage(`48 * s.level.RETTUNG[s.letzteRettung]`);
+  // Eine Blase an einem, der steht (so lud sie der Gast fuer Spieler 1), und dann beide raus.
+  await frage(`void (s.woelfe[1].blase = { seit: 0.3 })`);
+  await frage(`s.alsWolf(s.woelfe[0], () => s.aus("wasser"))`);
+  await frage(`s.alsWolf(s.woelfe[1], () => s.aus("wasser"))`);
+  // Gefragt im Bild, in dem Spieler 1 neu steht: Spieler 2 steht dann auch, ohne Blase.
+  const neu = await bis(`s.woelfe[0].lebt`, 6000);
+  const a = await woelfe();
+  pruefe(neu && a.every((z) => z.lebt && !z.blase && z.an) && Math.abs(a[0].x - fahne) < 48 * 2,
+    `beide neu an der Fahne: keiner mehr in einer Blase (${a.map((z) => (z.blase ? "Blase" : "frei")).join(", ")})`);
+  await schlaf(200);
+  pruefe(await frage(`s.woelfe.every((z) => !z.blasenBild.visible)`), "und keine Blase zu sehen");
+  await foto("fahne-ohne-blase");
+
+  // Beide in einer Blase: Keiner steht, der sie abholt - dann geht es zusammen an die Fahne.
+  await frage(`s.alsWolf(s.woelfe[1], () => s.aus("wasser"))`);
+  await frage(`(() => { const z = s.woelfe[0]; z.lebt = false; z.blase = { seit: 0 }; z.wolf.body.enable = false; })()`);
+  const frei = await bis(`s.woelfe.every((z) => z.lebt && !z.blase)`, 8000);
+  const b = await woelfe();
+  pruefe(frei && Math.abs(b[0].x - fahne) < 48 * 2,
+    `zwei Blasen zugleich: beide stehen bald wieder an der Fahne (${b.map((z) => (z.lebt ? "steht" : z.blase ? "Blase" : "aus")).join(", ")})`);
+
+  // Der Stand traegt die Blase von Spieler 1 - in beide Richtungen. Spieler 2 laeuft
+  // vorher ein Stueck: So ist zu sehen, ob die Blase ihn holt oder die Fahne.
+  await halten(["ArrowRight"], 900);
+  await schlaf(300);
+  await frage(`s.alsWolf(s.woelfe[0], () => s.aus("wasser"))`);
+  const mitBlase = await frage(`(() => { const st = JSON.stringify(s.standSichern());
+    return { st, teile: s.zustandsTeile().join("|"), seit: s.woelfe[0].blase?.seit ?? null }; })()`);
+  pruefe(mitBlase.seit !== null && mitBlase.teile.includes("|blase:"), "Spieler 1 in der Blase steht in der Pruefsumme");
+  await neuStart("probe");
+  const geladen = await frage(`(() => { s.standLaden(JSON.parse(${jsWert(mitBlase.st)}));
+    return { teile: s.zustandsTeile().join("|"), seit: s.woelfe[0].blase?.seit ?? null }; })()`);
+  pruefe(geladen.seit === mitBlase.seit && geladen.teile === mitBlase.teile,
+    `ein Stand mit Spieler 1 in der Blase, geladen, wo er stand: wieder in der Blase (${geladen.seit})`);
+  await schlaf(300);
+  await foto("stand-blase-spieler1");
+  const abgeholt = await bis(`s.woelfe[0].lebt && !s.woelfe[0].blase`, 8000);
+  const c = await woelfe();
+  pruefe(abgeholt && Math.abs(c[0].x - c[1].x) < 48 * 1.5 && c[0].x - fahne > 48 * 3,
+    `und die Blase bringt ihn zu Spieler 2 (${(c[0].x / 48).toFixed(1)} / ${(c[1].x / 48).toFixed(1)})`);
+  const ohne = await frage(`JSON.stringify(s.standSichern())`);
+  await frage(`s.alsWolf(s.woelfe[0], () => s.aus("wasser"))`);
+  const d = await frage(`(() => { s.standLaden(JSON.parse(${jsWert(ohne)}));
+    const z = s.woelfe[0]; return { lebt: z.lebt, blase: !!z.blase, an: z.wolf.body.enable }; })()`);
+  pruefe(d.lebt && !d.blase && d.an, `ein Stand ohne Blase, geladen in der Blase: Spieler 1 steht ohne Blase (${d.blase ? "Blase haengt noch" : "frei"})`);
 }
 
 console.log("4. Gemeinsam zaehlt");

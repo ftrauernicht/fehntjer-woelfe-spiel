@@ -515,6 +515,9 @@ export class SzeneProbe extends Phaser.Scene {
         teile.push(`${name}:${o.active ? 1 : 0}:${koerper(o)}:${daten(o)}`);
     };
     teile.push(`wolf:${koerper(this.wolf)}:${this.lebt}:${this.geduckt}`);
+    // Zu zweit auch die Blase von Spieler 1 - nur, solange er in einer ist: Sonst blieben
+    // die Summen aller Laeufe zu zweit, in denen er nie in einer ist, wie sie waren.
+    if (this.woelfe.length > 1 && this.w.blase) teile.push(`blase:${this.w.blase.seit}`);
     // Zu zweit kommen die weiteren Woelfe dazu; allein bleibt die Summe, wie sie war.
     for (const z of this.woelfe.slice(1))
       teile.push(`wolf${z.nr}:${koerper(z.wolf)}:${z.lebt}:${z.geduckt}:${z.treffer_zahl}:${z.schonfrist}:${z.taumel}:${z.blase?.seit ?? "-"}`);
@@ -1411,7 +1414,14 @@ export class SzeneProbe extends Phaser.Scene {
   private blaseFliegt(dt: number): void {
     const z = this.w, wo = { x: z.wolf.x, y: z.wolf.y };
     const anderer = this.woelfe[naechster(wo.x, this.woelfe.map((q) => (q === z ? null : this.steht(q))))]!;
-    if (anderer === z || !anderer.lebt) return;
+    if (anderer === z || !anderer.lebt) {
+      // Steht keiner, und kommt auch keiner von der Fahne zurueck, weil alle in einer
+      // Blase sind, holt sie nie jemand ab: Dann ist es fuer alle aus, wie ohne Blase.
+      // Im Spiel selbst kommt das nicht vor (aus() steckt nur in die Blase, wenn ein
+      // anderer steht), aber ein Stand mit zwei Blasen hielte sonst fuer immer.
+      if (this.woelfe.every((q) => q === z || (!q.lebt && q.blase))) this.aus("wasser");
+      return;
+    }
     // Trennt ein geschlossenes Koop-Tor die beiden, wartet die Blase davor auf ihrer Seite.
     const warte = this.koopStellen?.wartepunkt(wo.x, anderer.wolf.x) ?? null;
     const ziel = warte ?? blaseZiel({ x: anderer.wolf.x, y: anderer.wolf.y });
@@ -1767,6 +1777,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
     this.lebt = false;
     this.seitAus = 0;
+    this.w.blase = null;
     this.stuerze++;
     this.ausText.setText(grund === "auto" ? "Platzverweis!\nErst warten, bis das Auto hält."
       : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
@@ -2316,6 +2327,9 @@ export class SzeneProbe extends Phaser.Scene {
     this.wolf.setPosition(x, (oben ?? W.k(this.level.BODEN_ZEILE)) - 4);
     // Zu zweit kann er aus der Blase kommen; dort war sein Koerper aus.
     if (!koerper.enable) koerper.enable = true;
+    // Wer neu steht, ist in keiner Blase mehr. Sonst bliebe eine alte Blase an
+    // ihm haengen und zoege mit ihm bis zur naechsten Fahne mit (Online, 29.12.).
+    this.w.blase = null;
     koerper.setVelocity(0, 0);
     koerper.setAllowGravity(true);
     this.wolf.setAlpha(1);
