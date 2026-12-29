@@ -21,7 +21,8 @@
  * ueber den anderen Host ab; die CSP wirkt (ein eingeschleustes Skript wird
  * geblockt); die Druckseite erbt sie und sieht trotzdem richtig aus; die Kamera
  * geht; eingebettet geht Vollbild mit allow="fullscreen" und fehlt still ohne;
- * eine fremde Seite darf das Spiel nicht einbetten.
+ * eine fremde Seite darf das Spiel nicht einbetten; der Service Worker kommt mit
+ * no-cache und laeuft unter der CSP (ADR 0079).
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -129,6 +130,10 @@ try {
     "die Werkzeugblaetter kulisse.png und wolf.png werden nicht ausgeliefert");
   pruefe((await kopf("manifest.webmanifest")).get("content-type")?.startsWith("application/manifest+json"), "Manifest mit richtigem Typ");
   pruefe(!start.get("server"), "kein Server-Kopf");
+  // Der Service Worker (ADR 0079): Er muss jedes Mal nachgefragt werden, sonst haengt ein alter Stand fest.
+  const sw = await kopf("sw.js");
+  pruefe(sw.get("cache-control") === "no-cache" && /javascript/.test(sw.get("content-type") ?? ""),
+    `sw.js: no-cache und als Skript (${sw.get("cache-control")}, ${sw.get("content-type")})`);
 
   // --- 4. Chrome ----------------------------------------------------------------
   const profilOrdner = mkdtempSync(join(tmpdir(), "auslieferung-chrome-"));
@@ -202,6 +207,11 @@ try {
   await schlaf(1000);
   pruefe((await werten("window.__csp")).length === 0 && ausnahmen.length === 0,
     `kein CSP-Verstoss, kein Fehler im Spiel (${[...await werten("window.__csp"), ...ausnahmen].join(" | ") || "keiner"})`);
+
+  // Der Service Worker meldet sich unter der CSP an und legt den Vorrat an (ADR 0079).
+  pruefe(await bis(() => werten(`navigator.serviceWorker.getRegistration().then(async (r) => !!r?.active && !!navigator.serviceWorker.controller
+    && (await caches.keys()).some((k) => k.startsWith("fw-")))`), 30000) && (await werten("window.__csp")).length === 0,
+    "der Service Worker laeuft unter der CSP, ist Herr der Seite und hat seinen Vorrat (fw-…)");
 
   // Wirkt die CSP? Ein eingeschleustes Skript muss geblockt werden.
   pruefe(await werten(`(async () => { const s = document.createElement("script"); s.textContent = "window.__boese = 1";

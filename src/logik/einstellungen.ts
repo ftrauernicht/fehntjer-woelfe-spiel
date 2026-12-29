@@ -32,6 +32,15 @@ export interface Einstellungen {
    * davon, gibt es auch den Schalter nicht.
    */
   readonly online: boolean;
+  /**
+   * Das Angebot "Als App auf diesem Geraet?" (ADR 0079) ist beantwortet,
+   * gleich wie: Von sich aus fragt das Spiel dann nie wieder; unter "Fuer
+   * Erwachsene" bleibt es zu finden. Fehlt das Feld (aeltere Fassung), ist
+   * noch nicht gefragt. Ein Feld mehr, keine neue Version: Ein aelterer Bau
+   * kennt es nicht und laesst es beim naechsten Schreiben weg. Nach einem
+   * Zurueckrollen kaeme das Angebot so hoechstens noch einmal.
+   */
+  readonly appGefragt: boolean;
 }
 
 /**
@@ -48,7 +57,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -70,6 +79,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     landschaft: typeof roh.landschaft === "boolean" ? roh.landschaft : vorher.landschaft,
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
     online: roh.online === true || ALTE_SCHALTER.some((k) => roh[k] === true),
+    appGefragt: roh.appGefragt === true,
   });
 }
 

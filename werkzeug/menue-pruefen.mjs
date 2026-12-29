@@ -472,7 +472,7 @@ try {
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
   const sortiert = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, bestenliste: false, landschaft: true, online: false, touch: "auto", version: 1 }),
+  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, bestenliste: false, landschaft: true, online: false, touch: "auto", version: 1 }),
     "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
@@ -647,8 +647,8 @@ try {
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
-  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "zurueck"]),
-    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), dazu „Zurück“");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "app", "zurueck"]),
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, dazu „Zurück“");
   // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
   const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
   const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);
@@ -664,6 +664,65 @@ try {
   pruefe(gleich(await fachwoerter(), []), "keine Adressen, kein „Dienst“, „Treff“, „Abgleich“, nichts in Klammern");
   pruefe(gleich(await zuBreit(), []), "jedes Wort passt in seinen Knopf (Für Erwachsene)");
   await foto("8-erwachsene");
+
+  // --- „Als App installieren" (ADR 0079): HTML ueber dem Spiel, das Menue ist solange gesperrt.
+  {
+    const app = (ausdruck) => werten(`${MODUL("app")}.then((a) => ${ausdruck})`);
+    const kasten = () => werten(`(() => { const k = document.getElementById("app-dialog"); if (!k) return null;
+      return { art: k.dataset.art, ansicht: k.dataset.ansicht, text: k.querySelector(".tafel").innerText, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
+        wolf: !!k.querySelector('.bild image[href^="data:image/png"]'), fokus: document.activeElement?.dataset?.app ?? null }; })()`);
+    const knopfImKasten = async (name) => {
+      const p = await werten(`(() => { const r = document.querySelector('#app-dialog [data-app="${name}"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { cdp("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 }); await schlaf(70); }
+      await schlaf(150);
+    };
+    pruefe(await steht("Als App installieren") && await steht("Startet schneller, auch ohne Internet, ohne Browser."),
+      "„Für Erwachsene“: „Als App installieren“ mit einem Satz, was es bringt");
+    // Ohne Meldung des Browsers (Firefox, Safari am Mac): ein Hinweis, kein Knopf, der nichts tut. Chrome meldet sich
+    // hier vielleicht schon selbst - darum stellt die Probe diesen Fall ein.
+    await app(`a.appZurProbe({ weg: "menue" })`);
+    await kachelKlick("app");
+    let k = await kasten();
+    pruefe(k?.art === "eltern" && gleich(k.knoepfe, ["nein"]) && k.text.includes("Zurück") && /im Menü/.test(k.text) && k.text.includes("Geführter Zugriff") && k.text.includes("App anheften") && k.wolf,
+      `ohne Meldung des Browsers: der Weg uebers Menue des Browsers, nur „Zurück“, dazu der Satz zu Geführter Zugriff und App anheften (${k?.text.replace(/\n+/g, " | ")})`);
+    await druck("Enter");
+    pruefe(await kasten() === null && (await seite()) === "erwachsene", "Enter auf „Zurück“ schliesst; das Menue steht noch auf „Für Erwachsene“");
+    // Mit Meldung (Chrome, Edge): „Installieren“ loest sie aus.
+    await app(`a.appZurProbe({})`);
+    await werten(`(() => { window.__gerufen = 0; const e = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => { window.__gerufen++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: "dismissed" }); dispatchEvent(e); })()`);
+    await kachelKlick("app");
+    k = await kasten();
+    pruefe(gleich(k?.knoepfe, ["nein", "ja"]) && k.fokus === "ja" && k.text.includes("Als App auf diesem Gerät?") && k.text.includes("Installieren"),
+      "mit Meldung des Browsers: „Zurück“ und „Installieren“, die Wahl auf „Installieren“");
+    if (FOTOS) {
+      const bild = await new Promise((r) => { const i = 9e6 + Math.floor(Math.random() * 1e5);
+        const h = (e) => { const n = JSON.parse(e.data); if (n.id === i) { ws.removeEventListener("message", h); r(n.result?.data); } };
+        ws.addEventListener("message", h); ws.send(JSON.stringify({ id: i, method: "Page.captureScreenshot", params: { format: "png" } })); });
+      if (bild) writeFileSync(join(FOTOS, "menue-8a-als-app.png"), Buffer.from(bild, "base64"));
+    }
+    const vorher = await gewaehlt();
+    await druck("ArrowLeft");
+    pruefe(await werten(`document.activeElement?.dataset?.app`) === "nein" && (await gewaehlt()) === vorher, "Pfeiltasten bewegen die Wahl im Kasten, nicht im Menue dahinter");
+    await druck("ArrowRight");
+    await knopfImKasten("ja");
+    pruefe(await bis(`globalThis.__gerufen === 1`, 3000) && await kasten() === null && (await seite()) === "erwachsene",
+      "„Installieren“ ruft die Installation des Browsers; abgelehnt: der Kasten geht zu, „Für Erwachsene“ bleibt");
+    pruefe((await speicher(EINST))?.appGefragt !== true, "unter „Für Erwachsene“ merkt sich das Spiel keine Antwort auf das Angebot");
+    // Laeuft das Spiel als App, ist die Kachel weg.
+    await app(`a.appZurProbe({ installiert: true })`);
+    await druck("Escape"); await kachelKlick("erwachsene");
+    for (const z of String((await aufgabe()).zahl)) await druck(`Digit${z}`);
+    await druck("Enter");
+    pruefe((await seite()) === "erwachsene" && !(await knopfNamen0()).includes("app") && !(await steht("Als App installieren")),
+      "als App vom Home-Bildschirm: keine Kachel „Als App installieren“");
+    pruefe(!(await werten(`${MODUL("vollbild")}.then((v) => v.vollbildMoeglich())`)), "als App: kein Vollbild-Umschalten (kein Knopf, nichts beim ersten Tippen)");
+    await app(`a.appZurProbe({})`);
+    await druck("Escape"); await kachelKlick("erwachsene");
+    for (const z of String((await aufgabe()).zahl)) await druck(`Digit${z}`);
+    await druck("Enter");
+    pruefe((await seite()) === "erwachsene" && (await knopfNamen0()).includes("app"), "als Webseite wieder mit Kachel");
+  }
 
   if (onlineGebaut) {
     // --- Der eine Schalter „Online" (ADR 0066).

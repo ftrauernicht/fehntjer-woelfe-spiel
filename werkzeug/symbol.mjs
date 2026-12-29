@@ -49,7 +49,9 @@ for (const kante of [180, 192, 512]) {
 }
 
 // Pfade relativ zum Manifest, damit das Spiel auch in einem Unterordner laeuft (base "./").
+// `id`: woran der Browser die installierte App wiedererkennt (ADR 0079), fest statt aus start_url abgeleitet.
 const manifest = {
+  id: "./",
   name: "Fehntjer Wölfe",
   short_name: "Wölfe",
   lang: "de",
