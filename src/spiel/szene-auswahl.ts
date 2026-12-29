@@ -27,7 +27,8 @@ import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
-import { fernLevelWaehlen, fernSitzung } from "./fern-spiel.js";
+import { fernLevelWaehlen, fernSitzung, fernZeichen } from "./fern-spiel.js";
+import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { medaille, medailleZusammen, type Medaillenart } from "./punkte-bild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -199,11 +200,17 @@ export class SzeneAuswahl extends Phaser.Scene {
     const zurueck = this.add.circle(70, 62, 40, WEISS).setStrokeStyle(3, SCHWARZ);
     this.add.graphics().fillStyle(SCHWARZ).fillTriangle(52, 62, 72, 44, 72, 80).fillRect(70, 55, 20, 14);
     this.tippbar(zurueck, () => {}, () => this.zumMenue());
+    // Online: oben rechts, ob der andere noch da ist (ADR 0076).
+    if (this.fern) new VerbindungsZeichen(this, W.BILD.breite - 24, 62, fernZeichen, { textur: "wolf-titel", tiefe: 20, rechts: true });
   }
 
-  /** Zurueck ins Menue. Online heisst das: den Raum verlassen. */
+  /**
+   * Zurueck ins Menue. Online heisst das: zurueck in den Raum, beide bleiben
+   * verbunden (ADR 0076). Bis dahin verliess "Zurueck" hier den Raum, und das
+   * andere Kind stand ohne Warnung draussen.
+   */
   private zumMenue(): void {
-    if (this.fern) { fernSitzung()?.verlassen(); return; }
+    if (this.fern) { fernSitzung()?.zumRaum(); return; }
     this.scene.start("menue");
   }
 
@@ -392,7 +399,7 @@ export class SzeneAuswahl extends Phaser.Scene {
       ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
       : !tasten ? ""
       : this.obenAufReitern ? "← →: wechseln   ·   ↓ oder Enter: zu den Leveln"
-      : this.fern ? "Pfeile: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
+      : this.fern ? "Pfeile: wählen   ·   Enter: zusammen spielen   ·   Esc: zurück zum Raum"
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
       : "Pfeile: wählen   ·   Enter: spielen   ·   Esc: Menü");
     this.band.setVisible(this.hinweis.text !== "");

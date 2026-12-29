@@ -8,9 +8,11 @@
  * Nachricht unveraendert an den anderen Platz weiter. Spiellogik kennt er nicht;
  * er sieht nur auf Art und Groesse (src/logik/fern-protokoll.ts, `weiterreichbar`).
  *
- * Gespeichert wird nichts. Raeume leben im Speicher, hoechstens 30 Minuten nach
- * dem Oeffnen, und auf den zweiten wird hoechstens 10 Minuten gewartet. Reisst
- * eine Verbindung ab, bleibt der Platz 20 Sekunden frei; wer mit dem Schluessel
+ * Gespeichert wird nichts. Raeume leben im Speicher, hoechstens zwei Stunden nach
+ * dem Oeffnen (ADR 0076; bis dahin 30 Minuten, was mitten im Spiel endete), und
+ * auf den zweiten wird hoechstens 10 Minuten gewartet. Reisst
+ * eine Verbindung ab, bleibt der Platz zwei Minuten frei (WIEDERKOMMEN_MS, so lange
+ * wie das Spiel wartet, ADR 0076); wer mit dem Schluessel
  * seines Platzes wiederkommt, sitzt wieder drin. IP-Adressen kennt der Treff nur
  * im Speicher, fuer die Ratenbegrenzung und nur fuer ihr Zeitfenster. Er schreibt
  * keine ins Protokoll; ausgegeben wird nur, dass er laeuft und dass er endet.

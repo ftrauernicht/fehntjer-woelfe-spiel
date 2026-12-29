@@ -65,7 +65,8 @@ import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen } from "./lauf-ablage.js";
-import { fernSitzung, fernStarten, fernVergessen, treffDa } from "./fern-spiel.js";
+import { fernSitzung, fernStarten, fernVergessen, fernZeichen, treffDa } from "./fern-spiel.js";
+import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
 import { APP_SATZ, appAngebot, appDialog, appKachelDa } from "./app-dialog.js";
@@ -90,7 +91,7 @@ const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
   | "karte" | "erneuern" | "schonda" | "linkfrage"
-  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage"
+  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
@@ -102,14 +103,15 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen", codealt: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
-    fanshopzu: "start", online: "start", zuzweitfrage: "start", onlinemehr: "onlineschalter" };
+    fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
+    zuzweit: "start", onlinezu: "zuzweit" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
     spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
-    karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop", online: "online",
-    zuzweitfrage: "zuzweit", onlinemehr: "mehr" };
+    karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
+    zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -119,7 +121,7 @@ const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a
 /** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
 const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
 
-type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde" | "online";
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -134,19 +136,15 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   // Die weltweite Bestenliste (ADR 0060): nur im Bau mit VITE_BESTENLISTE, siehe `kachelDa`.
   { id: "bestenliste", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
-  // Online zu zweit (ADR 0058): nur in einem Bau mit Treff und nur, wenn ein Erwachsener es eingeschaltet hat.
-  { id: "online", da: true },
+  // Online zu zweit (ADR 0058) hat keine eigene Kachel mehr: Es steht unter "Zu zweit" (ADR 0076).
 ];
-/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter "Online" hinter der Elternschranke an. */
-const onlineDa = (): boolean => treffDa() && onlineAn();
 /** Gibt es hinter "Für Erwachsene" etwas? Profile, Online oder "Als App installieren" (ADR 0065, 0066, 0079). */
 const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut() || appKachelDa();
 /** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
-type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop";
-const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
-  k.da && (k.id !== "online" || onlineDa()) && (k.id !== "bestenliste" || bestenlisteDa());
+type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit";
+const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde", online: "Zu zweit online" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -263,6 +261,8 @@ export class SzeneMenue extends Phaser.Scene {
   /** Online zu zweit: die drei Bilder, so weit getippt, und wer auf Aenderungen der Sitzung hoert. */
   fernEingabe: Raumzeichen[] = [];
   private fernAbmelden: (() => void) | null = null;
+  /** Beim Eintippen: warum der letzte Versuch nicht ging (falsche Bilder), oder null. */
+  private fernMeldung: string | null = null;
 
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -329,6 +329,13 @@ export class SzeneMenue extends Phaser.Scene {
     const f = fernSitzung();
     // Zurueck aus einer Sitzung online: Warten auf die Levelwahl, oder warum sie endete.
     if (daten?.fern === "warten" && f) { this.fernHoeren(); this.zeigen("fernwarten"); }
+    // Falsche Bilder: gleich noch einmal tippen, statt ueber "OK" und "Bilder eintippen" zurueckzumuessen.
+    else if (daten?.fern === "ende" && f && f.zustand.platz === null && f.zustand.fehler === "unbekannt") {
+      fernVergessen();
+      this.fernEingabe = [];
+      this.fernMeldung = "Diesen Raum gibt es nicht. Stimmen die drei Bilder?";
+      this.zeigen("fernbeitreten");
+    }
     else if (daten?.fern === "ende" && f && f.zustand.ende !== "verlassen" && f.zustand.ende !== "fertig") this.zeigen("fernende");
     else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
     else if (wartenderLink()) this.zeigen("linkfrage");
@@ -375,10 +382,12 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "onlinemehr") this.onlineMehrSeite();
     else if (seite === "fanshopzu") vor = this.fanshopZuSeite(wie.falsch ?? false);
     else if (seite === "zuzweitfrage") vor = this.zuZweitFrageSeite();
+    else if (seite === "zuzweit") vor = this.zuZweitSeite();
+    else if (seite === "onlinezu") vor = this.onlineZuSeite(wie.falsch ?? false);
     else if (seite === "online") vor = this.onlineSeite();
     else if (seite === "fernraum") this.fernRaumSeite();
     else if (seite === "fernbeitreten") this.fernBeitretenSeite();
-    else if (seite === "fernwarten") this.fernWartenSeite();
+    else if (seite === "fernwarten") vor = this.fernWartenSeite();
     else if (seite === "fernende") this.fernEndeSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
@@ -386,7 +395,8 @@ export class SzeneMenue extends Phaser.Scene {
       : seite === "code" || seite === "codeneu" || seite === "codealt" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
       : seite === "schonda" && eingeschaltet() ? "Bilder antippen   ·   Esc: zurück"
       : seite === "fernbeitreten" ? "Bilder antippen   ·   Esc: zurück"
-      : seite === "fernraum" || seite === "fernwarten" ? "Esc: Raum verlassen"
+      : seite === "fernraum" ? "Esc: Raum verlassen"
+      : seite === "fernwarten" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "profile" && !angemeldet() ? "Pfeile: wählen   ·   Enter: das bin ich"
       : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
@@ -428,21 +438,86 @@ export class SzeneMenue extends Phaser.Scene {
     switch (id) {
       case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
-      // Am Tablet ohne Gamepad: erst ein Satz, was Spieler 2 braucht. Weiter geht es trotzdem.
-      case "zuzweit":
-        if (eingabeart() === "touch" && !gamepadDa()) this.zeigen("zuzweitfrage");
-        else this.zuZweitStarten();
-        return;
+      // Mit Treff im Bau erst die Wahl: hier am Geraet oder online (ADR 0076). Ohne gleich hier.
+      case "zuzweit": if (treffDa()) this.zeigen("zuzweit"); else this.zuZweitHier(); return;
       // Ohne Online ein Schloss (ADR 0066): Antippen erklaert es, in den Laden geht es nicht.
       case "fanshop": if (fanshopOffen()) this.erstProfil(() => this.scene.start("fanshop")); else this.zeigen("fanshopzu"); return;
       case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
       case "freunde": return;   // spaetere Stufe
-      case "online": this.erstProfil(() => this.zeigen("online")); return;
     }
+  }
+
+  /** Zu zweit an diesem Geraet. Am Tablet ohne Gamepad: erst ein Satz, was Spieler 2 braucht. Weiter geht es trotzdem. */
+  private zuZweitHier(): void {
+    if (eingabeart() === "touch" && !gamepadDa()) this.zeigen("zuzweitfrage");
+    else this.zuZweitStarten();
   }
 
   private zuZweitStarten(): void { this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); }
 
+  /**
+   * ZU ZWEIT: HIER ODER ONLINE (ADR 0076). Vorher stand "Zu zweit online" als
+   * eigene Kachel im Menue, und dass "Zu zweit" am selben Tablet geht, sah man
+   * nicht (Rueckmeldung nach dem ersten Spiel online). Jetzt zwei grosse
+   * Kacheln mit Bild: zwei Woelfe an einem Geraet, oder je einer an zwei
+   * Geraeten mit Funkboegen dazwischen. Ist "Online" aus, steht die zweite
+   * blass mit Schloss da, wie der Fanshop, und erklaert sich beim Antippen.
+   */
+  private zuZweitSeite(): number {
+    this.tafel();
+    this.schrift(640, 140, "Zu zweit", 44, { fett: true });
+    const b = 400, h = 300, y = 360;
+    this.kachel("zuzweit-hier", 420, y, b, h, "Hier am Gerät", () => this.zuZweitHier());
+    this.geraetBild(420, y - 40, [-34, 34]);
+    this.kachel("zuzweit-online", 860, y, b, h, "Online", () => {
+      if (onlineAn()) this.erstProfil(() => this.zeigen("online"));
+      else this.zeigen("onlinezu");
+    });
+    const zu = !onlineAn();
+    const teile = [this.geraetBild(790, y - 40, [0]), this.geraetBild(930, y - 40, [0], true)].flat();
+    const g = this.neu(this.add.graphics()).lineStyle(5, ROT);
+    for (const r of [9, 18, 27]) {
+      g.beginPath().arc(856, y - 40, r, -0.75, 0.75).strokePath();
+      g.beginPath().arc(864, y - 40, r, Math.PI - 0.75, Math.PI + 0.75).strokePath();
+    }
+    if (zu) {
+      for (const t of [...teile, g]) (t as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(0.35);
+      this.schloss(950, y - 92, 2.4).setName("online-schloss");
+    }
+    this.zurueckKnopf(586);
+    return 0;
+  }
+
+  /**
+   * Ein Geraet von vorn (Tablet quer) mit Woelfen darin, bei `x` um die Woelfe
+   * versetzt. Bild fuer "Hier am Gerät" und "Online". Gibt die Teile zurueck.
+   */
+  private geraetBild(x: number, y: number, woelfe: number[], spiegeln = false): Phaser.GameObjects.GameObject[] {
+    const breit = woelfe.length > 1 ? 210 : 110, hoch = woelfe.length > 1 ? 130 : 110;
+    const rahmen = this.neu(this.add.rectangle(x, y, breit, hoch, 0xdff1fb).setRounded(16).setStrokeStyle(6, SCHWARZ));
+    const teile: Phaser.GameObjects.GameObject[] = [rahmen];
+    for (const dx of woelfe)
+      teile.push(this.neu(this.add.image(x + dx, y + hoch / 2 - 10, WOLF, "idle-00").setScale(this.wolfMasz * (hoch - 30) / 118)
+        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(spiegeln || dx > 0)));
+    return teile;
+  }
+
+  /**
+   * Online ist aus (ADR 0066): fuer das Kind ein Bild und ein Satz, und der Weg
+   * zu einem Erwachsenen, wie beim Fanshop. Vorgewaehlt ist "Zurück".
+   */
+  private onlineZuSeite(falsch: boolean): number {
+    this.tafel();
+    this.schrift(640, 132, "Online zu zweit", 44, { fett: true });
+    this.geraetBild(300, 330, [0]); this.geraetBild(440, 330, [0], true);
+    this.schloss(370, 250, 3);
+    this.schrift(820, 320, "Online zu zweit braucht eine Internetverbindung.\nDas kann ein Erwachsener einschalten.", 34,
+      { fett: true, breite: 560 });
+    const z = this.zurueckKnopf(586, 500);
+    this.knopf("erwachsene", 820, 586, 320, 84, "Für Erwachsene", () => this.zurSchranke("zuzweit", "onlinezu", "erwachsene"));
+    if (falsch) this.falschZeile(820, 470);
+    return this.knoepfe.indexOf(z);
+  }
   /**
    * ZU ZWEIT AM TABLET: Es gibt nur einen Knopfsatz, Spieler 2 braucht eine
    * Tastatur oder einen Controller (Testrunde 29.12.2026). Ein Satz mit Bild,
@@ -931,6 +1006,10 @@ export class SzeneMenue extends Phaser.Scene {
         if (angeschaltet) this.erstProfil(() => this.scene.start("fanshop"));
         else this.zeigen("fanshopzu", { auf: "erwachsene" });
         return;
+      case "zuzweit":
+        if (angeschaltet) this.erstProfil(() => this.zeigen("online"));
+        else this.zeigen("onlinezu", { auf: "erwachsene" });
+        return;
     }
   }
 
@@ -980,9 +1059,16 @@ export class SzeneMenue extends Phaser.Scene {
       this.fernHoeren(fernStarten(this.game, { art: "oeffnen" }));
       this.zeigen("fernraum");
     });
-    this.knopf("code-eingeben", 860, 372, 380, 150, "Bilder eintippen", () => { this.fernEingabe = []; this.zeigen("fernbeitreten"); });
+    this.knopf("code-eingeben", 860, 372, 380, 150, "Bilder eintippen", () => {
+      this.fernEingabe = []; this.fernMeldung = null; this.zeigen("fernbeitreten");
+    });
     this.zurueckKnopf(586);
     return 0;
+  }
+
+  /** Oben ueber der Tafel: ob der andere da ist (ADR 0076). Fragt jedes Bild selbst nach. */
+  private verbindungZeigen(): void {
+    this.neu(new VerbindungsZeichen(this, 640, 46, fernZeichen, { textur: WOLF, tiefe: 11 }).ding);
   }
 
   /** Auf Aenderungen der Sitzung hoeren: Die Seite baut sich dann neu. */
@@ -1004,6 +1090,7 @@ export class SzeneMenue extends Phaser.Scene {
   private fernRaumSeite(): void {
     const z = fernSitzung()?.zustand;
     this.tafel();
+    this.verbindungZeigen();
     this.schrift(640, 132, "Dein Raum", 44, { fett: true });
     if (z?.code) {
       for (const [i, c] of z.code.entries()) this.raumBild(c, 440 + i * 200, 290, 110);
@@ -1020,12 +1107,16 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(380, 214, "Tippe die drei Bilder, die das andere Kind sagt.", 22, { farbe: "#3a3f46", breite: 440 });
     this.codeSlots = this.neu(this.add.container(0, 0));
     this.fernSlotsZeichnen();
-    if (f && f.zustand.phase !== "ende") this.schrift(380, 440, "Verbinde …", 24, { fett: true, farbe: "#5b616a" });
+    const verbindet = !!f && f.zustand.phase !== "ende";
+    if (verbindet) { this.schrift(380, 440, "Verbinde …", 24, { fett: true, farbe: "#5b616a" }); this.verbindungZeigen(); }
+    else if (this.fernMeldung) this.schrift(380, 450, this.fernMeldung, 24, { fett: true, farbe: "#bf0b02", breite: 440 });
+    // Unter jedem Bild sein Wort, wie beim anderen Kind auf "Dein Raum": Es sagt "Eckfahne", nicht "die rote Fahne".
     const spalten = [700, 810, 920, 1030], reihen = [214, 310, 406, 502];
     for (const [i, z] of KOPPELZEICHEN.entries()) {
       const x = spalten[i % 4]!, y = reihen[Math.floor(i / 4)]!;
       this.knopf(`raum-${z}`, x, y, 100, 86, "", () => this.fernTippen(z));
-      this.zeichenBild(z, x, y, 64);
+      this.zeichenBild(z, x, y - 9, 52);
+      this.passend(this.schrift(x, y + 29, RAUM_WORT[z], 15, { fett: true }), 94);
     }
     this.zurueckKnopf(590, 296);
     this.knopf("raum-weg", 486, 590, 110, 84, "⌫", () => this.fernTippen(null));
@@ -1045,6 +1136,8 @@ export class SzeneMenue extends Phaser.Scene {
 
   private fernTippen(z: Raumzeichen | null): void {
     if (fernSitzung() && fernSitzung()!.zustand.phase !== "ende") return;   // es wird schon verbunden
+    // Die Meldung zum letzten Versuch geht weg, sobald neu getippt wird.
+    if (this.fernMeldung) { this.fernMeldung = null; this.zeigen("fernbeitreten", { auf: this.knoepfe[this.wahl]?.name }); }
     if (!z) { this.fernEingabe.pop(); this.fernSlotsZeichnen(); return; }
     if (this.fernEingabe.length >= RAUM_LAENGE) return;
     this.fernEingabe.push(z);
@@ -1058,21 +1151,41 @@ export class SzeneMenue extends Phaser.Scene {
     });
   }
 
-  /** Der Gast wartet, bis der Gastgeber ein Level waehlt. */
-  private fernWartenSeite(): void {
-    const z = fernSitzung()?.zustand;
+  /**
+   * DER RAUM ZWISCHEN DEN LEVELN (ADR 0076). Beide Woelfe mit ihren Namen, oben
+   * die Verbindungsanzeige. Der Gast wartet hier, bis der Gastgeber ein Level
+   * waehlt; der Gastgeber kommt aus der Levelwahl hierher zurueck und geht mit
+   * "Level wählen" wieder hin. "Raum verlassen" ist der einzige Weg hinaus.
+   */
+  private fernWartenSeite(): number {
+    const f = fernSitzung(), z = f?.zustand, namen = f?.namen();
     this.tafel();
-    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
+    this.verbindungZeigen();
+    this.schrift(640, 132, "Euer Raum", 44, { fett: true });
     const wer = z?.partner ?? "Der andere Wolf";
-    this.schrift(640, 270, `Du spielst mit ${wer}.`, 32, { fett: true });
-    this.schrift(640, 340, `${wer} wählt gleich das Level.`, 26, { farbe: "#3a3f46" });
-    this.knopf("verlassen", 640, 560, 320, 84, "Raum verlassen", () => fernSitzung()?.verlassen());
+    if (namen) for (const nr of [0, 1] as const) {
+      const x = nr === namen.ich ? 470 : 810;
+      this.neu(this.add.image(x, 360, WOLF, "idle-00").setScale(this.wolfMasz * 1.1).setOrigin(this.wolfAnker.x, this.wolfAnker.y)
+        .setFlipX(nr !== namen.ich));
+      // Die Farbe wie das Schild ueber dem Wolf im Level: Gastgeber rot, Gast schwarz.
+      this.neu(this.add.text(x, 392, nr === namen.ich ? `Du · ${namen.namen[nr]}` : namen.namen[nr], {
+        fontFamily: SCHRIFT, fontSize: "22px", fontStyle: "bold", color: "#ffffff", backgroundColor: nr === 0 ? "#bf0b02" : "#18181b",
+        padding: { x: 10, y: 4 } }).setOrigin(0.5));
+    }
+    if (f?.sitzung?.gastgeber) {
+      this.knopf("levelwahl", 470, 560, 360, 96, "Level wählen", () => fernSitzung()?.zurLevelwahl());
+      this.knopf("verlassen", 840, 560, 300, 84, "Raum verlassen", () => fernSitzung()?.verlassen());
+      return 0;
+    }
+    this.schrift(640, 466, `${wer} wählt das Level.`, 26, { farbe: "#3a3f46" });
+    this.knopf("verlassen", 640, 568, 320, 84, "Raum verlassen", () => fernSitzung()?.verlassen());
+    return 0;
   }
 
   /** Warum die Sitzung endete. */
   private fernEndeSeite(): void {
     const z = fernSitzung()?.zustand;
-    const text = z?.ende === "partner-verlassen" ? "Der andere Wolf hat den Raum verlassen."
+    const text = z?.ende === "partner-verlassen" ? `${z.partner ?? "Der andere Wolf"} hat den Raum verlassen.`
       : z?.ende === "bau" ? "Eure Spiele haben nicht die gleiche Version. Ladet beide das Spiel neu."
       : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide das Spiel neu."
       : z?.ende === "zu-oft-abgewichen" ? "Eure Spiele sind durcheinandergekommen. Versucht es noch einmal."
@@ -1085,6 +1198,8 @@ export class SzeneMenue extends Phaser.Scene {
       : z?.ende === "treff-zu" ? "Der Raum wurde geschlossen. Öffnet einen neuen."
       : "Die Verbindung ist abgebrochen.";
     this.tafel();
+    // Waren beide schon zusammen, steht oben dieselbe Anzeige wie vorher, jetzt rot.
+    if (z?.partner) this.verbindungZeigen();
     this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
     this.schrift(640, 320, text, 30, { fett: true, breite: 820 });
     this.knopf("ok", 640, 560, 240, 84, "OK", () => { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); });
@@ -1686,11 +1801,13 @@ export class SzeneMenue extends Phaser.Scene {
       this.zeigen("online", { auf: this.seite === "fernbeitreten" ? "code-eingeben" : "raum-oeffnen" });
       return;
     }
-    if (this.seite === "fernwarten") { fernSitzung()?.verlassen(); return; }
-    const z = ZURUECK[this.seite];
+    // Im Raum fuehrt Esc nicht hinaus, es waehlt nur "Raum verlassen": Hinaus geht es mit Absicht (ADR 0076).
+    if (this.seite === "fernwarten") { this.fokus(Math.max(0, this.knoepfe.findIndex((k) => k.name === "verlassen"))); return; }
+    // Ohne Treff im Bau gibt es die Wahl "Hier oder online" nicht: Zurueck geht dann gleich ins Menue.
+    const z = ZURUECK[this.seite] === "zuzweit" && !treffDa() ? "start" : ZURUECK[this.seite];
     if (!z) return;
     const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
-      : this.seite === "karte" ? "karte" : HERKUNFT[this.seite];
+      : this.seite === "karte" ? "karte" : z === "start" && HERKUNFT[this.seite]?.startsWith("zuzweit") ? "zuzweit" : HERKUNFT[this.seite];
     this.zeigen(z, { auf });
   }
 
@@ -1817,16 +1934,6 @@ export class SzeneMenue extends Phaser.Scene {
         return;
       }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
-      case "online": {
-        // Zwei Woelfe, weit auseinander, dazwischen Funkboegen: zusammen, aber nicht am selben Geraet.
-        wolf(-b * 0.36, "idle-00", 0.7); wolf(b * 0.36, "idle-00", 0.7).setFlipX(true);
-        const g = this.neu(this.add.graphics()).lineStyle(5, ROT);
-        for (const r of [9, 18, 27]) {
-          g.beginPath().arc(x - 4, y + h * 0.05, r, -0.75, 0.75).strokePath();
-          g.beginPath().arc(x + 4, y + h * 0.05, r, Math.PI - 0.75, Math.PI + 0.75).strokePath();
-        }
-        return;
-      }
     }
   }
 

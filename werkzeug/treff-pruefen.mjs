@@ -12,9 +12,11 @@
  *      unbekannte Arten und zu Grosses nicht.
  *   3. Falsche Codes: nach zehn Fehlversuchen ist Schluss fuer diese IP.
  *   4. Abriss: Der andere hoert "weg"; mit dem Schluessel kommt man zurueck, mit
- *      einem falschen nicht; nach 20 Sekunden (Uhr vorgestellt) ist der Raum zu.
+ *      einem falschen nicht; nach 90 Sekunden ist der Platz noch frei, nach zwei Minuten
+ *      (Uhr vorgestellt) ist der Raum zu (WIEDERKOMMEN_MS, ADR 0076).
  *   5. Verlassen schliesst den Raum fuer beide.
- *   6. Nach 30 Minuten ist jeder Raum zu, nach 10 Minuten ohne Gast auch.
+ *   6. Nach 30 Minuten ist ein Raum mit zwei Kindern noch offen (ADR 0076), nach zwei
+ *      Stunden ist jeder zu, nach 10 Minuten ohne Gast auch.
  *   7. Wer zu viele Nachrichten schickt oder zu grosse, fliegt.
  *   8. Fremde Herkunft wird abgewiesen, /gesund antwortet, SIGTERM schliesst sauber,
  *      und in der Ausgabe des Programms steht keine IP.
@@ -25,7 +27,7 @@ import { spawn } from "node:child_process";
 import { request } from "node:http";
 import { fileURLToPath } from "node:url";
 import { treffStarten } from "../treff/treff.mjs";
-import { SCHLUSS, eingabeKodieren } from "../src/logik/fern-protokoll.ts";
+import { FASSUNG, RAUM_LEBT_MS, SCHLUSS, WIEDERKOMMEN_MS, eingabeKodieren } from "../src/logik/fern-protokoll.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -62,10 +64,10 @@ const art = (a) => (n) => !(n instanceof Uint8Array) && n.art === a;
 /** Ein Raum mit zwei Geraeten darin. */
 async function paar() {
   const a = await geraet();
-  a.senden({ art: "oeffnen", fassung: 1 });
+  a.senden({ art: "oeffnen", fassung: FASSUNG });
   const raum = await a.warten(art("raum"));
   const b = await geraet();
-  b.senden({ art: "beitreten", fassung: 1, code: raum.code });
+  b.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
   const rb = await b.warten(art("raum"));
   await a.warten(art("da"));
   return { a, b, raum, rb };
@@ -75,20 +77,20 @@ async function paar() {
 console.log("Raum:");
 {
   const a = await geraet();
-  a.senden({ art: "oeffnen", fassung: 1 });
+  a.senden({ art: "oeffnen", fassung: FASSUNG });
   const raum = await a.warten(art("raum"));
   pruefe(raum?.platz === 0 && raum.code.length === 3 && /^[0-9a-f]{32}$/.test(raum.schluessel) && raum.andere === false,
     `Raum offen: ${raum?.code.join(" ")}, Platz 0`);
   const b = await geraet();
-  b.senden({ art: "beitreten", fassung: 1, code: raum.code });
+  b.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
   const rb = await b.warten(art("raum"));
   pruefe(rb?.platz === 1 && rb.andere === true && rb.schluessel !== raum.schluessel, "beigetreten: Platz 1, eigener Schluessel");
   pruefe(!!(await a.warten(art("da"))), "der Gastgeber hoert: da");
   const c = await geraet();
-  c.senden({ art: "beitreten", fassung: 1, code: raum.code });
+  c.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
   pruefe((await c.warten(art("fehler")))?.grund === "voll", "ein Dritter: voll");
   const d = await geraet();
-  d.senden({ art: "oeffnen", fassung: 2 });
+  d.senden({ art: "oeffnen", fassung: FASSUNG + 1 });
   pruefe((await d.warten(art("fehler")))?.grund === "fassung", "andere Fassung: abgewiesen");
   for (const g of [a, b, c, d]) g.ws.close(SCHLUSS.verlassen);
 }
@@ -119,18 +121,18 @@ console.log("Falsche Codes:");
 versatz += 11 * 60 * 1000; t.pruefen(); versatz = 0;
 {
   const a = await geraet();
-  a.senden({ art: "oeffnen", fassung: 1 });
+  a.senden({ art: "oeffnen", fassung: FASSUNG });
   const raum = await a.warten(art("raum"));
   const falsch = raum.code[0] === "ball" ? ["wolf", "wolf", "wolf"] : ["ball", "ball", "ball"];
   const r = await geraet();
   const gruende = [];
   for (let i = 0; i < 11; i++) {
-    r.senden({ art: "beitreten", fassung: 1, code: i === 0 ? falsch : [falsch[0], raum.code[1], "tee"] });
+    r.senden({ art: "beitreten", fassung: FASSUNG, code: i === 0 ? falsch : [falsch[0], raum.code[1], "tee"] });
     gruende.push((await r.warten(art("fehler")))?.grund);
   }
   pruefe(gruende.slice(0, 10).every((g) => g === "unbekannt" || g === "voll") && gruende[10] === "zu-oft",
     `zehn Fehlversuche, dann zu-oft (${gruende.join(" ")})`);
-  r.senden({ art: "beitreten", fassung: 1, code: raum.code });
+  r.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
   pruefe((await r.warten(art("fehler")))?.grund === "zu-oft", "auch der richtige Code geht dann nicht mehr");
   a.ws.close(SCHLUSS.verlassen); r.ws.close();
 }
@@ -144,10 +146,10 @@ console.log("Abriss und Wiederkommen:");
   b.ws.close();                                   // kein "verlassen": abgerissen
   pruefe(!!(await a.warten(art("weg"))), "der andere hoert: weg");
   const falsch = await geraet();
-  falsch.senden({ art: "wiederkommen", fassung: 1, code: raum.code, platz: 1, schluessel: "0".repeat(32) });
+  falsch.senden({ art: "wiederkommen", fassung: FASSUNG, code: raum.code, platz: 1, schluessel: "0".repeat(32) });
   pruefe((await falsch.warten(art("fehler")))?.grund === "schluessel", "falscher Schluessel: abgewiesen");
   const b2 = await geraet();
-  b2.senden({ art: "wiederkommen", fassung: 1, code: raum.code, platz: 1, schluessel: rb.schluessel });
+  b2.senden({ art: "wiederkommen", fassung: FASSUNG, code: raum.code, platz: 1, schluessel: rb.schluessel });
   const r2 = await b2.warten(art("raum"));
   pruefe(r2?.platz === 1 && r2.andere === true, "mit dem Schluessel wieder drin");
   pruefe(!!(await a.warten(art("zurueck"))), "der andere hoert: zurueck");
@@ -155,12 +157,14 @@ console.log("Abriss und Wiederkommen:");
   pruefe(!!(await b2.warten(art("emote"))), "danach geht es weiter");
   b2.ws.close();
   await a.warten(art("weg"));
-  versatz += 21_000;
+  versatz += 90_000;
+  pruefe(!(await a.warten(art("zu"), 2500)) && t.raeume() === 1, "nach 90 Sekunden ohne Rueckkehr: der Platz ist noch frei");
+  versatz = WIEDERKOMMEN_MS + 1000;
   const zu = await a.warten(art("zu"), 3000);
   versatz = 0;
-  pruefe(zu?.grund === "weg", "nach 20 Sekunden ohne Rueckkehr: Raum zu (weg)");
+  pruefe(WIEDERKOMMEN_MS === 2 * 60 * 1000 && zu?.grund === "weg", "nach zwei Minuten ohne Rueckkehr: Raum zu (weg)");
   const b3 = await geraet();
-  b3.senden({ art: "wiederkommen", fassung: 1, code: raum.code, platz: 1, schluessel: rb.schluessel });
+  b3.senden({ art: "wiederkommen", fassung: FASSUNG, code: raum.code, platz: 1, schluessel: rb.schluessel });
   pruefe((await b3.warten(art("fehler")))?.grund === "abgelaufen", "danach kommt keiner mehr zurueck");
   for (const g of [falsch, b3]) g.ws.close();
 }
@@ -178,12 +182,19 @@ console.log("Verlassen:");
 console.log("Fristen:");
 {
   const { a, b } = await paar();
+  // Bis ADR 0076 war hier nach 30 Minuten Schluss, mitten im Spiel. Jetzt spielen beide weiter.
   versatz += 30 * 60 * 1000 + 1000;
+  const frueh = await a.warten(art("zu"), 2500);
+  a.senden({ art: "summe", lauf: 1, epoche: 0, bild: 60, summe: "0badf00d" });
+  const noch = await b.warten(art("summe"), 2000);
+  pruefe(!frueh && !!noch && t.raeume() === 1, "nach 30 Minuten: der Raum ist noch offen, es wird weitergereicht");
+  versatz = RAUM_LEBT_MS + 1000;
   const za = await a.warten(art("zu"), 3000), zb = await b.warten(art("zu"), 3000);
   versatz = 0;
-  pruefe(za?.grund === "abgelaufen" && zb?.grund === "abgelaufen", "nach 30 Minuten: zu (abgelaufen), fuer beide");
+  pruefe(RAUM_LEBT_MS === 2 * 60 * 60 * 1000 && za?.grund === "abgelaufen" && zb?.grund === "abgelaufen",
+    "nach zwei Stunden: zu (abgelaufen), fuer beide");
   const c = await geraet();
-  c.senden({ art: "oeffnen", fassung: 1 });
+  c.senden({ art: "oeffnen", fassung: FASSUNG });
   await c.warten(art("raum"));
   versatz += 10 * 60 * 1000 + 1000;
   pruefe((await c.warten(art("zu"), 3000))?.grund === "abgelaufen", "10 Minuten ohne Gast: zu");
@@ -200,7 +211,7 @@ console.log("Grenzen:");
   pruefe(!!(await b.warten(art("weg"))), "der andere hoert: weg - der Platz bleibt frei");
   b.ws.close(SCHLUSS.verlassen);
   const c = await geraet();
-  c.senden({ art: "oeffnen", fassung: 1 });
+  c.senden({ art: "oeffnen", fassung: FASSUNG });
   await c.warten(art("raum"));
   c.senden(new Uint8Array(256 * 1024 + 100).fill(2));
   pruefe((await c.zuWarten()) === 1009, "eine Nachricht ueber 256 KB: Verbindung zu");
@@ -236,10 +247,10 @@ console.log("Herkunft, Gesundheit, Programm:");
   for (let i = 0; i < 100 && !/Port (\d+)/.test(ausgabe); i++) await schlaf(50);
   const port = Number(/Port (\d+)/.exec(ausgabe)?.[1]);
   const a = await geraet(`ws://127.0.0.1:${port}`);
-  a.senden({ art: "oeffnen", fassung: 1 });
+  a.senden({ art: "oeffnen", fassung: FASSUNG });
   const raum = await a.warten(art("raum"));
   const b = await geraet(`ws://127.0.0.1:${port}`);
-  b.senden({ art: "beitreten", fassung: 1, code: raum.code });
+  b.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
   await b.warten(art("raum"));
   b.ws.close();
   await a.warten(art("weg"));

@@ -20,7 +20,7 @@ import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type 
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
 import { KoopKamera } from "./koop-kamera.js";
 import { KoopStellen } from "./koop-stellen.js";
-import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, MAX_ABSTAND, naechster, zuWeit,
+import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, KOOP, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken, zusammenMerken } from "./erfolge-ablage.js";
@@ -103,7 +103,7 @@ const nurVonOben = (b: Phaser.Physics.Arcade.StaticBody) => {
 /** Zu zweit: so weit stehen die Kartenreihen der Spieler nebeneinander (Bildpunkte). */
 const KARTEN_ABSTAND = 84;
 /**
- * So weit darf die Kamera allein am Touch-Geraet links ueber den Levelrand
+ * So weit darf die Kamera am Touch-Geraet links ueber den Levelrand
  * hinaus (kameraRandStellen): Die Knoepfe links unten reichen bis x 276, der
  * Wolf startet bei etwa x 100. Mit diesem Rand steht er rechts daneben.
  */
@@ -1356,9 +1356,19 @@ export class SzeneProbe extends Phaser.Scene {
       this.wolfTrifftFuechse();
       this.karteZeigen();
     });
+    /*
+     * Online stehen die Spielnamen ueber den Woelfen (ADR 0076), "Spieler 1" und
+     * "Spieler 2" verwirrten zwei Kinder an zwei Geraeten. Die Farben bleiben je
+     * Platz (Gastgeber rot, Gast schwarz), auf beiden Geraeten gleich; ueber dem
+     * eigenen Wolf steht dazu "Du". Lokal bleibt es bei "Spieler 1" und "Spieler 2":
+     * So heissen sie auch bei den Tasten, und ein Profil hat nur Spieler 1.
+     */
+    const online = this.fern ? fernSitzung()?.namen() ?? null : null;
     for (const z of this.woelfe) {
       const farbe = `#${z.aussehen.schild.farbe.toString(16).padStart(6, "0")}`;
-      z.schild = this.add.text(0, 0, z.aussehen.schild.text, {
+      const name = online?.namen[z.nr];
+      const text = name ? (online!.ich === z.nr ? `Du · ${name}` : name) : z.aussehen.schild.text;
+      z.schild = this.add.text(0, 0, text, {
         fontFamily: "system-ui, sans-serif", fontSize: "15px", fontStyle: "bold", color: "#ffffff",
         backgroundColor: farbe, padding: { x: 7, y: 3 },
       }).setOrigin(0.5, 1).setDepth(TIEFE_WOLF + 6);
@@ -1367,6 +1377,7 @@ export class SzeneProbe extends Phaser.Scene {
         .setStrokeStyle(4, z.aussehen.schild.farbe, 0.9).setDepth(TIEFE_WOLF + 5).setVisible(false);
     }
     this.koopKamera = new KoopKamera(this, { links: 0, oben: -oben, rechts: breite, unten: hoehe });
+    this.koopKamera.randLinks(this.kameraLinks);
     // Die Koop-Stellen zuletzt: Ihre Koerper und Kollisionen kommen hinter alles andere.
     if (hatKoopStellen(this.level))
       this.koopStellen = new KoopStellen(this, this.level, (this.cache.json.get("kulisse-info") as { teile: Teile }).teile,
@@ -1377,8 +1388,9 @@ export class SzeneProbe extends Phaser.Scene {
   /** Zu zweit, nach jedem Schritt: Kamera, Schilder, Blasen. Reine Anzeige. */
   private koopZeigen(dt: number): void {
     const b = this.physics.world.bounds;
+    // Links darf sie am Touch-Geraet ueber den Rand hinaus (kameraRandStellen), sonst nicht.
     this.koopKamera!.stellen(kameraZiel(this.woelfe.map((z) => ({ x: z.wolf.x, y: z.wolf.y })),
-      { links: b.x, oben: b.y, rechts: b.right, unten: b.bottom },
+      { links: b.x - this.kameraLinks, oben: b.y, rechts: b.right, unten: b.bottom },
       { breite: this.scale.width, hoehe: this.scale.height }), dt);
     for (const [i, z] of this.woelfe.entries()) {
       // Stehen zwei dicht beieinander, ruecken die Schilder uebereinander statt sich zu verdecken.
@@ -2386,7 +2398,10 @@ export class SzeneProbe extends Phaser.Scene {
    * das ist die Voraussetzung dafuer, dass gilt, was der Bot findet.
    */
   private gedrueckt(k: Taste): boolean {
-    if (VERLAESST.has(k)) return !this.bot?.aktiv
+    // Online fuehrt spiel/fern-spiel.ts R, Enter und Esc aus, fuer beide Geraete. Die
+    // Szene selbst darf sie nie nehmen: Am Ziel wacht Phasers Schleife beim Szenenwechsel
+    // auf, und eine noch gehaltene Taste startete hier ein Level ohne die Sitzung (ADR 0076).
+    if (VERLAESST.has(k)) return !this.bot?.aktiv && !this.fern
       && (this.tasten[k as Laufende].some(t => t.isDown) || !!this.touchKnoepfe?.befehl(k as Laufende));
     return this.eingabe(this.w.nr)[k as Schalter];
   }
@@ -3329,14 +3344,18 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * Nie fuer einen Bot, eine Messung, einen Mitschnitt oder online: Die laufen
    * nach ihrer eigenen Uhr, und online kann einer allein nicht anhalten.
+   *
+   * Zu zweit an einem Geraet fragt die Pause vor "Nochmal" und "Zu den Leveln"
+   * beide (ADR 0076); `frage` oeffnet sie gleich mit dieser Frage (R und ↻).
    */
-  pauseOeffnen(): boolean {
+  pauseOeffnen(frage?: "nochmal"): boolean {
     if (!this.pauseErlaubt()) return false;
     this.touch.loslassen();
     // Der Auftrag in der Mitte stuende unter "Pause"; das naechste Bild nach dem Weiterspielen stellt ihn wieder.
     this.hinweisText.setVisible(false);
     this.scene.pause();
-    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was) } satisfies PausenDaten);
+    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was), zuZweit: this.spielerZahl === 2,
+      ...(frage ? { frage } : {}) } satisfies PausenDaten);
     return true;
   }
 
@@ -3398,25 +3417,29 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * Am Levelanfang steht der Wolf ganz links, und die Kamera kann nicht
    * weiter nach links als bis zum Levelrand. Auf Handy und Tablet lagen
-   * darum die Knoepfe links unten genau auf dem Wolf (Testrunde 2). Allein
-   * und mit sichtbaren Steuerknoepfen darf die Kamera so weit ueber den
+   * darum die Knoepfe links unten genau auf dem Wolf (Testrunde 2). Mit
+   * sichtbaren Steuerknoepfen darf die Kamera so weit ueber den
    * linken Rand hinaus, dass der Wolf rechts neben den Knoepfen steht. Die
    * Welt bleibt, wie sie ist: Ihre Grenzen (physics.world) aendern sich
    * nicht, der Wolf startet an derselben Stelle, und nichts im Spiel liest
    * die Kamera (Bestweg-Pruefung mit erzwungenem Rand, ADR 0074). Zu zweit
-   * fuehrt die Kamera fuer zwei (koop-kamera.ts), dort bleibt es beim Alten.
+   * gilt derselbe Rand fuer die Kamera fuer zwei (koop-kamera.ts): Am Handy
+   * lag sonst der Knopf ▼ ueber den Namensschildern (ADR 0076).
    *
    * `start`: beim Levelstart gleich hinstellen, statt hinzufahren.
    */
   private kameraRandStellen(start: boolean): void {
-    if (this.spielerZahl !== 1) return;
-    const rand = this.touchKnoepfe?.steuerSichtbar ? KAMERA_RAND_TOUCH : 0;
+    // Zu zweit setzt Spieler 2 um KOOP.VERSATZ Kacheln hinter Spieler 1 ein; um so viel
+    // weiter muss der Rand reichen, sonst steht er unter dem Knopf ▶.
+    const rand = this.touchKnoepfe?.steuerSichtbar
+      ? KAMERA_RAND_TOUCH + (this.spielerZahl > 1 ? W.k(KOOP.VERSATZ) : 0) : 0;
     if (rand === this.kameraLinks) return;
     const k = this.cameras.main, b = k.getBounds();
     k.setBounds(b.x + this.kameraLinks - rand, b.y, b.width - this.kameraLinks + rand, b.height);
     // Stand die Kamera am linken Rand, steht sie am neuen.
     if (start && k.scrollX <= b.x + 0.5) k.setScroll(b.x + this.kameraLinks - rand, k.scrollY);
     this.kameraLinks = rand;
+    this.koopKamera?.randLinks(rand);
   }
 
   /**
@@ -3442,7 +3465,16 @@ export class SzeneProbe extends Phaser.Scene {
      * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
      * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
      */
-    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true; }
+    if (this.gedrueckt("nochmal")) {
+      /*
+       * Zu zweit an einem Geraet nimmt "nochmal" den Lauf auch dem anderen:
+       * erst die Frage an beide (ADR 0076). Die Pause haelt nur an, sie aendert
+       * nichts, und dieses Bild rechnet zu Ende wie ohne sie (scene.pause wirkt
+       * erst vor dem naechsten). Am Ziel ist nichts mehr zu verlieren.
+       */
+      if (this.spielerZahl === 2 && !this.geschafft && this.pauseErlaubt()) { this.pauseOeffnen("nochmal"); return false; }
+      this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true;
+    }
     if (!this.geschafft) return false;
     // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }

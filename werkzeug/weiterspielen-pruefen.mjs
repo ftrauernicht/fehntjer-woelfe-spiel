@@ -139,7 +139,14 @@ try {
   pruefe((await A.seite()) === "start" && (await A.m("m.wolke?.visible")) === false, "abgeglichen: keine Wolke");
   {
     const treff = await A.werten(`${MODUL("fern-spiel")}.then((f) => f.treffDa())`);
-    pruefe((await A.namen()).includes("online") === treff, treff ? "derselbe Schalter zeigt die Kachel „Online“ fuer zu zweit" : "Bau ohne Treff: keine Kachel „Online“");
+    // Online zu zweit liegt unter "Zu zweit" (ADR 0076); mit dem Schalter an steht es dort ohne Schloss.
+    pruefe(!(await A.namen()).includes("online"), "im Menue keine eigene Kachel „Online“");
+    if (treff) {
+      await A.auf("zuzweit");
+      pruefe((await A.seite()) === "zuzweit" && (await A.namen()).includes("zuzweit-online")
+        && !(await A.m(`m.ebene.list.some((o) => o.name === "online-schloss")`)), "derselbe Schalter oeffnet „Online“ unter „Zu zweit“, ohne Schloss");
+      await A.esc();
+    }
   }
 
   // --- 2. Spielerkarte.

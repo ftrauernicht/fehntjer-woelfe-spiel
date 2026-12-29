@@ -20,8 +20,11 @@
  */
 import { KOPPELZEICHEN } from "./kopplung.ts";
 
-/** Fassung des Protokolls. Wer eine andere spricht, kommt nicht in den Raum. */
-export const FASSUNG = 1;
+/**
+ * Fassung des Protokolls. Wer eine andere spricht, kommt nicht in den Raum.
+ * 2 (ADR 0076): Fragen mit Zustimmung statt Wuenschen, Lebenszeichen, Raum bis zwei Stunden.
+ */
+export const FASSUNG = 2;
 
 // --- RAUMCODE ---------------------------------------------------------------------
 
@@ -69,12 +72,28 @@ export const GRENZE = {
 /** So viele Bilder hoechstens in einer Eingabe-Nachricht. */
 export const EINGABE_BILDER = 32;
 
-/** Ein Raum lebt so lange nach dem Oeffnen, egal was darin passiert. */
-export const RAUM_LEBT_MS = 30 * 60 * 1000;
+/**
+ * Ein Raum lebt hoechstens so lange nach dem Oeffnen, egal was darin passiert.
+ * Bis ADR 0076 waren es 30 Minuten: Danach war der Raum zu, auch mitten in einem
+ * Level, und beide mussten sich neu aufstellen. Frueher zu geht er weiterhin,
+ * wenn einer geht oder nicht wiederkommt (WIEDERKOMMEN_MS).
+ */
+export const RAUM_LEBT_MS = 2 * 60 * 60 * 1000;
 /** So lange wartet ein Raum auf den zweiten, bevor er wieder zugeht. */
 export const RAUM_WARTET_MS = 10 * 60 * 1000;
-/** So lange haelt das Treff einen Platz frei, wenn die Verbindung abreisst (Betreiber, 25.12.2026). */
-export const WIEDERKOMMEN_MS = 20 * 1000;
+/**
+ * So lange haelt das Treff einen Platz frei, wenn die Verbindung abreisst, und so
+ * lange wartet die Sitzung auf den anderen (fern-sitzung.ts), ob seine Leitung als
+ * weg gemeldet ist oder sein Tab schlaeft und nichts mehr schickt. Beide Seiten
+ * lesen diese eine Zahl, damit das Treff den Platz nie kuerzer haelt, als das
+ * Spiel wartet (ADR 0075).
+ *
+ * Bis ADR 0076 waren es 20 Sekunden (Betreiber, 25.12.2026). Am Handy reicht das
+ * nicht: Ein Kind schaut kurz in eine andere App, nimmt einen Anruf an oder der
+ * Bildschirm geht aus, und der Browser legt den Tab schlafen. Zwei Minuten decken
+ * das; wer nicht warten will, tippt "Allein weiter".
+ */
+export const WIEDERKOMMEN_MS = 2 * 60 * 1000;
 
 /** Schliesscodes der WebSocket-Verbindung. */
 export const SCHLUSS = {
@@ -159,13 +178,17 @@ export function vomTreffLesen(o: Record<string, unknown>): VomTreff | null {
 
 // --- VON GERAET ZU GERAET: STEUERUNG -----------------------------------------------------
 
-/** Was nach dem Ziel oder mitten im Lauf gewuenscht werden kann: R, Enter, Esc. */
+/**
+ * Was einer fuer beide will: R oder ↻ (nochmal), Enter oder ▶▶ am Ziel (weiter),
+ * Esc oder ☰ (auswahl). Es gilt erst, wenn der andere zustimmt (ADR 0076).
+ */
 export type Wunsch = "nochmal" | "weiter" | "auswahl";
 export type Tschuess = "verlassen" | "fehler" | "bau" | "level" | "allein" | "zu-oft-abgewichen";
 
 export type Steuer =
   /** Zuerst, beide: welcher Bau, und wer man ist (Nummern in den Wortlisten). */
   | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number }
+  /** Laufzeit messen und Lebenszeichen, einmal je Sekunde (Verbindungsanzeige, ADR 0076). */
   | { art: "ping"; t: number }
   | { art: "pong"; t: number }
   /** Gastgeber -> Gast: ein Lauf beginnt. */
@@ -179,7 +202,12 @@ export type Steuer =
   /** Nach dem Wiederverbinden: Bis zu diesem Bild habe ich deine Eingaben. */
   | { art: "empfangen"; lauf: number; bis: number }
   | { art: "emote"; nr: number }
-  | { art: "wunsch"; was: Wunsch }
+  /** Beide: Ich will das, stimmst du zu? `nr` zaehlt die Fragen eines Geraets. */
+  | { art: "frage"; lauf: number; nr: number; was: Wunsch }
+  /** Die Antwort auf Frage `nr` des anderen. */
+  | { art: "antwort"; lauf: number; nr: number; ja: boolean }
+  /** Frage `nr` gilt nicht mehr: abgebrochen oder ohne Antwort abgelaufen. */
+  | { art: "frage-weg"; nr: number }
   /** Zurueck zur Levelwahl, beide. */
   | { art: "wahl" }
   | { art: "tschuess"; grund: Tschuess };
@@ -215,7 +243,13 @@ export function steuerLesen(text: unknown): Steuer | null {
         ? { art: o["art"], lauf, epoche: o["epoche"], bild: o["bild"], summe: o["summe"] } : null;
     case "empfangen": return nat(lauf, 255) && nat(o["bis"]) ? { art: "empfangen", lauf, bis: o["bis"] } : null;
     case "emote": return nat(o["nr"], EMOTES - 1) ? { art: "emote", nr: o["nr"] } : null;
-    case "wunsch": return WUENSCHE.includes(o["was"] as Wunsch) ? { art: "wunsch", was: o["was"] as Wunsch } : null;
+    case "frage":
+      return nat(lauf, 255) && nat(o["nr"], 0xffff) && WUENSCHE.includes(o["was"] as Wunsch)
+        ? { art: "frage", lauf, nr: o["nr"], was: o["was"] as Wunsch } : null;
+    case "antwort":
+      return nat(lauf, 255) && nat(o["nr"], 0xffff) && typeof o["ja"] === "boolean"
+        ? { art: "antwort", lauf, nr: o["nr"], ja: o["ja"] } : null;
+    case "frage-weg": return nat(o["nr"], 0xffff) ? { art: "frage-weg", nr: o["nr"] } : null;
     case "wahl": return { art: "wahl" };
     case "tschuess": return TSCHUESS.includes(o["grund"] as Tschuess) ? { art: "tschuess", grund: o["grund"] as Tschuess } : null;
     default: return null;
