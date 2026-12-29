@@ -1,31 +1,42 @@
 /**
  * DER FANSHOP - Laden fuer den Look des Wolfs (ADR 0048).
  *
- * Links steht der Wolf und zeigt, was gerade gewaehlt ist - zur Probe, auch
- * was man noch nicht hat. Rechts die Reiter (Trikot, Schuhe, Kopf mit den
- * Augen, Fell) und die Artikel. Der grosse Knopf unten sagt, was geht: Kaufen, Anziehen,
- * Ausziehen - oder wie viele Punkte noch fehlen.
+ * DER BAUKASTEN (ADR 0081): Links steht der GANZE Wolf mit allem, was er
+ * traegt, und allem, was gerade zur Probe dran ist. Rechts oben die grossen
+ * Reiter (BEREICHE im Katalog), darunter je Platz ein Unterreiter (Kopf:
+ * Muetzen und Augen; Fell: Farbe und Muster), darunter die Karten dieses
+ * Platzes. Der Aufbau kommt aus den Daten: Ein neuer Platz oder Artikel
+ * braucht hier keinen Code.
+ *
+ * ANTIPPEN LEGT AN, NUR AUF SEINEM PLATZ: Was man hat, zieht der Wolf sofort
+ * an; was man noch nicht hat, probiert er an. Die Probe bleibt, waehrend man
+ * auf anderen Plaetzen weitersucht - Muetze zur Probe und dann gruene Augen
+ * zeigt beides. Antippen kauft nie; dafuer ist der grosse Knopf da ("Kaufen
+ * für 15", "noch 10 Punkte", "Ausziehen"). Was beim Verlassen nur zur Probe
+ * dran war, faellt wieder ab.
  *
  * Gerechnet wird in logik/fanshop.ts, gespeichert in spiel/fanshop-ablage.ts,
- * gezeichnet in spiel/wolf-look.ts, der Wolf zur Probe in spiel/look-probe.ts.
- * Punkte gibt es nur fuers Spielen.
+ * gezeichnet in spiel/wolf-look.ts, der Wolf zur Probe in spiel/look-probe.ts
+ * (in Scheiben, ADR 0085). Punkte gibt es nur fuers Spielen.
  *
  * Bedienung wie im Hauptmenue (szene-menue.ts): Maus und Finger loesen beim
  * Loslassen aus, und nur auf dem Knopf, auf dem sie heruntergingen.
- * Tastatur: Pfeile oder WASD, Enter oder Leertaste, Esc zurueck. Ein Artikel
- * wird gewaehlt, wenn man ihn antippt oder mit den Pfeilen auf ihn geht;
- * Enter auf einem Artikel tut, was der grosse Knopf anbietet. Antippen kauft
- * nie: Dafuer ist der grosse Knopf da.
+ * Tastatur: Pfeile oder WASD, Enter oder Leertaste, Esc zurueck. Gamepad wie
+ * in der Bestenliste: Steuerkreuz oder linker Stick, A drueckt, B zurueck.
+ * Pfeile und Steuerkreuz bewegen nur den Rahmen; erst Enter oder A ist ein
+ * Antippen. Sonst zoege der Wolf auf dem Weg zum grossen Knopf alles an, was
+ * dazwischen liegt. Nur Reiter und Unterreiter gehen schon beim Darueberfahren
+ * auf - das aendert am Wolf nichts.
  */
 import Phaser from "phaser";
 import { tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { naechster, type Richtung } from "../logik/menue.js";
 import {
-  ablegen, anlegen, angebot, anprobieren, ansehen, besitzt, fehltText, getragen, istNeu, kaufen, KATEGORIEN, look,
-  type Angebot, type Artikel, type Kategorie,
+  ablegen, anlegen, angebot, anprobieren, ansehen, besitzt, fehltText, getragen, istNeu, kaufen, look, probieren,
+  TECHNIK, type Angebot, type Artikel, type Bereich, type Platz, type Probe,
 } from "../logik/fanshop.js";
-import { KATALOG } from "../logik/fanshop-katalog.js";
+import { BEREICHE, KATALOG } from "../logik/fanshop-katalog.js";
 import { VORLAGE, type Verlauf } from "../logik/umfaerben.js";
 import { fanshopMerken, fanshopStand, punkte } from "./fanshop-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
@@ -44,8 +55,13 @@ const RING = { abstand: 6, dicke: 6 };
 /** Die Tafel rechts, darauf Reiter, Artikel und die beiden Knoepfe. */
 const TAFEL = { x: 860, y: 340, breite: 760, hoehe: 600 };
 const SPALTEN = [584, 768, 952, 1136];
-const REITER_Y = 102, REIHEN_Y = [252, 442], KNOPF_Y = 592;
-const WORT: Record<Kategorie, string> = { trikot: "Trikot", schuhe: "Schuhe", kopf: "Kopf", fell: "Fell" };
+const REITER_Y = 102, KNOPF_Y = 592;
+/** Die Unterreiter (Plaetze eines Bereichs), nur wo ein Bereich mehr als einen hat. */
+const UNTER = { y: 188, hoehe: 72, breite: 240, luft: 16 };
+/** Die Karten: oben unter den Reitern bzw. Unterreitern, unten ueber den Knoepfen. */
+const KARTEN = { unten: 542, luft: 10, breite: 166, hoechstens: 176 };
+/** So viele Karten passen auf eine Seite. Hat ein Platz mehr, wird die letzte zur Karte "Mehr". */
+const PRO_SEITE = 8;
 /**
  * DIE VORSCHAU (spiel/look-probe.ts): Ruhe und Jubel, immer mit allen Bildern -
  * mit jedem zweiten Bild der Ruhe ruckelte der Wolf sichtbar (Rueckmeldung
@@ -54,7 +70,11 @@ const WORT: Record<Kategorie, string> = { trikot: "Trikot", schuhe: "Schuhe", ko
  */
 const VORSCHAU = ["idle", "jubel"] as const;
 const BAU_MS = 6;
-/** Das Blatt mit den Bildern fuer Reiter und Karten: je Artikel ein Bild (Name = Kennung), je Reiter `reiter-<kat>`. */
+/**
+ * Das Blatt mit den Bildern fuer Reiter und Karten: je Artikel ein Bild
+ * (Name = Kennung), ein Fellmuster zusaetzlich in jeder Fellfarbe
+ * (`<muster>@<fell>`, werkzeug/fanshop-atlas.mjs).
+ */
 const BILDER = "fanshop-bilder";
 
 interface Knopf {
@@ -63,34 +83,66 @@ interface Knopf {
   rahmen: Phaser.GameObjects.Rectangle;
   ring: Phaser.GameObjects.Rectangle;
   tun: () => void;
-  /** Wird gewaehlt, wenn die Tastatur darauf geht (Reiter, Artikel). */
+  /** Wird gewaehlt, wenn die Tastatur darauf geht (Reiter, Unterreiter). */
   beiFokus?: () => void;
 }
-/** Eine Reiterseite: ihre Karten und was sie zeigen. */
+/** Eine Karte und was sich an ihr aendern kann, ohne dass sie neu gebaut wird. */
+interface Karte {
+  a: Artikel;
+  x: number;
+  rahmen: Phaser.GameObjects.Rectangle;
+  bild: Phaser.GameObjects.Image | null;
+  bildMass: { b: number; h: number };
+  preis: Phaser.GameObjects.Text;
+  medaille: Phaser.GameObjects.Graphics | null;
+  haken: Phaser.GameObjects.Graphics;
+  schild: Phaser.GameObjects.GameObject[];
+  /** Wie sie zuletzt gestellt wurde: Nur was sich aendert, wird neu gezeichnet. */
+  zustand: string;
+}
+/**
+ * EINE SEITE: ein Platz (ein Unterreiter), bei mehr als PRO_SEITE Artikeln
+ * eine seiner Seiten. Mit den Unterreitern ihres Bereichs, darin ihr eigener
+ * rot. Einmal je Ladenbesuch gebaut; was sich danach aendert (getragen,
+ * gekauft, zur Probe, gewaehlt, neu), stellt seiteStellen an den fertigen
+ * Karten um.
+ */
 interface Seite {
   behaelter: Phaser.GameObjects.Container;
   knoepfe: Knopf[];
-  karten: Map<string, Phaser.GameObjects.Rectangle>;
-  zeichen: string;
-  /** Bei welchem Stand zuletzt geprueft (SzeneFanshop.standNr). */
-  stand: number;
-  /** Die Karten, die noch nicht gebaut sind. */
-  offen: Array<{ a: Artikel; x: number; y: number }>;
+  karten: Map<string, Karte>;
+  unterPunkte: Map<Platz, Phaser.GameObjects.Arc>;
+  /** Was noch nicht gebaut ist: ein Schritt je Karte oder Unterreiter. */
+  offen: Array<() => void>;
 }
 interface WolfInfo {
   zoom: number; anker: { x: number; y: number };
   animationen: Record<string, { bilder: string[]; bildrate: number; schleife?: boolean }>;
 }
 
+const seitenName = (platz: Platz, seite: number): string => `${platz}#${seite}`;
+/** Karten je Seite: alle, wenn sie passen; sonst eine weniger, und die letzte heisst "Mehr". */
+const proSeite = (anzahl: number): number => (anzahl <= PRO_SEITE ? PRO_SEITE : PRO_SEITE - 1);
+const artikelVon = (platz: Platz): Artikel[] => KATALOG.filter((a) => a.platz === platz);
+const seitenZahl = (platz: Platz): number => { const n = artikelVon(platz).length; return Math.max(1, Math.ceil(n / proSeite(n))); };
+/** Der Platz, dessen Farbe ein Fellmuster annimmt (TECHNIK "fellfarbe"). */
+const FELLFARBE = (Object.keys(TECHNIK) as Platz[]).find((p) => TECHNIK[p] === "fellfarbe");
+
 export class SzeneFanshop extends Phaser.Scene {
   /** Fuer werkzeug/fanshop-laden-pruefen.mjs lesbar. */
-  reiter: Kategorie = "trikot";
+  reiter = BEREICHE[0]!.id;
+  /** Der offene Unterreiter: ein Platz des Bereichs. */
+  unter: Platz = BEREICHE[0]!.plaetze[0]!.platz;
+  /** Welche Seite der Karten, wenn ein Platz mehr hat als PRO_SEITE. */
+  seite = 0;
   gewaehlt: Artikel | null = null;
+  /** Was zur Probe dran ist, je Platz - nie gespeichert, faellt beim Verlassen ab. */
+  anprobe: Probe = {};
   knoepfe: Knopf[] = [];
   wahl = 0;
   /** Die Textur, aus der die Vorschau gerade zeichnet. */
   vorschauTextur = "wolf";
-  /** Was im offenen Reiter beim Oeffnen neu war - bleibt markiert, solange er offen ist. */
+  /** Was im offenen Unterreiter beim Oeffnen neu war - bleibt markiert, solange er offen ist. */
   private neuBeimOeffnen = new Set<string>();
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -104,27 +156,29 @@ export class SzeneFanshop extends Phaser.Scene {
    */
   private gedrueckt = new Map<number, Knopf>();
   private masz = 1;
+  /** Der Wolf zur Probe, in Scheiben gebaut (spiel/look-probe.ts). */
   private probe!: LookProbe;
   /**
-   * DIE SEITEN DER REITER, je einmal gebaut. Ein Reiterwechsel zeigt die
-   * fertige Seite, statt alles neu zu bauen: Jeder Text ist eine eigene kleine
-   * Leinwand, und auf dem Tablet war das Neuzeichnen aller Texte bei jedem
-   * Antippen deutlich zu spueren. Neu gebaut wird eine Seite nur, wenn sich an
-   * ihren Karten etwas geaendert hat (`zeichen`: gekauft, angezogen, "neu").
+   * DIE SEITEN, je einmal gebaut. Ein Reiterwechsel zeigt die fertige Seite,
+   * statt alles neu zu bauen: Jeder Text ist eine eigene kleine Leinwand, und
+   * auf dem Tablet war das Neuzeichnen aller Texte bei jedem Antippen deutlich
+   * zu spueren (ADR 0085).
    */
-  private seiten = new Map<Kategorie, Seite>();
+  private seiten = new Map<string, Seite>();
   /** Die Knoepfe ausserhalb der Seiten: Reiter, Zurueck, der grosse Knopf. */
   private festeKnoepfe: Knopf[] = [];
   /** Wohin `neu` und `anmelden` gerade bauen: die feste Ebene oder eine Seite. */
   private ziel: { behaelter: Phaser.GameObjects.Container; knoepfe: Knopf[] } | null = null;
-  private reiterTeile = new Map<Kategorie, { rahmen: Phaser.GameObjects.Rectangle; kreis: Phaser.GameObjects.Arc;
-                                             wort: Phaser.GameObjects.Text; punkt: Phaser.GameObjects.Arc }>();
+  private reiterTeile = new Map<string, { rahmen: Phaser.GameObjects.Rectangle; kreis: Phaser.GameObjects.Arc;
+                                          wort: Phaser.GameObjects.Text; punkt: Phaser.GameObjects.Arc; plaetze: Platz[] }>();
   private angebotTeile: { rahmen: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text;
                           medaille: Phaser.GameObjects.Graphics; x: number } | null = null;
   private kontostand: Phaser.GameObjects.Text | null = null;
-  /** Zaehlt Reiterwechsel, Kaeufe, An- und Ausziehen: Danach koennen Seiten veraltet sein. */
-  private standNr = 0;
   private tastenZeile: Phaser.GameObjects.Text | null = null;
+  /** Ein Tipp wartet darauf, dass sein Bild gezeichnet ist (waehlen, nachTipp). */
+  private nachTippOffen = false;
+  /** Gamepad wie in szene-bestenliste.ts: gehaltene Knoepfe aus dem Menue nicht gleich werten. */
+  private pad = { richtung: null as Richtung | null, seit: 0, a: true, b: true };
 
   constructor() { super("fanshop"); }
 
@@ -160,10 +214,14 @@ export class SzeneFanshop extends Phaser.Scene {
     this.reiterTeile.clear();
     this.gedrueckt.clear();
     this.vorschauTextur = "wolf";
+    this.anprobe = {};
+    this.nachTippOffen = false;
+    this.pad = { richtung: null, seit: 0, a: true, b: true };
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
     this.events.once("shutdown", () => {
+      this.nachTippOffen = false;
       this.probe.aufgeben();
       lookTexturenAufraeumen(this, []);
     });
@@ -173,11 +231,14 @@ export class SzeneFanshop extends Phaser.Scene {
 
   /**
    * Je Bild hoechstens BAU_MS Arbeit nebenher: zuerst die bestellte Probe
-   * des Wolfs, sonst die Seiten der anderen Reiter (eine Karte nach der
-   * anderen), sonst der Vorrat der Probe.
+   * des Wolfs, sonst die anderen Seiten (eine Karte nach der anderen), sonst
+   * der Vorrat der Probe.
    */
   update(zeit: number): void {
     this.landschaft.stellen(zeit / 1000);
+    this.gamepad(zeit);
+    // Im Bild eines Tipps keine Arbeit nebenher: Es gehoert der Markierung.
+    if (this.nachTippOffen) return;
     const frist = performance.now() + BAU_MS;
     if (!this.probe.beschaeftigt) this.vorbauen(frist);
     this.probe.arbeiten(frist);
@@ -185,24 +246,34 @@ export class SzeneFanshop extends Phaser.Scene {
 
   // --- ABLAUF ----------------------------------------------------------------
 
-  /** Ein Reiter geht auf: Was darin neu war, ist jetzt gesehen - bleibt aber markiert, bis er zugeht. */
-  private oeffnen(kat: Kategorie, auf?: string): void {
+  private get bereich(): Bereich { return BEREICHE.find((b) => b.id === this.reiter) ?? BEREICHE[0]!; }
+
+  /** Ein grosser Reiter geht auf, mit seinem ersten Unterreiter. */
+  private oeffnen(id: string, auf?: string): void {
+    this.reiter = id;
+    this.unterOeffnen(this.bereich.plaetze[0]!.platz, auf ?? `reiter-${id}`);
+  }
+
+  /**
+   * Ein Unterreiter geht auf: Was auf diesem Platz neu war, ist jetzt gesehen
+   * - bleibt aber markiert, bis er zugeht. Gewaehlt ist, was der Wolf dort
+   * gerade zeigt; die Vorschau aendert sich dabei nicht.
+   */
+  private unterOeffnen(platz: Platz, auf?: string): void {
     const s = fanshopStand(), p = punkte();
-    this.reiter = kat;
-    this.standNr++;
-    this.neuBeimOeffnen = new Set(KATALOG.filter((a) => a.kategorie === kat && istNeu(s, a, p)).map((a) => a.id));
-    fanshopMerken(ansehen(s, KATALOG, kat, p));
-    const artikel = KATALOG.filter((a) => a.kategorie === kat);
-    // Gewaehlt ist zuerst, was der Wolf auf diesem Reiter traegt.
-    this.gewaehlt = artikel.find((a) => getragen(fanshopStand(), KATALOG, a.platz)?.id === a.id && !a.grund)
-      ?? artikel.find((a) => getragen(fanshopStand(), KATALOG, a.platz)?.id === a.id) ?? artikel[0]!;
-    this.zeigen(auf ?? `reiter-${kat}`);
+    this.unter = platz;
+    this.neuBeimOeffnen = new Set(KATALOG.filter((a) => a.platz === platz && istNeu(s, a, p)).map((a) => a.id));
+    fanshopMerken(ansehen(s, KATALOG, platz, p));
+    this.gewaehlt = getragen(fanshopStand(), KATALOG, platz, this.anprobe) ?? null;
+    const artikel = artikelVon(platz);
+    this.seite = this.gewaehlt ? Math.floor(Math.max(0, artikel.indexOf(this.gewaehlt)) / proSeite(artikel.length)) : 0;
+    this.zeigen(auf ?? `unter-${platz}`);
     this.vorschau();
   }
 
   /**
-   * Bringt die Anzeige auf den Stand: Reiter, Kontostand, die Seite des
-   * offenen Reiters (fertig oder neu gebaut), der grosse Knopf.
+   * Bringt die Anzeige auf den Stand: Reiter, Kontostand, die offene Seite
+   * (fertig gebaut, ihre Karten umgestellt), der grosse Knopf.
    * `auf` ist der Knopf, auf dem die Wahl steht.
    */
   private zeigen(auf?: string): void {
@@ -210,14 +281,15 @@ export class SzeneFanshop extends Phaser.Scene {
     const p = punkte();
     this.kontostand?.setText(`${p} ${p === 1 ? "Punkt" : "Punkte"}`);
     this.reiterStellen();
-    const seite = this.seiteHolen(this.reiter);
+    this.seite = Math.min(this.seite, seitenZahl(this.unter) - 1);
+    const seite = this.seiteHolen(this.unter, this.seite);
     for (const sz of this.seiten.values()) {
       const an = sz === seite;
       sz.behaelter.setVisible(an);
       // Eine verborgene Seite darf keinen Finger fangen.
       for (const k of sz.knoepfe) { if (an) k.rahmen.setInteractive(); else k.rahmen.disableInteractive(); }
     }
-    for (const [id, r] of seite.karten) this.markieren(id, id === this.gewaehlt?.id, r);
+    this.seiteStellen(seite);
     this.knoepfe = [...this.festeKnoepfe, ...seite.knoepfe];
     this.angebotStellen();
     this.tastenZeile?.setVisible(tastenHinweise());
@@ -225,107 +297,116 @@ export class SzeneFanshop extends Phaser.Scene {
     this.fokus(i >= 0 ? i : 0, false);
   }
 
-  /** Was auf den Karten eines Reiters steht - aendert es sich, wird die Seite neu gebaut. */
-  private zeichen(kat: Kategorie): string {
-    const s = fanshopStand(), p = punkte();
-    return KATALOG.filter((a) => a.kategorie === kat).map((a) =>
-      [getragen(s, KATALOG, a.platz)?.id === a.id, besitzt(s, a), a.preis <= p,
-       kat === this.reiter && this.neuBeimOeffnen.has(a.id)].map(Number).join("")).join(",");
-  }
-
-  /** Die Seite des Reiters, fertig gebaut und auf dem Stand. */
-  private seiteHolen(kat: Kategorie): Seite {
-    let seite = this.seiten.get(kat);
-    if (seite?.zeichen !== this.zeichen(kat)) seite = this.seiteAnlegen(kat);
-    while (seite.offen.length) this.karteBauen(seite);
+  /** Die Seite, fertig gebaut. */
+  private seiteHolen(platz: Platz, nr: number): Seite {
+    const seite = this.seiten.get(seitenName(platz, nr)) ?? this.seiteAnlegen(platz, nr);
+    while (seite.offen.length) this.schritt(seite);
     return seite;
   }
 
-  /** Eine leere, verborgene Seite mit dem Plan ihrer Karten. */
-  private seiteAnlegen(kat: Kategorie): Seite {
-    this.seiten.get(kat)?.behaelter.destroy();
-    const artikel = KATALOG.filter((a) => a.kategorie === kat);
-    // Je Platz eine Reihe, wo ein Reiter zwei hat: Fell oben die Farben, unten
-    // die Muster; Kopf oben Muetze und Kappe, unten die Augen. Sonst der Reihe nach.
-    const plaetze = [...new Set(artikel.map((a) => a.platz))];
-    const reihen = plaetze.length > 1
-      ? plaetze.map((pl) => artikel.filter((a) => a.platz === pl))
-      : [artikel.slice(0, 4), artikel.slice(4, 8)];
+  /** Eine leere, verborgene Seite mit dem Plan ihrer Unterreiter und Karten. */
+  private seiteAnlegen(platz: Platz, nr: number): Seite {
     const seite: Seite = {
-      behaelter: this.add.container(0, 0).setVisible(false), knoepfe: [], karten: new Map(),
-      zeichen: this.zeichen(kat), stand: this.standNr,
-      offen: reihen.flatMap((reihe, r) => reihe.map((a, i) => ({ a, x: SPALTEN[i]!, y: REIHEN_Y[r]! }))),
+      behaelter: this.add.container(0, 0).setVisible(false), knoepfe: [], karten: new Map(), unterPunkte: new Map(), offen: [],
     };
     this.ebene.add(seite.behaelter);
-    this.seiten.set(kat, seite);
+    this.seiten.set(seitenName(platz, nr), seite);
+    const bereich = BEREICHE.find((b) => b.plaetze.some((u) => u.platz === platz)) ?? BEREICHE[0]!;
+    // Unterreiter nur, wo ein Bereich mehr als einen Platz hat.
+    const unter = bereich.plaetze;
+    if (unter.length > 1) {
+      const ub = Math.min(UNTER.breite, (TAFEL.breite - 24 - (unter.length - 1) * UNTER.luft) / unter.length);
+      for (const [i, u] of unter.entries()) {
+        const x = TAFEL.x - ((unter.length - 1) / 2 - i) * (ub + UNTER.luft);
+        seite.offen.push(() => this.unterKnopf(seite, u.platz, u.name, u.bild, x, UNTER.y, ub, u.platz === platz));
+      }
+    }
+    // Die Karten des Platzes, zwei Reihen zu vier.
+    const oben = unter.length > 1 ? UNTER.y + UNTER.hoehe / 2 + 8 : REITER_Y + 58;
+    const kh = Math.min(KARTEN.hoechstens, (KARTEN.unten - oben - KARTEN.luft) / 2);
+    const reihenY = [oben + kh / 2, oben + kh * 1.5 + KARTEN.luft];
+    const alle = artikelVon(platz);
+    const je = proSeite(alle.length), seiten = seitenZahl(platz);
+    for (const [i, a] of alle.slice(nr * je, (nr + 1) * je).entries())
+      seite.offen.push(() => seite.karten.set(a.id, this.artikelKarte(a, SPALTEN[i % 4]!, reihenY[Math.floor(i / 4)]!, kh)));
+    if (seiten > 1) seite.offen.push(() => this.mehrKarte(SPALTEN[3]!, reihenY[1]!, kh, nr, seiten));
     return seite;
   }
 
-  private karteBauen(seite: Seite): void {
-    const { a, x, y } = seite.offen.shift()!;
+  /** Ein Bauschritt an einer Seite: eine Karte oder ein Unterreiter. */
+  private schritt(seite: Seite): void {
+    const vorher = seite.knoepfe.length;
     this.ziel = seite;
-    seite.karten.set(a.id, this.artikelKarte(a, x, y, fanshopStand(), punkte()));
+    seite.offen.shift()!();
     this.ziel = null;
     // Eine verborgene Seite darf keinen Finger fangen.
-    if (!seite.behaelter.visible) seite.knoepfe.at(-1)?.rahmen.disableInteractive();
+    if (!seite.behaelter.visible) for (const k of seite.knoepfe.slice(vorher)) k.rahmen.disableInteractive();
   }
 
   /**
-   * IM HINTERGRUND die Seiten der anderen Reiter bauen, eine Karte nach der
-   * anderen, bis `frist`: Dann zeigt ein Reiterwechsel nur noch eine fertige
-   * Seite. Ist eine Seite veraltet (gekauft, angezogen, "neu" gesehen), kommt
-   * sie hier neu dran. Was in einem Reiter "neu" ist, steht erst beim Oeffnen
-   * fest - solche Seiten baut seiteHolen dann gleich neu.
+   * IM HINTERGRUND die anderen Seiten bauen, einen Schritt nach dem anderen,
+   * bis `frist`: Dann zeigt ein Reiterwechsel nur noch eine fertige Seite.
    */
   private vorbauen(frist: number): void {
-    for (const kat of KATEGORIEN) {
-      if (kat === this.reiter) continue;
-      let seite = this.seiten.get(kat);
-      if (!seite || (!seite.offen.length && seite.stand !== this.standNr && seite.zeichen !== this.zeichen(kat))) seite = this.seiteAnlegen(kat);
-      seite.stand = this.standNr;
+    for (const b of BEREICHE) for (const { platz } of b.plaetze) for (let nr = 0; nr < seitenZahl(platz); nr++) {
+      const seite = this.seiten.get(seitenName(platz, nr)) ?? this.seiteAnlegen(platz, nr);
       while (seite.offen.length) {
         if (performance.now() >= frist) return;
-        this.karteBauen(seite);
+        this.schritt(seite);
       }
     }
   }
 
-  /** Was sich nie aendert, solange der Laden offen ist: Ueberschrift, Kontostand, Tafel, Reiter, die beiden Knoepfe. */
-  private rahmenBauen(): void {
-    this.ebene.removeAll(true);
-    this.festeKnoepfe = [];
-    this.schrift(250, 64, "Fanshop", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
-    // Der Kontostand: die goldene Medaille, DAS Bild fuer Punkte (ADR 0067), und die Zahl.
-    this.neu(this.add.rectangle(250, 140, 260, 64, WEISS).setRounded(32).setStrokeStyle(3, SCHWARZ));
-    this.punkteMedaille(152, 140, 44);
-    this.kontostand = this.schrift(266, 140, "", 32, { fett: true }).setName("kontostand");
-    this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
-    for (const [i, kat] of KATEGORIEN.entries()) this.reiterKnopf(kat, SPALTEN[i]!, REITER_Y);
-    this.zurueckKnopf(600, KNOPF_Y);
-    this.angebotKnopf(1020, KNOPF_Y);
-    // Die Tastenzeile nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
-    this.tastenZeile = this.schrift(W.BILD.breite / 2, 690, "Pfeile: wählen   ·   Enter: kaufen oder anziehen   ·   Esc: zurück", 20,
-      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+  /**
+   * Stellt die Karten einer fertigen Seite auf den Stand. Nur was sich an einer
+   * Karte geaendert hat, wird neu gezeichnet - ein Tipp aendert meist zwei.
+   */
+  private seiteStellen(seite: Seite): void {
+    const s = fanshopStand(), p = punkte();
+    for (const k of seite.karten.values()) this.karteStellen(k, s, p);
+    for (const [platz, punkt] of seite.unterPunkte) punkt.setVisible(this.hatNeues([platz]));
   }
 
   /**
-   * Der Artikel wird gewaehlt: Die Vorschau zeigt ihn, der grosse Knopf bietet
-   * an, was geht. Die Seite wird dafuer NICHT neu gebaut - nur die beiden Karten
-   * und der grosse Knopf aendern sich. Neu bauen hiess alle Texte neu zeichnen
-   * und hochladen, und auf dem Tablet kam die Markierung spuerbar spaet.
+   * ANTIPPEN: Der Artikel kommt auf seinen Platz - zur Probe, und wenn er
+   * einem gehoert, gleich richtig angelegt. Die anderen Plaetze bleiben.
+   *
+   * IM BILD DES TIPPS NUR RAHMEN UND GROSSER KNOPF (ADR 0085): Das Kind soll
+   * zuerst sehen, dass sein Tipp angekommen ist. Was sonst noch folgt - die
+   * anderen Karten (zur Probe, getragen, Musterkarten in der Fellfarbe) und der
+   * Auftrag fuer die Vorschau -, kommt erst, nachdem dieses Bild gezeichnet ist
+   * (nachTipp). Der Stand selbst (Probe, Anlegen) ist sofort richtig: Er ist
+   * nur Rechnung, und der grosse Knopf haengt daran.
    */
   private waehlen(a: Artikel): void {
-    if (this.gewaehlt?.id === a.id) return;
+    const s = fanshopStand();
+    if (this.gewaehlt?.id === a.id && getragen(s, KATALOG, a.platz, this.anprobe)?.id === a.id) return;
     const vorher = this.gewaehlt;
     this.gewaehlt = a;
-    if (vorher) this.markieren(vorher.id, false);
-    this.markieren(a.id, true);
+    this.anprobe = probieren(this.anprobe, a);
+    if (besitzt(s, a)) fanshopMerken(anlegen(s, a, Date.now()));
+    const seite = this.seiten.get(seitenName(this.unter, this.seite));
+    if (vorher && vorher.id !== a.id) this.rahmenSetzen(seite?.karten.get(vorher.id), false);
+    this.rahmenSetzen(seite?.karten.get(a.id), true);
     this.angebotStellen();
-    this.vorschau();
+    if (this.nachTippOffen) return;
+    this.nachTippOffen = true;
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.nachTipp());
   }
 
-  private markieren(id: string, an: boolean, rahmen = this.seiten.get(this.reiter)?.karten.get(id)): void {
-    rahmen?.setFillStyle(an ? 0xffe6e3 : WEISS).setStrokeStyle(an ? 5 : 3, an ? ROT : SCHWARZ);
+  /** Nur der rote Rand der Wahl; den Rest der Karte stellt karteStellen im naechsten Bild. */
+  private rahmenSetzen(k: Karte | undefined, an: boolean): void {
+    k?.rahmen.setStrokeStyle(an ? 5 : 3, an ? ROT : SCHWARZ);
+  }
+
+  /** Was nach dem Bild des Tipps folgt: die Karten auf den Stand, dann der Auftrag fuer die Vorschau. */
+  private nachTipp(): void {
+    if (!this.nachTippOffen) return;
+    this.nachTippOffen = false;
+    const seite = this.seiten.get(seitenName(this.unter, this.seite));
+    if (seite) this.seiteStellen(seite);
+    // Das Bild mit der Markierung ist schon gezeichnet: Der Bau darf gleich beginnen.
+    this.vorschau(false, true);
   }
 
   /** Was der grosse Knopf tut. Jubelt der Wolf, hat sich etwas geaendert. */
@@ -336,14 +417,17 @@ export class SzeneFanshop extends Phaser.Scene {
     const was = angebot(s, KATALOG, a, p);
     if (was.art === "kaufen") { const k = kaufen(s, a, p, jetzt); if (k.ok) fanshopMerken(k.stand); }
     else if (was.art === "anziehen") fanshopMerken(anlegen(s, a, jetzt));
-    else if (was.art === "ausziehen") fanshopMerken(ablegen(s, a.platz, jetzt));
-    else { this.wackeln(); return; }
-    this.standNr++;
+    else if (was.art === "ausziehen") {
+      fanshopMerken(ablegen(s, a.platz, jetzt));
+      const leer = KATALOG.find((x) => x.platz === a.platz && x.grund);
+      if (leer) this.anprobe = probieren(this.anprobe, leer);
+    } else { this.wackeln(); return; }
+    // Gekauft oder angezogen: Auch die Probe zeigt jetzt dieses Teil, als juengstes.
+    if (was.art !== "ausziehen") this.anprobe = probieren(this.anprobe, a);
     this.zeigen(this.knoepfe[this.wahl]?.name);
     this.vorschau(true);
   }
 
-  /** Zu teuer oder schon an: Der Wolf schuettelt kurz, statt dass nichts passiert. */
   private wackeln(): void {
     this.tweens.add({ targets: this.wolf, x: { from: 244, to: 256 }, duration: 60, yoyo: true, repeat: 2,
                       onComplete: () => this.wolf.setX(250) });
@@ -352,15 +436,16 @@ export class SzeneFanshop extends Phaser.Scene {
   // --- VORSCHAU ----------------------------------------------------------------
 
   /**
-   * Der Wolf links traegt, was gewaehlt ist - zur Probe. Ist der Look schon
-   * gebaut (oder ist es der ausgelieferte), laeuft er sofort. Sonst baut
-   * look-probe.ts ihn in Scheiben: Zuerst steht der Wolf als Standbild im neuen
-   * Look an der Stelle, an der er gerade war, dann laeuft er von dort weiter.
-   * Wer schnell durch die Artikel geht, bricht den unfertigen Bau ab.
+   * Der Wolf links traegt, was er traegt und was zur Probe dran ist. Ist der
+   * Look schon gebaut (oder ist es der ausgelieferte), laeuft er sofort. Sonst
+   * baut look-probe.ts ihn in Scheiben: Zuerst steht der Wolf als Standbild im
+   * neuen Look an der Stelle, an der er gerade war, dann laeuft er von dort
+   * weiter. Wer schnell durch die Artikel geht, bricht den unfertigen Bau ab.
    */
-  private vorschau(jubeln = false): void {
-    const s = fanshopStand();
-    const l = this.gewaehlt ? anprobieren(s, KATALOG, this.gewaehlt) : look(s, KATALOG);
+  private vorschau(jubeln = false, sofort = false): void {
+    // Wer selbst die Vorschau bestellt, macht einen wartenden Tipp ueberfluessig.
+    this.nachTippOffen = false;
+    const l = look(fanshopStand(), KATALOG, this.anprobe);
     const bild = this.wolf.frame.name;
     this.probe.bestellen(l, this.info.animationen.idle!.bilder.includes(bild) ? bild : "idle-00", {
       erstesBild: (textur, b) => {
@@ -375,7 +460,7 @@ export class SzeneFanshop extends Phaser.Scene {
       // Die Ruhe laeuft, sobald sie ganz da ist; gejubelt wird, wenn auch der Jubel da ist.
       ruhe: (textur) => { if (!jubeln) { this.vorschauSpielen(textur, false); this.probe.zeigt(this.wolf.texture.key); } },
       fertig: (textur) => { if (jubeln) { this.vorschauSpielen(textur, true); this.probe.zeigt(this.wolf.texture.key); } },
-    });
+    }, sofort);
   }
 
   private jubeltGerade(): boolean {
@@ -405,55 +490,143 @@ export class SzeneFanshop extends Phaser.Scene {
 
   // --- BAUSTEINE -------------------------------------------------------------
 
-  private reiterKnopf(kat: Kategorie, x: number, y: number): void {
-    const rahmen = this.neu(this.add.rectangle(x, y, 170, 96, WEISS).setRounded(18));
+  /** Was sich nie aendert, solange der Laden offen ist: Ueberschrift, Kontostand, Tafel, Reiter, die beiden Knoepfe. */
+  private rahmenBauen(): void {
+    this.ebene.removeAll(true);
+    this.festeKnoepfe = [];
+    this.schrift(250, 64, "Fanshop", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
+    // Der Kontostand: die goldene Medaille, DAS Bild fuer Punkte (ADR 0067), und die Zahl.
+    this.neu(this.add.rectangle(250, 140, 260, 64, WEISS).setRounded(32).setStrokeStyle(3, SCHWARZ));
+    this.punkteMedaille(152, 140, 44);
+    this.kontostand = this.schrift(266, 140, "", 32, { fett: true }).setName("kontostand");
+    this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
+    // Die grossen Reiter teilen sich die Breite der Tafel - vier wie bisher, mehr werden schmaler.
+    const nR = BEREICHE.length, rb = Math.min(170, (TAFEL.breite - 24 - (nR - 1) * 14) / nR);
+    for (const [i, b] of BEREICHE.entries())
+      this.reiterKnopf(b, TAFEL.x - ((nR - 1) / 2 - i) * (rb + 14), REITER_Y, rb);
+    this.zurueckKnopf(600, KNOPF_Y);
+    this.angebotKnopf(1020, KNOPF_Y);
+    // Die Tastenzeile nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
+    this.tastenZeile = this.schrift(W.BILD.breite / 2, 690, "Pfeile: wählen   ·   Enter: antippen   ·   Esc: zurück", 20,
+      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+  }
+
+  /** Gibt es auf diesen Plaetzen etwas Neues - oder war beim Oeffnen etwas neu, das noch zu haben ist? */
+  private hatNeues(plaetze: readonly Platz[]): boolean {
+    const s = fanshopStand(), p = punkte();
+    return KATALOG.some((a) => plaetze.includes(a.platz)
+      && (istNeu(s, a, p) || (a.platz === this.unter && this.neuBeimOeffnen.has(a.id) && !besitzt(s, a))));
+  }
+
+  private reiterKnopf(b: Bereich, x: number, y: number, breite: number): void {
+    const rahmen = this.neu(this.add.rectangle(x, y, breite, 96, WEISS).setRounded(18));
     // Bild links, Wort rechts: So bekommt das Bild die ganze Hoehe des Reiters.
     // Auf dem offenen (rot) steht das Bild auf einem weissen Fleck, sonst verschwaende Rot auf Rot.
-    const kreis = this.neu(this.add.circle(x - 48, y, 34, WEISS));
-    this.reiterBild(kat, x - 48, y);
-    const wort = this.passend(this.schrift(x + 36, y, WORT[kat], 24, { fett: true }), 90);
-    const punkt = this.neuPunkt(x + 76, y - 40);
-    this.reiterTeile.set(kat, { rahmen, kreis, wort, punkt });
-    this.anmelden(`reiter-${kat}`, rahmen, 18, () => { if (kat !== this.reiter) this.oeffnen(kat); },
-      () => { if (kat !== this.reiter) this.oeffnen(kat); });
+    const kreis = this.neu(this.add.circle(x - breite / 2 + 37, y, 34, WEISS));
+    this.reiterBild(b, x - breite / 2 + 37, y);
+    const wort = this.passend(this.schrift(x + 36, y, b.name, 24, { fett: true }), breite - 80);
+    const punkt = this.neuPunkt(x + breite / 2 - 9, y - 40);
+    this.reiterTeile.set(b.id, { rahmen, kreis, wort, punkt, plaetze: b.plaetze.map((u) => u.platz) });
+    const auf = (): void => { if (b.id !== this.reiter) this.oeffnen(b.id); };
+    this.anmelden(`reiter-${b.id}`, rahmen, 18, auf, auf);
   }
 
   /** Welcher Reiter offen ist und wo etwas neu ist. */
   private reiterStellen(): void {
-    const s = fanshopStand(), p = punkte();
-    for (const [kat, t] of this.reiterTeile) {
-      const an = kat === this.reiter;
+    for (const [id, t] of this.reiterTeile) {
+      const an = id === this.reiter;
       t.rahmen.setFillStyle(an ? ROT : WEISS);
       t.kreis.setVisible(an);
       t.wort.setColor(an ? "#ffffff" : "#18181b");
-      t.punkt.setVisible(KATALOG.some((a) => a.kategorie === kat
-        && (istNeu(s, a, p) || (an && this.neuBeimOeffnen.has(a.id) && !besitzt(s, a)))));
+      t.punkt.setVisible(this.hatNeues(t.plaetze));
     }
   }
 
-  private artikelKarte(a: Artikel, x: number, y: number, s: ReturnType<typeof fanshopStand>, p: number): Phaser.GameObjects.Rectangle {
-    const traegt = getragen(s, KATALOG, a.platz)?.id === a.id;
-    const rahmen = this.neu(this.add.rectangle(x, y, 166, 176, WEISS).setRounded(18));
-    this.artikelBild(a, x, y - 32);
-    this.passend(this.schrift(x, y + 36, a.name, 24, { fett: true }), 150);
-    const [text, farbe] = traegt ? ["Trägst du", "#2e8b3d"]
-      : besitzt(s, a) ? ["Gehört dir", "#18181b"]
-      : [`${a.preis} Punkte`, a.preis <= p ? "#18181b" : "#8a9099"];
-    const preis = this.schrift(x, y + 66, text, 20, { fett: traegt, farbe });
+  /** Ein Unterreiter: das Kartenbild eines Artikels dieses Platzes und ein Wort. */
+  private unterKnopf(seite: Seite, platz: Platz, name: string, bild: string, x: number, y: number, breite: number, an: boolean): void {
+    const rahmen = this.neu(this.add.rectangle(x, y, breite, UNTER.hoehe, an ? ROT : WEISS).setRounded(UNTER.hoehe / 2));
+    if (an) this.neu(this.add.circle(x - breite / 2 + 40, y, 30, WEISS));
+    const a = KATALOG.find((k) => k.id === bild);
+    if (a) this.artikelBild(a, x - breite / 2 + 40, y, 56, 52);
+    this.passend(this.schrift(x + 28, y, name, 24, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), breite - 96);
+    seite.unterPunkte.set(platz, this.neuPunkt(x + breite / 2 - 12, y - UNTER.hoehe / 2 + 4).setVisible(false));
+    const auf = (): void => { if (platz !== this.unter) this.unterOeffnen(platz); };
+    this.anmelden(`unter-${platz}`, rahmen, UNTER.hoehe / 2, auf, auf);
+  }
+
+  /**
+   * Eine Karte, gebaut im Ausgangszustand; wie sie steht (getragen, gehoert
+   * dir, Preis, zur Probe, gewaehlt, neu), stellt karteStellen.
+   */
+  private artikelKarte(a: Artikel, x: number, y: number, h: number): Karte {
+    const rahmen = this.neu(this.add.rectangle(x, y, KARTEN.breite, h, WEISS).setRounded(18).setStrokeStyle(3, SCHWARZ));
+    // Name und Preis haben feste Plaetze am unteren Rand; das Bild bekommt, was darueber frei ist.
+    const bildH = h - 78, bildMass = { b: 140, h: Math.min(98, bildH - 8) };
+    const bild = this.artikelBild(a, x, y - h / 2 + 6 + bildH / 2, bildMass.b, bildMass.h);
+    this.passend(this.schrift(x, y + h / 2 - 52, a.name, 24, { fett: true }), 150);
+    const preis = this.schrift(x, y + h / 2 - 22, `${a.preis} Punkte`, 20);
     // Am Preis dieselbe Medaille wie am Kontostand: Was hier steht, sind dieselben Punkte.
-    if (!traegt && !besitzt(s, a)) {
-      preis.setX(x + 12);
-      this.punkteMedaille(x + 12 - preis.width / 2 - 15, y + 66, 30, a.preis <= p ? 1 : 0.5);
-    }
-    if (traegt) this.haken(x + 60, y - 66);
-    if (this.neuBeimOeffnen.has(a.id) && !besitzt(s, a)) this.neuSchild(x - 46, y - 70);
-    // Antippen waehlt nur; gekauft wird mit dem grossen Knopf - ein Kind soll
-    // nicht aus Versehen einkaufen, waehrend es sich umsieht.
-    this.anmelden(`artikel-${a.id}`, rahmen, 18, () => this.waehlen(a), () => this.waehlen(a));
-    return rahmen;
+    const medaille = a.grund ? null : this.punkteMedaille(x + 12 - preis.width / 2 - 15, y + h / 2 - 22, 30).setVisible(false);
+    const haken = this.haken(x + 60, y - h / 2 + 22).setVisible(false);
+    const schild = this.neuSchild(x - 46, y - h / 2 + 18);
+    for (const o of schild) (o as Phaser.GameObjects.Rectangle).setVisible(false);
+    // Antippen legt an (oder probiert an); gekauft wird mit dem grossen Knopf -
+    // ein Kind soll nicht aus Versehen einkaufen, waehrend es sich umsieht.
+    this.anmelden(`artikel-${a.id}`, rahmen, 18, () => this.waehlen(a));
+    return { a, x, rahmen, bild, bildMass, preis, medaille, haken, schild, zustand: "" };
   }
 
-  /** Der grosse Knopf: einmal gebaut je Seite, beschriftet in angebotStellen. */
+  /**
+   * Hell rot hinterlegt ist, was der Wolf gerade zeigt, ohne dass es einem
+   * gehoert (zur Probe); der rote Rand ist die letzte Wahl. Ein Fellmuster
+   * zeigt sich in der Fellfarbe, die der Wolf gerade hat.
+   */
+  private karteStellen(k: Karte, s: ReturnType<typeof fanshopStand>, p: number): void {
+    const a = k.a;
+    const traegt = getragen(s, KATALOG, a.platz)?.id === a.id;
+    const hat = besitzt(s, a);
+    const probe = !hat && getragen(s, KATALOG, a.platz, this.anprobe)?.id === a.id;
+    const gew = this.gewaehlt?.id === a.id;
+    const neu = this.neuBeimOeffnen.has(a.id) && !hat;
+    const leisten = a.preis <= p;
+    const bildName = this.kartenBildName(a, s);
+    const zustand = [traegt, hat, probe, gew, neu, leisten].map(Number).join("") + bildName;
+    if (zustand === k.zustand) return;
+    k.zustand = zustand;
+    k.rahmen.setFillStyle(probe ? 0xffe6e3 : WEISS).setStrokeStyle(gew ? 5 : 3, gew ? ROT : SCHWARZ);
+    const [text, farbe] = traegt ? ["Trägst du", "#2e8b3d"]
+      : hat ? ["Gehört dir", "#18181b"]
+      : [`${a.preis} Punkte`, leisten ? "#18181b" : "#8a9099"];
+    k.preis.setText(text).setColor(farbe).setFontStyle(traegt ? "bold" : "normal").setX(!traegt && !hat ? k.x + 12 : k.x);
+    k.medaille?.setVisible(!traegt && !hat).setAlpha(leisten ? 1 : 0.5);
+    k.haken.setVisible(traegt);
+    for (const o of k.schild) (o as Phaser.GameObjects.Rectangle).setVisible(neu);
+    if (k.bild && k.bild.frame.name !== bildName) this.einpassen(k.bild.setFrame(bildName), k.bildMass.b, k.bildMass.h);
+  }
+
+  /**
+   * Welches Bild die Karte zeigt: Ein Fellmuster ist eine Maske mit dem Ton der
+   * Fellfarbe (ADR 0081), also zeigt seine Karte es in der Farbe, die der Wolf
+   * gerade hat - getragen oder zur Probe. Das Blatt hat dafuer je Muster ein
+   * Bild je Fellfarbe; fehlt eins, bleibt es beim Bild auf grauem Fell.
+   */
+  private kartenBildName(a: Artikel, s: ReturnType<typeof fanshopStand>): string {
+    if (TECHNIK[a.platz] !== "fellmuster" || !FELLFARBE) return a.id;
+    const fell = getragen(s, KATALOG, FELLFARBE, this.anprobe);
+    const name = fell && !fell.grund ? `${a.id}@${fell.id}` : a.id;
+    return this.textures.exists(BILDER) && this.textures.get(BILDER).has(name) ? name : a.id;
+  }
+
+  /** Die letzte Karte, wenn ein Platz mehr Artikel hat, als auf eine Seite passen: blaettert weiter. */
+  private mehrKarte(x: number, y: number, h: number, nr: number, seiten: number): void {
+    const rahmen = this.neu(this.add.rectangle(x, y, KARTEN.breite, h, WEISS).setRounded(18));
+    const g = this.neu(this.add.graphics());
+    g.fillStyle(ROT).fillCircle(x, y - 14, 34).fillStyle(WEISS).fillTriangle(x - 10, y - 34, x - 10, y + 6, x + 18, y - 14);
+    this.schrift(x, y + h / 2 - 22, `${nr + 1} / ${seiten}`, 20, { fett: true });
+    this.anmelden("mehr", rahmen, 18, () => { this.seite = (nr + 1) % seiten; this.zeigen("mehr"); });
+  }
+
+  /** Der grosse Knopf: einmal gebaut, beschriftet in angebotStellen. */
   private angebotKnopf(x: number, y: number): void {
     const rahmen = this.neu(this.add.rectangle(x, y, 400, 84, ROT).setRounded(20));
     const medaille = this.punkteMedaille(x + 150, y, 44);
@@ -496,7 +669,7 @@ export class SzeneFanshop extends Phaser.Scene {
     rahmen.setInteractive({ useHandCursor: true });
     // Die Maus zeigt nur, wo sie ist; gewaehlt wird erst beim Antippen (sonst
     // wechselte die Vorschau auf dem Weg zum grossen Knopf). Die Stelle in
-    // `knoepfe` erst beim Ereignis nachsehen: Die Liste wechselt mit dem Reiter.
+    // `knoepfe` erst beim Ereignis nachsehen: Die Liste wechselt mit der Seite.
     rahmen.on("pointerover", () => this.fokus(this.knoepfe.indexOf(k), false));
     rahmen.on("pointerdown", (p: Phaser.Input.Pointer) => { this.gedrueckt.set(p.id, k); this.fokus(this.knoepfe.indexOf(k), false); });
     rahmen.on("pointerup", (p: Phaser.Input.Pointer) => {
@@ -511,18 +684,45 @@ export class SzeneFanshop extends Phaser.Scene {
     if (waehlen) this.knoepfe[i]?.beiFokus?.();
   }
 
+  /**
+   * Wohin der Rahmen in `richtung` geht. Von einem grossen Reiter "runter"
+   * immer auf den offenen Unterreiter: Die Unterreiter stehen mittig unter der
+   * Tafel, und vom Reiter am Rand laege sonst eine Karte naeher in der Richtung.
+   */
+  private wohin(richtung: Richtung): number {
+    if (richtung === "runter" && this.knoepfe[this.wahl]?.name.startsWith("reiter-")) {
+      const i = this.knoepfe.findIndex((k) => k.name === `unter-${this.unter}`);
+      if (i >= 0) return i;
+    }
+    return naechster(this.knoepfe, this.wahl, richtung);
+  }
+
   private taste(ev: KeyboardEvent): void {
     const k = ev.key, c = ev.code;
     const richtung: Richtung | null =
       k === "ArrowLeft" || c === "KeyA" ? "links" : k === "ArrowRight" || c === "KeyD" ? "rechts"
       : k === "ArrowUp" || c === "KeyW" ? "hoch" : k === "ArrowDown" || c === "KeyS" ? "runter" : null;
-    if (richtung) { this.fokus(naechster(this.knoepfe, this.wahl, richtung), true); return; }
+    if (richtung) { this.fokus(this.wohin(richtung), true); return; }
     if (k === "Escape") { this.zurueck(); return; }
-    if ((k === "Enter" || k === " ") && !ev.repeat) {
-      const kn = this.knoepfe[this.wahl];
-      // Enter auf einem Artikel tut, was der grosse Knopf anbietet.
-      if (kn?.name.startsWith("artikel-")) this.handeln(); else kn?.tun();
-    }
+    // Enter ist ein Antippen - auf einer Karte also anlegen oder anprobieren, nie kaufen.
+    if ((k === "Enter" || k === " ") && !ev.repeat) this.knoepfe[this.wahl]?.tun();
+  }
+
+  /** Standardbelegung wie in szene-bestenliste.ts: Steuerkreuz 12-15, linker Stick, A = 0, B = 1. Halten wiederholt nach 400 ms alle 180 ms. */
+  private gamepad(zeit: number): void {
+    const pad = typeof navigator !== "undefined" && navigator.getGamepads
+      ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === "standard") : null;
+    if (!pad) return;
+    const knopf = (i: number): boolean => !!pad.buttons[i]?.pressed;
+    const x = pad.axes[0] ?? 0, y = pad.axes[1] ?? 0;
+    const r: Richtung | null = knopf(14) || x < -0.6 ? "links" : knopf(15) || x > 0.6 ? "rechts"
+      : knopf(12) || y < -0.6 ? "hoch" : knopf(13) || y > 0.6 ? "runter" : null;
+    if (r !== this.pad.richtung) { this.pad.richtung = r; this.pad.seit = zeit + 400; if (r) this.fokus(this.wohin(r), true); }
+    else if (r && zeit >= this.pad.seit) { this.pad.seit = zeit + 180; this.fokus(this.wohin(r), true); }
+    const a = knopf(0), b = knopf(1);
+    if (a && !this.pad.a) this.knoepfe[this.wahl]?.tun();
+    if (b && !this.pad.b) { this.pad.b = b; this.zurueck(); return; }
+    this.pad.a = a; this.pad.b = b;
   }
 
   private zurueck(): void { this.scene.start("menue", { auf: "fanshop" }); }
@@ -530,32 +730,36 @@ export class SzeneFanshop extends Phaser.Scene {
   // --- BILDER ------------------------------------------------------------------
 
   /** Das Bild auf dem Reiter (der weisse Fleck darunter kommt aus reiterKnopf). */
-  private reiterBild(kat: Kategorie, x: number, y: number): void {
-    if (kat === "trikot") this.trikot(x, y + 2, 0.6, ROT, WEISS);
-    else this.bild(`reiter-${kat}`, x, y, 62, 62);
+  private reiterBild(b: Bereich, x: number, y: number): void {
+    const a = KATALOG.find((k) => k.id === b.bild);
+    if (a) this.artikelBild(a, x, y, 62, 62);
   }
 
   /**
    * Das Bild auf der Karte: das Stueck Wolf, das der Artikel aendert, aus dem
    * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell, die Augen
- * aus der Naehe. Nur das
-   * Trikot ist hier gezeichnet (siehe werkzeug/fanshop-atlas.mjs).
+   * aus der Naehe. Nur das Trikot ist hier gezeichnet (siehe
+   * werkzeug/fanshop-atlas.mjs). Zurueck kommt das Bild, wenn es eins vom Blatt ist.
    */
-  private artikelBild(a: Artikel, x: number, y: number): void {
+  private artikelBild(a: Artikel, x: number, y: number, b = 140, h = 98): Phaser.GameObjects.Image | null {
     const au = a.aussehen;
-    const verlauf: Verlauf | null = "verlauf" in au ? au.verlauf : null;
-    if (a.platz === "trikot") this.trikot(x, y, 1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
+    const verlauf: Verlauf | null = au.art === "trikot" ? au.verlauf : null;
+    // Das Trikot ist gezeichnet; Massstab 1 heisst Kartengroesse (98 hoch), kleiner auf Reitern.
+    if (a.platz === "trikot") {
+      this.trikot(x, y + (h < 98 ? 2 : 0), Math.min(1, h / 98), Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
+      return null;
+    }
     // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
-    else if (a.platz === "schuhe") this.bild(a.id, x, y + 6, 132, 82);
+    if (a.platz === "schuhe") return this.bild(a.id, x, y + 6 * h / 98, b * 132 / 140, h * 82 / 98);
     // Die Augen aus der Naehe, im Oval: so breit wie die Karte es erlaubt.
-    else if (a.platz === "augen") this.bild(a.id, x, y, 146, 94);
-    else this.bild(a.id, x, y, 140, 98);
+    if (a.platz === "augen") return this.bild(a.id, x, y, b * 146 / 140, h * 94 / 98);
+    return this.bild(a.id, x, y, b, h);
   }
 
   /** Ein Bild vom Blatt der Ladenbilder, eingepasst. Fehlt es, bleibt die Stelle leer. */
-  private bild(name: string, x: number, y: number, b: number, h: number): void {
-    if (!this.textures.exists(BILDER) || !this.textures.get(BILDER).has(name)) return;
-    this.einpassen(this.neu(this.add.image(x, y, BILDER, name)), b, h);
+  private bild(name: string, x: number, y: number, b: number, h: number): Phaser.GameObjects.Image | null {
+    if (!this.textures.exists(BILDER) || !this.textures.get(BILDER).has(name)) return null;
+    return this.einpassen(this.neu(this.add.image(x, y, BILDER, name)), b, h);
   }
 
   /** Ein Trikot mit kurzen Aermeln und weissen Streifen wie das des Wolfs - ohne Wappen, ohne Marke. */
@@ -568,19 +772,20 @@ export class SzeneFanshop extends Phaser.Scene {
       .lineStyle(3, SCHWARZ).strokePoints(form, true);
   }
 
-  private haken(x: number, y: number): void {
+  private haken(x: number, y: number): Phaser.GameObjects.Graphics {
     const g = this.neu(this.add.graphics());
     g.fillStyle(GRUEN).fillCircle(x, y, 18).lineStyle(5, WEISS).beginPath()
       .moveTo(x - 9, y).lineTo(x - 2, y + 7).lineTo(x + 10, y - 7).strokePath();
+    return g;
   }
 
   private neuPunkt(x: number, y: number): Phaser.GameObjects.Arc {
     return this.neu(this.add.circle(x, y, 13, ROT).setStrokeStyle(3, WEISS));
   }
 
-  private neuSchild(x: number, y: number): void {
-    this.neu(this.add.rectangle(x, y, 64, 28, ROT).setRounded(14).setStrokeStyle(2, WEISS));
-    this.schrift(x, y, "NEU", 18, { fett: true, farbe: "#ffffff" });
+  private neuSchild(x: number, y: number): Phaser.GameObjects.GameObject[] {
+    return [this.neu(this.add.rectangle(x, y, 64, 28, ROT).setRounded(14).setStrokeStyle(2, WEISS)),
+            this.schrift(x, y, "NEU", 18, { fett: true, farbe: "#ffffff" })];
   }
 
   private neu<T extends Phaser.GameObjects.GameObject>(ding: T): T { (this.ziel?.behaelter ?? this.ebene).add(ding); return ding; }

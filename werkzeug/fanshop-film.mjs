@@ -12,10 +12,13 @@
  *   <look>-<animation>.webp     laufend, mit den echten Bildraten, 2x gross
  *   <look>-<animation>.png      alle Bilder nebeneinander, nummeriert
  *   <look>-lauf.webp            Rennen, Absprung, Scheitel, Fall, Landung am Stueck
+ * Mit --nur <look> nur diesen einen.
  */
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { messChrome } from "./mess-chrome.mjs";
+import { leer, look } from "../src/logik/fanshop.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -26,15 +29,21 @@ const PORT = Number(arg("--port", 9827));
 const BRAUN = { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" };
 const LOOKS = {
   zusammen: { fell: BRAUN, muster: { name: "streifen", verlauf: { dunkel: "#3A281C", mittel: "#4A3324", hell: "#5B402E" } },
-              trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, kopf: "kappe" },
-  kappe: { kopf: "kappe" },
-  muetze: { kopf: "muetze", schuhe: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } },
+              trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, aufsaetze: ["kappe"] },
+  kappe: { aufsaetze: ["kappe"] },
+  muetze: { aufsaetze: ["muetze"], schuhe: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } },
   flecken: { fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" },
              muster: { name: "flecken", verlauf: { dunkel: "#B9BFC7", mittel: "#D4D8DE", hell: "#EEF0F2" } } },
   // Augenfarben (ADR 0071): nur die Augen, und mit Fell und Kappe zusammen.
   augen: { augen: "#3FA34D" },
-  "augen-fell": { augen: "#E0A020", fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" }, kopf: "kappe" },
+  "augen-fell": { augen: "#E0A020", fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" }, aufsaetze: ["kappe"] },
+  // Baukasten (ADR 0081): aus dem Katalog, wie im Spiel - Streifen im Ton des blauen Fells, Muetze, lila Augen.
+  "blau-gestreift": look({ ...leer(), besitz: { "fell-blau": 60, "muster-streifen": 50, muetze: 15, "augen-lila": 25 },
+    angelegt: Object.fromEntries([["fellfarbe", "fell-blau"], ["fellmuster", "muster-streifen"], ["kopf", "muetze"], ["augen", "augen-lila"]]
+      .map(([p, id]) => [p, { id, zeit: 1 }])) }, KATALOG),
 };
+const NUR = process.argv.includes("--nur") ? process.argv[process.argv.indexOf("--nur") + 1] : null;
+if (NUR) for (const n of Object.keys(LOOKS)) if (n !== NUR) delete LOOKS[n];
 const ANIMATIONEN = ["idle", "rennen", "abdruck", "scheitel", "fallen", "landung", "ducken", "schuss", "autsch", "jubel"];
 const LAUF = ["rennen", "abdruck", "scheitel", "fallen", "landung"];
 

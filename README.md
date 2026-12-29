@@ -29,7 +29,7 @@ Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des 
 | **Level** | sechs in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer; dazu das Koop-Level An der Schleuse |
 | **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät, im Koop-Level nur zu zweit |
 | **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
-| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Augenfarbe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Augenfarbe, Fellfarbe und Muster für den eigenen Wolf, frei kombinierbar, bezahlt mit Punkten aus dem Spiel |
 | **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
 | **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
 
@@ -129,9 +129,12 @@ Tasten und Ablauf: [Spielen](#spielen).
 Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
-kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe und Fell; der Wolf
+kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe, Fellfarbe und Muster,
+jeder Platz frei mit jedem anderen kombinierbar und vor dem Kauf zusammen anzuprobieren; der Wolf
 wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
-[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md)). In einem Bau mit Online-Funktionen
+[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md),
+[0081](decisions/0081-fanshop-als-baukasten.md)). Neue Artikel sind Einträge im Katalog
+([Artikel anlegen](docs/fanshop-artikel-anlegen.md)). In einem Bau mit Online-Funktionen
 geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne.
 
 **Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
@@ -218,6 +221,7 @@ Menü, Profile, zu zweit, Koop-Stellen, Fanshop und die Debug-Hilfen im Einzelne
 | | |
 |---|---|
 | [Spielen](docs/spielen.md) | Menü, Profile, Steuerung, zu zweit, Koop-Stellen, Fanshop, Debug-Menü |
+| [Einen Fanshop-Artikel anlegen](docs/fanshop-artikel-anlegen.md) | Katalogeintrag, Muster als Maske, Preise, Prüfungen |
 | [Ein Level dazubauen](docs/level-bauen.md) | Leveldaten, Prüfungen, Länge und Bestzeiten je Level |
 | [Bot, Lerner und Prüfwerkzeuge](docs/bot-und-pruefen.md) | lernender Bot, Entwurfsbericht, Auflage-Regel, wiederholbar messen, gleich in jedem Browser |
 | [Figur und Animationen](docs/figur.md) | Animations-Schau, Figur und einzelne Teile ändern |

@@ -52,7 +52,7 @@ import { KARTENFARBE, AUGENFARBE, teileUmfaerben, bauUmfaerben, musterTeile, gru
          bereichVon, helligkeit, artikelBau as bauMitArtikel } from "../kunst/ausstattung.mjs";
 import { faerben, tafel, VORLAGE, artikelLage, rgb, mal } from "../src/logik/umfaerben.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
-import { anprobieren, leer, KATEGORIEN } from "../src/logik/fanshop.ts";
+import { anprobieren, leer, probieren, TECHNIK } from "../src/logik/fanshop.ts";
 
 const require = createRequire(import.meta.url);
 const sharp = require("sharp");
@@ -227,7 +227,8 @@ async function fingerabdruck() {
     "werkzeug/fanshop-atlas.mjs", "kunst/ausstattung.mjs", "kunst/atlas-raster.mjs", "src/logik/umfaerben.ts",
     // Wie figurSvg zeichnet, kann sich aendern, ohne dass sich der Atlas aendert (etwa was mit dem Blick wandert).
     "kunst/figur-bau.mjs",
-    "src/logik/fanshop-katalog.ts",
+    // Der Katalog und wie aus ihm ein Look wird (etwa der Ton eines Musters aus der Fellfarbe, ADR 0081).
+    "src/logik/fanshop-katalog.ts", "src/logik/fanshop.ts",
     ...MUSTER.map((m) => `kunst/muster/${m}.svg`), ...ARTIKEL.map((a) => `kunst/artikel/${a}.svg`),
   ];
   for (const d of dateien) h.update(d).update(await readFile(WURZEL + d));
@@ -506,12 +507,10 @@ const LADEN_AUSSCHNITT = {
   kopf: { teile: ["kopf", "auge-hinten", "auge-vorn", "artikel"], rahmen: { x: 160, y: 20, breite: 410, hoehe: 444 } },
   augen: { teile: ["kopf", "auge-hinten", "auge-vorn"], rahmen: { x: 293, y: 199, breite: 214, hoehe: 136 }, oval: true },
 };
-const AUSSCHNITT_FUER = { schuhe: "schuh", kopf: "kopf", fellfarbe: "kopf", fellmuster: "kopf", augen: "augen" };
+/** Je Technik eines Platzes (logik/fanshop.ts, TECHNIK): Ein neuer Platz mit vorhandener Technik bekommt so seine Bilder. */
+const AUSSCHNITT_FUER = { schuhe: "schuh", aufsatz: "kopf", fellfarbe: "kopf", fellmuster: "kopf", augen: "augen" };
 /** Der Ring um das Oval, in Bildpunkten des Ladenbilds. */
 const OVAL_RING = 8;
-
-/** Was auf einem Reiter steht: ein Artikel daraus, zur Probe getragen. */
-const REITER = { schuhe: "schuhe-rot", kopf: "kappe", fell: "fell-grau" };
 
 /** Ein Ladenbild: `look` wie im Spiel (logik/fanshop.ts), `art` ein LADEN_AUSSCHNITT. */
 async function ladenBild(look, art) {
@@ -523,7 +522,8 @@ async function ladenBild(look, art) {
   const svgMit = async (farben) => {
     const neu = umfaerber(farben);
     let t = teileUmfaerben(teile, neu);
-    if (look.kopf && welche.includes("artikel")) t = { ...t, artikel: await artikelTeil(look.kopf) };
+    // Die Karte zeigt einen Aufsatz allein (anprobiert am Wolf der Vorlage), also hoechstens einen.
+    if (look.aufsaetze?.length && welche.includes("artikel")) t = { ...t, artikel: await artikelTeil(look.aufsaetze[0]) };
     return figurSvg(t, pose, nur(bauUmfaerben(artikelBau(true), neu)), opt);
   };
   const bild = await zeichnen(await svgMit(look), b, h);
@@ -566,17 +566,22 @@ async function ovalFassen(bild, b, h) {
     .composite([{ input: Buffer.from(ring) }]).png().toBuffer({ resolveWithObject: true });
 }
 
-/** Alle Ladenbilder: je Artikel eines, je Reiter eines. */
+/**
+ * Alle Ladenbilder: je Artikel eines. Reiter und Unterreiter zeigen das Bild
+ * eines ihrer Artikel (BEREICHE im Katalog), brauchen also keine eigenen.
+ */
 async function ladenBilder() {
   const stand = leer();
-  const auftrag = [
-    ...KATALOG.filter((a) => AUSSCHNITT_FUER[a.platz]).map((a) => [a.id, anprobieren(stand, KATALOG, a), AUSSCHNITT_FUER[a.platz]]),
-    ...KATEGORIEN.filter((k) => REITER[k]).map((k) => {
-      const a = KATALOG.find((x) => x.id === REITER[k]);
-      if (!a) throw new Error(`Reiter ${k}: kein Artikel ${REITER[k]}`);
-      return [`reiter-${k}`, anprobieren(stand, KATALOG, a), AUSSCHNITT_FUER[a.platz]];
-    }),
-  ];
+  const auftrag = KATALOG.filter((a) => AUSSCHNITT_FUER[TECHNIK[a.platz]])
+    .map((a) => [a.id, anprobieren(stand, KATALOG, a), AUSSCHNITT_FUER[TECHNIK[a.platz]]]);
+  // Ein Fellmuster ist eine Maske mit dem Ton der Fellfarbe (ADR 0081): seine
+  // Karte zusaetzlich in jeder Fellfarbe, als "<muster>@<fell>". Der Laden zeigt
+  // die, deren Fell der Wolf gerade hat; ohne Fellfarbe das Bild auf Grau.
+  const fellPlatz = Object.keys(TECHNIK).find((p) => TECHNIK[p] === "fellfarbe");
+  for (const fell of KATALOG.filter((f) => f.platz === fellPlatz && !f.grund)) {
+    for (const m of KATALOG.filter((a) => TECHNIK[a.platz] === "fellmuster"))
+      auftrag.push([`${m.id}@${fell.id}`, anprobieren(stand, KATALOG, m, probieren({}, fell)), AUSSCHNITT_FUER.fellmuster]);
+  }
   return Promise.all(auftrag.map(async ([name, look, art]) => ({ name, ...(await ladenBild(look, art)) })));
 }
 
