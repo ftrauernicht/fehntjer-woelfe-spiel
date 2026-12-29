@@ -82,6 +82,11 @@ mit `--nicht-speichern` unverändert.
 Hilfswerkzeuge: `gelaende-lesen.mjs` (Tritte, Lücken, Höhen), `stand-pruefen.mjs`
 (trägt dieser Startpunkt?), `mess-fenster-zu.mjs` (Notbremse für
 stehengebliebene Messfenster; mit `--ports 9410-9419` nur die eines Strangs).
+Jedes Werkzeug legt sein Browserprofil über `wegwerf-profil.mjs` an
+(`wolf-*` im Temp-Ordner) und löscht es, sobald der Browser beendet ist.
+Was ein hart beendeter Lauf liegen lässt, räumt der nächste Start weg:
+Ordner älter als zwei Stunden, deren Browser nicht mehr läuft. Von Hand:
+`node werkzeug/wegwerf-profil.mjs [--minuten 120] [--nur wolf-probe-941] [--zeigen]`.
 Wie die Zahlen zustande kommen und welche fünf
 Fehler ein Messwerkzeug unglaubwürdig machen, steht in
 [wissen/2026-12-16-ein-level-vermessen.md](../wissen/2026-12-16-ein-level-vermessen.md).

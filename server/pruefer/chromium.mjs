@@ -22,6 +22,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,7 +86,7 @@ const ersteZeilen = (text) => text.split(/\r?\n/).map((z) => z.trim()).filter(Bo
  * `schliessen()` zurueck. `bereit`: ein Ausdruck, der true liefern muss, bevor
  * die Seite als geladen gilt. Scheitert der Start, wirft es einen StartFehler.
  * `schliessen()` gibt ein Versprechen, das sich erfuellt, wenn der Browser
- * weg ist (hoechstens fuenf Sekunden).
+ * weg ist (hoechstens fuenf Sekunden) und sein Wegwerf-Ordner geloescht.
  */
 export async function chromiumStarten({ url, port, bereit = "true", startFristMs = 60_000, schalter = [], pfad = chromiumPfad() }) {
   await aufPortWarten(port);
@@ -124,7 +125,11 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
   let zu = null;
   const schliessen = () => {
     if (zu) return zu;
-    zu = Promise.race([new Promise((r) => { if (beendet) r(); else kind.once("exit", () => r()); }), schlaf(5000)]);
+    // Erst loeschen, wenn der Browser weg ist, und mit Wiederholungen: Unter Windows halten seine
+    // Kindprozesse die Dateien noch einen Moment (rmSync gleich nach kill() scheiterte still).
+    // Im Versprechen, damit ein Aufrufer, der danach endet, das Loeschen nicht abschneidet.
+    zu = Promise.race([new Promise((r) => { if (beendet) r(); else kind.once("exit", () => r()); }), schlaf(5000)])
+      .then(() => rm(ordner, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }).catch(() => { /* egal */ }));
     try { ws?.close(); } catch { /* egal */ }
     try { kind.kill(); } catch { /* egal */ }
     if (WINDOWS) {
@@ -133,7 +138,6 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
       try { process.kill(-kind.pid, "SIGKILL"); } catch { /* schon weg */ }
     }
     try { kind.stderr.destroy(); } catch { /* egal */ }
-    setTimeout(() => { try { rmSync(ordner, { recursive: true, force: true }); } catch { /* egal */ } }, 500);
     return zu;
   };
   const scheitern = (text) => { schliessen(); return new StartFehler(text, ersteZeilen(stderr)); };

@@ -38,13 +38,13 @@
  * Mit --fotos legt es die Ansichten in voller Groesse ab. Exit 0 gruen, 1 rot.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as netzServer } from "node:net";
-import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsWert } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { NICHT_VORAB, SW_DATEI, swLesen } from "./app-vite.mjs";
 import { alsAppErkannt, angebotZeigen, wegErkennen } from "../src/logik/app.ts";
 import { browserEinschaetzen, browserTippPasst, browserTippZeigen } from "../src/logik/browser.ts";
@@ -224,14 +224,15 @@ try {
   const API = `http://127.0.0.1:${apiPort}/gesund`;
 
   // Chrome, kopflos, mit eigenem Profil.
-  const profil = mkdtempSync(join(tmpdir(), "app-pruefen-"));
-  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil}`, "--no-first-run",
+  const profil = wegwerfProfil("app-pruefen");
+  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil.pfad}`, "--no-first-run",
     "--no-default-browser-check", ...CHROME_SCHALTER, "about:blank"], { stdio: "ignore", detached: !WINDOWS });
+  profil.mitBrowser(chrome);
   aufraeumen.push(() => {
     try { chrome.kill(); } catch { /* weg */ }
     if (WINDOWS) spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
     else try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* weg */ }
-    setTimeout(() => rmSync(profil, { recursive: true, force: true }), 500);
+    return profil.wegraeumen();
   });
   let wsUrl = null;
   for (let i = 0; i < 80 && !wsUrl; i++) {

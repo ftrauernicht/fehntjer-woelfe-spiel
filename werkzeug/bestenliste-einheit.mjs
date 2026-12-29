@@ -17,10 +17,10 @@ import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, le
 import { bildZeichen } from "../src/logik/fern.ts";
 import { anzeigeName, besser, grundText, listen, listenName, listenZeit, statusText, unterscheidung, untergrenzeMs, vergleichen, vorabWerte } from "../src/logik/bestenliste.ts";
 import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
-import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gesundDatei, gesundLesen, gesundSchreiben } from "../server/pruefer/gesund.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 let rot = 0, gruen = 0;
 const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -173,7 +173,7 @@ pruefe(lies({ bestenliste: "ja" }).online === false && lies({ bestenliste: true 
 
 // --- Gesundheitsauskunft des Pruef-Arbeiters (ADR 0080): eigener Ordner, nur fuer diesen Nutzer ---
 {
-  const basis = mkdtempSync(join(tmpdir(), "bestenliste-einheit-"));
+  const basis = wegwerfProfil("bestenliste-einheit").pfad;
   try {
     pruefe(/fehntjer-woelfe-pruefer[\\/]gesund\.json$/.test(gesundDatei({})) && gesundDatei({ PRUEFER_GESUND_DATEI: "x" }) === "x",
       "Gesundheitsauskunft: Vorgabe im eigenen Unterordner, sonst PRUEFER_GESUND_DATEI");

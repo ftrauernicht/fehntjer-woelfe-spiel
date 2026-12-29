@@ -97,6 +97,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Menue, das Angebot auf Tablet, iPhone und
                                     iPad, ein neuer Stand wartet; die Erkennung
                                     des Browsers für den Tipp (CI, ADR 0079, 0084)
+                 wegwerf-profil.mjs Wegwerf-Ordner fuer Browserprofile: anlegen
+                                    (wolf-*), nach dem Lauf sicher loeschen, alte
+                                    Reste beim naechsten Start wegraeumen
+                 wegwerf-profil-pruefen.mjs die Regeln dazu ohne Browser (CI)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)

@@ -23,8 +23,7 @@
 import { randomBytes } from "node:crypto";
 import { clientIp, dienstStarten, proxyPruefer } from "../server/abgleich-dienst.mjs";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer as netzServer } from "node:net";
 import { pglite, postgres, wartenAuf, zielAusUmgebung } from "../server/datenbank.mjs";
@@ -32,6 +31,7 @@ import { profilZusammen } from "../src/logik/abgleich.ts";
 import { geheimnisText, KOPPEL_FRIST_MS, KOPPELZEICHEN, standPruefen, standText } from "../src/logik/kopplung.ts";
 import { lesen as fanshopLesen, look } from "../src/logik/fanshop.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 let fehler = 0, gut = 0;
 const pruefe = (ok, text) => { if (ok) gut++; else fehler++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -406,7 +406,7 @@ await dienst.schliessen();
 if (draht) {
   const frei = await new Promise((r) => { const s = netzServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
   const dPort = await new Promise((r) => { const s = netzServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const ordner = mkdtempSync(join(tmpdir(), "abgleich-pruefen-"));
+  const wegwerf = wegwerfProfil("abgleich-pruefen"), ordner = wegwerf.pfad;
   writeFileSync(join(ordner, "passwort"), "geheim\n");
   const kind = spawn(process.execPath, [new URL("../server/abgleich-dienst.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")], {
     env: { ...process.env, DATABASE_URL: "", PGHOST: "127.0.0.1", PGPORT: String(frei), PGDATABASE: "postgres", PGUSER: "postgres",
@@ -432,7 +432,7 @@ if (draht) {
   kind.kill();
   await new Promise((r) => kind.once("exit", r));
   await spaetDraht.stop(); await spaet.close();
-  rmSync(ordner, { recursive: true, force: true });
+  await wegwerf.wegraeumen();
 }
 
 await db.schliessen();

@@ -33,10 +33,10 @@
  * wie der Abruf ueber `mitschnittHolen()`, und `mitschnittAlsFolge` sagt,
  * wie lange die Annaeherung mit festen Bildern beim Original bleibt.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { messChrome } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 const schalter = (n, vor) => {
   const i = process.argv.indexOf(n);
@@ -125,7 +125,8 @@ function zeitplan(ms, z) {
   return ev.filter((e) => e.t < ms).sort((a, b) => a.t - b.t || (a.runter ? 1 : -1));
 }
 
-const herunter = mkdtempSync(join(tmpdir(), "wolf-mitschnitt-"));
+// Mit --behalten bleibt der Ordner zum Nachsehen; die naechste Altlastenrunde nimmt ihn nach zwei Stunden.
+const herunterOrdner = wegwerfProfil("mitschnitt", { behalten: BEHALTEN }), herunter = herunterOrdner.pfad;
 const zweiUrl = new URL(process.env.SPIEL_URL ?? "http://localhost:5180/");
 zweiUrl.searchParams.set("level", "probe");
 zweiUrl.searchParams.set("spieler", "2");
@@ -297,7 +298,7 @@ try {
 } finally {
   try { bws?.close(); } catch { /* egal */ }
   await schliessen();
-  if (!BEHALTEN) setTimeout(() => rmSync(herunter, { recursive: true, force: true }), 300);
+  if (!BEHALTEN) await herunterOrdner.wegraeumen();
   else console.log(`Download liegt in ${herunter}`);
 }
 console.log(fehler ? `FEHLER: ${fehler} Pruefung(en) nicht bestanden.` : "ALLES GRUEN.");

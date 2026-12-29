@@ -14,10 +14,9 @@
  * Node seit v22 selbst mitbringt - kein puppeteer noetig.
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeFileSync } from "node:fs";
 import { mitLevel } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 const CHROME = process.env.CHROME_PFAD
   ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -62,7 +61,7 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  * drei Drosselbremsen unten schalten auch das Malen frei.
  */
 async function chromeStarten(port, nr) {
-  const profil = mkdtempSync(join(tmpdir(), `wolf-probe-${port}-`));
+  const profil = wegwerfProfil(`probe-${port}`);
   // Nebeneinander, damit drei Fenster nicht uebereinander liegen.
   const breite = 640, hoehe = 480;
   const x = (nr % 3) * (breite + 12);
@@ -70,7 +69,7 @@ async function chromeStarten(port, nr) {
   const kind = spawn(CHROME, [
     ...(KOPFLOS ? ["--headless=new"] : []),
     `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profil}`,
+    `--user-data-dir=${profil.pfad}`,
     "--no-first-run", "--no-default-browser-check",
     // Ohne diese drei rechnet ein Fenster im Hintergrund ein Bild je
     // Sekunde - und dann misst man den Bildtakt statt das Level.
@@ -84,6 +83,7 @@ async function chromeStarten(port, nr) {
     // niemand mehr, welches wozu gehoert.
     ADRESSE,
   ], { stdio: "ignore" });
+  profil.mitBrowser(kind);
 
   for (let i = 0; i < 60; i++) {
     await schlaf(250);
@@ -203,7 +203,8 @@ async function main() {
   const aufraeumen = () => {
     for (const inst of instanzen) {
       try { inst.kind.kill(); } catch { /* egal */ }
-      try { rmSync(inst.profil, { recursive: true, force: true }); } catch { /* egal */ }
+      // Erst wenn Chrome weg ist; beim Prozessende uebernimmt wegwerf-profil.mjs.
+      inst.profil.wegraeumen();
     }
     instanzen.length = 0;
   };

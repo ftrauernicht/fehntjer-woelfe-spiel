@@ -20,11 +20,11 @@
  *   Optionen: --dpr 2  --port 9887
  */
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { jsWert } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -43,14 +43,15 @@ const AUSSCHNITTE = {
   level: { wolf: [0, 360, 640, 360] },
 };
 
-const profil = mkdtempSync(join(tmpdir(), `wolf-schaerfe-${PORT}-`));
-const kind = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`,
+const profil = wegwerfProfil(`schaerfe-${PORT}`);
+const kind = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profil.pfad}`,
   "--no-first-run", "--no-default-browser-check", "--window-size=1280,720", `--force-device-scale-factor=${DPR}`,
   "about:blank"], { stdio: "ignore" });
+profil.mitBrowser(kind);
 const zu = () => {
   try { kind.kill(); } catch { /* egal */ }
   if (process.platform === "win32") spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
-  setTimeout(() => { try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ } }, 600);
+  profil.wegraeumen();   // sobald Chrome weg ist; beim Prozessende uebernimmt wegwerf-profil.mjs
 };
 process.on("exit", zu);
 
