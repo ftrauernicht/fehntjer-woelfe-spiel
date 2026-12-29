@@ -28,7 +28,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +56,8 @@ const seite = process.argv.includes("--gebaut")
   : `${process.env.SPIEL_URL ?? "http://localhost:5198/"}pruefen.html`;
 const protokoll = [];
 const PORT = Number(arg("--port", 9520));
-const GESUND = join(tmpdir(), `bestenliste-pruefen-gesund-${process.pid}.json`);
+const GESUND_ORDNER = mkdtempSync(join(tmpdir(), "bestenliste-pruefen-gesund-"));
+const GESUND = join(GESUND_ORDNER, "gesund.json");
 const arbeiter = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT,
   ruhenMs: 200, melden: (t) => protokoll.push(t), gesundDatei: GESUND });
 let weitere = [];
@@ -355,7 +356,7 @@ try {
   console.error(f);
 } finally {
   for (const w of weitere) await w.schliessen().catch(() => {});
-  rmSync(GESUND, { force: true });
+  rmSync(GESUND_ORDNER, { recursive: true, force: true });
   await arbeiter.schliessen();
   await dienst.schliessen();
   await db.schliessen();

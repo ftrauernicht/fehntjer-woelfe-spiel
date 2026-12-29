@@ -212,7 +212,7 @@ MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
 | `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
 | `PRUEFER_PORT`, `CHROMIUM_PFAD`, `PRUEFER_CHROMIUM_SCHALTER` | erster DevTools-Port (9520), Chromium, zusätzliche Schalter |
 | `PRUEFER_SELBSTTEST_MS`, `PRUEFER_WIEDERHOLEN_MS` | Selbsttest ohne Läufe (300000); kaputt: neuer Versuch (60000) |
-| `PRUEFER_GESUND_DATEI` | Gesundheitsauskunft, Vorgabe im Temp-Ordner (`fehntjer-woelfe-pruefer-gesund.json`) |
+| `PRUEFER_GESUND_DATEI` | Gesundheitsauskunft, Vorgabe `fehntjer-woelfe-pruefer/gesund.json` im Temp-Ordner (Ordner 0700, Datei 0600) |
 | `PRUEFER_GESUND_HOECHSTENS_MS` | nur für die Abfrage: so alt darf der letzte Erfolg sein (900000) |
 
 Die Datenbank-Variablen sind dieselben wie beim Dienst. Das Image des Arbeiters baut

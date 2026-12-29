@@ -17,6 +17,10 @@ import { faelschungen, fernLaufAus, laufAusArchiv, laufAusZuzweit, alsMensch, le
 import { bildZeichen } from "../src/logik/fern.ts";
 import { anzeigeName, besser, grundText, listen, listenName, listenZeit, statusText, unterscheidung, untergrenzeMs, vergleichen, vorabWerte } from "../src/logik/bestenliste.ts";
 import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
+import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gesundDatei, gesundLesen, gesundSchreiben } from "../server/pruefer/gesund.mjs";
 
 let rot = 0, gruen = 0;
 const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -166,6 +170,31 @@ pruefe(lies({ abgleich: true }).online === true && lies({ abgleich: true }).best
   "aeltere Einstellungen mit Weiterspielen an: Online an, die Liste kommt mit (Migration, ADR 0066)");
 pruefe(lies({ bestenliste: "ja" }).online === false && lies({ bestenliste: true }).online === true
   && lies({ online: true }).bestenliste === true, "nur true schaltet ein; Online und Liste gehen zusammen");
+
+// --- Gesundheitsauskunft des Pruef-Arbeiters (ADR 0080): eigener Ordner, nur fuer diesen Nutzer ---
+{
+  const basis = mkdtempSync(join(tmpdir(), "bestenliste-einheit-"));
+  try {
+    pruefe(/fehntjer-woelfe-pruefer[\\/]gesund\.json$/.test(gesundDatei({})) && gesundDatei({ PRUEFER_GESUND_DATEI: "x" }) === "x",
+      "Gesundheitsauskunft: Vorgabe im eigenen Unterordner, sonst PRUEFER_GESUND_DATEI");
+    const datei = join(basis, "neu", "gesund.json"), jetzt = Date.now();
+    gesundSchreiben(datei, { gesund: true, zeit: jetzt, geprueft: jetzt });
+    writeFileSync(`${datei}.${process.pid}.neu`, "Rest", { mode: 0o600 });
+    gesundSchreiben(datei, { gesund: false, zeit: jetzt, geprueft: jetzt, fehler: "kaputt" });
+    const r = gesundLesen(datei, { jetzt });
+    pruefe(!r.ok && r.stand?.fehler === "kaputt", "Gesundheitsauskunft: Ordner angelegt, Rest einer Nebendatei stoert nicht, wird ueberschrieben");
+    if (process.platform !== "win32") {
+      pruefe((statSync(join(basis, "neu")).mode & 0o777) === 0o700 && (statSync(datei).mode & 0o777) === 0o600,
+        "Gesundheitsauskunft: Ordner 0700, Datei 0600");
+      const offen = join(basis, "offen");
+      gesundSchreiben(join(offen, "gesund.json"), { gesund: true, zeit: jetzt });
+      chmodSync(offen, 0o777);
+      let abgelehnt = null;
+      try { gesundSchreiben(join(offen, "gesund.json"), { gesund: true, zeit: jetzt }); } catch (f) { abgelehnt = f.message; }
+      pruefe(/andere schreiben/.test(abgelehnt ?? ""), `Gesundheitsauskunft: Ordner, in den andere schreiben duerfen, wird verweigert (${abgelehnt})`);
+    }
+  } finally { rmSync(basis, { recursive: true, force: true }); }
+}
 
 console.log(`\n${gruen} gruen, ${rot} rot`);
 process.exit(rot ? 1 : 0);

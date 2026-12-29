@@ -45,7 +45,7 @@
  *   CHROMIUM_PFAD      wo Chromium liegt
  *   PRUEFER_CHROMIUM_SCHALTER  weitere Schalter, mit Leerzeichen getrennt
  *                      (im Container: --no-sandbox, siehe deploy/pruefer.Dockerfile)
- *   PRUEFER_GESUND_DATEI   wohin die Gesundheitsauskunft geht (Vorgabe unter os.tmpdir())
+ *   PRUEFER_GESUND_DATEI   wohin die Gesundheitsauskunft geht (Vorgabe: eigener 0700-Ordner unter os.tmpdir())
  *   PRUEFER_SELBSTTEST_MS  Selbsttest ohne Laeufe (300000)
  *   PRUEFER_WIEDERHOLEN_MS kaputt: so oft wieder versuchen (60000)
  */

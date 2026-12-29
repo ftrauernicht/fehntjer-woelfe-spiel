@@ -9,9 +9,13 @@
  *   { "gesund": true, "zeit": <ms, letzter Erfolg>, "geprueft": <ms, letzter Versuch>,
  *     "fehler": "<warum nicht, wenn nicht>" }
  *
- * Liegt sie unter os.tmpdir() (Vorgabe; im Container /tmp, das ohnehin
- * beschreibbar sein muss, weil Chromium dort arbeitet), oder wo
- * PRUEFER_GESUND_DATEI hinzeigt.
+ * Sie liegt, wo PRUEFER_GESUND_DATEI hinzeigt, sonst in einem eigenen Ordner
+ * unter os.tmpdir() (im Container /tmp, das ohnehin beschreibbar sein muss,
+ * weil Chromium dort arbeitet): fehntjer-woelfe-pruefer/gesund.json. Der Ordner
+ * wird mit Modus 0700 angelegt; gehoert er einem anderen Nutzer oder duerfen
+ * andere hineinschreiben, verweigert der Arbeiter das Schreiben, statt einer
+ * fremden Datei oder einem untergeschobenen Verweis zu folgen. Die Datei selbst
+ * entsteht mit 0600 und exklusiv (nie ueber eine schon liegende Datei).
  *
  * Als Programm ist das hier die Pruefung fuer Docker (HEALTHCHECK im
  * deploy/pruefer.Dockerfile) oder eine Ueberwachung:
@@ -23,19 +27,35 @@
  * prueft sich auch ohne Laeufe alle paar Minuten selbst; eine alte Datei
  * heisst also, dass er haengt oder nicht mehr laeuft.
  */
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const GESUND_HOECHSTENS_MS = 15 * 60_000;
 
-export const gesundDatei = (e = process.env) => e.PRUEFER_GESUND_DATEI || join(tmpdir(), "fehntjer-woelfe-pruefer-gesund.json");
+export const gesundDatei = (e = process.env) => e.PRUEFER_GESUND_DATEI || join(tmpdir(), "fehntjer-woelfe-pruefer", "gesund.json");
+
+/**
+ * Legt den Ordner an (0700) und prueft, dass nur dieser Nutzer hineinschreiben
+ * kann. Unter Windows liegt der Temp-Ordner ohnehin im eigenen Profil; dort
+ * sagen uid und Modus nichts.
+ */
+function ordnerSichern(ordner) {
+  mkdirSync(ordner, { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") return;
+  const s = statSync(ordner);
+  if (!s.isDirectory()) throw new Error(`${ordner} ist kein Ordner`);
+  if (s.uid !== process.getuid()) throw new Error(`${ordner} gehoert einem anderen Nutzer (uid ${s.uid})`);
+  if (s.mode & 0o022) throw new Error(`in ${ordner} duerfen auch andere schreiben (Modus ${(s.mode & 0o777).toString(8)})`);
+}
 
 /** Schreibt den Stand; erst in eine Nebendatei, dann umbenannt - so liest die Pruefung nie eine halbe. */
 export function gesundSchreiben(datei, stand) {
+  ordnerSichern(dirname(datei));
   const neu = `${datei}.${process.pid}.neu`;
-  writeFileSync(neu, `${JSON.stringify(stand)}\n`);
+  rmSync(neu, { force: true }); // Rest eines abgebrochenen Schreibens; "wx" wuerde sonst scheitern
+  writeFileSync(neu, `${JSON.stringify(stand)}\n`, { flag: "wx", mode: 0o600 });
   renameSync(neu, datei);
 }
 
