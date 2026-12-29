@@ -41,35 +41,74 @@ export function bautenMalen(s: Phaser.Scene, level: Level, boden: number): Kiebi
   return voegel;
 }
 
+/** Fluegelschlaege je Sekunde: Kiebitze schlagen langsam und tief. */
+const SCHLAEGE = 3.5;
+
 /**
  * Die Kiebitze nach dem Abstand zum naechsten Wolf: Unter dreieinhalb Kacheln
- * fliegen sie auf, je naeher, desto hoeher; die Fluegel schlagen nach der Uhr.
+ * fliegen sie auf, je naeher, desto hoeher; die Fluegel schlagen nach der Uhr,
+ * stufenlos von ganz oben (1) bis ganz unten (-1).
  */
 export function kiebitzeStellen(voegel: readonly Kiebitz[], woelfe: readonly number[], uhr: number): void {
   for (const v of voegel) {
     const d = woelfe.reduce((m, x) => Math.min(m, Math.abs(x - v.x)), Infinity);
     const auf = Math.max(0, Math.min(1, (W.k(3.5) - d) / W.k(2)));
-    const schlag = auf > 0 ? (Math.floor(uhr * 10) % 2 ? 1 : -1) : 0;
+    // Jeder Vogel mit eigenem Takt (nach seinem Platz), damit ein Schwarm nicht im Gleichschritt schlaegt.
+    const schlag = auf > 0 ? Math.sin((uhr * SCHLAEGE + v.x / 97) * 2 * Math.PI) : 0;
     kiebitz(v.bild.clear(), v.blick, auf, schlag);
     v.bild.setPosition(v.x, v.y - auf * W.k(2.6));
   }
 }
 
-/** Schwarzgruener Ruecken, weisser Bauch, die Holle am Hinterkopf; fliegend mit breiten, runden Fluegeln. */
+const KIEBITZ_DUNKEL = 0x1d2b25, KIEBITZ_ORANGE = 0xd86b3a;
+
+/**
+ * Schwarzgruener Ruecken, weisser Bauch, die Holle am Hinterkopf; fliegend mit
+ * einem breiten, runden Fluegel, der an der Schulter haengt.
+ *
+ * Von der Seite gesehen dreht sich der Fluegel um die Schulter: Oben und unten
+ * zeigt er seine volle Flaeche, waagerecht nur die Kante. Darum waechst er aus
+ * der Schulter nach oben oder unten heraus (`schlag` 1 bis -1) und bleibt immer
+ * mit dem Ruecken verbunden. Bis Dezember 2026 war er eine lose Ellipse, die
+ * 12 px ueber oder unter den Koerper sprang: oben mit Himmel dazwischen, unten
+ * wie eine zweite Haelfte des Vogels - "das Muster passt nicht".
+ */
 function kiebitz(g: Grafik, blick: 1 | -1, auf: number, schlag: number): void {
   const b = blick;
   g.fillStyle(WEISS).fillEllipse(0, -12, 30, 16);
-  g.fillStyle(0x1d2b25).fillEllipse(-3 * b, -16, 30, 10).fillCircle(12 * b, -22, 7);
+  g.fillStyle(KIEBITZ_DUNKEL).fillEllipse(-3 * b, -16, 30, 10).fillCircle(12 * b, -22, 7);
   g.fillStyle(WEISS).fillCircle(14 * b, -20, 3);
-  // Die Holle: zwei duenne Federn nach hinten oben.
-  g.lineStyle(2, 0x1d2b25).beginPath().moveTo(8 * b, -27).lineTo(-2 * b, -36).moveTo(9 * b, -26).lineTo(0, -33).strokePath();
-  g.fillStyle(0xd86b3a).fillTriangle(18 * b, -23, 18 * b, -20, 24 * b, -21);
-  if (auf > 0) {
-    g.fillStyle(0x1d2b25).fillEllipse(-2 * b, -18 - schlag * 12, 34, 12);
-    g.fillStyle(WEISS).fillEllipse(-12 * b, -18 - schlag * 15, 8, 6);
-  } else {
-    g.lineStyle(2, 0xd86b3a).beginPath().moveTo(-2, -5).lineTo(-3, 4).moveTo(3, -5).lineTo(4, 4).strokePath();
-  }
+  g.fillStyle(KIEBITZ_ORANGE).fillTriangle(18 * b, -23, 18 * b, -20, 24 * b, -21);
+  if (auf > 0) kiebitzFluegel(g, b, schlag);
+  else g.lineStyle(2, KIEBITZ_ORANGE).beginPath().moveTo(-2, -5).lineTo(-3, 4).moveTo(3, -5).lineTo(4, 4).strokePath();
+  // Die Holle zuletzt: zwei duenne Federn nach hinten oben. Sie ist das Kennzeichen
+  // des Kiebitz und soll auch ueber dem erhobenen Fluegel zu sehen sein.
+  g.lineStyle(2, KIEBITZ_DUNKEL).beginPath().moveTo(8 * b, -27).lineTo(-2 * b, -36).moveTo(9 * b, -26).lineTo(0, -33).strokePath();
+}
+
+/**
+ * Umriss des Fluegels: [x, Anteil] von der vorderen Schulter ueber die nach hinten
+ * gezogene, runde Spitze zur hinteren Schulter. Der Anteil sagt, wie weit der Punkt
+ * aus der Schulter heraussteht (1 = Spitze).
+ */
+const FLUEGEL: ReadonlyArray<readonly [x: number, anteil: number]> = [
+  [5, 0], [2, 0.45], [-3, 0.8], [-8, 0.98], [-14, 1.02], [-19, 0.92], [-21, 0.72], [-18, 0.4], [-13, 0],
+];
+
+/**
+ * Der Fluegel als Vieleck von der Schulter aus. `u` ist, wie weit er aus der
+ * Schulter heraussteht (oben positiv); ganz waagerecht bleibt ein schmaler
+ * Streifen auf dem Ruecken. Zeigt er seine Flaeche, schaut unter der Spitze ein
+ * weisser Rand hervor: die hellen Enden der Handschwingen. Nur die Spitze, nicht
+ * der ganze Umriss liegt weiss darunter - sonst blitzt an der Schulter, wo beide
+ * Kanten aufeinanderliegen, die Kantenglaettung weiss durch.
+ */
+function kiebitzFluegel(g: Grafik, b: 1 | -1, schlag: number): void {
+  const s = -18, u = 24 * schlag, kante = 3 * (Math.sign(u) || 1), flach = Math.abs(schlag) <= 0.35;
+  const punkte = (k: number, ab = 0): number[] => FLUEGEL.filter(([, a]) => a >= ab)
+    .flatMap(([x, a]) => [x * b, a === 0 ? s + kante / 1.5 : s - a * k * u - kante]);
+  if (!flach) flaeche(g.fillStyle(WEISS), punkte(1, 0.7));
+  flaeche(g.fillStyle(KIEBITZ_DUNKEL), punkte(flach ? 1 : 0.86));
 }
 
 /** Ein Vieleck aus x, y, x, y ... fuellen. */

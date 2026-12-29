@@ -144,3 +144,12 @@ Freigegeben hat der Betreiber alle neun Fragen aus dem
   nimmt die Wölfe über `KoopLage.nehmen` mit, wie ein Kahn.
 - Wer eine neue Stelle baut, die zwei Seiten trennt, muss sie in `sperrenLage` eintragen. Sonst
   zieht der Bildrand durch sie hindurch.
+
+## Nachtrag: der fliegende Kiebitz (29.12.2026)
+
+Im Flug wirkte der Kiebitz zerschnitten. Sein Flügel war eine lose Ellipse, die beim Schlagen
+12 px über oder unter den Körper sprang: oben mit Himmel dazwischen, unten wie eine zweite
+Hälfte des Vogels. Jetzt wächst der Flügel aus der Schulter nach oben oder unten heraus und
+schlägt stufenlos (3,5 Schläge je Sekunde, jeder Vogel mit eigenem Takt). Die Holle wird zuletzt
+gezeichnet und bleibt auch über dem erhobenen Flügel zu sehen. Reine Anzeige in
+`src/spiel/koop-bauten.ts`, nichts davon steht im Spielstand.

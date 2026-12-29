@@ -49,3 +49,11 @@ bleibt so, das Brötchen bleibt freiwillig. Fakten: [Der Kutterhafen](../wissen/
 - Ein angerempelter Ball rollt weg und ist nach der Gnadenfrist verloren. Vor Bällen auf ebenem Boden
   braucht der Wegweiser darum eine Etappe zum Stehenbleiben (`probe/hafen-etappen.json`), sonst schiebt
   er sie bis ins Hafenbecken.
+
+## Nachtrag: die Möwe am Körper verankert (29.12.2026)
+
+Die beiden Bilder `moewe-auf` und `moewe-ab` zeigen denselben Körper, sind aber verschieden hoch
+(54 und 72), weil der Flügel einmal nach oben und einmal nach unten heraussteht. Mit dem Ursprung
+in der Bildmitte sprang der Körper bei jedem Bildwechsel um 9 Spielpixel, die Möwe hopste.
+`src/spiel/hafen.ts` setzt den Ursprung jetzt auf die Körpermitte (y = 38 in `kunst/hafen.mjs`).
+Es bewegt sich nur noch der Flügel und das sanfte Auf und Ab. Reine Anzeige.

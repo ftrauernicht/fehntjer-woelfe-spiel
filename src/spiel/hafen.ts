@@ -23,6 +23,15 @@ interface Fahrendes {
 /** So lange fliegt die Diebin davon (s). */
 const FLUG = 1.7;
 const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, moewe: 5.2 };
+/**
+ * Wo in den beiden Moewenbildern der Koerper sitzt, als Anteil der Bildhoehe.
+ * Beide sind in kunst/hafen.mjs mit demselben Koerper gezeichnet (Mitte bei
+ * y = 38), aber verschieden hoch (54 und 72), weil der Fluegel einmal nach oben
+ * und einmal nach unten heraussteht. Mit dem Ursprung in der Bildmitte sprang
+ * der Koerper bei jedem Bildwechsel um 9 Spielpixel - der Vogel hopste, statt
+ * zu fliegen. Am Koerper verankert bewegt sich nur noch der Fluegel.
+ */
+const MOEWE_KOERPER = { "moewe-auf": 38 / 54, "moewe-ab": 38 / 72 } as const;
 /** So nah (Spielpixel) muss man an Theke, Katze, Fischer und Seehund heran. */
 const REICHWEITE = { brot: 50, hungrig: 62, winde: 46 };
 
@@ -196,8 +205,8 @@ export class Hafen {
     this.brot.setVisible(s.brot && l.lebt).setPosition(x + l.blick * 30, y + 8);
     this.moewe.setVisible(m.da && l.lebt);
     if (m.da) {
-      const schlag = Math.sin(uhr * 13);
-      this.moewe.setFrame(schlag > 0 ? "moewe-auf" : "moewe-ab").setFlipX(m.ab > 0)
+      const schlag = Math.sin(uhr * 13), bild = schlag > 0 ? "moewe-auf" : "moewe-ab";
+      this.moewe.setFrame(bild).setOrigin(0.5, MOEWE_KOERPER[bild]).setFlipX(m.ab > 0)
         .setPosition(x + m.ab, y - H.moeweHoch(m.ab) + schlag * 5);
     }
     for (const t of this.theken) t.setVisible(!s.brot);
