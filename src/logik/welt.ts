@@ -105,3 +105,59 @@ export function flankenHub(
   // Nach oben begrenzt, damit aus grosser Ferne kein Mondschuss wird.
   return Math.max(-hoechstens, Math.min(0, -hub));
 }
+
+// --- Rueckstoss nach einem Treffer -----------------------------------------
+
+/**
+ * Ein fester Koerper, so weit die Regel ihn braucht: links, rechts, Oberkante
+ * (Bildpunkte, y nach unten) und ob er gerade traegt. Ein StaticBody von
+ * Arcade passt so, wie er ist - die Regel selbst kennt Phaser nicht.
+ */
+export type Traeger = { readonly x: number; readonly right: number; readonly y: number; readonly enable: boolean };
+
+/**
+ * Wie weit eine Oberkante ueber der Sohle liegen darf und trotzdem als Grund
+ * unter dem Wolf zaehlt. Arcade trennt auf Bruchteile eines Bildpunkts genau,
+ * aber nicht auf null - ein paar Bildpunkte Luft, mehr nicht. Was hoeher
+ * liegt, ist eine Wand, und gegen die stoesst er ohnehin.
+ */
+export const GRUND_SPIEL = 4;
+
+/**
+ * Liegt unter der Strecke `von`..`bis` (Bildpunkte) irgendetwas, das traegt -
+ * in beliebiger Tiefe? Fuer einen einzelnen Punkt sind `von` und `bis` gleich.
+ *
+ * Beliebig tief mit Absicht: Eine Stufe hinab (von der Moortreppe auf die
+ * Stufe darunter) ist kein Abgrund. Abgrund ist nur, wo unten GAR NICHTS
+ * liegt: Wasser, ein Loch, der Rand der Welt.
+ */
+export function grundUnter(von: number, bis: number, fuss: number, traeger: Iterable<Traeger>): boolean {
+  for (const t of traeger)
+    if (t.enable && t.x <= bis && t.right >= von && t.y >= fuss - GRUND_SPIEL) return true;
+  return false;
+}
+
+/**
+ * DER RUECKSTOSS ENDET AN DER KANTE (ADR 0073).
+ *
+ * Ein Treffer kostet weiter fuenf Punkte, eine Karte und eine halbe Sekunde
+ * Taumeln ohne Steuerung. Aber der Stoss traegt den Wolf nicht mehr von
+ * festem Grund ueber die Kante ins Wasser: Wo er getragen wird und der
+ * naechste Schritt ueber nichts fuehrt, bleibt er stehen.
+ *
+ *   getragen    er steht, oder unter irgendeinem Teil seines Koerpers liegt
+ *               Grund (auch im Flug: er landet gerade am Ufer)
+ *   grundDort   unter seiner Mitte nach diesem Schritt liegt Grund
+ *
+ * Gemessen wird an der Mitte, nicht an der Koerperkante: So bleibt er mit
+ * halbem Koerper auf dem Ufer stehen, statt mit einer Zehe daran zu haengen.
+ * Haelt die Regel ihn an, waehrend seine Mitte schon ueber dem Wasser ist,
+ * faellt er senkrecht - auf das Stueck Ufer, ueber dem er noch ist.
+ *
+ * Wer ganz ueber dem Wasser ist (ein Treffer mitten im Sprung), fliegt wie
+ * vorher - der Stoss kann ihn dann sogar zurueck ans Ufer tragen, und das
+ * soll er auch weiter duerfen.
+ */
+export function rueckstossAnDerKante(vx: number, getragen: boolean, grundDort: boolean): number {
+  return getragen && !grundDort ? 0 : vx;
+}

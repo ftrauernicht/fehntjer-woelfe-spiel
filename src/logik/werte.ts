@@ -281,9 +281,9 @@ export const GEGNER_ABPRALL = 0.42;
  *   1. FUENF Baelle aus dem Pokal. Das kann einen ganzen Rang kosten.
  *   2. Sie fliegen SICHTBAR heraus und sind weg. Man sieht, was es
  *      gekostet hat, statt es an einer Zahl ablesen zu muessen.
- *   3. Ein halbe Sekunde TAUMELN: keine Steuerung, kein Tritt. In einer
- *      Sprungfolge ueber Wasser ist das oft das Aus - und genau dort
- *      stehen die Fuechse.
+ *   3. Ein halbe Sekunde TAUMELN: keine Steuerung, kein Tritt. Ueber eine
+ *      Kante ins Wasser traegt das seit ADR 0073 nicht mehr; auf Klappe
+ *      und Kahn kann eine halbe Sekunde ohne Steuerung trotzdem reichen.
  */
 export const GEGNER_KOSTET = 5;
 
@@ -303,7 +303,12 @@ export const TAUMEL_DAUER = 0.5;
 /** Wie schnell die verlorenen Baelle aus dem Wolf herausspritzen. */
 export const VERLUST_WUCHT = 290;
 export const GEGNER_SCHONFRIST = 1.2;
-/** Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt. */
+/**
+ * Der Stoss eines Treffers. Er war einmal so bemessen, dass er am Wassersaum
+ * ins Aus schickt (ADR 0018). Seit ADR 0073 endet er an der Kante
+ * (`rueckstossAnDerKante` in welt.ts) - die Staerke blieb, damit ein Treffer
+ * auf freiem Feld sich anfuehlt wie vorher.
+ */
 export const GEGNER_RUECKSTOSS = 520;
 export const GEGNER_RUECKSTOSS_HOCH = 300;
 

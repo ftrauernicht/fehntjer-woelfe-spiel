@@ -12,7 +12,8 @@ name: CI
 #                Levelanfang in kopflosem Chrome. Beide Läufe müssen bitgleich
 #                sein ("GLEICH") und ans Ziel kommen. Die Wege sind auf Windows
 #                gelernt - grün hier heißt also auch: Linux-Chrome rechnet
-#                dasselbe Spiel (ADR 0050).
+#                dasselbe Spiel (ADR 0050). Im Level probe dazu feste Tastenfolgen
+#                am ersten Ufer: Ein Treffer stößt nicht ins Wasser (ADR 0073).
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
@@ -164,6 +165,13 @@ jobs:
             fi
           done
           exit $rot
+
+      - name: Rückstoß am ersten Ufer (feste Tastenfolgen)
+        # ADR 0073: Level 1, erstes Ufer - ein Treffer stößt nicht mehr ins Wasser,
+        # wer stehen bleibt, sieht nach drei Treffern weiter Rot. Läuft nur im
+        # Level probe und auch nach rotem Bestweg: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() && matrix.level == 'probe' }}
+        run: node werkzeug/rueckstoss-pruefen.mjs --port 9861
 
   oberflaeche:
     name: Menü, Auswahl, Profile, Fanshop, zu zweit

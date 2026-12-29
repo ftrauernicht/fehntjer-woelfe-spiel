@@ -29,7 +29,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0015](0015-schauplatz-fehn.md) | Das Spiel spielt auf dem Fehn, und eine Plattform braucht einen Grund | Angenommen |
 | [0016](0016-wasser-ist-aus.md) | Wasser ist aus, und die Rettung liegt am Abschnittsanfang | Angenommen |
 | [0017](0017-baelle-pokale-stadion.md) | Bälle öffnen das Stadion, Pokale öffnen das Endspiel | Teils ersetzt |
-| [0018](0018-baelle-sind-hindernisse.md) | Bälle sind Hindernisse, und der Pokal füllt sich | Angenommen |
+| [0018](0018-baelle-sind-hindernisse.md) | Bälle sind Hindernisse, und der Pokal füllt sich | Angenommen; Rückstoß ins Wasser geändert durch 0073 |
 | [0019](0019-eckfahnen-als-rettungspunkte.md) | Eckfahnen als Rettungspunkte, und davon wenige | Angenommen |
 | [0020](0020-gegner-schlagen-lohnt-sich.md) | Gegner schlagen lohnt sich, drei Treffer sind ein Platzverweis | Angenommen |
 | [0021](0021-schwerkraft-ducken-und-ein-langes-level.md) | Schwerkraft für alle, Ducken als Mechanik, und ein Level, das dauert | Angenommen |
@@ -83,6 +83,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0070](0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md) | Impressum und Datenschutz als eigene HTML-Seiten, Angaben des Betreibers an einer Stelle, ausgeliefert erst ohne Platzhalter und ohne Entwurf; Spenden nur mit echtem Ziel, Stand statt Version, kein „Probelauf“, leere Konsole | Angenommen; Angaben und Prüfung der Datenschutzerklärung offen | 2026-12-28 |
 | [0071](0071-augenfarben-im-fanshop.md) | Augenfarben im Fanshop: Blau bleibt Grundausstattung, Braun, Grün und Gold als zweite Reihe im Reiter „Kopf“, eigene Augenkarte aus dem Rig, der Iris-Anteil jedes Bildpunkts wird gegen die neue Farbe getauscht | Angenommen | 2026-12-28 |
 | [0072](0072-texte-fuer-kinder-und-eltern.md) | Texte für Kinder und Eltern: höchstens zwei kurze Zeilen, ein Name je Ding (Geheimbilder, Karte zum Weiterspielen, Aufgabe, Reiter „Level“/„Zusammen“), nur nennen, was das Gerät hat, Elterntexte mit denselben Fakten wie Code und Datenschutzseite | Angenommen | 2026-12-29 |
+| [0073](0073-rueckstoss-endet-an-der-kante.md) | Der Rückstoß eines Treffers endet an der Kante: Solange der Wolf taumelt, trägt ihn der Stoß nicht von festem Grund ins Wasser oder in ein Loch; Punkte, Karte, Taumeln und Stoßstärke bleiben, Treffer im Sprung über dem Wasser wie vorher; ändert den Satz „wer getroffen wird, fliegt ins Wasser“ aus 0018 | Angenommen | 2026-12-29 |
 
 ## Status-Werte
 
