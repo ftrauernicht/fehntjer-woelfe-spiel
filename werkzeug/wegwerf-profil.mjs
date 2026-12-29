@@ -183,8 +183,11 @@ function ordnerBelegt(pfad, prozesse) {
   catch { return true; }
   // Die Ebene darunter auch: Der Pruef-Arbeiter legt das Profil in <ordner>/profil an.
   for (const d of [pfad, ...unter]) {
-    for (const s of SPERRDATEIEN) {
-      try { closeSync(openSync(join(d, s), "r+")); }
+    // Nur unter Windows sagt das Oeffnen etwas: Dort ist die Sperre verbindlich, unter Linux/macOS
+    // nur beratend (dafuer gibt es dort ps und die Verweise). "r+" legt nichts an; der Modus
+    // 0o600 gilt nur fuer eine neue Datei und steht fuer die CodeQL-Regel insecure-temporary-file da.
+    if (WINDOWS) for (const s of SPERRDATEIEN) {
+      try { closeSync(openSync(join(d, s), "r+", 0o600)); }
       catch (f) { if (f.code !== "ENOENT" && f.code !== "ENOTDIR") return true; }
     }
     for (const s of SPERRVERWEISE) {
