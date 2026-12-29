@@ -43,7 +43,8 @@ Es läuft in `npm run level:pruefen` mit.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit
 Taste, Mausklick und Finger. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke
-mit Tasten und Mausklicks; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
+mit Tasten, Mausklicks und Finger, die Schranke auch mit den breitesten Zahlwörtern, die
+sie ziehen kann; `--fotos <ordner>` legt von jeder Seite ein Bild ab.
 `werkzeug/profile-pruefen.mjs` prüft Namen, Profilregel, Zusammenführen, Speicher (Umstellung,
 kaputte Liste, neuere Fassung, Wechsel, Löschen) und die Profilwahl mit Tasten und Mausklicks;
 `--ohne-browser` nur die Regel. `npm run dienst:pruefen` prüft den Abgleich-Dienst mit zwei

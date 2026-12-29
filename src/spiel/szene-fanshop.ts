@@ -442,8 +442,9 @@ export class SzeneFanshop extends Phaser.Scene {
     }).setOrigin(0.5, 0.5));
   }
 
+  /** Wie in szene-menue.ts: einen Hundertstel Bildpunkt schmaler, damit es auch gerechnet passt. */
   private passend(t: Phaser.GameObjects.Text, breite: number): Phaser.GameObjects.Text {
-    if (t.width > breite) t.setScale(breite / t.width);
+    if (t.width > breite) t.setScale((breite - 0.01) / t.width);
     return t;
   }
 

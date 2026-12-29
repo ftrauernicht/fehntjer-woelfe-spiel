@@ -1396,9 +1396,21 @@ export class SzeneMenue extends Phaser.Scene {
     this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
   }
 
-  /** Zu breite Schrift wird kleiner statt umzubrechen: Ein Name bleibt eine Zeile. */
+  /**
+   * Zu breite Schrift wird kleiner statt umzubrechen: Ein Name bleibt eine Zeile.
+   * Auch das breiteste Zahlwort der Elternschranke ("siebentausendsiebenhundert-
+   * siebenundzwanzig") bleibt eine Zeile: Zwischen Frage und Eingabefeld ist
+   * gut 80 px Platz. Zwei Zeilen haetten dort knapp 30 px, eine Zeile auf die
+   * Breite verkleinert hat mit der Windows-Schrift 42 px - auch am Handy
+   * hochkant die groesste Schrift unter der Ueberschrift (gemessen 29.12.2026).
+   *
+   * Skaliert wird auf einen Hundertstel Bildpunkt unter `breite`: Genau
+   * `breite / width` ergibt mal `width` gerechnet fuer jede zehnte Breite
+   * 940.0000000000001 statt 940 - zu sehen ist das nicht, aber eine Pruefung
+   * mit `<= breite` wird davon zufaellig rot (CI 29.12.2026).
+   */
   private passend(t: Phaser.GameObjects.Text, breite: number): Phaser.GameObjects.Text {
-    if (t.width > breite) t.setScale(breite / t.width);
+    if (t.width > breite) t.setScale((breite - 0.01) / t.width);
     return t;
   }
 
