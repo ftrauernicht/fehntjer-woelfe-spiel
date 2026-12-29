@@ -27,6 +27,10 @@
  *              haelt rechts (dasselbe Ziel wie allein, Bild 4423). Danach spielt ein frisches Spiel die Aufzeichnung nach
  *              (wie die Bestenliste es taete) und muss dasselbe Ende finden.
  *   allein     Der Gast geht mitten im Lauf; der Gastgeber spielt allein weiter.
+ *   blase      Koop-Probe, 80 ms, 3 s Abriss; waehrend die Leitung weg ist, kommt beim
+ *              Gastgeber Spieler 1 in die Blase. Nach dem Wiederverbinden reicht ein Stand,
+ *              danach ist Spieler 1 auf beiden Geraeten gleich (ADR 0075).
+ *   blasegast  dasselbe, aber beim Gast: Danach haengt keine Blase an Spieler 1.
  *   nachfrage  Esc beim Gast (ADR 0069): Das Spiel laeuft weiter, oben steht "☰ Zu den Leveln?" und
  *              verschwindet nach drei Sekunden; Esc zweimal fuehrt beide zur Levelwahl.
  *
@@ -205,6 +209,40 @@ function bestweg(level) {
   return { folge: weg(A.ziel.weg, A.ziel.bilder), startwert: A.startwert, bilder: A.ziel.bilder };
 }
 
+const SZENE = `messhaken.scene.getScene("probe")`;
+/** Spieler 1 auf einem Geraet: steht er, ist er in der Blase (wie lange schon), wo. */
+const spieler1 = (g) => g.werten(`(() => { const s = ${SZENE}, z = s.woelfe[0];
+  return { lebt: z.lebt, blase: z.blase ? z.blase.seit : null, x: z.wolf.x, y: z.wolf.y, an: z.wolf.body.enable,
+           zweiterLebt: s.woelfe[1].lebt, summe: s.zustandsPruefsumme() }; })()`);
+
+/** Siehe `blase` unten: Abriss, dabei kommt auf Geraet `wo` Spieler 1 in die Blase. */
+async function blaseNachAbriss(wo) {
+  leitungen.forEach((l) => l.stellen({ laufzeit: 80, schwankung: 20 }));
+  await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+  const HALT = 900;
+  for (const g of geraete) await g.werten(`${H}.pruefen(${jsWert({ haltBei: HALT })})`);
+  await warten((z) => z[1].bild >= 400, 30_000, "Gast bei Bild 400");
+  leitungen[1].abreissen(3000);
+  await warten((z) => z[0].verbindung === "partner-weg" && z[1].verbindung === "getrennt", 5000, "beide merken den Abriss");
+  await schlaf(300);
+  const g = geraete[wo], wer = wo ? "Gast" : "Gastgeber";
+  const vorher = await spieler1(g);
+  await g.werten(`void ${SZENE}.alsWolf(${SZENE}.woelfe[0], () => ${SZENE}.aus("wasser"))`);
+  const jetzt = await spieler1(g);
+  pruefe(vorher.lebt && vorher.zweiterLebt && jetzt.blase !== null, `waehrend des Abrisses kommt beim ${wer} Spieler 1 in die Blase, Spieler 2 steht`);
+  await warten((z) => z.every((x) => x.verbindung === "verbunden"), 15_000, "wieder verbunden");
+  const z = await warten((x) => x.every((y) => y.bild >= HALT), 60_000, `beide bei Bild ${HALT}`);
+  const m = z[0].meldungen.map((x) => x.art);
+  pruefe(m.includes("abweichung") && m.includes("stand-gesendet") && m.includes("gleich-nach-laden"),
+    `nach dem Wiederverbinden merkt der Gastgeber es und schickt den Stand (${[...new Set(m)].join(", ")})`);
+  const gesendet = m.filter((x) => x === "stand-gesendet").length;
+  pruefe(gesendet === 1, `ein Stand reicht (${gesendet} geschickt)`);
+  const [a, b] = await Promise.all(geraete.map(spieler1));
+  pruefe(a.summe === b.summe, `beide bei Bild ${HALT} mit derselben Summe (${a.summe}, ${b.summe})`);
+  pruefe(a.lebt === b.lebt && a.blase === b.blase && a.x === b.x && a.y === b.y && a.an === b.an,
+    `Spieler 1 auf beiden Geraeten gleich (${[a, b].map((p) => `${p.lebt ? "steht" : "aus"}${p.blase !== null ? " in der Blase" : ""} bei ${(p.x / 48).toFixed(2)}`).join(" / ")})`);
+}
+
 const LAEUFE = {
   async schleuse() {
     leitungen.forEach((l) => l.stellen({}));
@@ -241,6 +279,17 @@ const LAEUFE = {
     pruefe(true, "nach dem Abriss: beide wieder verbunden");
     gleichPruefen(await laufBeenden({ frist: 90_000 }), erwartetAus(KOOP));
   },
+  /*
+   * Abriss, und waehrend die Leitung weg ist, laufen die Geraete auseinander: Beim
+   * Gastgeber (`blase`) oder beim Gast (`blasegast`) kommt Spieler 1 in die Blase.
+   * Nach dem Wiederverbinden merkt der Gastgeber die Abweichung und schickt seinen
+   * Stand. Danach muss Spieler 1 auf beiden Geraeten dasselbe tun - in der Blase
+   * fliegen oder stehen. Bis zum 29.12.2026 trug der Stand die Blase von Spieler 1
+   * nicht: Beim Gast blieb sie haengen (er spielte weiter, die Blase ging mit) oder
+   * fehlte (er ging an die Fahne, der Gastgeber holte ihn mit der Blase ab).
+   */
+  async blase() { await blaseNachAbriss(0); },
+  async blasegast() { await blaseNachAbriss(1); },
   async probe() {
     leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 30 }));
     const b = bestweg("probe");

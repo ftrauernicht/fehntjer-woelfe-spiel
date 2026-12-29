@@ -354,6 +354,8 @@ export class Gleichlauf {
    */
   wiederda(): void {
     if (this.allein || this.aus) return;
+    // Das Warten auf ihn faengt neu an: Er ist ja eben zurueckgekommen (Sitzung.takt).
+    if (this.wartetSeit !== null) this.wartetSeit = this.o.uhr();
     this.o.senden(JSON.stringify({ art: "empfangen", lauf: this.start.lauf, bis: this.bis[this.er] }));
     if (this.wartetGeladen?.daten) this.o.senden(this.wartetGeladen.daten);
   }
