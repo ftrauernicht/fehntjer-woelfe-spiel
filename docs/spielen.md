@@ -416,7 +416,7 @@ Esc gelten für beide, die Pause hält beide an; neu starten und zu den Leveln g
 („Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
-zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
+zum anderen und steht dann neben ihm auf demselben Boden – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
 geht nicht in die eigene Bestenliste und bringt keine Medaille allein, aber Punkte für den Fanshop
 (siehe oben). Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`

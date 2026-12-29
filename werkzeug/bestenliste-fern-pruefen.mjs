@@ -11,7 +11,7 @@
  *
  * Startet den Treff (treff/treff.mjs) und zwei kopflose Chrome (--port, --port+1),
  * legt in jedem ein Profil an und spielt ueber die Pruefhaken von spiel/fern-spiel.ts
- * den Bestweg von "probe" online (Spieler 2 haelt rechts, wie werkzeug/fern-pruefen.mjs).
+ * den Bestweg von "probe" online (Spieler 2 drueckt nichts, wie werkzeug/fern-pruefen.mjs).
  * Danach muss in beiden Ablagen (IndexedDB) derselbe Lauf liegen - derselbe, den
  * `laufAusFern` aus der Aufzeichnung des Gastgebers macht -, und eine Pruefseite
  * (--port+3) spielt ihn nach: geschafft im letzten Bild, Urteil "eingetragen".
@@ -79,7 +79,7 @@ try {
   for (const g of geraete) { await menueDa(g); await g.werten(`${H}.treff(${jsWert(`ws://127.0.0.1:${TREFF_PORT}`)})`); }
 
   const b = bestweg("probe");
-  const folge = b.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+  const folge = b.folge.map(({ t, n }) => ({ t: `${t}|`, n }));
   await geraete[0].werten(`${H}.oeffnen()`);
   const [za] = await warten((z) => !!z[0]?.code, 8000, "Raum offen");
   await geraete[1].werten(`${H}.beitreten(${jsWert(za.code.split("-"))})`);

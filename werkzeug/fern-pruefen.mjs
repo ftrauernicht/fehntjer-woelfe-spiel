@@ -16,8 +16,11 @@
  * eine feste Folge, je Geraet die Tasten seines Wolfs.
  *
  * Laeufe (alle, oder die mit --nur):
+ *   freilassen Level "probe", Gastgeber als Handy hochkant, Gast als Tablet quer: Spieler 2
+ *              springt in den Kanal, die Blase bringt ihn zu Spieler 1, danach steht er dort
+ *              auf beiden Geraeten frei, und beide sind gleich (zuzweit-pruefen.mjs, 3c).
  *   schleuse   Schleuse, ungestoert, vierfaches Tempo: probe/schleuse-zuzweit.json
- *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 5503f588).
+ *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 67de883f).
  *              Danach hat jedes Geraet sein eigenes Profil mit der Schleuse im Teil
  *              "zusammen" und den Punkten dafuer (ADR 0078).
  *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s.
@@ -26,7 +29,7 @@
  *   abriss     Koop-Probe, 80 ms: die Leitung des Gasts reisst 3 s ab; beide warten,
  *              der Gast kommt wieder, der Lauf endet gleich.
  *   probe      Level "probe": Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2
- *              haelt rechts (dasselbe Ziel wie allein, Bild 4423). Danach spielt ein frisches Spiel die Aufzeichnung nach
+ *              drueckt nichts (dasselbe Ziel wie allein, Bild 4423). Danach spielt ein frisches Spiel die Aufzeichnung nach
  *              (wie die Bestenliste es taete) und muss dasselbe Ende finden.
  *   allein     Der Gast geht mitten im Lauf; der Gastgeber spielt allein weiter.
  *   blase      Koop-Probe, 80 ms, 3 s Abriss; waehrend die Leitung weg ist, kommt beim
@@ -293,7 +296,51 @@ async function blaseNachAbriss(wo) {
     `Spieler 1 auf beiden Geraeten gleich (${[a, b].map((p) => `${p.lebt ? "steht" : "aus"}${p.blase !== null ? " in der Blase" : ""} bei ${(p.x / 48).toFixed(2)}`).join(" / ")})`);
 }
 
+/**
+ * Wie zuzweit-pruefen.mjs (3c): Spieler 2 springt in den ersten Kanal von "probe", Spieler 1
+ * steht drueben (die ersten 150 Bilder des Bestwegs). Bis zum 29.12.2026 stand Spieler 2 nach
+ * dem Platzen im Boden, fiel hindurch und kam wieder in die Blase, immer wieder.
+ */
+const FREILASSEN = [{ t: "|R", n: 6 }, { t: "RJ|R", n: 21 }, { t: "R|R", n: 22 }, { t: "RS|R", n: 21 }, { t: "RS|RJ", n: 12 },
+  { t: "RS|R", n: 2 }, { t: "RJ|R", n: 13 }, { t: "RS|R", n: 17 }, { t: "R|R", n: 1 }, { t: "RJ|R", n: 11 }, { t: "R|R", n: 12 },
+  { t: "RS|R", n: 12 }, { t: "|R", n: 132 }, { t: "|", n: 198 }];
+/** Ein Geraet bekommt eine Bildgroesse wie ein Handy oder ein Tablet; ohne Angabe wieder seine eigene. */
+let cdpNr = 5e6;
+const bildgroesse = (g, b) => g.ws.send(JSON.stringify(b
+  ? { id: ++cdpNr, method: "Emulation.setDeviceMetricsOverride", params: { width: b.breite, height: b.hoehe, deviceScaleFactor: b.mobil ? 3 : 2, mobile: b.mobil } }
+  : { id: ++cdpNr, method: "Emulation.clearDeviceMetricsOverride", params: {} }));
+
 const LAEUFE = {
+  /*
+   * Aus der Blase bleibt man draussen, online zwischen Handy hochkant (Gastgeber, 390 x 844)
+   * und Tablet quer (Gast, 1180 x 820) wie im Befund: Bei Bild 300 steht Spieler 2 auf beiden
+   * Geraeten neben Spieler 1 auf dem Boden, frei, und beide haben dieselbe Summe.
+   */
+  async freilassen() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
+    bildgroesse(geraete[0], { breite: 390, hoehe: 844, mobil: true });
+    bildgroesse(geraete[1], { breite: 1180, hoehe: 820, mobil: false });
+    try {
+      await laufStarten({ level: "probe", folge: FREILASSEN, startwert: 7 });
+      const HALT = 300;
+      for (const g of geraete) await g.werten(`${H}.pruefen(${jsWert({ haltBei: HALT })})`);
+      await warten((z) => z.every((x) => x.bild >= HALT), 60_000, `beide bei Bild ${HALT}`);
+      const p = await Promise.all(geraete.map((g) => g.werten(`(() => { const s = ${SZENE}, [a, b] = s.woelfe;
+        return { lebt: b.lebt, blase: !!b.blase, boden: b.wolf.body.blocked.down, fuss: b.wolf.y, x: b.wolf.x, x1: a.wolf.x, fuss1: a.wolf.y,
+                 summe: s.zustandsPruefsumme(), bild: innerWidth + " x " + innerHeight }; })()`)));
+      pruefe(p[0].bild !== p[1].bild, `zwei Bildgroessen: ${p.map((x) => x.bild).join(" und ")}`);
+      // Nach dem Platzen lief er noch rechts (bis Bild 282): Er steht auf demselben Boden, ein paar Kacheln weiter.
+      pruefe(p.every((x) => x.lebt && !x.blase && x.boden && Math.abs(x.fuss - x.fuss1) < 2 && Math.abs(x.x - x.x1) < 48 * 4),
+        `bei Bild ${HALT} steht Spieler 2 auf beiden Geraeten frei bei Spieler 1, auf demselben Boden (${p.map((x) => `${x.blase ? "Blase" : x.lebt ? "steht" : "aus"}${x.boden ? "" : " in der Luft"}, Fuss ${x.fuss.toFixed(1)} / ${x.fuss1.toFixed(1)}, ${((x.x - x.x1) / 48).toFixed(2)} Kacheln daneben`).join("; ")})`);
+      pruefe(p[0].summe === p[1].summe && p[0].x === p[1].x, `beide Geraete gleich (${p[0].summe}, ${p[1].summe})`);
+      if (FOTOS) for (const [i, g] of geraete.entries()) {
+        const b = await g.werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+        writeFileSync(join(FOTOS, `fern-freilassen-geraet${i + 1}.png`), Buffer.from(b, "base64"));
+      }
+    } finally {
+      for (const g of geraete) bildgroesse(g, null);
+    }
+  },
   async schleuse() {
     leitungen.forEach((l) => l.stellen({}));
     await laufStarten({ level: "schleuse", folge: SCHLEUSE.folge, startwert: SCHLEUSE.startwert, tempo: 4 });
@@ -366,8 +413,10 @@ const LAEUFE = {
   async probe() {
     leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 30 }));
     const b = bestweg("probe");
-    // Spieler 2 haelt rechts. (Dieselben Tasten wie Spieler 1 gingen nicht: Die Woelfe stuenden sich im Weg.)
-    const folge = b.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+    // Spieler 2 drueckt nichts; der Bildrand und die Blase nehmen ihn mit. (Dieselben Tasten wie Spieler 1
+    // gingen nicht: Die Woelfe stuenden sich im Weg. Rechts halten ging nur, solange er nach dem Platzen
+    // der Blase durch den Boden fiel; seitdem steht er oben, und Spieler 1 schafft den Bestweg nicht mehr.)
+    const folge = b.folge.map(({ t, n }) => ({ t: `${t}|`, n }));
     await laufStarten({ level: "probe", folge, startwert: b.startwert, tempo: 3 });
     const l = await laufBeenden({ frist: 240_000 });
     gleichPruefen(l);
@@ -474,7 +523,8 @@ const LAEUFE = {
     leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
     const [a, b] = geraete;
     const bw = bestweg("probe");
-    const folge = bw.folge.map(({ t, n }) => ({ t: `${t}|R`, n }));
+    // Spieler 2 drueckt nichts, wie im Lauf "probe": Mit rechts gehalten schafft Spieler 1 den Bestweg nicht.
+    const folge = bw.folge.map(({ t, n }) => ({ t: `${t}|`, n }));
     const { start } = await laufStarten({ level: "probe", folge, startwert: bw.startwert, tempo: 3 });
     let z = await Promise.all(geraete.map(zustand));
     const [n0, n1] = z[0].namen.namen;

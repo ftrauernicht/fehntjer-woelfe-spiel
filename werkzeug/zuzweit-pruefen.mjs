@@ -15,6 +15,8 @@
  *      Scheiden beide aus, geht es zusammen an die Fahne.
  *  3b. Keine Blase haengt fest: nicht an der Fahne, nicht bei zwei Blasen zugleich, und
  *      ein Stand traegt die Blase von Spieler 1 hin und zurueck (ADR 0075).
+ *  3c. Wer im Fallen in die Blase kam, steht nach dem Platzen auf dem Boden neben dem
+ *      anderen und bleibt draussen; Handy hochkant und Tablet quer rechnen dasselbe.
  *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer. Geschafft
  *      bringt Spieler 1 (dem aktiven Profil) Punkte, im Teil "zusammen" (ADR 0078),
  *      und "+N" fliegt wie allein; ein zweites Platin bringt nur das Tor.
@@ -250,6 +252,53 @@ console.log("3b. Keine Blase haengt fest");
   const d = await frage(`(() => { s.standLaden(JSON.parse(${jsWert(ohne)}));
     const z = s.woelfe[0]; return { lebt: z.lebt, blase: !!z.blase, an: z.wolf.body.enable }; })()`);
   pruefe(d.lebt && !d.blase && d.an, `ein Stand ohne Blase, geladen in der Blase: Spieler 1 steht ohne Blase (${d.blase ? "Blase haengt noch" : "frei"})`);
+}
+
+/*
+ * Online (Betreiber, 29.12.2026): Spieler 2 flog in der Blase zu Spieler 1, war kurz frei
+ * und sofort wieder in der Blase, immer wieder. Wer schnell faellt, wenn ihn die Blase holt
+ * (in den Kanal gesprungen), stand nach dem Platzen um seinen letzten Fallschritt tiefer als
+ * gewollt, im Boden unter Spieler 1, fiel hindurch und kam wieder in die Blase. Hier springt
+ * Spieler 2 in den ersten Kanal, Spieler 1 steht drueben (die ersten 150 Bilder des Bestwegs).
+ */
+console.log("3c. Aus der Blase bleibt man draussen");
+{
+  const FOLGE = [{ t: "|R", n: 6 }, { t: "RJ|R", n: 21 }, { t: "R|R", n: 22 }, { t: "RS|R", n: 21 }, { t: "RS|RJ", n: 12 },
+    { t: "RS|R", n: 2 }, { t: "RJ|R", n: 13 }, { t: "RS|R", n: 17 }, { t: "R|R", n: 1 }, { t: "RJ|R", n: 11 }, { t: "R|R", n: 12 },
+    { t: "RS|R", n: 12 }, { t: "|R", n: 132 }, { t: "|", n: 198 }];
+  /** Die Folge, Bild fuer Bild mitgeschrieben: Spieler 2 (Blase, steht, auf dem Boden, Hoehe) und Spieler 1. */
+  const spielen = (folge) => werten(`(async () => { const s = ${S}, spur = [];
+    const e = await s.botFolge(null, ${jsWert(folge)}, { startwert: 7, abbrechenBeiTod: false, abbrechenBeiZiel: false, zellenAlle: 0,
+      halt: () => { const [a, b] = s.woelfe; spur.push([!!b.blase, b.lebt, b.wolf.body.blocked.down, b.wolf.y, a.wolf.x, a.wolf.y, b.wolf.x]); return false; } });
+    return { ende: e.ende, summe: e.endPruefsumme, spur }; })()`);
+  const r = await spielen(FOLGE);
+  const blasen = r.spur.filter((f, i) => f[0] && !r.spur[i - 1]?.[0]).length;
+  const frei = r.spur.findIndex((f, i) => !f[0] && r.spur[i - 1]?.[0]);
+  const danach = frei < 0 ? [] : r.spur.slice(frei);
+  const steht = danach.findIndex((f) => f[1] && f[2]);
+  pruefe(blasen >= 1 && frei > 0, `Spieler 2 springt in den Kanal und kommt in die Blase (Bild ${r.spur.findIndex((f) => f[0])}), sie platzt bei Spieler 1 (Bild ${frei})`);
+  pruefe(blasen === 1, `danach keine Blase mehr bis Bild ${r.spur.length} (${blasen === 1 ? "nur die eine" : `${blasen} Blasen`})`);
+  const f = danach[steht] ?? danach[0] ?? [];
+  pruefe(steht >= 0 && steht <= 30 && Math.abs(f[3] - f[5]) < 2 && Math.abs(f[6] - f[4]) < 48 * 1.5,
+    `nach dem Platzen steht er binnen einer halben Sekunde neben Spieler 1, auf demselben Boden (nach ${steht} Bildern, Fuss ${f[3]?.toFixed(1)} / ${f[5]?.toFixed(1)})`);
+  pruefe(danach.every((g) => !g[0] && g[1] && g[3] <= g[5] + 2), "und bleibt draussen: nicht im Boden, nicht wieder in der Blase");
+  // Die Regeln kennen das Geraet nicht: Handy hochkant und Tablet quer rechnen dasselbe (online spielen beide zusammen).
+  const summen = [];
+  for (const [b, h, mobil] of [[390, 844, true], [1180, 820, false]]) {
+    cdp("Emulation.setDeviceMetricsOverride", { width: b, height: h, deviceScaleFactor: mobil ? 3 : 2, mobile: mobil });
+    await schlaf(500);
+    summen.push((await spielen(FOLGE)).summe);
+  }
+  cdp("Emulation.clearDeviceMetricsOverride", {});
+  await schlaf(500);
+  pruefe(summen.every((x) => x === r.summe), `Handy hochkant (390 x 844) und Tablet quer (1180 x 820): dieselbe Endsumme (${[r.summe, ...summen].join(", ")})`);
+  if (FOTOS) for (const n of [frei - 20, frei - 1, frei + 4, frei + 10, frei + 20, frei + 40]) {
+    // Bis zu diesem Bild gespielt, dann das naechste gezeichnete Bild: das Platzen als Bildfolge.
+    const stueck = []; let rest = n;
+    for (const a of FOLGE) { if (rest <= 0) break; const k = Math.min(a.n, rest); stueck.push({ t: a.t, n: k }); rest -= k; }
+    await werten(`${S}.botFolge(null, ${jsWert(stueck)}, { startwert: 7, abbrechenBeiTod: false, abbrechenBeiZiel: false, zellenAlle: 0 })`);
+    await foto(`freilassen-${String(n - frei).replace("-", "m")}`);
+  }
 }
 
 console.log("4. Gemeinsam zaehlt");
