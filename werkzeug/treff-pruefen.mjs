@@ -12,7 +12,8 @@
  *      unbekannte Arten und zu Grosses nicht.
  *   3. Falsche Codes: nach zehn Fehlversuchen ist Schluss fuer diese IP.
  *   4. Abriss: Der andere hoert "weg"; mit dem Schluessel kommt man zurueck, mit
- *      einem falschen nicht; nach 20 Sekunden (Uhr vorgestellt) ist der Raum zu.
+ *      einem falschen nicht; nach 90 Sekunden ist der Platz noch frei, nach zwei Minuten
+ *      (Uhr vorgestellt) ist der Raum zu (WIEDERKOMMEN_MS, ADR 0076).
  *   5. Verlassen schliesst den Raum fuer beide.
  *   6. Nach 30 Minuten ist ein Raum mit zwei Kindern noch offen (ADR 0076), nach zwei
  *      Stunden ist jeder zu, nach 10 Minuten ohne Gast auch.
@@ -26,7 +27,7 @@ import { spawn } from "node:child_process";
 import { request } from "node:http";
 import { fileURLToPath } from "node:url";
 import { treffStarten } from "../treff/treff.mjs";
-import { FASSUNG, RAUM_LEBT_MS, SCHLUSS, eingabeKodieren } from "../src/logik/fern-protokoll.ts";
+import { FASSUNG, RAUM_LEBT_MS, SCHLUSS, WIEDERKOMMEN_MS, eingabeKodieren } from "../src/logik/fern-protokoll.ts";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -156,10 +157,12 @@ console.log("Abriss und Wiederkommen:");
   pruefe(!!(await b2.warten(art("emote"))), "danach geht es weiter");
   b2.ws.close();
   await a.warten(art("weg"));
-  versatz += 21_000;
+  versatz += 90_000;
+  pruefe(!(await a.warten(art("zu"), 2500)) && t.raeume() === 1, "nach 90 Sekunden ohne Rueckkehr: der Platz ist noch frei");
+  versatz = WIEDERKOMMEN_MS + 1000;
   const zu = await a.warten(art("zu"), 3000);
   versatz = 0;
-  pruefe(zu?.grund === "weg", "nach 20 Sekunden ohne Rueckkehr: Raum zu (weg)");
+  pruefe(WIEDERKOMMEN_MS === 2 * 60 * 1000 && zu?.grund === "weg", "nach zwei Minuten ohne Rueckkehr: Raum zu (weg)");
   const b3 = await geraet();
   b3.senden({ art: "wiederkommen", fassung: FASSUNG, code: raum.code, platz: 1, schluessel: rb.schluessel });
   pruefe((await b3.warten(art("fehler")))?.grund === "abgelaufen", "danach kommt keiner mehr zurueck");

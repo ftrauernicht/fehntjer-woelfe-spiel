@@ -20,14 +20,16 @@
  *      danach sind beide wieder gleich.
  *   5. Kurzer Abriss: Beide warten, danach geht es gleich weiter. Ein Abriss, den Geraet
  *      und Treff erst nach Sekunden merken, endet nicht allein, solange das Treff den Platz
- *      freihaelt; ein schlafender Tab bei offener Leitung nach 20 s schon (ADR 0075).
- *   6. Langer Abriss (ueber 20 s): Beide spielen allein weiter, die Aufzeichnung
+ *      freihaelt (ADR 0075). Ein schlafender Tab bei offener Leitung: nach 90 s zurueck,
+ *      geht es gemeinsam weiter; nach mehr als zwei Minuten allein (ADR 0076).
+ *   6. Langer Abriss (ueber zwei Minuten): Beide spielen allein weiter, die Aufzeichnung
  *      des Gastgebers ergibt nachgespielt sein Ende.
  *   7. Drei Abweichungen in fuenf Minuten beenden die Sitzung.
  *   8. Anderer Bau: kein Start. Eine Frage des Gasts, bejaht, startet den Lauf neu.
  *   9. Fragen (ADR 0076): Erst das Ja des anderen startet neu oder fuehrt zur Wahl;
  *      Nein und zehn Sekunden ohne Antwort aendern nichts; fragen beide dasselbe,
- *      gilt es; veraltete Fragen zaehlen nicht; "weiter" nur am Ziel.
+ *      gilt es; veraltete Fragen zaehlen nicht; "weiter" nur am Ziel. Am Ziel
+ *      braucht es kein Ja, auch wenn der Gastgeber ein paar Bilder spaeter ankommt.
  *  10. Der Raum bleibt: nach der Wahl ein neuer Lauf, gleich wie der erste; das
  *      Lebenszeichen haelt die Anzeige ausserhalb des Laufs gruen, Stille macht sie gelb.
  *
@@ -36,7 +38,7 @@
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
   eingabeKodieren, eingabeLesen, standKodieren, standLesen, steuerLesen, weiterreichbar, anTreffLesen,
-  istRaumCode, raumCodeAus, GRENZE, EINGABE_BILDER,
+  istRaumCode, raumCodeAus, GRENZE, EINGABE_BILDER, WIEDERKOMMEN_MS,
 } from "../src/logik/fern-protokoll.ts";
 import { verzoegerungAus, bildZeichen, SUMME_ALLE } from "../src/logik/fern.ts";
 import { Sitzung, ampel, FRAGE_MS, STILLE_GELB_MS } from "../src/logik/fern-sitzung.ts";
@@ -241,7 +243,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
     zuletzt[0] = zuletzt[1] = jetzt;
     geraete[wer].sitzung.getrennt();
     geraete[1 - wer].sitzung.partnerWeg();
-    if (ms < 20_000) spaeter(jetzt + ms, () => {
+    if (ms < WIEDERKOMMEN_MS) spaeter(jetzt + ms, () => {
       geraete[wer].sitzung.wiederverbunden(true);
       geraete[1 - wer].sitzung.partnerZurueck();
     });
@@ -362,25 +364,47 @@ console.log("Spaet gemerkter Abriss (Gast merkt es nach 4 s, das Treff nach 6 s,
     `danach wieder verbunden, nicht allein (${w.geraete.map((g) => g.sitzung.verbindung).join(", ")})`);
   gleichPruefen(w, "nach dem spaet gemerkten Abriss");
 }
-console.log("Schlafender Tab (keine Eingaben, Leitung offen): nach 20 s allein weiter");
+console.log("Schlafender Tab (keine Eingaben, Leitung offen): 90 s weg, dann zurueck");
 {
   const w = welt({ laufzeit: 40, saat: 10 });
+  const [a, b] = w.geraete;
+  pruefe(WIEDERKOMMEN_MS === 2 * 60 * 1000, "gewartet wird zwei Minuten (ADR 0076)");
+  w.verbinden(); await w.laufen(2000);
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => (a.sitzung.gleichlauf?.bild ?? 0) >= 600);
+  const ziel = b.haltBei;
+  b.haltBei = b.sitzung.gleichlauf.bild;                              // der Gast rechnet und schickt nichts mehr
+  await w.laufen(w.jetzt() + 90_000);
+  const noch = a.sitzung.wartenNoch;
+  pruefe(a.sitzung.verbindung === "verbunden" && noch !== null && noch > 20_000 && noch < 40_000,
+    `nach 90 s wartet der Gastgeber noch (${a.sitzung.verbindung}, noch ${Math.round((noch ?? 0) / 1000)} s)`);
+  pruefe(a.sitzung.ampel === "gelb", "die Anzeige steht auf gelb");
+  b.haltBei = ziel;                                                   // der Tab ist wieder wach
+  await w.laufen(600_000, () => fertig(w));
+  pruefe(a.sitzung.verbindung === "verbunden" && b.sitzung.verbindung === "verbunden", "danach gemeinsam weiter, keiner allein");
+  gleichPruefen(w, "nach dem schlafenden Tab");
+}
+console.log("Schlafender Tab, laenger als zwei Minuten: allein weiter");
+{
+  const w = welt({ laufzeit: 40, saat: 11 });
   w.verbinden(); await w.laufen(2000);
   w.geraete[0].sitzung.levelWaehlen("probe");
   await w.laufen(600_000, () => (w.geraete[0].sitzung.gleichlauf?.bild ?? 0) >= 600);
-  w.geraete[1].haltBei = w.geraete[1].sitzung.gleichlauf.bild;       // der Gast rechnet und schickt nichts mehr
-  await w.laufen(w.jetzt() + 25_000);
-  pruefe(w.geraete[0].sitzung.verbindung === "allein", `der Gastgeber spielt allein weiter (${w.geraete[0].sitzung.verbindung})`);
+  w.geraete[1].haltBei = w.geraete[1].sitzung.gleichlauf.bild;
+  await w.laufen(w.jetzt() + WIEDERKOMMEN_MS - 3000);
+  pruefe(w.geraete[0].sitzung.verbindung === "verbunden", "kurz vor zwei Minuten wartet der Gastgeber noch");
+  await w.laufen(w.jetzt() + 6000);
+  pruefe(w.geraete[0].sitzung.verbindung === "allein", `nach zwei Minuten spielt der Gastgeber allein weiter (${w.geraete[0].sitzung.verbindung})`);
 }
 
 // --- 6. LANGER ABRISS: ALLEIN WEITER ----------------------------------------------------------
-console.log("Langer Abriss (ueber 20 s): allein weiter");
+console.log("Langer Abriss (ueber zwei Minuten): allein weiter");
 {
   const w = welt({ laufzeit: 40, saat: 6 });
   w.verbinden(); await w.laufen(2000);
   w.geraete[0].sitzung.levelWaehlen("probe");
   await w.laufen(600_000, () => (w.geraete[0].sitzung.gleichlauf?.bild ?? 0) >= 600);
-  w.abriss(1, 60_000);
+  w.abriss(1, WIEDERKOMMEN_MS + 30_000);
   await w.laufen(600_000, () => fertig(w));
   const [a, b] = w.geraete;
   pruefe(a.sitzung.verbindung === "allein" && b.sitzung.verbindung === "allein", "beide spielen allein weiter");
@@ -485,13 +509,30 @@ console.log("Fragen mit Zustimmung:");
   // Der neue Lauf rechnet auf beiden gleich: beide fingen mit Bild 1 an.
   await w.laufen(600_000, () => fertig(w));
   gleichPruefen(w, "nach dem bejahten Neustart");
-  // Am Ziel: weiter, und ja.
+  // Am Ziel braucht es kein Ja (Betreiber, 29.12.2026): Beide sind fertig.
   a.geschafft = b.geschafft = true;
-  pruefe(b.sitzung.fragen("weiter") === true, "am Ziel fragt der Gast „weiter“");
-  await w.laufen(w.jetzt() + 300);
-  a.sitzung.antworten(true);
+  pruefe(b.sitzung.fragen("weiter") === true, "am Ziel: Enter beim Gast");
   await w.laufen(w.jetzt() + 1000);
-  pruefe(a.wahl === 1 && b.wahl === 1, "ja am Ziel: Ohne naechstes Level gehen beide zur Wahl");
+  pruefe(a.wahl === 1 && b.wahl === 1 && !a.sitzung.frage, "ohne Ja des Gastgebers: Ohne naechstes Level gehen beide zur Wahl");
+  // Der Gast ist ein paar Bilder frueher am Ziel als der Gastgeber.
+  a.geschafft = b.geschafft = false;
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 120));
+  b.geschafft = true;
+  b.sitzung.fragen("auswahl");
+  await w.laufen(w.jetzt() + 300);
+  pruefe(a.sitzung.frage?.von === 1 && a.wahl === 1, "der Gastgeber ist noch nicht am Ziel: bei ihm steht die Frage");
+  a.geschafft = true;
+  await w.laufen(w.jetzt() + 1000);
+  pruefe(a.wahl === 2 && b.wahl === 2 && !a.sitzung.frage && !b.sitzung.frage, "sobald er am Ziel ist, gehen beide ohne Ja zur Wahl");
+  // Der Gastgeber am Ziel: gleich, ohne Frage.
+  a.geschafft = b.geschafft = false;
+  a.sitzung.levelWaehlen("probe");
+  await w.laufen(600_000, () => w.geraete.every((g) => (g.sitzung.gleichlauf?.bild ?? 0) >= 120));
+  a.geschafft = b.geschafft = true;
+  a.sitzung.fragen("auswahl");
+  await w.laufen(w.jetzt() + 1000);
+  pruefe(a.wahl === 3 && b.wahl === 3 && !b.sitzung.frage, "Esc beim Gastgeber am Ziel: beide gleich zur Wahl, beim Gast keine Frage");
 }
 
 // --- 10. DER RAUM BLEIBT (ADR 0076) ----------------------------------------------------------------

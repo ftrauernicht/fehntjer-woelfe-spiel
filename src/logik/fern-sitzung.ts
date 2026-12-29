@@ -21,7 +21,7 @@
  *   bereit {lauf}                     <->    bereit {lauf}
  *   Eingaben Bild 1..D, dann je Bild   <->   dasselbe
  *
- * Bricht die Verbindung ab, wartet die Sitzung bis zu 20 Sekunden auf die
+ * Bricht die Verbindung ab, wartet die Sitzung bis zu zwei Minuten (WIEDERKOMMEN_MS) auf die
  * Rueckkehr (Betreiber, 25.12.2026); danach, oder wenn der andere endgueltig
  * geht, spielt der Verbliebene allein weiter: Der andere Wolf drueckt ab dann
  * nichts mehr. Ausserhalb eines Laufs endet die Sitzung dann einfach.
@@ -158,8 +158,25 @@ export class Sitzung {
   get laeuft(): boolean { return this.gleichlauf !== null; }
   /** Wie lange vom anderen nichts kam, ms. */
   get stille(): number { return this.zuletztGehoert === null ? 0 : Math.max(0, this.o.uhr() - this.zuletztGehoert); }
-  /** Die Farbe der Verbindungsanzeige. */
-  get ampel(): Ampel { return ampel(this.verbindung, this.stille); }
+  /**
+   * Die Farbe der Verbindungsanzeige. Gelb auch, wenn zwar Lebenszeichen kommen, der
+   * Lauf aber auf die Tasten des anderen wartet: Fuer das Kind ist er dann ebenso weg.
+   */
+  get ampel(): Ampel { return ampel(this.verbindung, Math.max(this.stille, this.stockt)); }
+  /**
+   * Wie lange noch auf den anderen gewartet wird, bevor es allein weitergeht (ms),
+   * oder null, wenn gerade nicht gewartet wird. Gezaehlt wie in takt(): ab der
+   * Meldung des Abrisses, sonst ab dem Augenblick, in dem der Lauf stehen blieb.
+   */
+  get wartenNoch(): number | null {
+    if (this.verbindung === "zu" || this.verbindung === "allein") return null;
+    const jetzt = this.o.uhr();
+    if (this.wegSeit !== null) return Math.max(0, WIEDERKOMMEN_MS - (jetzt - this.wegSeit));
+    const st = this.verbindung === "verbunden" ? this.gleichlauf?.stockt() ?? 0 : 0;
+    return st > 0 ? Math.max(0, WIEDERKOMMEN_MS - st) : null;
+  }
+  /** Wie lange der Lauf schon auf den anderen wartet (ms); 0, wenn er laeuft. */
+  get stockt(): number { return this.gleichlauf?.stockt() ?? 0; }
 
   // --- VOM TREFF ----------------------------------------------------------------------------
 
@@ -169,7 +186,7 @@ export class Sitzung {
     this.steuer({ art: "hallo", fassung: FASSUNG, bau: this.o.bau, name: this.o.name, zahl: this.o.zahl });
   }
 
-  /** Die Verbindung des anderen ist abgerissen. Sein Platz bleibt 20 s frei. */
+  /** Die Verbindung des anderen ist abgerissen. Sein Platz bleibt WIEDERKOMMEN_MS frei. */
   partnerWeg(): void {
     if (this.verbindung === "zu" || this.verbindung === "allein") return;
     this.verbindung = "partner-weg";
@@ -322,10 +339,16 @@ export class Sitzung {
    * schon gefragt, ist das die Zustimmung. "weiter" geht nur am Ziel. Allein
    * weiter gilt die Taste nur noch hier (siehe fern-spiel.ts). Gibt zurueck, ob
    * jetzt eine Frage steht oder etwas geschieht.
+   *
+   * Am Ziel bricht nichts mehr ab, beide sind fertig (Betreiber, 29.12.2026): Der
+   * Gastgeber fuehrt es gleich aus, die Frage des Gasts nimmt er ohne Rueckfrage an
+   * (frageEmpfangen, und in takt(), falls er das Ziel ein paar Bilder spaeter erreicht).
    */
   fragen(was: Wunsch): boolean {
     if (this.verbindung !== "verbunden" || !this.gleichlauf || !this.start) return false;
-    if (was === "weiter" && !this.o.spiel.geschafft()) return false;
+    const fertig = this.o.spiel.geschafft();
+    if (was === "weiter" && !fertig) return false;
+    if (fertig && this.gastgeber) { this.frage = null; this.ausfuehren(was); return true; }
     const f = this.frage;
     if (f && f.von !== this.platz && f.was === was) { this.antworten(true); return true; }
     if (f && f.von === this.platz) return f.was === was;
@@ -359,6 +382,13 @@ export class Sitzung {
     // Eine Frage aus einem anderen Lauf ist veraltet.
     if (!this.gleichlauf || this.gleichlauf.start.lauf !== s.lauf) return;
     const f = this.frage;
+    // Am Ziel braucht es kein Ja (siehe fragen).
+    if (this.gastgeber && this.o.spiel.geschafft()) {
+      this.frage = null;
+      this.steuer({ art: "antwort", lauf: s.lauf, nr: s.nr, ja: true });
+      this.ausfuehren(s.was);
+      return;
+    }
     // Beide wollten dasselbe zugleich: Das ist Zustimmung auf beiden Seiten.
     if (f && f.von === this.platz && f.was === s.was) {
       this.frage = null;
@@ -432,10 +462,10 @@ export class Sitzung {
   }
 
   /**
-   * Einmal je Browserbild: Fristen pruefen. Nach 20 Sekunden ohne den anderen geht
-   * es allein weiter, auch wenn die Leitung offen scheint (sein Tab schlaeft).
+   * Einmal je Browserbild: Fristen pruefen. Nach WIEDERKOMMEN_MS (zwei Minuten) ohne
+   * den anderen geht es allein weiter, auch wenn die Leitung offen scheint (sein Tab schlaeft).
    *
-   * Ist die Leitung als weg gemeldet, zaehlen die 20 Sekunden ab der Meldung, wie
+   * Ist die Leitung als weg gemeldet, zaehlt die Frist ab der Meldung, wie
    * beim Treff, das den Platz so lange freihaelt - nicht ab dem Augenblick, in dem
    * die Rechnung stehen blieb. Am Handy liegen zwischen beidem Sekunden; bis zum
    * 29.12.2026 gab der Gastgeber darum auf, waehrend der Gast noch zurueckkommen
@@ -447,6 +477,8 @@ export class Sitzung {
     const jetzt = this.o.uhr();
     if (this.verbindung === "verbunden" && jetzt - this.letzterPuls >= PULS_MS) { this.letzterPuls = jetzt; this.ping(); }
     const f = this.frage;
+    // Die Frage des Gasts kam an, bevor der Gastgeber selbst am Ziel war: jetzt ist er es.
+    if (f && f.von !== this.platz && this.gastgeber && this.gleichlauf && this.o.spiel.geschafft()) { this.antworten(true); return; }
     if (f && jetzt - f.seit >= FRAGE_MS) {
       // Beide Seiten lassen sie zur selben Zeit fallen; wer gefragt hat, sagt es noch einmal ausdruecklich.
       this.frage = null;

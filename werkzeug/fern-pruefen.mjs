@@ -39,9 +39,13 @@
  *              endet bitgleich wie die feste Folge (beide fingen also im selben Bild an).
  *   raum       Der Raum bleibt (ADR 0076): Namen ueber den Woelfen ("Du · …" beim eigenen),
  *              die Verbindungsanzeige gruen, gelb beim Abriss, wieder gruen; nach dem Ziel
- *              mit Zustimmung zur Levelwahl, eine halbe Minute im Raum ohne Abbruch,
+ *              ohne Zustimmung zur Levelwahl, eine halbe Minute im Raum ohne Abbruch,
  *              Zurueck aus der Levelwahl fuehrt in den Raum, ein zweites Level im selben
  *              Raum; geht einer, steht beim anderen die Anzeige rot.
+ *   schlaeft   Koop-Probe: Der Tab des Gasts schlaeft 30 s (Skript angehalten, Leitung
+ *              offen, laenger als die 20 s vor ADR 0076). Beim Gastgeber steht gelb
+ *              "… ist kurz weg" mit Restzeit, keiner spielt allein; danach geht es
+ *              gemeinsam weiter, und der Lauf endet bitgleich wie die feste Folge.
  *
  * In jedem Lauf gilt: Beide Geraete haben dieselben Pruefsummen (alle 60 Bilder)
  * und dieselbe Endsumme, und beide Aufzeichnungen haben dieselbe Folge.
@@ -134,6 +138,13 @@ async function anzeige(g) {
     for (const sz of messhaken.scene.getScenes(true)) { const c = such(sz.children.list);
       if (c) return { szene: sz.sys.settings.key, farbe: c.list[2].fillColor, text: c.list[4].text }; }
     return null; })()`);
+}
+/** CDP-Befehle an ein Geraet, mit Antwort (neben den Fragen von mess-chrome.mjs). */
+function cdpVon(g) {
+  const warte = new Map(), alt = g.ws.onmessage;
+  let id = 8_000_000;
+  g.ws.onmessage = (e) => { const n = JSON.parse(e.data); if (warte.has(n.id)) { warte.get(n.id)(n); warte.delete(n.id); } alt(e); };
+  return (method, params = {}) => new Promise((r) => { const i = ++id; warte.set(i, r); g.ws.send(JSON.stringify({ id: i, method, params })); });
 }
 const FARBE = { warten: 0x9aa0a8, gruen: 0x2f9e44, gelb: 0xf2b705, rot: 0xbf0b02 };
 /** Eine Taste wie vom Kind: mit keyCode, denn Phasers Tastatur (Menue, Levelwahl) liest nur den. */
@@ -433,6 +444,32 @@ const LAEUFE = {
     pruefe(z[0].bild < 300 && z[1].bild < 300, `Enter beim Gastgeber heisst ja: beide beginnen neu (Bild ${z[0].bild}, ${z[1].bild})`);
     gleichPruefen(await laufBeenden({ frist: 120_000 }), erwartetAus(KOOP));
   },
+  async schlaeft() {
+    leitungen.forEach((l) => l.stellen({ laufzeit: 40 }));
+    const [a, b] = geraete;
+    await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
+    await warten((z) => z[1].bild >= 200, 30_000, "Gast bei Bild 200");
+    // Wie ein Tab im Hintergrund: Kein Skript laeuft, keine Zeitgeber, keine Bilder, die
+    // Leitung bleibt offen. Angehalten wird mit dem Debugger; Page.setWebLifecycleState
+    // ("frozen") laedt die Seite im kopflosen Chrome beim Aufwecken neu. Waehrenddessen
+    // wird den Gast nichts gefragt: Eine Frage an eine angehaltene Seite kehrt nicht zurueck.
+    const cdpB = cdpVon(b);
+    await cdpB("Debugger.enable");
+    await cdpB("Debugger.pause");
+    await schlaf(30_000);
+    const za = await zustand(a);
+    const tafel = await a.werten(`(() => { const f = messhaken.scene.getScene("probe").fern; return f.warten?.visible ? f.wartenText.text : null; })()`);
+    pruefe(za.phase === "lauf" && za.verbindung === "verbunden" && /ist kurz weg\.\nWir warten noch \d+ (Sekunden|Minuten)\./.test(tafel ?? ""),
+      `nach 30 s: Gastgeber wartet noch, nicht allein („${(tafel ?? "").replace("\n", " ")}“)`);
+    const zg = await anzeige(a);
+    pruefe(zg?.farbe === FARBE.gelb, `oben gelb („${zg?.text}“)`);
+    await cdpB("Debugger.resume");
+    await cdpB("Debugger.disable");
+    const l = await laufBeenden({ frist: 120_000 });
+    const z = await Promise.all(geraete.map(zustand));
+    pruefe(z.every((x) => x.verbindung === "verbunden"), "danach gemeinsam weiter, keiner allein");
+    gleichPruefen(l, erwartetAus(KOOP));
+  },
   async raum() {
     leitungen.forEach((l) => l.stellen({ laufzeit: 60, schwankung: 20 }));
     const [a, b] = geraete;
@@ -461,12 +498,11 @@ const LAEUFE = {
     pruefe(za?.farbe === FARBE.gruen && zb?.farbe === FARBE.gruen, "danach wieder gruen");
     const l = await laufBeenden({ frist: 240_000 });
     gleichPruefen(l);
-    // Am Ziel: der Gastgeber fragt nach den Leveln, der Gast sagt ja.
+    // Am Ziel braucht es kein Ja (Betreiber, 29.12.2026): Esc beim Gastgeber fuehrt beide hinaus.
     await taste(a, "Escape");
-    await warten((x) => x[1].frage?.was === "auswahl", 3000, "Frage beim Gast");
-    await taste(b, "Enter");
-    z = await warten((x) => x.every((y) => y.phase === "verbunden"), 8000, "beide aus dem Level");
-    pruefe(z[0].szene.includes("auswahl") && z[1].szene.includes("menue"), `nach dem Ziel mit Ja: Gastgeber in der Levelwahl, Gast im Raum (${z[0].szene} / ${z[1].szene})`);
+    // Der Szenenwechsel folgt der Phase ein Bild spaeter; dazwischen ist keine Szene aktiv.
+    z = await warten((x) => x.every((y) => y.phase === "verbunden" && y.szene), 8000, "beide aus dem Level");
+    pruefe(z[0].szene.includes("auswahl") && z[1].szene.includes("menue"), `am Ziel ohne Ja: Gastgeber in der Levelwahl, Gast im Raum (${z[0].szene} / ${z[1].szene})`);
     // Eine halbe Minute im Raum: laenger als die 20 s, nach denen eine stille Leitung als weg gilt.
     await schlaf(30_000);
     z = await Promise.all(geraete.map(zustand));

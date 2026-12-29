@@ -81,8 +81,19 @@ export const EINGABE_BILDER = 32;
 export const RAUM_LEBT_MS = 2 * 60 * 60 * 1000;
 /** So lange wartet ein Raum auf den zweiten, bevor er wieder zugeht. */
 export const RAUM_WARTET_MS = 10 * 60 * 1000;
-/** So lange haelt das Treff einen Platz frei, wenn die Verbindung abreisst (Betreiber, 25.12.2026). */
-export const WIEDERKOMMEN_MS = 20 * 1000;
+/**
+ * So lange haelt das Treff einen Platz frei, wenn die Verbindung abreisst, und so
+ * lange wartet die Sitzung auf den anderen (fern-sitzung.ts), ob seine Leitung als
+ * weg gemeldet ist oder sein Tab schlaeft und nichts mehr schickt. Beide Seiten
+ * lesen diese eine Zahl, damit das Treff den Platz nie kuerzer haelt, als das
+ * Spiel wartet (ADR 0075).
+ *
+ * Bis ADR 0076 waren es 20 Sekunden (Betreiber, 25.12.2026). Am Handy reicht das
+ * nicht: Ein Kind schaut kurz in eine andere App, nimmt einen Anruf an oder der
+ * Bildschirm geht aus, und der Browser legt den Tab schlafen. Zwei Minuten decken
+ * das; wer nicht warten will, tippt "Allein weiter".
+ */
+export const WIEDERKOMMEN_MS = 2 * 60 * 1000;
 
 /** Schliesscodes der WebSocket-Verbindung. */
 export const SCHLUSS = {

@@ -147,7 +147,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
                  fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
-                 fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Fragen mit Zustimmung, Lebenszeichen, Ampel, Emotes, Abriss (ADR 0076)
+                 fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Fragen mit Zustimmung, Lebenszeichen, Ampel, Emotes, Abriss mit zwei Minuten Warten (ADR 0076)
                  bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063); Mittel über eine Minute (ADR 0084)
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)

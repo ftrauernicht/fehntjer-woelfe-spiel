@@ -3,8 +3,8 @@
  *
  * Oeffnet einen Raum oder tritt mit drei Bildwoertern bei, reicht danach jede
  * Nachricht an die Sitzung (logik/fern-sitzung.ts) und versucht nach einem
- * Abriss wiederzukommen: mit Code, Platz und Schluessel, 20 Sekunden lang
- * (Betreiber, 25.12.2026). Was gesendet wird, solange die Leitung weg ist, geht
+ * Abriss wiederzukommen: mit Code, Platz und Schluessel, WIEDERKOMMEN_MS lang
+ * (zwei Minuten, ADR 0076). Was gesendet wird, solange die Leitung weg ist, geht
  * verloren; die Sitzung holt es nach (Gleichlauf.wiederda).
  *
  * Gebaut wird eine Verbindung nur auf Knopfdruck in "Online zu zweit" und nur

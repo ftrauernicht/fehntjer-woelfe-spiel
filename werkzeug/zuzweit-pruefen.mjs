@@ -23,6 +23,8 @@
  *   7. Am Timmeler Meer: Das Tretboot nimmt beide mit, die Boee schiebt beide.
  *   8. R fragt beide (ADR 0076): Das Spiel haelt an, ein Ja allein startet nicht
  *      neu, Esc spielt weiter wie vorher; W und Pfeil hoch starten neu.
+ *   9. Mit dem Finger: Am Levelanfang verdeckt kein Knopf ein Namensschild oder
+ *      einen Wolf (ADR 0076).
  *
  * Dass allein alles bitgenau bleibt, pruefen die Bestwege des Lerners und
  * werkzeug/stand-treue.mjs - nicht dieses Werkzeug. Die Regeln dahinter
@@ -401,6 +403,31 @@ console.log("8. Nochmal fragt beide (ADR 0076)");
   pruefe(await bis(`!messhaken.scene.isActive("pause") && s.uhr < 1 && s.woelfe?.[0]?.wolf?.active && s.woelfe[0].wolf.x < ${c.x[0]} - 48`, 6000),
     "Pfeil hoch und W: beide sagen ja, das Level beginnt neu");
   pruefe(!(await werten(`seitenFehler.splice(0)`)).length, "keine Fehler in der Seite");
+}
+
+console.log("9. Mit dem Finger: nichts verdeckt Schilder und Woelfe (ADR 0076)");
+{
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await neuStart("probe");
+  // Ein Finger irgendwo oben im Bild: Ab da gilt das Geraet als Touch-Geraet, die Knoepfe erscheinen.
+  const p = await werten(`(() => { const r = messhaken.canvas.getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.3 }; })()`);
+  cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
+  await schlaf(80);
+  cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  pruefe(await bis(`s.touchKnoepfe?.steuerSichtbar`), "nach einem Fingertipp sind die Knoepfe da");
+  await schlaf(900);   // die Kamera faehrt an ihren Platz
+  const lage = await frage(`(() => { const v = s.koopKamera.sicht();
+    const auf = (b) => ({ l: (b.x - v.x) * v.zoom, r: (b.right - v.x) * v.zoom, o: (b.y - v.y) * v.zoom, u: (b.bottom - v.y) * v.zoom });
+    return { dinge: s.woelfe.flatMap((z) => [{ was: "Schild " + (z.nr + 1), ...auf(z.schild.getBounds()) }, { was: "Wolf " + (z.nr + 1), ...auf(z.wolf.getBounds()) }]),
+      knoepfe: s.touchKnoepfe.knoepfe.filter((k) => k.bild.visible).map((k) => ({ was: k.was, x: k.x, y: k.y, r: k.r })) }; })()`);
+  const ueber = [];
+  for (const k of lage.knoepfe) for (const d of lage.dinge) {
+    const nx = Math.max(d.l, Math.min(k.x, d.r)), ny = Math.max(d.o, Math.min(k.y, d.u));
+    if ((nx - k.x) ** 2 + (ny - k.y) ** 2 < k.r ** 2) ueber.push(`${k.was} ueber ${d.was}`);
+  }
+  pruefe(lage.knoepfe.length >= 4 && !ueber.length, `kein Knopf ueber Schild oder Wolf${ueber.length ? `: ${ueber.join(", ")}` : ""}`);
+  await foto("touch-start");
+  cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");

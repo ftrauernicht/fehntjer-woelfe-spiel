@@ -6,7 +6,7 @@
  * anderen); rechts liegen die drei Emotes (Betreiber, 25.12.2026: drei feste,
  * kein Chat, kein freier Text). Ein Emote erscheint als Sprechblase ueber dem
  * Wolf, der es geschickt hat, bei beiden Geraeten. Reisst die Verbindung ab,
- * steht mitten im Bild, worauf gewartet wird, und ein Knopf "Allein weiterspielen".
+ * steht mitten im Bild, worauf gewartet wird, und ein Knopf "Allein weiter".
  *
  * Fragen (ADR 0076): Will einer nochmal, weiter oder zu den Leveln, steht beim
  * anderen eine Tafel mit Zeichen, Satz und zwei grossen Knoepfen ✓ und ✗; bei
@@ -89,7 +89,7 @@ export class FernAnzeige {
       fontFamily: SCHRIFT, fontSize: "26px", fontStyle: "bold", color: "#18181b", align: "center", wordWrap: { width: B - 60 },
     }).setOrigin(0.5);
     const knopf = szene.add.rectangle(0, 58, 380, 70, 0xbf0b02).setRounded(18).setStrokeStyle(3, 0x18181b);
-    const wort = szene.add.text(0, 58, "Allein weiterspielen", {
+    const wort = szene.add.text(0, 58, "Allein weiter", {
       fontFamily: SCHRIFT, fontSize: "28px", fontStyle: "bold", color: "#ffffff" }).setOrigin(0.5);
     this.tippbar(knopf, "allein");
     this.warten.add([tafel, this.wartenText, knopf, wort]);
@@ -133,7 +133,7 @@ export class FernAnzeige {
 
   /**
    * Alles auf einmal stellen: die Verbindungsanzeige, die Tafel "Warte auf ..."
-   * mit "Allein weiterspielen" (`warten`), die Frage, und ob die Emotes da sind.
+   * mit "Allein weiter" (`warten`), die Frage, und ob die Emotes da sind.
    */
   zeigen(o: { zeichen: ZeichenStand | null; warten: string | null; frage: FrageTafel | null; emotes: boolean }): void {
     if (!this.szene) return;

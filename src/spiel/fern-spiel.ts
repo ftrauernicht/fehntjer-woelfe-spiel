@@ -88,6 +88,8 @@ const FRAGE_BILD: Readonly<Record<Wunsch, { zeichen: string; will: string }>> = 
   weiter: { zeichen: "▶▶", will: "will weiter zum nächsten Level." },
   auswahl: { zeichen: "☰", will: "will zu den Leveln." },
 };
+/** Ab so langem Stillstand des Laufs heisst es "kurz weg": Ein Ruckler oder ein langsames Laden ist kuerzer. */
+const STOCKT_ZEIGEN_MS = 4000;
 /** So lange steht "... sagt nein." oder "... hat nicht geantwortet." */
 const AUSGANG_MS = 2500;
 /** So oft schaut der Puls nach Fristen und Farbe, wenn keine Bildschleife laeuft (Menue, Levelwahl). */
@@ -422,7 +424,7 @@ class FernSpiel {
     const s = this.sitzung, a = this.anschluss;
     if (!s || !a) return;
     // Wartet das Spiel auf den anderen, heisst Enter: nicht mehr warten.
-    if (was === "weiter" && (s.verbindung === "partner-weg" || s.verbindung === "getrennt")) { s.alleinWeiter(); return; }
+    if (was === "weiter" && this.wartetAufIhn()) { s.alleinWeiter(); return; }
     // Verbunden: eine Frage an den anderen (ADR 0076). Fragt er gerade dasselbe, ist das ja.
     if (s.verbindung !== "allein") { s.fragen(was); this.anzeigen(); return; }
     // Allein weiter ist es ein Spiel wie jedes andere: Die Online-Sitzung ist vorbei.
@@ -443,15 +445,15 @@ class FernSpiel {
     const a = this.anschluss, s = this.sitzung;
     if (!a || !s) return;
     const wer = this.zustand.partner ?? "Der andere Wolf";
-    const gl = s.gleichlauf;
-    const rest = (): number => Math.max(0, Math.ceil(20 - (gl?.stockt() ?? 0) / 1000));
     const zeichen = this.zeichenStand();
+    // Kurz weg ist auch, wessen Tab schlaeft: Die Leitung steht, aber es kommt nichts (ADR 0076).
+    if (s.verbindung === "partner-weg" || (s.verbindung === "verbunden" && this.wartetAufIhn())) {
+      a.anzeige.zeigen({ zeichen, warten: `${wer} ist kurz weg.\nWir warten noch ${restText(s.wartenNoch)}.`, frage: null, emotes: false });
+      return;
+    }
     switch (s.verbindung) {
-      case "partner-weg":
-        a.anzeige.zeigen({ zeichen, warten: `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, frage: null, emotes: false });
-        return;
       case "getrennt":
-        a.anzeige.zeigen({ zeichen, warten: `Die Verbindung ist weg.\nWir versuchen es noch ${rest()} Sekunden.`, frage: null, emotes: false });
+        a.anzeige.zeigen({ zeichen, warten: `Die Verbindung ist weg.\nWir versuchen es noch ${restText(s.wartenNoch)}.`, frage: null, emotes: false });
         return;
       case "allein":
         a.anzeige.zeigen({ zeichen: { ampel: "rot", text: tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Level" : "Allein weiter" },
@@ -462,12 +464,25 @@ class FernSpiel {
     }
   }
 
+  /**
+   * Wartet das Spiel gerade auf den anderen? Abriss gemeldet, eigene Leitung weg,
+   * oder der Lauf steht seit STOCKT_ZEIGEN_MS, weil von ihm nichts kommt.
+   */
+  private wartetAufIhn(): boolean {
+    const s = this.sitzung;
+    if (!s) return false;
+    if (s.verbindung === "partner-weg" || s.verbindung === "getrennt") return true;
+    return s.verbindung === "verbunden" && !!this.anschluss && s.stockt >= STOCKT_ZEIGEN_MS;
+  }
+
   /** Die Tafel zur offenen Frage, oder kurz danach, was daraus wurde (ADR 0076). */
   private frageTafel(): FrageTafel | null {
     const s = this.sitzung;
     if (!s) return null;
     const wer = this.zustand.partner ?? "Der andere Wolf", f = s.frage;
     if (f && f.von !== s.platz) return { art: "gefragt", zeichen: FRAGE_BILD[f.was].zeichen, text: `${wer} ${FRAGE_BILD[f.was].will}` };
+    // Am Ziel braucht es kein Ja; das Warten auf den Gastgeber dauert nur einen Weg uebers Netz.
+    if (f && this.anschluss?.geschafft()) return null;
     if (f) return { art: "wartet", zeichen: FRAGE_BILD[f.was].zeichen, text: `Warte auf ${wer} …` };
     const aus = s.ausgang;
     if (aus && performance.now() - aus.seit < AUSGANG_MS)
@@ -507,6 +522,16 @@ export function fernSzeneDa(a: FernSzenenAnschluss): void { fern?.szeneDa(a); }
 export function fernLevelWaehlen(level: string): void { fern?.sitzung?.levelWaehlen(level); }
 
 /** Die Verbindungsanzeige fuer Menue und Levelwahl: null ohne Sitzung (spiel/verbindung-zeichen.ts). */
+/**
+ * Die Restzeit fuer ein Kind: ab einer Minute in ganzen Minuten, darunter in Sekunden.
+ * "Noch 1:45" liest ein Kind mit sieben nicht.
+ */
+function restText(ms: number | null): string {
+  const s = Math.ceil((ms ?? 0) / 1000);
+  if (s > 60) { const m = Math.ceil(s / 60); return `${m} Minuten`; }
+  return s === 1 ? "1 Sekunde" : `${s} Sekunden`;
+}
+
 export const fernZeichen = (): ZeichenStand | null => fern?.zeichenStand() ?? null;
 
 /**

@@ -41,7 +41,7 @@ export class KoopKamera {
   /** Der Blick einen Schritt zuvor - fuer die Zwischenbilder ueber 60 Hz. */
   private vorher: Blick | null = null;
 
-  constructor(private szene: Phaser.Scene, grenzen: Welt) {
+  constructor(private szene: Phaser.Scene, private grenzen: Welt) {
     const c = szene.cameras, b = szene.scale;
     this.hinten = c.main;
     this.welt = c.add(0, 0, b.width, b.height, false, "welt");
@@ -66,6 +66,16 @@ export class KoopKamera {
       const e = ebeneVon(o), eigene = e === "welt" ? this.welt.id : e === "oben" ? this.oben.id : this.hinten.id;
       o.cameraFilter = alle & ~eigene;
     }
+  }
+
+  /**
+   * Wie weit die Weltkamera links ueber den Levelrand hinaus darf (szene-probe.ts,
+   * kameraRandStellen): am Touch-Geraet so weit, dass Woelfe und Schilder am
+   * Levelanfang rechts neben den Knoepfen stehen. Wohin sie schaut, sagt kameraZiel.
+   */
+  randLinks(rand: number): void {
+    const g = this.grenzen;
+    this.welt.setBounds(g.links - rand, g.oben, g.rechts - g.links + rand, g.unten - g.oben);
   }
 
   /** Ein Schritt zum Ziel; ohne Ziel bleibt sie, wo sie ist. Beim ersten Mal springt sie hin. */
