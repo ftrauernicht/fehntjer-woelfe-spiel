@@ -55,23 +55,33 @@ export interface AngebotLage {
   readonly touch: boolean;
   readonly installiert: boolean;
   readonly weg: AppWeg;
-  /** Schon einmal beantwortet (Einstellungen, appGefragt)? */
+  /** Endgueltig beantwortet (Einstellungen, appGefragt)? */
   readonly gefragt: boolean;
-  /** Ist auf diesem Geraet schon ein Level geschafft? */
-  readonly geschafft: boolean;
+  /** Beim ersten Mal "Spaeter" gesagt, bei so vielen geschafften Leveln (Einstellungen, appSpaeter); 0: nie. */
+  readonly spaeter: number;
+  /** Wie viele Level hat das aktive Profil geschafft? */
+  readonly geschafft: number;
   /** Laeuft der Service Worker? Ohne ihn startet die App nicht ohne Internet. */
   readonly offline: boolean;
 }
 
+/** Nach "Spaeter" kommt das Angebot noch einmal, sobald so viele Level mehr geschafft sind. */
+export const NOCHMAL_NACH = 2;
+
 /**
  * FRAGT DAS SPIEL VON SICH AUS? Nur auf Tablet und Handy, nur wenn es noch nicht
- * als App laeuft, nur einmal, und erst wenn ein Level geschafft ist: Vor dem
- * ersten Spielen steht nichts im Weg, und wer ein Level geschafft hat, kommt
- * wieder - dann lohnt das Symbol. Ohne Service Worker nicht: Dann hielte die App
- * ihr Versprechen "auch ohne Internet" nicht.
+ * als App laeuft, und erst wenn ein Level geschafft ist: Vor dem ersten Spielen
+ * steht nichts im Weg, und wer ein Level geschafft hat, kommt wieder - dann lohnt
+ * das Symbol. Ohne Service Worker nicht: Dann hielte die App ihr Versprechen
+ * "auch ohne Internet" nicht.
+ *
+ * Hoechstens zweimal: Hat ein Kind beim ersten Mal "Spaeter" getippt, kommt das
+ * Angebot zwei Level danach noch einmal, damit die Eltern es zu sehen bekommen.
+ * Jede andere Antwort, und jede Antwort beim zweiten Mal, ist endgueltig.
  */
 export function angebotZeigen(l: AngebotLage): boolean {
-  return l.touch && !l.installiert && !l.gefragt && l.geschafft && l.offline && ANGEBOT_WEGE.includes(l.weg);
+  const reif = l.spaeter > 0 ? l.geschafft >= l.spaeter + NOCHMAL_NACH : l.geschafft > 0;
+  return l.touch && !l.installiert && !l.gefragt && reif && l.offline && ANGEBOT_WEGE.includes(l.weg);
 }
 
 export interface Anzeige {

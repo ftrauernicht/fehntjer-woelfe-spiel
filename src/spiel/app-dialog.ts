@@ -9,7 +9,12 @@
  *
  * Wann das Spiel von sich aus fragt, rechnet logik/app.ts: Tablet oder Handy,
  * noch nicht installiert, ein Level geschafft, Service Worker bereit, nie zuvor
- * beantwortet. "Nicht jetzt" heisst: nie wieder ungefragt.
+ * beantwortet. "Spaeter" beim ersten Mal heisst: noch EIN Angebot, zwei Level
+ * danach; dort heisst der Knopf "Nein, danke", und danach fragt es nie wieder.
+ *
+ * Es fragt die Eltern, aber das Kind haelt das Geraet. Darum steht neben den
+ * Knoepfen eine Zeile fuer das Kind ("Frag deine Eltern"), und der Text fuer die
+ * Eltern sagt knapp, was die App bringt und was sich nicht aendert.
  *
  * Bild vor Wort: ein Tablet mit dem Symbol des Spiels auf dem Home-Bildschirm
  * und daneben der Wolf aus dem Atlas des Menues - gerendert aus der Figur,
@@ -32,6 +37,15 @@ import { erfolge } from "./erfolge-ablage.js";
 
 /** Neben dem Knopf unter "Für Erwachsene" (spiel/szene-menue.ts). */
 export const APP_SATZ = "Startet schneller, auch ohne Internet, ohne Browser.";
+/** Im Angebot fuer das Kind, neben den Knoepfen. */
+export const KIND_SATZ = "Nicht sicher? Frag deine Eltern.";
+/**
+ * Fuer die Eltern, was gleich bleibt. Auf Android teilen Browser und App denselben
+ * Speicher; auf iPad und iPhone nicht, dort sagt es SPEICHER_IOS.
+ */
+export const VORTEIL_SATZ = "Dasselbe Spiel mit demselben Spielstand, kostenlos und ohne Werbung. Als App sendet es nichts zusätzlich.";
+export const VORTEIL_SATZ_IOS = "Dasselbe Spiel, kostenlos und ohne Werbung. Als App sendet es nichts zusätzlich.";
+export const SPEICHER_IOS = "Die App hat einen eigenen Speicher und beginnt mit einem neuen Spielstand. Der Spielstand in Safari bleibt.";
 /** Der Tipp "anderer Browser" (ADR 0084): Bild vor Wort, kein Versprechen, keine Links. */
 export const TIPP_SATZ = "In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich als App installieren.";
 /**
@@ -65,8 +79,8 @@ export function appAngebot(szene: Phaser.Scene, nochDa: () => boolean): void {
   const versuchen = (): boolean => {
     if (gezeigt || !nochDa() || !szene.sys.isActive() || document.getElementById("app-dialog")) return false;
     const e = einstellungen();
-    const touch = fingerGeraet(), geschafft = Object.keys(erfolge().level).length > 0;
-    const lage = { touch, installiert: installiert(), weg: appWeg(), gefragt: e.appGefragt, geschafft, offline: offlineMoeglich() };
+    const touch = fingerGeraet(), zahl = levelGeschafft(), geschafft = zahl > 0;
+    const lage = { touch, installiert: installiert(), weg: appWeg(), gefragt: e.appGefragt, spaeter: e.appSpaeter, geschafft: zahl, offline: offlineMoeglich() };
     // Erst das Angebot: Gibt es einen Weg zur App, braucht es keinen anderen Browser.
     const art: Art | null = angebotZeigen(lage) ? "angebot"
       : browserTippZeigen({ ...tippBefund(), touch, gezeigt: e.browserTippGezeigt, geschafft, gewartet: wartezeitRest() === 0 }) ? "tipp" : null;
@@ -87,6 +101,9 @@ export function appAngebot(szene: Phaser.Scene, nochDa: () => boolean): void {
   szene.events.once("shutdown", aufhoeren);
 }
 
+/** Wie viele Level das aktive Profil geschafft hat. */
+const levelGeschafft = (): number => Object.keys(erfolge().level).length;
+
 /** Was der Tipp "anderer Browser" ueber diesen Browser weiss (ADR 0084). Alles lokal. */
 function tippBefund(): TippBefund {
   return {
@@ -95,7 +112,7 @@ function tippBefund(): TippBefund {
   };
 }
 
-/** Unter "Für Erwachsene": dieselbe Seite, mit "Zurück" statt "Nicht jetzt". `danach`: wenn sie zugeht. */
+/** Unter "Für Erwachsene": dieselbe Seite, mit "Zurück" statt "Später". `danach`: wenn sie zugeht. */
 export function appDialog(szene: Phaser.Scene, danach?: () => void): void {
   oeffnen(szene, "eltern", danach);
 }
@@ -132,8 +149,20 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     if (szene.sys.isActive()) { eingabe.enabled = true; if (tasten) tasten.enabled = true; }
     danach?.();
   };
-  /** Im Angebot zaehlt jede Antwort: Danach fragt das Spiel nicht mehr von sich aus. */
+  /** Im Angebot zaehlt "Installieren" sofort: Danach fragt das Spiel nicht mehr von sich aus. */
   const beantwortet = (): void => { if (art === "angebot") einstellen({ appGefragt: true }); };
+  /** Kam das Angebot schon einmal und wurde auf spaeter verschoben? Dann ist es das letzte Mal. */
+  const letztesMal = art === "angebot" && einstellungen().appSpaeter > 0;
+  /**
+   * "Spaeter" oder Esc: beim ersten Mal gemerkt mit der Zahl geschaffter Level, und
+   * diese Sitzung darf noch einmal fragen (logik/app.ts rechnet, wann). Beim zweiten Mal endgueltig.
+   */
+  const spaeter = (): void => {
+    if (art !== "angebot") return;
+    if (letztesMal) { beantwortet(); return; }
+    einstellen({ appSpaeter: Math.max(1, levelGeschafft()) });
+    gezeigt = false;
+  };
   // Der Tipp ist eine Information: gemerkt, sobald er da ist, auch wenn die Seite gleich neu laedt.
   if (art === "tipp") einstellen({ browserTippGezeigt: true });
 
@@ -243,7 +272,18 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
         : weg === "ios-anderer"
           ? "Am einfachsten geht es in Safari: das Spiel dort öffnen, dann „Teilen“ und „Zum Home-Bildschirm“."
           : "Das Spiel kann es hier nicht selbst einrichten. Viele Browser haben dafür einen Eintrag im Menü, etwa „App installieren“ oder „Zum Startbildschirm hinzufügen“.", "hinweis");
-      const zurueck = knopf("nein", art === "angebot" ? "Nicht jetzt" : "Zurück", () => { beantwortet(); schliessen(); });
+      if (geht) {
+        absatz(ios ? VORTEIL_SATZ_IOS : VORTEIL_SATZ);
+        // Unter "Fuer Erwachsene" kommt der Satz zum Speicher in der Anleitung; hier zaehlt jede Zeile.
+        if (ios && art === "angebot") absatz(SPEICHER_IOS, "klein");
+      }
+      if (art === "angebot") {
+        const kind = document.createElement("p");
+        kind.className = "kind";
+        kind.textContent = KIND_SATZ;
+        knoepfe.append(kind);
+      }
+      const zurueck = knopf("nein", art !== "angebot" ? "Zurück" : letztesMal ? "Nein, danke" : "Später", () => { spaeter(); schliessen(); });
       vorn = zurueck;
       if (geht) vorn = knopf("ja", "Installieren", () => {
         if (ios) { zeigen("anleitung"); return; }
@@ -270,7 +310,9 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     const i = alle.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape") {
       e.preventDefault();
-      if (kasten.dataset["ansicht"] !== "fertig") beantwortet();   // im Tipp ohne Wirkung: Er ist schon gemerkt
+      // In der Frage wie "Spaeter"; nach "Installieren" (Anleitung, Hinweis) wie jede Antwort; im Tipp ohne Wirkung.
+      if (kasten.dataset["ansicht"] === "frage") spaeter();
+      else if (kasten.dataset["ansicht"] !== "fertig") beantwortet();
       schliessen();
     } else if ((e.key === "Enter" || e.key === " ") && alle.length) {
       // Selbst ausloesen, gleich beim Druecken wie im Menue dahinter; ohne Wahl gilt der Hauptknopf.
@@ -437,7 +479,8 @@ function stilEinbauen(): void {
 #app-dialog .schritte li{display:flex;align-items:center;gap:.5em;margin:0 0 .45em;font-size:clamp(16px,3vmin,26px);line-height:1.25;counter-increment:s}
 #app-dialog .schritte li::before{content:counter(s);flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:#bf0b02;color:#fff;font-weight:800}
 #app-dialog .schritte svg{flex:none;width:1.9em;height:1.9em}
-#app-dialog .knoepfe{grid-area:knoepfe;display:flex;justify-content:flex-end;gap:clamp(10px,2.4vmin,26px);flex-wrap:wrap}
+#app-dialog .knoepfe{grid-area:knoepfe;display:flex;justify-content:flex-end;align-items:center;gap:clamp(10px,2.4vmin,26px);flex-wrap:wrap}
+#app-dialog p.kind{flex:1 1 11em;margin:0;font-size:clamp(18px,3.4vmin,32px);font-weight:800;line-height:1.2}
 #app-dialog button{font:inherit;font-size:clamp(18px,3.4vmin,32px);font-weight:800;min-height:clamp(52px,9vmin,84px);min-width:clamp(150px,24vmin,280px);padding:0 1em;
   border:3px solid #18181b;border-radius:18px;background:#fff;color:#18181b;cursor:pointer}
 #app-dialog button.haupt{background:#bf0b02;color:#fff}

@@ -21,8 +21,9 @@
  *               Host antwortet dann nicht aus dem Speicher.
  *      Tablet   quer, 1180 x 820, Android: Angebot nach geschafftem Level,
  *               "Installieren" ruft die Installation des Browsers, danach "Fertig!".
- *               Frisch: "Nicht jetzt" wird gemerkt, nach dem Neuladen kommt nichts.
- *               Ohne geschafftes Level kommt nichts.
+ *               Frisch (1280 x 800): "Spaeter" wird gemerkt, nach dem Neuladen kommt
+ *               nichts; mit drei geschafften Leveln kommt es einmal wieder, mit
+ *               "Nein, danke", und danach nie mehr. Ohne geschafftes Level kommt nichts.
  *      iPhone   quer, Safari: Angebot, "Installieren" zeigt die Bildanleitung
  *               (Teilen unten) und den eigenen Speicher. iPad: Teilen oben rechts.
  *   4. Ein neuer Stand (eigener kleiner Server mit denselben Dateien, sw.js mit
@@ -46,7 +47,7 @@ import { fileURLToPath } from "node:url";
 import { jsWert } from "./mess-chrome.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { NICHT_VORAB, SW_DATEI, swLesen } from "./app-vite.mjs";
-import { alsAppErkannt, angebotZeigen, wegErkennen } from "../src/logik/app.ts";
+import { alsAppErkannt, angebotZeigen, NOCHMAL_NACH, wegErkennen } from "../src/logik/app.ts";
 import { browserEinschaetzen, browserTippPasst, browserTippZeigen } from "../src/logik/browser.ts";
 import { Dauerrate } from "../src/logik/bildrate.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
@@ -86,11 +87,15 @@ console.log("1. Die Regel");
   pruefe(g(UA.iphone.replace("Version/18.2", "CriOS/131.0")) === "ios-anderer" && g("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0") === "ios-anderer",
     "Chrome oder eine App-Ansicht auf dem iPhone: Hinweis auf Safari");
   pruefe(g(UA.android, { knopf: true, eingebettet: true }) === "eingebettet", "als Rahmen in einer anderen Seite: nur ein Hinweis");
-  const L = { touch: true, installiert: false, weg: "knopf", gefragt: false, geschafft: true, offline: true };
+  const L = { touch: true, installiert: false, weg: "knopf", gefragt: false, spaeter: 0, geschafft: 1, offline: true };
   pruefe(angebotZeigen(L) && angebotZeigen({ ...L, weg: "iphone" }) && angebotZeigen({ ...L, weg: "ipad" }), "Tablet, Level geschafft, Service Worker da: Angebot (Knopf, iPhone, iPad)");
   pruefe(!angebotZeigen({ ...L, touch: false }) && !angebotZeigen({ ...L, installiert: true }) && !angebotZeigen({ ...L, gefragt: true })
-    && !angebotZeigen({ ...L, geschafft: false }) && !angebotZeigen({ ...L, offline: false }),
+    && !angebotZeigen({ ...L, geschafft: 0 }) && !angebotZeigen({ ...L, offline: false }),
     "kein Angebot ohne Finger, als App, nach einer Antwort, vor dem ersten geschafften Level, ohne Service Worker");
+  pruefe(NOCHMAL_NACH === 2 && !angebotZeigen({ ...L, spaeter: 1, geschafft: 1 }) && !angebotZeigen({ ...L, spaeter: 1, geschafft: 2 })
+    && angebotZeigen({ ...L, spaeter: 1, geschafft: 3 }) && !angebotZeigen({ ...L, spaeter: 5, geschafft: 6 }) && angebotZeigen({ ...L, spaeter: 5, geschafft: 7 })
+    && !angebotZeigen({ ...L, spaeter: 1, geschafft: 3, gefragt: true }),
+    "nach „Später“ noch einmal, zwei geschaffte Level danach (nach Level 1 also mit dem dritten); nach der zweiten Antwort nie mehr");
   pruefe(["menue", "ios-anderer", "eingebettet"].every((weg) => !angebotZeigen({ ...L, weg })), "kein Angebot, wo der Browser keinen Weg hat");
   pruefe(alsAppErkannt({ appModus: true, standalone: undefined, vollbild: false }) && alsAppErkannt({ appModus: false, standalone: true, vollbild: false })
     && !alsAppErkannt({ appModus: true, standalone: undefined, vollbild: true }) && !alsAppErkannt({ appModus: false, standalone: false, vollbild: false }),
@@ -100,6 +105,9 @@ console.log("1. Die Regel");
   const gefragt = aendern(VOR, { appGefragt: true });
   pruefe(lesen(JSON.stringify(gefragt)).appGefragt === true && gefragt.version === VOR.version && lesen(JSON.stringify({ ...gefragt, appGefragt: "ja" })).appGefragt === false,
     "Antwort gemerkt, ohne neue Version; Unsinn heisst nicht gefragt");
+  pruefe(VOR.appSpaeter === 0 && lesen('{"version":1,"appGefragt":false}').appSpaeter === 0 && lesen(JSON.stringify(aendern(VOR, { appSpaeter: 3 }))).appSpaeter === 3
+    && ["3", -1, 1.5, true, null].every((v) => lesen(JSON.stringify({ version: 1, appSpaeter: v })).appSpaeter === 0),
+    "Einstellungen: „Später“ mit der Zahl geschaffter Level gemerkt, ohne neue Version; fehlt oder Unsinn heisst nie verschoben");
 }
 
 // --- 1b. Der Tipp "anderer Browser" (ADR 0084) ------------------------------------------------
@@ -315,6 +323,8 @@ try {
       const t = k.querySelector(".tafel"), r = t.getBoundingClientRect();
       return { ansicht: k.dataset.ansicht, art: k.dataset.art, text: t.innerText, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
         passt: t.scrollHeight <= t.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5,
+        kind: (() => { const z = k.querySelector(".knoepfe p.kind"); if (!z) return false; const zr = z.getBoundingClientRect();
+          return zr.width > 0 && zr.height > 0 && zr.top >= r.top && zr.bottom <= r.bottom + 0.5 && parseFloat(getComputedStyle(z).fontSize) >= 18; })(),
         bild: !!k.querySelector(".bild svg"), wolf: !!k.querySelector('.bild image[href^="data:image/png"]'), symbol: !!k.querySelector('.bild image[href="symbol-192.png"]') }; })()`);
     const einstellungen = () => werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen") || "{}")`);
     const swBereit = () => bis(() => werten(`navigator.serviceWorker.ready.then((r) => !!r.active && !!navigator.serviceWorker.controller)`), 40000);
@@ -368,7 +378,7 @@ try {
     await vorschauStarten();
   }
 
-  // --- Tablet: Angebot, Installieren, Nicht jetzt ---------------------------------------------
+  // --- Tablet: Angebot, Installieren, Später ------------------------------------------------------
   console.log("3. Tablet quer (1180 x 820, Android, Finger)");
   const TABLET = { breite: 1180, hoehe: 820, mobil: true, touch: true, ua: UA.android, profil: true, aufforderung: true };
   {
@@ -379,8 +389,10 @@ try {
     const k = await g.kasten();
     pruefe(da && k?.art === "angebot" && k.ansicht === "frage", "nach dem ersten geschafften Level kommt das Angebot von selbst");
     pruefe(!!k && /Für Eltern/i.test(k.text) && k.text.includes("Als App auf diesem Gerät?") && k.text.includes("Startet schneller, auch ohne Internet, ohne Browser.")
-      && gleich(k.knoepfe, ["nein", "ja"]) && k.text.includes("Nicht jetzt") && k.text.includes("Installieren"),
-      `Text an Eltern, kurz; Knoepfe „Nicht jetzt“ und „Installieren“ (${einzeilig(k?.text ?? "")})`);
+      && k.text.includes("Dasselbe Spiel mit demselben Spielstand, kostenlos und ohne Werbung. Als App sendet es nichts zusätzlich.")
+      && gleich(k.knoepfe, ["nein", "ja"]) && k.text.includes("Später") && k.text.includes("Installieren"),
+      `Text an Eltern, kurz, mit dem, was gleich bleibt; Knoepfe „Später“ und „Installieren“ (${einzeilig(k?.text ?? "")})`);
+    pruefe(!!k && k.text.includes("Nicht sicher? Frag deine Eltern.") && k.kind, "fuer das Kind eine eigene Zeile neben den Knoepfen: „Nicht sicher? Frag deine Eltern.“");
     pruefe(!!k && k.bild && k.wolf && k.symbol, "Bild vor Wort: Tablet mit dem Symbol des Spiels und der Wolf aus dem Atlas");
     pruefe(!!k && k.passt, "der Kasten passt ganz auf den Schirm");
     await g.foto("app-tablet-angebot");
@@ -395,18 +407,43 @@ try {
     await g.zu();
   }
   {
-    const g = await geraet({ ...TABLET, geschafft: true });
+    const g = await geraet({ ...TABLET, breite: 1280, hoehe: 800, geschafft: true });
     await gehe(g);
     await g.imMenue();
-    pruefe(await bis(async () => (await g.kasten()) !== null, 40000), "frisches Tablet: das Angebot kommt");
+    pruefe(await bis(async () => (await g.kasten()) !== null, 40000), "frisches Tablet (1280 x 800): das Angebot kommt");
+    let k = await g.kasten();
+    pruefe(!!k && k.passt && k.kind && k.text.includes("Später"), "der Kasten passt ganz auf den Schirm, mit der Zeile fuer das Kind und „Später“");
+    await g.foto("app-tablet-1280-angebot");
     await g.tippen("nein");
-    pruefe((await g.kasten()) === null && (await g.einstellungen()).appGefragt === true, "„Nicht jetzt“ schliesst und wird gemerkt");
+    let e = await g.einstellungen();
+    pruefe((await g.kasten()) === null && e.appSpaeter === 1 && e.appGefragt !== true, `„Später“ schliesst und merkt sich die Zahl geschaffter Level (appSpaeter ${e.appSpaeter})`);
     await g.s("Page.reload", {});
     await g.imMenue();
     await g.swBereit();
     await schlaf(4000);
-    pruefe((await g.kasten()) === null, "nach „Nicht jetzt“ und Neuladen: kein Angebot mehr");
-    await g.foto("app-tablet-nach-nicht-jetzt");
+    pruefe((await g.kasten()) === null, "nach „Später“ und Neuladen, ohne weiteres Level: kein Angebot");
+    await g.foto("app-tablet-nach-spaeter");
+    // Zwei Level weiter, wie nach dem Spielen von Level 2 und 3.
+    await g.werten(`localStorage.setItem(${jsWert(schluessel("pruefung01", "erfolge"))}, ${jsWert(JSON.stringify(
+      ["probe", "wieke", "hafen"].reduce((st, n) => eintragen(st, n, { rang: "bronze", baelle: 5, zeit: 40 }), keine())))})`);
+    await g.s("Page.reload", {});
+    await g.imMenue();
+    pruefe(await bis(async () => (await g.kasten()) !== null, 40000), "mit dem dritten geschafften Level kommt das Angebot noch einmal");
+    k = await g.kasten();
+    pruefe(!!k && k.art === "angebot" && gleich(k.knoepfe, ["nein", "ja"]) && k.text.includes("Nein, danke") && !k.text.includes("Später") && k.kind && k.passt,
+      `beim zweiten Mal „Nein, danke“ statt „Später“, die Zeile fuer das Kind bleibt (${einzeilig(k?.text ?? "")})`);
+    await g.foto("app-tablet-1280-zweites-mal");
+    await g.tippen("nein");
+    e = await g.einstellungen();
+    pruefe((await g.kasten()) === null && e.appGefragt === true, "„Nein, danke“ schliesst und ist endgueltig (appGefragt)");
+    await g.werten(`localStorage.setItem(${jsWert(schluessel("pruefung01", "erfolge"))}, ${jsWert(JSON.stringify(
+      ["probe", "wieke", "hafen", "a", "b", "c"].reduce((st, n) => eintragen(st, n, { rang: "bronze", baelle: 5, zeit: 40 }), keine())))})`);
+    await g.s("Page.reload", {});
+    await g.imMenue();
+    await g.swBereit();
+    await schlaf(4000);
+    pruefe((await g.kasten()) === null, "danach nie mehr von selbst, auch mit vielen weiteren Leveln");
+    pruefe(g.fehler().length === 0, `kein Fehler im Spiel (${g.fehler().join(" | ") || "keiner"})`);
     await g.zu();
   }
   {
@@ -431,7 +468,11 @@ try {
     await g.imMenue();
     pruefe(await bis(async () => (await g.kasten()) !== null, 40000), `${kurz}: das Angebot kommt (ohne Meldung des Browsers, Safari hat keine)`);
     let k = await g.kasten();
-    pruefe(!!k && k.passt && gleich(k.knoepfe, ["nein", "ja"]), "der Kasten passt ganz auf den Schirm, „Nicht jetzt“ und „Installieren“");
+    pruefe(!!k && k.passt && k.kind && gleich(k.knoepfe, ["nein", "ja"]) && k.text.includes("Später"),
+      "der Kasten passt ganz auf den Schirm, die Zeile fuer das Kind, „Später“ und „Installieren“");
+    pruefe(!!k && k.text.includes("Dasselbe Spiel, kostenlos und ohne Werbung.") && !k.text.includes("demselben Spielstand")
+      && k.text.includes("Die App hat einen eigenen Speicher und beginnt mit einem neuen Spielstand. Der Spielstand in Safari bleibt."),
+      "auf iPad und iPhone ehrlich: kein „demselben Spielstand“, dafuer der eigene Speicher der App schon in der Frage");
     await g.foto(`app-${kurz}-angebot`);
     await g.tippen("ja");
     k = await g.kasten();
