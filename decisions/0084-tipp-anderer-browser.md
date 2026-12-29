@@ -51,8 +51,10 @@ dort „Android WebView“.
    „Für Eltern“, links der Wolf neben einem Tablet mit einem Browserfenster (Adressleiste mit Globus,
    kein echtes Browserzeichen), darin ein Stück Spiel mit dem Symbol des Spiels. Titel „Tipp zum
    Browser“, Text: „In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich
-   als App installieren.“ Darunter klein, dass der Spielstand in diesem Browser bleibt (mit Dienst: wie
-   er über Online mitkommt). Ein Knopf „Verstanden“. Keine Links, kein App-Store.
+   als App installieren.“ Darunter klein, dass der Spielstand in diesem Browser bleibt. Im Bau mit Dienst
+   sagt der Satz, wie er mitkommt: „Mit der Karte zum Weiterspielen nehmen Sie ihn mit“, bei
+   ausgeschaltetem Online mit dem Hinweis auf „Online“. Ohne Dienst gibt es keine Karte; dann steht nur
+   die Tatsache da, kein „beginnt neu“. Ein Knopf „Verstanden“. Keine Links, kein App-Store.
 5. **Gemerkt** wird in den Einstellungen als `browserTippGezeigt`, sobald der Tipp zu sehen ist. Ein Feld
    mehr ohne neue Version, wie `appGefragt`.
 6. **Unter „Für Erwachsene“** steht der Tipp dauerhaft, solange er passt: Im Kasten von „Als App

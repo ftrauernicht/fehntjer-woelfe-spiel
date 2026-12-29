@@ -24,7 +24,7 @@
 import type Phaser from "phaser";
 import { angebotZeigen } from "../logik/app.js";
 import { browserTippPasst, browserTippZeigen, type TippBefund } from "../logik/browser.js";
-import { dienstDa } from "./abgleich-ablage.js";
+import { dienstDa, eingeschaltet } from "./abgleich-ablage.js";
 import { beiAppAenderung, appWeg, browserArt, fingerGeraet, installiert, installieren, offlineMoeglich, serviceWorkerDa, wartezeitRest } from "./app.js";
 import { bilderImLevel, zeichnetMitWebgl } from "./aufloesung.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
@@ -177,10 +177,14 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     fuerEltern.textContent = "Für Eltern";
     text.append(fuerEltern);
 
-    /** Der Spielstand liegt im Browser: Wer wechselt, faengt dort neu an, ausser er nimmt ihn mit. */
-    const speicherSatz = (): void => absatz(dienstDa()
-      ? "Der Spielstand bleibt in diesem Browser. Mitnehmen geht mit „Online“ und der Karte zum Weiterspielen: Zahnrad → Für Erwachsene → Profile."
-      : "Der Spielstand bleibt in diesem Browser. Im anderen Browser beginnt das Spiel neu.", "klein");
+    /**
+     * Der Spielstand liegt im Browser. Mitnehmen geht nur ueber die Karte zum Weiterspielen, und
+     * die gibt es nur im Bau mit Dienst; mit "Online" aus sagt der Satz, wo es eingeschaltet wird.
+     * Ohne Dienst bleibt es bei der Tatsache, ohne Schreckwort.
+     */
+    const speicherSatz = (): void => absatz(!dienstDa() ? "Der Spielstand bleibt in diesem Browser."
+      : eingeschaltet() ? "Der Spielstand bleibt in diesem Browser. Mit der Karte zum Weiterspielen nehmen Sie ihn mit: Zahnrad → Für Erwachsene → Profile."
+        : "Der Spielstand bleibt in diesem Browser. Mit „Online“ und der Karte zum Weiterspielen nehmen Sie ihn mit: Zahnrad → Für Erwachsene.", "klein");
     // Unter "Fuer Erwachsene" steht der Tipp, solange er passt, an Stelle des Hinweises aufs Menue des Browsers.
     const mitTipp = art === "eltern" && browserTippPasst(tippBefund());
 

@@ -926,10 +926,21 @@ try {
       && k.text.includes("In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich als App installieren.")
       && gleich(k.knoepfe, ["verstanden"]) && k.text.includes("Verstanden") && k.fokus === "verstanden" && !/https?:|Store|Play/.test(k.text),
       `an Eltern, ein Satz, nur „Verstanden“, kein Link (${k?.text.replace(/\n+/g, " | ")})`);
-    pruefe(!!k && k.text.includes("Der Spielstand bleibt in diesem Browser."), "dazu, dass der Spielstand in diesem Browser bleibt");
+    // Mit Dienst nennt der Satz die Karte zum Weiterspielen, ohne bleibt es bei der Tatsache (kein „beginnt neu“).
+    const mitDienst = await werten(`${MODUL("abgleich-ablage")}.then((a) => a.dienstDa())`);
+    const speicherOk = (t) => t.includes("Der Spielstand bleibt in diesem Browser.") && !/beginnt|neu\b/.test(t)
+      && (mitDienst ? t.includes("Mit „Online“ und der Karte zum Weiterspielen nehmen Sie ihn mit") : true);
+    pruefe(!!k && speicherOk(k.text), mitDienst ? "dazu, dass der Spielstand in diesem Browser bleibt und wie er mit der Karte zum Weiterspielen mitkommt"
+      : "dazu, dass der Spielstand in diesem Browser bleibt (Bau ohne Dienst: keine Karte, kein „beginnt neu“)");
     pruefe(!!k && k.bild && k.wolf && k.passt, "Bild vor Wort (Tablet mit Browserfenster und der Wolf), der Kasten passt ganz auf den Schirm");
     pruefe((await speicher(EINST))?.browserTippGezeigt === true && (await speicher(EINST))?.appGefragt !== true, "gemerkt, sobald er da ist (browserTippGezeigt); das App-Angebot bleibt unberuehrt");
     await bildschirm("11a-browser-tipp-tablet");
+    cdp("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } });
+    await schlaf(400);
+    pruefe((await kasten())?.passt, "auch auf dem Handy quer (844 × 390) passt der Kasten ganz auf den Schirm");
+    await bildschirm("11c-browser-tipp-handy-quer");
+    cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } });
+    await schlaf(400);
     await knopfImKasten("verstanden");
     pruefe((await kasten()) === null && await werten(`messhaken.input.enabled`), "„Verstanden“ schliesst, das Menue nimmt wieder Eingaben an");
     pruefe(await neuLaden(), "neu geladen");
@@ -944,7 +955,7 @@ try {
     await kachelKlick("app");
     k = await kasten();
     pruefe(k?.art === "eltern" && k.text.includes("Anderer Browser") && k.text.includes("In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger")
-      && !/im Menü/.test(k.text) && gleich(k.knoepfe, ["nein"]) && k.passt,
+      && !/im Menü/.test(k.text) && gleich(k.knoepfe, ["nein"]) && k.passt && speicherOk(k.text),
       `dort der Abschnitt „Anderer Browser“, kein Hinweis aufs Menue des Browsers, nur „Zurück“ (${k?.text.replace(/\n+/g, " | ")})`);
     await bildschirm("11b-erwachsene-anderer-browser");
     await druck("Escape");
