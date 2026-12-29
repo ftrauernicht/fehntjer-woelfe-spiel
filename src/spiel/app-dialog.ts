@@ -15,22 +15,38 @@
  * und daneben der Wolf aus dem Atlas des Menues - gerendert aus der Figur,
  * nicht gezeichnet (ADR 0001). Auf iPad und iPhone, wo kein Knopf moeglich ist,
  * zeigt eine Bildanleitung "Teilen" und "Zum Home-Bildschirm".
+ *
+ * Im selben Kasten der Tipp "anderer Browser" (ADR 0084): Wo es keinen Weg zur
+ * App gibt und der Browser erkennbar eine WebView ist (logik/browser.ts), kommt
+ * er an Stelle des Angebots, einmal, mit "Verstanden". Unter "Fuer Erwachsene"
+ * steht er dann dauerhaft als Abschnitt "Anderer Browser".
  */
 import type Phaser from "phaser";
 import { angebotZeigen } from "../logik/app.js";
+import { browserTippPasst, browserTippZeigen, type TippBefund } from "../logik/browser.js";
 import { dienstDa } from "./abgleich-ablage.js";
-import { beiAppAenderung, appWeg, fingerGeraet, installiert, installieren, offlineMoeglich } from "./app.js";
+import { beiAppAenderung, appWeg, browserArt, fingerGeraet, installiert, installieren, offlineMoeglich, serviceWorkerDa, wartezeitRest } from "./app.js";
+import { bilderImLevel, zeichnetMitWebgl } from "./aufloesung.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { erfolge } from "./erfolge-ablage.js";
 
 /** Neben dem Knopf unter "Für Erwachsene" (spiel/szene-menue.ts). */
 export const APP_SATZ = "Startet schneller, auch ohne Internet, ohne Browser.";
-/** Gibt es die Kachel? Nur, solange das Spiel nicht als App auf dem Geraet liegt. */
+/** Der Tipp "anderer Browser" (ADR 0084): Bild vor Wort, kein Versprechen, keine Links. */
+export const TIPP_SATZ = "In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich als App installieren.";
+/**
+ * Gibt es die Kachel? Nur, solange das Spiel nicht als App auf dem Geraet liegt.
+ * Der Tipp "anderer Browser" steht in ihrem Kasten; er passt nie, wenn das Spiel
+ * schon als App laeuft, also fehlt er auch nie, wenn die Kachel weg ist.
+ */
 export const appKachelDa = (): boolean => !installiert();
 
-type Art = "angebot" | "eltern";
-/** "hinweis": wie "frage", nachdem der Knopf des Browsers nicht (mehr) ging - dann steht der Weg uebers Menue da. */
-type Ansicht = "frage" | "anleitung" | "fertig" | "hinweis";
+type Art = "angebot" | "eltern" | "tipp";
+/**
+ * "hinweis": wie "frage", nachdem der Knopf des Browsers nicht (mehr) ging - dann steht der Weg uebers Menue da.
+ * "tipp": der Tipp "anderer Browser" allein, wenn er von selbst kommt.
+ */
+type Ansicht = "frage" | "anleitung" | "fertig" | "hinweis" | "tipp";
 
 const WOLF = "wolf-titel";
 /** So lange nach dem Oeffnen zaehlt kein Tipp: Der Finger, der den Kasten geoeffnet hat, loest sonst darin aus. */
@@ -47,23 +63,36 @@ let warten: (() => void) | null = null;
  */
 export function appAngebot(szene: Phaser.Scene, nochDa: () => boolean): void {
   const versuchen = (): boolean => {
-    if (gezeigt || !nochDa() || !szene.sys.isActive()) return false;
-    const lage = {
-      touch: fingerGeraet(), installiert: installiert(), weg: appWeg(), gefragt: einstellungen().appGefragt,
-      geschafft: Object.keys(erfolge().level).length > 0, offline: offlineMoeglich(),
-    };
-    if (!angebotZeigen(lage)) return false;
+    if (gezeigt || !nochDa() || !szene.sys.isActive() || document.getElementById("app-dialog")) return false;
+    const e = einstellungen();
+    const touch = fingerGeraet(), geschafft = Object.keys(erfolge().level).length > 0;
+    const lage = { touch, installiert: installiert(), weg: appWeg(), gefragt: e.appGefragt, geschafft, offline: offlineMoeglich() };
+    // Erst das Angebot: Gibt es einen Weg zur App, braucht es keinen anderen Browser.
+    const art: Art | null = angebotZeigen(lage) ? "angebot"
+      : browserTippZeigen({ ...tippBefund(), touch, gezeigt: e.browserTippGezeigt, geschafft, gewartet: wartezeitRest() === 0 }) ? "tipp" : null;
+    if (!art) return false;
     gezeigt = true;
-    oeffnen(szene, "angebot");
+    oeffnen(szene, art);
     return true;
   };
   warten?.();
   warten = null;
-  if (versuchen() || gezeigt || einstellungen().appGefragt || installiert()) return;
+  if (versuchen() || gezeigt || installiert() || (einstellungen().appGefragt && einstellungen().browserTippGezeigt)) return;
   const ab = beiAppAenderung(() => { if (versuchen()) aufhoeren(); });
-  const aufhoeren = (): void => { ab(); if (warten === aufhoeren) warten = null; };
+  // Der Tipp wartet, ob sich der Browser noch mit einer Installation meldet; danach einmal neu fragen.
+  const rest = wartezeitRest();
+  const uhr = rest > 0 ? setTimeout(() => { if (versuchen()) aufhoeren(); }, rest + 50) : 0;
+  const aufhoeren = (): void => { ab(); clearTimeout(uhr); if (warten === aufhoeren) warten = null; };
   warten = aufhoeren;
   szene.events.once("shutdown", aufhoeren);
+}
+
+/** Was der Tipp "anderer Browser" ueber diesen Browser weiss (ADR 0084). Alles lokal. */
+function tippBefund(): TippBefund {
+  return {
+    art: browserArt(), faehig: { webgl: zeichnetMitWebgl(), serviceWorker: serviceWorkerDa() },
+    bilderJeSekunde: bilderImLevel(), weg: appWeg(), installiert: installiert(),
+  };
 }
 
 /** Unter "Für Erwachsene": dieselbe Seite, mit "Zurück" statt "Nicht jetzt". `danach`: wenn sie zugeht. */
@@ -105,6 +134,8 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
   };
   /** Im Angebot zaehlt jede Antwort: Danach fragt das Spiel nicht mehr von sich aus. */
   const beantwortet = (): void => { if (art === "angebot") einstellen({ appGefragt: true }); };
+  // Der Tipp ist eine Information: gemerkt, sobald er da ist, auch wenn die Seite gleich neu laedt.
+  if (art === "tipp") einstellen({ browserTippGezeigt: true });
 
   const zeigen = (ansicht: Ansicht): void => {
     kasten.dataset["ansicht"] = ansicht;
@@ -146,8 +177,22 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     fuerEltern.textContent = "Für Eltern";
     text.append(fuerEltern);
 
+    /** Der Spielstand liegt im Browser: Wer wechselt, faengt dort neu an, ausser er nimmt ihn mit. */
+    const speicherSatz = (): void => absatz(dienstDa()
+      ? "Der Spielstand bleibt in diesem Browser. Mitnehmen geht mit „Online“ und der Karte zum Weiterspielen: Zahnrad → Für Erwachsene → Profile."
+      : "Der Spielstand bleibt in diesem Browser. Im anderen Browser beginnt das Spiel neu.", "klein");
+    // Unter "Fuer Erwachsene" steht der Tipp, solange er passt, an Stelle des Hinweises aufs Menue des Browsers.
+    const mitTipp = art === "eltern" && browserTippPasst(tippBefund());
+
     let vorn: HTMLButtonElement;
-    if (ansicht === "anleitung") {
+    if (ansicht === "tipp") {
+      bild.innerHTML = browserBild(wolfBild);
+      bild.setAttribute("aria-label", "Ein Tablet mit einem Browserfenster, darin das Spiel, daneben der Wolf");
+      titel("Tipp zum Browser");
+      absatz(TIPP_SATZ);
+      speicherSatz();
+      vorn = knopf("verstanden", "Verstanden", schliessen, true);
+    } else if (ansicht === "anleitung") {
       bild.innerHTML = anleitungBild(weg === "iphone");
       bild.setAttribute("aria-label", weg === "iphone" ? "iPhone: Teilen unten, dann Zum Home-Bildschirm" : "iPad: Teilen oben rechts, dann Zum Home-Bildschirm");
       titel("So kommt das Spiel auf den Home-Bildschirm");
@@ -177,12 +222,19 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
       absatz("Das Spiel liegt jetzt als App auf dem Home-Bildschirm. Von dort startet es ohne Browser.");
       vorn = knopf("ok", "OK", schliessen, true);
     } else {
-      bild.innerHTML = tabletBild(wolfBild);
-      bild.setAttribute("aria-label", "Ein Tablet, auf dem Home-Bildschirm das Symbol des Spiels, daneben der Wolf");
+      bild.innerHTML = mitTipp ? browserBild(wolfBild) : tabletBild(wolfBild);
+      bild.setAttribute("aria-label", mitTipp ? "Ein Tablet mit einem Browserfenster, darin das Spiel, daneben der Wolf"
+        : "Ein Tablet, auf dem Home-Bildschirm das Symbol des Spiels, daneben der Wolf");
       const geht = weg === "knopf" || ios;
       titel(geht ? "Als App auf diesem Gerät?" : "Als App auf diesem Gerät");
       absatz(APP_SATZ);
-      if (!geht) absatz(weg === "eingebettet"
+      if (mitTipp) {
+        const h = document.createElement("h3");
+        h.textContent = "Anderer Browser";
+        text.append(h);
+        absatz(TIPP_SATZ);
+        speicherSatz();
+      } else if (!geht) absatz(weg === "eingebettet"
         ? `Das geht nur auf der Seite des Spiels selbst. Öffnen Sie es dafür direkt unter ${location.host}.`
         : weg === "ios-anderer"
           ? "Am einfachsten geht es in Safari: das Spiel dort öffnen, dann „Teilen“ und „Zum Home-Bildschirm“."
@@ -201,7 +253,7 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
       }, true);
     }
     // Unter "Für Erwachsene" ein Satz dazu, wie das Geraet bei diesem einen Spiel bleibt.
-    if (art === "eltern" && ansicht !== "anleitung") absatz(festsetzenSatz(weg), "klein festsetzen");
+    if (art === "eltern" && ansicht !== "anleitung" && !mitTipp) absatz(festsetzenSatz(weg), "klein festsetzen");
     tafel.append(bild, text, knoepfe);
     bereitAb = performance.now() + SPERRE_MS;
     vorn.focus({ preventScroll: true });
@@ -214,7 +266,7 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     const i = alle.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape") {
       e.preventDefault();
-      if (kasten.dataset["ansicht"] !== "fertig") beantwortet();
+      if (kasten.dataset["ansicht"] !== "fertig") beantwortet();   // im Tipp ohne Wirkung: Er ist schon gemerkt
       schliessen();
     } else if ((e.key === "Enter" || e.key === " ") && alle.length) {
       // Selbst ausloesen, gleich beim Druecken wie im Menue dahinter; ohne Wahl gilt der Hauptknopf.
@@ -231,7 +283,7 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     // Die Leertaste loest einen Knopf sonst beim Loslassen ein zweites Mal aus.
     if (e.key === " ") e.preventDefault();
   });
-  zeigen("frage");
+  zeigen(art === "tipp" ? "tipp" : "frage");
 }
 
 /**
@@ -293,6 +345,40 @@ function tabletBild(wolf: string): string {
 }
 
 /**
+ * Der Tipp "anderer Browser": dasselbe Tablet wie oben, darauf ein Browserfenster
+ * (Leiste mit Adressfeld und einem Globus, kein echtes Browserzeichen), darin ein
+ * Stueck Spiel - Himmel, Wiese, Tor - und das Symbol des Spiels. Daneben der Wolf.
+ */
+function browserBild(wolf: string): string {
+  return `<svg viewBox="0 0 400 260" aria-hidden="true">
+  <defs>
+    <linearGradient id="tipp-himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc5e8"/><stop offset="1" stop-color="#d6ecf8"/></linearGradient>
+    <clipPath id="tipp-schirm"><rect x="100" y="36" width="276" height="180" rx="10"/></clipPath>
+    <clipPath id="tipp-symbol-rand"><rect x="214" y="96" width="60" height="60" rx="14"/></clipPath>
+  </defs>
+  <rect x="86" y="22" width="304" height="208" rx="22" fill="#18181b"/>
+  <g clip-path="url(#tipp-schirm)">
+    <rect x="100" y="36" width="276" height="180" fill="url(#tipp-himmel)"/>
+    <rect x="100" y="36" width="276" height="34" fill="#eceef1"/>
+    <rect x="100" y="69" width="276" height="2" fill="#c9ced6"/>
+    <circle cx="120" cy="53" r="9" fill="none" stroke="#3a3f46" stroke-width="2"/>
+    <ellipse cx="120" cy="53" rx="4" ry="9" fill="none" stroke="#3a3f46" stroke-width="1.6"/>
+    <path d="M111 53h18" stroke="#3a3f46" stroke-width="1.6"/>
+    <rect x="138" y="44" width="200" height="18" rx="9" fill="#ffffff" stroke="#c9ced6" stroke-width="1.5"/>
+    <rect x="150" y="51" width="90" height="4" rx="2" fill="#8a9099" opacity=".6"/>
+    <circle cx="356" cy="53" r="2.2" fill="#3a3f46"/><circle cx="356" cy="46" r="2.2" fill="#3a3f46"/><circle cx="356" cy="60" r="2.2" fill="#3a3f46"/>
+    <rect x="100" y="182" width="276" height="34" fill="#6aa84f"/>
+    <rect x="100" y="182" width="276" height="5" fill="#4f8a3a"/>
+    <path d="M330 182v-34h30v34" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M334 152h22M334 160h22M334 168h22M334 176h22M338 150v32M346 150v32M354 150v32" stroke="#ffffff" stroke-width="1" opacity=".6"/>
+  </g>
+  <circle cx="238" cy="29" r="2.4" fill="#3a3f46"/>
+  <image href="symbol-192.png" x="214" y="96" width="60" height="60" clip-path="url(#tipp-symbol-rand)"/>
+  ${wolf ? `<image href="${wolf}" x="0" y="70" width="128" height="186" preserveAspectRatio="xMidYMax meet"/>` : ""}
+</svg>`;
+}
+
+/**
  * Die Bildanleitung: links das Geraet mit dem Teilen-Zeichen, rot umringt (iPad oben
  * rechts, iPhone unten), rechts die Liste mit "Zum Home-Bildschirm", rot umrandet.
  */
@@ -339,6 +425,7 @@ function stilEinbauen(): void {
 #app-dialog .text{grid-area:text;min-width:0}
 #app-dialog .fuer{margin:0 0 .2em;font-size:clamp(14px,2.2vmin,20px);font-weight:700;color:#bf0b02;text-transform:uppercase;letter-spacing:.06em}
 #app-dialog h2{margin:0 0 .35em;font-size:clamp(22px,4.6vmin,42px);line-height:1.1;font-weight:800}
+#app-dialog h3{margin:.6em 0 .25em;font-size:clamp(18px,3.4vmin,30px);line-height:1.15;font-weight:800}
 #app-dialog p{margin:0 0 .5em;font-size:clamp(16px,3vmin,27px);line-height:1.3}
 #app-dialog p.hinweis{color:#3a3f46}
 #app-dialog p.klein{font-size:clamp(14px,2.3vmin,20px);color:#3a3f46}

@@ -16,6 +16,8 @@
  *      emulierten Handy (ADR 0068). Kennt der Bau etwas, das online geht, auch
  *      der eine Schalter „Online" (ADR 0066): Wahl auf dem, was gilt, Text ohne
  *      Adressen und Fachwoerter, An und Aus. Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
+ *      Der Tipp „anderer Browser" (ADR 0084) auf einem Tablet mit WebView-Kennung: einmal, nicht wieder,
+ *      dauerhaft unter „Für Erwachsene"; mit Chrome und Meldung des Browsers das App-Angebot statt des Tipps.
  *   3. Die Pause im Level (ADR 0069): Esc haelt an, drei Knoepfe mit Tasten und
  *      Maus, die Uhr steht, zu zweit stehen beide - und ein Lauf mit Pause ist
  *      Bild fuer Bild derselbe wie einer ohne.
@@ -472,7 +474,7 @@ try {
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
   const sortiert = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, bestenliste: false, landschaft: true, online: false, touch: "auto", version: 1 }),
+  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, bestenliste: false, browserTippGezeigt: false, landschaft: true, online: false, touch: "auto", version: 1 }),
     "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
@@ -871,6 +873,107 @@ try {
   await levelVerlassen();
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0 && m.tastenZeile.visible`), "zurueck im Menue mit der Tastatur: die Tastenzeile ist wieder da");
+
+  // --- Der Tipp „anderer Browser" (ADR 0084): ein Tablet mit der Android System WebView (UA per CDP, ohne
+  //     Marken wie bei Jelly), Finger, keine Meldung des Browsers. Die Wartezeit auf die Meldung stellt die Probe auf 0.
+  {
+    const WEBVIEW = "Mozilla/5.0 (Linux; Android 11; SM-T580 Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.200 Safari/537.36";
+    const CHROME_UA = "Mozilla/5.0 (Linux; Android 11; SM-T580) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const app = (ausdruck) => werten(`${MODUL("app")}.then((a) => ${ausdruck})`);
+    const kasten = () => werten(`(() => { const k = document.getElementById("app-dialog"); if (!k) return null;
+      const t = k.querySelector(".tafel"), r = t.getBoundingClientRect();
+      return { art: k.dataset.art, ansicht: k.dataset.ansicht, text: t.innerText, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
+        bild: !!k.querySelector(".bild svg"), wolf: !!k.querySelector('.bild image[href^="data:image/png"]'), fokus: document.activeElement?.dataset?.app ?? null,
+        passt: t.scrollHeight <= t.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 }; })()`);
+    const knopfImKasten = async (name) => {
+      await schlaf(500);   // die Sperre gleich nach dem Oeffnen
+      const p = await werten(`(() => { const r = document.querySelector('#app-dialog [data-app="${name}"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { cdp("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 }); await schlaf(70); }
+      await schlaf(150);
+    };
+    const bildschirm = async (name) => {
+      if (!FOTOS) return;
+      await schlaf(300);
+      const bild = await new Promise((r) => { const i = 9e6 + Math.floor(Math.random() * 1e5);
+        const h = (e) => { const n = JSON.parse(e.data); if (n.id === i) { ws.removeEventListener("message", h); r(n.result?.data); } };
+        ws.addEventListener("message", h); ws.send(JSON.stringify({ id: i, method: "Page.captureScreenshot", params: { format: "png" } })); });
+      if (bild) writeFileSync(join(FOTOS, `menue-${name}.png`), Buffer.from(bild, "base64"));
+    };
+    const tabletMit = async (ua, marken) => {
+      cdp("Emulation.setUserAgentOverride", { userAgent: ua, ...(marken ? { userAgentMetadata: { brands: marken.map((brand) => ({ brand, version: "131" })),
+        platform: "Android", platformVersion: "11", architecture: "", model: "SM-T580", mobile: false } } : {}) });
+      cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } });
+      await schlaf(200);
+      return neuLaden();
+    };
+    const einstVorher = await werten(`localStorage.getItem(${jsWert(EINST)})`);
+    if (!Object.keys((await speicher(ERFOLGE))?.level ?? {}).length)
+      await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${jsWert(JSON.stringify(eintragen(keine(), erstes.name, { rang: "gold", baelle: 20, zeit: 50 })))})`);
+    await werten(`${MODUL("einstellungen")}.then((e) => e.einstellen({ appGefragt: false, browserTippGezeigt: false }))`);
+
+    pruefe(await tabletMit(WEBVIEW, null) && await werten(`matchMedia("(pointer: coarse)").matches && navigator.userAgent.includes("; wv)")`)
+      && await app(`a.browserArt()`) === "schwach", "Tablet mit WebView: im Menue, Finger, als schwach erkannt");
+    // Das kopflose Chrome meldet sich selbst mit beforeinstallprompt, auch mit fremdem UA. Eine WebView tut das
+    // nie - darum stellt die Probe den Weg ohne Meldung ein ("menue"), wie oben bei „Als App installieren“.
+    await app(`a.appZurProbe({ weg: "menue" })`);
+    await schlaf(1500);
+    pruefe((await kasten()) === null, "vor Ende der Wartezeit auf die Meldung des Browsers: noch kein Tipp");
+    await app(`a.appZurProbe({ weg: "menue", wartenMs: 0 })`);
+    pruefe(await bis(`document.getElementById("app-dialog")?.dataset.art === "tipp"`, 4000), "danach, ohne Meldung des Browsers, kommt der Tipp von selbst");
+    let k = await kasten();
+    pruefe(!!k && k.ansicht === "tipp" && /Für Eltern/i.test(k.text) && k.text.includes("Tipp zum Browser")
+      && k.text.includes("In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich als App installieren.")
+      && gleich(k.knoepfe, ["verstanden"]) && k.text.includes("Verstanden") && k.fokus === "verstanden" && !/https?:|Store|Play/.test(k.text),
+      `an Eltern, ein Satz, nur „Verstanden“, kein Link (${k?.text.replace(/\n+/g, " | ")})`);
+    pruefe(!!k && k.text.includes("Der Spielstand bleibt in diesem Browser."), "dazu, dass der Spielstand in diesem Browser bleibt");
+    pruefe(!!k && k.bild && k.wolf && k.passt, "Bild vor Wort (Tablet mit Browserfenster und der Wolf), der Kasten passt ganz auf den Schirm");
+    pruefe((await speicher(EINST))?.browserTippGezeigt === true && (await speicher(EINST))?.appGefragt !== true, "gemerkt, sobald er da ist (browserTippGezeigt); das App-Angebot bleibt unberuehrt");
+    await bildschirm("11a-browser-tipp-tablet");
+    await knopfImKasten("verstanden");
+    pruefe((await kasten()) === null && await werten(`messhaken.input.enabled`), "„Verstanden“ schliesst, das Menue nimmt wieder Eingaben an");
+    pruefe(await neuLaden(), "neu geladen");
+    await app(`a.appZurProbe({ weg: "menue", wartenMs: 0 })`);
+    await schlaf(2000);
+    pruefe((await kasten()) === null, "nach dem Neuladen: kein Tipp mehr");
+    // Unter „Für Erwachsene" steht er dauerhaft: im Kasten von „Als App installieren", an Stelle des Hinweises aufs Menue.
+    await kachelKlick("einstellungen"); await kachelKlick("erwachsene");
+    for (const z of String((await aufgabe()).zahl)) await druck(`Digit${z}`);
+    await druck("Enter");
+    pruefe((await seite()) === "erwachsene" && (await knopfNamen0()).includes("app"), "„Für Erwachsene“: die Kachel „Als App installieren“ ist da");
+    await kachelKlick("app");
+    k = await kasten();
+    pruefe(k?.art === "eltern" && k.text.includes("Anderer Browser") && k.text.includes("In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger")
+      && !/im Menü/.test(k.text) && gleich(k.knoepfe, ["nein"]) && k.passt,
+      `dort der Abschnitt „Anderer Browser“, kein Hinweis aufs Menue des Browsers, nur „Zurück“ (${k?.text.replace(/\n+/g, " | ")})`);
+    await bildschirm("11b-erwachsene-anderer-browser");
+    await druck("Escape");
+    pruefe((await kasten()) === null && (await seite()) === "erwachsene", "Esc schliesst");
+    await druck("Escape"); await druck("Escape");
+
+    // Chrome mit seinen Marken und der Meldung des Browsers: das App-Angebot, kein Tipp.
+    await werten(`${MODUL("einstellungen")}.then((e) => e.einstellen({ appGefragt: false, browserTippGezeigt: false }))`);
+    pruefe(await tabletMit(CHROME_UA, ["Google Chrome", "Chromium", "Not_A Brand"]) && await app(`a.browserArt()`) === "gut", "Tablet mit Chrome: als gut erkannt");
+    await app(`a.appZurProbe({ weg: "menue", wartenMs: 0 })`);
+    await schlaf(2000);
+    pruefe((await kasten()) === null, "Chrome ohne Meldung des Browsers: kein Tipp");
+    await werten(`(() => { const e = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => Promise.resolve(); e.userChoice = Promise.resolve({ outcome: "dismissed" }); dispatchEvent(e); })()`);
+    await app(`a.appZurProbe({ wartenMs: 0, offline: true })`);
+    pruefe(await bis(`document.getElementById("app-dialog")?.dataset.art === "angebot"`, 4000), "Chrome mit Meldung: das App-Angebot kommt, an Stelle des Tipps");
+    await druck("Escape");
+    pruefe((await kasten()) === null && (await speicher(EINST))?.browserTippGezeigt === false, "Esc schliesst; der Tipp ist nicht als gezeigt gemerkt");
+
+    // Aufraeumen: Browser wie vorher, Einstellungen wie vorher.
+    await app(`a.appZurProbe({})`);
+    cdp("Emulation.setUserAgentOverride", { userAgent: "" });
+    cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+    cdp("Emulation.clearDeviceMetricsOverride", {});
+    await werten(einstVorher === null ? `localStorage.removeItem(${jsWert(EINST)})` : `localStorage.setItem(${jsWert(EINST)}, ${jsWert(einstVorher)})`);
+    await neuLaden();
+    pruefe(await werten(`navigator.userAgent.includes("HeadlessChrome") && navigator.userAgentData.brands.some((b) => b.brand === "Google Chrome")`)
+      && (await kasten()) === null, "danach wieder der Browser der Pruefung, ohne Kasten");
+  }
 
   console.log("3. Die Pause veraendert den Lauf nicht (ADR 0069)");
   /*

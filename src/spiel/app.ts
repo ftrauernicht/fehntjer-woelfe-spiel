@@ -15,8 +15,13 @@
  *     Webseite im Vollbild.
  *
  * Das Angebot selbst (wann, wie es aussieht) steht in spiel/app-dialog.ts.
+ *
+ * Dazu, was der Tipp "anderer Browser" braucht (ADR 0084): Kennung und Marken
+ * des Browsers, ob es Service Worker gibt und ob die Wartezeit auf die Meldung
+ * des Browsers um ist. Nichts davon verlaesst das Geraet.
  */
 import { alsAppErkannt, wegErkennen, type AppWeg } from "../logik/app.js";
+import { browserEinschaetzen, WARTEN_MS, type BrowserArt } from "../logik/browser.js";
 
 /** Chromes Ereignis; in der DOM-Typbibliothek steht es (noch) nicht. */
 interface InstallAufforderung extends Event {
@@ -29,7 +34,8 @@ let alsAppGestartet = false;
 /** In dieser Sitzung installiert (der Tab bleibt eine Webseite, die App liegt aber schon da). */
 let eingerichtet = false;
 let offlineBereit = false;
-let probe: { installiert?: boolean; offline?: boolean; weg?: AppWeg } = {};
+type Probe = { installiert?: boolean; offline?: boolean; weg?: AppWeg; wartenMs?: number };
+let probe: Probe = {};
 const hoerer = new Set<() => void>();
 const melden = (): void => { for (const h of [...hoerer]) h(); };
 
@@ -98,6 +104,17 @@ export function appWeg(): AppWeg {
   return wegErkennen({ ua: navigator.userAgent, beruehrungen: navigator.maxTouchPoints ?? 0, knopf: !!aufforderung, eingebettet: eingebettet() });
 }
 
+/** Wie gut passt dieser Browser zum Spiel (logik/browser.ts)? */
+export function browserArt(): BrowserArt {
+  const ua = navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } };
+  const marken = ua.userAgentData ? (ua.userAgentData.brands ?? []).map((b) => b.brand) : null;
+  return browserEinschaetzen({ ua: navigator.userAgent, beruehrungen: navigator.maxTouchPoints ?? 0, marken, sicher: isSecureContext });
+}
+/** Kann der Browser Service Worker (gleich, ob einer laeuft)? */
+export const serviceWorkerDa = (): boolean => "serviceWorker" in navigator;
+/** Noch so viele ms, bis die Wartezeit auf die Meldung des Browsers um ist; 0: um. */
+export const wartezeitRest = (): number => Math.max(0, (probe.wartenMs ?? WARTEN_MS) - performance.now());
+
 /**
  * Die Installation des Browsers ausloesen. Geht nur einmal je Meldung und nur als
  * Antwort auf einen Tipp. "angenommen": Das Symbol liegt (gleich) auf dem Home-Bildschirm.
@@ -122,9 +139,9 @@ export async function installieren(): Promise<"angenommen" | "abgelehnt" | "nich
 /**
  * Nur im Entwicklungsserver: werkzeug/menue-pruefen.mjs stellt hier ein, wie das
  * Spiel als App, mit laufendem Service Worker oder auf einem anderen Weg zur App
- * aussaehe. Im Bau tut sie nichts.
+ * aussaehe, und wie lange es auf die Meldung des Browsers wartet. Im Bau tut sie nichts.
  */
-export function appZurProbe(neu: { installiert?: boolean; offline?: boolean; weg?: AppWeg }): void {
+export function appZurProbe(neu: Probe): void {
   if (!import.meta.env.DEV) return;
   probe = { ...neu };
   melden();

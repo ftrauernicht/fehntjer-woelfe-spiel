@@ -73,6 +73,32 @@ export class Bildrate {
   }
 }
 
+/**
+ * DIE BILDRATE UEBER LAENGERE ZEIT (ADR 0084): Mittel ueber die letzten
+ * `fensterMs` gezeichneter Zeit, Pausen ausgenommen. Bildrate oben entscheidet
+ * in drei Sekunden ueber die Aufloesung; diese hier sagt, ob das Spiel auf dem
+ * Geraet auf Dauer ruckelt - auch nachdem die Aufloesung schon gesenkt ist,
+ * denn es zaehlt nur das letzte Fenster.
+ */
+export class Dauerrate {
+  private dauern: number[] = [];
+  private summe = 0;
+  private readonly fensterMs: number;
+  constructor(fensterMs: number) { this.fensterMs = fensterMs; }
+
+  bild(ms: number): void {
+    if (!(ms > 0) || ms > PAUSE_MS) return;
+    this.dauern.push(ms);
+    this.summe += ms;
+    while (this.dauern.length > 1 && this.summe - this.dauern[0]! >= this.fensterMs) this.summe -= this.dauern.shift()!;
+  }
+
+  /** Bilder je Sekunde im Mittel ueber das Fenster; null, solange noch kein volles Fenster gemessen ist. */
+  bilderJeSekunde(): number | null {
+    return this.summe >= this.fensterMs ? this.dauern.length / this.summe * 1000 : null;
+  }
+}
+
 /** Die naechste Stufe unter `faktor`, mindestens 1. */
 export function stufeDarunter(faktor: number): number {
   return STUFEN.find((s) => s < faktor - 1e-9) ?? 1;

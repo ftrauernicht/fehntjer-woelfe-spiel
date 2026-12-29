@@ -7,6 +7,8 @@
  *
  *   1. Die Regel ohne Browser: welcher Weg zur App (logik/app.ts), wann das Spiel
  *      von sich aus fragt, ob es als App laeuft, und das neue Feld der Einstellungen.
+ *      1b: der Tipp "anderer Browser" (logik/browser.ts, ADR 0084) mit echten Kennungen
+ *      von Jelly, WebView, Chrome, Firefox, Samsung Internet, Edge, iPad und iPhone.
  *   2. Der Bau: sw.js ist da, seine Liste ist genau das, was ausgeliefert wird,
  *      jede Datei unter assets/ traegt einen Fingerabdruck.
  *   3. Im Browser ueber `vite preview` (kopfloses Chrome, je Geraet ein frischer
@@ -29,7 +31,7 @@
  *      neu aus dem Netz. Erst wenn keine Seite mehr offen ist, wird der neue aktiv
  *      und der alte Zwischenspeicher ist weg.
  *
- * Die Kachel "Als App installieren" unter "Für Erwachsene" prueft
+ * Die Kachel "Als App installieren" unter "Für Erwachsene" und den Tipp "anderer Browser" prueft
  * werkzeug/menue-pruefen.mjs im Entwicklungsserver: Hinter der Elternschranke
  * steht eine Zahl im Canvas, die der gebaute Stand nicht verraet.
  *
@@ -45,6 +47,8 @@ import { fileURLToPath } from "node:url";
 import { jsWert } from "./mess-chrome.mjs";
 import { NICHT_VORAB, SW_DATEI, swLesen } from "./app-vite.mjs";
 import { alsAppErkannt, angebotZeigen, wegErkennen } from "../src/logik/app.ts";
+import { browserEinschaetzen, browserTippPasst, browserTippZeigen } from "../src/logik/browser.ts";
+import { Dauerrate } from "../src/logik/bildrate.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
 import { anlegen, INDEX_SCHLUESSEL, leer, schluessel } from "../src/logik/profile.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
@@ -96,6 +100,75 @@ console.log("1. Die Regel");
   const gefragt = aendern(VOR, { appGefragt: true });
   pruefe(lesen(JSON.stringify(gefragt)).appGefragt === true && gefragt.version === VOR.version && lesen(JSON.stringify({ ...gefragt, appGefragt: "ja" })).appGefragt === false,
     "Antwort gemerkt, ohne neue Version; Unsinn heisst nicht gefragt");
+}
+
+// --- 1b. Der Tipp "anderer Browser" (ADR 0084) ------------------------------------------------
+console.log("1b. Der Tipp „anderer Browser“");
+{
+  const CHROME_MARKEN = ["Google Chrome", "Chromium", "Not_A Brand"];
+  const art = (ua, o = {}) => browserEinschaetzen({ ua, beruehrungen: 0, marken: CHROME_MARKEN, sicher: true, ...o });
+  const A11 = "Mozilla/5.0 (Linux; Android 11; SM-T580) AppleWebKit/537.36 (KHTML, like Gecko)";
+  const B = {
+    // LineageOS-Jelly streicht "; wv" und "Version/4.0" (WebViewExt.kt) - der UA ist dann der von Chrome.
+    jelly: `${A11} Chrome/131.0.6778.200 Safari/537.36`,
+    jellyDesktop: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.200 Safari/537.36",
+    webview: "Mozilla/5.0 (Linux; Android 11; SM-T580 Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.200 Safari/537.36",
+    miui: "Mozilla/5.0 (Linux; U; Android 12; de-de; 2201117TG Build/SKQ1.211006.001) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.4.0-g",
+    altAndroid: "Mozilla/5.0 (Linux; U; Android 4.4.2; de-de; GT-P5210 Build/KOT49H) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Safari/534.30",
+    chrome: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    chromeHandy: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    chromeAlt: "Mozilla/5.0 (Linux; Android 6.0.1; SM-T580) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.106 Safari/537.36",
+    firefox: "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0",
+    samsung: "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Safari/537.36",
+    edge: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0",
+    ipadChrome: "Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+    iphoneChrome: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+    desktopChrome: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    desktopFirefox: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+  };
+  pruefe(art(B.jelly, { marken: null }) === "schwach" && art(B.jelly, { marken: [] }) === "schwach" && art(B.jellyDesktop, { marken: null }) === "schwach",
+    "LineageOS-Jelly: UA wie Chrome, aber ohne Marken (userAgentData) auf sicherer Seite: schwach, auch in der Desktop-Ansicht");
+  pruefe(art(B.jelly, { marken: ["Android WebView", "Chromium", "Not_A Brand"] }) === "schwach" && art(B.webview, { marken: null }) === "schwach" && art(B.webview) === "schwach",
+    "Android System WebView: an der Marke oder an „; wv)“ und „Version/4.0 Chrome/“ erkannt");
+  pruefe(art(B.miui, { marken: null }) === "schwach" && art(B.altAndroid, { marken: null, sicher: false }) === "schwach",
+    "Hersteller-Browser auf WebView-Grundlage und der alte Android-Browser: schwach");
+  pruefe(art(B.chrome) === "gut" && art(B.chromeHandy) === "gut" && art(B.desktopChrome) === "gut", "Chrome mit seinen Marken (Tablet, Handy, Rechner): gut");
+  pruefe(art(B.firefox, { marken: null }) === "gut" && art(B.samsung, { marken: null }) === "gut" && art(B.edge, { marken: null }) === "gut" && art(B.desktopFirefox, { marken: null }) === "gut",
+    "Firefox, Samsung Internet, Edge: gut, schon am UA");
+  pruefe(art(B.chrome, { sicher: false, marken: null }) === "unklar" && art(B.chromeAlt, { marken: null }) === "unklar" && art(B.chrome, { marken: ["Chromium", "Not_A Brand"] }) === "unklar",
+    "nicht sicher einzuordnen (unsichere Seite, sehr altes Chrome, nur „Chromium“ als Marke): unklar");
+  pruefe(art(UA.ipad, { beruehrungen: 5, marken: null }) === "apple" && art(B.ipadChrome, { marken: null }) === "apple" && art(B.iphoneChrome, { marken: null }) === "apple" && art(UA.iphone, { marken: null }) === "apple",
+    "iPad und iPhone, Safari wie Chrome: apple (dort ist jeder Browser WebKit)");
+  pruefe(art(UA.ipad, { marken: null }) === "gut", "Safari am Mac: gut");
+
+  const T = { art: "schwach", faehig: { webgl: true, serviceWorker: true }, bilderJeSekunde: null, weg: "menue", installiert: false,
+    touch: true, gezeigt: false, geschafft: true, gewartet: true };
+  pruefe(browserTippZeigen(T), "WebView am Tablet, Level geschafft, keine Meldung des Browsers: Tipp");
+  pruefe(!browserTippZeigen({ ...T, touch: false }) && !browserTippZeigen({ ...T, gezeigt: true }) && !browserTippZeigen({ ...T, geschafft: false })
+    && !browserTippZeigen({ ...T, gewartet: false }) && !browserTippZeigen({ ...T, installiert: true }),
+    "kein Tipp ohne Finger, ein zweites Mal, vor dem ersten geschafften Level, vor Ende der Wartezeit, als App");
+  pruefe(["knopf", "ipad", "iphone", "ios-anderer", "eingebettet"].every((weg) => !browserTippZeigen({ ...T, weg })),
+    "kein Tipp, wo es einen Weg zur App gibt (dann kommt das Angebot), auf iPhone und iPad und im Rahmen");
+  pruefe(["gut", "apple"].every((a) => !browserTippZeigen({ ...T, art: a, bilderJeSekunde: 20, faehig: { webgl: false, serviceWorker: false } })),
+    "guter Browser oder iPad, auch langsam und ohne WebGL: kein Tipp (nichts, was man tun koennte)");
+  pruefe(!browserTippZeigen({ ...T, art: "unklar" }) && !browserTippZeigen({ ...T, art: "unklar", bilderJeSekunde: 50 }) && !browserTippZeigen({ ...T, art: "unklar", bilderJeSekunde: 45 }),
+    "unklarer Browser, fluessig oder noch nicht eine Minute gemessen: kein Tipp");
+  pruefe(browserTippZeigen({ ...T, art: "unklar", bilderJeSekunde: 38 }) && browserTippZeigen({ ...T, art: "unklar", faehig: { webgl: false, serviceWorker: true } })
+    && browserTippZeigen({ ...T, art: "unklar", faehig: { webgl: true, serviceWorker: false } }),
+    "unklarer Browser mit Befund (eine Minute unter 45 Bildern/s, kein WebGL, kein Service Worker): Tipp");
+  pruefe(browserTippPasst(T) && !browserTippPasst({ ...T, weg: "knopf" }) && !browserTippPasst({ ...T, art: "gut" }),
+    "unter „Für Erwachsene“ steht der Tipp, solange er passt, auch nachdem er gezeigt wurde");
+  const r = new Dauerrate(60000);
+  for (let i = 0; i < 59 * 40; i++) r.bild(25);
+  const vorher = r.bilderJeSekunde();
+  for (let i = 0; i < 80; i++) r.bild(25);
+  r.bild(5000);
+  pruefe(vorher === null && Math.abs(r.bilderJeSekunde() - 40) < 0.01, `Dauerrate: erst nach einer Minute ein Wert, Pausen zaehlen nicht (${r.bilderJeSekunde()?.toFixed(2)} Bilder/s)`);
+  for (let i = 0; i < 3600; i++) r.bild(1000 / 60);
+  pruefe(Math.abs(r.bilderJeSekunde() - 60) < 0.1, "Dauerrate: zaehlt nur die letzte Minute (nach gesenkter Aufloesung wieder fluessig)");
+  pruefe(VOR.browserTippGezeigt === false && lesen('{"version":1,"appGefragt":true}').browserTippGezeigt === false
+    && lesen(JSON.stringify(aendern(VOR, { browserTippGezeigt: true }))).browserTippGezeigt === true,
+    "Einstellungen: browserTippGezeigt zuerst aus, auch ohne das Feld; gemerkt ohne neue Version");
 }
 
 // --- 2. Der Bau ------------------------------------------------------------------------------
