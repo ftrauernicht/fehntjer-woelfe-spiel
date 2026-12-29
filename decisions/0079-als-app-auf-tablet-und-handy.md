@@ -127,3 +127,53 @@ wenn der Service Worker klein bleibt und `index.html` online immer frisch holt.
   neuer Stand wartet, bis keine Seite mit dem alten mehr offen ist. `auslieferung-pruefen.mjs` prüft
   `sw.js` hinter dem echten Caddyfile und unter der CSP.
 - Ein Kind kann „Nicht jetzt“ tippen. Dann bleibt die Kachel unter „Für Erwachsene“.
+
+## Nachtrag vom 29.12.2026 — „Später“, eine Zeile für das Kind, die Vorteile für die Eltern
+
+**Anlass:** Das Angebot richtet sich an die Eltern, aber das Gerät hält das Kind. Es tippt „Nicht
+jetzt“, und das Spiel fragt nie wieder von selbst. Der Betreiber hat entschieden: Der Hinweis soll
+sagen, dass man bei Unklarheit die Eltern fragt, und für die Eltern soll klar sein, dass die App nur
+Vorteile bringt.
+
+**Geändert** (`src/spiel/app-dialog.ts`, `src/logik/app.ts`, `src/logik/einstellungen.ts`):
+
+1. **Eine Zeile für das Kind** links neben den Knöpfen, so groß wie die Knopfschrift: „Nicht sicher?
+   Frag deine Eltern.“ Nur im Angebot, das von selbst kommt. Unter „Für Erwachsene“ fragt schon ein
+   Erwachsener.
+2. **Was gleich bleibt, für die Eltern**, unter dem Satz „Startet schneller, auch ohne Internet, ohne
+   Browser.“:
+   - Chrome, Edge, Samsung Internet: „Dasselbe Spiel mit demselben Spielstand, kostenlos und ohne
+     Werbung. Als App sendet es nichts zusätzlich.“ Browser und App teilen dort denselben Speicher.
+   - Safari auf iPad und iPhone: „Dasselbe Spiel, kostenlos und ohne Werbung. Als App sendet es nichts
+     zusätzlich.“ Dazu klein: „Die App hat einen eigenen Speicher und beginnt mit einem neuen
+     Spielstand. Der Spielstand in Safari bleibt.“ Das steht damit schon vor „Installieren“, die
+     Anleitung sagt es wie bisher noch einmal, mit dem Weg über die Karte zum Weiterspielen.
+   Unter „Für Erwachsene“ steht der erste Satz auch, der Satz zum Speicher kommt dort in der Anleitung.
+3. **„Später“ statt „Nicht jetzt“.** Beim ersten „Später“ (oder Esc) merkt sich das Spiel in den
+   Einstellungen als `appSpaeter`, bei wie vielen geschafften Leveln das war. Sind zwei weitere
+   geschafft, kommt das Angebot genau einmal wieder, nach dem ersten Level also mit dem dritten,
+   auch in derselben Sitzung. Dort heißt der Knopf „Nein, danke“. Diese zweite Antwort ist
+   endgültig, wie „Installieren“ beim ersten Mal (`appGefragt`).
+
+**Warum das zweite Angebot:** Die Zeile „Frag deine Eltern“ hilft nur, wenn die Eltern das Angebot
+auch zu sehen bekommen. Ein Kind, das allein spielt, tippt „Später“, weil gerade niemand da ist.
+Zwei Level später ist eine neue Gelegenheit, und mehr als zwei Angebote bleiben es nicht, damit es
+kein Banner wird, das immer wiederkommt (verworfene Alternative oben). Die Kachel unter „Für
+Erwachsene“ bleibt der Weg für alle späteren Fälle. Gezählt wird mit dem Stand beim „Später“, nicht
+mit einer festen Zahl: Ein Profil, das schon fünf Level mitbringt, bekommt sonst das zweite Angebot
+gleich beim nächsten Aufbau des Menüs.
+
+**„Später“ statt „Später (Eltern fragen)“:** Die Spieltexte erklären nichts in Klammern, und der
+Knopf muss auf dem Handy quer neben „Installieren“ passen. Das „Eltern fragen“ steht in der Zeile
+daneben. „Später“ stimmt, weil das Angebot wirklich noch einmal kommt; beim zweiten Mal stimmt es
+nicht mehr, darum „Nein, danke“.
+
+**Ein Feld mehr in den Einstellungen, ohne neue Version**, wie `appGefragt`: Fehlt es oder ist es
+Unsinn, gilt 0 (nie verschoben). Ein älterer Bau lässt es beim nächsten Schreiben weg; nach einem
+Zurückrollen käme das Angebot höchstens noch einmal.
+
+**Geprüft:** `werkzeug/app-pruefen.mjs` prüft die Regel ohne Browser (wann das zweite Angebot kommt,
+das neue Feld) und im Bau auf einem Tablet 1280 × 800: „Später“, Neuladen ohne neues Level, drei
+geschaffte Level, „Nein, danke“, danach nichts mehr. Auf Tablet, iPhone quer und iPad passt der
+Kasten mit der Zeile für das Kind ganz auf den Schirm; auf iPad und iPhone steht kein „demselben
+Spielstand“, dafür der eigene Speicher.

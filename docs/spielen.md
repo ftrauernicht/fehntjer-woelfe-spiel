@@ -337,12 +337,18 @@ mehr. Die Spielregeln hängen nicht an der Bildgröße.
 Besuch legt ein Service Worker alle Dateien des Spiels auf dem Gerät ab, gut 7 MB. Danach startet es
 auch ohne Internet. Online holt jeder Start den neuesten Stand; ein Update wird beim nächsten Start
 aktiv, nie mitten im Spiel. Hat ein Kind am Tablet oder Handy sein erstes Level geschafft, fragt das
-Spiel auf der Startseite des Menüs einmal die Eltern: „Als App auf diesem Gerät? Startet schneller,
-auch ohne Internet, ohne Browser.“ Unter Chrome und Edge öffnet „Installieren“ die Installation des
-Browsers. In Safari auf iPhone und iPad zeigt es eine Anleitung in Bildern: „Teilen“ (iPhone unten,
-iPad oben rechts), dann „Zum Home-Bildschirm“. Die App hat dort einen eigenen Speicher; Profile kommen
-nur über Online und die Karte zum Weiterspielen mit. Nach „Nicht jetzt“ fragt das Spiel nicht wieder.
-Unter Zahnrad → Für Erwachsene steht dann „Als App installieren“, dort auch ein Satz, wie das Tablet
+Spiel auf der Startseite des Menüs die Eltern: „Als App auf diesem Gerät? Startet schneller,
+auch ohne Internet, ohne Browser.“ Dazu, was gleich bleibt: „Dasselbe Spiel mit demselben Spielstand,
+kostenlos und ohne Werbung. Als App sendet es nichts zusätzlich.“ Neben den Knöpfen „Später“ und
+„Installieren“ steht für das Kind: „Nicht sicher? Frag deine Eltern.“ Unter Chrome und Edge öffnet
+„Installieren“ die Installation des Browsers. In Safari auf iPhone und iPad zeigt es eine Anleitung in
+Bildern: „Teilen“ (iPhone unten, iPad oben rechts), dann „Zum Home-Bildschirm“. Die App hat dort einen
+eigenen Speicher; das sagt schon die Frage („Dasselbe Spiel, kostenlos und ohne Werbung …“, dazu „Die
+App hat einen eigenen Speicher und beginnt mit einem neuen Spielstand. Der Spielstand in Safari
+bleibt.“). Profile kommen nur über Online und die Karte zum Weiterspielen mit. Nach „Später“ kommt das
+Angebot genau einmal wieder, sobald zwei weitere Level geschafft sind, nach dem ersten Level also mit
+dem dritten. Dort heißt der Knopf „Nein, danke“, und danach fragt das Spiel nicht wieder, ebenso nach
+„Installieren“. Unter Zahnrad → Für Erwachsene steht „Als App installieren“, dort auch ein Satz, wie das Tablet
 beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften“). In anderen Browsern
 zeigt die Kachel nur einen Hinweis. Als App fehlt der Vollbild-Knopf, das Spiel hat ohnehin keine
 Browserleiste.

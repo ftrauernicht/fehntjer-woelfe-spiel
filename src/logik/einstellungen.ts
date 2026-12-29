@@ -42,6 +42,13 @@ export interface Einstellungen {
    */
   readonly appGefragt: boolean;
   /**
+   * Beim ersten Angebot "Spaeter" gesagt (ADR 0079, Nachtrag): bei wie vielen
+   * geschafften Leveln. Zwei Level spaeter fragt das Spiel genau einmal noch.
+   * 0 heisst: nie "Spaeter" gesagt. Ein Feld mehr ohne neue Version, wie
+   * appGefragt; nach einem Zurueckrollen kaeme das Angebot hoechstens noch einmal.
+   */
+  readonly appSpaeter: number;
+  /**
    * Der Tipp "anderer Browser" (ADR 0084) kam schon einmal von selbst: Er kommt
    * nicht wieder, steht aber unter "Fuer Erwachsene" weiter. Ein Feld mehr ohne
    * neue Version, wie appGefragt.
@@ -63,7 +70,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, browserTippGezeigt: false });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -86,6 +93,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     touch: TOUCH_WAHLEN.includes(roh.touch as TouchWahl) ? roh.touch as TouchWahl : VOR.touch,
     online: roh.online === true || ALTE_SCHALTER.some((k) => roh[k] === true),
     appGefragt: roh.appGefragt === true,
+    appSpaeter: typeof roh.appSpaeter === "number" && Number.isInteger(roh.appSpaeter) && roh.appSpaeter > 0 ? roh.appSpaeter : 0,
     browserTippGezeigt: roh.browserTippGezeigt === true,
   });
 }
