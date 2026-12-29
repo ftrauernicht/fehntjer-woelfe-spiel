@@ -28,8 +28,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
@@ -38,6 +37,7 @@ import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
 import { gesundLesen } from "../server/pruefer/gesund.mjs";
 import { haengendeLoesen } from "../server/bestenliste.mjs";
 import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { unterscheidung } from "../src/logik/bestenliste.ts";
 
@@ -56,7 +56,7 @@ const seite = process.argv.includes("--gebaut")
   : `${process.env.SPIEL_URL ?? "http://localhost:5198/"}pruefen.html`;
 const protokoll = [];
 const PORT = Number(arg("--port", 9520));
-const GESUND_ORDNER = mkdtempSync(join(tmpdir(), "bestenliste-pruefen-gesund-"));
+const GESUND_ORDNER = wegwerfProfil("bestenliste-pruefen-gesund").pfad;
 const GESUND = join(GESUND_ORDNER, "gesund.json");
 const arbeiter = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT,
   ruhenMs: 200, melden: (t) => protokoll.push(t), gesundDatei: GESUND });

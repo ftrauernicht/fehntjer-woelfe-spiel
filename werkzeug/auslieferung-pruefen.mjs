@@ -25,13 +25,13 @@
  * no-cache und laeuft unter der CSP (ADR 0079).
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as netzServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsWert } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
@@ -81,7 +81,7 @@ try {
   const dienst = await dienstStarten({ port: 5291, datenbank: db, herkunft: `${new URL(SPIEL_URL).origin},${VEREIN}` });
   aufraeumen.push(() => dienst.schliessen(1000));
 
-  const xdg = mkdtempSync(join(tmpdir(), "caddy-pruefen-"));
+  const xdgProfil = wegwerfProfil("caddy-pruefen"), xdg = xdgProfil.pfad;
   const caddy = spawn(CADDY, ["run", "--config", join(WURZEL, "deploy", "Caddyfile"), "--adapter", "caddyfile"], {
     env: { ...process.env, SPIEL_PORT: String(caddyPort), SPIEL_WURZEL: SPIEL, XDG_CONFIG_HOME: xdg, XDG_DATA_HOME: xdg,
       // Wie im Betrieb: Phase 1 leer (nur 'self'), Phase 2 der Dienst.
@@ -91,7 +91,8 @@ try {
   let caddyFehler = "";
   caddy.stderr.on("data", (c) => { caddyFehler += c; });
   caddy.on("error", (f) => { caddyFehler += f.message; });
-  aufraeumen.push(() => { caddy.kill(); rmSync(xdg, { recursive: true, force: true }); });
+  xdgProfil.mitBrowser(caddy);
+  aufraeumen.push(() => { caddy.kill(); return xdgProfil.wegraeumen(); });
   if (!(await bis(() => fetch(SPIEL_URL).then((r) => r.ok), 10000))) throw new Error(`Caddy kam nicht hoch (CADDY_PFAD?): ${caddyFehler.slice(-400)}`);
 
   /** Eine Seite, die das Spiel zweimal einbettet: mit und ohne Erlaubnis fuer Vollbild. */
@@ -136,13 +137,14 @@ try {
     `sw.js: no-cache und als Skript (${sw.get("cache-control")}, ${sw.get("content-type")})`);
 
   // --- 4. Chrome ----------------------------------------------------------------
-  const profilOrdner = mkdtempSync(join(tmpdir(), "auslieferung-chrome-"));
-  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profilOrdner}`,
+  const profil = wegwerfProfil("auslieferung-chrome");
+  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil.pfad}`,
     "--no-first-run", "--no-default-browser-check", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
     "--window-size=1280,800", "about:blank"], { stdio: "ignore" });
+  profil.mitBrowser(chrome);
   aufraeumen.push(() => {
     try { spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }); } catch { chrome.kill(); }
-    setTimeout(() => rmSync(profilOrdner, { recursive: true, force: true }), 500);
+    return profil.wegraeumen();
   });
   let ziel = null;
   for (let i = 0; i < 80 && !ziel; i++) {

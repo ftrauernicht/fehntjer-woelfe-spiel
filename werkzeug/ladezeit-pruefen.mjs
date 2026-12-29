@@ -34,14 +34,14 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { jsWert } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { anlegen, leer, INDEX_SCHLUESSEL } from "../src/logik/profile.ts";
 
 const require = createRequire(import.meta.url);
@@ -108,14 +108,15 @@ async function chromeStarten(port) {
   for (let i = 0; i < 40; i++) {
     try { await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(500) }); await schlaf(300); } catch { break; }
   }
-  const profil = mkdtempSync(join(tmpdir(), `wolf-ladezeit-${port}-`));
-  const kind = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profil}`,
+  const profil = wegwerfProfil(`ladezeit-${port}`);
+  const kind = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profil.pfad}`,
     "--no-first-run", "--no-default-browser-check", "--window-size=1280,720",
     "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "about:blank"], { stdio: "ignore" });
+  profil.mitBrowser(kind);
   const zu = () => {
     try { kind.kill(); } catch { /* egal */ }
     if (process.platform === "win32") spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
-    setTimeout(() => { try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ } }, 600);
+    profil.wegraeumen();   // sobald Chrome weg ist; beim Prozessende uebernimmt wegwerf-profil.mjs
   };
   process.on("exit", zu);
   let ziel = null;

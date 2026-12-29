@@ -11,9 +11,8 @@
  * Standard ist KOPFLOS. Wer zusehen will, setzt sichtbar: true.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 /**
  * WO CHROME LIEGT. Unter Windows wie immer; unter Linux (die CI auf GitHub)
@@ -95,11 +94,11 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
     /* nichts da - gut so */
   }
 
-  const profil = mkdtempSync(join(tmpdir(), `wolf-probe-${port}-`));
+  const profil = wegwerfProfil(`probe-${port}`);
   const kind = spawn(CHROME, [
     ...(sichtbar ? [] : ["--headless=new"]),
     `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profil}`,
+    `--user-data-dir=${profil.pfad}`,
     "--no-first-run", "--no-default-browser-check",
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
@@ -110,10 +109,11 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
   ], { stdio: "ignore", detached: !WINDOWS });
   // Ein fehlendes Programm meldet spawn als Ereignis; unbehandelt beendet es den Prozess.
   kind.on("error", (f) => console.error(`Chrome laesst sich nicht starten (${CHROME}): ${f.message}`));
+  profil.mitBrowser(kind);
 
-  let zu = false;
+  let zu = null;
   const schliessen = () => {
-    if (zu) return; zu = true;
+    if (zu) return zu;
     /**
      * DEN GANZEN BAUM, nicht nur den Starter. Chrome startet Kindprozesse;
      * `kind.kill()` erwischt nur den, der sie gestartet hat, und der
@@ -131,9 +131,9 @@ async function einStart({ url = SPIEL_URL, level = process.env.LEVEL ?? "probe",
       // Ein Signal an die Gruppe erreicht auch die Kindprozesse.
       try { process.kill(-kind.pid, "SIGKILL"); } catch { /* schon weg */ }
     }
-    setTimeout(() => {
-      try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ }
-    }, 400);
+    // Loescht, sobald Chrome weg ist; beim Prozessende uebernimmt wegwerf-profil.mjs.
+    zu = profil.wegraeumen();
+    return zu;
   };
   for (const z of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"])
     process.on(z, () => { schliessen(); process.exit(0); });

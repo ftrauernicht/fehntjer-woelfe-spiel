@@ -13,10 +13,10 @@
  * Wahrheitswert) - Objekte am besten als JSON-Text.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mitLevel } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 const FIREFOX = process.env.FIREFOX_PFAD ?? "C:/Program Files/Mozilla Firefox/firefox.exe";
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5180/";
@@ -28,9 +28,9 @@ const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export async function messFirefox({ url = SPIEL_URL, level = "probe", port = 9844 } = {}) {
   if (!existsSync(FIREFOX)) throw new Error(`Firefox nicht gefunden (${FIREFOX}); FIREFOX_PFAD setzen.`);
-  const profil = mkdtempSync(join(tmpdir(), `wolf-firefox-${port}-`));
+  const profil = wegwerfProfil(`firefox-${port}`);
   // Ohne Erststart-Seiten, Berichte und Aktualisierung - der Ordner ist nach dem Lauf weg.
-  writeFileSync(join(profil, "user.js"), [
+  writeFileSync(join(profil.pfad, "user.js"), [
     'user_pref("browser.shell.checkDefaultBrowser", false);',
     'user_pref("browser.startup.homepage_override.mstone", "ignore");',
     'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
@@ -38,13 +38,14 @@ export async function messFirefox({ url = SPIEL_URL, level = "probe", port = 984
     'user_pref("app.update.disabledForTesting", true);',
     'user_pref("browser.aboutwelcome.enabled", false);',
   ].join("\n"));
-  const kind = spawn(FIREFOX, ["--headless", "--no-remote", "--profile", profil,
+  const kind = spawn(FIREFOX, ["--headless", "--no-remote", "--profile", profil.pfad,
     "--remote-debugging-port", String(port), "about:blank"], { stdio: "ignore" });
+  profil.mitBrowser(kind);
   let zu = false;
   const schliessen = () => {
     if (zu) return; zu = true;
     try { spawn("taskkill", ["/PID", String(kind.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* egal */ }
-    setTimeout(() => { try { rmSync(profil, { recursive: true, force: true }); } catch { /* egal */ } }, 1500);
+    profil.wegraeumen();   // sobald Firefox weg ist; beim Prozessende uebernimmt wegwerf-profil.mjs
   };
   process.on("exit", schliessen);
 

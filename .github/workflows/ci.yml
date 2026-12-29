@@ -81,6 +81,11 @@ jobs:
         # werkzeug/bestenliste-pruefen.mjs und bestenliste-spiel-pruefen.mjs.
         run: node werkzeug/bestenliste-einheit.mjs
 
+      - name: Wegwerf-Ordner der Werkzeuge (Anlegen, Wegraeumen, Altlasten)
+        # Browserprofile der Pruefungen liegen im Temp-Ordner; ohne sicheres Loeschen lief
+        # die Platte voll. Prueft das Loeschen und die Altlastenrunde ohne Browser.
+        run: node werkzeug/wegwerf-profil-pruefen.mjs
+
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.

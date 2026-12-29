@@ -7,9 +7,10 @@
  * einem Profil namens wolf-probe-* und laesst das eigene Chrome in Ruhe.
  */
 import { execFileSync } from "node:child_process";
-import { readdirSync, rmSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ordnerSofortLoeschen } from "./wegwerf-profil.mjs";
 
 /**
  * NUR DIE EIGENEN - wenn mehrere Arbeitsstraenge gleichzeitig messen.
@@ -50,7 +51,8 @@ console.log(`${zahl} Chrome-Prozesse aus Messlaeufen beendet.`);
 let ordner = 0;
 for (const n of readdirSync(tmpdir())) {
   if (!muster.some((m) => n.startsWith(m))) continue;
-  try { rmSync(join(tmpdir(), n), { recursive: true, force: true }); ordner++; }
-  catch { /* laeuft noch, beim naechsten Mal */ }
+  // Gerade beendetes Chrome haelt seine Dateien noch einen Moment (unter Last auch mehr als
+  // fuenf Sekunden, gemessen am 29.12.2026): mit Wiederholungen loeschen.
+  if (ordnerSofortLoeschen(join(tmpdir(), n), 20_000)) ordner++;
 }
 console.log(`${ordner} Profilordner geloescht.`);
