@@ -23,7 +23,7 @@ import { KoopStellen } from "./koop-stellen.js";
 import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
-import { erfolgMerken } from "./erfolge-ablage.js";
+import { erfolgMerken, zusammenMerken } from "./erfolge-ablage.js";
 import { abschlussMerken, meinLook, punkte } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
@@ -355,7 +355,7 @@ export class SzeneProbe extends Phaser.Scene {
   private botDabei = false;
   /** Pokal, Medaillen, Platin-Funkeln und die Tafel "Gold!" oben links (spiel/pokal-anzeige.ts). Nur Anzeige. */
   private pokalSchau!: PokalAnzeige;
-  /** Die Punkte fuer den Fanshop am Levelende, nur allein gespielt. Nur Anzeige. */
+  /** Die Punkte fuer den Fanshop am Levelende, allein und zu zweit (ADR 0078). Nur Anzeige. */
   private punkteFlug!: PunkteFlug;
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
@@ -3975,17 +3975,32 @@ export class SzeneProbe extends Phaser.Scene {
       const m = metall(this.gefuellt, this.level.GRENZEN);
       const rang = alle ? "PLATIN" : m?.toUpperCase();
       // Unter Bronze geht das Tor nicht auf - `m` gibt es hier immer.
-      // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
-      // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
-      if (!this.botDabei && lagen.length === 1) {
-        const vorher = punkte();
-        erfolgMerken(this.levelName, { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr });
+      /*
+       * WEM ES GUTGESCHRIEBEN WIRD (ADR 0078). Allein: dem aktiven Profil, als
+       * Erfolg. Zu zweit: ebenfalls dem aktiven Profil, aber im eigenen Teil
+       * "zusammen" - Platin allein bleibt Platin allein (ADR 0049), Punkte gibt
+       * es trotzdem. Lokal ist das Spieler 1 (Spieler 2 hat kein Profil), online
+       * schreibt jedes Geraet seinem eigenen aktiven Profil gut: Beide rechnen
+       * dasselbe Bild, beide kommen hier an.
+       * Kein Bot: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss
+       * herein, darum gilt dort statt `botDabei` dieselbe Bedingung wie fuer die
+       * Bestenliste weiter unten.
+       */
+      const zuZweit = lagen.length > 1;
+      if (this.fern ? this.verwundbar : !this.botDabei) {
+        const vorher = punkte(), erfolg = { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr };
+        if (zuZweit) zusammenMerken(this.levelName, erfolg);
+        else erfolgMerken(this.levelName, erfolg);
         abschlussMerken(this.levelName);
-        // Was neu verdient ist, fliegt vom Wolf in den Zaehler (ADR 0067). Nur Anzeige.
-        const kopf = this.wolf.getTopCenter(), cam = this.cameras.main;
+        // Was neu verdient ist, fliegt vom Wolf in den Zaehler (ADR 0067), zu zweit vom eigenen. Nur Anzeige.
+        const meiner = this.woelfe[this.fern ? fernSitzung()?.zustand.platz ?? 0 : 0]?.wolf ?? this.wolf;
+        // Zu zweit zeichnet die Weltkamera das Level, nicht die Hauptkamera (spiel/koop-kamera.ts).
+        const kopf = meiner.getTopCenter(), cam = this.cameras.main;
+        const v = this.koopKamera?.sicht() ?? { x: cam.worldView.x, y: cam.worldView.y, zoom: cam.zoom };
         this.pokalSchau.tafelWeg();
-        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher,
-          { x: (kopf.x - cam.worldView.x) * cam.zoom, y: (kopf.y - cam.worldView.y) * cam.zoom });
+        // Online steht oben in der Mitte schon die Zeile mit dem Partner: Der Zaehler rueckt darunter.
+        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher, { x: (kopf.x - v.x) * v.zoom, y: (kopf.y - v.y) * v.zoom },
+          this.fern ? 44 : 0);
       }
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
@@ -4003,7 +4018,7 @@ export class SzeneProbe extends Phaser.Scene {
         });
       }
       const naechstes = naechstesLevel(this.levelName);
-      this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
+      this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
         // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.
         + (this.touchKnoepfe?.sichtbar

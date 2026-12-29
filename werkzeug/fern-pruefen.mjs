@@ -4,7 +4,7 @@
  *
  *   cd treff && npm ci && cd ..
  *   VITE_TREFF_DIENST=ws://127.0.0.1:8797 npm run spielen -- --port 5197 --strictPort
- *   SPIEL_URL=http://localhost:5197/ node werkzeug/fern-pruefen.mjs [--nur schleuse,abriss] [--port 9400]
+ *   SPIEL_URL=http://localhost:5197/ node werkzeug/fern-pruefen.mjs [--nur schleuse,abriss] [--port 9400] [--fotos <ordner>]
  *
  * Startet den Treff (treff/treff.mjs) auf TREFF_PORT (8797) und davor je Browser
  * einen Stoerer: einen TCP-Durchreicher, der jedes Stueck um Laufzeit und
@@ -18,6 +18,8 @@
  * Laeufe (alle, oder die mit --nur):
  *   schleuse   Schleuse, ungestoert, vierfaches Tempo: probe/schleuse-zuzweit.json
  *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 5503f588).
+ *              Danach hat jedes Geraet sein eigenes Profil mit der Schleuse im Teil
+ *              "zusammen" und den Punkten dafuer (ADR 0078).
  *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s.
  *   abweichung Koop-Probe, 80 ms: beim Gast wird die Welt um ein Haar verstellt;
  *              der Gastgeber muss es merken, den Stand schicken, danach gleich enden.
@@ -40,14 +42,17 @@
  * Exit 0 gruen, 1 rot.
  */
 import { createServer, connect } from "node:net";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { treffStarten } from "../treff/treff.mjs";
+import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9400));
 const TREFF_PORT = Number(process.env.TREFF_PORT ?? 8797);
 const NUR = arg("--nur", null)?.split(",") ?? null;
+const FOTOS = arg("--fotos", null);
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5197/";
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
 let rot = 0;
@@ -100,11 +105,18 @@ async function stoerer(saat) {
 
 // --- DIE GERAETE -------------------------------------------------------------------------------
 
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
 const treff = await treffStarten({ port: TREFF_PORT });
 const leitungen = [await stoerer(11), await stoerer(23)];
 const geraete = [];
 for (const i of [0, 1]) geraete.push(await messChrome({ url: SPIEL_URL, level: null, port: PORT + i }));
 const H = "globalThis.fernhaken";
+/** Ein Modul des Spiels, dieselbe Instanz, die das Spiel benutzt (wie in profile-pruefen.mjs). */
+const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
+/** Punkte, Erfolge allein und zusammen, das aktive Profil und seine Schluessel - auf einem Geraet. */
+const konto = (g) => g.werten(`Promise.all([${MODUL("fanshop-ablage")}, ${MODUL("erfolge-ablage")}, ${MODUL("profil-ablage")}])
+  .then(([f, e, p]) => ({ punkte: f.punkte(), allein: e.erfolge().level, zusammen: e.zusammen().level, id: p.aktiv().id,
+    schluessel: Object.keys(localStorage).filter((k) => k.startsWith("fehntjer-woelfe:profil:")).sort() }))`);
 
 async function zustand(g) { return g.werten(`${H}.zustand()`); }
 async function warten(bedingung, frist, was) {
@@ -247,7 +259,30 @@ const LAEUFE = {
   async schleuse() {
     leitungen.forEach((l) => l.stellen({}));
     await laufStarten({ level: "schleuse", folge: SCHLEUSE.folge, startwert: SCHLEUSE.startwert, tempo: 4 });
+    const vorher = await Promise.all(geraete.map(konto));
     gleichPruefen(await laufBeenden({ frist: 240_000 }), erwartetAus(SCHLEUSE));
+    // Jedes Geraet schreibt es seinem eigenen aktiven Profil gut (ADR 0078), im Teil "zusammen".
+    let nachher = await Promise.all(geraete.map(konto));
+    for (let i = 0; i < 20 && !nachher.every((k) => k.zusammen.schleuse); i++) { await schlaf(100); nachher = await Promise.all(geraete.map(konto)); }
+    const rang = nachher[0].zusammen.schleuse?.rang;
+    pruefe(!!rang && nachher.every((k) => k.zusammen.schleuse?.rang === rang && !k.allein.schleuse),
+      `beide Geraete merken sich die Schleuse zusammen geschafft (${nachher.map((k) => k.zusammen.schleuse?.rang).join(", ")})`);
+    pruefe(nachher[0].id !== nachher[1].id && nachher.every((k) => k.schluessel.includes(`fehntjer-woelfe:profil:${k.id}:zusammen`)),
+      `je im eigenen Profil (${nachher.map((k) => k.id).join(" und ")})`);
+    const dazu = nachher.map((k, i) => k.punkte - vorher[i].punkte);
+    pruefe(dazu.every((d) => d === rangPunkte(rang) + ABSCHLUSSPUNKTE),
+      `beide bekommen Punkte: ${dazu.join(" und ")} (${rang} ${rangPunkte(rang)} + ${ABSCHLUSSPUNKTE} fuers Tor)`);
+    // Wo "+N" aufstieg, steht im Flug; die Kamera ist seitdem vielleicht weitergerueckt. Darum nur: naeher am eigenen Wolf.
+    const fluege = await Promise.all(geraete.map((g) => g.werten(`(() => { const s = messhaken.scene.getScene("probe"), f = s.punkteFlug;
+      const v = s.koopKamera.sicht(), x = (i) => (s.woelfe[i].wolf.x - v.x) * v.zoom;
+      return { dazu: f.dazu, von: f.von.x, woelfe: [x(0), x(1)] }; })()`)));
+    pruefe(fluege.every((f, i) => f.dazu === dazu[i]), "auf beiden Geraeten fliegt am Ziel „+N“ in den Zaehler");
+    pruefe(fluege.every((f, i) => Math.abs(f.von - f.woelfe[i]) < Math.abs(f.von - f.woelfe[1 - i])),
+      `... jeweils vom eigenen Wolf aus (${fluege.map((f, i) => `Geraet ${i + 1}: bei ${f.von.toFixed(0)}, Woelfe ${f.woelfe.map((w) => w.toFixed(0)).join("/")}`).join("; ")})`);
+    if (FOTOS) for (const [i, g] of geraete.entries()) {
+      const b = await g.werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+      writeFileSync(join(FOTOS, `fern-schleuse-geraet${i + 1}.png`), Buffer.from(b, "base64"));
+    }
   },
   async langsam() {
     leitungen.forEach((l) => l.stellen({ laufzeit: 200, schwankung: 60, stau: { alle: 2000, dauer: 300 } }));

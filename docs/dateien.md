@@ -146,7 +146,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
                  einstellungen.ts  der eine Speicherplatz für alle Einstellungen (ADR 0043, Regel 2)
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum
-                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
+                 erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078)
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
                  karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
@@ -162,7 +162,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
                  pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende (ADR 0067)
-                 punkte-bild.ts    Medaille mit Band in Code; das Punkte-Bild mit Zahl (ADR 0067)
+                 punkte-bild.ts    Medaille mit Band in Code, mit Schild „2“ für zu zweit geholt; das Punkte-Bild mit Zahl (ADR 0067, 0078)
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild

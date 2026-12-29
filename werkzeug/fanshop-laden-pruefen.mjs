@@ -14,8 +14,9 @@
  * Laden zuerst zu (ADR 0066): Schloss auf der Kachel, Antippen erklaert es,
  * „Online" hinter der Elternschranke schliesst auf; ausgeschaltet behaelt der
  * Wolf, was er traegt. Ohne Online im Bau ist der Laden offen. Offen zeigt die
- * Kachel den Punktestand. Dass Abschlusspunkte nur allein zaehlen,
- * haengt an derselben Bedingung wie der Fortschritt (szene-probe.ts, am Tor).
+ * Kachel den Punktestand, auch mit dem, was zu zweit geschafft ist (Teil
+ * "zusammen", ADR 0078). Wann ein Lauf zaehlt, haengt an derselben Bedingung
+ * wie der Fortschritt (szene-probe.ts, am Tor).
  * Die Rechnung ohne Browser prueft werkzeug/fanshop-pruefen.mjs.
  *
  * Mit --fotos legt es von jedem Schritt ein Bild in voller Groesse ab.
@@ -25,7 +26,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
@@ -313,6 +314,25 @@ try {
   await foto("4f-augen-gekauft");
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue")`), "zurueck ins Menue");
+
+  console.log("3c. Zusammen geschafft (ADR 0078)");
+  {
+    // Zu zweit: das Koop-Level auf Gold und das erste Level (allein Silber) auf Gold. Gold ist dort
+    // 15 Punkte mehr als Silber, die Schleuse bringt die vollen 35: zusammen 50 mehr auf dem Konto.
+    const kachel = () => werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.getByName("zahl")?.text`);
+    const vorher = Number(await kachel());
+    const zu = eintragen(eintragen(keine(), KOOP_LEVEL[0].name, { rang: "gold", baelle: 3, zeit: 140 }), erstes.name, { rang: "gold", baelle: 20, zeit: 90 });
+    await neuLaden(`localStorage.setItem(${jsWert(`fehntjer-woelfe:profil:${ID}:zusammen`)}, ${jsWert(JSON.stringify(zu))})`);
+    pruefe(await kachel() === String(vorher + 50),
+      `die Kachel im Menue zeigt ${vorher + 50} Punkte (vorher ${vorher})`);
+    await knopfKlick("menue", "fanshop");
+    await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`);
+    z = await shop();
+    pruefe(z.kontostand === `${vorher + 50} Punkte`, `im Laden: Kontostand „${vorher + 50} Punkte“ (steht: ${z.kontostand})`);
+    await foto("4g-zusammen-kontostand");
+    await druck("Escape");
+    pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "zurueck ins Menue");
+  }
 
   console.log("4. Im Spiel");
   await druck("ArrowLeft"); await druck("ArrowLeft"); await druck("ArrowUp");

@@ -155,6 +155,25 @@ const augen = fanshopLesen(JSON.stringify(a.stand.teile.fanshop));
 pruefe(augen && augen.besitz["augen-gruen"] === 20 && augen.besitz["augen-bernstein"] === 25 && look(augen, KATALOG).augen === "#E0A020",
   "danach gehoeren beide Augenfarben dem Profil, die juengere Wahl (Bernstein) ist angezogen");
 
+// Zusammen Geschafftes (ADR 0078): ein eigener Teil "zusammen" in der Form der Erfolge. Der Dienst
+// nimmt ihn an wie jeden Teil (nur Form und Groesse) und fuehrt ihn je Level zum Besten zusammen.
+{
+  const zu = (g, level, erfolg) => {
+    const alt = g.stand.teile.zusammen?.level ?? {};
+    g.stand = { ...g.stand, teile: { ...g.stand.teile, zusammen: ERFOLGE({ ...alt, [level]: erfolg }) } };
+  };
+  zu(a, "schleuse", { rang: "silber", baelle: 4, zeit: 120 });
+  uhr += 1000;
+  zu(b, "schleuse", { rang: "gold", baelle: 2, zeit: 140 });
+  zu(b, "probe", { rang: "platin", baelle: 26, zeit: 80 });
+  pruefe(await a.abgleichen() === 200 && await b.abgleichen() === 200 && await a.abgleichen() === 200 && a.text() === b.text(),
+    "Teil „zusammen“ geht durch den Dienst (Tablet Silber, Handy Gold in der Schleuse)");
+  const z = a.stand.teile.zusammen.level;
+  pruefe(z.schleuse.rang === "gold" && z.schleuse.baelle === 4 && z.schleuse.zeit === 120 && z.probe.rang === "platin",
+    "zusammen: bester Rang, meiste Baelle, beste Zeit je Level - wie die Erfolge");
+  pruefe(a.stand.teile.erfolge.level.probe.rang === "gold", "Platin zu zweit aendert die Erfolge allein nicht (probe bleibt Gold)");
+}
+
 // Andere Reihenfolge, gleiches Ergebnis: zwei frische Geraete, Handy zuerst.
 {
   const x1 = new Geraet(), x2 = new Geraet();

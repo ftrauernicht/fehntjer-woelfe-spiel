@@ -21,14 +21,14 @@ import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/le
 import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
 import type { Richtung } from "../logik/menue.js";
-import { erfolge } from "./erfolge-ablage.js";
+import { erfolge, zusammen } from "./erfolge-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { fernLevelWaehlen, fernSitzung } from "./fern-spiel.js";
-import { medaille, type Medaillenart } from "./punkte-bild.js";
+import { medaille, medailleZusammen, type Medaillenart } from "./punkte-bild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -214,10 +214,14 @@ export class SzeneAuswahl extends Phaser.Scene {
                      stand: ReturnType<typeof erfolge>, reihe: string[], masz: number): void {
     const i = this.tafeln.length, p = raster.plaetze[j]!, { breite: b, hoehe: h } = raster;
     const { x, y } = p;
-    // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Ihr Ergebnis wird nicht gespeichert.
+    // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Koop-Level merken sich, was zusammen
+    // geschafft ist (ADR 0078); Testbuehnen merken sich nichts.
     const koop = leveltyp(l.daten) === "zuzweit";
     const frei = saison ? offen(stand, reihe, l.name) : startbar(l.daten, this.spieler);
     const e = saison ? stand.level[l.name] : undefined;
+    // Gemerkt wird fuer die Saison und die Koop-Level; die Koop-Probe unter den Testbuehnen zeigt nichts.
+    const merkt = saison || KOOP_LEVEL.includes(l);
+    const z = merkt ? zusammen().level[l.name] : undefined;
     const teile: Phaser.GameObjects.GameObject[] = [];
     const neu = <T extends Phaser.GameObjects.GameObject>(o: T): T => { teile.push(o); return o; };
 
@@ -244,16 +248,24 @@ export class SzeneAuswahl extends Phaser.Scene {
      * Erreicht ist farbig, offen grau und hohl - so sieht man, wo noch Punkte
      * fuer den Fanshop zu holen sind. Vorher stand hier ein Pokal im besten
      * Metall und fuer Platin ein weisser Punkt daneben, den niemand verstand.
-     * Koop-Level und Probebuehnen merken sich kein Ergebnis und bringen keine
-     * Punkte: Sie behalten den grauen Pokal.
+     *
+     * ZUSAMMEN GEHOLT (ADR 0078): Jede Medaille bringt einmal Punkte, allein
+     * oder zu zweit. Darum ist sie farbig, sobald sie da ist - grau heisst
+     * weiter "hier gibt es noch Punkte". Was nur zu zweit geholt ist, traegt
+     * ein Schild mit einer 2: Platin allein bleibt sichtbar Platin allein.
+     * Koop-Level zeigen ihre Medaillen ohne Schild - dort geht es nur zusammen.
+     * Probebuehnen merken sich nichts und behalten den grauen Pokal.
      */
-    if (saison) {
+    if (merkt) {
       const reihe4: Medaillenart[] = ["bronze", "silber", "gold", "platin"];
-      const r = hoch ? 14 : 8, schritt = 2.6 * r, erreicht = e ? reihe4.indexOf(e.rang) : -1;
+      const allein = e ? reihe4.indexOf(e.rang) : -1, zuZweit = z ? reihe4.indexOf(z.rang) : -1;
+      const r = hoch ? 14 : 8, schritt = 2.6 * r, erreicht = Math.max(allein, zuZweit);
       const mx = hoch ? x - 1.5 * schritt : x + b / 2 - 16 - 1.05 * r - 3 * schritt, my = (hoch ? y + 6 : y + h / 2 - 30) + 0.7 * r;
-      for (const [k, art] of reihe4.entries())
-        neu(medaille(this, mx + k * schritt, my, r, k <= erreicht ? art : null)).setAlpha(frei ? 1 : 0.6)
-          .setName(`medaille-${k <= erreicht ? art : "leer"}`);
+      for (const [k, art] of reihe4.entries()) {
+        const mitSchild = saison && k > allein && k <= zuZweit;
+        neu(mitSchild ? medailleZusammen(this, mx + k * schritt, my, r, art) : medaille(this, mx + k * schritt, my, r, k <= erreicht ? art : null))
+          .setAlpha(frei ? 1 : 0.6).setName(`medaille-${k <= erreicht ? art : "leer"}${mitSchild ? "-zusammen" : ""}`);
+      }
     } else {
       const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
       const pokal = neu(this.add.image(hoch ? x : x + b / 2 - 40, hoch ? y + 6 : y + h / 2 - 30, "kulisse", "pokal-bronze"));
@@ -261,11 +273,13 @@ export class SzeneAuswahl extends Phaser.Scene {
     }
 
     const vorher = saison ? LEVEL_LISTE[reihe.indexOf(l.name) - 1] : undefined;
+    // Allein Geschafftes steht vorn; was nur zu zweit geschafft ist, sagt es dazu.
+    const ergebnis = e ?? z, wort = ergebnis && ergebnis.rang[0]!.toUpperCase() + ergebnis.rang.slice(1);
     const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : NUR_ZU_ZWEIT)
-      : !e ? "noch nicht geschafft"
-      : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`;
+      : !ergebnis ? "noch nicht geschafft"
+      : `${saison && !e ? `Zu zweit: ${wort}` : wort} · ${ergebnis.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(ergebnis.zeit)}`;
     const unten = schrift(tx, y + h / 2 - 30, zeile, hoch ? 15 : 14, "#3a3f46");
-    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - (saison ? 100 : 64));
+    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - (merkt ? 100 : 64));
 
     this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
     rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });

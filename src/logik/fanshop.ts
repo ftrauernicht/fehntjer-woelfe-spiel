@@ -8,13 +8,14 @@
  * fuer Warten oder taegliches Einloggen.
  *
  * DER KONTOSTAND WIRD GERECHNET, NICHT GESPEICHERT: Verdient ist, was der
- * Fortschritt hergibt (erfolge.ts) plus die gezaehlten Abschluesse; ausgegeben
+ * Fortschritt hergibt (erfolge.ts, allein und zusammen) plus die gezaehlten
+ * Abschluesse; ausgegeben
  * ist die Summe dessen, was fuer den Besitz bezahlt wurde. So kann kein
  * Speicherfehler Punkte erfinden oder verschlucken, und zwei Geraete
  * desselben Profils lassen sich zusammenlegen, ohne doppelt zu zaehlen
  * (logik/abgleich.ts).
  */
-import type { Erfolge, Rang } from "./erfolge.ts";
+import { besserer, keine, type Erfolge, type Rang } from "./erfolge.ts";
 import type { Verlauf } from "./umfaerben.ts";
 
 // --- PUNKTE ------------------------------------------------------------------
@@ -52,14 +53,28 @@ export function rangPunkte(rang: Rang): number {
 }
 
 /**
- * Alles Verdiente, aufgeschluesselt. Nur Level aus `reihe` zaehlen: Was eine
- * neuere Fassung in den Speicher geschrieben hat, bringt hier keine Punkte.
+ * Alles Verdiente, aufgeschluesselt. Nur Level aus `reihe` (der Saison) und
+ * `koopReihe` (nur zu zweit) zaehlen: Was eine neuere Fassung in den Speicher
+ * geschrieben hat, bringt hier keine Punkte.
+ *
+ * ZUSAMMEN GESCHAFFT ZAEHLT AUCH (ADR 0078), aber JEDE MEDAILLE NUR EINMAL:
+ * Je Saison-Level gilt der bessere Rang aus allein (`e`) und zusammen
+ * (`zusammen`). Wer ein Level zu zweit auf Gold schafft, hat die 35 Punkte;
+ * holt er Gold spaeter allein, kommt nichts doppelt dazu. So bringt zu zweit
+ * nie mehr als allein, und die Rechnung aus ADR 0048 (was alles Platin bringt)
+ * bleibt fuer die Saison wahr. In Koop-Leveln gibt es nur zusammen.
+ *
+ * Meilensteine bleiben beim Spiel allein: "Alles in Platin" heisst weiter,
+ * dass man es selbst geschafft hat.
  */
-export function verdient(e: Erfolge, reihe: readonly string[], abschluesse: Readonly<Record<string, number>>):
+export function verdient(e: Erfolge, reihe: readonly string[], abschluesse: Readonly<Record<string, number>>,
+                         zusammen: Erfolge = keine(), koopReihe: readonly string[] = []):
     { raenge: number; meilensteine: number; abschluesse: number; summe: number } {
-  const raenge = geschafft(e, reihe).reduce((s, n) => s + rangPunkte(e.level[n]!.rang), 0);
+  const rangIn = (n: string): Rang | null => besserer(e.level[n]?.rang, zusammen.level[n]?.rang);
+  const raenge = reihe.reduce((s, n) => { const r = rangIn(n); return r ? s + rangPunkte(r) : s; }, 0)
+    + koopReihe.reduce((s, n) => { const r = zusammen.level[n]?.rang; return r ? s + rangPunkte(r) : s; }, 0);
   const meilensteine = MEILENSTEINE.filter((m) => m.erreicht(e, reihe)).reduce((s, m) => s + m.punkte, 0);
-  const ab = reihe.reduce((s, n) => s + Math.max(0, Math.floor(abschluesse[n] ?? 0)), 0) * ABSCHLUSSPUNKTE;
+  const ab = [...reihe, ...koopReihe].reduce((s, n) => s + Math.max(0, Math.floor(abschluesse[n] ?? 0)), 0) * ABSCHLUSSPUNKTE;
   return { raenge, meilensteine, abschluesse: ab, summe: raenge + meilensteine + ab };
 }
 
@@ -141,7 +156,7 @@ export interface FanshopStand {
   readonly angelegt: Readonly<Partial<Record<Platz, Wahl>>>;
   /** Was im Laden schon einmal zu sehen war - danach ist es nicht mehr "neu". */
   readonly gesehen: readonly string[];
-  /** Wie oft jedes Level geschafft wurde. Bringt ABSCHLUSSPUNKTE je Mal. */
+  /** Wie oft jedes Level geschafft wurde, allein oder zusammen. Bringt ABSCHLUSSPUNKTE je Mal. */
   readonly abschluesse: Readonly<Record<string, number>>;
   /** Eintraege, die eine neuere Fassung geschrieben hat: unverstanden, aber nicht verloren. */
   readonly fremd: readonly string[];
@@ -222,7 +237,7 @@ export function alsText(s: FanshopStand, jetzt: number): string {
   return JSON.stringify({ version: VERSION, dinge, geaendert: jetzt });
 }
 
-/** Ein Level ist geschafft - zaehlt fuer die Abschlusspunkte. */
+/** Ein Level ist geschafft, allein oder zusammen - zaehlt fuer die Abschlusspunkte. */
 export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
   if (!KENNUNG.test(level)) return s;
   return { ...s, abschluesse: { ...s.abschluesse, [level]: (s.abschluesse[level] ?? 0) + 1 } };
@@ -231,10 +246,12 @@ export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
 /**
  * Punkte, die man gerade ausgeben kann. Nie unter null - etwa wenn zwei
  * Geraete zugleich eingekauft haben und der Abgleich beides zusammenlegt.
+ * `zusammen` und `koopReihe` wie bei `verdient`.
  */
-export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[]): number {
+export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[],
+                           zusammen: Erfolge = keine(), koopReihe: readonly string[] = []): number {
   const aus = Object.values(s.besitz).reduce((a, b) => a + b, 0);
-  return Math.max(0, verdient(e, reihe, s.abschluesse).summe - aus);
+  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe - aus);
 }
 
 export const besitzt = (s: FanshopStand, a: Artikel): boolean => !!a.grund || a.id in s.besitz;

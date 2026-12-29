@@ -7,7 +7,8 @@
  * eine Frage "welcher gilt?" wird, ist alles, was einem Profil gehoert, so
  * angelegt, dass es sich OHNE Konflikt vereinigen laesst:
  *
- *   Fortschritt je Level   bester Rang, meiste Baelle, beste Zeit (Max/Min)
+ *   Fortschritt je Level   bester Rang, meiste Baelle, beste Zeit (Max/Min) -
+ *                          allein ("erfolge") und zusammen ("zusammen", ADR 0078)
  *   Besitz (Fanshop ...)   Vereinigung der Mengen
  *   Name, Farbe, Bildcode  der juengere Stand (`geaendert`)
  *   unbekannter Teil       der juengere Stand (`geaendert`)
@@ -69,6 +70,8 @@ export function mengeZusammen(a: Menge, b: Menge): Menge {
  */
 export const TEIL_ART: Readonly<Record<string, "erfolge" | "menge">> = {
   erfolge: "erfolge",
+  // Zu zweit Geschafftes (ADR 0078): dieselbe Form, dasselbe Zusammengehen.
+  zusammen: "erfolge",
   fanshop: "menge",
 };
 
