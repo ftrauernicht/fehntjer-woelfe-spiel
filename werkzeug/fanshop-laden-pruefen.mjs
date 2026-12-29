@@ -364,13 +364,17 @@ try {
       await schlaf(100);
       tempo.push(await werten(`(() => { const T = globalThis.__tempo, ab = T.finger.at(-1), vorher = T.log.find((e) => e.t < ab)?.tex;
         const nach = T.log.filter((e) => e.t >= ab), ms = (e) => (e ? Math.round(e.t - ab) : null);
-        return { id: ${jsWert(id)}, markiert: ms(nach.find((e) => e.gew === ${jsWert(id)})),
+        const vor = T.log.filter((e) => e.t < ab).map((e) => e.t), abst = vor.slice(1).map((t, i) => t - vor[i]).sort((a, b) => a - b);
+        return { id: ${jsWert(id)}, abstand: abst.length ? Math.round(abst[abst.length >> 1]) : null, markiert: ms(nach.find((e) => e.gew === ${jsWert(id)})),
                  erstes: ms(nach.find((e) => e.tex.startsWith("wolf~") && e.tex !== vorher)),
                  voll: ms(nach.find((e) => e.anim.endsWith(":idle") && e.tex !== vorher && e.spielt
                    && e.n === messhaken.cache.json.get("wolf-info").animationen.idle.bilder.length)) }; })()`));
     }
     return tempo;
   };
+  // Zur Auskunft: Ist im Hintergrund noch etwas zu bauen (Seiten, Vorrat)? Das kostet jedes Bild Zeit.
+  const vorStand = await werten(`(() => { const f = messhaken.scene.getScene("fanshop");
+    return [...f.seiten.values()].reduce((n, s) => n + s.offen.length, 0) + " Bauschritte offen, Vorrat " + (f.probe.vorratVoll ? "voll" : "nicht voll"); })()`);
   cdp("Emulation.setCPUThrottlingRate", { rate: 4 });
   await schlaf(500);
   let tempo = await reihe(ARTIKEL), mark = median(tempo.map((m) => m.markiert)), versuche = 1;
@@ -383,6 +387,7 @@ try {
   const zeile = (k) => tempo.map((m) => m[k] ?? "-").join(", ");
   pruefe(mark !== null && mark < 100, `die Markierung kommt im Median nach ${mark} ms (unter 100 ms; je Tipp: ${zeile("markiert")}${versuche > 1 ? "; zweite Reihe" : ""})`);
   console.log(`         zur Auskunft: erstes Vorschaubild ${zeile("erstes")} ms, volle Ruhe ${zeile("voll")} ms`);
+  console.log(`         zur Auskunft: Bildabstand vor dem Tipp ${zeile("abstand")} ms; vor der Messung ${vorStand}`);
 
   console.log("3. Kaufen und anziehen");
   await knopfKlick("fanshop", "reiter-kopf");
