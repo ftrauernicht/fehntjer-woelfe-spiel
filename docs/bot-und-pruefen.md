@@ -234,11 +234,12 @@ Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten sei
 
 | Lauf | gestört | grün, wenn |
 |---|---|---|
-| `schleuse` | nein, vierfaches Tempo | wie `probe/schleuse-zuzweit.json`: geschafft in Bild 5532, `5503f588`, die Aufzeichnung ist die Folge |
+| `freilassen` | 60 ms; Gastgeber als Handy hochkant (390 × 844), Gast als Tablet quer (1180 × 820) | Spieler 2 springt in den ersten Kanal von „probe“, die Blase bringt ihn zu Spieler 1; bei Bild 300 steht er auf beiden Geräten frei neben ihm auf dem Boden, beide Summen gleich |
+| `schleuse` | nein, vierfaches Tempo | wie `probe/schleuse-zuzweit.json`: geschafft in Bild 5532, `67de883f`, die Aufzeichnung ist die Folge |
 | `langsam` | 200 ms, Schwankung 60, Stau 300 ms alle 2 s | D = 5, wie `probe/koop-probe-zuzweit.json` (Bild 949, `87ea5657`) |
 | `abweichung` | 80 ms; beim Gast wird die Uhr um 1e-9 verstellt | der Gastgeber merkt es, schickt den Stand, danach gleich bis zum Ende |
 | `abriss` | 80 ms; die Leitung des Gasts reißt 3 s ab | beide warten, der Gast kommt wieder, gleich bis zum Ende |
-| `probe` | 60 ms | Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2 hält rechts: geschafft in Bild 4423 wie allein; ein frisches Spiel spielt die Aufzeichnung nach und endet gleich |
+| `probe` | 60 ms | Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2 drückt nichts: geschafft in Bild 4423 wie allein; ein frisches Spiel spielt die Aufzeichnung nach und endet gleich |
 | `allein` | 40 ms | der Gast geht, der Gastgeber spielt allein weiter |
 | `blase`, `blasegast` | 80 ms; 3 s Abriss, dabei kommt beim Gastgeber (beim Gast) Spieler 1 in die Blase | nach dem Wiederverbinden genügt ein Stand, bei Bild 900 sind Summe und Spieler 1 (Blase, Lage) auf beiden Geräten gleich ([ADR 0075](../decisions/0075-blase-und-wiederkommen-online.md)) |
 

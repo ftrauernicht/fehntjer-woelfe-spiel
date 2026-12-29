@@ -1449,6 +1449,7 @@ export class SzeneProbe extends Phaser.Scene {
     z.blase = null;
     this.wolf.setPosition(bei?.x ?? anderer.wolf.x, bei?.y ?? anderer.wolf.y - 4).setAlpha(1);
     k.enable = true;
+    this.koerperNachziehen(k);
     k.setVelocity(0, 0);
     k.setAllowGravity(true);
     this.lebt = true;
@@ -1460,6 +1461,25 @@ export class SzeneProbe extends Phaser.Scene {
     this.schonfrist = W.GEGNER_SCHONFRIST;
     this.blick = anderer.blick;
     this.karteZeigen();
+  }
+
+  /**
+   * EIN KOERPER, DER AUS WAR, KOMMT DORT AN, WO DAS BILD STEHT.
+   *
+   * In der Blase ist der Koerper aus, und Arcade rechnet ihn nicht mehr: Lage und
+   * Lage im Bild davor bleiben, wie sie im Augenblick des Einfangens waren. Wird er
+   * im selben Bild wieder eingeschaltet, schlaegt Arcade nach update() den Weg
+   * zwischen beiden dem Bild auf (Body.postUpdate) - den letzten Fallschritt vor
+   * dem Einfangen. Wer in den Kanal gesprungen war, stand dann um diesen Schritt
+   * tiefer (oft zehn Punkte und mehr), mit den Fuessen im Boden unter dem anderen.
+   * Mehr als vier Punkte tief trennt Arcade nicht mehr: Er fiel hindurch, kam unten
+   * wieder in die Blase, platzte wieder beim anderen, fiel wieder (Online,
+   * 29.12.2026). Darum hier der Koerper auf das Bild und kein Weg mehr offen.
+   */
+  private koerperNachziehen(k: Phaser.Physics.Arcade.Body): void {
+    k.updateFromGameObject();
+    k.prev.copy(k.position);
+    k.prevFrame.copy(k.position);
   }
 
   /**
@@ -2355,8 +2375,9 @@ export class SzeneProbe extends Phaser.Scene {
       if (oben === null || b.y < oben) oben = b.y;
     }
     this.wolf.setPosition(x, (oben ?? W.k(this.level.BODEN_ZEILE)) - 4);
-    // Zu zweit kann er aus der Blase kommen; dort war sein Koerper aus.
-    if (!koerper.enable) koerper.enable = true;
+    // Zu zweit kann er aus der Blase kommen; dort war sein Koerper aus und
+    // braucht seine Lage neu, sonst kaeme der alte Fallschritt dazu (koerperNachziehen).
+    if (!koerper.enable) { koerper.enable = true; this.koerperNachziehen(koerper); }
     // Wer neu steht, ist in keiner Blase mehr. Sonst bliebe eine alte Blase an
     // ihm haengen und zoege mit ihm bis zur naechsten Fahne mit (Online, 29.12.).
     this.w.blase = null;
