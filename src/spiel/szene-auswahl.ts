@@ -9,7 +9,7 @@
  * logik/erfolge.ts; wie die Kacheln stehen, wann geblaettert wird und wohin
  * eine Pfeiltaste springt, logik/auswahl.ts (ADR 0059).
  *
- * Oben Reiter: "Saison" und "Nur zu zweit" (ADR 0053), mit `?buehnen` dazu die
+ * Oben Reiter: "Level" (die Saison) und "Zusammen" (ADR 0053), mit `?buehnen` dazu die
  * Probebuehnen. Unten, auf der Wiese und nie ueber einer Kachel, ein Band mit
  * dem, was gerade zu sagen ist: Tasten, oder warum ein Level zu ist.
  */
@@ -113,7 +113,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     if (this.spieler === 2)
       this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
 
-    this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
+    this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
 
@@ -127,6 +127,17 @@ export class SzeneAuswahl extends Phaser.Scene {
           .setRounded(REITER.hoehe / 2 + RING.abstand).setStrokeStyle(RING.dicke, ROT).setVisible(false);
         const wort = this.add.text(x, REITER.y, a.titel, { fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#18181b" })
           .setOrigin(0.5);
+        // Bild vor dem Wort: ein Pokal fuer die Level, zwei Woelfe fuer "Zusammen" (wie die Kacheln im Menue).
+        const bilder: Array<[string, string, number, boolean]> = a.name === "saison" ? [["kulisse", "pokal-gold", 0, false]]
+          : a.name === "zuzweit" ? [["wolf-titel", "idle-00", -13, false], ["wolf-titel", "idle-00", 13, true]] : [];
+        if (bilder.length) {
+          const breit = bilder.length > 1 ? 52 : 30, links = x - (breit + 8 + wort.width) / 2;
+          wort.setX(links + breit + 8 + wort.width / 2);
+          for (const [atlas, bild, dx, spiegel] of bilder) {
+            const b = this.add.image(links + breit / 2 + dx, REITER.y, atlas, bild).setFlipX(spiegel);
+            b.setScale(Math.min(30 / b.width, (REITER.hoehe - 10) / b.height));
+          }
+        }
         // Getippt oder geklickt geht der Fokus gleich auf die Kacheln; auf die Reiter kommt nur, wer mit Pfeil hoch hinaufgeht.
         this.tippbar(rahmen, () => {}, () => { this.obenAufReitern = false; this.abschnittZeigen(k); });
         this.reiter.push({ name: a.name, rahmen, wort, ring });
@@ -366,10 +377,10 @@ export class SzeneAuswahl extends Phaser.Scene {
     this.hinweis.setText(!t.offen && !this.obenAufReitern
       ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
       : !tasten ? ""
-      : this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
-      : this.fern ? "Pfeiltasten: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
+      : this.obenAufReitern ? "← →: wechseln   ·   ↓ oder Enter: zu den Leveln"
+      : this.fern ? "Pfeile: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
-      : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü");
+      : "Pfeile: wählen   ·   Enter: spielen   ·   Esc: Menü");
     this.band.setVisible(this.hinweis.text !== "");
     this.hinweis.setColor(warnung ? "#ffffff" : "#18181b");
     this.band.setFillStyle(warnung ? ROT : WEISS, warnung ? 1 : 0.94);

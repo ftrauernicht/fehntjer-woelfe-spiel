@@ -39,11 +39,14 @@ interface Knopf {
   rahmen: Phaser.GameObjects.Rectangle; ring: Phaser.GameObjects.Rectangle;
 }
 
-/** Die drei Knoepfe: Zeichen, Wort, Breite. Weiterspielen ist der grosse - das will man fast immer. */
+/**
+ * Die drei Knoepfe: Zeichen, Wort, Breite. Weiter ist der grosse - das will man fast immer.
+ * "Weiter" und nicht "Weiterspielen": So heisst im Spiel schon das Spielen auf einem anderen Geraet.
+ */
 const KNOEPFE: ReadonlyArray<{ name: PausenWahl; zeichen: string; wort: string; breite: number }> = [
-  { name: "weiter", zeichen: "▶", wort: "Weiterspielen", breite: 330 },
+  { name: "weiter", zeichen: "▶", wort: "Weiter", breite: 330 },
   { name: "nochmal", zeichen: "↻", wort: "Nochmal", breite: 250 },
-  { name: "levels", zeichen: "☰", wort: "Levels", breite: 250 },
+  { name: "levels", zeichen: "☰", wort: "Zu den Leveln", breite: 290 },
 ];
 
 export class SzenePause extends Phaser.Scene {

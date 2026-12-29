@@ -120,7 +120,7 @@ Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
-(Landschaft, Touch-Knöpfe, Bildcode) und darunter „Für Erwachsene“ hinter einer Rechenaufgabe
+(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Rechenaufgabe
 ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md)). Unter „i“ stehen für Eltern Impressum und
 Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
@@ -133,7 +133,7 @@ geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne
 **Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
 kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste und den Fanshop. Die
 Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht. Ist er aus, schicken Fanshop,
-Bestenliste und „Ich spiele schon“ Kinder freundlich zu einem Erwachsenen
+Bestenliste und „Ich hab schon einen Wolf“ Kinder freundlich zu einem Erwachsenen
 ([0066](decisions/0066-ein-schalter-online.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
 Fanshop ist offen.
 
@@ -154,7 +154,7 @@ sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbau
 `npm run kulisse` schneidet die Kulissenbogen und baut ihren Atlas; Häuser, Buden, Brücken und
 Landschaften sind Code.
 
-**Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Spielerkarte mit QR-Code, Kurzcode aus
+**Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Karte zum Weiterspielen mit QR-Code, Kurzcode aus
 Bildzeichen, eingeschaltet mit „Online“
 ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
 zeigt keinen Knopf dafür und fragt nie ein Netz.
@@ -197,7 +197,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 | springen | ↑, W oder Leertaste | W · ↑ |
 | ducken | ↓ oder S | S · ↓ |
 | Ball treten | X oder K | F · L |
-| nochmal, Pause, Auftrag | R, Esc, I | |
+| nochmal, Pause, Aufgabe | R, Esc, I | |
 
 Ein Gamepad mit Standardbelegung geht ebenso (Steuerkreuz oder Stick, A springt, X oder B tritt),
 zu zweit jeder mit seinem. Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung. Die

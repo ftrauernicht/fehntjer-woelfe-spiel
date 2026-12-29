@@ -27,7 +27,7 @@ export interface Karte {
 
 export function karteSeite(k: Karte): string {
   return `<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Spielerkarte – ${zeichen(k.name)}</title>
+<html lang="de"><head><meta charset="utf-8"><title>Karte zum Weiterspielen für ${zeichen(k.name)}</title>
 <style>
   @page { size: A4; margin: 15mm; }
   body { font-family: system-ui, sans-serif; color: #18181b; margin: 24px; }
@@ -44,16 +44,16 @@ export function karteSeite(k: Karte): string {
   @media print { button, .nur-bildschirm { display: none; } body { margin: 0; } }
 </style></head>
 <body>
-  <h1>Fehntjer Wölfe – Spielerkarte</h1>
+  <h1>Fehntjer Wölfe · Karte zum Weiterspielen</h1>
   <div class="karte">
     <img class="bild" src="${k.bild}" alt="Wolf und Name: ${zeichen(k.name)}">
     <div class="qr">${k.qrSvg}<div>Mit der Kamera scannen</div></div>
   </div>
-  <p>Mit dieser Karte spielt <b>${zeichen(k.name)}</b> auf einem anderen Gerät weiter: QR-Code mit der Kamera scannen,
-     oder im Spiel bei „Wer spielt?“ auf „Ich spiele schon“ tippen.</p>
-  <p class="klein">Die acht Bilder gelten nur bis ${zeichen(k.bis)} Uhr. Der QR-Code gilt, bis die Karte erneuert wird
-     (im Spiel: Für Erwachsene → Profile → Weiterspielen). Bitte gut aufheben und nicht herumzeigen:
-     Wer die Karte hat, spielt mit diesem Profil.</p>
+  <p>Mit dieser Karte spielt <b>${zeichen(k.name)}</b> auf einem anderen Gerät weiter. Dazu den QR-Code mit der Kamera
+     scannen oder im Spiel bei „Wer spielt?“ auf „Ich hab schon einen Wolf“ tippen.</p>
+  <p class="klein">Die acht Bilder gelten nur bis ${zeichen(k.bis)} Uhr. Der QR-Code gilt, bis jemand im Spiel eine neue
+     Karte macht, unter „Für Erwachsene“ → „Profile“. Bitte gut aufheben und nicht herumzeigen. Wer die Karte hat,
+     kann mit diesem Profil spielen.</p>
   <p class="nur-bildschirm"><button type="button" id="drucken">Drucken</button></p>
 </body></html>`;
 }

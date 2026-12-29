@@ -100,16 +100,16 @@ export function listenZeit(ms: number): string {
   return s < 60 ? `${s},${rest} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")},${rest}`;
 }
 
-/** Was ein Lauf gerade ist - so, wie es ein Kind liest. */
+/** Was ein Lauf gerade ist - so, wie es ein Kind liest: als ganzer Satz, mit "Zeit" statt "Lauf". */
 export type LaufStatus = "lokal" | "wartet" | "pruefen" | "eingetragen" | "ueberholt" | "abgelehnt";
 
 export function statusText(s: LaufStatus): string {
   switch (s) {
-    case "lokal": return "noch nicht eingereicht";
-    case "wartet": case "pruefen": return "wird geprüft";
-    case "eingetragen": return "eingetragen";
-    case "ueberholt": return "eingetragen – dein besserer Lauf zählt";
-    case "abgelehnt": return "nicht anerkannt";
+    case "lokal": return "Deine Zeit ist noch nicht geschickt.";
+    case "wartet": case "pruefen": return "Deine Zeit wird geprüft.";
+    case "eingetragen": return "Deine Zeit steht in der Liste.";
+    case "ueberholt": return "Deine bessere Zeit steht in der Liste.";
+    case "abgelehnt": return "Diese Zeit zählt leider nicht.";
   }
 }
 
@@ -117,10 +117,10 @@ export function statusText(s: LaufStatus): string {
 export function grundText(grund: string | null | undefined): string {
   switch (grund) {
     case "leveldaten": return "Das Level hat sich seitdem geändert.";
-    case "nicht-geschafft": return "Beim Nachspielen kam der Wolf nicht ins Ziel.";
+    case "nicht-geschafft": return "Beim Prüfen kam der Wolf nicht ins Ziel.";
     case "laenge": return "Der Lauf ging über das Ziel hinaus.";
-    case "zeit": return "Das Nachspielen hat zu lange gedauert.";
-    case "nicht-mehr-nachspielbar": return "Nach einer neuen Spielfassung ließ sich der Lauf nicht mehr nachspielen.";
+    case "zeit": return "Das Prüfen hat zu lange gedauert.";
+    case "nicht-mehr-nachspielbar": return "Seit dem letzten Update lässt sich der Lauf nicht mehr prüfen.";
     case "pruefung-gescheitert": return "Die Prüfung hat mehrmals nicht geklappt.";
     default: return "Der Lauf ließ sich nicht prüfen.";
   }

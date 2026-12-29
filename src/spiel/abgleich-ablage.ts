@@ -169,7 +169,7 @@ function uebernehmen(id: string, geheimnis: string, roh: unknown): EinloesErgebn
   return "ok";
 }
 
-/** "Ich spiele schon": acht Bildzeichen vom anderen Geraet. */
+/** "Ich hab schon einen Wolf": acht Bildzeichen vom anderen Geraet. */
 export async function codeEinloesen(code: readonly Koppelzeichen[]): Promise<EinloesErgebnis> {
   if (!eingeschaltet()) return "fehler";
   const r = await anfrage("/profil/koppeln", "POST", { code });

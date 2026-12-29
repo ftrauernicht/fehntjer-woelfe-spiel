@@ -82,6 +82,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 | [0069](0069-pause-im-level.md) | Pause im Level: Esc, ☰ und Start halten an (Weiterspielen, Nochmal, Levels), am Ziel direkt zur Auswahl, keine Pause online (kurze Nachfrage) und beim Selbsttakt; Karte, Punktverlust und Weg zur Fahne als reine Anzeige | Angenommen | 2026-12-28 |
 | [0070](0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md) | Impressum und Datenschutz als eigene HTML-Seiten, Angaben des Betreibers an einer Stelle, ausgeliefert erst ohne Platzhalter und ohne Entwurf; Spenden nur mit echtem Ziel, Stand statt Version, kein „Probelauf“, leere Konsole | Angenommen; Angaben und Prüfung der Datenschutzerklärung offen | 2026-12-28 |
 | [0071](0071-augenfarben-im-fanshop.md) | Augenfarben im Fanshop: Blau bleibt Grundausstattung, Braun, Grün und Bernstein als zweite Reihe im Reiter „Kopf“, eigene Augenkarte aus dem Rig, der Iris-Anteil jedes Bildpunkts wird gegen die neue Farbe getauscht | Angenommen | 2026-12-28 |
+| [0072](0072-texte-fuer-kinder-und-eltern.md) | Texte für Kinder und Eltern: höchstens zwei kurze Zeilen, ein Name je Ding (Geheimbilder, Karte zum Weiterspielen, Aufgabe, Reiter „Level“/„Zusammen“), nur nennen, was das Gerät hat, Elterntexte mit denselben Fakten wie Code und Datenschutzseite | Angenommen | 2026-12-29 |
 
 ## Status-Werte
 

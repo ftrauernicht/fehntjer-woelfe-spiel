@@ -36,7 +36,7 @@ export class FernAnzeige {
   private blasen: Array<{ blase: Sprechblase; bis: number; platz: number }> = [];
   /** Angetippt seit der letzten Abfrage: Emote-Nummer, "allein" oder "levels" (die Nachfrage). */
   private getippt: Array<number | "allein" | "levels"> = [];
-  /** "☰ Levels?" - online haelt ☰ nicht an, es fragt nur nach (fern-spiel.ts, ADR 0069). */
+  /** "☰ Zu den Leveln?" - online haelt ☰ nicht an, es fragt nur nach (fern-spiel.ts, ADR 0069). */
   private frage: Phaser.GameObjects.Container | null = null;
 
   /** In create() der Szene, nach allem anderen. */
@@ -83,8 +83,9 @@ export class FernAnzeige {
     this.warten.add([tafel, this.wartenText, knopf, wort]);
 
     this.frage = szene.add.container(0, 0).setScrollFactor(0).setDepth(TIEFE + 1).setVisible(false);
-    const frageKnopf = szene.add.rectangle(0, 0, 300, 76, 0xbf0b02).setRounded(20).setStrokeStyle(4, 0xffffff);
-    const frageWort = szene.add.text(0, 0, "☰  Levels?", {
+    // Dieselben Worte wie der Knopf in der Pause (szene-pause.ts).
+    const frageKnopf = szene.add.rectangle(0, 0, 360, 76, 0xbf0b02).setRounded(20).setStrokeStyle(4, 0xffffff);
+    const frageWort = szene.add.text(0, 0, "☰  Zu den Leveln?", {
       fontFamily: SCHRIFT, fontSize: "32px", fontStyle: "bold", color: "#ffffff" }).setOrigin(0.5);
     frageKnopf.setInteractive({ useHandCursor: true });
     frageKnopf.on("pointerdown", (_p: unknown, _x: unknown, _y: unknown, e: Phaser.Types.Input.EventData) => {

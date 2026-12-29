@@ -38,7 +38,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "gallimarkt", titel: "Auf dem Gallimarkt", daten: Gallimarkt, kulisse: "leer", tag: true, laengstens: 150 },
   { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel", laengstens: 150 },
   { name: "meer", titel: "Am Timmeler Meer", daten: Meer, kulisse: "timmel",
-    tipp: "Neu: Wind! Heben sich die Fahnen, kommt gleich eine Böe.\nIm Sprung schiebt sie dich - von hinten weiter, von vorn kürzer." },
+    tipp: "Neu: Wind! Heben sich die Fahnen, kommt gleich eine Böe.\nIm Sprung trägt dich Rückenwind weiter, Gegenwind bremst." },
 ];
 
 /**
