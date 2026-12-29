@@ -36,7 +36,9 @@ Fällt der Prüfer aus, sieht es sie gar nicht.
    `--crash-dumps-dir` im Wegwerf-Ordner). stderr wird gelesen; beendet sich Chromium vor dem
    Debug-Port mit Fehler, scheitert der Start sofort statt nach der vollen Frist, und die ersten acht
    Zeilen von stderr stehen in der Meldung. Ein Start, der nicht bis zur geladenen Prüfseite kommt,
-   wirft einen `StartFehler`.
+   wirft einen `StartFehler`. Vor dem Start wartet er, bis der alte Browser beendet und der
+   Debug-Port frei ist: In der Prüfung hielt nach einer überschrittenen Frist der alte Browser den
+   Port noch, der neue kam ohne Debug-Port hoch, und der Arbeiter hielt sich für kaputt.
 
 2. **Selbsttest und Gesundheitsauskunft.** Beim Start prüft sich der Arbeiter: Die Datenbank
    antwortet, ein Browser mit der Prüfseite kommt hoch. Scheitert das, meldet er es laut (mit

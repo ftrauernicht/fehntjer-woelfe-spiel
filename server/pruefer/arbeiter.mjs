@@ -124,9 +124,10 @@ export async function arbeiterStarten({
 
   /** Ein Browserplatz: startet bei Bedarf, rechnet einen Lauf, wird nach Fehlern neu gestartet. */
   function platz(i) {
-    let browser = null, gerechnet = 0;
-    const weg = () => { browser?.schliessen(); browser = null; };
+    let browser = null, gerechnet = 0, zuGehend = null;
+    const weg = () => { if (browser) zuGehend = browser.schliessen(); browser = null; return zuGehend; };
     const starten = async () => {
+      await zuGehend;   // erst wenn der alte weg ist, ist sein Debug-Port wieder frei
       browser = await chromiumStarten({ url, port: portAb + i, bereit: bereitAusdruck, schalter });
       gerechnet = 0;
     };
@@ -285,7 +286,7 @@ export async function arbeiterStarten({
       aus = true;
       clearInterval(waechter);
       await Promise.all(fertig);
-      for (const p of plaetze) p.weg();
+      await Promise.all(plaetze.map((p) => p.weg()));
       await auslieferung?.schliessen();
     },
   };

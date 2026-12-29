@@ -277,7 +277,9 @@ try {
   // Alles andere anhalten: Die Levelszene von oben laeuft sonst darunter weiter, und Esc oeffnete ihre Pause.
   await werten(`(() => { for (const s of messhaken.scene.getScenes(true)) messhaken.scene.stop(s.sys.settings.key);
     messhaken.scene.start("bestenliste", { level: "probe", kategorie: "allein" }); })()`);
-  pruefe(await bis(`messhaken.scene.getScene("bestenliste").zustand === "da"`), "Liste geladen");
+  // Die Szene von vorhin steht noch auf "da": warten, bis die neue Liste mit allen vier da ist.
+  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.liste?.eintraege.length === 4; })()`),
+    "Liste geladen, vier Eintraege");
   const gemischt = await werten(`messhaken.scene.getScene("bestenliste").liste.eintraege.map((e) => \`\${e.platz}. \${e.name.split(" · ")[0]} \${e.rang}\${e.vorlaeufig ? " ⌛" : ""}\`)`);
   pruefe(gemischt.join(", ") === "1. Mutiger Otter 12 platin, 2. Schlauer Igel 3 gold ⌛, 3. Flinke Kastanie 8 bronze, 4. Flinker Wolf 7 bronze ⌛"
     || (gemischt.length === 4 && gemischt[0].startsWith("1. Mutiger Otter") && gemischt[1].includes("⌛") && gemischt[3].includes("⌛")),

@@ -22,6 +22,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -58,6 +59,23 @@ export class StartFehler extends Error {
   }
 }
 
+/** Ist der Port auf 127.0.0.1 frei? (kurz selbst belegen und wieder loslassen) */
+const portFrei = (port) => new Promise((r) => {
+  const s = createServer();
+  s.once("error", () => r(false));
+  s.listen(port, "127.0.0.1", () => s.close(() => r(true)));
+});
+
+/**
+ * Wartet, bis der Debug-Port frei ist. Nach einem Neustart (Frist um, Absturz)
+ * kann der alte Browser ihn noch einen Moment halten; der neue bekaeme dann
+ * keinen Debug-Port und stuende ohne Verbindung da.
+ */
+async function aufPortWarten(port, fristMs = 10_000) {
+  for (const bis = Date.now() + fristMs; Date.now() < bis; await schlaf(200)) if (await portFrei(port)) return;
+  throw new StartFehler(`Port ${port} ist belegt - laeuft dort noch ein alter Browser oder ein anderes Programm?`);
+}
+
 /** Die ersten nicht leeren Zeilen, je hoechstens 200 Zeichen. */
 const ersteZeilen = (text) => text.split(/\r?\n/).map((z) => z.trim()).filter(Boolean)
   .slice(0, STDERR_ZEILEN).map((z) => (z.length > 200 ? `${z.slice(0, 200)}…` : z));
@@ -66,8 +84,11 @@ const ersteZeilen = (text) => text.split(/\r?\n/).map((z) => z.trim()).filter(Bo
  * Startet Chromium mit `url` und gibt `werten(ausdruck, fristMs)` und
  * `schliessen()` zurueck. `bereit`: ein Ausdruck, der true liefern muss, bevor
  * die Seite als geladen gilt. Scheitert der Start, wirft es einen StartFehler.
+ * `schliessen()` gibt ein Versprechen, das sich erfuellt, wenn der Browser
+ * weg ist (hoechstens fuenf Sekunden).
  */
 export async function chromiumStarten({ url, port, bereit = "true", startFristMs = 60_000, schalter = [], pfad = chromiumPfad() }) {
+  await aufPortWarten(port);
   const ordner = mkdtempSync(join(tmpdir(), `wolf-pruefer-${port}-`));
   const profil = join(ordner, "profil"), heim = join(ordner, "heim"), absturz = join(ordner, "absturz");
   const xdg = { XDG_CONFIG_HOME: join(heim, ".config"), XDG_CACHE_HOME: join(heim, ".cache"),
@@ -100,10 +121,10 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
   kind.stderr.on("data", (b) => { if (stderr.length < STDERR_HOECHSTENS) stderr += b.toString(); });
   kind.stderr.on("error", () => {});
 
-  let zu = false;
+  let zu = null;
   const schliessen = () => {
-    if (zu) return;
-    zu = true;
+    if (zu) return zu;
+    zu = Promise.race([new Promise((r) => { if (beendet) r(); else kind.once("exit", () => r()); }), schlaf(5000)]);
     try { ws?.close(); } catch { /* egal */ }
     try { kind.kill(); } catch { /* egal */ }
     if (WINDOWS) {
@@ -113,6 +134,7 @@ export async function chromiumStarten({ url, port, bereit = "true", startFristMs
     }
     try { kind.stderr.destroy(); } catch { /* egal */ }
     setTimeout(() => { try { rmSync(ordner, { recursive: true, force: true }); } catch { /* egal */ } }, 500);
+    return zu;
   };
   const scheitern = (text) => { schliessen(); return new StartFehler(text, ersteZeilen(stderr)); };
 
