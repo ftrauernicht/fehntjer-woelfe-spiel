@@ -5,6 +5,10 @@
  * Je Level zaehlt das BESTE aus allen Anlaeufen, jede Zahl fuer sich: Wer
  * einmal Platin geholt hat, verliert es nicht, weil der naechste Lauf nur
  * schnell war.
+ *
+ * Dieselbe Form traegt, was das Profil ZUSAMMEN geschafft hat (lokal oder
+ * online zu zweit): als eigener Teil "zusammen" neben "erfolge" (ADR 0078).
+ * Getrennt, damit ein starker Partner niemandem Platin allein beschert.
  */
 import type { Pokalart } from "./fortschritt.ts";
 
@@ -68,6 +72,12 @@ export function bester(alt: Erfolg | undefined, neu: Erfolg): Erfolg {
     rang: RANGFOLGE.indexOf(neu.rang) > RANGFOLGE.indexOf(alt.rang) ? neu.rang : alt.rang,
     baelle: Math.max(alt.baelle, neu.baelle), zeit: Math.min(alt.zeit, neu.zeit),
   };
+}
+
+/** Der hoehere von zwei Raengen; fehlt einer, der andere, fehlen beide, keiner. */
+export function besserer(a: Rang | undefined, b: Rang | undefined): Rang | null {
+  if (!a || !b) return a ?? b ?? null;
+  return RANGFOLGE.indexOf(b) > RANGFOLGE.indexOf(a) ? b : a;
 }
 
 /** Ein Anlauf ist im Stadion angekommen. `jetzt`: der Zeitpunkt fuer den Abgleich. */

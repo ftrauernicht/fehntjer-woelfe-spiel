@@ -13,8 +13,8 @@
  */
 import { abschlussZaehlen, alsText, kontostand, leer, lesen, look, type FanshopStand, type Look } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
-import { LEVEL_LISTE } from "../logik/level-liste.js";
-import { erfolge } from "./erfolge-ablage.js";
+import { KOOP_LEVEL, LEVEL_LISTE } from "../logik/level-liste.js";
+import { erfolge, zusammen } from "./erfolge-ablage.js";
 import { beiWechsel, teilLesen, teilSchreiben } from "./profil-ablage.js";
 import { abgleichBald } from "./abgleich-ablage.js";
 
@@ -40,13 +40,14 @@ export function fanshopMerken(neu: FanshopStand): void {
   abgleichBald();   // nur, wenn eingeschaltet und kein ?level= (ADR 0052)
 }
 
-/** Ein Level ist allein geschafft. Aufzurufen dort, wo auch erfolgMerken steht. */
+/** Ein Level ist geschafft, allein oder zusammen (ADR 0078). Aufzurufen dort, wo auch erfolgMerken oder zusammenMerken steht. */
 export function abschlussMerken(level: string): void {
   fanshopMerken(abschlussZaehlen(fanshopStand(), level));
 }
 
 /** Was das aktive Profil gerade ausgeben kann. */
-export const punkte = (): number => kontostand(fanshopStand(), erfolge(), LEVEL_LISTE.map((l) => l.name));
+export const punkte = (): number => kontostand(fanshopStand(), erfolge(), LEVEL_LISTE.map((l) => l.name),
+  zusammen(), KOOP_LEVEL.map((l) => l.name));
 
 /** Was der Wolf des aktiven Profils traegt. */
 export const meinLook = (): Look => look(fanshopStand(), KATALOG);

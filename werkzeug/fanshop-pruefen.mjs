@@ -14,7 +14,7 @@
 import { existsSync } from "node:fs";
 import * as F from "../src/logik/fanshop.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
-import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
+import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
 import { faerben, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
 import { bereichVon } from "../kunst/ausstattung.mjs";
@@ -51,6 +51,31 @@ pruefe(F.rangPunkte("gold") === 35 && F.rangPunkte("platin") === 60, "Rang schli
   pruefe(v.meilensteine === F.MEILENSTEINE.reduce((s, m) => s + m.punkte, 0), "alles Platin: jeder Meilenstein zaehlt");
   const katalog = KATALOG.reduce((s, a) => s + a.preis, 0);
   console.log(`         alles Platin ohne Wiederholen: ${v.summe} Punkte, Katalog kostet ${katalog}`);
+}
+
+console.log("\n  Zusammen geschafft (ADR 0078)");
+{
+  const KOOP = KOOP_LEVEL.map((l) => l.name), ab = (...n) => n.reduce((s, l) => F.abschlussZaehlen(s, l), F.leer());
+  const zu = (...r) => mit(...r);
+  pruefe(F.kontostand(ab(REIHE[0]), keine(), REIHE, zu([REIHE[0], "silber"]), KOOP) === nachEinem("silber"),
+    "zu zweit Silber bringt so viel wie allein Silber");
+  pruefe(F.kontostand(ab(REIHE[0], REIHE[0]), mit([REIHE[0], "gold"]), REIHE, zu([REIHE[0], "gold"]), KOOP)
+    === F.kontostand(ab(REIHE[0], REIHE[0]), mit([REIHE[0], "gold"]), REIHE),
+    "jede Medaille nur einmal: allein Gold und zu zweit Gold sind 35, nicht 70 (nur die Abschluesse zaehlen beide)");
+  pruefe(F.verdient(mit([REIHE[0], "bronze"]), REIHE, {}, zu([REIHE[0], "platin"]), KOOP).raenge === F.rangPunkte("platin"),
+    "allein Bronze, zu zweit Platin: die Raenge bis Platin zaehlen einmal");
+  pruefe(F.verdient(keine(), REIHE, {}, mit(...REIHE.map((n) => [n, "platin"])), KOOP).meilensteine === 0,
+    "Meilensteine gibt es nur allein - zu zweit alles Platin ist kein \"Alles in Platin\"");
+  pruefe(KOOP.length > 0 && F.verdient(keine(), REIHE, ab(KOOP[0]).abschluesse, zu([KOOP[0], "gold"]), KOOP).summe === F.rangPunkte("gold") + F.ABSCHLUSSPUNKTE,
+    `Koop-Level (${KOOP[0]}) bringen Medaillen- und Abschlusspunkte`);
+  pruefe(F.kontostand(ab(KOOP[0]), keine(), REIHE, zu([KOOP[0], "gold"])) === 0,
+    "ohne Koop-Reihe (aeltere Rechnung) bringen Koop-Level nichts - kein Absturz, nichts erfunden");
+  pruefe(F.kontostand(ab(REIHE[0]), mit([REIHE[0], "gold"]), REIHE) === F.kontostand(ab(REIHE[0]), mit([REIHE[0], "gold"]), REIHE, keine(), KOOP),
+    "ohne Zusammen-Stand: dieselben Punkte wie vorher");
+  const alles = F.verdient(mit(...REIHE.map((n) => [n, "platin"])), REIHE, {}, mit(...[...REIHE, ...KOOP].map((n) => [n, "platin"])), KOOP);
+  console.log(`         alles Platin allein und zu zweit, ohne Wiederholen: ${alles.summe} Punkte`);
+  pruefe(alles.summe === F.verdient(mit(...REIHE.map((n) => [n, "platin"])), REIHE, {}).summe + KOOP.length * F.rangPunkte("platin"),
+    "obendrauf kommen nur die Koop-Level - die Saison bringt zu zweit nichts doppelt");
 }
 
 console.log("\n  Kaufen und Anlegen");
@@ -174,6 +199,13 @@ console.log("\n  Speicher (Menge fuer den Abgleich)");
   pruefe(JSON.stringify(F.lesen(JSON.stringify(mengeZusammen(ab, ab)))) === JSON.stringify(z), "Abgleich: zweimal dasselbe aendert nichts");
   pruefe(teilZusammen("fanshop", JSON.parse(F.alsText(a, 1)), JSON.parse(F.alsText(b2, 2))).dinge.length === ab.dinge.length,
          "logik/abgleich.ts fuehrt den Teil \"fanshop\" als Menge");
+  // Der Teil "zusammen" (ADR 0078) geht wie "erfolge": je Level das Beste, jede Zahl fuer sich.
+  const zA = eintragen(keine(), "schleuse", { rang: "gold", baelle: 3, zeit: 90 }, 1);
+  const zB = eintragen(eintragen(keine(), "schleuse", { rang: "silber", baelle: 5, zeit: 80 }, 2), "probe", lauf("bronze"), 2);
+  const zz = teilZusammen("zusammen", zA, zB), zr = teilZusammen("zusammen", zB, zA);
+  pruefe(JSON.stringify(zz) === JSON.stringify(zr) && zz.level.schleuse.rang === "gold" && zz.level.schleuse.baelle === 5
+    && zz.level.schleuse.zeit === 80 && zz.level.probe?.rang === "bronze",
+    "logik/abgleich.ts fuehrt den Teil \"zusammen\" wie die Erfolge (bester Rang, meiste Baelle, beste Zeit)");
 }
 
 console.log("\n  Katalog");

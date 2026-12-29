@@ -15,7 +15,9 @@
  *      Scheiden beide aus, geht es zusammen an die Fahne.
  *  3b. Keine Blase haengt fest: nicht an der Fahne, nicht bei zwei Blasen zugleich, und
  *      ein Stand traegt die Blase von Spieler 1 hin und zurueck (ADR 0075).
- *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer.
+ *   4. Was Spieler 2 tritt, zaehlt fuer beide; durchs Tor reicht einer. Geschafft
+ *      bringt Spieler 1 (dem aktiven Profil) Punkte, im Teil "zusammen" (ADR 0078),
+ *      und "+N" fliegt wie allein; ein zweites Platin bringt nur das Tor.
  *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
  *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
  *   7. Am Timmeler Meer: Das Tretboot nimmt beide mit, die Boee schiebt beide.
@@ -31,6 +33,7 @@ import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { MAX_ABSTAND } from "../src/logik/koop.ts";
+import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9832)), FOTOS = arg("--fotos", null);
@@ -78,6 +81,8 @@ const neuStart = async (level) => {
   await schlaf(300);
   return bis(`s.woelfe?.length === 2 && s.woelfe[1].wolf?.active && s.uhr > 0.2`, 15000);
 };
+/** Ein Modul des Spiels, dieselbe Instanz, die das Spiel benutzt (wie in profile-pruefen.mjs). */
+const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
 const foto = async (name) => {
   if (!FOTOS) return;
@@ -258,16 +263,44 @@ console.log("4. Gemeinsam zaehlt");
   pruefe(nachher.getreten === vorher.getreten + 1 && nachher.gefuellt > vorher.gefuellt,
     `Spieler 2 tritt einen Ball - er zaehlt fuer beide (${vorher.getreten} -> ${nachher.getreten})`);
   // Das Tor: genug geholt, und Spieler 2 laeuft hindurch.
+  const konto = () => werten(`Promise.all([${MODUL("fanshop-ablage")}, ${MODUL("erfolge-ablage")}, ${MODUL("profil-ablage")}])
+    .then(([f, e, p]) => ({ punkte: f.punkte(), allein: e.erfolge().level, zusammen: e.zusammen().level, id: p.aktiv().id,
+      schluessel: Object.keys(localStorage).filter((k) => k.startsWith("fehntjer-woelfe:profil:")).sort() }))`);
+  const kontoVorher = await konto();
   await frage(`(() => { s.gefuellt = 999; s.getreten = 999;
     const z = s.woelfe[1]; z.wolf.setPosition(48 * s.level.STADION.x + 120, z.wolf.y - 200); z.wolf.body.setVelocity(0, 0); })()`);
+  // Spieler 1 bleibt in Sichtweite (sonst holt ihn die Blase): Er steht kurz vor dem Tor, weg vom Keiler.
+  await frage(`(() => { const z = s.woelfe[0]; z.wolf.setPosition(48 * s.level.STADION.x - 40, z.wolf.y - 200); z.wolf.body.setVelocity(0, 0); })()`);
+  await schlaf(1500);   // die Kamera kommt nach
   await halten(["ArrowRight"], 900);
   pruefe(await bis(`s.geschafft`, 3000), "durchs Tor reicht einer - geschafft fuer beide");
   pruefe(await frage(`s.ausText.text.startsWith("Zu zweit geschafft")`), "die Tafel sagt „Zu zweit geschafft“");
-  // Zu zweit gibt es keine Punkte fuer den Fanshop (ADR 0048), also fliegt auch keine Zahl (ADR 0067).
   // Die Pokalanzeige oben links ist eine fuer beide: Bei 999 leuchten alle drei Medaillen.
-  pruefe(await frage(`s.punkteFlug.seit === null && s.pokalSchau.medaillen.every((m) => m.an)`),
-    "keine Punkte zu zweit, aber alle drei Medaillen am gemeinsamen Pokal leuchten");
+  pruefe(await frage(`s.pokalSchau.medaillen.every((m) => m.an)`), "alle drei Medaillen am gemeinsamen Pokal leuchten");
+  // Zu zweit geschafft bringt Spieler 1 Punkte (ADR 0078): sein aktives Profil, im Teil "zusammen".
+  const kontoNachher = await konto(), dazu = kontoNachher.punkte - kontoVorher.punkte, rang = kontoNachher.zusammen.probe?.rang;
+  pruefe(rang === "platin" && !kontoNachher.allein.probe && !kontoVorher.allein.probe,
+    `das Ergebnis steht im Teil „zusammen“ (${rang}), nicht bei den Erfolgen allein`);
+  pruefe(kontoNachher.id === kontoVorher.id && kontoNachher.schluessel.includes(`fehntjer-woelfe:profil:${kontoNachher.id}:zusammen`),
+    "gutgeschrieben dem aktiven Profil (Spieler 1)");
+  pruefe(dazu === rangPunkte("platin") + ABSCHLUSSPUNKTE, `Spieler 1 bekommt ${dazu} Punkte (Platin ${rangPunkte("platin")} + ${ABSCHLUSSPUNKTE} fuers Tor, kein Meilenstein)`);
+  // "+N" fliegt wie allein vom Wolf in den Zaehler (ADR 0067).
+  pruefe(await bis(`s.punkteFlug.seit !== null && s.punkteFlug.dazu === ${dazu}`, 2000), `am Ziel steigt „+${dazu}“ auf, wie allein`);
+  await foto("tor-punkte");
+  const start = await frage(`(() => { const v = s.koopKamera.sicht(), k = s.woelfe[0].wolf.getTopCenter();
+    return { von: s.punkteFlug.von, wolf: { x: (k.x - v.x) * v.zoom, y: (k.y - v.y) * v.zoom } }; })()`);
+  pruefe(Math.abs(start.von.x - start.wolf.x) < 40 && Math.abs(start.von.y - Math.max(200, start.wolf.y)) < 40,
+    `„+${dazu}“ steigt bei Spieler 1 auf (${start.von.x.toFixed(0)}, ${start.von.y.toFixed(0)}; Wolf ${start.wolf.x.toFixed(0)}, ${start.wolf.y.toFixed(0)})`);
+  pruefe(await bis(`s.punkteFlug.zaehler?.bild.zahl.text === "${kontoNachher.punkte}"`, 6000), `der Zaehler zaehlt bis ${kontoNachher.punkte}`);
   await foto("tor");
+  // Nochmal zu zweit, wieder Platin: Die Medaille bringt nichts doppelt, nur das Tor zaehlt.
+  await neuStart("probe");
+  await frage(`(() => { s.gefuellt = 999; s.getreten = 999;
+    const z = s.woelfe[1]; z.wolf.setPosition(48 * s.level.STADION.x + 120, z.wolf.y - 200); z.wolf.body.setVelocity(0, 0); })()`);
+  await halten(["ArrowRight"], 900);
+  await bis(`s.geschafft`, 3000);
+  const nochmal = await konto();
+  pruefe(nochmal.punkte - kontoNachher.punkte === ABSCHLUSSPUNKTE, `zweites Mal Platin zu zweit: nur +${nochmal.punkte - kontoNachher.punkte} fuers Tor`);
 }
 
 console.log("5. Spielstand zu zweit");

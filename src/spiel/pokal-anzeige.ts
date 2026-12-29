@@ -256,8 +256,8 @@ export class PokalAnzeige {
  * DIE PUNKTE AM LEVELENDE: "+20" mit dem Punkte-Bild steigt beim Wolf auf,
  * fliegt in den Zaehler oben in der Mitte, und der zaehlt hoch.
  *
- * Nur allein gespielt (ADR 0048): Zu zweit gibt es keine Punkte, also auch
- * nichts zu zeigen. Ebenfalls nur Anzeige, nach der Spieluhr.
+ * Allein und zu zweit (ADR 0078), nicht nach einem Lauf des Bots. Ebenfalls
+ * nur Anzeige, nach der Spieluhr.
  */
 export class PunkteFlug {
   private seit: number | null = null;
@@ -265,15 +265,21 @@ export class PunkteFlug {
   private dazu = 0;
   private von = { x: 0, y: 0 };
   private gezeigt = -1;
+  /** Wie weit der Zaehler tiefer steht als sonst - online steht oben die Zeile mit dem Partner (spiel/fern-anzeige.ts). */
+  private tiefer = 0;
   private zaehler: { rahmen: Phaser.GameObjects.Rectangle; bild: PunkteBild } | null = null;
   private flug: PunkteBild | null = null;
 
   constructor(private readonly szene: Phaser.Scene) {}
 
-  /** Los geht's: `vorher` stand auf dem Konto, `dazu` kommt hinzu; `von` ist die Stelle im Bild, wo es aufsteigt. */
-  starten(uhr: number, vorher: number, dazu: number, von: { x: number; y: number }): void {
+  /**
+   * Los geht's: `vorher` stand auf dem Konto, `dazu` kommt hinzu; `von` ist die Stelle im Bild, wo es aufsteigt.
+   * `tiefer`: so viel tiefer als sonst steht der Zaehler.
+   */
+  starten(uhr: number, vorher: number, dazu: number, von: { x: number; y: number }, tiefer = 0): void {
     if (dazu <= 0) return;
     const s = this.szene;
+    this.tiefer = tiefer;
     this.seit = uhr; this.vorher = vorher; this.dazu = dazu; this.gezeigt = vorher;
     // Im Bild halten: Steht der Wolf am Rand oder hinkt die Kamera nach, steigt es trotzdem sichtbar auf.
     this.von = { x: Phaser.Math.Clamp(von.x, 90, s.scale.width - 90), y: Phaser.Math.Clamp(von.y, 200, s.scale.height - 60) };
@@ -288,7 +294,7 @@ export class PunkteFlug {
   }
 
   /** Wo der Zaehler steht: oben in der Mitte, ueber der Tafel "Geschafft". */
-  private ziel(): { x: number; y: number } { return { x: this.szene.scale.width / 2, y: 64 }; }
+  private ziel(): { x: number; y: number } { return { x: this.szene.scale.width / 2, y: 64 + this.tiefer }; }
 
   stellen(uhr: number): void {
     if (this.seit === null || !this.zaehler || !this.flug) return;

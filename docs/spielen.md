@@ -82,7 +82,7 @@ Der Platz für „Freunde“ ist in
 
 **Im Fanshop** ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)) kauft jedes
 Profil mit Punkten, die es beim Spielen verdient hat: Ränge, Meilensteine und 2 je geschafftes
-Level. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liegen vier Reiter.
+Level, allein oder zu zweit. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liegen vier Reiter.
 
 | Reiter | oben | unten |
 |---|---|---|
@@ -214,7 +214,7 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 |---|---|
 | `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
-| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` und `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
@@ -229,8 +229,10 @@ stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei
 flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
 Rundpfeilen links und rechts ([ADR 0059](../decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
 Jede Kachel unter „Level“ zeigt die vier Medaillenplätze des Levels, Bronze bis Platin: erreicht farbig,
-offen grau. So sieht man, wo noch Punkte zu holen sind. Koop-Kacheln merken sich kein Ergebnis und
-zeigen einen grauen Pokal.
+offen grau. So sieht man, wo noch Punkte zu holen sind. Eine Medaille, die nur zu zweit geholt ist,
+ist ebenfalls farbig und trägt unten rechts ein Schild mit einer 2; unten auf der Kachel steht weiter
+das Ergebnis allein. Koop-Kacheln unter „Zusammen“ zeigen ihre Medaillen ohne Schild. Zu zweit
+Geschafftes öffnet kein weiteres Level ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)).
 Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
 eine Kachel. Pfeiltasten wählen, links und rechts auch über den Seitenrand; hoch aus der oberen
 Reihe führt auf die Reiter. Bild auf/ab blättert, Tab wechselt den Reiter. Maus und Finger tippen
@@ -335,9 +337,15 @@ das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau)
 Platin 25), für jedes Mal durchs Tor (2) und für Meilensteine wie „Erstes Gold“
 ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), `src/logik/fanshop.ts`). Ihr
 Bild ist überall dieselbe goldene Medaille ([ADR 0067](../decisions/0067-medaillen-am-pokal-und-ein-bild-fuer-punkte.md)):
-im Fanshop am Kontostand, an jedem Preis und auf „Kaufen“. Am Ziel steigt, allein gespielt, „+20“
-mit der Medaille am Wolf auf, fliegt in einen Zähler oben in der Mitte, und der zählt hoch. Zu zweit
-und wenn der Bot gespielt hat, gibt es keine Punkte, und es fliegt nichts.
+im Fanshop am Kontostand, an jedem Preis und auf „Kaufen“. Am Ziel steigt „+20“ mit der Medaille am
+Wolf auf, fliegt in einen Zähler oben in der Mitte, und der zählt hoch. Wenn der Bot gespielt hat,
+gibt es keine Punkte, und es fliegt nichts.
+**Zu zweit** zählt ein geschafftes Level auch, aber jede Medaille bringt je Level nur einmal Punkte,
+allein oder zusammen geholt ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)).
+Wer „Durchs Fehn“ zu zweit auf Gold schafft, hat die 35 Punkte; Gold allein bringt danach nur noch
+die 2 fürs Tor. Koop-Level bringen ihre Medaillen wie ein Level der Saison. Meilensteine gibt es nur
+allein. Lokal zu zweit bekommt das Profil, das spielt (Spieler 1), die Punkte, und „+N“ steigt bei
+Spieler 1 auf; online schreibt jedes Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
 `punkteBild()` in `src/spiel/punkte-bild.ts` zeichnet Medaille und Zahl für weitere Stellen.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
@@ -351,7 +359,8 @@ die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand 
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
-geht nicht in die eigene Bestenliste und bringt keine Punkte für den Fanshop. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+geht nicht in die eigene Bestenliste und bringt keine Medaille allein, aber Punkte für den Fanshop
+(siehe oben). Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
 ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
@@ -401,7 +410,8 @@ Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü d
 | Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, gezählt ab dem Augenblick, in dem der Abriss gemerkt wird, geht es weiter, wo es stand ([ADR 0075](../decisions/0075-blase-und-wiederkommen-online.md)). Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
 
 Oben im Bild steht, mit wem man spielt. Beide Wölfe tragen online den ausgelieferten Look.
-Online Geschafftes zählt, anders als allein, nicht für Erfolge und Fanshop des Profils.
+Online Geschafftes zählt wie lokal zu zweit: Jedes Gerät merkt es sich im eigenen Profil als
+„zusammen geschafft“, mit Punkten für den Fanshop ([ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)).
 
 ```bash
 (cd treff && npm install)                                      # einmal: Abhängigkeiten des Treffs, nur in treff/

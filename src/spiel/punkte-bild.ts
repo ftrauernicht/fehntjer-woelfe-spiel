@@ -83,6 +83,21 @@ export function medaille(szene: Phaser.Scene, x: number, y: number, r: number, a
   return medailleMalen(szene.add.graphics({ x, y }), art, r);
 }
 
+/**
+ * Eine Medaille, die man ZUSAMMEN geholt hat (ADR 0078): dieselbe Medaille,
+ * unten rechts ein kleines Schild mit einer 2 - wie "Zu zweit" im Menue.
+ * So sieht man auf der Kachel, dass sie Punkte gebracht hat, aber nicht allein
+ * geholt ist.
+ */
+export function medailleZusammen(szene: Phaser.Scene, x: number, y: number, r: number, art: Medaillenart): Phaser.GameObjects.Container {
+  const rs = Math.max(6, r * 0.7), sx = r * 0.8, sy = r * 0.75;
+  const schild = szene.add.graphics().fillStyle(SCHWARZ).fillCircle(sx, sy, rs)
+    .lineStyle(Math.max(1, rs * 0.25), 0xffffff, 1).strokeCircle(sx, sy, rs);
+  const zwei = szene.add.text(sx, sy, "2", { fontFamily: "system-ui, sans-serif", fontSize: `${Math.round(rs * 1.45)}px`,
+    fontStyle: "bold", color: "#ffffff" }).setOrigin(0.5, 0.52);
+  return szene.add.container(x, y, [medailleMalen(szene.add.graphics(), art, r), schild, zwei]);
+}
+
 /** Hoehe einer Medaille mit Band, vom oberen Bandende bis unter die Scheibe. */
 export const medailleHoehe = (r: number): number => 3.4 * r;
 

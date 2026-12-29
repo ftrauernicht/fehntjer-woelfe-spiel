@@ -14,6 +14,8 @@
  *      NICHT als Erfolg zaehlt. Reiter „Saison“ und „Nur zu zweit“ mit
  *      Tasten und Maus, das Band, das keine Kachel ueberdeckt, und Blaettern
  *      mit Taste, Mausklick und Finger (14 Level, Attrappen nur in der Seite).
+ *      Was zusammen geschafft ist (Teil "zusammen", ADR 0078): Medaillen mit
+ *      Schild auf den Saison-Kacheln, Medaillen auf der Koop-Kachel.
  *      Kein haengender Knopf: Finger auf Springen, Seite verborgen und wieder da,
  *      „Weiter“ - der Wolf springt nicht weiter; pointercancel laesst los.
  *
@@ -243,9 +245,41 @@ try {
   pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll}`), `nach dem Neuladen ist alles noch da: ${offenSoll} Level offen`);
   const plaetze = (i) => `w.tafeln[${i}].teile.filter((o) => o.name?.startsWith("medaille-")).map((o) => o.name.slice(9)).join()`;
   pruefe(await bis("medaillen", `${plaetze(0)} === "bronze,silber,leer,leer" && ${plaetze(1)} === "bronze,silber,gold,platin"
-      && ${plaetze(saison)} === ""`),
-    "die Kacheln zeigen die Medaillenplaetze: Silber heisst zwei farbig und zwei hohl, Platin alle vier; die Koop-Kachel keine");
+      && ${plaetze(saison)} === "leer,leer,leer,leer"`),
+    "die Kacheln zeigen die Medaillenplaetze: Silber heisst zwei farbig und zwei hohl, Platin alle vier; die Koop-Kachel vier hohle");
   await foto("4-alles");
+
+  // ZUSAMMEN GESCHAFFT (ADR 0078): ein eigener Teil im Profil. Im ersten Level allein Silber, zu zweit Platin;
+  // im Koop-Level zu zweit Gold. So stuende es nach zwei Laeufen zu zweit im Speicher.
+  const koop = KOOP_LEVEL[0];
+  const PROFIL_ZUSAMMEN = PROFIL_ERFOLGE.replace(`":erfolge"`, `":zusammen"`);
+  const zusammen = { version: 1, level: { [erstes.name]: { rang: "platin", baelle: erstes.daten.BAELLE.length, zeit: 95.5 },
+    ...(koop ? { [koop.name]: { rang: "gold", baelle: 3, zeit: 140.2 } } : {}) }, geaendert: 1 };
+  await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify(zusammen))})`);
+  await neuLaden();
+  const unten = (i) => `w.tafeln[${i}].teile.filter((o) => o.type === "Text").at(-1).text`;
+  pruefe(await bis("zusammen-saison", `${plaetze(0)} === "bronze,silber,gold-zusammen,platin-zusammen"`),
+    "allein Silber, zu zweit Platin: Gold und Platin sind farbig (ihre Punkte sind geholt) und tragen das Schild „2“");
+  pruefe(await werten(`(() => { const w = messhaken.scene.getScene("auswahl"); return ${unten(0)}; })()`).then((t) => t.startsWith("Silber")),
+    "unten auf der Kachel steht weiter das Ergebnis allein (Silber)");
+  if (koop) {
+    pruefe(await bis("zusammen-koop", `${plaetze(saison)} === "bronze,silber,gold,leer"`),
+      `die Koop-Kachel „${koop.titel}“ zeigt ihre Medaillen: Gold heisst drei farbig, ohne Schild`);
+    // Zu zweit ist sie offen und sagt, was geschafft ist.
+    await werten(`void messhaken.scene.getScene("auswahl").scene.restart({ spieler: 2 })`);
+    await bis("zu-zweit", `w.spieler === 2 && w.tafeln[${saison}]?.offen`);
+    await werten(`messhaken.scene.getScene("auswahl").waehlen(${saison})`);
+    pruefe(await bis("koop-ergebnis", `w.abschnitt === 1 && ${unten(saison)}.startsWith("Gold · 3 / ")`),
+      `zu zweit: die Koop-Kachel ist offen und zeigt „Gold · 3 / …“`);
+    await new Promise((r) => setTimeout(r, 200)); await foto("6-zusammen-koop");
+    await werten(`messhaken.scene.getScene("auswahl").waehlen(0)`);
+    await new Promise((r) => setTimeout(r, 200)); await foto("6-zusammen-saison");
+  }
+  // Was nur zu zweit geschafft ist, oeffnet kein Level allein: offen rechnet weiter mit den Erfolgen allein.
+  await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify({ ...zusammen, level: { ...zusammen.level, [LEVEL_LISTE[2]?.name ?? "x"]: { rang: "gold", baelle: 1, zeit: 9 } } }))})`);
+  pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll} && ${plaetze(2)} === "bronze-zusammen,silber-zusammen,gold-zusammen,leer"`),
+    `zu zweit Geschafftes oeffnet kein weiteres Level (${offenSoll} offen wie vorher), zeigt aber seine Medaillen mit Schild`);
+  await werten(`localStorage.removeItem(${PROFIL_ZUSAMMEN})`);
 
   // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.
   // Die Seite gilt dafuer als Touch-Geraet (wie in fanshop-laden-pruefen.mjs): Sonst hoert Phaser keine Finger.
