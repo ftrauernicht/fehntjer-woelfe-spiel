@@ -7,10 +7,11 @@
  *   SPIEL_URL=http://localhost:5211/ node werkzeug/weiterspielen-pruefen.mjs [--port 9816] [--fotos ordner]
  *
  * Laeuft unter der Adresse kein Dienst, startet das Werkzeug selbst einen
- * (im Speicher). Erfundene Profile, keine echten Daten.
+ * (im Speicher), bei "/api" auf dem Port aus ABGLEICH_ZIEL (sonst 5290, wie
+ * vite.config.ts). Erfundene Profile, keine echten Daten.
  *
- * Geprueft wird ueber die Knoepfe, wie ein Erwachsener es taete: Schalter
- * hinter der Elternschranke, Spielerkarte mit Kurzcode und QR, Drucken,
+ * Geprueft wird ueber die Knoepfe, wie ein Erwachsener es taete: der Schalter
+ * „Online" hinter der Elternschranke (ADR 0066), Spielerkarte mit Kurzcode und QR, Drucken,
  * "Ich spiele schon" auf einem frischen Geraet, die Karte als Link, das
  * Wolkenzeichen, Erneuern, Loeschen - und dass `?level=` nie abgleicht.
  */
@@ -74,8 +75,8 @@ async function geraet(port, name) {
     },
     /** Die Elternschranke loesen, mit der Maus. */
     async schranke() {
-      const { a, b } = await g.m("m.aufgabe");
-      for (const z of String(a * b)) await g.auf(`ziffer-${z}`);
+      const { zahl } = await g.m("m.aufgabe");
+      for (const z of String(zahl)) await g.auf(`ziffer-${z}`);
       await g.auf("pruefen");
     },
     async foto(datei) {
@@ -111,7 +112,7 @@ try {
   const adresse = new URL(eingestellt, SPIEL_URL).href.replace(/\/+$/, "");
   const da = await fetch(`${adresse}/gesund`).then((r) => r.ok, () => false);
   if (!da) {
-    const hinter = eingestellt.startsWith("/") ? new URL("http://127.0.0.1:5290") : new URL(adresse);
+    const hinter = eingestellt.startsWith("/") ? new URL(process.env.ABGLEICH_ZIEL ?? "http://127.0.0.1:5290") : new URL(adresse);
     eigeneDb = await pglite();
     // Andere Adresse als das Spiel: dann braucht der Browser CORS fuer genau diese Herkunft.
     eigenerDienst = await dienstStarten({ port: Number(hinter.port), host: hinter.hostname, datenbank: eigeneDb, herkunft: new URL(SPIEL_URL).origin });
@@ -123,23 +124,29 @@ try {
   await A.gehe(SPIEL_URL);
   pruefe(await A.mod(`return ab.dienstDa() && !ab.eingeschaltet() && ab.zustand() === "aus";`), "zuerst: Dienst bekannt, Weiterspielen AUS, nichts geschickt");
   pruefe(!(await A.m("m.wolke?.visible")), "ausgeschaltet: keine Wolke am Profilschild");
-  await A.auf("ueber"); await A.auf("erwachsene"); await A.schranke();
-  pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("abgleich"), "hinter der Elternschranke: „Weiterspielen“");
-  await A.auf("abgleich");
-  pruefe((await A.seite()) === "abgleich" && await A.steht("Keine echten Namen"), "die Seite sagt, was beim Dienst liegt");
-  pruefe(await A.m(`m.knoepfe.find((k) => k.name === "abgleich-aus").rahmen.fillColor === 0xbf0b02`), "der Schalter steht auf Aus");
-  await A.foto("1-abgleich-aus");
-  await A.auf("abgleich-an");
+  await A.auf("einstellungen"); await A.auf("erwachsene"); await A.schranke();
+  pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("online") && !(await A.namen()).includes("abgleich"),
+    "hinter der Elternschranke: ein Schalter „Online“, kein eigener fuer Weiterspielen (ADR 0066)");
+  await A.auf("online");
+  pruefe((await A.seite()) === "onlineschalter" && await A.steht("Auf einem anderen Gerät weiterspielen."), "die Seite sagt, was online liegt");
+  pruefe(await A.m(`m.knoepfe.find((k) => k.name === "online-aus").rahmen.fillColor === 0xbf0b02 && m.knoepfe[m.wahl].name === "online-aus"`),
+    "der Schalter steht auf Aus, die Wahl auch");
+  await A.foto("1-online-aus");
+  await A.auf("online-an");
   pruefe(await A.bis(`ab.zustand() === "gleich"`), "eingeschaltet: das Profil ist sofort beim Dienst");
-  pruefe(await A.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")).abgleich === true`), "der Schalter ist gemerkt (Geraet, nicht Profil)");
+  pruefe(await A.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")).online === true`), "der Schalter ist gemerkt (Geraet, nicht Profil)");
   await A.esc(); await A.esc(); await A.esc();
   pruefe((await A.seite()) === "start" && (await A.m("m.wolke?.visible")) === false, "abgeglichen: keine Wolke");
+  {
+    const treff = await A.werten(`${MODUL("fern-spiel")}.then((f) => f.treffDa())`);
+    pruefe((await A.namen()).includes("online") === treff, treff ? "derselbe Schalter zeigt die Kachel „Online“ fuer zu zweit" : "Bau ohne Treff: keine Kachel „Online“");
+  }
 
   // --- 2. Spielerkarte.
-  await A.auf("ueber"); await A.auf("erwachsene"); await A.schranke(); await A.auf("profile"); await A.auf(`profil-${id}`);
-  pruefe((await A.seite()) === "elternprofil" && await A.steht("abgeglichen"), "Profil hinter der Schranke: „abgeglichen“");
+  await A.auf("einstellungen"); await A.auf("erwachsene"); await A.schranke(); await A.auf("profile"); await A.auf(`profil-${id}`);
+  pruefe((await A.seite()) === "elternprofil" && await A.steht("auf dem Server aktuell"), "Profil hinter der Schranke: „auf dem Server aktuell“");
   await A.auf("karte");
-  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.code?.length === 8`), "„Weiterspielen“ zeigt die Spielerkarte mit acht Bildzeichen");
+  pruefe(await A.bis(`typeof m.karte === "object" && m.karte?.code?.length === 8`), "„Karte zum Weiterspielen“ zeigt die Karte mit acht Bildzeichen");
   const karte = await A.m("m.karte");
   pruefe(/#koppeln=[a-z0-9]+\.[a-z2-7]{26}$/.test(karte.link) && karte.link.includes(id), "der QR-Code traegt den Link mit ID und Geheimnis");
   pruefe(await A.steht("Die Bilder gelten bis"), "die Karte sagt, bis wann die Bilder gelten");
@@ -155,7 +162,7 @@ try {
       return img && d.querySelector(".qr svg") ? { html: d.documentElement.outerHTML, bild: img.src.slice(0, 22), titel: d.title } : null; })()`);
   }
   pruefe(!!druck && druck.bild === "data:image/png;base64," && druck.html.includes("<svg"), "„Drucken“ oeffnet eine eigene Druckseite: Bild aus dem Spiel, QR als SVG");
-  pruefe(!!druck && druck.titel.startsWith("Spielerkarte"), `Druckseite: „${druck?.titel}“`);
+  pruefe(!!druck && druck.titel.startsWith("Karte zum Weiterspielen"), `Druckseite: „${druck?.titel}“`);
   await schlaf(500);
   pruefe(await A.werten(`globalThis.gedruckt === true`), "... und ruft den Druckdialog");
   if (FOTOS && druck) writeFileSync(`${FOTOS}/3-druckansicht.html`, `<!DOCTYPE html>${druck.html}`);
@@ -164,16 +171,16 @@ try {
   // --- 3. Handy: frisch, "Ich spiele schon".
   const B = await geraet(PORT + 1, "Handy"); geraete.push(B);
   await B.auf("weiter");
-  pruefe((await B.seite()) === "profilneu" && (await B.namen()).includes("schonda"), "frisches Geraet: „Los!“ fragt nach dem Namen, daneben „Ich spiele schon“");
+  pruefe((await B.seite()) === "profilneu" && (await B.namen()).includes("schonda"), "frisches Geraet: „Los!“ fragt nach dem Namen, daneben „Ich hab schon einen Wolf“");
   await B.foto("4-name-mit-schonda");
   await B.auf("schonda");
-  pruefe((await B.seite()) === "schonda" && await B.steht("noch aus"), "dort noch aus: Ein Erwachsener muss es einschalten");
+  pruefe((await B.seite()) === "schonda" && await B.steht("Das muss hier erst ein Erwachsener einschalten."), "dort noch aus: Ein Erwachsener muss Online einschalten");
   await B.foto("5-schonda-aus");
   await B.auf("erwachsene"); await B.schranke();
-  pruefe((await B.seite()) === "abgleich", "Elternschranke fuehrt direkt zum Schalter");
-  await B.auf("abgleich-an");
+  pruefe((await B.seite()) === "onlineschalter", "Elternschranke fuehrt direkt zum Schalter „Online“");
+  await B.auf("online-an");
   pruefe((await B.seite()) === "schonda" && (await B.namen()).filter((n) => n.startsWith("zeichen-")).length === 17,
-    "eingeschaltet: zurueck bei „Ich spiele schon“, sechzehn Bildzeichen und ⌫");
+    "eingeschaltet: zurueck bei „Ich hab schon einen Wolf“, sechzehn Bildzeichen und ⌫");
   for (const z of karte.code.slice(0, 5)) await B.auf(`zeichen-${z}`);
   await B.foto("6-schonda-tippen");
   for (const z of karte.code.slice(5)) await B.auf(`zeichen-${z}`);
@@ -209,7 +216,7 @@ try {
   // --- 6. Falscher Code.
   await B.auf("profil"); await B.auf("schonda");
   for (let i = 0; i < 8; i++) await B.auf("zeichen-tee");
-  pruefe(await B.bis(`m.seite === "schonda" && m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("kennt der Spiel-Dienst nicht"))`),
+  pruefe(await B.bis(`m.seite === "schonda" && m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diese Bilder kennt das Spiel nicht"))`),
     "ein falscher Code: eine Zeile, warum, und von vorn");
   await B.foto("9-falscher-code");
   await B.esc();
@@ -221,8 +228,8 @@ try {
   pruefe((await C.seite()) === "linkfrage" && !(await C.werten(`location.hash`)), "der Link fragt, ob hier weitergespielt wird; das Geheimnis ist sofort aus der Adresszeile");
   await C.foto("10-linkfrage");
   await C.auf("ja"); await C.schranke();
-  pruefe((await C.seite()) === "abgleich", "hier noch aus: Elternschranke, dann der Schalter");
-  await C.auf("abgleich-an");
+  pruefe((await C.seite()) === "onlineschalter", "hier noch aus: Elternschranke, dann der Schalter „Online“");
+  await C.auf("online-an");
   pruefe(await C.bis(`m.seite === "start"`) && await C.mod(`return pa.aktiv().id;`) === id
     && await C.mod(`return Object.keys(ea.erfolge().level).length;`) === 4, "eingeschaltet: das Profil ist da, mit allen vier Leveln");
 
@@ -243,13 +250,13 @@ try {
   pruefe(await B.m("m.wolke?.visible") === true, "... die Wolke zeigt es");
   const nachher = await C.gehe(alteKarte.link).then(() => C.seite());
   if (nachher === "linkfrage") await C.auf("ja");
-  pruefe(await C.bis(`m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("kennt der Spiel-Dienst nicht"))`), "die alte Karte als Link: unbekannt");
+  pruefe(await C.bis(`m.ebene.list.some((o) => typeof o.text === "string" && o.text.includes("Diese Bilder kennt das Spiel nicht"))`), "die alte Karte als Link: unbekannt");
 
   // --- 9. Loeschen.
   await A.esc();
   pruefe((await A.seite()) === "elternprofil", "zurueck beim Profil");
   await A.auf("loeschen");
-  pruefe(await A.steht("auch beim Spiel-Dienst"), "„Löschen?“ sagt: auch beim Spiel-Dienst");
+  pruefe(await A.steht("auch auf dem Server"), "„Löschen?“ sagt: auch auf dem Server");
   await A.auf("ja");
   await schlaf(600);
   await C.m(`m.zeigen("start")`);

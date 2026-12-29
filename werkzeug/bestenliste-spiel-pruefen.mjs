@@ -8,13 +8,15 @@
  *     (in Git Bash dazu MSYS_NO_PATHCONV=1, sonst wird aus /api ein Windows-Pfad)
  *     npm run spielen -- --port 5198 --strictPort
  *   SPIEL_URL=http://localhost:5198/ node werkzeug/bestenliste-spiel-pruefen.mjs [--port 9540] [--dienst 8798] [--fotos ordner]
+ *     [--pruefseite <port>] [--arbeiter <port>]   (Chrome-Ports der Pruefseite und des Arbeiters, sonst --port + 5 und + 10)
  *
  * Der Dienst laeuft dabei im Werkzeug, auf dem Port, an den Vite /api weiterreicht.
  *
- * 1. Ohne Schalter: Kachel da, Liste aus, kein Netz. Schalter hinter der Elternschranke.
+ * 1. Online aus: Kachel da, die Liste sagt, dass sie mit Online kommt, kein Netz.
+ *    Der Schalter "Online" hinter der Elternschranke (ADR 0066) fuehrt nach "An" gleich in die Liste.
  * 2. Mitschreiben bitgenau: ein Stueck Spiel mit unregelmaessigen Bildlaengen und
- *    Tasten, mitten im Lauf abgegriffen und auf der Pruefseite nachgespielt -
- *    der Zustand danach muss derselbe sein.
+ *    Tasten, in der Mitte 120 Bilder Pause (ADR 0069), mitten im Lauf abgegriffen
+ *    und auf der Pruefseite nachgespielt - der Zustand danach muss derselbe sein.
  * 3. Ein ganzer Lauf bis durchs Tor, "von Hand" gespielt (Tasten je Bild aus dem
  *    gelernten Weg, Bildlaenge 1/60 s): Er landet in der Ablage, wird eingereicht,
  *    nachgespielt, eingetragen - und steht in der Liste, mit Platz.
@@ -32,6 +34,7 @@ import { laufAusArchiv, LAUF } from "./bestenliste-laeufe.mjs";
 const arg = (name, vor) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : vor; };
 const PORT = Number(arg("--port", 9540));
 const DIENST_PORT = Number(arg("--dienst", 8798));
+const PRUEFSEITE_PORT = Number(arg("--pruefseite", PORT + 5)), ARBEITER_PORT = Number(arg("--arbeiter", PORT + 10));
 const FOTOS = arg("--fotos", null);
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
 const SPIEL_URL = process.env.SPIEL_URL ?? "http://localhost:5198/";
@@ -43,7 +46,7 @@ const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e
 const db = await pglite();
 const dienst = await dienstStarten({ port: DIENST_PORT, datenbank: db, bestenliste: true });
 const protokoll = [];
-const arbeiter = await arbeiterStarten({ datenbank: db, seite: `${SPIEL_URL}pruefen.html`, portAb: PORT + 10, ruhenMs: 300,
+const arbeiter = await arbeiterStarten({ datenbank: db, seite: `${SPIEL_URL}pruefen.html`, portAb: ARBEITER_PORT, ruhenMs: 300,
   melden: (t) => protokoll.push(t) });
 let browser = null, pruefseite = null;
 
@@ -96,7 +99,7 @@ try {
   }
 
   // --- 1. Kachel, aus, Schalter ---------------------------------------------------------
-  console.log("\n1. Ohne Schalter: Kachel da, Liste aus; Schalter hinter der Elternschranke");
+  console.log("\n1. Online aus: Kachel da, Liste noch nicht eingeschaltet; Schalter hinter der Elternschranke");
   if (!(await mod(`return la.bestenlisteDa();`))) throw new Error("Der Entwicklungsserver laeuft ohne VITE_BESTENLISTE=an und VITE_ABGLEICH_DIENST.");
   const id = await mod(`return pa.profilAnlegen(pa.namensVorschlag()).id;`);
   await neuLaden();
@@ -105,7 +108,11 @@ try {
   await klick("menue", "bestenliste");
   pruefe(await szene() === "bestenliste", "die Kachel oeffnet die Bestenliste");
   await schlaf(300);
-  pruefe(await werten(`messhaken.scene.getScene("bestenliste").zustand`) === "aus", "ohne Schalter: „Die Bestenliste ist aus.“");
+  pruefe(await werten(`messhaken.scene.getScene("bestenliste").zustand`) === "aus"
+    && await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Die Bestenliste ist noch nicht eingeschaltet.")`),
+    "Online aus: „Die Bestenliste ist noch nicht eingeschaltet.“ - nicht „ist aus“, das las ein Kind als kaputt");
+  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Das kann ein Erwachsener machen.\\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe.")`),
+    "darunter: wer dort steht, und dass ein Erwachsener sie anschaltet");
   const anfragen = await werten(`performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/bestenliste")).length`);
   pruefe(anfragen === 0, "und keine Anfrage an den Dienst");
   await foto("2-aus");
@@ -114,18 +121,17 @@ try {
   await taste("Enter", "Enter", 13);
   await schlaf(400);
   pruefe(await szene() === "menue" && await werten(`messhaken.scene.getScene("menue").seite`) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
-  const { a, b } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
-  for (const z of String(a * b)) await klick("menue", `ziffer-${z}`);
+  const { zahl } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+  for (const z of String(zahl)) await klick("menue", `ziffer-${z}`);
   await klick("menue", "pruefen");
-  pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "bestenliste", "nach der Schranke: der Schalter der Bestenliste");
+  pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "onlineschalter", "nach der Schranke: der Schalter „Online“");
   await foto("3-schalter");
-  await klick("menue", "bestenliste-an");
-  pruefe(await werten(`(() => { const e = JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")); return e.bestenliste && e.abgleich; })()`),
-    "An: Bestenliste und Weiterspielen sind eingeschaltet");
+  await klick("menue", "online-an");
+  pruefe(await werten(`(() => { const e = JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")); return e.online && e.bestenliste && e.abgleich; })()`),
+    "An: Online ist an, fuer aeltere Fassungen auch Bestenliste und Weiterspielen");
   pruefe(await bis(`ab.zustand() === "gleich"`), "das Profil ist beim Dienst");
-  await taste("Escape", "Escape", 27);
   await schlaf(800);
-  pruefe(await szene() === "bestenliste", "Zurueck fuehrt in die Liste");
+  pruefe(await szene() === "bestenliste", "nach „An“ geht es gleich in die Liste");
   pruefe(await bis(`messhaken.scene.getScene("bestenliste").zustand === "da"`), "die Liste ist geladen (noch leer)");
   await foto("4-leer");
 
@@ -142,7 +148,19 @@ try {
     const kb = s.input.keyboard, K = [kb.addKey("LEFT"), kb.addKey("RIGHT"), kb.addKey("SPACE"), kb.addKey("DOWN"), kb.addKey("X")];
     let t = s.game.loop.time, z = 7;
     const zufall = () => { z = (z * 1103515245 + 12345) >>> 0; return z / 4294967296; };
+    let n = 0, pause = null;
+    const zaehlen = () => { n++; };
+    s.events.on("preupdate", zaehlen);
     for (let i = 0; i < 1500; i++) {
+      if (i === 700) {
+        // Mittendrin die Pause (ADR 0069): 120 Bilder mit gedrueckten Tasten, die nicht ins Laufbuch duerfen.
+        // Die Pruefung taktet selbst - pauseErlaubt sperrt dann; fuer den Aufruf gibt sie sich als wach aus.
+        s.schleifeSchlaeft = false; const auf = s.pauseOeffnen(); s.schleifeSchlaeft = true;
+        const vorher = n;
+        for (let p = 0; p < 120; p++) { K.forEach((k) => { k.isDown = true; }); t += 16.7; s.game.step(t, 16.7); }
+        pause = { auf, bilder: n - vorher, zu: s.game.scene.isActive("pause") && !s.sys.isActive() };
+        s.game.scene.getScene("pause").waehlen("weiter");
+      }
       // Tasten wie ein Kind: meist rechts, ab und zu springen, kurz links, treten.
       const m = (i % 300 < 20 ? 1 : 2) | (i % 45 < 14 || zufall() < 0.04 ? 4 : 0) | (zufall() < 0.02 ? 16 : 0) | (i % 500 > 480 ? 8 : 0);
       K.forEach((k, b) => { k.isDown = !!(m & (1 << b)); });
@@ -151,12 +169,15 @@ try {
       s.game.step(t, d);
     }
     K.forEach((k) => { k.isDown = false; });
-    const r = { ...s.laufbuchStand(), x: Math.round(s.wolf.x) };
+    s.events.off("preupdate", zaehlen);
+    const r = { ...s.laufbuchStand(), x: Math.round(s.wolf.x), n, pause };
     s.schleifeWecken();
     return r;
   })()`, 300000);
+  pruefe(stueck?.pause?.auf && stueck.pause.zu && stueck.pause.bilder === 0 && stueck.lauf?.bilder === stueck.n,
+    `mit Pause in der Mitte: 120 Bilder angehalten, keins davon im Level oder im Laufbuch (${stueck?.lauf?.bilder} Bilder mitgeschrieben, ${stueck?.n} im Level)`);
   pruefe(stueck?.lauf?.takt === "mensch" && stueck.lauf.bilder > 1400 && stueck.x > 600, `abgegriffen: ${stueck?.lauf?.bilder} Bilder im Takt eines Menschen, der Wolf ist bis x ${stueck?.x} gelaufen`);
-  pruefseite = await chromiumStarten({ url: `${SPIEL_URL}pruefen.html`, port: PORT + 5, bereit: "!!globalThis.__pruefseite?.bereit()" });
+  pruefseite = await chromiumStarten({ url: `${SPIEL_URL}pruefen.html`, port: PRUEFSEITE_PORT, bereit: "!!globalThis.__pruefseite?.bereit()" });
   const nach = await pruefseite.werten(`__pruefseite.nachspielen(${JSON.stringify(stueck.lauf)})`, 300000);
   pruefe(nach?.endPruefsumme === stueck.pruefsumme, `nachgespielt: ${nach?.endPruefsumme} (im Spiel ${stueck.pruefsumme}), ${nach?.bilder} Bilder, Ende ${nach?.ende}`);
 

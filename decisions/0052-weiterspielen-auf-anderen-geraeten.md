@@ -6,6 +6,7 @@
   (Plan, „Was vorher geklärt sein muss“). **Seit 25.12.2026 als Proof of Concept im Betrieb**,
   vor der Rechtsklärung, auf Entscheidung des Betreibers: [0064](0064-online-funktionen-als-poc-im-betrieb.md).
 - **Datum:** 2026-12-24
+- **Schalter geändert durch:** [0066](0066-ein-schalter-online.md) (eingeschaltet wird mit dem einen Schalter „Online“, zuerst aus)
 - **Setzt um:** [Plan Fortschritt auf dem Server](../plaene/2026-12-24-fortschritt-auf-dem-server.md),
   dort „Entschieden am 24.12.2026“; [0047](0047-profile-auf-dem-geraet.md) Punkt 13
 - **Ergänzt:** [0004](0004-offline-zuerst-backend-spaeter.md) (offline zuerst, Backend später),

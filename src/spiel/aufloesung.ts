@@ -97,7 +97,8 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   // das Bild lieber wie frueher weich, als dass es falsch gezeichnet wird.
   if (typeof zeichnen !== "function" || typeof formKlasse?.setupUniforms !== "function"
     || !("useCanvas" in r.baseDrawingContext) || typeof r.snapshotArea !== "function") {
-    console.warn("aufloesung: Phaser sieht anders aus als erwartet - Canvas bleibt in Spielpixeln (ADR 0057).");
+    // Nur im Entwicklungsbau laut (ADR 0070): Ein Phaser-Update faellt dort zuerst auf.
+    if (import.meta.env.DEV) console.warn("aufloesung: Phaser sieht anders aus als erwartet - Canvas bleibt in Spielpixeln (ADR 0057).");
     return;
   }
   const mal = (b: number[]): number[] => {
@@ -151,7 +152,7 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
     if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
     gesenktAuf = stufeDarunter(faktor);
     rate.neu();
-    console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
+    if (import.meta.env.DEV) console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
     anpassen();
   });
 }

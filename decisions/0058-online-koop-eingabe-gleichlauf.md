@@ -6,6 +6,7 @@
   25.12.2026 ausgeliefert**, als Proof of Concept vor der Rechtsklärung: Treff unter
   `wss://api.fehntjer-woelfe.de/treff`, siehe [0064](0064-online-funktionen-als-poc-im-betrieb.md).
 - **Datum:** 2026-12-25 (Vorschlag und Befund C1), Umsetzung C2 bis C5 am 2026-12-25
+- **Schalter geändert durch:** [0066](0066-ein-schalter-online.md) („Online“ schaltet jetzt alles an, was der Bau kennt, nicht nur zu zweit)
 - **Setzt fort:** [0049](0049-lokal-zu-zweit.md) (zu zweit an einem Gerät),
   [0050](0050-gleich-rechnen-korrekt-gerundet.md) (jeder Browser rechnet dasselbe),
   [0053](0053-koop-stellen-und-leveltyp.md) (Koop-Stellen und Koop-Level); Stufe 7 im

@@ -6,6 +6,7 @@
   Fristen (Punkt 9) und die Zuordnung eines Laufs zu zweit (Punkt 10) hat der Betreiber am
   25.12.2026 bestätigt.
 - **Datum:** 2026-12-25
+- **Schalter in Punkt 8 geändert durch:** [0066](0066-ein-schalter-online.md) (kein eigener Schalter mehr, die Liste kommt mit „Online“)
 - **Setzt um:** Entscheidungen des Betreibers vom 25.12.2026 (eine Liste, Namen aus den
   Wortlisten, Nachspielen auf dem Dienst); [0049](0049-lokal-zu-zweit.md) Punkt 7
   („eine eigene Koop-Ablage gibt es noch nicht“)

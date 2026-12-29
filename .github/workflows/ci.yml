@@ -12,7 +12,8 @@ name: CI
 #                Levelanfang in kopflosem Chrome. Beide Läufe müssen bitgleich
 #                sein ("GLEICH") und ans Ziel kommen. Die Wege sind auf Windows
 #                gelernt - grün hier heißt also auch: Linux-Chrome rechnet
-#                dasselbe Spiel (ADR 0050).
+#                dasselbe Spiel (ADR 0050). Im Level probe dazu feste Tastenfolgen
+#                am ersten Ufer: Ein Treffer stößt nicht ins Wasser (ADR 0073).
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
@@ -83,6 +84,11 @@ jobs:
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.
         run: npm run spiel:bauen
+
+      - name: Impressum und Datenschutz
+        # ADR 0070: mit Platzhaltern oder als Entwurf nichts ausliefern; im Bau keine
+        # Debug-Meldung der Entwicklung und kein "Probelauf".
+        run: node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel
 
       - name: Atlas weiterreichen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,6 +165,13 @@ jobs:
             fi
           done
           exit $rot
+
+      - name: Rückstoß am ersten Ufer (feste Tastenfolgen)
+        # ADR 0073: Level 1, erstes Ufer - ein Treffer stößt nicht mehr ins Wasser,
+        # wer stehen bleibt, sieht nach drei Treffern weiter Rot. Läuft nur im
+        # Level probe und auch nach rotem Bestweg: Jede Prüfung meldet für sich.
+        if: ${{ !cancelled() && matrix.level == 'probe' }}
+        run: node werkzeug/rueckstoss-pruefen.mjs --port 9861
 
   oberflaeche:
     name: Menü, Auswahl, Profile, Fanshop, zu zweit

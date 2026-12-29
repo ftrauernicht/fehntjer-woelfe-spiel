@@ -31,6 +31,9 @@ const LOOKS = {
   muetze: { kopf: "muetze", schuhe: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } },
   flecken: { fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" },
              muster: { name: "flecken", verlauf: { dunkel: "#B9BFC7", mittel: "#D4D8DE", hell: "#EEF0F2" } } },
+  // Augenfarben (ADR 0071): nur die Augen, und mit Fell und Kappe zusammen.
+  augen: { augen: "#3FA34D" },
+  "augen-fell": { augen: "#E0A020", fell: { dunkel: "#2B2D33", mittel: "#3A3D45", hell: "#4E525C" }, kopf: "kappe" },
 };
 const ANIMATIONEN = ["idle", "rennen", "abdruck", "scheitel", "fallen", "landung", "ducken", "schuss", "autsch", "jubel"];
 const LAUF = ["rennen", "abdruck", "scheitel", "fallen", "landung"];
@@ -43,6 +46,8 @@ try {
       const g = messhaken, sz = g.scene.getScene("menue");
       const wl = await import("/spiel/wolf-look.ts");
       const look = ${JSON.stringify(look)};
+      // Das Menue hat nur den kleinen Wolf (ADR 0056); der ganze Atlas kommt hier dazu.
+      (await import("/spiel/laden.ts")).wolfLaden(sz);
       wl.lookLaden(sz, [look]);
       await new Promise((r) => { if (!sz.load.list.size) return r(); sz.load.once("complete", r); sz.load.start(); });
       const key = wl.lookTextur(sz, look);

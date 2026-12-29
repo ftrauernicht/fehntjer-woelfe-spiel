@@ -16,37 +16,115 @@ große Kacheln mit Bild und einem Wort.
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
+| **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten. Am Tablet ohne Controller kommt vorher ein Hinweis |
+| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
+| **Zu zweit online** | nur in einem Bau mit Treff und mit „Online“ an: zu zweit an zwei Geräten, siehe unten |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
-| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
-| Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus |
+| **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
+| Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
 | Vier Ecken, oben links | Vollbild an und aus; nur wo der Browser es kann |
-| **i**, oben rechts | Über das Spiel, Version, Dank. Dahinter „Für Erwachsene“ |
+| **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten). Solange keine Datenschutzerklärung ausgeliefert wird, steht dort ein Absatz für Eltern: kostenlos, ohne Werbung, kein Chat, ausgewürfelte Namen, und wo steht, was mit „Online“ ins Internet geht |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
 frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
 [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
 einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
-einen Bildcode, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Der
-Bildcode (drei von neun Bildern, zuerst aus) schützt vor Verwechslung unter Geschwistern, nicht
+Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Die
+**Geheimbilder** (drei von neun Bildern, zuerst aus) schützen vor Verwechslung unter Geschwistern, nicht
 vor Angriffen. Ein „Neues Spiel“ gibt es nicht: Wer von vorn will, legt ein neues Profil an.
+Wer neben einem anderen Profil ein neues anlegt, wird kurz gefragt, ob er Geheimbilder möchte
+(„Später“ oder „Aussuchen“). Hat ein Profil schon Geheimbilder, fragen „An“ (neue aussuchen) und
+„Aus“ im Zahnrad zuerst nach den alten, oder ein Erwachsener geht über die Elternschranke: So
+stellt kein Geschwister einem anderen die Bilder um. Wer seine Bilder falsch tippt, liest, dass ein
+Erwachsener sie ausschalten kann, und hat den Knopf „Für Erwachsene“ gleich daneben; er führt über
+die Elternschranke zu diesem Profil mit „Geheimbilder aus“.
 
-**„Für Erwachsene“** liegt hinter einer Rechenaufgabe (zweistellig mal einstellig, große
-Zifferntasten; falsch führt zurück). Dort lassen sich unter „Profile“ ein vergessener Bildcode
-ausschalten und Profile löschen (mit Rückfrage, „Nein“ vorgewählt). Dahinter stehen außerdem die
-zwei getrennten Spendenwege und der Quellcode, alle drei noch als „kommt bald“ ohne Link ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
-[ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Sonst gibt es nirgends
-einen Spendenhinweis. Der Platz für „Freunde“ ist in
+**„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter der **Elternschranke**: Eine
+vierstellige Zahl steht als Wort da, etwa „dreitausendsiebenundvierzig“, und wird in Ziffern
+getippt (3047). Die Zifferntasten stehen in zwei Reihen zu sechs, damit sie auch am Handy hochkant
+groß genug sind. Falsch führt zurück, und beim nächsten Versuch kommt eine andere Zahl
+([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
+Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
+Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
+„Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
+„i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, jede Karte
+mit „Öffnen“ zu ihrem Ziel ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
+[ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Den Knopf gibt es nur,
+wenn beim Bauen mindestens ein Spendenweg gesetzt ist (`VITE_SPENDE_ENTWICKLUNG`,
+`VITE_SPENDE_VEREIN`, je eine `https`-Adresse; [ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)).
+Sonst gibt es nirgends einen Spendenhinweis.
+
+**Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+sind eigene Seiten neben dem Spiel, `/impressum.html` und `/datenschutz.html`, am Handy lesbar. Unter
+„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Elternschranke. Name, Anschrift und E-Mail des
+Betreibers stehen an einer Stelle: `deploy/betreiber.json` oder die Bauvariable `SPIEL_BETREIBER`
+(dasselbe JSON, schlägt die Datei). Solange dort ein Platzhalter „[BITTE EINSETZEN: …]“ steht, lässt der
+Bau beide Seiten weg und das Spiel zeigt keinen Knopf dafür. Die Datenschutzerklärung ist zusätzlich
+ein Entwurf (Kommentar `<!-- ENTWURF` oben in `src/datenschutz.html`, offene Stellen als „[offen: …]“):
+Sie geht erst hinaus, wenn beides nach der Prüfung entfernt ist. Im Entwicklungsserver sind beide
+Seiten immer da, mit markierten Platzhaltern und einem Hinweis, was zum Ausliefern fehlt.
+Das Impressum sagt in einem Satz, wo man nachliest, was das Spiel speichert: mit Datenschutzerklärung
+dort, ohne im Spiel unter Zahnrad → Für Erwachsene → Online. `werkzeug/rechtliches-vite.mjs` lässt je
+nach Fall den Block `<!--nur-mit-datenschutz-->` oder `<!--nur-ohne-datenschutz-->` stehen.
+
+**Geteilte Links** (WhatsApp, Messenger) zeigen Titel, einen Satz und ein Bild aus `src/index.html`
+(`og:*`, `twitter:card`). Das Bild `docs/link-vorschau.png` (1200 × 630) macht `werkzeug/link-vorschau.mjs`
+aus der Menü-Landschaft des Spiels und dem Wolf aus dem Rig; ausgeliefert wird es unter festem Namen
+als `/link-vorschau.png`. `rechtliches-pruefen.mjs --bau` prüft Angaben und Datei.
+
+```bash
+SPIEL_BETREIBER='{"name":"…","anschrift":["…","…"],"email":"…"}' npm run spiel:bauen   # mit Impressum
+node werkzeug/rechtliches-pruefen.mjs --bau ausgabe/spiel                              # was ist ausgeliefert?
+```
+
+Der Platz für „Freunde“ ist in
 `szene-menue.ts` vorgesehen und ausgeblendet (`KACHELN`, `da: false`).
+
+**Im Fanshop** ([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)) kauft jedes
+Profil mit Punkten, die es beim Spielen verdient hat: Ränge, Meilensteine und 2 je geschafftes
+Level. Links steht der Wolf und trägt zur Probe, was gewählt ist, rechts liegen vier Reiter.
+
+| Reiter | oben | unten |
+|---|---|---|
+| **Trikot** | Heim, Auswärts (40) | |
+| **Schuhe** | Rot, Gelb (20), Schwarz (20) | |
+| **Kopf** | Ohne, Mütze (15), Kappe (25) | Augen: Blau, Braun (20), Grün (20), Gold (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
+| **Fell** | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) | Ohne Muster, Flecken (50), Streifen (50) |
+
+Gratis von Anfang an ist, was der ausgelieferte Wolf trägt: Heimtrikot, rote Schuhe, nichts auf
+dem Kopf, blaue Augen, wolfsgraues Fell. Antippen einer Karte wählt nur; der große Knopf darunter
+kauft („Kaufen für 20“), zieht an oder aus, oder sagt, wie viele Punkte noch fehlen. Kopf-Artikel
+und Muster lassen sich ausziehen, Trikot, Schuhe, Augen und Fell nur wechseln. Ein roter Punkt
+auf der Kachel und „NEU“ an der Karte heißen: Das kannst du dir jetzt leisten und hast es noch
+nicht gesehen. Im Level trägt Spieler 1 den Look seines Profils, Spieler 2 und beide Wölfe
+online den ausgelieferten.
+
+**Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
+Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
+Geräten, Online zu zweit, die Bestenliste, und er öffnet den Fanshop. Kennt der Bau nichts davon
+(keine der Variablen `VITE_ABGLEICH_DIENST`, `VITE_TREFF_DIENST`), gibt es den Schalter nicht und der
+Fanshop ist offen. Die Seite erklärt Eltern je Funktion in einem kurzen Satz, was sie bringt;
+**„Mehr dazu“** zeigt die genauen Sätze, was dafür ins Internet geht, ohne Adressen. „Datenschutz“
+führt zur Datenschutzerklärung, sobald der Bau sie ausliefert;
+was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken, und die Wahl steht beim
+Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
+
+Ist Online aus, zeigt das Spiel Kindern an drei Stellen, dass es etwas mit Online gibt, und schickt
+sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop braucht
+eine Internetverbindung. Das kann ein Erwachsener einschalten.“; die Bestenliste sagt „Die
+Bestenliste ist noch nicht eingeschaltet.“; „Ich hab schon einen Wolf“ sagt „Das muss hier erst ein
+Erwachsener einschalten.“ Von sich aus erscheint einmal je
+Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
+Wolf trägt, behält er, auch im Level. Über „Für Erwachsene“ auf diesen Seiten geht es über die
+Elternschranke zum Schalter; nach „An“ geht es gleich dorthin weiter, wohin das Kind wollte.
 
 **Weiterspielen auf anderen Geräten** ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md))
 gibt es nur, wenn das Spiel mit einer Dienstadresse gebaut ist; sonst fehlen alle Knöpfe dafür und
-das Spiel fragt nie ein Netz. Hinter der Elternschranke steht dann „Weiterspielen“: ein Schalter für
-das Gerät, zuerst **aus**. Ist er an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
-Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt „Weiterspielen“ die
-**Spielerkarte**: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code (gilt bis
-„Karte erneuern“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
-oder auf der Namensseite **„Ich spiele schon“** und die acht Bilder tippen, die Karte vor die
+das Spiel fragt nie ein Netz. Ist „Online“ an, gleicht jedes Profil still mit dem Abgleich-Dienst ab (beim
+Öffnen des Menüs, nach jedem Erfolg, beim Profilwechsel). Unter „Profile“ zeigt der Knopf **„Karte zum
+Weiterspielen“** die Karte: Wolf, Name, acht Bildzeichen (10 Minuten gültig) und einen QR-Code
+(gilt bis „Neue Karte“), druckbar über eine eigene Druckansicht. Auf dem anderen Gerät: bei „Wer spielt?“
+oder auf der Namensseite **„Ich hab schon einen Wolf“** und die acht Bilder tippen, die Karte vor die
 Kamera halten (nur wo der Browser QR-Codes kennt) oder den QR-Code mit der Handykamera scannen.
 `?level=` gleicht nie ab.
 
@@ -99,8 +177,7 @@ docker build -f deploy/spiel.Dockerfile --build-arg VITE_ABGLEICH_DIENST=https:/
 in einem Bau mit Dienstadresse **und** `VITE_BESTENLISTE=an`; sonst fehlen Kachel, Szene und das
 Mitschreiben ganz. In diesem Bau schreibt das Spiel jeden Lauf mit (Tasten und Bildlänge je Bild) und
 legt beim Tor den besten je Profil, Level und Kategorie in IndexedDB ab, auch ohne Netz. Eingereicht
-wird erst, wenn hinter der Elternschranke „Bestenliste“ eingeschaltet ist (das schaltet
-„Weiterspielen“ mit ein). Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
+wird erst, wenn hinter der Elternschranke „Online“ an ist. Die Kachel **„Bestenliste“** zeigt je Level und Kategorie (allein, zu zweit)
 die ersten zehn, den eigenen Platz und den Status des eigenen Laufs („noch nicht eingereicht“,
 „wird geprüft“, „eingetragen“, „nicht anerkannt“). Das Level wechseln ◀ und ▶, die Kategorie zwei
 Knöpfe darunter; Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
@@ -135,9 +212,9 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Landschaft, Touch, „Weiterspielen“, „Online“ und „Bestenliste“, für das ganze Gerät |
+| `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
-| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
@@ -147,10 +224,13 @@ dieselbe Funktion rechnet im Spiel und im Abgleich-Dienst.
 
 In der **Levelauswahl** ist offen das erste Level und jedes, dessen Vorgänger geschafft ist; je
 Level merkt sich der Browser den besten Rang, die meisten Bälle und die beste Zeit. Oben stehen
-zwei Reiter, **„Saison“** und **„Nur zu zweit“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
+zwei Reiter, **„Level“** und **„Zusammen“** (mit `?buehnen` dazu „Probebühnen“). Die Kacheln
 stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
 flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
 Rundpfeilen links und rechts ([ADR 0059](../decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
+Jede Kachel unter „Level“ zeigt die vier Medaillenplätze des Levels, Bronze bis Platin: erreicht farbig,
+offen grau. So sieht man, wo noch Punkte zu holen sind. Koop-Kacheln merken sich kein Ergebnis und
+zeigen einen grauen Pokal.
 Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
 eine Kachel. Pfeiltasten wählen, links und rechts auch über den Seitenrand; hoch aus der oberen
 Reihe führt auf die Reiter. Bild auf/ab blättert, Tab wechselt den Reiter. Maus und Finger tippen
@@ -159,11 +239,54 @@ Kachel, Reiter und Pfeil direkt an. Esc oder der Pfeil oben links führen zurüc
 Auswahl.
 
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
-Steuerkreuz oder Stick, A springt, X oder B tritt. Auf einem Tablet erscheinen bei der ersten
-Berührung Knöpfe: links ◀ ▶ ▼, rechts Springen und Treten, oben rechts „?“ (Auftrag
-nochmal), Neustart und Levelauswahl, am Ziel „weiter“. Eine Taste blendet sie wieder aus;
-das Zahnrad im Menü stellt sie auf Auto, An oder Aus. Solange sie zu sehen sind, spricht
-der Auftrag von Knöpfen statt von Tasten.
+Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
+Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker
+Pfeil nach oben) und Treten, oben rechts „?“ (Aufgabe nochmal), Neustart und ☰ (Pause), am
+Ziel „weiter“. Nur ihre Fläche ist durchscheinend; Ring und Zeichen sind weiß mit dunklem Rand,
+damit man sie auf Himmel und Erde findet ([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)).
+Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie unter „Knöpfe zum Antippen“ auf Von selbst, An oder Aus.
+„Aus“ nimmt nur die Steuerknöpfe weg (◀ ▶ ▼, Springen, Treten). „?“, Neustart und ☰ bleiben, solange
+mit dem Finger gespielt wird; sonst kommt ein Kind am Tablet nicht mehr aus dem Level. Mit dem
+Finger bietet das Zahnrad „Aus“ darum nicht an, nur wenn es schon gespeichert ist. Auf Bildschirmen
+mit 120 Hz rechnet das Level nur jedes zweite Bild; die Knöpfe „?“, Neustart, ☰ und „weiter“
+gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4). Allein und mit
+Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus: Am Start steht der
+Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
+Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
+
+Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
+Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,
+Tor und Ziel Tasten. Mit dem Finger sprechen sie von Knöpfen, die Hilfe zeigt den ?-Knopf statt
+der Taste I.
+
+**Die Aufgabe** steht am Levelanfang in der Bildmitte, bis der Wolf sich zum ersten Mal bewegt
+(laufen, springen, ducken, treten, mit Taste, Gamepad oder Finger). Taste I oder der ?-Knopf
+holen sie zurück, bis zur nächsten Bewegung, höchstens 14 Sekunden. Ist schon etwas geschafft,
+steht der Stand dabei: ein Haken hinter „Tritt 8 Bälle … weg.“, sonst etwa „Noch 3 Bälle.“ und
+„Noch 12 Punkte.“ hinter „Füll den Pokal bis Bronze.“. Sind die Steuerknöpfe aus („Knöpfe: Aus“
+mit dem Finger), nennt die Aufgabe keinen Ball-Knopf. Nach einem Neustart mit R,
+↻ oder „Nochmal“ in der Pause kommt sie im selben Level nicht wieder groß; wer das Level neu wählt, sieht ihn wieder.
+
+**Pause** ([ADR 0069](../decisions/0069-pause-im-level.md)): **Esc**, ☰ oben rechts oder **Start**
+am Gamepad halten das Level an. Drei große Knöpfe: **▶ Weiter** (vorgewählt), **↻ Nochmal**
+und **☰ Zu den Leveln**. Pfeile wählen, Enter nimmt, Esc spielt weiter; mit dem Finger tippt man den Knopf,
+am Gamepad A nimmt, B oder Start spielt weiter. Verschwindet die Seite (anderer Tab, Anruf), geht
+die Pause von selbst auf. Zu zweit hält die Pause beide an. Die Pause hält das ganze Level an:
+Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer ohne. Am Ziel führen
+Esc und ☰ direkt zur Levelauswahl. Wenn das Spiel sich selbst taktet (Bot, Messung, Nachspielen),
+geht keine Pause auf. R startet weiterhin sofort neu.
+
+**Was ein Treffer kostet:** fünf Punkte, eine Karte und eine halbe Sekunde Taumeln ohne Steuerung.
+Der Stoß wirft den Wolf ein Stück zurück, aber nie über eine Kante: Am Ufer, am Rand eines Pfahls oder
+einer Stufe über dem Wasser bleibt er stehen. Wer schon über dem Wasser getroffen wird, fliegt weiter,
+wohin der Stoß ihn trägt ([ADR 0073](../decisions/0073-rueckstoss-endet-an-der-kante.md)).
+
+**Karten und zurück zum Start:** Bei einem Treffer springt eine gelbe Karte groß über dem Wolf auf
+und fliegt in ihr Feld oben links; die dritte ist rot, ebenso die Karte fürs Auto. Die Punkte, die
+ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal, in seinem Metall. Geht es zurück an die Fahne, zeigt
+eine Punktspur den Weg vom Platz des Unglücks zur Eckfahne, die Kamera fährt mit, und um die Fahne
+gehen zwei Ringe auf. Die Regeln selbst ändern sich dadurch nicht; alles davon ist reine Anzeige
+(`spiel/schiri.ts`), getaktet von der Spieluhr.
 
 **Handy und Tablet:** Das erste Tippen mit dem Finger schaltet einmal ins Vollbild und, wo der
 Browser es kann (Android), ins Querformat; der Knopf oben links im Menü schaltet es wieder ein.
@@ -172,9 +295,23 @@ das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; au
 längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
 mehr. Die Spielregeln hängen nicht an der Bildgröße.
 
-**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
-Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
-Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
+Hochkant ist das Bild nur ein Streifen in der Mitte. Dann steht darüber ein gezeichnetes
+Handy, das sich quer dreht, darunter „Quer halten“, schon während des Ladens
+([ADR 0068](../decisions/0068-handy-drehen-knoepfe-auftrag.md)). Es verdeckt nichts; das
+Spiel bleibt hochkant bedienbar. Antippen schiebt es weg, beim nächsten Levelstart und beim
+nächsten Drehen ins Hochformat kommt es wieder. Mit Maus und Tastatur erscheint es nie, auch
+nicht in einem schmalen Fenster.
+
+**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, der
+Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner Farbe darunter) und
+„Fürs Stadion“ ([ADR 0067](../decisions/0067-medaillen-am-pokal-und-ein-bild-fuer-punkte.md)).
+Links am Pokal hängen drei Medaillen auf den Dritteln, unten Bronze, dann Silber, oben Gold. Sie
+sind grau und hohl, bis die Füllung ihre Marke erreicht; dann leuchten sie in ihrem Metall und
+hüpfen, und kurz steht groß „Bronze!“, „Silber!“ oder „Gold!“ im Bild. Der Pokal füllt sich
+bronzefarben, ab Silber silbern, ab Gold golden. Solange kein Ball verloren ist, funkelt er; das
+ist Platin. Beim ersten verlorenen Ball fallen die Funken grau herunter und gehen aus, und neben
+dem Pokal steht kurz „Platin weg!“ mit der Platin-Medaille. Töne gibt
+es keine. Zu zweit ist es ein Pokal für beide. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
 Platin, Tasten, Bildrate) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
 **F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein, auch
 auf Handy und Tablet. Sie liegen halb durchsichtig über der Anzeige und verschieben nichts.
@@ -189,21 +326,32 @@ auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich di
 Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
 das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).
 
+**Punkte für den Fanshop** gibt es für jede neue Medaille eines Levels (Bronze 10, Silber 10, Gold 15,
+Platin 25), für jedes Mal durchs Tor (2) und für Meilensteine wie „Erstes Gold“
+([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), `src/logik/fanshop.ts`). Ihr
+Bild ist überall dieselbe goldene Medaille ([ADR 0067](../decisions/0067-medaillen-am-pokal-und-ein-bild-fuer-punkte.md)):
+im Fanshop am Kontostand, an jedem Preis und auf „Kaufen“. Am Ziel steigt, allein gespielt, „+20“
+mit der Medaille am Wolf auf, fliegt in einen Zähler oben in der Mitte, und der zählt hoch. Zu zweit
+und wenn der Bot gespielt hat, gibt es keine Punkte, und es fliegt nichts.
+`punkteBild()` in `src/spiel/punkte-bild.ts` zeichnet Medaille und Zahl für weitere Stellen.
+
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
-**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
-Esc gelten für beide. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
+**Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1; am Tablet ohne
+Controller sagt darum ein Hinweis vor der Levelauswahl, dass Spieler 2 eine Tastatur oder einen
+Controller braucht. Weiter geht es trotzdem. Die Hilfe sagt dasselbe unter „Zu zweit“. R, Enter und
+Esc gelten für beide, die Pause hält beide an. Direkt: `?level=<name>&spieler=2`. Über jedem Wolf steht sein Schild
 („Spieler 1“ rot, „Spieler 2“ schwarz), oben links hat jeder seine Karten. Die Kamera schaut auf
 die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand mitgenommen.
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
-geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+geht nicht in die eigene Bestenliste und bringt keine Punkte für den Fanshop. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
 ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
 Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
-unter dem Reiter „Nur zu zweit“, allein grau („Nur zu zweit“).
+unter dem Reiter „Zusammen“, allein grau („Geht nur zu zweit“).
 `npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
@@ -236,15 +384,14 @@ Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 **Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
 Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse
 gebaut ist (`VITE_TREFF_DIENST`); sonst fehlen Kachel und Schalter, und das Spiel öffnet nie eine
-Verbindung. Hinter der Elternschranke steht dann „Online“: ein Schalter je Gerät, zuerst **aus**.
-Ist er an, steht im Hauptmenü die Kachel **„Online“**:
+Verbindung. Ist der Schalter „Online“ an (siehe oben), steht im Hauptmenü die Kachel **„Zu zweit online“**:
 
 | Schritt | |
 |---|---|
 | **Raum öffnen** | zeigt drei Bilder mit ihrem Wort, etwa „Ball – Mühle – Tee“. Das Kind sagt sie dem anderen und wartet |
-| **Code eingeben** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
+| **Bilder eintippen** | die drei Bilder aus den sechzehn antippen (oder mit Pfeilen und Enter wählen, ⌫ nimmt eines zurück) |
 | Levelwahl | wer den Raum geöffnet hat, wählt in der Levelauswahl „Online zu zweit“ für beide; das andere Kind sieht „… wählt gleich das Level“. Esc verlässt den Raum |
-| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl |
+| im Level | jedes Kind steuert seinen Wolf mit allem, was sein Gerät hat (Tastatur wie allein, Gamepad, Touch). Der Gastgeber ist Spieler 1. R, Enter und Esc gelten für beide: Wer sie drückt, fragt beim Gastgeber an, und beide beginnen zusammen neu, gehen weiter oder zurück zur Wahl. Eine Pause gibt es online nicht: Esc oder ☰ zeigen drei Sekunden lang „☰ Zu den Leveln?“, das Spiel läuft weiter; noch einmal Esc oder ☰, Enter oder ein Tipp auf die Frage führen beide zur Wahl (ADR 0069) |
 | Emotes | **1**, **2**, **3** (Gamepad Y, LB, RB, oder die Knöpfe rechts): „Hierher!“, „Super!“, „Warte!“ als Sprechblase über dem eigenen Wolf, bei beiden. Einen Chat und freien Text gibt es nicht |
 | Verbindung weg | die Rechnung steht, eine Tafel sagt, worauf gewartet wird. Kommt die Verbindung binnen 20 Sekunden zurück, geht es weiter, wo es stand. Danach, oder mit **Allein weiterspielen** (Enter, Gamepad Start), spielt der Verbliebene allein weiter; der andere Wolf drückt dann nichts mehr |
 

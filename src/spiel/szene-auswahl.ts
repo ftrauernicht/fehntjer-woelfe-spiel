@@ -9,11 +9,12 @@
  * logik/erfolge.ts; wie die Kacheln stehen, wann geblaettert wird und wohin
  * eine Pfeiltaste springt, logik/auswahl.ts (ADR 0059).
  *
- * Oben Reiter: "Saison" und "Nur zu zweit" (ADR 0053), mit `?buehnen` dazu die
+ * Oben Reiter: "Level" (die Saison) und "Zusammen" (ADR 0053), mit `?buehnen` dazu die
  * Probebuehnen. Unten, auf der Wiese und nie ueber einer Kachel, ein Band mit
  * dem, was gerade zu sagen ist: Tasten, oder warum ein Level zu ist.
  */
 import Phaser from "phaser";
+import { beiWechsel, tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
 import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/level-liste.js";
@@ -27,6 +28,7 @@ import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { fernLevelWaehlen, fernSitzung } from "./fern-spiel.js";
+import { medaille, type Medaillenart } from "./punkte-bild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -111,7 +113,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     if (this.spieler === 2)
       this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
 
-    this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe – zu zweit" : "Fehntjer Wölfe", {
+    this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",
       stroke: "#18181b", strokeThickness: 10 }).setOrigin(0.5);
 
@@ -125,6 +127,17 @@ export class SzeneAuswahl extends Phaser.Scene {
           .setRounded(REITER.hoehe / 2 + RING.abstand).setStrokeStyle(RING.dicke, ROT).setVisible(false);
         const wort = this.add.text(x, REITER.y, a.titel, { fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#18181b" })
           .setOrigin(0.5);
+        // Bild vor dem Wort: ein Pokal fuer die Level, zwei Woelfe fuer "Zusammen" (wie die Kacheln im Menue).
+        const bilder: Array<[string, string, number, boolean]> = a.name === "saison" ? [["kulisse", "pokal-gold", 0, false]]
+          : a.name === "zuzweit" ? [["wolf-titel", "idle-00", -13, false], ["wolf-titel", "idle-00", 13, true]] : [];
+        if (bilder.length) {
+          const breit = bilder.length > 1 ? 52 : 30, links = x - (breit + 8 + wort.width) / 2;
+          wort.setX(links + breit + 8 + wort.width / 2);
+          for (const [atlas, bild, dx, spiegel] of bilder) {
+            const b = this.add.image(links + breit / 2 + dx, REITER.y, atlas, bild).setFlipX(spiegel);
+            b.setScale(Math.min(30 / b.width, (REITER.hoehe - 10) / b.height));
+          }
+        }
         // Getippt oder geklickt geht der Fokus gleich auf die Kacheln; auf die Reiter kommt nur, wer mit Pfeil hoch hinaufgeht.
         this.tippbar(rahmen, () => {}, () => { this.obenAufReitern = false; this.abschnittZeigen(k); });
         this.reiter.push({ name: a.name, rahmen, wort, ring });
@@ -178,6 +191,8 @@ export class SzeneAuswahl extends Phaser.Scene {
       if (this.reiter.length > 1) this.abschnittZeigen((this.abschnitt + (ev.shiftKey ? -1 : 1) + this.reiter.length) % this.reiter.length);
     });
     t.on("keydown-ESC", () => this.zumMenue());
+    // Wechselt jemand von Finger auf Tastatur oder zurueck, passt das Band sich an.
+    this.events.once("shutdown", beiWechsel(() => this.zeichnen()));
 
     // Zurueck ins Menue auch ohne Tastatur. Ausgeloest beim Loslassen: Der Druck,
     // der hierher fuehrte, soll nicht gleich wieder zurueckfuehren.
@@ -210,8 +225,8 @@ export class SzeneAuswahl extends Phaser.Scene {
     const ring = neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(18 + RING.abstand)
       .setStrokeStyle(RING.dicke, ROT).setVisible(false));
     /*
-     * Hoch genug: untereinander wie bisher, Pokal in der Mitte. Flach (ab neun
-     * Kacheln auf einer Seite): Schrift links, Pokal rechts unten.
+     * Hoch genug: untereinander wie bisher, Medaillen (oder Pokal) in der Mitte.
+     * Flach (ab neun Kacheln auf einer Seite): Schrift links, Bild rechts unten.
      */
     const hoch = h >= 170;
     const links = x - b / 2 + 16, schrift = (tx: number, ty: number, t: string, groesse: number, farbe: string, fett = false) =>
@@ -224,21 +239,33 @@ export class SzeneAuswahl extends Phaser.Scene {
     const titel = schrift(tx, y - h / 2 + (hoch ? 48 : 42), l.titel, hoch ? 22 : 21, frei ? "#18181b" : "#5b616a", true);
     for (let g = (hoch ? 22 : 21) - 1; titel.width > b - 28 && g >= 15; g--) titel.setFontSize(g);
 
-    const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
-    const px = hoch ? x : x + b / 2 - 40, py = hoch ? y + 6 : y + h / 2 - 30;
-    const pokal = neu(this.add.image(px, py, "kulisse",
-      e?.rang === "silber" ? "pokal-silber" : e?.rang === "gold" || e?.rang === "platin" ? "pokal-gold" : "pokal-bronze"));
-    pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height));
-    if (!e) pokal.setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
-    else if (e.rang === "platin")
-      neu(this.add.circle(px + pokal.displayWidth / 2 + 6, py - pokal.displayHeight * 0.3, hoch ? 9 : 7, W.PLATIN_FARBE).setStrokeStyle(3, SCHWARZ));
+    /*
+     * DIE MEDAILLENPLAETZE (ADR 0067): je Saison-Level vier, Bronze bis Platin.
+     * Erreicht ist farbig, offen grau und hohl - so sieht man, wo noch Punkte
+     * fuer den Fanshop zu holen sind. Vorher stand hier ein Pokal im besten
+     * Metall und fuer Platin ein weisser Punkt daneben, den niemand verstand.
+     * Koop-Level und Probebuehnen merken sich kein Ergebnis und bringen keine
+     * Punkte: Sie behalten den grauen Pokal.
+     */
+    if (saison) {
+      const reihe4: Medaillenart[] = ["bronze", "silber", "gold", "platin"];
+      const r = hoch ? 14 : 8, schritt = 2.6 * r, erreicht = e ? reihe4.indexOf(e.rang) : -1;
+      const mx = hoch ? x - 1.5 * schritt : x + b / 2 - 16 - 1.05 * r - 3 * schritt, my = (hoch ? y + 6 : y + h / 2 - 30) + 0.7 * r;
+      for (const [k, art] of reihe4.entries())
+        neu(medaille(this, mx + k * schritt, my, r, k <= erreicht ? art : null)).setAlpha(frei ? 1 : 0.6)
+          .setName(`medaille-${k <= erreicht ? art : "leer"}`);
+    } else {
+      const pokalHoehe = hoch ? Math.min(72, h - 120) : 46;
+      const pokal = neu(this.add.image(hoch ? x : x + b / 2 - 40, hoch ? y + 6 : y + h / 2 - 30, "kulisse", "pokal-bronze"));
+      pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height)).setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
+    }
 
     const vorher = saison ? LEVEL_LISTE[reihe.indexOf(l.name) - 1] : undefined;
     const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : NUR_ZU_ZWEIT)
       : !e ? "noch nicht geschafft"
       : `${e.rang[0]!.toUpperCase()}${e.rang.slice(1)} · ${e.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(e.zeit)}`;
     const unten = schrift(tx, y + h / 2 - 30, zeile, hoch ? 15 : 14, "#3a3f46");
-    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - 64);
+    unten.setWordWrapWidth(hoch ? b - 24 : b - 32 - (saison ? 100 : 64));
 
     this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
     rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });
@@ -344,11 +371,17 @@ export class SzeneAuswahl extends Phaser.Scene {
         .setStrokeStyle(3, SCHWARZ));
 
     const warnung = !this.obenAufReitern && !t.offen;
-    this.hinweis.setText(this.obenAufReitern ? "Pfeile links und rechts: Abschnitt wählen   ·   Pfeil runter oder Enter: zu den Leveln"
-      : !t.offen ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
-      : this.fern ? "Pfeiltasten: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
+    // Tasten nennt das Band nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
+    // Warum ein Level zu ist, steht auf jedem Geraet da.
+    const tasten = tastenHinweise();
+    this.hinweis.setText(!t.offen && !this.obenAufReitern
+      ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+      : !tasten ? ""
+      : this.obenAufReitern ? "← →: wechseln   ·   ↓ oder Enter: zu den Leveln"
+      : this.fern ? "Pfeile: wählen   ·   Enter: zusammen spielen   ·   Esc: Raum verlassen"
       : this.spieler === 2 ? "Spieler 1: WASD, F tritt   ·   Spieler 2: Pfeile, L tritt   ·   Enter: spielen   ·   Esc: Menü"
-      : "Pfeiltasten: wählen   ·   Enter: spielen   ·   Esc: Menü");
+      : "Pfeile: wählen   ·   Enter: spielen   ·   Esc: Menü");
+    this.band.setVisible(this.hinweis.text !== "");
     this.hinweis.setColor(warnung ? "#ffffff" : "#18181b");
     this.band.setFillStyle(warnung ? ROT : WEISS, warnung ? 1 : 0.94);
     this.band.setSize(Math.min(BAND.maxBreite, this.hinweis.width + 56), BAND.hoehe);

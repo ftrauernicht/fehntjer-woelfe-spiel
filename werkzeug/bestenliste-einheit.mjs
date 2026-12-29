@@ -134,11 +134,15 @@ pruefe(anzeigeName({ name: "Kevin", zahl: 1 }, "x").startsWith("Treuer Wolf · "
 pruefe(listenZeit(73717) === "1:13,72" && listenZeit(9990) === "9,99 s" && listenZeit(60000) === "1:00,00", "Zeit: 1:13,72 und 9,99 s");
 
 // --- 5. Schalter -----------------------------------------------------------------------
+// Seit ADR 0066 kommt die Liste mit dem einen Schalter "Online"; `bestenliste` wird nur noch
+// fuer aeltere Fassungen gleich `online` mitgeschrieben.
 abschnitt("5. Der Schalter");
-pruefe(VOR.bestenliste === false && einstellungenLesen(null).bestenliste === false, "zuerst aus");
-pruefe(einstellungenLesen(JSON.stringify({ version: 1, abgleich: true })).bestenliste === false, "aeltere Einstellungen: aus");
-pruefe(einstellungenLesen(JSON.stringify({ version: 1, bestenliste: "ja" })).bestenliste === false
-  && einstellungenLesen(JSON.stringify({ version: 1, bestenliste: true })).bestenliste === true, "nur true schaltet ein");
+const lies = (o) => einstellungenLesen(JSON.stringify({ version: 1, ...o }));
+pruefe(VOR.online === false && VOR.bestenliste === false && einstellungenLesen(null).online === false, "zuerst aus");
+pruefe(lies({ abgleich: true }).online === true && lies({ abgleich: true }).bestenliste === true,
+  "aeltere Einstellungen mit Weiterspielen an: Online an, die Liste kommt mit (Migration, ADR 0066)");
+pruefe(lies({ bestenliste: "ja" }).online === false && lies({ bestenliste: true }).online === true
+  && lies({ online: true }).bestenliste === true, "nur true schaltet ein; Online und Liste gehen zusammen");
 
 console.log(`\n${gruen} gruen, ${rot} rot`);
 process.exit(rot ? 1 : 0);

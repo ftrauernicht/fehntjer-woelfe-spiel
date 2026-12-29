@@ -2,8 +2,8 @@
  * DER FANSHOP - Laden fuer den Look des Wolfs (ADR 0048).
  *
  * Links steht der Wolf und zeigt, was gerade gewaehlt ist - zur Probe, auch
- * was man noch nicht hat. Rechts die Reiter (Trikot, Schuhe, Kopf, Fell) und
- * die Artikel. Der grosse Knopf unten sagt, was geht: Kaufen, Anziehen,
+ * was man noch nicht hat. Rechts die Reiter (Trikot, Schuhe, Kopf mit den
+ * Augen, Fell) und die Artikel. Der grosse Knopf unten sagt, was geht: Kaufen, Anziehen,
  * Ausziehen - oder wie viele Punkte noch fehlen.
  *
  * Gerechnet wird in logik/fanshop.ts, gespeichert in spiel/fanshop-ablage.ts,
@@ -17,6 +17,7 @@
  * nie: Dafuer ist der grosse Knopf da.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { naechster, type Richtung } from "../logik/menue.js";
 import {
@@ -32,6 +33,8 @@ import { wolfLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
+import { medaille } from "./punkte-bild.js";
+import type { Look } from "../logik/fanshop.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, WEISS = 0xffffff, GRUEN = 0x2e8b3d;
@@ -42,8 +45,16 @@ const TAFEL = { x: 860, y: 340, breite: 760, hoehe: 600 };
 const SPALTEN = [584, 768, 952, 1136];
 const REITER_Y = 102, REIHEN_Y = [252, 442], KNOPF_Y = 592;
 const WORT: Record<Kategorie, string> = { trikot: "Trikot", schuhe: "Schuhe", kopf: "Kopf", fell: "Fell" };
-/** Die Vorschau zeigt nicht jedes Bild: jedes zweite der Ruhe, dazu der Jubel. Das rechnet sich schnell genug. */
-const VORSCHAU = { idle: 2, jubel: 1 } as const;
+/**
+ * WELCHE BILDER DIE VORSCHAU RECHNET: erst jedes zweite der Ruhe, dazu den
+ * ganzen Jubel. Das steht nach dem Antippen sofort da. Gleich danach kommt
+ * die Ruhe mit allen Bildern: Mit jedem zweiten lief der Wolf mit halber
+ * Bildrate und ruckelte sichtbar (Rueckmeldung 28.12.2026).
+ */
+type Vorschau = { idle: 1 | 2; jubel: 1 };
+const SCHNELL: Vorschau = { idle: 2, jubel: 1 }, VOLL: Vorschau = { idle: 1, jubel: 1 };
+/** So lange nach der schnellen Probe kommt die volle - lang genug, dass schnelles Durchtippen sie gar nicht erst ausloest. */
+const VOLL_NACH_MS = 160;
 /** Das Blatt mit den Bildern fuer Reiter und Karten: je Artikel ein Bild (Name = Kennung), je Reiter `reiter-<kat>`. */
 const BILDER = "fanshop-bilder";
 
@@ -149,18 +160,20 @@ export class SzeneFanshop extends Phaser.Scene {
     const s = fanshopStand(), p = punkte();
 
     this.schrift(250, 64, "Fanshop", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
-    // Der Kontostand: Ball und Zahl, wie viele Punkte man hat.
+    // Der Kontostand: die goldene Medaille, DAS Bild fuer Punkte (ADR 0067), und die Zahl.
     this.neu(this.add.rectangle(250, 140, 260, 64, WEISS).setRounded(32).setStrokeStyle(3, SCHWARZ));
-    this.einpassen(this.neu(this.add.image(152, 140, "kulisse", "ball")), 44, 44);
+    this.punkteMedaille(152, 140, 44);
     this.schrift(266, 140, `${p} ${p === 1 ? "Punkt" : "Punkte"}`, 32, { fett: true }).setName("kontostand");
 
     this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
     for (const [i, kat] of KATEGORIEN.entries()) this.reiterKnopf(kat, SPALTEN[i]!, REITER_Y);
 
     const artikel = KATALOG.filter((a) => a.kategorie === this.reiter);
-    // Fell: oben die Farben, unten die Muster. Sonst der Reihe nach.
-    const reihen = this.reiter === "fell"
-      ? [artikel.filter((a) => a.platz === "fellfarbe"), artikel.filter((a) => a.platz === "fellmuster")]
+    // Je Platz eine Reihe, wo ein Reiter zwei hat: Fell oben die Farben, unten
+    // die Muster; Kopf oben Muetze und Kappe, unten die Augen. Sonst der Reihe nach.
+    const plaetze = [...new Set(artikel.map((a) => a.platz))];
+    const reihen = plaetze.length > 1
+      ? plaetze.map((pl) => artikel.filter((a) => a.platz === pl))
       : [artikel.slice(0, 4), artikel.slice(4, 8)];
     for (const [r, reihe] of reihen.entries())
       for (const [i, a] of reihe.entries()) this.artikelKarte(a, SPALTEN[i]!, REIHEN_Y[r]!, s, p);
@@ -168,8 +181,9 @@ export class SzeneFanshop extends Phaser.Scene {
     this.zurueckKnopf(600, KNOPF_Y);
     if (this.gewaehlt) this.angebotKnopf(angebot(s, KATALOG, this.gewaehlt, p), 1020, KNOPF_Y);
 
+    // Die Tastenzeile nur, wenn mit der Tastatur gespielt wird (spiel/eingabeart.ts).
     this.schrift(W.BILD.breite / 2, 690, "Pfeile: wählen   ·   Enter: kaufen oder anziehen   ·   Esc: zurück", 20,
-      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+      { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5).setVisible(tastenHinweise());
     const i = this.knoepfe.findIndex((k) => k.name === auf);
     this.fokus(i >= 0 ? i : 0, false);
   }
@@ -215,26 +229,43 @@ export class SzeneFanshop extends Phaser.Scene {
     this.vorschauUhr = this.time.delayedCall(jubeln ? 0 : 90, () => {
       const s = fanshopStand();
       const l = this.gewaehlt ? anprobieren(s, KATALOG, this.gewaehlt) : look(s, KATALOG);
-      const bilder = (Object.keys(VORSCHAU) as Array<keyof typeof VORSCHAU>)
-        .flatMap((n) => this.info.animationen[n]!.bilder.filter((_, i) => i % VORSCHAU[n] === 0));
-      const textur = lookTextur(this, l, bilder);
-      this.vorschauTextur = textur;
-      for (const n of Object.keys(VORSCHAU) as Array<keyof typeof VORSCHAU>) {
-        const key = `${textur}:${n}`;
-        if (this.anims.exists(key)) continue;
-        const a = this.info.animationen[n]!;
-        this.anims.create({ key, frames: a.bilder.filter((_, i) => i % VORSCHAU[n] === 0).map((b) => ({ key: textur, frame: b })),
-                            frameRate: a.bildrate / VORSCHAU[n], repeat: n === "idle" ? -1 : 0 });
-      }
-      this.wolf.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
-      if (jubeln) {
-        this.wolf.play(`${textur}:jubel`);
-        this.wolf.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.wolf.play(`${textur}:idle`));
-      } else {
-        const weiter = this.wolf.anims.currentAnim?.key.endsWith(":idle") ? this.wolf.anims.currentFrame?.index ?? 1 : 1;
-        this.wolf.play({ key: `${textur}:idle`, startFrame: weiter - 1 });
-      }
+      this.vorschauSpielen(l, SCHNELL, jubeln);
+      this.vorschauUhr = this.time.delayedCall(VOLL_NACH_MS, () => this.vorschauSpielen(l, VOLL, false));
     });
+  }
+
+  /**
+   * Rechnet die Bilder dieser Probe und spielt sie. Laeuft schon die Ruhe,
+   * geht sie an derselben Stelle weiter; jubelt der Wolf gerade, folgt die
+   * neue Ruhe auf den Jubel.
+   */
+  private vorschauSpielen(l: Look, v: Vorschau, jubeln: boolean): void {
+    const namen = Object.keys(v) as Array<keyof Vorschau>;
+    const bilder = namen.flatMap((n) => this.info.animationen[n]!.bilder.filter((_, i) => i % v[n] === 0));
+    const textur = lookTextur(this, l, bilder);
+    this.vorschauTextur = textur;
+    for (const n of namen) {
+      const key = `${textur}:${n}`;
+      if (this.anims.exists(key)) continue;
+      const a = this.info.animationen[n]!;
+      this.anims.create({ key, frames: a.bilder.filter((_, i) => i % v[n] === 0).map((b) => ({ key: textur, frame: b })),
+                          frameRate: a.bildrate / v[n], repeat: n === "idle" ? -1 : 0 });
+    }
+    const jetzt = this.wolf.anims.currentAnim;
+    const jubeltGerade = !jubeln && this.wolf.anims.isPlaying && !!jetzt?.key.endsWith(":jubel");
+    this.wolf.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
+    if (jubeln || jubeltGerade) {
+      if (jubeln) this.wolf.play(`${textur}:jubel`);
+      this.wolf.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.wolf.play(`${textur}:idle`));
+      return;
+    }
+    // Dieselbe Stelle der Ruhe, gemessen in Bildern der vollen Folge: Sonst springt der Wolf beim Wechsel.
+    const voll = this.info.animationen.idle!.bilder.length;
+    const anteil = jetzt?.key.endsWith(":idle") && this.wolf.anims.currentFrame
+      ? (this.wolf.anims.currentFrame.index - 1) / jetzt.frames.length : 0;
+    const neu = this.anims.get(`${textur}:idle`)!;
+    const start = Math.min(neu.frames.length - 1, Math.round(anteil * voll / v.idle));
+    this.wolf.play({ key: `${textur}:idle`, startFrame: start });
   }
 
   // --- BAUSTEINE -------------------------------------------------------------
@@ -261,7 +292,12 @@ export class SzeneFanshop extends Phaser.Scene {
     const [text, farbe] = traegt ? ["Trägst du", "#2e8b3d"]
       : besitzt(s, a) ? ["Gehört dir", "#18181b"]
       : [`${a.preis} Punkte`, a.preis <= p ? "#18181b" : "#8a9099"];
-    this.schrift(x, y + 66, text, 20, { fett: traegt, farbe });
+    const preis = this.schrift(x, y + 66, text, 20, { fett: traegt, farbe });
+    // Am Preis dieselbe Medaille wie am Kontostand: Was hier steht, sind dieselben Punkte.
+    if (!traegt && !besitzt(s, a)) {
+      preis.setX(x + 12);
+      this.punkteMedaille(x + 12 - preis.width / 2 - 15, y + 66, 30, a.preis <= p ? 1 : 0.5);
+    }
     if (traegt) this.haken(x + 60, y - 66);
     if (this.neuBeimOeffnen.has(a.id) && !besitzt(s, a)) this.neuSchild(x - 46, y - 70);
     // Antippen waehlt nur; gekauft wird mit dem grossen Knopf - ein Kind soll
@@ -277,7 +313,7 @@ export class SzeneFanshop extends Phaser.Scene {
       : was.art === "ausziehen" ? ["Ausziehen", true]
       : ["Trägst du schon", false];
     const rahmen = this.neu(this.add.rectangle(x, y, 400, 84, an ? ROT : 0xe4e6ea).setRounded(20));
-    if (was.art === "kaufen") this.einpassen(this.neu(this.add.image(x + 150, y, "kulisse", "ball")), 40, 40);
+    if (was.art === "kaufen") this.punkteMedaille(x + 150, y, 44);
     this.schrift(was.art === "kaufen" ? x - 20 : x, y, wort, 34, { fett: true, farbe: an ? "#ffffff" : "#5b616a" });
     this.anmelden("angebot", rahmen, 20, () => this.handeln());
   }
@@ -344,7 +380,8 @@ export class SzeneFanshop extends Phaser.Scene {
 
   /**
    * Das Bild auf der Karte: das Stueck Wolf, das der Artikel aendert, aus dem
-   * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell. Nur das
+   * Rig gezeichnet - Schuh, Kopf mit Muetze, Kopf im neuen Fell, die Augen
+ * aus der Naehe. Nur das
    * Trikot ist hier gezeichnet (siehe werkzeug/fanshop-atlas.mjs).
    */
   private artikelBild(a: Artikel, x: number, y: number): void {
@@ -353,6 +390,8 @@ export class SzeneFanshop extends Phaser.Scene {
     if (a.platz === "trikot") this.trikot(x, y, 1, Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
     // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
     else if (a.platz === "schuhe") this.bild(a.id, x, y + 6, 132, 82);
+    // Die Augen aus der Naehe, im Oval: so breit wie die Karte es erlaubt.
+    else if (a.platz === "augen") this.bild(a.id, x, y, 146, 94);
     else this.bild(a.id, x, y, 140, 98);
   }
 
@@ -388,6 +427,12 @@ export class SzeneFanshop extends Phaser.Scene {
   }
 
   private neu<T extends Phaser.GameObjects.GameObject>(ding: T): T { this.ebene.add(ding); return ding; }
+
+  /** Die Medaille fuer Punkte, `hoehe` samt Band, mittig um (x, y). */
+  private punkteMedaille(x: number, y: number, hoehe: number, deckkraft = 1): void {
+    const r = hoehe / 3.4;
+    this.neu(medaille(this, x, y + 0.7 * r, r, "gold").setAlpha(deckkraft).setName("punkte-medaille"));
+  }
 
   private schrift(x: number, y: number, text: string, groesse: number,
                   wahl: { farbe?: string; fett?: boolean } = {}): Phaser.GameObjects.Text {

@@ -176,6 +176,7 @@ const liste = async () => JSON.parse((await alles())["fehntjer-woelfe:profile"] 
 const steht = (wort) => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === ${jsWert(wort)})`);
 const seite = () => werten(`messhaken.scene.getScene("menue").seite`);
 const namen = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+const onlineHinweis = () => werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-hinweis")`);
 const gewaehlt = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return m.knoepfe[m.wahl]?.name; })()`);
 const TASTEN = { Enter: 13, Escape: 27 };
 const druck = async (code) => {
@@ -274,21 +275,44 @@ try {
     const dienstDa = () => werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/abgleich-ablage.ts")) ?? "/spiel/abgleich-ablage.ts").then((ab) => ab.dienstDa())`);
     const da = await dienstDa();
     pruefe((await namen()).includes("schonda") === da,
-      da ? "der Bau kennt einen Abgleich-Dienst: „Ich spiele schon“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich spiele schon“");
+      da ? "der Bau kennt einen Abgleich-Dienst: „Ich hab schon einen Wolf“ ist da" : "Bau ohne Abgleich-Dienst (Phase 1): kein „Ich hab schon einen Wolf“");
+    // Ein Hinweis auf Online, von sich aus nur einmal je Sitzung (ADR 0066).
+    pruefe((await onlineHinweis()) === da, da ? "Online aus: unten der Hinweis, dass es mit Online auch auf einem anderen Geraet geht"
+      : "ohne Weiterspielen im Bau: kein Hinweis auf Online");
   }
   await druck("Escape");
   pruefe((await seite()) === "profile", "Esc fuehrt nicht am Bildcode vorbei");
   await foto("profile-wer");
   await druck("Enter");
-  pruefe((await seite()) === "code", "ein Profil mit Bildcode fragt nach dem Code");
+  pruefe((await seite()) === "code" && await steht("Deine Geheimbilder"), "ein Profil mit Bildcode fragt nach seinen Geheimbildern");
   await druck("Digit3"); await druck("Digit2"); await druck("Digit1"); await schlaf(500);
-  pruefe((await seite()) === "code" && await steht("Das war nicht der Code."), "falscher Code: bleibt, mit Hinweis");
+  pruefe((await seite()) === "code" && await steht("Das waren nicht deine Bilder."), "falsche Bilder: bleibt, mit Hinweis");
+  pruefe(await steht("Vergessen? Ein Erwachsener kann sie unter „Für Erwachsene“ ausschalten.") && (await namen()).includes("erwachsene"),
+    "dazu der Satz, dass ein Erwachsener sie ausschalten kann, und der Knopf „Für Erwachsene“ gleich daneben");
+  await foto("profile-code-falsch");
+  await klickAuf("erwachsene");
+  pruefe((await seite()) === "schranke", "„Für Erwachsene“ fuehrt zur Elternschranke");
+  { const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+    for (const z of String(f.zahl === 9999 ? 1000 : f.zahl + 1)) await druck(`Digit${z}`); }
+  await druck("Enter");
+  pruefe((await seite()) === "code" && await steht("Das war leider nicht richtig.") && !(await steht("Das waren nicht deine Bilder.")),
+    "falsch getippt: zurueck zu den Geheimbildern, die Meldung sagt, dass die Zahl falsch war");
+  await klickAuf("erwachsene");
+  { const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+    for (const z of String(f.zahl)) await druck(`Digit${z}`); }
+  await druck("Enter");
+  pruefe((await seite()) === "elternprofil" && await steht("Geheimbilder aus") && (await liste()).liste.find((p) => p.id === P2.id).code !== null,
+    "richtig: gleich das Profil hinter der Schranke, mit „Geheimbilder aus“ - ausgeschaltet ist noch nichts");
+  await druck("Escape"); await druck("Escape"); await druck("Escape"); await druck("Escape");
+  await bis(`m.seite === "profile"`);
+  await druck("Enter"); await bis(`m.seite === "code"`);
   await druck("Digit1"); await druck("Digit2"); await druck("Digit3");
   pruefe(await bis(`m.seite === "start"`) && await steht("Weiter") && await steht("Flinke"), "richtiger Code: Menue mit „Weiter“ fuer dieses Profil");
 
   // Wechsel mit der Maus auf das Profil ohne Code.
   await klickAuf("profil");
   pruefe((await seite()) === "profile" && (await namen()).includes("zurueck"), "das Schild oben links fuehrt zu „Wer spielt?“, jetzt mit Zurück");
+  pruefe(!(await onlineHinweis()), "der Hinweis auf Online kommt in dieser Sitzung nicht noch einmal");
   await klickAuf(`profil-${P1.id}`);
   pruefe((await seite()) === "start" && await steht("Los!") && (await liste()).aktiv === P1.id, "Mausklick auf das Profil ohne Code: sofort dran, ohne Fortschritt „Los!“");
 
@@ -299,6 +323,11 @@ try {
   await klick(farbe.x, farbe.y);
   const entwurf = await werten(`messhaken.scene.getScene("menue").entwurf`);
   await klickAuf("fertig");
+  // Es gibt schon andere Profile: kurz die Geheimbilder anbieten, "Später" fuehrt weiter.
+  pruefe((await seite()) === "geheimfrage" && (await gewaehlt()) === "aussuchen" && gleich(await namen(), ["spaeter", "aussuchen"]),
+    "neues Profil neben anderen: „Geheimbilder?“ mit „Später“ und „Aussuchen“");
+  await foto("profile-geheimfrage");
+  await klickAuf("spaeter");
   const l3 = await liste();
   pruefe((await seite()) === "start" && l3.liste.length === 3 && l3.liste[2].name === entwurf.name && l3.liste[2].farbe === 6 && l3.aktiv === l3.liste[2].id,
     `angelegt: „${entwurf.name} ${entwurf.zahl}“ in der gewaehlten Farbe, und es spielt`);
@@ -307,29 +336,61 @@ try {
   await klickAuf("einstellungen");
   pruefe((await namen()).includes("code-aus") && (await gewaehlt()) !== "code-an", "Einstellungen: Bildcode fuer dieses Profil, zuerst aus");
   await klickAuf("code-an");
-  pruefe((await seite()) === "codeneu", "„An“ fuehrt zum Bildcode-Waehlen");
+  pruefe((await seite()) === "codeneu" && await steht("Such dir Geheimbilder aus")
+    && await steht("Merk dir drei Bilder. Dann spielt keiner aus Versehen mit deinem Wolf."), "„An“ fuehrt zu „Such dir Geheimbilder aus“");
   await foto("profile-codeneu");
   for (const d of ["7", "8", "9"]) await druck(`Digit${d}`);
   await bis(`m.seite === "codeneu" && m.codeEingabe.length === 0`); await schlaf(300);
+  pruefe(await steht("Noch einmal tippen"), "zur Probe: „Noch einmal tippen“");
   for (const d of ["7", "8", "1"]) await druck(`Digit${d}`);
   await schlaf(500);
-  pruefe(await steht("Nicht gleich. Noch einmal von vorn.") && (await liste()).liste[2].code === null, "zweites Mal anders: nichts gemerkt, von vorn");
+  pruefe(await steht("Das waren andere Bilder. Noch mal von vorn.") && (await liste()).liste[2].code === null, "zweites Mal anders: nichts gemerkt, von vorn");
   for (const d of ["7", "8", "9", "7", "8", "9"]) { await druck(`Digit${d}`); if (d === "9") await schlaf(450); }
   await bis(`m.seite === "einstellungen"`);
   pruefe(gleich((await liste()).liste[2].code, ["sonne", "schuh", "boot"]), "zweimal gleich: Bildcode Sonne, Schuh, Boot gemerkt");
+
+  // Hat das Profil Bilder, fragen "An" (aendern) und "Aus" erst nach den alten - sonst stellt ein Geschwister sie um.
+  await klickAuf("code-an");
+  pruefe((await seite()) === "codealt" && await steht("Erst die alten Bilder"), "Geheimbilder aendern: erst die alten Bilder");
+  for (const d of ["1", "2", "3"]) await druck(`Digit${d}`);
+  await schlaf(500);
+  pruefe((await seite()) === "codealt" && await steht("Das waren nicht deine Bilder.") && (await namen()).includes("erwachsene")
+    && gleich((await liste()).liste[2].code, ["sonne", "schuh", "boot"]), "falsche alte Bilder: nichts geaendert, Hinweis und „Für Erwachsene“");
+  await foto("profile-codealt-falsch");
+  for (const d of ["7", "8", "9"]) await druck(`Digit${d}`);
+  pruefe(await bis(`m.seite === "codeneu"`) && await steht("Such dir Geheimbilder aus"), "die richtigen alten Bilder: neue aussuchen");
+  await druck("Escape");
+  pruefe(await bis(`m.seite === "einstellungen"`) && gleich((await liste()).liste[2].code, ["sonne", "schuh", "boot"]), "Esc: zurueck, die alten Bilder gelten weiter");
+  await klickAuf("code-aus");
+  pruefe((await seite()) === "codealt", "Geheimbilder ausschalten: auch erst die alten Bilder");
+  for (const d of ["4", "5", "6"]) await druck(`Digit${d}`);
+  await schlaf(500);
+  await klickAuf("erwachsene");
+  pruefe((await seite()) === "schranke", "oder ein Erwachsener: „Für Erwachsene“ fuehrt zur Elternschranke");
+  { const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
+    for (const z of String(f.zahl)) await druck(`Digit${z}`); }
+  await druck("Enter");
+  pruefe(await bis(`m.seite === "einstellungen"`) && (await liste()).liste[2].code === null && (await gewaehlt()) === "code-aus",
+    "nach der Schranke: Geheimbilder aus, zurueck in den Einstellungen");
+  await klickAuf("code-an");
+  pruefe((await seite()) === "codeneu", "ohne Bilder geht „An“ gleich zum Aussuchen");
+  await druck("Escape"); await bis(`m.seite === "einstellungen"`);
 
   // Nach dem Neuladen waehlt man wieder; hinter der Schranke Bildcode aus und Loeschen.
   await neuLaden().catch(() => {}); await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
   pruefe((await seite()) === "profile", "nach dem Neuladen: wieder „Wer spielt?“");
   await klickAuf(`profil-${P1.id}`);
-  await klickAuf("ueber"); await klickAuf("erwachsene");
+  await klickAuf("einstellungen"); await klickAuf("erwachsene");
   const f = await werten(`messhaken.scene.getScene("menue").aufgabe`);
-  for (const z of String(f.a * f.b)) await druck(`Digit${z}`);
+  for (const z of String(f.zahl)) await druck(`Digit${z}`);
   await druck("Enter");
   await klickAuf("profile");
   pruefe((await seite()) === "verwalten" && (await namen()).filter((n) => n.startsWith("profil-")).length === 3, "hinter der Schranke: „Profile“ mit allen drei");
   await klickAuf(`profil-${P2.id}`);
   await foto("profile-eltern");
+  pruefe(await steht("mit Geheimbildern") && await steht("Geheimbilder aus"), "hinter der Schranke: „mit Geheimbildern“ und der Knopf „Geheimbilder aus“");
+  pruefe(gleich(await werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "").filter((t) => /Dienst|bgleich/.test(t))`), []),
+    "beim Profil hinter der Schranke kein „Dienst“ und kein „abgeglichen“ (ADR 0066)");
   await klickAuf("code-weg");
   pruefe((await liste()).liste.find((p) => p.id === P2.id).code === null, "Bildcode vergessen? Erwachsene schalten ihn aus, das Profil bleibt");
   await klickAuf("loeschen");

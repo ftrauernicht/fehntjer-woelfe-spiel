@@ -34,7 +34,7 @@ export async function kameraScannen(passt: (text: string) => boolean): Promise<s
   video.muted = true; video.playsInline = true; video.srcObject = strom;
   video.style.cssText = "max-width:90vw;max-height:70vh;border:6px solid #fff;border-radius:16px";
   const text = document.createElement("div");
-  text.textContent = "Halte die Spielerkarte vor die Kamera";
+  text.textContent = "Halte die Karte vor die Kamera.";
   const zu = document.createElement("button");
   zu.textContent = "Schließen";
   zu.style.cssText = "font:bold 24px system-ui,sans-serif;padding:14px 36px;border-radius:18px;border:3px solid #18181b;background:#fff";

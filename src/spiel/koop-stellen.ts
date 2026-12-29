@@ -392,7 +392,7 @@ export class KoopStellen {
       if (!p.treffer && K.imTor(e.tor, boden, bk.center.x, bk.center.y)) {
         if (K.passZaehlt(p, uhr)) {
           p.treffer = true; s.offen = true; p.letzter = -1; p.vorletzter = -1;
-          this.sagen(W.k(e.tor + 1.6), "Doppelpass – Tor!", uhr, 2.5);
+          this.sagen(W.k(e.tor + 1.6), "Doppelpass! Tor!", uhr, 2.5);
           this.zurueck(b); p.ruhe = 0;
         } else {
           bk.setVelocity(-Math.max(120, Math.abs(bk.velocity.x) * 0.6), -160);

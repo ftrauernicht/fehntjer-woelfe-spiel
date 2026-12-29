@@ -18,6 +18,7 @@
  * (VITE_TREFF_DIENST) wird dieses Modul nie benutzt; das Menue fragt `treffDa()`.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import { TreffVerbindung, type TreffEreignis } from "./fern-verbindung.js";
 import { Sitzung, type SitzungsEnde, type Verbindung } from "../logik/fern-sitzung.js";
 import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
@@ -74,6 +75,14 @@ export interface FernZustand {
 
 type Wunschtaste = "nochmal" | "weiter" | "auswahl";
 
+/**
+ * Online haelt keiner an (ADR 0069): Das andere Geraet rechnet im Gleichlauf
+ * weiter. ☰ und Esc fragen darum nur nach, waehrend das Spiel weiterlaeuft -
+ * so lange steht oben "☰ Zu den Leveln?". Erst ein zweites ☰ oder Esc, ein Tipp auf
+ * die Frage oder Enter geht zur Levelauswahl, fuer beide wie bisher.
+ */
+const NACHFRAGE_MS = 3000;
+
 /** Im Browser: deflate-raw ueber CompressionStream. */
 const PACKER: Packer = {
   packen: async (text) => strom(new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"))),
@@ -103,6 +112,8 @@ class FernSpiel {
   /** Touch-Befehle und Gamepad-Knoepfe vom letzten Bild: ausgeloest wird beim Druecken, nicht beim Halten. */
   private vorher = new Set<string>();
   private tasteHoeren = (ev: KeyboardEvent): void => this.taste(ev);
+  /** Bis wann die Frage "☰ Zu den Leveln?" steht (performance.now); 0: keine. */
+  private levelsGefragtBis = 0;
   /** Pruefhaken (nur Entwicklungsbau): feste Tasten je Bild statt der Geraete, Halt, Tempo. */
   pruef: { folge: number[] | null; haltBei: number; tempo: number; startwert: number | null } =
     { folge: null, haltBei: Infinity, tempo: 1, startwert: null };
@@ -243,7 +254,7 @@ class FernSpiel {
     const s = this.sitzung;
     if (!s) return;
     s.szeneBereit({ summe: () => a.summe(), standSichern: () => a.standSichern(), standLaden: (t) => a.standLaden(t) });
-    this.zuletzt = null; this.akku = 0; this.vorher.clear();
+    this.zuletzt = null; this.akku = 0; this.vorher.clear(); this.levelsGefragtBis = 0;
     addEventListener("keydown", this.tasteHoeren);
     this.raf = requestAnimationFrame(this.schleife);
     this.anzeigen();
@@ -308,7 +319,8 @@ class FernSpiel {
     if (ev.repeat) return;
     if (ev.key === "1" || ev.key === "2" || ev.key === "3") { this.sitzung?.emote(Number(ev.key) - 1); return; }
     if (ev.key === "r" || ev.key === "R") this.wunsch("nochmal");
-    else if (ev.key === "Enter") this.wunsch("weiter");
+    // Steht die Frage, nimmt Enter sie an - wie einen gewaehlten Knopf.
+    else if (ev.key === "Enter") this.wunsch(this.levelsGefragtBis ? "auswahl" : "weiter");
     else if (ev.key === "Escape") this.wunsch("auswahl");
   }
 
@@ -328,15 +340,27 @@ class FernSpiel {
       if (k.startsWith("e")) this.sitzung?.emote(Number(k.slice(1)));
       else this.wunsch(k as Wunschtaste);
     }
+    if (this.levelsGefragtBis && performance.now() > this.levelsGefragtBis) this.nachfragen(false);
     for (const t of a.anzeige.abholen()) {
       if (t === "allein") this.sitzung?.alleinWeiter();
+      else if (t === "levels") this.wunsch("auswahl");
       else if (t >= 0 && t < EMOTES) this.sitzung?.emote(t);
     }
+  }
+
+  private nachfragen(an: boolean): void {
+    this.levelsGefragtBis = an ? performance.now() + NACHFRAGE_MS : 0;
+    this.anschluss?.anzeige.nachfragen(an);
   }
 
   private wunsch(was: Wunschtaste): void {
     const s = this.sitzung, a = this.anschluss;
     if (!s || !a) return;
+    // Zur Levelauswahl erst nach der Nachfrage - am Ziel nicht mehr, da ist nichts zu verlieren.
+    if (was === "auswahl" && !a.geschafft()) {
+      if (!this.levelsGefragtBis) { this.nachfragen(true); return; }
+      this.nachfragen(false);
+    } else if (this.levelsGefragtBis) this.nachfragen(false);
     // Wartet das Spiel auf den anderen, heisst Enter: nicht mehr warten.
     if (was === "weiter" && (s.verbindung === "partner-weg" || s.verbindung === "getrennt")) { s.alleinWeiter(); return; }
     if (s.verbindung !== "allein") { s.wunsch(was); return; }
@@ -368,10 +392,10 @@ class FernSpiel {
         a.anzeige.zeigen(`Online mit ${wer}`, `${wer} ist nicht mehr verbunden.\nWir warten noch ${rest()} Sekunden.`, false);
         return;
       case "getrennt":
-        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nNeuer Versuch läuft – noch ${rest()} Sekunden.`, false);
+        a.anzeige.zeigen("Online", `Die Verbindung ist weg.\nWir versuchen es noch ${rest()} Sekunden.`, false);
         return;
       case "allein":
-        a.anzeige.zeigen("Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl", null, false);
+        a.anzeige.zeigen(tastenHinweise() ? "Allein weiter   ·   R: nochmal   ·   Esc: Levelauswahl" : "Allein weiter", null, false);
         return;
       default: {
         const wartet = gl && !gl.kannRechnen() && (gl.stockt() ?? 0) > 1500;

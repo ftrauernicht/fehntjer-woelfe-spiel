@@ -9,8 +9,8 @@ Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf de
 an der Wieke, im Dorf, auf dem Gallimarkt, im Hafen und am Timmeler Meer, zu zweit auch an
 der Schleuse. Für Kinder gemacht: ohne Werbung, ohne Konto, offline.
 
-Das Spiel wird **privat** von einem Fan betrieben und ist kein offizielles Angebot des
-Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelfe.de); die
+Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des Vereins. Es wird
+**privat** betrieben und ist kein offizielles Angebot des Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelfe.de); die
 [Seite der Mannschaft](https://github.com/ftrauernicht/fehntjer-woelfe) darf es einbetten.
 
 > **In English:** A browser platformer starring the mascot of a youth football team in East
@@ -29,7 +29,7 @@ Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelf
 | **Level** | sechs in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer; dazu das Koop-Level An der Schleuse |
 | **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät, im Koop-Level nur zu zweit |
 | **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
-| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
+| **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Augenfarbe, Fellfarbe und Muster für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel |
 | **Die Figur** | aus der vorhandenen Grafik vektorisiert und als Gelenkfigur animiert, nicht generiert ([ADR 0001](decisions/0001-vektorfigur-statt-generierter-sprites.md), [0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md)) |
 | **Geprüft** | ein Bot lernt jedes Level selbst; seine besten Wege werden in jeder CI bitgenau nachgespielt |
 
@@ -106,7 +106,7 @@ Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten s
 - Laufen, Springen, Ducken, Treten, auch in der Luft ([0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md), [0023](decisions/0023-der-volley.md)).
 - Bälle liegen im Weg, nur ein Tritt holt sie ([0018](decisions/0018-baelle-sind-hindernisse.md)). Der Pokal füllt sich bis Bronze, Silber und Gold; Platin gibt es nur, wenn kein Ball verloren geht ([0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
 - Das Stadiontor öffnet Bronze plus fünf getretene Bälle, im Dorf der Zettel ([0032](decisions/0032-das-tor-verlangt-baelle.md)).
-- Füchse schießen und weichen dem Wasser aus, Torwarte fangen und werfen zurück. Ein Fuchs bringt vier Bälle, ein Treffer kostet fünf, drei Treffer sind ein Platzverweis ([0020](decisions/0020-gegner-schlagen-lohnt-sich.md), [0024](decisions/0024-der-torwart.md), [0027](decisions/0027-gegner-die-reagieren.md)).
+- Füchse schießen und weichen dem Wasser aus, Torwarte fangen und werfen zurück. Ein Fuchs bringt vier Bälle, ein Treffer kostet fünf, drei Treffer sind ein Platzverweis ([0020](decisions/0020-gegner-schlagen-lohnt-sich.md), [0024](decisions/0024-der-torwart.md), [0027](decisions/0027-gegner-die-reagieren.md)). Der Rückstoß eines Treffers endet an der Kante, er stößt nicht ins Wasser ([0073](decisions/0073-rueckstoss-endet-an-der-kante.md)).
 - Wasser ist aus; weiter geht es an der letzten Eckfahne ([0016](decisions/0016-wasser-ist-aus.md), [0019](decisions/0019-eckfahnen-als-rettungspunkte.md)).
 - Was steht, steht auf etwas; was auf Klappe oder Kahn liegt, fährt mit ([0030](decisions/0030-was-steht-steht-auf-etwas.md)).
 
@@ -115,17 +115,27 @@ an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 ([0049](decisions/0049-lokal-zu-zweit.md)). Koop-Level stehen in einer eigenen Reihe und starten
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, drei feste Emotes, kein Chat; nur in einem Bau mit
-Treff-Adresse und hinter der Elternschranke ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
+Treff-Adresse und mit dem Schalter „Online“ ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md)).
 Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
-(Landschaft, Touch-Knöpfe, Bildcode) und „Für Erwachsene“ hinter einer Rechenaufgabe
-([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md)). Bis zu acht Profile je Gerät, Namen
+(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Elternschranke
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [0074](decisions/0074-elternschranke-zahl-als-wort.md)). Unter „i“ stehen für Eltern Impressum und
+Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
+([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Im Fanshop
-kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung und Fell; der Wolf wird im
-Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
-[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md)).
+kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe und Fell; der Wolf
+wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
+[0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md)). In einem Bau mit Online-Funktionen
+geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne.
+
+**Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
+kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste und den Fanshop. Die
+Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht. Ist er aus, schicken Fanshop,
+Bestenliste und „Ich hab schon einen Wolf“ Kinder freundlich zu einem Erwachsenen
+([0066](decisions/0066-ein-schalter-online.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
+Fanshop ist offen.
 
 **Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
 Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen
@@ -144,15 +154,15 @@ sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbau
 `npm run kulisse` schneidet die Kulissenbogen und baut ihren Atlas; Häuser, Buden, Brücken und
 Landschaften sind Code.
 
-**Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Spielerkarte mit QR-Code, Kurzcode aus
-Bildzeichen, ein Schalter hinter der Elternschranke, voreingestellt aus
+**Weiterspielen auf anderen Geräten:** Abgleich-Dienst, Karte zum Weiterspielen mit QR-Code, Kurzcode aus
+Bildzeichen, eingeschaltet mit „Online“
 ([0052](decisions/0052-weiterspielen-auf-anderen-geraeten.md)). Ein Spiel ohne Dienstadresse
 zeigt keinen Knopf dafür und fragt nie ein Netz.
 
 **Die weltweite Bestenliste:** eine Liste je Level für allein und zu zweit (auch online), Namen
 aus den Wortlisten mit Nummer, eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium
-nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und einen Schalter hinter der
-Elternschranke ([0060](decisions/0060-weltweite-bestenliste.md)).
+nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und den Schalter „Online“
+([0060](decisions/0060-weltweite-bestenliste.md)).
 
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
 Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proof of Concept in
@@ -168,13 +178,14 @@ Spiel keine Online-Funktion und fragt kein Netz.
 
 **Offen:**
 
-- Rechtsgrundlage, Datenschutzerklärung und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
+- Rechtsgrundlage, Prüfung der Datenschutzerklärung (Entwurf in `src/datenschutz.html`) und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Level-Editor und geteilte Level: vorgemerkt, nicht gebaut ([0043](decisions/0043-menue-editor-fanshop-teilen-vorgemerkt.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
-- Spendenwege und Link zum Quellcode hinter der Elternschranke: noch „kommt bald“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md))
+- Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+- Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
 - Online zu zweit: Safari auf einem echten Gerät messen ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Frage 8)
 
@@ -186,7 +197,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 | springen | ↑, W oder Leertaste | W · ↑ |
 | ducken | ↓ oder S | S · ↓ |
 | Ball treten | X oder K | F · L |
-| nochmal, Levelauswahl, Auftrag | R, Esc, I | |
+| nochmal, Pause, Aufgabe | R, Esc, I | |
 
 Ein Gamepad mit Standardbelegung geht ebenso (Steuerkreuz oder Stick, A springt, X oder B tritt),
 zu zweit jeder mit seinem. Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung. Die

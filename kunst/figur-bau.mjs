@@ -97,8 +97,11 @@ export function lage(p) {
   if (!Number.isFinite(xi)) return null;
   const t = p.match(/translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/);
   const ox = t ? +t[1] : 0, oy = t ? +t[2] : 0;
+  // `vorlage`: die Fuellfarbe der Nachzeichnung, wenn ein Werkzeug den Pfad
+  // umgefaerbt hat (kunst/ausstattung.mjs, teileUmfaerben). Regeln, die an
+  // einer Farbe der Vorlage haengen (PUPILLEN.aus), lesen diese.
   return { xi: xi + ox, yi: yi + oy, xa: xa + ox, ya: ya + oy,
-           farbe: p.match(/fill="([^"]+)"/)?.[1] };
+           farbe: p.match(/fill="([^"]+)"/)?.[1], vorlage: p.match(/data-vorlage="([^"]+)"/)?.[1] };
 }
 
 /**
@@ -372,7 +375,7 @@ export function figurSvg(teile, pose = {}, bau, {
       const l = lage(pfad);
       return !!l && l.xi >= pu.x && l.xa <= pu.x + pu.breite
         && l.yi >= pu.y && l.ya <= pu.y + pu.hoehe
-        && !(pu.aus ?? []).includes(l.farbe);
+        && !(pu.aus ?? []).includes(l.vorlage ?? l.farbe);
     };
 
     const alle = inhalt.match(/<path\b[^>]*>/g) ?? [];

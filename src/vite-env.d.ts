@@ -1,7 +1,13 @@
 /// <reference types="vite/client" />
 
-/** Version aus package.json, eingesetzt von vite.config.ts. */
-declare const __SPIEL_VERSION__: string;
+/** Tag des Baus (JJJJ-MM-TT), eingesetzt von vite.config.ts - "Stand" unter "Über das Spiel" (ADR 0070). */
+declare const __SPIEL_STAND__: string;
+/**
+ * Gibt es Impressum und Datenschutz als eigene Seiten (werkzeug/rechtliches-vite.mjs, ADR 0070)?
+ * Im Bau nur mit vollstaendigen Angaben des Betreibers, die Datenschutzerklaerung erst nach der
+ * Pruefung; im Entwicklungsserver immer.
+ */
+declare const __RECHTLICHES__: { readonly impressum: boolean; readonly datenschutz: boolean };
 /** Version und Fingerabdruck der Quellen (vite.config.ts): nur gleiche Baue spielen online zusammen. */
 declare const __SPIEL_BAU__: string;
 
@@ -25,6 +31,12 @@ interface ImportMetaEnv {
    * auch keinen Schalter, und das Spiel oeffnet nie eine Verbindung.
    */
   readonly VITE_TREFF_DIENST?: string;
+  /**
+   * Spendenwege (ADR 0003, 0070): je eine https-Adresse, privat fuer die Entwicklung
+   * und der Spendenweg des Vereins. Fehlen beide, gibt es unter "i" keinen Knopf "Spenden".
+   */
+  readonly VITE_SPENDE_ENTWICKLUNG?: string;
+  readonly VITE_SPENDE_VEREIN?: string;
 }
 
 /**

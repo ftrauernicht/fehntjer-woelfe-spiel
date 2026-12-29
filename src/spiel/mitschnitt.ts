@@ -136,7 +136,8 @@ export class Mitschnitt {
     this.zustand = "wartet";
     this.a.ereignisse.once("create", this.nachCreate);
     this.a.neustarten();
-    console.info("[Mitschnitt] Neustart - Aufnahme beginnt mit dem ersten Bild.");
+    // Gestartet wird nur im Entwicklungsbau (Taste M, Debug-Menue); die Konsole bleibt im Bau trotzdem stumm (ADR 0070).
+    if (import.meta.env.DEV) console.info("[Mitschnitt] Neustart - Aufnahme beginnt mit dem ersten Bild.");
     anzeige("Mitschnitt läuft · M beendet");
   }
 
@@ -260,7 +261,7 @@ export class Mitschnitt {
       d.warnungen.push(`In ${this.fremdBilder} Bildern war ein Bot aktiv - aufgezeichnet `
         + `sind die Tasten, die er im Bild davor gesetzt hatte.`);
     this.letzterFertig = d;
-    console.info(`[Mitschnitt] beendet (${grund}): ${d.bilder} Bilder, `
+    if (import.meta.env.DEV) console.info(`[Mitschnitt] beendet (${grund}): ${d.bilder} Bilder, `
       + `${(d.dauerMs / 1000).toFixed(1)} s, Startwert ${d.startwert}.`);
     if (melden) this.beiEnde(d);
     return d;

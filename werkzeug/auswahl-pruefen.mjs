@@ -23,6 +23,7 @@ import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { eintragen, keine, lesen, offen, weiterBei, zeitText } from "../src/logik/erfolge.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { abschnitte, KACHEL_FLAECHE, KACHEL_REGEL, rasterRechnen, rasterSchritt } from "../src/logik/auswahl.ts";
+import { ABSCHLUSSPUNKTE, rangPunkte } from "../src/logik/fanshop.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9470)), FOTOS = arg("--fotos", null);
@@ -79,7 +80,7 @@ console.log("1b. Das Raster");
     && rasterSchritt(r14, 4, "runter") === null && rasterSchritt(r14, 7, "hoch") === null,
     "hoch und runter bleiben auf der Seite; aus der oberen Reihe hoch heisst: zu den Reitern");
   pruefe(JSON.stringify(abschnitte([1, 2], [3], []).map((a) => [a.name, a.titel, a.eintraege.length]))
-    === JSON.stringify([["saison", "Saison", 2], ["zuzweit", "Nur zu zweit", 1]]), "Reiter: Saison und „Nur zu zweit“; ein leerer Abschnitt hat keinen");
+    === JSON.stringify([["saison", "Level", 2], ["zuzweit", "Zusammen", 1]]), "Reiter: „Level“ und „Zusammen“; ein leerer Abschnitt hat keinen");
 }
 
 console.log("2. Das Spiel");
@@ -157,8 +158,8 @@ try {
   pruefe(await neuLaden(`!g.scene.isActive("probe") && w.tafeln.length === ${alle} && w.reiter.length === 2
       && w.tafeln.slice(0, ${saison}).every((t) => t.abschnitt === 0 && t.rahmen.visible)
       && w.tafeln.slice(${saison}).every((t) => t.abschnitt === 1 && t.koop && !t.offen && !t.rahmen.visible)`),
-    `ohne ?level= kommt das Menue, von dort die Auswahl: ${saison} Kacheln unter „Saison“, `
-    + `${KOOP_LEVEL.length} unter „Nur zu zweit“, allein zu und erst auf dem Reiter zu sehen`);
+    `ohne ?level= kommt das Menue, von dort die Auswahl: ${saison} Kacheln unter „Level“, `
+    + `${KOOP_LEVEL.length} unter „Zusammen“, allein zu und erst auf dem Reiter zu sehen`);
   pruefe(await bis("im bild", `${IM_BILD} && ${BAND_FREI}`), "jede Kachel liegt ganz im Bild, das Band unten beruehrt keine");
   await foto("1-frisch");
 
@@ -167,7 +168,7 @@ try {
   pruefe(await bis("reiter", `w.obenAufReitern && w.reiter[0].ring.visible && !w.tafeln[w.wahl].ring.visible`), "Pfeil hoch aus der oberen Reihe fuehrt auf die Reiter");
   await druck("ArrowRight");
   pruefe(await bis("koop-reiter", `w.abschnitt === 1 && w.tafeln.some((t) => t.rahmen.visible) && w.tafeln.filter((t) => t.rahmen.visible).every((t) => t.koop)`),
-    "Pfeil rechts auf den Reitern zeigt „Nur zu zweit“, dort stehen nur Koop-Level");
+    "Pfeil rechts auf den Reitern zeigt „Zusammen“, dort stehen nur Koop-Level");
   await druck("ArrowDown");
   pruefe(await bis("koop-kachel", `!w.obenAufReitern && w.tafeln[w.wahl].koop && w.hinweis.text.includes("„Zu zweit“") && ${BAND_FREI}`),
     "Pfeil runter waehlt die Koop-Kachel; das Band sagt, wie es zu zweit geht, und ueberdeckt keine Kachel");
@@ -178,7 +179,7 @@ try {
   const saisonReiter = await ort(`w.reiter[0].rahmen`);
   await klick(saisonReiter.x, saisonReiter.y);
   pruefe(await bis("saison", `w.abschnitt === 0 && w.wahl === 0 && !w.obenAufReitern && w.tafeln[0].rahmen.visible`),
-    "Mausklick auf den Reiter „Saison“ fuehrt zurueck, die Wahl steht, wo sie war");
+    "Mausklick auf den Reiter „Level“ fuehrt zurueck, die Wahl steht, wo sie war");
 
   await druck("ArrowRight"); await druck("Enter");
   pruefe(await bis("zu", `w.wahl === 1 && g.scene.isActive("auswahl") && w.hinweis.text === "Dieses Level ist noch zu." && ${BAND_FREI}`)
@@ -195,6 +196,7 @@ try {
   const e = await werten(`messhaken.scene.getScene("probe").botFolge(${jsWert(a.startKachel)}, ${jsWert(ziel.folge)},
     { startwert: ${a.startwert}, persona: "durchkommer", verwundbar: true, abbrechenBeiTod: true }).then((r) => r.ende)`, 120000);
   pruefe(e === "geschafft" && (await speicher()) === null, `der Bot schafft „${zweites.titel}“ (${e}), und es wird nichts gespeichert`);
+  pruefe(await werten(`messhaken.scene.getScene("probe").punkteFlug.seit === null`), "und es fliegen keine Punkte in den Zaehler (ADR 0067)");
 
   // Ein Mensch im ersten Level.
   await druck("Escape");
@@ -209,6 +211,12 @@ try {
   pruefe(await bis("tor", `s.geschafft`), "durchs Tor: geschafft");
   const st = await speicher();
   pruefe(st?.level[erstes.name]?.rang === "silber" && st.level[erstes.name].baelle === torBaelle, `gespeichert: ${JSON.stringify(st)}`);
+  // Die Pokalanzeige und die Punkte am Ende (ADR 0067): Bronze und Silber leuchten, Gold nicht; "+22" fliegt in den Zaehler.
+  const verdient = rangPunkte("silber") + ABSCHLUSSPUNKTE;
+  pruefe(await werten(`messhaken.scene.getScene("probe").pokalSchau.medaillen.map((m) => m.an).join()`) === "true,true,false",
+    "oben links leuchten die Medaillen Bronze und Silber, Gold bleibt hohl");
+  pruefe(await bis("punkte", `s.punkteFlug.vorher === 0 && s.punkteFlug.dazu === ${verdient} && s.punkteFlug.zaehler?.bild.zahl.text === "${verdient}"`, 6000),
+    `am Ziel fliegen +${verdient} Punkte in den Zaehler, und er zaehlt bis ${verdient}`);
   await new Promise((r) => setTimeout(r, 300)); await foto("2-geschafft");
   await druck("Enter");
   pruefe(await bis("weiter", `s.levelName === ${jsWert(zweites.name)} && !s.geschafft && s.uhr < 3`), `Enter am Ziel geht weiter zu „${zweites.titel}“`);
@@ -231,6 +239,10 @@ try {
   // Geschafft: die ersten beiden und das letzte. Offen dazu das dritte (sein Vorgaenger ist geschafft).
   const offenSoll = new Set([erstes.name, zweites.name, LEVEL_LISTE[2]?.name, letztes.name]).size;
   pruefe(await neuLaden(`w.tafeln.filter((t) => t.offen).length === ${offenSoll}`), `nach dem Neuladen ist alles noch da: ${offenSoll} Level offen`);
+  const plaetze = (i) => `w.tafeln[${i}].teile.filter((o) => o.name?.startsWith("medaille-")).map((o) => o.name.slice(9)).join()`;
+  pruefe(await bis("medaillen", `${plaetze(0)} === "bronze,silber,leer,leer" && ${plaetze(1)} === "bronze,silber,gold,platin"
+      && ${plaetze(saison)} === ""`),
+    "die Kacheln zeigen die Medaillenplaetze: Silber heisst zwei farbig und zwei hohl, Platin alle vier; die Koop-Kachel keine");
   await foto("4-alles");
 
   // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.
@@ -262,6 +274,23 @@ try {
   const kachel = await ort(`w.tafeln[0].rahmen`);
   await tippen(kachel.x, kachel.y);
   pruefe(await bis("finger-kachel", `g.scene.isActive("probe") && s.levelName === ${jsWert(erstes.name)}`), `ein Fingertipp auf eine Kachel startet „${erstes.titel}“`);
+
+  // Die Pause mit dem Finger (ADR 0069): ☰ oben rechts haelt an, statt den Lauf wegzuwerfen.
+  const PAUSE = `g.scene.isActive("pause") && g.scene.isPaused("probe")`;
+  const pausenKnopf = async (name) => { const p = await werten(`(() => { const k = messhaken.scene.getScene("pause").knoepfe.find((k) => k.name === ${jsWert(name)});
+    return { x: k.x + (messhaken.scale.width - 1280) / 2, y: k.y }; })()`); await tippen(p.x, p.y); };
+  const menueKnopf = async () => { const b = await werten(`messhaken.scale.width`); await tippen(b - 46, 46); };
+  await bis("laeuft", `s.uhr > 0.5`);
+  await menueKnopf();
+  pruefe(await bis("finger-pause", PAUSE), "ein Fingertipp auf ☰ haelt das Level an und zeigt die Pause");
+  await foto("5-pause-finger");
+  await pausenKnopf("weiter");
+  pruefe(await bis("finger-weiter", `g.scene.isActive("probe") && !g.scene.isActive("pause")`), "ein Fingertipp auf „Weiter“ spielt weiter");
+  await menueKnopf();
+  await bis("finger-pause-2", PAUSE);
+  await pausenKnopf("levels");
+  pruefe(await bis("finger-levels", `g.scene.isActive("auswahl") && !g.scene.isActive("probe") && !g.scene.isActive("pause")`),
+    "☰, dann „Zu den Leveln“: zur Levelauswahl");
 
   const neuer = '{"version":99,"level":{"x":1}}';
   await werten(`localStorage.setItem(${PROFIL_ERFOLGE}, ${jsWert(neuer)})`);

@@ -2,7 +2,7 @@
  * DER WOLF IN SEINEM LOOK - eine eigene Textur je Aussehen (ADR 0048).
  *
  * Gerechnet wird in logik/umfaerben.ts; hier kommen die Bilder dazu: Atlas,
- * Bereichskarte, Musterkarte und Kopf-Artikel, alle aus
+ * Bereichskarte, Musterkarte, Augenkarte und Kopf-Artikel, alle aus
  * werkzeug/fanshop-atlas.mjs. Das Ergebnis ist eine Textur mit DENSELBEN
  * Bildnamen und Bildgroessen wie der ausgelieferte Atlas "wolf" - ein Sprite
  * tauscht nur die Textur, Hitbox und Anker bleiben, wie sie sind.
@@ -17,7 +17,7 @@
  */
 import type Phaser from "phaser";
 import { lookSchluessel, type Look } from "../logik/fanshop.js";
-import { artikelLage, faerben, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
+import { artikelLage, faerben, rgb, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
 
 /** Was werkzeug/fanshop-atlas.mjs in wolf-ausstattung.json schreibt. */
 interface Ausstattung {
@@ -32,6 +32,8 @@ interface WolfInfo { animationen: Record<string, { bilder: string[]; bildrate: n
 
 const AUSSTATTUNG = "wolf-ausstattung";
 const BEREICHE = "wolf-bereiche";
+/** Die Iris, eigene Karte (ADR 0071): Wer nur andere Augen traegt, laedt die grosse Bereichskarte nicht. */
+const AUGEN = "wolf-augen";
 const musterBild = (n: string): string => `wolf-muster-${n}`;
 const artikelBild = (n: string): string => `artikel-${n}`;
 
@@ -47,6 +49,7 @@ export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
   if (!noetig.length) return;
   szene.load.json(AUSSTATTUNG, "wolf-ausstattung.json");
   if (noetig.some((l) => l.fell || l.trikot || l.schuhe || l.muster)) szene.load.image(BEREICHE, "wolf-bereiche.png");
+  if (noetig.some((l) => l.augen)) szene.load.image(AUGEN, "wolf-augen.png");
   for (const l of noetig) {
     if (l.muster) szene.load.image(musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
     if (l.kopf) szene.load.image(artikelBild(l.kopf), `artikel-${l.kopf}.png`);
@@ -86,6 +89,7 @@ function faerbung(l: Look): Faerbung {
     ...(l.trikot ? { trikot: tafel(VORLAGE.trikot, l.trikot) } : {}),
     // Schuh und Stutzenring tragen dieselben Rottoene wie das Trikot.
     ...(l.schuhe ? { schuh: tafel(VORLAGE.trikot, l.schuhe) } : {}),
+    ...(l.augen ? { augen: rgb(l.augen) } : {}),
   };
 }
 
@@ -129,24 +133,35 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 
   const aus = szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
   const f = faerbung(l);
-  const zuFaerben = Object.keys(f).length > 0 && szene.textures.exists(BEREICHE);
-  const muster = l.muster && szene.textures.exists(musterBild(l.muster.name)) ? quelle(szene, musterBild(l.muster.name)) : null;
+  const mitKarte = !!(f.fell || f.trikot || f.schuh || f.muster) && szene.textures.exists(BEREICHE);
+  const mitAugen = !!f.augen && szene.textures.exists(AUGEN);
+  const zuFaerben = mitKarte || mitAugen;
+  const muster = mitKarte && l.muster && szene.textures.exists(musterBild(l.muster.name)) ? quelle(szene, musterBild(l.muster.name)) : null;
   const neueLeinwand = (b: number, h: number): CanvasRenderingContext2D => {
     const c = document.createElement("canvas");
     c.width = b; c.height = h;
     return c.getContext("2d", { willReadFrequently: true })!;
   };
-  const karte = zuFaerben ? quelle(szene, BEREICHE) : null;
+  const karte = mitKarte ? quelle(szene, BEREICHE) : null;
+  const augen = mitAugen ? quelle(szene, AUGEN) : null;
+  /** Zwischenspeicher fuer eine Karte nur, wenn der Look sie braucht: Ein Streifen kostet knapp 4 MB. */
+  const noetig = (k: CanvasImageSource | null, b: number, h: number): CanvasRenderingContext2D =>
+    (k ? neueLeinwand(b, h) : neueLeinwand(1, 1));
+  /** Die Bildpunkte einer Karte an dieser Stelle - oder null, wenn der Look sie nicht braucht. */
+  const punkte = (c: CanvasRenderingContext2D, k: CanvasImageSource | null,
+                  sx: number, sy: number, b: number, h: number): Uint8ClampedArray | null => {
+    if (!k) return null;
+    c.drawImage(k, sx, sy, b, h, 0, 0, b, h);
+    return c.getImageData(0, 0, b, h).data;
+  };
   /** Ein Rechteck der Quelle (sx, sy) umfaerben und im Ziel bei (zx, zy) ablegen. */
   const faerbeStueck = (ba: CanvasRenderingContext2D, bk: CanvasRenderingContext2D, bm: CanvasRenderingContext2D,
-                        sx: number, sy: number, b: number, h: number, zx: number, zy: number): void => {
+                        bau: CanvasRenderingContext2D, sx: number, sy: number, b: number, h: number, zx: number, zy: number): void => {
     ba.clearRect(0, 0, b, h);
     ba.drawImage(quellBild, sx, sy, b, h, 0, 0, b, h);
-    bk.drawImage(karte!, sx, sy, b, h, 0, 0, b, h);
     const bild = ba.getImageData(0, 0, b, h);
-    let mk: Uint8ClampedArray | null = null;
-    if (muster) { bm.drawImage(muster, sx, sy, b, h, 0, 0, b, h); mk = bm.getImageData(0, 0, b, h).data; }
-    faerben(bild.data, bk.getImageData(0, 0, b, h).data, mk, f);
+    faerben(bild.data, punkte(bk, karte, sx, sy, b, h), punkte(bm, muster, sx, sy, b, h), f,
+            punkte(bau, augen, sx, sy, b, h));
     zctx.putImageData(bild, zx, zy);
   };
 
@@ -160,13 +175,13 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
   } else if (!bilder) {
     // Der ganze Atlas in Streifen von einer Bildzeile: wenige grosse Zugriffe
     // statt einem je Bild - gemessen gut doppelt so schnell.
-    const [ba, bk, bm] = [neueLeinwand(breite, H), neueLeinwand(breite, H), neueLeinwand(breite, H)];
-    for (let y = 0; y < hoehe; y += H) faerbeStueck(ba, bk, bm, 0, y, breite, Math.min(H, hoehe - y), 0, y);
+    const [ba, bk, bm, bau] = [neueLeinwand(breite, H), noetig(karte, breite, H), noetig(muster, breite, H), noetig(augen, breite, H)];
+    for (let y = 0; y < hoehe; y += H) faerbeStueck(ba, bk, bm, bau, 0, y, breite, Math.min(H, hoehe - y), 0, y);
   } else {
-    const [ba, bk, bm] = [neueLeinwand(B, H), neueLeinwand(B, H), neueLeinwand(B, H)];
+    const [ba, bk, bm, bau] = [neueLeinwand(B, H), noetig(karte, B, H), noetig(muster, B, H), noetig(augen, B, H)];
     for (const n of namen) {
       const fr = vorlage.get(n), z = lage.get(n)!;
-      faerbeStueck(ba, bk, bm, fr.cutX, fr.cutY, B, H, z.x, z.y);
+      faerbeStueck(ba, bk, bm, bau, fr.cutX, fr.cutY, B, H, z.x, z.y);
     }
   }
 

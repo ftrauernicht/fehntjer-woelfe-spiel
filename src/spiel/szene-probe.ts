@@ -9,10 +9,12 @@ import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
 import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
-import { ausByte, type Eingabe, KEINE_EINGABE, type Schalter } from "../logik/eingabe.js";
+import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
+import { eingabeart } from "./eingabeart.js";
+import { fuellFarbe, PokalAnzeige, PunkteFlug } from "./pokal-anzeige.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
@@ -22,7 +24,7 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
-import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
+import { abschlussMerken, meinLook, punkte } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
@@ -48,15 +50,18 @@ import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
 import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
 import { Laufbuch } from "./laufbuch.js";
+import { Schiri } from "./schiri.js";
+import type { PausenDaten, PausenWahl } from "./szene-pause.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
+import { drehHinweisWieder } from "./dreh-hinweis.js";
 import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
          RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
 import { BRUECKE, waageStellung } from "../logik/bruecke.js";
-import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
-import { type Pokalart, metall, fuellstand, stadionOffen, torFehlt, torHinweis, torTafel, torText }
+import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub, grundUnter, rueckstossAnDerKante } from "../logik/welt.js";
+import { type Pokalart, metall, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
 import { type Anschlag, type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf,
@@ -97,6 +102,12 @@ const nurVonOben = (b: Phaser.Physics.Arcade.StaticBody) => {
 
 /** Zu zweit: so weit stehen die Kartenreihen der Spieler nebeneinander (Bildpunkte). */
 const KARTEN_ABSTAND = 84;
+/**
+ * So weit darf die Kamera allein am Touch-Geraet links ueber den Levelrand
+ * hinaus (kameraRandStellen): Die Knoepfe links unten reichen bis x 276, der
+ * Wolf startet bei etwa x 100. Mit diesem Rand steht er rechts daneben.
+ */
+const KAMERA_RAND_TOUCH = 200;
 
 /** Wie lange die Baelle eines besiegten Gegners wegschrumpfen, in Sekunden. */
 const SCHWINDEN_DAUER = 0.22;
@@ -342,7 +353,10 @@ export class SzeneProbe extends Phaser.Scene {
   private platinMoeglich = true;
   /** Hat in diesem Anlauf ein Bot gespielt? Dann zaehlt er nicht als Erfolg des Spielers. */
   private botDabei = false;
-  private platinMarke!: Phaser.GameObjects.Arc;
+  /** Pokal, Medaillen, Platin-Funkeln und die Tafel "Gold!" oben links (spiel/pokal-anzeige.ts). Nur Anzeige. */
+  private pokalSchau!: PokalAnzeige;
+  /** Die Punkte fuer den Fanshop am Levelende, nur allein gespielt. Nur Anzeige. */
+  private punkteFlug!: PunkteFlug;
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
    * ganze Zeit, als Hinweis in der Bildmitte am Anfang und vor dem Tor, und
@@ -353,15 +367,28 @@ export class SzeneProbe extends Phaser.Scene {
                      punkte: Phaser.GameObjects.Text } | null = null;
   private torTuch!: Phaser.GameObjects.Text;
   private hinweisText!: Phaser.GameObjects.Text;
+  /** So weit darf die Kamera gerade links ueber den Levelrand hinaus (kameraRandStellen). Reine Anzeige. */
+  private kameraLinks = 0;
   /** Bis zu dieser Uhrzeit steht der Auftrag nochmal da - Taste I. Reine Anzeige. */
   private auftragBis = 0;
+  /**
+   * DER AUFTRAG GEHT BEIM ERSTEN SCHRITT (Rueckmeldung 28.12.2026): Er stand mitten im Bild,
+   * bis der Wolf ein paar Kacheln weit war, und kam nach jedem Neustart wieder. Jetzt steht er,
+   * bis jemand zum ersten Mal laeuft, springt, hockt oder tritt; Taste I und der ?-Knopf holen
+   * ihn bis zur naechsten Bewegung zurueck. Reine Anzeige - die Spielrechnung sieht nichts davon.
+   */
+  private auftragWeg = false;
+  /** Was im letzten Bild gedrueckt war, je Spieler; null bis zum ersten Bild des Laufs. */
+  private auftragTasten: Eingabe[] | null = null;
+  /** Neustart (R, ↻) nach dem ersten Schritt: Im selben Level kommt der Auftrag nicht wieder gross. */
+  private auftragNichtWieder = false;
   /** Spieluhr, seit der das Tor offen ist - nur fuer die Meldung. */
   private torOffenAb: number | null = null;
   private gegner!: Phaser.Physics.Arcade.Group;
   private tragend!: Phaser.Physics.Arcade.StaticGroup;
   private fuechse!: Phaser.Physics.Arcade.Group;
-  private pokalVoll!: Phaser.GameObjects.Image;
-  private pokalHoehe = 1;
+  /** Hoehe der Pokalzeichnung im Atlas. Liest nur noch der Spielstand: als Festwert, der zwei Baue unterscheidet. */
+  pokalHoehe = 1;
   private torSchranke!: Phaser.GameObjects.Rectangle;
   private geschafft = false;
   private koerperH = 0;
@@ -399,6 +426,10 @@ export class SzeneProbe extends Phaser.Scene {
    * Lauf online laeuft; sonst null. Gesetzt in init(), angelegt in create().
    */
   private fern: FernAnzeige | null = null;
+  /** Karten, verlorene Punkte, der Weg zurueck an die Fahne - reine Anzeige (spiel/schiri.ts, ADR 0069). */
+  private schiri!: Schiri;
+  /** War Start am Gamepad im letzten Bild gedrueckt? Er oeffnet die Pause beim Druecken, nicht beim Halten. */
+  private padStartVorher = true;
 
   constructor(level: string = LEVEL_LISTE[0]!.name, spieler = 1) {
     super("probe");
@@ -1081,6 +1112,8 @@ export class SzeneProbe extends Phaser.Scene {
       : [new Buendel([new TastaturQuelle(kb, BELEGUNG_SPIELER_1), new GamepadQuelle(0), this.touch]),
          new Buendel([new TastaturQuelle(kb, BELEGUNG_SPIELER_2), new GamepadQuelle(1)])];
     this.touchKnoepfe = new TouchKnoepfe(this, this.touch, touchModusLesen(), () => this.geschafft);
+    this.kameraLinks = 0;
+    this.kameraRandStellen(true);
     this.tasten = {
       // Nochmal. Ohne die Taste blieb nach dem Tor nur Neuladen.
       nochmal:  [T("R")],
@@ -1093,6 +1126,11 @@ export class SzeneProbe extends Phaser.Scene {
     // Neustart alle Tastatur-Hoerer ab.
     // Den Auftrag nochmal lesen, ohne mit R von vorn anzufangen.
     this.auftragBis = 0;
+    // Hochkant auf dem Handy: Der Dreh-Hinweis kommt bei jedem Levelstart wieder (ADR 0068).
+    drehHinweisWieder();
+    this.auftragWeg = this.auftragNichtWieder;
+    this.auftragNichtWieder = false;
+    this.auftragTasten = null;
     this.input.keyboard!.on("keydown-I", () => { this.auftragBis = this.uhr + W.AUFTRAG_DAUER; });
     // Mitschnitt deiner Eingaben, nur im Entwicklungsbau.
     if (import.meta.env.DEV)
@@ -1119,23 +1157,15 @@ export class SzeneProbe extends Phaser.Scene {
      *
      * Eine Zahl beantwortet "wie viele", aber nicht "wie weit noch". Ein
      * Pokal, der sich von unten fuellt, beantwortet beides auf einen
-     * Blick - und zeigt nebenbei, worum es ueberhaupt geht.
-     *
-     * Zwei Bilder uebereinander: unten der Pokal in grau, darueber
-     * derselbe in Farbe, von unten her aufgedeckt. Dazu drei Striche an
-     * den Marken fuer Bronze, Silber und Gold.
+     * Blick - und zeigt nebenbei, worum es ueberhaupt geht. An seinen
+     * Marken haengen die Medaillen, Platin funkelt (ADR 0067). Gebaut und
+     * gestellt in spiel/pokal-anzeige.ts.
      */
-    // Oben links in der Ecke, oben mit demselben Abstand wie links (`px`): Die
-    // Platinmarke ueber dem Pokal ist das oberste Stueck, ihr Rand (Radius 6,
-    // halber Strich 1) beruehrt die Linie y = px. Bis zum Pokal sind es 12.
-    const px = 20, pm = masz * 1.1;
-    const py = px + 7 + 12 + this.textures.getFrame("kulisse", "pokal-gold").realHeight * pm;
-    // Der graue Pokal aendert sich nie - er braucht kein Feld.
-    this.add.image(px, py, "kulisse", "pokal-gold")
-      .setOrigin(0, 1).setScale(pm).setScrollFactor(0).setDepth(100)
-      .setTint(0x2b2f36).setAlpha(0.45);
-    this.pokalVoll = this.add.image(px, py, "kulisse", "pokal-gold")
-      .setOrigin(0, 1).setScale(pm).setScrollFactor(0).setDepth(101);
+    // Oben links in der Ecke, oben mit demselben Abstand wie links (`px`).
+    const px = 20, pm = masz * 1.4;
+    this.pokalSchau = new PokalAnzeige(this, px, pm);
+    this.punkteFlug = new PunkteFlug(this);
+    const py = this.pokalSchau.unten;
     /**
      * setCrop rechnet in BILDpunkten, nicht in Spielpunkten.
      *
@@ -1144,26 +1174,7 @@ export class SzeneProbe extends Phaser.Scene {
      * Ausschnitt lag damit im oberen Drittel: Der Pokal fuellte sich von
      * OBEN - erst der Becher, dann nichts.
      */
-    this.pokalHoehe = this.pokalVoll.height;
-    const bh = this.pokalHoehe * pm;
-    // Die Marken (Bronze, Silber, Gold) sitzen auf den Dritteln der Zeichnung,
-    // nicht auf den Zahlen - genauso rechnet fuellstand().
-    for (const [anteil, farbe] of [[1 / 3, 0xb87333], [2 / 3, 0xc9ccd2], [1, 0xf0c419]] as const) {
-      this.add.rectangle(px - 5, py - bh * anteil, 10, 2, farbe)
-        .setOrigin(0, 0.5).setScrollFactor(0).setDepth(102);
-    }
-
-    /**
-     * DIE PLATINMARKE LEUCHTET VON ANFANG AN - UND GEHT AUS.
-     *
-     * Platin ist nichts, das man sammelt, sondern etwas, das man
-     * behaelt: Es gibt es nur, wenn JEDER Ball weggetreten wurde. Darum
-     * ist die Marke zu Beginn hell und erlischt beim ersten verlorenen
-     * Ball. Wer sie ausgehen sieht, weiss sofort, was es gekostet hat -
-     * und ein Neustart bringt sie zurueck.
-     */
-    this.platinMarke = this.add.circle(px + 7, py - bh - 12, 6, W.PLATIN_FARBE)
-      .setStrokeStyle(2, 0x2b2f36).setScrollFactor(0).setDepth(102);
+    this.pokalHoehe = this.pokalSchau.hoehe;
 
     /**
      * DIE KARTEN. Zwei gelbe, dann die rote.
@@ -1227,6 +1238,23 @@ export class SzeneProbe extends Phaser.Scene {
     mittig();
     this.scale.on("resize", mittig);
     this.events.once("shutdown", () => this.scale.off("resize", mittig));
+
+    // Allein faehrt die Kamera den Weg zurueck an die Fahne mit: Sie folgt kurz einem Punkt auf
+    // der Spur, Totzone und Nachziehen bleiben. Ueber `_follow`, weil startFollow die Kamera
+    // sofort auf das Ziel setzen wuerde - das waere ein Sprung statt einer Fahrt.
+    this.schiri = new Schiri(this, this.spielerZahl === 1
+      ? (ziel) => { (this.cameras.main as unknown as { _follow: object | null })._follow = ziel ?? this.wolf; }
+      : null);
+
+    // DIE PAUSE (ADR 0069): Geht das Spiel in den Hintergrund (Anruf, anderer Tab), haelt es an.
+    this.padStartVorher = true;
+    const versteckt = (): void => { this.pauseOeffnen(); };
+    this.game.events.on(Phaser.Core.Events.HIDDEN, versteckt);
+    this.events.once("shutdown", () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, versteckt);
+      // Verlaesst jemand das Level auf anderem Weg, geht die Pause mit.
+      if (this.scene.isActive("pause")) this.scene.stop("pause");
+    });
 
     this.mitfahrerSuchen();
     if (this.spielerZahl > 1) this.koopAnlegen(breite, hoehe, oben);
@@ -1689,11 +1717,14 @@ export class SzeneProbe extends Phaser.Scene {
    * Warnung und keinen Rahmen: Sie sind gewusst, aber nicht vergessen.
    *
    * Die Konsole nur einmal je Seitenaufruf - Messungen starten die Szene
-   * hunderte Male neu, und dieselbe Liste hundertmal hilft niemandem.
+   * hunderte Male neu, und dieselbe Liste hundertmal hilft niemandem. Und nur
+   * im Entwicklungsbau: Eltern, die das Spiel ausprobierten, fanden die
+   * Meldungen in der Konsole der ausgelieferten Seite (ADR 0070).
+   * Jeder Bau prueft die Regel ohnehin vorher (npm run level:pruefen).
    */
   private auflageMelden(platz: Platzierung, masse: Teile): void {
     const verstoesse = platz.teile.filter((p) => p.verstoss && !p.ausnahme);
-    if (!auflageGemeldet) {
+    if (import.meta.env.DEV && !auflageGemeldet) {
       auflageGemeldet = true;
       for (const p of verstoesse)
         console.error(`Auflage-Regel: ${p.tabelle} ${p.nr} - ${p.verstoss}`);
@@ -1730,7 +1761,7 @@ export class SzeneProbe extends Phaser.Scene {
   private aus(grund: TodGrund): void {
     // Zu zweit: Steht noch ein anderer, geht es in die Blase statt vom Platz (ADR 0049).
     if (this.woelfe.length > 1 && this.woelfe.some((z) => z !== this.w && z.lebt)) {
-      if (grund === "auto") this.karteZeigen(true);
+      if (grund === "auto") { this.karteZeigen(true); this.karteFliegt(true, W.TREFFER_BIS_AUS - 1); }
       this.blaseStarten();
       return;
     }
@@ -1739,7 +1770,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.stuerze++;
     this.ausText.setText(grund === "auto" ? "Platzverweis!\nErst warten, bis das Auto hält."
       : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
-    if (grund === "auto") this.karteZeigen(true);
+    if (grund === "auto") { this.karteZeigen(true); this.karteFliegt(true, W.TREFFER_BIS_AUS - 1); }
     this.melden({ art: "tod", grund });
     this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
@@ -1781,6 +1812,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.seitAutsch = 0;
     this.treffer_zahl++;
     this.karteZeigen();
+    this.karteFliegt(this.treffer_zahl >= W.TREFFER_BIS_AUS, this.treffer_zahl - 1);
     this.melden({ art: "treffer", grund });
 
     // Der Fuchs, der es war, freut sich - sichtbar und kurz. Ein Keiler
@@ -1795,7 +1827,9 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     const verloren = Math.min(this.gefuellt, W.GEGNER_KOSTET);
+    const farbe = fuellFarbe(this.gefuellt, this.level.GRENZEN);
     this.gefuellt -= verloren;
+    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalSchau.umriss, this.uhr, farbe);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
 
     // Die verlorenen Baelle spritzen heraus und sind weg.
@@ -1812,8 +1846,8 @@ export class SzeneProbe extends Phaser.Scene {
       bk.setAngularVelocity((this.zufall() * 2 - 1) * W.SCHUSS_DRALL);
     }
 
-    // Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt -
-    // genau dafuer stehen die Fuechse, wo sie stehen.
+    // Der Stoss traegt spuerbar weit - aber nicht mehr ueber eine Kante:
+    // Die haelt bewegen() an, solange er taumelt (ADR 0073).
     const weg = Math.sign(this.wolf.x - vonX) || 1;
     koerper.setVelocity(weg * W.GEGNER_RUECKSTOSS, -W.GEGNER_RUECKSTOSS_HOCH);
     this.wolf.setTint(0xff9a8a);
@@ -1904,6 +1938,22 @@ export class SzeneProbe extends Phaser.Scene {
       karte.setFillStyle(dran ? (rot ? 0xd6202a : 0xf2c200) : 0x30343c);
       karte.setAlpha(dran ? 1 : 0.4);
     }
+  }
+
+  /** Die Karte gross ueber dem Wolf, der gerade dran ist, und dann in ihr Feld `nr` (spiel/schiri.ts). */
+  private karteFliegt(rot: boolean, nr: number): void {
+    const b = this.wolf.body as Phaser.Physics.Arcade.Body;
+    this.schiri.karte(rot, this.aufSchirm(this.wolf.x, b.top - 70), this.karten[nr], this.uhr);
+  }
+
+  /** Wo ein Weltpunkt auf dem Bildschirm liegt - allein wie zu zweit (gezoomt). Nur fuer Anzeigen. */
+  private aufSchirm(x: number, y: number): { x: number; y: number } {
+    if (this.koopKamera) {
+      const s = this.koopKamera.sicht();
+      return { x: (x - s.x) * s.zoom, y: (y - s.y) * s.zoom };
+    }
+    const k = this.cameras.main;
+    return { x: x - k.scrollX, y: y - k.scrollY };
   }
 
   /**
@@ -2289,7 +2339,10 @@ export class SzeneProbe extends Phaser.Scene {
   private zurueck(): void {
     // Zurueck an die zuletzt GEHOLTE Fahne - nicht an die naechstgelegene.
     // Zu zweit kommt Spieler 2 etwas dahinter hin.
+    const von = { x: this.wolf.x, y: this.wolf.y };
     this.einsetzen(einsetzKachel(this.level.RETTUNG[this.letzteRettung]!, this.w.nr));
+    // Den Weg dorthin zeigen - wer ploetzlich woanders steht, soll sehen, warum und wohin (ADR 0069).
+    this.schiri.zurueck(von, { x: this.wolf.x, y: this.wolf.y }, this.fahnen[this.letzteRettung]?.bild, this.uhr);
   }
 
   /**
@@ -2929,11 +2982,15 @@ export class SzeneProbe extends Phaser.Scene {
       eintrag(this.torListe.punkte, this.gefuellt, this.level.GRENZEN.bronze, fehlt.punkte);
     }
     this.torTuch.setText(torTafel(this.gefuellt, this.getreten, this.level.GRENZEN, zettel));
+    this.auftragBewegung();
     // Nach dem Tod und nach dem Tor redet `ausText`.
     const h = this.lebt && !this.geschafft ? torHinweis({
-      auftrag: this.uhr < W.AUFTRAG_DAUER || this.uhr < this.auftragBis
-        || this.wolf.x < W.k(3 + W.AUFTRAG_START_NAH),
+      auftrag: !this.auftragWeg || this.uhr < this.auftragBis,
       touch: !!this.touchKnoepfe?.sichtbar,
+      // "Knöpfe: Aus" mit dem Finger: ? steht da, der Ball-Knopf nicht - dann ohne ihn.
+      ...(this.touchKnoepfe?.sichtbar && !this.touchKnoepfe.steuerSichtbar ? { ohneSteuer: true } : {}),
+      // Nur fuer den Text: Am Gamepad nennt der Hinweis Knoepfe statt Tasten.
+      ...(eingabeart() === "pad" ? { pad: true } : {}),
       ...(this.woelfe.length > 1 ? { zuZweit: true } : {}),
       // Koop-Level und Testbuehnen stehen nicht in der Saison und haben keine Nummer.
       titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
@@ -2947,6 +3004,21 @@ export class SzeneProbe extends Phaser.Scene {
     }, this.level.GRENZEN) : null;
     if (h) this.hinweisText.setText(h);
     this.hinweisText.setVisible(h !== null);
+  }
+
+  /**
+   * Hat gerade jemand eine Bewegungstaste NEU gedrueckt (auch Touch, Gamepad, Bot)? Dann geht
+   * der Auftrag weg, auch einer, den I oder ? zurueckgeholt haben. Gezaehlt wird nur der
+   * Wechsel von los zu gedrueckt: Ein Gamepad-Knopf, der vom Menue her noch unten ist, raeumt
+   * den Auftrag nicht ab, bevor jemand ihn gelesen hat.
+   */
+  private auftragBewegung(): void {
+    const jetzt = this.woelfe.map((z) => this.eingabe(z.nr));
+    const vorher = this.auftragTasten;
+    this.auftragTasten = jetzt;
+    if (!vorher || !jetzt.some((e, i) => SCHALTER.some((s) => e[s] && !vorher[i]?.[s]))) return;
+    this.auftragWeg = true;
+    this.auftragBis = 0;
   }
 
   /** Die Lage des Wolfs, wie Folge und Mitschnitt sie lesen. x, y in Kacheln. */
@@ -3218,22 +3290,137 @@ export class SzeneProbe extends Phaser.Scene {
     return Math.max(0, raum);
   }
 
+  /**
+   * DIE PAUSE OEFFNEN (spiel/szene-pause.ts, ADR 0069). Angehalten wird die
+   * ganze Szene: Physik, Uhr, Zeitgeber und das Laufbuch stehen, bis
+   * weitergespielt wird - der Lauf ist danach Bild fuer Bild derselbe.
+   *
+   * Nie fuer einen Bot, eine Messung, einen Mitschnitt oder online: Die laufen
+   * nach ihrer eigenen Uhr, und online kann einer allein nicht anhalten.
+   */
+  pauseOeffnen(): boolean {
+    if (!this.pauseErlaubt()) return false;
+    this.touch.loslassen();
+    // Der Auftrag in der Mitte stuende unter "Pause"; das naechste Bild nach dem Weiterspielen stellt ihn wieder.
+    this.hinweisText.setVisible(false);
+    this.scene.pause();
+    this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was) } satisfies PausenDaten);
+    return true;
+  }
+
+  /** Darf jetzt angehalten werden? Nur im freien Spiel eines Menschen, vor dem Tor. */
+  pauseErlaubt(): boolean {
+    return this.sys.isActive() && !this.fern && !this.geschafft && !this.bot?.aktiv && this.messend === 0
+      && !this.menschTakt && !this.schleifeSchlaeft && !!this.scene.manager.keys["pause"];
+  }
+
+  private nachPause(was: PausenWahl): void {
+    if (was === "weiter") { this.touch.loslassen(); this.scene.resume(); return; }
+    // Wie R: Der Auftrag kommt im selben Level nicht wieder gross (ADR 0068).
+    if (was === "nochmal") { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
+    this.scene.start("auswahl", { level: this.levelName, spieler: this.spielerZahl });
+  }
+
+  /** Start an einem Gamepad, eben gedrueckt (nicht gehalten). Nur Bedienung, nie Spieleingabe. */
+  private padStartGedrueckt(): boolean {
+    const pads = typeof navigator !== "undefined" && navigator.getGamepads ? navigator.getGamepads() : [];
+    const jetzt = [...pads].some((p) => !!p?.connected && !!p.buttons[9]?.pressed);
+    const neu = jetzt && !this.padStartVorher;
+    this.padStartVorher = jetzt;
+    return neu;
+  }
+
   update(_zeit: number, deltaMs: number): void {
+    this.kameraRandStellen(false);
     // Der Bot faehrt feste Bilder: Jedes rechnet, und nichts bleibt liegen. Ein
     // Rest aus dem ersten echten Bild nach dem Start lief sonst in jeden Lauf
     // hinein und machte ihn von der Wanduhr abhaengig (ADR 0041).
     // Ein Mitschnitt spielt mit den Bildlaengen des Menschen nach und rechnet darum wie er.
     const rechnen = this.fluessig.rechnen(deltaMs), bot = !!this.bot?.aktiv && !this.menschTakt;
     this.angespart = bot ? deltaMs : this.angespart + deltaMs;
-    if (!bot && !rechnen) return;
+    /*
+     * ☰ UND ESC HALTEN AN (ADR 0069) - in jedem Bild gefragt, nicht erst im
+     * Rechenschritt: Der Finger auf ☰ zaehlt nur in einem Bild, und in dem
+     * rechnet die Welt nicht immer (Schirme ueber 60 Hz, spiel/fluessig.ts;
+     * der Wolf im Aus). Die Pause aendert an der Welt nichts, sie haelt sie an.
+     */
+    const padStart = this.padStartGedrueckt();
+    if (!this.geschafft && (padStart || this.gedrueckt("auswahl")) && this.pauseOeffnen()) return;
+    // Ohne Rechenschritt fragt `bedienen` hier; mit fragt es der Schritt an seiner alten Stelle.
+    if (!bot && !rechnen) { this.bedienen(); return; }
     const dt = Math.min(this.angespart, 50) / 1000;   // ein Ruckler darf nicht durch den Boden werfen
     this.angespart = 0;
     // Der Bot entscheidet VOR allem anderen: Er soll dieselben Tasten
     // druecken wie ein Mensch, nicht auf das Ergebnis reagieren.
     if (this.bot?.aktiv) { this.bot.schritt(this.botWelt(), dt); this.botDabei = true; }
     this.schritt(dt);
+    // Pokal, Medaillen, Funkeln und die Punkte am Ende - reine Anzeige, nach der Spieluhr (ADR 0067).
+    this.pokalSchau.stellen(this.uhr, this.gefuellt, this.level.GRENZEN, this.platinMoeglich);
+    this.punkteFlug.stellen(this.uhr);
     // Zu zweit: Kamera, Schilder und Blasen - nach allem anderen, reine Anzeige.
     if (this.koopKamera) this.koopZeigen(dt);
+  }
+
+  /**
+   * DIE KAMERA NEBEN DEN TOUCH-KNOEPFEN - reine Anzeige.
+   *
+   * Am Levelanfang steht der Wolf ganz links, und die Kamera kann nicht
+   * weiter nach links als bis zum Levelrand. Auf Handy und Tablet lagen
+   * darum die Knoepfe links unten genau auf dem Wolf (Testrunde 2). Allein
+   * und mit sichtbaren Steuerknoepfen darf die Kamera so weit ueber den
+   * linken Rand hinaus, dass der Wolf rechts neben den Knoepfen steht. Die
+   * Welt bleibt, wie sie ist: Ihre Grenzen (physics.world) aendern sich
+   * nicht, der Wolf startet an derselben Stelle, und nichts im Spiel liest
+   * die Kamera (Bestweg-Pruefung mit erzwungenem Rand, ADR 0074). Zu zweit
+   * fuehrt die Kamera fuer zwei (koop-kamera.ts), dort bleibt es beim Alten.
+   *
+   * `start`: beim Levelstart gleich hinstellen, statt hinzufahren.
+   */
+  private kameraRandStellen(start: boolean): void {
+    if (this.spielerZahl !== 1) return;
+    const rand = this.touchKnoepfe?.steuerSichtbar ? KAMERA_RAND_TOUCH : 0;
+    if (rand === this.kameraLinks) return;
+    const k = this.cameras.main, b = k.getBounds();
+    k.setBounds(b.x + this.kameraLinks - rand, b.y, b.width - this.kameraLinks + rand, b.height);
+    // Stand die Kamera am linken Rand, steht sie am neuen.
+    if (start && k.scrollX <= b.x + 0.5) k.setScroll(b.x + this.kameraLinks - rand, k.scrollY);
+    this.kameraLinks = rand;
+  }
+
+  /**
+   * ?, ↻, UND AM ZIEL ▶▶ UND ☰ - in jedem Bild gefragt, wie ☰ vor dem Tor.
+   *
+   * Ein Fingertipp zaehlt nur in dem einen Bild, in dem der Finger aufsetzt
+   * (touch-knoepfe.ts). Bis zum 29.12.2026 stand diese Abfrage nur im
+   * Rechenschritt, und der laeuft auf einem 120-Hz-Schirm nur in jedem
+   * zweiten Bild (spiel/fluessig.ts): ↻ und ? reagierten dort meist nicht
+   * (Testrunde). Jetzt fragt der Schritt an derselben Stelle wie vorher, und
+   * in den Bildern ohne Schritt fragt update(). So bleibt ein Bild mit Schritt
+   * genau, wie es war - auch fuer den Mitschnitt, der nach einem "nochmal" den
+   * Stand nach diesem Bild festhaelt (spiel/mitschnitt.ts). Nichts davon
+   * veraendert die Welt: ? stellt nur die Anzeige, die anderen verlassen den
+   * Lauf. Faehrt ein Bot, antwortet `gedrueckt` fuer diese Tasten immer nein.
+   * Gibt wahr zurueck, wenn die Szene gewechselt wird.
+   */
+  private bedienen(): boolean {
+    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
+    const spieler = this.spielerZahl;
+    /*
+     * NOCHMAL. Vorher war nach dem Tor Schluss im Wortsinn - es half nur
+     * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
+     * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
+     */
+    if (this.gedrueckt("nochmal")) { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true; }
+    if (!this.geschafft) return false;
+    // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
+    if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }
+    if (this.gedrueckt("weiter")) {
+      const n = naechstesLevel(this.levelName);
+      if (n) this.scene.start("probe", { level: n.name, spieler });
+      else this.scene.start("auswahl", { level: this.levelName, spieler });
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -3253,6 +3440,7 @@ export class SzeneProbe extends Phaser.Scene {
     });
     const uhrVorher = this.uhr;
     this.uhr += dt;
+    this.schiri.stellen(this.uhr);
     this.landschaftStellen();
     for (const l of lagen) this.alsWolf(l.z, () => this.schraegeSchritt(l.koerper, l.amBoden, uhrVorher));
     // Wo Klappe und Kahn eben noch standen - daraus die Geschwindigkeit
@@ -3776,8 +3964,14 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
       // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
       if (!this.botDabei && lagen.length === 1) {
+        const vorher = punkte();
         erfolgMerken(this.levelName, { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr });
         abschlussMerken(this.levelName);
+        // Was neu verdient ist, fliegt vom Wolf in den Zaehler (ADR 0067). Nur Anzeige.
+        const kopf = this.wolf.getTopCenter(), cam = this.cameras.main;
+        this.pokalSchau.tafelWeg();
+        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher,
+          { x: (kopf.x - cam.worldView.x) * cam.zoom, y: (kopf.y - cam.worldView.y) * cam.zoom });
       }
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
@@ -3795,10 +3989,13 @@ export class SzeneProbe extends Phaser.Scene {
         });
       }
       const naechstes = naechstesLevel(this.levelName);
-      this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"} - ${rang}!` : "Geschafft!")
+      this.ausText.setText((rang ? `${lagen.length > 1 ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
-        + (naechstes ? `\n\nEnter: weiter zu „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
-        + `\nR: nochmal   ·   ${naechstes ? "Esc" : "Enter"}: Levelauswahl`).setVisible(true);
+        // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.
+        + (this.touchKnoepfe?.sichtbar
+          ? (naechstes ? `\n\nAls Nächstes: „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
+          : (naechstes ? `\n\nEnter: weiter zu „${naechstes.titel}“` : "\n\nDas war das letzte Level!")
+            + `\nR: nochmal   ·   ${naechstes ? "Esc" : "Enter"}: Levelauswahl`)).setVisible(true);
       for (const l of lagen) l.koerper.setVelocityX(0);
     }
 
@@ -3811,27 +4008,8 @@ export class SzeneProbe extends Phaser.Scene {
       if (grund) this.melden({ art: "steckt", grund });
     }
 
-    /**
-     * NOCHMAL. Vorher war nach dem Tor Schluss im Wortsinn - es half nur
-     * noch Neuladen. Die Taste gibt es ueberall, nicht nur am Ziel: Wer
-     * sich verrannt hat, soll nicht erst ins Wasser springen muessen.
-     */
-    if (this.touchKnoepfe?.befehl("auftrag")) this.auftragBis = this.uhr + W.AUFTRAG_DAUER;
-    const spieler = this.spielerZahl;
-    if (this.gedrueckt("nochmal")) { this.scene.restart(); return; }
-    if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return; }
-    if (this.geschafft && this.gedrueckt("weiter")) {
-      const n = naechstesLevel(this.levelName);
-      if (n) this.scene.start("probe", { level: n.name, spieler });
-      else this.scene.start("auswahl", { level: this.levelName, spieler });
-      return;
-    }
+    if (this.bedienen()) return;
 
-    // --- DIE POKALANZEIGE. Sie fuellt sich von unten.
-    const voll = fuellstand(this.gefuellt, this.level.GRENZEN);
-    const h = Math.max(1, Math.round(this.pokalHoehe * voll));
-    this.pokalVoll.setCrop(0, this.pokalHoehe - h, this.pokalVoll.width, h);
-    this.pokalVoll.setVisible(voll > 0.01);
     this.alsWolf(weiter[0]!.z, () => this.torZeigen(offen));
 
     // --- Darstellung: die Entscheidung faellt in der frameworkfreien Logik
@@ -3865,9 +4043,6 @@ export class SzeneProbe extends Phaser.Scene {
     });
     const { koerper, amBoden, vx } = weiter[0]!;
 
-    this.platinMarke.setFillStyle(
-      this.platinMoeglich ? W.PLATIN_FARBE : 0x2b2f36);
-    this.platinMarke.setAlpha(this.platinMoeglich ? 1 : 0.35);
     // Verborgen wird nichts geschrieben: Ein Text zeichnet bei jeder Aenderung neu, und niemand liest ihn.
     // Sichtbar viermal je Sekunde: Jedes Neuschreiben laedt eine Textur hoch und verfaelschte die Bildrate darunter.
     if (this.anzeige.visible && anzeigeFaellig()) this.anzeige.setText(
@@ -3951,8 +4126,8 @@ export class SzeneProbe extends Phaser.Scene {
      *
      * Das ist der Teil der Strafe, den man nicht an einer Zahl abliest,
      * sondern in den Fingern merkt: Der Rueckstoss traegt, und man kann
-     * nichts dagegen tun. In einer Sprungfolge ueber Wasser ist das oft
-     * das Aus - und genau dort stehen die Fuechse.
+     * nichts dagegen tun. Ueber eine Kante traegt er seit ADR 0073 nicht
+     * mehr - wer aber auf Klappe oder Kahn taumelt, kann trotzdem baden.
      */
     this.taumel = Math.max(0, this.taumel - dt);
     const richtung = (this.taumel > 0 || this.geschafft) ? 0
@@ -3971,6 +4146,21 @@ export class SzeneProbe extends Phaser.Scene {
     // Auf dem Walm rutscht man, ob man will oder nicht. Springen geht.
     if (this.schraege?.startsWith("dach") && amBoden)
       vx = Math.min(RUTSCH_TEMPO, Math.max(0, koerper.velocity.x) + RUTSCH_ZUG * dt);
+    /*
+     * DER RUECKSTOSS ENDET AN DER KANTE (ADR 0073). Solange er nach einem
+     * Treffer taumelt, traegt ihn der Stoss nicht von festem Grund ueber die
+     * Kante. Vorher landete er am ersten Ufer von Level 1, wurde vom Ball
+     * des ersten Fuchses getroffen und lag im Wasser - Karten leer, zurueck
+     * an den Start, und das bei den meisten Testspielern in den ersten
+     * fuenfzehn Sekunden. Ein Schubs vom Autoscooter ist kein Treffer und
+     * bleibt, wie er ist.
+     */
+    if (this.taumel > 0 && !geschubst && vx !== 0) {
+      const traeger = this.physics.world.staticBodies;
+      const fuss = koerper.bottom, dort = koerper.center.x + vx * dt;
+      vx = rueckstossAnDerKante(vx, amBoden || grundUnter(koerper.left, koerper.right, fuss, traeger),
+                                grundUnter(dort, dort, fuss, traeger));
+    }
     koerper.setVelocityX(vx);
 
     // --- Pokale. Die liegen weiter frei - sie sind der Fund, nicht die

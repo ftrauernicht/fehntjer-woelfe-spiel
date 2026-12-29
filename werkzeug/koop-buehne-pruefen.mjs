@@ -178,7 +178,7 @@ try {
     await halten(["KeyL"], 120);
     const treffer = await bis(`s.koopStellen.stand.paesse[0].treffer`, 4000);
     await foto("3b-doppelpass");
-    pruefe(treffer, "zugespielt und dann ins Tor: Doppelpass - Tor!");
+    pruefe(treffer, "zugespielt und dann ins Tor: Doppelpass! Tor!");
     pruefe(await bis(`s.koopStellen.stand.sperren[2].auf >= 0.99`, 2000), "und das Schleusentor dahinter geht auf");
   }
 
@@ -221,7 +221,7 @@ try {
     const text = await werten(`${A}.children.list.filter((o) => o.text).map((o) => o.text).join("|")`);
     await werten(`void ${A}.waehlen(${A}.tafeln.findIndex((t) => t.name === "koop-probe"))`);
     const hinweis = await werten(`${A}.hinweis.text`);
-    pruefe(text.includes("Nur zu zweit") && hinweis.includes("„Zu zweit“"), `und sagt freundlich, wie es geht: „Nur zu zweit“, gewaehlt: „${hinweis}“`);
+    pruefe(text.includes("Geht nur zu zweit") && hinweis.includes("„Zu zweit“"), `und sagt freundlich, wie es geht: „Geht nur zu zweit“, gewaehlt: „${hinweis}“`);
     await foto("5a-auswahl-allein");
     await werten(`void messhaken.scene.getScene("auswahl").scene.start("auswahl", { spieler: 2 })`);
     await schlaf(500);

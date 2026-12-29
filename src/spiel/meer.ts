@@ -296,7 +296,7 @@ export class Meer {
       const pose = nah ? "verleiher-zeigt" : "verleiher-winkt";
       // Nah zeigt sie aufs Wasser hinaus, zum Tretboot; von weitem winkt sie dem Wolf entgegen.
       if (this.verleih.bild.frame.name !== pose) this.verleih.bild.setFrame(pose).setFlipX(nah);
-      this.verleih.ruf.setVisible(nah).sagen("Die Fahne zeigt den Wind.\nWeht sie zu dir hin: kurz warten!\nOder nimm das Tretboot.");
+      this.verleih.ruf.setVisible(nah).sagen("Weht die Fahne zu dir hin, warte kurz.\nOder nimm das Tretboot!");
     }
   }
 }

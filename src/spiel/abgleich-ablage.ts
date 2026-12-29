@@ -8,7 +8,7 @@
  *      gibt es die ganze Funktion nicht, nicht einmal ihre Knoepfe;
  *   2. kein Direktstart mit `?level=` - so starten alle Messwerkzeuge und
  *      Bots, und die sollen keine Daten beim Dienst erzeugen;
- *   3. der Schalter hinter der Elternschranke, zuerst AUS.
+ *   3. der Schalter "Online" hinter der Elternschranke, zuerst AUS (ADR 0066).
  *
  * Abgeglichen wird still: beim Start, nach jedem gemerkten Erfolg, beim
  * Profilwechsel. Kein Ladebalken, kein Fehler fuers Kind - nur das kleine
@@ -32,8 +32,8 @@ const TEIL = "abgleich";
 
 /** Gibt es die Funktion in diesem Bau und diesem Start? Sonst keine Knoepfe dafuer. */
 export const dienstDa = (): boolean => DIENST !== "" && !DIREKT;
-/** Und ist sie auf diesem Geraet eingeschaltet? */
-export const eingeschaltet = (): boolean => dienstDa() && einstellungen().abgleich;
+/** Und ist sie auf diesem Geraet eingeschaltet? Das macht der Schalter "Online" (ADR 0066, spiel/online.ts). */
+export const eingeschaltet = (): boolean => dienstDa() && einstellungen().online;
 export const dienstAdresse = (): string => DIENST;
 
 // --- DIE VERBINDUNG JE PROFIL ---------------------------------------------------
@@ -169,7 +169,7 @@ function uebernehmen(id: string, geheimnis: string, roh: unknown): EinloesErgebn
   return "ok";
 }
 
-/** "Ich spiele schon": acht Bildzeichen vom anderen Geraet. */
+/** "Ich hab schon einen Wolf": acht Bildzeichen vom anderen Geraet. */
 export async function codeEinloesen(code: readonly Koppelzeichen[]): Promise<EinloesErgebnis> {
   if (!eingeschaltet()) return "fehler";
   const r = await anfrage("/profil/koppeln", "POST", { code });

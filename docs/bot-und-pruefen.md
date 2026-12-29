@@ -342,6 +342,7 @@ Schnelllauf weder wiederholbar noch sicherbar.
 
 ```bash
 node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
+node werkzeug/rueckstoss-pruefen.mjs   # Level 1, erstes Ufer: Treffer stößt nicht ins Wasser (CI, ADR 0073)
 node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
 node werkzeug/mitschnitt-pruefen.mjs --zuzweit   # dasselbe mit zwei Spielern an einer Tastatur
 ```

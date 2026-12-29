@@ -7,8 +7,11 @@ import { SzeneFanshop } from "./spiel/szene-fanshop.js";
 import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
 import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
+import { SzenePause } from "./spiel/szene-pause.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
+import { eingabeartBeobachten } from "./spiel/eingabeart.js";
+import { drehHinweisEinbauen } from "./spiel/dreh-hinweis.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
@@ -44,16 +47,21 @@ const spiel = new Phaser.Game({
   // Das sind genau die, die das Menue stark verkleinert zeigt - wolf-titel und
   // das Kulissenpaket "menue" (ADR 0057). Alle anderen bleiben, wie sie waren.
   render: { mipmapFilter: "LINEAR_MIPMAP_LINEAR" },
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  // Mittig stellt das Raster in index.html (#spiel). Phasers eigene Mitte kam bis zum 28.12.2026
+  // dazu und rueckte das Bild doppelt: hochkant auf dem Handy weit unter die Mitte.
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER },
   physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 }, debug: false } },
   // Vier Finger zugleich, von Anfang an. Phaser kennt sonst nur EINEN: Lag der
   // Handballen schon auf dem Tablet, ging der Tipp des Fingers im Menue verloren.
   // (Die Touch-Knoepfe im Level legten bisher erst dort weitere Zeiger an.)
   input: { activePointers: 4 },
-  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop()]
+  // Kein "Phaser v4 ..." in der Konsole der ausgelieferten Seite (ADR 0070).
+  banner: import.meta.env.DEV,
+  // Die Pause steht hinten: Sie liegt ueber dem Level und wird nie von selbst gestartet (ADR 0069).
+  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop(), new SzenePause()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop(),
        // Die weltweite Bestenliste nur im Bau, der sie hat (VITE_BESTENLISTE, ADR 0060).
-       ...(bestenlisteDa() ? [new SzeneBestenliste()] : [])],
+       ...(bestenlisteDa() ? [new SzeneBestenliste()] : []), new SzenePause()],
 });
 
 kulisseZusammenfuehren(spiel);
@@ -70,6 +78,9 @@ addEventListener("resize", () => {
   if (b !== spiel.scale.width) spiel.scale.setGameSize(b, W.BILD.hoehe);
 });
 vollbildBeimErstenTippen();
+eingabeartBeobachten();
+// Hochkant auf dem Handy: ein Handy, das sich quer dreht (ADR 0068).
+drehHinweisEinbauen();
 
 /**
  * Nur im Entwicklungslauf: Das Spiel haengt am Fenster, damit sich Sprunghoehe,

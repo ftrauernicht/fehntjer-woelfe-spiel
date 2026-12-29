@@ -25,11 +25,22 @@ COPY . .
 #   --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de        (ADR 0054)
 #   --build-arg VITE_TREFF_DIENST=wss://api.fehntjer-woelfe.de/treff       (ADR 0058)
 #   --build-arg VITE_BESTENLISTE=an                                         (ADR 0060)
+#
+# Fuer Eltern (ADR 0070), ebenfalls aus Repository-Variablen, leer heisst "nicht da":
+#   --build-arg SPIEL_BETREIBER='{"name":…,"anschrift":[…],"email":…}'    Impressum/Datenschutz;
+#                 ohne: gelten die Angaben aus deploy/betreiber.json (dort Platzhalter -> keine Seiten)
+#   --build-arg VITE_SPENDE_ENTWICKLUNG=https://…  --build-arg VITE_SPENDE_VEREIN=https://…
+#                 ohne beide: kein Knopf "Spenden"
 ARG VITE_ABGLEICH_DIENST=""
 ARG VITE_TREFF_DIENST=""
 ARG VITE_BESTENLISTE=""
+ARG SPIEL_BETREIBER=""
+ARG VITE_SPENDE_ENTWICKLUNG=""
+ARG VITE_SPENDE_VEREIN=""
 RUN VITE_ABGLEICH_DIENST="$VITE_ABGLEICH_DIENST" VITE_TREFF_DIENST="$VITE_TREFF_DIENST" \
-    VITE_BESTENLISTE="$VITE_BESTENLISTE" npm run spiel:bauen
+    VITE_BESTENLISTE="$VITE_BESTENLISTE" SPIEL_BETREIBER="$SPIEL_BETREIBER" \
+    VITE_SPENDE_ENTWICKLUNG="$VITE_SPENDE_ENTWICKLUNG" VITE_SPENDE_VEREIN="$VITE_SPENDE_VEREIN" \
+    npm run spiel:bauen
 
 # --- 2. Ausliefern -----------------------------------------------------------
 FROM caddy:2-alpine

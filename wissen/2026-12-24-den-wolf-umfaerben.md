@@ -154,6 +154,42 @@ klein und hatte den Schirm seitlich; die Schuhbilder im Laden wirkten wie klobig
   meldet es nur als Warnung; der Fingerabdruck der Karten ändert sich trotzdem, und der Bau
   läuft neu. Mit `newline=""` lesen und schreiben.
 
+## Augenfarben (28.12.2026)
+
+Für [ADR 0071](../decisions/0071-augenfarben-im-fanshop.md) am eigenen Rig angesehen und gemessen.
+
+- **Die Iris ist flach.** Vier Blautöne (#4295CD, #4A96CA, #3D97D3, #4895CA), alle mit
+  Helligkeit 130–133. Schatten und Licht gibt es in ihr nicht; andere Töne entstehen nur an
+  den Kanten, mit Pupille, Ring (#1E1E22), Lederhaut (#F5F5F6) und deren Schatten gemischt.
+  Darum reicht je Augenfarbe eine Farbe.
+- **Im Atlas ist die Iris klein:** rund 160 Bildpunkte je Bild mit etwas Iris, davon die
+  Hälfte Rand. Wie der Rand gefärbt wird, sieht man darum sofort.
+- **Die Lederhaut ist auch bläulich**, aber nur um 11 (#BABFC5, #BFC3C7). Die Grenze für die
+  Iris (Blau 60 über Rot) liegt weit von beiden.
+- **In der Pupillenfläche liegen zwei Irisstücke**, die beim Blick stillstehen
+  (`PUPILLEN.aus`). Das entscheidet `figurSvg` an der Füllfarbe; in einer umgefärbten Karte
+  hätten sie eine andere und wanderten mit der Pupille. In Bereichs- und Musterkarte fiel das nie auf, weil das ganze Auge dort schwarz
+  ist. Für die Augenkarte steht die alte Farbe jetzt am Pfad (`data-vorlage`). Bereichs- und
+  Musterkarten blieben dadurch Byte für Byte gleich.
+- **Erster Versuch: über die Helligkeit wie beim Fell.** Zwei Fehler, beide erst in der
+  Vergrößerung zu sehen. Mit der Schwelle der Bereichskarte (24 von 255) blieben fast weiße
+  Randpunkte mit einem Hauch Blau stehen: hellblaue Pünktchen um eine braune Iris. Ohne
+  Schwelle wurde ein grauer Randpunkt (etwa 97,108,118 mit einem Fünftel Iris) zu einem satten
+  Dunkelgrün, weil die Helligkeit allein nicht sagt, wie viel davon Iris ist; der Rand sah
+  gepunktet aus. Der Vergleich mit dem direkt aus dem Rig gezeichneten Auge zeigte den Rand dort
+  glatt.
+- **Was trägt: den Iris-Anteil herausrechnen.** Ein Randpunkt ist a Teile Iris und 1 − a Teile
+  Nachbar; die Augenkarte liefert a. Neu = alt + a · (neue Farbe − #4295CD). Das ist an jeder
+  Art Kante richtig, gegen Schwarz, Weiß und Grau.
+- **Lid in „autsch“:** Das Augenteil wird gestaucht, die Karte kommt aus derselben Pose und
+  staucht mit. Am Bild und im laufenden Streifen geprüft: keine blauen Reste im halb
+  geschlossenen Auge.
+- **Am ganzen Kopf ist die Iris auf einer Ladenkarte keine zehn Punkte groß.** Die Augenkarten
+  zeigen die Augen darum aus der Nähe, in einem Oval mit Ring; eine gerade Schnittkante quer
+  durchs Fell sah nach Fehler aus.
+- **`werkzeug/fanshop-film.mjs` lieferte leere Streifen**, seit das Menü nur den kleinen Wolf
+  lädt (ADR 0056). Es lädt den ganzen Atlas jetzt selbst nach.
+
 ## Nachmachen
 
 ```bash

@@ -96,12 +96,41 @@ export function torTafel(gefuellt: number, getreten: number, g: Grenzen, z?: Zet
  * Ob der Auftrag gerade zu sehen sein soll, entscheidet die Szene (`auftrag`):
  * am Anfang, solange der Wolf am Start steht, und auf Taste I.
  */
-/** Unter dem Auftrag: wie man ihn wiederfindet - mit Tasten oder mit den Touch-Knoepfen. */
-const NOCHMAL = "\n\n(Taste I zeigt das nochmal.)", NOCHMAL_TOUCH = "\n\n(Der ?-Knopf zeigt das nochmal.)";
+/**
+ * Unter dem Auftrag ("Aufgabe"): wie man ihn wiederfindet - mit der Taste I
+ * oder dem ?-Knopf. Am Gamepad gibt es dafuer keinen Knopf, darum steht dort nichts.
+ */
+const NOCHMAL = "\n\nTaste I zeigt das wieder.", NOCHMAL_TOUCH = "\n\nDer ?-Knopf zeigt das wieder.";
+/**
+ * Am geschlossenen Tor: wie man neu anfaengt - mit der Taste R, dem ↻-Knopf oben
+ * rechts oder am Gamepad ueber die Pause (Start, dann "Nochmal", ADR 0069).
+ * Der Nachsatz ist der des Betreibers, mit seinem Bindestrich: Neu anfangen
+ * kostet die Punkte dieses Laufs.
+ */
+const neuerAnlauf = (art: "tasten" | "touch" | "pad"): string =>
+  `\nGeh zurück oder ${art === "touch" ? "tipp auf ↻ und fang neu an" : art === "pad" ? "fang in der Pause neu an" : "fang mit R neu an"}`
+  + " - dann verlierst du aber auch alle Punkte!";
 
-export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string; touch?: boolean; zuZweit?: boolean; gefuellt: number; getreten: number;
-                                kachelnBisTor: number; seitOffen: number | null;
+/**
+ * DER STAND HINTER EINER ZEILE DES AUFTRAGS: ein Haken, wenn es reicht, sonst
+ * was noch fehlt - aber erst, wenn schon etwas geschafft ist. Am Anfang sagt
+ * "noch 8 Bälle" nichts, was die Zeile davor nicht sagt. Mit I oder ? mitten
+ * im Level stand sonst derselbe Auftrag da, auch wenn alle Baelle schon
+ * weggetreten waren (Testrunde 2).
+ */
+const stand = (rest: number, angefangen: boolean, wort: (n: number) => string): string =>
+  !rest ? "  ✓" : angefangen ? `  Noch ${wort(rest)}.` : "";
+
+/**
+ * `touch`: ?, ↻ und ☰ stehen da. `ohneSteuer`: aber die Steuerknoepfe nicht
+ * ("Knöpfe: Aus", spiel/touch-knoepfe.ts) - dann nennt der Auftrag keinen
+ * Ball-Knopf, den es nicht gibt. `pad`: Gespielt wird mit dem Gamepad
+ * (spiel/eingabeart.ts). Alles aendert nur den Text, nie das Spiel.
+ */
+export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string; touch?: boolean; ohneSteuer?: boolean; pad?: boolean; zuZweit?: boolean;
+                                gefuellt: number; getreten: number; kachelnBisTor: number; seitOffen: number | null;
                                 zettel?: Zettel; zebra?: boolean; vergessen?: string | null }, g: Grenzen): string | null {
+  const art = l.touch ? "touch" : l.pad ? "pad" : "tasten";
   const z = l.zettel ?? KEIN_ZETTEL;
   if (l.zebra) return "Warte am Zebrastreifen,\ndann halten die Autos für dich an.";
   if (stadionOffen(l.gefuellt, l.getreten, g, z))
@@ -110,25 +139,28 @@ export function torHinweis(l: { auftrag: boolean; titel?: string; tipp?: string;
   if (l.kachelnBisTor < W.TOR_HINWEIS_AB) {
     const f = torFehlt(l.gefuellt, l.getreten, g, z);
     if (z.fehlt.length)
-      return `Das Stadiontor ist noch zu.\nEs fehlt: ${aufzaehlen(z.fehlt)}${f.punkte ? ` und ${punkte(f.punkte)} bis Bronze` : ""}.`
-        + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
+      return `Das Stadiontor ist noch zu.\nDu brauchst noch ${aufzaehlen(z.fehlt)}${f.punkte ? ` und ${punkte(f.punkte)} bis Bronze` : ""}.`
+        + neuerAnlauf(art);
     const tritt = `ritt noch ${baelle(f.baelle)} weg`, hol = `ol noch ${punkte(f.punkte)} bis Bronze`;
     return "Das Stadiontor ist noch zu.\n"
       + (f.baelle ? `T${tritt}${f.punkte ? ` und h${hol}` : ""}.` : `H${hol}.`)
-      + "\nGeh zurück - oder drück R für einen neuen Anlauf.";
+      + neuerAnlauf(art);
   }
-  if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nEin Stück zurück liegt noch etwas vom Einkaufszettel.`;
+  if (l.vergessen) return `Hast du ${l.vergessen} vergessen?\nLauf ein Stück zurück!`;
   // Der Name obenan: Ohne ihn hielt ein Kind Level 2 fuer Level 1, bis die Muehle kam.
   const kopf = l.titel ? `${l.titel}\n\n` : "";
-  // Zu zweit tritt jeder mit seiner Taste (ADR 0049); Touch hat nur Spieler 1.
-  const nochmal = l.touch ? NOCHMAL_TOUCH : NOCHMAL, tritt = l.touch ? "mit dem Ball-Knopf" : l.zuZweit ? "(Taste F oder L)" : "(Taste X)";
+  // Zu zweit tritt jeder mit seiner Taste (ADR 0049); Touch hat nur Spieler 1. Allein treten
+  // X und K (spiel/eingabe-quellen.ts, BELEGUNG_ALLEIN) - genannt wie in der Hilfe.
+  const nochmal = art === "touch" ? NOCHMAL_TOUCH : art === "pad" ? "" : NOCHMAL;
+  const tritt = art === "touch" ? (l.ohneSteuer ? "" : " mit dem Ball-Knopf") : art === "pad" ? " mit dem linken oder rechten Knopf"
+    : l.zuZweit ? " mit F oder L" : " mit X oder K";
   // Was neu ist, steht unter dem Auftrag (Rueckmeldung 23.12.2026: Schilder und Auftrag versteht man).
   const neu = l.tipp ? `\n\n${l.tipp}` : "";
-  if (l.auftrag && z.alle.length)
-    return kopf + `Nach dem Spiel gibt es Tee!\nBring ${aufzaehlen(z.alle)} mit\nund fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + neu + nochmal;
-  if (l.auftrag)
-    return kopf + "So kommst du ins Stadion:\n"
-      + `Tritt mindestens ${baelle(g.torBaelle)} weg ${tritt}\n`
-      + `und fülle den Pokal bis Bronze (${punkte(g.bronze)}).` + neu + nochmal;
-  return null;
+  // Zwei kurze Zeilen; wie viele Punkte Bronze sind, zeigt der Pokal oben (ADR 0067).
+  if (!l.auftrag) return null;
+  const f = torFehlt(l.gefuellt, l.getreten, g, z), angefangen = l.gefuellt > 0 || l.getreten > 0 || z.fehlt.length < z.alle.length;
+  const pokal = `Füll den Pokal bis Bronze.${stand(f.punkte, angefangen, punkte)}`;
+  if (z.alle.length)
+    return kopf + `Bring ${aufzaehlen(z.alle)} mit.${stand(z.fehlt.length, angefangen, () => aufzaehlen(z.fehlt))}\n${pokal}` + neu + nochmal;
+  return kopf + `Tritt ${baelle(g.torBaelle)}${tritt} weg.${stand(f.baelle, angefangen, baelle)}\n${pokal}` + neu + nochmal;
 }

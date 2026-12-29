@@ -239,14 +239,14 @@ export const FUND_WERT: Record<"bronze" | "silber" | "gold", number> = {
  * `torBaelle` weggetretene Baelle - beides aus GRENZEN des Levels.
  */
 /**
- * Wie lange der Auftrag am Anfang und "Tor offen" zu lesen sind, in Sekunden.
- * Acht Sekunden waren fuer ein Kind zu kurz: Es drueckte R, um den Auftrag
- * nochmal zu sehen (Rueckmeldung 23.12.2026). Darum laenger, und solange der
- * Wolf noch am Start steht, bleibt er ohnehin stehen; mit I kommt er wieder.
+ * Wie lange der Auftrag hoechstens steht, wenn Taste I oder der ?-Knopf ihn
+ * zurueckholt, in Sekunden; die naechste Bewegung nimmt ihn schon vorher weg.
+ * Am Levelanfang steht er, bis der Wolf sich zum ersten Mal bewegt
+ * (szene-probe.ts, `auftragWeg`; Rueckmeldung 28.12.2026: Er verdeckte die
+ * Mitte zu lange). Acht Sekunden waren fuer ein Kind zu kurz zum Lesen
+ * (Rueckmeldung 23.12.2026).
  */
 export const AUFTRAG_DAUER = 14;
-/** So viele Kacheln vom Start weg, bis der Auftrag nach AUFTRAG_DAUER geht. */
-export const AUFTRAG_START_NAH = 6;
 export const TOR_OFFEN_MELDUNG = 3;
 /** Ab so vielen Kacheln vor dem Tor sagt das Spiel, was noch fehlt. */
 export const TOR_HINWEIS_AB = 9;
@@ -281,9 +281,9 @@ export const GEGNER_ABPRALL = 0.42;
  *   1. FUENF Baelle aus dem Pokal. Das kann einen ganzen Rang kosten.
  *   2. Sie fliegen SICHTBAR heraus und sind weg. Man sieht, was es
  *      gekostet hat, statt es an einer Zahl ablesen zu muessen.
- *   3. Ein halbe Sekunde TAUMELN: keine Steuerung, kein Tritt. In einer
- *      Sprungfolge ueber Wasser ist das oft das Aus - und genau dort
- *      stehen die Fuechse.
+ *   3. Ein halbe Sekunde TAUMELN: keine Steuerung, kein Tritt. Ueber eine
+ *      Kante ins Wasser traegt das seit ADR 0073 nicht mehr; auf Klappe
+ *      und Kahn kann eine halbe Sekunde ohne Steuerung trotzdem reichen.
  */
 export const GEGNER_KOSTET = 5;
 
@@ -303,7 +303,12 @@ export const TAUMEL_DAUER = 0.5;
 /** Wie schnell die verlorenen Baelle aus dem Wolf herausspritzen. */
 export const VERLUST_WUCHT = 290;
 export const GEGNER_SCHONFRIST = 1.2;
-/** Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt. */
+/**
+ * Der Stoss eines Treffers. Er war einmal so bemessen, dass er am Wassersaum
+ * ins Aus schickt (ADR 0018). Seit ADR 0073 endet er an der Kante
+ * (`rueckstossAnDerKante` in welt.ts) - die Staerke blieb, damit ein Treffer
+ * auf freiem Feld sich anfuehlt wie vorher.
+ */
 export const GEGNER_RUECKSTOSS = 520;
 export const GEGNER_RUECKSTOSS_HOCH = 300;
 

@@ -9,7 +9,7 @@ kunst/vorlage/   Referenzbild, freigestellt und nachgezeichnet
 kunst/teile/     die zerschnittenen Koerperteile + teile.json
 kunst/           wolf.mjs, laufzyklus.mjs - handgebaute Figur (stillgelegt)
 kunst/           atlas-raster.mjs  Ausschnitt und Bildzahlen des Wolf-Atlas, fuer Atlas und Karten
-                 ausstattung.mjs   welcher Pfad Fell, Trikot oder Schuh ist; Muster, Kopfmatrix
+                 ausstattung.mjs   welcher Pfad Fell, Trikot, Schuh oder Iris ist; Muster, Kopfmatrix
 kunst/muster/    Fellmuster je Koerperteil (Fanshop)
 kunst/artikel/   Kopf-Artikel in Kopfkoordinaten (Fanshop)
 werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
@@ -36,11 +36,15 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  atlas.mjs          Animationen aus dem Rig zu einem
                                     Sprite-Atlas fuer Phaser (npm run atlas)
                  symbol.mjs         App-Symbol und Manifest fuer den
-                                    Home-Bildschirm (laeuft mit npm run atlas)
+                                    Home-Bildschirm (laeuft mit npm run atlas);
+                                    legt docs/link-vorschau.png mit dazu
                  vorschau-bild.mjs  Vorschaubild fuer GitHub (Social Preview) aus
                                     dem Rig nach docs/social-preview.png
-                 fanshop-atlas.mjs  Bereichs- und Musterkarten, Kopfmatrizen und
-                                    Kopf-Artikel fuer den Fanshop (ADR 0048; laeuft
+                 link-vorschau.mjs  Bild fuer geteilte Links (og:image, 1200x630):
+                                    Menue-Landschaft aus dem Spiel, Wolf aus dem
+                                    Rig, Schriftzug; nach docs/link-vorschau.png
+                 fanshop-atlas.mjs  Bereichs-, Augen- und Musterkarten, Kopfmatrizen und
+                                    Kopf-Artikel fuer den Fanshop (ADR 0048, 0071; laeuft
                                     mit npm run atlas, neu nur bei Aenderung)
                  fanshop-pruefen.mjs Punkte, Kauf, Speicher, Umfaerben ohne Browser
                  fanshop-messen.mjs was das Umfaerben im Browser kostet
@@ -62,6 +66,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
                  fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
+                 rueckstoss-pruefen.mjs feste Tastenfolgen am ersten Ufer von
+                                    Level 1: ein Treffer stoesst nicht mehr ins
+                                    Wasser, drei sind weiter Rot (CI, ADR 0073)
                  bestenliste-einheit.mjs Bestenliste ohne Browser: Format, Urteil,
                                     Rangfolge, Namen (CI, ADR 0060)
                  bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,
@@ -72,6 +79,13 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     bis in die Liste, Menue mit Tasten
                  bestenliste-fern-pruefen.mjs online zu zweit: Lauf in beiden
                                     Ablagen, von der Pruefseite anerkannt
+                 rechtliches-vite.mjs Vite-Plugin: Impressum und Datenschutz mit
+                                    den Angaben des Betreibers, nur vollstaendig
+                                    und ohne Entwurf ausgeliefert (ADR 0070)
+                 rechtliches-pruefen.mjs die Regel dazu und der gebaute Ordner:
+                                    kein Platzhalter, kein Entwurf, keine
+                                    Debug-Meldung, Link-Vorschau im Kopf und
+                                    ihr Bild im Bau (CI, ADR 0070)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -85,9 +99,11 @@ treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterre
                  Dockerfile     der Treff als Container, gebaut aus dem Wurzelordner
                  package.json   eigene Abhängigkeit (ws; npm install in treff/)
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
+                 betreiber.json  Name, Anschrift, E-Mail fuer Impressum und Datenschutz; im Repo Platzhalter (ADR 0070)
                  pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
 .github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer (ADR 0054, 0058, 0060)
 src/index.html   das Spiel
+src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
@@ -96,15 +112,17 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  erfolge.ts   was geschafft ist und was offen steht (ADR 0034)
                  fanshop.ts   Punkte, Katalog-Schema, Kauf, Anlegen, "Neu" (ADR 0048)
                  fanshop-katalog.ts  die Artikel als Daten
-                 umfaerben.ts den Atlas umfaerben, Kopf-Artikel platzieren (ADR 0048)
-                 menue.ts     was "Weiter" startet, die Elternschranke, Pfeile zwischen Knöpfen (ADR 0045)
+                 umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
+                 spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
+                 metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
+                 menue.ts     was "Weiter" startet, die Elternschranke mit Zahlwort (ADR 0074), Pfeile zwischen Knöpfen (ADR 0045)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
-                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Bildcode (ADR 0047)
+                 profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder (ADR 0047)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
-                 qr.ts        QR-Code für die Spielerkarte, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Landschaft, Touch, Weiterspielen, Online, Bestenliste: lesen, ändern, alte Merker übernehmen (ADR 0045)
+                 qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
+                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
                  dorf.ts      Autos, Boßelkugeln, Heuwagen, Einkaufswagen (ADR 0039)
@@ -121,7 +139,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
                  - keine davon kennt Phaser (ADR 0006)
-src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen, „Über“ und Elternschranke
+src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke
+                 fuer-eltern.ts    Impressum, Datenschutz und Spendenwege: was dieser Bau hat, Seite oeffnen (ADR 0070)
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
                  szene-fanshop.ts  der Fanshop: Reiter, Artikel, Wolf zur Probe (ADR 0048)
                  wolf-look.ts      der Wolf in seinem Look: eine Textur je Aussehen
@@ -130,22 +149,29 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen,
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
-                 karte-druck.ts    die Druckansicht der Spielerkarte
+                 karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
                  fern-spiel.ts     Online zu zweit: Sitzung, Szenenwechsel, die eigene Bildschleife, Tasten
                  fern-anzeige.ts   Online zu zweit im Level: Zeile oben, Emotes, Warte-Tafel
                  szene-bestenliste.ts die Bestenliste: Level, Kategorie, Top 10, eigener Platz (ADR 0060)
+                 online.ts         der eine Schalter „Online“: was der Bau kennt, Fanshop offen oder zu, Hinweise einmal je Sitzung (ADR 0066)
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
+                 schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
+                 pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende (ADR 0067)
+                 punkte-bild.ts    Medaille mit Band in Code; das Punkte-Bild mit Zahl (ADR 0067)
                  dorf.ts           stellt Strasse, Wagen und Zettel ins Bild
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
+                 eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü
+                 dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen

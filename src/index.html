@@ -12,7 +12,20 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wölfe">
 <meta name="theme-color" content="#BF0B02">
-<title>Fehntjer Wölfe — Probelauf</title>
+<title>Fehntjer Wölfe</title>
+<!-- Fuer geteilte Links (WhatsApp, Messenger): Text und Bild der Vorschau. Das Bild macht
+     werkzeug/link-vorschau.mjs, die Adressen muessen absolut sein. -->
+<meta name="description" content="Kostenloses Jump'n'Run für die Jugend des SV Großefehn. Ohne Werbung.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://games.fehntjer-woelfe.de/">
+<meta property="og:title" content="Fehntjer Wölfe">
+<meta property="og:description" content="Kostenloses Jump'n'Run für die Jugend des SV Großefehn. Ohne Werbung.">
+<meta property="og:image" content="https://games.fehntjer-woelfe.de/link-vorschau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Der Wolf der Fehntjer Wölfe vor einer Landschaft mit Kirche und Kühen">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html,body{margin:0;height:100%;height:100dvh;background:#10243a;overflow:hidden}
   #spiel{width:100%;height:100%;display:grid;place-items:center}
@@ -42,6 +55,33 @@
     background:#18181b;border:3px solid #fff;border-radius:14px;padding:12px 28px;cursor:pointer}
   #laden.fehler .bahn,#laden.fehler [data-prozent]{display:none}
   @media (prefers-reduced-motion:reduce){#laden .balken{animation:none;left:3px}}
+  /* Der Dreh-Hinweis (ADR 0068, spiel/dreh-hinweis.ts): nur mit dem Finger und hochkant. Er steht
+     im leeren Band ueber dem Spielbild (das Bild ist 16:9 und mittig, also 56.25vw hoch) und
+     verdeckt nichts davon. Ein Handy dreht sich quer, das Spielbild darin wird gross. Darunter
+     zwei Worte: Das Bild allein verstanden nicht alle (Testrunde 29.12.2026).
+     Flex statt Grid: Im Grid loeste "88%" am iPad gegen keine feste Hoehe auf, und das Bild
+     rutschte 180 px tief ins Spielbild (Menuetitel, Aufgabenkasten). Hier zaehlt die Hoehe
+     des Bandes: Bild und Wort zusammen bleiben darin, auch am Tablet hochkant. */
+  #drehen{display:none;position:fixed;left:0;right:0;top:0;z-index:20;
+    height:calc((100vh - 56.25vw) / 2);height:calc((100dvh - 56.25vw) / 2);min-height:96px;
+    padding:env(safe-area-inset-top) 0 6px;box-sizing:border-box;overflow:hidden;
+    flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    transition:opacity .25s ease;-webkit-tap-highlight-color:transparent;cursor:pointer}
+  #drehen svg{flex:0 1 auto;min-height:0;height:min(72%,44vw,220px);width:auto;overflow:visible}
+  #drehen span{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;color:#fff;
+    font-size:clamp(20px,6vw,34px);line-height:1.1;letter-spacing:.01em;user-select:none;-webkit-user-select:none}
+  @media (orientation:portrait) and (pointer:coarse){#drehen{display:flex}}
+  #drehen.weg{opacity:0;pointer-events:none}
+  #drehen .handy,#drehen .bild,#drehen .pfeil{transform-origin:100px 100px}
+  #drehen .handy{animation:drehen-handy 3.6s ease-in-out infinite}
+  #drehen .bild{animation:drehen-bild 3.6s ease-in-out infinite}
+  #drehen .pfeil{animation:drehen-pfeil 3.6s ease-in-out infinite}
+  @keyframes drehen-handy{0%{transform:rotate(0);opacity:0}8%{opacity:1}28%{transform:rotate(0)}
+    52%{transform:rotate(-90deg)}84%{transform:rotate(-90deg);opacity:1}94%{transform:rotate(-90deg);opacity:0}
+    100%{transform:rotate(0);opacity:0}}
+  @keyframes drehen-bild{0%,28%{transform:rotate(0) scale(1)}52%,100%{transform:rotate(90deg) scale(1.79)}}
+  @keyframes drehen-pfeil{0%{opacity:0}8%,30%{opacity:1}46%,100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){#drehen .handy,#drehen .bild,#drehen .pfeil{animation:none}}
 </style>
 </head>
 <body>
@@ -54,6 +94,32 @@
   <button type="button" data-neu>Noch mal versuchen</button>
 </div>
 <div id="spiel"></div>
+<div id="drehen" aria-label="Handy quer halten" role="img">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <defs><clipPath id="drehen-schirm"><rect x="71" y="48" width="58" height="104" rx="5"/></clipPath></defs>
+    <g class="pfeil" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M164 46 A84 84 0 0 0 36 46"/>
+      <path d="M50 42 L36 46 L37 31"/>
+    </g>
+    <g class="handy">
+      <rect x="64" y="38" width="72" height="124" rx="14" fill="#18181b" stroke="#ffffff" stroke-width="4"/>
+      <rect x="92" y="42" width="16" height="3" rx="1.5" fill="#8a9099"/>
+      <rect x="71" y="48" width="58" height="104" rx="5" fill="#10243a"/>
+      <g clip-path="url(#drehen-schirm)">
+        <g class="bild">
+          <rect x="71" y="83.7" width="58" height="32.6" fill="#8fc5e8"/>
+          <ellipse cx="116" cy="90" rx="7" ry="2.8" fill="#ffffff"/>
+          <rect x="71" y="107" width="58" height="9.3" fill="#5f9e3a"/>
+          <rect x="84" y="99.5" width="6" height="7.5" rx="1.5" fill="#bf0b02"/>
+          <path d="M84.6 95.2 L85.2 91.6 L86.9 94 Z M90.4 95.2 L89.8 91.6 L88.1 94 Z" fill="#8a9099"/>
+          <circle cx="87.5" cy="96.6" r="3" fill="#8a9099"/>
+          <circle cx="112" cy="104" r="3" fill="#ffffff" stroke="#18181b" stroke-width="1"/>
+        </g>
+      </g>
+    </g>
+  </svg>
+  <span aria-hidden="true">Quer halten</span>
+</div>
 <script type="module" src="./haupt.ts"></script>
 </body>
 </html>

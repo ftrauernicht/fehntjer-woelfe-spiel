@@ -44,6 +44,13 @@ export const VORLAGE = {
 } as const satisfies Record<string, Verlauf>;
 
 /**
+ * DIE IRIS DER VORLAGE: ein flaches Blau ohne Schatten und Licht (ADR 0071).
+ * Die vier Toene der Zeichnung (#4295CD, #4A96CA, #3D97D3, #4895CA) liegen
+ * hoechstens sechs Stufen auseinander; gerechnet wird mit dem haeufigsten.
+ */
+export const IRIS = "#4295CD";
+
+/**
  * Eine Tafel von 256 Farben: Helligkeit -> neue Farbe.
  * Stuetzpunkte: Schwarz bleibt Schwarz, die drei Toene der Vorlage werden die
  * drei neuen, Weiss bleibt Weiss. Dazwischen gerade Linien.
@@ -76,6 +83,8 @@ export interface Faerbung {
   readonly muster?: Uint8Array;
   readonly trikot?: Uint8Array;
   readonly schuh?: Uint8Array;
+  /** Die neue Farbe der Iris. Gilt, wo die Augenkarte traegt - eine eigene Karte, siehe faerben. */
+  readonly augen?: Rgb;
 }
 
 /**
@@ -90,20 +99,38 @@ export interface Faerbung {
 export const SCHWELLE = 24;
 
 /**
- * Faerbt `bild` an Ort und Stelle um. Alle drei Felder sind RGBA, gleich gross,
- * Bildpunkt fuer Bildpunkt aufeinander: Atlas, Bereichskarte, Musterkarte.
- * Die Musterkarte ist grau; ihr Rotwert sagt, wie viel Muster dort liegt.
+ * Faerbt `bild` an Ort und Stelle um. Alle Felder sind RGBA, gleich gross,
+ * Bildpunkt fuer Bildpunkt aufeinander: Atlas, Bereichskarte, Musterkarte,
+ * Augenkarte. Muster- und Augenkarte sind grau; ihr Rotwert sagt, wie viel
+ * Muster bzw. Iris dort liegt. Ohne Bereichskarte (`karte` null, nur die
+ * Augen werden gefaerbt) bleibt alles andere, wie es ist.
  *
  * Ein Bereich wird VOLL umgefaerbt, sobald er traegt - nicht anteilig gemischt.
  * Anteilig blieb an jeder Kante ein Saum der alten Farbe stehen: Eine halb
  * schwarze, halb graue Kante wurde zu einem Viertel grau. Voll gefaerbt wird
  * sie richtig, weil der Verlauf bei Schwarz beginnt (siehe oben).
  */
-export function faerben(bild: Uint8ClampedArray, karte: Uint8ClampedArray,
-                        musterKarte: Uint8ClampedArray | null, f: Faerbung): void {
+export function faerben(bild: Uint8ClampedArray, karte: Uint8ClampedArray | null,
+                        musterKarte: Uint8ClampedArray | null, f: Faerbung,
+                        augenKarte: Uint8ClampedArray | null = null): void {
   const n = bild.length;
+  const augen = augenKarte && f.augen ? f.augen : null;
+  const [ir, ig, ib] = rgb(IRIS);
   for (let i = 0; i < n; i += 4) {
     if (bild[i + 3] === 0) continue;
+    if (augen && augenKarte![i]! > 0) {
+      // Die Iris wird HERAUSGERECHNET, nicht ueber die Helligkeit gefaerbt:
+      // Ein Randpunkt ist a Teile Iris und (1 - a) Teile Nachbar - Pupille,
+      // Ring, Lederhaut oder deren grauer Schatten. Tauscht man genau den
+      // Iris-Anteil gegen die neue Farbe, bleibt der Nachbar, wie er war. Ueber
+      // die Helligkeit wurde ein grauer Randpunkt mit wenig Iris zu einem
+      // dunkelgruenen, und der Rand sah gepunktet aus (angesehen am 28.12.2026).
+      const a = augenKarte![i]! / 255;
+      bild[i] = bild[i]! + a * (augen[0] - ir);
+      bild[i + 1] = bild[i + 1]! + a * (augen[1] - ig);
+      bild[i + 2] = bild[i + 2]! + a * (augen[2] - ib);
+    }
+    if (!karte) continue;
     const kr = karte[i]!, kg = karte[i + 1]!, kb = karte[i + 2]!;
     const unten = kr < kg ? (kr < kb ? kr : kb) : (kg < kb ? kg : kb);
     const bereich = kr - unten >= SCHWELLE && kr >= kg && kr >= kb ? 1

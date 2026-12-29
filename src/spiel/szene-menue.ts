@@ -2,8 +2,9 @@
  * DAS HAUPTMENUE - der Startbildschirm (ADR 0045).
  *
  * Kinder von 6 bis 12 lesen hier wenig: Jede Kachel hat ein Bild und EIN
- * Wort. Was nur Erwachsene angeht (Spenden, Quellcode), liegt unter "i"
- * hinter einer Rechenaufgabe.
+ * Wort. Was nur Erwachsene angeht, liegt hinter der Elternschranke (ADR 0065, 0074):
+ * die Schalter (Profile, Online) unter dem Zahnrad bei den
+ * Einstellungen, die Spendenwege unter "i" bei den Infos.
  *
  * Eine Szene, mehrere Seiten: Die Landschaft dahinter bleibt stehen, nur der
  * Vordergrund wird neu gebaut. Entschieden wird hier nichts - was "Weiter"
@@ -20,8 +21,13 @@
  * Loeschen liegt hinter der Elternschranke.
  *
  * Weiterspielen auf anderen Geraeten (ADR 0052): nur, wenn der Bau eine
- * Dienstadresse hat. Einschalten, Spielerkarte und Erneuern liegen hinter der
- * Elternschranke; "Ich spiele schon" steht bei "Wer spielt?".
+ * Dienstadresse hat. Die Karte zum Weiterspielen und "Neue Karte" liegen hinter der
+ * Elternschranke; "Ich hab schon einen Wolf" steht bei "Wer spielt?".
+ *
+ * Online (ADR 0066): EIN Schalter fuer Weiterspielen, Online zu zweit und
+ * Bestenliste, dazu oeffnet er den Fanshop. Ist er aus, zeigt die Kachel
+ * "Fanshop" ein Schloss. Kinder werden an Erwachsene verwiesen, nie zum
+ * Einschalten gedraengt.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
@@ -36,11 +42,12 @@ import { erfolge } from "./erfolge-ablage.js";
 import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { fanshopStand, punkte } from "./fanshop-ablage.js";
+import { punkteBild } from "./punkte-bild.js";
 import { lookLaden, lookTextur } from "./wolf-look.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
 import {
-  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstAdresse, dienstDa, eingeschaltet, karteEinloesen,
+  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstDa, eingeschaltet, karteEinloesen,
   karteErneuern, kopplungHolen, linkVergessen, wartenderLink, zustand, type EinloesErgebnis, type KopplungErgebnis,
 } from "./abgleich-ablage.js";
 import { karteDrucken } from "./karte-druck.js";
@@ -56,9 +63,16 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
-import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
-import { fernSitzung, fernStarten, fernVergessen, treffAdresse, treffDa } from "./fern-spiel.js";
+import { beiWechsel, eingabeart, tastenHinweise } from "./eingabeart.js";
+import { bestenlisteDa, einreichenBald, laeufeVergessen } from "./lauf-ablage.js";
+import { fernSitzung, fernStarten, fernVergessen, treffDa } from "./fern-spiel.js";
+import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
+import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
+import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
+import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
+import { medaille } from "./punkte-bild.js";
+import type { Schalter } from "../logik/eingabe.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -72,23 +86,29 @@ const WOLF = "wolf-titel";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
-export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene"
-  | "profile" | "profilneu" | "code" | "codeneu" | "verwalten" | "elternprofil" | "loeschen"
-  | "abgleich" | "karte" | "erneuern" | "schonda" | "linkfrage"
-  | "fernschalter" | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
-  | "bestenliste";
-/** Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf "Über" zurueck. */
+export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
+  | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
+  | "karte" | "erneuern" | "schonda" | "linkfrage"
+  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage"
+  | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende";
+/**
+ * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
+ * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
+ */
 const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
-  { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "ueber", erwachsene: "ueber",
-    profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen",
+  { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "einstellungen", erwachsene: "einstellungen",
+    spenden: "ueber",
+    profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen", codealt: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
-    fernschalter: "erwachsene", online: "start" };
+    fanshopzu: "start", online: "start", zuzweitfrage: "start", onlinemehr: "onlineschalter" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
+    spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
-    karte: "karte", erneuern: "erneuern", schonda: "schonda", fernschalter: "online", online: "online" };
+    karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop", online: "online",
+    zuzweitfrage: "zuzweit", onlinemehr: "mehr" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -116,12 +136,16 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   // Online zu zweit (ADR 0058): nur in einem Bau mit Treff und nur, wenn ein Erwachsener es eingeschaltet hat.
   { id: "online", da: true },
 ];
-/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter hinter der Elternschranke an. */
-const onlineDa = (): boolean => treffDa() && einstellungen().online;
+/** Die Kachel "Online": Bau mit Treff-Adresse und Schalter "Online" hinter der Elternschranke an. */
+const onlineDa = (): boolean => treffDa() && onlineAn();
+/** Gibt es hinter "Für Erwachsene" etwas? Profile oder Online (ADR 0065, 0066). */
+const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut();
+/** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
+type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop";
 const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
   k.da && (k.id !== "online" || onlineDa()) && (k.id !== "bestenliste" || bestenlisteDa());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde", online: "Online" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde", online: "Zu zweit online" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -131,7 +155,33 @@ const WORT: Record<Exclude<KachelId, "weiter">, string> =
  */
 type HilfeTeil = "ziel" | "tasten" | "zuzweit" | "tablet" | "gamepad";
 const HILFE_TEILE: ReadonlyArray<[HilfeTeil, string]> =
-  [["ziel", "Ziel"], ["tasten", "Tasten"], ["zuzweit", "Zu zweit"], ["tablet", "Tablet"], ["gamepad", "Gamepad"]];
+  [["ziel", "Ziel"], ["tasten", "Tastatur"], ["zuzweit", "Zu zweit"], ["tablet", "Finger"], ["gamepad", "Controller"]];
+/**
+ * Die Reiter in der Reihenfolge fuer dieses Geraet: Gleich nach "Ziel" steht,
+ * womit gerade gespielt wird. Am Tablet stand dort "Tastatur", und "Finger"
+ * kam erst als vierter Reiter (Testrunde 29.12.2026). Getauscht wird nur
+ * dieser eine Platz, der Rest bleibt, wo man ihn kennt.
+ */
+function hilfeTeile(): ReadonlyArray<[HilfeTeil, string]> {
+  const art = eingabeart(), vorn: HilfeTeil = art === "touch" ? "tablet" : art === "pad" ? "gamepad" : "tasten";
+  const liste = [...HILFE_TEILE], i = liste.findIndex(([t]) => t === vorn);
+  [liste[1], liste[i]] = [liste[i]!, liste[1]!];
+  return liste;
+}
+
+/** Ein Gamepad, das der Browser gerade kennt? Dann kann Spieler 2 damit spielen. */
+const gamepadDa = (): boolean =>
+  typeof navigator !== "undefined" && !!navigator.getGamepads && [...navigator.getGamepads()].some((p) => !!p?.connected);
+
+/**
+ * Die Aufgabe der Elternschranke zuletzt, fuer die ganze Seite: Die naechste ist eine andere
+ * (Testrunde 29.12.2026: nach Falsch und nach Neuladen stand dieselbe da).
+ */
+let letzteAufgabe: Aufgabe | null = null;
+/** Zufall fuer die Aufgabe aus dem Zufall des Browsers, nicht aus Math.random. Kein Teil der Simulation. */
+function wuerfel(): number {
+  try { return crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296; } catch { return Math.random(); }
+}
 
 /** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
@@ -164,6 +214,8 @@ interface Knopf {
 }
 /** So weit steht der Ring vom Knopf ab, und so dick ist er. */
 const RING = { abstand: 6, dicke: 6 };
+/** Welche Zeichen der Hilfe die gezeichneten Touch-Knoepfe sind. */
+const TOUCH_FORM: Readonly<Record<string, Schalter>> = { "◀": "links", "▶": "rechts", "▼": "hocken", "⤒": "springen" };
 interface SchriftWahl { farbe?: string; fett?: boolean; breite?: number; ursprung?: [number, number]; mitte?: boolean }
 
 export class SzeneMenue extends Phaser.Scene {
@@ -171,7 +223,7 @@ export class SzeneMenue extends Phaser.Scene {
   seite: Seite = "start";
   knoepfe: Knopf[] = [];
   wahl = 0;
-  aufgabe: Aufgabe = { a: 0, b: 0 };
+  aufgabe: Aufgabe = { zahl: 0 };
   eingabe = "";
   /** "Neues Profil": was gerade gewuerfelt ist. */
   entwurf: { name: string; zahl: number; farbe: number } | null = null;
@@ -184,19 +236,24 @@ export class SzeneMenue extends Phaser.Scene {
   /** Wohin es nach "Neues Profil" geht, wenn "Los!" oder "Level" danach gefragt hat. */
   private nachProfil: (() => void) | null = null;
   private codeSlots: Phaser.GameObjects.Container | null = null;
+  /** Wo die drei Felder des Bildcodes stehen: nach einem falschen Versuch hoeher, damit die Hilfe Platz hat. */
+  private codeSlotY = 462;
+  /** "Erst die alten Bilder" (codealt): danach neue einrichten oder ausschalten. */
+  private codeAltDann: "neu" | "aus" = "neu";
+  /** Beim neuen Profil: wohin es nach den Geheimbildern (oder "Später") weitergeht. */
+  private nachCode: (() => void) | null = null;
   /** Weiterspielen (ADR 0052): die Karte, wie der Dienst sie zuletzt gab, und die getippten acht Bilder. */
   karte: KopplungErgebnis | "laden" | null = null;
   koppelEingabe: Koppelzeichen[] = [];
   private koppelMeldung: string | null = null;
   /**
    * Was nach richtig geloester Elternschranke kommt, wenn nicht "Für Erwachsene" -
-   * und wohin es bei Falsch oder Zurueck geht (statt nach "Über").
+   * und wohin es bei Falsch oder Zurueck geht (statt zu den Einstellungen), mit
+   * der Wahl auf `auf`.
    */
-  private nachSchranke: { dann: () => void; zurueck: Seite } | null = null;
-  /** Wohin "Zurück" von der Seite "Weiterspielen" fuehrt, und von "Ich spiele schon". */
-  private abgleichZurueck: Seite = "erwachsene";
-  /** Wohin "Zurück" vom Schalter der Bestenliste fuehrt: zur Seite "Weiterspielen" oder in die Liste. */
-  private bestenlisteZurueck: "abgleich" | "liste" = "abgleich";
+  private nachSchranke: { dann: () => void; zurueck: Seite; auf?: string; beiFalsch?: () => void } | null = null;
+  /** Von wo der Schalter "Online" kam (ADR 0066). */
+  onlineVon: OnlineVon = "erwachsene";
   private schonDaZurueck: Seite = "profile";
   /** Welcher Reiter der Hilfe offen ist. */
   hilfeTeil: HilfeTeil = "ziel";
@@ -255,12 +312,19 @@ export class SzeneMenue extends Phaser.Scene {
     this.events.once("shutdown", beiAenderung(() => {
       this.wolkeStellen();
       // Die Karte als Link, waehrend das Spiel schon offen war.
-      if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "abgleich") this.zeigen("linkfrage");
+      if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "onlineschalter"
+        && this.seite !== "onlinemehr") this.zeigen("linkfrage");
     }));
     abgleichBald();
     void einreichenBald();
     this.fernAbmelden = null;
     this.events.once("shutdown", () => { this.fernAbmelden?.(); this.fernAbmelden = null; });
+    // Tastenzeile und Hilfe richten sich danach, womit gespielt wird (spiel/eingabeart.ts).
+    this.events.once("shutdown", beiWechsel(() => {
+      // Hilfe (Reiter, Knopfbilder) und Einstellungen (ob "Aus" angeboten wird) haengen daran.
+      if (this.seite === "hilfe" || this.seite === "einstellungen") this.zeigen(this.seite, { auf: this.knoepfe[this.wahl]?.name });
+      else this.tastenZeile?.setVisible(tastenHinweise());
+    }));
     const f = fernSitzung();
     // Zurueck aus einer Sitzung online: Warten auf die Levelwahl, oder warum sie endete.
     if (daten?.fern === "warten" && f) { this.fernHoeren(); this.zeigen("fernwarten"); }
@@ -268,10 +332,8 @@ export class SzeneMenue extends Phaser.Scene {
     else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
     else if (wartenderLink()) this.zeigen("linkfrage");
     else if (daten?.eltern === "bestenliste") {
-      // Aus der Bestenliste: erst die Schranke, dann ihr Schalter; Zurueck fuehrt dorthin zurueck.
-      this.nachSchranke = { dann: () => { this.bestenlisteZurueck = "liste"; this.zeigen("bestenliste"); }, zurueck: "start" };
-      this.bestenlisteZurueck = "liste";
-      this.zeigen("schranke");
+      // Aus der Bestenliste: erst die Schranke, dann der Schalter "Online"; "An" und "Zurück" fuehren in die Liste.
+      this.zurSchranke("bestenliste", "start", "bestenliste");
     }
     else this.zeigen("start", daten?.auf ? { auf: daten.auf } : {});
   }
@@ -293,31 +355,34 @@ export class SzeneMenue extends Phaser.Scene {
     this.seite = seite;
     let vor = 0;
     if (seite === "start") this.startSeite();
-    else if (seite === "einstellungen") this.einstellungsSeite();
+    else if (seite === "einstellungen") this.einstellungsSeite(wie.falsch ?? false);
     else if (seite === "hilfe") vor = this.hilfeSeite();
     else if (seite === "ueber") this.ueberSeite(wie.falsch ?? false);
     else if (seite === "schranke") this.schrankenSeite();
     else if (seite === "erwachsene") this.erwachsenenSeite();
+    else if (seite === "spenden") this.spendenSeite();
     else if (seite === "profile" || seite === "verwalten") vor = this.profilSeite(seite === "verwalten");
     else if (seite === "profilneu") vor = this.neuesProfilSeite();
-    else if (seite === "code" || seite === "codeneu") this.codeSeite(seite === "codeneu", wie.falsch ?? false);
+    else if (seite === "code" || seite === "codeneu" || seite === "codealt") this.codeSeite(seite, wie.falsch ?? false);
+    else if (seite === "geheimfrage") vor = this.geheimFrageSeite();
     else if (seite === "elternprofil") this.elternProfilSeite();
-    else if (seite === "abgleich") this.abgleichSeite();
     else if (seite === "karte") this.karteSeite();
     else if (seite === "erneuern") vor = this.erneuernSeite();
-    else if (seite === "schonda") this.schonDaSeite();
+    else if (seite === "schonda") this.schonDaSeite(wie.falsch ?? false);
     else if (seite === "linkfrage") this.linkFrageSeite();
-    else if (seite === "fernschalter") this.fernSchalterSeite();
+    else if (seite === "onlineschalter") vor = this.onlineSchalterSeite();
+    else if (seite === "onlinemehr") this.onlineMehrSeite();
+    else if (seite === "fanshopzu") vor = this.fanshopZuSeite(wie.falsch ?? false);
+    else if (seite === "zuzweitfrage") vor = this.zuZweitFrageSeite();
     else if (seite === "online") vor = this.onlineSeite();
     else if (seite === "fernraum") this.fernRaumSeite();
     else if (seite === "fernbeitreten") this.fernBeitretenSeite();
     else if (seite === "fernwarten") this.fernWartenSeite();
     else if (seite === "fernende") this.fernEndeSeite();
-    else if (seite === "bestenliste") this.bestenlisteSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
-      : seite === "code" || seite === "codeneu" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
+      : seite === "code" || seite === "codeneu" || seite === "codealt" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
       : seite === "schonda" && eingeschaltet() ? "Bilder antippen   ·   Esc: zurück"
       : seite === "fernbeitreten" ? "Bilder antippen   ·   Esc: zurück"
       : seite === "fernraum" || seite === "fernwarten" ? "Esc: Raum verlassen"
@@ -339,6 +404,8 @@ export class SzeneMenue extends Phaser.Scene {
       this.kachel(id, platz.x, platz.y, platz.b, platz.h, id === "weiter" ? weiter.wort : WORT[id],
         () => this.kachelTun(id, weiter.level));
       this.kachelBild(id, platz.x, platz.y - platz.h * 0.1, platz.b * 0.66, platz.h * 0.52);
+      // Offen zeigt der Fanshop oben links den Punktestand (ADR 0066).
+      if (id === "fanshop" && fanshopOffen()) this.punkteStand(platz.x - platz.b / 2 + 18, platz.y - platz.h / 2 + 26, punkte());
     }
     // Klein in der Ecke, aber gross genug fuer einen Finger (80 px).
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
@@ -358,12 +425,46 @@ export class SzeneMenue extends Phaser.Scene {
     switch (id) {
       case "weiter": this.erstProfil(() => this.scene.start("probe", { level: weiterLevel })); return;
       case "level": this.erstProfil(() => this.scene.start("auswahl", {})); return;
-      case "zuzweit": this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); return;
-      case "fanshop": this.erstProfil(() => this.scene.start("fanshop")); return;
+      // Am Tablet ohne Gamepad: erst ein Satz, was Spieler 2 braucht. Weiter geht es trotzdem.
+      case "zuzweit":
+        if (eingabeart() === "touch" && !gamepadDa()) this.zeigen("zuzweitfrage");
+        else this.zuZweitStarten();
+        return;
+      // Ohne Online ein Schloss (ADR 0066): Antippen erklaert es, in den Laden geht es nicht.
+      case "fanshop": if (fanshopOffen()) this.erstProfil(() => this.scene.start("fanshop")); else this.zeigen("fanshopzu"); return;
       case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
       case "freunde": return;   // spaetere Stufe
       case "online": this.erstProfil(() => this.zeigen("online")); return;
     }
+  }
+
+  private zuZweitStarten(): void { this.erstProfil(() => this.scene.start("auswahl", { spieler: 2 })); }
+
+  /**
+   * ZU ZWEIT AM TABLET: Es gibt nur einen Knopfsatz, Spieler 2 braucht eine
+   * Tastatur oder einen Controller (Testrunde 29.12.2026). Ein Satz mit Bild,
+   * dann "Weiter" - vorgewaehlt, denn blockiert wird nichts.
+   */
+  private zuZweitFrageSeite(): number {
+    this.tafel();
+    this.schrift(640, 140, "Zu zweit", 44, { fett: true });
+    for (const s of [-1, 1])
+      this.neu(this.add.image(330 + s * 70, 470, WOLF, "idle-00").setScale(this.wolfMasz * 1.2)
+        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(s > 0));
+    this.schrift(800, 250, "Spieler 2 braucht eine Tastatur oder einen Controller.", 34, { fett: true, breite: 600 });
+    // Spieler 2 spielt mit den Pfeilen (Hilfe, Reiter "Zu zweit") oder einem eigenen Controller.
+    this.tastenReihe(606, 400, ["←", "↑", "→"]);
+    this.schrift(836, 400, "oder", 26, { farbe: "#3a3f46" });
+    this.steuerkreuz(920, 400);
+    this.knopfRaute(1010, 400, ["unten"]);
+    this.zurueckKnopf(586, 500);
+    this.knopf("weiter", 820, 586, 320, 84, "Weiter", () => this.zuZweitStarten());
+    return this.knoepfe.length - 1;
+  }
+
+  /** "Das war leider nicht richtig." nach falsch gerechneter Elternschranke: gross genug und mit Luft. */
+  private falschZeile(x: number, y: number): void {
+    this.schrift(x, y, "Das war leider nicht richtig.", 26, { farbe: "#bf0b02", fett: true }).setName("falsch");
   }
 
   /** Auf einem frischen Geraet: erst der Name, dann das Spiel. */
@@ -374,42 +475,61 @@ export class SzeneMenue extends Phaser.Scene {
     this.zeigen("profilneu");
   }
 
-  private einstellungsSeite(): void {
+  private einstellungsSeite(falsch: boolean): void {
     this.tafel();
     this.schrift(640, 140, "Einstellungen", 44, { fett: true });
     const e = einstellungen();
+    // Wie beim Schalter "Online": Was gilt, ist rot gefuellt und hat einen Haken.
+    const wahl = (wort: string, an: boolean): string => (an ? `✓ ${wort}` : wort);
+    // Die Knoepfe stehen rechts in einer Flucht; die Zeilen etwas enger als frueher, damit unter
+    // der letzten Platz fuer "Das war leider nicht richtig." bleibt, ohne am Knopf zu kleben.
+    const SPALTE = [660, 848, 1036], B = 176;
 
-    // Landschaft: ein Stueck davon als Bild.
-    const y1 = 232;
+    // Landschaft: ein Stueck davon als Bild. Fuer Kinder heisst sie "Hintergrund".
+    const y1 = 218;
     this.landschaftBild(232, y1);
-    this.schrift(300, y1, "Landschaft", 36, { fett: true, ursprung: [0, 0.5] });
+    this.schrift(300, y1, "Hintergrund", 36, { fett: true, ursprung: [0, 0.5] });
     for (const [i, an] of [true, false].entries())
-      this.knopf(`landschaft-${an ? "an" : "aus"}`, 700 + i * 164, y1, 144, 84, an ? "An" : "Aus",
+      this.knopf(`landschaft-${an ? "an" : "aus"}`, SPALTE[i]!, y1, B, 84, wahl(an ? "An" : "Aus", e.landschaft === an),
         () => { this.landschaft.umschalten(an); this.zeigen("einstellungen", { auf: `landschaft-${an ? "an" : "aus"}` }); },
         e.landschaft === an);
 
     // Touch: die Knoepfe auf dem Bildschirm. Gebaut werden sie anderswo, gemerkt hier.
-    const y2 = 352;
+    // "Aus" gibt es nicht, solange mit dem Finger gespielt wird: Ohne Knoepfe laeuft der Wolf
+    // auf einem Tablet nicht, und ein Kind hatte sich so ausgesperrt (Testrunde 29.12.2026).
+    // Steht "Aus" schon gespeichert, bleibt der Knopf da - sonst kaeme man nicht zurueck.
+    const y2 = 326;
     this.fingerBild(232, y2);
-    this.schrift(300, y2 - 14, "Touch", 36, { fett: true, ursprung: [0, 0.5] });
-    this.schrift(300, y2 + 26, "Knöpfe auf dem Bildschirm", 20, { farbe: "#3a3f46", ursprung: [0, 0.5] });
-    const WORTE: Record<TouchWahl, string> = { auto: "Auto", an: "An", aus: "Aus" };
-    for (const [i, w] of TOUCH_WAHLEN.entries())
-      this.knopf(`touch-${w}`, 700 + i * 164, y2, 144, 84, WORTE[w],
+    this.schrift(300, y2 - 14, "Knöpfe", 36, { fett: true, ursprung: [0, 0.5] });
+    this.schrift(300, y2 + 26, "zum Antippen", 20, { farbe: "#3a3f46", ursprung: [0, 0.5] });
+    const WORTE: Record<TouchWahl, string> = { auto: "Von selbst", an: "An", aus: "Aus" };
+    const angeboten = TOUCH_WAHLEN.filter((w) => w !== "aus" || eingabeart() !== "touch" || e.touch === "aus");
+    for (const [i, w] of angeboten.entries())
+      this.knopf(`touch-${w}`, SPALTE[i]!, y2, B, 84, wahl(WORTE[w], e.touch === w),
         () => { einstellen({ touch: w }); this.zeigen("einstellungen", { auf: `touch-${w}` }); }, e.touch === w);
 
-    // Bildcode: gehoert dem Profil, nicht dem Geraet - darum steht der Name dabei.
+    // Bildcode ("Geheimbilder"): gehoert dem Profil, nicht dem Geraet - darum steht der Name dabei.
     if (gespeichert()) {
-      const y3 = 472, p = aktiv();
+      const y3 = 434, p = aktiv();
       this.schloss(232, y3 + 4, 2);
-      this.schrift(300, y3 - 14, "Bildcode", 36, { fett: true, ursprung: [0, 0.5] });
-      this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 360);
-      this.knopf("code-an", 700, y3, 144, 84, "An", () => { this.codeErst = null; this.zeigen("codeneu"); }, p.code !== null);
-      this.knopf("code-aus", 864, y3, 144, 84, "Aus",
-        () => { codeSetzen(p.id, null); this.zeigen("einstellungen", { auf: "code-aus" }); }, p.code === null);
+      this.schrift(300, y3 - 14, "Geheimbilder", 36, { fett: true, ursprung: [0, 0.5] });
+      this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      // Hat das Profil schon Bilder, fragt Aendern wie Ausschalten erst nach den alten (codealt).
+      const aendern = (dann: "neu" | "aus"): void => {
+        if (p.code) { this.codeAltDann = dann; this.zeigen("codealt"); return; }
+        if (dann === "neu") { this.codeErst = null; this.zeigen("codeneu"); }
+        else this.zeigen("einstellungen", { auf: "code-aus" });
+      };
+      this.knopf("code-an", SPALTE[0]!, y3, B, 84, wahl("An", p.code !== null), () => aendern("neu"), p.code !== null);
+      this.knopf("code-aus", SPALTE[1]!, y3, B, 84, wahl("Aus", p.code === null), () => aendern("aus"), p.code === null);
     }
 
-    this.zurueckKnopf(586);
+    // Die Schalter fuer Erwachsene (ADR 0065): hinter der Elternschranke, nur wenn es dort etwas gibt.
+    if (erwachsenenDa()) {
+      this.zurueckKnopf(586, 470);
+      this.knopf("erwachsene", 810, 586, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
+      if (falsch) this.falschZeile(810, 510);   // mittig zwischen letzter Zeile (bis 476) und den Knoepfen (ab 544)
+    } else this.zurueckKnopf(586);
   }
 
   /**
@@ -420,27 +540,32 @@ export class SzeneMenue extends Phaser.Scene {
   private hilfeSeite(): number {
     this.tafel();
     this.schrift(640, 140, "Hilfe", 44, { fett: true });
-    for (const [i, [teil, wort]] of HILFE_TEILE.entries())
+    const teile = hilfeTeile();
+    for (const [i, [teil, wort]] of teile.entries())
       this.knopf(`hilfe-${teil}`, 260 + i * 190, 216, 176, 76, wort,
         () => { this.hilfeTeil = teil; this.zeigen("hilfe", { auf: `hilfe-${teil}` }); }, this.hilfeTeil === teil);
     const links = 196, text = 400, zeile = (y: number, wort: string, groesse = 28) =>
       this.passend(this.schrift(text, y, wort, groesse, { fett: groesse >= 28, ursprung: [0, 0.5], mitte: false }), 1110 - text);
     switch (this.hilfeTeil) {
       case "ziel": {
-        const y = [292, 350, 408, 466, 524];
-        this.einpassen(this.neu(this.add.image(links + 34, y[0]!, "kulisse", "ball")), 44, 44);
+        const y = [284, 332, 380, 428, 476, 524];
+        this.einpassen(this.neu(this.add.image(links + 34, y[0]!, "kulisse", "ball")), 40, 40);
         zeile(y[0]!, "Tritt die Bälle weg, die im Weg liegen.");
-        this.einpassen(this.neu(this.add.image(links + 34, y[1]!, "kulisse", "pokal-gold")), 44, 50);
-        zeile(y[1]!, "Sammle Pokale: Bronze, Silber, Gold!");
-        this.torBild(links + 34, y[2]!);
-        zeile(y[2]!, "Genug Bälle und Bronze? Dann geht's ins Stadion!");
+        this.einpassen(this.neu(this.add.image(links + 34, y[1]!, "kulisse", "pokal-gold")), 40, 44);
+        zeile(y[1]!, "Hol dir Bronze, Silber oder Gold!");
+        // Platin verlangt jeden Ball weggetreten, keiner verloren (ADR 0026, logik/lauf.ts rangAmTor).
+        this.neu(medaille(this, links + 34, y[2]! + 8, 13, "platin"));
+        zeile(y[2]!, "Tritt jeden Ball im Level weg. Dann gibt es Platin!");
+        this.torBild(links + 34, y[3]!);
+        zeile(y[3]!, "Genug Bälle weggetreten und Bronze? Ab ins Stadion!");
         for (const [i, farbe] of [0xf2c200, 0xf2c200, 0xd6202a].entries())
-          this.neu(this.add.rectangle(links + 8 + i * 24, y[3]!, 16, 24, farbe).setStrokeStyle(1.5, SCHWARZ));
-        this.einpassen(this.neu(this.add.image(links + 112, y[3]! + 22, "kulisse", "eckfahne-an")), 40, 48, 0.5, 1);
-        zeile(y[3]!, "Pass auf! Bei Rot geht es zurück zur Eckfahne.");
-        this.kappe(links + 34, y[4]!, "I");
-        this.touchZeichen(links + 112, y[4]!, "?");
-        zeile(y[4]!, "zeigt dir, was du im Level tun sollst.");
+          this.neu(this.add.rectangle(links + 8 + i * 24, y[4]!, 16, 24, farbe).setStrokeStyle(1.5, SCHWARZ));
+        this.einpassen(this.neu(this.add.image(links + 112, y[4]! + 22, "kulisse", "eckfahne-an")), 36, 44, 0.5, 1);
+        zeile(y[4]!, "Pass auf! Bei Rot geht es zurück zur Eckfahne.");
+        // Der Knopf, den es auf diesem Geraet gibt: die Taste I oder der ?-Knopf oben rechts.
+        if (eingabeart() === "touch") this.touchZeichen(links + 34, y[5]!, "?");
+        else this.kappe(links + 34, y[5]!, "I");
+        zeile(y[5]!, "zeigt dir, was du im Level tun sollst.");
         break;
       }
       case "tasten": {
@@ -452,7 +577,7 @@ export class SzeneMenue extends Phaser.Scene {
           this.schrift(links, y, wort, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
           this.tastenReihe(440, y, tasten, oder);
         }
-        this.schrift(640, 536, "R: nochmal   ·   Esc: zur Levelauswahl   ·   I: Auftrag", 22, { farbe: "#3a3f46" });
+        this.schrift(640, 536, "R: nochmal   ·   Esc: Pause   ·   I: Aufgabe", 22, { farbe: "#3a3f46" });
         break;
       }
       case "zuzweit": {
@@ -469,7 +594,9 @@ export class SzeneMenue extends Phaser.Scene {
           this.tastenReihe(sp1, y, eins, [], true);
           this.tastenReihe(sp2, y, zwei, [], true);
         }
-        this.schrift(640, 544, "Mit zwei Gamepads hat jeder sein eigenes.", 22, { farbe: "#3a3f46" });
+        // Am Tablet gibt es nur einen Knopfsatz (spiel/touch-knoepfe.ts): Spieler 2 braucht dort Tasten oder Controller.
+        this.schrift(640, 544, eingabeart() === "touch" ? "Am Tablet braucht Spieler 2 eine Tastatur oder einen Controller."
+          : "Mit zwei Controllern hat jeder seinen eigenen.", 22, { farbe: "#3a3f46" });
         break;
       }
       case "tablet": {
@@ -477,7 +604,7 @@ export class SzeneMenue extends Phaser.Scene {
         const gruppen: Array<[number, string, Array<[string, string]>]> = [
           [y[0]!, "Links unten", [["◀", ""], ["▶", "laufen"], ["▼", "ducken"]]],
           [y[1]!, "Rechts unten", [["⤒", "springen"], ["ball", "Ball treten"]]],
-          [y[2]!, "Oben rechts", [["?", "Auftrag"], ["↻", "nochmal"], ["☰", "Levels"]]]];
+          [y[2]!, "Oben rechts", [["?", "Aufgabe"], ["↻", "nochmal"], ["☰", "Pause"]]]];
         for (const [gy, kopf, knoepfe] of gruppen) {
           this.schrift(links, gy, kopf, 28, { fett: true, ursprung: [0, 0.5], mitte: false });
           let x = 430;
@@ -489,7 +616,7 @@ export class SzeneMenue extends Phaser.Scene {
             else x += 20;
           }
         }
-        this.schrift(640, 536, "Die Knöpfe kommen, sobald du den Bildschirm antippst.", 22, { farbe: "#3a3f46" });
+        this.schrift(640, 536, "Auf Handy und Tablet sind die Knöpfe gleich da.", 22, { farbe: "#3a3f46" });
         break;
       }
       case "gamepad": {
@@ -497,55 +624,111 @@ export class SzeneMenue extends Phaser.Scene {
         this.steuerkreuz(links + 34, y[0]!);
         zeile(y[0]!, "Steuerkreuz oder linker Stick: laufen und ducken");
         this.knopfRaute(links + 34, y[1]!, ["unten"]);
-        zeile(y[1]!, "Der untere Knopf (A) springt.");
+        zeile(y[1]!, "Der untere Knopf springt.");
         this.knopfRaute(links + 34, y[2]!, ["links", "rechts"]);
-        zeile(y[2]!, "Links oder rechts (X, B): Ball treten");
-        this.schrift(640, 536, "Drück einmal einen Knopf, dann kennt das Spiel dein Gamepad.", 22, { farbe: "#3a3f46" });
+        zeile(y[2]!, "Linker oder rechter Knopf: Ball treten");
+        this.schrift(640, 536, "Drück einmal einen Knopf. Dann kennt das Spiel deinen Controller.", 22, { farbe: "#3a3f46" });
         break;
       }
     }
     this.zurueckKnopf(600);
-    return HILFE_TEILE.findIndex(([t]) => t === this.hilfeTeil);
-  }
-
-  private ueberSeite(falsch: boolean): void {
-    this.tafel();
-    this.schrift(640, 140, "Über das Spiel", 44, { fett: true });
-    this.neu(this.add.image(300, 470, WOLF, "jubel-06").setScale(this.wolfMasz * 1.5).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
-    const links = 440, breite = 640;
-    this.schrift(links, 220, "Fehntjer Wölfe ist ein Spiel von Fans für die Jugend des SV Großefehn.", 28,
-      { breite, ursprung: [0, 0], mitte: false });
-    this.schrift(links, 318, "Danke an alle Kinder, die mitgespielt und gesagt haben, was ihnen gefällt!", 28,
-      { breite, ursprung: [0, 0], mitte: false });
-    this.schrift(links, 418, `Version ${__SPIEL_VERSION__}`, 22, { farbe: "#5b616a", ursprung: [0, 0], mitte: false });
-    this.zurueckKnopf(560, 500);
-    this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
-    if (falsch) this.schrift(820, 500, "Das war leider nicht richtig.", 20, { farbe: "#bf0b02", fett: true });
+    return teile.findIndex(([t]) => t === this.hilfeTeil);
   }
 
   /**
-   * DIE ELTERNSCHRANKE. Eine Rechenaufgabe, die ein Kind nicht im Kopf hat.
-   * Falsch fuehrt zurueck, nicht zur naechsten Aufgabe: Raten soll sich nicht lohnen.
+   * UEBER DAS SPIEL: wer es macht, Dank, Stand. Fuer Eltern Impressum und
+   * Datenschutz als eigene Seiten (ADR 0070) - nur, wenn der Bau sie hat. Sie
+   * liegen NICHT hinter der Elternschranke: Ein Impressum muss ohne Huerde zu
+   * erreichen sein, und dort steht nichts, was ein Kind nicht sehen darf.
+   */
+  private ueberSeite(falsch: boolean): void {
+    this.tafel();
+    this.schrift(640, 140, "Über das Spiel", 44, { fett: true });
+    const [j, m, t] = __SPIEL_STAND__.split("-");
+    this.schrift(TAFEL.x + TAFEL.breite / 2 - 28, 124, `Stand ${t}.${m}.${j}`, 18, { farbe: "#5b616a", ursprung: [1, 0.5] });
+    this.neu(this.add.image(300, 470, WOLF, "jubel-06").setScale(this.wolfMasz * 1.5).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    const links = 440, breite = 640, r = rechtliches();
+    /*
+     * Solange die Datenschutzerklaerung nicht ausgeliefert wird (ADR 0070), fragten
+     * Eltern hier vergeblich, was mit den Daten ihres Kindes passiert (Testrunde
+     * 29.12.2026). Dann steht hier ein kurzer Absatz dazu, und die Saetze darueber
+     * ruecken etwas zusammen. Mit Datenschutzerklaerung fuehrt ihr Knopf dorthin.
+     */
+    const absatz = !r.datenschutz, gross = absatz ? 26 : 28;
+    // Geschuetzte Leerzeichen: "SV Großefehn" und "e. V." brechen nicht auseinander.
+    this.schrift(links, absatz ? 176 : 192, "Ein Spiel von Eltern und Fans für die Jugend des SV\u00a0Großefehn, mit Wissen des Vereins.", gross,
+      { breite, ursprung: [0, 0], mitte: false });
+    // Falsch gerechnet (Spenden): die Zeile steht dort, wo sonst der Dank steht - mit Luft zu allen Knoepfen.
+    if (falsch) this.falschZeile(links + breite / 2, absatz ? 282 : 306);
+    else this.schrift(links, absatz ? 254 : 284, "Danke an alle Kinder, die mitgespielt und gesagt haben, was ihnen gefällt!", gross,
+      { breite, ursprung: [0, 0], mitte: false });
+    if (absatz) {
+      // Die Fakten stehen so auch beim Schalter "Online" und in src/datenschutz.html; wer hier etwas aendert, prueft es dort.
+      const kein = "Das Spiel ist kostenlos und ohne Werbung. Einen Chat gibt es nicht, und jedes Kind spielt unter einem ausgewürfelten Namen.";
+      this.schrift(links, 334, onlineGebaut()
+        ? `${kein} Ohne „Online“ bleibt alles auf diesem Gerät. Was mit „Online“ ins Internet geht, steht unter Zahnrad → Für Erwachsene → Online.`
+        : `${kein} Alles bleibt auf diesem Gerät.`, 22, { farbe: "#3a3f46", breite, ursprung: [0, 0], mitte: false }).setName("eltern-absatz");
+    }
+    // Unten eine Reihe: Zurueck zuerst - er ist vorgewaehlt, ein Kind mit Enter landet nicht auf einer
+    // fremden Seite. Mit dem Absatz steht "Impressum" mit in dieser Reihe, sonst waere es zu eng.
+    const unten = 556, mitSpenden = spendenDa(spenden()), mitImpressum = absatz && r.impressum;
+    const reihe: Array<[string, number]> = [["zurueck", 240], ...(mitImpressum ? [["impressum", 240] as [string, number]] : []),
+      ...(mitSpenden ? [["spenden", 280] as [string, number]] : [])];
+    const gesamt = reihe.reduce((a, [, b]) => a + b, 0) + (reihe.length - 1) * 30;
+    let x = 640 - gesamt / 2;
+    for (const [name, b] of reihe) {
+      const mitte = x + b / 2;
+      x += b + 30;
+      if (name === "zurueck") this.zurueckKnopf(unten, mitte);
+      else if (name === "impressum") this.knopf("impressum", mitte, unten, b, 84, "Impressum", () => seiteOeffnen("impressum.html"));
+      // Spenden nur hinter der Elternschranke (ADR 0045) und nur mit einem echten Spendenweg (ADR 0070).
+      else this.knopf("spenden", mitte, unten, b, 84, "Spenden", () => {
+        this.nachSchranke = { dann: () => this.zeigen("spenden"), zurueck: "ueber", auf: "spenden" };
+        this.zeigen("schranke");
+      });
+    }
+    if (r.impressum) {
+      if (!absatz) {
+        this.passend(this.schrift(links, 386, "Eltern lesen hier, wer das Spiel macht und was es speichert.", 20,
+          { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }), breite);
+        this.knopf("impressum", links + 120, 450, 240, 68, "Impressum", () => seiteOeffnen("impressum.html"));
+        this.knopf("datenschutz", links + 400, 450, 260, 68, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+      }
+    }
+  }
+
+  /**
+   * DIE ELTERNSCHRANKE (ADR 0074). Eine Zahl als Wort, in Ziffern zu tippen:
+   * Ein Erwachsener liest sie in einem Augenblick, ein Kind bis etwa zehn
+   * kommt an "dreitausendsiebenundvierzig" nicht schnell vorbei. Falsch
+   * fuehrt zurueck (ADR 0065), und beim naechsten Mal steht eine andere Zahl
+   * da: Raten soll sich nicht lohnen.
+   *
+   * Das Wort steht ueber die ganze Breite, die Ziffern darunter in zwei
+   * Reihen zu sechs. Am Handy hochkant ist das ganze Spielbild nur so hoch
+   * wie ein Drittel des Schirms; im Raster 3 x 4 wie am Telefon waren die
+   * Tasten dort gut 30 Bildpunkte gross (Testrunde 2). Zwei breite Reihen
+   * geben jeder Taste fast die halbe Hoehe der Tafel.
    */
   private schrankenSeite(): void {
     this.tafel();
-    this.aufgabe = aufgabeZiehen(Math.random);
+    this.aufgabe = letzteAufgabe = aufgabeZiehen(wuerfel, letzteAufgabe);
     this.eingabe = "";
-    this.schrift(640, 140, "Für Erwachsene", 44, { fett: true });
-    this.schrift(380, 222, "Bitte rechne:", 28, { farbe: "#3a3f46" });
-    this.schrift(380, 300, aufgabeText(this.aufgabe), 64, { fett: true });
-    this.neu(this.add.rectangle(380, 400, 220, 92, WEISS).setRounded(14).setStrokeStyle(4, GRAU));
-    this.eingabeText = this.schrift(380, 400, "", 60, { fett: true });
-    this.schrift(380, 478, "Kinder: Hol dir einen Erwachsenen dazu.", 20, { farbe: "#5b616a" });
+    this.schrift(640, 128, "Für Erwachsene", 40, { fett: true });
+    this.schrift(640, 184, "Tippe diese Zahl mit Ziffern:", 24, { farbe: "#3a3f46" });
+    this.passend(this.schrift(640, 240, aufgabeText(this.aufgabe), 50, { fett: true }).setName("zahlwort"), 940);
+    this.neu(this.add.rectangle(640, 330, 280, 88, WEISS).setRounded(14).setStrokeStyle(4, GRAU));
+    this.eingabeText = this.schrift(640, 330, "", 56, { fett: true });
+    this.schrift(980, 330, "Bist du ein Kind? Dann hol einen Erwachsenen.", 20, { farbe: "#5b616a", breite: 250 });
 
-    // Wie ein Telefon: 1 2 3 oben, 0 unten in der Mitte.
-    const spalten = [764, 882, 1000], reihen = [226, 322, 418, 514], B = 100, H = 78;
+    const B = 148, H = 120, ABSTAND = 14, reihen = [446, 580];
+    const x = (i: number): number => 640 - (6 * B + 5 * ABSTAND) / 2 + B / 2 + i * (B + ABSTAND);
     for (let z = 1; z <= 9; z++)
-      this.knopf(`ziffer-${z}`, spalten[(z - 1) % 3]!, reihen[Math.floor((z - 1) / 3)]!, B, H, String(z), () => this.tippe(z));
-    this.knopf("loeschen", spalten[0]!, reihen[3]!, B, H, "⌫", () => this.tippe(-1));
-    this.knopf("ziffer-0", spalten[1]!, reihen[3]!, B, H, "0", () => this.tippe(0));
-    this.knopf("pruefen", spalten[2]!, reihen[3]!, B, H, "OK", () => this.pruefen());
-    this.zurueckKnopf(580, 380);
+      this.knopf(`ziffer-${z}`, x((z - 1) % 6), reihen[Math.floor((z - 1) / 6)]!, B, H, String(z), () => this.tippe(z));
+    this.knopf("ziffer-0", x(3), reihen[1]!, B, H, "0", () => this.tippe(0));
+    this.knopf("loeschen", x(4), reihen[1]!, B, H, "⌫", () => this.tippe(-1));
+    this.knopf("pruefen", x(5), reihen[1]!, B, H, "OK", () => this.pruefen());
+    this.zurueckKnopf(330, 300);
   }
 
   private tippe(ziffer: number): void {
@@ -557,82 +740,229 @@ export class SzeneMenue extends Phaser.Scene {
     const nach = this.nachSchranke;
     this.nachSchranke = null;
     if (!richtig(this.aufgabe, this.eingabe)) {
-      if (nach) this.zeigen(nach.zurueck);
-      else this.zeigen("ueber", { falsch: true, auf: "erwachsene" });
+      if (nach?.beiFalsch) nach.beiFalsch();
+      else if (nach) this.zeigen(nach.zurueck, { falsch: true, auf: nach.auf });
+      else this.zeigen("einstellungen", { falsch: true, auf: "erwachsene" });
     } else if (nach) nach.dann();
     else this.zeigen("erwachsene");
   }
 
   /**
-   * Was nur Erwachsene angeht. Zwei Spendenwege, getrennt beschriftet (ADR 0003),
-   * und der Quellcode (ADR 0044) - alle drei noch ohne Ziel. Bewusst kein Link:
-   * Keiner dieser Wege ist entschieden, und eine erfundene Adresse waere schlimmer
-   * als keine.
+   * Die Spendenwege, unter "i" hinter der Elternschranke. Zwei Wege, getrennt
+   * beschriftet (ADR 0003), und der Quellcode (ADR 0044). Nur Karten mit echtem
+   * Ziel (ADR 0070, logik/spenden.ts); jede oeffnet ihre Seite in einem eigenen Fenster.
+   */
+  private spendenSeite(): void {
+    const wege = spenden();
+    if (!spendenDa(wege)) { this.zeigen("ueber"); return; }
+    this.tafel();
+    this.schrift(640, 132, "Spenden", 44, { fett: true });
+    for (const [i, w] of wege.entries()) {
+      const x = 640 + (i - (wege.length - 1) / 2) * 310, y = 318;
+      this.neu(this.add.rectangle(x, y, 286, 236, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
+      this.schrift(x, y - 78, w.titel, 24, { fett: true, breite: 250 });
+      this.schrift(x, y - 6, w.text, 19, { farbe: "#3a3f46", breite: 250 });
+      this.knopf(`spende-${w.id}`, x, y + 76, 190, 60, "Öffnen", () => seiteOeffnen(w.adresse));
+    }
+    this.schrift(640, 478, "Das Spiel zeigt keine Werbung und verkauft nichts. Eine Spende schaltet nichts frei.",
+      20, { farbe: "#3a3f46", breite: 900 });
+    this.zurueckKnopf(586);
+  }
+
+  /**
+   * Die Schalter fuer Erwachsene, unter dem Zahnrad hinter der Elternschranke
+   * (ADR 0065). Je Zeile ein Knopf und ein Satz, was er tut; darunter, ob
+   * gerade etwas ins Internet geht.
    */
   private erwachsenenSeite(): void {
     this.tafel();
     this.schrift(640, 132, "Für Erwachsene", 44, { fett: true });
-    const WEGE = [
-      ["Für die Entwicklung (privat)", "Geht privat an den Macher dieses Spiels, nicht an den Verein."],
-      ["Für den SV Großefehn", "Über den eigenen Spendenweg des Vereins. Geht direkt an den Verein."],
-      ["Quellcode auf GitHub", "Wie das Spiel gebaut ist."],
-    ] as const;
-    for (const [i, [titel, text]] of WEGE.entries()) {
-      const x = 330 + i * 310, y = 318;
-      this.neu(this.add.rectangle(x, y, 286, 236, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
-      this.schrift(x, y - 78, titel, 24, { fett: true, breite: 250 });
-      this.schrift(x, y - 6, text, 19, { farbe: "#3a3f46", breite: 250 });
-      this.neu(this.add.rectangle(x, y + 76, 170, 44, 0xdfe2e6).setRounded(22));
-      this.schrift(x, y + 76, "kommt bald", 20, { fett: true, farbe: "#5b616a" });
-    }
-    this.schrift(640, 478, eingeschaltet()
-      ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
-        + "Weiterspielen ist an: Name, Farbe und Pokale liegen auch beim Spiel-Dienst."
-      : onlineDa() ? "Das Spiel zeigt keine Werbung und sammelt keine Daten.\n"
-        + "Online zu zweit ist an: Beim Spielen online gehen Tasten und Name über den Treff-Dienst."
-      : "Das Spiel zeigt keine Werbung, sammelt keine Daten und braucht kein Internet.\n"
-        + "Der Spielstand liegt nur in diesem Browser.", 20, { farbe: "#3a3f46", breite: 900 });
-    // Mit Treff (ADR 0058) eine Reihe aus bis zu vier Knoepfen; ohne bleibt alles, wie es war.
-    if (treffDa()) { this.erwachsenenKnoepfe(); return; }
-    // Mit Dienst (ADR 0052) drei Knoepfe statt zwei.
-    const drei = dienstDa();
-    this.zurueckKnopf(560, drei ? 330 : 500);
+    const zeilen: Array<[name: string, wort: string, satz: string, tun: () => void]> = [];
     // Loeschen nur hier, hinter der Schranke: Geschwister loeschen sich nicht gegenseitig.
-    if (gespeichert()) this.knopf("profile", drei ? 620 : 780, 560, 280, 84, "Profile", () => this.zeigen("verwalten"));
-    if (drei) this.knopf("abgleich", 950, 560, 320, 84, "Weiterspielen", () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); });
+    if (gespeichert()) zeilen.push(["profile", "Profile", "Geheimbilder ausschalten oder Profile löschen.",
+      () => this.zeigen("verwalten")]);
+    if (onlineGebaut()) zeilen.push(["online", "Online", this.onlineUmfang(),
+      () => { this.onlineVon = "erwachsene"; this.zeigen("onlineschalter"); }]);
+    const oben = 236, abstand = 96;
+    for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
+      const y = oben + i * abstand;
+      this.knopf(name, 330, y, 300, 80, wort, tun);
+      this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false, breite: 600 });
+    }
+    // "Online ist aus." nur, wo es den Schalter gibt; ein Bau ohne Online kennt das Wort nicht.
+    const kein = "Das Spiel braucht kein Internet, und der Spielstand liegt nur in diesem Browser.";
+    this.schrift(640, 512, onlineAn() ? "Online ist an. Was dabei ins Internet geht, steht unter „Online“."
+      : onlineGebaut() ? `Online ist aus. ${kein}` : kein,
+      20, { farbe: "#3a3f46", breite: 900 });
+    this.zurueckKnopf(596);
   }
 
-  /** "Für Erwachsene" in einem Bau mit Treff: Zurück, Profile, Weiterspielen, Online - so viele es gibt. */
-  private erwachsenenKnoepfe(): void {
-    const reihe: Array<{ b: number; bauen: (x: number) => void }> = [{ b: 240, bauen: (x) => this.zurueckKnopf(560, x) }];
-    if (gespeichert()) reihe.push({ b: 220, bauen: (x) => this.knopf("profile", x, 560, 220, 84, "Profile", () => this.zeigen("verwalten")) });
-    if (dienstDa()) reihe.push({ b: 300, bauen: (x) => this.knopf("abgleich", x, 560, 300, 84, "Weiterspielen",
-      () => { this.abgleichZurueck = "erwachsene"; this.zeigen("abgleich"); }) });
-    reihe.push({ b: 220, bauen: (x) => this.knopf("online", x, 560, 220, 84, "Online", () => this.zeigen("fernschalter")) });
-    const abstand = 24, breit = reihe.reduce((s, k) => s + k.b, 0) + abstand * (reihe.length - 1);
-    let x = 640 - breit / 2;
-    for (const k of reihe) { k.bauen(x + k.b / 2); x += k.b + abstand; }
+  /** Was der Schalter "Online" in diesem Bau alles anschaltet, in einem Satz. */
+  private onlineUmfang(): string {
+    const teile = [...(dienstDa() ? ["auf anderen Geräten weiterspielen"] : []), ...(treffDa() ? ["zu zweit online spielen"] : []),
+      ...(bestenlisteDa() ? ["Bestenliste"] : []), "Fanshop"];
+    const satz = teile.length > 1 ? `${teile.slice(0, -1).join(", ")} und ${teile.at(-1)!}.` : `${teile[0]!}.`;
+    return satz[0]!.toUpperCase() + satz.slice(1);
+  }
+
+  // --- ONLINE (ADR 0066) -----------------------------------------------------------
+
+  /** Erst die Elternschranke, dann der Schalter "Online". Falsch und Zurueck fuehren nach `zurueck`. */
+  private zurSchranke(von: OnlineVon, zurueck: Seite, auf?: string): void {
+    this.nachSchranke = { dann: () => { this.onlineVon = von; this.zeigen("onlineschalter"); }, zurueck, auf };
+    this.zeigen("schranke");
+  }
+
+  /**
+   * DER SCHALTER "ONLINE", hinter der Schranke. Oben je Funktion ein kurzer
+   * Satz in Alltagssprache, nur was dieser Bau kennt. Was dabei genau ins
+   * Internet geht, steht eine Seite weiter unter "Mehr dazu": Mit allen
+   * Einzelheiten auf einer Seite war sie Eltern zu dicht und zu technisch
+   * (Testrunde 2). Was gerade gilt, steht als Satz da und ist rot gefuellt mit
+   * Haken; die Wahl steht beim Oeffnen auf genau diesem Knopf (sonst stand der
+   * Ring auf "An" und die Fuellung auf "Aus", und Enter schaltete versehentlich ein).
+   */
+  private onlineSchalterSeite(): number {
+    this.tafel();
+    this.schrift(640, 132, "Online", 44, { fett: true });
+    for (const [i, t] of this.onlineTeile().entries()) {
+      const y = 204 + i * 60;
+      t.bild(236, y);
+      this.passend(this.schrift(290, y, t.kurz, 26, { ursprung: [0, 0.5], mitte: false }), 820);
+    }
+    const y = 468, an = onlineAn();
+    this.schrift(180, an ? y : y - 12, an ? "Online ist an." : "Online ist aus.", 34, { fett: true, ursprung: [0, 0.5], mitte: false });
+    if (!an) this.schrift(180, y + 24, "Dann braucht das Spiel kein Internet.", 20, { fett: true, farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false });
+    this.knopf("online-an", 780, y, 150, 76, an ? "✓ An" : "An", () => {
+      onlineSchalten(true);
+      this.onlineWeiter(true);
+    }, an);
+    this.knopf("online-aus", 950, y, 150, 76, an ? "Aus" : "✓ Aus", () => {
+      onlineSchalten(false);
+      this.zeigen("onlineschalter", { auf: "online-aus" });
+    }, !an);
+    this.knopf("mehr", 330, 586, 260, 76, "Mehr dazu", () => this.zeigen("onlinemehr"));
+    this.zurueckKnopf(586);
+    // Die Datenschutzerklaerung, sobald sie ausgeliefert wird (ADR 0070); sonst kein Knopf, der ins Leere fuehrt.
+    if (rechtliches().datenschutz) this.knopf("datenschutz", 950, 586, 260, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+    return an ? 0 : 1;
+  }
+
+  /**
+   * "MEHR DAZU": je Funktion, was sie bringt und was dafuer ins Internet geht -
+   * die genauen Saetze, die frueher auf dem Schalter standen. Wer die Saetze
+   * aendert, prueft sie gegen src/datenschutz.html (und umgekehrt).
+   */
+  private onlineMehrSeite(): void {
+    this.tafel();
+    this.schrift(640, 132, "Mehr zu Online", 44, { fett: true });
+    const teile = this.onlineTeile();
+    // Untereinander, so hoch wie der Satz: Ein langer Satz schiebt die naechste Zeile nach unten.
+    // Kennt der Bau alles, sind es vier Zeilen zu je bis zu drei Satzzeilen; passen sie in 22px
+    // nicht ueber den Knopf "Zurück" (ab y 544), wird die Schrift kleiner, statt zu ueberlappen.
+    const texte = teile.map((t) => this.schrift(250, 0, t.genau, 22, { farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: 880 }));
+    const hoehe = (): number => texte.reduce((h, t) => h + Math.max(t.height, 44) + 12, -12);
+    for (let g = 21; g >= 16 && 178 + hoehe() > 526; g--) for (const t of texte) t.setFontSize(g);
+    let oben = 178;
+    texte.forEach((t, i) => {
+      t.setY(oben);
+      teile[i]!.bild(196, oben + Math.min(t.height, 56) / 2);
+      oben += Math.max(t.height, 44) + 12;
+    });
+    this.zurueckKnopf(586);
+  }
+
+  /**
+   * Was der Schalter "Online" in diesem Bau anschaltet: je Funktion ein Bild,
+   * ein kurzer Satz fuer den Schalter und der genaue fuer "Mehr dazu". Die
+   * genauen Saetze sind gegen den Code und src/datenschutz.html geprueft;
+   * sie werden nur gemeinsam mit dem Verhalten geaendert.
+   */
+  private onlineTeile(): Array<{ bild: (x: number, y: number) => void; kurz: string; genau: string }> {
+    const teile: Array<{ bild: (x: number, y: number) => void; kurz: string; genau: string }> = [];
+    if (dienstDa()) teile.push({
+      bild: (x, y) => this.wolkeZeichnen(this.neu(this.add.graphics()), x, y, 1.5),
+      kurz: "Ihr Kind kann auf einem anderen Gerät weiterspielen.",
+      genau: "Auf einem anderen Gerät weiterspielen. Dafür liegen der ausgewürfelte Spielname, die Farbe, die Pokale und die Sachen "
+        + "aus dem Fanshop auch auf dem Server des Spiels. Echte Namen, E-Mail- und IP-Adressen liegen dort nicht.",
+    });
+    if (treffDa()) teile.push({
+      bild: (x, y) => { for (const s of [-1, 1]) this.einpassen(this.neu(this.add.image(x + s * 14, y, WOLF, "idle-00")), 30, 44).setFlipX(s > 0); },
+      kurz: "Zwei Kinder können zusammen online spielen, ohne Chat.",
+      genau: "Zu zweit online spielen. Mitspielen kann nur, wem Ihr Kind die drei Bilder sagt. Dabei gehen nur die Tasten, "
+        + "der Stand im Level, der Spielname und drei feste Zurufe wie „Super!“ hin und her. Einen Chat gibt es nicht. "
+        + "Gespeichert wird davon nichts.",
+    });
+    // Eingereicht wird nur ein neuer bester Lauf je Level (spiel/lauf-ablage.ts), nicht jeder geschaffte.
+    if (bestenlisteDa()) teile.push({
+      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "pokal-gold")), 40, 46),
+      kurz: "Gute Läufe erscheinen mit dem ausgewürfelten Namen in der Bestenliste.",
+      genau: "In die Bestenliste kommen. Für einen neuen besten Lauf schickt das Spiel das Level und welche Tasten wann gedrückt "
+        + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname und Nummer.",
+    });
+    // Im Laden gibt es mehr als Kleidung: auch Augen, Fellfarbe und Fellmuster (logik/fanshop-katalog.ts).
+    teile.push({
+      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, this.kappenWolf(), "idle-00")), 40, 48),
+      kurz: "Im Fanshop holt sich Ihr Kind mit seinen Punkten Sachen für den Wolf.",
+      genau: "Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe.",
+    });
+    return teile;
+  }
+
+  /**
+   * Vom Schalter "Online" weiter. "Zurück" fuehrt dorthin, woher er kam. Nach
+   * "An" geht es gleich dorthin, wohin das Kind wollte; nur von "Für
+   * Erwachsene" aus bleibt die Seite stehen und zeigt, was jetzt gilt.
+   */
+  private onlineWeiter(angeschaltet: boolean): void {
+    if (angeschaltet && wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); return; }
+    switch (this.onlineVon) {
+      case "erwachsene": this.zeigen(angeschaltet ? "onlineschalter" : "erwachsene", { auf: angeschaltet ? "online-an" : "online" }); return;
+      case "schonda": this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); return;
+      case "linkfrage": this.zeigen("linkfrage", { auf: "ja" }); return;
+      case "bestenliste": this.scene.start("bestenliste", {}); return;
+      case "fanshop":
+        if (angeschaltet) this.erstProfil(() => this.scene.start("fanshop"));
+        else this.zeigen("fanshopzu", { auf: "erwachsene" });
+        return;
+    }
+  }
+
+  /**
+   * Der Fanshop ist zu, solange Online aus ist (ADR 0066). Fuer das Kind ein
+   * Bild und ein Satz, und der Weg zu einem Erwachsenen. Vorgewaehlt ist
+   * "Zurück": Wer aus Versehen Enter drueckt, landet nicht bei der Elternschranke.
+   */
+  private fanshopZuSeite(falsch: boolean): number {
+    this.tafel();
+    this.schrift(640, 132, "Fanshop", 44, { fett: true });
+    this.neu(this.add.image(350, 520, this.kappenWolf(), "idle-00").setScale(this.wolfMasz * 2)
+      .setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    this.schloss(480, 300, 3.2);
+    this.schrift(820, 320, "Der Fanshop braucht eine Internetverbindung.\nDas kann ein Erwachsener einschalten.", 34, { fett: true, breite: 560 });
+    const z = this.zurueckKnopf(586, 500);
+    this.knopf("erwachsene", 820, 586, 320, 84, "Für Erwachsene", () => this.zurSchranke("fanshop", "fanshopzu", "erwachsene"));
+    if (falsch) this.falschZeile(820, 470);
+    return this.knoepfe.indexOf(z);
+  }
+
+  /** Der Wolf mit der Kappe aus dem Laden, wenn ihr Bild schon da ist. */
+  private kappenWolf(): string {
+    return this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
+  }
+
+  /**
+   * Der Punktestand: goldene Medaille und Zahl, ab (x, y) nach rechts - dasselbe
+   * Punkte-Bild wie im Fanshop und am Levelende (spiel/punkte-bild.ts, ADR 0067).
+   */
+  private punkteStand(x: number, y: number, wert: number): void {
+    const bild = punkteBild(this, 0, y, wert, { hoehe: 36 });
+    // punkteBild mittelt um x; hier beginnt das Ganze bei x.
+    bild.ding.setX(x + bild.ding.getBounds().width / 2).setName("fanshop-punkte");
+    this.neu(bild.ding);
   }
 
   // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------
-
-  /** Hinter der Schranke: der Schalter fuer die Kachel "Online". Zuerst aus. Was dabei uebers Netz geht, steht dabei. */
-  private fernSchalterSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
-    this.schrift(190, 196, "Ist es an, steht im Hauptmenü „Online“. Zwei Kinder spielen dann zusammen ein Level, "
-      + "jedes an seinem eigenen Gerät – auch von zu Hause aus.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 284, "Über den Treff-Dienst gehen nur die Tasten, der Name aus der Wortliste und drei feste Grüße. "
-      + "Kein Chat, kein freier Text. Gespeichert wird nichts, ein Raum gilt höchstens 30 Minuten.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 380, `Dienst: ${treffAdresse() ?? ""}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
-    const y = 472, an = einstellungen().online;
-    this.schrift(232, y, "Online", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("online-an", 700, y, 144, 84, "An", () => { einstellen({ online: true }); this.zeigen("fernschalter", { auf: "online-an" }); }, an);
-    this.knopf("online-aus", 864, y, 144, 84, "Aus", () => { einstellen({ online: false }); this.zeigen("fernschalter", { auf: "online-aus" }); }, !an);
-    this.zurueckKnopf(586);
-  }
 
   /** Raum oeffnen oder Code eingeben. */
   private onlineSeite(): number {
@@ -644,7 +974,7 @@ export class SzeneMenue extends Phaser.Scene {
       this.fernHoeren(fernStarten(this.game, { art: "oeffnen" }));
       this.zeigen("fernraum");
     });
-    this.knopf("code-eingeben", 860, 372, 380, 150, "Code eingeben", () => { this.fernEingabe = []; this.zeigen("fernbeitreten"); });
+    this.knopf("code-eingeben", 860, 372, 380, 150, "Bilder eintippen", () => { this.fernEingabe = []; this.zeigen("fernbeitreten"); });
     this.zurueckKnopf(586);
     return 0;
   }
@@ -680,7 +1010,7 @@ export class SzeneMenue extends Phaser.Scene {
   private fernBeitretenSeite(): void {
     const f = fernSitzung();
     this.tafel();
-    this.schrift(640, 132, "Code eingeben", 44, { fett: true });
+    this.schrift(640, 132, "Bilder eintippen", 44, { fett: true });
     this.schrift(380, 214, "Tippe die drei Bilder, die das andere Kind sagt.", 22, { farbe: "#3a3f46", breite: 440 });
     this.codeSlots = this.neu(this.add.container(0, 0));
     this.fernSlotsZeichnen();
@@ -737,16 +1067,16 @@ export class SzeneMenue extends Phaser.Scene {
   private fernEndeSeite(): void {
     const z = fernSitzung()?.zustand;
     const text = z?.ende === "partner-verlassen" ? "Der andere Wolf hat den Raum verlassen."
-      : z?.ende === "bau" ? "Ihr habt verschiedene Fassungen des Spiels. Ladet beide die Seite neu."
-      : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide die Seite neu."
-      : z?.ende === "zu-oft-abgewichen" ? "Die beiden Spiele sind auseinandergelaufen. Versucht es noch einmal."
+      : z?.ende === "bau" ? "Eure Spiele haben nicht die gleiche Version. Ladet beide das Spiel neu."
+      : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide das Spiel neu."
+      : z?.ende === "zu-oft-abgewichen" ? "Eure Spiele sind durcheinandergekommen. Versucht es noch einmal."
       : z?.fehler === "unbekannt" ? "Diesen Raum gibt es nicht. Stimmen die drei Bilder?"
       : z?.fehler === "voll" ? "In diesem Raum spielen schon zwei."
       : z?.fehler === "zu-oft" ? "Zu viele Versuche. Warte ein paar Minuten."
-      : z?.fehler === "abgelaufen" ? "Der Raum ist abgelaufen."
-      : z?.fehler === "fassung" ? "Das Spiel ist neuer oder älter als der Treff-Dienst. Lade die Seite neu."
-      : z?.fehler === "netz" ? "Der Treff-Dienst ist gerade nicht erreichbar."
-      : z?.ende === "treff-zu" ? "Der Treff-Dienst hat den Raum geschlossen. Öffnet einfach einen neuen."
+      : z?.fehler === "abgelaufen" ? "Die Zeit für diesen Raum ist um."
+      : z?.fehler === "fassung" ? "Deine Spielversion passt nicht zum Server. Lade das Spiel neu."
+      : z?.fehler === "netz" ? "Die Onlineverbindung geht gerade nicht. Versucht es später noch mal."
+      : z?.ende === "treff-zu" ? "Der Raum wurde geschlossen. Öffnet einen neuen."
       : "Die Verbindung ist abgebrochen.";
     this.tafel();
     this.schrift(640, 140, "Online zu zweit", 44, { fett: true });
@@ -815,6 +1145,10 @@ export class SzeneMenue extends Phaser.Scene {
     if (eltern || angemeldet()) this.rundKnopf("zurueck", 80, 74, () => this.zurueck(), (x, y) => this.pfeil(x - 9, y));
     // Oben rechts, damit die Kacheln stehen bleiben, wo sie sind (ADR 0052).
     if (!eltern && dienstDa()) this.schonDaKnopf(74, "profile");
+    // Ein Hinweis auf Online, von sich aus nur einmal je Sitzung (ADR 0066). Er blockiert nichts.
+    if (!eltern && dienstDa() && !eingeschaltet() && liste.length && hinweisEinmal("profile"))
+      this.schrift(W.BILD.breite / 2, n <= jeReihe ? 560 : 618, "Mit Online spielst du auch auf einem anderen Gerät weiter. Frag einen Erwachsenen.", 22,
+        { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5).setName("online-hinweis");
     return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
   }
 
@@ -823,9 +1157,12 @@ export class SzeneMenue extends Phaser.Scene {
     this.entwurf ??= { ...namensVorschlag(), farbe: freieFarbe(profile()) };
     const e = this.entwurf;
     this.tafel();
-    this.schrift(640, 140, "Dein Name im Spiel", 44, { fett: true });
-    // Auf einem frischen Geraet der einzige Weg zu "Ich spiele schon" (ADR 0052). Ueber der Tafel.
-    if (dienstDa()) this.schonDaKnopf(48, "profilneu");
+    // Auf einem frischen Geraet der einzige Weg zu "Ich spiele schon" (ADR 0052). In der Kopfzeile der
+    // Tafel, rechts neben dem Titel: Ueber der Tafel ragte er aus dem Kasten heraus (Testrunde 29.12.2026).
+    if (dienstDa()) {
+      this.schrift(180, 140, "Dein Name im Spiel", 44, { fett: true, ursprung: [0, 0.5] });
+      this.schonDaKnopf(140, "profilneu", TAFEL.x + TAFEL.breite / 2 - 20 - 190);
+    } else this.schrift(640, 140, "Dein Name im Spiel", 44, { fett: true });
     this.profilBild(e.farbe, 330, 300, 100);
     const [oben, unten] = zeilen(e);
     this.passend(this.schrift(790, 262, oben, 56, { fett: true }), 560);
@@ -845,35 +1182,60 @@ export class SzeneMenue extends Phaser.Scene {
     this.wuerfel(w.x - 96, w.y);
     this.schrift(w.x + 22, w.y, "Neu würfeln", 30, { fett: true });
     this.knopf("fertig", 950, 586, 280, 84, "Das bin ich!", () => {
-      profilAnlegen(e);    // null nur, wenn das Geraet voll ist oder eine neuere Fassung die Liste hat
+      const geschwister = profile().liste.length > 0;
+      const neu = profilAnlegen(e);    // null nur, wenn das Geraet voll ist oder eine neuere Fassung die Liste hat
       this.entwurf = null;
       const dann = this.nachProfil;
       this.nachProfil = null;
+      // Gibt es schon ein anderes Profil, kurz die Geheimbilder anbieten (ueberspringbar).
+      if (neu && geschwister) { this.nachCode = dann; this.zeigen("geheimfrage"); return; }
       if (dann) dann(); else this.zeigen("start", { auf: "profil" });
     }, true);
     return this.knoepfe.length - 1;
   }
 
   /**
-   * Den Bildcode tippen (`neu`: einrichten, zweimal zur Probe). Er ist ein
-   * Schutz vor Verwechslung, kein Schloss - so steht es auch da.
+   * Den Bildcode tippen. Kinder lesen "Geheimbilder". Er ist ein Schutz vor
+   * Verwechslung, kein Schloss: Der Satz sagt darum nur, wovor er schuetzt.
+   *
+   *   - "code": sich anmelden. Falsch? Dann steht da, dass ein Erwachsener die
+   *     Bilder ausschalten kann, und der Knopf dorthin gleich daneben: Von
+   *     "Wer spielt?" aus gibt es kein Zahnrad, ein vergessener Code sperrte
+   *     sonst ein Kind aus seinem Wolf aus.
+   *   - "codeneu": einrichten, zweimal zur Probe.
+   *   - "codealt": Ein Profil hat schon Bilder, und unter dem Zahnrad will
+   *     jemand sie aendern oder ausschalten. Erst die alten Bilder (oder die
+   *     Elternschranke): Sonst stellte ein Geschwister, das gerade am Geraet
+   *     sass, dem angemeldeten Profil eigene Bilder ein (Testrunde 2).
    */
-  private codeSeite(neu: boolean, falsch: boolean): void {
+  private codeSeite(art: "code" | "codeneu" | "codealt", falsch: boolean): void {
     this.tafel();
-    const p = neu ? aktiv() : profile().liste.find((q) => q.id === this.profilId) ?? aktiv();
+    const neu = art === "codeneu";
+    const p = art === "code" ? profile().liste.find((q) => q.id === this.profilId) ?? aktiv() : aktiv();
     this.codeEingabe = [];
-    this.schrift(640, 140, neu ? (this.codeErst ? "Noch einmal zur Probe" : "Bildcode wählen") : "Dein Bildcode", 44, { fett: true });
+    // Falsch beim Anmelden: zwei Saetze mehr, darum ruecken Bild und Feld nach oben.
+    const hilfe = falsch && art !== "codeneu", slotY = hilfe ? 384 : 462;
+    this.codeSlotY = slotY;
+    this.schrift(640, 140, neu ? (this.codeErst ? "Noch einmal tippen" : "Such dir Geheimbilder aus")
+      : art === "codealt" ? "Erst die alten Bilder" : "Deine Geheimbilder", 44, { fett: true });
     if (neu) {
-      this.schrift(330, 290, "Drei Bilder, die du dir merkst. Dann spielt niemand aus Versehen mit deinem Profil.\n"
-        + "Ein echtes Schloss ist es nicht.", 22, { farbe: "#3a3f46", breite: 360 });
+      this.schrift(330, 290, "Merk dir drei Bilder. Dann spielt keiner aus Versehen mit deinem Wolf.", 22,
+        { farbe: "#3a3f46", breite: 360 });
+    } else if (hilfe) {
+      this.profilBild(p.farbe, 330, 230, 52);
+      this.passend(this.schrift(330, 306, `${p.name} ${p.zahl}`, 24, { fett: true }), 380);
     } else {
       this.profilBild(p.farbe, 330, 262, 74);
       this.passend(this.schrift(330, 372, `${p.name} ${p.zahl}`, 26, { fett: true }), 380);
     }
     this.codeSlots = this.neu(this.add.container(0, 0));
     this.slotsZeichnen();
-    if (falsch) this.schrift(330, 528, neu ? "Nicht gleich. Noch einmal von vorn." : "Das war nicht der Code.", 22,
-      { farbe: "#bf0b02", fett: true });
+    if (falsch && neu) this.schrift(330, 528, "Das waren andere Bilder. Noch mal von vorn.", 22, { farbe: "#bf0b02", fett: true });
+    if (hilfe) {
+      this.schrift(330, 452, "Das waren nicht deine Bilder.", 22, { farbe: "#bf0b02", fett: true }).setName("falsch");
+      this.schrift(330, 500, "Vergessen? Ein Erwachsener kann sie unter „Für Erwachsene“ ausschalten.", 20,
+        { farbe: "#3a3f46", breite: 360 }).setName("vergessen");
+    }
     const { spalten, reihen, b, h } = CODE_FELD;
     for (const [i, z] of BILDZEICHEN.entries()) {
       const x = spalten[i % 3]!, y = reihen[Math.floor(i / 3)]!;
@@ -882,6 +1244,20 @@ export class SzeneMenue extends Phaser.Scene {
     }
     this.knopf("zeichen-weg", spalten[2]!, 574, b, 84, "⌫", () => this.zeichenTippen(null));
     this.zurueckKnopf(590, 330);
+    // Der Weg fuer Erwachsene, ab dem ersten falschen Versuch: die Schranke, dann dasselbe wie mit den richtigen Bildern.
+    if (hilfe) this.knopf("erwachsene", 780, 574, 250, 84, "Für Erwachsene", () => {
+      const id = p.id;
+      this.nachSchranke = {
+        dann: art === "code" ? () => { this.profilId = id; this.zeigen("elternprofil", { auf: "code-weg" }); } : () => this.codeAltWeiter(),
+        zurueck: art, auf: "erwachsene",
+        // Falsch getippt: dieselbe Seite mit Knopf, die rote Zeile sagt dann, dass die Zahl nicht stimmte.
+        beiFalsch: () => {
+          this.zeigen(art, { falsch: true, auf: "erwachsene" });
+          (this.ebene.getByName("falsch") as Phaser.GameObjects.Text | null)?.setText("Das war leider nicht richtig.");
+        },
+      };
+      this.zeigen("schranke");
+    });
   }
 
   private slotsZeichnen(): void {
@@ -889,7 +1265,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (!c) return;
     c.removeAll(true);
     for (let i = 0; i < CODE_LAENGE; i++) {
-      const x = 330 + (i - 1) * 96, y = 462;
+      const x = 330 + (i - 1) * 96, y = this.codeSlotY;
       c.add(this.add.rectangle(x, y, 80, 80, 0xf3f4f6).setRounded(14).setStrokeStyle(3, GRAU));
       const z = this.codeEingabe[i];
       if (z) for (const o of this.zeichenBild(z, x, y, 58, false)) c.add(o);
@@ -915,12 +1291,51 @@ export class SzeneMenue extends Phaser.Scene {
       this.codeErst = null;
       if (!gleich) { this.zeigen("codeneu", { falsch: true }); return; }
       codeSetzen(aktiv().id, code);
-      this.zeigen("einstellungen", { auf: "code-an" });
+      if (this.nachCode) this.nachCodeWeiter();
+      else this.zeigen("einstellungen", { auf: "code-an" });
+      return;
+    }
+    if (this.seite === "codealt") {
+      if (codeStimmt(aktiv(), code)) this.codeAltWeiter();
+      else this.zeigen("codealt", { falsch: true });
       return;
     }
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (p && codeStimmt(p, code)) { profilWaehlen(p.id); this.zeigen("start", { auf: "profil" }); }
     else this.zeigen("code", { falsch: true });
+  }
+
+  /** Die alten Bilder stimmen (oder die Schranke war richtig): neue einrichten oder ausschalten. */
+  private codeAltWeiter(): void {
+    if (this.codeAltDann === "neu") { this.codeErst = null; this.zeigen("codeneu"); return; }
+    codeSetzen(aktiv().id, null);
+    this.zeigen("einstellungen", { auf: "code-aus" });
+  }
+
+  /** Nach "Geheimbilder?" beim neuen Profil: dorthin, wohin das Kind ohnehin wollte. */
+  private nachCodeWeiter(): void {
+    const dann = this.nachCode;
+    this.nachCode = null;
+    this.codeErst = null;
+    if (dann) dann(); else this.zeigen("start", { auf: "profil" });
+  }
+
+  /**
+   * NEUES PROFIL NEBEN EINEM ANDEREN: kurz Geheimbilder anbieten. Wer schon
+   * Geschwister auf dem Geraet hat, braucht sie; wer allein spielt, wird
+   * nicht gefragt. "Später" fuehrt weiter, wohin das Kind wollte.
+   */
+  private geheimFrageSeite(): number {
+    this.tafel();
+    this.schrift(640, 140, "Geheimbilder", 44, { fett: true });
+    const p = aktiv();
+    this.profilBild(p.farbe, 330, 330, 100);
+    this.schloss(410, 410, 2.4);
+    this.schrift(820, 320, "Mit Geheimbildern spielt keiner aus Versehen mit deinem Wolf. Willst du welche?", 32,
+      { fett: true, breite: 560 });
+    this.knopf("spaeter", 586, 586, 260, 84, "Später", () => this.nachCodeWeiter());
+    this.knopf("aussuchen", 880, 586, 280, 84, "Aussuchen", () => { this.codeErst = null; this.zeigen("codeneu"); });
+    return 1;
   }
 
   /** Hinter der Schranke: ein Profil, und was Erwachsene damit tun koennen. */
@@ -931,14 +1346,15 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(640, 140, "Profil", 44, { fett: true });
     this.profilBild(p.farbe, 380, 320, 100);
     this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
-    this.schrift(380, 512, p.code ? "mit Bildcode" : "ohne Bildcode", 22, { farbe: "#5b616a" });
+    this.schrift(380, 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
-    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "abgeglichen" : z === "offen" ? "noch nicht abgeglichen"
-      : "getrennt: Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
-    if (eingeschaltet()) this.knopf("karte", 840, 196, 360, 84, "Weiterspielen", () => this.karteHolen(p.id));
+    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
+      : "nicht mehr verbunden, Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
+    // Unter dem Titel (bis y 162): Die Knoepfe sind so breit wie "Karte zum Weiterspielen".
+    if (eingeschaltet()) this.knopf("karte", 840, 216, 400, 84, "Karte zum Weiterspielen", () => this.karteHolen(p.id));
     // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
-    if (p.code) this.knopf("code-weg", 840, 300, 360, 84, "Bildcode aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
-    this.knopf("loeschen", 840, 420, 360, 84, "Löschen", () => this.zeigen("loeschen"));
+    if (p.code) this.knopf("code-weg", 840, 318, 400, 84, "Geheimbilder aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
+    this.knopf("loeschen", 840, 420, 400, 84, "Löschen", () => this.zeigen("loeschen"));
     this.zurueckKnopf(586, 840);
   }
 
@@ -951,7 +1367,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.profilBild(p.farbe, 640, y - 110, 64);
     this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
     this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
-      : "Alle Pokale dieses Profils sind dann weg, auch beim Spiel-Dienst.", 26, { farbe: "#3a3f46", breite: 700 });
+      : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
       void laeufeVergessen(p.id);      // die Laeufe fuer die Bestenliste auf diesem Geraet (beim Dienst: mit dem Profil)
@@ -988,70 +1404,6 @@ export class SzeneMenue extends Phaser.Scene {
 
   // --- WEITERSPIELEN AUF ANDEREN GERAETEN (ADR 0052) -----------------------------
 
-  /**
-   * Hinter der Schranke: der Schalter, mit dem dieses Geraet den Stand mit dem
-   * Dienst teilt. Zuerst aus. Was dort liegt, steht dabei.
-   */
-  private abgleichSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Auf anderen Geräten weiterspielen", 40, { fett: true });
-    this.schrift(190, 196, "Ist es an, liegt der Spielstand auch beim Spiel-Dienst. Mit der Spielerkarte spielt ein Kind "
-      + "dann auf einem anderen Gerät weiter – zu Hause, beim Training, in der Schule.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 296, "Dort liegen nur: der Name aus der Wortliste, die Farbe, die Pokale und der Fanshop. "
-      + "Keine echten Namen, keine E-Mail, keine IP-Adresse.", 22, { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 380, `Dienst: ${dienstAdresse()}`, 18, { ursprung: [0, 0], mitte: false, farbe: "#5b616a" });
-    const y = 472, an = eingeschaltet();
-    const g = this.neu(this.add.graphics());
-    this.wolkeZeichnen(g, 232, y, 2);
-    this.schrift(300, y, "Weiterspielen", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("abgleich-an", 700, y, 144, 84, "An", () => {
-      einstellen({ abgleich: true });
-      abgleichBald();
-      if (wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); }
-      else if (this.abgleichZurueck === "schonda") { this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); }
-      else this.zeigen("abgleich", { auf: "abgleich-an" });
-    }, an);
-    // Ohne Weiterspielen auch keine Bestenliste: Sie braucht das Profil beim Dienst.
-    this.knopf("abgleich-aus", 864, y, 144, 84, "Aus", () => {
-      einstellen({ abgleich: false, bestenliste: false });
-      this.zeigen("abgleich", { auf: "abgleich-aus" });
-    }, !an);
-    if (bestenlisteDa()) {
-      this.zurueckKnopf(586, 500);
-      this.knopf("bestenliste", 800, 586, 280, 84, "Bestenliste", () => { this.bestenlisteZurueck = "abgleich"; this.zeigen("bestenliste"); });
-    } else this.zurueckKnopf(586);
-  }
-
-  /**
-   * Hinter der Schranke: der Schalter der weltweiten Bestenliste (ADR 0060).
-   * Zuerst aus. Er schaltet "Weiterspielen" mit ein und sagt das dazu - die
-   * Liste braucht das Profil beim Dienst.
-   */
-  private bestenlisteSeite(): void {
-    this.tafel();
-    this.schrift(640, 140, "Weltweite Bestenliste", 40, { fett: true });
-    this.schrift(190, 192, "Ist sie an, schickt das Spiel geschaffte Läufe an den Spiel-Dienst. Dort wird jeder Lauf "
-      + "nachgespielt; nur was dabei herauskommt, steht in der Liste – mit dem Namen aus der Wortliste und einer Nummer.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    this.schrift(190, 300, "Geschickt werden nur die Tasten des Laufs, wie lang jedes Bild war, und das Level. Gespeichert werden keine "
-      + "echten Namen, keine E-Mail, keine IP-Adresse. Schaltet „Weiterspielen“ mit ein.", 22,
-      { ursprung: [0, 0], mitte: false, breite: 900, farbe: "#3a3f46" });
-    const y = 472, an = listeAn();
-    this.schrift(232, y, "Bestenliste", 36, { fett: true, ursprung: [0, 0.5] });
-    this.knopf("bestenliste-an", 700, y, 144, 84, "An", () => {
-      einstellen({ abgleich: true, bestenliste: true });
-      abgleichBald();
-      void einreichenBald();
-      this.zeigen("bestenliste", { auf: "bestenliste-an" });
-    }, an);
-    this.knopf("bestenliste-aus", 864, y, 144, 84, "Aus", () => {
-      einstellen({ bestenliste: false });
-      this.zeigen("bestenliste", { auf: "bestenliste-aus" });
-    }, !an);
-    this.zurueckKnopf(586);
-  }
-
   /** Den Kurzcode beim Dienst holen und die Karte zeigen. Laeuft er ab, gibt es einen neuen. */
   private karteHolen(id: string): void {
     this.profilId = id;
@@ -1078,7 +1430,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p) { this.zeigen("verwalten"); return; }
     this.tafel();
-    this.schrift(640, 140, "Spielerkarte", 44, { fett: true });
+    this.schrift(640, 140, "Karte zum Weiterspielen", 44, { fett: true });
     this.profilBild(p.farbe, 250, 268, 76);
     const [oben, unten] = zeilen(p);
     this.passend(this.schrift(350, 248, oben, 40, { fett: true, ursprung: [0, 0.5] }), 330);
@@ -1101,11 +1453,11 @@ export class SzeneMenue extends Phaser.Scene {
         this.schrift(930, y0 + n * m + 18, "Mit der Kamera scannen", 18, { farbe: "#5b616a" });
       }
       this.knopf("drucken", 640, 586, 240, 84, "Drucken", () => this.karteDruckenTun(p.name, p.zahl, k));
-      this.knopf("erneuern", 940, 586, 300, 84, "Karte erneuern", () => this.zeigen("erneuern"));
+      this.knopf("erneuern", 940, 586, 300, 84, "Neue Karte", () => this.zeigen("erneuern"));
     } else {
-      const text = k === "getrennt" ? "Diese Karte wurde auf einem anderen Gerät erneuert oder das Profil dort gelöscht. "
-        + "Hier ist es nicht mehr verbunden."
-        : k === "fehler" ? "Der Spiel-Dienst ist gerade nicht erreichbar. Später noch einmal versuchen."
+      const text = k === "getrennt" ? "Auf einem anderen Gerät gibt es eine neue Karte, oder das Profil wurde dort gelöscht. "
+        + "Dieses Gerät ist darum nicht mehr verbunden."
+        : k === "fehler" ? "Der Server des Spiels antwortet gerade nicht. Bitte später noch einmal versuchen."
         : "Einen Augenblick …";
       this.schrift(640, 440, text, 24, { farbe: k === "laden" ? "#3a3f46" : "#bf0b02", breite: 800 });
     }
@@ -1131,9 +1483,9 @@ export class SzeneMenue extends Phaser.Scene {
     if (!p) { this.zeigen("verwalten"); return 0; }
     const y = 360;
     this.tafel(860, 470, y);
-    this.schrift(640, y - 150, "Karte erneuern?", 40, { fett: true });
-    this.schrift(640, y - 40, "Die alte Karte gilt dann nicht mehr. Andere Geräte mit diesem Profil behalten ihren Stand, "
-      + "gleichen aber erst wieder ab, wenn sie die neue Karte einlesen.", 24, { farbe: "#3a3f46", breite: 740 });
+    this.schrift(640, y - 150, "Neue Karte erstellen?", 40, { fett: true });
+    this.schrift(640, y - 40, "Die alte Karte gilt dann nicht mehr. Andere Geräte mit diesem Profil behalten ihren Spielstand. "
+      + "Sie tauschen ihn aber erst wieder aus, wenn sie die neue Karte einlesen.", 24, { farbe: "#3a3f46", breite: 740 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       const id = p.id;
       this.karte = "laden";
@@ -1148,28 +1500,26 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /**
-   * "Ich spiele schon": die acht Bilder vom anderen Geraet tippen, oder - wo
-   * der Browser QR-Codes kennt - die Karte vor die Kamera halten. Ist das
-   * Weiterspielen hier noch aus, fuehrt der Weg ueber die Elternschranke.
+   * "Ich hab schon einen Wolf": die acht Bilder vom anderen Geraet tippen, oder - wo
+   * der Browser QR-Codes kennt - die Karte vor die Kamera halten. Ist Online
+   * hier noch aus, fuehrt der Weg ueber die Elternschranke (ADR 0066).
    */
-  private schonDaKnopf(y: number, von: Seite): void {
-    this.knopf("schonda", 1075, y, 310, 72, "Ich spiele schon", () => {
+  private schonDaKnopf(y: number, von: Seite, x = 1040): void {
+    this.knopf("schonda", x, y, 380, 72, "Ich hab schon einen Wolf", () => {
       this.schonDaZurueck = von; this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda");
     });
   }
 
-  private schonDaSeite(): void {
+  private schonDaSeite(falsch = false): void {
     this.tafel();
-    this.schrift(640, 140, "Ich spiele schon", 44, { fett: true });
+    this.schrift(640, 140, "Wolf von einem anderen Gerät", 44, { fett: true });
     if (!eingeschaltet()) {
       this.schloss(640, 250, 2.4);
-      this.schrift(640, 360, "Auf diesem Gerät ist „Weiterspielen“ noch aus. Hol dir einen Erwachsenen dazu.", 26,
+      this.schrift(640, 360, "Das muss hier erst ein Erwachsener einschalten.", 30,
         { farbe: "#3a3f46", breite: 760 });
+      if (falsch) this.falschZeile(640, 450);
       this.zurueckKnopf(560, 500);
-      this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => {
-        this.nachSchranke = { dann: () => { this.abgleichZurueck = "schonda"; this.zeigen("abgleich"); }, zurueck: "schonda" };
-        this.zeigen("schranke");
-      });
+      this.knopf("erwachsene", 820, 560, 320, 84, "Für Erwachsene", () => this.zurSchranke("schonda", "schonda", "erwachsene"));
       return;
     }
     this.schrift(380, 214, "Tippe die acht Bilder von der Karte oder vom anderen Gerät.", 22, { farbe: "#3a3f46", breite: 440 });
@@ -1227,10 +1577,10 @@ export class SzeneMenue extends Phaser.Scene {
       this.zeigen("start", { auf: "profil" });
       return;
     }
-    this.koppelMeldung = e === "unbekannt" ? "Diesen Code kennt der Spiel-Dienst nicht. Vielleicht ist er abgelaufen?"
+    this.koppelMeldung = e === "unbekannt" ? "Diese Bilder kennt das Spiel nicht. Vielleicht ist die Zeit abgelaufen?"
       : e === "zuviel" ? "Zu viele Versuche. Warte ein paar Minuten."
-      : e === "voll" ? "Auf diesem Gerät ist kein Platz mehr für ein weiteres Profil."
-      : "Der Spiel-Dienst ist gerade nicht erreichbar.";
+      : e === "voll" ? "Auf diesem Gerät ist kein Platz mehr für noch einen Wolf."
+      : "Gerade gibt es keine Verbindung. Versuch es später noch mal.";
     this.koppelEingabe = [];
     this.zeigen(seite);
   }
@@ -1239,13 +1589,12 @@ export class SzeneMenue extends Phaser.Scene {
   private linkFrageSeite(): void {
     const y = 360;
     this.tafel(860, 470, y);
-    this.schrift(640, y - 150, "Spielerkarte erkannt", 40, { fett: true });
-    this.schrift(640, y - 60, "Auf diesem Gerät mit diesem Profil weiterspielen?", 26, { farbe: "#3a3f46", breite: 740 });
+    this.schrift(640, y - 150, "Karte erkannt", 40, { fett: true });
+    this.schrift(640, y - 60, "Mit diesem Wolf hier weiterspielen?", 26, { farbe: "#3a3f46", breite: 740 });
     if (this.koppelMeldung) this.schrift(640, y + 30, this.koppelMeldung, 22, { farbe: "#bf0b02", fett: true, breite: 740 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       if (eingeschaltet()) { this.linkEinloesen(); return; }
-      this.nachSchranke = { dann: () => { this.abgleichZurueck = "linkfrage"; this.zeigen("abgleich"); }, zurueck: "linkfrage" };
-      this.zeigen("schranke");
+      this.zurSchranke("linkfrage", "linkfrage", "ja");
     });
     this.knopf("nein", 760, y + 160, 200, 96, "Nein", () => { linkVergessen(); this.koppelMeldung = null; this.zeigen("start"); });
   }
@@ -1283,7 +1632,7 @@ export class SzeneMenue extends Phaser.Scene {
       : k === "ArrowUp" || c === "KeyW" ? "hoch" : k === "ArrowDown" || c === "KeyS" ? "runter" : null;
     if (richtung) { this.fokus(naechster(this.knoepfe, this.wahl, richtung)); return; }
     if (k === "Escape") { this.zurueck(); return; }
-    if (this.seite === "code" || this.seite === "codeneu") {
+    if (this.seite === "code" || this.seite === "codeneu" || this.seite === "codealt") {
       if (/^[1-9]$/.test(k)) { this.zeichenTippen(BILDZEICHEN[Number(k) - 1]!); return; }
       if (k === "Backspace") { this.zeichenTippen(null); return; }
     }
@@ -1303,23 +1652,17 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.seite === "profile" && !angemeldet()) return;
     if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }
     if (this.seite === "schranke" && this.nachSchranke) {
-      const z = this.nachSchranke.zurueck;
+      const { zurueck, auf } = this.nachSchranke;
       this.nachSchranke = null;
-      this.zeigen(z);
+      this.zeigen(zurueck, { auf });
       return;
     }
+    // Neues Profil: Zurueck bei "Geheimbilder?" und beim Aussuchen heisst "Später".
+    if (this.seite === "geheimfrage" || (this.seite === "codeneu" && this.nachCode)) { this.nachCodeWeiter(); return; }
+    if (this.seite === "codealt") { this.zeigen("einstellungen", { auf: this.codeAltDann === "neu" ? "code-an" : "code-aus" }); return; }
     if (this.seite === "linkfrage") linkVergessen();
-    if (this.seite === "abgleich") {
-      const z = this.abgleichZurueck;
-      this.zeigen(z, { auf: z === "erwachsene" ? "abgleich" : undefined });
-      return;
-    }
+    if (this.seite === "onlineschalter") { this.onlineWeiter(false); return; }
     if (this.seite === "schonda") { this.zeigen(this.schonDaZurueck, { auf: "schonda" }); return; }
-    if (this.seite === "bestenliste") {
-      if (this.bestenlisteZurueck === "liste") { this.scene.start("bestenliste", {}); return; }
-      this.zeigen("abgleich", { auf: "bestenliste" });
-      return;
-    }
     if (this.seite === "fernraum" || this.seite === "fernbeitreten" || this.seite === "fernende") {
       fernVergessen();
       this.zeigen("online", { auf: this.seite === "fernbeitreten" ? "code-eingeben" : "raum-oeffnen" });
@@ -1355,21 +1698,26 @@ export class SzeneMenue extends Phaser.Scene {
     this.neu(this.add.rectangle(TAFEL.x, y, breite, hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
   }
 
+  /** Die Tastenzeile unten. Auf Handy, Tablet und mit Gamepad bleibt sie weg: Dort nennt sie Tasten, die es nicht gibt. */
+  private tastenZeile: Phaser.GameObjects.Text | null = null;
   private hinweis(text: string): void {
-    this.schrift(W.BILD.breite / 2, 690, text, 20, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5);
+    this.tastenZeile = this.schrift(W.BILD.breite / 2, 690, text, 20, { fett: true, farbe: "#ffffff" })
+      .setStroke("#18181b", 5).setVisible(tastenHinweise());
   }
 
   /** Ein Knopf mit Rahmen. `an`: in einer Wahlreihe (An/Aus) der, der gilt - rot gefuellt. */
   private knopf(name: string, x: number, y: number, b: number, h: number, wort: string, tun: () => void, an = false): Knopf {
     const rund = Math.min(18, h / 4);
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(rund));
-    this.schrift(x, y, wort, h >= 90 ? 40 : 32, { fett: true, farbe: an ? "#ffffff" : "#18181b" });
+    // Ein langes Wort ("Ich hab schon einen Wolf") wird kleiner, statt ueber den Rand zu laufen.
+    this.passend(this.schrift(x, y, wort, h >= 90 ? 40 : 32, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 28);
     return this.anmelden(name, rahmen, this.eckRing(x, y, b, h, rund), tun);
   }
 
   private kachel(name: string, x: number, y: number, b: number, h: number, wort: string, tun: () => void): Knopf {
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
-    this.schrift(x, y + h / 2 - h * 0.16, wort, b > 250 ? 42 : 36, { fett: true });
+    // "Zu zweit online" ist breiter als die Kachel: kleiner statt ueber den Rand.
+    this.passend(this.schrift(x, y + h / 2 - h * 0.16, wort, b > 250 ? 42 : 36, { fett: true }), b - 24);
     return this.anmelden(name, rahmen, this.eckRing(x, y, b, h, 22), tun);
   }
 
@@ -1423,10 +1771,15 @@ export class SzeneMenue extends Phaser.Scene {
       case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
       case "fanshop": {
         // Der Wolf mit der Kappe aus dem Laden, daneben ein Ball. Ein roter Punkt, wenn es dort etwas Neues gibt.
-        const mitKappe = this.textures.exists("artikel-kappe") ? lookTextur(this, { kopf: "kappe" }, ["idle-00"], WOLF) : WOLF;
-        this.neu(this.add.image(x - b * 0.1, y + h / 2, mitKappe, "idle-00")
+        const wolfBild = this.neu(this.add.image(x - b * 0.1, y + h / 2, this.kappenWolf(), "idle-00")
           .setScale(Math.min(h / 118, 1.6) * this.wolfMasz).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
-        this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
+        const ball = this.einpassen(this.neu(this.add.image(x + b * 0.22, y + h * 0.36, "kulisse", "ball")), b * 0.2, h * 0.28);
+        if (!fanshopOffen()) {
+          // Zu, bis Online an ist (ADR 0066): blasser Laden, davor ein grosses Schloss.
+          wolfBild.setAlpha(0.4); ball.setAlpha(0.4);
+          this.schloss(x + b * 0.26, y + h * 0.05, Math.min(2.6, h / 44)).setName("fanshop-schloss");
+          return;
+        }
         if (gibtNeues(fanshopStand(), KATALOG, punkte())) {
           this.neu(this.add.circle(x + b * 0.62, y - h * 0.42, 16, ROT).setStrokeStyle(3, WEISS)).setName("fanshop-neu");
         }
@@ -1532,7 +1885,10 @@ export class SzeneMenue extends Phaser.Scene {
   /** Ein Touch-Knopf, wie im Spiel (spiel/touch-knoepfe.ts): dunkler Kreis, helles Zeichen. */
   private touchZeichen(x: number, y: number, zeichen: string): void {
     this.neu(this.add.circle(x, y, 24, SCHWARZ, 0.85).setStrokeStyle(2.5, SCHWARZ));
+    // Laufen, ducken, springen sehen aus wie die Knoepfe im Level (touch-knoepfe.ts, ZEICHEN).
+    const wie = TOUCH_FORM[zeichen], form = wie && ZEICHEN[wie];
     if (zeichen === "ball") this.einpassen(this.neu(this.add.image(x, y, "kulisse", "ball")), 30, 30);
+    else if (form) this.neu(zeichenMalen(this.add.graphics(), form, x, y, 24));
     else this.schrift(x, y, zeichen, 24, { fett: true, farbe: "#ffffff" });
   }
 
@@ -1554,14 +1910,16 @@ export class SzeneMenue extends Phaser.Scene {
       .fillTriangle(x - 22, y, x - 15, y - 5, x - 15, y + 5).fillTriangle(x + 22, y, x + 15, y - 5, x + 15, y + 5);
   }
 
-  /** Die vier Knoepfe rechts am Gamepad; die genannten rot. Beschriftet wie beim Xbox-Pad. */
+  /**
+   * Die vier Knoepfe rechts am Gamepad; die genannten rot. Ohne Buchstaben: Die
+   * stehen auf jedem Controller anders, die Lage ist auf allen gleich.
+   */
   private knopfRaute(x: number, y: number, an: ReadonlyArray<"unten" | "links" | "rechts">): void {
-    const lage: Array<["oben" | "unten" | "links" | "rechts", number, number, string]> =
-      [["oben", 0, -24, "Y"], ["links", -24, 0, "X"], ["rechts", 24, 0, "B"], ["unten", 0, 24, "A"]];
-    for (const [wo, dx, dy, wort] of lage) {
+    const lage: Array<["oben" | "unten" | "links" | "rechts", number, number]> =
+      [["oben", 0, -24], ["links", -24, 0], ["rechts", 24, 0], ["unten", 0, 24]];
+    for (const [wo, dx, dy] of lage) {
       const rot = (an as readonly string[]).includes(wo);
       this.neu(this.add.circle(x + dx, y + dy, 14, rot ? ROT : WEISS).setStrokeStyle(2.5, SCHWARZ));
-      this.schrift(x + dx, y + dy, wort, 16, { fett: true, farbe: rot ? "#ffffff" : "#18181b" });
     }
   }
 
@@ -1655,9 +2013,9 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** Ein kleines Schloss: Dieses Profil hat einen Bildcode. */
-  private schloss(x: number, y: number, s = 1): void {
+  private schloss(x: number, y: number, s = 1): Phaser.GameObjects.Graphics {
     const g = this.neu(this.add.graphics());
-    g.lineStyle(5 * s, SCHWARZ).beginPath().arc(x, y - 6 * s, 9 * s, Math.PI, 0).strokePath()
+    return g.lineStyle(5 * s, SCHWARZ).beginPath().arc(x, y - 6 * s, 9 * s, Math.PI, 0).strokePath()
       .fillStyle(0xf2c230).fillRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s)
       .lineStyle(3 * s, SCHWARZ).strokeRoundedRect(x - 14 * s, y - 6 * s, 28 * s, 22 * s, 5 * s);
   }

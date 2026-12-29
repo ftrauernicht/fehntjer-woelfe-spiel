@@ -7,14 +7,15 @@
  * geprueft, eingetragen, nicht anerkannt.
  *
  * Die Szene gibt es nur im Bau mit Bestenliste (spiel/lauf-ablage.ts,
- * `bestenlisteDa`); ohne den Schalter hinter der Elternschranke zeigt sie nur,
- * dass die Liste aus ist, und fragt kein Netz.
+ * `bestenlisteDa`); solange "Online" hinter der Elternschranke aus ist, sagt
+ * sie dem Kind, dass die Liste mit Online kommt, und fragt kein Netz (ADR 0066).
  *
  * Bedienung wie im Hauptmenue: Pfeile oder WASD waehlen einen Knopf, Enter
  * oder Leertaste drueckt ihn, Esc geht zurueck; Maus und Finger tippen. Dazu
  * das Gamepad: Steuerkreuz oder linker Stick waehlen, A drueckt, B geht zurueck.
  */
 import Phaser from "phaser";
+import { tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { grundText, listen, listenZeit, statusText, type LaufStatus } from "../logik/bestenliste.js";
 import type { Kategorie, Rang } from "../logik/lauf.js";
@@ -142,24 +143,30 @@ export class SzeneBestenliste extends Phaser.Scene {
     if (this.zustand === "aus") this.ausZeigen();
     else if (this.zustand === "laden") this.schrift(640, TAFEL.y, "Einen Moment …", 30, { farbe: "#5b616a" });
     else if (this.zustand === "netz") this.schrift(640, TAFEL.y - 20,
-      "Gerade keine Verbindung zum Spiel-Dienst.\nDeine Läufe bleiben hier und werden später eingereicht.", 26, { farbe: "#3a3f46" });
+      "Gerade keine Verbindung.\nDeine Zeiten schickt das Spiel später.", 26, { farbe: "#3a3f46" });
     else this.listeZeigen();
     this.eigenZeigen(eintrag.level);
 
     const z = this.knopf("zurueck", 150, 654, 220, 64, "", () => this.zurueck());
     this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
     this.schrift(W.BILD.breite / 2 + 80, 700, "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück", 20, { fett: true, farbe: "#ffffff" })
-      .setStroke("#18181b", 5);
+      .setStroke("#18181b", 5).setVisible(tastenHinweise());
     const i = this.knoepfe.findIndex((k) => k.name === vorher);
     this.fokus(i >= 0 ? i : 0);
   }
 
+  /**
+   * Online ist aus. "Die Bestenliste ist aus" las ein Kind als "kaputt" - darum
+   * steht hier, dass sie noch nicht eingeschaltet ist und wer das kann (ADR 0066).
+   */
   private ausZeigen(): void {
-    this.schrift(640, TAFEL.y - 90, "Die Bestenliste ist aus.", 34, { fett: true });
-    this.schrift(640, TAFEL.y - 20, gespeichert()
-      ? "Einschalten können sie Erwachsene – dann kommen deine geschafften Läufe\nin die Liste aller Kinder, die Fehntjer Wölfe spielen."
-      : "Erst brauchst du ein Profil.", 24, { farbe: "#3a3f46" });
-    if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 90, 320, 76, "Für Erwachsene",
+    const p = this.neu(this.add.image(640, TAFEL.y - 108, "kulisse", "pokal-gold"));
+    p.setScale(64 / p.height);
+    this.schrift(640, TAFEL.y - 40, "Die Bestenliste ist noch nicht eingeschaltet.", 34, { fett: true });
+    this.schrift(640, TAFEL.y + 24, gespeichert()
+      ? "Das kann ein Erwachsener machen.\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe."
+      : "Erst brauchst du einen Namen im Spiel.", 24, { farbe: "#3a3f46" });
+    if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 106, 320, 76, "Für Erwachsene",
       () => this.scene.start("menue", { eltern: "bestenliste" }));
   }
 
@@ -167,7 +174,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     const li = this.liste!;
     const oben = TAFEL.y - TAFEL.hoehe / 2 + 30, zeile = 29;
     if (!li.eintraege.length) {
-      this.schrift(640, TAFEL.y - 30, "Hier steht noch niemand.\nSchaff das Level – dann bist du vielleicht die Nummer 1!", 26, { farbe: "#3a3f46" });
+      this.schrift(640, TAFEL.y - 30, "Hier steht noch niemand.\nSchaff das Level und werde Nummer 1!", 26, { farbe: "#3a3f46" });
     }
     for (const [i, e] of li.eintraege.entries()) {
       const y = oben + i * zeile;
@@ -183,7 +190,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     const g = li.eigen;
     this.schrift(640, unten, g
       ? `Dein Platz: ${g.platz} von ${li.gesamt}  ·  ${RANG_WORT[g.rang]}, ${g.baelle} Bälle, ${listenZeit(g.zeitMs)}`
-      : li.gesamt ? `${li.gesamt} in dieser Liste – du noch nicht.` : "", 22, { fett: true });
+      : li.gesamt ? `${li.gesamt} in dieser Liste, du noch nicht.` : "", 22, { fett: true });
   }
 
   /** Unter der Tafel: was aus dem eigenen Lauf in genau dieser Liste geworden ist. */
@@ -193,10 +200,10 @@ export class SzeneBestenliste extends Phaser.Scene {
     const teile: string[] = [];
     if (e.nr !== null) {
       const s: LaufStatus = e.status;
-      teile.push(`Dein Lauf: ${statusText(s)}`);
+      teile.push(statusText(s));
       if (s === "abgelehnt") teile.push(grundText(e.grund));
     }
-    if (e.offen) teile.push(this.zustand === "aus" ? "Ein geschaffter Lauf wartet hier." : "Ein neuer Lauf wird gleich eingereicht.");
+    if (e.offen) teile.push(this.zustand === "aus" ? "Deine Zeit wartet, bis die Liste an ist." : "Deine neue Zeit wird gleich geschickt.");
     if (!teile.length) return;
     this.schrift(300, 654, teile.join("  ·  "), 22, { fett: true, farbe: "#ffffff", ursprung: [0, 0.5] }).setStroke("#18181b", 5);
   }

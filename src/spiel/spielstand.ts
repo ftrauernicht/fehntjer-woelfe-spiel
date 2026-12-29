@@ -122,13 +122,19 @@ const INHALT = new Set([
 
 /**
  * Nur Anzeige: Jedes Bild wird aus den gesicherten Feldern neu gezeichnet
- * (Pokalfuellung, Platinmarke, Textzeile) oder nach dem Laden neu
+ * (Pokalfuellung, Medaillen, Platin-Funkeln, Textzeile) oder nach dem Laden neu
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
-const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
-                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
+const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "karten",
+                             "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb",
+                             // Der Auftrag geht beim ersten Schritt (ADR 0068): nur, ob er in der Mitte steht.
+                             "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
                              // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
-                             "koopKamera"]);
+                             "koopKamera",
+                             // Allein am Touch-Geraet: wie weit die Kamera links ueber den Rand darf; folgt jedes Bild den Knoepfen.
+                             "kameraLinks",
+                             // Karten, verlorene Punkte, Weg zur Fahne (spiel/schiri.ts): laeuft nach der Uhr aus.
+                             "schiri"]);
 
 /** Bewusst NICHT im Stand - mit Grund. */
 const NICHT_IM_STAND: Record<string, string> = {
@@ -147,6 +153,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
   pruefTakt: "Schalter der Messung",
+  padStartVorher: "Start am Gamepad im letzten Bild - Bedienung der Pause, nicht die Welt",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
   w: "Zeiger auf den Wolf, der gerade rechnet - ausserhalb eines Bildes immer Spieler 1, "

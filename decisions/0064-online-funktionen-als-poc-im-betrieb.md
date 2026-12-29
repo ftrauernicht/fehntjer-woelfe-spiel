@@ -2,6 +2,7 @@
 
 - **Status:** Angenommen, umgesetzt am 25.12.2026
 - **Datum:** 2026-12-25
+- **Punkt 4, erster Spiegelstrich, geändert durch:** [0066](0066-ein-schalter-online.md) (ein Schalter „Online“ statt drei, weiterhin zuerst aus)
 - **Ändert:** die Bedingung „Betrieb erst nach Klärung der Rechtsfragen“ in
   [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Weiterspielen),
   [0054](0054-spiel-und-abgleich-im-eigenen-betrieb.md) (Phase 2),
