@@ -60,7 +60,7 @@ import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierun
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
          RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
 import { BRUECKE, waageStellung } from "../logik/bruecke.js";
-import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
+import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub, grundUnter, rueckstossAnDerKante } from "../logik/welt.js";
 import { type Pokalart, metall, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
@@ -1836,8 +1836,8 @@ export class SzeneProbe extends Phaser.Scene {
       bk.setAngularVelocity((this.zufall() * 2 - 1) * W.SCHUSS_DRALL);
     }
 
-    // Weit genug, dass ein Stoss am Wassersaum wirklich ins Aus schickt -
-    // genau dafuer stehen die Fuechse, wo sie stehen.
+    // Der Stoss traegt spuerbar weit - aber nicht mehr ueber eine Kante:
+    // Die haelt bewegen() an, solange er taumelt (ADR 0073).
     const weg = Math.sign(this.wolf.x - vonX) || 1;
     koerper.setVelocity(weg * W.GEGNER_RUECKSTOSS, -W.GEGNER_RUECKSTOSS_HOCH);
     this.wolf.setTint(0xff9a8a);
@@ -4087,8 +4087,8 @@ export class SzeneProbe extends Phaser.Scene {
      *
      * Das ist der Teil der Strafe, den man nicht an einer Zahl abliest,
      * sondern in den Fingern merkt: Der Rueckstoss traegt, und man kann
-     * nichts dagegen tun. In einer Sprungfolge ueber Wasser ist das oft
-     * das Aus - und genau dort stehen die Fuechse.
+     * nichts dagegen tun. Ueber eine Kante traegt er seit ADR 0073 nicht
+     * mehr - wer aber auf Klappe oder Kahn taumelt, kann trotzdem baden.
      */
     this.taumel = Math.max(0, this.taumel - dt);
     const richtung = (this.taumel > 0 || this.geschafft) ? 0
@@ -4107,6 +4107,21 @@ export class SzeneProbe extends Phaser.Scene {
     // Auf dem Walm rutscht man, ob man will oder nicht. Springen geht.
     if (this.schraege?.startsWith("dach") && amBoden)
       vx = Math.min(RUTSCH_TEMPO, Math.max(0, koerper.velocity.x) + RUTSCH_ZUG * dt);
+    /*
+     * DER RUECKSTOSS ENDET AN DER KANTE (ADR 0073). Solange er nach einem
+     * Treffer taumelt, traegt ihn der Stoss nicht von festem Grund ueber die
+     * Kante. Vorher landete er am ersten Ufer von Level 1, wurde vom Ball
+     * des ersten Fuchses getroffen und lag im Wasser - Karten leer, zurueck
+     * an den Start, und das bei den meisten Testspielern in den ersten
+     * fuenfzehn Sekunden. Ein Schubs vom Autoscooter ist kein Treffer und
+     * bleibt, wie er ist.
+     */
+    if (this.taumel > 0 && !geschubst && vx !== 0) {
+      const traeger = this.physics.world.staticBodies;
+      const fuss = koerper.bottom, dort = koerper.center.x + vx * dt;
+      vx = rueckstossAnDerKante(vx, amBoden || grundUnter(koerper.left, koerper.right, fuss, traeger),
+                                grundUnter(dort, dort, fuss, traeger));
+    }
     koerper.setVelocityX(vx);
 
     // --- Pokale. Die liegen weiter frei - sie sind der Fund, nicht die

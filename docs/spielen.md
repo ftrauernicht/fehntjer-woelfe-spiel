@@ -259,6 +259,11 @@ Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer oh
 Esc und ☰ direkt zur Levelauswahl. Wenn das Spiel sich selbst taktet (Bot, Messung, Nachspielen),
 geht keine Pause auf. R startet weiterhin sofort neu.
 
+**Was ein Treffer kostet:** fünf Punkte, eine Karte und eine halbe Sekunde Taumeln ohne Steuerung.
+Der Stoß wirft den Wolf ein Stück zurück, aber nie über eine Kante: Am Ufer, am Rand eines Pfahls oder
+einer Stufe über dem Wasser bleibt er stehen. Wer schon über dem Wasser getroffen wird, fliegt weiter,
+wohin der Stoß ihn trägt ([ADR 0073](../decisions/0073-rueckstoss-endet-an-der-kante.md)).
+
 **Karten und zurück zum Start:** Bei einem Treffer springt eine gelbe Karte groß über dem Wolf auf
 und fliegt in ihr Feld oben links; die dritte ist rot, ebenso die Karte fürs Auto. Die Punkte, die
 ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal, in seinem Metall. Geht es zurück an die Fahne, zeigt

@@ -66,6 +66,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  treff-pruefen.mjs  der Treff: Raeume, Fristen, Grenzen (CI)
                  fern-pruefen.mjs   zwei Browser, ein Treff, gestoerte Leitung
                  bildrate-pruefen.mjs senkt das Spiel die Zeichenstufe zur richtigen Zeit? (ADR 0063)
+                 rueckstoss-pruefen.mjs feste Tastenfolgen am ersten Ufer von
+                                    Level 1: ein Treffer stoesst nicht mehr ins
+                                    Wasser, drei sind weiter Rot (CI, ADR 0073)
                  bestenliste-einheit.mjs Bestenliste ohne Browser: Format, Urteil,
                                     Rangfolge, Namen (CI, ADR 0060)
                  bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,

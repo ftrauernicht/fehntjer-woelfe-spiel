@@ -106,7 +106,7 @@ Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten s
 - Laufen, Springen, Ducken, Treten, auch in der Luft ([0021](decisions/0021-schwerkraft-ducken-und-ein-langes-level.md), [0023](decisions/0023-der-volley.md)).
 - Bälle liegen im Weg, nur ein Tritt holt sie ([0018](decisions/0018-baelle-sind-hindernisse.md)). Der Pokal füllt sich bis Bronze, Silber und Gold; Platin gibt es nur, wenn kein Ball verloren geht ([0026](decisions/0026-platin-ist-vollstaendigkeit.md)).
 - Das Stadiontor öffnet Bronze plus fünf getretene Bälle, im Dorf der Zettel ([0032](decisions/0032-das-tor-verlangt-baelle.md)).
-- Füchse schießen und weichen dem Wasser aus, Torwarte fangen und werfen zurück. Ein Fuchs bringt vier Bälle, ein Treffer kostet fünf, drei Treffer sind ein Platzverweis ([0020](decisions/0020-gegner-schlagen-lohnt-sich.md), [0024](decisions/0024-der-torwart.md), [0027](decisions/0027-gegner-die-reagieren.md)).
+- Füchse schießen und weichen dem Wasser aus, Torwarte fangen und werfen zurück. Ein Fuchs bringt vier Bälle, ein Treffer kostet fünf, drei Treffer sind ein Platzverweis ([0020](decisions/0020-gegner-schlagen-lohnt-sich.md), [0024](decisions/0024-der-torwart.md), [0027](decisions/0027-gegner-die-reagieren.md)). Der Rückstoß eines Treffers endet an der Kante, er stößt nicht ins Wasser ([0073](decisions/0073-rueckstoss-endet-an-der-kante.md)).
 - Wasser ist aus; weiter geht es an der letzten Eckfahne ([0016](decisions/0016-wasser-ist-aus.md), [0019](decisions/0019-eckfahnen-als-rettungspunkte.md)).
 - Was steht, steht auf etwas; was auf Klappe oder Kahn liegt, fährt mit ([0030](decisions/0030-was-steht-steht-auf-etwas.md)).
 
