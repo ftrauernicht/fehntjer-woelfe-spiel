@@ -1,0 +1,424 @@
+#!/usr/bin/env node
+/**
+ * DAS SPIEL ALS APP (ADR 0079) - gegen den GEBAUTEN Stand.
+ *
+ *   npm run spiel:bauen                    (oder npx vite build mit fertigem Atlas)
+ *   node werkzeug/app-pruefen.mjs [--port 9341] [--fotos <ordner>]
+ *
+ *   1. Die Regel ohne Browser: welcher Weg zur App (logik/app.ts), wann das Spiel
+ *      von sich aus fragt, ob es als App laeuft, und das neue Feld der Einstellungen.
+ *   2. Der Bau: sw.js ist da, seine Liste ist genau das, was ausgeliefert wird,
+ *      jede Datei unter assets/ traegt einen Fingerabdruck.
+ *   3. Im Browser ueber `vite preview` (kopfloses Chrome, je Geraet ein frischer
+ *      Browser-Kontext, also leerer Speicher):
+ *      Laptop   Service Worker angemeldet und aktiv, jede Datei der Liste im
+ *               Zwischenspeicher, installierbar (Page.getInstallabilityErrors), kein
+ *               Angebot ohne Finger. Ein fremder Host (wie der Abgleich-Dienst) und
+ *               /api/ landen nie im Zwischenspeicher. Der zweite Aufruf OFFLINE - Netz
+ *               aus und Server beendet - startet das Spiel bis ins Menue; der fremde
+ *               Host antwortet dann nicht aus dem Speicher.
+ *      Tablet   quer, 1180 x 820, Android: Angebot nach geschafftem Level,
+ *               "Installieren" ruft die Installation des Browsers, danach "Fertig!".
+ *               Frisch: "Nicht jetzt" wird gemerkt, nach dem Neuladen kommt nichts.
+ *               Ohne geschafftes Level kommt nichts.
+ *      iPhone   quer, Safari: Angebot, "Installieren" zeigt die Bildanleitung
+ *               (Teilen unten) und den eigenen Speicher. iPad: Teilen oben rechts.
+ *   4. Ein neuer Stand (eigener kleiner Server mit denselben Dateien, sw.js mit
+ *      anderem STAND, index.html mit Marke): Die offene Seite behaelt den alten
+ *      Service Worker, der neue wartet; ein Neuladen bekommt index.html trotzdem
+ *      neu aus dem Netz. Erst wenn keine Seite mehr offen ist, wird der neue aktiv
+ *      und der alte Zwischenspeicher ist weg.
+ *
+ * Die Kachel "Als App installieren" unter "Für Erwachsene" prueft
+ * werkzeug/menue-pruefen.mjs im Entwicklungsserver: Hinter der Elternschranke
+ * steht eine Zahl im Canvas, die der gebaute Stand nicht verraet.
+ *
+ * Mit --fotos legt es die Ansichten in voller Groesse ab. Exit 0 gruen, 1 rot.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createServer as netzServer } from "node:net";
+import { tmpdir } from "node:os";
+import { extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { jsWert } from "./mess-chrome.mjs";
+import { NICHT_VORAB, SW_DATEI, swLesen } from "./app-vite.mjs";
+import { alsAppErkannt, angebotZeigen, wegErkennen } from "../src/logik/app.ts";
+import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
+import { anlegen, INDEX_SCHLUESSEL, leer, schluessel } from "../src/logik/profile.ts";
+import { eintragen, keine } from "../src/logik/erfolge.ts";
+
+const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const SPIEL = join(WURZEL, "ausgabe", "spiel");
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const CDP_PORT = Number(arg("--port", 9341)), FOTOS = arg("--fotos", null);
+const WINDOWS = process.platform === "win32";
+const CHROME = process.env.CHROME_PFAD ?? (WINDOWS ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+  : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => existsSync(p)) ?? "google-chrome");
+const CHROME_SCHALTER = (process.env.CHROME_SCHALTER ?? "").split(/\s+/).filter(Boolean);
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+let rot = 0;
+const einzeilig = (t) => String(t).replace(/\r?\n\s*/g, " | ").replace(/\n|\r/g, "");
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${einzeilig(text)}`); return ok; };
+const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const freierPort = () => new Promise((r) => { const s = netzServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+const bis = async (frage, frist = 15000) => { const ab = Date.now(); while (Date.now() - ab < frist) { if (await frage().catch(() => false)) return true; await schlaf(200); } return false; };
+
+const UA = {
+  android: "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+  ipad: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+};
+
+// --- 1. Die Regel --------------------------------------------------------------------------
+console.log("1. Die Regel");
+{
+  const g = (ua, o = {}) => wegErkennen({ ua, beruehrungen: 0, knopf: false, eingebettet: false, ...o });
+  pruefe(g(UA.android, { knopf: true }) === "knopf" && g(UA.android) === "menue", "Chrome mit Meldung des Browsers: Knopf; ohne Meldung: Weg uebers Menue");
+  pruefe(g(UA.iphone) === "iphone" && g(UA.ipad, { beruehrungen: 5 }) === "ipad" && g(UA.ipad) === "menue",
+    "Safari auf iPhone: iphone; ein iPad meldet sich als Mac mit Touch: ipad; ein echter Mac nicht");
+  pruefe(g(UA.iphone, { knopf: true }) === "iphone", "auf iPhone und iPad gilt die Anleitung, auch wenn ein Chrome nur so tut und eine Meldung schickt");
+  pruefe(g(UA.iphone.replace("Version/18.2", "CriOS/131.0")) === "ios-anderer" && g("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 300.0") === "ios-anderer",
+    "Chrome oder eine App-Ansicht auf dem iPhone: Hinweis auf Safari");
+  pruefe(g(UA.android, { knopf: true, eingebettet: true }) === "eingebettet", "als Rahmen in einer anderen Seite: nur ein Hinweis");
+  const L = { touch: true, installiert: false, weg: "knopf", gefragt: false, geschafft: true, offline: true };
+  pruefe(angebotZeigen(L) && angebotZeigen({ ...L, weg: "iphone" }) && angebotZeigen({ ...L, weg: "ipad" }), "Tablet, Level geschafft, Service Worker da: Angebot (Knopf, iPhone, iPad)");
+  pruefe(!angebotZeigen({ ...L, touch: false }) && !angebotZeigen({ ...L, installiert: true }) && !angebotZeigen({ ...L, gefragt: true })
+    && !angebotZeigen({ ...L, geschafft: false }) && !angebotZeigen({ ...L, offline: false }),
+    "kein Angebot ohne Finger, als App, nach einer Antwort, vor dem ersten geschafften Level, ohne Service Worker");
+  pruefe(["menue", "ios-anderer", "eingebettet"].every((weg) => !angebotZeigen({ ...L, weg })), "kein Angebot, wo der Browser keinen Weg hat");
+  pruefe(alsAppErkannt({ appModus: true, standalone: undefined, vollbild: false }) && alsAppErkannt({ appModus: false, standalone: true, vollbild: false })
+    && !alsAppErkannt({ appModus: true, standalone: undefined, vollbild: true }) && !alsAppErkannt({ appModus: false, standalone: false, vollbild: false }),
+    "als App: display-mode oder navigator.standalone; display-mode mit Vollbild-Element ist nur die Webseite im Vollbild");
+  pruefe(VOR.appGefragt === false && lesen(null).appGefragt === false && lesen('{"version":1,"landschaft":true}').appGefragt === false,
+    "Einstellungen: zuerst nicht gefragt, auch ohne das Feld (aeltere Fassung)");
+  const gefragt = aendern(VOR, { appGefragt: true });
+  pruefe(lesen(JSON.stringify(gefragt)).appGefragt === true && gefragt.version === VOR.version && lesen(JSON.stringify({ ...gefragt, appGefragt: "ja" })).appGefragt === false,
+    "Antwort gemerkt, ohne neue Version; Unsinn heisst nicht gefragt");
+}
+
+// --- 2. Der Bau ------------------------------------------------------------------------------
+console.log("2. Der Bau (ausgabe/spiel)");
+const alleDateien = (ordner, vor = "") => readdirSync(join(ordner, vor), { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? alleDateien(ordner, join(vor, e.name)) : [join(vor, e.name).replace(/\\/g, "/")]));
+if (!existsSync(join(SPIEL, SW_DATEI))) {
+  pruefe(false, `${SW_DATEI} fehlt in ausgabe/spiel - erst bauen (npm run spiel:bauen)`);
+  console.log(`\napp-pruefen: ROT (${rot})`);
+  process.exit(1);
+}
+const sw = swLesen(readFileSync(join(SPIEL, SW_DATEI), "utf8"));
+const aufPlatte = alleDateien(SPIEL).filter((d) => !NICHT_VORAB(d)).sort();
+pruefe(!!sw && /^[0-9a-f]{16}$/.test(sw.stand), `sw.js mit Stand ${sw?.stand}`);
+pruefe(!!sw && gleich(sw.vorab, aufPlatte), `die Liste ist genau, was ausgeliefert wird (${sw?.vorab.length} Dateien${sw && !gleich(sw.vorab, aufPlatte)
+  ? `; fehlt: ${aufPlatte.filter((d) => !sw.vorab.includes(d)).join(" ")}; zu viel: ${sw.vorab.filter((d) => !aufPlatte.includes(d)).join(" ")}` : ""})`);
+const ungehasht = (sw?.vorab ?? []).filter((d) => d.startsWith("assets/") && !/-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(d));
+pruefe(ungehasht.length === 0, `jede Datei unter assets/ traegt einen Fingerabdruck (${ungehasht.join(" ") || "alle"})`);
+const fest = (sw?.vorab ?? []).filter((d) => !d.startsWith("assets/"));
+pruefe(fest.includes("index.html") && fest.includes("manifest.webmanifest") && fest.includes("symbol-192.png") && !fest.includes("link-vorschau.png"),
+  `ausserhalb von assets/: ${fest.join(", ")}`);
+for (const s of ["impressum.html", "datenschutz.html"])
+  pruefe(existsSync(join(SPIEL, s)) === fest.includes(s), `${s} ${existsSync(join(SPIEL, s)) ? "ausgeliefert und vorab geholt" : "nicht im Bau, nicht in der Liste"}`);
+const bytes = (sw?.vorab ?? []).reduce((a, d) => a + statSync(join(SPIEL, d)).size, 0);
+console.log(`         vorab: ${(bytes / 1048576).toFixed(1)} MB in ${sw?.vorab.length} Dateien`);
+
+// --- 3./4. Im Browser ------------------------------------------------------------------------
+const aufraeumen = [];
+let vorschau = null, vorschauPort = 0;
+async function vorschauStarten() {
+  vorschauPort ||= await freierPort();
+  vorschau = spawn(process.execPath, [join(WURZEL, "node_modules", "vite", "bin", "vite.js"), "preview", "--port", String(vorschauPort), "--strictPort", "--host", "127.0.0.1"],
+    { cwd: WURZEL, stdio: "ignore" });
+  if (!(await bis(() => fetch(`http://127.0.0.1:${vorschauPort}/`).then((r) => r.ok), 20000))) throw new Error("vite preview kam nicht hoch");
+}
+const vorschauBeenden = async () => {
+  if (!vorschau) return;
+  const p = vorschau; vorschau = null;
+  p.kill();
+  await bis(() => fetch(`http://127.0.0.1:${vorschauPort}/`).then(() => false, () => true), 10000);
+};
+aufraeumen.push(vorschauBeenden);
+
+try {
+  await vorschauStarten();
+  const URL_SPIEL = `http://127.0.0.1:${vorschauPort}/`;
+
+  // Ein Host wie der Abgleich-Dienst: fremd, mit CORS.
+  const apiPort = await freierPort();
+  const api = createServer((_q, a) => { a.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); a.end('{"ok":true}'); });
+  await new Promise((r) => api.listen(apiPort, "127.0.0.1", r));
+  aufraeumen.push(() => new Promise((r) => { api.closeAllConnections(); api.close(r); }));
+  const API = `http://127.0.0.1:${apiPort}/gesund`;
+
+  // Chrome, kopflos, mit eigenem Profil.
+  const profil = mkdtempSync(join(tmpdir(), "app-pruefen-"));
+  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil}`, "--no-first-run",
+    "--no-default-browser-check", ...CHROME_SCHALTER, "about:blank"], { stdio: "ignore", detached: !WINDOWS });
+  aufraeumen.push(() => {
+    try { chrome.kill(); } catch { /* weg */ }
+    if (WINDOWS) spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+    else try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* weg */ }
+    setTimeout(() => rmSync(profil, { recursive: true, force: true }), 500);
+  });
+  let wsUrl = null;
+  for (let i = 0; i < 80 && !wsUrl; i++) {
+    await schlaf(250);
+    try { wsUrl = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json()).webSocketDebuggerUrl; } catch { /* noch nicht */ }
+  }
+  if (!wsUrl) throw new Error(`Chrome kam nicht hoch (${CHROME})`);
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
+  let nr = 0;
+  const offen = new Map(), fehler = new Map();
+  ws.onmessage = (e) => {
+    const n = JSON.parse(e.data);
+    if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); }
+    if (n.method === "Runtime.exceptionThrown" && n.sessionId) fehler.get(n.sessionId)?.push(n.params.exceptionDetails.exception?.description ?? n.params.exceptionDetails.text);
+  };
+  const cdp = (method, params = {}, sessionId) => new Promise((r, f) => {
+    const i = ++nr;
+    offen.set(i, (n) => (n.error ? f(new Error(`${method}: ${n.error.message}`)) : r(n.result)));
+    ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+  aufraeumen.unshift(() => ws.close());
+
+  /** Ein frischer Browser-Kontext (leerer Speicher, kein Service Worker) mit einer Seite, wie ein Geraet. */
+  async function geraet({ breite, hoehe, dpr = 1, mobil = false, touch = false, ua = null, profil = false, geschafft = false, aufforderung = false, standard = false }) {
+    // Der Standard-Kontext ist ein echtes (leeres) Profil; nur dort haelt Chrome das Spiel fuer installierbar,
+    // ein eigener Kontext gilt als Inkognito-Fenster. Er wird nur einmal benutzt, als erstes Geraet.
+    const browserContextId = standard ? undefined : (await cdp("Target.createBrowserContext", {})).browserContextId;
+    const { targetId } = await cdp("Target.createTarget", { url: "about:blank", ...(browserContextId ? { browserContextId } : {}) });
+    const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+    fehler.set(sessionId, []);
+    const s = (m, p) => cdp(m, p, sessionId);
+    await s("Page.enable"); await s("Runtime.enable"); await s("Network.enable");
+    await s("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: dpr, mobile: mobil,
+      screenOrientation: { type: "landscapePrimary", angle: mobil ? 90 : 0 } });
+    if (touch) await s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    if (ua) await s("Emulation.setUserAgentOverride", { userAgent: ua });
+    // Ein Profil und, wenn gewuenscht, ein geschafftes Level - wie nach dem ersten Spielen.
+    const profile = anlegen(leer(), { id: "pruefung01", name: "Flinker Wolf", zahl: 7 }, () => 0.5);
+    const erfolge = eintragen(keine(), "probe", { rang: "bronze", baelle: 5, zeit: 40 });
+    await s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      if (!location.origin.startsWith("http://127.0.0.1:")) return;
+      if (${profil} && !localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
+        localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(profile))});
+        if (${geschafft}) localStorage.setItem(${jsWert(schluessel("pruefung01", "erfolge"))}, ${jsWert(JSON.stringify(erfolge))});
+      }
+      // Chromes Meldung "installierbar", nachgestellt: Kopflos kommt sie nicht verlaesslich.
+      window.__aufforderung = { gerufen: 0, antwort: "accepted" };
+      if (${aufforderung}) addEventListener("load", () => setTimeout(() => {
+        const e = new Event("beforeinstallprompt", { cancelable: true });
+        e.prompt = () => { window.__aufforderung.gerufen++; return Promise.resolve(); };
+        Object.defineProperty(e, "userChoice", { get: () => Promise.resolve({ outcome: window.__aufforderung.antwort }) });
+        dispatchEvent(e);
+      }, 300));
+    })();` });
+    const werten = async (ausdruck) => {
+      const a = await s("Runtime.evaluate", { expression: ausdruck, awaitPromise: true, returnByValue: true });
+      if (a.exceptionDetails) throw new Error(a.exceptionDetails.exception?.description ?? "Fehler in der Seite");
+      return a.result?.value;
+    };
+    const imMenue = () => bis(() => werten(`document.documentElement.dataset.spiel === "menue" && !document.getElementById("laden").classList.contains("fehler")`), 40000);
+    const foto = async (name) => {
+      if (!FOTOS) return;
+      mkdirSync(FOTOS, { recursive: true });
+      const { data } = await s("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(FOTOS, `${name}.png`), Buffer.from(data, "base64"));
+    };
+    /** Ein Finger auf einen Knopf im Kasten (data-app=name). */
+    const tippen = async (name) => {
+      // Ein Mensch liest erst: Gleich nach dem Oeffnen zaehlt kein Tipp (Sperre gegen den Tipp, der ihn oeffnete).
+      await schlaf(500);
+      const p = await werten(`(() => { const r = document.querySelector('#app-dialog [data-app="${name}"]')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
+      if (!p) throw new Error(`kein Knopf ${name}`);
+      await s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: p.x, y: p.y }] });
+      await schlaf(60);
+      await s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await schlaf(300);
+    };
+    const kasten = () => werten(`(() => { const k = document.getElementById("app-dialog"); if (!k) return null;
+      const t = k.querySelector(".tafel"), r = t.getBoundingClientRect();
+      return { ansicht: k.dataset.ansicht, art: k.dataset.art, text: t.innerText, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
+        passt: t.scrollHeight <= t.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5,
+        bild: !!k.querySelector(".bild svg"), wolf: !!k.querySelector('.bild image[href^="data:image/png"]'), symbol: !!k.querySelector('.bild image[href="symbol-192.png"]') }; })()`);
+    const einstellungen = () => werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen") || "{}")`);
+    const swBereit = () => bis(() => werten(`navigator.serviceWorker.ready.then((r) => !!r.active && !!navigator.serviceWorker.controller)`), 40000);
+    return { s, werten, imMenue, foto, tippen, kasten, einstellungen, swBereit, fehler: () => fehler.get(sessionId),
+      zu: () => (browserContextId ? cdp("Target.disposeBrowserContext", { browserContextId }) : cdp("Target.closeTarget", { targetId })), targetId, browserContextId };
+  }
+  const gehe = (g, url = URL_SPIEL) => g.s("Page.navigate", { url });
+
+  // --- Laptop: Service Worker, Zwischenspeicher, API, offline --------------------------------
+  console.log("3. Laptop (ohne Finger): Service Worker, Zwischenspeicher, offline");
+  {
+    const g = await geraet({ breite: 1280, hoehe: 800, profil: true, geschafft: true, aufforderung: true, standard: true });
+    await gehe(g);
+    pruefe(await g.imMenue(), "das gebaute Spiel startet bis ins Menue");
+    pruefe(await g.swBereit(), "Service Worker angemeldet, aktiv und Herr der Seite (clients.claim)");
+    const gemerkt = await g.werten(`(async () => { const n = (await caches.keys()).filter((k) => k.startsWith("fw-"));
+      const alle = []; for (const k of n) for (const r of await (await caches.open(k)).keys()) alle.push(new URL(r.url).pathname.slice(1)); return { n, alle }; })()`);
+    pruefe(gemerkt.n.length === 1 && gemerkt.n[0] === `fw-${sw.stand}`, `ein Zwischenspeicher, benannt nach dem Stand (${gemerkt.n.join(", ")})`);
+    const fehlt = sw.vorab.filter((d) => !gemerkt.alle.includes(d));
+    pruefe(fehlt.length === 0, `jede Datei der Liste liegt darin (${sw.vorab.length}; fehlt: ${fehlt.join(" ") || "nichts"})`);
+    const inst = await g.s("Page.getInstallabilityErrors").catch((f) => ({ installabilityErrors: [{ errorId: f.message }] }));
+    pruefe((inst.installabilityErrors ?? []).length === 0, `installierbar: Manifest, Symbole, Service Worker (${(inst.installabilityErrors ?? []).map((e) => e.errorId).join(", ") || "keine Einwaende"})`);
+    pruefe(!(await g.werten(`matchMedia("(pointer: coarse)").matches`)), "Laptop: Hauptzeiger ist die Maus");
+    await schlaf(2500);
+    pruefe((await g.kasten()) === null, "Laptop ohne Finger: kein Angebot, obwohl ein Level geschafft ist und der Browser installieren koennte");
+
+    // API: der fremde Host und /api/ gehen durchs Netz, gemerkt wird davon nichts.
+    const antwort = await g.werten(`fetch(${jsWert(API)}).then((r) => r.json()).then((j) => j.ok, (f) => String(f))`);
+    await g.werten(`fetch("api/gesund").then((r) => r.status, () => 0)`);
+    await schlaf(500);
+    const apiGemerkt = await g.werten(`(async () => { const t = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) t.push(r.url); return t.filter((u) => u.includes(":${apiPort}/") || /\\/api\\//.test(u)); })()`);
+    pruefe(antwort === true && apiGemerkt.length === 0, `fremder Host antwortet online und landet nicht im Zwischenspeicher, /api/ auch nicht (${apiGemerkt.join(" ") || "nichts gemerkt"})`);
+    await g.foto("app-laptop-menue");
+
+    // Offline: Netz aus UND Server beendet. Jetzt kann nur noch der Service Worker liefern.
+    await g.s("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await vorschauBeenden();
+    // Ein gewoehnlicher Aufruf: Neuladen ohne Zwischenspeicher (Umschalt+F5) ginge am Service Worker vorbei.
+    await gehe(g);
+    const offlineDa = await g.imMenue();
+    pruefe(offlineDa, `zweiter Aufruf OFFLINE (Netz aus, Server weg): das Spiel startet bis ins Menue${offlineDa ? "" : ` (${JSON.stringify(await g.werten(`({ adresse: location.href, spiel: document.documentElement.dataset.spiel,
+      laden: document.getElementById("laden")?.className, sw: !!navigator.serviceWorker?.controller, titel: document.title,
+      canvas: !!document.querySelector("canvas"), prozent: document.querySelector("#laden [data-prozent]")?.textContent,
+      res: performance.getEntriesByType("resource").map((e) => e.name.split("/").pop() + ":" + e.responseStatus + ":" + Math.round(e.duration)).slice(0, 60) })`).catch((f) => f.message))})`}`);
+    await schlaf(800);   // die Ladeanzeige blendet aus
+    await g.foto("app-laptop-offline");
+    pruefe(await g.werten(`fetch(${jsWert(API)}).then(() => "da", () => "weg")`) === "weg", "offline antwortet der fremde Host nicht aus dem Zwischenspeicher");
+    pruefe(g.fehler().length === 0, `kein Fehler im Spiel (${g.fehler().join(" | ") || "keiner"})`);
+    await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await g.zu();
+    await vorschauStarten();
+  }
+
+  // --- Tablet: Angebot, Installieren, Nicht jetzt ---------------------------------------------
+  console.log("3. Tablet quer (1180 x 820, Android, Finger)");
+  const TABLET = { breite: 1180, hoehe: 820, mobil: true, touch: true, ua: UA.android, profil: true, aufforderung: true };
+  {
+    const g = await geraet({ ...TABLET, geschafft: true });
+    await gehe(g);
+    pruefe(await g.imMenue() && await g.werten(`matchMedia("(pointer: coarse)").matches`), "Tablet: im Menue, Hauptzeiger ist der Finger");
+    const da = await bis(async () => (await g.kasten()) !== null, 40000);
+    const k = await g.kasten();
+    pruefe(da && k?.art === "angebot" && k.ansicht === "frage", "nach dem ersten geschafften Level kommt das Angebot von selbst");
+    pruefe(!!k && /Für Eltern/i.test(k.text) && k.text.includes("Als App auf diesem Gerät?") && k.text.includes("Startet schneller, auch ohne Internet, ohne Browser.")
+      && gleich(k.knoepfe, ["nein", "ja"]) && k.text.includes("Nicht jetzt") && k.text.includes("Installieren"),
+      `Text an Eltern, kurz; Knoepfe „Nicht jetzt“ und „Installieren“ (${einzeilig(k?.text ?? "")})`);
+    pruefe(!!k && k.bild && k.wolf && k.symbol, "Bild vor Wort: Tablet mit dem Symbol des Spiels und der Wolf aus dem Atlas");
+    pruefe(!!k && k.passt, "der Kasten passt ganz auf den Schirm");
+    await g.foto("app-tablet-angebot");
+    await g.tippen("ja");
+    pruefe(await bis(async () => (await g.kasten())?.ansicht === "fertig", 5000) && (await g.werten("window.__aufforderung.gerufen")) === 1,
+      "„Installieren“ ruft die Installation des Browsers einmal auf; angenommen: „Fertig!“");
+    await g.foto("app-tablet-fertig");
+    pruefe((await g.einstellungen()).appGefragt === true, "die Antwort ist gemerkt (Einstellungen: appGefragt)");
+    await g.tippen("ok");
+    pruefe((await g.kasten()) === null && !(await g.werten("!!document.fullscreenElement")), "„OK“ schliesst; der Tipp in den Kasten schaltet kein Vollbild");
+    pruefe(g.fehler().length === 0, `kein Fehler im Spiel (${g.fehler().join(" | ") || "keiner"})`);
+    await g.zu();
+  }
+  {
+    const g = await geraet({ ...TABLET, geschafft: true });
+    await gehe(g);
+    await g.imMenue();
+    pruefe(await bis(async () => (await g.kasten()) !== null, 40000), "frisches Tablet: das Angebot kommt");
+    await g.tippen("nein");
+    pruefe((await g.kasten()) === null && (await g.einstellungen()).appGefragt === true, "„Nicht jetzt“ schliesst und wird gemerkt");
+    await g.s("Page.reload", {});
+    await g.imMenue();
+    await g.swBereit();
+    await schlaf(4000);
+    pruefe((await g.kasten()) === null, "nach „Nicht jetzt“ und Neuladen: kein Angebot mehr");
+    await g.foto("app-tablet-nach-nicht-jetzt");
+    await g.zu();
+  }
+  {
+    const g = await geraet({ ...TABLET, geschafft: false });
+    await gehe(g);
+    await g.imMenue();
+    await g.swBereit();
+    await schlaf(4000);
+    pruefe((await g.kasten()) === null, "vor dem ersten geschafften Level: kein Angebot");
+    await g.zu();
+  }
+
+  // --- iPhone und iPad: Bildanleitung ------------------------------------------------------------
+  for (const [name, geraetWerte, ort] of [
+    ["iPhone quer (844 x 390, Safari)", { breite: 844, hoehe: 390, dpr: 3, mobil: true, touch: true, ua: UA.iphone }, "unten"],
+    ["iPad quer (1180 x 820, Safari)", { breite: 1180, hoehe: 820, dpr: 2, mobil: true, touch: true, ua: UA.ipad }, "oben rechts"],
+  ]) {
+    console.log(`3. ${name}`);
+    const kurz = name.startsWith("iPhone") ? "iphone" : "ipad";
+    const g = await geraet({ ...geraetWerte, profil: true, geschafft: true });
+    await gehe(g);
+    await g.imMenue();
+    pruefe(await bis(async () => (await g.kasten()) !== null, 40000), `${kurz}: das Angebot kommt (ohne Meldung des Browsers, Safari hat keine)`);
+    let k = await g.kasten();
+    pruefe(!!k && k.passt && gleich(k.knoepfe, ["nein", "ja"]), "der Kasten passt ganz auf den Schirm, „Nicht jetzt“ und „Installieren“");
+    await g.foto(`app-${kurz}-angebot`);
+    await g.tippen("ja");
+    k = await g.kasten();
+    pruefe(k?.ansicht === "anleitung" && k.text.includes("„Teilen“") && k.text.includes(ort) && k.text.includes("„Zum Home-Bildschirm“"),
+      `„Installieren“ zeigt die Bildanleitung: Teilen (${ort}), dann Zum Home-Bildschirm`);
+    pruefe(!!k && k.text.includes("eigenen Speicher") && k.passt, "mit dem Hinweis auf den eigenen Speicher der App; passt auf den Schirm");
+    await g.foto(`app-${kurz}-anleitung`);
+    await g.tippen("fertig");
+    pruefe((await g.kasten()) === null && (await g.einstellungen()).appGefragt === true, "„Fertig“ schliesst, die Antwort ist gemerkt");
+    await g.zu();
+  }
+
+  // --- 4. Ein neuer Stand ------------------------------------------------------------------------
+  console.log("4. Ein neuer Stand: wartet, bis keine Seite mit dem alten offen ist");
+  await vorschauBeenden();
+  {
+    // Derselbe Bau, aber sw.js und index.html lassen sich zur Laufzeit austauschen - wie nach dem naechtlichen Update.
+    let stand = 1;
+    const ART = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".webmanifest": "application/manifest+json", ".css": "text/css" };
+    const port = await freierPort();
+    const server = createServer((q, a) => {
+      let pfad = decodeURIComponent(new URL(q.url, "http://x").pathname).slice(1) || "index.html";
+      if (pfad.includes("..") || !existsSync(join(SPIEL, pfad)) || statSync(join(SPIEL, pfad)).isDirectory()) { a.writeHead(404); a.end(); return; }
+      let inhalt = readFileSync(join(SPIEL, pfad));
+      if (stand === 2 && pfad === SW_DATEI) inhalt = Buffer.from(String(inhalt).replace(/^const STAND = ".*";$/m, `const STAND = "${sw.stand}-zwei";`));
+      if (stand === 2 && pfad === "index.html") inhalt = Buffer.from(String(inhalt).replace("<head>", '<head><meta name="stand" content="zwei">'));
+      a.writeHead(200, { "content-type": ART[extname(pfad)] ?? "application/octet-stream", "cache-control": pfad.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
+      a.end(inhalt);
+    });
+    await new Promise((r) => server.listen(port, "127.0.0.1", r));
+    aufraeumen.push(() => new Promise((r) => { server.closeAllConnections(); server.close(r); }));
+    const ADRESSE = `http://127.0.0.1:${port}/`;
+    const g = await geraet({ breite: 1280, hoehe: 800, profil: true });
+    await gehe(g, ADRESSE);
+    await g.imMenue();
+    pruefe(await g.swBereit(), "Stand 1: Service Worker aktiv");
+    stand = 2;
+    const neu = await g.werten(`navigator.serviceWorker.getRegistration().then((r) => r.update().then(() => new Promise((ok) => {
+      const fertig = () => r.waiting ? ok("wartet") : r.active && !r.installing ? ok(r.active.scriptURL) : null;
+      if (r.installing) r.installing.addEventListener("statechange", fertig); fertig(); setTimeout(() => ok("zeit"), 20000); })))`);
+    const lage = await g.werten(`navigator.serviceWorker.getRegistration().then(async (r) => ({ wartet: !!r.waiting, caches: (await caches.keys()).sort() }))`);
+    pruefe(neu === "wartet" && lage.wartet && lage.caches.length === 2, `Stand 2 ist geholt und WARTET, solange die Seite offen ist; der alte Zwischenspeicher bleibt (${lage.caches.join(", ")})`);
+    await g.s("Page.reload", {});
+    await g.imMenue();
+    pruefe(await g.werten(`document.querySelector('meta[name="stand"]')?.content === "zwei"`), "Neuladen: index.html kommt trotzdem neu aus dem Netz (Stand 2), obwohl noch der alte Service Worker liefert");
+    // Alle Seiten zu, dann ein neuer Start: Jetzt gilt Stand 2, und der alte Zwischenspeicher ist weg.
+    await cdp("Target.closeTarget", { targetId: g.targetId });
+    await schlaf(1500);
+    const { targetId: t2 } = await cdp("Target.createTarget", { url: ADRESSE, browserContextId: g.browserContextId });
+    const { sessionId: s2 } = await cdp("Target.attachToTarget", { targetId: t2, flatten: true });
+    await cdp("Runtime.enable", {}, s2);
+    const w2 = async (a) => (await cdp("Runtime.evaluate", { expression: a, awaitPromise: true, returnByValue: true }, s2)).result?.value;
+    const neuAktiv = await bis(async () => (await w2(`caches.keys().then((k) => k.filter((n) => n.startsWith("fw-")).join(","))`)) === `fw-${sw.stand}-zwei`, 20000);
+    pruefe(neuAktiv, `nach dem Schliessen aller Seiten: beim naechsten Start gilt Stand 2, der alte Zwischenspeicher ist weg (${await w2(`caches.keys().then((k) => k.join(","))`)})`);
+    await cdp("Target.disposeBrowserContext", { browserContextId: g.browserContextId });
+  }
+} catch (f) {
+  rot++;
+  console.log(`  ROT    ${f.stack ?? f}`);
+} finally {
+  for (const a of aufraeumen.reverse()) { try { await a(); } catch { /* weiter */ } }
+}
+console.log(`\napp-pruefen: ${rot ? `ROT (${rot})` : "GRUEN"}`);
+process.exit(rot ? 1 : 0);

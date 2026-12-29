@@ -68,6 +68,7 @@ import { bestenlisteDa, einreichenBald, laeufeVergessen } from "./lauf-ablage.js
 import { fernSitzung, fernStarten, fernVergessen, treffDa } from "./fern-spiel.js";
 import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
+import { APP_SATZ, appAngebot, appDialog, appKachelDa } from "./app-dialog.js";
 import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
 import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
@@ -138,8 +139,8 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
 ];
 /** Die Kachel "Online": Bau mit Treff-Adresse und Schalter "Online" hinter der Elternschranke an. */
 const onlineDa = (): boolean => treffDa() && onlineAn();
-/** Gibt es hinter "Für Erwachsene" etwas? Profile oder Online (ADR 0065, 0066). */
-const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut();
+/** Gibt es hinter "Für Erwachsene" etwas? Profile, Online oder "Als App installieren" (ADR 0065, 0066, 0079). */
+const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut() || appKachelDa();
 /** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
 type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop";
 const kachelDa = (k: { id: KachelId; da: boolean }): boolean =>
@@ -419,6 +420,8 @@ export class SzeneMenue extends Phaser.Scene {
     if (vollbildMoeglich()) this.rundKnopf("vollbild", 80, 74, () => vollbildUmschalten(), (x, y) => this.vollbildZeichen(x, y));
     // Wer spielt: zwischen Vollbild und Titel. Erst da, wenn es ein Profil gibt.
     if (gespeichert()) this.profilSchild();
+    // "Als App auf diesem Geraet?" - einmal, auf Tablet und Handy, nach dem ersten geschafften Level (ADR 0079).
+    appAngebot(this, () => this.seite === "start");
   }
 
   private kachelTun(id: KachelId, weiterLevel: string): void {
@@ -783,6 +786,9 @@ export class SzeneMenue extends Phaser.Scene {
       () => this.zeigen("verwalten")]);
     if (onlineGebaut()) zeilen.push(["online", "Online", this.onlineUmfang(),
       () => { this.onlineVon = "erwachsene"; this.zeigen("onlineschalter"); }]);
+    // Weg, sobald das Spiel als App auf dem Geraet liegt (ADR 0079). Die Seite dazu ist HTML ueber dem Spiel.
+    if (appKachelDa()) zeilen.push(["app", "Als App installieren", APP_SATZ,
+      () => appDialog(this, () => { if (this.seite === "erwachsene") this.zeigen("erwachsene", { auf: "app" }); })]);
     const oben = 236, abstand = 96;
     for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
       const y = oben + i * abstand;

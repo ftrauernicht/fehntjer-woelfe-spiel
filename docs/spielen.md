@@ -46,7 +46,8 @@ groß genug sind. Falsch führt zurück, und beim nächsten Versuch kommt eine a
 ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
 Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
-„Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. **„Spenden“** unter
+„Online“ (siehe unten). Darunter steht, ob gerade etwas ins Internet geht. Solange das Spiel nicht
+als App läuft, steht dort auch „Als App installieren“ (siehe unten bei Handy und Tablet). **„Spenden“** unter
 „i“ führt über dieselbe Aufgabe zu den zwei getrennten Spendenwegen und dem Quellcode, jede Karte
 mit „Öffnen“ zu ihrem Ziel ([ADR 0003](../decisions/0003-keine-werbung-sondern-spenden.md),
 [ADR 0044](../decisions/0044-profile-koop-level-und-fell-im-fanshop.md)). Den Knopf gibt es nur,
@@ -301,6 +302,20 @@ Das iPhone kennt kein Vollbild für Webseiten: Dort „Teilen → Zum Home-Bilds
 das Spiel mit eigenem Symbol ohne Browserleiste. Das Bild ist immer 720 hoch; auf einem
 längeren Bildschirm wird es breiter statt mit Streifen (bis 21:9), man sieht seitlich etwas
 mehr. Die Spielregeln hängen nicht an der Bildgröße.
+
+**Als App** ([ADR 0079](../decisions/0079-als-app-auf-tablet-und-handy.md)): Nach dem ersten
+Besuch legt ein Service Worker alle Dateien des Spiels auf dem Gerät ab, gut 7 MB. Danach startet es
+auch ohne Internet. Online holt jeder Start den neuesten Stand; ein Update wird beim nächsten Start
+aktiv, nie mitten im Spiel. Hat ein Kind am Tablet oder Handy sein erstes Level geschafft, fragt das
+Spiel auf der Startseite des Menüs einmal die Eltern: „Als App auf diesem Gerät? Startet schneller,
+auch ohne Internet, ohne Browser.“ Unter Chrome und Edge öffnet „Installieren“ die Installation des
+Browsers. In Safari auf iPhone und iPad zeigt es eine Anleitung in Bildern: „Teilen“ (iPhone unten,
+iPad oben rechts), dann „Zum Home-Bildschirm“. Die App hat dort einen eigenen Speicher; Profile kommen
+nur über Online und die Karte zum Weiterspielen mit. Nach „Nicht jetzt“ fragt das Spiel nicht wieder.
+Unter Zahnrad → Für Erwachsene steht dann „Als App installieren“, dort auch ein Satz, wie das Tablet
+beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften“). In anderen Browsern
+zeigt die Kachel nur einen Hinweis. Als App fehlt der Vollbild-Knopf, das Spiel hat ohnehin keine
+Browserleiste.
 
 Hochkant ist das Bild nur ein Streifen in der Mitte. Dann steht darüber ein gezeichnetes
 Handy, das sich quer dreht, darunter „Quer halten“, schon während des Ladens
