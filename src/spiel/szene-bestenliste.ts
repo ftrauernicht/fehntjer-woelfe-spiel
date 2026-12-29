@@ -55,7 +55,14 @@ export class SzeneBestenliste extends Phaser.Scene {
   knoepfe: Knopf[] = [];
   wahl = 0;
   level = 0;
+  /** Die Liste, die gerade zu sehen ist. */
   kategorie: Kategorie = "allein";
+  /**
+   * Was der Spieler gewaehlt hat. Getrennt von `kategorie`, weil manche Level
+   * nur eine Kategorie haben (die Schleuse gibt es nur zu zweit): Wer dort
+   * durchblaettert, soll danach wieder in seiner eigenen Liste stehen.
+   */
+  wunsch: Kategorie = "allein";
   /** "aus" | "laden" | "netz" (keine Verbindung) | "da" */
   zustand: "aus" | "laden" | "netz" | "da" = "laden";
   liste: Liste | null = null;
@@ -75,8 +82,8 @@ export class SzeneBestenliste extends Phaser.Scene {
   create(daten: { level?: string; kategorie?: Kategorie }): void {
     const l = listen();
     this.level = Math.max(0, l.findIndex((x) => x.level === daten.level));
-    this.kategorie = daten.kategorie && l[this.level]!.kategorien.includes(daten.kategorie)
-      ? daten.kategorie : l[this.level]!.kategorien[0]!;
+    this.wunsch = daten.kategorie ?? "allein";
+    this.kategorieStellen();
     this.gedrueckt.clear();
     this.pad = { richtung: null, seit: 0, a: true, b: true };   // gedrueckt gehaltene Knoepfe vom Menue nicht gleich werten
     const { zoom, teile } = this.cache.json.get("kulisse-info") as { zoom: number; teile: Record<string, { oberkante: number }> };
@@ -141,10 +148,13 @@ export class SzeneBestenliste extends Phaser.Scene {
 
     // Kategorie.
     const ks = eintrag.kategorien;
+    // Gibt es nur eine, sagt der Knopf das ("Nur zu zweit"), sonst fragt man sich, wo "Allein" hin ist.
+    // Ihn zu druecken ist keine Wahl und aendert den Wunsch nicht.
     for (const [i, k] of ks.entries()) {
       const x = 640 + (i - (ks.length - 1) / 2) * 260;
-      this.knopf(`kategorie-${k}`, x, 208, 240, 64, k === "allein" ? "Allein" : "Zu zweit",
-        () => { this.kategorie = k; this.laden(); this.zeigen(); }, k === this.kategorie);
+      const wort = ks.length > 1 ? (k === "allein" ? "Allein" : "Zu zweit") : (k === "allein" ? "Nur allein" : "Nur zu zweit");
+      this.knopf(`kategorie-${k}`, x, 208, 240, 64, wort,
+        () => { if (ks.length > 1) this.wunsch = k; this.kategorie = k; this.laden(); this.zeigen(); }, k === this.kategorie);
     }
 
     this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
@@ -234,9 +244,15 @@ export class SzeneBestenliste extends Phaser.Scene {
   private levelWechseln(um: number): void {
     const l = listen();
     this.level = (this.level + um + l.length) % l.length;
-    if (!l[this.level]!.kategorien.includes(this.kategorie)) this.kategorie = l[this.level]!.kategorien[0]!;
+    this.kategorieStellen();
     this.laden();
     this.zeigen();
+  }
+
+  /** Die gewuenschte Liste, wenn das Level sie hat, sonst die erste, die es gibt. */
+  private kategorieStellen(): void {
+    const ks = listen()[this.level]!.kategorien;
+    this.kategorie = ks.includes(this.wunsch) ? this.wunsch : ks[0]!;
   }
 
   private zurueck(): void { this.scene.start("menue", { auf: "bestenliste" }); }

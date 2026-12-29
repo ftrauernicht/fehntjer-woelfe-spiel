@@ -197,7 +197,8 @@ bis die Prüfung ihn bestätigt oder verwirft; unten steht dann „Deine Zeit st
 noch geprüft.“ Vorläufig kommen nur mögliche Werte hinein (nicht mehr Bälle, als das Level hat,
 Platin nur mit allen, keine Zeit unter einer Untergrenze je Level) und höchstens zwei Läufe je
 Profil zugleich ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)). Das Level wechseln ◀ und ▶, die Kategorie zwei
-Knöpfe darunter; Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
+Knöpfe darunter. Gibt es ein Level nur zu zweit (die Schleuse), steht dort ein einziger Knopf
+„Nur zu zweit“; beim Weiterblättern kehrt die gewählte Kategorie zurück. Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
 oder Stick, A und B. Läufe online zu zweit kommen aus
 der Aufzeichnung des Gleichlaufs in dieselbe Liste „zu zweit“.
 
