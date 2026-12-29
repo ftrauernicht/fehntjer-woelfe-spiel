@@ -249,7 +249,12 @@ Eine Taste blendet sie wieder aus; das Zahnrad im Menü stellt sie unter „Knö
 mit dem Finger gespielt wird; sonst kommt ein Kind am Tablet nicht mehr aus dem Level. Mit dem
 Finger bietet das Zahnrad „Aus“ darum nicht an, nur wenn es schon gespeichert ist. Auf Bildschirmen
 mit 120 Hz rechnet das Level nur jedes zweite Bild; die Knöpfe „?“, Neustart, ☰ und „weiter“
-gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4). Allein und mit
+gelten trotzdem in jedem Bild (`werkzeug/menue-pruefen.mjs`, Abschnitt 4). Ein Knopf zählt nur,
+solange der Browser den Finger noch als aufliegend meldet. Geht die Seite in den Hintergrund
+(Bildschirm aus, anderer Tab, Fenster ohne Fokus), sind alle Knöpfe und Tasten los, auch wenn das
+Loslassen selbst nie ankam; nimmt der Browser einen Finger für eine Geste weg (pointercancel), ebenso.
+Nach „Weiter“ in der Pause drückt darum nichts mehr, was vorher lag (`werkzeug/auswahl-pruefen.mjs`).
+Wer die Sprungtaste oder den Sprungknopf gedrückt hält, springt nach jeder Landung gleich wieder ab. Allein und mit
 Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus: Am Start steht der
 Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
 Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).

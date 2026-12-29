@@ -11,6 +11,7 @@ import { SzenePause } from "./spiel/szene-pause.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 import { eingabeartBeobachten } from "./spiel/eingabeart.js";
+import { eingabeBewachen } from "./spiel/eingabe-quellen.js";
 import { drehHinweisEinbauen } from "./spiel/dreh-hinweis.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
@@ -79,6 +80,8 @@ addEventListener("resize", () => {
 });
 vollbildBeimErstenTippen();
 eingabeartBeobachten();
+// Kein Finger und keine Taste bleibt gedrueckt, wenn ihr Loslassen verloren geht (Bildschirm aus).
+eingabeBewachen(spiel);
 // Hochkant auf dem Handy: ein Handy, das sich quer dreht (ADR 0068).
 drehHinweisEinbauen();
 

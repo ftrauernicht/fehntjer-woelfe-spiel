@@ -53,3 +53,32 @@ auch wenn kein Objekt getroffen ist.
 `touchEnd [A]` den Finger A los. (Die Doku spricht von „aktiven“ Punkten; nachgemessen ist
 es so.) Dazu die DOM-Ereignisse mitschreiben (`changedTouches[].identifier`), wenn es
 darauf ankommt.
+
+## Ein Finger, dessen Loslassen nie ankommt (29.12.2026)
+
+Gemeldet vom Tablet: Sprungknopf gehalten, Bildschirm kurz aus und wieder an, danach sprang der
+Wolf ohne Ende.
+
+- **Phaser lässt einen Finger nur auf `touchend` oder `touchcancel` los**
+  (`InputManager.onTouchEnd`/`onTouchCancel`, Zuordnung über `Touch.identifier`). Auf
+  `visibilitychange`, `blur` oder `pagehide` fasst es die Zeiger nicht an; nur die Tastatur
+  setzt es bei `blur` und bei einer pausierten Szene zurück (`KeyboardPlugin.resetKeys`).
+- **Geht der Bildschirm aus, während ein Finger liegt, kommt oft keins von beiden.** Der Zeiger
+  bleibt `isDown`. Die Touch-Knöpfe lesen jedes Bild neu, was unter den Fingern liegt, also
+  drückte nach „Weiter“ in der Pause der alte Zeiger wieder. Die Pause selbst hatte den Stand
+  der Knöpfe geleert, aber nicht Phasers Zeiger.
+- **Ein toter Zeiger belegt einen der vier Plätze.** Vergibt der Browser die Nummer neu
+  (Android zählt von 0), trifft ein späteres `touchend` mit dieser Nummer den toten Zeiger, und
+  der echte bleibt unten.
+- **Abhilfe** (`spiel/eingabe-quellen.ts`, `eingabeBewachen`): Bei jedem Touch-Ereignis gilt die
+  Liste `TouchEvent.touches` des Browsers. Ein Zeiger, den sie nicht mehr nennt, wird mit
+  `Pointer.reset()` freigegeben, und die Knöpfe zählen nur Finger aus dieser Liste. Seite
+  verborgen, `pagehide`, `freeze` und `blur` lassen alles los, auch die Tasten.
+- **Den Vollbildwechsel nicht dazunehmen.** Er kommt beim ersten Loslassen eines Fingers. Wer
+  dabei alles leert, lässt einen zweiten, ruhig liegenden Finger mit los: Im Versuch blieb ▶
+  danach aus, bis der Finger sich wieder bewegte.
+- **Nachstellen mit CDP:** `touchStart` auf den Knopf und kein `touchEnd`, dann
+  `document.hidden` und `visibilityState` mit `Object.defineProperty` überschreiben und
+  `visibilitychange` auslösen. „Weiter“ mit der Maus: Eine Taste blendet die Knöpfe aus, und ein
+  zweiter CDP-Finger würde den liegenden erst hochnehmen. Ein `touchMove` mit weniger Punkten
+  hebt dagegen keinen Finger. Steht in `werkzeug/auswahl-pruefen.mjs`.

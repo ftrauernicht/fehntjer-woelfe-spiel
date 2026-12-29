@@ -86,6 +86,79 @@ export class TouchQuelle implements EingabeQuelle {
   lesen(): Eingabe { return { ...this.stand }; }
 }
 
+/**
+ * KEINE EINGABE OHNE FINGER ODER TASTE (Testrunde 29.12.2026: Sprungknopf gehalten, Tablet kurz
+ * aus und an - danach sprang der Wolf ohne Ende).
+ *
+ * Phaser haelt einen Finger fuer gedrueckt, bis touchend oder touchcancel kommt. Geht der
+ * Bildschirm aus, waehrend ein Finger liegt, kommt oft keins von beiden: Der Zeiger bleibt
+ * unten, die Touch-Knoepfe lesen ihn jedes Bild neu, und nach "Weiter" in der Pause drueckt er
+ * wieder. Darum zaehlt ein Finger nur, solange der Browser ihn in `TouchEvent.touches` fuehrt.
+ *
+ * - Bei jedem Touch-Ereignis: `finger` = die Liste des Browsers. Ein Zeiger, den die Liste nicht
+ *   mehr kennt, ist tot und wird freigegeben (sonst belegt er einen der vier Plaetze, und ein
+ *   spaeteres touchend mit derselben Nummer trifft ihn statt des echten Fingers - Android
+ *   vergibt die Nummern neu).
+ * - pointercancel und lostpointercapture vor dem Loslassen: Die Knoepfe gelten als los, bis der
+ *   Browser den Finger wieder meldet (das naechste touchmove).
+ * - Der Vollbildwechsel bleibt draussen: Er kommt beim ersten Loslassen eines Fingers
+ *   (spiel/vollbild.ts) und liess sonst einen zweiten, ruhig liegenden Finger mit los.
+ * - Seite verborgen, pagehide, freeze, Fenster verliert den Fokus: alles los, auch die Tasten -
+ *   ein keyup, das in dieser Zeit fiel, kommt nie an.
+ *
+ * Gamepads brauchen das nicht: Sie werden je Abfrage gelesen, ein getrenntes Pad liefert nichts.
+ */
+const finger = new Set<number>();
+/** pointerId der Finger, fuer die noch kein pointerup kam. */
+const zeigerUnten = new Set<number>();
+let bewacht = false;
+
+/** Liegt der Finger mit dieser Touch-Nummer gerade wirklich auf? */
+export const fingerLiegt = (nummer: number): boolean => finger.has(nummer);
+
+/** Zeiger 0 ist die Maus; alle anderen sind Finger. */
+const fingerZeiger = (spiel: Phaser.Game): Phaser.Input.Pointer[] => spiel.input.pointers.filter((p) => p.id > 0);
+
+function allesLoslassen(spiel: Phaser.Game): void {
+  finger.clear();
+  zeigerUnten.clear();
+  for (const p of fingerZeiger(spiel)) if (p.active) p.reset();
+  for (const s of spiel.scene.getScenes(false)) s.input?.keyboard?.resetKeys();
+}
+
+/** Einmal je Seite; jeder weitere Aufruf tut nichts. */
+export function eingabeBewachen(spiel: Phaser.Game): void {
+  if (bewacht || typeof window === "undefined") return;
+  bewacht = true;
+  const leise = { capture: true, passive: true } as const;
+  // Im Einfangen am Fenster, also vor Phasers eigenem Hoerer am Canvas.
+  const beruehrt = (e: TouchEvent): void => {
+    finger.clear();
+    for (const t of Array.from(e.touches)) finger.add(t.identifier);
+    // Was gerade endet, steht nur in changedTouches - das soll Phaser noch selbst loslassen.
+    // Ein neuer Finger dagegen bekommt hier erst seinen Zeiger: Haelt schon einer dieselbe
+    // Nummer, ist das ein toter von vorhin.
+    const bekannt = new Set(finger);
+    for (const t of Array.from(e.changedTouches)) {
+      if (e.type === "touchstart") bekannt.delete(t.identifier);
+      else bekannt.add(t.identifier);
+    }
+    for (const p of fingerZeiger(spiel)) if (p.active && !bekannt.has(p.identifier)) p.reset();
+  };
+  for (const art of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) addEventListener(art, beruehrt, leise);
+  const nurFinger = (f: (e: PointerEvent) => void) => (e: PointerEvent): void => { if (e.pointerType === "touch") f(e); };
+  addEventListener("pointerdown", nurFinger((e) => zeigerUnten.add(e.pointerId)), leise);
+  addEventListener("pointerup", nurFinger((e) => zeigerUnten.delete(e.pointerId)), leise);
+  addEventListener("pointercancel", nurFinger((e) => { zeigerUnten.delete(e.pointerId); finger.clear(); }), leise);
+  // Nach jedem pointerup kommt lostpointercapture ohnehin; nur davor heisst es "weggenommen".
+  addEventListener("lostpointercapture", nurFinger((e) => { if (zeigerUnten.delete(e.pointerId)) finger.clear(); }), leise);
+  const alles = (): void => allesLoslassen(spiel);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") alles(); });
+  addEventListener("pagehide", alles);
+  document.addEventListener("freeze", alles);
+  addEventListener("blur", alles);
+}
+
 /** Mehrere Geraete fuer einen Spieler. */
 export class Buendel implements EingabeQuelle {
   constructor(private quellen: readonly EingabeQuelle[]) {}
