@@ -103,8 +103,23 @@ type Kontext = { useCanvas: boolean; texture: unknown; state: { scissor: { box: 
 /** Nach dem Start (der Renderer muss stehen) einmal aufrufen. */
 export function scharfZeichnen(spiel: Phaser.Game): void {
   const r = spiel.renderer;
-  // Nur im Level gemessen: Das Menue zeichnet weniger und saehe zu gut aus. Faehrt ein Bot, kommt nichts an.
-  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => { if (spiel.scene.isActive("probe")) dauer.bild(ms); });
+  // Jedes gezeichnete Bild messen - aber nur aus Phasers eigener Schleife. Steht
+  // sie still (ein Bot, online zu zweit), ruft eine andere Schleife `game.step`
+  // mit einer festen Bilddauer auf; die sagt nichts ueber das Geraet. Online
+  // misst darum spiel/fern-spiel.ts selbst und meldet ueber `bildGemessen`.
+  // Gemessen wird `rawDelta`, nicht die Bilddauer, die STEP mitgibt: Die glaettet
+  // Phaser (smoothStep) - nach dem Start und nach jedem Zurueckkommen 120 Bilder
+  // lang hoechstens 16,7 ms, danach jedes Bild ueber 200 ms durch ein frueheres
+  // ersetzt. Ein Tablet mit drei Bildern je Sekunde sah so eine halbe Minute lang
+  // aus wie eines mit sechzig (gemessen am 29.12.2026, ADR 0077).
+  messen = (ms: number): void => {
+    // Die Dauerrate nur im Level: Das Menue zeichnet weniger und saehe zu gut aus.
+    if (spiel.scene.isActive("probe")) dauer.bild(ms);
+    senken(ms);
+  };
+  spiel.events.on(Phaser.Core.Events.STEP, () => {
+    if (spiel.loop.running) messen(spiel.loop.rawDelta);
+  });
   mitWebgl = r instanceof Phaser.Renderer.WebGL.WebGLRenderer;
   if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;   // Canvas-Renderer: bleibt, wie er war
 
@@ -163,14 +178,7 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   spiel.scale.on(Phaser.Scale.Events.RESIZE, anpassen);
   anpassen();
 
-  // Jedes gezeichnete Bild messen - aber nur aus Phasers eigener Schleife. Steht
-  // sie still (ein Bot, online zu zweit), ruft eine andere Schleife `game.step`
-  // mit einer festen Bilddauer auf; die sagt nichts ueber das Geraet. Online
-  // misst darum spiel/fern-spiel.ts selbst und meldet ueber `bildGemessen`.
-  spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => {
-    if (spiel.loop.running) messen(ms);
-  });
-  messen = (ms: number): void => {
+  senken = (ms: number): void => {
     rate.bild(ms);
     if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
     gesenktAuf = rate.sehrLangsam() ? 1 : stufeDarunter(faktor);
@@ -181,6 +189,8 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
 }
 
 let messen: (ms: number) => void = () => {};
+/** Die Zeichenstufe senken, wenn das Geraet nicht mitkommt; nur mit WebGL. */
+let senken: (ms: number) => void = () => {};
 
 /**
  * Ein Bild, gezeichnet von einer eigenen Schleife (online zu zweit, fern-spiel.ts):
