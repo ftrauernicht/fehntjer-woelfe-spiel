@@ -74,6 +74,8 @@ export interface SitzungsWahl {
   /** Der eigene Name als Nummer in `alleNamen()` und seine Zahl (logik/namen.ts). */
   name: number;
   zahl: number;
+  /** Was der eigene Wolf traegt: Kennungen von Artikeln (logik/look-teilen.ts, ADR 0086). */
+  look?: readonly string[];
   senden(n: string | Uint8Array): void;
   /** Die Verbindung zum Treff endgueltig schliessen (der Platz wird frei). */
   schliessen(): void;
@@ -136,8 +138,11 @@ const RUNDLAEUFE_FUER_D = 9;
 export class Sitzung {
   readonly platz: 0 | 1;
   verbindung: Verbindung = "wartet";
-  /** Der andere: Nummer seines Namens in `alleNamen()` und seine Zahl. Nur Nummern, nie Text. */
-  partner: { name: number; zahl: number } | null = null;
+  /**
+   * Der andere: Nummer seines Namens in `alleNamen()`, seine Zahl und sein Look als
+   * Kennungen von Artikeln (ADR 0086). Nur Nummern und Kennungen, nie Text zum Anzeigen.
+   */
+  partner: { name: number; zahl: number; look: readonly string[] } | null = null;
   /** Der laufende (oder zuletzt begonnene) Lauf. */
   start: LaufStart | null = null;
   gleichlauf: Gleichlauf | null = null;
@@ -193,7 +198,8 @@ export class Sitzung {
   /** Beide sind im Raum: sich vorstellen. */
   partnerDa(): void {
     if (this.verbindung === "zu") return;
-    this.steuer({ art: "hallo", fassung: FASSUNG, bau: this.o.bau, name: this.o.name, zahl: this.o.zahl });
+    this.steuer({ art: "hallo", fassung: FASSUNG, bau: this.o.bau, name: this.o.name, zahl: this.o.zahl,
+                  look: [...(this.o.look ?? [])] });
   }
 
   /** Die Verbindung des anderen ist abgerissen. Sein Platz bleibt WIEDERKOMMEN_MS frei. */
@@ -255,7 +261,7 @@ export class Sitzung {
     switch (s.art) {
       case "hallo":
         if (s.fassung !== FASSUNG || s.bau !== this.o.bau) { this.abschied("bau", "bau"); return; }
-        this.partner = { name: s.name, zahl: s.zahl };
+        this.partner = { name: s.name, zahl: s.zahl, look: s.look };
         if (this.verbindung === "wartet") this.verbindung = "verbunden";
         if (this.gastgeber) this.ping();
         this.o.spiel.geaendert();

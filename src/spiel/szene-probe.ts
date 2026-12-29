@@ -24,8 +24,9 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken, zusammenMerken, zusammenMerkenFuer } from "./erfolge-ablage.js";
-import { abschlussMerken, abschlussMerkenFuer, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
+import { abschlussMerken, abschlussMerkenFuer, lookVon, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
+import type { Look } from "../logik/fanshop.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { bildrateText } from "./aufloesung.js";
@@ -232,12 +233,12 @@ function anzeigeFaellig(): boolean {
  * auch braucht: Es holt damit das naechste Level im Hintergrund voraus
  * (laden.ts, `vorholen`, ADR 0056).
  */
-export function levelLaden(szene: Phaser.Scene, levelName: string): void {
+export function levelLaden(szene: Phaser.Scene, levelName: string, looks: readonly Look[] = [meinLook()]): void {
   const l = levelEintrag(levelName)!;
   allesLaden(szene, levelName);
-  // Spieler 1 traegt den Look des aktiven Profils (ADR 0048). Spieler 2
-  // vorerst den ausgelieferten - Profile fuer Spieler 2 kommen spaeter.
-  lookLaden(szene, [meinLook()]);
+  // Jeder Wolf in seinem Look (ADR 0048, 0086): Spieler 1 im Look des aktiven
+  // Profils, Spieler 2 in dem seines Profils oder, online, in dem des anderen Geraets.
+  lookLaden(szene, looks);
   hintergrundLaden(szene, l.kulisse);
   if (l.tag) tageslaufLaden(szene);
   if (hatMarkt(l.daten)) marktLaden(szene, levelName, l.daten);
@@ -365,6 +366,8 @@ export class SzeneProbe extends Phaser.Scene {
    * allein, online). Gelesen in init(), damit es sich im Lauf nicht aendert.
    */
   private profil2: Profil | null = null;
+  /** Die Textur je Wolf, Spieler 1 zuerst (ADR 0086) - aus `looks()`, in create() gerechnet. */
+  private texturen: string[] = [];
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
    * ganze Zeit, als Hinweis in der Bildmitte am Anfang und vor dem Tor, und
@@ -596,7 +599,22 @@ export class SzeneProbe extends Phaser.Scene {
 
   preload(): void {
     ladeanzeigeAnhaengen(this, "level");
-    levelLaden(this, this.levelName);
+    levelLaden(this, this.levelName, this.looks());
+  }
+
+  /**
+   * WAS JEDER WOLF TRAEGT (ADR 0086), Spieler 1 zuerst. Allein: der Look des
+   * aktiven Profils. Am selben Geraet traegt Spieler 2 den Look seines Profils;
+   * spielt er ohne Profil, laeuft er wie ausgeliefert, und nur Schild und Farbe
+   * (schwarz, "Spieler 2") unterscheiden ihn. Online kommt der Look des anderen
+   * als Kennungen ueber die Leitung (spiel/fern-spiel.ts). Nur Anzeige: Die
+   * Texturen haben dieselben Bildnamen und -groessen, Koerper und Rechnung
+   * bleiben, wie sie sind.
+   */
+  private looks(): Look[] {
+    if (this.fern) return fernSitzung()?.looks() ?? [{}, {}];
+    if (this.spielerZahl < 2) return [meinLook()];
+    return [meinLook(), this.profil2 ? lookVon(this.profil2.id) : {}];
   }
 
   create(): void {
@@ -660,15 +678,13 @@ export class SzeneProbe extends Phaser.Scene {
         repeat: a.schleife ? -1 : 0,
       });
     }
-    // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern, nur
-    // fuer diesen Wolf. Ohne Look bleibt es der Atlas "wolf" (ADR 0048).
-    {
-      // Online tragen beide Woelfe den ausgelieferten Look: Das andere Geraet kennt diesen nicht.
-      const textur = lookTextur(this, this.fern ? {} : meinLook());
-      this.w.aussehen = { ...this.w.aussehen, textur };
-      animationenAnlegen(this, textur, this.info);
-      lookTexturenAufraeumen(this, [textur]);
-    }
+    // Der Look aus dem Fanshop: eine eigene Textur mit denselben Bildern je Wolf.
+    // Ohne Look bleibt es der Atlas "wolf" (ADR 0048); gleiche Looks teilen sich
+    // eine Textur. Spieler 2 bekommt seine, sobald es ihn gibt (unten bei den Karten).
+    this.texturen = this.looks().map((l) => lookTextur(this, l));
+    for (const t of new Set(this.texturen)) animationenAnlegen(this, t, this.info);
+    lookTexturenAufraeumen(this, this.texturen);
+    this.w.aussehen = { ...this.w.aussehen, textur: this.texturen[0] ?? "wolf" };
 
     const breite = W.k(this.level.LEVEL_BREITE), hoehe = W.k(this.level.BODEN_ZEILE + 2);
     // Ein Level kann nach oben weiterreichen (OBEN). Die Kamera folgt erst,
@@ -1204,6 +1220,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Zu zweit hat jeder seine Karten - die von Spieler 2 daneben, unter jeder Reihe seine Farbe.
     for (let nr = 1; nr < this.spielerZahl; nr++) {
       const z = wolfZustand(nr);
+      z.aussehen = { ...z.aussehen, textur: this.texturen[nr] ?? "wolf" };
       this.woelfe.push(z);
       for (let i = 0; i < W.TREFFER_BIS_AUS; i++)
         z.karten.push(this.add.rectangle(px + nr * KARTEN_ABSTAND + i * 20, py + 16, 14, 20, 0x30343c)
@@ -4130,17 +4147,24 @@ export class SzeneProbe extends Phaser.Scene {
       }
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
-      if (lauf && !this.botDabei && gespeichert()) void laufMerken(aktiv().id, lauf);
+      // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst
+      // fuehrt beide zu einem Eintrag zusammen (ADR 0086). Ohne Profil fuer Spieler 2: "& Gast".
+      if (lauf && !this.botDabei && gespeichert()) {
+        void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined);
+        if (zuZweit && this.profil2) void laufMerken(this.profil2.id, lauf, { spieler: 2 });
+      }
       // Online zu zweit (ADR 0058) hat kein Laufbuch: Dort zeichnet der Gleichlauf auf. Seine
       // Aufzeichnung steht erst, wenn dieses Bild fertig gerechnet ist (fern-spiel.ts) - darum danach.
       // Kein Blick auf botDabei: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss herein.
       if (this.fern && bestenlisteDa() && this.verwundbar && gespeichert()) {
         const rangHier = rangAmTor(this.torStand(), m), baelle = this.getreten, profil = aktiv().id;
+        // Jedes Geraet reicht denselben Lauf fuer sein Profil ein, mit seinem Platz (ADR 0086).
+        const spieler = (fernSitzung()?.zustand.platz ?? 0) === 0 ? 1 as const : 2 as const;
         queueMicrotask(() => {
           const f = fernSitzung()?.letzterLauf;
           // Zeit wie auf dem Dienst: Takt "fest", jedes Bild 1/60 s.
           const l = f ? laufAusFern(f, { rang: rangHier, baelle, zeitMs: Math.round(f.ergebnis.bilder * FEST_MS) }) : null;
-          if (l && laufPruefen(l).ok) void laufMerken(profil, l);
+          if (l && laufPruefen(l).ok) void laufMerken(profil, l, { spieler });
         });
       }
       const naechstes = naechstesLevel(this.levelName);

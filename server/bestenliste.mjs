@@ -9,7 +9,7 @@
  * und der Dienst soll in der Zeit weiter antworten.
  *
  * Wege (alles POST mit JSON, wie der Abgleich):
- *   /bestenliste/lauf   {id, geheimnis, lauf}                      -> {nr, status, grund?}
+ *   /bestenliste/lauf   {id, geheimnis, lauf, spielerNr?, gast?}   -> {nr, status, grund?}
  *   /bestenliste/stand  {id, geheimnis, nummern}                   -> {laeufe: [...]}
  *   /bestenliste/liste  {level, kategorie, levelPruefsumme?, id?, geheimnis?}
  *                                          -> {eintraege (die ersten zehn), eigen, gesamt, ...}
@@ -24,9 +24,14 @@
  * Keine IP, kein Geraet, kein neuer Name: Der Name kommt aus dem Stand des
  * Profils, das ohnehin beim Dienst liegt, und nur, wenn er aus den Wortlisten
  * stammt. Wird das Profil geloescht, gehen seine Laeufe mit (ON DELETE CASCADE).
+ *
+ * Zu zweit (ADR 0086) reicht jedes Profil denselben Lauf fuer sich ein, dazu
+ * `spielerNr` (1, 2) und `gast` (der andere spielte ohne Profil). Zeilen mit
+ * derselben Kennung sind ein Eintrag "Name & Name"; jedes Paar steht einmal.
+ * Wird eines der Profile geloescht, steht der Eintrag nur noch unter dem anderen.
  */
 import { createHash } from "node:crypto";
-import { anzeigeName, besser, listenName, LISTE_LAENGE, KATEGORIEN, rangAusWert, rangWert, vorabWerte } from "../src/logik/bestenliste.ts";
+import { anzeigeName, besser, GAST_NAME, listenName, LISTE_LAENGE, KATEGORIEN, paarName, rangAusWert, rangWert, vorabWerte } from "../src/logik/bestenliste.ts";
 import { LISTEN_LEVEL, laufPruefen } from "../src/logik/lauf.ts";
 import { levelEintrag } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
@@ -76,6 +81,75 @@ const BESTE = `beste AS (
       AND (status = 'eingetragen' OR (status IN ('wartet', 'pruefen') AND vorab_rang IS NOT NULL))
   ) k ORDER BY profil, ${ORDNUNG})`;
 
+/**
+ * ZU ZWEIT: EIN EINTRAG JE PAAR (ADR 0086). Jedes Profil reicht denselben Lauf
+ * fuer sich ein, mit seiner eigenen Kennung und seinem Geheimnis; Zeilen mit
+ * derselben Kennung des Laufs sind EIN Eintrag, und sein Name sind die Namen
+ * der Profile, die ihn eingereicht haben (Spieler 1 zuerst), dazu "Gast", wenn
+ * der andere ohne Profil spielte. Das Paar sind diese Profile, sortiert; jedes
+ * Paar steht einmal, mit seinem besten Lauf. Ein Profil kann mit verschiedenen
+ * Partnern mehrmals in der Liste stehen.
+ *
+ * Werte eines Eintrags: die nachgespielten, sobald eine seiner Zeilen geprueft
+ * ist, sonst die Vorab-Werte (ADR 0080). `nurGeprueft`: nur Eintraege mit einer
+ * eingetragenen Zeile und ihre nachgespielten Werte - danach wird bereinigt,
+ * damit ein vorlaeufiger Lauf keinen geprueften verdraengt.
+ * Parameter $1 Level, $2 Pruefsumme, $3 Kategorie.
+ */
+const PAARE = (nurGeprueft = false) => `paare AS (
+  SELECT kennung, min(nr) AS nr, min(eingereicht) AS eingereicht,
+    (array_agg(w_rang ORDER BY geprueft DESC, nr) FILTER (WHERE w_rang IS NOT NULL))[1] AS rang,
+    (array_agg(w_baelle ORDER BY geprueft DESC, nr) FILTER (WHERE w_rang IS NOT NULL))[1] AS baelle,
+    (array_agg(w_zeit ORDER BY geprueft DESC, nr) FILTER (WHERE w_rang IS NOT NULL))[1] AS zeit_ms,
+    NOT bool_or(geprueft) AS vorlaeufig,
+    bool_or(status = 'eingetragen'${nurGeprueft ? "" : " OR (status IN ('wartet', 'pruefen') AND vorab_rang IS NOT NULL)"}) AS lebt,
+    array_agg(profil ORDER BY coalesce(spieler_nr, 3), eingereicht, nr) AS profile,
+    bool_or(gast) AS gast,
+    string_agg(profil, ' ' ORDER BY profil) || CASE WHEN bool_or(gast) THEN ' +gast' ELSE '' END AS paar
+  FROM (
+    SELECT nr, profil, kennung, spieler_nr, gast, eingereicht, status, vorab_rang,
+           status IN ('eingetragen', 'ueberholt') AS geprueft,
+           CASE WHEN status IN ('eingetragen', 'ueberholt') THEN rang ELSE ${nurGeprueft ? "NULL" : "vorab_rang"} END AS w_rang,
+           CASE WHEN status IN ('eingetragen', 'ueberholt') THEN baelle ELSE ${nurGeprueft ? "NULL" : "vorab_baelle"} END AS w_baelle,
+           CASE WHEN status IN ('eingetragen', 'ueberholt') THEN zeit_ms ELSE ${nurGeprueft ? "NULL" : "vorab_zeit_ms"} END AS w_zeit
+    FROM bestenliste_lauf
+    WHERE level = $1 AND level_summe = $2 AND kategorie = $3 AND status <> 'abgelehnt'
+  ) z GROUP BY kennung
+), beste AS (
+  SELECT DISTINCT ON (paar) nr, kennung, paar, profile, gast, rang, baelle, zeit_ms, eingereicht, vorlaeufig
+  FROM paare WHERE lebt AND rang IS NOT NULL ORDER BY paar, ${ORDNUNG})`;
+
+const istPaarListe = (kategorie) => kategorie === "zuzweit";
+
+/** Zu zweit: wie viele andere Paare stehen vor diesem Eintrag? (Platz = das + 1) */
+async function davorPaar(q, liste, e) {
+  const { rows } = await q(`WITH ${PAARE()} SELECT count(*)::int AS n FROM beste
+    WHERE paar <> $9
+      AND (rang > $4 OR (rang = $4 AND (baelle > $5 OR (baelle = $5 AND (zeit_ms < $6
+        OR (zeit_ms = $6 AND (eingereicht < $7 OR (eingereicht = $7 AND nr < $8))))))))`,
+    [liste.level, liste.summe, liste.kategorie, e.rang, e.baelle, e.zeit_ms, e.eingereicht, e.nr, e.paar]);
+  return rows[0].n;
+}
+
+/**
+ * Zu zweit nach jedem Urteil: Je Paar bleibt nur sein bester gepruefter Lauf
+ * eingetragen, die anderen werden "ueberholt" (ohne den Lauf selbst). Das Paar
+ * kann sich spaeter noch aendern - die zweite Einreichung kommt dazu, oder ein
+ * Profil wird geloescht -, darum auch beim Aufraeumen.
+ */
+async function paareBereinigen(q, level, summe, jetzt) {
+  await q(`WITH ${PAARE(true)} UPDATE bestenliste_lauf SET status = 'ueberholt', lauf = NULL, geaendert = $4
+    WHERE level = $1 AND level_summe = $2 AND kategorie = $3 AND status = 'eingetragen'
+      AND kennung NOT IN (SELECT kennung FROM beste)`, [level, summe, "zuzweit", jetzt]);
+}
+
+/** Die Anzeigenamen dieser Profile, aus ihrem Stand beim Dienst. */
+async function namenVon(q, ids) {
+  if (!ids.length) return new Map();
+  const { rows } = await q("SELECT id, stand FROM abgleich_profil WHERE id = ANY($1::text[])", [[...new Set(ids)]]);
+  return new Map(rows.map((z) => [z.id, anzeigeName(safeProfil(z.stand), z.id)]));
+}
+
 /** Wie viele andere Profile stehen in dieser Liste vor diesem Eintrag? (Platz = das + 1) */
 async function davor(q, liste, z) {
   const { rows } = await q(`WITH ${BESTE} SELECT count(*)::int AS n FROM beste
@@ -95,11 +169,17 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
   const jeIp = zaehler(3600_000, uhr);
 
   const wege = {
-    "POST /bestenliste/lauf": async ({ id, geheimnis, lauf }, ip) => {
+    "POST /bestenliste/lauf": async ({ id, geheimnis, lauf, spielerNr, gast }, ip) => {
       if (jeIp.zaehlen(ip) > G.einreichenJeIp) throw new Fehler(429, "Zu viele Laeufe");
       const p = laufPruefen(lauf);
       if (!p.ok) throw new Fehler(400, `Kein gueltiger Lauf (${p.fehler})`);
       const d = p.daten, l = d.lauf;
+      // Zu zweit (ADR 0086): als welcher Wolf, und ob der andere ohne Profil spielte. Fehlt es
+      // (ein Spiel von vor 0086), steht der Lauf wie bisher, nur ohne Reihenfolge der Namen.
+      if (spielerNr !== undefined && spielerNr !== 1 && spielerNr !== 2) throw new Fehler(400, "spielerNr ist 1 oder 2");
+      if (gast !== undefined && gast !== true) throw new Fehler(400, "gast ist true oder fehlt");
+      const paar = istPaarListe(d.kategorie);
+      const nrImPaar = paar ? spielerNr ?? null : null, mitGast = paar && gast === true;
       return db.transaktion(async (q) => {
         const zeile = await anmelden(q, id, geheimnis, { sperren: true });
         if (!listenName(JSON.parse(zeile.stand)?.profil)) throw new Fehler(400, "Name nicht aus den Wortlisten");
@@ -113,6 +193,34 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         if (z.offen >= G.offenJeProfil || z.heute >= G.einreichenJeProfil) throw new Fehler(429, "Gerade zu viele Laeufe dieses Profils");
         // Fuer alte Leveldaten gibt es keine offene Liste mehr: gleich entschieden, nicht nachgespielt.
         const alt = l.levelPruefsumme !== aktuelleSumme(l.level);
+        /*
+         * ZU ZWEIT: DERSELBE LAUF VON EINEM ANDEREN PROFIL (ADR 0086). Hoechstens zwei Profile je
+         * Lauf, jedes auf seinem Platz; mit Gast nur eines. Ist der Lauf schon nachgespielt, gilt
+         * das Urteil auch hier: Dieselbe Kennung heisst dieselben Tasten ab demselben Anfang, und
+         * das Spiel rechnet sie Bit fuer Bit gleich.
+         */
+        let geprueft = null;
+        if (paar && !alt) {
+          const andere = (await q(`SELECT profil, spieler_nr, gast, status, rang, baelle, zeit_ms, pruefbau FROM bestenliste_lauf
+              WHERE kennung = $1 AND profil <> $2 AND status <> 'abgelehnt' FOR UPDATE`, [kennung, id])).rows;
+          if (new Set(andere.map((z) => z.profil)).size >= 2) throw new Fehler(400, "Diesen Lauf haben schon zwei eingereicht");
+          if (andere.length && (mitGast || andere.some((z) => z.gast))) throw new Fehler(400, "Ein Lauf mit Gast hat nur ein Profil");
+          if (nrImPaar !== null && andere.some((z) => z.spieler_nr === nrImPaar))
+            throw new Fehler(400, "Diesen Wolf hat schon ein anderes Profil eingereicht");
+          geprueft = andere.find((z) => z.status === "eingetragen" || z.status === "ueberholt") ?? null;
+        }
+        if (geprueft) {
+          const r = await q(`INSERT INTO bestenliste_lauf
+              (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert, lauf, rang, baelle, zeit_ms,
+               pruefbau, spieler_nr, gast)
+            VALUES ($1, $2, $3, $4, 'eingetragen', $5, $6, $6, $7, $8, $9, $10, $11, $12, false) RETURNING nr`,
+            [id, l.level, l.levelPruefsumme, d.kategorie, kennung, jetzt, JSON.stringify(l),
+             geprueft.rang, geprueft.baelle, geprueft.zeit_ms, geprueft.pruefbau, nrImPaar]);
+          const nr = Number(r.rows[0].nr);
+          await paareBereinigen(q, l.level, l.levelPruefsumme, jetzt);
+          const st = (await q("SELECT status FROM bestenliste_lauf WHERE nr = $1", [nr])).rows[0].status;
+          return { nr, status: st };
+        }
         // Vorlaeufig in die Liste nur mit moeglichen Werten und nur einige je Profil zugleich (ADR 0080).
         let vorab = alt ? null : vorabWerte(d);
         if (vorab) {
@@ -122,11 +230,11 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         }
         const r = await q(`INSERT INTO bestenliste_lauf
             (profil, level, level_summe, kategorie, status, grund, kennung, eingereicht, geaendert, lauf,
-             vorab_rang, vorab_baelle, vorab_zeit_ms)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12) RETURNING nr`,
+             vorab_rang, vorab_baelle, vorab_zeit_ms, spieler_nr, gast)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13, $14) RETURNING nr`,
           [id, l.level, l.levelPruefsumme, d.kategorie, alt ? "abgelehnt" : "wartet", alt ? "leveldaten" : null,
            kennung, jetzt, alt ? null : JSON.stringify(l),
-           vorab ? rangWert(vorab.rang) : null, vorab?.baelle ?? null, vorab?.zeitMs ?? null]);
+           vorab ? rangWert(vorab.rang) : null, vorab?.baelle ?? null, vorab?.zeitMs ?? null, nrImPaar, mitGast]);
         return { nr: Number(r.rows[0].nr), status: alt ? "abgelehnt" : "wartet", ...(alt ? { grund: "leveldaten" } : {}),
                  ...(vorab ? { vorlaeufig: true } : {}) };
       });
@@ -137,7 +245,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       if (!Array.isArray(nummern) || nummern.length > 50 || !nummern.every((n) => Number.isSafeInteger(n) && n > 0))
         throw new Fehler(400, "Nummern fehlen");
       if (!nummern.length) return { laeufe: [] };
-      const { rows } = await q(`SELECT nr, profil, level, level_summe, kategorie, status, grund, rang, baelle, zeit_ms, eingereicht
+      const { rows } = await q(`SELECT nr, profil, level, level_summe, kategorie, status, grund, rang, baelle, zeit_ms, eingereicht, kennung
                                 FROM bestenliste_lauf WHERE profil = $1 AND nr = ANY($2::bigint[])`, [id, nummern]);
       const laeufe = [];
       for (const z of rows) {
@@ -145,8 +253,16 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
                     ...(z.grund ? { grund: z.grund } : {}) };
         if (z.status === "eingetragen" || z.status === "ueberholt")
           Object.assign(e, { rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms });
-        if (z.status === "eingetragen")
-          e.platz = 1 + await davor(q, { level: z.level, summe: z.level_summe, kategorie: z.kategorie }, z);
+        const liste = { level: z.level, summe: z.level_summe, kategorie: z.kategorie };
+        if (z.status === "eingetragen" && istPaarListe(z.kategorie)) {
+          // Zu zweit (ADR 0086): Platz des Eintrags, zu dem dieser Lauf gehoert. Steht fuer sein Paar
+          // schon ein besserer GEPRUEFTER Lauf drin, ist dieser ueberholt, auch vor dem Bereinigen.
+          const werte = [liste.level, liste.summe, liste.kategorie, z.kennung];
+          const p = (await q(`WITH ${PAARE()} SELECT nr, paar, rang, baelle, zeit_ms, eingereicht FROM paare WHERE kennung = $4`, werte)).rows[0];
+          const vorn = p && (await q(`WITH ${PAARE()} SELECT kennung, vorlaeufig FROM beste WHERE paar = (SELECT paar FROM paare WHERE kennung = $4)`, werte)).rows[0];
+          if (vorn && vorn.kennung !== z.kennung && !vorn.vorlaeufig) e.status = "ueberholt";
+          else if (p) e.platz = 1 + await davorPaar(q, liste, { ...p, rang: z.rang, baelle: z.baelle, zeit_ms: z.zeit_ms });
+        } else if (z.status === "eingetragen") e.platz = 1 + await davor(q, liste, z);
         laeufe.push(e);
       }
       return { laeufe };
@@ -156,6 +272,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       if (!LISTEN_LEVEL.includes(level) || !KATEGORIEN.includes(kategorie)) throw new Fehler(400, "Level oder Kategorie unbekannt");
       if (summe !== undefined && (typeof summe !== "string" || !/^[0-9a-f]{8}$/.test(summe))) throw new Fehler(400, "Pruefsumme unlesbar");
       const liste = { level, kategorie, summe: summe ?? aktuelleSumme(level) };
+      if (istPaarListe(kategorie)) return paarListe(q, liste, id, geheimnis);
       const { rows } = await q(`WITH ${BESTE} SELECT b.nr, b.profil, b.rang, b.baelle, b.zeit_ms, b.eingereicht, b.vorlaeufig, p.stand
           FROM beste b JOIN abgleich_profil p ON p.id = b.profil
           ORDER BY ${ORDNUNG.replace(/(\w+) (ASC|DESC)/g, "b.$1 $2")} LIMIT $4`,
@@ -180,11 +297,47 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
     }),
   };
 
+  /**
+   * DIE LISTE ZU ZWEIT (ADR 0086): je Paar ein Eintrag mit beiden Namen. Er ist
+   * fuer JEDES seiner Profile der eigene (Hervorhebung); `eigen` unter der
+   * Tafel ist der beste Eintrag, in dem das fragende Profil steht.
+   */
+  async function paarListe(q, liste, id, geheimnis) {
+    const werte = [liste.level, liste.summe, liste.kategorie];
+    const { rows } = await q(`WITH ${PAARE()} SELECT * FROM beste ORDER BY ${ORDNUNG} LIMIT $4`, [...werte, LISTE_LAENGE]);
+    const gesamt = (await q(`WITH ${PAARE()} SELECT count(*)::int AS n FROM beste`, werte)).rows[0].n;
+    let eigen = null, eigeneId = null;
+    if (id !== undefined) {
+      await anmelden(q, id, geheimnis);
+      eigeneId = id;
+      const z = (await q(`WITH ${PAARE()} SELECT * FROM beste WHERE $4 = ANY(profile) ORDER BY ${ORDNUNG} LIMIT 1`, [...werte, id])).rows[0];
+      if (z) eigen = { platz: 1 + await davorPaar(q, liste, z), ...zeileAlsEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
+    }
+    const namen = await namenVon(q, rows.flatMap((z) => z.profile));
+    return {
+      level: liste.level, kategorie: liste.kategorie, levelPruefsumme: liste.summe, aktuell: liste.summe === aktuelleSumme(liste.level),
+      gesamt,
+      eintraege: rows.map((z, i) => {
+        const einzeln = z.profile.map((p) => namen.get(p) ?? anzeigeName(null, p));
+        return {
+          platz: i + 1, name: paarName(einzeln, z.gast), namen: einzeln.length === 1 && z.gast ? [...einzeln, GAST_NAME] : einzeln,
+          ...zeileAlsEintrag(z),
+          ...(eigeneId !== null && z.profile.includes(eigeneId) ? { eigen: true } : {}),
+          ...(z.vorlaeufig ? { vorlaeufig: true } : {}),
+        };
+      }),
+      eigen,
+    };
+  }
+
   return {
     wege,
     /** Stuendlich: Erledigtes nach seiner Frist weg, Laeufe alter Leveldaten ohne den Lauf selbst. */
     async aufraeumen() {
       const grenze = uhr() - G.erledigtBehaltenMs;
+      // Zu zweit kann sich ein Paar geaendert haben (zweite Einreichung, Profil geloescht): bereinigen.
+      for (const [level, summe] of AKTUELL)
+        await db.transaktion((q) => paareBereinigen(q, level, summe, uhr()));
       await db.abfrage("DELETE FROM bestenliste_lauf WHERE status IN ('abgelehnt', 'ueberholt') AND geaendert < $1", [grenze]);
       for (const [level, summe] of AKTUELL)
         await db.abfrage("UPDATE bestenliste_lauf SET lauf = NULL WHERE level = $1 AND level_summe <> $2 AND lauf IS NOT NULL AND status = 'eingetragen'", [level, summe]);
@@ -240,6 +393,7 @@ export async function urteilEintragen(db, uhr, nr, urteil, pruefbau) {
     const z = (await q("SELECT * FROM bestenliste_lauf WHERE nr = $1 FOR UPDATE", [nr])).rows[0];
     if (!z || z.status !== "pruefen") return null;
     const jetzt = uhr();
+    if (istPaarListe(z.kategorie)) return paarUrteil(q, z, urteil, pruefbau, jetzt);
     if (!urteil.eingetragen) {
       await q(`UPDATE bestenliste_lauf SET status = 'abgelehnt', grund = $2, lauf = NULL, geaendert = $3, pruefbau = $4,
                  ${VORAB_WEG} WHERE nr = $1`,
@@ -258,6 +412,26 @@ export async function urteilEintragen(db, uhr, nr, urteil, pruefbau) {
       [nr, gewinnt ? "eingetragen" : "ueberholt", neu.rang, neu.baelle, neu.zeit_ms, jetzt, pruefbau]);
     return gewinnt ? "eingetragen" : "ueberholt";
   });
+}
+
+/**
+ * ZU ZWEIT (ADR 0086): Das Urteil gilt fuer den Lauf, nicht fuer ein Profil.
+ * Wartet derselbe Lauf noch fuer das andere Profil, bekommt er dasselbe Urteil,
+ * ohne ein zweites Mal nachgespielt zu werden. Danach bleibt je Paar nur sein
+ * bester Lauf eingetragen (paareBereinigen).
+ */
+async function paarUrteil(q, z, urteil, pruefbau, jetzt) {
+  const diese = "(nr = $1 OR (kennung = $2 AND level_summe = $3 AND status = 'wartet'))";
+  if (!urteil.eingetragen) {
+    await q(`UPDATE bestenliste_lauf SET status = 'abgelehnt', grund = $4, lauf = NULL, geaendert = $5, pruefbau = $6,
+               ${VORAB_WEG} WHERE ${diese}`, [z.nr, z.kennung, z.level_summe, urteil.grund, jetzt, pruefbau]);
+    return "abgelehnt";
+  }
+  await q(`UPDATE bestenliste_lauf SET status = 'eingetragen', rang = $4, baelle = $5, zeit_ms = $6, geaendert = $7, pruefbau = $8,
+             ${VORAB_WEG} WHERE ${diese}`,
+    [z.nr, z.kennung, z.level_summe, rangWert(urteil.rang), urteil.baelle, urteil.zeitMs, jetzt, pruefbau]);
+  await paareBereinigen(q, z.level, z.level_summe, jetzt);
+  return (await q("SELECT status FROM bestenliste_lauf WHERE nr = $1", [z.nr])).rows[0].status;
 }
 
 /** Ergebnis einer Nachpruefung: gleich geblieben (neuer Bau vermerkt) oder nicht mehr gueltig. */

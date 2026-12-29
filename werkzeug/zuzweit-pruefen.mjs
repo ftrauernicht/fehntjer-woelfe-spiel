@@ -23,6 +23,8 @@
  *  4b. Spieler 2 mit eigenem Profil (ADR 0083): Namen ueber den Woelfen, beide
  *      Profile bekommen ihre Punkte im Teil "zusammen", zwei "+N", das naechste
  *      Level ist fuer beide offen. Ohne Profil (Gast) bekommt nur Spieler 1 etwas.
+ *      Jeder Wolf laeuft in seinem Look (ADR 0086): zwei Texturen, im Bild
+ *      nachgezaehlt; ohne Profil laeuft Spieler 2 wie ausgeliefert.
  *   5. Ein Spielstand zu zweit kommt unveraendert zurueck.
  *   6. Jedes Level laeuft zu zweit an, ohne Fehler in der Seite.
  *   7. Am Timmeler Meer: Das Tretboot nimmt beide mit, die Boee schiebt beide.
@@ -379,10 +381,35 @@ console.log("4b. Spieler 2 mit eigenem Profil (ADR 0083)");
     await halten(["ArrowRight"], 900);
     return bis(`s.geschafft`, 3000);
   };
+  // Jeder Wolf in seinem Look (ADR 0086): Spieler 1 blaues Trikot mit Kappe, Spieler 2 braunes Fell mit gruenen Augen.
+  await P(`import("/logik/fanshop.ts").then((F) => {
+    // Bezahlt: 0 - sonst kostet der Kauf Punkte, und der Kontostand von Spieler 2 (noch 0) bliebe bei 0 stehen.
+    const stand = (an) => ({ ...F.leer(), besitz: Object.fromEntries(Object.values(an).map((id) => [id, 0])),
+      angelegt: Object.fromEntries(Object.entries(an).map(([platz, id]) => [platz, { id, zeit: 1 }])) });
+    f.fanshopMerken(stand({ trikot: "trikot-blau", kopf: "kappe" }));
+    p.profilTeilSchreiben(${jsWert(ids.p2)}, "fanshop", F.alsText(stand({ fellfarbe: "fell-braun", augen: "augen-gruen" }), Date.now()));
+  })`);
   const vorher = [await stand(ids.p1), await stand(ids.p2)];
   await neuStart(zweites);
   pruefe(gleich(await frage(`s.woelfe.map((z) => z.schild.text)`), [ids.name1, ids.name2]), `ueber den Woelfen stehen die Spielnamen`);
+  const texturen = await frage(`s.woelfe.map((z) => [z.aussehen.textur, z.wolf.texture.key, z.wolf.anims.currentAnim?.key ?? ""])`);
+  pruefe(texturen.every(([t, k, a]) => t.startsWith("wolf~") && k === t && (!a || a.startsWith(t + ":"))) && texturen[0][0] !== texturen[1][0],
+    `jeder Wolf in seinem Look: zwei eigene Texturen (${texturen.map(([t]) => t).join(", ")}), Animationen aus der eigenen`);
+  // Gezeichnet: Spieler 2 hat braunes Fell, Spieler 1 nicht; Spieler 1 ein blaues Trikot.
+  const farben = await frage(`(() => {
+    const zaehle = (key) => { const src = s.textures.get(key).getSourceImage(), fr = s.textures.get(key).get("idle-00");
+      const c = document.createElement("canvas"); c.width = fr.cutWidth; c.height = fr.cutHeight;
+      const g = c.getContext("2d"); g.drawImage(src, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, 0, 0, fr.cutWidth, fr.cutHeight);
+      const d = g.getImageData(0, 0, c.width, c.height).data; let braun = 0, blau = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const [r, gg, b] = [d[i], d[i + 1], d[i + 2]];
+        if (r > gg + 25 && gg > b + 10 && r < 200 && r > 90) braun++; if (b > r + 60 && b > gg + 20) blau++; }
+      return { braun, blau }; };
+    return s.woelfe.map((z) => zaehle(z.aussehen.textur)); })()`);
+  pruefe(farben[1].braun > 3 * (farben[0].braun + 50) && farben[0].blau > 3 * (farben[1].blau + 50),
+    `im Bild: Spieler 2 braun (${farben[1].braun} gegen ${farben[0].braun} Bildpunkte), Spieler 1 blau (${farben[0].blau} gegen ${farben[1].blau})`);
   await foto("zwei-profile-start");
+  await schlaf(400);
+  await foto("zwei-looks-laufen");
   pruefe(await insZiel(), `${zweites}: zu zweit geschafft`);
   const nachher = [await stand(ids.p1), await stand(ids.p2)];
   const dazu = nachher.map((n, i) => n.punkte - vorher[i].punkte), soll = rangPunkte("platin") + ABSCHLUSSPUNKTE;
@@ -425,6 +452,9 @@ console.log("4b. Spieler 2 mit eigenem Profil (ADR 0083)");
   const gast = [await stand(ids.p1), await stand(ids.p2)];
   await neuStart("probe");
   pruefe(gleich(await frage(`s.woelfe.map((z) => z.schild.text)`), ["Spieler 1", "Spieler 2"]), "ohne Profil: „Spieler 1“ und „Spieler 2“");
+  const gastTex = await frage(`s.woelfe.map((z) => z.aussehen.textur)`);
+  pruefe(gastTex[0].startsWith("wolf~") && gastTex[1] === "wolf", `ohne Profil laeuft Spieler 2 wie ausgeliefert (${gastTex.join(", ")})`);
+  await foto("gast-ausgeliefert");
   pruefe(await insZiel(), "probe: zu zweit geschafft, Spieler 2 ohne Profil");
   const gastNach = [await stand(ids.p1), await stand(ids.p2)];
   pruefe(gastNach[0].punkte - gast[0].punkte === ABSCHLUSSPUNKTE && gastNach[1].punkte === gast[1].punkte && !gastNach[1].zusammen.level.probe,

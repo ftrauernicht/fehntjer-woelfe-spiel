@@ -158,9 +158,10 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  fern-protokoll.ts Online zu zweit: Nachrichten, Grenzen, Raumcode; teilt der Treff (ADR 0058)
                  fern.ts      der Gleichlauf: Tasten beider je Bild, Prüfsummen, Neu-Synchronisation, Aufzeichnung
                  fern-sitzung.ts eine Sitzung online vom Raum bis zum Abschied: Start, Fragen mit Zustimmung, Lebenszeichen, Ampel, Emotes, Abriss mit zwei Minuten Warten (ADR 0076)
+                 look-teilen.ts der Look als Liste von Artikelnamen und zurück, für den anderen Wolf online (ADR 0086)
                  bildrate.ts  Bilder je Sekunde messen, zu langsam? dann Zeichenstufe senken (ADR 0063); Mittel über eine Minute (ADR 0084)
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
-                 bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Zeit, Status-Texte (ADR 0060)
+                 bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Paarnamen „A & B“, Zeit, Status-Texte (ADR 0060, 0086)
                  - keine davon kennt Phaser (ADR 0006)
 src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke
                  fuer-eltern.ts    Impressum, Datenschutz und Spendenwege: was dieser Bau hat, Seite oeffnen (ADR 0070)

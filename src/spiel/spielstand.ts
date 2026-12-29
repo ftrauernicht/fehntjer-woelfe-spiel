@@ -152,6 +152,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   menschTakt: "wie eine Wiedergabe getaktet wird, nicht die Welt - gilt nur waehrend mitschnittAbspielen",
   botDabei: "wer gespielt hat, nicht die Welt - entscheidet nur, ob ein Erfolg zaehlt",
   profil2: "wer als Spieler 2 am Geraet mitspielt (ADR 0083), nicht die Welt - entscheidet nur, wem ein Erfolg zaehlt",
+  texturen: "der Look je Wolf (ADR 0086), nur Anzeige - die Texturen haben dieselben Bilder und Groessen wie der Atlas",
   botTakt: "Uhr der Messung; die Spiellogik rechnet nur mit dem Bildabstand",
   pruefTakt: "Schalter der Messung",
   padStartVorher: "Start am Gamepad im letzten Bild - Bedienung der Pause, nicht die Welt",

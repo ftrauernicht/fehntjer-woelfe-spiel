@@ -114,7 +114,9 @@ Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten s
 an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 ([0049](decisions/0049-lokal-zu-zweit.md)); Spieler 2 wählt vorher sein Profil oder spielt ohne, beide
 Profile bekommen ihre Punkte, und zu zweit Geschafftes öffnet das nächste Level
-([0083](decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Koop-Level stehen in einer eigenen Reihe und starten
+([0083](decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Jeder Wolf trägt den
+Look seines Profils, am selben Gerät und online
+([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)). Koop-Level stehen in einer eigenen Reihe und starten
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online“ unter „Zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, Spielnamen über den Wölfen, drei feste Emotes, kein Chat; der
 Raum bleibt über mehrere Level, oben zeigt eine Ampel, ob der andere da ist, und neu gestartet wird
@@ -170,7 +172,8 @@ Bildzeichen, eingeschaltet mit „Online“
 zeigt keinen Knopf dafür und fragt nie ein Netz.
 
 **Die weltweite Bestenliste:** eine Liste je Level für allein und zu zweit (auch online), Namen
-aus den Wortlisten mit Nummer, eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium
+aus den Wortlisten mit Nummer, zu zweit beide Namen in einem Eintrag
+([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)), eingetragen wird nur, was ein Prüf-Arbeiter in kopflosem Chromium
 nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und den Schalter „Online“
 ([0060](decisions/0060-weltweite-bestenliste.md)).
 

@@ -9,6 +9,11 @@
  * Die echten muessen eingetragen werden, mit den Werten aus dem Nachspielen;
  * die gefaelschten duerfen es nicht.
  *
+ * Abschnitt 10 (ADR 0086): Zu zweit reicht jedes Profil denselben Lauf ein; daraus
+ * wird ein Eintrag „Name & Name“, eigener fuer beide, einmal je Paar, nachgespielt
+ * nur einmal. Ein drittes Profil, ein besetzter Wolf und ein zweites Profil bei einem
+ * Lauf mit Gast werden abgewiesen; ein geloeschtes Profil verschwindet aus dem Namen.
+ *
  * Abschnitt 9 (ADR 0080): Ein Arbeiter, dessen Browser nicht hochkommt
  * ("Chromium" ist hier Node, das mit einer Meldung abbricht; HOME zeigt ins
  * Leere), verwirft keinen Lauf, meldet sich ungesund und heilt, sobald der
@@ -21,7 +26,7 @@
  *        Pruefseite vom laufenden Vite (npm run spielen)
  *   node werkzeug/bestenliste-pruefen.mjs --gebaut
  *        Pruefseite aus ausgabe/pruefen/ (vorher: npx vite build --mode pruefen)
- *   --port <n>   erster Debug-Port fuer Chromium (Vorgabe 9520; Abschnitt 9 nimmt die zwei danach)
+ *   --port <n>   erster Debug-Port fuer Chromium (Vorgabe 9520; Abschnitte 9 und 10 nehmen die drei danach)
  *
  * Braucht die Abhaengigkeiten des Dienstes: einmal `npm install` in server/.
  * Erfundene Profile, keine echten Daten.
@@ -35,7 +40,7 @@ import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { pglite } from "../server/datenbank.mjs";
 import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
 import { gesundLesen } from "../server/pruefer/gesund.mjs";
-import { haengendeLoesen } from "../server/bestenliste.mjs";
+import { bestenlisteWege, haengendeLoesen } from "../server/bestenliste.mjs";
 import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
@@ -146,7 +151,10 @@ try {
   l = (await rufe("/bestenliste/liste", { level: "probe", kategorie: "zuzweit" })).daten;
   pruefe(l.eintraege?.length === 0 && l.eigen === null, "probe zu zweit: leer, ohne Anmeldung kein eigener Platz");
   l = (await rufe("/bestenliste/liste", { level: "schleuse", kategorie: "zuzweit" })).daten;
-  pruefe(l.eintraege?.length === 2, "schleuse zu zweit: zwei Eintraege (lokal und online, je ein Profil)");
+  // Derselbe Lauf, einmal lokal von Anna, einmal online von Ben, beide ohne spielerNr (wie ein Spiel vor
+  // ADR 0086): ein Eintrag mit beiden Namen, in der Reihenfolge der Einreichung.
+  pruefe(l.eintraege?.length === 1 && l.eintraege[0].name === `Flinker Wolf 7 · ${unterscheidung(anna.id)} & Mutiger Otter 12 · ${unterscheidung(ben.id)}`,
+    `schleuse zu zweit: derselbe Lauf zweier Profile ist ein Eintrag („${l.eintraege?.[0]?.name}“)`);
   pruefe((await rufe("/bestenliste/liste", { level: "koop-probe", kategorie: "allein" })).status === 400, "Testbuehne hat keine Liste");
 
   // --- 3. Ein Profil, ein Platz ------------------------------------------------------------
@@ -249,7 +257,6 @@ try {
   pruefe(abgelehnt === 0, "abgelehnte und ueberholte Laeufe ohne gespeicherte Eingaben");
   uhr += 8 * 24 * 3600_000;
   // Das stuendliche Aufraeumen: nach einer Woche ist Erledigtes weg.
-  const { bestenlisteWege } = await import("../server/bestenliste.mjs");
   await bestenlisteWege({ db, uhr: () => uhr, anmelden: null, Fehler: Error, zaehler: () => ({ aufraeumen() {} }) }).aufraeumen();
   const rest = (await db.abfrage("SELECT status, count(*)::int AS n FROM bestenliste_lauf GROUP BY status ORDER BY status")).rows;
   pruefe(!rest.some((z) => z.status === "abgelehnt" || z.status === "ueberholt"), `nach acht Tagen: ${rest.map((z) => `${z.n} ${z.status}`).join(", ")}`);
@@ -350,6 +357,96 @@ try {
   pruefe(ks.status === "abgelehnt" && ks.grund === "zeit" && prot9b.filter((t) => /bei gesundem Browser/.test(t)).length === 3,
     `zu lang bei gesundem Browser: ${ks.status} (${ks.grund}) nach drei Versuchen`);
   await knapp9.schliessen();
+  weitere = [];
+
+  // --- 10. Zu zweit unter beiden Namen (ADR 0086) -------------------------------------------
+  abschnitt("10. Zu zweit: ein Eintrag je Paar mit beiden Namen, eigener Eintrag fuer beide (ADR 0086)");
+  await db.abfrage("DELETE FROM bestenliste_lauf WHERE level = 'schleuse'");
+  const arbeiter10 = await arbeiterStarten({ datenbank: db, seite, uhr: () => uhr, portAb: PORT + 3, ruhenMs: 100,
+    nachpruefen: false, gesundDatei: null, melden: (t) => protokoll.push(t) });
+  weitere.push(arbeiter10);
+  const hans = await profil("hans0000009c", "Flinker Wolf", 31);
+  const ida = await profil("ida00000010d", "Mutiger Otter", 32);
+  const jan = await profil("jan00000011e", "Schlauer Igel", 33);
+  const kai = await profil("kai00000012f", "Flinker Wolf", 34);
+  const schleuseGeraet = { rang: "silber", baelle: 20, zeitMs: 1 };
+  // Verschiedene Laeufe mit demselben Weg: das letzte Bild minimal laenger - andere Kennung, gleiches Ergebnis.
+  const variante = (n) => alsMensch(laufAusZuzweit("schleuse"), (i) => (i === laufAusZuzweit("schleuse").bilder - 1 ? 1000 / 60 + n / 1000 : 1000 / 60));
+  const fest = { ...laufAusZuzweit("schleuse"), geraet: schleuseGeraet };
+  const v = [1, 2, 3].map((n) => ({ ...variante(n), geraet: schleuseGeraet }));
+  const nameVon = (p, name, zahl) => `${name} ${zahl} · ${unterscheidung(p.id)}`;
+  const HANS = nameVon(hans, "Flinker Wolf", 31), IDA = nameVon(ida, "Mutiger Otter", 32), JAN = nameVon(jan, "Schlauer Igel", 33);
+  const KAI = nameVon(kai, "Flinker Wolf", 34);
+  const zuZweit = (p, lauf, extra = {}) => rufe("/bestenliste/lauf", { ...p, lauf, ...extra });
+  const liste2 = async (p) => (await rufe("/bestenliste/liste", { level: "schleuse", kategorie: "zuzweit", ...(p ?? {}) })).daten;
+
+  // Am Geraet oder online: jedes Profil reicht denselben Lauf fuer sich ein, Spieler 2 zuerst.
+  const pi = (await zuZweit(ida, v[0], { spielerNr: 2 })).daten;
+  const ph = (await zuZweit(hans, v[0], { spielerNr: 1 })).daten;
+  pruefe(pi.status === "wartet" && ph.status === "wartet" && pi.nr !== ph.nr, "Ida (Spieler 2) und Hans (Spieler 1) reichen denselben Lauf ein");
+  l = await liste2(hans);
+  pruefe(l.eintraege.length === 1 && l.eintraege[0].name === `${HANS} & ${IDA}` && l.eintraege[0].namen?.length === 2
+      && l.eintraege[0].vorlaeufig && l.eintraege[0].eigen,
+    `vor der Pruefung: ein Eintrag, Spieler 1 zuerst, vorlaeufig, fuer Hans der eigene („${l.eintraege[0]?.name}“)`);
+  pruefe(l.gesamt === 1 && l.eigen?.platz === 1, `gesamt ${l.gesamt}, Hans Platz ${l.eigen?.platz}`);
+  pruefe(await arbeiter10.bisLeer(240_000), "abgearbeitet");
+  const zs = (await db.abfrage("SELECT nr, status, versuche, pruefbau, spieler_nr FROM bestenliste_lauf WHERE nr = ANY($1::bigint[]) ORDER BY nr",
+    [[pi.nr, ph.nr]])).rows;
+  pruefe(zs.every((z) => z.status === "eingetragen" && z.pruefbau === arbeiter10.pruefbau)
+      && zs.filter((z) => z.versuche > 0).length === 1,
+    `beide eingetragen, nachgespielt nur einmal (Versuche ${zs.map((z) => z.versuche).join(" und ")}), Platz ${zs.map((z) => z.spieler_nr).join("/")}`);
+  const nachgespielt = await status(hans, ph.nr);
+  for (const [p, wer] of [[hans, "Hans"], [ida, "Ida"]]) {
+    l = await liste2(p);
+    pruefe(l.eintraege.length === 1 && l.eintraege[0].eigen && !l.eintraege[0].vorlaeufig && l.eigen?.platz === 1
+        && l.eintraege[0].rang === nachgespielt.rang && l.eintraege[0].baelle === nachgespielt.baelle,
+      `${wer}: derselbe Eintrag ist der eigene, bestaetigt (${l.eintraege[0]?.rang}, ${l.eintraege[0]?.baelle} Baelle), Platz ${l.eigen?.platz}`);
+  }
+  pruefe((await status(ida, pi.nr)).platz === 1 && (await status(hans, ph.nr)).platz === 1, "Status beider Profile: eingetragen, Platz 1");
+  pruefe(!JSON.stringify(await liste2()).includes(hans.id) && !JSON.stringify(await liste2()).includes(ida.id), "keine Profil-ID in der Liste");
+
+  // Wer nicht mitgespielt hat, kommt nicht dazu; jeder Wolf hat ein Profil.
+  pruefe((await zuZweit(jan, v[0], { spielerNr: 2 })).status === 400, "ein drittes Profil mit demselben Lauf: abgewiesen");
+  const pf2 = (await zuZweit(ida, fest, { spielerNr: 2 })).daten;
+  pruefe((await zuZweit(jan, fest, { spielerNr: 2 })).status === 400, "denselben Wolf reicht schon ein anderes Profil ein: abgewiesen");
+  pruefe((await zuZweit(jan, fest, { spielerNr: 3 })).status === 400 && (await zuZweit(jan, fest, { gast: "ja" })).status === 400,
+    "spielerNr 3 oder gast ungleich true: abgewiesen");
+
+  // Dasselbe Paar noch einmal, gleich gut: der fruehere bleibt, der spaetere ist ueberholt - ein Eintrag je Paar.
+  uhr += 60_000;
+  const pf1 = (await zuZweit(hans, fest, { spielerNr: 1 })).daten;
+  pruefe(await arbeiter10.bisLeer(240_000), "abgearbeitet");
+  pruefe((await status(hans, pf1.nr)).status === "ueberholt" && (await status(ida, pf2.nr)).status === "ueberholt",
+    "zweiter Lauf desselben Paars, gleich gut und spaeter: fuer beide ueberholt");
+  l = await liste2(ida);
+  pruefe(l.eintraege.length === 1 && l.gesamt === 1, "das Paar steht einmal in der Liste");
+
+  // Mit einem anderen Partner steht Hans ein zweites Mal drin; mit einem Gast als „& Gast“.
+  const hj = (await zuZweit(hans, v[1], { spielerNr: 2 })).daten;
+  const jh = (await zuZweit(jan, v[1], { spielerNr: 1 })).daten;
+  const kg = (await zuZweit(kai, v[2], { spielerNr: 1, gast: true })).daten;
+  pruefe(hj.status === "wartet" && jh.status === "wartet" && kg.status === "wartet", "Hans mit Jan, Kai mit Gast: eingereicht");
+  pruefe((await zuZweit(ida, v[2], { spielerNr: 2 })).status === 400, "ein Lauf mit Gast bekommt kein zweites Profil");
+  pruefe(await arbeiter10.bisLeer(240_000), "abgearbeitet");
+  l = await liste2(hans);
+  const namen10 = l.eintraege.map((e) => e.name);
+  pruefe(l.eintraege.length === 3 && namen10.includes(`${HANS} & ${IDA}`) && namen10.includes(`${JAN} & ${HANS}`)
+      && namen10.includes(`${KAI} & Gast`),
+    `drei Paare: ${namen10.map((n) => n.replace(/ · \d{4}/g, "")).join(" | ")}`);
+  pruefe(l.eintraege.filter((e) => e.eigen).length === 2 && l.eigen?.platz === 1,
+    `Hans: beide Eintraege mit ihm sind seine, unter der Tafel der beste (Platz ${l.eigen?.platz})`);
+  pruefe(l.eintraege.find((e) => e.name === `${KAI} & Gast`)?.namen?.join() === `${KAI},Gast`, "mit Gast: namen [Kai, Gast]");
+
+  // Ein Profil geloescht: Sein Name verschwindet, der Eintrag bleibt fuer den anderen.
+  await fetch(`${dienst.adresse}/profil`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify(ida) });
+  l = await liste2(hans);
+  pruefe(l.eintraege.some((e) => e.name === HANS) && !l.eintraege.some((e) => e.name.includes(IDA)),
+    `Ida geloescht: der Lauf steht nur noch unter Hans (${l.eintraege.map((e) => e.name.replace(/ · \d{4}/g, "")).join(" | ")})`);
+  await bestenlisteWege({ db, uhr: () => uhr, anmelden: null, Fehler: Error, zaehler: () => ({ aufraeumen() {} }) }).aufraeumen();
+  const offen10 = (await db.abfrage(`SELECT count(*)::int AS n FROM bestenliste_lauf WHERE level = 'schleuse' AND status = 'eingetragen'
+      AND lauf IS NULL`)).rows[0].n;
+  pruefe(offen10 === 0, "eingetragene Laeufe behalten ihre Eingaben, ueberholte nicht");
+  await arbeiter10.schliessen();
   weitere = [];
 } catch (f) {
   fehler++;

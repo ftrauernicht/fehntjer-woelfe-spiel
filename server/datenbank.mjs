@@ -79,6 +79,12 @@ const MIGRATIONEN = [
    ALTER TABLE bestenliste_lauf ADD COLUMN vorab_zeit_ms integer;
    ALTER TABLE bestenliste_lauf ADD COLUMN nicht_vor bigint;
    ALTER TABLE bestenliste_lauf ADD COLUMN haenger integer NOT NULL DEFAULT 0;`,
+  // 4: ein Lauf zu zweit unter beiden Namen (ADR 0086). Jedes Profil reicht denselben Lauf fuer sich
+  // ein; Zeilen mit derselben Kennung sind EIN Eintrag. spieler_nr: als welcher Wolf (1, 2), gast: der
+  // andere spielte ohne Profil. Aeltere Zeilen behalten NULL und false und stehen weiter wie bisher.
+  `ALTER TABLE bestenliste_lauf ADD COLUMN spieler_nr smallint;
+   ALTER TABLE bestenliste_lauf ADD COLUMN gast boolean NOT NULL DEFAULT false;
+   CREATE INDEX bestenliste_kennung ON bestenliste_lauf (kennung);`,
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */

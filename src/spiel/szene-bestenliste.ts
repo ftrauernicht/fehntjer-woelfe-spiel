@@ -2,7 +2,9 @@
  * DIE WELTWEITE BESTENLISTE (ADR 0060) - eine Ebene unter dem Hauptmenue.
  *
  * Oben das Level (blaettern mit den Pfeilknoepfen), darunter die Kategorie
- * ("Allein", "Zu zweit"), dann die ersten zehn und der eigene Platz. Unten,
+ * ("Allein", "Zu zweit"), dann die ersten zehn und der eigene Platz. Zu zweit
+ * steht ein Lauf mit beiden Namen in einer Zeile, und er ist fuer beide Profile
+ * der eigene (ADR 0086). Unten,
  * was aus den eigenen Laeufen geworden ist: noch nicht eingereicht, wird
  * geprueft, eingetragen, nicht anerkannt.
  *
@@ -41,6 +43,8 @@ const SAND = 0xe0a020;
 const BODEN_Y = 640;
 const RING = { abstand: 6, dicke: 6 };
 const TAFEL = { x: 640, y: 432, breite: 1000, hoehe: 356 };
+/** Platz fuer den Namen bis vor Sanduhr und Pokal. */
+const NAME_BREITE = 495;
 const POKAL: Record<Rang, string> = { bronze: "pokal-bronze", silber: "pokal-silber", gold: "pokal-gold", platin: "pokal-gold" };
 const RANG_WORT: Record<Rang, string> = { bronze: "Bronze", silber: "Silber", gold: "Gold", platin: "Platin" };
 
@@ -199,7 +203,9 @@ export class SzeneBestenliste extends Phaser.Scene {
       const v = !!e.vorlaeufig, stark = v ? BLASS : "#18181b", leise = v ? BLASS : "#3a3f46";
       if (e.eigen) this.neu(this.add.rectangle(640, y, TAFEL.breite - 40, zeile - 2, 0xfde8e7).setRounded(8));
       this.schrift(190, y, `${e.platz}.`, 22, { fett: true, ursprung: [1, 0.5], farbe: stark });
-      this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5], farbe: stark });
+      // Zu zweit stehen zwei Namen in der Zeile (ADR 0086): Passt es nicht, wird die Schrift kleiner.
+      const name = this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5], farbe: stark });
+      for (let g = 21; name.width > NAME_BREITE && g >= 15; g--) name.setFontSize(g);
       if (v) this.sanduhr(728, y, 24);
       this.pokal(e.rang, 760, y, 24);
       this.schrift(784, y, RANG_WORT[e.rang], 20, { ursprung: [0, 0.5], farbe: leise });
@@ -231,7 +237,8 @@ export class SzeneBestenliste extends Phaser.Scene {
     const teile: string[] = [];
     if (e.nr !== null) {
       const s: LaufStatus = e.status;
-      // Steht er schon vorlaeufig in der Liste? Dann ist es sein Eintrag (ein Profil steht einmal darin).
+      // Steht er schon vorlaeufig in der Liste? Dann ist es sein Eintrag (allein steht ein Profil einmal
+      // darin, zu zweit gilt sein bester Eintrag, ADR 0086).
       const drin = (s === "wartet" || s === "pruefen") && this.zustand === "da" && !!this.liste?.eigen?.vorlaeufig;
       teile.push(statusText(s, drin));
       if (s === "abgelehnt") teile.push(grundText(e.grund));

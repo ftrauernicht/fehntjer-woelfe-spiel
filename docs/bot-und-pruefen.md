@@ -290,12 +290,13 @@ Ergebnissen des Nachspielens, die Rangfolge, die Namen und die Schalter; `fern-l
 | Abschnitt | grün, wenn |
 |---|---|
 | echte Läufe | Bestwege (probe allein, Sammler, schleuse zu zweit, ein Lauf online zu zweit, meer im Takt eines Menschen) eingetragen, Pokal, Bälle und Zeit aus dem Nachspielen, nicht vom Gerät |
-| Liste | Reihenfolge, Name aus der Wortliste mit Nummer, eigener Platz, keine Profil-ID |
+| Liste | Reihenfolge, Name aus der Wortliste mit Nummer, eigener Platz, keine Profil-ID; der Lauf online zu zweit, von beiden Profilen eingereicht, ist ein Eintrag „A & B“ |
 | ein Platz je Profil | der bessere Lauf zählt, der andere „überholt“; derselbe Lauf zweimal ist einer |
 | Fälschungen | halbierte Zeit (eingetragen mit der echten), geleerte oder veränderte Tasten, abgeschnitten, verlängert, falsche Leveldaten, verkürzte Bildlängen: nicht eingetragen; kaputte Form gar nicht angenommen |
 | Identität, Grenzen | 403, 404, Name nicht aus der Liste, 2 MiB, offene Läufe je Profil, ohne Schalter keine Wege |
 | neue Spielfassung | eingetragene Läufe werden nachgeprüft |
 | Profil gelöscht, Speicher | Läufe gehen mit; keine Eingaben bei abgelehnten, Aufräumen nach sieben Tagen |
+| zu zweit ([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)) | beide Profile reichen denselben Lauf ein: sofort vorläufig, nur einmal nachgespielt, eigener Eintrag für beide; ein drittes Profil, derselbe Platz zweimal, Gast mit zweitem Profil und falsche Angaben: 400; derselbe Lauf noch einmal ändert nichts; ein schlechterer Lauf desselben Paars wird „überholt“; dasselbe Profil mit anderem Partner steht ein zweites Mal da; „… & Gast“; Profil gelöscht: der Lauf steht nur noch unter dem anderen; Aufräumen |
 | Browser kaputt, vorläufig ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)) | „Chromium“ bricht beim Start ab (hier Node mit falschen Schaltern, HOME zeigt ins Leere): kein Lauf abgelehnt, Versuche zählen nicht, Selbsttest und `gesund.mjs` melden ungesund samt stderr; die Läufe stehen sofort vorläufig in der Liste (unmögliche Werte nicht, höchstens zwei je Profil, ein Profil einmal); ein hängen gebliebener Lauf kommt mit Rückoff zurück, nie abgelehnt; nach der Heilung eingetragen mit den nachgespielten Werten, die Fälschung verschwindet; eine Frist, die ein gesunder Browser sprengt, bleibt eine Ablehnung |
 
 `bestenliste-spiel-pruefen.mjs` spielt im echten Spiel: Kachel, Zustand „aus“ ohne Netz,
@@ -303,10 +304,11 @@ Elternschranke, Schalter; 1500 Bilder mit unregelmäßigen Bildlängen werden mi
 der Prüfseite bitgleich nachgespielt; ein ganzer Lauf geht durchs Tor, in die Ablage, an den Dienst,
 durch den Arbeiter und in die Liste, vorher (Arbeiter kurz aus) vorläufig mit Sanduhr und dem Satz
 „Deine Zeit steht schon drin und wird noch geprüft.“, danach bestätigt ohne Sanduhr; eine gemischte
-Liste ordnet bestätigte und vorläufige Einträge ein; Liste mit Tasten bedienen; über ein Level nur zu zweit
+Liste ordnet bestätigte und vorläufige Einträge ein; die Liste „zu zweit“ zeigt Paare mit beiden
+Namen, „… & Gast“ und den eigenen Paar-Eintrag hervorgehoben; Liste mit Tasten bedienen; über ein Level nur zu zweit
 blättern und zurück, danach wieder „Allein“ mit dem eigenen Platz. `bestenliste-fern-pruefen.mjs`
-spielt den Bestweg von probe online zu zweit: Beide Geräte legen denselben Lauf ab, die Prüfseite
-erkennt ihn an.
+spielt den Bestweg von probe online zu zweit: Beide Geräte legen denselben Lauf ab, jedes mit
+seinem Platz (Spieler 1 oder 2), die Prüfseite erkennt ihn an.
 
 ### Spielstand: zurückkehren statt nachspielen
 

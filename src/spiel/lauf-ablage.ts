@@ -51,7 +51,16 @@ export interface LaufEintrag {
   /** Vom Dienst nachgespielt (eingetragen oder ueberholt). */
   readonly werte?: Werte;
   readonly platz?: number;
+  /**
+   * Zu zweit (ADR 0086): Welcher Wolf dieses Profil im offenen Lauf war, und ob der
+   * andere ohne Profil spielte. Der Dienst fuehrt die Einreichungen beider Profile
+   * zu einem Eintrag "Name & Name" zusammen.
+   */
+  readonly rolle?: Rolle;
 }
+
+/** Zu zweit: Spieler 1 oder 2, und ob der andere ein Gast ohne Profil war. */
+export interface Rolle { readonly spieler: 1 | 2; readonly gast?: true }
 
 const DB_NAME = "fehntjer-woelfe-laeufe", SPEICHER = "laeufe";
 let dbVersprechen: Promise<IDBDatabase | null> | null = null;
@@ -106,7 +115,7 @@ const zumVergleich = (w: Werte) => ({ ...w, eingereicht: 0 });
  * Angaben des Geraets besser ist als der noch offene und als der schon
  * eingetragene - und dann eingereicht, sobald es geht.
  */
-export async function laufMerken(profil: string, lauf: Lauf): Promise<void> {
+export async function laufMerken(profil: string, lauf: Lauf, rolle?: Rolle): Promise<void> {
   const g = lauf.geraet;
   if (!g) return;
   const k = schluesselVon(profil, lauf.level, kategorieVon(lauf.spieler));
@@ -116,7 +125,7 @@ export async function laufMerken(profil: string, lauf: Lauf): Promise<void> {
       && !besser(zumVergleich(g), zumVergleich(alt.werte))) return;
   await schreiben({
     ...(alt ?? { schluessel: k, profil, level: lauf.level, kategorie: kategorieVon(lauf.spieler), nr: null, status: "lokal" as const }),
-    offen: lauf,
+    offen: lauf, rolle: lauf.spieler === 2 ? rolle : undefined,
   });
   void einreichenBald();
 }
@@ -132,10 +141,13 @@ export function einreichenBald(): Promise<void> {
         if (!e.offen || !bekannt.has(e.profil)) continue;
         const z = zugang(e.profil);
         if (!z) { void abgleichBald(); continue; }
-        const r = await anfrage("/bestenliste/lauf", "POST", { ...z, lauf: e.offen });
+        const r = await anfrage("/bestenliste/lauf", "POST", {
+          ...z, lauf: e.offen,
+          ...(e.rolle ? { spielerNr: e.rolle.spieler, ...(e.rolle.gast ? { gast: true } : {}) } : {}),
+        });
         const nr = r.daten.nr, status = r.daten.status;
         if (r.status === 200 && typeof nr === "number" && typeof status === "string") {
-          await schreiben({ ...e, offen: null, nr, status: status as LaufStatus,
+          await schreiben({ ...e, offen: null, rolle: undefined, nr, status: status as LaufStatus,
                             ...(typeof r.daten.grund === "string" ? { grund: r.daten.grund } : { grund: undefined }) });
         } else if (r.status === 400) {
           // Der Dienst nimmt ihn nie (Name nicht aus den Listen, Lauf kaputt): nicht ewig wieder schicken.
@@ -168,8 +180,13 @@ export async function statusHolen(profil: string): Promise<LaufEintrag[]> {
   return eintraege(profil);
 }
 
-/** `vorlaeufig`: noch nicht geprueft, mit den Werten des Geraets (ADR 0080). */
-export interface ListenZeile { platz: number; name: string; rang: Rang; baelle: number; zeitMs: number; eigen?: boolean; vorlaeufig?: boolean }
+/**
+ * `vorlaeufig`: noch nicht geprueft, mit den Werten des Geraets (ADR 0080).
+ * `name` zu zweit: "Name & Name" oder "Name & Gast" (ADR 0086); `namen` dieselben einzeln.
+ */
+export interface ListenZeile {
+  platz: number; name: string; namen?: string[]; rang: Rang; baelle: number; zeitMs: number; eigen?: boolean; vorlaeufig?: boolean;
+}
 export interface Liste {
   eintraege: ListenZeile[];
   eigen: ({ platz: number; vorlaeufig?: boolean } & Werte) | null;

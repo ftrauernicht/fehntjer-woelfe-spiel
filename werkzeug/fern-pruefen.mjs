@@ -21,8 +21,10 @@
  *              auf beiden Geraeten frei, und beide sind gleich (zuzweit-pruefen.mjs, 3c).
  *   schleuse   Schleuse, ungestoert, vierfaches Tempo: probe/schleuse-zuzweit.json
  *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 67de883f).
- *              Danach hat jedes Geraet sein eigenes Profil mit der Schleuse im Teil
- *              "zusammen" und den Punkten dafuer (ADR 0078).
+ *              Jedes Geraet traegt dabei einen anderen Look; er reist im "hallo", und
+ *              beide zeigen beide Woelfe im jeweils eigenen (ADR 0086). Danach hat jedes
+ *              Geraet sein eigenes Profil mit der Schleuse im Teil "zusammen" und den
+ *              Punkten dafuer (ADR 0078).
  *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s; D = 8.
  *   abweichung Koop-Probe, 80 ms: beim Gast wird die Welt um ein Haar verstellt;
  *              der Gastgeber muss es merken, den Stand schicken, danach gleich enden.
@@ -188,8 +190,10 @@ async function frisch() {
 }
 
 /** Raum oeffnen, beitreten, beide verbunden; dann die Folge setzen und das Level waehlen. */
-async function laufStarten({ level, folge, startwert, tempo = 1 }) {
+async function laufStarten({ level, folge, startwert, tempo = 1, vorher = null }) {
   await frisch();
+  // Vor dem Raum: was jedes Geraet mitbringt (etwa den Look, der im "hallo" mitreist, ADR 0086).
+  if (vorher) await vorher();
   const [a, b] = geraete;
   await a.werten(`${H}.oeffnen()`);
   const [za] = await warten((z) => !!z[0]?.code, 8000, "Raum offen");
@@ -343,7 +347,29 @@ const LAEUFE = {
   },
   async schleuse() {
     leitungen.forEach((l) => l.stellen({}));
-    await laufStarten({ level: "schleuse", folge: SCHLEUSE.folge, startwert: SCHLEUSE.startwert, tempo: 4 });
+    // Jeder Wolf in seinem Look (ADR 0086): Er reist als Kennungen im "hallo" mit, und der Lauf muss
+    // trotzdem bitgleich wie die feste Folge herauskommen, die ohne Look aufgenommen wurde.
+    const LOOKS = [{ trikot: "trikot-blau", kopf: "kappe" }, { fellfarbe: "fell-braun", augen: "augen-gruen" }];
+    const lookSetzen = () => Promise.all(geraete.map((g, i) => g.werten(`Promise.all([${MODUL("fanshop-ablage")}, import("/logik/fanshop.ts")])
+      .then(([f, F]) => { const an = ${jsWert(LOOKS[i])};
+        f.fanshopMerken({ ...F.leer(), besitz: Object.fromEntries(Object.values(an).map((id) => [id, 0])),
+          angelegt: Object.fromEntries(Object.entries(an).map(([platz, id]) => [platz, { id, zeit: 1 }])) });
+        return f.meineLookKennungen(); })`)));
+    await laufStarten({ level: "schleuse", folge: SCHLEUSE.folge, startwert: SCHLEUSE.startwert, tempo: 4, vorher: lookSetzen });
+    const zl = await Promise.all(geraete.map(zustand));
+    const sortiert = (x) => [...(x ?? [])].sort().join();
+    pruefe(sortiert(zl[1].partnerLook) === sortiert(Object.values(LOOKS[0])) && sortiert(zl[0].partnerLook) === sortiert(Object.values(LOOKS[1])),
+      `der Look reist im hallo: Gast kennt ${zl[1].partnerLook?.join("+")}, Gastgeber kennt ${zl[0].partnerLook?.join("+")}`);
+    const tex = await Promise.all(geraete.map((g) => g.werten(`messhaken.scene.getScene("probe").woelfe.map((w) => w.aussehen.textur)`)));
+    pruefe(tex[0].join() === tex[1].join() && tex[0][0] !== tex[0][1] && tex[0].every((t) => t.startsWith("wolf~")),
+      `beide Geraete zeigen beide Woelfe im jeweils eigenen Look (${tex.map((t) => t.join("/")).join(" | ")})`);
+    if (FOTOS) {
+      await warten((z) => z.every((x) => x.bild >= 240), 30_000, "Bild 240");
+      for (const [i, g] of geraete.entries()) {
+        const b = await g.werten(`new Promise((r) => messhaken.renderer.snapshot((i) => r(i.src.split(",")[1])))`);
+        writeFileSync(join(FOTOS, `fern-looks-geraet${i + 1}.png`), Buffer.from(b, "base64"));
+      }
+    }
     const vorher = await Promise.all(geraete.map(konto));
     gleichPruefen(await laufBeenden({ frist: 240_000 }), erwartetAus(SCHLEUSE));
     // Jedes Geraet schreibt es seinem eigenen aktiven Profil gut (ADR 0078), im Teil "zusammen".

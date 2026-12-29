@@ -23,6 +23,8 @@
  *    ADR 0080), wird nachgespielt, eingetragen - und steht in der Liste, mit Platz.
  *    Wer allein ueber ein Level blaettert, das es nur zu zweit gibt, steht danach
  *    wieder in "Allein" und findet sich selbst.
+ * 3d. Zu zweit (ADR 0086): Paar-Eintraege mit beiden Namen ("A & B", mit Gast
+ *    "A & Gast"), der Eintrag mit dem eigenen Profil ist hervorgehoben.
  * 4. Profil geloescht: die Laeufe auf dem Geraet auch.
  * 5. `?level=` schreibt nichts mit.
  */
@@ -312,6 +314,36 @@ try {
   pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.level === 0; })()`)
     && (st = await listeStand()).kategorie === "allein" && st.eigen !== null,
     `zurueck in Level 1: „${st.kategorie}“, eigener Platz ${st.eigen ?? "fehlt"}`);
+
+  // --- 3d. Zu zweit: ein Eintrag je Paar (ADR 0086) ----------------------------------------
+  console.log("\n3d. Zu zweit: ein Eintrag je Paar mit beiden Namen, der eigene hervorgehoben");
+  // Jeder Spieler reicht denselben Lauf selbst ein: gleiche Kennung, je eine Zeile mit seinem Platz.
+  const paare = [[id, 1, "paar-a", "eingetragen", 3, 20, 70000, false], ["x1-anderes-profil", 2, "paar-a", "eingetragen", 3, 20, 70000, false],
+                 ["x2-anderes-profil", 1, "paar-b", "eingetragen", 4, 25, 88000, false], ["x3-anderes-profil", 2, "paar-b", "eingetragen", 4, 25, 88000, false],
+                 ["x1-anderes-profil", 1, "paar-c", "wartet", 2, 12, 95000, true]];
+  for (const [pid, nr2, kennung, st, rang, baelle, ms, gast] of paare) {
+    await db.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert,
+        rang, baelle, zeit_ms, vorab_rang, vorab_baelle, vorab_zeit_ms, lauf, spieler_nr, gast)
+      VALUES ($1, 'probe', $2, 'zuzweit', $3, $4, 1, 1, $5, $6, $7, $8, $9, $10, '{}', $11, $12)`,
+      [pid, summe, st, kennung, st === "eingetragen" ? rang : null, st === "eingetragen" ? baelle : null, st === "eingetragen" ? ms : null,
+       st === "wartet" ? rang : null, st === "wartet" ? baelle : null, st === "wartet" ? ms : null, nr2, gast]);
+  }
+  await werten(`(() => { for (const s of messhaken.scene.getScenes(true)) messhaken.scene.stop(s.sys.settings.key);
+    messhaken.scene.start("bestenliste", { level: "probe", kategorie: "zuzweit" }); })()`);
+  pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.kategorie === "zuzweit" && s.liste?.eintraege.length === 3; })()`),
+    "Liste zu zweit geladen, drei Paare");
+  const zweit = await werten(`(() => { const s = messhaken.scene.getScene("bestenliste");
+    return { zeilen: s.liste.eintraege.map((e) => ({ name: e.name, eigen: !!e.eigen, vorlaeufig: !!e.vorlaeufig, platz: e.platz })),
+      eigen: s.liste.eigen, texte: s.ebene.list.filter((o) => o.text).map((o) => o.text) }; })()`);
+  const n = zweit.zeilen.map((z) => z.name);
+  pruefe(n.length === 3 && n.every((x) => x.split(" & ").length === 2), `jede Zeile mit zwei Namen: ${n.join(" | ")}`);
+  const eigeneZeile = zweit.zeilen.find((z) => z.eigen);
+  pruefe(!!eigeneZeile && eigeneZeile.name.includes("&") && eigeneZeile.name.includes("Mutiger Otter 12"),
+    `der eigene Paar-Eintrag ist hervorgehoben (${eigeneZeile?.platz}. ${eigeneZeile?.name})`);
+  pruefe(n.some((x) => x.startsWith("Mutiger Otter 12") && x.endsWith("& Gast")) && zweit.zeilen.find((z) => z.name.endsWith("& Gast"))?.vorlaeufig,
+    "mit einem Gast ohne Profil: „… & Gast“, vorlaeufig");
+  pruefe(n.some((x) => x.includes("Schlauer Igel 3") && x.includes("Flinker Wolf 7")), "ein Paar ganz ohne das eigene Profil");
+  await foto("9-zuzweit-paare");
   arbeiter = await arbeiterAn();
 
   // --- 4. Profil geloescht ---------------------------------------------------------------

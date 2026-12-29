@@ -35,6 +35,10 @@ import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
 import { tastenAus } from "./bot-folge.js";
 import { aktiv } from "./profil-ablage.js";
+import { meineLookKennungen, meinLook } from "./fanshop-ablage.js";
+import { KATALOG } from "../logik/fanshop-katalog.js";
+import { lookAusKennungen } from "../logik/look-teilen.js";
+import type { Look } from "../logik/fanshop.js";
 import { bildGemessen } from "./aufloesung.js";
 import type { FernAnzeige, FrageTafel } from "./fern-anzeige.js";
 import type { ZeichenStand } from "./verbindung-zeichen.js";
@@ -165,6 +169,17 @@ class FernSpiel {
     return { ich: s.platz, namen: s.platz === 0 ? [ich, er] : [er, ich] };
   }
 
+  /**
+   * Was beide Woelfe tragen (ADR 0086), Platz 0 ist der Gastgeber: der eigene Look
+   * aus dem eigenen Profil, der des anderen aus den Kennungen seines "hallo".
+   */
+  looks(): [Look, Look] | null {
+    const s = this.sitzung;
+    if (!s) return null;
+    const ich = meinLook(), er = lookAusKennungen(s.partner?.look ?? [], KATALOG);
+    return s.platz === 0 ? [ich, er] : [er, ich];
+  }
+
   /** Was die Verbindungsanzeige gerade zeigt (spiel/verbindung-zeichen.ts). */
   zeichenStand(): ZeichenStand | null {
     const s = this.sitzung, wer = this.zustand.partner ?? "den anderen Wolf";
@@ -235,6 +250,9 @@ class FernSpiel {
     const name = Math.max(0, alleNamen().indexOf(ich.name));
     const sitzung = new Sitzung({
       platz, bau: __SPIEL_BAU__, name, zahl: ich.zahl,
+      // Der eigene Look als Kennungen (ADR 0086). Er gilt fuer den ganzen Raum: Den Fanshop
+      // erreicht man erst wieder nach "Raum verlassen".
+      look: meineLookKennungen(),
       senden: (n) => this.treff.senden(n),
       schliessen: () => this.treff.schliessen(),
       uhr: () => performance.now(),
@@ -593,6 +611,7 @@ export function fernHakenEinbauen(game: Phaser.Game): void {
         geschafft: !!fern.letzterLauf,
         frage: s?.frage ? { von: s.frage.von, was: s.frage.was } : null, ausgang: s?.ausgang?.was ?? null,
         ampel: s?.ampel ?? null, zeichen: fern.zeichenStand(), namen: fern.namen(),
+        partnerLook: s?.partner?.look ?? null,
         szene: game.scene.getScenes(true).map((x) => x.sys.settings.key).join(),
       } : null;
     },
