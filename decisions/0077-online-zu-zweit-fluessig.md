@@ -75,8 +75,10 @@ Vier Ursachen, jede für sich messbar:
    rechnet gleichmäßig langsamer, statt alle paar Bilder anzuhalten. Kommt das Handy wieder mit,
    läuft das Spiel von selbst wieder in Echtzeit. Ein paar Prozent weniger Tempo sind nicht zu
    sehen, ein Anhalten schon.
-4. **Höchstens drei Spielbilder je Browserbild**, angespart höchstens 50 ms, wie allein (`update`
-   nimmt höchstens 50 ms). Ein Handy mit 25 Bildern je Sekunde hält so mit.
+4. **Höchstens drei Spielbilder je Browserbild**, angespart höchstens 50 ms (wie die Szene allein
+   in `update`). Ein Handy mit 25 Bildern je Sekunde hält so mit. Darunter läuft das Spiel
+   langsamer, statt in immer größeren Sprüngen nachzuholen: Jedes nachgeholte Bild kostet auf
+   einem langsamen Gerät selbst Zeit, und ohne Grenze würde es immer langsamer.
 5. **Die Bildrate online wirklich messen.** `fern-spiel.ts` meldet die echte Dauer jedes
    Browserbilds an `aufloesung.ts` (`bildGemessen`); Schritte aus einer fremden Schleife
    (Bot, online) zählen dort nicht mehr. Die Zeichenstufe sinkt online jetzt wie allein, und die

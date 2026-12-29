@@ -1,6 +1,8 @@
 # 0063 — Zeichenstufe nach Bildrate: messen, und auf langsamen Geräten weniger Bildpunkte zeichnen
 
-- **Status:** Angenommen
+- **Status:** Angenommen; Punkte 2 und 3 ergänzt durch [0077](0077-online-zu-zweit-fluessig.md)
+  (lange Bilder zählen gekappt, unter 25 Bildern je Sekunde gleich auf 1, höchstens 2 GB Speicher
+  zeichnet mit 1; online wird gemessen)
 - **Datum:** 2026-12-25
 - **Ergänzt:** [0057](0057-zeichnen-in-geraeteaufloesung.md) (Zeichnen in Geräteauflösung),
   [0041](0041-sechzig-schritte-und-zwischenbilder.md) (sechzig Rechenschritte, Zwischenbilder)

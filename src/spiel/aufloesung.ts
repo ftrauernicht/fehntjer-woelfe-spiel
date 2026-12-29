@@ -36,7 +36,11 @@
  * Kommt ein Geraet damit nicht mit (im Mittel unter 50 Bildern je Sekunde,
  * drei Sekunden lang), wird der Faktor stufenweise gesenkt (ADR 0063,
  * logik/bildrate.ts) - bis hinunter auf 1, und in dieser Sitzung nicht wieder
- * angehoben. `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
+ * angehoben; unter 25 Bildern je Sekunde gleich auf 1 (ADR 0077). Ein Geraet
+ * mit hoechstens 2 GB Speicher (navigator.deviceMemory) zeichnet von Anfang an
+ * mit 1: So eines hat auch eine schwache Grafik, und gemessen zeichnete ein
+ * nachgestelltes altes Tablet mit 1,5 nur halb so viele Bilder wie mit 1.
+ * `?zeichnen=1` (oder 1.5, 2) setzt ihn fest, zum Vergleichen.
  */
 import Phaser from "phaser";
 import { Bildrate, bildrateZeile, Dauerrate, stufeDarunter } from "../logik/bildrate.js";
@@ -74,6 +78,8 @@ export const bildrateText = (): string =>
 
 /** Wie viele Bildpunkte je Spielpixel das Geraet zeigen kann. */
 function zielFaktor(spiel: Phaser.Game): number {
+  const speicher = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof speicher === "number" && speicher <= 2) return 1;
   const { width: w, height: h } = spiel.scale.baseSize;
   const css = spiel.scale.displaySize.width || w;
   const f = Math.min(HOECHSTENS, (css * (window.devicePixelRatio || 1)) / w, Math.sqrt(PIXEL_HOECHSTENS / (w * h)));
@@ -167,7 +173,7 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   messen = (ms: number): void => {
     rate.bild(ms);
     if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
-    gesenktAuf = stufeDarunter(faktor);
+    gesenktAuf = rate.sehrLangsam() ? 1 : stufeDarunter(faktor);
     rate.neu();
     if (import.meta.env.DEV) console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
     anpassen();
