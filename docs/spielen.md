@@ -221,6 +221,11 @@ Fehler verwerfen keinen Lauf ([ADR 0080](../decisions/0080-pruefer-heilt-und-bes
 Kommt der Browser nicht hoch, bleibt der Lauf in der Warteschlange, der Arbeiter meldet sich
 ungesund und versucht es regelmäßig wieder. Abgelehnt wird nur, was beim Nachspielen nicht ins Ziel
 kommt oder bei gesundem Browser dreimal die Frist sprengt.
+Jeder Lauf trägt die Regelfassung, nach der er gespielt wurde (`regel`), und wird nach genau
+dieser nachgespielt; ein Lauf ohne das Feld stammt von vor ADR 0082 und springt nach der alten
+Regel bei gehaltener Taste weiter. So bleiben eingetragene Läufe nachspielbar, und ein Gerät mit
+einem älteren Stand reicht weiter ein, was es gespielt hat
+([ADR 0082](../decisions/0082-sprung-nur-bei-neuem-druck.md)).
 
 ```bash
 npx vite build --mode pruefen                                  # Prüfseite nach ausgabe/pruefen/
@@ -305,7 +310,12 @@ solange der Browser den Finger noch als aufliegend meldet. Geht die Seite in den
 (Bildschirm aus, anderer Tab, Fenster ohne Fokus), sind alle Knöpfe und Tasten los, auch wenn das
 Loslassen selbst nie ankam; nimmt der Browser einen Finger für eine Geste weg (pointercancel), ebenso.
 Nach „Weiter“ in der Pause drückt darum nichts mehr, was vorher lag (`werkzeug/auswahl-pruefen.mjs`).
-Wer die Sprungtaste oder den Sprungknopf gedrückt hält, springt nach jeder Landung gleich wieder ab. Allein und mit
+Gesprungen wird bei jedem neuen Druck auf die Sprungtaste oder den Sprungknopf. Wer sie
+gedrückt hält, springt einmal und bleibt nach der Landung stehen; für den nächsten Sprung
+lässt man kurz los und drückt neu. Wer kurz vor dem Aufsetzen neu drückt (bis 0,12 s
+vorher), springt gleich beim Aufsetzen weiter. Das gilt für Tastatur, Finger und Gamepad
+gleich, allein, zu zweit und online ([ADR 0082](../decisions/0082-sprung-nur-bei-neuem-druck.md),
+`werkzeug/sprung-pruefen.mjs`). Allein und mit
 Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus: Am Start steht der
 Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
 Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).

@@ -36,6 +36,28 @@ import { ALLE_LEVEL, BUEHNEN, levelEintrag } from "./level-liste.ts";
 export const LAUF_ART = "fehntjer-woelfe-lauf";
 export const LAUF_VERSION = 1;
 
+/**
+ * DIE REGELFASSUNG, nach der das Spiel rechnet (ADR 0082). Sie zaehlt hoch,
+ * wenn dieselben Tasten ab demselben Anfang absichtlich ein anderes Spiel
+ * ergeben - nicht bei jeder Codeaenderung, nur bei einer Regel, die alte
+ * Laeufe anders ausgehen liesse.
+ *
+ *   1  Wer Springen haelt, springt nach jeder Landung von selbst wieder.
+ *      Laeufe ohne das Feld `regel` sind in dieser Fassung gespielt.
+ *   2  Gesprungen wird nur bei einem neuen Druck (Flanke los -> gedrueckt).
+ *      Dazu: Wer zu zweit aus der Blase kommt, steht dort, wo sein Bild steht
+ *      (szene-probe.ts, koerperNachziehen). In Fassung 1 kam der letzte
+ *      Fallschritt vor dem Einfangen noch dazu, und er fiel manchmal durch den Boden.
+ *
+ * Ein Lauf traegt die Fassung, in der er gespielt wurde, und wird in genau
+ * dieser nachgespielt. So bleibt ein Lauf, der schon in der Liste steht,
+ * nachspielbar, und ein Geraet mit einem aelteren Bau reicht weiter ein,
+ * was es nach seiner Regel gespielt hat.
+ */
+export const REGEL = 2;
+export type Regel = 1 | 2;
+export const istRegel = (r: unknown): r is Regel => r === 1 || r === 2;
+
 /** 1/60 s - die Laenge eines festen Bildes, wie BILD_MS in spiel/bot-folge.ts. */
 export const FEST_MS = 1000 / 60;
 
@@ -63,6 +85,8 @@ export interface Lauf {
   readonly version: typeof LAUF_VERSION;
   /** Kennung des Baus, der gespielt hat - nur zur Auskunft, nachgespielt wird mit dem Bau des Dienstes. */
   readonly bau: string;
+  /** Regelfassung, in der gespielt wurde (siehe REGEL). Fehlt sie, ist es Fassung 1. */
+  readonly regel?: Regel;
   readonly level: string;
   readonly levelPruefsumme: string;
   readonly spieler: 1 | 2;
@@ -154,14 +178,15 @@ export function zahlenLesen(s: string): Float64Array | null {
 
 // --- BAUEN UND PRUEFEN ------------------------------------------------------------------
 
+/** Ohne `regel` baut sie einen Lauf der aktuellen Fassung: Gespielt hat ja dieser Bau. */
 export function laufBauen(t: {
   bau: string; level: string; levelPruefsumme: string; spieler: 1 | 2; startwert: number;
   physikRest: number; masken: Uint8Array; deltaMs: Float64Array | null;
-  geraet?: Lauf["geraet"];
+  geraet?: Lauf["geraet"]; regel?: Regel;
 }): Lauf {
   const bilder = t.masken.length / t.spieler;
   return {
-    art: LAUF_ART, version: LAUF_VERSION, bau: t.bau, level: t.level,
+    art: LAUF_ART, version: LAUF_VERSION, bau: t.bau, regel: t.regel ?? REGEL, level: t.level,
     levelPruefsumme: t.levelPruefsumme, spieler: t.spieler, startwert: t.startwert >>> 0,
     physikRest: t.physikRest, takt: t.deltaMs ? "mensch" : "fest", bilder,
     eingaben: base64Aus(t.masken),
@@ -213,7 +238,7 @@ export function laufAusFern(f: FernLauf, geraet?: Lauf["geraet"]): Lauf | null {
 }
 
 export type LaufFehler =
-  | "form"            // kein Lauf, falsche Art oder Version, Feld fehlt
+  | "form"            // kein Lauf, falsche Art oder Version, Feld fehlt, unbekannte Regelfassung
   | "level"           // Level gibt es nicht oder hat keine Liste
   | "spieler"         // Spielerzahl passt nicht zum Level
   | "eingaben"        // Laenge oder unbenutzte Bits
@@ -236,7 +261,9 @@ export function laufPruefen(roh: unknown): { ok: true; daten: LaufDaten } | { ok
       || !HEX8.test(r.levelPruefsumme) || !istZahl(r.startwert) || !Number.isInteger(r.startwert)
       || r.startwert < 0 || r.startwert > 0xffffffff || !istZahl(r.physikRest) || r.physikRest < 0
       || r.physikRest >= FEST_MS || (r.takt !== "mensch" && r.takt !== "fest")
-      || !Number.isInteger(r.bilder) || typeof r.eingaben !== "string")
+      || !Number.isInteger(r.bilder) || typeof r.eingaben !== "string"
+      // Ohne Feld: Fassung 1, die Laeufe vor ADR 0082. Eine Fassung, die dieser Bau nicht kennt, ist kein Lauf fuer ihn.
+      || (r.regel !== undefined && !istRegel(r.regel)))
     return { ok: false, fehler: "form" };
   if (typeof r.level !== "string" || !LISTEN_LEVEL.includes(r.level)) return { ok: false, fehler: "level" };
   if ((r.spieler !== 1 && r.spieler !== 2) || !startbar(levelEintrag(r.level)!.daten, r.spieler))
@@ -267,7 +294,8 @@ export function laufPruefen(roh: unknown): { ok: true; daten: LaufDaten } | { ok
     geraet = { rang: g.rang as Rang, baelle: g.baelle as number, zeitMs: g.zeitMs as number };
   }
   const lauf: Lauf = {
-    art: LAUF_ART, version: LAUF_VERSION, bau: r.bau, level: r.level, levelPruefsumme: r.levelPruefsumme,
+    art: LAUF_ART, version: LAUF_VERSION, bau: r.bau, regel: (r.regel as Regel | undefined) ?? 1, level: r.level,
+    levelPruefsumme: r.levelPruefsumme,
     spieler: r.spieler, startwert: r.startwert, physikRest: r.physikRest, takt: r.takt, bilder,
     eingaben: r.eingaben, ...(deltaMs ? { deltaMs: r.deltaMs as string } : {}), ...(geraet ? { geraet } : {}),
   };
@@ -305,6 +333,9 @@ export interface Nachgespielt {
 export type Urteil =
   | { eingetragen: true; rang: Rang; baelle: number; zeitMs: number }
   | { eingetragen: false; grund: "leveldaten" | "nicht-geschafft" | "laenge" };
+
+/** In welcher Regelfassung ein Lauf nachgespielt wird: in seiner eigenen. */
+export const regelVon = (l: Pick<Lauf, "regel">): Regel => l.regel ?? 1;
 
 /**
  * Gilt der Lauf? Nur wenn derselbe Bau mit denselben Leveldaten genau im

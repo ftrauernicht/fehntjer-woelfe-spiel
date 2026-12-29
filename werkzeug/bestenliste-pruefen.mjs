@@ -41,7 +41,7 @@ import { pglite } from "../server/datenbank.mjs";
 import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
 import { gesundLesen } from "../server/pruefer/gesund.mjs";
 import { bestenlisteWege, haengendeLoesen } from "../server/bestenliste.mjs";
-import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, levelSumme } from "./bestenliste-laeufe.mjs";
+import { alsMensch, faelschungen, fernLaufAus, LAUF, laufAusArchiv, laufAusZuzweit, laufNachRegel1, levelSumme } from "./bestenliste-laeufe.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { unterscheidung } from "../src/logik/bestenliste.ts";
@@ -117,7 +117,7 @@ try {
   const n4 = (await einreichen(cara, meerMensch)).daten;
   pruefe(n4.status === "wartet", "meer im Takt eines Menschen eingereicht");
   // Online zu zweit (ADR 0058): die Aufzeichnung des Gleichlaufs, umgewandelt wie im Spiel.
-  const fern = LAUF.laufAusFern(fernLaufAus("schleuse"), { rang: "silber", baelle: 28, zeitMs: Math.round(5532 * 1000 / 60) });
+  const fern = LAUF.laufAusFern(fernLaufAus("schleuse"), { rang: "silber", baelle: 30, zeitMs: Math.round(5532 * 1000 / 60) });
   pruefe(fern?.eingaben === schleuse.eingaben && fern?.takt === "fest" && fern?.physikRest === 0,
     "fern-lauf -> Lauf: dieselben Eingaben wie die Folge zu zweit, Takt fest");
   const n4b = (await einreichen(ben, fern)).daten;
@@ -132,9 +132,9 @@ try {
   s = await status(ben, n2.nr);
   pruefe(s.status === "eingetragen" && s.rang === "platin" && s.baelle === 43 && s.platz === 1, `probe/sammler: ${s.rang}, ${s.baelle} Baelle, Platz ${s.platz}`);
   s = await status(anna, n3.nr);
-  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 28, `schleuse zu zweit: ${s.rang}, ${s.baelle} Baelle`);
+  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 30, `schleuse zu zweit: ${s.rang}, ${s.baelle} Baelle`);
   s = await status(ben, n4b.nr);
-  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 28,
+  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 30,
     `schleuse online zu zweit: ${s.status}, ${s.rang}, ${s.baelle} Baelle`);
   s = await status(cara, n4.nr);
   pruefe(s.status === "eingetragen" && s.rang === "bronze" && s.baelle === 10, `meer, menschlicher Takt: ${s.status} ${s.rang} ${s.zeitMs} ms`);
@@ -227,6 +227,22 @@ try {
   await ohne.schliessen();
   await leer();
 
+  // --- 5b. Regelfassung (ADR 0082) -----------------------------------------------------------
+  abschnitt("5b. Ein Lauf von vor ADR 0082 wird nach seiner Regel geprueft");
+  const olaf = await profil("olaf0000009c", "Kluger Dachs", 5);
+  const pia = await profil("pia00000010d", "Wilder Biber", 9);
+  const alt1 = laufNachRegel1();
+  const ra = (await einreichen(olaf, alt1)).daten;
+  const rb = (await einreichen(pia, { ...alt1, regel: 2 })).daten;
+  pruefe(ra.status === "wartet" && rb.status === "wartet" && ra.nr !== rb.nr,
+    "dieselben Tasten ohne Feld und mit regel 2: zwei verschiedene Laeufe");
+  await leer();
+  s = await status(olaf, ra.nr);
+  pruefe(s.status === "eingetragen" && s.zeitMs === Math.round(4423 * 1000 / 60),
+    `ohne Feld (Fassung 1, Springen gehalten): ${s.status}, ${s.zeitMs} ms`);
+  s = await status(pia, rb.nr);
+  pruefe(s.status === "abgelehnt", `dieselben Tasten nach Fassung 2: ${s.status}${s.grund ? ` (${s.grund})` : ""}`);
+
   // --- 6. Neue Spielfassung ----------------------------------------------------------------
   abschnitt("6. Neue Spielfassung: eingetragene Laeufe werden nachgeprueft");
   await db.abfrage("UPDATE bestenliste_lauf SET pruefbau = 'frueher' WHERE status = 'eingetragen'");
@@ -236,9 +252,12 @@ try {
     if (rows[0].n === 0) break;
     await new Promise((r) => setTimeout(r, 500));
   }
-  const { rows: nach } = await db.abfrage("SELECT nr, status, grund, pruefbau FROM bestenliste_lauf WHERE nr = ANY($1::bigint[])", [[n2.nr, n4.nr]]);
+  const { rows: nach } = await db.abfrage("SELECT nr, status, grund, pruefbau FROM bestenliste_lauf WHERE nr = ANY($1::bigint[])", [[n2.nr, n4.nr, ra.nr]]);
   const z2 = nach.find((z) => Number(z.nr) === n2.nr), z4 = nach.find((z) => Number(z.nr) === n4.nr);
+  const za = nach.find((z) => Number(z.nr) === ra.nr);
   pruefe(z2.status === "eingetragen" && z2.pruefbau === arbeiter.pruefbau, "gleiches Ergebnis: bleibt, mit neuem Bau vermerkt");
+  pruefe(za.status === "eingetragen" && za.pruefbau === arbeiter.pruefbau,
+    "Lauf nach Regelfassung 1: bleibt nach der Nachpruefung eingetragen (ADR 0082)");
   pruefe(z4.status === "abgelehnt" && z4.grund === "nicht-mehr-nachspielbar", "anderes Ergebnis: faellt heraus");
 
   // --- 7. Loeschen ---------------------------------------------------------------------------
@@ -248,7 +267,7 @@ try {
   const nachher = (await db.abfrage("SELECT count(*)::int AS n FROM bestenliste_lauf WHERE profil = $1", [anna.id])).rows[0].n;
   pruefe(d.status === 200 && vorher > 0 && nachher === 0, `${vorher} Laeufe vorher, ${nachher} nachher`);
   l = (await rufe("/bestenliste/liste", { level: "probe", kategorie: "allein" })).daten;
-  pruefe(l.eintraege.length === 1, "die Liste hat nur noch Ben");
+  pruefe(l.eintraege.length === 2 && !l.eintraege.some((e) => e.name.startsWith("Flinker Wolf")), "die Liste hat nur noch Ben und Olaf");
 
   abschnitt("8. Was der Dienst speichert");
   const spalten = (await db.abfrage("SELECT column_name FROM information_schema.columns WHERE table_name = 'bestenliste_lauf' ORDER BY ordinal_position")).rows.map((z) => z.column_name);

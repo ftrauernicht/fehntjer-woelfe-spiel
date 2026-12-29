@@ -54,8 +54,11 @@ export const BESTENLISTE_GRENZEN = {
 const AKTUELL = new Map(LISTEN_LEVEL.map((l) => [l, levelPruefsumme(levelEintrag(l).daten)]));
 export const aktuelleSumme = (level) => AKTUELL.get(level) ?? null;
 
+// Dieselben Tasten nach einer anderen Regelfassung sind ein anderer Lauf (ADR 0082). Fassung 1
+// haengt nichts an: Die Kennungen der Laeufe von vorher bleiben, wie sie waren.
 const kennungVon = (l) => createHash("sha256")
-  .update(`${l.level}|${l.levelPruefsumme}|${l.spieler}|${l.startwert}|${l.physikRest}|${l.takt}|${l.eingaben}|${l.deltaMs ?? ""}`)
+  .update(`${l.level}|${l.levelPruefsumme}|${l.spieler}|${l.startwert}|${l.physikRest}|${l.takt}|${l.eingaben}|${l.deltaMs ?? ""}`
+    + ((l.regel ?? 1) === 1 ? "" : `|regel${l.regel}`))
   .digest("hex");
 
 const zeileAlsEintrag = (z) => ({ rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms, eingereicht: z.eingereicht });

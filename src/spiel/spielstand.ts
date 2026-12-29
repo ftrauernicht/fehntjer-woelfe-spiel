@@ -89,7 +89,7 @@ export interface SzeneIntern {
  * mitbringen, nicht an der Pruefung scheitern.
  */
 const FELDER = [
-  "blick", "seitBoden", "seitSprungtaste", "seitAbsprung", "seitAufsetzen",
+  "blick", "seitBoden", "seitSprungtaste", "sprungGehalten", "seitAbsprung", "seitAufsetzen",
   "warAmBoden", "uhr", "lebt", "seitAus", "stuerze", "gefuellt", "baelleGesamt",
   "getreten", "platinMoeglich", "geschafft", "geduckt", "schrankeAuf",
   "seitSchuss", "schonfrist", "taumel", "seitAutsch", "treffer_zahl",
@@ -158,6 +158,9 @@ const NICHT_IM_STAND: Record<string, string> = {
   padStartVorher: "Start am Gamepad im letzten Bild - Bedienung der Pause, nicht die Welt",
   schleifeSchlaeft: "Zustand der Browserschleife, nicht der Welt",
   verwundbar: "Schalter des Laufs - der Lerner setzt ihn selbst",
+  regelSprung: "Regelfassung des Laufs (ADR 0082), ein Schalter wie verwundbar - anders als die "
+    + "aktuelle nur, solange ein alter Lauf der Bestenliste nachgespielt wird",
+  regelBlase: "wie regelSprung",
   w: "Zeiger auf den Wolf, der gerade rechnet - ausserhalb eines Bildes immer Spieler 1, "
     + "und dessen Werte stehen unter FELDER",
   spielerZahl: "wie viele spielen - kommt mit scene.start; der Stand prueft, ob die Zahl der Woelfe passt",

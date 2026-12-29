@@ -49,7 +49,11 @@ import { folgeAbspielen, abspielen, tastenAus, folgeVerdichten, BILD_MS,
 import { Mitschnitt, mitschnittHerunterladen, mitschnittPruefen,
          mitschnittAbspielen as mitschnittNachspielen, mitschnittAlsFolgeMessen,
          type MitschnittAnschluss, type MitschnittDaten } from "./mitschnitt";
-import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, type Nachgespielt } from "../logik/lauf.js";
+import { FEST_MS, laufAusFern, laufPruefen, maskeBei, rangAmTor, REGEL, regelVon, type Nachgespielt, type Regel }
+  from "../logik/lauf.js";
+
+/** Sprung und Blase einzeln nach einer Regelfassung (nur fuer Werkzeuge, siehe mitRegel). */
+type RegelTeile = { sprung: Regel; blase: Regel };
 import { Laufbuch } from "./laufbuch.js";
 import { Schiri } from "./schiri.js";
 import type { PausenDaten, PausenWahl } from "./szene-pause.js";
@@ -285,6 +289,8 @@ export class SzeneProbe extends Phaser.Scene {
   private declare blick: 1 | -1;
   private declare seitBoden: number;      // Sekunden seit dem letzten Bodenkontakt
   private declare seitSprungtaste: number;
+  /** Hielt dieser Wolf im letzten Rechenschritt Springen? Gesprungen wird nur beim neuen Druck (ADR 0082). */
+  private declare sprungGehalten: boolean;
   private declare seitAbsprung: number | null;
   private declare seitAufsetzen: number | null;
   private declare warAmBoden: boolean;
@@ -331,6 +337,14 @@ export class SzeneProbe extends Phaser.Scene {
    * Wiedergabe ab dem ersten kurzen Bild davon (gefunden mit git bisect, 24.12.2026).
    */
   private menschTakt = false;
+  /**
+   * NACH WELCHER REGELFASSUNG GERECHNET WIRD (logik/lauf.ts, ADR 0082). Immer die
+   * aktuelle, ausser waehrend `laufAbspielen` einen Lauf einer aelteren Fassung
+   * nachspielt - oder ein Werkzeug sie fuer eine Folge ausdruecklich verlangt.
+   */
+  private regelSprung: Regel = REGEL;
+  /** Ebenso fuer die Blase (koerperNachziehen); getrennt nur, damit Werkzeuge beides einzeln stellen koennen. */
+  private regelBlase: Regel = REGEL;
   private fluegelkreuze: Array<{ m: MuehlenEintrag; fluegel: Phaser.GameObjects.Image[] }> = [];
   /** Auf welcher Schraege der Wolf steht (logik/schraegen.ts), sonst null. */
   private declare schraege: string | null;
@@ -637,6 +651,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.koopKamera = null;
     this.koopStellen = null;
     this.seitBoden = 99; this.seitSprungtaste = 99; this.warAmBoden = true;
+    // Am Anfang gilt die Taste als gehalten: Wer vom Menue her noch drueckt, springt nicht gleich los.
+    this.sprungGehalten = true;
     this.seitAbsprung = null; this.seitAufsetzen = null; this.seitSchuss = null;
     this.seitAutsch = null; this.blick = 1;
     this.uhr = 0; this.lebt = true; this.seitAus = 0; this.stuerze = 0;
@@ -1504,8 +1520,13 @@ export class SzeneProbe extends Phaser.Scene {
    * Mehr als vier Punkte tief trennt Arcade nicht mehr: Er fiel hindurch, kam unten
    * wieder in die Blase, platzte wieder beim anderen, fiel wieder (Online,
    * 29.12.2026). Darum hier der Koerper auf das Bild und kein Weg mehr offen.
+   *
+   * Gehoert zur Regelfassung 2 (logik/lauf.ts, ADR 0082): Ein Lauf zu zweit von
+   * vorher, der so einen Fallschritt enthielt, rechnet beim Nachspielen weiter so,
+   * wie er gespielt wurde.
    */
   private koerperNachziehen(k: Phaser.Physics.Arcade.Body): void {
+    if (this.regelBlase === 1) return;
     k.updateFromGameObject();
     k.prev.copy(k.position);
     k.prevFrame.copy(k.position);
@@ -2930,9 +2951,23 @@ export class SzeneProbe extends Phaser.Scene {
    * EINE EINGABEFOLGE ABSPIELEN (Schema Abschnitt 1). Logik: bot-folge.ts.
    * `startKachel` null heisst: nicht einsetzen, dort weiter, wo der Wolf steht.
    */
-  botFolge(startKachel: number | null, folge: Folge, optionen: FolgeOptionen = {}) {
-    return this.messlauf(true, () =>
-      folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen));
+  botFolge(startKachel: number | null, folge: Folge, optionen: FolgeOptionen = {}, regel: Regel | RegelTeile = REGEL) {
+    return this.mitRegel(regel, () => this.messlauf(true, () =>
+      folgeAbspielen(this.folgeAnschluss(), startKachel, folge, optionen)));
+  }
+
+  /**
+   * Waehrend `lauf` rechnet die Szene nach Regelfassung `regel` (ADR 0082). Gesetzt vor
+   * dem Neustart, den der Lauf selbst macht: Die Fassung gilt ab Bild 1. Ein Werkzeug
+   * darf Sprung und Blase einzeln stellen (werkzeug/sprung-umstellen.mjs: alte
+   * Sprungregel, aber die Blase von heute - so wurden die Folgen zu zweit aufgenommen).
+   */
+  private async mitRegel<T>(regel: Regel | RegelTeile, lauf: () => Promise<T>): Promise<T> {
+    const t = typeof regel === "number" ? { sprung: regel, blase: regel } : regel;
+    if (t.sprung === REGEL && t.blase === REGEL) return lauf();
+    this.regelSprung = t.sprung;
+    this.regelBlase = t.blase;
+    try { return await lauf(); } finally { this.regelSprung = REGEL; this.regelBlase = REGEL; }
   }
 
   /**
@@ -3011,6 +3046,7 @@ export class SzeneProbe extends Phaser.Scene {
    *
    * Was zaehlt, liest die Szene selbst ab: Pokal und Baelle in dem Bild, in
    * dem das Tor durchschritten ist. Die Pruefseite (src/pruefen.ts) ruft das.
+   * Gerechnet wird nach der Regelfassung des Laufs (`regel`, ADR 0082).
    */
   laufAbspielen(roh: unknown, optionen: FolgeOptionen = {}):
       Promise<Nachgespielt & { pruefsummen: string[]; uhr: number; warnungen: string[] }> {
@@ -3038,7 +3074,8 @@ export class SzeneProbe extends Phaser.Scene {
         uhr: this.uhr, warnungen: e.warnungen ?? [],
       };
     });
-    return d.deltaMs ? this.wieMensch(nachspielen) : nachspielen();
+    // In der Regelfassung, in der das Kind gespielt hat (ADR 0082) - ein alter Lauf nach der alten Regel.
+    return this.mitRegel(regelVon(d.lauf), () => d.deltaMs ? this.wieMensch(nachspielen) : nachspielen());
   }
 
   /** Was am Tor ueber den Pokal entscheidet (logik/lauf.ts, `rangAmTor`). */
@@ -3645,6 +3682,9 @@ export class SzeneProbe extends Phaser.Scene {
 
     // --- Aus und zurueck. Wer nicht steht, rechnet diesen Schritt nicht weiter.
     const weiter = lagen.filter((l) => this.alsWolf(l.z, () => this.ausOderWeiter(l, dt)));
+    // Wer nicht steht, merkt sich trotzdem, ob er Springen haelt: Wer im Aus oder in der
+    // Blase gedrueckt haelt, springt nach dem Wiederkommen erst nach einem neuen Druck.
+    for (const l of lagen) if (!weiter.includes(l)) this.alsWolf(l.z, () => { this.sprungtasteNeu(); });
     if (!weiter.length) return;
 
     // Koop-Level: Raeuberleiter, Platten, Doppelpass - vor dem Bewegen, damit der Schwung zaehlt.
@@ -4263,12 +4303,33 @@ export class SzeneProbe extends Phaser.Scene {
     return true;
   }
 
+  /**
+   * IST SPRINGEN EBEN NEU GEDRUECKT? Fuer den Wolf, der gerade dran ist; merkt sich
+   * dabei, ob die Taste unten ist. Einmal je Rechenschritt und Wolf aufrufen.
+   *
+   * Gesprungen wird nur beim Wechsel von los zu gedrueckt (ADR 0082). Vorher hielt
+   * ein gedrueckter Knopf den Sprungpuffer jedes Bild frisch, und wer Springen
+   * festhielt, huepfte nach jeder Landung von selbst weiter - ein Kind, das den
+   * Knopf auf dem Tablet liegen liess, sprang ohne Ende. Die Flanke entsteht hier
+   * aus dem Tastenzustand je Bild, den alle Geraete gleich liefern (Tastatur,
+   * Finger, Gamepad, Bot, Folge, online die Masken beider): Zwei Geraete, die
+   * dieselben Masken rechnen, sehen dieselbe Flanke.
+   *
+   * Regelfassung 1 (alte Laeufe der Bestenliste): Jedes Bild mit gedrueckter Taste zaehlt.
+   */
+  private sprungtasteNeu(): boolean {
+    const unten = this.gedrueckt("springen") && !this.geschafft;
+    const neu = unten && (this.regelSprung === 1 || !this.sprungGehalten);
+    this.sprungGehalten = unten;
+    return neu;
+  }
+
   /** Sprung, Lauf, Pokal, Zettel - fuer den Wolf, der gerade dran ist. */
   private bewegen(l: WolfLage, dt: number): void {
     const { koerper, amBoden } = l;
-    // --- Kojotenzeit und Sprungpuffer
+    // --- Kojotenzeit und Sprungpuffer. Der Puffer laeuft ab dem letzten NEUEN Druck.
     this.seitBoden = amBoden ? 0 : this.seitBoden + dt;
-    this.seitSprungtaste = (this.gedrueckt("springen") && !this.geschafft) ? 0 : this.seitSprungtaste + dt;
+    this.seitSprungtaste = this.sprungtasteNeu() ? 0 : this.seitSprungtaste + dt;
     if (amBoden && !this.warAmBoden) this.seitAufsetzen = 0;
     else if (this.seitAufsetzen !== null) this.seitAufsetzen += dt;
     if (this.seitAbsprung !== null) this.seitAbsprung += dt;
