@@ -42,6 +42,7 @@ import { erfolge } from "./erfolge-ablage.js";
 import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { fanshopStand, punkte } from "./fanshop-ablage.js";
+import { punkteBild } from "./punkte-bild.js";
 import { lookLaden, lookTextur } from "./wolf-look.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
@@ -365,7 +366,7 @@ export class SzeneMenue extends Phaser.Scene {
         () => this.kachelTun(id, weiter.level));
       this.kachelBild(id, platz.x, platz.y - platz.h * 0.1, platz.b * 0.66, platz.h * 0.52);
       // Offen zeigt der Fanshop oben links den Punktestand (ADR 0066).
-      if (id === "fanshop" && fanshopOffen()) this.punkteBild(platz.x - platz.b / 2 + 18, platz.y - platz.h / 2 + 26, punkte());
+      if (id === "fanshop" && fanshopOffen()) this.punkteStand(platz.x - platz.b / 2 + 18, platz.y - platz.h / 2 + 26, punkte());
     }
     // Klein in der Ecke, aber gross genug fuer einen Finger (80 px).
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
@@ -771,13 +772,14 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /**
-   * Der Punktestand: Pokal und Zahl, ab (x, y) nach rechts. Bewusst klein und
-   * an einer Stelle - ein einheitliches Punkte-Bild fuer alle Szenen soll ihn
-   * spaeter ersetzen.
+   * Der Punktestand: goldene Medaille und Zahl, ab (x, y) nach rechts - dasselbe
+   * Punkte-Bild wie im Fanshop und am Levelende (spiel/punkte-bild.ts, ADR 0067).
    */
-  private punkteBild(x: number, y: number, wert: number): void {
-    this.einpassen(this.neu(this.add.image(x + 14, y, "kulisse", "pokal-gold")), 28, 32);
-    this.schrift(x + 34, y, String(wert), 26, { fett: true, ursprung: [0, 0.5], mitte: false }).setName("fanshop-punkte");
+  private punkteStand(x: number, y: number, wert: number): void {
+    const bild = punkteBild(this, 0, y, wert, { hoehe: 36 });
+    // punkteBild mittelt um x; hier beginnt das Ganze bei x.
+    bild.ding.setX(x + bild.ding.getBounds().width / 2).setName("fanshop-punkte");
+    this.neu(bild.ding);
   }
 
   // --- ONLINE ZU ZWEIT (ADR 0058) ------------------------------------------------

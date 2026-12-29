@@ -17,7 +17,7 @@ große Kacheln mit Bild und einem Wort.
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | zur Levelauswahl zu zweit: zwei Wölfe an einem Gerät, siehe unten |
-| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
+| **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Stadion, Karten, Taste I oder ?-Knopf), Tasten allein, zu zweit, Touch-Knöpfe, Gamepad |
 | Zahnrad, oben rechts | Einstellungen: Landschaft an/aus (nur hier, eine Taste dafür gibt es nicht), Touch-Knöpfe Auto/An/Aus, Bildcode des Profils an/aus. Darunter „Für Erwachsene“ |
@@ -208,6 +208,9 @@ zwei Reiter, **„Saison“** und **„Nur zu zweit“** (mit `?buehnen` dazu �
 stehen in einem Raster, das sich nach ihrer Zahl richtet: bis acht groß in zwei Reihen, bis zwölf
 flacher in drei Reihen zu vier. Erst darüber wird geblättert, in gleich vollen Seiten, mit den
 Rundpfeilen links und rechts ([ADR 0059](../decisions/0059-levelauswahl-raster-reiter-blaettern.md)).
+Jede Saison-Kachel zeigt die vier Medaillenplätze des Levels, Bronze bis Platin: erreicht farbig,
+offen grau. So sieht man, wo noch Punkte zu holen sind. Koop-Kacheln merken sich kein Ergebnis und
+zeigen einen grauen Pokal.
 Ein Band unten auf der Wiese nennt die Tasten oder sagt, warum ein Level zu ist; es überdeckt nie
 eine Kachel. Pfeiltasten wählen, links und rechts auch über den Seitenrand; hoch aus der oberen
 Reihe führt auf die Reiter. Bild auf/ab blättert, Tab wechselt den Reiter. Maus und Finger tippen
@@ -244,7 +247,7 @@ geht keine Pause auf. R startet weiterhin sofort neu.
 
 **Karten und zurück zum Start:** Bei einem Treffer springt eine gelbe Karte groß über dem Wolf auf
 und fliegt in ihr Feld oben links; die dritte ist rot, ebenso die Karte fürs Auto. Die Punkte, die
-ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal. Geht es zurück an die Fahne, zeigt
+ein Treffer kostet, fallen als Tropfen mit „−5“ aus dem Pokal, in seinem Metall. Geht es zurück an die Fahne, zeigt
 eine Punktspur den Weg vom Platz des Unglücks zur Eckfahne, die Kamera fährt mit, und um die Fahne
 gehen zwei Ringe auf. Die Regeln selbst ändern sich dadurch nicht; alles davon ist reine Anzeige
 (`spiel/schiri.ts`), getaktet von der Spieluhr.
@@ -263,9 +266,15 @@ Spiel bleibt hochkant bedienbar. Antippen schiebt es weg, beim nächsten Levelst
 nächsten Drehen ins Hochformat kommt es wieder. Mit Maus und Tastatur erscheint es nie, auch
 nicht in einem schmalen Fenster.
 
-**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, die
-Platinmarke, der Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner
-Farbe darunter) und „Fürs Stadion“. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
+**Anzeige im Level:** oben links in der Ecke, oben und links 20 Spielpixel vom Rand, der
+Pokal, der sich füllt, die Karten (zu zweit je Spieler eine Reihe mit seiner Farbe darunter) und
+„Fürs Stadion“ ([ADR 0067](../decisions/0067-medaillen-am-pokal-und-ein-bild-fuer-punkte.md)).
+Links am Pokal hängen drei Medaillen auf den Dritteln, unten Bronze, dann Silber, oben Gold. Sie
+sind grau und hohl, bis die Füllung ihre Marke erreicht; dann leuchten sie in ihrem Metall und
+hüpfen, und kurz steht groß „Bronze!“, „Silber!“ oder „Gold!“ im Bild. Der Pokal füllt sich
+bronzefarben, ab Silber silbern, ab Gold golden. Solange kein Ball verloren ist, funkelt er; das
+ist Platin. Beim ersten verlorenen Ball fallen die Funken grau herunter und gehen aus. Töne gibt
+es keine. Zu zweit ist es ein Pokal für beide. **Debugzeilen** (Animation, Tempo, Brücken, Stürze, Tor,
 Platin, Tasten, Bildrate) sind zum Einstellen da, nicht fürs fertige Spiel, und darum zuerst aus:
 **F3** im Spiel schaltet sie ein und aus, `?debug` an der Adresse schaltet sie gleich ein, auch
 auf Handy und Tablet. Sie liegen halb durchsichtig über der Anzeige und verschieben nichts.
@@ -280,6 +289,15 @@ auch mit **^** (siehe „Das Debug-Menü“), und dort merkt der Browser sich di
 Spiel gilt sie bis zum Neuladen. Kein Werkzeug und kein Bot liest diese Zeilen; verborgen schreibt
 das Spiel sie nicht neu. **F2** öffnet das Debug-Menü (nur im Entwicklungsbau).
 
+**Punkte für den Fanshop** gibt es für jede neue Medaille eines Levels (Bronze 10, Silber 10, Gold 15,
+Platin 25), für jedes Mal durchs Tor (2) und für Meilensteine wie „Erstes Gold“
+([ADR 0048](../decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), `src/logik/fanshop.ts`). Ihr
+Bild ist überall dieselbe goldene Medaille ([ADR 0067](../decisions/0067-medaillen-am-pokal-und-ein-bild-fuer-punkte.md)):
+im Fanshop am Kontostand, an jedem Preis und auf „Kaufen“. Am Ziel steigt, allein gespielt, „+20“
+mit der Medaille am Wolf auf, fliegt in einen Zähler oben in der Mitte, und der zählt hoch. Zu zweit
+und wenn der Bot gespielt hat, gibt es keine Punkte, und es fliegt nichts.
+`punkteBild()` in `src/spiel/punkte-bild.ts` zeichnet Medaille und Zahl für weitere Stellen.
+
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
 **Pfeilen** und **L**, oder jeder mit seinem Gamepad. Touch bleibt bei Spieler 1, R, Enter und
@@ -289,7 +307,7 @@ die Mitte und zoomt bis 0,8 heraus; wer weiter zurückbleibt, wird vom Bildrand 
 Wer ins Wasser fällt, die dritte Karte bekommt oder vors Auto läuft, schwebt in einer **Blase**
 zum anderen und steht dann neben ihm – erst wenn beide draußen sind, geht es zurück an die Fahne.
 Bälle, Punkte, Zettel und Tor zählen für beide; einer durchs Tor reicht. Zu zweit Geschafftes
-geht nicht in die eigene Bestenliste. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
+geht nicht in die eigene Bestenliste und bringt keine Punkte für den Fanshop. Die Regeln dahinter prüft `node werkzeug/koop-pruefen.mjs`
 ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Tastendrücken.
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in

@@ -205,7 +205,7 @@ try {
     await bis(`g.scene.isActive("menue") && m.knoepfe.length > 0`);
   }
   pruefe(await menueHat("fanshop-neu") && !(await menueHat("fanshop-schloss")), "offen, mit 20 Punkten ist etwas neu: roter Punkt auf der Kachel, kein Schloss");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.text`) === "20",
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.find((o) => o.name === "fanshop-punkte")?.getByName("zahl")?.text`) === "20",
     "die Kachel zeigt den Punktestand: 20");
   await foto("0-menue");
   await knopfKlick("menue", "fanshop");
@@ -213,6 +213,9 @@ try {
   await bis(`f.vorschauTextur !== "wolf"`, 3000);
   let z = await shop();
   pruefe(z.reiter === "trikot" && z.kontostand === "20 Punkte", `Reiter „Trikot“ offen, Kontostand „20 Punkte“ (steht: ${z.kontostand})`);
+  pruefe(await werten(`(() => { const l = messhaken.scene.getScene("fanshop").ebene.list;
+      return !l.some((o) => o.frame?.name === "ball") && l.filter((o) => o.name === "punkte-medaille").length >= 2; })()`),
+    "Punkte zeigt die goldene Medaille, am Kontostand und am Preis - kein Ball mehr (ADR 0067)");
   pruefe(z.gewaehlt === "trikot-heim" && await steht("Trägst du schon"), "gewaehlt ist das Heimtrikot, das er traegt");
   const kleinste = await werten(`Math.min(...messhaken.scene.getScene("fanshop").knoepfe.map((k) => Math.min(k.rahmen.displayWidth, k.rahmen.displayHeight)))`);
   pruefe(kleinste >= 72, `jede Trefferflaeche mindestens 72 px (kleinste: ${kleinste})`);

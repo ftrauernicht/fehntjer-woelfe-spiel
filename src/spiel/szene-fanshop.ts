@@ -33,6 +33,7 @@ import { wolfLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
+import { medaille } from "./punkte-bild.js";
 import type { Look } from "../logik/fanshop.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -159,9 +160,9 @@ export class SzeneFanshop extends Phaser.Scene {
     const s = fanshopStand(), p = punkte();
 
     this.schrift(250, 64, "Fanshop", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
-    // Der Kontostand: Ball und Zahl, wie viele Punkte man hat.
+    // Der Kontostand: die goldene Medaille, DAS Bild fuer Punkte (ADR 0067), und die Zahl.
     this.neu(this.add.rectangle(250, 140, 260, 64, WEISS).setRounded(32).setStrokeStyle(3, SCHWARZ));
-    this.einpassen(this.neu(this.add.image(152, 140, "kulisse", "ball")), 44, 44);
+    this.punkteMedaille(152, 140, 44);
     this.schrift(266, 140, `${p} ${p === 1 ? "Punkt" : "Punkte"}`, 32, { fett: true }).setName("kontostand");
 
     this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
@@ -291,7 +292,12 @@ export class SzeneFanshop extends Phaser.Scene {
     const [text, farbe] = traegt ? ["Trägst du", "#2e8b3d"]
       : besitzt(s, a) ? ["Gehört dir", "#18181b"]
       : [`${a.preis} Punkte`, a.preis <= p ? "#18181b" : "#8a9099"];
-    this.schrift(x, y + 66, text, 20, { fett: traegt, farbe });
+    const preis = this.schrift(x, y + 66, text, 20, { fett: traegt, farbe });
+    // Am Preis dieselbe Medaille wie am Kontostand: Was hier steht, sind dieselben Punkte.
+    if (!traegt && !besitzt(s, a)) {
+      preis.setX(x + 12);
+      this.punkteMedaille(x + 12 - preis.width / 2 - 15, y + 66, 30, a.preis <= p ? 1 : 0.5);
+    }
     if (traegt) this.haken(x + 60, y - 66);
     if (this.neuBeimOeffnen.has(a.id) && !besitzt(s, a)) this.neuSchild(x - 46, y - 70);
     // Antippen waehlt nur; gekauft wird mit dem grossen Knopf - ein Kind soll
@@ -307,7 +313,7 @@ export class SzeneFanshop extends Phaser.Scene {
       : was.art === "ausziehen" ? ["Ausziehen", true]
       : ["Trägst du schon", false];
     const rahmen = this.neu(this.add.rectangle(x, y, 400, 84, an ? ROT : 0xe4e6ea).setRounded(20));
-    if (was.art === "kaufen") this.einpassen(this.neu(this.add.image(x + 150, y, "kulisse", "ball")), 40, 40);
+    if (was.art === "kaufen") this.punkteMedaille(x + 150, y, 44);
     this.schrift(was.art === "kaufen" ? x - 20 : x, y, wort, 34, { fett: true, farbe: an ? "#ffffff" : "#5b616a" });
     this.anmelden("angebot", rahmen, 20, () => this.handeln());
   }
@@ -421,6 +427,12 @@ export class SzeneFanshop extends Phaser.Scene {
   }
 
   private neu<T extends Phaser.GameObjects.GameObject>(ding: T): T { this.ebene.add(ding); return ding; }
+
+  /** Die Medaille fuer Punkte, `hoehe` samt Band, mittig um (x, y). */
+  private punkteMedaille(x: number, y: number, hoehe: number, deckkraft = 1): void {
+    const r = hoehe / 3.4;
+    this.neu(medaille(this, x, y + 0.7 * r, r, "gold").setAlpha(deckkraft).setName("punkte-medaille"));
+  }
 
   private schrift(x: number, y: number, text: string, groesse: number,
                   wahl: { farbe?: string; fett?: boolean } = {}): Phaser.GameObjects.Text {

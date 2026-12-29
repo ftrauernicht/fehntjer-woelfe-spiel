@@ -13,6 +13,7 @@ import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from ".
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
 import { TouchKnoepfe, touchModusLesen } from "./touch-knoepfe.js";
+import { fuellFarbe, PokalAnzeige, PunkteFlug } from "./pokal-anzeige.js";
 import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type EingabeQuelle, GamepadQuelle,
          TastaturQuelle, TouchQuelle } from "./eingabe-quellen.js";
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
@@ -22,7 +23,7 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken } from "./erfolge-ablage.js";
-import { abschlussMerken, meinLook } from "./fanshop-ablage.js";
+import { abschlussMerken, meinLook, punkte } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
@@ -59,7 +60,7 @@ import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUE
          RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
 import { BRUECKE, waageStellung } from "../logik/bruecke.js";
 import { imWasser, klappeAuf, klappeTraegt, kahnX, flankenHub } from "../logik/welt.js";
-import { type Pokalart, metall, fuellstand, stadionOffen, torFehlt, torHinweis, torTafel, torText }
+import { type Pokalart, metall, stadionOffen, torFehlt, torHinweis, torTafel, torText }
   from "../logik/fortschritt.js";
 import { animationFuer, blickFuer, type Lage } from "../logik/bewegung.js";
 import { type Anschlag, type Deck, type Lage as TraegerLage, inWelt, ruhelage, liegtAuf,
@@ -345,7 +346,10 @@ export class SzeneProbe extends Phaser.Scene {
   private platinMoeglich = true;
   /** Hat in diesem Anlauf ein Bot gespielt? Dann zaehlt er nicht als Erfolg des Spielers. */
   private botDabei = false;
-  private platinMarke!: Phaser.GameObjects.Arc;
+  /** Pokal, Medaillen, Platin-Funkeln und die Tafel "Gold!" oben links (spiel/pokal-anzeige.ts). Nur Anzeige. */
+  private pokalSchau!: PokalAnzeige;
+  /** Die Punkte fuer den Fanshop am Levelende, nur allein gespielt. Nur Anzeige. */
+  private punkteFlug!: PunkteFlug;
   /**
    * WAS DAS TOR VERLANGT, dreimal gesagt (ADR 0032): als Liste oben links die
    * ganze Zeit, als Hinweis in der Bildmitte am Anfang und vor dem Tor, und
@@ -374,8 +378,8 @@ export class SzeneProbe extends Phaser.Scene {
   private gegner!: Phaser.Physics.Arcade.Group;
   private tragend!: Phaser.Physics.Arcade.StaticGroup;
   private fuechse!: Phaser.Physics.Arcade.Group;
-  private pokalVoll!: Phaser.GameObjects.Image;
-  private pokalHoehe = 1;
+  /** Hoehe der Pokalzeichnung im Atlas. Liest nur noch der Spielstand: als Festwert, der zwei Baue unterscheidet. */
+  pokalHoehe = 1;
   private torSchranke!: Phaser.GameObjects.Rectangle;
   private geschafft = false;
   private koerperH = 0;
@@ -1142,23 +1146,15 @@ export class SzeneProbe extends Phaser.Scene {
      *
      * Eine Zahl beantwortet "wie viele", aber nicht "wie weit noch". Ein
      * Pokal, der sich von unten fuellt, beantwortet beides auf einen
-     * Blick - und zeigt nebenbei, worum es ueberhaupt geht.
-     *
-     * Zwei Bilder uebereinander: unten der Pokal in grau, darueber
-     * derselbe in Farbe, von unten her aufgedeckt. Dazu drei Striche an
-     * den Marken fuer Bronze, Silber und Gold.
+     * Blick - und zeigt nebenbei, worum es ueberhaupt geht. An seinen
+     * Marken haengen die Medaillen, Platin funkelt (ADR 0067). Gebaut und
+     * gestellt in spiel/pokal-anzeige.ts.
      */
-    // Oben links in der Ecke, oben mit demselben Abstand wie links (`px`): Die
-    // Platinmarke ueber dem Pokal ist das oberste Stueck, ihr Rand (Radius 6,
-    // halber Strich 1) beruehrt die Linie y = px. Bis zum Pokal sind es 12.
-    const px = 20, pm = masz * 1.1;
-    const py = px + 7 + 12 + this.textures.getFrame("kulisse", "pokal-gold").realHeight * pm;
-    // Der graue Pokal aendert sich nie - er braucht kein Feld.
-    this.add.image(px, py, "kulisse", "pokal-gold")
-      .setOrigin(0, 1).setScale(pm).setScrollFactor(0).setDepth(100)
-      .setTint(0x2b2f36).setAlpha(0.45);
-    this.pokalVoll = this.add.image(px, py, "kulisse", "pokal-gold")
-      .setOrigin(0, 1).setScale(pm).setScrollFactor(0).setDepth(101);
+    // Oben links in der Ecke, oben mit demselben Abstand wie links (`px`).
+    const px = 20, pm = masz * 1.4;
+    this.pokalSchau = new PokalAnzeige(this, px, pm);
+    this.punkteFlug = new PunkteFlug(this);
+    const py = this.pokalSchau.unten;
     /**
      * setCrop rechnet in BILDpunkten, nicht in Spielpunkten.
      *
@@ -1167,26 +1163,7 @@ export class SzeneProbe extends Phaser.Scene {
      * Ausschnitt lag damit im oberen Drittel: Der Pokal fuellte sich von
      * OBEN - erst der Becher, dann nichts.
      */
-    this.pokalHoehe = this.pokalVoll.height;
-    const bh = this.pokalHoehe * pm;
-    // Die Marken (Bronze, Silber, Gold) sitzen auf den Dritteln der Zeichnung,
-    // nicht auf den Zahlen - genauso rechnet fuellstand().
-    for (const [anteil, farbe] of [[1 / 3, 0xb87333], [2 / 3, 0xc9ccd2], [1, 0xf0c419]] as const) {
-      this.add.rectangle(px - 5, py - bh * anteil, 10, 2, farbe)
-        .setOrigin(0, 0.5).setScrollFactor(0).setDepth(102);
-    }
-
-    /**
-     * DIE PLATINMARKE LEUCHTET VON ANFANG AN - UND GEHT AUS.
-     *
-     * Platin ist nichts, das man sammelt, sondern etwas, das man
-     * behaelt: Es gibt es nur, wenn JEDER Ball weggetreten wurde. Darum
-     * ist die Marke zu Beginn hell und erlischt beim ersten verlorenen
-     * Ball. Wer sie ausgehen sieht, weiss sofort, was es gekostet hat -
-     * und ein Neustart bringt sie zurueck.
-     */
-    this.platinMarke = this.add.circle(px + 7, py - bh - 12, 6, W.PLATIN_FARBE)
-      .setStrokeStyle(2, 0x2b2f36).setScrollFactor(0).setDepth(102);
+    this.pokalHoehe = this.pokalSchau.hoehe;
 
     /**
      * DIE KARTEN. Zwei gelbe, dann die rote.
@@ -1839,8 +1816,9 @@ export class SzeneProbe extends Phaser.Scene {
     }
 
     const verloren = Math.min(this.gefuellt, W.GEGNER_KOSTET);
+    const farbe = fuellFarbe(this.gefuellt, this.level.GRENZEN);
     this.gefuellt -= verloren;
-    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalVoll, this.uhr);
+    if (verloren > 0) this.schiri.punkteWeg(verloren, this.pokalSchau.umriss, this.uhr, farbe);
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
 
     // Die verlorenen Baelle spritzen heraus und sind weg.
@@ -3359,6 +3337,9 @@ export class SzeneProbe extends Phaser.Scene {
     // druecken wie ein Mensch, nicht auf das Ergebnis reagieren.
     if (this.bot?.aktiv) { this.bot.schritt(this.botWelt(), dt); this.botDabei = true; }
     this.schritt(dt);
+    // Pokal, Medaillen, Funkeln und die Punkte am Ende - reine Anzeige, nach der Spieluhr (ADR 0067).
+    this.pokalSchau.stellen(this.uhr, this.gefuellt, this.level.GRENZEN, this.platinMoeglich);
+    this.punkteFlug.stellen(this.uhr);
     // Zu zweit: Kamera, Schilder und Blasen - nach allem anderen, reine Anzeige.
     if (this.koopKamera) this.koopZeigen(dt);
   }
@@ -3904,8 +3885,14 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit zaehlt es nicht fuer die eigene Bestenliste: Platin allein bleibt Platin allein (ADR 0049).
       // Fanshop-Punkte ebenso nur allein (ADR 0048): Zu zweit zaehlt erst die Koop-Bestenliste.
       if (!this.botDabei && lagen.length === 1) {
+        const vorher = punkte();
         erfolgMerken(this.levelName, { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr });
         abschlussMerken(this.levelName);
+        // Was neu verdient ist, fliegt vom Wolf in den Zaehler (ADR 0067). Nur Anzeige.
+        const kopf = this.wolf.getTopCenter(), cam = this.cameras.main;
+        this.pokalSchau.tafelWeg();
+        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher,
+          { x: (kopf.x - cam.worldView.x) * cam.zoom, y: (kopf.y - cam.worldView.y) * cam.zoom });
       }
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
@@ -3962,11 +3949,6 @@ export class SzeneProbe extends Phaser.Scene {
       return;
     }
 
-    // --- DIE POKALANZEIGE. Sie fuellt sich von unten.
-    const voll = fuellstand(this.gefuellt, this.level.GRENZEN);
-    const h = Math.max(1, Math.round(this.pokalHoehe * voll));
-    this.pokalVoll.setCrop(0, this.pokalHoehe - h, this.pokalVoll.width, h);
-    this.pokalVoll.setVisible(voll > 0.01);
     this.alsWolf(weiter[0]!.z, () => this.torZeigen(offen));
 
     // --- Darstellung: die Entscheidung faellt in der frameworkfreien Logik
@@ -4000,9 +3982,6 @@ export class SzeneProbe extends Phaser.Scene {
     });
     const { koerper, amBoden, vx } = weiter[0]!;
 
-    this.platinMarke.setFillStyle(
-      this.platinMoeglich ? W.PLATIN_FARBE : 0x2b2f36);
-    this.platinMarke.setAlpha(this.platinMoeglich ? 1 : 0.35);
     // Verborgen wird nichts geschrieben: Ein Text zeichnet bei jeder Aenderung neu, und niemand liest ihn.
     // Sichtbar viermal je Sekunde: Jedes Neuschreiben laedt eine Textur hoch und verfaelschte die Bildrate darunter.
     if (this.anzeige.visible && anzeigeFaellig()) this.anzeige.setText(

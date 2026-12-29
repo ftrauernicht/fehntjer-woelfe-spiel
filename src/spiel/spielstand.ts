@@ -122,10 +122,10 @@ const INHALT = new Set([
 
 /**
  * Nur Anzeige: Jedes Bild wird aus den gesicherten Feldern neu gezeichnet
- * (Pokalfuellung, Platinmarke, Textzeile) oder nach dem Laden neu
+ * (Pokalfuellung, Medaillen, Platin-Funkeln, Textzeile) oder nach dem Laden neu
  * eingefaerbt (Karten). Nichts davon wirkt auf das Spiel zurueck.
  */
-const NUR_ANZEIGE = new Set(["anzeige", "pokalVoll", "platinMarke", "karten",
+const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "karten",
                              "torListe", "torTuch", "hinweisText", "auftragBis", "torOffenAb",
                              // Der Auftrag geht beim ersten Schritt (ADR 0068): nur, ob er in der Mitte steht.
                              "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
