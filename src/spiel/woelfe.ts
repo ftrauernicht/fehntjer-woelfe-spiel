@@ -14,7 +14,7 @@ import type { BlasenStand } from "../logik/koop.js";
 
 /** Die Felder, die die Szene auf den Wolf leitet, der gerade dran ist. */
 export const WOLF_FELDER = [
-  "wolf", "blick", "seitBoden", "seitSprungtaste", "seitAbsprung", "seitAufsetzen", "warAmBoden",
+  "wolf", "blick", "seitBoden", "seitSprungtaste", "sprungGehalten", "seitAbsprung", "seitAufsetzen", "warAmBoden",
   "lebt", "seitAus", "geduckt", "seitSchuss", "schonfrist", "taumel", "seitAutsch", "treffer_zahl",
   "karten", "schraege", "schraegenTritt",
 ] as const;
@@ -47,6 +47,8 @@ export interface WolfZustand {
   blick: 1 | -1;
   seitBoden: number;
   seitSprungtaste: number;
+  /** Hielt er im letzten Rechenschritt Springen? Gesprungen wird nur beim neuen Druck (ADR 0082). */
+  sprungGehalten: boolean;
   seitAbsprung: number | null;
   seitAufsetzen: number | null;
   warAmBoden: boolean;
@@ -80,7 +82,7 @@ export interface WolfZustand {
 export function wolfZustand(nr: number): WolfZustand {
   return {
     nr, wolf: undefined as unknown as Phaser.Physics.Arcade.Sprite,
-    blick: 1, seitBoden: 99, seitSprungtaste: 99, seitAbsprung: null, seitAufsetzen: null,
+    blick: 1, seitBoden: 99, seitSprungtaste: 99, sprungGehalten: true, seitAbsprung: null, seitAufsetzen: null,
     warAmBoden: true, lebt: true, seitAus: 0, geduckt: false, seitSchuss: null, schonfrist: 0,
     taumel: 0, seitAutsch: null, treffer_zahl: 0, karten: [], schraege: null, schraegenTritt: null,
     blase: null, schubs: 0, aussehen: AUSSEHEN[nr] ?? AUSSEHEN[AUSSEHEN.length - 1]!,

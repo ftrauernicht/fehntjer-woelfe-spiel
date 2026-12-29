@@ -6,6 +6,8 @@
   Fristen (Punkt 9) und die Zuordnung eines Laufs zu zweit (Punkt 10) hat der Betreiber am
   25.12.2026 bestätigt.
 - **Datum:** 2026-12-25
+- **Punkt 4 und 7 ergänzt durch:** [0082](0082-sprung-nur-bei-neuem-druck.md) (ein Lauf trägt seine
+  Regelfassung `regel` und wird nach ihr nachgespielt, auch bei der Nachprüfung)
 - **Schalter in Punkt 8 geändert durch:** [0066](0066-ein-schalter-online.md) (kein eigener Schalter mehr, die Liste kommt mit „Online“)
 - **Punkt 5 (Scheitern des Nachspielens) und Punkt 8 (was die Liste zeigt) geändert durch:**
   [0080](0080-pruefer-heilt-und-bestenliste-vorlaeufig.md) (technische Fehler verwerfen keinen Lauf;

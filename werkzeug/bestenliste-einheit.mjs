@@ -5,7 +5,8 @@
  *
  *   node werkzeug/bestenliste-einheit.mjs
  *
- * Das Format eines Laufs (src/logik/lauf.ts): was es annimmt, was nicht. Das
+ * Das Format eines Laufs (src/logik/lauf.ts): was es annimmt, was nicht, und
+ * welche Regelfassung es nachspielt (ADR 0082). Das
  * Urteil nach dem Nachspielen: Werte nur aus dem Nachspielen, gefaelschte
  * Laeufe abgelehnt. Die Rangfolge und die Namen (src/logik/bestenliste.ts).
  *
@@ -62,10 +63,19 @@ const KAPUTT = [
   ["ueber 15 Minuten", (() => { const n = 4000; return { ...probe, takt: "mensch", bilder: n,
     eingaben: base64Aus(new Uint8Array(n)), deltaMs: zahlenAus(new Float64Array(n).fill(240)) }; })(), "zu-lang"],
   ["Geraetewerte unlesbar", { ...probe, geraet: { rang: "diamant", baelle: 1, zeitMs: 1 } }, "form"],
+  ["Regelfassung 3", { ...probe, regel: 3 }, "form"], ["Regelfassung als Text", { ...probe, regel: "2" }, "form"],
 ];
 for (const [name, lauf, erwartet] of KAPUTT) pruefe(fehler(lauf) === erwartet, `${name}: ${fehler(lauf)}`);
 const extra = laufPruefen({ ...probe, boese: "<script>" });
 pruefe(extra.ok && !("boese" in extra.daten.lauf), "unbekannte Felder fallen weg");
+// Regelfassung (ADR 0082): neu gebaute Laeufe tragen die aktuelle, alte ohne Feld sind Fassung 1.
+const { REGEL, regelVon } = LAUF;
+const { regel: _r, ...ohneRegel } = probe;
+pruefe(REGEL === 2 && probe.regel === REGEL && laufPruefen(probe).daten.lauf.regel === 2,
+  "ein neu gebauter Lauf traegt die aktuelle Regelfassung (2)");
+pruefe(fehler(ohneRegel) === "ok" && laufPruefen(ohneRegel).daten.lauf.regel === 1 && regelVon(ohneRegel) === 1,
+  "ein Lauf ohne Regelfassung (vor ADR 0082) gilt und wird nach Fassung 1 nachgespielt");
+pruefe(laufPruefen({ ...probe, regel: 1 }).daten.lauf.regel === 1, "Fassung 1 ausdruecklich geht auch");
 pruefe(LISTEN_LEVEL.length === 7 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
 pruefe(listen().find((l) => l.level === "schleuse").kategorien.join() === "zuzweit"
   && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Schleuse nur zu zweit, sonst beides");

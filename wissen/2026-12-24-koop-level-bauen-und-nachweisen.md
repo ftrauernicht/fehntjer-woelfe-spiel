@@ -16,9 +16,14 @@ Was sich beim Schreiben der Regie gezeigt hat:
 - **Ausdrücke statt fester Tasten.** `geh(w, x)` gibt „R“, „L“ oder nichts zurück. So läuft
   jeder Wolf zu seinem eigenen Ziel. Ohne das rennt der Vordere in den Kanal, während auf den
   Hinteren gewartet wird.
-- **Gehaltenes J springt immer wieder.** Steht ein Wolf mit gehaltener Sprungtaste auf, springt er
-  sofort wieder. Oben auf der Mauer hüpfte Spieler 2 so 200 Bilder lang an der Kante, statt
-  weiterzugehen. Darum gilt: J nur kurz vor der Absprungstelle, danach loslassen.
+- **Gehaltenes J springt einmal** (seit 29.12.2026, [ADR 0082](../decisions/0082-sprung-nur-bei-neuem-druck.md)).
+  Bis dahin sprang ein Wolf mit gehaltener Sprungtaste nach jeder Landung sofort wieder; oben auf
+  der Mauer hüpfte Spieler 2 so 200 Bilder lang an der Kante, statt weiterzugehen. Jetzt zählt
+  nur ein neuer Druck. Für eine Regie heißt das umgekehrt: Wer zweimal hintereinander springen
+  soll, braucht dazwischen mindestens ein Bild ohne J. Wer kurz vor der Landung drückt (bis
+  7 Bilder vorher), springt beim Aufsetzen. Die gespeicherten Folgen zu zweit spielen
+  nach der neuen Regel Bild für Bild dasselbe Spiel; wo nötig, hat `werkzeug/sprung-umstellen.mjs`
+  sie umgestellt.
 - **Mit gehaltenem R landet man zu weit.** Wer über die Räuberleiter mit R springt, landet
   hinter der Mauer erst nach einigen Kacheln – im Graben dahinter. Hinter der Mauerkante muss R
   weg.

@@ -376,9 +376,18 @@ try {
   cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await new Promise((r) => setTimeout(r, 150));
 
+  // Ein Sprung je Druck (ADR 0082): Der Finger bleibt 1,6 s liegen, laenger als ein Sprung samt Landung.
+  // Erst am Boden anfangen - vom Sprung eben ist er vielleicht noch in der Luft.
+  await bis("am-boden", `s.wolf.body.blocked.down`, 3000);
+  await new Promise((r) => setTimeout(r, 300));
+  await werten(`(() => { const s = messhaken.scene.getScene("probe"); globalThis.__abspruenge = 0; let war = true;
+    globalThis.__zaehler = setInterval(() => { const b = s.wolf.body, unten = b.blocked.down || b.touching.down;
+      if (war && !unten && b.velocity.y < 0) __abspruenge++; war = unten; }, 4); })()`);
   cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sprungKnopf.x, y: sprungKnopf.y, id: 2 }] });
-  await new Promise((r) => setTimeout(r, 700));
+  await new Promise((r) => setTimeout(r, 1600));
   pruefe(await bis("sprung-gehalten", SPRUNG_GEDRUECKT), "ein gehaltener Finger auf ⬆ drueckt Springen, auch nach einer Weile");
+  const abspruenge = await werten(`(clearInterval(__zaehler), __abspruenge)`);
+  pruefe(abspruenge === 1, `und springt dabei genau einmal, nach der Landung nicht von selbst weiter (${abspruenge})`);
   await verbergen(true);
   pruefe(await bis("verborgen-pause", PAUSE), "verborgen (Bildschirm aus): die Pause geht auf");
   await verbergen(false);

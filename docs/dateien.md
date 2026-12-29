@@ -76,6 +76,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  rueckstoss-pruefen.mjs feste Tastenfolgen am ersten Ufer von
                                     Level 1: ein Treffer stoesst nicht mehr ins
                                     Wasser, drei sind weiter Rot (CI, ADR 0073)
+                 sprung-pruefen.mjs feste Tastenfolgen und Leertaste: gesprungen
+                                    wird nur bei einem neuen Druck (CI, ADR 0082)
+                 sprung-umstellen.mjs Bestwege und Folgen zu zweit auf die neue
+                                    Sprungregel umschreiben, ohne neu zu lernen (ADR 0082)
                  bestenliste-einheit.mjs Bestenliste ohne Browser: Format, Urteil,
                                     Rangfolge, Namen (CI, ADR 0060)
                  bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,

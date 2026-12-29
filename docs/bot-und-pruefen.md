@@ -369,6 +369,7 @@ Schnelllauf weder wiederholbar noch sicherbar.
 ```bash
 node werkzeug/folge-pruefen.mjs        # jede Taste wirkt; 4x dieselbe Folge, 3x mit Füchsen
 node werkzeug/rueckstoss-pruefen.mjs   # Level 1, erstes Ufer: Treffer stößt nicht ins Wasser (CI, ADR 0073)
+node werkzeug/sprung-pruefen.mjs       # gehalten ein Sprung, neu gedrückt der nächste, Puffer (CI, ADR 0082)
 node werkzeug/mitschnitt-pruefen.mjs   # echte Tastendrücke, freie Schleife, Wiedergabe = Aufnahme
 node werkzeug/mitschnitt-pruefen.mjs --zuzweit   # dasselbe mit zwei Spielern an einer Tastatur
 ```
@@ -385,6 +386,11 @@ geschlossenen Stadiontor), aus dem er eine Zelle wählt, ihren **Spielstand läd
 und von dort 30–120 Bilder aus **Bausteinen** probiert (laufen, warten, kurz/lang
 springen, Absprung verschieben, ducken, Anlauf nehmen, schießen …) — gewichtet nach
 dem Grund, den die Szene dort zuletzt gemeldet hat. Der Wolf ist dabei verwundbar.
+Gesprungen wird nur bei einem neuen Druck ([ADR 0082](../decisions/0082-sprung-nur-bei-neuem-druck.md)):
+Eine Folge, die Springen über eine Landung hinaus hält, springt danach nicht wieder. Jeder
+Sprung-Baustein lässt am Ende los. Wege aus der Zeit davor stellt `werkzeug/sprung-umstellen.mjs`
+um (ein Bild los oder neu gedrückt vor jedem Sprung, der aus gehaltener Taste kam), und beweist
+mit Zwischensummen, dass es dasselbe Spiel bleibt.
 
 ```bash
 # Spielserver eines Strangs: npx vite --port 5191 --strictPort

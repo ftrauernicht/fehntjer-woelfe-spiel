@@ -32,6 +32,16 @@ Abgespielt wird so eine Folge nur in einer Szene mit zwei Wölfen (`?spieler=2`
 oder ein Koop-Level). Den Nachweis für ein Level zu zweit führt
 `werkzeug/folge-zuzweit.mjs` (Datei `probe/<level>-zuzweit.json`).
 
+**Sprungregel** (ADR 0082): Seit dem 29.12.2026 springt nur ein neuer Druck.
+Eine Folge, die `J` über eine Landung hält, springt danach nicht wieder. Alle
+Bestwege und Folgen zu zweit sind auf diese Regel umgestellt
+(`werkzeug/sprung-umstellen.mjs`). Die übrigen Zellen eines Archivs sind nach
+der alten Regel gelernt; der Lerner prüft sie beim nächsten Gebrauch nach und
+vergisst, was nicht mehr trägt. `probe/regel1-probe-durchkommer.json` hebt den
+alten Zielweg von probe/durchkommer auf: Er ist der Lauf nach Regelfassung 1,
+mit dem `werkzeug/bestenliste-pruefen.mjs` zeigt, dass so ein Lauf eingetragen
+bleibt.
+
 **Anfang** eines Laufs ist immer: angekündigte Messung mit `startwert`,
 Neustart der Szene, Wolf an `startKachel` eingesetzt, dann **9 Bilder ohne
 Taste** (derselbe Vorlauf wie `botLauf`, damit der eingesetzte Wolf aufsetzt).

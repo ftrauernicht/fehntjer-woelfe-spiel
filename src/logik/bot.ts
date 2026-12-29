@@ -176,7 +176,9 @@ export const VARIANTEN = [
    * Das Spiel gibt 0,12 s Sprungpuffer: Wer kurz VOR dem Aufsetzen drueckt,
    * springt beim Aufsetzen. Wer erst drueckt, wenn er sich schon stehen
    * sieht, verschenkt das - und auf einem schmalen Tritt steht man keine
-   * 0,12 s. So verkettet er zwei Spruenge ohne Pause.
+   * 0,12 s. So verkettet er zwei Spruenge ohne Pause. Seit ADR 0082 springt
+   * nur ein neuer Druck: Haelt er ueber die Landung, laesst `neuerDruck` ein
+   * Bild los, und der Sprung geht einen Takt spaeter los.
    */
   { name: "puffern",            halten: 1.0,  absprung: 1.0,  ziel: 0, anstossen: 0, puffer: 1 },
   { name: "puffern, auslassen", halten: 1.0,  absprung: 1.0,  ziel: 1, anstossen: 0, puffer: 1 },
@@ -275,6 +277,9 @@ export interface BotKopf {
   kehrtSeit: number;
   /** Zufallsquelle der Szene - sonst zittert er bei jedem Lauf anders. */
   zufall: () => number;
+  /** Hat er im letzten Bild Springen gedrueckt, und seit wann (s) ist dieser Druck unten? */
+  sprungUnten: boolean;
+  seitDruck: number;
 }
 
 export function neuerKopf(_x = 0, schrauben = STANDARD,
@@ -286,7 +291,7 @@ export function neuerKopf(_x = 0, schrauben = STANDARD,
            besterAbstand: Number.POSITIVE_INFINITY,
            anlaufRest: 0, anlaufRichtung: -1, trittSperre: 0,
            zielBall: null, zielBallSeit: 0, aufgegeben: [],
-           kehrt: 1, kehrtSeit: 0, zufall };
+           kehrt: 1, kehrtSeit: 0, zufall, sprungUnten: false, seitDruck: 99 };
 }
 
 /**
@@ -355,7 +360,32 @@ function zielBestimmen(l: Lage, k: BotKopf, dt: number): number {
   return l.torX;
 }
 
+/**
+ * EIN NEUER SPRUNG BRAUCHT EINEN NEUEN DRUCK (ADR 0082).
+ *
+ * Das Spiel springt nur beim Wechsel von los zu gedrueckt. Der Bot haelt die
+ * Taste aber nach seiner Haltedauer, und manchmal ueber die Landung hinaus
+ * (kurzer Huepfer, Anlauf, Puffern im Flug). Frueher sprang er dann beim
+ * Aufsetzen gleich wieder; jetzt stuende er mit gedrueckter Taste da. Darum:
+ * Steht er, haelt die Taste noch, und ist der Druck aelter als der
+ * Sprungpuffer (dann springt das Spiel auf diesen Druck ohnehin nicht mehr),
+ * laesst er ein Bild los. Im Bild danach drueckt er neu und springt - einen
+ * Takt spaeter als frueher, sonst wie gehabt. Im Flug wird nichts
+ * losgelassen: Das kuerzte den Sprung.
+ */
+function neuerDruck(l: Lage, k: BotKopf, t: Tastendruck, dt: number): Tastendruck {
+  k.seitDruck += dt;
+  if (t.springen && !k.sprungUnten) k.seitDruck = 0;
+  else if (t.springen && l.amBoden && k.seitDruck > W.PUFFER) t.springen = false;
+  k.sprungUnten = t.springen;
+  return t;
+}
+
 export function botEntscheidet(l: Lage, k: BotKopf, dt: number): Tastendruck {
+  return neuerDruck(l, k, entscheiden(l, k, dt), dt);
+}
+
+function entscheiden(l: Lage, k: BotKopf, dt: number): Tastendruck {
   const t: Tastendruck = { links: false, rechts: false, springen: false,
                            hocken: false, schiessen: false };
   k.trittSperre = Math.max(0, k.trittSperre - dt);

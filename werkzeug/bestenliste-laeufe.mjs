@@ -56,6 +56,19 @@ export function laufAusArchiv(level, persona = "durchkommer", { bau = "werkzeug"
                           physikRest: 0, masken: masken(a.ziel.folge, 1, a.ziel.bilder), deltaMs: null });
 }
 
+/**
+ * Ein Lauf von vor ADR 0082: der alte Zielweg von probe/durchkommer, der Springen
+ * ueber Landungen haelt, ohne Feld `regel` - so, wie ein Geraet mit altem Stand ihn
+ * einreicht. Nach Regelfassung 1 geschafft in 4423 Bildern, nach Fassung 2 nicht.
+ */
+export function laufNachRegel1({ bau = "alt" } = {}) {
+  const z = JSON.parse(readFileSync(join(ORT, "probe", "regel1-probe-durchkommer.json"), "utf8"));
+  const l = LAUF.laufBauen({ bau, level: z.level, levelPruefsumme: levelSumme(z.level), spieler: 1, startwert: z.startwert,
+                             physikRest: 0, masken: masken(z.folge, 1, z.bilder), deltaMs: null });
+  delete l.regel;
+  return l;
+}
+
 export function laufAusZuzweit(level, { bau = "werkzeug" } = {}) {
   const z = JSON.parse(readFileSync(join(ORT, "probe", `${level}-zuzweit.json`), "utf8"));
   return LAUF.laufBauen({ bau, level, levelPruefsumme: levelSumme(level), spieler: 2, startwert: z.startwert,
