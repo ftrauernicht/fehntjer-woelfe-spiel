@@ -241,7 +241,7 @@ Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten sei
 |---|---|---|
 | `freilassen` | 60 ms; Gastgeber als Handy hochkant (390 × 844), Gast als Tablet quer (1180 × 820) | Spieler 2 springt in den ersten Kanal von „probe“, die Blase bringt ihn zu Spieler 1; bei Bild 300 steht er auf beiden Geräten frei neben ihm auf dem Boden, beide Summen gleich |
 | `schleuse` | nein, vierfaches Tempo | wie `probe/schleuse-zuzweit.json`: geschafft in Bild 5532, `67de883f`, die Aufzeichnung ist die Folge |
-| `langsam` | 200 ms, Schwankung 60, Stau 300 ms alle 2 s | D = 5, wie `probe/koop-probe-zuzweit.json` (Bild 949, `87ea5657`) |
+| `langsam` | 200 ms, Schwankung 60, Stau 300 ms alle 2 s | D = 8, wie `probe/koop-probe-zuzweit.json` (Bild 949, `87ea5657`) |
 | `abweichung` | 80 ms; beim Gast wird die Uhr um 1e-9 verstellt | der Gastgeber merkt es, schickt den Stand, danach gleich bis zum Ende |
 | `abriss` | 80 ms; die Leitung des Gasts reißt 3 s ab | beide warten, der Gast kommt wieder, gleich bis zum Ende |
 | `probe` | 60 ms | Spieler 1 spielt den Bestweg aus dem Archiv, Spieler 2 drückt nichts: geschafft in Bild 4423 wie allein; ein frisches Spiel spielt die Aufzeichnung nach und endet gleich |
@@ -250,6 +250,16 @@ Entwicklungsbaus (`globalThis.fernhaken`) feste Folgen, je Gerät die Tasten sei
 
 In jedem Lauf haben beide Geräte dieselben Prüfsummen alle 60 Bilder, dieselbe Endsumme und
 dieselbe Aufzeichnung. Ohne Treff im Bau gibt es die Prüfhaken nicht.
+
+Wie flüssig es dabei aussieht, misst `fern-fluessig-messen.mjs` (ADR 0077; keine Prüfung, nicht
+in der CI). Gleicher Aufbau mit Treff und Störern, die Schleuse zu zweit in echtem Tempo, der
+Gast als „Handy“ (844 × 390, dreifache Dichte, vierfach gedrosselt). Jedes gezeichnete Bild wird
+mitgeschrieben: Bildzeit, Rechenschritte seit dem letzten Bild, Kamera und beide Wölfe, wie sie
+gezeichnet wurden. Daraus Bilder je Sekunde, Streuung der Bildzeit, der Anteil der Bilder ohne
+Schritt und mit Doppelschritt, Spielbilder je Sekunde und für Wölfe und Kamera der Ruck
+(Abweichung jeder Bewegung von der gleichmäßigen) und der größte Sprung in Bildschirmpixeln.
+Läufe `ideal`, `handy`, `wlan`, `mobil`, dazu zum Vergleich `allein` (Wieke) und `lokal`
+(Schleuse zu zweit an einem Gerät). `--bilder <ordner>` legt je Lauf 90 Bilder in Folge ab.
 
 ### Bestenliste: nachspielen statt glauben
 

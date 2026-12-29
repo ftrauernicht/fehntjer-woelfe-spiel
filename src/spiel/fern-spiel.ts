@@ -15,7 +15,7 @@
  * WARUM EINE EIGENE SCHLEIFE: Im Gleichlauf darf ein Bild erst gerechnet werden,
  * wenn die Tasten beider da sind. Die Szene laeuft darum wie bei einer Messung:
  * Phasers Schleife schlaeft (szene-probe.ts, `messungAnkuendigen`), und diese
- * Schleife rechnet je Browserbild hoechstens zwei Spielbilder - oder keines und
+ * Schleife rechnet je Browserbild hoechstens drei Spielbilder - oder keines und
  * zeichnet nur, wenn der andere noch fehlt. Gerechnet wird dabei ueber den
  * Anschluss, den auch bot-folge.ts nimmt: Ein Lauf online ist Bild fuer Bild
  * derselbe wie seine Aufzeichnung, nachgespielt mit `botFolge`.
@@ -35,6 +35,7 @@ import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
 import { tastenAus } from "./bot-folge.js";
 import { aktiv } from "./profil-ablage.js";
+import { bildGemessen } from "./aufloesung.js";
 import type { FernAnzeige, FrageTafel } from "./fern-anzeige.js";
 import type { ZeichenStand } from "./verbindung-zeichen.js";
 
@@ -51,10 +52,14 @@ export const treffDa = (): boolean => treffAdresse() !== null;
 /** Was die Szene "probe" fuer einen Lauf online bereitstellt (szene-probe.ts, `fernAnschluss`). */
 export interface FernSzenenAnschluss {
   anzeige: FernAnzeige;
-  /** Ein Bild rechnen, mit diesen Tasten; `zeichnen`: danach auch zeichnen. */
-  rechnen(m0: number, m1: number, zeichnen: boolean): void;
-  /** Nur zeichnen, ohne zu rechnen (der andere fehlt noch). */
-  zeichnen(): void;
+  /**
+   * Ein Bild rechnen, mit diesen Tasten; `zeichnen`: danach auch zeichnen. `rest`: wie viele
+   * ms seit diesem Bild schon vergangen sind - gezeichnet wird, was zwischen ihm und dem
+   * naechsten laege (spiel/fluessig.ts, koop-kamera.ts). Nur Anzeige.
+   */
+  rechnen(m0: number, m1: number, zeichnen: boolean, rest: number): void;
+  /** Nur zeichnen, ohne zu rechnen (der andere fehlt noch, oder es ist noch nicht Zeit). */
+  zeichnen(rest: number): void;
   summe(): string;
   standSichern(): string;
   standLaden(text: string): void;
@@ -333,6 +338,19 @@ class FernSpiel {
 
   // --- DIE SCHLEIFE ---------------------------------------------------------------------------
 
+  /*
+   * DER TAKT (ADR 0077). Die vergangene Zeit, mal dem Tempo des Gleichlaufs (wer vorn
+   * liegt, rechnet ein paar Prozent langsamer), wird angespart; je volle 1/60 s ein
+   * Spielbild, hoechstens drei je Browserbild - so haelt auch ein Handy mit 25 Bildern
+   * je Sekunde mit, ohne dass ein langer Ruckler auf einmal nachgerechnet wird. Fehlt
+   * die Eingabe des anderen, wird gewartet und hoechstens ein Bild angespart.
+   *
+   * Gezeichnet wird einmal je Browserbild, mit dem, was vom Angesparten uebrig ist:
+   * Figuren und Kamera stehen dann dort, wo sie zwischen zwei Spielbildern waeren
+   * (spiel/fluessig.ts). Bis zum 29.12.2026 stand online jedes Spielbild auf einem
+   * 120-Hz-Schirm zweimal, und auf einem langsamen Handy wechselten Bilder mit einem
+   * und mit zwei Schritten ungeglaettet ab.
+   */
   private schleife = (jetzt: number): void => {
     this.raf = null;
     const a = this.anschluss, s = this.sitzung;
@@ -342,27 +360,31 @@ class FernSpiel {
     this.bedienen();
     if (this.anschluss !== a) return;   // eine Taste hat den Lauf beendet
     const gl = s.gleichlauf;
+    if (this.zuletzt !== null) bildGemessen(jetzt - this.zuletzt);
     const dt = this.zuletzt === null ? BILD_MS : Math.min(100, jetzt - this.zuletzt);
     this.zuletzt = jetzt;
     const tempo = this.pruef.tempo;
-    // Hoechstens zwei Bilder je Browserbild (mit Pruef-Tempo mehr): Wer zurueckliegt,
-    // holt auf, ohne dass ein langer Ruckler auf einmal nachgerechnet wird.
-    const hoechstens = Math.max(2, Math.ceil(2 * tempo));
-    this.akku = Math.min(this.akku + dt * tempo, BILD_MS * hoechstens);
-    const plan: Array<[number, number]> = [];
-    while (gl && this.akku >= BILD_MS - 0.5 && plan.length < hoechstens && gl.bild < this.pruef.haltBei) {
+    const hoechstens = Math.max(3, Math.ceil(2 * tempo));
+    this.akku = Math.min(this.akku + dt * tempo * (gl?.tempo() ?? 1), BILD_MS * hoechstens);
+    let gerechnet = 0, gezeichnet = false;
+    while (gl && this.akku >= BILD_MS - 0.5 && gerechnet < hoechstens && gl.bild < this.pruef.haltBei) {
       const m = gl.bildHolen();
       if (!m) break;
       this.akku -= BILD_MS;
+      gerechnet++;
       // Gerechnet wird gleich hier, Bild fuer Bild: nachBild() vergleicht die Summe dieses Bildes.
-      const letztes = plan.length + 1 >= hoechstens || this.akku < BILD_MS - 0.5;
-      a.rechnen(m[0], m[1], letztes);
-      plan.push(m);
+      const letztes = gerechnet >= hoechstens || this.akku < BILD_MS - 0.5;
+      a.rechnen(m[0], m[1], letztes, Math.max(0, this.akku));
+      gezeichnet = letztes;
       gl.nachBild();
       if (!this.letzterLauf && a.geschafft()) this.letzterLauf = s.aufzeichnung("geschafft", a.summe());
       if (letztes) break;
     }
-    if (!plan.length) { this.akku = Math.min(this.akku, BILD_MS); a.zeichnen(); }
+    // Gewartet (oder abgebrochen): hoechstens ein Bild ansparen, damit es danach nicht springt.
+    if (!gezeichnet) {
+      if (!gerechnet) this.akku = Math.min(this.akku, BILD_MS);
+      a.zeichnen(Math.min(Math.max(0, this.akku), BILD_MS));
+    }
     gl?.abschicken();
     a.anzeige.stellen(jetzt);
     this.anzeigen();

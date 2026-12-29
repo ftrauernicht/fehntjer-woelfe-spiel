@@ -157,14 +157,29 @@ export function scharfZeichnen(spiel: Phaser.Game): void {
   spiel.scale.on(Phaser.Scale.Events.RESIZE, anpassen);
   anpassen();
 
-  // Jedes gezeichnete Bild messen. Faehrt ein Bot (Spielschleife angehalten),
-  // kommt hier nichts an.
+  // Jedes gezeichnete Bild messen - aber nur aus Phasers eigener Schleife. Steht
+  // sie still (ein Bot, online zu zweit), ruft eine andere Schleife `game.step`
+  // mit einer festen Bilddauer auf; die sagt nichts ueber das Geraet. Online
+  // misst darum spiel/fern-spiel.ts selbst und meldet ueber `bildGemessen`.
   spiel.events.on(Phaser.Core.Events.STEP, (_zeit: number, ms: number) => {
+    if (spiel.loop.running) messen(ms);
+  });
+  messen = (ms: number): void => {
     rate.bild(ms);
     if (fest !== null || faktor <= 1 || !rate.zuLangsam()) return;
     gesenktAuf = stufeDarunter(faktor);
     rate.neu();
     if (import.meta.env.DEV) console.info(`aufloesung: zu langsam, zeichne mit ${gesenktAuf} statt ${faktor} (ADR 0063).`);
     anpassen();
-  });
+  };
 }
+
+let messen: (ms: number) => void = () => {};
+
+/**
+ * Ein Bild, gezeichnet von einer eigenen Schleife (online zu zweit, fern-spiel.ts):
+ * wie lange es seit dem letzten wirklich gedauert hat. Ohne diese Meldung sah die
+ * Messung online nur die feste Schrittdauer, zeigte immer 60 Bilder je Sekunde und
+ * senkte auf einem langsamen Handy nie den Faktor (gemessen am 29.12.2026).
+ */
+export function bildGemessen(ms: number): void { messen(ms); }

@@ -27,8 +27,14 @@ import {
 
 /** Alle so viele Bilder eine Pruefsumme: einmal je Sekunde (ADR 0058). */
 export const SUMME_ALLE = 60;
-/** Eingabeverzoegerung in Bildern: erlaubt 3 bis 5, ohne Messung 4. */
-export const VERZOEGERUNG = { kleinste: 3, standard: 4, groesste: 5 } as const;
+/**
+ * Eingabeverzoegerung in Bildern: erlaubt 3 bis 8, ohne Messung 4. Bis zum
+ * 29.12.2026 hoechstens 5 (83 ms) - zu wenig fuer den Weg Handy - Treff - Geraet:
+ * Schon von einem Festnetzanschluss aus brauchte jede zehnte Nachricht ueber den
+ * echten Treff hin und zurueck mehr als 110 ms, und jede verspaetete Eingabe hielt
+ * beide Spiele an (ADR 0077).
+ */
+export const VERZOEGERUNG = { kleinste: 3, standard: 4, groesste: 8 } as const;
 /** Ein Bild in ms. */
 export const BILD_MS = 1000 / 60;
 /** So viele Neu-Synchronisationen in NEU_SYNC_FENSTER_MS beenden das Spiel. */
@@ -37,7 +43,8 @@ export const NEU_SYNC_FENSTER_MS = 5 * 60 * 1000;
 
 /**
  * D aus der gemessenen Laufzeit hin und zurueck: die halbe Ping-Zeit in Bildern,
- * plus zwei, begrenzt auf 3 bis 5. Ohne Messung 4.
+ * plus zwei (eins fuers Abschicken, eins fuers Abholen, beides je Browserbild),
+ * begrenzt auf 3 bis 8. Ohne Messung 4.
  */
 export function verzoegerungAus(rundlaufMs: number | null): number {
   if (rundlaufMs === null || !Number.isFinite(rundlaufMs) || rundlaufMs < 0) return VERZOEGERUNG.standard;
@@ -59,6 +66,29 @@ export interface Packer {
   packen(text: string): Promise<Uint8Array>;
   entpacken(daten: Uint8Array): Promise<string>;
 }
+
+/**
+ * GLEICHER TAKT (ADR 0077). Laeuft ein Geraet dem anderen voraus, kommen dort die
+ * Eingaben des anderen knapp oder zu spaet, und es haelt an. Bei einem Handy, das
+ * dauerhaft nicht mehr als, sagen wir, 45 Spielbilder je Sekunde schafft, geschieht das
+ * alle paar Bilder. Darum misst jedes Geraet, wie weit es vorn liegt und wie schnell der
+ * andere vorankommt (`taktMessen`). Wer mehr als TAKT_SPIEL Bilder vorn liegt, rechnet im
+ * Tempo des anderen, je Bild darueber noch TAKT_JE_BILD langsamer, hoechstens bis
+ * TAKT_LANGSAMSTE (`tempo`), und bleibt dabei, bis er hinten liegt. Wer hinten liegt,
+ * rechnet in Echtzeit; schneller als Echtzeit rechnet keiner. So bestimmt der Langsamere
+ * das Tempo, und das Spiel kehrt von selbst zur Echtzeit zurueck, sobald er mitkommt.
+ * Schneller aufholen liesse sich nur mit beidseitigem Regeln - das lief in der Pruefung bei
+ * schwankender Laufzeit fuer beide zu schnell und brachte mehr Warten statt weniger.
+ */
+export const TAKT_SPIEL = 1.5;
+export const TAKT_JE_BILD = 0.03;
+export const TAKT_LANGSAMSTE = 0.5;
+/** Ueber so viele ms wird gemessen, wie schnell der andere vorankommt. */
+const TAKT_FENSTER_MS = 2000;
+/** So viele Laufzeiten zaehlen fuer D; genommen wird die zweitgroesste (Schwankung, nicht Ausreisser). */
+const LAUFZEITEN = 8;
+/** So oft hintereinander muss ein kleineres D reichen, bevor es kleiner wird. */
+const KLEINER_NACH = 4;
 
 export interface LaufStart {
   lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number;
@@ -137,6 +167,27 @@ export class Gleichlauf {
   epoche = 0;
   /** Spielt der andere nicht mehr mit? Ab welchem Bild, und welcher Platz. */
   allein: { ab: number; platz: 0 | 1 } | null = null;
+  /**
+   * Die eigene Eingabeverzoegerung, jetzt. Sie beginnt mit der aus dem Start und folgt
+   * dann der Laufzeit (`taktMessen`). Jedes Geraet stellt nur seine eigene: Der andere
+   * braucht fuer jedes Bild eine Maske, wann sie gedrueckt wurde, ist ihm gleich. Darum
+   * aendert ein anderes D nichts am Spiel - beide rechnen dieselben Masken je Bild.
+   */
+  verzoegerung: number;
+  /**
+   * Vorsprung vor dem anderen in Bildern; null: noch nicht gemessen. `blick` ist, was dieses
+   * Geraet allein misst, `vorsprung` nimmt den Blick des anderen dazu.
+   */
+  private vorsprung: number | null = null;
+  blick: number | null = null;
+  /** Wie schnell der andere vorankommt, 1 heisst Echtzeit; null: noch nicht gemessen. */
+  private erTempo: number | null = null;
+  /** Rechnet dieses Geraet gerade im Tempo des anderen (`tempo`)? */
+  private folgt = false;
+  /** Die letzten Messungen: Laufzeit, Vorsprung, und wann (Uhr) der andere bei welchem Bild war. */
+  private messungen: Array<{ ms: number; v: number; t: number; seinBild: number }> = [];
+  private laufzeiten: number[] = [];
+  private kleiner = 0;
   /** Beendet (zu oft abgewichen): Es wird nichts mehr gerechnet. */
   aus = false;
   /** Seit wann (Uhr) das naechste Bild auf den anderen wartet; null, wenn es nicht wartet. */
@@ -163,9 +214,8 @@ export class Gleichlauf {
     this.o = o;
     this.platz = o.platz;
     this.start = o.start;
+    this.verzoegerung = o.start.verzoegerung;
   }
-
-  get verzoegerung(): number { return this.start.verzoegerung; }
   private get ich(): 0 | 1 { return this.platz; }
   private get er(): 0 | 1 { return this.platz === 0 ? 1 : 0; }
   get gastgeber(): boolean { return this.platz === 0; }
@@ -210,6 +260,55 @@ export class Gleichlauf {
     this.bild = f;
     const m = (p: 0 | 1): number => this.masken[p][f] ?? 0;
     return [m(0), m(1)];
+  }
+
+  /**
+   * Eine Messung ueber Ping und Pong: Laufzeit hin und zurueck, das eigene Bild in der
+   * Mitte zwischen Ping und Pong, welches Bild der andere beim Antworten hatte, und was er
+   * selbst als seinen Vorsprung misst (`seinBlick`).
+   */
+  taktMessen(rundlaufMs: number, meinBild: number, seinBild: number, seinBlick: number | null = null): void {
+    if (this.allein || this.aus || !(rundlaufMs >= 0)) return;
+    this.laufzeiten.push(rundlaufMs);
+    if (this.laufzeiten.length > LAUFZEITEN) this.laufzeiten.shift();
+    const s = [...this.laufzeiten].sort((a, b) => a - b);
+    const wunsch = verzoegerungAus(s[Math.max(0, s.length - 2)]!);
+    // Groesser sofort, kleiner erst, wenn es eine Weile gereicht haette: Jedes Kleiner
+    // laesst ein paar Bilder lang keine neue eigene Taste zu.
+    if (wunsch > this.verzoegerung) { this.verzoegerung = wunsch; this.kleiner = 0; }
+    else if (wunsch < this.verzoegerung && ++this.kleiner >= KLEINER_NACH) { this.verzoegerung--; this.kleiner = 0; }
+    else if (wunsch >= this.verzoegerung) this.kleiner = 0;
+    // Waehrend ein Stand reist, stehen die Bilder nicht fuer den Takt.
+    if (this.laedt || this.wartetGeladen) { this.messungen = []; return; }
+    const jetzt = this.o.uhr();
+    this.messungen.push({ ms: rundlaufMs, v: meinBild - seinBild, t: jetzt - rundlaufMs / 2, seinBild });
+    if (this.messungen.length > LAUFZEITEN) this.messungen.shift();
+    // Wie bei einer Uhrzeit uebers Netz: Brauchten Hin- und Rueckweg verschieden lange, liegt
+    // die Mitte daneben, um bis zur halben Laufzeit. Am wenigsten bei der schnellsten Antwort;
+    // darum zaehlt von den letzten vier die mit der kleinsten Laufzeit.
+    this.blick = this.messungen.slice(-4).reduce((a, b) => (b.ms < a.ms ? b : a)).v;
+    // Dazu liegt jede Messung bei beiden gleich daneben: Gefragt wird oft vor dem Rechnen,
+    // geantwortet danach. Allein gemessen hielten sich beide fuer zurueck. Die Haelfte des
+    // Unterschieds beider Blicke hebt das auf.
+    this.vorsprung = seinBlick === null ? this.blick : (this.blick - seinBlick) / 2;
+    const alt = this.messungen.find((m) => jetzt - m.t <= TAKT_FENSTER_MS + 600) ?? this.messungen[0]!;
+    const neu = this.messungen[this.messungen.length - 1]!;
+    if (neu.t - alt.t >= TAKT_FENSTER_MS / 2)
+      this.erTempo = Math.max(0, ((neu.seinBild - alt.seinBild) / (neu.t - alt.t)) * BILD_MS);
+  }
+
+  /** Wie schnell dieses Geraet gerade rechnen soll: 1 heisst Echtzeit, weniger heisst langsamer. */
+  tempo(): number {
+    const v = this.vorsprung;
+    if (v === null || this.allein) return 1;
+    // Ins Tempo des anderen erst ab TAKT_SPIEL Bildern Vorsprung, und dabei bleiben, bis es
+    // klar hinten liegt: Die Messung schwankt um ein, zwei Bilder, und an einer einzigen Grenze
+    // sprang ein Geraet sonst zwischen beidem hin und her - und lief bei jedem Sprung auf.
+    if (v > TAKT_SPIEL) this.folgt = true;
+    else if (v < -TAKT_SPIEL / 3) this.folgt = false;
+    if (!this.folgt) return 1;
+    const er = Math.min(1, this.erTempo ?? 1);
+    return Math.max(TAKT_LANGSAMSTE, er * (1 - TAKT_JE_BILD * Math.max(0, v - TAKT_SPIEL)));
   }
 
   /** Wie lange das naechste Bild schon wartet, in ms (0: es wartet nicht). */
@@ -384,15 +483,16 @@ export class Gleichlauf {
     }
     return {
       art: "fern-lauf", version: 1, level: this.start.level, levelPruefsumme: this.start.levelPruefsumme, spieler: 2,
-      startwert: this.start.startwert, bau: this.o.bau, verzoegerung: this.verzoegerung, platz: this.platz,
+      startwert: this.start.startwert, bau: this.o.bau, verzoegerung: this.start.verzoegerung, platz: this.platz,
       ergebnis: { ende, bilder: bis, endPruefsumme, pruefsummen, allein: this.allein, neuSynchronisiert: this.neuSyncZahl },
       folge,
     };
   }
 
   /** Fuer Pruefungen: bis wohin die Eingaben beider da sind. */
-  stand(): { bild: number; ich: number; er: number; epoche: number; laedt: boolean; wartetGeladen: boolean } {
+  stand(): { bild: number; ich: number; er: number; epoche: number; laedt: boolean; wartetGeladen: boolean;
+              verzoegerung: number; vorsprung: number | null } {
     return { bild: this.bild, ich: this.bis[this.ich], er: this.bis[this.er], epoche: this.epoche,
-             laedt: this.laedt, wartetGeladen: !!this.wartetGeladen };
+             laedt: this.laedt, wartetGeladen: !!this.wartetGeladen, verzoegerung: this.verzoegerung, vorsprung: this.vorsprung };
   }
 }

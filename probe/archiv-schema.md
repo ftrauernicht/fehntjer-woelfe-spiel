@@ -264,7 +264,7 @@ statt einer gemeldeten Zahl zu glauben.
 | `level`, `levelPruefsumme` | welches Level, und dass beide Geräte dieselben Leveldaten hatten (`levelPruefsumme` aus `src/logik/level-pruefsumme.ts`) |
 | `startwert` | der Startwert der angekündigten Messung, vom Gastgeber gewürfelt |
 | `bau` | `__SPIEL_BAU__`: Version und SHA-256 über `src/`. Nachspielen nur mit genau diesem Bau |
-| `verzoegerung` | D, die Verzögerung in Bildern; für das Nachspielen ohne Bedeutung |
+| `verzoegerung` | D beim Start, die Verzögerung in Bildern; im Lauf folgt jedes Gerät damit der Laufzeit (ADR 0077). Für das Nachspielen ohne Bedeutung |
 | `platz` | wer aufgezeichnet hat: 0 Gastgeber (Spieler 1), 1 Gast (Spieler 2) |
 | `ergebnis.ende` | `geschafft` (Ziel erreicht) oder `abgebrochen` (neu begonnen, verlassen, Verbindung zu) |
 | `ergebnis.bilder`, `endPruefsumme` | so viele Bilder lang, und die Prüfsumme nach dem letzten |

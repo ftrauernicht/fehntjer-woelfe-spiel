@@ -23,7 +23,7 @@
  *              muss bitgleich herauskommen (geschafft, Bild 5532, Endsumme 67de883f).
  *              Danach hat jedes Geraet sein eigenes Profil mit der Schleuse im Teil
  *              "zusammen" und den Punkten dafuer (ADR 0078).
- *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s.
+ *   langsam    Koop-Probe, 200 ms Laufzeit, 60 ms Schwankung, Stau 300 ms alle 2 s; D = 8.
  *   abweichung Koop-Probe, 80 ms: beim Gast wird die Welt um ein Haar verstellt;
  *              der Gastgeber muss es merken, den Stand schicken, danach gleich enden.
  *   abriss     Koop-Probe, 80 ms: die Leitung des Gasts reisst 3 s ab; beide warten,
@@ -373,7 +373,8 @@ const LAEUFE = {
     leitungen.forEach((l) => l.stellen({ laufzeit: 200, schwankung: 60, stau: { alle: 2000, dauer: 300 } }));
     const { start } = await laufStarten({ level: "koop-probe", folge: KOOP.folge, startwert: KOOP.startwert });
     console.log(`         (gemessen: D = ${start.verzoegerung})`);
-    pruefe(start.verzoegerung === 5, "bei 200 ms Laufzeit waehlt der Gastgeber D = 5");
+    // 200 ms hin und zurueck sind 6 Bilder fuer eine Richtung, plus zwei: das groesste D (ADR 0077).
+    pruefe(start.verzoegerung === 8, "bei 200 ms Laufzeit waehlt der Gastgeber D = 8");
     gleichPruefen(await laufBeenden({ frist: 120_000 }), erwartetAus(KOOP));
   },
   async abweichung() {
