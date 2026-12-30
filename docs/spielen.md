@@ -12,6 +12,25 @@ npm run spielen     # baut den Atlas und startet den Entwicklungsserver
 Das Spiel beginnt mit dem **Hauptmenü** ([ADR 0045](../decisions/0045-hauptmenue-vor-der-levelauswahl.md)):
 große Kacheln mit Bild und einem Wort.
 
+**Beim allerersten Start** (auf dem Gerät ist noch kein Profil gespeichert) kommt vorher die
+**Ersteinrichtung** ([ADR 0092](../decisions/0092-ersteinrichtung.md)):
+
+1. Der Wolf grüßt: **„Hallo! Wie heißt dein Wolf?“** mit der Namenswahl aus den Wortlisten (Farbe,
+   „Neu würfeln“, „Das bin ich!“). Darunter, in einem Bau mit Dienst, **„Schon auf einem anderen
+   Gerät gespielt?“**: Das führt zum Kopieren mit Bildercode (siehe unten); klappt es, ist die
+   Einrichtung erledigt. „Das bin ich!“ legt das Profil an. Wer vorher neu lädt, fängt hier wieder an.
+2. **„Gib das Gerät kurz deinen Eltern“** mit einem Satz, worum es geht. **„Später“** lässt alles bei
+   den Grundeinstellungen (auch Esc), **„Weiter“** führt zur Elternschranke.
+3. **„Für Erwachsene“**: je eine Zeile mit Satz und Schalter für **Online** (über den gewohnten
+   Schalter mit Erklärung; ohne Netz steht dabei, dass es wirkt, sobald Internet da ist), die
+   **Klasse** fürs Bonus-Quiz, **Fehlerberichte** (zuerst an) und **„Als App“**, wo das Gerät es kann.
+   Alles bleibt unter dem Zahnrad, „Für Erwachsene“, änderbar.
+4. **„Alles fertig!“** mit dem Wolf und seinem Namen; **„Los geht's!“** startet Level 1, Esc führt ins Menü.
+
+Im Entwicklungsserver erscheint die Einrichtung nur mit `?einrichtung` an der Adresse, damit die
+Prüfwerkzeuge wie bisher mit leerem Speicher im Menü starten; das gebaute Spiel zeigt sie immer.
+Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los`).
+
 | Kachel | |
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
@@ -25,7 +44,8 @@ große Kacheln mit Bild und einem Wort.
 | **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten). Solange keine Datenschutzerklärung ausgeliefert wird, steht dort ein Absatz für Eltern: kostenlos, ohne Werbung, kein Chat, ausgewürfelte Namen, und wo steht, was mit „Online“ ins Internet geht |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
-frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
+frischen Gerät kommt der Name aus der Ersteinrichtung (siehe oben); ohne sie, etwa im
+Entwicklungsserver, fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
 [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
 einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
 Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Die
@@ -322,6 +342,9 @@ Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus:
 Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
 Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
 
+Im Menü bedient der erste Gamepad jede Seite: Steuerkreuz oder Stick wählen, A nimmt, B geht
+zurück ([ADR 0092](../decisions/0092-ersteinrichtung.md)).
+
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
 Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,
 Tor und Ziel Tasten. Mit dem Finger sprechen sie von Knöpfen, die Hilfe zeigt den ?-Knopf statt
@@ -504,7 +527,8 @@ Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
 **Das Bonus-Quiz** ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)): Nach einem Level, das
 ein Kind allein geschafft hat, steht unter der Tafel „Geschafft!“ der Knopf **„★ Bonus holen?“**
 (antippen, **B**, am Gamepad **Y**). Er ist freiwillig; Weiter, Nochmal und Levelauswahl gehen wie
-immer. Beim ersten Mal fragt das Quiz „In welche Klasse gehst du?“. Fünf Fragen ohne Uhr, drei große
+immer. Ohne eingestellte Klasse steht auf dem Start „Frag deine Eltern, in welche Klasse du gehst. Bis
+dahin gilt Klasse 1.“; gespielt wird dann mit Klasse 1, gemerkt wird nichts. Fünf Fragen ohne Uhr, drei große
 Antworten (**1**, **2**, **3** oder wählen und Enter), **V** liest in Vorschule und Klasse 1 vor, wenn das
 Gerät eine deutsche Stimme hat. Richtig wird grün; daneben zeigt „Fast! So geht's:“ die Lösung. Jede
 richtige Antwort bringt 4 % der Punkte dieses Laufs, mindestens 1, nur für den Fanshop; die Bestenliste
@@ -513,8 +537,11 @@ gehen; danach heißt der Knopf „Quiz üben?“, und es gibt keine Punkte. Ein 
 keinen Bonus, Üben geht trotzdem. **✕** oder **Esc** hört auf, ohne Bonus. Zu zweit gibt es kein Quiz.
 Nach dem Quiz steht „+N Bonus“ unter dem Zähler. Mathe kommt aus Regeln nach dem Kerncurriculum
 Niedersachsen und passt sich an; Fußballfragen kommen nur, wenn sie freigegeben sind, und erst ab
-Klasse 1 ([Fragen für das Bonus-Quiz](quiz-fragen.md)). Vorschule und G-Jugend bekommen nur Mathe. Die Klasse stellt das Kind unter Einstellungen ein;
-unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
+Klasse 1 ([Fragen für das Bonus-Quiz](quiz-fragen.md)). Vorschule und G-Jugend bekommen nur Mathe. **Die Klasse stellen Erwachsene
+ein** ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md), Nachtrag „Klasse“): „Klasse ändern“ im
+Quiz und „Klasse“ unter Einstellungen zeigen zuerst „Die Klasse stellen deine Eltern ein. Frag sie
+kurz.“ (vorgewählt „Zurück“), daneben führt „Für Erwachsene“ über die Elternschranke zur Klassenwahl.
+Unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
 Fragen und die Woche.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät

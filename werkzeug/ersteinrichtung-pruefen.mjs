@@ -1,0 +1,461 @@
+#!/usr/bin/env node
+/**
+ * DIE ERSTEINRICHTUNG (ADR 0092) - im gebauten Spiel und im Entwicklungsserver.
+ *
+ *   npm run spiel:bauen                    (oder npx vite build mit fertigem Atlas)
+ *   node werkzeug/ersteinrichtung-pruefen.mjs [--port 9241] [--dienst-port 5391] [--fotos <ordner>]
+ *
+ * Braucht den Bau in ausgabe/spiel, den Atlas und die Abhaengigkeiten des Dienstes
+ * (npm ci in server/). Startet selbst, raeumt selbst ab:
+ *
+ *   1. Der GEBAUTE Stand (ausgabe/spiel, eigener kleiner Server, je Geraet ein frischer
+ *      Browser-Kontext). Ohne Messhaken: Den Schritt nennt `data-einrichtung` an <html>,
+ *      bedient wird mit der Tastatur, wie ein Kind mit Tastatur es taete.
+ *        a  erster Start: die Einrichtung erscheint (Name), noch kein Profil gespeichert
+ *        b  Neuladen beim Namen: wieder die Einrichtung, weiter kein Profil
+ *        c  Enter: Profil angelegt, "Gib das Gerät kurz deinen Eltern"; Neuladen jetzt: Menue
+ *        d  "Später": Standardwerte bleiben, "Los geht's" startet Level 1, danach keine Einrichtung
+ *        e  ein Geraet mit Profil sieht sie nie
+ *   2. Der Entwicklungsserver mit Dienstadresse (Abgleich-Dienst auf PGlite) und `?einrichtung`,
+ *      mit Messhaken und der Maus, auf 1280 x 800 und 844 x 390:
+ *        a  jede Seite der Einrichtung ohne Ueberlauf (Texte in der Tafel, nichts ueberlappt)
+ *        b  der Wolf gruesst (Jubelbild, kleine Huepfer)
+ *        c  Elternschranke falsch und richtig; Online ueber den vorhandenen Schalter an,
+ *           Klasse gesetzt, Fehlerberichte aus; ohne Netz der Hinweis beim Online-Schalter
+ *        d  "Schon auf einem anderen Gerät gespielt?" fuehrt durch Schranke und Schalter
+ *           in die Kopplung; mit den acht Bildern eines anderen Geraets ist das Profil da
+ *        e  Neuladen nach dem Namen: Menue; Geraet mit Profil: Menue; ohne `?einrichtung`
+ *           im Entwicklungsserver das Menue wie vorher (die anderen Pruefungen bauen darauf)
+ *
+ * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer": Canvas statt
+ * WebGL und die groessere Schrift des Linux-Runners. Exit 0 gruen, 1 rot.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createServer as netzServer } from "node:net";
+import { extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { jsWert } from "./mess-chrome.mjs";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
+import { lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
+import { anlegen, INDEX_SCHLUESSEL, leer, schluessel } from "../src/logik/profile.ts";
+import { dienstStarten } from "../server/abgleich-dienst.mjs";
+import { pglite } from "../server/datenbank.mjs";
+
+const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const CDP_PORT = Number(arg("--port", 9241)), DIENST_PORT = Number(arg("--dienst-port", 5391)), FOTOS = arg("--fotos", null);
+const BAU = join(WURZEL, "ausgabe", "spiel");
+const WINDOWS = process.platform === "win32";
+const CHROME = process.env.CHROME_PFAD ?? (WINDOWS ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+  : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => existsSync(p)) ?? "google-chrome");
+const CHROME_SCHALTER = (process.env.CHROME_SCHALTER ?? "").split(/\s+/).filter(Boolean);
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+let rot = 0;
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); return ok; };
+const freierPort = () => new Promise((r) => { const s = netzServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+const bis = async (frage, frist = 15000) => { const ab = Date.now(); while (Date.now() - ab < frist) { if (await frage().catch(() => false)) return true; await schlaf(150); } return false; };
+const EINST = "fehntjer-woelfe:einstellungen";
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+
+if (!existsSync(join(BAU, "index.html"))) {
+  console.log(`  ROT    kein Bau in ${BAU} - erst npm run spiel:bauen`);
+  process.exit(1);
+}
+
+const aufraeumen = [];
+const ende = async () => { for (const f of aufraeumen.splice(0)) await Promise.resolve().then(f).catch(() => {}); };
+process.on("SIGINT", () => { void ende().then(() => process.exit(1)); });
+
+try {
+  // --- Server: der Bau wie hinter Caddy, der Dienst auf PGlite, Chrome ---------------------------
+  const ART = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp",
+    ".png": "image/png", ".webmanifest": "application/manifest+json", ".css": "text/css", ".svg": "image/svg+xml" };
+  const spielPort = await freierPort();
+  const spielServer = createServer((q, a) => {
+    const pfad = decodeURIComponent(new URL(q.url, "http://x").pathname).slice(1) || "index.html";
+    let inhalt;
+    try { if (pfad.includes("..")) throw new Error("ausserhalb"); inhalt = readFileSync(join(BAU, pfad)); } catch { a.writeHead(404); a.end(); return; }
+    a.writeHead(200, { "content-type": ART[extname(pfad)] ?? "application/octet-stream", "cache-control": "no-cache" });
+    a.end(inhalt);
+  });
+  await new Promise((r) => spielServer.listen(spielPort, "127.0.0.1", r));
+  aufraeumen.push(() => new Promise((r) => { spielServer.closeAllConnections(); spielServer.close(r); }));
+  const SPIEL = `http://127.0.0.1:${spielPort}/`;
+
+  const db = await pglite();
+  const dienst = await dienstStarten({ port: DIENST_PORT, datenbank: db });
+  aufraeumen.push(() => dienst.schliessen(1000), () => db.schliessen());
+  const DIENST = `http://127.0.0.1:${DIENST_PORT}`;
+
+  const profil = wegwerfProfil("ersteinrichtung-pruefen");
+  const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil.pfad}`, "--no-first-run",
+    "--no-default-browser-check", ...CHROME_SCHALTER, "about:blank"], { stdio: "ignore", detached: !WINDOWS });
+  profil.mitBrowser(chrome);
+  aufraeumen.push(() => {
+    try { chrome.kill(); } catch { /* weg */ }
+    if (WINDOWS) spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+    else try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* weg */ }
+    return profil.wegraeumen();
+  });
+  let wsUrl = null;
+  for (let i = 0; i < 80 && !wsUrl; i++) {
+    await schlaf(250);
+    try { wsUrl = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json()).webSocketDebuggerUrl; } catch { /* noch nicht */ }
+  }
+  if (!wsUrl) throw new Error(`Chrome kam nicht hoch (${CHROME})`);
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
+  aufraeumen.unshift(() => ws.close());
+  let nr = 0;
+  const offen = new Map();
+  ws.onmessage = (e) => { const n = JSON.parse(e.data); if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); } };
+  const cdp = (method, params = {}, sessionId) => new Promise((r, f) => {
+    const i = ++nr;
+    offen.set(i, (n) => (n.error ? f(new Error(`${method}: ${n.error.message}`)) : r(n.result)));
+    ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+
+  const PROFIL = anlegen(leer(), { id: "pruefung01", name: "Flinker Wolf", zahl: 7 }, () => 0.5);
+  /** Ein frisches Geraet: eigener Browser-Kontext, leerer Speicher. `profil`: mit einem Profil vorab, `online`: Online an. */
+  async function geraet({ breite = 1280, hoehe = 800, mobil = false, url, profil: mitProfil = false, online = false }) {
+    const { browserContextId } = await cdp("Target.createBrowserContext", {});
+    const { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId });
+    const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+    const s = (m, p) => cdp(m, p, sessionId);
+    await s("Page.enable"); await s("Runtime.enable"); await s("Network.enable");
+    await s("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: mobil,
+      screenOrientation: { type: "landscapePrimary", angle: mobil ? 90 : 0 } });
+    if (mitProfil || online) await s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      if (location.protocol !== "http:" || localStorage.getItem("pruefung-vorab")) return;
+      localStorage.setItem("pruefung-vorab", "1");
+      if (${mitProfil}) localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(PROFIL))});
+      if (${online}) localStorage.setItem(${jsWert(EINST)}, ${jsWert(JSON.stringify({ ...VOR, online: true }))});
+    })();` });
+    await s("Page.navigate", { url });
+    const werten = async (ausdruck) => {
+      const a = await s("Runtime.evaluate", { expression: ausdruck, awaitPromise: true, returnByValue: true });
+      if (a.exceptionDetails) throw new Error(a.exceptionDetails.exception?.description ?? "Fehler in der Seite");
+      return a.result?.value;
+    };
+    const taste = async (code, key, kc) => {
+      await s("Input.dispatchKeyEvent", { type: "keyDown", code, key, windowsVirtualKeyCode: kc, ...(key.length === 1 ? { text: key } : {}) });
+      await schlaf(70);
+      await s("Input.dispatchKeyEvent", { type: "keyUp", code, key, windowsVirtualKeyCode: kc });
+      await schlaf(160);
+    };
+    const neuLaden = async () => { await werten(`void (globalThis.alteSeite = true)`); await s("Page.reload", {}); await bis(() => werten(`!globalThis.alteSeite`), 20000); };
+    const foto = async (datei) => {
+      if (!FOTOS) return;
+      await schlaf(450);
+      const { data } = await s("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(FOTOS, `${datei}.png`), Buffer.from(data, "base64"));
+    };
+    const zu = () => cdp("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
+    return { s, werten, taste, neuLaden, foto, zu, mobil, name: `${breite}x${hoehe}` };
+  }
+  const schritt = (g) => g.werten(`document.documentElement.dataset.einrichtung ?? null`);
+  const zustand = (g) => g.werten(`document.documentElement.dataset.spiel ?? null`);
+  const profileDa = (g) => g.werten(`JSON.parse(localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)}) ?? "null")?.liste?.length ?? 0`);
+  const ENTER = ["Enter", "Enter", 13], LINKS = ["ArrowLeft", "ArrowLeft", 37], ESC = ["Escape", "Escape", 27];
+
+  // --- 1. Der gebaute Stand -------------------------------------------------------------------
+  console.log("1. Im gebauten Spiel (ausgabe/spiel)");
+  {
+    const g = await geraet({ url: SPIEL });
+    pruefe(await bis(async () => (await schritt(g)) === "name", 60000), "a  erster Start: die Einrichtung erscheint (data-einrichtung=name)");
+    pruefe((await profileDa(g)) === 0, "   noch kein Profil gespeichert");
+    await g.foto("bau-1-name-1280x800");
+    await g.neuLaden();
+    pruefe(await bis(async () => (await schritt(g)) === "name", 40000) && (await profileDa(g)) === 0,
+      "b  Neuladen beim Namen: wieder die Einrichtung, weiter kein Profil");
+    await schlaf(600);
+    await g.taste(...ENTER);
+    pruefe(await bis(async () => (await schritt(g)) === "hand", 5000), "c  Enter („Das bin ich!“ ist vorgewaehlt): „Gib das Gerät kurz deinen Eltern“");
+    pruefe((await profileDa(g)) === 1, "   das Profil ist angelegt");
+    await g.foto("bau-2-hand-1280x800");
+    await g.neuLaden();
+    pruefe(await bis(async () => (await zustand(g)) === "menue", 40000), "   Neuladen jetzt: das Menue ...");
+    await schlaf(1500);
+    pruefe((await schritt(g)) === null, "   ... ohne Einrichtung");
+    await g.zu();
+  }
+  {
+    const g = await geraet({ url: SPIEL });
+    await bis(async () => (await schritt(g)) === "name", 60000);
+    await schlaf(600);
+    await g.taste(...ENTER);
+    await bis(async () => (await schritt(g)) === "hand", 5000);
+    await g.taste(...LINKS);
+    await g.taste(...ENTER);
+    pruefe(await bis(async () => (await schritt(g)) === "los", 5000), "d  Pfeil links, Enter: „Später“, dann „Alles fertig!“");
+    const e = await g.werten(`localStorage.getItem(${jsWert(EINST)})`);
+    const st = e === null ? VOR : einstellungenLesen(e);
+    pruefe(st.online === VOR.online && st.fehlerberichte === VOR.fehlerberichte && st.quiz === VOR.quiz,
+      `   Standardwerte: Online ${st.online ? "an" : "aus"}, Fehlerberichte ${st.fehlerberichte ? "an" : "aus"}, Quiz ${st.quiz ? "an" : "aus"}`);
+    const id = await g.werten(`JSON.parse(localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})).liste[0].id`);
+    const quiz = await g.werten(`localStorage.getItem(${jsWert(schluessel(id, "quiz"))})`);
+    pruefe(quiz === null || JSON.parse(quiz).klasse == null, "   keine Klasse gesetzt (das Quiz fragt dann die Eltern)");
+    await g.foto("bau-3-los-1280x800");
+    await g.taste(...ENTER);
+    pruefe(await bis(async () => (await zustand(g)) === "level", 40000), "   „Los geht's!“ startet Level 1");
+    await g.werten(`void (globalThis.alteSeite = true)`);
+    await g.s("Page.navigate", { url: SPIEL });
+    pruefe(await bis(async () => !(await g.werten(`!!globalThis.alteSeite`)) && (await zustand(g)) === "menue", 40000), "   neuer Start: das Menue ...");
+    await schlaf(1500);
+    pruefe((await schritt(g)) === null, "   ... ohne Einrichtung");
+    await g.zu();
+  }
+  {
+    const g = await geraet({ url: SPIEL, profil: true });
+    pruefe(await bis(async () => (await zustand(g)) === "menue", 60000), "e  Geraet mit Profil: das Menue ...");
+    await schlaf(1500);
+    pruefe((await schritt(g)) === null, "   ... ohne Einrichtung");
+    await g.zu();
+  }
+  {
+    const g = await geraet({ url: SPIEL, breite: 844, hoehe: 390, mobil: true });
+    pruefe(await bis(async () => (await schritt(g)) === "name", 60000), "   844 x 390: die Einrichtung erscheint auch am Handy quer");
+    await g.foto("bau-1-name-844x390");
+    await g.zu();
+  }
+
+  /**
+   * Die volle Seite: ohne Netz (der laengste Online-Satz) und mit Zeile "Als App". Chromes
+   * Meldung "installierbar" kommt kopflos nicht verlaesslich; sie wird nachgestellt wie in
+   * app-pruefen.mjs. Danach bleibt die Zeile da, das stoert die weiteren Schritte nicht.
+   */
+  async function alleVier(g, n) {
+    await g.werten(`(() => { const e = new Event("beforeinstallprompt", { cancelable: true });
+      e.prompt = () => Promise.resolve();
+      Object.defineProperty(e, "userChoice", { get: () => Promise.resolve({ outcome: "dismissed" }) });
+      dispatchEvent(e); })()`);
+    await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
+    const namen = await g.namen();
+    pruefe(namen.includes("app") && namen.includes("online-an") && namen.includes("klasse") && namen.includes("fehler-an"),
+      `${n}: alle vier Zeilen, mit „Als App“ (${namen.join(", ")})`);
+    await g.passt("die Seite fuer Erwachsene mit vier Zeilen ohne Netz");
+    await g.foto(`dev-3f-eltern-vier-zeilen-${n}`);
+  }
+
+  // --- 2. Entwicklungsserver mit Dienst und ?einrichtung --------------------------------------------
+  // Der Dienst hinter /api, wie lokal (vite.config.ts): gleiche Herkunft, kein CORS noetig.
+  console.log("2. Im Entwicklungsserver (Dienstadresse, ?einrichtung)");
+  const vitePort = await freierPort();
+  const vite = spawn(process.execPath, [join(WURZEL, "node_modules", "vite", "bin", "vite.js"), "--port", String(vitePort), "--strictPort", "--host", "127.0.0.1"],
+    { cwd: WURZEL, env: { ...process.env, VITE_ABGLEICH_DIENST: "/api", ABGLEICH_ZIEL: DIENST }, stdio: "ignore" });
+  aufraeumen.unshift(() => { try { vite.kill(); } catch { /* weg */ } if (WINDOWS) spawn("taskkill", ["/PID", String(vite.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {}); });
+  if (!(await bis(() => fetch(`http://127.0.0.1:${vitePort}/`).then((r) => r.ok), 40000))) throw new Error("Vite kam nicht hoch");
+  const DEV = `http://127.0.0.1:${vitePort}/`, MIT = `${DEV}?einrichtung=1`;
+  const M = `messhaken.scene.getScene("menue")`;
+  const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
+
+  /** Ein Geraet am Entwicklungsserver, mit den Helfern fuer das Menue. */
+  async function devGeraet(wahl) {
+    const g = await geraet(wahl);
+    const steht = () => g.werten(`!!globalThis.messhaken && messhaken.scene.isActive("menue") && ${M}.knoepfe.length > 0`);
+    Object.assign(g, {
+      steht: () => bis(steht, 60000),
+      seite: () => g.werten(`${M}.seite`),
+      namen: () => g.werten(`${M}.knoepfe.map((k) => k.name)`),
+      gewaehlt: () => g.werten(`${M}.knoepfe[${M}.wahl]?.name`),
+      text: (w) => g.werten(`${M}.ebene.list.some((o) => typeof o.text === "string" && o.text.includes(${jsWert(w)}))`),
+      async auf(name) {
+        const p = await g.werten(`(() => { const k = ${M}.knoepfe.find((k) => k.name === ${jsWert(name)}); if (!k) return null;
+          const r = messhaken.canvas.getBoundingClientRect(), c = ${M}.cameras.main;
+          return { x: r.left + (k.x - c.scrollX) * r.width / messhaken.scale.width, y: r.top + k.y * r.height / messhaken.scale.height }; })()`);
+        if (!p) { pruefe(false, `${g.name}: Knopf „${name}“ fehlt (Seite ${await g.seite()}: ${(await g.namen()).join(", ")})`); return; }
+        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await g.s("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 }); await schlaf(60); }
+        await schlaf(250);
+      },
+      async schranke(richtig = true) {
+        const zahl = richtig ? String((await g.werten(`${M}.aufgabe`)).zahl) : "1111";
+        for (const z of zahl) await g.taste(`Digit${z}`, z, 48 + Number(z));
+        await g.taste(...ENTER);
+      },
+      /** Was nicht passt (Regeln wie in fehlerbericht-pruefen.mjs). Leer heisst gut. */
+      ueberlauf: () => g.werten(`(() => { const m = ${M}, raus = [];
+        const texte = m.ebene.list.filter((o) => typeof o.text === "string" && o.text && o.visible && o !== m.tastenZeile), b = (o) => o.getBounds();
+        const ueber = (p, q) => p.x < q.x + q.width - 1 && q.x < p.x + p.width - 1 && p.y < q.y + q.height - 1 && q.y < p.y + p.height - 1;
+        for (const t of texte) { const r = b(t); if (r.x < 140 || r.right > 1140 || r.y < 94 || r.bottom > 650) raus.push("ausserhalb: " + t.text); }
+        texte.forEach((t, i) => texte.slice(i + 1).forEach((u) => { if (ueber(b(t), b(u))) raus.push("Text auf Text: " + t.text + " / " + u.text); }));
+        for (const k of m.knoepfe) { const r = k.rahmen.getBounds();
+          for (const t of texte) { const tb = b(t), drin = Math.abs(t.x - k.rahmen.x) < r.width / 2 && Math.abs(t.y - k.rahmen.y) < r.height / 2;
+            if (drin && tb.width > r.width - 12) raus.push("zu breit fuer " + k.name + ": " + t.text);
+            if (!drin && ueber(tb, r)) raus.push("Text auf Knopf " + k.name + ": " + t.text); } }
+        m.knoepfe.forEach((k, i) => m.knoepfe.slice(i + 1).forEach((l) => { if (ueber(k.rahmen.getBounds(), l.rahmen.getBounds())) raus.push("Knopf auf Knopf: " + k.name + " / " + l.name); }));
+        const c = messhaken.canvas.getBoundingClientRect();
+        if (c.right > innerWidth + 1 || c.bottom > innerHeight + 1 || document.scrollingElement.scrollWidth > innerWidth + 1) raus.push("das Spielbild ragt aus dem Fenster");
+        return raus; })()`),
+      async passt(was) {
+        await schlaf(300);
+        const f = await g.ueberlauf();
+        pruefe(f.length === 0, `${g.name}: ${was} ohne Ueberlauf${f.length ? ": " + f.join("; ") : ""}`);
+      },
+      mod: (datei, rumpf) => g.werten(`${MODUL(datei)}.then((x) => ${rumpf})`),
+    });
+    return g;
+  }
+
+  for (const [breite, hoehe, mobil] of [[1280, 800, false], [844, 390, true]]) {
+    const g = await devGeraet({ breite, hoehe, mobil, url: MIT });
+    const n = g.name;
+    if (!pruefe(await g.steht(), `${n}: das Menue steht`)) { await g.zu(); continue; }
+    pruefe((await g.seite()) === "einrichtung" && await g.text("Hallo! Wie heißt dein Wolf?") && (await g.gewaehlt()) === "fertig",
+      `${n}: „Hallo! Wie heißt dein Wolf?“, vorgewaehlt „Das bin ich!“`);
+    const namen = await g.namen();
+    pruefe(["schonda", "wuerfeln", "fertig", "farbe-0", "farbe-7"].every((k) => namen.includes(k)) && !namen.includes("zurueck"),
+      `${n}: Farben, „Neu würfeln“, „Das bin ich!“ und „Schon auf einem anderen Gerät gespielt?“, kein Zurueck`);
+    await g.passt("„Hallo! Wie heißt dein Wolf?“");
+    await g.foto(`dev-1-name-${n}`);
+    if (!mobil) {
+      // Der Wolf gruesst: Jubelbild und kleine Huepfer. Gemessen ab einem frischen Aufbau der Seite.
+      await g.werten(`void ${M}.zeigen("einrichtung")`);
+      const hoehen = new Set(), bilder = new Set();
+      for (let i = 0; i < 14; i++) {
+        for (const o of await g.werten(`${M}.ebene.list.filter((o) => o.texture?.key === "wolf-titel").map((o) => ({ f: o.frame.name, y: Math.round(o.y) }))`)) {
+          bilder.add(o.f); hoehen.add(o.y);
+        }
+        await schlaf(70);
+      }
+      pruefe(bilder.has("jubel-06") && hoehen.size >= 3, `der Wolf jubelt und huepft (${[...bilder].join(", ")}, ${hoehen.size} Hoehen)`);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtung", "Esc beim Namen: bleibt (davor gibt es nichts)");
+      const vorher = await g.werten(`${M}.entwurf.name + " " + ${M}.entwurf.zahl`);
+      await g.auf("wuerfeln");
+      pruefe((await g.seite()) === "einrichtung" && (await g.werten(`${M}.entwurf.name + " " + ${M}.entwurf.zahl`)) !== vorher, "„Neu würfeln“: ein anderer Name, Seite bleibt");
+    }
+    await g.auf("fertig");
+    pruefe((await g.seite()) === "einrichtunghand" && (await profileDa(g)) === 1, `${n}: „Das bin ich!“ legt das Profil an, dann „Gib das Gerät kurz deinen Eltern“`);
+    const satz = await g.werten(`${M}.ebene.list.find((o) => o.name === "eltern-satz")?.text ?? ""`);
+    pruefe(/Online/.test(satz) && /Klasse/.test(satz) && /Fehlerberichte/.test(satz) && !/Dienst|Server|https?:|[()]/.test(satz),
+      `${n}: ein Satz fuer Eltern, worum es geht, ohne Fachwoerter („${satz}“)`);
+    await g.passt("„Gib das Gerät kurz deinen Eltern“");
+    await g.foto(`dev-2-hand-${n}`);
+
+    if (!mobil) {
+      await g.auf("weiter");
+      pruefe((await g.seite()) === "schranke", "„Weiter“ fuehrt zur Elternschranke");
+      await g.schranke(false);
+      pruefe((await g.seite()) === "einrichtunghand" && await g.text("Das war leider nicht richtig."), "falsch: zurueck, mit „Das war leider nicht richtig.“");
+      await g.passt("„Gib das Gerät …“ nach falscher Zahl");
+      await g.foto(`dev-2b-hand-falsch-${n}`);
+      await g.auf("weiter");
+      await g.schranke(true);
+      pruefe((await g.seite()) === "einrichtungeltern", "richtig: die Seite fuer Erwachsene");
+      const zeilen = await g.namen();
+      pruefe(["online-an", "online-aus", "klasse", "fehler-an", "fehler-aus", "fertig"].every((k) => zeilen.includes(k)) && (await g.gewaehlt()) === "fertig",
+        `Online, Klasse und Fehlerberichte je mit Schalter, vorgewaehlt „Fertig“ (${zeilen.join(", ")})`);
+      pruefe(await g.text("✓ Aus") && await g.text("✓ An") && await g.text("Wählen"), "zuerst: Online aus, Fehlerberichte an, Klasse offen");
+      await g.passt("die Seite fuer Erwachsene");
+      await g.foto(`dev-3-eltern-${n}`);
+      await g.auf("online-an");
+      pruefe((await g.seite()) === "onlineschalter", "Online „An“ fuehrt auf den vorhandenen Schalter „Online“ (ADR 0066)");
+      await g.foto(`dev-3b-onlineschalter-${n}`);
+      await g.auf("online-an");
+      const e1 = einstellungenLesen(await g.werten(`localStorage.getItem(${jsWert(EINST)})`));
+      pruefe((await g.seite()) === "einrichtungeltern" && e1.online === true && (await g.gewaehlt()) === "online-an",
+        "dort „An“: Online ist an, zurueck auf der Seite fuer Erwachsene, die Wahl auf „✓ An“");
+      await g.auf("klasse");
+      pruefe((await g.seite()) === "klasse" && await g.text("Klasse für "), "„Wählen“ fuehrt zur Klassenwahl, oben fuer wen");
+      await g.passt("die Klassenwahl");
+      await g.foto(`dev-3c-klasse-${n}`);
+      await g.auf("klasse-3");
+      const klasse = await g.mod("quiz-ablage", "x.quizStand().klasse");
+      pruefe((await g.seite()) === "einrichtungeltern" && klasse === 3 && await g.text("Klasse 3"), "Klasse 3: gemerkt, zurueck, „Klasse 3“ steht da");
+      await g.auf("fehler-aus");
+      const e2 = einstellungenLesen(await g.werten(`localStorage.getItem(${jsWert(EINST)})`));
+      pruefe(e2.fehlerberichte === false && e2.online === true, "Fehlerberichte „Aus“: gemerkt, Online bleibt an");
+      await g.passt("die Seite fuer Erwachsene, alles gesetzt");
+      await g.foto(`dev-3d-eltern-gesetzt-${n}`);
+      // Ohne Netz: der Schalter bleibt, mit einem Satz dazu.
+      await g.s("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
+      const ohneNetz = await g.werten(`${M}.ebene.list.find((o) => o.name === "satz-online")?.text ?? ""`);
+      pruefe(/kein Internet/.test(ohneNetz) && (await g.namen()).includes("online-an"), `ohne Netz: Hinweis beim Online-Schalter („${ohneNetz}“)`);
+      await g.passt("die Seite fuer Erwachsene ohne Netz");
+      await g.foto(`dev-3e-eltern-ohne-netz-${n}`);
+      await alleVier(g, n);
+      await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
+      await g.auf("fertig");
+      pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!"), "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“");
+      await g.passt("„Alles fertig!“");
+      await g.foto(`dev-4-los-${n}`);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "start", "Esc dort: ins Menue statt ins Level");
+      await g.neuLaden();
+      pruefe(await g.steht() && (await g.seite()) === "start", "Neuladen: das Menue, keine Einrichtung mehr");
+    } else {
+      // Am Handy quer: dieselben Seiten, nur angesehen und vermessen.
+      await g.werten(`void ${M}.zeigen("einrichtunghand", { falsch: true })`);
+      await g.passt("„Gib das Gerät …“ nach falscher Zahl");
+      await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
+      await g.passt("die Seite fuer Erwachsene");
+      await g.foto(`dev-3-eltern-${n}`);
+      await g.s("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await alleVier(g, n);
+      await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      await g.werten(`void ${M}.zeigen("klasse")`);
+      await g.passt("die Klassenwahl");
+      await g.werten(`void ${M}.zeigen("einrichtunghand")`);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtunglos", `${n}: Esc auf „Gib das Gerät …“ heisst „Später“`);
+      await g.passt("„Alles fertig!“");
+      await g.foto(`dev-4-los-${n}`);
+      await g.neuLaden();
+      pruefe(await g.steht() && (await g.seite()) === "start" && (await profileDa(g)) === 1, `${n}: Neuladen nach dem Namen: Menue mit dem Profil, keine Einrichtung`);
+      await g.werten(`void ${M}.zeigen("einrichtunglos")`);
+      await g.auf("los");
+      pruefe(await bis(() => g.werten(`messhaken.scene.isActive("probe")`), 20000), `${n}: „Los geht's!“ startet Level 1`);
+    }
+    await g.zu();
+  }
+
+  console.log("2d. „Schon auf einem anderen Gerät gespielt?“");
+  {
+    // Das andere Geraet: ein Profil mit Online, das sich einen Kurzcode holt.
+    const a = await devGeraet({ url: DEV, profil: true, online: true });
+    await a.steht();
+    const karte = await a.mod("abgleich-ablage", `x.kopplungHolen("pruefung01")`);
+    pruefe(typeof karte === "object" && karte?.code?.length === 8, `das andere Geraet hat eine Karte mit acht Bildern (${JSON.stringify(karte)?.slice(0, 80)})`);
+    const b = await devGeraet({ url: MIT });
+    await b.steht();
+    await b.auf("schonda");
+    pruefe((await b.seite()) === "schonda" && await b.text("Das muss hier erst ein Erwachsener einschalten."), "fuehrt zu „Wolf von einem anderen Gerät“; Online ist noch aus");
+    await b.foto("dev-5-schonda-aus-1280x800");
+    await b.taste(...ESC);
+    pruefe((await b.seite()) === "einrichtung" && (await b.gewaehlt()) === "schonda", "Esc: zurueck zum Namen, die Wahl auf dem Knopf");
+    await b.auf("schonda");
+    await b.auf("erwachsene");
+    await b.schranke(true);
+    pruefe((await b.seite()) === "onlineschalter", "„Für Erwachsene“ und Schranke: der vorhandene Schalter „Online“");
+    await b.auf("online-an");
+    pruefe((await b.seite()) === "schonda" && (await b.namen()).filter((k) => k.startsWith("zeichen-")).length === 17, "eingeschaltet: die Bilder zum Eintippen");
+    if (typeof karte === "object" && karte) for (const z of karte.code) await b.auf(`zeichen-${z}`);
+    pruefe(await bis(async () => (await b.seite()) === "start", 15000), "acht Bilder: das Menue, die Einrichtung ist erledigt");
+    pruefe((await b.mod("profil-ablage", "x.aktiv().id")) === "pruefung01", "es spielt das Profil vom anderen Geraet");
+    await b.neuLaden();
+    pruefe(await b.steht() && (await b.seite()) === "start", "Neuladen: Menue, keine Einrichtung");
+    await a.zu(); await b.zu();
+  }
+
+  console.log("2e. Wer die Einrichtung nicht sieht");
+  {
+    const g = await devGeraet({ url: MIT, profil: true });
+    pruefe(await g.steht() && (await g.seite()) === "start", "ein Geraet mit Profil: Menue, auch mit ?einrichtung");
+    await g.zu();
+    const h = await devGeraet({ url: DEV });
+    pruefe(await h.steht() && (await h.seite()) === "start" && (await profileDa(h)) === 0,
+      "Entwicklungsserver ohne ?einrichtung: das Menue wie vorher, ohne Profil (die anderen Pruefungen bauen darauf)");
+    await h.zu();
+  }
+} catch (f) {
+  pruefe(false, `Abbruch: ${f.stack ?? f}`);
+} finally {
+  await ende();
+}
+
+console.log(`\nersteinrichtung-pruefen: ${rot ? `ROT (${rot})` : "GRUEN"}`);
+process.exit(rot ? 1 : 0);
