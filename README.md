@@ -69,12 +69,12 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 
 | Workflow | Job | prüft |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build |
+| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
-| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)) |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
@@ -152,6 +152,14 @@ Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht. Ist er aus,
 Bestenliste und „Ich hab schon einen Wolf“ Kinder freundlich zu einem Erwachsenen
 ([0066](decisions/0066-ein-schalter-online.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
 Fanshop ist offen.
+
+**Fehlerberichte.** Hängt das Spiel oder stürzt es ab, schickt es einen kurzen technischen Bericht
+an den eigenen Abgleich-Dienst: gesäuberter Fehlertext, Stelle im Code, Szene, Level, Stand,
+Zeichenweg und Browser, ohne Profil, Name oder Spielstand. Jeder Fehler einmal je Aufruf, höchstens
+fünf am Tag je Gerät, offline nichts. Der Schalter steht unter „Für Erwachsene“, zuerst an, und
+gilt unabhängig von „Online“. Der Dienst fasst je Fehler zusammen und löscht nach 90 Tagen; die
+Stellen macht `werkzeug/fehler-aufloesen.mjs` mit den Quellkarten des Baus lesbar
+([0088](decisions/0088-fehlerberichte.md), [Spielen](docs/spielen.md)).
 
 **Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
 Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen

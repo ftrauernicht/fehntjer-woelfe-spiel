@@ -163,9 +163,11 @@ er. Einstellungen nur über Umgebungsvariablen:
 | `ABGLEICH_PFAD` | Präfix vor allen Wegen, Vorgabe leer (`/profil/…`, `/gesund`) |
 | `ABGLEICH_HERKUNFT` | wer per Browser fragen darf (CORS), kommagetrennt, genau verglichen; leer: niemand von woanders |
 | `ABGLEICH_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+| `FEHLER_LESEN_TOKEN` | Token für `GET /fehler/uebersicht` (mindestens 24 Zeichen), oder `FEHLER_LESEN_TOKEN_DATEI` (Docker-Secret); fehlt beides, gibt es den Leseweg nicht. `POST /fehler` nimmt der Dienst immer an |
 
 `GET /gesund` fragt die Datenbank (sonst 503); bei `SIGTERM` lässt der Dienst laufende Anfragen
-zu Ende gehen.
+zu Ende gehen. Fehlerberichte des Spiels nimmt er unter `POST /fehler` an (siehe unten,
+„Fehlerberichte“).
 
 **Im Betrieb** ([ADR 0054](../decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md)) laufen Spiel und Dienst
 als zwei Images: das Spiel unter `https://games.fehntjer-woelfe.de` (Caddy, `deploy/Caddyfile`,
@@ -399,6 +401,41 @@ Abschreiben: die erste Zeile der Meldung, die Stelle im Code, welcher Teil gerad
 Hauptversion, der Stand des Baus. Er enthält keine Adressen, Pfade oder Namen. Kommt das Spiel
 doch noch, verschwindet der Hinweis wieder. „Noch mal versuchen“ wirft online die
 Dateien weg, die der Service Worker gemerkt hat, und lädt neu; Profile und Spielstand bleiben.
+
+**Fehlerberichte** ([ADR 0088](../decisions/0088-fehlerberichte.md)): Jeden unbehandelten Fehler aus
+dem eigenen Code meldet das Spiel einmal an den Abgleich-Dienst, auch mitten im Spiel, dazu einen
+verlorenen WebGL-Kontext und die Zeitgrenzen beim Start. Der Bericht enthält den gesäuberten
+Fehlertext, die Stelle im gebauten Code mit den obersten fünf Stellen des Stapels, Szene, Level,
+Spielart, Stand, Zeichenweg, Speicherstufe und Browser mit Hauptversion; nie Profil, Name,
+Spielstand, eine Geräte-ID oder die Adresse der Seite. Gesendet wird nur in einem Bau mit
+`VITE_ABGLEICH_DIENST`, nicht im Entwicklungsserver, nicht mit `?level=` (beides hebt
+`?fehlerberichte=senden` für Prüfungen auf), nur online, je Fehler und Seitenaufruf einmal und
+höchstens fünfmal am Tag je Gerät (Zähler `fehntjer-woelfe:fehlerberichte`, nur Tag und Zahl).
+Der Schalter steht unter Zahnrad → Für Erwachsene → **Fehlerberichte**, zuerst auf „An“.
+
+Der Dienst fasst je Fehler zusammen (Fehlertext, Stelle, Stand) und löscht einen Eintrag 90 Tage
+nach dem letzten Auftreten. Lesen geht nur mit dem Token aus `FEHLER_LESEN_TOKEN` als Kopfzeile, nie
+in der Adresse:
+
+```bash
+curl -s -H "Authorization: Bearer $FEHLER_LESEN_TOKEN" https://api.fehntjer-woelfe.de/fehler/uebersicht
+curl -s -H "Authorization: Bearer $FEHLER_LESEN_TOKEN" "https://api.fehntjer-woelfe.de/fehler/uebersicht?nur=zaehlung&seit=2026-12-30"
+```
+
+Die Antwort: `zaehlung` (`eintraege`, `neu` seit `?seit=`, Vorgabe 24 Stunden, `letzte24h`,
+`neu24h`, `meldungen`) und `liste`, das zuletzt Aufgetretene zuerst, je Eintrag `neu`, `anzahl`,
+`erstes`, `letztes` (Millisekunden), `text`, `stelle`, `stapel`, `stand`, `szene`, `level`,
+`browser` und `zeichner` mit Zählern. `?stand=JJJJ-MM-TT` zeigt nur Baue ab diesem Stand.
+
+Eine Stelle lesbar machen: Zum Spiel-Image lädt der Image-Lauf (`images.yml`) die Quellkarten
+desselben Baus als Artefakt `quellkarten-<tag>` hoch (90 Tage); lokal legt jeder Bau sie nach
+`ausgabe/quellkarten`. Ausgeliefert werden sie nie.
+
+```bash
+node werkzeug/fehler-aufloesen.mjs "index-DQ5-Rz_Q.js:4001:7854" --karten <entpacktes Artefakt>
+#   -> src/spiel/wolf-look.ts:78:14  in karteLaden
+node werkzeug/fehler-aufloesen.mjs "<ganzer Fehlercode unter „Noch mal versuchen“>"   # lokaler Bau
+```
 
 **Tipp zum Browser** ([ADR 0084](../decisions/0084-tipp-anderer-browser.md)): Manche Tablets haben
 als Standardbrowser nur eine einfache Hülle um die Android System WebView, etwa Jelly unter LineageOS.

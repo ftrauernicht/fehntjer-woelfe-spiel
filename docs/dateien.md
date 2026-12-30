@@ -118,11 +118,20 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Bonus, Tagesgrenze, Bonuskonto, Lernkartei (CI, spiel:bauen, ADR 0087)
                  quiz-ablauf-pruefen.mjs  das Bonus-Quiz im Browser: Knopf am Ziel, fuenf Fragen, Bonus,
                                     Tagesgrenze, Ueben, zu zweit ohne, Elternbereich; --fotos (CI, ADR 0087)
+                 quellkarten-vite.mjs Vite-Plugin: Quellkarten "hidden", nach dem Bau neben
+                                    ihn (ausgabe/quellkarten), nie ausgeliefert (ADR 0088)
+                 fehler-aufloesen.mjs Fehlercode oder Datei:Zeile:Spalte -> Quelldatei, Zeile,
+                                    Funktion, mit den Quellkarten des Baus (ADR 0088)
+                 fehlerbericht-pruefen.mjs Fehlerberichte: Regel, Bau ohne Quellkarten, ein
+                                    Absturz meldet genau einmal ohne verbotene Felder,
+                                    Schalter aus, Tagesgrenze, ?level=, der Schalter im
+                                    Elternbereich ohne Ueberlauf; --fotos (CI, ADR 0088)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
                  datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
+                 fehlerberichte.mjs  POST /fehler, zusammengefasst je Fehler, 90 Tage; GET /fehler/uebersicht mit Token (ADR 0088)
                  pruefer/arbeiter.mjs  der Pruef-Arbeiter: spielt Laeufe in kopflosem Chromium nach
                  pruefer/chromium.mjs  Chromium starten und ueber DevTools steuern, ohne Puppeteer;
                                        eigenes HOME im Wegwerf-Ordner, stderr bei Startabbruch (ADR 0080)
@@ -135,7 +144,7 @@ treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterre
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
                  betreiber.json  Name, Anschrift, E-Mail fuer Impressum und Datenschutz; im Repo Platzhalter (ADR 0070)
                  pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
-.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer (ADR 0054, 0058, 0060)
+.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
 src/index.html   das Spiel
 src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
@@ -162,7 +171,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087)
+                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, Fehlerberichte an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087, 0088)
+                 fehlerbericht.ts  der Fehlerbericht als Regel: Text säubern, Stellen, Browser, im Dienst prüfen, Schlüssel, Tageszähler (ADR 0088)
                  app.ts       welcher Weg zur App (Knopf, Anleitung für iPhone oder iPad, Hinweis) und wann das Angebot kommt (ADR 0079)
                  browser.ts   WebView oder guter Browser? Wann der Tipp „anderer Browser“ kommt (ADR 0084)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
@@ -221,7 +231,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü; als App nicht
                  ladeanzeige.ts    der Balken nach Bytes je Szene; Zeitgrenzen nach 100 % und ohne Daten (ADR 0056)
-                 start-wache.ts    kein stummes Haengen: Fehler beim Start zeigen, mit kurzem Fehlercode; „Noch mal versuchen“ verwirft die Dateien des Service Workers (ADR 0056, Nachtrag)
+                 start-wache.ts    kein stummes Haengen: Fehler beim Start zeigen, mit kurzem Fehlercode; „Noch mal versuchen“ verwirft die Dateien des Service Workers; jeden unbehandelten Fehler einmal melden (ADR 0056, Nachtrag, 0088)
+                 fehlerbericht.ts  baut und schickt den Fehlerbericht: Riegel, einmal je Fehler, Tageszähler, fetch keepalive (ADR 0088)
                  app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? Welcher Browser? (ADR 0079, 0084)
                  app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, und der Tipp „anderer Browser“ (ADR 0079, 0084)
                  dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
