@@ -3379,7 +3379,8 @@ export class SzeneProbe extends Phaser.Scene {
     }
     for (const m of this.level.MUEHLEN ?? []) {
       einweg(...m.galerie);
-      this.fluegelkreuze.push({ m, fluegel: this.muehleMalen(m) });
+      // Eine gemalte Muehle (Koop-Level "In der Mühle") malen die Koop-Stellen selbst.
+      if (!m.gemalt) this.fluegelkreuze.push({ m, fluegel: this.muehleMalen(m) });
     }
     this.fluegelDrehen();
     this.landschaftStellen();
@@ -3432,7 +3433,9 @@ export class SzeneProbe extends Phaser.Scene {
     if (!this.schraegenTritt) return;
     this.fluegelDrehen();
     const M = this.level.MUEHLEN ?? [], D = this.level.DAECHER ?? [];
-    const alt = schraegen(M, D, uhrVorher), neu = schraegen(M, D, this.uhr);
+    // Eine Muehle mit Bremse hat ihre eigene Zeit (ADR 0089), aus dem letzten Schritt der Koop-Stellen.
+    const zeiten = this.koopStellen?.muehlenZeiten(M.length);
+    const alt = schraegen(M, D, uhrVorher, zeiten?.vorher), neu = schraegen(M, D, this.uhr, zeiten?.jetzt);
     const tb = this.schraegenTritt.body as Phaser.Physics.Arcade.StaticBody;
     let ziel: { id: string; p: number } | null = null;
     if (this.lebt && this.schraege !== null && amBoden && this.seitAbsprung === null) {

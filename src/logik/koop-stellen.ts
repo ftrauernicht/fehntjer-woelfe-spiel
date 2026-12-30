@@ -15,6 +15,14 @@
  *                  und das Tor hinter ihnen zu ist ("Alle an Bord!"). Unten
  *                  geht das untere Tor auf. Immer ist hoechstens eins offen.
  *   Turm           Eine Plattform, auf die man nur mit Raeuberleiter kommt.
+ *   Sackaufzug     Zwei Plattformen an einem Seil (ADR 0089): Geht die eine
+ *                  hinunter, kommt die andere herauf. Allein faehrt man nur
+ *                  hinunter; nur wer unten wartet, waehrend der andere oben
+ *                  einsteigt, kommt oben an. Dazu Tueren mit Riegel und
+ *                  Boeden und Waende, aus denen die Muehle innen besteht.
+ *   Fluegelbremse  Eine Platte loest die Bremse einer Muehle (ADR 0089): Nur
+ *                  solange einer darauf steht, drehen sich die Fluegel, sonst
+ *                  laufen sie bis zur naechsten Ruhelage nach und stehen.
  *
  * Was nur zu zweit geht, steht nur in Koop-Leveln (ADR 0044, Punkt 2): Ein
  * Einzellevel laesst sich immer allein schaffen. `koopRegeln` prueft das fuer
@@ -24,6 +32,7 @@
  * Hier wird im Spielablauf gerechnet (ADR 0050).
  */
 import { ABSPRUNG, KACHEL, SCHWERKRAFT } from "./werte.ts";
+import { anteilBei, FLUEGEL_ZAHL, MUEHLE_UMLAUF, punktAuf, schraegen, type MuehlenEintrag } from "./schraegen.ts";
 
 export type Leveltyp = "allein" | "zuzweit";
 
@@ -58,8 +67,35 @@ export interface KammerEintrag {
  */
 export interface TurmEintrag { readonly x: number; readonly breite: number; readonly hoch: number; readonly art?: "aussicht" | "heuboden" | "baumhaus" | "strohmiete" }
 /** Was nur zur Ansicht dasteht (Haeuser, Laternen, Tiere); `bis` fuer Gebaeude und Zaeune mit Laenge. */
-export type BauEintrag = readonly [x: number,
-  art: "verlaatshus" | "laterne" | "kiebitz" | "museum" | "glockenhaus" | "gulfhof" | "kuh" | "weide", bis?: number];
+export type BauEintrag = readonly [x: number, art: BauArt, bis?: number];
+export type BauArt = "verlaatshus" | "laterne" | "kiebitz" | "museum" | "glockenhaus" | "gulfhof" | "kuh" | "weide"
+  | "muellerhaus" | "muehle-innen";
+/** Ein Bretterboden (Einwegboden): von, bis, Zeile. Traegt von oben, von unten springt man hindurch. */
+export type BodenEintrag = readonly [von: number, bis: number, zeile: number];
+/** Eine feste Wand, ein Kasten: von, bis, oben, unten (Zeilen). */
+export type WandEintrag = readonly [von: number, bis: number, oben: number, unten: number];
+/**
+ * Eine Tuer in einer Wand: bei `x` (SPERRE.BREIT breit), unten auf `zeile`, TUER_HOCH hoch. Sie
+ * geht auf, sobald ein Wolf am Riegel steht (linke Kante `riegel`, eine Kachel breit, auf
+ * `riegelZeile`, sonst auf `zeile`), und bleibt offen.
+ */
+export interface TuerEintrag { readonly x: number; readonly zeile: number; readonly riegel: number; readonly riegelZeile?: number }
+/**
+ * Ein Sackaufzug: zwei Koerbe, AUFZUG.BREIT breit, linke Kanten `a` und `b`, das Seil laeuft oben
+ * ueber Rollen von einem zum anderen. In Ruhe steht A oben (Oberkante auf Zeile `oben`) und B unten
+ * (Zeile `unten`); fahren sie, tauschen sie. Zwischen beiden steht oben eine Wand mit Tuer: Wer mit
+ * B ankommt, schiebt drueben den Riegel auf, und der andere kommt ueber die Treppe nach, ohne
+ * Korb A zu betreten. `schild`: wo das Schild steht (unten), sonst 3,5 Kacheln vor B.
+ */
+export interface AufzugEintrag {
+  readonly a: number; readonly b: number; readonly oben: number; readonly unten: number; readonly schild?: number;
+}
+/**
+ * Eine Fluegelbremse: Die Platte (linke Kante `platte`, auf dem Boden) loest die Bremse der
+ * Muehle Nr. `muehle` (MUEHLEN im Level). Der Ast (`ast`: von, bis, Zeile) ist der Einstieg: Von
+ * dort holt der steigende Fluegel einen Wolf ab. Hinauf kommt man nur mit Raeuberleiter.
+ */
+export interface BremsEintrag { readonly platte: number; readonly muehle: number; readonly ast: BodenEintrag }
 
 export interface KoopDaten {
   /** Ohne Angabe "allein". */
@@ -70,11 +106,20 @@ export interface KoopDaten {
   readonly KAMMERN?: ReadonlyArray<KammerEintrag>;
   readonly TUERME?: ReadonlyArray<TurmEintrag>;
   readonly BAUTEN?: ReadonlyArray<BauEintrag>;
+  readonly BOEDEN?: ReadonlyArray<BodenEintrag>;
+  readonly WAENDE?: ReadonlyArray<WandEintrag>;
+  readonly TUEREN?: ReadonlyArray<TuerEintrag>;
+  readonly AUFZUEGE?: ReadonlyArray<AufzugEintrag>;
+  readonly BREMSEN?: ReadonlyArray<BremsEintrag>;
+  /** Fuer die Bremse: die Muehlen des Levels (logik/schraegen.ts) und wo der Boden liegt. */
+  readonly MUEHLEN?: ReadonlyArray<MuehlenEintrag>;
+  readonly BODEN_ZEILE?: number;
 }
 
 export const leveltyp = (L: KoopDaten): Leveltyp => L.LEVELTYP ?? "allein";
 export const hatKoopStellen = (L: KoopDaten): boolean =>
-  !!(L.LEITERN?.length || L.PLATTEN?.length || L.PAESSE?.length || L.KAMMERN?.length || L.TUERME?.length);
+  !!(L.LEITERN?.length || L.PLATTEN?.length || L.PAESSE?.length || L.KAMMERN?.length || L.TUERME?.length
+     || L.AUFZUEGE?.length || L.BREMSEN?.length || L.TUEREN?.length);
 /** Ein Koop-Level startet nur zu zweit. */
 export const startbar = (L: KoopDaten, spieler: number): boolean => leveltyp(L) === "allein" || spieler >= 2;
 export const NUR_ZU_ZWEIT = "Geht nur zu zweit";
@@ -108,6 +153,11 @@ export const RAEUBER_HOEHE = RAEUBER.KOPF
   + (RAEUBER.SCHWUNG * RAEUBER.SCHWUNG / (2 * SCHWERKRAFT) - RAEUBER.SCHWUNG / 120) / KACHEL;
 /** So hoch ist die Pforte in der Mauer. */
 export const PFORTE_HOCH = 2.4;
+/**
+ * So hoch ist eine Tuer in der Muehle: hoeher als die Pforte, damit man in ihr springen kann -
+ * gleich dahinter liegt oft der Schacht eines Sackaufzugs, ueber den man hinwegspringt.
+ */
+export const TUER_HOCH = 3.6;
 
 export interface Unten { x: number; kopf: number; hockt: boolean; amBoden: boolean }
 export interface Oben { x: number; fuss: number; fussVorher: number; vy: number }
@@ -255,24 +305,142 @@ export function kammerSchritt(k: KammerStand, a: SperrenStand, b: SperrenStand, 
   return los;
 }
 
+// --- Sackaufzug (ADR 0089) ------------------------------------------------------
+
+export const AUFZUG = {
+  /** Breite eines Korbs und seine Dicke (Kacheln). */
+  BREIT: 2, DICKE: 0.4,
+  /** Kacheln je Sekunde: beladen, und leer zurueck in die Ruhelage. */
+  TEMPO: 3, ZURUECK: 1.5,
+  /** So lange (s) stehen beide leer, bevor sie zurueckfahren. */
+  WARTEN: 1,
+  /** So viel Luft (Kacheln) bleibt ueber dem Kopf eines Wolfs, auf den ein Korb sinken wuerde. */
+  LUFT: 0.15,
+} as const;
+
+/**
+ * `s` 0 in Ruhe (A oben, B unten) bis 1 (A unten, B oben). `zuletzt`: welcher Korb zuletzt
+ * einen Wolf dazubekam (0 A, 1 B, -1 keiner). `vorA`, `vorB`: wie viele eben darauf standen.
+ * `leer`: wie lange beide schon leer sind (s).
+ */
+export interface AufzugStand { s: number; zuletzt: number; vorA: number; vorB: number; leer: number }
+export const aufzugStart = (): AufzugStand => ({ s: 0, zuletzt: -1, vorA: 0, vorB: 0, leer: 0 });
+
+/** Wo die Oberkanten der beiden Koerbe stehen (Zeilen). */
+export function aufzugHoehen(e: AufzugEintrag, st: AufzugStand): { a: number; b: number } {
+  const h = e.unten - e.oben;
+  return { a: e.oben + st.s * h, b: e.unten - st.s * h };
+}
+
+/**
+ * Was die Szene hereingibt: wie viele Woelfe auf A und auf B stehen und wie viel Platz unter
+ * jedem Korb bis zum naechsten Kopf ist (Kacheln; Infinity, wenn keiner darunter steht).
+ */
+export interface AufzugLage { aufA: number; aufB: number; freiA: number; freiB: number }
+
+/**
+ * Ein Takt des Sackaufzugs. Gibt zurueck, um wie viel sich `s` bewegt hat.
+ *
+ *   - Stehen auf einem Korb mehr Woelfe als auf dem anderen, sinkt er.
+ *   - Gleich viele: Der Korb sinkt, auf den zuletzt einer gestiegen ist. Wer oben einsteigt,
+ *     waehrend der andere unten wartet, faehrt also hinunter, und der andere herauf. Oben
+ *     angekommen bleibt es so, solange beide stehen bleiben.
+ *   - Beide leer: nach AUFZUG.WARTEN langsam zurueck in die Ruhelage. So wartet nie einer
+ *     vor einem Korb, der unerreichbar oben steht.
+ *   - Nie auf einen Wolf: Ein sinkender Korb haelt ueber dem Kopf darunter an.
+ */
+export function aufzugSchritt(st: AufzugStand, e: AufzugEintrag, l: AufzugLage, dt: number): number {
+  const neuA = l.aufA > st.vorA, neuB = l.aufB > st.vorB;
+  if (neuA !== neuB) st.zuletzt = neuA ? 0 : 1;
+  else if (neuA) st.zuletzt = st.s < 0.5 ? 0 : 1;   // beide im selben Takt: der obere sinkt
+  st.vorA = l.aufA; st.vorB = l.aufB;
+  // r = 1: A sinkt (s waechst), r = -1: B sinkt.
+  let r = 0, tempo: number = AUFZUG.TEMPO;
+  if (l.aufA + l.aufB === 0) {
+    st.zuletzt = -1;
+    st.leer += dt;
+    if (st.leer >= AUFZUG.WARTEN) { r = -1; tempo = AUFZUG.ZURUECK; }
+  } else {
+    st.leer = 0;
+    if (l.aufA !== l.aufB) r = l.aufA > l.aufB ? 1 : -1;
+    else r = st.zuletzt === 1 ? -1 : st.zuletzt === 0 ? 1 : st.s < 0.5 ? 1 : -1;
+  }
+  const h = e.unten - e.oben;
+  let ds = r * tempo * dt / h;
+  if (ds > 0) ds = Math.min(ds, Math.max(0, (l.freiA - AUFZUG.LUFT) / h));
+  if (ds < 0) ds = -Math.min(-ds, Math.max(0, (l.freiB - AUFZUG.LUFT) / h));
+  const s = Math.min(1, Math.max(0, st.s + ds));
+  const d = s - st.s;
+  st.s = s;
+  return d;
+}
+
+/** Steht ein Wolf (Mitte, px) an diesem Riegel? */
+export const amTuerRiegel = (e: TuerEintrag, x: number, fuss: number, amBoden: boolean): boolean =>
+  amBoden && x >= e.riegel * KACHEL && x <= (e.riegel + 1) * KACHEL
+  && Math.abs(fuss - (e.riegelZeile ?? e.zeile) * KACHEL) < 6;
+
+// --- Fluegelbremse (ADR 0089) ----------------------------------------------------
+
+export const BREMSE = {
+  /** So viel schneller als im Wind laufen die Fluegel nach, bis sie stehen. */
+  NACHLAUF: 3,
+  /** Zeit von einer Ruhelage zur naechsten (s Muehlenzeit): ein Viertel der Umdrehung. */
+  VIERTEL: MUEHLE_UMLAUF / FLUEGEL_ZAHL,
+  /** So weit (Kacheln) liegt die Platte mindestens vom Ast: weiter, als man im Nachlauf laeuft. */
+  ABSTAND: 12,
+} as const;
+
+/** Die Muehlenzeit einer gebremsten Muehle, jetzt und einen Takt vorher (s). */
+export interface BremsStand { zeit: number; vorher: number }
+
+/**
+ * Ein Takt der Bremse. `geloest`: Es steht einer auf der Platte. Dann laeuft die Muehle mit dem
+ * Wind; sonst laeuft sie schnell bis zur naechsten Ruhelage (ein Vielfaches von VIERTEL: zwei
+ * Fluegel waagerecht in Nabenhoehe, zwei senkrecht) und steht dort.
+ */
+export function bremsSchritt(b: BremsStand, geloest: boolean, dt: number): void {
+  b.vorher = b.zeit;
+  if (geloest) { b.zeit += dt; return; }
+  const rest = b.zeit % BREMSE.VIERTEL;
+  if (rest === 0) return;
+  b.zeit = Math.min(b.zeit - rest + BREMSE.VIERTEL, b.zeit + dt * BREMSE.NACHLAUF);
+}
+
+/** Die Muehlenzeiten fuer schraegen(): je Muehle die Zeit ihrer Bremse, ungebremst undefined. */
+export function muehlenZeiten(L: KoopDaten, s: KoopStand, vorher: boolean, anzahl: number): Array<number | undefined> {
+  const z: Array<number | undefined> = Array.from({ length: anzahl }, () => undefined);
+  for (const [i, e] of (L.BREMSEN ?? []).entries()) {
+    const b = s.bremsen?.[i];
+    if (b) z[e.muehle] = vorher ? b.vorher : b.zeit;
+  }
+  return z;
+}
+
 // --- Der Stand aller Stellen ---------------------------------------------------
 
 export interface KoopStand {
-  /** Je Stelle ein Tor, in der Folge LEITERN (Pforte), PLATTEN, PAESSE, KAMMERN (oberes und unteres Tor). */
+  /** Je Stelle ein Tor, in der Folge LEITERN (Pforte), PLATTEN, PAESSE, KAMMERN (oberes und unteres Tor), TUEREN. */
   sperren: SperrenStand[];
   paesse: PassStand[];
   kammern: KammerStand[];
   /** Je Wolf: wie lange der Raeuberleiter-Schwung noch nicht gekuerzt wird (s). */
   schwung: number[];
+  /** Nur wo es sie gibt: So bleiben Stand und Pruefsumme der aelteren Level, wie sie waren. */
+  aufzuege?: AufzugStand[];
+  bremsen?: BremsStand[];
 }
 
 export function koopStart(L: KoopDaten, woelfe: number): KoopStand {
-  const n = (L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0) + 2 * (L.KAMMERN?.length ?? 0);
+  const n = (L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0) + 2 * (L.KAMMERN?.length ?? 0)
+    + (L.TUEREN?.length ?? 0);
   return {
     sperren: Array.from({ length: n }, () => ({ auf: 0, frei: 0, offen: false })),
     paesse: (L.PAESSE ?? []).map(passStart),
     kammern: (L.KAMMERN ?? []).map(() => ({ tiefe: 0, faehrt: false, unten: false })),
     schwung: Array.from({ length: woelfe }, () => 0),
+    ...(L.AUFZUEGE?.length ? { aufzuege: L.AUFZUEGE.map(aufzugStart) } : {}),
+    ...(L.BREMSEN?.length ? { bremsen: L.BREMSEN.map(() => ({ zeit: 0, vorher: 0 })) } : {}),
   };
 }
 
@@ -287,6 +455,7 @@ export function sperrenLage(L: KoopDaten): Array<{ von: number; bis: number; lin
     ...(L.PAESSE ?? []).map((e) => ({ von: e.sperre, bis: e.sperre + SPERRE.BREIT })),
     ...(L.KAMMERN ?? []).flatMap((e) => [{ von: e.von, bis: e.von + SPERRE.BREIT, links: e.oben, rechts: e.oben },
       { von: e.bis - SPERRE.BREIT, bis: e.bis, links: e.oben, rechts: e.unten }]),
+    ...(L.TUEREN ?? []).map((e) => ({ von: e.x, bis: e.x + SPERRE.BREIT, links: e.zeile, rechts: e.zeile })),
   ];
 }
 
@@ -297,7 +466,7 @@ export function sperrenLage(L: KoopDaten): Array<{ von: number; bis: number; lin
 export function sperreTrennt(L: KoopDaten, s: KoopStand, i: number): boolean {
   if (durchlaessig(s.sperren[i]!)) return false;
   const k = i - ((L.LEITERN?.length ?? 0) + (L.PLATTEN?.length ?? 0) + (L.PAESSE?.length ?? 0));
-  if (k >= 0 && k % 2 === 0) { const ks = s.kammern[k / 2]!; if (ks.faehrt || ks.unten) return false; }
+  if (k >= 0 && k < 2 * (L.KAMMERN?.length ?? 0) && k % 2 === 0) { const ks = s.kammern[k / 2]!; if (ks.faehrt || ks.unten) return false; }
   return true;
 }
 
@@ -369,6 +538,57 @@ export function koopRegeln(L: KoopDaten, kanal: ReadonlyArray<readonly [number, 
     b.push({ ok: e.hoch >= SOLO_HOEHE + 0.4 && e.hoch <= RAEUBER_HOEHE - 0.6,
       text: `Turm bei ${e.x}: Plattform ${e.hoch} hoch - allein zu hoch, mit Raeuberleiter sicher` });
     b.push({ ok: !nass(e.x - 2, e.x + e.breite + 2), text: `Turm bei ${e.x}: an Land` });
+  }
+  for (const e of L.AUFZUEGE ?? []) {
+    const hub = e.unten - e.oben, links = Math.min(e.a, e.b) + AUFZUG.BREIT, rechts = Math.max(e.a, e.b);
+    b.push({ ok: hub >= RAEUBER_HOEHE + 0.5 && hub <= 7,
+      text: `Sackaufzug bei ${e.a}: ${hub} Kacheln hinauf - auch mit Raeuberleiter nicht ohne ihn, und eine Fahrt, die man sieht` });
+    b.push({ ok: rechts - links >= 4, text: `Sackaufzug bei ${e.a}: Zwischen den Koerben Platz fuer Absatz, Wand und Tuer` });
+    const tuer = (L.TUEREN ?? []).find((t) => t.zeile === e.oben && t.x > links && t.x + SPERRE.BREIT < rechts);
+    b.push({ ok: !!tuer, text: `Sackaufzug bei ${e.a}: Oben zwischen den Koerben eine Tuer, durch die der andere nachkommt` });
+    if (!tuer) continue;
+    b.push({ ok: (L.WAENDE ?? []).some(([v, w, o, u]) => v <= tuer.x + 0.01 && w >= tuer.x + SPERRE.BREIT - 0.01
+        && o <= e.oben - RAEUBER_HOEHE - 0.5 && u >= e.oben - TUER_HOCH - 0.01),
+      text: `Sackaufzug bei ${e.a}: Ueber der Tuer die Wand bis unters Dach - auch mit Raeuberleiter kommt keiner hinueber` });
+    b.push({ ok: (e.b < tuer.x) === (tuer.riegel < tuer.x) && (tuer.riegelZeile ?? tuer.zeile) === e.oben,
+      text: `Sackaufzug bei ${e.a}: Der Riegel liegt drueben, wo Korb B ankommt` });
+    b.push({ ok: (e.a < tuer.x) !== (e.b < tuer.x), text: `Sackaufzug bei ${e.a}: Korb A auf der Seite der Treppe, Korb B auf der anderen` });
+  }
+  const boden = L.BODEN_ZEILE ?? 13;
+  for (const e of L.BREMSEN ?? []) {
+    const m = L.MUEHLEN?.[e.muehle];
+    b.push({ ok: !!m && !m.versatz, text: `Fluegelbremse bei ${e.platte}: Muehle ${e.muehle} gibt es, und sie startet in Ruhelage` });
+    if (!m) continue;
+    const [av, ab, az] = e.ast, galerie = m.galerie[2];
+    b.push({ ok: !nass(e.platte - 1, e.platte + PLATTE_BREIT + 1), text: `Fluegelbremse bei ${e.platte}: Platte an Land` });
+    b.push({ ok: e.platte + PLATTE_BREIT <= av - BREMSE.ABSTAND || e.platte >= ab + BREMSE.ABSTAND,
+      text: `Fluegelbremse bei ${e.platte}: Platte mindestens ${BREMSE.ABSTAND} Kacheln vom Ast - im Nachlauf kommt keiner allein hin` });
+    b.push({ ok: boden - az >= SOLO_HOEHE + 0.4 && boden - az <= RAEUBER_HOEHE - 0.6,
+      text: `Fluegelbremse bei ${e.platte}: Ast ${boden - az} hoch - allein zu hoch, mit Raeuberleiter sicher, oben Platz fuer einen` });
+    b.push({ ok: galerie >= m.nabe + 2 && galerie <= boden - RAEUBER_HOEHE - 0.5 && galerie <= az - SOLO_HOEHE - 0.5,
+      text: `Fluegelbremse bei ${e.platte}: Galerie (Zeile ${galerie}) weder mit Raeuberleiter vom Boden noch mit einem Sprung vom Ast zu erreichen` });
+    // Wie tief reicht ein tragender Fluegel (Zeilen)? In Ruhe und waehrend er sich dreht.
+    const tiefster = (t: number) => Math.max(-Infinity, ...schraegen([m], [], t).map((f) => Math.max(f.ay, f.by) / KACHEL));
+    let tief = -Infinity, holt = false;
+    for (let t = 0; t < MUEHLE_UMLAUF; t += 0.05) {
+      tief = Math.max(tief, tiefster(t));
+      for (const f of schraegen([m], [], t))
+        for (const x of [av + 0.2, (av + ab) / 2, ab - 0.2]) {
+          const p = anteilBei(f, x * KACHEL);
+          if (p === null) continue;
+          const y = punktAuf(f, p).y / KACHEL;
+          if (y > az - 2.4 && y < az + 0.3) holt = true;
+        }
+    }
+    b.push({ ok: tief <= boden - SOLO_HOEHE - 0.5,
+      text: `Fluegelbremse bei ${e.platte}: Kein Fluegel kommt dem Boden so nah, dass man allein hinaufspringt (tiefster Punkt Zeile ${tief.toFixed(2)})` });
+    b.push({ ok: tiefster(0) <= az - SOLO_HOEHE - 0.5,
+      text: `Fluegelbremse bei ${e.platte}: In Ruhe traegt kein Fluegel dort, wo man vom Ast hinkommt (Zeile ${tiefster(0).toFixed(2)})` });
+    b.push({ ok: holt, text: `Fluegelbremse bei ${e.platte}: Der steigende Fluegel kommt am Ast vorbei und holt den Wolf ab` });
+    // Oben angekommen laeuft man auf dem Fluegel zur Nabe und springt auf die Galerie: Er liegt dann ueber ihr.
+    const oben = schraegen([m], [], ((m.traegtBis ?? 42) - 0.1) / 360 * MUEHLE_UMLAUF).find((f) => f.id.endsWith(":0"));
+    b.push({ ok: !!oben && oben.ax / KACHEL < m.galerie[1] - 1 && oben.ay / KACHEL < galerie - 2,
+      text: `Fluegelbremse bei ${e.platte}: Oben liegt der Fluegel ueber der Galerie - wer zur Nabe laeuft, kommt hinauf` });
   }
   return b;
 }

@@ -18,6 +18,7 @@
 import Phaser from "phaser";
 import type { Level } from "../logik/level.js";
 import * as W from "../logik/werte.js";
+import { muehleInnen } from "./muehle-bild.js";
 
 type Grafik = Phaser.GameObjects.Graphics;
 
@@ -40,6 +41,8 @@ export function bautenMalen(s: Phaser.Scene, level: Level, boden: number): Kiebi
     else if (art === "gulfhof") gulfhof(s.add.graphics().setDepth(TIEFE_HAUS), x, W.k(bis ?? xk + 30), boden);
     else if (art === "kuh") kuh(s.add.graphics().setDepth(TIEFE_HAUS + 0.1), x, boden, i % 2 ? -1 : 1);
     else if (art === "weide") weidezaun(s.add.graphics().setDepth(TIEFE_HAUS + 0.2), x, W.k(bis ?? xk + 10), boden);
+    else if (art === "muellerhaus") muellerhaus(s.add.graphics().setDepth(TIEFE_HAUS), x, W.k(bis ?? xk + 10), boden);
+    else if (art === "muehle-innen") muehleInnen(s.add.graphics().setDepth(TIEFE_HAUS - 0.2), x, W.k(bis ?? xk + 40), boden, level.OBEN ?? 0);
     else {
       const bild = s.add.graphics().setDepth(TIEFE_DING + 0.2);
       voegel.push({ x, y: boden - 4, bild, blick: i % 2 ? -1 : 1 });
@@ -336,4 +339,21 @@ function weidezaun(g: Grafik, x: number, bis: number, boden: number): void {
   for (const y of [boden - 38, boden - 62]) g.beginPath().moveTo(x, y).lineTo(bis, y).strokePath();
   g.fillStyle(HOLZ);
   for (let px = x; px <= bis; px += W.k(2.5)) g.fillRect(px - 5, boden - 74, 10, 74);
+}
+
+/**
+ * DAS MUELLERHAUS neben der Muehle: Backstein, rote Dachpfannen, weisse Fenster. Sein Dach
+ * ist ein Weg hinunter (BOEDEN im Level); hier wird nur gemalt.
+ */
+function muellerhaus(g: Grafik, x: number, bis: number, boden: number): void {
+  const wand = W.k(3.2), first = W.k(2.6), b = bis - x;
+  mauer(g, x, boden - wand, b, wand);
+  flaeche(g.fillStyle(DACH_ROT), [x - 24, boden - wand + 6, x + W.k(1.5), boden - wand - first, bis - W.k(1.5), boden - wand - first, bis + 24, boden - wand + 6]);
+  g.fillStyle(0x9e4424);
+  for (let ry = boden - wand - first + 14; ry < boden - wand; ry += 14) {
+    const t = (boden - wand + 6 - ry) / (first + 6), ein = t * (W.k(1.5) + 24);
+    g.fillRect(x - 24 + ein, ry, b + 48 - 2 * ein, 3);
+  }
+  for (let fx = x + 30; fx < bis - 60; fx += 110) fenster(g, fx, boden - wand + 30, 36, 48);
+  g.fillStyle(0x24503a).fillRect(bis - 70, boden - W.k(2.2), 42, W.k(2.2)).lineStyle(3, WEISS).strokeRect(bis - 70, boden - W.k(2.2), 42, W.k(2.2));
 }

@@ -589,7 +589,7 @@ unter dem Reiter „Zusammen“, allein grau („Geht nur zu zweit“). Die Koop
 Reihe: Das erste ist zu zweit offen, jedes weitere, sobald das davor zusammen geschafft ist; bis
 dahin steht auf der Kachel etwa „Erst „An der Schleuse“ zusammen schaffen“. Am Ziel führt „weiter“
 zum nächsten Koop-Level ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe.md)).
-`npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
+`npm run level:pruefen` wacht darüber. Sechs Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
 |---|---|
@@ -597,6 +597,8 @@ zum nächsten Koop-Level ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe
 | **Zwei Platten** | auf jeder Platte steht einer, dann senkt sich das Schleusentor; es bleibt kurz offen, schließt nie auf einem Wolf und bleibt offen, wenn beide durch sind |
 | **Doppelpass** | den gelb umrandeten Ball dem anderen zuspielen, der schießt ihn ins Tor, jedes Stück binnen 3 s; dann geht das Tor dahinter auf |
 | **Schleuse** | beide Platten auf dem oberen Ufer öffnen das obere Tor; stehen beide im Kahn und ist das Tor zu, fährt die Kammer hinunter („Alle an Bord!“), unten geht das untere Tor auf |
+| **Bremse** | steht einer auf der Platte, drehen sich die Mühlenflügel; der andere steigt per Räuberleiter auf den Ast der Weide, der Flügel holt ihn ab, oben läuft er zur Nabe und springt auf die Galerie. Geht der Plattensteher herunter, laufen die Flügel noch bis zum „+“ nach |
+| **Sackaufzug** | zwei Körbe an einem Seil: einer wartet unten in Korb B, der andere steigt über die Treppe oben in Korb A. A sinkt, B steigt („Einer runter, einer rauf!“). Oben schiebt der Angekommene den Riegel der Tür auf, und der andere kommt über die Treppe nach. Leer fahren die Körbe zurück, kein Korb sinkt auf einen Wolf ([ADR 0089](../decisions/0089-sackaufzug-und-fluegelbremse.md)) |
 
 Dazu gibt es **Türme**, auf deren Plattform man nur mit Räuberleiter kommt.
 
@@ -620,6 +622,14 @@ nicht, die bekannten sehen anders aus und kommen öfter:
 Pokale und die Bälle oben auf Wällen und Türmen gibt es nur zu zweit. Sechs Füchse laufen, keiner
 an einer Stelle. Den Kühen auf der Weide geschieht nichts.
 
+Das dritte ist **„In der Mühle“** (`?level=muehle&spieler=2`), an der Galerieholländer-Mühle in
+Ostgroßefehn. Am Kanal liegen Mehlsäcke am Kai und eine Tjalk. An der Mühle löst einer die
+Flügelbremse, der andere fährt auf einem Flügel zur Galerie und öffnet von dort die Tür. Innen
+geht es mit zwei Sackaufzügen vom Erdboden bis zum Kappenboden, dann über das Dach des
+Müllerhauses hinaus, mit einem Doppelpass vor dem Stadion. Die drei Pokale gibt es nur
+gemeinsam: Bronze über den Mehlsäcken (Räuberleiter), Silber auf der Galerie, Gold über dem
+Balken auf dem Kappenboden (Räuberleiter).
+
 Ausprobieren lassen sich die Stellen einzeln auf der Bühne: `?level=koop-probe&spieler=2`, in
 der Auswahl mit `?buehnen`. Prüfen:
 
@@ -628,7 +638,7 @@ der Auswahl mit `?buehnen`. Prüfen:
 
 Dass ein Koop-Level **zu zweit zu schaffen** ist, beweist eine feste Tastenfolge für beide.
 Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
-`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs` (oder `regie/wallhecken.mjs`).
+`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs` (oder `regie/wallhecken.mjs`, `regie/muehle.mjs`).
 Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
 `--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge, und die CI spielt
 jede Folge im Bestweg-Job im Browser nach.
