@@ -139,3 +139,28 @@ In der CI zeichnet Chrome ohne Grafikkarte mit Canvas, dort entfällt dieser Sch
 **Verworfen.** Den Fehlercode an einen Server schicken: Das Spiel sendet ohne „Online“ nichts
 ([0004](0004-offline-zuerst-backend-spaeter.md)), und Eltern können die Zeile ablesen. Die ganze
 Fehlermeldung samt Stapel zeigen: zu lang für den Schirm, und Pfade gehören nicht vor ein Kind.
+
+## Nachtrag vom 30.12.2026 — das Vorausholen schreibt jede Lade-Methode mit
+
+**Anlass.** Der Fehlercode aus dem vorigen Nachtrag nannte die Ursache des Hängens:
+`e.load.addFile is not a function`. Das Vorausholen (`vorholen` in `laden.ts`) gibt der
+preload-Arbeit der nächsten Szene einen Mitschreiber, der nur `atlas`, `image` und `json` kannte;
+die Farbkarten eines eigenen Looks laden über `addFile` ([0085](0085-fanshop-vorschau-in-scheiben.md)).
+Das Menü warf so im gebauten Spiel bei jedem Profil mit eigenem Look. Im Entwicklungsserver lief
+das Vorausholen gar nicht, darum sah es keine Prüfung.
+
+**Entscheidung.** Die Weiche in `karteLaden` (bei einem Lader ohne `addFile` geht es über
+`load.image`) und `try`/`catch` um den Bedarf kamen als eigene Korrektur. Dazu:
+
+1. Der Mitschreiber ist ein `Proxy`: Jede Lade-Methode schreibt ihre Zeichenketten mit, auch aus
+   Listen und Konfigurationen. Was keine Datei des Spiels ist, fällt beim Abgleich mit dem
+   Verzeichnis heraus. `addFile` fehlt mit Absicht, eine eigene Dateiart braucht einen echten Lader.
+2. Der Bedarf läuft auch im Entwicklungsserver, und ein Fehler darin wirft dort laut. Nur das Holen
+   selbst bleibt dem Bau, weil es dort Fingerabdrücke und `immutable` gibt. Im Bau wird bei einem
+   Fehler nur das Vorausholen übersprungen.
+3. `werkzeug/app-pruefen.mjs`, Teil 6, startet im gebauten Spiel ein Profil mit eigenem Fell, Augen
+   und Muster: Das Menü muss kommen, ohne Startfehler, und die drei Farbkarten müssen angefragt sein.
+   Ohne die Korrektur ist die Prüfung rot, mit dem Fehlercode vom Tablet.
+
+Hintergrund und was dabei verworfen wurde (ein Mischstand im Service Worker):
+[`wissen/2026-12-30-start-haengt-nur-im-bau.md`](../wissen/2026-12-30-start-haengt-nur-im-bau.md).

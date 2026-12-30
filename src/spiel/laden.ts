@@ -118,22 +118,42 @@ function fehlendesMelden(kulisse: Phaser.Textures.Texture): void {
  * sie dann ohne Anfrage aus dem Speicher. `bedarf` ist die preload-Arbeit der
  * naechsten Szene, gegen einen Lader, der nur mitschreibt.
  *
- * Nicht im Entwicklungsserver (dort gibt es keinen Fingerabdruck) und nicht,
- * wenn das Geraet Datensparen verlangt. Eins nach dem anderen und mit
+ * Holen nicht im Entwicklungsserver (dort gibt es keinen Fingerabdruck) und
+ * nicht, wenn das Geraet Datensparen verlangt. Eins nach dem anderen und mit
  * niedriger Prioritaet, damit es nichts verdraengt, was gerade gebraucht wird.
+ *
+ * DER MITSCHREIBER kennt jede Lade-Methode (atlas, image, json, aber auch
+ * spritesheet, audio ...) und merkt sich alle Adressen darin; was keine Datei
+ * des Spiels ist (der Schluessel), faellt beim Abgleich mit dem Verzeichnis
+ * heraus. Nur `addFile` fehlt mit Absicht: Eine eigene Dateiart braucht einen
+ * echten Lader, wolf-look.ts nimmt dann load.image. Am 30.12.2026 kannte der
+ * Mitschreiber nur drei Methoden, und das Menue warf im gebauten Spiel bei
+ * jedem Profil mit eigenem Fell (karteLaden rief addFile) - der
+ * Entwicklungsserver rief `bedarf` gar nicht auf, keine Pruefung sah es.
+ * Darum laeuft `bedarf` jetzt auch dort, und ein Fehler wirft dort laut;
+ * im gebauten Spiel wird nur das Vorausholen uebersprungen.
  */
 export function vorholen(spiel: Phaser.Game, bedarf: (s: Phaser.Scene) => void): void {
-  if (import.meta.env.DEV) return;
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
   const namen: string[] = [];
-  const merken = (...n: unknown[]): void => { for (const x of n) if (typeof x === "string") namen.push(x); };
-  const mitschreiber = {
-    load: { atlas: (_k: string, a: string, b: string) => merken(a, b), image: (_k: string, a: string) => merken(a),
-            json: (_k: string, a: string) => merken(a) },
-    textures: spiel.textures, cache: spiel.cache,
-  } as unknown as Phaser.Scene;
+  const merken = (...n: unknown[]): void => {
+    for (const x of n) {
+      if (typeof x === "string") namen.push(x);
+      else if (Array.isArray(x)) merken(...x);
+      else if (x && typeof x === "object") merken(...Object.values(x));
+    }
+  };
+  const load = new Proxy({}, {
+    get: (_z, name) => (typeof name !== "string" || name === "addFile" ? undefined : (...a: unknown[]) => merken(...a)),
+  });
+  const mitschreiber = { load, textures: spiel.textures, cache: spiel.cache } as unknown as Phaser.Scene;
   // Vorausholen ist Kuer: Was dabei schiefgeht, darf die Szene, die gerade startet, nie mitreissen.
-  try { bedarf(mitschreiber); } catch (f) { console.warn("Vorausholen uebersprungen:", f); return; }
+  try { bedarf(mitschreiber); } catch (f) {
+    if (import.meta.env.DEV) throw f;
+    console.warn("Vorausholen uebersprungen:", f);
+    return;
+  }
+  if (import.meta.env.DEV) return;
   const adressen = [...new Set(namen.filter(dateiDa).map(dateiAdresse))];
   void (async () => {
     for (const a of adressen) {

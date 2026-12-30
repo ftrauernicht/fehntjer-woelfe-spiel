@@ -53,6 +53,8 @@ import { Dauerrate } from "../src/logik/bildrate.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
 import { anlegen, INDEX_SCHLUESSEL, leer, schluessel } from "../src/logik/profile.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
+import { alsText as fanshopText, kaufen, leer as fanshopLeer } from "../src/logik/fanshop.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const SPIEL = join(WURZEL, "ausgabe", "spiel");
@@ -265,7 +267,7 @@ try {
   aufraeumen.unshift(() => ws.close());
 
   /** Ein frischer Browser-Kontext (leerer Speicher, kein Service Worker) mit einer Seite, wie ein Geraet. */
-  async function geraet({ breite, hoehe, dpr = 1, mobil = false, touch = false, ua = null, profil = false, geschafft = false, aufforderung = false, standard = false, absturz = false }) {
+  async function geraet({ breite, hoehe, dpr = 1, mobil = false, touch = false, ua = null, profil = false, geschafft = false, aufforderung = false, standard = false, absturz = false, look = null }) {
     // Der Standard-Kontext ist ein echtes (leeres) Profil; nur dort haelt Chrome das Spiel fuer installierbar,
     // ein eigener Kontext gilt als Inkognito-Fenster. Er wird nur einmal benutzt, als erstes Geraet.
     const browserContextId = standard ? undefined : (await cdp("Target.createBrowserContext", {})).browserContextId;
@@ -286,6 +288,7 @@ try {
       if (${profil} && !localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
         localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(profile))});
         if (${geschafft}) localStorage.setItem(${jsWert(schluessel("pruefung01", "erfolge"))}, ${jsWert(JSON.stringify(erfolge))});
+        if (${look !== null}) localStorage.setItem(${jsWert(schluessel("pruefung01", "fanshop"))}, ${jsWert(look ?? "")});
       }
       // Ein Absturz in create(), wie auf dem Tablet am 30.12.2026: Die erste Schrift der Szene wirft,
       // sobald der Balken auf 100 % steht. window.name = "heil" schaltet ihn ab (ueberlebt das Neuladen).
@@ -602,6 +605,39 @@ try {
       await g.werten(`window.__kontext.restoreContext()`);
       pruefe(await bis(async () => !(await startfehler(g)).klasse.includes("fehler"), 8000), "kommt der Kontext zurueck, geht der Hinweis wieder");
     }
+    await g.zu();
+  }
+
+  // --- 6. Ein Profil mit eigenem Look: Vorausholen im gebauten Spiel ------------------------------
+  // Am 30.12.2026 warf das Menue im gebauten Spiel bei jedem Profil mit eigenem Fell: Das
+  // Vorausholen (laden.ts) gibt den Ladern der naechsten Szene einen Mitschreiber, und der kannte
+  // addFile nicht, das wolf-look.ts fuer die Farbkarten braucht. Im Entwicklungsserver lief das
+  // Vorausholen nie, darum sah es keine Pruefung.
+  console.log("6. Profil mit eigenem Look (Fell, Augen, Muster): Menue und Vorausholen im gebauten Spiel");
+  {
+    const artikel = (id) => KATALOG.find((a) => a.id === id);
+    let stand = fanshopLeer(), jetzt = Date.UTC(2026, 11, 29, 17);
+    for (const id of ["fell-blau", "augen-gruen", "muster-flecken"]) {
+      const k = kaufen(stand, artikel(id), 9999, jetzt += 1000);
+      if (!k.ok) throw new Error(`Fanshop: ${id} nicht gekauft (${k.grund})`);
+      stand = k.stand;
+    }
+    const g = await geraet({ ...TABLET, geschafft: true, look: fanshopText(stand, jetzt) });
+    await g.s("Page.addScriptToEvaluateOnNewDocument", { source: `window.__warnungen = []; { const w = console.warn; console.warn = (...a) => { window.__warnungen.push(a.map(String).join(" ")); w.apply(console, a); }; }` });
+    await gehe(g);
+    const menue = await g.imMenue();
+    const f = await startfehler(g);
+    pruefe(menue && f.marke === null && !f.klasse.includes("fehler"), `das Menue kommt, kein Startfehler (${f.marke ?? f.spiel})`);
+    const KARTEN = ["wolf-bereiche-", "wolf-augen-", "wolf-muster-flecken-"];
+    const geholt = async () => g.werten(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname.split("/").pop())`);
+    const alle = await bis(async () => { const n = await geholt(); return KARTEN.every((k) => n.some((d) => d.startsWith(k))); }, 30000);
+    const namen = await geholt();
+    pruefe(alle, `das Vorausholen hat die Farbkarten des Looks angefragt (${KARTEN.map((k) => `${k}…: ${namen.some((d) => d.startsWith(k)) ? "ja" : "nein"}`).join(", ")})`);
+    const warn = await g.werten("window.__warnungen");
+    pruefe(!warn.some((w) => w.includes("Vorausholen")) && g.fehler().length === 0,
+      `nichts uebersprungen, kein Fehler im Spiel (${[...warn.filter((w) => w.includes("Vorausholen")), ...g.fehler()].join(" | ") || "keiner"})`);
+    await schlaf(800);   // die Ladeanzeige blendet aus
+    await g.foto("app-look-menue");
     await g.zu();
   }
 } catch (f) {
