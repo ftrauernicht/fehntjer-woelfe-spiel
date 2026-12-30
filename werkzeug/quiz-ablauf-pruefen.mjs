@@ -164,8 +164,11 @@ console.log("3. Fuenf Fragen");
   await druck("Enter");
   pruefe(await bis(`q.seite === "frage" && q.fragen.length === 5`, 2000), "Enter (beim Loslassen): fuenf Fragen, die erste steht da");
   const fr = await frage(`q.fragen.map((f) => ({ fach: f.fach, stufe: f.stufe, n: f.antworten.length, richtig: f.richtig }))`);
-  pruefe(fr.every((f) => f.fach === "mathe" && f.n === 3 && f.richtig >= 0 && f.richtig < 3),
-    "ohne freigegebene Fussballfragen: nur Mathe, je drei Antworten");
+  // Ob Fussball dabei sein darf, haengt am Katalog: nur freigegebene Fragen fuer Klasse 1.
+  const fussballK1 = await werten(`Promise.all([${MOD("logik/quiz")}, ${MOD("spiel/quiz-ablage")}]).then(([l, a]) => l.fussballFuer(a.KATALOG, 1, a.heute().iso).length)`);
+  pruefe(fr.every((f) => (f.fach === "mathe" || (fussballK1 > 0 && f.fach === "fussball")) && f.n === 3 && f.richtig >= 0 && f.richtig < 3),
+    fussballK1 > 0 ? `Mathe und freigegebener Fussball (${fussballK1} Fragen fuer Klasse 1), je drei Antworten`
+      : "ohne freigegebene Fussballfragen: nur Mathe, je drei Antworten");
   pruefe(fr.every((f) => f.stufe === 1), "alle aus Klasse 1 (noch keine Antworten fuer die Anpassung)");
   pruefe(await frage(`q.knoepfe.filter((k) => k.name.startsWith("antwort-")).every((k) => k.rahmen.displayWidth >= 300 && k.rahmen.displayHeight >= 120)`),
     "drei grosse Antwortknoepfe");
@@ -346,7 +349,10 @@ console.log("9. Im Menue: Klasse und Elternbereich");
   await menueKlick("q-mischung-beides");
   const s1 = await mit("spiel/quiz-ablage", `x.quizStandVon(${jsWert(id)})`);
   pruefe(s1.klasse === 3 && s1.jugend === "D" && s1.mischung === "beides", "Klasse 3, Jugend D, beides: fuer dieses Profil gemerkt");
-  pruefe(await frage(`m.ebene.list.some((o) => o.name === "fussball-noch-nicht" && o.visible)`), "ohne freigegebene Fussballfragen steht: kommt noch, bis dahin Mathe");
+  const fussballK3 = await werten(`Promise.all([${MOD("logik/quiz")}, ${MOD("spiel/quiz-ablage")}]).then(([l, a]) => l.fussballFuer(a.KATALOG, 3, a.heute().iso).length)`);
+  pruefe(await frage(`m.ebene.list.some((o) => o.name === "fussball-noch-nicht" && o.visible)`) === (fussballK3 === 0),
+    fussballK3 === 0 ? "ohne freigegebene Fussballfragen steht: kommt noch, bis dahin Mathe"
+      : `mit freigegebenen Fussballfragen (${fussballK3} fuer Klasse 3) steht kein „kommt noch“`);
   pruefe(await frage(`m.ebene.list.some((o) => typeof o.text === "string" && / von \\d+$/.test(o.text))`), "die Woche zeigt richtige Antworten von heute");
   await randFrei("nichts laeuft ueber");
   await menueKlick("q-jugend");
