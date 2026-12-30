@@ -92,8 +92,8 @@ freigegeben, die nur erscheint, solange auf dem Gerät noch kein Profil gespeich
 
 ### Offen
 
-- ~~Ein eigenes Winken in der Figur.~~ Erledigt, siehe Nachtrag „Der Wolf winkt“. Die Abnahme der
-  Animation durch den Betreiber steht noch aus ([0012](0012-jede-animation-wird-einzeln-abgenommen.md)).
+- ~~Ein eigenes Winken in der Figur.~~ Erledigt, siehe Nachtrag „Der Wolf winkt“. Vom Betreiber am
+  30.12.2026 abgenommen ([0012](0012-jede-animation-wird-einzeln-abgenommen.md)).
 - Auf echten Tablets ansehen, wie Eltern mit der Seite zurechtkommen.
 
 ## Nachtrag 30.12.2026: Der Wolf winkt
