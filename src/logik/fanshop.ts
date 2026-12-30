@@ -246,12 +246,20 @@ export interface FanshopStand {
   readonly gesehen: readonly string[];
   /** Wie oft jedes Level geschafft wurde, allein oder zusammen. Bringt ABSCHLUSSPUNKTE je Mal. */
   readonly abschluesse: Readonly<Record<string, number>>;
+  /**
+   * DAS BONUSKONTO (ADR 0087): je Bonusrunde des Quiz "<tag>:<zeit>" -> Punkte.
+   * Eine Runde ohne richtige Antwort steht mit 0 da: Sie zaehlt fuer die
+   * Grenze am Tag. Fehlt alles (alter Stand), ist der Bonus 0.
+   */
+  readonly bonus: Readonly<Record<string, number>>;
+  /** Verdichtete Tage: "<tag>" -> Punkte und Runden. Siehe `bonusVerdichten`. */
+  readonly bonusTage: Readonly<Record<string, { readonly punkte: number; readonly runden: number }>>;
   /** Eintraege, die eine neuere Fassung geschrieben hat: unverstanden, aber nicht verloren. */
   readonly fremd: readonly string[];
 }
 
 export const leer = (): FanshopStand =>
-  ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {}, fremd: [] });
+  ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {}, bonus: {}, bonusTage: {}, fremd: [] });
 
 /**
  * GESPEICHERT WIRD EINE MENGE (logik/abgleich.ts, Teil "fanshop"), damit zwei
@@ -263,10 +271,17 @@ export const leer = (): FanshopStand =>
  *   sah:<artikel>                  im Laden gesehen
  *   ziel:<level>:<anzahl>          so oft geschafft (mehrere: die groesste Zahl)
  *   trage:<platz>:<zeit>:<artikel> angelegt (mehrere: die juengste Wahl gilt)
+ *   bonus:<tag>:<zeit>:<punkte>    eine Bonusrunde des Quiz (ADR 0087)
+ *   bonustag:<tag>:<punkte>:<runden> ein verdichteter Tag (mehrere: je das Groessere)
  *
  * Abschluesse als groesste Zahl statt als Zaehler: Spielt ein Kind an zwei
  * Geraeten, verliert der Abgleich hoechstens ein paar Abschlusspunkte - er
  * zaehlt nie doppelt (logik/abgleich.ts, Kopf).
+ *
+ * Bonusrunden haben ihre Zeit im Eintrag: Zwei Geraete, zwei Runden, zwei
+ * Eintraege - die Vereinigung zaehlt beide und keine doppelt. Ein aelterer Bau
+ * kennt "bonus" nicht, legt es unter `fremd` ab und schreibt es unveraendert
+ * zurueck; er zeigt nur weniger Punkte an, bis er neu geladen ist.
  */
 const KENNUNG = /^[a-z0-9-]+$/;
 const ganz = (t: string | undefined): number | null => {
@@ -289,7 +304,8 @@ export function lesen(text: string | null): FanshopStand | null {
   if (!roh || typeof roh !== "object") return leer();
   if (typeof roh.version === "number" && roh.version > VERSION) return null;
   if (!Array.isArray(roh.dinge)) return leer();
-  const besitz: Record<string, number> = {}, abschluesse: Record<string, number> = {};
+  const besitz: Record<string, number> = {}, abschluesse: Record<string, number> = {}, bonus: Record<string, number> = {};
+  const bonusTage: Record<string, { punkte: number; runden: number }> = {};
   const angelegt: Partial<Record<Platz, Wahl>> = {};
   const gesehen = new Set<string>(), fremd = new Set<string>();
   for (const d of roh.dinge) {
@@ -312,11 +328,16 @@ export function lesen(text: string | null): FanshopStand | null {
       // verstanden, aber beim Schreiben behalten - sonst nimmt ein altes Geraet
       // dem Wolf beim naechsten Abgleich die Brille wieder ab.
       fremd.add(d);
-    } else if (!["hat", "sah", "ziel", "trage"].includes(art!)) {
+    } else if (art === "bonus" && teil.length === 3 && TAG.test(teil[0]!) && ganz(teil[1]) !== null && ganz(teil[2]) !== null) {
+      bonus[`${teil[0]}:${ganz(teil[1])}`] = Math.min(ganz(teil[2])!, BONUS_RUNDE_HOECHSTENS);
+    } else if (art === "bonustag" && teil.length === 3 && TAG.test(teil[0]!) && ganz(teil[1]) !== null && ganz(teil[2]) !== null) {
+      const alt = bonusTage[teil[0]!];
+      bonusTage[teil[0]!] = { punkte: Math.max(alt?.punkte ?? 0, ganz(teil[1])!), runden: Math.max(alt?.runden ?? 0, ganz(teil[2])!) };
+    } else if (!["hat", "sah", "ziel", "trage", "bonus", "bonustag"].includes(art!)) {
       fremd.add(d);
     }
   }
-  return { version: VERSION, besitz, angelegt, gesehen: [...gesehen].sort(), abschluesse, fremd: [...fremd].sort() };
+  return { version: VERSION, besitz, angelegt, gesehen: [...gesehen].sort(), abschluesse, bonus, bonusTage, fremd: [...fremd].sort() };
 }
 
 /** Zum Speichern: die Menge, wie logik/abgleich.ts sie kennt (`Menge`). */
@@ -326,6 +347,8 @@ export function alsText(s: FanshopStand, jetzt: number): string {
     ...s.gesehen.map((id) => `sah:${id}`),
     ...Object.entries(s.abschluesse).map(([l, n]) => `ziel:${l}:${n}`),
     ...Object.entries(s.angelegt).map(([p, w]) => `trage:${p}:${w!.zeit}:${w!.id}`),
+    ...Object.entries(s.bonus).map(([k, n]) => `bonus:${k}:${n}`),
+    ...Object.entries(s.bonusTage).map(([t, b]) => `bonustag:${t}:${b.punkte}:${b.runden}`),
     ...s.fremd,
   ].sort();
   return JSON.stringify({ version: VERSION, dinge, geaendert: jetzt });
@@ -345,7 +368,59 @@ export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
 export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[],
                            zusammen: Erfolge = keine(), koopReihe: readonly string[] = []): number {
   const aus = Object.values(s.besitz).reduce((a, b) => a + b, 0);
-  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe - aus);
+  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) - aus);
+}
+
+// --- DAS BONUSKONTO (ADR 0087) ---------------------------------------------------
+
+/** Ein Tag als JJJJMMTT, nach der Uhr des Geraets. */
+const TAG = /^\d{8}$/;
+/** Mehr bringt eine Runde nie - ein kaputter oder gefaelschter Eintrag macht niemanden reich. */
+export const BONUS_RUNDE_HOECHSTENS = 1000;
+
+/** Je Tag, was er gebracht hat: verdichtet oder einzeln, je das Groessere (nie doppelt). */
+export function bonusJeTag(s: FanshopStand): Map<string, { punkte: number; runden: number }> {
+  const tage = new Map<string, { punkte: number; runden: number }>();
+  for (const [k, n] of Object.entries(s.bonus)) {
+    const t = k.slice(0, 8), alt = tage.get(t) ?? { punkte: 0, runden: 0 };
+    tage.set(t, { punkte: alt.punkte + n, runden: alt.runden + 1 });
+  }
+  for (const [t, b] of Object.entries(s.bonusTage)) {
+    const einzeln = tage.get(t) ?? { punkte: 0, runden: 0 };
+    tage.set(t, { punkte: Math.max(einzeln.punkte, b.punkte), runden: Math.max(einzeln.runden, b.runden) });
+  }
+  return tage;
+}
+
+/** Alles, was das Quiz je gebracht hat. */
+export const bonusSumme = (s: FanshopStand): number => [...bonusJeTag(s).values()].reduce((a, b) => a + b.punkte, 0);
+
+/** Wie viele Bonusrunden an diesem Tag schon gespielt sind. */
+export const bonusRunden = (s: FanshopStand, tag: string): number => bonusJeTag(s).get(tag)?.runden ?? 0;
+
+/** Eine Bonusrunde gutschreiben. `zeit` (ms) macht sie eindeutig, auch ueber Geraete hinweg. */
+export function bonusGutschreiben(s: FanshopStand, tag: string, zeit: number, punkte: number): FanshopStand {
+  if (!TAG.test(tag) || !Number.isInteger(zeit) || zeit < 0) return s;
+  let k = `${tag}:${zeit}`;
+  while (k in s.bonus) k = `${tag}:${++zeit}`;
+  return { ...s, bonus: { ...s.bonus, [k]: Math.max(0, Math.min(BONUS_RUNDE_HOECHSTENS, Math.floor(punkte))) } };
+}
+
+/**
+ * ALTE TAGE VERDICHTEN: Jede Runde ist ein Eintrag, zehn am Tag waeren im Jahr
+ * rund 110 KB - der Abgleich nimmt hoechstens 64 KB je Profil (logik/kopplung.ts).
+ * Tage vor `grenze` (JJJJMMTT) werden zu einem Eintrag je Tag. Kommen spaeter
+ * noch einzelne Runden dieses Tages von einem anderen Geraet, gilt je das
+ * Groessere: Dabei kann hoechstens eine Runde verloren gehen, die dort offline
+ * gespielt wurde, gezaehlt wird nie doppelt - wie bei den Abschluessen.
+ */
+export function bonusVerdichten(s: FanshopStand, grenze: string): FanshopStand {
+  const alt = Object.keys(s.bonus).filter((k) => k.slice(0, 8) < grenze);
+  if (!alt.length) return s;
+  const tage = bonusJeTag(s), bonus = { ...s.bonus }, bonusTage = { ...s.bonusTage };
+  for (const k of alt) delete bonus[k];
+  for (const t of new Set(alt.map((k) => k.slice(0, 8)))) bonusTage[t] = tage.get(t)!;
+  return { ...s, bonus, bonusTage };
 }
 
 export const besitzt = (s: FanshopStand, a: Artikel): boolean => !!a.grund || a.id in s.besitz;

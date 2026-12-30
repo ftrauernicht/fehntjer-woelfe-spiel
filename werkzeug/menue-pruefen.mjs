@@ -514,7 +514,7 @@ try {
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
   const sortiert = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, appSpaeter: 0, bestenliste: false, browserTippGezeigt: false, landschaft: true, online: false, touch: "auto", version: 1 }),
+  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, appSpaeter: 0, bestenliste: false, browserTippGezeigt: false, landschaft: true, online: false, quiz: true, touch: "auto", version: 1 }),
     "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
