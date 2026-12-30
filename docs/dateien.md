@@ -217,6 +217,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
                  vollbild.ts       Vollbild beim ersten Tippen und über den Knopf im Menü; als App nicht
+                 ladeanzeige.ts    der Balken nach Bytes je Szene; Zeitgrenzen nach 100 % und ohne Daten (ADR 0056)
+                 start-wache.ts    kein stummes Haengen: Fehler beim Start zeigen, mit kurzem Fehlercode; „Noch mal versuchen“ verwirft die Dateien des Service Workers (ADR 0056, Nachtrag)
                  app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? Welcher Browser? (ADR 0079, 0084)
                  app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, und der Tipp „anderer Browser“ (ADR 0079, 0084)
                  dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen

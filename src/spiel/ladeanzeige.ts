@@ -16,25 +16,37 @@
  *
  * Nebenbei sagt sie dem Messwerkzeug, wo das Spiel steht: `data-spiel` an
  * <html> (laedt, menue, auswahl, level, fanshop) - werkzeug/ladezeit-pruefen.mjs.
+ *
+ * Sie haengt nie stumm (Nachtrag 30.12.2026, start-wache.ts): Steht der Balken
+ * auf 99 % oder mehr (eine kleine Datei, die nicht kommt, laesst ihn dort
+ * stehen) und die Szene ist NACH_100_MS spaeter nicht da, oder kommt
+ * OHNE_FORTSCHRITT_MS lang kein Byte, zeigt sie den Fehlerzustand mit Code.
+ * Kommt die Szene doch noch, geht der Hinweis wieder - ein langsames Geraet
+ * soll nicht mit einem Fehler ueber einem laufenden Spiel stehen bleiben.
+ * Den Knopf "Noch mal versuchen" bedient start-wache.ts.
  */
 import Phaser from "phaser";
 import { dateiBytes } from "./dateien.js";
+import { letzteMeldung, startFehler, szeneDa, szeneLaedt } from "./start-wache.js";
 
 const VERZOEGERT_MS = 250;
+/** So lange darf eine Szene ab 99 % zum Laden des Rests und zum Aufbauen brauchen. Ein Level auf einem alten Tablet braucht wenige Sekunden. */
+export const NACH_100_MS = 15_000;
+/** So lange ohne ein einziges neues Byte: Dann haengt eine Anfrage. */
+export const OHNE_FORTSCHRITT_MS = 60_000;
 const kasten = (): HTMLElement | null => document.getElementById("laden");
-
-// Der Knopf "Noch mal versuchen" - hier, nicht als onclick im HTML: Die CSP erlaubt kein Skript in der Seite.
-document.querySelector("#laden [data-neu]")?.addEventListener("click", () => location.reload());
 
 export function zustandMelden(zustand: string): void { document.documentElement.dataset["spiel"] = zustand; }
 
-function stand(anteil: number): void {
+/** Gibt die angezeigte Zahl zurueck: Bei "100 %" kann noch eine kleine Datei fehlen (gerundet). */
+function stand(anteil: number): number {
   const k = kasten();
-  if (!k) return;
   const p = Math.round(Math.max(0, Math.min(1, anteil)) * 100);
+  if (!k) return p;
   k.style.setProperty("--anteil-zahl", String(p / 100));
   k.querySelector("[data-prozent]")!.textContent = `${p} %`;
   k.classList.add("mit-stand");
+  return p;
 }
 
 function zeigen(an: boolean): void {
@@ -59,6 +71,19 @@ export function ladeanzeigeAnhaengen(szene: Phaser.Scene, zustand: string): void
   const lader = szene.load;
   let dateien: Phaser.Loader.File[] = [];
   let uhr: ReturnType<typeof setTimeout> | undefined;
+  let nach100: ReturnType<typeof setTimeout> | undefined;
+  let stillstand: ReturnType<typeof setTimeout> | undefined;
+  const zeitFehler = (was: string): void => {
+    const vorher = letzteMeldung();
+    startFehler("zeit", vorher ? `${was}; zuletzt ${vorher}` : was);
+  };
+  const bei100 = (): void => {
+    nach100 ??= setTimeout(() => zeitFehler(`Zeit: Szene fehlt ${NACH_100_MS / 1000} s nach dem Laden`), NACH_100_MS);
+  };
+  const lebt = (): void => {
+    clearTimeout(stillstand);
+    stillstand = setTimeout(() => zeitFehler(`Zeit: ${OHNE_FORTSCHRITT_MS / 1000} s ohne Daten`), OHNE_FORTSCHRITT_MS);
+  };
   const rechnen = (): void => {
     let alles = 0, da = 0;
     for (const f of dateien) {
@@ -66,11 +91,13 @@ export function ladeanzeigeAnhaengen(szene: Phaser.Scene, zustand: string): void
       alles += g;
       da += g * (f.state >= Phaser.Loader.FILE_COMPLETE ? 1 : f.percentComplete);
     }
-    stand(alles ? da / alles : 1);
+    if (stand(alles ? da / alles : 1) >= 99) bei100();
+    lebt();
   };
   lader.once(Phaser.Loader.Events.START, () => {
     dateien = [...lader.list];
     if (!dateien.length) return;
+    szeneLaedt(zustand);
     zustandMelden("laedt");
     rechnen();
     // Beim Start steht sie schon (index.html); spaeter erst, wenn es dauert.
@@ -79,8 +106,11 @@ export function ladeanzeigeAnhaengen(szene: Phaser.Scene, zustand: string): void
   lader.on(Phaser.Loader.Events.FILE_PROGRESS, rechnen);
   lader.on(Phaser.Loader.Events.FILE_COMPLETE, rechnen);
   lader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, fehler);
+  // Alles geladen: Jetzt baut die Szene auf. Danach kommt CREATE - oder die Zeitgrenze.
+  lader.once(Phaser.Loader.Events.COMPLETE, () => { clearTimeout(stillstand); if (dateien.length) bei100(); });
   szene.events.once(Phaser.Scenes.Events.CREATE, () => {
-    clearTimeout(uhr);
+    clearTimeout(uhr); clearTimeout(nach100); clearTimeout(stillstand);
+    szeneDa();
     lader.off(Phaser.Loader.Events.FILE_PROGRESS, rechnen);
     lader.off(Phaser.Loader.Events.FILE_COMPLETE, rechnen);
     lader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, fehler);
