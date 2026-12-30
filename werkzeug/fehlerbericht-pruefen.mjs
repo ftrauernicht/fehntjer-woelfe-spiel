@@ -189,15 +189,19 @@ try {
   await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
   aufraeumen.unshift(() => ws.close());
   let nr = 0;
-  const offen = new Map(), anfragen = new Map();
+  const offen = new Map(), anfragen = new Map(), extra = new Map();
   ws.onmessage = (e) => {
     const n = JSON.parse(e.data);
     if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); }
     // Was die Seite an /fehler schickt, roh und mit Kopfzeilen - nicht erst, was der Dienst daraus macht.
     if (n.method === "Network.requestWillBeSent" && n.sessionId && /\/fehler$/.test(new URL(n.params.request.url).pathname))
-      anfragen.get(n.sessionId)?.push({ url: n.params.request.url, kopf: n.params.request.headers, koerper: n.params.request.postData ?? null, id: n.params.requestId });
-    if (n.method === "Network.requestWillBeSentExtraInfo" && n.sessionId)
+      anfragen.get(n.sessionId)?.push({ url: n.params.request.url, kopf: n.params.request.headers, koerper: n.params.request.postData ?? null, id: n.params.requestId,
+        alleKoepfe: extra.get(n.params.requestId) });
+    // Die vollen Kopfzeilen kommen in eigener Meldung - mal vor, mal nach requestWillBeSent. Beide Reihenfolgen abdecken.
+    if (n.method === "Network.requestWillBeSentExtraInfo" && n.sessionId) {
+      extra.set(n.params.requestId, n.params.headers);
       for (const a of anfragen.get(n.sessionId) ?? []) if (a.id === n.params.requestId) a.alleKoepfe = n.params.headers;
+    }
   };
   const cdp = (method, params = {}, sessionId) => new Promise((r, f) => {
     const i = ++nr;
@@ -272,6 +276,8 @@ try {
       && f.szene === "menue" && f.zustand === "laedt" && f.level === null && f.modus === null && /^\d{4}-\d{2}-\d{2}$/.test(f.stand) && /^0\.0\.\d+-[0-9a-f]{12}$/.test(f.bau)
       && /^(WebGL[12]|Canvas)$/.test(f.zeichner) && f.browser === "Chrome" && f.version > 100 && f.webview === false,
       `die Felder: ${f.art}, ${f.stelle}, ${f.szene}/${f.zustand}, Stand ${f.stand}, ${f.zeichner} ${f.textur ?? ""}, ${f.browser} ${f.version}, Speicher ${f.speicher}`);
+    // Kurz auf die vollen Kopfzeilen warten, sie koennen der Anfrage nachlaufen.
+    for (let i = 0; i < 20 && a[0] && !a[0].alleKoepfe; i++) await new Promise((r) => setTimeout(r, 100));
     const kopf = Object.fromEntries(Object.entries(a[0]?.alleKoepfe ?? a[0]?.kopf ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     pruefe(!("cookie" in kopf) && !("referer" in kopf) && /^text\/plain/.test(kopf["content-type"] ?? "") && a[0]?.url === `${DIENST}/fehler`,
       `ohne Cookie und Referrer, als text/plain an ${DIENST}/fehler (Koepfe: ${Object.keys(kopf).sort().join(", ")}; content-type ${kopf["content-type"] ?? "-"}; an ${a[0]?.url ?? "-"})`);
