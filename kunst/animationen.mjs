@@ -834,14 +834,105 @@ export const jubel = {
   ],
 };
 
+/**
+ * WINKEN - der Wolf gruesst den Spieler (Ersteinrichtung, ADR 0092).
+ *
+ * WELCHER ARM, UND WIE HOCH, IST GEMESSEN, NICHT GEWUENSCHT.
+ *
+ * Gewinkt wird ueber dem Kopf, so stellt man es sich vor. Mit diesem Rig
+ * geht das nicht, und zwar mit keinem der beiden Arme:
+ *
+ *   Der NAHE Arm wird vor dem Kopf gezeichnet (REIHENFOLGE), liegt also
+ *   dahinter. Abgetastet ab Schulter -60: Die Pfote verschwindet hinter
+ *   Backe und Schnauze. Ueber den Kopf reicht der Arm ohnehin nicht -
+ *   Schulter bis Pfote sind rund 150 px, der Scheitel liegt 420 px hoeher.
+ *   Der FERNE Arm kommt links neben der Backe heraus (+45..+65), liegt dort
+ *   aber vor der hellen Schwanzspitze: Creme auf Creme, die Pfote war im
+ *   Bild kaum zu finden, und ab +80 steckt auch sie hinter dem Kopf.
+ *
+ * Getragen hat: der nahe Arm VOR der Brust, die Pfote aufrecht neben dem
+ * Kinn und frei vor der Schnauze. Dort zeigt sie dem Spieler ihre Ballen,
+ * und das liest als "Hallo". Der Kopf geht dafuer leicht in den Nacken
+ * (-9), damit das Kinn der Pfote Platz macht.
+ *
+ * Geschwungen wird im ELLBOGEN, zwischen -20 (Pfote kippt nach aussen) und
+ * -58 (zur Backe hin). Weiter innen ragt an der Unterseite die harte
+ * Schnittkante des Ellbogens heraus (ab etwa -80 als Spitze zu sehen, wie
+ * beim Strecken und beim Blick auf die Uhr beschrieben). Die Schulter geht
+ * ein paar Grad mit und haengt dabei nach (VERZOEGERUNG) - das macht aus
+ * dem Kippen einer Latte ein Schwingen.
+ *
+ * ANFANG UND ENDE SIND idle-00, so wie der Atlas es zeichnet: Dort haengt
+ * der Schwanz durch seine Verzoegerung bei -4,7 Grad, nicht bei 0. Die
+ * ersten und letzten Bilder stehen still, damit die nachlaufenden Teile
+ * (Schwanz 14 %, Kopf 5 %) beim Uebergang auch wirklich angekommen sind.
+ * Wer das Winken wiederholt, haelt dazwischen das letzte Bild - es ist
+ * wieder der Stand (das Menue tut das, repeatDelay).
+ *
+ * Die Schluesselbilder liegen auf den Atlasbildern (BILDER.winken = 27,
+ * k/27): Ein Wendepunkt zwischen zwei Bildern waere im Spiel nie zu sehen.
+ */
+const WK = (k) => k / 27;
+const WINK_AUSSEN = { "arm-vorn": -42, "arm-vorn-u": -20 };
+const WINK_INNEN = { "arm-vorn": -48, "arm-vorn-u": -58 };
+export const winken = {
+  /** @see ADR 0012 - keine Animation gilt als fertig ohne Abnahme. */
+  stand: { reife: "abnahme",
+           offen: "Neu (Ersteinrichtung). Pfote neben dem Kinn statt ueber "
+                + "dem Kopf - hoeher verschwindet sie hinter dem Kopf, siehe "
+                + "Kommentar. Beim Durchgehen auf den Ellbogen achten: In "
+                + "Bild 5-8 und 11-14 steht unten die Ecke der Schnittkante "
+                + "etwas vor, wie beim Blick auf die Uhr. Zeiten geschaetzt" },
+  dauer: 1600, schleife: true,
+  bilder: [
+    // --- Stand, genau wie idle-00
+    { bei: WK(0),  pose: { "arm-vorn": 0, "arm-vorn-u": 0, "arm-hinten": 0, "arm-hinten-u": 0,
+                           "bein-vorn": 18, "bein-hinten": -12,
+                           kopf: 0, hub: 0, neigung: 0, stauchung: 1,
+                           blickX: 7, blickY: 0, schwanz: -4.7 } },
+    { bei: WK(1),  pose: { "arm-vorn": 0, "arm-vorn-u": 0, kopf: 0, hub: 0, stauchung: 1 } },
+    // Anlauf: kurz einsacken, der Arm holt einen Hauch nach hinten aus.
+    { bei: WK(2),  pose: { "arm-vorn": 6, "arm-vorn-u": -6, hub: 2.5, stauchung: 0.985,
+                           kopf: 1, schwanz: -4.7, blickX: 7, blickY: 0 } },
+    // Zum Spieler schauen, bevor die Pfote oben ist - erst der Blick, dann die Geste.
+    { bei: WK(4),  pose: { blickX: 0, blickY: -1 } },
+    // Oben, Pfote aussen. Kopf in den Nacken, Oberkoerper einen Hauch zurueck.
+    { bei: WK(5),  pose: { ...WINK_AUSSEN, "arm-hinten": 4, "arm-hinten-u": -8,
+                           kopf: -9, hub: -2, neigung: 2, stauchung: 1.012 } },
+    { bei: WK(6),  pose: { schwanz: 10 } },
+    // Zweimal hin und her. Der Kopf wiegt gegen die Pfote, der Koerper
+    // wippt bei jedem Schwung ein wenig - sonst winkt nur ein Arm an einer
+    // Puppe.
+    { bei: WK(8),  pose: { ...WINK_INNEN,  kopf: -10.5, hub: -1, neigung: 1.2 } },
+    { bei: WK(9),  pose: { schwanz: -12 } },
+    { bei: WK(11), pose: { ...WINK_AUSSEN, kopf: -8.5,  hub: -2, neigung: 2 } },
+    { bei: WK(12), pose: { schwanz: 10 } },
+    { bei: WK(13), pose: { "bein-vorn": 19, "bein-hinten": -11 } },
+    { bei: WK(14), pose: { ...WINK_INNEN,  kopf: -10.5, hub: -1, neigung: 1.2 } },
+    { bei: WK(15), pose: { schwanz: -12 } },
+    { bei: WK(17), pose: { ...WINK_AUSSEN, "arm-hinten": 4, "arm-hinten-u": -8,
+                           kopf: -8.5,  hub: -2, neigung: 2, stauchung: 1.012, blickX: 0, blickY: -1 } },
+    { bei: WK(18), pose: { schwanz: 8 } },
+    // Pfote runter, Blick wieder nach vorn.
+    { bei: WK(21), pose: { blickX: 7, blickY: 0, schwanz: -4.7 } },
+    { bei: WK(22), pose: { "arm-vorn": 0, "arm-vorn-u": 0, "arm-hinten": 0, "arm-hinten-u": 0,
+                           "bein-vorn": 18, "bein-hinten": -12,
+                           kopf: 0, hub: 0, neigung: 0, stauchung: 1 } },
+    { bei: WK(27), pose: { "arm-vorn": 0, "arm-vorn-u": 0, "arm-hinten": 0, "arm-hinten-u": 0,
+                           "bein-vorn": 18, "bein-hinten": -12,
+                           kopf: 0, hub: 0, neigung: 0, stauchung: 1,
+                           blickX: 7, blickY: 0, schwanz: -4.7 } },
+  ],
+};
+
 export const ANIMATIONEN = {
   idle, gehen, rennen,
   hocke, ducken, abdruck, scheitel, fallen, landung,
   fragen, uhr, strecken, "fuss-wippen": fussWippen, umsehen,
-  schuss, autsch, jubel,
+  schuss, autsch, jubel, winken,
 };
 
 /** Reihenfolge fuer die Vorschau. */
 export const SCHAU = ["idle", "gehen", "rennen", "hocke", "ducken", "abdruck", "scheitel",
-                      "fallen", "landung", "schuss", "autsch", "jubel",
+                      "fallen", "landung", "schuss", "autsch", "jubel", "winken",
                       "fragen", "uhr", "strecken", "fuss-wippen", "umsehen"];

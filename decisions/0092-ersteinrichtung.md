@@ -92,6 +92,32 @@ freigegeben, die nur erscheint, solange auf dem Gerät noch kein Profil gespeich
 
 ### Offen
 
-- Ein eigenes Winken in der Figur. Bisher grüßt der Wolf mit dem Jubelbild und kleinen Hüpfern; eine
-  neue Animation müsste einzeln gezeichnet und abgenommen werden.
+- ~~Ein eigenes Winken in der Figur.~~ Erledigt, siehe Nachtrag „Der Wolf winkt“. Die Abnahme der
+  Animation durch den Betreiber steht noch aus ([0012](0012-jede-animation-wird-einzeln-abgenommen.md)).
 - Auf echten Tablets ansehen, wie Eltern mit der Seite zurechtkommen.
+
+## Nachtrag 30.12.2026: Der Wolf winkt
+
+Der Betreiber hat eine Wink-Animation freigegeben. Sie heißt `winken` und ist wie jede andere aus dem
+Rig gebaut, nichts daran ist erzeugt ([0001](0001-vektorfigur-statt-generierter-sprites.md)).
+
+1. **Die Bewegung.** Der Wolf schaut zum Spieler, hebt die nahe Pfote neben das Kinn und winkt zweimal
+   hin und her, der Kopf geht dabei leicht in den Nacken, der Schwanz wedelt. Danach steht er wieder
+   wie vorher. 27 Bilder in 1,6 s, Anfang und Ende sind das Standbild `idle-00`.
+2. **Die Pfote bleibt unter dem Kopf.** Über dem Kopf zu winken geht mit diesem Rig nicht: Der nahe
+   Arm wird hinter dem Kopf gezeichnet und reicht nicht so hoch, der ferne Arm liegt vor der hellen
+   Schwanzspitze und ist dort kaum zu sehen. Die Messungen stehen bei der Animation in
+   `kunst/animationen.mjs`.
+3. **Wo er winkt.** Auf „Hallo! Wie heißt dein Wolf?“ und auf „Alles fertig!“: einmal winken, knapp zwei
+   Sekunden stehen, wieder winken. Die Hüpfer mit dem Jubelbild entfallen. Sonst winkt er nirgends.
+4. **Woher die Bilder kommen.** `winken` steht im Atlas `wolf`. Nur dort bekommt eine Animation
+   Fanshop-Karten und eine Kopfmatrix je Bild ([0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md)); das
+   Winken geht damit in jedem Look und mit Kappe oder Mütze. Der Atlas wächst dadurch um eine Zeile,
+   von 4025 × 1888 auf 4025 × 2124 Punkte (`wolf.webp` von 1,70 auf 1,92 MB), und bleibt unter 4096.
+   Das Menü lädt den Atlas nicht ([0056](0056-laden-in-paketen-webp-fingerabdruck.md)). Für die
+   Einrichtung schneidet `werkzeug/atlas.mjs` dieselben Bildpunkte in ein eigenes Blatt `wolf-winken`
+   (2048 × 1024, rund 250 KB). Die Einrichtung holt es erst, wenn ihre Seite schon steht: Der erste
+   Start wartet nicht darauf, der Wolf steht so lange im Standbild. Ein Gerät mit Profil lädt es nie.
+5. **Prüfung.** `werkzeug/ersteinrichtung-pruefen.mjs` prüft, dass das gebaute Spiel das Blatt beim
+   ersten Start nachlädt und mit Profil nicht, dass der Wolf auf beiden Seiten winkt und dass kein
+   Jubelbild mehr erscheint.

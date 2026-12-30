@@ -88,7 +88,7 @@ export async function film(name, {
   // --- laufendes GIF, mit den echten Zeiten
   const proBild = Math.round(anim.dauer / bilder);
   await sharp(Buffer.concat(seiten),
-      { raw: { width: b, height: h * seiten.length, channels: kanaele }, pageHeight: h })
+      { raw: { width: b, height: h * seiten.length, channels: kanaele, pageHeight: h } })
     .gif({ delay: seiten.map(() => proBild), loop: 0 })
     .toFile(`${aus}-${name}.gif`);
 

@@ -121,21 +121,35 @@ async function bauen() {
  * Luecke zwischen den Bildern haelt die verkleinerten Stufen auseinander.
  */
 const TITEL = ["idle-00", "jubel-06", "rennen-03"];
-async function titelBauen(rahmen) {
-  const LUECKE = 16, spalten = 2;
-  const blattB = zweierPotenz(spalten * BREITE + LUECKE), blattH = zweierPotenz(Math.ceil(TITEL.length / spalten) * (HOEHE + LUECKE));
+
+/**
+ * DAS WINKEN DER ERSTEINRICHTUNG (ADR 0092) - dieselben Bildpunkte wie im
+ * Atlas, als eigenes Blatt. Das Menue holt es nur fuer die Ersteinrichtung,
+ * und erst, wenn deren Seite steht: Wer schon spielt, laedt es nie. 2048 x
+ * 1024, acht Spalten - aus demselben Grund eine Zweierpotenz wie wolf-titel.
+ */
+const WINKEN = Array.from({ length: BILDER.winken }, (_, i) => `winken-${String(i).padStart(2, "0")}`);
+
+async function blattAusschneiden(name, bilder, spalten, rahmen) {
+  const LUECKE = 16;
+  const blattB = zweierPotenz(spalten * (BREITE + LUECKE)), blattH = zweierPotenz(Math.ceil(bilder.length / spalten) * (HOEHE + LUECKE));
   const kacheln = [], frames = {};
-  for (const [i, name] of TITEL.entries()) {
-    const f = rahmen[name].frame;
+  for (const [i, bild] of bilder.entries()) {
+    const f = rahmen[bild].frame;
     const links = (i % spalten) * (BREITE + LUECKE), oben = Math.floor(i / spalten) * (HOEHE + LUECKE);
     kacheln.push({ input: await sharp(ZIEL + "wolf.png").extract({ left: f.x, top: f.y, width: f.w, height: f.h }).toBuffer(), left: links, top: oben });
-    frames[name] = { ...rahmen[name], frame: { x: links, y: oben, w: f.w, h: f.h } };
+    frames[bild] = { ...rahmen[bild], frame: { x: links, y: oben, w: f.w, h: f.h } };
   }
   const png = await sharp({ create: { width: blattB, height: blattH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(kacheln).png().toBuffer();
-  await verlustfrei(png, ZIEL + "wolf-titel.webp");
-  await writeFile(ZIEL + "wolf-titel.json", JSON.stringify({ frames,
-    meta: { app: "werkzeug/atlas.mjs", image: "wolf-titel.webp", format: "RGBA8888", size: { w: blattB, h: blattH }, scale: "1" } }, null, 1) + "\n");
+  await verlustfrei(png, ZIEL + `${name}.webp`);
+  await writeFile(ZIEL + `${name}.json`, JSON.stringify({ frames,
+    meta: { app: "werkzeug/atlas.mjs", image: `${name}.webp`, format: "RGBA8888", size: { w: blattB, h: blattH }, scale: "1" } }, null, 1) + "\n");
+}
+
+async function titelBauen(rahmen) {
+  await blattAusschneiden("wolf-titel", TITEL, 2, rahmen);
+  await blattAusschneiden("wolf-winken", WINKEN, 8, rahmen);
 }
 
 const b = await bauen();
@@ -147,4 +161,4 @@ console.log(`  Anker: ${b.anker.x.toFixed(4)} / ${b.anker.y.toFixed(4)}  (Sohlen
 for (const [n, a] of Object.entries(b.animationen))
   console.log(`    ${n.padEnd(13)} ${String(a.bilder.length).padStart(2)} Bilder  ${String(a.bildrate).padStart(5)} B/s  ${a.schleife ? "Schleife" : "einmal"}`);
 console.log(`\n  ausgabe/atlas/wolf.png + wolf.json + wolf-animationen.json`);
-console.log(`  ausgeliefert: wolf.webp (${(statSync(ZIEL + "wolf.webp").size / 1024 / 1024).toFixed(2)} MB, verlustfrei), wolf-titel.webp + .json\n`);
+console.log(`  ausgeliefert: wolf.webp (${(statSync(ZIEL + "wolf.webp").size / 1024 / 1024).toFixed(2)} MB, verlustfrei), wolf-titel.webp + .json, wolf-winken.webp + .json (${(statSync(ZIEL + "wolf-winken.webp").size / 1024).toFixed(0)} KB)\n`);

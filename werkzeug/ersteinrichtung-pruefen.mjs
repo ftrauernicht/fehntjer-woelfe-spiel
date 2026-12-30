@@ -159,6 +159,8 @@ try {
   const zustand = (g) => g.werten(`document.documentElement.dataset.spiel ?? null`);
   const profileDa = (g) => g.werten(`JSON.parse(localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)}) ?? "null")?.liste?.length ?? 0`);
   const ENTER = ["Enter", "Enter", 13], LINKS = ["ArrowLeft", "ArrowLeft", 37], ESC = ["Escape", "Escape", 27];
+  /** Hat diese Seite das Blatt mit dem Winken geholt? Im Bau heisst es wolf-winken-<Fingerabdruck>.webp. */
+  const WINKEN_GELADEN = `performance.getEntriesByType("resource").some((e) => /wolf-winken[^/]*\\.webp/.test(e.name))`;
 
   // --- 1. Der gebaute Stand -------------------------------------------------------------------
   console.log("1. Im gebauten Spiel (ausgabe/spiel)");
@@ -166,6 +168,8 @@ try {
     const g = await geraet({ url: SPIEL });
     pruefe(await bis(async () => (await schritt(g)) === "name", 60000), "a  erster Start: die Einrichtung erscheint (data-einrichtung=name)");
     pruefe((await profileDa(g)) === 0, "   noch kein Profil gespeichert");
+    // Das Blatt kommt nach, waehrend die Seite schon steht (der erste Start wartet nicht darauf).
+    pruefe(await bis(async () => await g.werten(WINKEN_GELADEN), 15000), "   das Blatt mit dem Winken kommt nach (wolf-winken)");
     await g.foto("bau-1-name-1280x800");
     await g.neuLaden();
     pruefe(await bis(async () => (await schritt(g)) === "name", 40000) && (await profileDa(g)) === 0,
@@ -179,6 +183,7 @@ try {
     pruefe(await bis(async () => (await zustand(g)) === "menue", 40000), "   Neuladen jetzt: das Menue ...");
     await schlaf(1500);
     pruefe((await schritt(g)) === null, "   ... ohne Einrichtung");
+    pruefe(!(await g.werten(WINKEN_GELADEN)), "   ... und ohne das Blatt mit dem Winken (nur ein neues Geraet laedt es)");
     await g.zu();
   }
   {
@@ -310,16 +315,17 @@ try {
     await g.passt("„Hallo! Wie heißt dein Wolf?“");
     await g.foto(`dev-1-name-${n}`);
     if (!mobil) {
-      // Der Wolf gruesst: Jubelbild und kleine Huepfer. Gemessen ab einem frischen Aufbau der Seite.
+      // Der Wolf winkt (Animation "winken" aus dem Blatt wolf-winken). Gemessen ab einem frischen
+      // Aufbau der Seite: erst das Standbild, dann wechselnde Bilder des Winkens, kein Jubelbild mehr.
       await g.werten(`void ${M}.zeigen("einrichtung")`);
-      const hoehen = new Set(), bilder = new Set();
-      for (let i = 0; i < 14; i++) {
-        for (const o of await g.werten(`${M}.ebene.list.filter((o) => o.texture?.key === "wolf-titel").map((o) => ({ f: o.frame.name, y: Math.round(o.y) }))`)) {
-          bilder.add(o.f); hoehen.add(o.y);
+      const bilder = new Set(), fremd = new Set();
+      for (let i = 0; i < 16; i++) {
+        for (const o of await g.werten(`${M}.ebene.list.filter((o) => o.texture?.key === "wolf-winken" || o.texture?.key === "wolf-titel").map((o) => o.texture.key + ":" + o.frame.name)`)) {
+          if (o.startsWith("wolf-winken:winken-")) bilder.add(o); else fremd.add(o);
         }
         await schlaf(70);
       }
-      pruefe(bilder.has("jubel-06") && hoehen.size >= 3, `der Wolf jubelt und huepft (${[...bilder].join(", ")}, ${hoehen.size} Hoehen)`);
+      pruefe(bilder.size >= 6 && !fremd.size, `der Wolf winkt (${bilder.size} Bilder des Winkens${fremd.size ? `, dazu ${[...fremd].join(", ")}` : ""})`);
       await g.taste(...ESC);
       pruefe((await g.seite()) === "einrichtung", "Esc beim Namen: bleibt (davor gibt es nichts)");
       const vorher = await g.werten(`${M}.entwurf.name + " " + ${M}.entwurf.zahl`);
@@ -381,6 +387,7 @@ try {
       await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
       await g.auf("fertig");
       pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!"), "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“");
+      pruefe(await g.werten(`${M}.ebene.list.some((o) => o.texture?.key === "wolf-winken" && o.anims?.currentAnim?.key === "wolf-winken:winken")`), "   dort winkt der Wolf noch einmal");
       await g.passt("„Alles fertig!“");
       await g.foto(`dev-4-los-${n}`);
       await g.taste(...ESC);

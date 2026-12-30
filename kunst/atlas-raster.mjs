@@ -53,6 +53,9 @@ export const BILDER = {
   idle: 72, gehen: 18, rennen: 16,
   hocke: 4, ducken: 7, abdruck: 4, scheitel: 6, fallen: 8, landung: 5, schuss: 12, autsch: 10, jubel: 18,
   fragen: 38, uhr: 61, strecken: 35, "fuss-wippen": 32, umsehen: 38,
+  // 27, nicht mehr: Damit fuellt winken die vier freien Plaetze der letzten
+  // Zeile und genau eine neue Zeile (180 + 27 = 9 x 23). 16,9 Bilder je Sekunde.
+  winken: 27,
 };
 
 export const MASZ = (STAND_IM_SPIEL / STAND_IM_RIG) * ZOOM;
@@ -82,9 +85,16 @@ export function zeiten(anim, n) {
  * mehr als die Haelfte jeder umgefaerbten Fanshop-Textur im Speicher.
  * Sie bleiben im Rig und in der Animations-Schau. Wer eine davon ins Spiel
  * holt, traegt sie hier ein.
+ *
+ * `winken` zeigt bisher nur die Ersteinrichtung, und zwar aus einem eigenen
+ * kleinen Blatt (wolf-winken, werkzeug/atlas.mjs) - das Menue wartet nicht auf
+ * den ganzen Atlas. Im Atlas steht es trotzdem: Nur was hier steht, bekommt
+ * Fanshop-Karten und eine Kopfmatrix je Bild (werkzeug/fanshop-atlas.mjs), und
+ * ein Winken, das im eigenen Look oder mit Kappe nicht geht, waere nur halb da.
+ * Das kostet eine Zeile im Blatt (236 px Hoehe).
  */
 export const IM_SPIEL = ["idle", "gehen", "rennen", "hocke", "ducken", "abdruck", "scheitel",
-  "fallen", "landung", "schuss", "autsch", "jubel"];
+  "fallen", "landung", "schuss", "autsch", "jubel", "winken"];
 
 /** Die Animationen des Atlas, in Blattreihenfolge. */
 export const atlasAnimationen = () => Object.entries(ANIMATIONEN).filter(([name]) => IM_SPIEL.includes(name));

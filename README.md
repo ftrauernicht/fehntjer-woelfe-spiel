@@ -182,7 +182,8 @@ wird in Geräteauflösung, gerechnet weiter in Spielpixeln
 
 **Figur und Kulisse.** Der Wolf ist aus der vorhandenen Grafik vektorisiert, siebzehn Animationen
 sind einzeln abgenommen ([0007](decisions/0007-figur-vektorisieren-statt-nachbauen.md),
-[0012](decisions/0012-jede-animation-wird-einzeln-abgenommen.md)). `npm run figur` baut die Figur,
+[0012](decisions/0012-jede-animation-wird-einzeln-abgenommen.md)), eine achtzehnte (`winken`, für die
+Ersteinrichtung) wartet auf die Abnahme. `npm run figur` baut die Figur,
 `npm run kulisse` schneidet die Kulissenbogen und baut ihren Atlas; Häuser, Buden, Brücken und
 Landschaften sind Code.
 

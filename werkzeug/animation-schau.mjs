@@ -148,6 +148,7 @@ export async function schauBauen(regelPfad, teilePfad, ziel) {
   <h2>Grundzustaende</h2><div id="knoepfe1"></div>
   <h2>Sprung (Folge)</h2><div id="knoepfe2"></div>
   <h2>Leerlaufgesten</h2><div id="knoepfe3"></div>
+  <h2>Ducken, Schuss, Jubel, Winken</h2><div id="knoepfe4"></div>
   <h2>Reifegrad</h2>
   <div style="font-size:12px;color:#777;line-height:1.9">
     <span class="punkt entwurf"></span>Entwurf, nicht abgenommen<br>
@@ -195,6 +196,8 @@ const GRUPPEN = {
   knoepfe1: ["idle", "gehen", "rennen"],
   knoepfe2: ["hocke", "abdruck", "scheitel", "fallen", "landung"],
   knoepfe3: ["fragen", "uhr", "strecken", "fuss-wippen", "umsehen"],
+  // Diese spielt das Spiel, sie standen aber auf keinem Knopf. winken kam mit der Ersteinrichtung dazu.
+  knoepfe4: ["ducken", "schuss", "autsch", "jubel", "winken"],
 };
 // Die Sprungfolge, so wie das Spiel sie spielen wird.
 const SPRUNGFOLGE = ["hocke", "abdruck", "scheitel", "fallen", "landung"];
