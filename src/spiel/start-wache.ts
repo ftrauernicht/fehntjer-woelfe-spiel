@@ -32,7 +32,14 @@
  * gemerkten Spieldateien des Service Workers weg und meldet ihn ab: Der
  * naechste Start holt alles frisch vom Server. Profile und Spielstand liegen
  * im localStorage und werden nie angefasst.
+ *
+ * Jeden unbehandelten Fehler aus dem eigenen Code meldet sie ausserdem einmal
+ * an den Dienst (ADR 0088, fehlerbericht.ts) - nicht nur beim Start, auch
+ * mitten im Spiel, dazu abgelehnte Promises mit eigener Stelle, einen
+ * WebGL-Kontext, der nicht zurueckkommt, und die Zeitgrenzen der Ladeanzeige.
+ * Fehler fremder Skripte (Erweiterungen) bleiben auf dem Geraet.
  */
+import { fehlerMelden, type Fund } from "./fehlerbericht.js";
 
 type Fehlerart = "fehler" | "zeit";
 
@@ -70,15 +77,31 @@ function stelle(datei: string | undefined, zeile: number | undefined, spalte: nu
 }
 
 /** Womit gezeichnet wird: das Canvas des Spiels hat genau einen Kontext, getContext gibt ihn zurueck. */
-function zeichenweg(): string {
+function zeichner(): { zeichner: string; textur: number | null; verloren: boolean } {
   const c = document.querySelector<HTMLCanvasElement>("#spiel canvas");
-  if (!c) return "kein Canvas";
+  if (!c) return { zeichner: "kein Canvas", textur: null, verloren: false };
   try {
     const gl = (c.getContext("webgl2") ?? c.getContext("webgl")) as WebGLRenderingContext | null;
-    if (gl) return `WebGL${gl instanceof WebGLRenderingContext ? "1" : "2"} ${gl.isContextLost() ? "verloren" : gl.getParameter(gl.MAX_TEXTURE_SIZE)}`;
-    if (c.getContext("2d")) return "Canvas";
+    if (gl) {
+      const verloren = gl.isContextLost();
+      return { zeichner: `WebGL${gl instanceof WebGLRenderingContext ? "1" : "2"}`, textur: verloren ? null : Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)), verloren };
+    }
+    if (c.getContext("2d")) return { zeichner: "Canvas", textur: null, verloren: false };
   } catch { /* weiter */ }
-  return "?";
+  return { zeichner: "?", textur: null, verloren: false };
+}
+
+function zeichenweg(): string {
+  const z = zeichner();
+  return z.zeichner.startsWith("WebGL") ? `${z.zeichner} ${z.verloren ? "verloren" : z.textur}` : z.zeichner;
+}
+
+/**
+ * Einen Fund an den Dienst melden (fehlerbericht.ts entscheidet, ob er rausgeht).
+ * Szene ist die, die zuletzt geladen hat; Zustand, wo das Spiel steht (data-spiel).
+ */
+export function melden(art: Fund["art"], was: string, wo = "", stapel: string | null = null): void {
+  fehlerMelden({ art, text: was, stelle: wo, stapel, szene, zustand: document.documentElement.dataset["spiel"] ?? "start", zeichner: zeichner() });
 }
 
 function browser(): string {
@@ -138,7 +161,10 @@ export function kontextBewachen(canvas: HTMLCanvasElement): void {
   canvas.addEventListener("webglcontextlost", () => {
     merken("WebGL-Kontext verloren");
     clearTimeout(uhr);
-    uhr = setTimeout(() => startFehler("fehler", "WebGL-Kontext verloren"), KONTEXT_FRIST_MS);
+    uhr = setTimeout(() => {
+      melden("webgl", "WebGL-Kontext verloren");
+      startFehler("fehler", "WebGL-Kontext verloren");
+    }, KONTEXT_FRIST_MS);
   });
   canvas.addEventListener("webglcontextrestored", () => {
     clearTimeout(uhr);
@@ -160,6 +186,7 @@ addEventListener("error", (e: ErrorEvent) => {
   // Harmlos und haeufig: Der Browser meldet eine ResizeObserver-Schleife als Fehler.
   if (/ResizeObserver loop/.test(was)) return;
   zuletzt = wo ? `${was} @${wo}` : was;
+  if (eigen) melden("fehler", was, wo, e.error instanceof Error ? e.error.stack ?? null : null);
   if (eigen && laedt()) startFehler("fehler", zuletzt);
 });
 
@@ -168,6 +195,8 @@ addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
   const wo = g instanceof Error ? eigeneStelle(g.stack) : null;
   const was = g instanceof Error ? `${g.name}: ${g.message}` : `Abgelehnt: ${String(g)}`;
   zuletzt = wo ? `${was} @${wo}` : was;
+  // Gemeldet wird nur, was eine eigene Stelle hat: Ohne sie ist nicht zu sagen, wessen Promise es war.
+  if (wo && g instanceof Error) melden("abgelehnt", was, wo, g.stack ?? null);
 });
 
 // Der Knopf: nach einem Startfehler die Dateien des Service Workers verwerfen, sonst nur neu laden.

@@ -72,6 +72,7 @@ import { fernSitzung, fernStarten, fernVergessen, fernZeichen, treffDa } from ".
 import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
+import { fehlerberichteGebaut } from "./fehlerbericht.js";
 import { APP_SATZ, appAngebot, appDialog, appKachelDa } from "./app-dialog.js";
 import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
@@ -100,7 +101,7 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
   | "karte" | "erneuern" | "schonda" | "linkfrage"
   | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
-  | "klasse" | "quiz" | "quizprofil";
+  | "klasse" | "quiz" | "quizprofil" | "fehlerberichte";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
  * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
@@ -113,7 +114,7 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
     fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
     zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit",
-    klasse: "einstellungen", quiz: "erwachsene", quizprofil: "quiz" };
+    klasse: "einstellungen", quiz: "erwachsene", quizprofil: "quiz", fehlerberichte: "erwachsene" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
@@ -121,7 +122,7 @@ const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
     zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
-    spieler2: "zuzweit-hier", klasse: "klasse", quiz: "quiz" };
+    spieler2: "zuzweit-hier", klasse: "klasse", quiz: "quiz", fehlerberichte: "fehlerberichte" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -414,6 +415,7 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "klasse") vor = this.klassenSeite();
     else if (seite === "quiz") vor = this.quizElternSeite();
     else if (seite === "quizprofil") this.quizProfilSeite();
+    else if (seite === "fehlerberichte") vor = this.fehlerberichteSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
@@ -868,7 +870,7 @@ export class SzeneMenue extends Phaser.Scene {
       // Die Fakten stehen so auch beim Schalter "Online" und in src/datenschutz.html; wer hier etwas aendert, prueft es dort.
       const kein = "Das Spiel ist kostenlos und ohne Werbung. Einen Chat gibt es nicht, und jedes Kind spielt unter einem ausgewürfelten Namen.";
       this.schrift(links, 334, onlineGebaut()
-        ? `${kein} Ohne „Online“ bleibt alles auf diesem Gerät. Was mit „Online“ ins Internet geht, steht unter Zahnrad → Für Erwachsene → Online.`
+        ? `${kein} Ohne „Online“ bleiben Spielstand und Profile auf diesem Gerät. Was mit „Online“ ins Internet geht, steht unter Zahnrad → Für Erwachsene → Online.`
         : `${kein} Alles bleibt auf diesem Gerät.`, 22, { farbe: "#3a3f46", breite, ursprung: [0, 0], mitte: false }).setName("eltern-absatz");
     }
     // Unten eine Reihe: Zurueck zuerst - er ist vorgewaehlt, ein Kind mit Enter landet nicht auf einer
@@ -990,11 +992,15 @@ export class SzeneMenue extends Phaser.Scene {
       () => appDialog(this, () => { if (this.seite === "erwachsene") this.zeigen("erwachsene", { auf: "app" }); })]);
     // Das Bonus-Quiz nach dem Level (ADR 0087): an oder aus, und je Profil Klasse, Jugend und Fragen.
     zeilen.push(["quiz", "Bonus-Quiz", "An oder aus. Klasse und Fragen für jedes Profil.", () => this.zeigen("quiz")]);
-    // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten.
-    const eng = zeilen.length > 3, oben = eng ? 214 : 236, abstand = eng ? 82 : 96;
+    // Fehlerberichte (ADR 0088): nur im Bau, der sie senden kann.
+    if (fehlerberichteGebaut()) zeilen.push(["fehlerberichte", "Fehlerberichte", "An oder aus. Hilft, Fehler im Spiel zu finden.",
+      () => this.zeigen("fehlerberichte")]);
+    // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten, fuenf noch enger.
+    const eng = zeilen.length > 3, fuenf = zeilen.length > 4;
+    const oben = fuenf ? 194 : eng ? 214 : 236, abstand = fuenf ? 66 : eng ? 82 : 96, hoehe = fuenf ? 58 : eng ? 72 : 80;
     for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
       const y = oben + i * abstand;
-      this.knopf(name, 330, y, 300, eng ? 72 : 80, wort, tun);
+      this.knopf(name, 330, y, 300, hoehe, wort, tun);
       this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false, breite: 600 });
     }
     // "Online ist aus." nur, wo es den Schalter gibt; ein Bau ohne Online kennt das Wort nicht.
@@ -1003,6 +1009,27 @@ export class SzeneMenue extends Phaser.Scene {
       : onlineGebaut() ? `Online ist aus. ${kein}` : kein,
       20, { farbe: "#3a3f46", breite: 900 });
     this.zurueckKnopf(596);
+  }
+
+  /**
+   * DER SCHALTER "FEHLERBERICHTE" (ADR 0088), hinter der Schranke. Zuerst an.
+   * Ein Satz fuer Eltern, was dann passiert; die Einzelheiten stehen in der
+   * Datenschutzerklaerung, sobald sie ausgeliefert wird. Was gilt, ist rot
+   * gefuellt mit Haken, und die Wahl steht beim Oeffnen darauf (wie "Online").
+   */
+  private fehlerberichteSeite(): number {
+    this.tafel();
+    this.schrift(640, 132, "Fehlerberichte", 44, { fett: true });
+    const an = einstellungen().fehlerberichte, y = 250;
+    this.passend(this.schrift(160, y, "Fehlerberichte senden", 30, { fett: true, ursprung: [0, 0.5], mitte: false }), 520);
+    for (const [i, w] of [true, false].entries())
+      this.knopf(`fehler-${w ? "an" : "aus"}`, 780 + i * 190, y, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+        () => { einstellen({ fehlerberichte: w }); this.zeigen("fehlerberichte", { auf: `fehler-${w ? "an" : "aus"}` }); }, an === w);
+    this.schrift(640, 400, "Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Server des Spiels. "
+      + "Namen, Spielstand und Profile sind nicht dabei.", 24, { farbe: "#3a3f46", breite: 900 }).setName("fehler-satz");
+    this.zurueckKnopf(586);
+    if (rechtliches().datenschutz) this.knopf("datenschutz", 950, 586, 260, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+    return an ? 0 : 1;
   }
 
   // --- DAS BONUS-QUIZ (ADR 0087) -----------------------------------------------------

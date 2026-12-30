@@ -27,7 +27,7 @@
  */
 import Phaser from "phaser";
 import { dateiBytes } from "./dateien.js";
-import { letzteMeldung, startFehler, szeneDa, szeneLaedt } from "./start-wache.js";
+import { letzteMeldung, melden, startFehler, szeneDa, szeneLaedt } from "./start-wache.js";
 
 const VERZOEGERT_MS = 250;
 /** So lange darf eine Szene ab 99 % zum Laden des Rests und zum Aufbauen brauchen. Ein Level auf einem alten Tablet braucht wenige Sekunden. */
@@ -75,6 +75,8 @@ export function ladeanzeigeAnhaengen(szene: Phaser.Scene, zustand: string): void
   let stillstand: ReturnType<typeof setTimeout> | undefined;
   const zeitFehler = (was: string): void => {
     const vorher = letzteMeldung();
+    // Auch die Zeitgrenze geht als Bericht raus (ADR 0088): Ein Start, der still haengt, wirft oft nichts.
+    melden("zeit", vorher ? `${was}; zuletzt ${vorher.replace(/ @\S+$/, "")}` : was, vorher?.match(/ @(\S+)$/)?.[1] ?? "");
     startFehler("zeit", vorher ? `${was}; zuletzt ${vorher}` : was);
   };
   const bei100 = (): void => {

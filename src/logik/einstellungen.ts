@@ -60,6 +60,14 @@ export interface Einstellungen {
    * Version, wie appGefragt: Ein aelterer Bau kennt es nicht und hat kein Quiz.
    */
   readonly quiz: boolean;
+  /**
+   * Fehlerberichte senden (ADR 0088): Tritt im Spiel ein Fehler auf, schickt
+   * es eine kurze technische Meldung ohne Namen und Spielstand an den eigenen
+   * Dienst. Zuerst AN (Entscheidung des Betreibers); aus nur hinter der
+   * Elternschranke. Ein Feld mehr ohne neue Version, wie quiz: Ein aelterer
+   * Bau kennt es nicht und sendet ohnehin nichts.
+   */
+  readonly fehlerberichte: boolean;
 }
 
 /**
@@ -76,7 +84,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false, quiz: true });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false, quiz: true, fehlerberichte: true });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -102,6 +110,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     appSpaeter: typeof roh.appSpaeter === "number" && Number.isInteger(roh.appSpaeter) && roh.appSpaeter > 0 ? roh.appSpaeter : 0,
     browserTippGezeigt: roh.browserTippGezeigt === true,
     quiz: roh.quiz !== false,
+    fehlerberichte: roh.fehlerberichte !== false,
   });
 }
 

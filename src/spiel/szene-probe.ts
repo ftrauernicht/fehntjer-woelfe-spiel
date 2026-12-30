@@ -29,6 +29,7 @@ import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufrae
 import type { Look } from "../logik/fanshop.js";
 import { allesLaden, vorholen } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
+import { spielMerken } from "./fehlerbericht.js";
 import { bildrateText } from "./aufloesung.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { Tageslauf, tageslaufLaden } from "./tageslauf.js";
@@ -618,6 +619,9 @@ export class SzeneProbe extends Phaser.Scene {
 
   preload(): void {
     ladeanzeigeAnhaengen(this, "level");
+    // Fuer einen Fehlerbericht (ADR 0088): welches Level und wie gespielt wird, sonst nichts vom Lauf.
+    spielMerken(this.levelName, this.fern ? "online" : this.spielerZahl > 1 ? "zuzweit" : "allein");
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => spielMerken(null, null));
     levelLaden(this, this.levelName, this.looks());
   }
 
