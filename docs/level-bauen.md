@@ -43,16 +43,10 @@ Spieler (`probe/<name>-zuzweit.json`, siehe [Spielen](spielen.md)):
 |---|---|---|
 | An der Schleuse | `level-schleuse.ts`, 470 Kacheln | 92 s, 30 von 42 Bällen, alle drei Pokale, Silber |
 | Im Wallheckenland | `level-wallhecken.ts`, 535 Kacheln | 97 s, 43 von 62 Bällen, alle drei Pokale, Gold |
+| In der Mühle | `level-muehle.ts`, 460 Kacheln | 101 s, 26 von 52 Bällen, alle drei Pokale, Silber |
 
 Ein neues Koop-Level kommt an seinen Platz in `KOOP_LEVEL`; es öffnet sich, wenn das davor
 zusammen geschafft ist ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe.md)).
-
-Koop-Level haben keinen Lerner. Ihr Nachweis ist die feste Folge zu zweit (`probe/<name>-zuzweit.json`):
-
-| Level | Datei | Feste Folge zu zweit |
-|---|---|---|
-| An der Schleuse | `level-schleuse.ts`, 470 Kacheln | 92 s |
-| In der Mühle | `level-muehle.ts`, 460 Kacheln | 101 s, alle drei Pokale, 26 von 52 Bällen, Silber |
 
 `werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu

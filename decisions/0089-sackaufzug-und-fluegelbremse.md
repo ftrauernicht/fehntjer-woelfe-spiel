@@ -66,9 +66,9 @@ und wer allein ist, kommt zurück.
    `Math.min/max/abs` und den Winkeln aus `schraegen.ts`. Die Mühle von Ostgroßefehn ist selbst
    gezeichnet (`muehle-bild.ts`, nur Bild, keine Spiellogik). Der Koop-Stand trägt `aufzuege` und
    `bremsen` nur, wenn das Level welche hat; die Prüfsummen der Schleuse bleiben gleich.
-5. **„In der Mühle“** (`level-muehle.ts`) steht in `KOOP_LEVEL` hinter „An der Schleuse“. Das
-   Level „Wallhecken“ wird gleichzeitig gebaut und war beim Rebase noch nicht auf `main`; die
-   Mühle gehört dahinter, sobald es da ist.
+5. **„In der Mühle“** (`level-muehle.ts`) steht in `KOOP_LEVEL` hinter „Im Wallheckenland“ und
+   öffnet sich, wenn das Wallheckenland zusammen geschafft ist ([0091](0091-koop-level-in-einer-reihe.md)).
+   Die feste Folge läuft in der CI im Browser wie die der anderen Koop-Level.
 
 ## Begründung
 
