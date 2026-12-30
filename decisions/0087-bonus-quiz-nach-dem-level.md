@@ -82,8 +82,7 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
    Die Bestenliste bleibt unberührt.
 
 7. **„+N Bonus“** steht nach dem Quiz unter dem Punktezähler am Ziel, und der Zähler zählt den Bonus
-   mit. Der Fanshop zeigt den Kontostand mit Bonus; eine eigene Zeile „+N Bonus“ dort ist noch offen
-   (die Szene wurde gleichzeitig an anderer Stelle umgebaut).
+   mit. Der Fanshop zeigt den Kontostand mit Bonus, ohne eigene Zeile „+N Bonus“ (Betreiber, 30.12.).
 
 8. **Die Klasse gehört dem Profil** (Teil `quiz`): Vorschule, 1, 2, 3, 4, 5–6. Ohne Eintrag fragt
    das erste Quiz „In welche Klasse gehst du?“. Das Kind ändert sie unter Einstellungen, „Klasse“.
@@ -115,7 +114,8 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
     Höchstens 400 Karten; darüber fallen die sichersten weg (höchster Kasten, am längsten nicht dran).
 
 12. **Fußball nur freigegeben.** Gestellt wird eine Frage nur mit `freigabe: "frei"` (so schreibt es
-    der Katalog) oder `"ja"` (so stand es im Plan) und nur vor ihrem `ablauf`. Am Ablauftag selbst
+    der Katalog, und so wird es geschrieben) oder `"ja"` (so stand es im Plan; beides gilt, Betreiber
+    30.12.) und nur vor ihrem `ablauf`. Am Ablauftag selbst
     nicht mehr, denn ab da muss sie neu geprüft werden (`docs/quiz-fragen.md`). Gibt es für ein Kind
     keine stellbare Frage, nimmt das Quiz still nur Mathe; in den Einstellungen für Erwachsene steht
     dann „Fußballfragen kommen noch“. Bei „beides“ sind zwei oder drei von fünf Fragen Fußball,
@@ -138,7 +138,7 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
     offline. Android (Chrome) nutzt die Sprachausgabe des Systems; ist das deutsche Sprachpaket
     geladen, was auf deutsch eingestellten Geräten meist so ist, geht es offline, sonst fehlt der
     Knopf. Chrome am Rechner nimmt unter Windows die eingebauten Microsoft-Stimmen; „Google Deutsch“
-    ist eine Netzstimme und wird nicht genommen.
+    ist eine Netzstimme und wird nicht genommen. Der Betreiber hat das am 30.12. so bestätigt.
 
 15. **Datenschutz:** `src/datenschutz.html` nennt Klasse, Altersklasse, Fragenwahl, Lernkartei und
     Bonuskonto im Browser und beim Abgleich, dazu das Vorlesen. Die Klasse lässt ein ungefähres Alter
@@ -160,13 +160,12 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
   das zu ihrer Klasse passt und sich anpasst. Punkte gibt es nur für Antworten, nicht für Zeit.
 - Die Untergrenze aus Punkt 3 hat eine Kehrseite: Ein Lauf mit nur 2 Punkten (zum Beispiel ein
   wiederholtes Level ohne neuen Pokal) bringt mit fünf richtigen +5, mehr als der Lauf selbst. Mit
-  zehn Runden am Tag sind so höchstens 50 Bonuspunkte am Tag aus Kleinstläufen möglich. Ob das so
-  bleiben soll, ist eine offene Frage an den Betreiber.
+  zehn Runden am Tag sind so höchstens 50 Bonuspunkte am Tag aus Kleinstläufen möglich. Der Betreiber
+  hat am 30.12. entschieden, dass die Untergrenze bleibt.
 - Solange keine Fußballfrage freigegeben ist, ist das Quiz reines Mathe.
 
 ### Offen
 
-- „+N Bonus“ als eigene Zeile im Fanshop.
 - Vorlesen auf echten Tablets prüfen (iPad, Android ohne Netz).
 - Bilder zu den Bild-Schlüsseln im Katalog.
 - Deutsch und Englisch als neue Fächer.

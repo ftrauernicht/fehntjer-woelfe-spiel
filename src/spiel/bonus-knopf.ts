@@ -10,15 +10,18 @@
  * Taste steht nur auf dem Knopf, wenn gerade mit der Tastatur oder dem Gamepad
  * gespielt wird; mit dem Finger nennt er keine.
  *
- * WO ER STEHT: unter der Tafel "Geschafft!". Mit dem Finger sitzt in der Mitte
- * der grosse Knopf ▶▶ (spiel/touch-knoepfe.ts), dann rueckt er nach rechts,
- * noch ueber Sprung- und Trittknopf.
+ * WO ER STEHT: unter der Tafel "Geschafft!", mindestens LUECKE darunter. Wie
+ * hoch die Tafel wird, haengt von der Schrift ab (unter Linux laufen die Zeilen
+ * hoeher als unter Windows), darum fragt er jedes Bild nach ihrer Unterkante,
+ * statt eine feste Hoehe anzunehmen. Mit dem Finger sitzt in der Mitte der
+ * grosse Knopf ▶▶ (spiel/touch-knoepfe.ts), dann rueckt er nach rechts, noch
+ * ueber Sprung- und Trittknopf.
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { beiWechsel, eingabeart } from "./eingabeart.js";
 
-const B = 340, H = 104, Y = W.BILD.hoehe - 190;
+const B = 340, H = 104, Y = W.BILD.hoehe - 190, LUECKE = 16, RAND_UNTEN = 8;
 
 export class BonusKnopf {
   /** Fuer die Pruefwerkzeuge lesbar. */
@@ -31,8 +34,9 @@ export class BonusKnopf {
   private ab: Array<() => void> = [];
 
   /** `bonus`: Gibt es Bonus, oder ist es nur Ueben? `fingerKnoepfe`: steht ▶▶ gerade in der Mitte? */
+  /** `unterkante`: wo die Tafel darueber endet (null: keine). */
   constructor(private readonly szene: Phaser.Scene, bonus: boolean, private readonly fingerKnoepfe: () => boolean,
-              private readonly tun: () => void) {
+              private readonly unterkante: () => number | null, private readonly tun: () => void) {
     this.wort = bonus ? "Bonus holen?" : "Quiz üben?";
     this.rahmen = szene.add.rectangle(0, 0, B, H, 0xffffff).setRounded(26).setStrokeStyle(4, 0x18181b);
     const stern = szene.add.graphics();
@@ -64,7 +68,7 @@ export class BonusKnopf {
 
     const taste = (): void => this.tun();
     szene.input.keyboard?.on("keydown-B", taste);
-    const pad = (): void => this.gamepad();
+    const pad = (): void => { this.gamepad(); this.stellen(); };
     szene.events.on("update", pad);
     const stellen = (): void => this.stellen();
     szene.scale.on("resize", stellen);
@@ -78,7 +82,9 @@ export class BonusKnopf {
   /** Lage und Tastenhinweis nach dem, womit gerade gespielt wird. */
   stellen(): void {
     const art = eingabeart();
-    this.ding.setPosition(this.szene.scale.width / 2 + (this.fingerKnoepfe() ? 300 : 0), Y);
+    const tafel = this.unterkante();
+    const y = Math.min(Math.max(Y, tafel === null ? Y : tafel + LUECKE + H / 2), this.szene.scale.height - H / 2 - RAND_UNTEN);
+    this.ding.setPosition(this.szene.scale.width / 2 + (this.fingerKnoepfe() ? 300 : 0), y);
     this.kappe.setVisible(art !== "touch");
     this.kappeText.setText(art === "pad" ? "Y" : "B");
   }

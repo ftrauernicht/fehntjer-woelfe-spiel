@@ -3484,7 +3484,7 @@ export class SzeneProbe extends Phaser.Scene {
   private bonusKnopfZeigen(laufPunkte: number): void {
     this.bonusKnopf?.weg();
     this.bonusKnopf = new BonusKnopf(this, quizLage(laufPunkte).art === "bonus", () => !!this.touchKnoepfe?.sichtbar,
-      () => this.quizOeffnen(laufPunkte));
+      () => (this.ausText.visible ? this.ausText.getBounds().bottom : null), () => this.quizOeffnen(laufPunkte));
   }
 
   /**

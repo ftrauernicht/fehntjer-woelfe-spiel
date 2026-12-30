@@ -670,9 +670,11 @@ export class SzeneMenue extends Phaser.Scene {
     // der letzten Platz fuer "Das war leider nicht richtig." bleibt, ohne am Knopf zu kleben.
     const SPALTE = [660, 848, 1036], B = 176;
     // Mit der Klasse fuers Quiz (ADR 0087) sind es vier Zeilen: dann enger, sonst wie zuvor.
-    // Die Knoepfe dann 74 statt 84 hoch, sonst stiessen sie aneinander oder an die Ueberschrift.
+    // Die Knoepfe dann 70 statt 84 hoch, sonst stiessen sie aneinander oder an die Ueberschrift, und
+    // unter der letzten Zeile bliebe kein Platz fuer "Das war leider nicht richtig." (unter Linux ist die
+    // Schrift hoeher als unter Windows: dort reichten 8 px Abstand nicht).
     const klasseDa = quizAn(), vier = klasseDa && gespeichert();
-    const Y = vier ? [214, 296, 378, 460] : [218, 326, 434], H = vier ? 74 : 84;
+    const Y = vier ? [206, 284, 362, 440] : [218, 326, 434], H = vier ? 70 : 84;
 
     // Landschaft: ein Stueck davon als Bild. Fuer Kinder heisst sie "Hintergrund".
     const y1 = Y[0]!;
@@ -727,8 +729,8 @@ export class SzeneMenue extends Phaser.Scene {
     if (erwachsenenDa()) {
       this.zurueckKnopf(586, 470);
       this.knopf("erwachsene", 810, 586, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
-      // mittig zwischen letzter Zeile (bis 476, mit der Klasse bis 497) und den Knoepfen (ab 544)
-      if (falsch) this.falschZeile(810, klasseDa && gespeichert() ? 521 : 510);
+      // mittig zwischen letzter Zeile (bis 476, mit der Klasse bis 475) und den Knoepfen (ab 544)
+      if (falsch) this.falschZeile(810, 510);
     } else this.zurueckKnopf(586);
   }
 
