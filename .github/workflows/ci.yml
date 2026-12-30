@@ -5,7 +5,8 @@ name: CI
 # damit kein Stand nach main kommt, den nur ein Rechner für gut hielt.
 #
 #   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build,
-#                dazu Online zu zweit ohne Browser (Gleichlauf und Treff, ADR 0058).
+#                dazu Online zu zweit ohne Browser (Gleichlauf und Treff, ADR 0058),
+#                der Abgleich-Dienst auf PGlite und die Fehlerberichte (ADR 0088).
 #                Reicht ausgabe/atlas/ an die Browser-Jobs weiter, damit der
 #                Atlas nur einmal gerechnet wird.
 #   bestwege     Je Level die gelernten Bestwege beider Personas, zweimal vom
@@ -114,6 +115,23 @@ jobs:
         env:
           CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
         run: node werkzeug/app-pruefen.mjs --port 9859
+
+      - name: Abgleich-Dienst (PGlite, auch ueber den Draht)
+        # Bisher nur im Image-Lauf nach dem Push; hier schon im Pull Request, seit der
+        # Dienst auch Fehlerberichte annimmt (ADR 0088, Teil 8 der Pruefung).
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          node werkzeug/dienst-pruefen.mjs
+          node werkzeug/dienst-pruefen.mjs --pg-draht
+
+      - name: Fehlerberichte (Bau mit Dienstadresse, Quellkarten, Schalter)
+        # ADR 0088: ein erzwungener Absturz schickt genau einen Bericht ohne verbotene Felder an
+        # den Dienst; Schalter aus, Tagesgrenze und ?level= schicken nichts; keine Quellkarte im
+        # Bau oder in der Liste des Service Workers; der Schalter unter "Für Erwachsene" ohne
+        # Ueberlauf auf 1280 x 800 und 844 x 390 - hier mit der Schrift des Linux-Runners.
+        env:
+          CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
+        run: node werkzeug/fehlerbericht-pruefen.mjs --port 9869 --dienst-port 5390
 
       - name: Atlas weiterreichen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

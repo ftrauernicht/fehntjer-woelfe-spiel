@@ -7,8 +7,8 @@
   Grundlage ist, was der Code tut (Stand 30.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
-  server/bestenliste.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts, ADR 0004, 0052, 0054,
-  0058, 0060, 0064, 0087.
+  server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
+  src/logik/fehlerbericht.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -26,7 +26,7 @@
 <header><a href="./">Fehntjer Wölfe</a></header>
 <main>
 <h1>Datenschutz</h1>
-<p class="stand">Stand: 29. Dezember 2026</p>
+<p class="stand">Stand: 30. Dezember 2026</p>
 <p>Hier steht, was das Spiel speichert und was es verschickt.</p>
 
 <div class="kurz">
@@ -34,7 +34,9 @@
 <ul>
 <li>Das Spiel braucht kein Konto. Es setzt keine Cookies, zeigt keine Werbung und benutzt keine
 Werkzeuge zur Auswertung oder Verfolgung.</li>
-<li>Ohne die Online-Funktionen bleibt alles im Browser auf Ihrem Gerät.</li>
+<li>Ohne die Online-Funktionen bleibt alles im Browser auf Ihrem Gerät. Nur wenn das Spiel
+hängt oder abstürzt, schickt es einen kurzen technischen Fehlerbericht ohne Namen und ohne
+Spielstand. Das lässt sich abschalten.</li>
 <li>Die Online-Funktionen sind zuerst ausgeschaltet. Einschalten kann sie nur ein Erwachsener,
 hinter einer Elternschranke: Eine ausgeschriebene Zahl wird in Ziffern getippt (Zahnrad, dann „Für Erwachsene“).</li>
 <li>Namen im Spiel kommen aus Wortlisten, etwa „Flinker Wolf 7“. Ein Kind kann keinen echten Namen
@@ -64,8 +66,8 @@ Server fragt das Spiel nie an.</p>
 („localStorage“). Diese Daten verlassen das Gerät nicht, solange die Online-Funktionen aus sind.</p>
 <dl class="speicher">
 <dt>Einstellungen</dt>
-<dd>Hintergrund, Knöpfe zum Antippen, der Schalter „Online“ und ob es nach einem Level das
-Bonus-Quiz gibt. Schlüssel
+<dd>Hintergrund, Knöpfe zum Antippen, der Schalter „Online“, ob es nach einem Level das
+Bonus-Quiz gibt und ob Fehlerberichte gesendet werden. Schlüssel
 <code>fehntjer-woelfe:einstellungen</code>.</dd>
 <dt>Profile</dt>
 <dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt,
@@ -83,6 +85,9 @@ eingegebene Antwort und kein Text, nur diese Zählungen. Die Bonuspunkte aus dem
 Fanshop: je Runde Tag, Uhrzeit und Punkte, nach einer Woche zusammengefasst zu Punkten und Runden
 je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
 <code>fehntjer-woelfe:profil:…:fanshop</code>.</dd>
+<dt>Zähler der Fehlerberichte</dt>
+<dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
+fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:fehlerberichte</code>.</dd>
 <dt>Beste Läufe für die Bestenliste</dt>
 <dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
 der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
@@ -154,6 +159,39 @@ verlässt.</p>
 vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens etwa zehn Minuten,
 beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
 nicht protokolliert.</p>
+
+<h2>Fehlerberichte</h2>
+<p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst
+unter <code>api.fehntjer-woelfe.de</code>. Das hilft, Fehler zu finden, die nur auf manchen
+Geräten auftreten. Die Meldung geht auch dann raus, wenn die Online-Funktionen aus sind; sie hat
+einen eigenen Schalter.</p>
+<p><strong>Was die Meldung enthält:</strong></p>
+<ul>
+<li>die erste Zeile der Fehlermeldung, gekürzt, ohne Internetadressen, Dateipfade und Namen,</li>
+<li>die Stelle im Programm des Spiels (Dateiname, Zeile, Spalte) und die obersten Stellen davor,</li>
+<li>welcher Teil des Spiels gerade lief, welches Level und ob allein, zu zweit an einem Gerät oder
+online zu zweit gespielt wurde,</li>
+<li>welcher Stand des Spiels es war,</li>
+<li>womit gezeichnet wird (WebGL oder Canvas) und die größte Bildgröße, die die Grafik kann,</li>
+<li>die grobe Stufe des Arbeitsspeichers, wie der Browser sie meldet (etwa „2 GB“),</li>
+<li>Browserfamilie und Hauptversion, etwa „Chrome 131“.</li>
+</ul>
+<p>Nicht enthalten sind Profil, Name, Spielstand, eine Kennung des Geräts, Cookies und die Adresse
+der Seite. Derselbe Fehler wird je Aufruf des Spiels nur einmal gemeldet, von einem Gerät höchstens
+fünf Meldungen am Tag. Ohne Internetverbindung wird nichts gemeldet und auch nichts später
+nachgeschickt.</p>
+<p><strong>Was der Dienst speichert:</strong> je Fehler einen Eintrag mit einem Beispiel der oben
+genannten Angaben, wie oft er vorkam, wann zuerst und zuletzt, und wie oft je Browser und
+Zeichenweg. Die IP-Adresse, die technisch bei jeder Verbindung mitgeht, speichert er nicht und
+schreibt sie nicht ins Protokoll. Um zu viele Meldungen auf einmal zu bremsen, bildet er aus ihr nur
+im Arbeitsspeicher einen Prüfwert mit einem Schlüssel, der täglich wechselt.</p>
+<p><strong>Zweck und Rechtsgrundlage:</strong> Fehler im Spiel finden und beheben. Rechtsgrundlage
+ist das berechtigte Interesse an einem funktionierenden Spiel (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<p><strong>Wie lange:</strong> Ein Eintrag wird 90 Tage nach dem letzten Auftreten des Fehlers
+gelöscht, von selbst.</p>
+<p><strong>Abschalten:</strong> im Spiel unter Zahnrad, „Für Erwachsene“, „Fehlerberichte“. Der
+Schalter steht zuerst auf „An“. Ist er aus, schickt das Spiel keine Fehlerberichte.</p>
+<p>Die Meldungen sieht nur der Betreiber. Sie werden an niemanden weitergegeben.</p>
 
 <h2>Rechtsgrundlagen</h2>
 <p class="offen">[offen: rechtlich prüfen lassen und hier eintragen.

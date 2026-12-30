@@ -42,6 +42,14 @@ RUN VITE_ABGLEICH_DIENST="$VITE_ABGLEICH_DIENST" VITE_TREFF_DIENST="$VITE_TREFF_
     VITE_SPENDE_ENTWICKLUNG="$VITE_SPENDE_ENTWICKLUNG" VITE_SPENDE_VEREIN="$VITE_SPENDE_VEREIN" \
     npm run spiel:bauen
 
+# --- Quellkarten (ADR 0088) ----------------------------------------------------
+# Nicht im Image: Der Bau legt sie neben ausgabe/spiel (werkzeug/quellkarten-vite.mjs).
+# images.yml holt sie mit --target quellkarten aus DEMSELBEN Bau (gleiche Schichten
+# aus dem Zwischenspeicher) und laedt sie als Artefakt hoch. Steht vor dem letzten
+# Abschnitt, damit das ausgelieferte Image weiter der Vorgabe-Abschnitt ist.
+FROM scratch AS quellkarten
+COPY --from=bau /bau/ausgabe/quellkarten /
+
 # --- 2. Ausliefern -----------------------------------------------------------
 FROM caddy:2-alpine
 ENV XDG_CONFIG_HOME=/tmp/caddy-config \

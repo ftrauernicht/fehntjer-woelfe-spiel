@@ -85,6 +85,18 @@ const MIGRATIONEN = [
   `ALTER TABLE bestenliste_lauf ADD COLUMN spieler_nr smallint;
    ALTER TABLE bestenliste_lauf ADD COLUMN gast boolean NOT NULL DEFAULT false;
    CREATE INDEX bestenliste_kennung ON bestenliste_lauf (kennung);`,
+  // 5: Fehlerberichte des Spiels (ADR 0088, server/fehlerberichte.mjs), je Fehler ein Eintrag mit
+  // Zaehler. Kein Bezug zu einem Profil, keine IP; geloescht 90 Tage nach dem letzten Auftreten.
+  `CREATE TABLE fehler_bericht (
+     schluessel text    PRIMARY KEY,        -- SHA-256 aus Fehlertext (normalisiert), Datei:Stelle, Stand
+     anzahl     integer NOT NULL,
+     erstes     bigint  NOT NULL,
+     letztes    bigint  NOT NULL,           -- fuer das Aufraeumen und die Reihenfolge der Uebersicht
+     beispiel   text    NOT NULL,           -- die geprueften Felder des ersten Berichts, JSON
+     browser    text    NOT NULL,           -- {"Chrome 131": 3, ...}
+     zeichner   text    NOT NULL            -- {"WebGL2 4096": 2, "Canvas": 1}
+   );
+   CREATE INDEX fehler_bericht_letztes ON fehler_bericht (letztes);`,
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */

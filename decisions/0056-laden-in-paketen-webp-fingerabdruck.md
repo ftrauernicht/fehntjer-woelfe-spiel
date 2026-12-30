@@ -139,6 +139,8 @@ In der CI zeichnet Chrome ohne Grafikkarte mit Canvas, dort entfällt dieser Sch
 **Verworfen.** Den Fehlercode an einen Server schicken: Das Spiel sendet ohne „Online“ nichts
 ([0004](0004-offline-zuerst-backend-spaeter.md)), und Eltern können die Zeile ablesen. Die ganze
 Fehlermeldung samt Stapel zeigen: zu lang für den Schirm, und Pfade gehören nicht vor ein Kind.
+*Geändert durch [0088](0088-fehlerberichte.md):* Der Fehler geht jetzt als Fehlerbericht ohne
+Personenbezug an den eigenen Dienst, mit eigenem Schalter, auch wenn „Online“ aus ist.
 
 ## Nachtrag vom 30.12.2026 — das Vorausholen schreibt jede Lade-Methode mit
 

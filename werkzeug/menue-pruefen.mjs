@@ -514,7 +514,7 @@ try {
   pruefe((await seite()) === "start" && (await gewaehlt()) === "einstellungen", "Esc: zurueck, die Wahl steht auf dem Zahnrad");
   await neuLaden();
   const sortiert = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, appSpaeter: 0, bestenliste: false, browserTippGezeigt: false, landschaft: true, online: false, quiz: true, touch: "auto", version: 1 }),
+  pruefe(gleich(sortiert(await speicher(EINST)), { abgleich: false, appGefragt: false, appSpaeter: 0, bestenliste: false, browserTippGezeigt: false, fehlerberichte: true, landschaft: true, online: false, quiz: true, touch: "auto", version: 1 }),
     "nach dem Neuladen ist alles noch so");
 
   // --- Ueber das Spiel (ADR 0070): Stand statt Version; Impressum, Datenschutz und Spenden nur, wo es sie gibt.
@@ -689,8 +689,8 @@ try {
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
-  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "app", "quiz", "zurueck"]),
-    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), dazu „Zurück“");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online" && n !== "fehlerberichte"), ["profile", "app", "quiz", "zurueck"]),
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), dazu „Zurück“; „Fehlerberichte“ nur mit Dienst (ADR 0088, fehlerbericht-pruefen)");
   // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
   const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
   const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);

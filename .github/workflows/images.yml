@@ -21,6 +21,9 @@
 #   TREFF_DIENST    = wss://api.fehntjer-woelfe.de/treff   (ADR 0058)
 #   BESTENLISTE     = an                                   (ADR 0060)
 #
+# Zum Spiel-Image gehoeren die Quellkarten desselben Baus als Artefakt "quellkarten-<tag>",
+# 90 Tage (ADR 0088); damit loest werkzeug/fehler-aufloesen.mjs Fehlerberichte auf.
+#
 # Actions per Commit-SHA gepinnt (Kommentar: die Version); Dependabot hebt sie.
 
 name: Images
@@ -211,6 +214,48 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
             org.opencontainers.image.title=fehntjer-woelfe-${{ matrix.name }}
+
+      # Die Quellkarten des Spiels (ADR 0088): nicht im Image, aber als Artefakt, 90 Tage - so lange
+      # wie die Fehlerberichte. Derselbe Bau: dieselben Schichten aus dem Zwischenspeicher des
+      # Builders (auch montags, dann ohne no-cache: der Bau oben hat ihn gerade gefuellt).
+      - name: Quellkarten aus demselben Bau
+        if: matrix.name == 'spiel'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/spiel.Dockerfile
+          target: quellkarten
+          platforms: linux/amd64
+          push: false
+          outputs: type=local,dest=quellkarten
+          cache-from: type=gha,scope=${{ matrix.name }}
+          build-args: |
+            VITE_ABGLEICH_DIENST=${{ vars.ABGLEICH_DIENST || '' }}
+            VITE_TREFF_DIENST=${{ vars.TREFF_DIENST || '' }}
+            VITE_BESTENLISTE=${{ vars.BESTENLISTE || '' }}
+            SPIEL_BETREIBER=${{ vars.SPIEL_BETREIBER || '' }}
+            VITE_SPENDE_ENTWICKLUNG=${{ vars.SPENDE_ENTWICKLUNG || '' }}
+            VITE_SPENDE_VEREIN=${{ vars.SPENDE_VEREIN || '' }}
+      - name: Quellkarten passen zum Image
+        # Zu jeder Code-Datei im ausgelieferten Image genau ihre Karte - sonst loest
+        # werkzeug/fehler-aufloesen.mjs die Stellen eines anderen Baus auf.
+        if: matrix.name == 'spiel'
+        env:
+          BILD: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
+        run: |
+          set -euo pipefail
+          im_image=$(docker run --rm --entrypoint sh "$BILD" -c 'ls /srv/assets' | grep '\.js$' | sort)
+          karten=$(ls quellkarten/assets | sed -n 's/\.map$//p' | sort)
+          echo "Image:  $im_image"; echo "Karten: $karten"
+          [ -n "$karten" ] && [ "$im_image" = "$karten" ] || { echo "::error::Quellkarten passen nicht zum Image"; exit 1; }
+      - name: Quellkarten hochladen
+        if: matrix.name == 'spiel'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quellkarten-${{ needs.stand.outputs.tag }}
+          path: quellkarten/
+          retention-days: 90
+          if-no-files-found: error
 
   # :betrieb weitersetzen - nur von main, nur im Environment "betrieb" (geschuetzte Zweige).
   freigeben:
