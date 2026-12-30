@@ -138,13 +138,13 @@ src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutz
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start; fängt vorher die Meldung des Browsers zum Installieren ab (ADR 0079)
 src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst aus dem Netz, ein neuer Stand erst beim nächsten Start (ADR 0079)
-src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md, ADR 0087)
+src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz ab Klasse 1, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md, ADR 0087)
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
                  fanshop.ts   Punkte, Plaetze, Katalog-Schema, Probe, Konflikte, Kauf, Anlegen, "Neu", Bonuskonto (ADR 0048, 0081, 0087)
-                 quiz.ts      das Bonus-Quiz: Bonus, Tagesgrenze, Teil "quiz" mit Klasse und Lernkartei, Anpassung, Runde bauen (ADR 0087)
+                 quiz.ts      das Bonus-Quiz: Bonus, Tagesgrenze, Teil "quiz" mit Klasse und Lernkartei, Anpassung, Runde bauen, Vorschule und G nur Mathe (ADR 0087)
                  quiz-frage.ts  was eine Quizfrage ist, Klassen (Stufen), Bilder, Zahlen als Text (ADR 0087)
                  quiz-mathe.ts  Matheaufgaben aus Regeln nach dem KC Niedersachsen, typische Fehler als Antworten (ADR 0087)
                  quiz-fussball.ts  Fussball-Katalog: Typ, Lesefunktion, was gestellt werden darf (ADR 0087)

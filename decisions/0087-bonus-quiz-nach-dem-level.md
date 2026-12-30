@@ -170,3 +170,35 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
 - Bilder zu den Bild-Schlüsseln im Katalog.
 - Deutsch und Englisch als neue Fächer.
 - Testrunde mit Kind-Personas.
+
+## Nachtrag 30.12.2026: Altersgrenzen, Spielpraxis im Kreis und Prüfung mit Personas
+
+Der Fußballkatalog ging vor der Freigabe durch zwei Personas (ein F-Jugend-Trainer bewertete alle
+229 Fragen, ein Kind von acht Jahren beantwortete 97 Fragen seiner Altersklasse blind, 78 davon
+richtig). Danach hat der Betreiber vier Dinge entschieden:
+
+1. **Vorschule und G-Jugend bekommen nur Mathe.** Fragen nur für die G-Jugend sind aus dem Katalog
+   entfernt, bei Fragen für G und F ist das G gestrichen, `klassen` beginnt im Fußball bei 1.
+   `werkzeug/fussball-fragen-pruefen.mjs` lehnt `klassen` unter 1 und `G` in `jugend` ab. Im Spiel gilt
+   für die Klasse Vorschule und für eine festgelegte G-Jugend immer die Mischung „Mathe“
+   (`nurMathe` in `src/logik/quiz.ts`); eine eingestellte Mischung bleibt gespeichert und gilt wieder,
+   sobald die Klasse steigt. Im Elternbereich steht die Fragenwahl für solche Profile grau, ohne Knopf,
+   darunter „Nur Mathe. Fußball gibt es ab Klasse 1.“ bzw. „… ab der F-Jugend.“ für eine festgelegte
+   G-Jugend. Ausgegraut statt ausgeblendet, damit sichtbar bleibt, dass es die Wahl später gibt.
+   `quiz-pruefen.mjs` prüft, dass Vorschule und G-Jugend auch mit „Fußball“ und vollständig
+   freigegebenem Katalog keine Fußballfrage bekommen, `quiz-ablauf-pruefen.mjs` die graue Wahl.
+2. **F-Jugend wie im Kreis Ostfriesland: 3+1 und Funino** (3 gegen 3 auf vier Minitore, je Team zwei
+   Tore, ohne Torwart). Das deckt sich mit den NFV-Rahmenrichtlinien 2026/27. Fragen zum 4+1 in der F
+   sind gestrichen.
+3. **D-Jugend ohne Fragen zur Spielform.** Wie die D hier spielt, steht nicht fest. Gestrichen ist alles,
+   was davon abhängt (Spielerzahl, Feld, Abseits in der D, Pilot 6+1, Modus); geblieben sind Fragen,
+   die in jeder Form gelten (Altersklasse, Spielzeit, Ball, Wechseln, Rückpass, Coaching- und Fan-Zone).
+4. **Die Persona-Prüfung wird Teil des Verfahrens** vor der Freigabe (`docs/quiz-fragen.md`). Die
+   Personas finden Schwachstellen, sie ersetzen weder Quelle noch Freigabe: Ein Vorschlag kommt nur mit
+   selbst gelesener Quelle in den Katalog.
+
+Ergebnis: 192 statt 229 Fragen (42 gestrichen, 57 überarbeitet, 5 neu), überarbeitete Fragen behalten
+ihre ID. Was die Prüfung gezeigt hat, steht in
+[`wissen/2026-12-30-persona-pruefung-fussballfragen.md`](../wissen/2026-12-30-persona-pruefung-fussballfragen.md).
+Der Punkt „Testrunde mit Kind-Personas“ unter Offen ist damit für den Fußballkatalog erledigt; für
+Mathe steht er noch aus.

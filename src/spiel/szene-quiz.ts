@@ -23,7 +23,7 @@ import { naechster, type Richtung } from "../logik/menue.js";
 import { freierStartwert, zufallAus } from "../logik/zufall.js";
 import { STUFEN, stufeText, type Bild, type Frage } from "../logik/quiz-frage.js";
 import {
-  BONUS_RUNDEN_TAG, FRAGEN_JE_RUNDE, MISCHUNGEN, antwortMerken, fussballFuer, restHeute, rundeBauen, rundeMerken, vorlesText,
+  BONUS_RUNDEN_TAG, FRAGEN_JE_RUNDE, MISCHUNGEN, antwortMerken, fussballFuer, nurMathe, restHeute, rundeBauen, rundeMerken, vorlesText,
   type Lage, type Mischung,
 } from "../logik/quiz.js";
 import { mittigHalten, RAND } from "./buehne.js";
@@ -180,7 +180,8 @@ export class SzeneQuiz extends Phaser.Scene {
     this.schrift(640, 330, satz, 30, { breite: 980, name: "satz" });
     const s = quizStand();
     const klasse = s.klasse ?? 1;
-    const mitFussball = fussballFuer(KATALOG, klasse, heute().iso).length > 0;
+    // Vorschule und G-Jugend: nur Mathe, also auch keine Wahl (logik/quiz.ts, nurMathe).
+    const mitFussball = !nurMathe(s) && fussballFuer(KATALOG, klasse, heute().iso).length > 0;
     // Die Klasse steht da, damit ein falscher Eintrag auffaellt. Aendern geht hier und in den Einstellungen.
     this.knopf("klasse", mitFussball ? 330 : 640, 430, 300, 76, `${stufeText(klasse)}  ✎`, () => { this.klasseVonStart = true; this.zeigen("klasse"); },
       { groesse: 30 });

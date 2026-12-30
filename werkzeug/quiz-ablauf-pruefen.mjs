@@ -16,7 +16,8 @@
  *   7. Zu zweit: kein Knopf. Quiz aus (Elternbereich): kein Knopf.
  *   8. Mit dem Finger: Knopf neben ▶▶, keine Taste genannt, Antippen oeffnet.
  *   9. Menue: Klasse in den Einstellungen, im Elternbereich je Profil Klasse,
- *      Jugend, Fragen und die Woche; Quiz an und aus.
+ *      Jugend, Fragen und die Woche; Quiz an und aus. Vorschule und G-Jugend:
+ *      nur Mathe, die Fragenwahl grau mit Hinweis.
  *  10. Mit --fotos: die Ansichten auf Tablet (1280 x 800) und Handy quer (844 x 390),
  *      und bei beiden: kein Text ueber dem Rand seiner Tafel oder seines Knopfs.
  *
@@ -327,6 +328,19 @@ console.log("9. Im Menue: Klasse und Elternbereich");
   const id = await mit("spiel/profil-ablage", "x.profile().liste[0].id");
   await menueKlick(`qprofil-${id}`);
   pruefe(await frage(`m.seite`) === "quizprofil", "ein Profil: Klasse, Jugend, Fragen, Woche");
+  // Vorschule und G-Jugend: nur Mathe (Betreiber 30.12.2026). Die Wahl steht grau da, ohne Knopf.
+  const nurMatheText = `m.ebene.list.find((o) => o.name === "nur-mathe" && o.visible)?.text ?? ""`;
+  const ohneWahl = `!m.knoepfe.some((k) => k.name.startsWith("q-mischung-"))`;
+  await menueKlick("q-klasse-0");
+  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)) === "Nur Mathe. Fußball gibt es ab Klasse 1.",
+    "Vorschule: keine Wahl der Fragen, dafuer „Nur Mathe. Fußball gibt es ab Klasse 1.“");
+  await randFrei("nichts laeuft ueber, auch mit dem Hinweis");
+  await menueKlick("q-klasse-1");
+  pruefe(!(await frage(ohneWahl)) && (await frage(nurMatheText)) === "", "Klasse 1: die Wahl ist wieder da");
+  await menueKlick("q-jugend-G");
+  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)) === "Nur Mathe. Fußball gibt es ab der F-Jugend.",
+    "Jugend G festgelegt: auch nur Mathe, mit eigenem Satz");
+  await randFrei("nichts laeuft ueber, auch mit dem G-Satz");
   await menueKlick("q-klasse-3");
   await menueKlick("q-jugend-D");
   await menueKlick("q-mischung-beides");
@@ -413,6 +427,16 @@ for (const [b, h] of [[1280, 800], [844, 390]]) {
     pruefe(aus.length === 0, `${groesse} Menue ${name}: nichts laeuft ueber${aus.length ? ` (${aus.join(" | ")})` : ""}`);
     await foto(`menue-${name}`);
   }
+  // Ein Vorschulprofil im Elternbereich: die Fragenwahl grau, darunter der Hinweis.
+  const pid = await mit("spiel/profil-ablage", "x.profile().liste[0].id");
+  const vorher = (await mit("spiel/quiz-ablage", `x.quizStandVon(${jsWert(pid)})`)).klasse;
+  await mit("spiel/quiz-ablage", `x.quizAendernFuer(${jsWert(pid)}, { klasse: 0 })`);
+  await frage(`(m.profilId = ${jsWert(pid)}, m.zeigen("quizprofil"))`);
+  await schlaf(150);
+  const ausV = await frage(UEBERLAUF(M, MENUE_TAFEL));
+  pruefe(ausV.length === 0, `${groesse} Menue Elternbereich mit Vorschulprofil: nichts laeuft ueber${ausV.length ? ` (${ausV.join(" | ")})` : ""}`);
+  await foto("menue-eltern-profil-vorschule");
+  await mit("spiel/quiz-ablage", `x.quizAendernFuer(${jsWert(pid)}, { klasse: ${jsWert(vorher)} })`);
 }
 
 const fehler = await werten(`globalThis.seitenFehler`);
