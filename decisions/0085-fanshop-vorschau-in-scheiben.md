@@ -2,7 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-12-29
-- **Betrifft:** `src/spiel/look-probe.ts` (neu), `src/spiel/szene-fanshop.ts`, `src/spiel/wolf-look.ts`,
+- **Betrifft:** `src/spiel/hintergrund-backen.ts` (neu, Nachtrag), `src/spiel/hintergrund.ts` (Nachtrag), `src/spiel/look-probe.ts` (neu), `src/spiel/szene-fanshop.ts`, `src/spiel/wolf-look.ts`,
   `src/logik/umfaerben.ts` (`faerbenKompakt`, `bereicheKurz`, `rotKurz`), `werkzeug/fanshop-tempo.mjs` (neu),
   `werkzeug/fanshop-laden-pruefen.mjs`, `werkzeug/fanshop-pruefen.mjs`, `werkzeug/fanshop-messen.mjs`
 - **Ändert:** [0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md), Abschnitt „Der Laden“: „jedes zweite
@@ -126,3 +126,68 @@ Aufgaben je Tipp 135 bis 226 ms → keine.
 - Offen bleibt die längste Aufgabe beim Öffnen: Der ganze Atlas „wolf“ (4025 x 1888) wird entpackt und
   hochgeladen, gebremst gut eine halbe bis eine Sekunde. Ein eigener, kleinerer Atlas mit nur Ruhe und
   Jubel für den Laden würde das halbieren; das braucht eine Änderung an `npm run atlas`.
+
+## Nachtrag vom 30.12.2026 — was am Hintergrund stillsteht, wird einmal gezeichnet
+
+**Anlass.** Die Zeitgrenze aus Schritt 2b hielt in der CI nur knapp: 88 bis 97 ms im Median, einmal auf
+main 111 ms (je Tipp 85, 114, 116, 111, 93, zweite Reihe). Die CI zeichnet ohne Grafikkarte; Chrome
+bietet dort kein WebGL an, und Phaser nimmt seinen Canvas-Renderer. Lokal mit denselben Schaltern
+(`--disable-gpu --disable-software-rasterizer`) lag main bei 95 bis 109 ms.
+
+**Gemessen** (Canvas-Renderer, 1280 x 720, CPU vierfach gebremst, der Laden steht): Ein Bild kostete
+32 bis 36 ms Rechenzeit, bis zum Ende der Aufgabe samt Rastern 40 bis 47 ms. Wie viel davon auf welche
+Teile fiel, zeigte erst das Ausblenden einzelner Gruppen: ohne Himmel 16 ms, ohne Landschaft und Boden
+9 ms, ohne Tafel rechts weiterhin 30 ms. Der Himmel ist ein 8 Bildpunkte schmaler Verlauf, der auf die
+ganze Breite gezogen wird; das Strecken rechnet der Canvas in jedem Bild neu. Ein CPU-Profil führte in
+die Irre: Es schrieb die Zeit `restore` im Zeichnen des Wolfs zu, weil Chrome die gesammelten
+Zeichenbefehle erst dort rastert (`wissen/2026-12-30-zeichnen-im-canvas-renderer.md`).
+
+**Entscheidung** (`spiel/hintergrund-backen.ts`). Der Laden zeichnet, was am Hintergrund stillsteht,
+einmal in eine Textur (Phaser `DynamicTexture`) und zeigt sie statt der Einzelteile:
+
+- Lebendig bleiben Wolken und Mühlen- und Windradflügel. Gebacken wird alles davor (der Himmel) und
+  alles danach (Landschaft, Kirchen, Brücke, Boden), Letzteres nur im Streifen, in dem etwas liegt.
+  Was zwischen zwei bewegten Teilen liegt (die Türme hinter den Flügeln), bleibt einzeln, sonst stimmte
+  die Reihenfolge nicht. Am Bild ändert sich nichts.
+- Mit WebGL wird eine Lage aus nur einem Teil nicht gebacken: Ein Bild bleibt ein Bild, und der Himmel
+  allein kostete bei Zeichenstufe 2 fast 20 MB. Ohne WebGL ist gerade er der Gewinn.
+- Die Textur hat genau so viele Bildpunkte, wie der Canvas für diesen Ausschnitt hat: das Verhältnis
+  Canvas zu Spielbild, nicht die gerundete Zeichenstufe (1558 Spielpixel bei Stufe 1,75 sind 2727
+  Bildpunkte). Die Oberkante des Streifens liegt auf einem Vielfachen von 4, damit sie bei jeder Stufe
+  auf einen ganzen Bildpunkt fällt. Speicher: auf einem Gerät mit 2 GB (Stufe 1) bei 1280 x 720 knapp
+  2 MB mit WebGL, gut 5 MB ohne; bei Stufe 2 und breitem Bild knapp 10 MB.
+- Neu gebacken wird, wenn sich Canvas oder Kamera ändern (Handy gedreht, Vollbild, Zeichenstufe
+  gesenkt) und nach einem verlorenen WebGL-Kontext. Beim Verlassen des Ladens werden die Texturen
+  freigegeben.
+
+**Gemessen nachher**, gleich gemessen wie oben, main und Zweig im Wechsel:
+
+| | main | Zweig |
+|---|---|---|
+| Canvas, vierfach gebremst: Rechenzeit je Bild | 32 bis 36 ms | 15 bis 18 ms |
+| Canvas, vierfach gebremst: bis die Aufgabe fertig ist | 41 bis 47 ms | 23 bis 28 ms |
+| Canvas: Markierung im Median (`fanshop-laden-pruefen.mjs`, lokal) | 95, 102, 103, 109 ms | 35 bis 57 ms |
+| WebGL mit Grafikkarte, vierfach gebremst: bis fertig | 3,3 ms | 2,9 ms |
+| WebGL in Software (`--disable-gpu`), ungebremst: bis fertig | 15,3 ms | 12,7 ms |
+| WebGL mit Grafikkarte: Markierung im Median (lokal) | | 25, 26 ms |
+
+In der CI (Job „Menü, Auswahl, Profile, Fanshop, zu zweit“, Pull Request #CI_PR): CI_WERTE.
+
+Zum Vergleich, im selben Lauf gemessen: Alles gebacken, auch Wolken und Flügel, kostete 7,5 ms je
+Bild, nur die Wolken still 13 ms. Die Markierung kam in allen drei Fassungen gleich schnell (35 bis
+51 ms); dafür bleibt nichts stehen.
+
+**Dasselbe Bild.** `fanshop-laden-pruefen.mjs` vergleicht im selben Augenblick (Uhr und Wolf angehalten)
+das Bild mit dem gebackenen Hintergrund und mit allen Teilen einzeln, Punkt für Punkt, und prüft, dass
+die Texturen beim Verlassen weg sind. Gemessen: Canvas bei 1280 x 800 und Handy quer (1558 Spielpixel)
+höchstens 28 Werte um 1 anders; WebGL bei Stufe 1,5 17 Werte um 1. Bei Stufe 1,75 weicht eine Zeile ab:
+Einzeln zeichnete WebGL dort eine feine helle Naht zwischen zwei Ebenen, gebacken fehlt sie.
+
+**Verworfen:** Nur den Himmel vorab strecken (17 bis 20 ms je Bild, zu wenig Abstand zur Grenze). Den
+Hintergrund seltener neu zeichnen (jedes Neuzeichnen wäre ein Bild so teuer wie bisher, und ein Tipp
+kurz danach wartete darauf). Den Hintergrund als CSS-Bild hinter einen durchsichtigen Canvas legen (das
+änderte das Zeichnen aller Szenen).
+
+**Offen:** Das Öffnen des Ladens änderte sich nicht (Tablet-Maße, CPU sechsfach gebremst, WebGL:
+„Knöpfe da“ nach 1033 ms auf main, 1107 ms im Zweig, längste Aufgabe rund 500 ms). Die längste Aufgabe
+ist weiterhin der Atlas des Wolfs, siehe Konsequenzen oben.
