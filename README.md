@@ -140,8 +140,8 @@ wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-f
 geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne.
 
 **Bonus-Quiz.** Nach einem Level allein kann ein Kind freiwillig fünf Fragen beantworten: Mathe
-nach dem Kerncurriculum Niedersachsen für seine Klasse, mit Lernkartei und Anpassung, und Fußball,
-sobald Fragen freigegeben sind. Jede richtige Antwort bringt Punkte für den Fanshop, höchstens zehn
+nach dem Kerncurriculum Niedersachsen für seine Klasse, mit Lernkartei und Anpassung, und Fußball ab
+Klasse 1 (Regeln der eigenen Jugend, allgemeine Regeln, Deutschland und WM). Jede richtige Antwort bringt Punkte für den Fanshop, höchstens zehn
 Bonusrunden am Tag; die Bestenliste bleibt unberührt. Kein Zeitdruck, kein Rot, „Fast! So geht's:“
 mit der Lösung. Zu zweit gibt es kein Quiz. Klasse und Quiz an oder aus stehen unter „Für Erwachsene“
 ([0087](decisions/0087-bonus-quiz-nach-dem-level.md), [Fragen für das Bonus-Quiz](docs/quiz-fragen.md)).

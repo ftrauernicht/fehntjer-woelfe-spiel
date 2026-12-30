@@ -6,7 +6,8 @@ Daten in [`src/daten/quiz/fussball.json`](../src/daten/quiz/fussball.json). Neue
 oder neue Fächer sind neue Einträge, kein neuer Code.
 
 Stand 30.12.2026: 192 Fragen, überarbeitet nach einer Prüfung durch zwei Personas (siehe unten),
-alle noch nicht freigegeben.
+170 davon freigegeben (Meine Jugend, Regeln, Deutschland und WM). Die 22 Fragen zu
+Großefehn und Ostfriesland bleiben offen, bis der Verein sie freigibt.
 
 | Thema | Inhalt | Fragen |
 |---|---|---|
