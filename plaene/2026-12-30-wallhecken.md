@@ -10,11 +10,10 @@ und Regeln ist das erste Koop-Level ([Plan](2026-12-24-koop-level.md), [ADR 0053
 ## Der Ort
 
 **Strackholt**, im Süden der Gemeinde Großefehn auf der Geest. Hier ist das Land höher und sandig,
-die Weiden sind von Wallhecken umgeben: Erdwälle, etwa einen Meter hoch, mit Eichen, Birken und
+die Weiden sind von Wallhecken umgeben: Erdwälle, etwa einen Meter hoch, mit Eichen und
 Gebüsch darauf, daneben ein Graben. Am Ortsrand stehen Gulfhöfe aus rotem Klinker mit großem Dach,
 im Dorf die Barbara-Kirche von 1240 mit dem frei stehenden Glockenhaus: drei Glocken zwischen
-Backsteinpfeilern unter einem grauen Dach. Wer aus Großefehn kommt, kennt das von der Fahrt nach
-Wiesmoor oder Bagband.
+Backsteinpfeilern unter einem grauen Dach.
 
 Kein echter Hof, kein Name eines Betriebs. Der Gulfhof im Level ist ein typischer, neu gezeichnet.
 
@@ -96,3 +95,31 @@ lesen; `bestenliste-einheit.mjs` prüft das mit der neuen Folge.
 4. **Baumhaus:** Ist ein Baumhaus in der Wallhecken-Eiche in Ordnung? Echte Wallhecken stehen unter
    Schutz; ein Baumhaus würde dort niemand bauen.
 5. **Kühe:** schwarzbunt, wie man sie dort sieht, oder lieber rotbunt?
+6. **Länge:** Das Level ist mit 535 Kacheln länger als die anderen (rund 470). Mit 470 Kacheln
+   blieb die feste Folge unter 90 s, weil hier keine Klappe und keine Kammer warten lassen. Dazu
+   kamen eine zweite Wallhecke und zwei Strohmieten (siehe „Gebaut“). Passt das, oder lieber
+   kürzer und dafür die Grenze von 90 s für Koop-Level senken?
+
+## Gebaut (30.12.2026)
+
+So steht es jetzt in `src/logik/level-wallhecken.ts`, 535 Kacheln:
+
+| | Abschnitt | Stellen |
+|---|---|---|
+| 1 | Am Glockenhaus (0–104) | Räuberleiter über die erste Wallhecke (4 hoch), Bronze-Pokal darüber; **Strohmiete** auf der Kuhweide (Turm, oben zwei Bälle) |
+| 2 | Auf dem Esch (104–202) | Esch als zweite Ebene, Weidegatter mit zwei Platten nah beieinander, Heuwagen |
+| 3 | Am Hof (202–356) | Doppelpass in die Tür des Gulfhofs, Heuboden mit Silber-Pokal; dann der **Wallheckenweg** mit der zweiten Wallhecke (4,3 hoch) und einer zweiten Strohmiete |
+| 4 | Zum Sportplatz (356–535) | hohe Wallhecke (4,6) gleich hinter dem Graben, Baumhaus mit Gold-Pokal, zweites Gatter mit weit getrennten Platten, langer Doppelpass |
+
+Anders als geplant:
+
+- **Drei Wallhecken statt zwei, zwei Strohmieten dazu.** Mit dem geplanten Ablauf dauerte die feste
+  Folge 78 s. An der Schleuse halten Klappe und Kammer auf; hier gibt es nichts, das warten lässt.
+  Die Strohmiete ist ein Turm ohne Pokal: oben Bälle, die nur zu zweit zu holen sind. Ein Hochsitz
+  wäre in der Landschaft ebenso typisch, gehört aber zur Jagd.
+- **Bälle auf den Kronen aller Wallhecken**, nicht nur der zweiten: Der Obere landet bei der
+  Räuberleiter auf der Krone und tritt sie im Gehen hinunter.
+- **Sechs Füchse statt wenige**, alle weit weg von Stellen und von den Gräben, vor denen man wartet.
+
+Nachweis: `probe/wallhecken-zuzweit.json`, 96,5 s, 43 von 62 Bällen, alle drei Pokale, 75 im Pokal
+(Gold), kein Sturz; dreimal nachgespielt bitgleich, auch im Canvas-Renderer.

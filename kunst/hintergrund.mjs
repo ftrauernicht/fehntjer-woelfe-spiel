@@ -233,7 +233,7 @@ KULISSEN.strackholt = {
     + zaun(470, 588, 7) + zaun(1080, 588, 6) + zaun(1660, 588, 8) + zaun(2330, 588, 6),
   stehen: [
     { teil: "windrad", ebene: "fern", wo: [0.08, 0.12, 0.6, 0.64, 0.68], mass: [0.8, 0.9, 0.75, 0.85, 0.8] },
-    { teil: "barbarakirche", ebene: "mittel", wo: [0.04] },
+    { teil: "barbarakirche", ebene: "mittel", wo: [0.11], mass: [1.3] },
   ],
 };
 

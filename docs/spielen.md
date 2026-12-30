@@ -221,7 +221,7 @@ bis die Prüfung ihn bestätigt oder verwirft; unten steht dann „Deine Zeit st
 noch geprüft.“ Vorläufig kommen nur mögliche Werte hinein (nicht mehr Bälle, als das Level hat,
 Platin nur mit allen, keine Zeit unter einer Untergrenze je Level) und höchstens zwei Läufe je
 Profil zugleich ([ADR 0080](../decisions/0080-pruefer-heilt-und-bestenliste-vorlaeufig.md)). Das Level wechseln ◀ und ▶, die Kategorie zwei
-Knöpfe darunter. Gibt es ein Level nur zu zweit (die Schleuse), steht dort ein einziger Knopf
+Knöpfe darunter. Gibt es ein Level nur zu zweit (die Schleuse, das Wallheckenland), steht dort ein einziger Knopf
 „Nur zu zweit“; beim Weiterblättern kehrt die gewählte Kategorie zurück. Pfeile wählen einen Knopf, Enter nimmt, Esc geht zurück, am Gamepad Steuerkreuz
 oder Stick, A und B. Läufe online zu zweit kommen aus
 der Aufzeichnung des Gleichlaufs in dieselbe Liste „zu zweit“.
@@ -585,7 +585,10 @@ ohne Browser, das Spiel zu zweit `werkzeug/zuzweit-pruefen.mjs` mit echten Taste
 
 **Was nur zu zweit geht** ([ADR 0053](../decisions/0053-koop-stellen-und-leveltyp.md)) steht nur in
 Leveln mit `LEVELTYP: "zuzweit"`. Ein solches Level startet nur zu zweit. In der Auswahl steht es
-unter dem Reiter „Zusammen“, allein grau („Geht nur zu zweit“).
+unter dem Reiter „Zusammen“, allein grau („Geht nur zu zweit“). Die Koop-Level stehen in einer
+Reihe: Das erste ist zu zweit offen, jedes weitere, sobald das davor zusammen geschafft ist; bis
+dahin steht auf der Kachel etwa „Erst „An der Schleuse“ zusammen schaffen“. Am Ziel führt „weiter“
+zum nächsten Koop-Level ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe.md)).
 `npm run level:pruefen` wacht darüber. Vier Stellen gibt es, jede mit Schild:
 
 | Stelle | was man tut |
@@ -603,6 +606,20 @@ geht es durch die Schleuse und zum Doppelpass vor dem Scheunentor des Museums. H
 die Wiesen am Fehntjer Tief mit Aussichtsturm, Siel und einem letzten Doppelpass. Es laufen
 nur fünf Füchse, keiner an einer Koop-Stelle.
 
+Das zweite ist **„Im Wallheckenland“** (`?level=wallhecken&spieler=2`), auf der Geest bei
+Strackholt ([was dort steht](../wissen/2026-12-30-wallhecken-strackholt.md)). Neue Stellen gibt es
+nicht, die bekannten sehen anders aus und kommen öfter:
+
+| Abschnitt | was dort ist |
+|---|---|
+| Am Glockenhaus | Start am Glockenhaus der Barbara-Kirche. Über die erste Wallhecke mit Räuberleiter, drüben das Hecktor aufschieben; auf dem Wall der Bronze-Pokal. Auf der Kuhweide eine Strohmiete, oben Bälle |
+| Auf dem Esch | hinauf aufs alte Ackerland, wieder hinunter, das Weidegatter mit zwei Platten; Trecker und Heuwagen |
+| Am Hof | Doppelpass auf der Weide öffnet die große Tür des Gulfhofs; drinnen der Heuboden mit dem Silber-Pokal. Dann die zweite Wallhecke und eine Strohmiete am Weg |
+| Zum Sportplatz | die hohe Wallhecke mit wenig Anlauf, das Baumhaus in der alten Eiche mit dem Gold-Pokal, das zweite Gatter mit weit getrennten Platten, der lange Doppelpass vor dem Stadion |
+
+Pokale und die Bälle oben auf Wällen und Türmen gibt es nur zu zweit. Sechs Füchse laufen, keiner
+an einer Stelle. Den Kühen auf der Weide geschieht nichts.
+
 Ausprobieren lassen sich die Stellen einzeln auf der Bühne: `?level=koop-probe&spieler=2`, in
 der Auswahl mit `?buehnen`. Prüfen:
 
@@ -611,9 +628,10 @@ der Auswahl mit `?buehnen`. Prüfen:
 
 Dass ein Koop-Level **zu zweit zu schaffen** ist, beweist eine feste Tastenfolge für beide.
 Eine Regie (`werkzeug/regie/<name>.mjs`) schreibt sie:
-`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs`.
+`node werkzeug/folge-zuzweit.mjs --regie werkzeug/regie/schleuse.mjs` (oder `regie/wallhecken.mjs`).
 Nachprüfen geht mit `--pruefen probe/schleuse-zuzweit.json`, Bilder gibt es mit
-`--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge.
+`--fotos <ordner> [--bei 1850,3180]`. `level:pruefen` misst daran die Länge, und die CI spielt
+jede Folge im Bestweg-Job im Browser nach.
 
 **Online zu zweit** ([ADR 0058](../decisions/0058-online-koop-eingabe-gleichlauf.md)) spielen zwei
 Kinder dasselbe Level an zwei Geräten. Das gibt es nur, wenn das Spiel mit einer Treff-Adresse

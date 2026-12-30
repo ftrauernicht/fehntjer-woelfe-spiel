@@ -36,6 +36,17 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
 | Boßeln im Winter | `level-bosseln.ts`, 460 Kacheln | 64 s | 52 von 52 Bällen (Platin), 97 s |
 
+Koop-Level spielt der Lerner nicht, er spielt allein. Für sie gibt es eine feste Folge für beide
+Spieler (`probe/<name>-zuzweit.json`, siehe [Spielen](spielen.md)):
+
+| Koop-Level | Datei | feste Folge zu zweit |
+|---|---|---|
+| An der Schleuse | `level-schleuse.ts`, 470 Kacheln | 92 s, 30 von 42 Bällen, alle drei Pokale, Silber |
+| Im Wallheckenland | `level-wallhecken.ts`, 535 Kacheln | 97 s, 43 von 62 Bällen, alle drei Pokale, Gold |
+
+Ein neues Koop-Level kommt an seinen Platz in `KOOP_LEVEL`; es öffnet sich, wenn das davor
+zusammen geschafft ist ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe.md)).
+
 `werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
 schaffen, kein Gegner an einer Wasserkante ([ADR 0051](../decisions/0051-wind-am-timmeler-meer.md)).

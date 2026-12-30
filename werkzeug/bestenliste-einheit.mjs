@@ -33,9 +33,12 @@ const fehler = (lauf) => { const p = laufPruefen(lauf); return p.ok ? "ok" : p.f
 abschnitt("1. Das Format eines Laufs");
 const probe = laufAusArchiv("probe", "durchkommer");
 const schleuse = laufAusZuzweit("schleuse");
-pruefe(fehler(probe) === "ok" && fehler(schleuse) === "ok", "echte Bestwege (allein, zu zweit) halten die Form");
+const wallhecken = laufAusZuzweit("wallhecken");
+pruefe(fehler(probe) === "ok" && fehler(schleuse) === "ok" && fehler(wallhecken) === "ok",
+  "echte Bestwege (allein, zu zweit in beiden Koop-Leveln) halten die Form");
 const pd = laufPruefen(probe).daten;
-pruefe(pd.kategorie === "allein" && laufPruefen(schleuse).daten.kategorie === "zuzweit", "Kategorie aus der Spielerzahl");
+pruefe(pd.kategorie === "allein" && laufPruefen(schleuse).daten.kategorie === "zuzweit"
+  && laufPruefen(wallhecken).daten.kategorie === "zuzweit", "Kategorie aus der Spielerzahl");
 pruefe(pd.zeitMs === Math.round(probe.bilder * FEST_MS), `Zeit im festen Takt: Bilder × 1/60 s (${pd.zeitMs} ms)`);
 const mensch = alsMensch(probe, (i) => (i % 2 ? 16 : 17.5));
 pruefe(laufPruefen(mensch).daten.zeitMs === Math.round(Math.ceil(probe.bilder / 2) * 17.5 + Math.floor(probe.bilder / 2) * 16),
@@ -76,9 +79,11 @@ pruefe(REGEL === 2 && probe.regel === REGEL && laufPruefen(probe).daten.lauf.reg
 pruefe(fehler(ohneRegel) === "ok" && laufPruefen(ohneRegel).daten.lauf.regel === 1 && regelVon(ohneRegel) === 1,
   "ein Lauf ohne Regelfassung (vor ADR 0082) gilt und wird nach Fassung 1 nachgespielt");
 pruefe(laufPruefen({ ...probe, regel: 1 }).daten.lauf.regel === 1, "Fassung 1 ausdruecklich geht auch");
-pruefe(LISTEN_LEVEL.length === 8 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
+pruefe(LISTEN_LEVEL.length === 9 && LISTEN_LEVEL.includes("wallhecken") && !LISTEN_LEVEL.includes("koop-probe"),
+  `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
 pruefe(listen().find((l) => l.level === "schleuse").kategorien.join() === "zuzweit"
-  && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Schleuse nur zu zweit, sonst beides");
+  && listen().find((l) => l.level === "wallhecken").kategorien.join() === "zuzweit"
+  && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Koop-Level nur zu zweit, sonst beides");
 
 // Online zu zweit (ADR 0058): fern-lauf -> Lauf
 const { laufAusFern } = LAUF;
@@ -169,7 +174,7 @@ pruefe(vorabWerte(mitGeraet(probeS, { rang: "platin", baelle: 43, zeitMs: 1 }))?
 const kurz = { ...probe, bilder: 600, eingaben: base64Aus(new Uint8Array(600)), geraet: { rang: "gold", baelle: 30, zeitMs: 10000 } };
 pruefe(fehler(kurz) === "ok" && vorabWerte(laufPruefen(kurz).daten) === null,
   `10 s fuer Durchs Fehn (Untergrenze ${Math.round(untergrenzeMs("probe") / 1000)} s): nicht vorlaeufig`);
-const BESTWEGE = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer", "bosseln"].map((l) => laufAusArchiv(l, "durchkommer")).concat([schleuse]);
+const BESTWEGE = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer", "bosseln"].map((l) => laufAusArchiv(l, "durchkommer")).concat([schleuse, wallhecken]);
 const knapp = BESTWEGE.map((w) => ({ level: w.level, anteil: laufPruefen(w).daten.zeitMs / untergrenzeMs(w.level) }));
 pruefe(knapp.every((k) => k.anteil > 1.3),
   `jeder gelernte Bestweg liegt weit ueber der Untergrenze (${knapp.map((k) => `${k.level} ${k.anteil.toFixed(2)}`).join(", ")})`);

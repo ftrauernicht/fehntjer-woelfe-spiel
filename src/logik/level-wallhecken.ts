@@ -7,17 +7,18 @@
  * Nur zu zweit (LEVELTYP). Keine neue Stelle: Raeuberleiter, zwei Platten,
  * Doppelpass und Turm aus der Schleuse, mit anderen Bildern (`art`).
  *
- *   1  Am Glockenhaus (0-112)        Graben mit Buelte, Heuballen; die erste WALLHECKE
+ *   1  Am Glockenhaus (0-104)        Graben mit Buelte, Heuballen; die erste WALLHECKE
  *                                    (RAEUBERLEITER, niedrig, viel Platz), dahinter das
- *                                    Hecktor. Auf dem Wall der Bronze-Pokal.
- *   2  Auf dem Esch (112-204)        Hinauf aufs alte Ackerland (zweite Ebene), wieder
+ *                                    Hecktor. Auf dem Wall der Bronze-Pokal, auf der
+ *                                    Kuhweide eine STROHMIETE (Turm, oben Baelle).
+ *   2  Auf dem Esch (104-202)        Hinauf aufs alte Ackerland (zweite Ebene), wieder
  *                                    hinunter auf die Weide; das WEIDEGATTER mit ZWEI
  *                                    PLATTEN, nah beieinander. Trecker und Heuwagen.
- *   3  Am Hof (204-356)              DOPPELPASS auf der Weide oeffnet die grosse Tuer des
+ *   3  Am Hof (202-356)              DOPPELPASS auf der Weide oeffnet die grosse Tuer des
  *                                    Gulfhofs; drinnen der HEUBODEN (Turm) mit dem Silber-
  *                                    Pokal. Danach der Wallheckenweg: die zweite WALLHECKE,
  *                                    die STROHMIETE am Weg (Turm, oben Baelle).
- *   4  Zum Sportplatz (356-520)      Die hohe Wallhecke mit wenig Anlauf, das BAUMHAUS in
+ *   4  Zum Sportplatz (356-535)      Die hohe Wallhecke mit wenig Anlauf, das BAUMHAUS in
  *                                    der alten Eiche (Gold-Pokal), das zweite Gatter mit weit
  *                                    getrennten Platten, zuletzt der lange DOPPELPASS vor
  *                                    dem Stadion.
@@ -156,8 +157,8 @@ export const FUECHSE: GegnerEintrag[] = [
 
 export const STADION = { x: 515 };
 /**
- * 47 Baelle, 5 Fuechse (20), Bronze (5), Silber (9) und Gold (14) gefunden:
- * 95 hoechstens, 48 ohne einen Ball. Gold braucht Baelle UND Pokale - und die
+ * 62 Baelle, 6 Fuechse (24), Bronze (5), Silber (9) und Gold (14) gefunden:
+ * 114 hoechstens, 52 ohne einen Ball. Gold braucht Baelle UND Pokale - und die
  * Pokale gibt es nur mit Raeuberleiter.
  */
 export const GRENZEN: Grenzen = { bronze: 25, silber: 50, gold: 75, torBaelle: 10 };
@@ -169,4 +170,4 @@ export const KAEHNE: KahnEintrag[] = [];
  * Start, vor der ersten Wallhecke, am Esch, vor dem Gatter, vor dem Hof, vor der zweiten und
  * der hohen Wallhecke, vor dem zweiten Gatter, vor dem Stadion.
  */
-export const RETTUNG = [2, 52, 108, 151, 206, 299, 359, 421, 479];
+export const RETTUNG = [2, 52, 108, 149, 206, 299, 359, 419, 479];

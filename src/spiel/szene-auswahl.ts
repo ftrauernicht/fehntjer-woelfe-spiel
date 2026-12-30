@@ -17,7 +17,7 @@ import Phaser from "phaser";
 import { beiWechsel, tastenHinweise } from "./eingabeart.js";
 import * as W from "../logik/werte.js";
 import { offen, weiterBei, zeitText } from "../logik/erfolge.js";
-import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag } from "../logik/level-liste.js";
+import { BUEHNEN, KOOP_LEVEL, LEVEL_LISTE, type LevelEintrag, vorigesLevel } from "../logik/level-liste.js";
 import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
 import type { Richtung } from "../logik/menue.js";
@@ -223,10 +223,14 @@ export class SzeneAuswahl extends Phaser.Scene {
                      stand: ReturnType<typeof erfolge>, offenNach: ReturnType<typeof erfolge>, reihe: string[], masz: number): void {
     const i = this.tafeln.length, p = raster.plaetze[j]!, { breite: b, hoehe: h } = raster;
     const { x, y } = p;
-    // Koop-Level und Testbuehnen: nur zu zweit, dann gleich offen. Koop-Level merken sich, was zusammen
-    // geschafft ist (ADR 0078); Testbuehnen merken sich nichts.
+    // Koop-Level und Testbuehnen: nur zu zweit. Koop-Level merken sich, was zusammen geschafft ist
+    // (ADR 0078), und stehen in einer eigenen Reihe: das erste offen, jedes weitere, sobald das davor
+    // zusammen geschafft ist (ADR 0091). Testbuehnen merken sich nichts und sind gleich offen.
     const koop = leveltyp(l.daten) === "zuzweit";
-    const frei = saison ? offen(offenNach, reihe, l.name) : startbar(l.daten, this.spieler);
+    const inReihe = KOOP_LEVEL.includes(l);
+    const zweiDa = startbar(l.daten, this.spieler);
+    const frei = saison ? offen(offenNach, reihe, l.name)
+      : zweiDa && (!inReihe || offen(offenNach, KOOP_LEVEL.map((k) => k.name), l.name));
     const e = saison ? stand.level[l.name] : undefined;
     // Gemerkt wird fuer die Saison und die Koop-Level; die Koop-Probe unter den Testbuehnen zeigt nichts.
     const merkt = saison || KOOP_LEVEL.includes(l);
@@ -281,10 +285,10 @@ export class SzeneAuswahl extends Phaser.Scene {
       pokal.setScale(Math.min(masz * 0.9, pokalHoehe / pokal.height)).setTintMode(Phaser.TintModes.FILL).setTint(frei ? 0xc3c8ce : GRAU);
     }
 
-    const vorher = saison ? LEVEL_LISTE[reihe.indexOf(l.name) - 1] : undefined;
+    const vorher = vorigesLevel(l.name);
     // Allein Geschafftes steht vorn; was nur zu zweit geschafft ist, sagt es dazu.
     const ergebnis = e ?? z, wort = ergebnis && ergebnis.rang[0]!.toUpperCase() + ergebnis.rang.slice(1);
-    const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : NUR_ZU_ZWEIT)
+    const zeile = !frei ? (saison ? `Erst „${vorher?.titel ?? ""}“ schaffen` : !zweiDa ? NUR_ZU_ZWEIT : `Erst „${vorher?.titel ?? ""}“ zusammen schaffen`)
       : !ergebnis ? "noch nicht geschafft"
       : `${saison && !e ? `Zu zweit: ${wort}` : wort} · ${ergebnis.baelle} / ${l.daten.BAELLE.length} Bälle\n${zeitText(ergebnis.zeit)}`;
     const unten = schrift(tx, y + h / 2 - 30, zeile, hoch ? 15 : 14, "#3a3f46");
@@ -398,7 +402,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     // Warum ein Level zu ist, steht auf jedem Geraet da.
     const tasten = tastenHinweise();
     this.hinweis.setText(!t.offen && !this.obenAufReitern
-      ? (t.koop ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
+      ? (t.koop && this.spieler < 2 ? "Dieses Level geht nur zu zweit: zurück ins Menü und „Zu zweit“ wählen." : "Dieses Level ist noch zu.")
       : !tasten ? ""
       : this.obenAufReitern ? "← →: wechseln   ·   ↓ oder Enter: zu den Leveln"
       : this.fern ? "Pfeile: wählen   ·   Enter: zusammen spielen   ·   Esc: zurück zum Raum"

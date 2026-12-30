@@ -30,6 +30,7 @@ import { Sitzung, type Ampel, type SitzungsEnde, type Verbindung, type Wunsch } 
 import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
 import { EMOTES, raumCodeText, type Raumzeichen, type TreffFehler } from "../logik/fern-protokoll.js";
 import { levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { startbar } from "../logik/koop-stellen.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
@@ -470,8 +471,10 @@ class FernSpiel {
     // Allein weiter ist es ein Spiel wie jedes andere: Die Online-Sitzung ist vorbei.
     const level = s.start?.level;
     if (!level || (was === "weiter" && !a.geschafft())) return;
+    // Allein geht ein Koop-Level nicht los: Nach der Schleuse fuehrt "weiter" dann zur Auswahl (ADR 0091).
+    const n = naechstesLevel(level);
     const ziel = was === "nochmal" ? { key: "probe", daten: { level, spieler: 1 } }
-      : was === "weiter" && naechstesLevel(level) ? { key: "probe", daten: { level: naechstesLevel(level)!.name, spieler: 1 } }
+      : was === "weiter" && n && startbar(n.daten, 1) ? { key: "probe", daten: { level: n.name, spieler: 1 } }
       : { key: "auswahl", daten: { level, spieler: 1 } };
     this.zustand.phase = "ende";
     this.zustand.ende = "fertig";

@@ -17,7 +17,9 @@ name: CI
 #                dasselbe Spiel (ADR 0050). Im Level probe dazu feste Tastenfolgen
 #                am ersten Ufer: Ein Treffer stößt nicht ins Wasser (ADR 0073),
 #                Bälle auf Klappe und Kahn fahren mit (ADR 0030), und gesprungen
-#                wird nur bei einem neuen Druck (ADR 0082).
+#                wird nur bei einem neuen Druck (ADR 0082). In den Koop-Leveln
+#                statt der Lerner-Wege die feste Folge zu zweit (probe/<level>-
+#                zuzweit.json): dreimal nachgespielt, am Ziel und bitgleich.
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
@@ -159,7 +161,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        level: [probe, wieke, dorf, gallimarkt, hafen, meer, bosseln]
+        level: [probe, wieke, dorf, gallimarkt, hafen, meer, bosseln, schleuse, wallhecken]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,6 +198,15 @@ jobs:
         #   Durchkommer  GLEICH, und beide Läufe "Ende geschafft"
         #   Sammler      GLEICH (wo er endet, steht als Hinweis im Lauf)
         run: |
+          # Koop-Level haben keinen Lerner (er spielt allein), sondern eine feste Folge
+          # fuer beide Spieler. Ihr Exit-Code taugt: rot, wenn ein Lauf nicht ans Ziel
+          # kommt oder anders endet als die Aufnahme. Canvas statt Software-WebGL, damit
+          # der gezeichnete dritte Lauf nicht minutenlang dauert - gerechnet wird gleich.
+          if [ -f "probe/$LEVEL-zuzweit.json" ]; then
+            CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer" \
+              node werkzeug/folge-zuzweit.mjs --pruefen "probe/$LEVEL-zuzweit.json" --port 9860
+            exit $?
+          fi
           rot=0
           for persona in durchkommer sammler; do
             echo "::group::$LEVEL / $persona"
