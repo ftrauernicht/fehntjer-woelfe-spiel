@@ -9,7 +9,7 @@
  * kurz genug fuer eine Zeile in grosser Schrift, mit Quelle und Pruefdatum.
  * Dazu der Hausstil (keine Klammern, keine Gedankenstriche), weil die Texte
  * ohne Nacharbeit vor Kindern stehen. Freigegeben wird nicht hier, sondern
- * vom Betreiber (docs/quiz-fragen.md).
+ * vom Betreiber (docs/quiz-fragen.md). Zuletzt: Liest das Spiel jede Frage?
  * Exit 0 gruen, 1 rot.
  */
 import { readFileSync } from "node:fs";
@@ -121,6 +121,14 @@ for (const [i, f] of fragen.entries()) {
 
   zahl[f.thema] = (zahl[f.thema] ?? 0) + 1;
 }
+
+// Was hier gruen ist, muss das Spiel auch stellen koennen: Seine Lesefunktion
+// (src/logik/quiz-fussball.ts, ADR 0087) laesst kaputte Eintraege still weg.
+// Weicht sie von dieser Pruefung ab, fehlten Fragen, ohne dass es jemand merkt.
+const { katalogLesen } = await import("../src/logik/quiz-fussball.ts");
+const gelesen = katalogLesen(fragen);
+if (gelesen.fehler.length) for (const z of gelesen.fehler) fehler(`das Spiel liest nicht: ${z}`);
+else if (gelesen.fragen.length !== fragen.length) fehler(`das Spiel liest ${gelesen.fragen.length} von ${fragen.length} Fragen`);
 
 const offen = fragen.filter((f) => f?.freigabe === "offen").length;
 console.log(`\n  ${fragen.length} Fragen, davon ${offen} noch nicht freigegeben`);

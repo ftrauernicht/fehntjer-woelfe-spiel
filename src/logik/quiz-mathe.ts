@@ -227,7 +227,7 @@ const KLASSE3: Readonly<Record<string, Art>> = {
   zehnerEinmaleins: (z) => {
     const a = g(2, 9, z) * 10, b = g(2, 9, z), p = a * b;
     return { kennung: malT(a, b), frage: `${malT(a, b)} = ?`, term: malT(a, b), wert: p, fehler: [p / 10, p + a, p - a, p + 10, p * 10],
-             erklaerung: `${malT(a / 10, b)} = ${p / 10}. Mit dem Zehner: ${p}.`, hoechstens: 1000 };
+             erklaerung: `${malT(a / 10, b)} = ${p / 10}. Mit dem Zehner sind es ${p}.`, hoechstens: 1000 };
   },
   malZweistellig: (z) => {
     const b = g(2, 9, z), a = g(11, Math.min(99, Math.floor(1000 / b)), z), p = a * b;
@@ -242,7 +242,7 @@ const KLASSE3: Readonly<Record<string, Art>> = {
     const uebertrag = (a % 100) + (b % 100) >= 100;
     return { kennung: `geld-${a}-${b}`, frage: `Ein Heft kostet ${euroText(a)}.\nEin Stift kostet ${euroText(b)}.\nWie viel kostet beides?`,
              term: plusT(a, b), wert: s, fehler: [uebertrag ? s - 100 : s + 100, s + 10, s - 10, s - 100], text: euroText,
-             erklaerung: `Erst die Euro: ${Math.floor(a / 100) + Math.floor(b / 100)} €. Dann die Cent: ${(a % 100) + (b % 100)} ct. Zusammen ${euroText(s)}.`,
+             erklaerung: `Erst die Euro, das sind ${Math.floor(a / 100) + Math.floor(b / 100)} €. Dann die Cent, das sind ${(a % 100) + (b % 100)} ct. Zusammen ${euroText(s)}.`,
              hoechstens: 2000, einheit: "cent" };
   },
   rueckgeld: (z) => {
@@ -250,7 +250,7 @@ const KLASSE3: Readonly<Record<string, Art>> = {
     const preis = g(1, bezahlt / 100 - 1, z) * 100 - g(1, 9, z) * 10, w = bezahlt - preis;
     return { kennung: `zurueck-${bezahlt}-${preis}`, frage: `Du zahlst mit ${euroText(bezahlt)}.\nDas Eis kostet ${euroText(preis)}.\nWie viel bekommst du zurück?`,
              term: minusT(bezahlt, preis), wert: w, fehler: [w + 100, w - 100, w + 10, w - 10], text: euroText,
-             erklaerung: `Zähl vom Preis hoch: ${euroText(preis)} und ${euroText(w)} sind ${euroText(bezahlt)}.`, hoechstens: 2000, einheit: "cent" };
+             erklaerung: `Zähl vom Preis aus hoch. ${euroText(preis)} und ${euroText(w)} sind ${euroText(bezahlt)}.`, hoechstens: 2000, einheit: "cent" };
   },
   uhr: (z) => {
     const stunde = g(1, 12, z), minute = z() < 0.6 ? [0, 15, 30, 45][g(0, 3, z)]! : g(1, 11, z) * 5, w = stunde * 60 + minute;
@@ -285,6 +285,7 @@ function nullVergessen(n: number): number | null {
   const t = String(n), ohne = t[0] + t.slice(1, -1).replace(/0/g, "") + t.slice(-1);
   return t.length > 2 && ohne !== t ? Number(ohne) : null;
 }
+const STELLENWERT = [1, 10, 100, 1000, 10_000, 100_000] as const;
 const STELLEN = ["Einer", "Zehner", "Hunderter", "Tausender", "Zehntausender", "Hunderttausender"] as const;
 
 function teilenAufgabe(d: number, q: number, hoechstens: number): Roh {
@@ -300,13 +301,13 @@ const KLASSE4: Readonly<Record<string, Art>> = {
     const a = g(10, 6000, z) * 100, b = g(10, Math.min(4000, 10000 - a / 100), z) * 100, s = a + b;
     return { kennung: plusT(a, b), frage: `${zahlText(a)} + ${zahlText(b)} = ?`, term: plusT(a, b), wert: s,
              fehler: [s - 1000, s + 1000, s + 10000, s - 10000, s + 100], hoechstens: 1_000_000,
-             erklaerung: `Rechne mit Hundertern: ${plusT(a / 100, b / 100)} = ${s / 100}. Also ${zahlText(s)}.` };
+             erklaerung: `Rechne mit Hundertern. ${plusT(a / 100, b / 100)} = ${s / 100}, also ${zahlText(s)}.` };
   },
   minus: (z) => {
     const a = g(20, 10000, z) * 100, b = g(10, a / 100 - 5, z) * 100, d = a - b;
     return { kennung: minusT(a, b), frage: `${zahlText(a)} − ${zahlText(b)} = ?`, term: minusT(a, b), wert: d,
              fehler: [d + 1000, d - 1000, d + 10000, d - 10000, d + 100], hoechstens: 1_000_000,
-             erklaerung: `Rechne mit Hundertern: ${minusT(a / 100, b / 100)} = ${d / 100}. Also ${zahlText(d)}.` };
+             erklaerung: `Rechne mit Hundertern. ${minusT(a / 100, b / 100)} = ${d / 100}, also ${zahlText(d)}.` };
   },
   stellenwert: (z) => {
     // Hoechste Stelle immer besetzt, mindestens eine Luecke darunter.
@@ -316,8 +317,9 @@ const KLASSE4: Readonly<Record<string, Art>> = {
     const wert = ziffern.reduce((s, x) => s * 10 + x, 0);
     const teile = ziffern.map((x, i) => [x, 5 - i] as const).filter(([x]) => x !== 0);
     // Die Luecken vergessen: die Ziffern dicht hintereinander, ab der hoechsten Stelle.
-    const dicht = teile.reduce((s, [x], i) => s + x * 10 ** (5 - i), 0);
-    const verschoben = teile.map(([, st], i) => teile.reduce((s, [x, st2], j) => s + x * 10 ** (j === i && st > 0 ? st2 - 1 : st2), 0));
+    // Stellenwerte aus einer Tafel statt mit **: Die Regel fuer src/logik (werkzeug/gleich-rechnen-pruefen.mjs) verbietet Potenzen.
+    const dicht = teile.reduce((s, [x], i) => s + x * STELLENWERT[5 - i]!, 0);
+    const verschoben = teile.map(([, st], i) => teile.reduce((s, [x, st2], j) => s + x * STELLENWERT[j === i && st > 0 ? st2 - 1 : st2]!, 0));
     return { kennung: `stellen-${wert}`, frage: `Welche Zahl ist das?\n${teile.map(([x, st], i) => `${x} ${STELLEN[st]}${i === teile.length - 1 ? "" : i % 2 ? ",\n" : ", "}`).join("")}`,
              wert, fehler: [dicht, wert / 10, ...verschoben, wert + 100000], text: zahlText, hoechstens: 999_999,
              erklaerung: `Jede Ziffer an ihre Stelle, leere Stellen bekommen eine 0. Das ist ${zahlText(wert)}.` };

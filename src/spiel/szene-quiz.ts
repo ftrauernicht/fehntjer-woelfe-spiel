@@ -59,11 +59,17 @@ interface Knopf {
 
 const MISCHUNG_WORT: Readonly<Record<Mischung, string>> = { mathe: "Mathe", fussball: "Fußball", beides: "Beides" };
 
-/** Eine deutsche Stimme, die ohne Netz spricht - oder mit Netz jede deutsche. null: kein Vorlesen. */
+/**
+ * Eine deutsche Stimme des Geraets. null: kein Vorlesen, der Knopf fehlt.
+ *
+ * Nur Stimmen mit `localService`: Eine Netzstimme (in Chrome am Rechner etwa
+ * "Google Deutsch") schickte den Fragetext an den Sprachdienst des
+ * Browserherstellers. Das gehoert nicht in ein Kinderspiel, das ohne Online
+ * nichts verschickt (ADR 0087). Englische Stimmen lesen Deutsch falsch vor.
+ */
 function deutscheStimme(): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") return null;
-  const de = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("de"));
-  return de.find((v) => v.localService) ?? (typeof navigator !== "undefined" && navigator.onLine ? de[0] ?? null : null);
+  return speechSynthesis.getVoices().find((v) => v.localService && v.lang.toLowerCase().replace("_", "-").startsWith("de")) ?? null;
 }
 
 export class SzeneQuiz extends Phaser.Scene {
@@ -201,8 +207,9 @@ export class SzeneQuiz extends Phaser.Scene {
     for (const [i, a] of f.antworten.entries()) {
       // Zahlen gross; Fussballantworten (bis 50 Zeichen) kleiner und auf zwei, drei Zeilen.
       const k = this.knopf(`antwort-${i}`, 640 + (i - 1) * 360, 540, 330, 136, a, () => this.antworten(i),
-        { groesse: a.length <= 12 ? 48 : 30, umbruch: a.length > 12 });
-      if (tastenHinweise()) this.tastenkappe(k.x - 165 + 26, 540 - 68 + 24, String(i + 1));
+        { groesse: a.length <= 12 ? 48 : 30, umbruch: a.length > 12, hoehe: 136 - 40 });
+      // Die Taste sitzt als Fahne auf der oberen Kante: So bleibt der ganze Knopf fuer die Antwort, auch fuer drei Zeilen.
+      if (tastenHinweise()) this.tastenkappe(k.x - 165 + 30, 540 - 68, String(i + 1));
     }
     // Vorgewaehlt ist die erste Antwort, nicht ✕: Ein Druck auf Enter soll nie das Quiz beenden.
     return this.knoepfe.findIndex((k) => k.name === "antwort-0");
@@ -504,13 +511,13 @@ export class SzeneQuiz extends Phaser.Scene {
   }
 
   private knopf(name: string, x: number, y: number, b: number, h: number, wort: string, tun: () => void,
-                w: { an?: boolean; groesse?: number; rot?: boolean; umbruch?: boolean } = {}): Knopf {
+                w: { an?: boolean; groesse?: number; rot?: boolean; umbruch?: boolean; hoehe?: number } = {}): Knopf {
     const rund = Math.min(22, h / 4);
     const voll = w.an || w.rot;
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, voll ? ROT : WEISS).setRounded(rund));
     const t = this.schrift(x, y, w.an ? `✓ ${wort}` : wort, w.groesse ?? 36,
       { fett: true, farbe: voll ? "#ffffff" : SCHWARZ_TEXT, ...(w.umbruch ? { breite: b - 36 } : {}) });
-    this.einpassen(t, b - 28, h - 16);
+    this.einpassen(t, b - 28, w.hoehe ?? h - 16);
     const ring = this.neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(rund + RING.abstand));
     return this.anmelden(name, rahmen, ring, tun);
   }

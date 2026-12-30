@@ -390,6 +390,15 @@ for (const [b, h] of [[1280, 800], [844, 390]]) {
   await ansicht("fast-uhr", `(q.ergebnisse = [true, false], q.nr = 2, q.zeigen("loesung"))`);
   await werten(setzen(1, "zwanzigerfeld", 7));
   await ansicht("fast", `(q.ergebnisse = [true, true, false], q.nr = 3, q.zeigen("loesung"))`);
+  // Fussball (Katalog, noch nicht freigegeben): die laengsten Texte, damit nichts ueberlaeuft, und ein Bild-Schluessel ohne Bild.
+  await werten(`Promise.all([${MOD("logik/quiz-fussball")}, ${MOD("spiel/quiz-ablage")}]).then(([f, a]) => {
+    const q = messhaken.scene.getScene("quiz"), lang = (x) => Math.max(x.richtig.length, ...x.falsch.map((t) => t.length)) * 4 + x.frage.length + x.erklaerung.length;
+    const alle = [...a.KATALOG].sort((x, y) => lang(y) - lang(x));
+    const mitBild = alle.find((x) => x.bild) ?? alle[0];
+    q.fragen = [alle[0], mitBild, alle[1], alle[2], alle[3]].map((x) => f.alsFrage(x, 3, Math.random)); q.nr = 0; q.ergebnisse = []; })`);
+  await ansicht("frage-fussball", `q.zeigen("frage")`);
+  await ansicht("fast-fussball", `(q.ergebnisse = [false], q.nr = 0, q.zeigen("loesung"))`);
+  await ansicht("frage-fussball-bildschluessel", `(q.ergebnisse = [], q.nr = 1, q.zeigen("frage"))`);
   await ansicht("ergebnis", `(q.ergebnisse = [true, true, true, true, false], q.bonus = 7, q.lage = { art: "bonus", rest: 9 }, q.zeigen("ergebnis"))`);
   await frage(`q.knoepfe.find((k) => k.name === "fertig").tun()`);
   await bis(`!g.scene.isActive("quiz")`, 1500);

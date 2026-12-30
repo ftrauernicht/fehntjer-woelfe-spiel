@@ -307,6 +307,15 @@ console.log("7. Der Teil \"quiz\"");
     && gleich(lesen('{"version":1,"karten":{"x":["chemie",1,0]}}').karten, {}), "unbekannte Klasse, Jugend, Mischung, Fach: Voreinstellung");
   const alt = JSON.parse(alsText({ ...leer(), klasse: 1 }, 100)), neu = JSON.parse(alsText({ ...leer(), klasse: 2 }, 200));
   pruefe(teilZusammen("quiz", alt, neu).klasse === 2 && teilZusammen("quiz", neu, alt).klasse === 2, "beim Abgleich gilt der juengere Stand");
+  // Ein Jahr lang taeglich zehn Runden: Die Lernkartei waechst nicht ueber ihre Grenze, der Teil bleibt klein.
+  let voll = { ...leer(), klasse: 5 }, tag = "20260101";
+  for (let t = 0; t < 365; t++, tag = tagPlus(tag, 1)) for (let r = 0; r < 10; r++) {
+    for (let i = 0; i < 5; i++) voll = antwortMerken(voll, matheFrage(STUFEN[(t + i) % 6], zufallAus(t * 100 + r * 10 + i)), (i + r) % 3 > 0);
+    voll = rundeMerken(voll, tag, 5, 3);
+  }
+  const text = alsText(voll, 1);
+  pruefe(Object.keys(voll.karten).length <= 400 && text.length < STAND_HOECHSTENS / 4,
+    `ein Jahr, zehn Runden am Tag: ${Object.keys(voll.karten).length} Karten, Teil ${Math.round(text.length / 1024)} KB`);
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");
