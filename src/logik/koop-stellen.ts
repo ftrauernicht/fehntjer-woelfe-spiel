@@ -27,15 +27,22 @@ import { ABSPRUNG, KACHEL, SCHWERKRAFT } from "./werte.ts";
 
 export type Leveltyp = "allein" | "zuzweit";
 
-/** Eine Mauer, `hoch` Kacheln ueber dem Boden, mit einer Pforte unten, die nur von hinten aufgeht. */
-export interface LeiterEintrag { readonly x: number; readonly breite: number; readonly hoch: number }
-/** Zwei Platten (linke Kanten) und das Schleusentor, das sie oeffnen. */
-export interface PlattenEintrag { readonly a: number; readonly b: number; readonly sperre: number }
+/**
+ * Eine Mauer, `hoch` Kacheln ueber dem Boden, mit einer Pforte unten, die nur von hinten aufgeht.
+ * `art` ist nur das Bild: eine Klinkermauer mit Pforte (ohne Angabe) oder eine Wallhecke mit Hecktor.
+ */
+export interface LeiterEintrag { readonly x: number; readonly breite: number; readonly hoch: number; readonly art?: "mauer" | "wallhecke" }
+/**
+ * Zwei Platten (linke Kanten) und das Tor, das sie oeffnen. `art` ist nur das Bild: ein Schleusentor
+ * (ohne Angabe) oder ein Weidegatter in einer dichten Wallhecke.
+ */
+export interface PlattenEintrag { readonly a: number; readonly b: number; readonly sperre: number; readonly art?: "schleuse" | "gatter" }
 /**
  * Wo der Ball liegt, wo das Tor steht (linke Kante, Oeffnung nach links) und welches Tor ein Treffer
- * oeffnet: ein Schleusentor oder (`art: "scheune"`) das gruene Tor einer Scheune.
+ * oeffnet: ein Schleusentor, (`art: "scheune"`) das gruene Tor einer Scheune oder (`art: "hof"`) die
+ * grosse Tuer eines Gulfhofs.
  */
-export interface PassEintrag { readonly ball: number; readonly tor: number; readonly sperre: number; readonly art?: "schleuse" | "scheune" }
+export interface PassEintrag { readonly ball: number; readonly tor: number; readonly sperre: number; readonly art?: "schleuse" | "scheune" | "hof" }
 /**
  * Eine Schleusenkammer. `platten`: linke Kanten der zwei Platten auf dem oberen Ufer (Zeile `oben`).
  * Das obere Tor steht bei `von`, das untere endet bei `bis`; dazwischen faehrt der Kammerboden von
@@ -45,10 +52,14 @@ export interface KammerEintrag {
   readonly platten: readonly [number, number]; readonly von: number; readonly bis: number;
   readonly oben: number; readonly unten: number;
 }
-/** Ein Aussichtsturm: links bei `x`, oben eine Plattform `hoch` Kacheln ueber dem Boden, `breite` breit. */
-export interface TurmEintrag { readonly x: number; readonly breite: number; readonly hoch: number }
-/** Was nur zur Ansicht dasteht (Haeuser, Laternen, Voegel); `bis` fuer Gebaeude mit Laenge. */
-export type BauEintrag = readonly [x: number, art: "verlaatshus" | "laterne" | "kiebitz" | "museum", bis?: number];
+/**
+ * Ein Turm: links bei `x`, oben eine Plattform `hoch` Kacheln ueber dem Boden, `breite` breit. `art`
+ * ist nur das Bild: ein Aussichtsturm (ohne Angabe), ein Heuboden in der Scheune oder ein Baumhaus.
+ */
+export interface TurmEintrag { readonly x: number; readonly breite: number; readonly hoch: number; readonly art?: "aussicht" | "heuboden" | "baumhaus" | "strohmiete" }
+/** Was nur zur Ansicht dasteht (Haeuser, Laternen, Tiere); `bis` fuer Gebaeude und Zaeune mit Laenge. */
+export type BauEintrag = readonly [x: number,
+  art: "verlaatshus" | "laterne" | "kiebitz" | "museum" | "glockenhaus" | "gulfhof" | "kuh" | "weide", bis?: number];
 
 export interface KoopDaten {
   /** Ohne Angabe "allein". */

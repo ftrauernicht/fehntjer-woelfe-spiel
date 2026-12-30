@@ -212,6 +212,31 @@ KULISSEN.fehnwinter = {
   ],
 };
 
+// Strackholt auf der Geest: kein Kanal, dafuer Weiden zwischen Wallhecken. Eine Wallhecke ist ein
+// niedriger Erdwall mit Buschwerk und einzelnen Eichen darauf; von weitem sind es Baumreihen, die
+// die Weiden einfassen (wissen/2026-12-30-wallhecken-strackholt.md). Die Hoefe haben rote Daecher
+// mit weissem Ortgang, das Glockenhaus der Barbara-Kirche steht einmal im Level.
+const wallhecke = (x, b, boden, farbe, wall) => {
+  let aus = `<path d="M${x},${boden + 2} Q${x + 6},${boden - 7} ${x + 16},${boden - 7} L${x + b - 16},${boden - 7} Q${x + b - 6},${boden - 7} ${x + b},${boden + 2} Z" fill="${wall}"/>`;
+  for (let p = x + 6; p < x + b - 6; p += 9 + z() * 8) aus += kreis(farbe, p.toFixed(1), (boden - 9 - z() * 3).toFixed(1), (6 + z() * 5).toFixed(1));
+  for (let p = x + 20 + z() * 30; p < x + b - 20; p += 70 + z() * 90) { const r = 13 + z() * 9;
+    aus += kasten(farbe, p - 2, boden - 8 - r * 1.2, 4, r * 1.2) + kreis(farbe, p, boden - 10 - r * 1.5, r) + kreis(farbe, p + r * 0.7, boden - 10 - r * 1.2, r * 0.7) + kreis(farbe, p - r * 0.65, boden - 10 - r * 1.15, r * 0.66); }
+  return aus;
+};
+const gulfhofRot = (x, y) => gulfhof(x, y).replaceAll(F.dach, "#d6a99c") + linie(F.weiss, 2, [x - 5, y - 29], [x + 10, y - 58]);
+KULISSEN.strackholt = {
+  fern: () => baumkante(F.fern, y.fern, 120, 4, 10) + [0, 380, 820, 1300, 1700, 2150].map((x, i) => wallhecke(x, 300 + (i * 53) % 120, y.fern - 2 - (i % 3) * 5, "#a9c9d2", "#b0ccd4")).join(""),
+  mittel: () => [0, 260, 610, 1020, 1390, 1790, 2200].map((x, i) => wallhecke(x, 220 + (i * 71) % 150, y.mittel, F.baum, "#a6c7b5")).join("")
+    + gulfhofRot(420, y.mittel) + gulfhofRot(1180, y.mittel) + fehnhaus(1560, y.mittel, 92) + gulfhofRot(2000, y.mittel),
+  nah: () => [60, 640, 1240, 1860].map((x, i) => wallhecke(x, 420 + (i * 37) % 140, 588, "#86b49c", "#93bd9f")).join("")
+    + kuh(520, 586) + kuh(566, 588, -1) + kuh(1120, 587) + kuh(1700, 586, -1) + kuh(1742, 588) + kuh(2380, 587)
+    + zaun(470, 588, 7) + zaun(1080, 588, 6) + zaun(1660, 588, 8) + zaun(2330, 588, 6),
+  stehen: [
+    { teil: "windrad", ebene: "fern", wo: [0.08, 0.12, 0.6, 0.64, 0.68], mass: [0.8, 0.9, 0.75, 0.85, 0.8] },
+    { teil: "barbarakirche", ebene: "mittel", wo: [0.04] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
@@ -264,6 +289,13 @@ const TEILE = {
     svg: linie("#a9bfc6", 3, [128, 218], [144, 20]) + linie("#a9bfc6", 3, [172, 218], [156, 20]) + Array.from({ length: 8 }, (_, i) => linie("#a9bfc6", 1.4, [129 + i * 2, 210 - i * 24], [171 - i * 2, 186 - i * 24])).join("")
       + linie("#a9bfc6", 3, [96, 40], [204, 40]) + linie("#a9bfc6", 3, [110, 72], [190, 72])
       + [[96, 40], [204, 40], [110, 72], [190, 72]].map(([x, yy]) => linie("#b7cbd1", 1.2, [x, yy + 2], [x < 150 ? 0 : 300, yy + 30])).join("") },
+  // Die Barbara-Kirche in Strackholt (1240): ein Backsteinsaal mit Rundbogenfenstern und Apsis, ohne
+  // Turm; daneben das frei stehende Glockenhaus, drei Glocken zwischen Pfeilern unter grauem Dach.
+  barbarakirche: { b: 230, h: 130, anker: [0.5, 0.94],
+    svg: kasten(F.ziegel, 20, 76, 132, 54) + eck(F.dach, [14, 77], [40, 40], [134, 40], [158, 77]) + `<path d="M152,130 V86 Q174,86 176,108 V130 Z" fill="${F.ziegel}"/>`
+      + [36, 64, 92, 120].map((x) => `<path d="M${x},112 v-18 a5,6 0 0 1 10,0 v18 Z" fill="${F.weiss}"/>`).join("")
+      + kasten("#c4a699", 186, 84, 40, 46) + eck("#a6bdc2", [182, 85], [230, 85], [222, 62], [190, 62]) + [192, 204, 216].map((x) => kasten("#dfe9ec", x, 96, 7, 14)).join("")
+      + linie("#a6bdc2", 1.6, [206, 62], [206, 50]) },
   wolke: { b: 240, h: 112, anker: [0.5, 0.5],
     svg: `<g fill="#ffffff" opacity="0.62"><path d="M28,104 a27,27 0 0 1 2,-53 a39,39 0 0 1 42,-26 a52,52 0 0 1 88,8 a37,37 0 0 1 46,30 a22,22 0 0 1 4,41 Z"/></g>` },
 };

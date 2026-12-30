@@ -19,12 +19,13 @@ import * as BosselnProbe from "./level-bosseln-probe.ts";
 import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
 import * as Schleuse from "./level-schleuse.ts";
+import * as Wallhecken from "./level-wallhecken.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter";
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter" | "strackholt";
   /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
   readonly tag?: true;
   /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
@@ -53,6 +54,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
  */
 export const KOOP_LEVEL: readonly LevelEintrag[] = [
   { name: "schleuse", titel: "An der Schleuse", daten: Schleuse, kulisse: "ostgrossefehn" },
+  { name: "wallhecken", titel: "Im Wallheckenland", daten: Wallhecken, kulisse: "strackholt" },
 ];
 
 /**
