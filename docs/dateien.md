@@ -110,7 +110,11 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  wegwerf-profil-pruefen.mjs die Regeln dazu ohne Browser (CI)
                  fussball-fragen-pruefen.mjs der Fussball-Fragenkatalog: Schema,
                                     eindeutige IDs, keine doppelten Antworten,
-                                    Laengen, Quelle und Pruefdatum (CI, docs/quiz-fragen.md)
+                                    Laengen, Quelle und Pruefdatum, und ob das Spiel jede liest (CI, docs/quiz-fragen.md)
+                 quiz-pruefen.mjs  das Bonus-Quiz ohne Browser: 5000 Matheaufgaben je Klasse nachgerechnet,
+                                    Bonus, Tagesgrenze, Bonuskonto, Lernkartei (CI, spiel:bauen, ADR 0087)
+                 quiz-ablauf-pruefen.mjs  das Bonus-Quiz im Browser: Knopf am Ziel, fuenf Fragen, Bonus,
+                                    Tagesgrenze, Ueben, zu zweit ohne, Elternbereich; --fotos (CI, ADR 0087)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -134,12 +138,16 @@ src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutz
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start; fängt vorher die Meldung des Browsers zum Installieren ab (ADR 0079)
 src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst aus dem Netz, ein neuer Stand erst beim nächsten Start (ADR 0079)
-src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md)
+src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md, ADR 0087)
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)
                  erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
-                 fanshop.ts   Punkte, Plaetze, Katalog-Schema, Probe, Konflikte, Kauf, Anlegen, "Neu" (ADR 0048, 0081)
+                 fanshop.ts   Punkte, Plaetze, Katalog-Schema, Probe, Konflikte, Kauf, Anlegen, "Neu", Bonuskonto (ADR 0048, 0081, 0087)
+                 quiz.ts      das Bonus-Quiz: Bonus, Tagesgrenze, Teil "quiz" mit Klasse und Lernkartei, Anpassung, Runde bauen (ADR 0087)
+                 quiz-frage.ts  was eine Quizfrage ist, Klassen (Stufen), Bilder, Zahlen als Text (ADR 0087)
+                 quiz-mathe.ts  Matheaufgaben aus Regeln nach dem KC Niedersachsen, typische Fehler als Antworten (ADR 0087)
+                 quiz-fussball.ts  Fussball-Katalog: Typ, Lesefunktion, was gestellt werden darf (ADR 0087)
                  fanshop-katalog.ts  Reiter, Unterreiter und Artikel als Daten
                  umfaerben.ts den Atlas umfaerben, Augenfarbe, Kopf-Artikel platzieren (ADR 0048, 0071)
                  spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
@@ -151,7 +159,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
-                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084)
+                 einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087)
                  app.ts       welcher Weg zur App (Knopf, Anleitung für iPhone oder iPad, Hinweis) und wann das Angebot kommt (ADR 0079)
                  browser.ts   WebView oder guter Browser? Wann der Tipp „anderer Browser“ kommt (ADR 0084)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
@@ -194,6 +202,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
+                 szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Klasse, Start, Fragen, "Fast! So geht's:", Ergebnis (ADR 0087)
+                 bonus-knopf.ts    "Bonus holen?" am Ziel, Taste B, Gamepad Y (ADR 0087)
+                 quiz-ablage.ts    Teil "quiz" des Profils, Katalog, Tagesgrenze und Bonus buchen (ADR 0087)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
                  pokal-anzeige.ts  Pokal, Medaillen, Platin-Funkeln oben links, „Platin weg!“, Punkte am Levelende, zu zweit mit zwei Profilen zwei Zähler (ADR 0067, 0083)
                  punkte-bild.ts    Medaille mit Band in Code, mit Schild „2“ für zu zweit geholt; das Punkte-Bild mit Zahl (ADR 0067, 0078)

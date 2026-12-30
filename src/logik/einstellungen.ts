@@ -54,6 +54,12 @@ export interface Einstellungen {
    * neue Version, wie appGefragt.
    */
   readonly browserTippGezeigt: boolean;
+  /**
+   * Das Bonus-Quiz nach einem geschafften Lauf (ADR 0087), fuer dieses Geraet.
+   * Zuerst an; aus nur hinter der Elternschranke. Ein Feld mehr ohne neue
+   * Version, wie appGefragt: Ein aelterer Bau kennt es nicht und hat kein Quiz.
+   */
+  readonly quiz: boolean;
 }
 
 /**
@@ -70,7 +76,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false, quiz: true });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -95,6 +101,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     appGefragt: roh.appGefragt === true,
     appSpaeter: typeof roh.appSpaeter === "number" && Number.isInteger(roh.appSpaeter) && roh.appSpaeter > 0 ? roh.appSpaeter : 0,
     browserTippGezeigt: roh.browserTippGezeigt === true,
+    quiz: roh.quiz !== false,
   });
 }
 

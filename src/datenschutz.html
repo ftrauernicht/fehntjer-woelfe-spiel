@@ -4,11 +4,11 @@
   nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
   [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
 
-  Grundlage ist, was der Code tut (Stand 29.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
+  Grundlage ist, was der Code tut (Stand 30.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts, ADR 0004, 0052, 0054,
-  0058, 0060, 0064.
+  0058, 0060, 0064, 0087.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -64,7 +64,8 @@ Server fragt das Spiel nie an.</p>
 („localStorage“). Diese Daten verlassen das Gerät nicht, solange die Online-Funktionen aus sind.</p>
 <dl class="speicher">
 <dt>Einstellungen</dt>
-<dd>Hintergrund, Knöpfe zum Antippen und der Schalter „Online“. Schlüssel
+<dd>Hintergrund, Knöpfe zum Antippen, der Schalter „Online“ und ob es nach einem Level das
+Bonus-Quiz gibt. Schlüssel
 <code>fehntjer-woelfe:einstellungen</code>.</dd>
 <dt>Profile</dt>
 <dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt,
@@ -72,6 +73,16 @@ drei Geheimbilder zum Schutz vor Verwechslung. Schlüssel <code>fehntjer-woelfe:
 <dt>Fortschritt je Profil</dt>
 <dd>Pokale, Bälle und Zeiten je Level, dazu was im Fanshop gekauft und angezogen ist. Schlüssel
 <code>fehntjer-woelfe:profil:…</code>.</dd>
+<dt>Bonus-Quiz je Profil</dt>
+<dd>Die Klasse, die das Kind oder ein Erwachsener angegeben hat (Vorschule bis Klasse 5 oder 6),
+auf Wunsch die Altersklasse im Jugendfußball (G bis D) und welche Fragen es gibt. Dazu eine
+Lernkartei: welche Aufgabenarten und Fragen schon gestellt wurden, ob sie richtig beantwortet
+wurden und wann sie wiederkommen, die letzten Antworten als richtig oder nicht und je Tag der
+letzten zwei Wochen, wie viele Runden und richtige Antworten es gab. Gespeichert wird keine
+eingegebene Antwort und kein Text, nur diese Zählungen. Die Bonuspunkte aus dem Quiz stehen beim
+Fanshop: je Runde Tag, Uhrzeit und Punkte, nach einer Woche zusammengefasst zu Punkten und Runden
+je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
+<code>fehntjer-woelfe:profil:…:fanshop</code>.</dd>
 <dt>Beste Läufe für die Bestenliste</dt>
 <dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
 der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
@@ -80,6 +91,9 @@ ausgeschaltet ist. Verschickt wird er nur, wenn sie eingeschaltet ist.</dd>
 <p><strong>Löschen:</strong> Profile löschen Sie im Spiel unter Zahnrad, „Für Erwachsene“,
 „Profile“. Alles auf einmal verschwindet, wenn Sie in den Einstellungen Ihres Browsers die
 gespeicherten Daten dieser Seite löschen.</p>
+<p><strong>Vorlesen:</strong> Für Kinder in der Vorschule und in Klasse 1 kann das Quiz die Frage
+vorlesen. Dafür nimmt es nur eine deutsche Stimme, die auf dem Gerät selbst spricht. Der Text
+verlässt das Gerät dabei nicht. Hat das Gerät keine solche Stimme, gibt es keinen Knopf zum Vorlesen.</p>
 <p><strong>Kamera:</strong> Wer eine Karte zum Weiterspielen mit der Kamera einliest, erlaubt dem Browser den
 Zugriff auf die Kamera. Das Bild wird nur im Browser ausgewertet und weder verschickt noch
 gespeichert.</p>
@@ -96,10 +110,12 @@ Kopie des Profils beim Spiel-Dienst:</p>
 <ul>
 <li>eine zufällige Kennung des Profils und ein Prüfwert (Hash) seines Geheimnisses,</li>
 <li>Name aus der Wortliste mit Zahl, Farbe und Geheimbilder,</li>
-<li>Pokale, Bälle, Zeiten und Fanshop,</li>
+<li>Pokale, Bälle, Zeiten und Fanshop mit den Bonuspunkten aus dem Quiz,</li>
+<li>die Angaben zum Bonus-Quiz: Klasse, Altersklasse, Fragenwahl und Lernkartei (siehe oben),</li>
 <li>wann zuletzt abgeglichen wurde.</li>
 </ul>
-<p>Eine IP-Adresse, ein Gerät oder ein Alter speichert der Dienst nicht. Der Kurzcode zum Koppeln
+<p>Eine IP-Adresse, ein Gerät oder ein Geburtsdatum speichert der Dienst nicht. Die Klasse aus
+dem Quiz lässt ein ungefähres Alter erkennen; sie dient nur dazu, passende Fragen zu stellen. Der Kurzcode zum Koppeln
 eines zweiten Geräts gilt zehn Minuten.</p>
 <p><strong>Wie lange:</strong> bis das Profil im Spiel gelöscht wird. Dann löscht das Spiel es auch
 beim Dienst, wenn das Gerät gerade online ist. Ein Profil, das 548 Tage (etwa 18 Monate) nicht

@@ -50,7 +50,7 @@ Stand 30.12.2026: erster Entwurf mit 229 Fragen, alle noch nicht freigegeben.
 | `quelle` | ja | https-Adresse, die die Aussage trägt |
 | `geprueft` | ja | Datum, an dem die Quelle gelesen wurde |
 | `ablauf` | nein | ab diesem Datum muss die Frage neu gegen die Quelle geprüft werden |
-| `freigabe` | ja | `offen` oder `frei`. Nur `frei` darf ins Spiel |
+| `freigabe` | ja | `offen` oder `frei`. Nur `frei` darf ins Spiel. Das Spiel nimmt auch `ja` (so hieß es im Plan) als freigegeben und `nein` als abgelehnt; geschrieben wird `frei` ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)) |
 
 `node werkzeug/fussball-fragen-pruefen.mjs` prüft das alles, dazu eindeutige IDs, keine
 doppelten Antworten, keine gleiche Frage zweimal und den Hausstil (keine Klammern,

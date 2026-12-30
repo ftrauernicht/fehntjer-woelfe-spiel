@@ -78,6 +78,10 @@ import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokol
 import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
 import { medaille } from "./punkte-bild.js";
 import type { Schalter } from "../logik/eingabe.js";
+import { STUFEN, STUFE_KURZ, stufeText, type Stufe } from "../logik/quiz-frage.js";
+import { JUGENDEN } from "../logik/quiz-fussball.js";
+import { fussballFuer, jugendAus, MISCHUNGEN, woche, wochentag, type Mischung } from "../logik/quiz.js";
+import { heute, KATALOG as QUIZ_KATALOG, klasseSetzen, quizAendernFuer, quizAn, quizStand, quizStandVon } from "./quiz-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -95,7 +99,8 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
   | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
   | "karte" | "erneuern" | "schonda" | "linkfrage"
   | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
-  | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende";
+  | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
+  | "klasse" | "quiz" | "quizprofil";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
  * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
@@ -107,7 +112,8 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
     fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
-    zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit" };
+    zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit",
+    klasse: "einstellungen", quiz: "erwachsene", quizprofil: "quiz" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
@@ -115,7 +121,7 @@ const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
     zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
-    spieler2: "zuzweit-hier" };
+    spieler2: "zuzweit-hier", klasse: "klasse", quiz: "quiz" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -405,6 +411,9 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "fernbeitreten") this.fernBeitretenSeite();
     else if (seite === "fernwarten") vor = this.fernWartenSeite();
     else if (seite === "fernende") this.fernEndeSeite();
+    else if (seite === "klasse") vor = this.klassenSeite();
+    else if (seite === "quiz") vor = this.quizElternSeite();
+    else if (seite === "quizprofil") this.quizProfilSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
@@ -660,13 +669,19 @@ export class SzeneMenue extends Phaser.Scene {
     // Die Knoepfe stehen rechts in einer Flucht; die Zeilen etwas enger als frueher, damit unter
     // der letzten Platz fuer "Das war leider nicht richtig." bleibt, ohne am Knopf zu kleben.
     const SPALTE = [660, 848, 1036], B = 176;
+    // Mit der Klasse fuers Quiz (ADR 0087) sind es vier Zeilen: dann enger, sonst wie zuvor.
+    // Die Knoepfe dann 70 statt 84 hoch, sonst stiessen sie aneinander oder an die Ueberschrift, und
+    // unter der letzten Zeile bliebe kein Platz fuer "Das war leider nicht richtig." (unter Linux ist die
+    // Schrift hoeher als unter Windows: dort reichten 8 px Abstand nicht).
+    const klasseDa = quizAn(), vier = klasseDa && gespeichert();
+    const Y = vier ? [206, 284, 362, 440] : [218, 326, 434], H = vier ? 70 : 84;
 
     // Landschaft: ein Stueck davon als Bild. Fuer Kinder heisst sie "Hintergrund".
-    const y1 = 218;
+    const y1 = Y[0]!;
     this.landschaftBild(232, y1);
     this.schrift(300, y1, "Hintergrund", 36, { fett: true, ursprung: [0, 0.5] });
     for (const [i, an] of [true, false].entries())
-      this.knopf(`landschaft-${an ? "an" : "aus"}`, SPALTE[i]!, y1, B, 84, wahl(an ? "An" : "Aus", e.landschaft === an),
+      this.knopf(`landschaft-${an ? "an" : "aus"}`, SPALTE[i]!, y1, B, H, wahl(an ? "An" : "Aus", e.landschaft === an),
         () => { this.landschaft.umschalten(an); this.zeigen("einstellungen", { auf: `landschaft-${an ? "an" : "aus"}` }); },
         e.landschaft === an);
 
@@ -674,19 +689,19 @@ export class SzeneMenue extends Phaser.Scene {
     // "Aus" gibt es nicht, solange mit dem Finger gespielt wird: Ohne Knoepfe laeuft der Wolf
     // auf einem Tablet nicht, und ein Kind hatte sich so ausgesperrt (Testrunde 29.12.2026).
     // Steht "Aus" schon gespeichert, bleibt der Knopf da - sonst kaeme man nicht zurueck.
-    const y2 = 326;
+    const y2 = Y[1]!;
     this.fingerBild(232, y2);
     this.schrift(300, y2 - 14, "Knöpfe", 36, { fett: true, ursprung: [0, 0.5] });
     this.schrift(300, y2 + 26, "zum Antippen", 20, { farbe: "#3a3f46", ursprung: [0, 0.5] });
     const WORTE: Record<TouchWahl, string> = { auto: "Von selbst", an: "An", aus: "Aus" };
     const angeboten = TOUCH_WAHLEN.filter((w) => w !== "aus" || eingabeart() !== "touch" || e.touch === "aus");
     for (const [i, w] of angeboten.entries())
-      this.knopf(`touch-${w}`, SPALTE[i]!, y2, B, 84, wahl(WORTE[w], e.touch === w),
+      this.knopf(`touch-${w}`, SPALTE[i]!, y2, B, H, wahl(WORTE[w], e.touch === w),
         () => { einstellen({ touch: w }); this.zeigen("einstellungen", { auf: `touch-${w}` }); }, e.touch === w);
 
     // Bildcode ("Geheimbilder"): gehoert dem Profil, nicht dem Geraet - darum steht der Name dabei.
     if (gespeichert()) {
-      const y3 = 434, p = aktiv();
+      const y3 = Y[2]!, p = aktiv();
       this.schloss(232, y3 + 4, 2);
       this.schrift(300, y3 - 14, "Geheimbilder", 36, { fett: true, ursprung: [0, 0.5] });
       this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
@@ -696,15 +711,26 @@ export class SzeneMenue extends Phaser.Scene {
         if (dann === "neu") { this.codeErst = null; this.zeigen("codeneu"); }
         else this.zeigen("einstellungen", { auf: "code-aus" });
       };
-      this.knopf("code-an", SPALTE[0]!, y3, B, 84, wahl("An", p.code !== null), () => aendern("neu"), p.code !== null);
-      this.knopf("code-aus", SPALTE[1]!, y3, B, 84, wahl("Aus", p.code === null), () => aendern("aus"), p.code === null);
+      this.knopf("code-an", SPALTE[0]!, y3, B, H, wahl("An", p.code !== null), () => aendern("neu"), p.code !== null);
+      this.knopf("code-aus", SPALTE[1]!, y3, B, H, wahl("Aus", p.code === null), () => aendern("aus"), p.code === null);
+    }
+
+    // Die Klasse fuers Quiz: gehoert dem Profil. Das Kind darf sie selbst angeben (Entscheidung vom 29.12.2026).
+    if (klasseDa) {
+      const y4 = gespeichert() ? Y[3]! : Y[2]!, p = aktiv(), k = quizStand().klasse;
+      this.tafelBild(232, y4);
+      this.schrift(300, y4 - 14, "Klasse", 36, { fett: true, ursprung: [0, 0.5] });
+      this.passend(this.schrift(300, y4 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      this.knopf("klasse", (SPALTE[0]! + SPALTE[1]!) / 2, y4, B * 2 + 12, H, k === null ? "Noch nicht gewählt" : stufeText(k),
+        () => this.zeigen("klasse"));
     }
 
     // Die Schalter fuer Erwachsene (ADR 0065): hinter der Elternschranke, nur wenn es dort etwas gibt.
     if (erwachsenenDa()) {
       this.zurueckKnopf(586, 470);
       this.knopf("erwachsene", 810, 586, 320, 84, "Für Erwachsene", () => this.zeigen("schranke"));
-      if (falsch) this.falschZeile(810, 510);   // mittig zwischen letzter Zeile (bis 476) und den Knoepfen (ab 544)
+      // mittig zwischen letzter Zeile (bis 476, mit der Klasse bis 475) und den Knoepfen (ab 544)
+      if (falsch) this.falschZeile(810, 510);
     } else this.zurueckKnopf(586);
   }
 
@@ -962,18 +988,110 @@ export class SzeneMenue extends Phaser.Scene {
     // Weg, sobald das Spiel als App auf dem Geraet liegt (ADR 0079). Die Seite dazu ist HTML ueber dem Spiel.
     if (appKachelDa()) zeilen.push(["app", "Als App installieren", APP_SATZ,
       () => appDialog(this, () => { if (this.seite === "erwachsene") this.zeigen("erwachsene", { auf: "app" }); })]);
-    const oben = 236, abstand = 96;
+    // Das Bonus-Quiz nach dem Level (ADR 0087): an oder aus, und je Profil Klasse, Jugend und Fragen.
+    zeilen.push(["quiz", "Bonus-Quiz", "An oder aus. Klasse und Fragen für jedes Profil.", () => this.zeigen("quiz")]);
+    // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten.
+    const eng = zeilen.length > 3, oben = eng ? 214 : 236, abstand = eng ? 82 : 96;
     for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
       const y = oben + i * abstand;
-      this.knopf(name, 330, y, 300, 80, wort, tun);
+      this.knopf(name, 330, y, 300, eng ? 72 : 80, wort, tun);
       this.schrift(510, y, satz, 22, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false, breite: 600 });
     }
     // "Online ist aus." nur, wo es den Schalter gibt; ein Bau ohne Online kennt das Wort nicht.
     const kein = "Das Spiel braucht kein Internet, und der Spielstand liegt nur in diesem Browser.";
-    this.schrift(640, 512, onlineAn() ? "Online ist an. Was dabei ins Internet geht, steht unter „Online“."
+    this.schrift(640, eng ? 528 : 512, onlineAn() ? "Online ist an. Was dabei ins Internet geht, steht unter „Online“."
       : onlineGebaut() ? `Online ist aus. ${kein}` : kein,
       20, { farbe: "#3a3f46", breite: 900 });
     this.zurueckKnopf(596);
+  }
+
+  // --- DAS BONUS-QUIZ (ADR 0087) -----------------------------------------------------
+
+  /** "In welche Klasse gehst du?" - fuers eigene Profil, aus den Einstellungen. Erwachsene stellen sie unter "Bonus-Quiz" ein. */
+  private klassenSeite(): number {
+    const jetzt = quizStand().klasse;
+    this.tafel();
+    this.schrift(640, 150, "In welche Klasse gehst du?", 44, { fett: true });
+    this.schrift(640, 206, "Dann passen die Fragen im Quiz.", 26, { farbe: "#3a3f46" });
+    for (const [i, st] of STUFEN.entries()) {
+      const x = 640 + ((i % 3) - 1) * 300, y = 310 + Math.floor(i / 3) * 124;
+      const wort = st === 0 ? "Vorschule" : st === 5 ? "Klasse 5 oder 6" : `Klasse ${st}`;
+      this.knopf(`klasse-${st}`, x, y, 270, 100, jetzt === st ? `✓ ${wort}` : wort, () => {
+        klasseSetzen(st);
+        this.zeigen("einstellungen", { auf: "klasse" });
+      }, jetzt === st);
+    }
+    this.zurueckKnopf(586);
+    return Math.max(0, jetzt === null ? 1 : STUFEN.indexOf(jetzt));
+  }
+
+  /** Hinter der Schranke: das Quiz an oder aus, darunter jedes Profil des Geraets mit seiner Klasse. */
+  private quizElternSeite(): number {
+    this.tafel();
+    this.schrift(640, 136, "Bonus-Quiz", 44, { fett: true });
+    const an = quizAn();
+    this.schrift(160, 214, "Nach jedem Level", 30, { fett: true, ursprung: [0, 0.5], mitte: false });
+    for (const [i, w] of [true, false].entries())
+      this.knopf(`quiz-${w ? "an" : "aus"}`, 760 + i * 190, 214, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+        () => { einstellen({ quiz: w }); this.zeigen("quiz", { auf: `quiz-${w ? "an" : "aus"}` }); }, an === w);
+    const liste = profile().liste;
+    if (!liste.length) this.schrift(640, 380, "Noch kein Profil auf diesem Gerät.", 26, { farbe: "#3a3f46" });
+    for (const [i, p] of liste.entries()) {
+      const x = i < 4 || liste.length <= 4 ? (liste.length <= 4 ? 640 : 410) : 870, y = 300 + (i % 4) * 66;
+      const k = quizStandVon(p.id)?.klasse ?? null;
+      this.knopf(`qprofil-${p.id}`, x, y, liste.length <= 4 ? 620 : 440, 58,
+        `${p.name} ${p.zahl}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
+    }
+    this.zurueckKnopf(596);
+    return 0;
+  }
+
+  /** Ein Profil: Klasse, Altersklasse der Jugend, welche Fragen, und was diese Woche geuebt wurde. */
+  private quizProfilSeite(): void {
+    const p = profile().liste.find((q) => q.id === this.profilId), s = p ? quizStandVon(p.id) : null;
+    if (!p || !s) { this.zeigen("quiz"); return; }
+    this.tafel();
+    this.passend(this.schrift(640, 132, `${p.name} ${p.zahl}`, 40, { fett: true }), 800);
+    const zeile = (y: number, wort: string) => this.schrift(170, y, wort, 26, { fett: true, ursprung: [0, 0.5], mitte: false });
+    zeile(204, "Klasse");
+    // "Vorschule" ist das laengste Wort: sein Knopf breiter, damit es nicht klein gedrueckt wird.
+    for (const [i, st] of STUFEN.entries())
+      this.knopf(`q-klasse-${st}`, i === 0 ? 405 : 432 + i * 116, 204, i === 0 ? 168 : 104, 64, STUFE_KURZ[st], () => {
+        quizAendernFuer(p.id, { klasse: st as Stufe }); this.zeigen("quizprofil", { auf: `q-klasse-${st}` });
+      }, s.klasse === st);
+    zeile(290, "Jugend");
+    const passend = s.klasse === null ? null : jugendAus(s.klasse);
+    this.knopf("q-jugend", 486, 290, 244, 64, passend ? `Wie Klasse: ${passend}` : "Wie Klasse", () => {
+      quizAendernFuer(p.id, { jugend: null }); this.zeigen("quizprofil", { auf: "q-jugend" });
+    }, s.jugend === null);
+    for (const [i, j] of JUGENDEN.entries())
+      this.knopf(`q-jugend-${j}`, 680 + i * 124, 290, 112, 64, j, () => {
+        quizAendernFuer(p.id, { jugend: j }); this.zeigen("quizprofil", { auf: `q-jugend-${j}` });
+      }, s.jugend === j);
+    zeile(376, "Fragen");
+    const WORT: Record<Mischung, string> = { mathe: "Mathe", fussball: "Fußball", beides: "Beides" };
+    for (const [i, m] of MISCHUNGEN.entries())
+      this.knopf(`q-mischung-${m}`, 486 + i * 210, 376, 196, 64, WORT[m], () => {
+        quizAendernFuer(p.id, { mischung: m }); this.zeigen("quizprofil", { auf: `q-mischung-${m}` });
+      }, s.mischung === m);
+    if (s.mischung !== "mathe" && fussballFuer(QUIZ_KATALOG, s.klasse ?? 1, heute().iso).length === 0)
+      this.schrift(486 - 98, 428, "Fußballfragen kommen noch. Bis dahin gibt es nur Mathe.", 24,
+        { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).setName("fussball-noch-nicht");
+    // Die Woche: je Tag, wie viele Runden und wie viele Fragen richtig.
+    zeile(488, "Diese Woche");
+    this.schrift(170, 524, "richtig", 24, { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false });
+    for (const [i, t] of woche(s, heute().tag).entries()) {
+      const x = 420 + i * 104;
+      this.schrift(x, 488, wochentag(t.tag), 24, { fett: true });
+      this.schrift(x, 524, t.runden ? `${t.richtig} von ${t.fragen}` : "–", 24, { farbe: "#3a3f46" });
+    }
+    this.zurueckKnopf(600);
+  }
+
+  /** Eine kleine Schiefertafel mit 1+2: das Bild fuer die Klasse. */
+  private tafelBild(x: number, y: number): void {
+    this.neu(this.add.rectangle(x, y, 64, 48, 0x2f4f3a).setRounded(6).setStrokeStyle(4, 0x8a5a2b));
+    this.schrift(x, y, "1+2", 20, { fett: true, farbe: "#ffffff" });
   }
 
   /** Was der Schalter "Online" in diesem Bau alles anschaltet, in einem Satz. */
@@ -1913,7 +2031,8 @@ export class SzeneMenue extends Phaser.Scene {
     // Ohne Treff im Bau gibt es die Wahl "Hier oder online" nicht: Zurueck geht dann gleich ins Menue.
     const z = ZURUECK[this.seite] === "zuzweit" && !treffDa() ? "start" : ZURUECK[this.seite];
     if (!z) return;
-    const auf = this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
+    const auf = this.seite === "quizprofil" ? `qprofil-${this.profilId}`
+      : this.seite === "code" || this.seite === "elternprofil" ? `profil-${this.profilId}`
       : this.seite === "karte" ? "karte" : z === "start" && HERKUNFT[this.seite]?.startsWith("zuzweit") ? "zuzweit" : HERKUNFT[this.seite];
     this.zeigen(z, { auf });
   }

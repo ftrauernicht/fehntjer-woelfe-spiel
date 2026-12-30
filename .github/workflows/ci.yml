@@ -89,8 +89,14 @@ jobs:
 
       - name: Fussball-Fragen (Schema, IDs, Antworten, Quellen)
         # Der Katalog fuers Bonus-Quiz ist handgeschrieben. Freigeben tut der
-        # Betreiber; hier nur, dass jede Frage vollstaendig und eindeutig ist.
+        # Betreiber; hier nur, dass jede Frage vollstaendig und eindeutig ist
+        # und dass das Spiel jede liest.
         run: node werkzeug/fussball-fragen-pruefen.mjs
+
+      - name: Bonus-Quiz (Mathe, Bonus, Tagesgrenze, Bonuskonto, Lernkartei)
+        # Ohne Browser, unter einer Sekunde (ADR 0087): jede Matheaufgabe gegen
+        # eine eigene Rechnung, Rundung des Bonus, zehn Runden am Tag.
+        run: node werkzeug/quiz-pruefen.mjs
 
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
@@ -266,6 +272,11 @@ jobs:
         # Auch nach einem roten Schritt davor: Jede Prüfung meldet für sich.
         if: ${{ !cancelled() }}
         run: node werkzeug/zuzweit-pruefen.mjs --port 9866
+
+      - name: Bonus-Quiz im Browser
+        # Knopf am Ziel, fuenf Fragen, Bonus, Tagesgrenze, Ueben, zu zweit ohne Quiz, Elternbereich.
+        if: ${{ !cancelled() }}
+        run: node werkzeug/quiz-ablauf-pruefen.mjs --port 9868
 
   audit:
     name: Abhängigkeiten auf Schwachstellen prüfen

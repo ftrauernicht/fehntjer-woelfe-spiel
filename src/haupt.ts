@@ -8,6 +8,7 @@ import { SzeneMenue } from "./spiel/szene-menue.js";
 import { SzeneProbe } from "./spiel/szene-probe.js";
 import { SzeneBestenliste } from "./spiel/szene-bestenliste.js";
 import { SzenePause } from "./spiel/szene-pause.js";
+import { SzeneQuiz } from "./spiel/szene-quiz.js";
 import { bestenlisteDa } from "./spiel/lauf-ablage.js";
 import { vollbildBeimErstenTippen } from "./spiel/vollbild.js";
 import { appVorbereiten } from "./spiel/app.js";
@@ -63,10 +64,10 @@ const spiel = new Phaser.Game({
   // Kein "Phaser v4 ..." in der Konsole der ausgelieferten Seite (ADR 0070).
   banner: import.meta.env.DEV,
   // Die Pause steht hinten: Sie liegt ueber dem Level und wird nie von selbst gestartet (ADR 0069).
-  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop(), new SzenePause()]
+  scene: direkt ? [new SzeneProbe(direkt.name, spieler), new SzeneAuswahl(), new SzeneMenue(), new SzeneFanshop(), new SzenePause(), new SzeneQuiz()]
     : [new SzeneMenue(), new SzeneAuswahl(), new SzeneProbe(), new SzeneFanshop(),
        // Die weltweite Bestenliste nur im Bau, der sie hat (VITE_BESTENLISTE, ADR 0060).
-       ...(bestenlisteDa() ? [new SzeneBestenliste()] : []), new SzenePause()],
+       ...(bestenlisteDa() ? [new SzeneBestenliste()] : []), new SzenePause(), new SzeneQuiz()],
 });
 
 kulisseZusammenfuehren(spiel);

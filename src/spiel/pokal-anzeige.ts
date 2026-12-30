@@ -306,6 +306,23 @@ export class PunkteFlug {
     this.stellen(uhr);
   }
 
+  /**
+   * Der Bonus aus dem Quiz (ADR 0087): Der Zaehler zaehlt ihn mit, und darunter
+   * steht "+N Bonus" - so sieht das Kind, was die Fragen gebracht haben.
+   */
+  bonus(punkte: number): void {
+    if (punkte <= 0 || !this.zaehler) return;
+    const s = this.szene;
+    this.dazu += punkte;
+    const z = this.ziel();
+    const schild = s.add.text(z.x, z.y + 50, `+${punkte} Bonus`, {
+      fontFamily: "system-ui, sans-serif", fontSize: "24px", fontStyle: "bold", color: "#18181b",
+      backgroundColor: "#f2c230", padding: { x: 12, y: 4 },
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(107).setName("bonus-schild");
+    s.tweens.add({ targets: [this.zaehler.rahmen, this.zaehler.bild.ding], scale: { from: 1.25, to: 1 }, duration: 380, ease: "Back.Out" });
+    s.tweens.add({ targets: schild, alpha: { from: 0, to: 1 }, y: { from: z.y + 70, to: z.y + 50 }, duration: 300 });
+  }
+
   /** Wo der Zaehler steht: oben in der Mitte, ueber der Tafel "Geschafft". */
   private ziel(): { x: number; y: number } { return { x: this.szene.scale.width / 2 + this.seitlich, y: 64 + this.tiefer }; }
 

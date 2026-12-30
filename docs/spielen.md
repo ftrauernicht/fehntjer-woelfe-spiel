@@ -265,9 +265,9 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 
 | Schlüssel | |
 |---|---|
-| `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen und „Online“, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
+| `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen, „Online“ und ob es das Bonus-Quiz gibt, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
-| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` und `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) |
+| `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` (mit dem Bonuskonto aus dem Quiz), `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) und `…:quiz` (Klasse und Lernkartei, [ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)) |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
@@ -452,6 +452,22 @@ dem Rand in der Farbe seines Schilds und dem Namen darunter
 ([ADR 0083](../decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Online schreibt jedes
 Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
 `punkteBild()` in `src/spiel/punkte-bild.ts` zeichnet Medaille und Zahl für weitere Stellen.
+
+**Das Bonus-Quiz** ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)): Nach einem Level, das
+ein Kind allein geschafft hat, steht unter der Tafel „Geschafft!“ der Knopf **„★ Bonus holen?“**
+(antippen, **B**, am Gamepad **Y**). Er ist freiwillig; Weiter, Nochmal und Levelauswahl gehen wie
+immer. Beim ersten Mal fragt das Quiz „In welche Klasse gehst du?“. Fünf Fragen ohne Uhr, drei große
+Antworten (**1**, **2**, **3** oder wählen und Enter), **V** liest in Vorschule und Klasse 1 vor, wenn das
+Gerät eine deutsche Stimme hat. Richtig wird grün; daneben zeigt „Fast! So geht's:“ die Lösung. Jede
+richtige Antwort bringt 4 % der Punkte dieses Laufs, mindestens 1, nur für den Fanshop; die Bestenliste
+bleibt, wie sie ist. Höchstens zehn Bonusrunden am Tag je Profil, die Sterne zeigen, wie viele noch
+gehen; danach heißt der Knopf „Quiz üben?“, und es gibt keine Punkte. Ein Lauf ohne Punkte bringt
+keinen Bonus, Üben geht trotzdem. **✕** oder **Esc** hört auf, ohne Bonus. Zu zweit gibt es kein Quiz.
+Nach dem Quiz steht „+N Bonus“ unter dem Zähler. Mathe kommt aus Regeln nach dem Kerncurriculum
+Niedersachsen und passt sich an; Fußballfragen kommen nur, wenn sie freigegeben sind
+([Fragen für das Bonus-Quiz](quiz-fragen.md)). Die Klasse stellt das Kind unter Einstellungen ein;
+unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
+Fragen und die Woche.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät
 dasselbe Level, in jedem Level: Spieler 1 mit **WASD** und **F** (tritt), Spieler 2 mit den
