@@ -100,6 +100,7 @@ try {
   const anna = await profil("anna0000001a", "Flinker Wolf", 7);
   const ben = await profil("ben00000002b", "Mutiger Otter", 12);
   const cara = await profil("cara0000003c", "Schlauer Igel", 3);
+  const dirk = await profil("dirk0000004d", "Kluge Möwe", 3);
 
   // --- 1. Echte Laeufe ------------------------------------------------------------------
   abschnitt("1. Echte Bestwege werden eingetragen - mit den Werten aus dem Nachspielen");
@@ -109,6 +110,8 @@ try {
   // Ein Lauf im Takt eines Menschen: jede Bildlaenge einzeln gespeichert. Durchs Tor kommt
   // derselbe Weg nur mit denselben Laengen - hier 1/60 s, wie gelernt.
   const meerMensch = alsMensch(laufAusArchiv("meer", "durchkommer"), () => 1000 / 60);
+  // Das neueste Level (ADR 0090): Glatteis und Kloots muessen im Pruefer genauso laufen wie im Spiel.
+  const bosselnD = laufAusArchiv("bosseln", "durchkommer");
   const n1 = (await einreichen(anna, { ...probeD, geraet: { rang: "platin", baelle: 99, zeitMs: 1 } })).daten;
   pruefe(n1.status === "wartet", `probe allein eingereicht: ${n1.status}`);
   const n2 = (await einreichen(ben, probeS)).daten;
@@ -116,6 +119,8 @@ try {
   pruefe(n3.status === "wartet", "schleuse zu zweit eingereicht");
   const n4 = (await einreichen(cara, meerMensch)).daten;
   pruefe(n4.status === "wartet", "meer im Takt eines Menschen eingereicht");
+  const n4c = (await einreichen(dirk, bosselnD)).daten;
+  pruefe(n4c.status === "wartet", "bosseln allein eingereicht");
   // Online zu zweit (ADR 0058): die Aufzeichnung des Gleichlaufs, umgewandelt wie im Spiel.
   const fern = LAUF.laufAusFern(fernLaufAus("schleuse"), { rang: "silber", baelle: 30, zeitMs: Math.round(5532 * 1000 / 60) });
   pruefe(fern?.eingaben === schleuse.eingaben && fern?.takt === "fest" && fern?.physikRest === 0,
@@ -131,6 +136,9 @@ try {
     `probe/durchkommer: ${s.status}, ${s.rang}, ${s.baelle} Baelle, ${s.zeitMs} ms - nicht die Angaben des Geraets (Platin, 99, 1 ms)`);
   s = await status(ben, n2.nr);
   pruefe(s.status === "eingetragen" && s.rang === "platin" && s.baelle === 43 && s.platz === 1, `probe/sammler: ${s.rang}, ${s.baelle} Baelle, Platz ${s.platz}`);
+  s = await status(dirk, n4c.nr);
+  pruefe(s.status === "eingetragen" && s.zeitMs === Math.round(bosselnD.bilder * 1000 / 60),
+    `bosseln/durchkommer: ${s.status}, ${s.rang}, ${s.baelle} Baelle, ${s.zeitMs} ms`);
   s = await status(anna, n3.nr);
   pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 30, `schleuse zu zweit: ${s.rang}, ${s.baelle} Baelle`);
   s = await status(ben, n4b.nr);

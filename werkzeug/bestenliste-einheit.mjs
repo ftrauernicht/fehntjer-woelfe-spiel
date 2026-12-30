@@ -76,7 +76,7 @@ pruefe(REGEL === 2 && probe.regel === REGEL && laufPruefen(probe).daten.lauf.reg
 pruefe(fehler(ohneRegel) === "ok" && laufPruefen(ohneRegel).daten.lauf.regel === 1 && regelVon(ohneRegel) === 1,
   "ein Lauf ohne Regelfassung (vor ADR 0082) gilt und wird nach Fassung 1 nachgespielt");
 pruefe(laufPruefen({ ...probe, regel: 1 }).daten.lauf.regel === 1, "Fassung 1 ausdruecklich geht auch");
-pruefe(LISTEN_LEVEL.length === 7 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
+pruefe(LISTEN_LEVEL.length === 8 && !LISTEN_LEVEL.includes("koop-probe"), `Listen fuer ${LISTEN_LEVEL.join(", ")}`);
 pruefe(listen().find((l) => l.level === "schleuse").kategorien.join() === "zuzweit"
   && listen().find((l) => l.level === "probe").kategorien.join() === "allein,zuzweit", "Schleuse nur zu zweit, sonst beides");
 

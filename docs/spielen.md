@@ -316,6 +316,15 @@ Kachel, Reiter und Pfeil direkt an. Esc oder der Pfeil oben links führen zurüc
 `?level=<name>` an der Adresse führt direkt ins Level, auch in ein gesperrtes; ohne Menü und ohne
 Auswahl.
 
+**Glatteis und Kloots** gibt es in Level 7, „Boßeln im Winter“
+([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)). Auf den hellblauen Eisstellen
+kommt der Wolf langsamer in Fahrt und rutscht knapp vier Kacheln weiter, wenn man loslässt; wer
+hockend mit Schwung hineinkommt, schlittert unter dem niedrigen Steg durch. Ein Boßler am Straßenrand
+ruft „Kloot kommt!“, holt aus und lässt die Kugel dem Wolf entgegenrollen. Wer drüberspringt oder
+oben über die Dächer geht, merkt nichts; wen sie erwischt, den stößt sie ein Stück zurück, ohne
+Karte und ohne Punktverlust. Einzeln ausprobieren: `?level=bosseln-probe` (nur im Entwicklungsbau,
+in der Auswahl mit `?buehnen`).
+
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
 Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker

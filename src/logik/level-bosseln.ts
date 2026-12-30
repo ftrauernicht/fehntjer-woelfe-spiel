@@ -54,7 +54,7 @@ export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
 
 /**
  * DAS EIS. Erst allein auf freier Strecke, dann unter dem Steg, dann mit der
- * Kloot. Jede Stelle endet mindestens vier Kacheln vor dem Wasser (der
+ * Kloot. Jede Stelle endet mindestens fuenf Kacheln vor dem Wasser (der
  * Rutschweg aus vollem Lauf ist knapp vier), das prueft werkzeug/bosseln-pruefen.mjs.
  */
 export const EIS: EisEintrag[] = [
@@ -105,7 +105,7 @@ export const BAELLE: BallEintrag[] = [
   [104], [108], [114, "oben"], [117.5, "oben"], [125, "oben"], [128.5, "oben"], [137, "oben"], [141, "oben"], [151], [155],
   [168], [170.8], [178.5, "oben"], [182, "oben"], [200], [203],
   // Glatteis: unter dem Steg, auf dem Steg, am Holzstapel.
-  [211], [222.5, "unten"], [223, "oben"], [234], [243.5, "oben"], [255],
+  [211], [218.5], [222.5, "unten"], [234], [243.5, "oben"], [255],
   // Der Hof und der Unterstand.
   [266], [270, "oben"], [274, "oben"], [281, "oben"], [290.3, "unten"], [297],
   // Dach und Scheune.
@@ -121,10 +121,10 @@ export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silb
   [337.6, 4.9, "gold"],     // auf dem Taubenschlag der Scheune
 ];
 
-export const KEILER: GegnerEintrag[] = [[296.5, 13, 295, 298.5], [436, 13, 431, 439]];
+export const KEILER: GegnerEintrag[] = [[281, 13, 277, 286], [436, 13, 431, 439]];
 export const FUECHSE: GegnerEintrag[] = [
-  [36, 13, 32, 38.5], [88, 13, 84, 96], [105, 13, 102, 110], [151, 13, 147, 157], [168, 13, 166, 172],
-  [212, 13, 210, 213.5], [272, 13, 268, 286], [358.5, 13, 357.5, 361], [416, 13, 412, 422],
+  [36, 13, 32, 38.5], [88, 13, 84, 96], [105, 13, 102, 110], [151, 13, 147, 157], [169.5, 13, 168, 172.5],
+  [271, 13, 268, 274], [358.5, 13, 357.5, 361], [416, 13, 412, 422],
 ];
 
 export const STADION = { x: 444 };
