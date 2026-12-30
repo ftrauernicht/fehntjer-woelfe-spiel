@@ -27,6 +27,10 @@
  *   ABGLEICH_BESTENLISTE "an": die Wege der Bestenliste (server/bestenliste.mjs,
  *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
  *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
+ *   FEHLER_LESEN_TOKEN   wer die Fehlerberichte lesen darf (ADR 0088): GET /fehler/uebersicht
+ *                        mit "Authorization: Bearer <Token>", mindestens 24 Zeichen.
+ *                        Oder FEHLER_LESEN_TOKEN_DATEI (Docker-Secret). Fehlt beides,
+ *                        gibt es den Weg nicht. Annehmen (POST /fehler) geht immer.
  *
  *   npm run abgleich-dienst          lokal, mit PGlite
  *
@@ -43,6 +47,8 @@
  *   DELETE /profil           {id, geheimnis}              -> {ok}          alles weg
  *   GET    /gesund                                        -> {ok}          503, wenn die Datenbank nicht antwortet
  *   POST   /bestenliste/...                               nur mit ABGLEICH_BESTENLISTE=an, siehe bestenliste.mjs
+ *   POST   /fehler           ein Fehlerbericht des Spiels  -> {ok}          siehe fehlerberichte.mjs
+ *   GET    /fehler/uebersicht                             -> {zaehlung, liste}  nur mit Lese-Token
  *
  * Gespeichert wird je Profil: ID, Hash des Geheimnisses, der Stand (Name aus
  * der Wortliste, Farbe, Bildcode, Fortschritt, Fanshop-Besitz) und wann
@@ -63,6 +69,7 @@ import {
 } from "../src/logik/kopplung.ts";
 import { einrichten, pglite, postgres, wartenAuf, zielAusUmgebung } from "./datenbank.mjs";
 import { bestenlisteWege } from "./bestenliste.mjs";
+import { fehlerWege, tokenAusUmgebung } from "./fehlerberichte.mjs";
 import { LAUF_HOECHSTENS_BYTES } from "../src/logik/lauf.ts";
 
 /** Voreinstellungen; das Pruefskript setzt kleinere, um sie zu erreichen. */
@@ -158,6 +165,7 @@ export function clientIp(req, vertraut) {
 export async function dienstStarten({
   port = 5290, host = "127.0.0.1", datenbank, uhr = Date.now, grenzen = {},
   pfad = "", herkunft = "", proxy = "", bestenliste = false, bestenlisteGrenzen = {},
+  fehlerToken = "", fehlerGrenzen = {},
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
@@ -257,8 +265,14 @@ export async function dienstStarten({
   // die Migration immer an; ohne die Wege bleibt sie leer.
   const liste = bestenliste ? bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler }) : null;
   if (liste) Object.assign(WEGE, liste.wege);
-  /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand. */
-  const hoechstens = (weg) => (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096;
+  // Fehlerberichte (ADR 0088): Annehmen immer, Lesen nur mit Token. Eigene Grenzen ohne IP (siehe dort).
+  const fehler = fehlerWege({ db, uhr, grenzen: fehlerGrenzen, token: fehlerToken, Fehler, zaehler });
+  await fehler.aufraeumen();
+  Object.assign(WEGE, fehler.wege);
+  const ohneIp = (weg) => weg === "POST /fehler" || weg === "GET /fehler/uebersicht";
+  /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand, ein Fehlerbericht klein. */
+  const hoechstens = (weg) => (weg === "POST /fehler" ? fehler.hoechstens
+    : (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
 
   /**
    * CORS: Nur eine Herkunft aus der Liste bekommt sich selbst zurueck, nie "*".
@@ -289,7 +303,8 @@ export async function dienstStarten({
     const url = vorn && roh.startsWith(`${vorn}/`) ? roh.slice(vorn.length) : roh;
     const schluessel = `${req.method} ${url}`, weg = WEGE[schluessel], grenze = hoechstens(schluessel);
     if (!weg) { antworten(req, res, 404, { fehler: "Unbekannter Weg" }); return; }
-    if (proMinute.zaehlen(ip) > G.jeMinute) { antworten(req, res, 429, { fehler: "Zu viele Anfragen" }); return; }
+    // Die Fehlerwege zaehlen selbst, nur mit gehashter Verbindung: Dort soll keine IP im Speicher stehen.
+    if (!ohneIp(schluessel) && proMinute.zaehlen(ip) > G.jeMinute) { antworten(req, res, 429, { fehler: "Zu viele Anfragen" }); return; }
     const teile = [];
     let laenge = 0, zuGross = false;
     req.on("data", (c) => {
@@ -309,7 +324,7 @@ export async function dienstStarten({
         let koerper = {};
         if (text) { try { koerper = JSON.parse(text); } catch { throw new Fehler(400, "Kein JSON"); } }
         if (!koerper || typeof koerper !== "object") throw new Fehler(400, "Kein Objekt");
-        antworten(req, res, 200, await weg(koerper, ip));
+        antworten(req, res, 200, await weg(koerper, ip, req));
       } catch (f) {
         antworten(req, res, f instanceof Fehler ? f.status : 500, { fehler: f instanceof Fehler ? f.message : "Fehler im Dienst" });
         if (!(f instanceof Fehler)) console.error(f);
@@ -320,12 +335,15 @@ export async function dienstStarten({
     void aufraeumen().catch((f) => console.error("Aufraeumen:", f.message));
     proMinute.aufraeumen(); koppelnIp.aufraeumen(); koppelnFehler.aufraeumen();
     if (liste) void liste.aufraeumen().catch((f) => console.error("Aufraeumen Bestenliste:", f.message));
+    void fehler.aufraeumen().catch((f) => console.error("Aufraeumen Fehlerberichte:", f.message));
+    fehler.raeumeZaehler();
   }, 3600_000);
   zeitgeber.unref();
   await new Promise((r) => server.listen(port, host, r));
   const { port: echt } = server.address();
   return {
     adresse: `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${echt}${vorn}`,
+    fehlerLesen: fehler.lesenAn,
     /** Nimmt nichts Neues an, laesst laufende Anfragen zu Ende gehen (hoechstens `fristMs`). */
     schliessen: (fristMs = 10_000) => new Promise((r) => {
       clearInterval(zeitgeber);
@@ -360,8 +378,10 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     datenbank, port: Number(e.ABGLEICH_PORT ?? 5290), host: e.ABGLEICH_HOST ?? "127.0.0.1",
     pfad: e.ABGLEICH_PFAD ?? "", herkunft: e.ABGLEICH_HERKUNFT ?? "", proxy: e.ABGLEICH_VERTRAUTER_PROXY ?? "",
     bestenliste: e.ABGLEICH_BESTENLISTE === "an",
+    fehlerToken: await tokenAusUmgebung(e),
   });
-  console.log(`Abgleich-Dienst laeuft: ${d.adresse} (${datenbank.art})`);
+  // Nur ob, nie der Token selbst.
+  console.log(`Abgleich-Dienst laeuft: ${d.adresse} (${datenbank.art}), Fehlerberichte lesen: ${d.fehlerLesen ? "an" : "aus"}`);
   // Sauber beenden: erst keine neuen Anfragen, laufende zu Ende, dann die Datenbank.
   let einmal = false;
   beenden = (s) => {

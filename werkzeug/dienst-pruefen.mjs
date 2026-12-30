@@ -10,6 +10,8 @@
  *                                          gegen ein echtes Postgres (dieselben Variablen
  *                                          wie der Dienst): in einem eigenen, frischen
  *                                          Schema, das danach wieder geloescht wird
+ *   Teil 8: die Fehlerberichte des Spiels (ADR 0088, server/fehlerberichte.mjs).
+ *
  *   node werkzeug/dienst-pruefen.mjs --pg-draht
  *                                          ueber den Treiber `pg` und das Postgres-Protokoll,
  *                                          gegen PGlite hinter einem Socket - prueft den Weg,
@@ -68,7 +70,7 @@ let dienst = await starten();
 /** Alles, was in den Tabellen steht, als ein Text. */
 const tabellen = async () => {
   const t = [];
-  for (const n of ["abgleich_profil", "abgleich_kopplung", "abgleich_geloescht"]) t.push(JSON.stringify((await db.abfrage(`SELECT * FROM ${n}`)).rows));
+  for (const n of ["abgleich_profil", "abgleich_kopplung", "abgleich_geloescht", "fehler_bericht"]) t.push(JSON.stringify((await db.abfrage(`SELECT * FROM ${n}`)).rows));
   return t.join("\n");
 };
 
@@ -399,6 +401,132 @@ await dienst.schliessen();
     "beim Start wartet der Dienst auf die Datenbank, statt abzustuerzen");
   pruefe(await wartenAuf({ abfrage: () => Promise.reject(new Error("weg")) }, { anfang: 20, abbruch: () => true, melden: () => {} }) === false,
     "das Warten laesst sich abbrechen (SIGTERM)");
+}
+
+// --- 8. Fehlerberichte (ADR 0088) -------------------------------------------------------------
+abschnitt("8. Fehlerberichte: annehmen, zusammenfassen, bremsen, lesen, aufraeumen");
+{
+  const TOKEN = "pruef-token-" + randomBytes(12).toString("hex");
+  const gleich = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const bericht = (mehr = {}) => ({
+    v: 1, art: "fehler", text: "TypeError: e.load.addFile is not a function", stelle: "index-Ab12.js:4001:7854",
+    stapel: ["index-Ab12.js:4001:7854", "index-Ab12.js:1:200"], szene: "menue", zustand: "laedt", level: null, modus: null,
+    stand: "2026-12-30", bau: "0.0.1-abcdef123456", zeichner: "WebGL2", textur: 4096, speicher: 2, browser: "Chrome", version: 131, webview: true,
+    ...mehr,
+  });
+  const senden = (d, koerper, kopf = { "content-type": "text/plain;charset=UTF-8" }) =>
+    fetch(`${d.adresse}/fehler`, { method: "POST", headers: kopf, body: typeof koerper === "string" ? koerper : JSON.stringify(koerper) }).then((r) => r.status);
+  const lesen = (d, frage = "", kopf = { authorization: `Bearer ${TOKEN}` }) =>
+    fetch(`${d.adresse}/fehler/uebersicht${frage}`, { headers: kopf }).then(async (r) => ({ status: r.status, daten: await r.json().catch(() => ({})) }));
+  const zeilen = async () => (await db.abfrage("SELECT * FROM fehler_bericht ORDER BY erstes")).rows;
+  await db.abfrage("DELETE FROM fehler_bericht");
+
+  let d = await starten({ fehlerToken: TOKEN });
+  pruefe(d.fehlerLesen === true, "mit Token in der Umgebung ist Lesen an");
+  pruefe(await senden(d, bericht()) === 200, "POST /fehler als text/plain (wie das Spiel ihn schickt): 200");
+  // Was ein Geraet zu viel schickt, darf nie in die Datenbank.
+  pruefe(await senden(d, bericht({
+    text: "TypeError: e.load.addFile is not a function",
+    profil: "k3x9q2m7a0bc", id: "k3x9q2m7a0bc", name: "Flinker Wolf 7", url: "https://games.fehntjer-woelfe.de/?level=probe&wer=Robert",
+    geraet: "a1b2c3d4e5f6", stand2: { erfolge: 1 },
+  }), { "content-type": "application/json" }) === 200, "derselbe Fehler noch einmal, mit verbotenen Feldern dazu: 200");
+  let z = await zeilen();
+  const roh = JSON.stringify(z);
+  pruefe(z.length === 1 && z[0].anzahl === 2, `ein Eintrag mit Anzahl 2 (${z.length} Eintraege, Anzahl ${z[0]?.anzahl})`);
+  pruefe(!/k3x9q2m7a0bc|Flinker|Robert|level=|a1b2c3d4e5f6|https?:|127\.0\.0\.1|::1|erfolge/.test(roh),
+    "in der Tabelle keine Profil-ID, kein Name, keine Adresse, keine Geraete-ID, kein Spielstand, keine IP");
+  const b0 = JSON.parse(z[0].beispiel);
+  pruefe(gleich(Object.keys(b0).sort(), ["art", "bau", "browser", "level", "modus", "speicher", "stand", "stapel", "stelle", "szene", "text", "textur", "v", "version", "webview", "zeichner", "zustand"]),
+    "das Beispiel hat genau die erlaubten Felder");
+  pruefe(gleich(JSON.parse(z[0].browser), { "Chrome 131 wv": 2 }) && gleich(JSON.parse(z[0].zeichner), { "WebGL2 4096": 2 }),
+    `grob gezaehlt je Browser und Zeichenweg (${z[0].browser}, ${z[0].zeichner})`);
+  uhr += 1000;
+  await senden(d, bericht({ text: "TypeError: Probe bei https://boese.example/x?profil=k3x9q2m7a0bc in C:\\Nutzer\\Kind\\spiel.js an Stelle 12", browser: "Firefox", version: 133, webview: false, zeichner: "Canvas", textur: null }));
+  await senden(d, bericht({ text: "TypeError: Probe bei https://anders.example/ in /home/x/y.js an Stelle 13", browser: "Firefox", version: 133, webview: false, zeichner: "Canvas", textur: null }));
+  z = await zeilen();
+  const probe = z.find((e) => JSON.parse(e.beispiel).text.startsWith("TypeError: Probe"));
+  pruefe(z.length === 2 && probe?.anzahl === 2, "Zahlen, Adressen und Pfade im Text machen keinen neuen Eintrag (Stelle 12 und 13 sind einer)");
+  pruefe(!/boese|anders\.example|Nutzer|home\/x|k3x9q2m7a0bc/.test(probe?.beispiel ?? "x"), `der Text im Dienst noch einmal gesaeubert (${JSON.parse(probe?.beispiel ?? "{}").text})`);
+  uhr += 1000;
+  await senden(d, bericht({ stand: "2026-12-31" }));
+  pruefe((await zeilen()).length === 3, "ein anderer Stand ist ein eigener Eintrag");
+  pruefe(await senden(d, { ...bericht(), polster: "x".repeat(4200) }) === 413, "groesser als 4 KB: 413, ohne zu lesen");
+  pruefe(await senden(d, "{kein json") === 400 && await senden(d, bericht({ art: "irgendwas" })) === 400 && await senden(d, bericht({ v: 2 })) === 400
+    && await senden(d, bericht({ text: "" })) === 400, "kaputt, unbekannte Art, andere Fassung, ohne Text: 400");
+  pruefe((await zeilen()).length === 3, "... und nichts davon steht in der Tabelle");
+
+  // Lesen
+  pruefe((await lesen(d, "", {})).status === 401 && (await lesen(d, "", { authorization: "Bearer falsch-falsch-falsch-falsch" })).status === 401
+    && (await lesen(d, `?token=${TOKEN}`, {})).status === 401, "Uebersicht ohne oder mit falschem Token: 401 (auch nicht als ?token=)");
+  let u = await lesen(d);
+  pruefe(u.status === 200 && u.daten.zaehlung?.eintraege === 3 && u.daten.liste?.length === 3, `mit Token: 200, drei Eintraege (${JSON.stringify(u.daten.zaehlung)})`);
+  pruefe(u.daten.liste.every((e, i, a) => i === 0 || a[i - 1].letztes >= e.letztes) && u.daten.liste[0].stand === "2026-12-31",
+    "sortiert nach letztem Auftreten, das juengste zuerst");
+  pruefe(u.daten.zaehlung.neu24h === 3 && u.daten.zaehlung.letzte24h === 3 && u.daten.zaehlung.meldungen === 5, "Zaehlung: drei neu in 24 h, fuenf Meldungen");
+  pruefe(!JSON.stringify(u.daten).includes(TOKEN), "der Token steht nicht in der Antwort");
+  const t1 = uhr + 1;
+  uhr += 2 * 86400_000;
+  await senden(d, bericht({ text: "RangeError: zu tief", stelle: "index-Ab12.js:9:9" }));
+  u = await lesen(d, `?seit=${t1}`);
+  pruefe(u.daten.zaehlung.neu === 1 && u.daten.liste.filter((e) => e.neu).length === 1 && u.daten.zaehlung.neu24h === 1 && u.daten.zaehlung.letzte24h === 1,
+    `?seit=: nur was danach zuerst auftrat ist neu (${JSON.stringify(u.daten.zaehlung)})`);
+  u = await lesen(d, `?seit=${new Date(t1).toISOString()}&nur=zaehlung`);
+  pruefe(u.status === 200 && u.daten.zaehlung.neu === 1 && !("liste" in u.daten), "?seit= als ISO-Datum, ?nur=zaehlung ohne Liste (fuer einen Ueberwachungs-Check)");
+  u = await lesen(d, "?stand=2026-12-31");
+  pruefe(u.daten.zaehlung.eintraege === 1, "?stand=: nur Baue ab diesem Stand");
+  const versuche = [];
+  for (let i = 0; i < 4; i++) versuche.push((await lesen(d, "", { authorization: "Bearer immer-noch-falsch-1234567890" })).status);
+  await d.schliessen();
+
+  // Bremsen: je Verbindung und gesamt; ohne Token gibt es den Leseweg nicht.
+  d = await starten({ fehlerGrenzen: { jeVerbindung: 3, lesenFehlerJeVerbindung: 3 }, fehlerToken: TOKEN });
+  const folge = [];
+  for (let i = 0; i < 5; i++) folge.push(await senden(d, bericht({ text: `Error: Folge ${i}x` })));
+  pruefe(folge.join() === "200,200,200,429,429", `je Verbindung begrenzt (3 in 10 Minuten: ${folge.join(" ")})`);
+  const falsch = [];
+  for (let i = 0; i < 4; i++) falsch.push((await lesen(d, "", { authorization: "Bearer immer-noch-falsch-1234567890" })).status);
+  pruefe(falsch.join() === "401,401,401,429" && (await lesen(d)).status === 429, `falsche Token je Verbindung begrenzt (${falsch.join(" ")}), dann wartet auch der richtige`);
+  uhr += 10 * 60_000 + 1;
+  pruefe(await senden(d, bericht({ text: "Error: nach der Pause" })) === 200 && (await lesen(d)).status === 200, "nach 10 Minuten wieder offen");
+  await d.schliessen();
+  d = await starten({ fehlerGrenzen: { gesamtJeMinute: 2, jeVerbindung: 100 } });
+  const alle = [];
+  for (let i = 0; i < 3; i++) alle.push(await senden(d, bericht({ text: `Error: gesamt ${i}x` })));
+  pruefe(alle.join() === "200,200,429", `alle zusammen je Minute begrenzt (${alle.join(" ")})`);
+  pruefe(d.fehlerLesen === false && (await lesen(d)).status === 404, "ohne Token in der Umgebung: kein Leseweg (404)");
+  await d.schliessen();
+  d = await starten({ fehlerToken: "zu-kurz" });
+  pruefe(d.fehlerLesen === false && (await lesen(d, "", { authorization: "Bearer zu-kurz" })).status === 404, "ein Token unter 24 Zeichen schaltet Lesen nicht ein");
+  await d.schliessen();
+  await db.abfrage("DELETE FROM fehler_bericht");
+  d = await starten({ fehlerGrenzen: { eintraegeHoechstens: 2, jeVerbindung: 100 } });
+  for (const t of ["Error: eins", "Error: zwei", "Error: drei"]) await senden(d, bericht({ text: t }));
+  await senden(d, bericht({ text: "Error: eins" }));
+  z = await zeilen();
+  pruefe(z.length === 2 && z.find((e) => JSON.parse(e.beispiel).text === "Error: eins")?.anzahl === 2,
+    "voll (2 Eintraege): ein neuer Fehler wird nicht angelegt, ein bekannter weiter gezaehlt");
+  await d.schliessen();
+
+  // Aufraeumen: 90 Tage nach dem letzten Auftreten - beim Start und beim Schreiben.
+  await db.abfrage("DELETE FROM fehler_bericht");
+  d = await starten({ fehlerGrenzen: { jeVerbindung: 100 } });
+  const t0 = uhr;
+  await senden(d, bericht({ text: "Error: alt" }));
+  await senden(d, bericht({ text: "Error: aufgefrischt" }));
+  uhr += 60 * 86400_000;
+  await senden(d, bericht({ text: "Error: aufgefrischt" }));
+  await d.schliessen();
+  uhr = t0 + 91 * 86400_000;
+  d = await starten();
+  z = await zeilen();
+  pruefe(z.length === 1 && JSON.parse(z[0].beispiel).text === "Error: aufgefrischt",
+    "nach 91 Tagen ist ein Fehler weg, der seither nicht mehr kam; einer, der vor 31 Tagen noch kam, bleibt (beim Start)");
+  uhr = t0 + 151 * 86400_000;
+  await senden(d, bericht({ text: "Error: neu" }));
+  z = await zeilen();
+  pruefe(z.length === 1 && JSON.parse(z[0].beispiel).text === "Error: neu", "auch ohne Neustart: beim naechsten Schreiben wird aufgeraeumt");
+  await d.schliessen();
+  await db.abfrage("DELETE FROM fehler_bericht");
 }
 
 // Das Programm selbst, wie im Container: Postgres ueber PG*-Variablen und eine
