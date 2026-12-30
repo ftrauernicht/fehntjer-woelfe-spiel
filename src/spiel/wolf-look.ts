@@ -75,6 +75,10 @@ class KartenDatei extends Phaser.Loader.FileTypes.ImageFile {
 function karteLaden(szene: Phaser.Scene, key: string, datei: string): void {
   const cache = kartenCache(szene);
   if (cache.exists(key)) return;
+  // Der Mitschreiber von `vorholen` (laden.ts) ist kein echter Lader: Er kennt
+  // nur atlas/image/json und will die Adresse, keine Datei. Ohne diese Weiche
+  // warf das Menue im gebauten Spiel bei jedem Profil mit eigenem Fell.
+  if (typeof szene.load.addFile !== "function") { szene.load.image(key, datei); return; }
   szene.load.addFile(new KartenDatei(szene.load, key, datei, cache));
 }
 

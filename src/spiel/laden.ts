@@ -132,7 +132,8 @@ export function vorholen(spiel: Phaser.Game, bedarf: (s: Phaser.Scene) => void):
             json: (_k: string, a: string) => merken(a) },
     textures: spiel.textures, cache: spiel.cache,
   } as unknown as Phaser.Scene;
-  bedarf(mitschreiber);
+  // Vorausholen ist Kuer: Was dabei schiefgeht, darf die Szene, die gerade startet, nie mitreissen.
+  try { bedarf(mitschreiber); } catch (f) { console.warn("Vorausholen uebersprungen:", f); return; }
   const adressen = [...new Set(namen.filter(dateiDa).map(dateiAdresse))];
   void (async () => {
     for (const a of adressen) {
