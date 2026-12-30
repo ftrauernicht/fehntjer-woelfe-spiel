@@ -20,8 +20,9 @@ import { fileURLToPath } from "node:url";
 import { teileLaden, figurSvg } from "../kunst/figur-teile.mjs";
 import * as BAU from "../kunst/vorlage/regeln-rig.mjs";
 import { poseBei } from "../kunst/animation.mjs";
+import { ANIMATIONEN } from "../kunst/animationen.mjs";
 import { STAND_IM_SPIEL, ZOOM, AUSSCHNITT, SOHLE_X, SOHLE_Y, BILDER, BREITE, HOEHE,
-         SPALTEN, atlasAnimationen, auftraege, kachel } from "../kunst/atlas-raster.mjs";
+         SPALTEN, atlasAnimationen, auftraege, kachel, zeiten, NUR_BLATT } from "../kunst/atlas-raster.mjs";
 import { verlustfrei, zweierPotenz } from "./auslieferung-bilder.mjs";
 
 const require = createRequire(import.meta.url);
@@ -36,6 +37,23 @@ const ZIEL = fileURLToPath(new URL("../ausgabe/atlas/", import.meta.url));
 
 /* ------------------------------------------------------------------- Bau */
 
+/** Ein Bild einer Animation, in Kachelgroesse - fuer den Atlas wie fuer die eigenen Blaetter. */
+async function bildZeichnen(teile, anim, t) {
+  const svg = figurSvg(teile, poseBei(anim, t), BAU, {
+    breite: AUSSCHNITT.breite, hoehe: AUSSCHNITT.hoehe,
+    hintergrund: "none", rahmen: AUSSCHNITT,
+  });
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: BREITE } }).render().asPng();
+  return sharp(png).resize(BREITE, HOEHE, { fit: "fill" }).toBuffer();
+}
+
+const rahmenBei = (links, oben) => ({
+  frame: { x: links, y: oben, w: BREITE, h: HOEHE },
+  rotated: false, trimmed: false,
+  spriteSourceSize: { x: 0, y: 0, w: BREITE, h: HOEHE },
+  sourceSize: { w: BREITE, h: HOEHE },
+});
+
 async function bauen() {
   const teile = await teileLaden("teile-rig-figur", BAU.REIHENFOLGE);
   await mkdir(ZIEL, { recursive: true });
@@ -47,20 +65,9 @@ async function bauen() {
   const kacheln = [];
   const rahmen = {};
   for (const [k, a] of auftrag.entries()) {
-    const svg = figurSvg(teile, poseBei(a.anim, a.t), BAU, {
-      breite: AUSSCHNITT.breite, hoehe: AUSSCHNITT.hoehe,
-      hintergrund: "none", rahmen: AUSSCHNITT,
-    });
-    const png = new Resvg(svg, { fitTo: { mode: "width", value: BREITE } }).render().asPng();
     const { links, oben } = kachel(k);
-    kacheln.push({ input: await sharp(png).resize(BREITE, HOEHE, { fit: "fill" }).toBuffer(),
-                   left: links, top: oben });
-    rahmen[a.schluessel] = {
-      frame: { x: links, y: oben, w: BREITE, h: HOEHE },
-      rotated: false, trimmed: false,
-      spriteSourceSize: { x: 0, y: 0, w: BREITE, h: HOEHE },
-      sourceSize: { w: BREITE, h: HOEHE },
-    };
+    kacheln.push({ input: await bildZeichnen(teile, a.anim, a.t), left: links, top: oben });
+    rahmen[a.schluessel] = rahmenBei(links, oben);
   }
 
   const blattB = spalten * BREITE, blattH = zeilen * HOEHE;
@@ -106,6 +113,7 @@ async function bauen() {
   //     fuer die Werkzeuge (fanshop-atlas, mitfahren-pruefen, kulisse-schau).
   await verlustfrei(ZIEL + "wolf.png", ZIEL + "wolf.webp");
   await titelBauen(rahmen);
+  for (const name of NUR_BLATT) await eigenesBlatt(teile, name);
 
   return { auftrag, spalten, zeilen, blattB, blattH, anker, animationen };
 }
@@ -122,34 +130,51 @@ async function bauen() {
  */
 const TITEL = ["idle-00", "jubel-06", "rennen-03"];
 
-/**
- * DAS WINKEN DER ERSTEINRICHTUNG (ADR 0092) - dieselben Bildpunkte wie im
- * Atlas, als eigenes Blatt. Das Menue holt es nur fuer die Ersteinrichtung,
- * und erst, wenn deren Seite steht: Wer schon spielt, laedt es nie. 2048 x
- * 1024, acht Spalten - aus demselben Grund eine Zweierpotenz wie wolf-titel.
- */
-const WINKEN = Array.from({ length: BILDER.winken }, (_, i) => `winken-${String(i).padStart(2, "0")}`);
+async function titelBauen(rahmen) {
+  const bilder = [];
+  for (const name of TITEL) {
+    const f = rahmen[name].frame;
+    bilder.push({ name, png: await sharp(ZIEL + "wolf.png").extract({ left: f.x, top: f.y, width: f.w, height: f.h }).toBuffer() });
+  }
+  await blattBauen("wolf-titel", bilder, 2);
+}
 
-async function blattAusschneiden(name, bilder, spalten, rahmen) {
+/**
+ * EINE ANIMATION MIT EIGENEM BLATT, NICHT IM ATLAS (NUR_BLATT in
+ * kunst/atlas-raster.mjs): bisher das Winken der Ersteinrichtung (ADR 0092).
+ * Gleiches Raster, gleicher Ausschnitt, gleicher Anker wie der Atlas, nur
+ * eben nicht darin. Das Menue holt es fuer die Ersteinrichtung nach, wenn
+ * deren Seite steht; wer schon spielt, laedt es nie. Acht Spalten, Kanten als
+ * Zweierpotenz aus demselben Grund wie bei wolf-titel.
+ *
+ * Dauer und Bildrate stehen mit im Blatt (`animation`): wolf-animationen.json
+ * beschreibt den Atlas, und dort hat diese Animation keine Bilder. Phaser legt
+ * zusaetzliche Angaben einer Atlasdatei in `texture.customData` ab.
+ */
+async function eigenesBlatt(teile, name) {
+  const anim = ANIMATIONEN[name], n = BILDER[name];
+  const bilder = [];
+  for (const [i, t] of zeiten(anim, n).entries())
+    bilder.push({ name: `${name}-${String(i).padStart(2, "0")}`, png: await bildZeichnen(teile, anim, t) });
+  await blattBauen(`wolf-${name}`, bilder, 8, { animation: {
+    bilder: bilder.map((b) => b.name), dauer: anim.dauer, schleife: anim.schleife !== false,
+    bildrate: Math.round((n / anim.dauer) * 1000 * 10) / 10 } });
+}
+
+async function blattBauen(name, bilder, spalten, dazu = {}) {
   const LUECKE = 16;
   const blattB = zweierPotenz(spalten * (BREITE + LUECKE)), blattH = zweierPotenz(Math.ceil(bilder.length / spalten) * (HOEHE + LUECKE));
   const kacheln = [], frames = {};
-  for (const [i, bild] of bilder.entries()) {
-    const f = rahmen[bild].frame;
+  for (const [i, b] of bilder.entries()) {
     const links = (i % spalten) * (BREITE + LUECKE), oben = Math.floor(i / spalten) * (HOEHE + LUECKE);
-    kacheln.push({ input: await sharp(ZIEL + "wolf.png").extract({ left: f.x, top: f.y, width: f.w, height: f.h }).toBuffer(), left: links, top: oben });
-    frames[bild] = { ...rahmen[bild], frame: { x: links, y: oben, w: f.w, h: f.h } };
+    kacheln.push({ input: b.png, left: links, top: oben });
+    frames[b.name] = rahmenBei(links, oben);
   }
   const png = await sharp({ create: { width: blattB, height: blattH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(kacheln).png().toBuffer();
   await verlustfrei(png, ZIEL + `${name}.webp`);
-  await writeFile(ZIEL + `${name}.json`, JSON.stringify({ frames,
+  await writeFile(ZIEL + `${name}.json`, JSON.stringify({ frames, ...dazu,
     meta: { app: "werkzeug/atlas.mjs", image: `${name}.webp`, format: "RGBA8888", size: { w: blattB, h: blattH }, scale: "1" } }, null, 1) + "\n");
-}
-
-async function titelBauen(rahmen) {
-  await blattAusschneiden("wolf-titel", TITEL, 2, rahmen);
-  await blattAusschneiden("wolf-winken", WINKEN, 8, rahmen);
 }
 
 const b = await bauen();

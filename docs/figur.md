@@ -53,18 +53,22 @@ das Spiel zeigt.
 
 ## Welche Animationen es gibt
 
-| Animation | wo | Bilder im Atlas |
+| Animation | wo | Bilder |
 |---|---|---|
 | `idle`, `gehen`, `rennen` | Level, Menü (Standbilder) | 72, 18, 16 |
 | `hocke`, `abdruck`, `scheitel`, `fallen`, `landung` | Sprung im Level | 4, 4, 6, 8, 5 |
 | `ducken`, `schuss`, `autsch`, `jubel` | Level | 7, 12, 10, 18 |
-| `winken` | Ersteinrichtung („Hallo! Wie heißt dein Wolf?“ und „Alles fertig!“) | 27 |
+| `winken` | Ersteinrichtung („Hallo! Wie heißt dein Wolf?“ und „Alles fertig!“) | 27, eigenes Blatt statt Atlas |
 | `fragen`, `uhr`, `strecken`, `fuss-wippen`, `umsehen` | nur in der Schau | – |
 
 `winken` grüßt mit der nahen Pfote neben dem Kinn. Höher läge die Pfote
 hinter dem Kopf, und über den Kopf reicht der Arm nicht. Die Messungen dazu stehen am Eintrag in
-`kunst/animationen.mjs`. Anfang und Ende sind das Standbild `idle-00`. Im Menü kommt es aus dem
-eigenen Blatt `wolf-winken`, das erst nachgeladen wird, wenn die Seite schon steht.
+`kunst/animationen.mjs`. Anfang und Ende sind das Standbild `idle-00`. Das Winken steht nicht im
+Atlas `wolf`, sondern nur im eigenen Blatt `wolf-winken` (Standard-Look), das das Menü erst
+nachlädt, wenn die Seite schon steht. In der Ersteinrichtung hat das Profil keinen Fanshop-Look,
+darum genügt das. Soll der Wolf einmal an einer Stelle mit Look winken, gehört `winken` in
+`IM_SPIEL` (`kunst/atlas-raster.mjs`) und kostet dort eine Atlaszeile, siehe
+[ADR 0092](../decisions/0092-ersteinrichtung.md), Nachtrag.
 
 ## Die Figur ändern
 

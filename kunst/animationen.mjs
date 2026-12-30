@@ -869,8 +869,10 @@ export const jubel = {
  * Wer das Winken wiederholt, haelt dazwischen das letzte Bild - es ist
  * wieder der Stand (das Menue tut das, repeatDelay).
  *
- * Die Schluesselbilder liegen auf den Atlasbildern (BILDER.winken = 27,
- * k/27): Ein Wendepunkt zwischen zwei Bildern waere im Spiel nie zu sehen.
+ * Die Schluesselbilder liegen auf den Bildern des Blatts wolf-winken
+ * (BILDER.winken = 27, k/27): Ein Wendepunkt zwischen zwei Bildern waere im
+ * Spiel nie zu sehen. Im Atlas `wolf` steht das Winken nicht (NUR_BLATT in
+ * kunst/atlas-raster.mjs).
  */
 const WK = (k) => k / 27;
 const WINK_AUSSEN = { "arm-vorn": -42, "arm-vorn-u": -20 };

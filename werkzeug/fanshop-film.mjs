@@ -44,7 +44,7 @@ const LOOKS = {
 };
 const NUR = process.argv.includes("--nur") ? process.argv[process.argv.indexOf("--nur") + 1] : null;
 if (NUR) for (const n of Object.keys(LOOKS)) if (n !== NUR) delete LOOKS[n];
-const ANIMATIONEN = ["idle", "rennen", "abdruck", "scheitel", "fallen", "landung", "ducken", "schuss", "autsch", "jubel", "winken"];
+const ANIMATIONEN = ["idle", "rennen", "abdruck", "scheitel", "fallen", "landung", "ducken", "schuss", "autsch", "jubel"];
 const LAUF = ["rennen", "abdruck", "scheitel", "fallen", "landung"];
 
 mkdirSync(ordner, { recursive: true });

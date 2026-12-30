@@ -65,7 +65,9 @@ async function main() {
 
   // Bewegt: senkrecht stapeln, dann als Rohdaten mit Seitenhoehe ausgeben.
   // sharp erkennt Einzelbilder nur an pageHeight - ein PNG-Puffer traegt
-  // diese Angabe nicht, deshalb der Umweg ueber raw().
+  // diese Angabe nicht, deshalb der Umweg ueber raw(). Bei sharp 0.35 steht
+  // pageHeight IN raw; daneben wird es still uebergangen, und heraus kam ein
+  // einziges langes Bild statt einer Bewegung.
   try {
     const stapel = await sharp({
       create: { width: BREITE, height: HOEHE * bilder.length, channels: 4,
@@ -76,8 +78,7 @@ async function main() {
       .toBuffer();
 
     await sharp(stapel, {
-      raw: { width: BREITE, height: HOEHE * bilder.length, channels: 4 },
-      pageHeight: HOEHE,
+      raw: { width: BREITE, height: HOEHE * bilder.length, channels: 4, pageHeight: HOEHE },
     })
       .webp({ loop: 0, delay: Math.round(620 / anzahl), quality: 92 })
       .toFile(`${AUS}/lauf.webp`);

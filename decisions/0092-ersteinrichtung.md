@@ -110,14 +110,24 @@ Rig gebaut, nichts daran ist erzeugt ([0001](0001-vektorfigur-statt-generierter-
    `kunst/animationen.mjs`.
 3. **Wo er winkt.** Auf „Hallo! Wie heißt dein Wolf?“ und auf „Alles fertig!“: einmal winken, knapp zwei
    Sekunden stehen, wieder winken. Die Hüpfer mit dem Jubelbild entfallen. Sonst winkt er nirgends.
-4. **Woher die Bilder kommen.** `winken` steht im Atlas `wolf`. Nur dort bekommt eine Animation
-   Fanshop-Karten und eine Kopfmatrix je Bild ([0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md)); das
-   Winken geht damit in jedem Look und mit Kappe oder Mütze. Der Atlas wächst dadurch um eine Zeile,
-   von 4025 × 1888 auf 4025 × 2124 Punkte (`wolf.webp` von 1,70 auf 1,92 MB), und bleibt unter 4096.
-   Das Menü lädt den Atlas nicht ([0056](0056-laden-in-paketen-webp-fingerabdruck.md)). Für die
-   Einrichtung schneidet `werkzeug/atlas.mjs` dieselben Bildpunkte in ein eigenes Blatt `wolf-winken`
-   (2048 × 1024, rund 250 KB). Die Einrichtung holt es erst, wenn ihre Seite schon steht: Der erste
-   Start wartet nicht darauf, der Wolf steht so lange im Standbild. Ein Gerät mit Profil lädt es nie.
+4. **Woher die Bilder kommen.** `werkzeug/atlas.mjs` zeichnet `winken` aus dem Rig in ein eigenes Blatt
+   `wolf-winken` (2048 × 1024, rund 250 KB), im selben Raster wie der Atlas, aber nicht im Atlas `wolf`.
+   Der Atlas bleibt bei 4025 × 1888 Punkten. Eine Zeile mehr (4025 × 2124, `wolf.webp` 1,92 statt
+   1,70 MB) hätte jede Level-Ladung und jede Look-Textur um gut 12 % vergrößert, auf schwachen Tablets
+   spürbar, ohne dass ein Level das Winken zeigt. Die Einrichtung holt das Blatt erst, wenn ihre Seite
+   schon steht: Der erste Start wartet nicht darauf, der Wolf steht so lange im Standbild. Ein Gerät
+   mit Profil lädt es nie.
+
+   Das Blatt gibt es nur im Standard-Look. Fanshop-Karten und Kopfmatrizen entstehen nur für den Atlas
+   ([0048](0048-der-wolf-wird-im-spiel-umgefaerbt.md)). Für die Einrichtung genügt das: Dort hat das
+   Kind immer ein frisches Profil ohne Look. Wer einen Wolf per Bildercode oder Spielerkarte von einem
+   anderen Gerät holt, kommt danach direkt ins Menü, ohne Winken. Trägt das aktive Profil trotzdem einen
+   Look, bleibt der Wolf im Standbild stehen, statt im falschen Look zu winken.
+
+   **Für spätere Stellen mit Look** (Menü-Leerlauf, Ziel) müsste `winken` in den Atlas (`IM_SPIEL` in
+   `kunst/atlas-raster.mjs`) und bekäme dort Karten und Kopfmatrizen. Die zusätzliche Zeile ist dann
+   nach [0056](0056-laden-in-paketen-webp-fingerabdruck.md) gegen die Ladezeit abzuwägen.
+
 5. **Prüfung.** `werkzeug/ersteinrichtung-pruefen.mjs` prüft, dass das gebaute Spiel das Blatt beim
-   ersten Start nachlädt und mit Profil nicht, dass der Wolf auf beiden Seiten winkt und dass kein
-   Jubelbild mehr erscheint.
+   ersten Start nachlädt und mit Profil nicht, dass der Wolf auf beiden Seiten winkt, dass kein
+   Jubelbild mehr erscheint und dass er mit einem Look stehen bleibt.

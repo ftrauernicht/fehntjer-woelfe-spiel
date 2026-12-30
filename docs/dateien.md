@@ -35,8 +35,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  wolf-vorschau.mjs  Einzelbilder, Streifen, Bewegtbild
                  atlas.mjs          Animationen aus dem Rig zu einem
                                     Sprite-Atlas fuer Phaser (npm run atlas),
-                                    dazu die kleinen Blaetter wolf-titel und
-                                    wolf-winken fuers Menue
+                                    dazu die kleinen Blaetter wolf-titel
+                                    (Standbilder) und wolf-winken (eigene
+                                    Animation, nicht im Atlas) fuers Menue
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas);
                                     legt docs/link-vorschau.png mit dazu
@@ -263,8 +264,9 @@ ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 [Kanon](../wissen/2026-12-13-animations-kanon.md), jede einzeln abgenommen
 ([ADR 0012](../decisions/0012-jede-animation-wird-einzeln-abgenommen.md)): `idle` und fünf
 Leerlaufgesten, `gehen`, `rennen`, `ducken`, die fünf Sprungphasen einzeln, `schuss`, `autsch`,
-`jubel` und `winken` (Ersteinrichtung, wartet noch auf die Abnahme). Das Winken liegt außer im
-Atlas `wolf` noch als eigenes Blatt `wolf-winken` vor, das nur die Ersteinrichtung nachlädt. Dazu Blinzeln und eine Blickrichtung, die der Bewegung folgt statt dem Spieler.
+`jubel` und `winken` (Ersteinrichtung, wartet noch auf die Abnahme). Das Winken steht nicht im
+Atlas `wolf`, sondern nur im eigenen Blatt `wolf-winken` im Standard-Look, das allein die
+Ersteinrichtung nachlädt. Dazu Blinzeln und eine Blickrichtung, die der Bewegung folgt statt dem Spieler.
 
 Vier der zwölf Grundsätze der Animation sind umgesetzt:
 
