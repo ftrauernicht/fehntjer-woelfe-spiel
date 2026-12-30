@@ -57,6 +57,9 @@ type RegelTeile = { sprung: Regel; blase: Regel };
 import { Laufbuch } from "./laufbuch.js";
 import { Schiri } from "./schiri.js";
 import type { PausenDaten, PausenWahl } from "./szene-pause.js";
+import type { QuizDaten } from "./szene-quiz.js";
+import { BonusKnopf } from "./bonus-knopf.js";
+import { quizAn, quizLage } from "./quiz-ablage.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert, mitspieler } from "./profil-ablage.js";
 import type { Profil } from "../logik/profile.js";
@@ -375,6 +378,8 @@ export class SzeneProbe extends Phaser.Scene {
   private punkteFlug!: PunkteFlug;
   /** Zu zweit am selben Geraet, wenn Spieler 2 ein Profil hat: sein "+N" (ADR 0083). */
   private punkteFlug2!: PunkteFlug;
+  /** "Bonus holen?" am Ziel (ADR 0087), solange das Quiz noch nicht gespielt ist. */
+  private bonusKnopf: BonusKnopf | null = null;
   /**
    * Zu zweit am selben Geraet: das Profil von Spieler 2, oder null (ohne Profil,
    * allein, online). Gelesen in init(), damit es sich im Lauf nicht aendert.
@@ -3470,6 +3475,36 @@ export class SzeneProbe extends Phaser.Scene {
     return true;
   }
 
+  /** Das Quiz am Ziel: nur im freien Spiel eines Menschen, nicht online, und nur, wenn es auf dem Geraet an ist. */
+  private quizErlaubt(): boolean {
+    return !this.fern && !this.botDabei && !this.bot?.aktiv && this.messend === 0 && !this.menschTakt
+      && quizAn() && !!this.scene.manager.keys["quiz"];
+  }
+
+  private bonusKnopfZeigen(laufPunkte: number): void {
+    this.bonusKnopf?.weg();
+    this.bonusKnopf = new BonusKnopf(this, quizLage(laufPunkte).art === "bonus", () => !!this.touchKnoepfe?.sichtbar,
+      () => this.quizOeffnen(laufPunkte));
+  }
+
+  /**
+   * Das Quiz ueber dem Ziel. Die Szene haelt an wie in der Pause: Der Lauf ist
+   * fertig gerechnet und eingetragen, am Spiel aendert sich nichts mehr.
+   */
+  quizOeffnen(laufPunkte: number): void {
+    if (!this.bonusKnopf || !this.geschafft || !this.sys.isActive()) return;
+    this.bonusKnopf.weg(); this.bonusKnopf = null;
+    this.touch.loslassen();
+    this.scene.pause();
+    this.scene.launch("quiz", { laufPunkte, fertig: (e) => {
+      this.touch.loslassen();
+      this.scene.resume();
+      if (e.bonus > 0) this.punkteFlug.bonus(e.bonus);
+      // Vorher aufgehoert: Der Knopf kommt wieder. Freiwillig heisst auch, es spaeter noch einmal zu versuchen.
+      if (!e.gespielt) this.bonusKnopfZeigen(laufPunkte);
+    } } satisfies QuizDaten);
+  }
+
   /** Darf jetzt angehalten werden? Nur im freien Spiel eines Menschen, vor dem Tor. */
   pauseErlaubt(): boolean {
     return this.sys.isActive() && !this.fern && !this.geschafft && !this.bot?.aktiv && this.messend === 0
@@ -4163,6 +4198,7 @@ export class SzeneProbe extends Phaser.Scene {
        * Bestenliste weiter unten.
        */
       const zuZweit = lagen.length > 1;
+      let laufPunkte = 0;
       if (this.fern ? this.verwundbar : !this.botDabei) {
         const zweiter = zuZweit ? this.profil2 : null;
         const vorher = punkte(), vorher2 = zweiter ? punkteVon(zweiter.id) : 0;
@@ -4180,11 +4216,18 @@ export class SzeneProbe extends Phaser.Scene {
         // Online steht oben in der Mitte schon die Zeile mit dem Partner: Der Zaehler rueckt darunter.
         // Mit zwei Profilen am Geraet steht jeder Zaehler zur Seite seines Schilds, Spieler 1 links.
         const zwei = zweiter && this.woelfe[1];
-        this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher, imBild(meiner), this.fern ? 44 : 0,
+        laufPunkte = punkte() - vorher;
+        this.punkteFlug.starten(this.uhr, vorher, laufPunkte, imBild(meiner), this.fern ? 44 : 0,
           zwei ? { x: -140, rand: this.woelfe[0]!.aussehen.schild.farbe, name: this.woelfe[0]!.schild?.text ?? "" } : undefined);
         if (zweiter && zwei) this.punkteFlug2.starten(this.uhr, vorher2, punkteVon(zweiter.id) - vorher2, imBild(zwei.wolf), 0,
           { x: 140, rand: zwei.aussehen.schild.farbe, name: zwei.schild?.text ?? "" });
       }
+      /*
+       * DAS BONUS-QUIZ (ADR 0087): nur allein und nur fuer einen Menschen. Zu
+       * zweit gibt es keins - zwei Kinder in verschiedenen Klassen an einer
+       * Frage, und wessen Bonus waere es? Der Knopf aendert am Lauf nichts mehr.
+       */
+      if (!zuZweit && this.quizErlaubt()) this.bonusKnopfZeigen(laufPunkte);
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
       // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst

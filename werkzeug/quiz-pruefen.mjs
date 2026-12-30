@@ -9,8 +9,8 @@
  *      groesser als ihr Zahlenraum. Die Rechnung rechnet diese Pruefung selbst
  *      nach, ohne den Generator zu fragen. Derselbe Startwert gibt dieselben
  *      Aufgaben, jede Aufgabenart kommt vor.
- *   2. Der Fussball-Katalog (src/daten/quiz/fussball.json) nach dem Schema;
- *      kaputte Eintraege machen die Pruefung rot. Dazu Gegenproben mit
+ *   2. Die Lesefunktion fuer den Fussball-Katalog (den Katalog selbst prueft
+ *      werkzeug/fussball-fragen-pruefen.mjs). Gegenproben mit
  *      absichtlich kaputten Eintraegen, Freigabe und Ablaufdatum.
  *   3. Bonus: Rundung, mindestens +1 je richtige Antwort, keine Punkte ohne Lauf.
  *   4. Tagesgrenze: zehn Runden, die Uhr zurueckgestellt, ein Tag weit voraus.
@@ -114,20 +114,13 @@ for (const stufe of STUFEN) {
   pruefe(!ruhen.has(n.id), "was ruht, kommt nicht gleich wieder, wenn es Anderes gibt");
 }
 
-console.log("2. Der Fussball-Katalog");
-const katalogText = readFileSync(new URL("../src/daten/quiz/fussball.json", import.meta.url), "utf8");
-let katalog = [];
+// Den Katalog selbst prueft werkzeug/fussball-fragen-pruefen.mjs (Schema, Stil, Quellen,
+// und dass das Spiel jede Frage liest). Hier nur die Lesefunktion des Spiels an Beispielen.
+console.log("2. Die Lesefunktion fuer den Fussball-Katalog");
+const katalog = katalogLesen(JSON.parse(readFileSync(new URL("../src/daten/quiz/fussball.json", import.meta.url), "utf8"))).fragen;
 {
-  let roh = null;
-  try { roh = JSON.parse(katalogText); } catch (e) { pruefe(false, `fussball.json ist kein JSON: ${e.message}`); }
-  const { fragen, fehler } = katalogLesen(roh);
-  katalog = fragen;
-  pruefe(fehler.length === 0, `alle ${fragen.length} Eintraege nach dem Schema${fehler.length ? `\n         ${fehler.join("\n         ")}` : ""}`);
-  const heute = new Date().toISOString().slice(0, 10);
-  const je = (w) => fragen.filter((f) => f.freigabe === w).length;
-  console.log(`         freigegeben ${je("ja")}, offen ${je("offen")}, abgelehnt ${je("nein")}, abgelaufen ${fragen.filter((f) => f.ablauf && f.ablauf < heute).length}`);
   const gut = { id: "fb-regeln-900", fach: "fussball", thema: "regeln", klassen: [1, 4], frage: "Frage?", richtig: "A", falsch: ["B", "C"],
-                erklaerung: "Weil.", quelle: "https://example.org/", geprueft: "2026-12-01", freigabe: "ja" };
+                erklaerung: "Weil.", quelle: "https://example.org/", geprueft: "2026-12-01", freigabe: "frei" };
   pruefe(eintragFehler(gut).length === 0, "Gegenprobe: ein guter Eintrag hat keine Fehler");
   const kaputt = [
     [{ ...gut, id: "Regeln 1" }, "id"], [{ ...gut, thema: "taktik" }, "thema"], [{ ...gut, jugend: ["E"] }, "jugend ohne thema jugend"],
@@ -135,7 +128,7 @@ let katalog = [];
     [{ ...gut, klassen: [4, 1] }, "klassen verkehrt"], [{ ...gut, klassen: [1, 7] }, "klassen bis 7"], [{ ...gut, falsch: ["B"] }, "nur eine falsche"],
     [{ ...gut, falsch: ["B", "a"] }, "richtig doppelt in falsch"], [{ ...gut, quelle: "http://example.org" }, "quelle ohne https"],
     [{ ...gut, geprueft: "2026-02-30" }, "Datum gibt es nicht"], [{ ...gut, ablauf: "2026-01-01" }, "ablauf vor geprueft"],
-    [{ ...gut, freigabe: "vielleicht" }, "freigabe"], [{ ...gut, frage: "x".repeat(161) }, "frage zu lang"], [{ ...gut, fach: "mathe" }, "fach"],
+    [{ ...gut, freigabe: "vielleicht" }, "freigabe"], [{ ...gut, frage: "x".repeat(101) }, "frage zu lang"], [{ ...gut, fach: "mathe" }, "fach"],
     [{ ...gut, bild: "Bild 1" }, "bild-Schluessel"], [{ ...gut, erklaerung: "" }, "erklaerung leer"],
   ];
   const durch = kaputt.filter(([e]) => eintragFehler(e).length === 0).map(([, w]) => w);
@@ -143,10 +136,12 @@ let katalog = [];
   const l = katalogLesen([gut, gut, { ...gut, id: "fb-regeln-901", freigabe: "x" }]);
   pruefe(l.fragen.length === 1 && l.fehler.length === 2, "doppelte id und kaputter Eintrag fallen weg, mit je einer Zeile");
   pruefe(katalogLesen({}).fragen.length === 0 && katalogLesen({}).fehler.length === 1, "kein Array: keine Fragen, eine Zeile");
-  pruefe(stellbar(gut, "2026-12-30") && !stellbar({ ...gut, freigabe: "offen" }, "2026-12-30") && !stellbar({ ...gut, freigabe: "nein" }, "2026-12-30"),
-    "gestellt wird nur, was freigegeben ist");
-  pruefe(stellbar({ ...gut, ablauf: "2026-12-30" }, "2026-12-30") && !stellbar({ ...gut, ablauf: "2026-12-30" }, "2026-12-31"),
-    "abgelaufene Fragen werden nicht gestellt (am Ablauftag noch)");
+  pruefe(stellbar(gut, "2026-12-30") && stellbar({ ...gut, freigabe: "ja" }, "2026-12-30") && !stellbar({ ...gut, freigabe: "offen" }, "2026-12-30")
+    && !stellbar({ ...gut, freigabe: "nein" }, "2026-12-30"), "gestellt wird nur, was freigegeben ist (\"frei\", im Plan \"ja\")");
+  pruefe(stellbar({ ...gut, ablauf: "2026-12-31" }, "2026-12-30") && !stellbar({ ...gut, ablauf: "2026-12-31" }, "2026-12-31"),
+    "abgelaufene Fragen werden nicht gestellt (ab dem Ablauftag)");
+  pruefe(eintragFehler({ ...gut, richtig: "x".repeat(50) }).length === 0 && eintragFehler({ ...gut, richtig: "x".repeat(51) }).length > 0,
+    "Antworten bis 50 Zeichen, wie docs/quiz-fragen.md");
 }
 
 console.log("3. Der Bonus");
@@ -225,9 +220,9 @@ console.log("5. Das Bonuskonto im Fanshop-Stand");
 
 console.log("6. Lernkartei, Anpassung, Mischung");
 {
-  const ja = (f) => ({ ...f, freigabe: "ja" });
+  const ja = (f) => ({ ...f, freigabe: "frei" });
   const basis = { fach: "fussball", klassen: [0, 5], frage: "?", richtig: "a", falsch: ["b", "c"], erklaerung: "e",
-                  quelle: "https://example.org/", geprueft: "2026-12-01", freigabe: "ja" };
+                  quelle: "https://example.org/", geprueft: "2026-12-01", freigabe: "frei" };
   const kat = [
     ...Array.from({ length: 12 }, (_, i) => ({ ...basis, id: `fb-jugend-e${i}`, thema: "jugend", jugend: ["E"] })),
     ...Array.from({ length: 12 }, (_, i) => ({ ...basis, id: `fb-jugend-f${i}`, thema: "jugend", jugend: ["F"] })),
@@ -236,7 +231,7 @@ console.log("6. Lernkartei, Anpassung, Mischung");
   const heute = "2026-12-30";
   const s0 = { ...leer(), klasse: 3 };
   // Ohne freigegebene Fragen (der Stand heute): nur Mathe, ohne Fehler.
-  const ohneJa = katalog.filter((f) => f.freigabe !== "ja");
+  const ohneJa = katalog.filter((f) => f.freigabe !== "frei" && f.freigabe !== "ja");
   const r0 = rundeBauen(s0, { klasse: 3, katalog: ohneJa, heute }, zufallAus(1));
   pruefe(r0.length === 5 && r0.every((f) => f.fach === "mathe") && geltendeMischung(s0, { klasse: 3, katalog: ohneJa, heute }) === "mathe",
     "ohne freigegebene Fussballfragen: \"beides\" wird still zu Mathe, fuenf Fragen");

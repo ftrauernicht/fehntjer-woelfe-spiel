@@ -3,14 +3,16 @@
  *
  * Die Fragen stehen von Hand geschrieben in src/daten/quiz/fussball.json, jede
  * mit Quelle und Pruefdatum. Gestellt wird nur, was der Betreiber freigegeben
- * hat (`freigabe: "ja"`) und nicht abgelaufen ist. Gibt es fuer ein Kind keine
+ * hat (`freigabe: "frei"`) und nicht abgelaufen ist. Gibt es fuer ein Kind keine
  * solche Frage, nimmt das Quiz still nur Mathe (logik/quiz.ts) - ohne
  * Fehlermeldung, denn das Kind kann nichts dafuer.
  *
- * Kaputte Eintraege fallen im Spiel weg. werkzeug/quiz-pruefen.mjs meldet sie
- * beim Bauen und in der CI, damit sie nicht unbemerkt fehlen.
+ * Kaputte Eintraege fallen im Spiel weg. Die Pruefung des Katalogs selbst
+ * (Schema, Hausstil, Quellen) macht werkzeug/fussball-fragen-pruefen.mjs beim
+ * Bauen und in der CI; sie prueft auch, dass diese Funktion jede Frage liest.
+ * Hier steht nur, was das Spiel braucht, um nichts Kaputtes zu stellen.
  *
- * Das Schema (verbindlich, so auch dem Katalog mitgegeben):
+ * Das Schema (docs/quiz-fragen.md):
  *
  *   id          "fb-jugend-001", eindeutig
  *   fach        "fussball"
@@ -22,7 +24,12 @@
  *   quelle      Adresse (https)
  *   geprueft    JJJJ-MM-TT
  *   ablauf      optional JJJJ-MM-TT: danach nicht mehr gestellt
- *   freigabe    "offen" | "ja" | "nein"
+ *   freigabe    "offen" | "frei"
+ *
+ * Im Plan hiess der freigegebene Wert "ja", der Katalog schreibt "frei"
+ * (docs/quiz-fragen.md). Beides gilt als freigegeben, "nein" als abgelehnt:
+ * So stellt das Spiel nichts, was nicht ausdruecklich frei ist, egal welches
+ * Wort der Betreiber beim Freigeben benutzt.
  */
 import { mischen, type Frage, type Stufe } from "./quiz-frage.ts";
 
@@ -31,7 +38,7 @@ export type Thema = (typeof THEMEN)[number];
 /** Die Altersklassen der Jugend, wie sie das Quiz kennt: G (Bambini) bis D. */
 export const JUGENDEN = ["G", "F", "E", "D"] as const;
 export type Jugend = (typeof JUGENDEN)[number];
-export const FREIGABEN = ["offen", "ja", "nein"] as const;
+export const FREIGABEN = ["offen", "frei", "ja", "nein"] as const;
 export type Freigabe = (typeof FREIGABEN)[number];
 
 export interface FussballFrage {
@@ -51,8 +58,8 @@ export interface FussballFrage {
   readonly freigabe: Freigabe;
 }
 
-/** Laengen, die auf die Quiz-Tafel passen (1280 x 720, drei Knoepfe nebeneinander). */
-export const LAENGE = { frage: 160, antwort: 40, erklaerung: 200 } as const;
+/** Laengen wie in docs/quiz-fragen.md: Frage eine Zeile, Antwort auf einem grossen Knopf, ein Satz "So geht's". */
+export const LAENGE = { frage: 100, antwort: 50, erklaerung: 160 } as const;
 
 const ID = /^fb-[a-z0-9]+(-[a-z0-9]+)*$/;
 const SCHLUESSEL = /^[a-z0-9-]+$/;
@@ -122,9 +129,13 @@ export function katalogLesen(roh: unknown): { fragen: FussballFrage[]; fehler: s
   return { fragen, fehler };
 }
 
-/** Darf diese Frage heute (JJJJ-MM-TT) gestellt werden? Nur freigegeben und nicht abgelaufen. */
+/**
+ * Darf diese Frage heute (JJJJ-MM-TT) gestellt werden? Nur freigegeben und
+ * nicht abgelaufen. `ablauf` ist der Tag, ab dem neu geprueft werden muss
+ * (docs/quiz-fragen.md): an ihm selbst also nicht mehr.
+ */
 export const stellbar = (f: FussballFrage, heute: string): boolean =>
-  f.freigabe === "ja" && (f.ablauf === undefined || heute <= f.ablauf);
+  (f.freigabe === "frei" || f.freigabe === "ja") && (f.ablauf === undefined || heute < f.ablauf);
 
 /** Passt sie zu dieser Klasse? */
 export const passtZu = (f: FussballFrage, stufe: Stufe): boolean => stufe >= f.klassen[0] && stufe <= f.klassen[1];

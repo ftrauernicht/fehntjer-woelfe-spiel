@@ -689,8 +689,8 @@ try {
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
-  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "app", "zurueck"]),
-    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, dazu „Zurück“");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online"), ["profile", "app", "quiz", "zurueck"]),
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), dazu „Zurück“");
   // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
   const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
   const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);
