@@ -1078,9 +1078,11 @@ export class SzeneMenue extends Phaser.Scene {
         this.neu(this.add.rectangle(x, 376, 196, 64, an ? GRAU : 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
         this.passend(this.schrift(x, 376, WORT[m], 32, { fett: true, farbe: an ? "#ffffff" : "#8a9099" }), 168);
       }
-      this.schrift(486 - 98, 428, s.klasse === 0 ? "In der Vorschule gibt es nur Mathe. Fußball kommt ab Klasse 1."
-        : "In der G-Jugend gibt es nur Mathe. Fußball kommt ab der F-Jugend.", 24,
-        { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).setName("nur-mathe");
+      // Kurz und mit Hoechstbreite: Auf dem Linux-Laeufer der CI ist die Ersatzschrift
+      // deutlich breiter als unter Windows, ein langer Satz stiess dort an die Tafel.
+      this.passend(this.schrift(486 - 98, 428, s.klasse === 0 ? "Nur Mathe. Fußball gibt es ab Klasse 1."
+        : "Nur Mathe. Fußball gibt es ab der F-Jugend.", 24,
+        { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).setName("nur-mathe"), 680);
     } else for (const [i, m] of MISCHUNGEN.entries())
       this.knopf(`q-mischung-${m}`, 486 + i * 210, 376, 196, 64, WORT[m], () => {
         quizAendernFuer(p.id, { mischung: m }); this.zeigen("quizprofil", { auf: `q-mischung-${m}` });

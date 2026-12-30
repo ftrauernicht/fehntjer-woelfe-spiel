@@ -183,7 +183,7 @@ richtig). Danach hat der Betreiber vier Dinge entschieden:
    für die Klasse Vorschule und für eine festgelegte G-Jugend immer die Mischung „Mathe“
    (`nurMathe` in `src/logik/quiz.ts`); eine eingestellte Mischung bleibt gespeichert und gilt wieder,
    sobald die Klasse steigt. Im Elternbereich steht die Fragenwahl für solche Profile grau, ohne Knopf,
-   darunter „In der Vorschule gibt es nur Mathe. Fußball kommt ab Klasse 1.“ bzw. derselbe Satz für die
+   darunter „Nur Mathe. Fußball gibt es ab Klasse 1.“ bzw. „… ab der F-Jugend.“ für eine festgelegte
    G-Jugend. Ausgegraut statt ausgeblendet, damit sichtbar bleibt, dass es die Wahl später gibt.
    `quiz-pruefen.mjs` prüft, dass Vorschule und G-Jugend auch mit „Fußball“ und vollständig
    freigegebenem Katalog keine Fußballfrage bekommen, `quiz-ablauf-pruefen.mjs` die graue Wahl.

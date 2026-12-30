@@ -332,13 +332,13 @@ console.log("9. Im Menue: Klasse und Elternbereich");
   const nurMatheText = `m.ebene.list.find((o) => o.name === "nur-mathe" && o.visible)?.text ?? ""`;
   const ohneWahl = `!m.knoepfe.some((k) => k.name.startsWith("q-mischung-"))`;
   await menueKlick("q-klasse-0");
-  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)).startsWith("In der Vorschule gibt es nur Mathe"),
-    "Vorschule: keine Wahl der Fragen, dafuer „In der Vorschule gibt es nur Mathe“");
+  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)) === "Nur Mathe. Fußball gibt es ab Klasse 1.",
+    "Vorschule: keine Wahl der Fragen, dafuer „Nur Mathe. Fußball gibt es ab Klasse 1.“");
   await randFrei("nichts laeuft ueber, auch mit dem Hinweis");
   await menueKlick("q-klasse-1");
   pruefe(!(await frage(ohneWahl)) && (await frage(nurMatheText)) === "", "Klasse 1: die Wahl ist wieder da");
   await menueKlick("q-jugend-G");
-  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)).startsWith("In der G-Jugend gibt es nur Mathe"),
+  pruefe(await frage(ohneWahl) && (await frage(nurMatheText)) === "Nur Mathe. Fußball gibt es ab der F-Jugend.",
     "Jugend G festgelegt: auch nur Mathe, mit eigenem Satz");
   await randFrei("nichts laeuft ueber, auch mit dem G-Satz");
   await menueKlick("q-klasse-3");
