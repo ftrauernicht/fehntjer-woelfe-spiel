@@ -24,7 +24,9 @@
  * Streifen zur Probe ergibt dunkelblaue Streifen auf blauem Fell, Muetze und
  * lila Augen zur Probe beides. Zuletzt wird JEDE Kombination aus je einem
  * Artikel pro Platz mit dem echten Weg gerechnet und Bildpunkt fuer Bildpunkt
- * geprueft (werkzeug/fanshop-kombinationen.mjs).
+ * geprueft (werkzeug/fanshop-kombinationen.mjs). Der Hintergrund, der im Laden
+ * stillsteht, ist einmal gezeichnet (spiel/hintergrund-backen.ts): Das Bild muss
+ * dasselbe sein wie mit allen Teilen einzeln, und beim Verlassen geht er mit.
  *
  * Mit --fotos legt es von jedem Schritt ein Bild in voller Groesse ab.
  * Exit 0 gruen, 1 rot.
@@ -300,6 +302,30 @@ try {
   pruefe(!(await werten(`messhaken.scene.getScene("fanshop").knoepfe.some((k) => k.name.startsWith("unter-"))`)),
     "Trikot hat nur einen Platz: keine Unterreiter");
   await foto("1-trikot");
+  // DER HINTERGRUND ALS BILD (hintergrund-backen.ts, ADR 0085, Nachtrag): Was stillsteht, ist
+  // einmal gezeichnet; Wolken und Fluegel bleiben einzeln. Das Bild muss dasselbe sein wie mit allen
+  // Teilen einzeln - verglichen im selben Augenblick (Uhr und Wolf angehalten), Punkt fuer Punkt.
+  const backe = await werten(`(async () => {
+    const f = messhaken.scene.getScene("fanshop"), k = f.kulisseBild, { wolken, fluegel } = f.landschaft.bewegt;
+    const stellen = f.landschaft.stellen;
+    f.landschaft.stellen = (uhr) => stellen.call(f.landschaft, 37.3);
+    f.wolf.anims.pause();
+    const bild = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+      const i = await new Promise((r) => messhaken.renderer.snapshot(r));
+      const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(i, 0, 0);
+      return x.getImageData(0, 0, c.width, c.height).data; };
+    try {
+      const a = await bild(); k.gebackenZeigen(false); const b = await bild(); k.gebackenZeigen(true);
+      let anders = 0, max = 0;
+      for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d) anders++; if (d > max) max = d; }
+      return { ...k.stand, werte: a.length, anders, max, lebendig: [...wolken, ...fluegel].every((o) => o.visible) };
+    } finally { f.landschaft.stellen = stellen; f.wolf.anims.resume(); }
+  })()`);
+  pruefe(backe.teile >= 10 && backe.bilder >= 1 && backe.lebendig,
+    `der Hintergrund, der stillsteht, ist gebacken: ${backe.teile} Teile in ${backe.bilder} Bild(ern), Wolken und Fluegel einzeln`);
+  pruefe(backe.anders / backe.werte < 0.001 && backe.max <= 2,
+    `gebacken sieht er aus wie einzeln gezeichnet (${backe.anders} von ${backe.werte} Werten anders, hoechstens um ${backe.max})`);
 
   console.log("2. Zur Probe, zu teuer");
   await druck("ArrowDown"); await druck("ArrowRight");
@@ -432,6 +458,8 @@ try {
   }
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("menue") && m.knoepfe[m.wahl]?.name === "fanshop"`), "Esc: zurueck ins Menue, die Wahl steht auf „Fanshop“");
+  const gebackenUebrig = await werten(`messhaken.textures.getTextureKeys().filter((k) => k.startsWith("hintergrund-gebacken-")).length`);
+  pruefe(gebackenUebrig === 0, `der gebackene Hintergrund geht mit dem Laden (${gebackenUebrig} Texturen uebrig)`);
   pruefe(!(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "fanshop-neu")`)), "nichts Neues mehr: kein roter Punkt");
 
   console.log("3b. Augenfarbe");

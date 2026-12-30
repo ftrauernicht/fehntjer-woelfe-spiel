@@ -118,6 +118,10 @@ export class Hintergrund {
     this.zeigen(an);
   }
   get sichtbar(): boolean { return this.alles[0]!.visible; }
+  /** Alles, was sich bewegt: Wolken und Fluegel (der Fanshop backt den Rest, hintergrund-backen.ts). */
+  get bewegt(): { wolken: Phaser.GameObjects.Image[]; fluegel: Phaser.GameObjects.Image[] } {
+    return { wolken: this.wolken.map((w) => w.bild), fluegel: this.drehend.map((d) => d.bild) };
+  }
   /** Tageslicht: alles ausser dem Himmel selbst. */
   faerben(farbe: number, nacht: number): void {
     for (const b of this.alles.slice(1)) b.setTint(farbe);
