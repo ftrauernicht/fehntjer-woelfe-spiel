@@ -15,7 +15,7 @@ große Kacheln mit Bild und einem Wort.
 **Beim allerersten Start** (auf dem Gerät ist noch kein Profil gespeichert) kommt vorher die
 **Ersteinrichtung** ([ADR 0092](../decisions/0092-ersteinrichtung.md)):
 
-1. Der Wolf grüßt: **„Hallo! Wie heißt dein Wolf?“** mit der Namenswahl aus den Wortlisten (Farbe,
+1. Der Wolf winkt: **„Hallo! Wie heißt dein Wolf?“** mit der Namenswahl aus den Wortlisten (Farbe,
    „Neu würfeln“, „Das bin ich!“). Darunter, in einem Bau mit Dienst, **„Schon auf einem anderen
    Gerät gespielt?“**: Das führt zum Kopieren mit Bildercode (siehe unten); klappt es, ist die
    Einrichtung erledigt. „Das bin ich!“ legt das Profil an. Wer vorher neu lädt, fängt hier wieder an.

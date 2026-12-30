@@ -44,9 +44,9 @@ import {
 import { geschafft } from "./erfolge-ablage.js";
 import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
-import { fanshopStand, punkte } from "./fanshop-ablage.js";
+import { fanshopStand, meinLook, punkte } from "./fanshop-ablage.js";
 import { punkteBild } from "./punkte-bild.js";
-import { lookLaden, lookTextur } from "./wolf-look.js";
+import { istVorlage, lookLaden, lookTextur } from "./wolf-look.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
 import {
@@ -62,7 +62,7 @@ import {
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
-import { menueLaden, vorholen } from "./laden.js";
+import { menueLaden, vorholen, winkenLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { levelLaden } from "./szene-probe.js";
 import { mittigHalten, RAND } from "./buehne.js";
@@ -96,6 +96,8 @@ const BODEN_Y = 640;
  * verkleinert, und ohne verkleinerte Stufen zerfasert er dort zu Pixelbrei.
  */
 const WOLF = "wolf-titel";
+/** Das Winken der Ersteinrichtung, ein eigenes kleines Blatt (werkzeug/atlas.mjs). */
+const WINKEN = "wolf-winken";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
 
@@ -297,8 +299,8 @@ export class SzeneMenue extends Phaser.Scene {
   private klasseVon: "einstellungen" | "einrichtung" = "einstellungen";
   /** Gamepad 1 auf allen anderen Seiten: was im letzten Bild gedrueckt war. */
   private pad1 = { richtung: null as Richtung | null, seit: 0, a: true, b: true };
-  /** Der Wolf der Einrichtung huepft zur Begruessung: die Bewegung, solange die Seite steht. */
-  private winken: Phaser.Tweens.Tween | null = null;
+  /** Der stehende Wolf der Einrichtung, solange das Blatt mit dem Winken noch unterwegs ist. */
+  private winkPlatz: Phaser.GameObjects.Image | null = null;
 
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
@@ -406,7 +408,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (seite === "start" && einrichtungNoetig()) seite = "einrichtung";
     // Ein Profil mit Bildcode ist nie offen, nur weil es zuletzt gespielt hat.
     if (seite === "start" && !angemeldet()) seite = "profile";
-    this.winken?.stop(); this.winken = null;
+    this.winkPlatz = null;
     this.ebene.removeAll(true);
     this.knoepfe = [];
     this.gedrueckt.clear();
@@ -1672,16 +1674,55 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /**
-   * Der Wolf vor seiner Farbe, und er gruesst: im Jubelbild aus dem Atlas des Menues
-   * (jubel-06), dazu drei kleine Huepfer. Ein eigenes Winken gibt es in der Figur nicht;
-   * es waere eine neue Animation, die einzeln abgenommen wird (ADR 0001, ADR 0012).
-   * Wechselnde Bilder (Stehen, Jubeln) sahen in Bewegung zappelig aus.
+   * Der Wolf vor seiner Farbe, und er winkt (Animation "winken", ADR 0012): einmal,
+   * dann steht er knapp zwei Sekunden, dann wieder - ohne Pause wuerde aus dem Gruss
+   * ein Dauerwedeln. Anfang und Ende des Winkens sind das Standbild, darum steht er
+   * in der Pause genau so da wie im Profilbild.
+   *
+   * Das Winken ist ein eigenes Blatt (rund 250 KB), und die Einrichtung ist der erste
+   * Bildschirm eines neuen Geraets. Darauf zu warten hiesse, den ersten Start um so
+   * viel zu verzoegern - mit langsamem Netz gut eine Sekunde. Darum steht der Wolf
+   * zuerst im Standbild aus wolf-titel und faengt an zu winken, sobald das Blatt da
+   * ist. Kommt es nicht (kein Netz), bleibt er einfach stehen.
+   *
+   * Das Blatt gibt es nur im Standard-Look (kunst/atlas-raster.mjs, NUR_BLATT). Ein
+   * frisches Profil hat keinen anderen. Traegt das aktive Profil doch einen, bleibt
+   * der Wolf stehen, statt im falschen Look zu winken. Das Standbild zeigt dann wie
+   * jedes Profilbild im Menue den Standard: Im Look umfaerben laesst sich nur der
+   * Atlas "wolf", denn die Karten liegen auf dessen Bildpunkten (ADR 0048), und den
+   * laedt das Menue nicht (ADR 0056).
    */
   private winkeWolf(farbe: number, x: number, y: number, r: number): void {
     this.neu(this.add.circle(x, y, r, PROFILFARBEN[farbe] ?? ROT).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
-    const wolf = this.einpassen(this.neu(this.add.image(x, y + r * 0.1, WOLF, "jubel-06")), r * 1.5, r * 1.6);
-    this.winken = this.tweens.add({ targets: wolf, y: wolf.y - r * 0.14, duration: 190, ease: "Sine.easeOut",
-      yoyo: true, repeat: 2, delay: 250 });
+    // Derselbe Kasten wie im Profilbild: Das erste Bild des Winkens IST dort das Standbild.
+    const platz = this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
+    if (!istVorlage(meinLook())) return;
+    if (this.textures.exists(WINKEN)) { this.winkeStatt(platz); return; }
+    this.winkPlatz = platz;
+    if (this.load.isLoading() || this.load.list.size) return;
+    winkenLaden(this);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      const p = this.winkPlatz;
+      this.winkPlatz = null;
+      if (p?.active && this.textures.exists(WINKEN)) this.winkeStatt(p);
+    });
+    this.load.start();
+  }
+
+  /** Das Standbild gegen den winkenden Wolf tauschen: gleiche Stelle, gleiche Groesse, gleiche Ebene. */
+  private winkeStatt(platz: Phaser.GameObjects.Image): void {
+    const key = `${WINKEN}:winken`;
+    if (!this.anims.exists(key)) {
+      // Bilder und Bildrate stehen im Blatt selbst (werkzeug/atlas.mjs), Phaser legt sie in customData ab.
+      const a = (this.textures.get(WINKEN).customData as { animation?: { bilder: string[]; bildrate: number } }).animation;
+      if (!a?.bilder.length) return;
+      this.anims.create({ key, frames: a.bilder.map((frame) => ({ key: WINKEN, frame })), frameRate: a.bildrate });
+    }
+    const wolf = this.add.sprite(platz.x, platz.y, WINKEN, "winken-00").setOrigin(platz.originX, platz.originY);
+    wolf.setScale(platz.scaleX * platz.width / wolf.width);
+    this.ebene.addAt(wolf, this.ebene.getIndex(platz));
+    platz.destroy();
+    wolf.play({ key, repeat: -1, repeatDelay: 1800, delay: 300 });
   }
 
   /**
