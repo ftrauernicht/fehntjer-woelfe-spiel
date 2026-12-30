@@ -527,7 +527,8 @@ Gerät seinem eigenen Profil gut, „+N“ steigt beim eigenen Wolf auf.
 **Das Bonus-Quiz** ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)): Nach einem Level, das
 ein Kind allein geschafft hat, steht unter der Tafel „Geschafft!“ der Knopf **„★ Bonus holen?“**
 (antippen, **B**, am Gamepad **Y**). Er ist freiwillig; Weiter, Nochmal und Levelauswahl gehen wie
-immer. Beim ersten Mal fragt das Quiz „In welche Klasse gehst du?“. Fünf Fragen ohne Uhr, drei große
+immer. Ohne eingestellte Klasse steht auf dem Start „Frag deine Eltern, in welche Klasse du gehst. Bis
+dahin gilt Klasse 1.“; gespielt wird dann mit Klasse 1, gemerkt wird nichts. Fünf Fragen ohne Uhr, drei große
 Antworten (**1**, **2**, **3** oder wählen und Enter), **V** liest in Vorschule und Klasse 1 vor, wenn das
 Gerät eine deutsche Stimme hat. Richtig wird grün; daneben zeigt „Fast! So geht's:“ die Lösung. Jede
 richtige Antwort bringt 4 % der Punkte dieses Laufs, mindestens 1, nur für den Fanshop; die Bestenliste
@@ -536,8 +537,11 @@ gehen; danach heißt der Knopf „Quiz üben?“, und es gibt keine Punkte. Ein 
 keinen Bonus, Üben geht trotzdem. **✕** oder **Esc** hört auf, ohne Bonus. Zu zweit gibt es kein Quiz.
 Nach dem Quiz steht „+N Bonus“ unter dem Zähler. Mathe kommt aus Regeln nach dem Kerncurriculum
 Niedersachsen und passt sich an; Fußballfragen kommen nur, wenn sie freigegeben sind, und erst ab
-Klasse 1 ([Fragen für das Bonus-Quiz](quiz-fragen.md)). Vorschule und G-Jugend bekommen nur Mathe. Die Klasse stellt das Kind unter Einstellungen ein;
-unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
+Klasse 1 ([Fragen für das Bonus-Quiz](quiz-fragen.md)). Vorschule und G-Jugend bekommen nur Mathe. **Die Klasse stellen Erwachsene
+ein** ([ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md), Nachtrag „Klasse“): „Klasse ändern“ im
+Quiz und „Klasse“ unter Einstellungen zeigen zuerst „Die Klasse stellen deine Eltern ein. Frag sie
+kurz.“ (vorgewählt „Zurück“), daneben führt „Für Erwachsene“ über die Elternschranke zur Klassenwahl.
+Unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
 Fragen und die Woche.
 
 **Zu zweit** ([ADR 0049](../decisions/0049-lokal-zu-zweit.md)) spielen zwei Kinder an einem Gerät

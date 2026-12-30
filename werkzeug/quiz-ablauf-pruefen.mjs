@@ -6,16 +6,21 @@
  *   SPIEL_URL=http://localhost:5330/ node werkzeug/quiz-ablauf-pruefen.mjs [--port 9871] [--fotos <ordner>]
  *
  *   1. Allein geschafft: "Bonus holen?" steht unter der Tafel, nichts deckt sich.
- *   2. B oeffnet das Quiz, das Level haelt an. Ohne Klasse fragt es zuerst danach.
+ *   2. B oeffnet das Quiz, das Level haelt an. Ohne Klasse fragt es das Kind nicht: Der
+ *      Start sagt "Frag deine Eltern", bis dahin gilt Klasse 1, gemerkt wird nichts.
+ *      Die Klasse aendern geht nur durch die Elternschranke (ADR 0087, Nachtrag
+ *      „Klasse“): "Klasse ändern" zeigt keine Klassen, Enter heisst "Zurück", eine
+ *      falsche Zahl fuehrt zurueck, ohne etwas zu aendern.
  *   3. Fuenf Fragen: richtig mit Taste und Klick, eine daneben ("Fast! So geht's:",
  *      kein "Falsch"), Ergebnis mit "+N Bonus". Der Bonus steht im Bonuskonto und
  *      am Zaehler; Enter auf "Fertig" rutscht nicht ins naechste Level.
  *   4. Aufhoeren mit Esc: kein Bonus, die Runde zaehlt nicht, der Knopf kommt wieder.
  *   5. Nach zehn Bonusrunden am Tag: "Quiz üben?", Ueben ohne Punkte.
- *   6. Ein Lauf ohne Punkte: kein Bonus, Ueben geht trotzdem.
+ *   6. Ein Lauf ohne Punkte: kein Bonus, Ueben geht trotzdem. Die Klasse dieses Profils
+ *      stellt die richtige Zahl der Schranke ein (mit der Tastatur).
  *   7. Zu zweit: kein Knopf. Quiz aus (Elternbereich): kein Knopf.
  *   8. Mit dem Finger: Knopf neben ▶▶, keine Taste genannt, Antippen oeffnet.
- *   9. Menue: Klasse in den Einstellungen, im Elternbereich je Profil Klasse,
+ *   9. Menue: Klasse in den Einstellungen, nur durch die Schranke (falsch, richtig), im Elternbereich je Profil Klasse,
  *      Jugend, Fragen und die Woche; Quiz an und aus. Vorschule und G-Jugend:
  *      nur Mathe, die Fragenwahl grau mit Hinweis.
  *  10. Mit --fotos: die Ansichten auf Tablet (1280 x 800) und Handy quer (844 x 390),
@@ -54,8 +59,8 @@ const bis = async (js, frist = 8000) => {
 const MOD = (pfad) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/${pfad}.ts")) ?? "/${pfad}.ts")`;
 const mit = (pfad, js) => werten(`${MOD(pfad)}.then((x) => (${js}))`);
 
-const TASTEN = { Enter: [13, "Enter"], Escape: [27, "Escape"], KeyB: [66, "b"], ArrowRight: [39, "ArrowRight"], Digit1: [49, "1"],
-  Digit2: [50, "2"], Digit3: [51, "3"], KeyL: [76, "l"] };
+const TASTEN = { Enter: [13, "Enter"], Escape: [27, "Escape"], KeyB: [66, "b"], ArrowRight: [39, "ArrowRight"], KeyL: [76, "l"],
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => [`Digit${d}`, [48 + d, String(d)]])) };
 const taste = async (code, art) => { const [vk, key] = TASTEN[code]; await cdp("Input.dispatchKeyEvent", { type: art, code, key, windowsVirtualKeyCode: vk }); };
 const druck = async (code, halten = 90) => { await taste(code, "keyDown"); await schlaf(halten); await taste(code, "keyUp"); await schlaf(120); };
 /** Wo ein Punkt der Buehne (1280 breit, mittig) auf der Seite liegt. `fest`: ohne Buehnenversatz (scrollFactor 0 im Level). */
@@ -83,6 +88,18 @@ const menueKlick = async (name) => {
   if (k) await klick(k.x, k.y);
   return !!k;
 };
+/** Die Zahl der Elternschranke in der Quiz-Szene (q) oder im Menue (m): richtig oder eine andere. */
+const schrankeZahl = async (szene, gut) => {
+  const z = await frage(`${szene}.aufgabe.zahl`);
+  return String(gut ? z : z === 9999 ? 1000 : z + 1);
+};
+/** Die Zahl mit Klicks auf die Ziffern eingeben und "OK" klicken. */
+const schrankeKlicken = async (szene, gut) => {
+  const klickeIn = szene === "q" ? quizKlick : menueKlick;
+  for (const d of await schrankeZahl(szene, gut)) await klickeIn(`ziffer-${d}`);
+  await klickeIn("pruefen");
+};
+const klasseJetzt = () => mit("spiel/quiz-ablage", "x.quizStand().klasse");
 const quizText = (name) => frage(`q.ebene.list.find((o) => o.name === ${jsWert(name)})?.text ?? null`);
 const quizTexte = () => frage(`q.ebene.list.filter((o) => typeof o.text === "string").map((o) => o.text)`);
 const punkte = () => mit("spiel/fanshop-ablage", "x.punkte()");
@@ -147,16 +164,41 @@ let laufPunkte = 0;
   pruefe(await frage(`s.ausText.text.includes("Enter")`), "Weiter, Nochmal und Levelauswahl stehen wie immer da");
 }
 
-console.log("2. B oeffnet das Quiz, zuerst die Klasse");
+console.log("2. B oeffnet das Quiz; die Klasse stellen Erwachsene ein");
 {
   await druck("KeyB");
   pruefe(await bis(`g.scene.isActive("quiz") && g.scene.isPaused("probe")`, 3000), "B: das Quiz ist offen, das Level steht still");
-  pruefe(await frage(`q.seite`) === "klasse", "ohne Klasse fragt es zuerst: „In welche Klasse gehst du?“");
-  pruefe(await frage(`q.knoepfe.filter((k) => k.name.startsWith("klasse-")).length`) === 6, "sechs Knoepfe: Kita/Vorschule, 1, 2, 3, 4, 5 oder 6");
-  await quizKlick("klasse-1");
-  pruefe(await frage(`q.seite === "start"`) && (await mit("spiel/quiz-ablage", "x.quizStand().klasse")) === 1, "Klick auf Klasse 1: gemerkt, weiter zum Start");
+  pruefe(await frage(`q.seite`) === "start", "ohne Klasse fragt es das Kind nicht: gleich der Start");
+  pruefe(await quizText("klasse-offen") === "Frag deine Eltern, in welche Klasse du gehst. Bis dahin gilt Klasse 1.",
+    "darunter: „Frag deine Eltern, in welche Klasse du gehst. Bis dahin gilt Klasse 1.“");
+  pruefe(await klasseJetzt() === null, "vorlaeufig Klasse 1, gemerkt wird nichts");
   pruefe(await quizText("rest") === "Heute noch 10 Bonusrunden", "„Heute noch 10 Bonusrunden“ mit zehn Sternen");
   pruefe(await frage(`q.knoepfe[q.wahl].name`) === "los", "vorgewaehlt ist „Los!“");
+
+  // Ohne Schranke kein Weg zur Klasse: weder Klick noch Taste.
+  await quizKlick("klasse");
+  pruefe(await frage(`q.seite`) === "klassefrage" && await quizText("frag-eltern") === "Die Klasse stellen deine Eltern ein. Frag sie kurz.",
+    "„Klasse ändern“: zuerst „Die Klasse stellen deine Eltern ein. Frag sie kurz.“");
+  pruefe(await frage(`!q.knoepfe.some((k) => k.name.startsWith("klasse-")) && q.knoepfe.map((k) => k.name).join() === "zurueck,erwachsene"`),
+    "dort keine Klassen, nur „Zurück“ und „Für Erwachsene“");
+  pruefe(await frage(`q.knoepfe[q.wahl].name`) === "zurueck", "vorgewaehlt ist „Zurück“");
+  await druck("Digit1"); await druck("Digit0");
+  pruefe(await frage(`q.seite`) === "klassefrage" && await klasseJetzt() === null, "Zifferntasten dort: nichts passiert");
+  await druck("Enter");
+  pruefe(await frage(`q.seite`) === "start" && await klasseJetzt() === null, "Enter: zurueck zum Start, die Klasse bleibt offen");
+  await quizKlick("klasse");
+  await quizKlick("erwachsene");
+  pruefe(await frage(`q.seite`) === "schranke" && (await quizText("zahlwort"))?.length > 3, "„Für Erwachsene“: die Elternschranke wie im Menue");
+  await schrankeKlicken("q", false);
+  pruefe(await frage(`q.seite`) === "klassefrage" && await quizText("falsch") === "Das war leider nicht richtig.",
+    "falsche Zahl: zurueck, „Das war leider nicht richtig.“");
+  pruefe(await klasseJetzt() === null, "die Klasse bleibt offen");
+  await quizKlick("erwachsene");
+  await druck("Escape");
+  pruefe(await frage(`q.seite`) === "klassefrage", "Esc in der Schranke: zurueck zu „Frag deine Eltern“");
+  await druck("Escape");
+  pruefe(await frage(`q.seite`) === "start" && await frage(`q.knoepfe[q.wahl].name`) === "klasse", "Esc noch einmal: der Start, die Wahl auf der Klasse");
+  await frage(`q.fokus(q.knoepfe.findIndex((k) => k.name === "los"))`);
 }
 
 console.log("3. Fuenf Fragen");
@@ -169,7 +211,7 @@ console.log("3. Fuenf Fragen");
   pruefe(fr.every((f) => (f.fach === "mathe" || (fussballK1 > 0 && f.fach === "fussball")) && f.n === 3 && f.richtig >= 0 && f.richtig < 3),
     fussballK1 > 0 ? `Mathe und freigegebener Fussball (${fussballK1} Fragen fuer Klasse 1), je drei Antworten`
       : "ohne freigegebene Fussballfragen: nur Mathe, je drei Antworten");
-  pruefe(fr.every((f) => f.stufe === 1), "alle aus Klasse 1 (noch keine Antworten fuer die Anpassung)");
+  pruefe(fr.every((f) => f.stufe === 1), "alle aus Klasse 1, der vorlaeufigen (noch keine Antworten fuer die Anpassung)");
   pruefe(await frage(`q.knoepfe.filter((k) => k.name.startsWith("antwort-")).every((k) => k.rahmen.displayWidth >= 300 && k.rahmen.displayHeight >= 120)`),
     "drei grosse Antwortknoepfe");
   // Frage 1 richtig mit der Zifferntaste.
@@ -263,8 +305,19 @@ console.log("6. Ein Lauf ohne Punkte");
   await frage(`s.bonusKnopfZeigen(0)`);
   pruefe(await frage(`s.bonusKnopf.wort`) === "Quiz üben?", "Lauf ohne Punkte: „Quiz üben?“");
   await druck("KeyB");
-  await bis(`q.seite === "klasse"`, 2000);
+  await bis(`q.seite === "start"`, 2000);
+  pruefe(await quizText("klasse-offen") !== null, "neues Profil: wieder „Frag deine Eltern …“");
+  // Ein Erwachsener stellt die Klasse ein: richtige Zahl mit der Tastatur, Enter.
+  await quizKlick("klasse");
+  await quizKlick("erwachsene");
+  for (const d of await schrankeZahl("q", true)) await druck(`Digit${d}`);
+  pruefe(await frage(`q.ebene.list.find((o) => o.name === "eingabe")?.text`) === await schrankeZahl("q", true), "die Ziffern stehen im Feld");
+  await druck("Enter");
+  pruefe(await frage(`q.seite`) === "klasse", "richtige Zahl, Enter: die Klassenwahl");
+  pruefe(await frage(`q.ebene.list.some((o) => o.text === "Klasse für Flinke Möwe 3")`), "oben steht, fuer wen: „Klasse für Flinke Möwe 3“");
   await quizKlick("klasse-0");
+  pruefe(await frage(`q.seite`) === "start" && await klasseJetzt() === 0 && await quizText("klasse-offen") === null,
+    "Vorschule gewaehlt: gemerkt, zurueck zum Start, kein Hinweis mehr");
   pruefe(await quizText("satz") === "Diesmal gibt es keinen Bonus. Üben geht trotzdem." && await quizText("rest") === "Heute noch 10 Bonusrunden",
     "„Diesmal gibt es keinen Bonus. Üben geht trotzdem.“, die zehn Runden bleiben");
   await frage(`q.knoepfe.find((k) => k.name === "los").tun()`);
@@ -317,7 +370,23 @@ console.log("9. Im Menue: Klasse und Elternbereich");
   await frage(`m.zeigen("einstellungen")`);
   pruefe(await frage(`m.knoepfe.some((k) => k.name === "klasse")`), "Einstellungen: eine Zeile „Klasse“ fuer das eigene Profil");
   await menueKlick("klasse");
-  pruefe(await frage(`m.seite`) === "klasse", "Klick: „In welche Klasse gehst du?“");
+  pruefe(await frage(`m.seite`) === "klassefrage" && !(await frage(`m.knoepfe.some((k) => k.name.startsWith("klasse-"))`)),
+    "Klick: zuerst „Frag deine Eltern“, keine Klassen");
+  pruefe(await frage(`m.knoepfe[m.wahl].name`) === "zurueck", "vorgewaehlt ist „Zurück“");
+  await randFrei("nichts laeuft ueber");
+  await druck("Escape");
+  pruefe(await frage(`m.seite`) === "einstellungen", "Esc: zurueck in die Einstellungen");
+  const vorMenue = await klasseJetzt();
+  await menueKlick("klasse");
+  await menueKlick("erwachsene");
+  pruefe(await frage(`m.seite`) === "schranke", "„Für Erwachsene“: die Elternschranke");
+  await schrankeKlicken("m", false);
+  pruefe(await frage(`m.seite`) === "klassefrage" && await klasseJetzt() === vorMenue
+    && await frage(`m.ebene.list.some((o) => o.text === "Das war leider nicht richtig.")`), "falsch: zurueck, rot, die Klasse unveraendert");
+  await randFrei("nichts laeuft ueber, auch mit der roten Zeile");
+  await menueKlick("erwachsene");
+  await schrankeKlicken("m", true);
+  pruefe(await frage(`m.seite`) === "klasse", "richtig: die Klassenwahl");
   await randFrei("nichts laeuft ueber");
   await menueKlick("klasse-2");
   pruefe(await frage(`m.seite`) === "einstellungen" && (await mit("spiel/quiz-ablage", "x.quizStand().klasse")) === 2, "Klasse 2 gemerkt, zurueck in den Einstellungen");
@@ -394,6 +463,14 @@ for (const [b, h] of [[1280, 800], [844, 390]]) {
     await foto(name);
   };
   await ansicht("start", `q.zeigen("start")`);
+  const pidQ = await mit("spiel/profil-ablage", "x.aktiv().id");
+  const klasseQ = (await mit("spiel/quiz-ablage", `x.quizStandVon(${jsWert(pidQ)})`)).klasse;
+  await mit("spiel/quiz-ablage", `x.quizAendernFuer(${jsWert(pidQ)}, { klasse: null })`);
+  await ansicht("start-ohne-klasse", `q.zeigen("start")`);
+  await mit("spiel/quiz-ablage", `x.quizAendernFuer(${jsWert(pidQ)}, { klasse: ${jsWert(klasseQ)} })`);
+  await ansicht("klassefrage", `q.zeigen("klassefrage")`);
+  await ansicht("klassefrage-falsch", `(q.zeigen("schranke"), q.eingabe = "0", q.pruefen())`);
+  await ansicht("schranke", `q.zeigen("schranke")`);
   await ansicht("klasse", `q.zeigen("klasse")`);
   // Feste Aufgaben, damit die Bilder vergleichbar sind: Zwanzigerfeld (Klasse 1), Teilen (Klasse 4), Uhr (Klasse 3).
   const setzen = (stufe, art, seed) => `${MOD("logik/quiz-mathe")}.then((x) => { const z = (() => { let a = ${seed}; return () => (a = (a * 16807) % 2147483647) / 2147483647; })();
@@ -425,7 +502,8 @@ for (const [b, h] of [[1280, 800], [844, 390]]) {
   if (b === 1280) { await frage(`s.punkteFlug.bonus(7)`); await schlaf(500); await foto("ziel-bonus"); }
   await frage(`void g.scene.start("menue")`);
   await bis(`g.scene.isActive("menue") && m.knoepfe?.length > 0`, 8000);
-  for (const [name, js] of [["einstellungen", `m.zeigen("einstellungen")`], ["klassenwahl", `m.zeigen("klasse")`], ["erwachsene", `m.zeigen("erwachsene")`],
+  for (const [name, js] of [["einstellungen", `m.zeigen("einstellungen")`], ["klassefrage", `m.zeigen("klassefrage")`],
+                            ["klassefrage-falsch", `m.zeigen("klassefrage", { falsch: true })`], ["klassenwahl", `m.zeigen("klasse")`], ["erwachsene", `m.zeigen("erwachsene")`],
                             ["eltern", `m.zeigen("quiz")`], ["eltern-profil", `(m.profilId = ${jsWert(await mit("spiel/profil-ablage", "x.profile().liste[0].id"))}, m.zeigen("quizprofil"))`]]) {
     await frage(js);
     await schlaf(150);

@@ -86,6 +86,7 @@ NFV-Kreis Ostfriesland. Die Spielform der D-Jugend ist im Umbruch; solche Fragen
 
 8. **Die Klasse gehört dem Profil** (Teil `quiz`): Vorschule, 1, 2, 3, 4, 5–6. Ohne Eintrag fragt
    das erste Quiz „In welche Klasse gehst du?“. Das Kind ändert sie unter Einstellungen, „Klasse“.
+   *(Geändert durch den Nachtrag „Klasse“ unten: Die Klasse stellen nur Erwachsene ein.)*
    Unter „Für Erwachsene“, „Bonus-Quiz“ stehen das Quiz an oder aus (für das Gerät) und alle Profile
    des Geräts mit Klasse. Je Profil stellt ein Erwachsener dort Klasse, Altersklasse der Jugend und
    die Fragen (Mathe, Fußball, beides) ein und sieht die letzten sieben Tage: je Tag richtige von
@@ -202,3 +203,54 @@ ihre ID. Was die Prüfung gezeigt hat, steht in
 [`wissen/2026-12-30-persona-pruefung-fussballfragen.md`](../wissen/2026-12-30-persona-pruefung-fussballfragen.md).
 Der Punkt „Testrunde mit Kind-Personas“ unter Offen ist damit für den Fußballkatalog erledigt; für
 Mathe steht er noch aus.
+
+## Nachtrag „Klasse“ (30.12.2026): Die Klasse stellen nur Erwachsene ein
+
+**Kontext.** Bisher stellte das Kind seine Klasse selbst ein: beim ersten Quiz und jederzeit über
+„Klasse ändern“ im Quiz oder unter Einstellungen. Damit konnte es sich in einem Tipp die leichteste
+Stufe geben und mit Vorschulaufgaben Bonuspunkte für den Fanshop sammeln. Der Betreiber hat am
+30.12.2026 entschieden, dass nur ein Erwachsener die Klasse setzt oder ändert.
+
+**Entscheidung.**
+
+1. **„Klasse ändern“ führt durch die Elternschranke.** Im Quiz und unter Einstellungen steht zuerst
+   „Die Klasse stellen deine Eltern ein. Frag sie kurz.“, vorgewählt ist „Zurück“. Daneben führt
+   „Für Erwachsene“ zur vorhandenen Elternschranke aus [0074](0074-elternschranke-zahl-als-wort.md),
+   erst danach kommt die Klassenwahl. Die Schranke ist dieselbe wie im Menü; Regel und Texte liegen
+   gemeinsam in `src/spiel/elternschranke.ts`, damit Menü und Quiz nicht auseinanderlaufen. Eine
+   falsche Zahl führt zurück mit „Das war leider nicht richtig.“ und ändert nichts.
+2. **Das erste Quiz fragt das Kind nicht mehr.** Ohne Klasse beginnt es gleich mit dem Start und
+   zeigt darunter „Frag deine Eltern, in welche Klasse du gehst. Bis dahin gilt Klasse 1.“ Gespielt
+   wird mit Klasse 1, gemerkt wird sie nicht: Der Hinweis bleibt, bis ein Erwachsener eine Klasse
+   wählt.
+3. **Der Elternbereich „Bonus-Quiz“ bleibt der Ort für alle Profile.** Dort ändert sich nichts; er
+   liegt ohnehin hinter der Schranke.
+4. **Die Ersteinrichtung** ([0092](0092-ersteinrichtung.md)) bietet die Klasse auf der Seite für
+   Erwachsene an, also ebenfalls hinter der Schranke.
+
+**Warum vorläufig Klasse 1 und keine Sperre.** Eine Seite, die vor dem ersten Quiz auf die Eltern
+wartet, hält ein Kind genau in dem Moment auf, in dem es sich auf den Bonus freut, und oft sind die
+Eltern nicht gleich da. Klasse 1 war schon vorher der Wert, mit dem das Quiz ohne Angabe rechnet
+(`s.klasse ?? 1`). Leichter als dieser Wert wird es durch das Warten also nicht: Die Vorschule, die
+einzige Stufe darunter, gibt es nur über die Schranke. Für ein Kind aus Klasse 2 bis 6 ist Klasse 1
+zu leicht. Das ist der Preis dafür, dass es nicht warten muss, und der Hinweis „Frag deine Eltern“
+bleibt sichtbar, bis jemand die Klasse setzt. Gemerkt wird die vorläufige Klasse nicht, damit das
+Spiel nicht so aussieht, als hätte schon jemand gewählt.
+
+**Verworfen.**
+
+- *Erstes Quiz erst nach der Schranke.* Hält das Kind auf, ohne mehr Schutz zu bieten als die
+  vorläufige Klasse 1.
+- *Die Klasse nur im Elternbereich.* Der kurze Weg aus dem Quiz bleibt nützlich: Wer neben dem Kind
+  sitzt, stellt sie dort in einem Schritt um.
+- *Eine eigene, leichtere Sperre fürs Quiz.* Eine zweite Art Schranke müsste man erklären und
+  prüfen; die vorhandene kennen die Eltern schon.
+
+**Konsequenzen.** Ein Kind kann seine Klasse nicht mehr selbst senken. Bis ein Erwachsener sie
+setzt, rechnet es in Klasse 1. `quiz-ablauf-pruefen.mjs` prüft: ohne Schranke kein Weg zur Klasse
+(weder Klick noch Taste), mit falscher Zahl keine Änderung, mit richtiger Zahl die Wahl, das erste
+Quiz ohne Klasse mit Hinweis, alles bei 1280 × 800 und 844 × 390 ohne Überlauf. Die Texte in
+`docs/spielen.md` sind angepasst.
+
+**Betrifft:** `src/spiel/elternschranke.ts` (neu), `src/spiel/szene-quiz.ts`,
+`src/spiel/szene-menue.ts`, `werkzeug/quiz-ablauf-pruefen.mjs`, `docs/spielen.md`.

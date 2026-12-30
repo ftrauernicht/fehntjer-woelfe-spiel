@@ -19,7 +19,7 @@
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
-import { naechster, type Richtung } from "../logik/menue.js";
+import { aufgabeText, naechster, richtig, tippen, type Aufgabe, type Richtung } from "../logik/menue.js";
 import { freierStartwert, zufallAus } from "../logik/zufall.js";
 import { STUFEN, stufeText, type Bild, type Frage } from "../logik/quiz-frage.js";
 import {
@@ -31,6 +31,8 @@ import { eingabeGemeldet, tastenHinweise } from "./eingabeart.js";
 import { punkteBild } from "./punkte-bild.js";
 import { fanshopStand } from "./fanshop-ablage.js";
 import { bonusBuchen, geltenderTagJetzt, heute, KATALOG, klasseSetzen, quizLage, quizMerken, quizStand } from "./quiz-ablage.js";
+import { SCHRANKE_FRAGE, SCHRANKE_KIND, SCHRANKE_TITEL, schrankeZiehen } from "./elternschranke.js";
+import { aktiv } from "./profil-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const SCHWARZ = 0x18181b, WEISS = 0xffffff, ROT = 0xbf0b02, GRUEN = 0x3a9b4a, GOLD = 0xf2c230, HELLGRAU = 0xc8ccd2;
@@ -40,7 +42,7 @@ const TAFEL = { x: 640, y: 372, b: 1120, h: 616 };
 /** So lange steht "Richtig!", bevor die naechste Frage von selbst kommt. Weiter geht es auch sofort. */
 const RICHTIG_ZEIGEN_MS = 1400;
 
-export type QuizSeite = "klasse" | "start" | "frage" | "loesung" | "ergebnis";
+export type QuizSeite = "klassefrage" | "schranke" | "klasse" | "start" | "frage" | "loesung" | "ergebnis";
 
 /** Was die Szene "probe" beim Oeffnen mitgibt. */
 export interface QuizDaten {
@@ -93,8 +95,10 @@ export class SzeneQuiz extends Phaser.Scene {
   private zufall = zufallAus(1);
   private beantwortet = false;
   private weiterZeit: Phaser.Time.TimerEvent | null = null;
-  /** Woher die Klassenwahl kam: vom Start ("Klasse ändern") oder als erste Frage. */
-  private klasseVonStart = false;
+  /** Die Elternschranke vor der Klassenwahl: die Aufgabe und was getippt ist. Fuer die Pruefwerkzeuge lesbar. */
+  aufgabe: Aufgabe = { zahl: 0 };
+  eingabe = "";
+  private eingabeText: Phaser.GameObjects.Text | null = null;
   private stimmeHoerer: (() => void) | null = null;
 
   constructor() { super("quiz"); }
@@ -125,8 +129,8 @@ export class SzeneQuiz extends Phaser.Scene {
       this.stimmeHoerer?.(); this.stimmeHoerer = null;
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     });
-    if (quizStand().klasse === null) { this.klasseVonStart = false; this.zeigen("klasse"); }
-    else this.zeigen("start");
+    // Keine Frage nach der Klasse mehr vorweg: Die stellen Erwachsene ein (ADR 0087, Nachtrag „Klasse“, siehe startSeite).
+    this.zeigen("start");
   }
 
   update(zeit: number): void { this.gamepad(zeit); }
@@ -140,8 +144,11 @@ export class SzeneQuiz extends Phaser.Scene {
     this.weiterZeit?.remove(); this.weiterZeit = null;
     this.seite = seite;
     this.vorlesenDa = false;
+    this.eingabeText = null;
     let vor = 0;
-    if (seite === "klasse") vor = this.klassenSeite();
+    if (seite === "klassefrage") vor = this.klasseFrageSeite();
+    else if (seite === "schranke") vor = this.schrankenSeite();
+    else if (seite === "klasse") vor = this.klassenSeite();
     else if (seite === "start") vor = this.startSeite();
     else if (seite === "frage") vor = this.frageSeite();
     else if (seite === "loesung") vor = this.loesungSeite();
@@ -150,17 +157,71 @@ export class SzeneQuiz extends Phaser.Scene {
     this.fokus(i >= 0 ? i : vor);
   }
 
-  /** "In welche Klasse gehst du?" - einmal beim ersten Quiz, sonst ueber "Klasse ändern". */
+  /**
+   * DIE KLASSE STELLEN ERWACHSENE EIN (ADR 0087, Nachtrag „Klasse“). Vorher fragte das
+   * erste Quiz das Kind selbst, und "Klasse ändern" ging ohne Schranke: Ein Kind konnte
+   * sich so jederzeit die leichteste Stufe geben. Jetzt sieht es zuerst diesen Satz, und
+   * weiter geht es nur durch die Elternschranke - dieselbe Aufgabe wie im Menue
+   * (spiel/elternschranke.ts). Vorgewaehlt ist "Zurück": Enter aus Versehen fuehrt nicht weiter.
+   */
+  private klasseFrageSeite(): number {
+    this.schrift(640, 140, "Klasse ändern", 50, { fett: true });
+    this.schrift(640, 270, "Die Klasse stellen deine Eltern ein. Frag sie kurz.", 38, { fett: true, breite: 900, name: "frag-eltern" });
+    this.schrift(640, 370, "Sie tippen dann eine Zahl ein.", 30, { farbe: GRAU_TEXT });
+    const z = this.knopf("zurueck", 420, 590, 280, 96, "Zurück", () => this.zurueck(), { groesse: 34 });
+    this.knopf("erwachsene", 820, 590, 380, 96, "Für Erwachsene", () => this.zeigen("schranke"), { groesse: 34 });
+    return this.knoepfe.indexOf(z);
+  }
+
+  /**
+   * Die Elternschranke wie im Menue (ADR 0074): die Zahl als Wort, darunter die Ziffern
+   * in zwei Reihen zu sechs. Richtig fuehrt zur Klassenwahl, falsch zurueck mit roter Zeile;
+   * beim naechsten Mal steht eine andere Zahl da.
+   */
+  private schrankenSeite(): number {
+    this.aufgabe = schrankeZiehen();
+    this.eingabe = "";
+    this.schrift(640, 128, SCHRANKE_TITEL, 40, { fett: true });
+    this.schrift(640, 184, SCHRANKE_FRAGE, 24, { farbe: GRAU_TEXT });
+    this.einpassen(this.schrift(640, 240, aufgabeText(this.aufgabe), 50, { fett: true, name: "zahlwort" }), 940, 70);
+    this.neu(this.add.rectangle(640, 330, 280, 88, WEISS).setRounded(14).setStrokeStyle(4, 0x8a9099));
+    this.eingabeText = this.schrift(640, 330, "", 56, { fett: true, name: "eingabe" });
+    this.schrift(980, 330, SCHRANKE_KIND, 20, { farbe: GRAU_TEXT, breite: 250 });
+    const B = 148, H = 120, ABSTAND = 14, reihen = [446, 580];
+    const x = (i: number): number => 640 - (6 * B + 5 * ABSTAND) / 2 + B / 2 + i * (B + ABSTAND);
+    for (let z = 1; z <= 9; z++)
+      this.knopf(`ziffer-${z}`, x((z - 1) % 6), reihen[Math.floor((z - 1) / 6)]!, B, H, String(z), () => this.tippe(z), { groesse: 40 });
+    this.knopf("ziffer-0", x(3), reihen[1]!, B, H, "0", () => this.tippe(0), { groesse: 40 });
+    this.knopf("loeschen", x(4), reihen[1]!, B, H, "⌫", () => this.tippe(-1), { groesse: 40 });
+    this.knopf("pruefen", x(5), reihen[1]!, B, H, "OK", () => this.pruefen(), { groesse: 40 });
+    this.knopf("zurueck", 300, 330, 240, 84, "Zurück", () => this.zurueck(), { groesse: 32 });
+    return 0;
+  }
+
+  private tippe(ziffer: number): void {
+    this.eingabe = ziffer < 0 ? this.eingabe.slice(0, -1) : tippen(this.eingabe, ziffer);
+    this.eingabeText?.setText(this.eingabe);
+  }
+
+  private pruefen(): void {
+    if (richtig(this.aufgabe, this.eingabe)) { this.zeigen("klasse"); return; }
+    // Die rote Zeile kommt nach dem Aufbau dazu: Nur dieser Weg zeigt sie, Esc und "Zurück" nicht.
+    this.zeigen("klassefrage", "erwachsene");
+    this.schrift(640, 470, "Das war leider nicht richtig.", 28, { fett: true, farbe: "#bf0b02", name: "falsch" });
+  }
+
+  /** Die Klassenwahl, nach der Schranke. Fuer wen, steht oben: Ein Erwachsener stellt sie ein. */
   private klassenSeite(): number {
-    this.schrift(640, 140, "In welche Klasse gehst du?", 50, { fett: true });
-    this.schrift(640, 204, "Dann passen die Fragen zu dir.", 30, { farbe: GRAU_TEXT });
+    const p = aktiv();
+    this.einpassen(this.schrift(640, 140, `Klasse für ${p.name} ${p.zahl}`, 50, { fett: true }), 1000, 70);
+    this.schrift(640, 204, "Dann passen die Fragen.", 30, { farbe: GRAU_TEXT });
     const jetzt = quizStand().klasse;
     for (const [i, s] of STUFEN.entries()) {
       const x = 640 + ((i % 3) - 1) * 340, y = 326 + Math.floor(i / 3) * 140;
       const wort = s === 0 ? "Kita oder\nVorschule" : s === 5 ? "Klasse\n5 oder 6" : `Klasse ${s}`;
       this.knopf(`klasse-${s}`, x, y, 310, 116, wort, () => {
         klasseSetzen(s);
-        this.zeigen("start", this.klasseVonStart ? "klasse" : undefined);
+        this.zeigen("start", "klasse");
       }, { an: jetzt === s, groesse: 38 });
     }
     this.knopf("zurueck", 640, 610, 240, 84, "Zurück", () => this.zurueck(), { groesse: 32 });
@@ -182,9 +243,13 @@ export class SzeneQuiz extends Phaser.Scene {
     const klasse = s.klasse ?? 1;
     // Vorschule und G-Jugend: nur Mathe, also auch keine Wahl (logik/quiz.ts, nurMathe).
     const mitFussball = !nurMathe(s) && fussballFuer(KATALOG, klasse, heute().iso).length > 0;
-    // Die Klasse steht da, damit ein falscher Eintrag auffaellt. Aendern geht hier und in den Einstellungen.
-    this.knopf("klasse", mitFussball ? 330 : 640, 430, 300, 76, `${stufeText(klasse)}  ✎`, () => { this.klasseVonStart = true; this.zeigen("klasse"); },
+    // Die Klasse steht da, damit ein falscher Eintrag auffaellt. Aendern geht hier und in den Einstellungen,
+    // beides durch die Elternschranke. Ohne Klasse gilt vorlaeufig Klasse 1, die Voreinstellung des Quiz:
+    // Das Kind spielt gleich, und leichter als ohne Angabe wird es dadurch nicht.
+    this.knopf("klasse", mitFussball ? 330 : 640, 430, 300, 76, `${stufeText(klasse)}  ✎`, () => this.zeigen("klassefrage"),
       { groesse: 30 });
+    if (s.klasse === null) this.schrift(640, 494, "Frag deine Eltern, in welche Klasse du gehst. Bis dahin gilt Klasse 1.", 24,
+      { farbe: GRAU_TEXT, breite: 980, name: "klasse-offen" });
     // Mathe, Fussball oder beides - nur, wenn es fuer dieses Kind schon Fussballfragen gibt.
     if (mitFussball) for (const [i, m] of MISCHUNGEN.entries())
       this.knopf(`mischung-${m}`, 600 + i * 200, 430, 186, 76, MISCHUNG_WORT[m], () => {
@@ -324,7 +389,8 @@ export class SzeneQuiz extends Phaser.Scene {
 
   /** Esc, ✕ und "Zurück": eine Seite zurueck, oder das Quiz zu - ohne Bonus, wenn die Runde nicht fertig ist. */
   private zurueck(): void {
-    if (this.seite === "klasse" && this.klasseVonStart) { this.zeigen("start", "klasse"); return; }
+    if (this.seite === "klassefrage" || this.seite === "klasse") { this.zeigen("start", "klasse"); return; }
+    if (this.seite === "schranke") { this.zeigen("klassefrage", "erwachsene"); return; }
     this.schliessen();
   }
 
@@ -355,6 +421,12 @@ export class SzeneQuiz extends Phaser.Scene {
     if (k === "Escape") { this.zurueck(); return; }
     if (this.seite === "frage" && /^[1-3]$/.test(k)) { this.knoepfe.find((x) => x.name === `antwort-${Number(k) - 1}`)?.tun(); return; }
     if (this.seite === "frage" && (k === "v" || k === "V")) { this.vorlesen(); return; }
+    if (this.seite === "schranke") {
+      if (/^[0-9]$/.test(k)) { this.tippe(Number(k)); return; }
+      if (k === "Backspace") { this.tippe(-1); return; }
+      // Enter prueft immer, wie im Menue: Wer die Zahl tippt, will sie abschicken.
+      if (k === "Enter") { this.pruefen(); return; }
+    }
     if (k === "Enter" || k === " ") this.knoepfe[this.wahl]?.tun();
   }
 
