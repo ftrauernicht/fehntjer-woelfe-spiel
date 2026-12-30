@@ -274,7 +274,7 @@ try {
       `die Felder: ${f.art}, ${f.stelle}, ${f.szene}/${f.zustand}, Stand ${f.stand}, ${f.zeichner} ${f.textur ?? ""}, ${f.browser} ${f.version}, Speicher ${f.speicher}`);
     const kopf = Object.fromEntries(Object.entries(a[0]?.alleKoepfe ?? a[0]?.kopf ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     pruefe(!("cookie" in kopf) && !("referer" in kopf) && /^text\/plain/.test(kopf["content-type"] ?? "") && a[0]?.url === `${DIENST}/fehler`,
-      `ohne Cookie und Referrer, als text/plain an ${DIENST}/fehler`);
+      `ohne Cookie und Referrer, als text/plain an ${DIENST}/fehler (Koepfe: ${Object.keys(kopf).sort().join(", ")}; content-type ${kopf["content-type"] ?? "-"}; an ${a[0]?.url ?? "-"})`);
     pruefe(gleich(JSON.parse(await g.werten(`localStorage.getItem("fehntjer-woelfe:fehlerberichte")`)), { tag: HEUTE, n: 1 })
       && !JSON.stringify(await g.werten(`localStorage.getItem("fehntjer-woelfe:fehlerberichte")`)).includes("pruefung01"),
       "der Tageszaehler steht unter eigenem Schluessel: nur Tag und Zahl");
