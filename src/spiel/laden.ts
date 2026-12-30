@@ -9,6 +9,7 @@ import { dateiAdresse, dateiDa } from "./dateien.js";
  * Wolfsbilder und fuenfzehn Kulissenteile zeigt. Jetzt:
  *
  *   Menue, Auswahl   wolf-titel (die drei Standbilder) und das Kulissenpaket "menue"
+ *   Ersteinrichtung  dazu wolf-winken (das Winken, ADR 0092), nachgeladen, waehrend die Seite steht
  *   Fanshop          dazu den ganzen Wolf - er laeuft und wird umgefaerbt
  *   Level            dazu die Pakete "gemein" und das des Levels
  *
@@ -41,6 +42,11 @@ export function menueLaden(szene: Phaser.Scene): void {
   szene.load.json("wolf-info", "wolf-animationen.json");
   szene.load.json("kulisse-info", "kulisse-teile.json");
   paketeLaden(szene, ["menue"]);
+}
+
+/** Das Winken der Ersteinrichtung (ADR 0092): ein eigenes Blatt, das nur ein neues Geraet braucht. */
+export function winkenLaden(szene: Phaser.Scene): void {
+  szene.load.atlas("wolf-winken", "wolf-winken.webp", "wolf-winken.json");
 }
 
 /** Der ganze Wolf, alle Animationen (Fanshop, Level). */

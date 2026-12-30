@@ -53,6 +53,8 @@ export const BILDER = {
   idle: 72, gehen: 18, rennen: 16,
   hocke: 4, ducken: 7, abdruck: 4, scheitel: 6, fallen: 8, landung: 5, schuss: 12, autsch: 10, jubel: 18,
   fragen: 38, uhr: 61, strecken: 35, "fuss-wippen": 32, umsehen: 38,
+  // Eigenes Blatt, nicht im Atlas (NUR_BLATT). 27 Bilder in 1,6 s: 16,9 je Sekunde.
+  winken: 27,
 };
 
 export const MASZ = (STAND_IM_SPIEL / STAND_IM_RIG) * ZOOM;
@@ -85,6 +87,20 @@ export function zeiten(anim, n) {
  */
 export const IM_SPIEL = ["idle", "gehen", "rennen", "hocke", "ducken", "abdruck", "scheitel",
   "fallen", "landung", "schuss", "autsch", "jubel"];
+
+/**
+ * ANIMATIONEN MIT EIGENEM BLATT statt im Atlas: werkzeug/atlas.mjs zeichnet
+ * sie nach ausgabe/atlas/wolf-<name>.webp/.json, im selben Raster.
+ *
+ * `winken` zeigt nur die Ersteinrichtung (ADR 0092), und dort hat das Kind
+ * immer ein frisches Profil ohne Fanshop-Look. Im Atlas kostete es eine Zeile
+ * (236 px, gut 12 %) in jeder Level-Ladung und jeder Look-Textur, ohne dass
+ * ein Level es zeigt (ADR 0056). Dafuer gibt es fuer diese Bilder keine
+ * Fanshop-Karten und keine Kopfmatrix: Wer das Winken an einer Stelle mit
+ * Look zeigen will (Menue-Leerlauf, Ziel), traegt es oben in IM_SPIEL ein und
+ * waegt die Zeile dann neu ab.
+ */
+export const NUR_BLATT = ["winken"];
 
 /** Die Animationen des Atlas, in Blattreihenfolge. */
 export const atlasAnimationen = () => Object.entries(ANIMATIONEN).filter(([name]) => IM_SPIEL.includes(name));

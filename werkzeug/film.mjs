@@ -85,10 +85,12 @@ export async function film(name, {
   const { width: b, height: h } = schnitt;
   const kanaele = seiten[0].length / (b * h);
 
-  // --- laufendes GIF, mit den echten Zeiten
+  // --- laufendes GIF, mit den echten Zeiten. pageHeight gehoert bei sharp 0.35
+  //     IN raw - daneben wird es still uebergangen, und das GIF war ein
+  //     einziges langes Standbild.
   const proBild = Math.round(anim.dauer / bilder);
   await sharp(Buffer.concat(seiten),
-      { raw: { width: b, height: h * seiten.length, channels: kanaele }, pageHeight: h })
+      { raw: { width: b, height: h * seiten.length, channels: kanaele, pageHeight: h } })
     .gif({ delay: seiten.map(() => proBild), loop: 0 })
     .toFile(`${aus}-${name}.gif`);
 
