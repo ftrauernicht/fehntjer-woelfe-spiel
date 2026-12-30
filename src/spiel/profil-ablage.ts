@@ -104,6 +104,13 @@ export function profile(): Profile { return laden(); }
 export const gespeichert = (): boolean => laden().liste.length > 0;
 
 /**
+ * Liegt auf diesem Geraet noch kein Profil, und koennte eins angelegt werden? Dann
+ * beginnt das Menue mit der Ersteinrichtung (ADR 0092). Hat eine neuere Fassung die
+ * Liste geschrieben, liess sich ohnehin nichts anlegen: dann keine Einrichtung.
+ */
+export const keinProfil = (): boolean => !nurLesen && laden().liste.length === 0;
+
+/**
  * Darf gespielt werden, ohne dass erst jemand sein Profil waehlt? Ja, wenn
  * es nichts zu waehlen gibt (logik/profile.ts, `mussWaehlen`) oder in dieser
  * Sitzung schon gewaehlt wurde. Ein Profil mit Bildcode ist sonst nie offen.

@@ -12,6 +12,25 @@ npm run spielen     # baut den Atlas und startet den Entwicklungsserver
 Das Spiel beginnt mit dem **Hauptmenü** ([ADR 0045](../decisions/0045-hauptmenue-vor-der-levelauswahl.md)):
 große Kacheln mit Bild und einem Wort.
 
+**Beim allerersten Start** (auf dem Gerät ist noch kein Profil gespeichert) kommt vorher die
+**Ersteinrichtung** ([ADR 0092](../decisions/0092-ersteinrichtung.md)):
+
+1. Der Wolf grüßt: **„Hallo! Wie heißt dein Wolf?“** mit der Namenswahl aus den Wortlisten (Farbe,
+   „Neu würfeln“, „Das bin ich!“). Darunter, in einem Bau mit Dienst, **„Schon auf einem anderen
+   Gerät gespielt?“**: Das führt zum Kopieren mit Bildercode (siehe unten); klappt es, ist die
+   Einrichtung erledigt. „Das bin ich!“ legt das Profil an. Wer vorher neu lädt, fängt hier wieder an.
+2. **„Gib das Gerät kurz deinen Eltern“** mit einem Satz, worum es geht. **„Später“** lässt alles bei
+   den Grundeinstellungen (auch Esc), **„Weiter“** führt zur Elternschranke.
+3. **„Für Erwachsene“**: je eine Zeile mit Satz und Schalter für **Online** (über den gewohnten
+   Schalter mit Erklärung; ohne Netz steht dabei, dass es wirkt, sobald Internet da ist), die
+   **Klasse** fürs Bonus-Quiz, **Fehlerberichte** (zuerst an) und **„Als App“**, wo das Gerät es kann.
+   Alles bleibt unter dem Zahnrad, „Für Erwachsene“, änderbar.
+4. **„Alles fertig!“** mit dem Wolf und seinem Namen; **„Los geht's!“** startet Level 1, Esc führt ins Menü.
+
+Im Entwicklungsserver erscheint die Einrichtung nur mit `?einrichtung` an der Adresse, damit die
+Prüfwerkzeuge wie bisher mit leerem Speicher im Menü starten; das gebaute Spiel zeigt sie immer.
+Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los`).
+
 | Kachel | |
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
@@ -25,7 +44,8 @@ große Kacheln mit Bild und einem Wort.
 | **i**, oben rechts | Über das Spiel: wer es macht, Dank, Stand (Tag des Baus). Für Eltern „Impressum“ und „Datenschutz“, darunter „Spenden“; jeder dieser Knöpfe nur, wo es ihn gibt (siehe unten). Solange keine Datenschutzerklärung ausgeliefert wird, steht dort ein Absatz für Eltern: kostenlos, ohne Werbung, kein Chat, ausgewürfelte Namen, und wo steht, was mit „Online“ ins Internet geht |
 
 **Profile** ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)): bis zu 8 je Gerät. Auf einem
-frischen Gerät fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
+frischen Gerät kommt der Name aus der Ersteinrichtung (siehe oben); ohne sie, etwa im
+Entwicklungsserver, fragt das erste „Los!“ (oder „Level“) nach dem Namen: gewürfelt aus den
 [Wortlisten](../plaene/2026-12-24-namen-wortlisten.md), etwa „Flinker Wolf 7“, mit „Neu würfeln“ und
 einer von acht Farben; eine freie Eingabe gibt es nicht. Gibt es mehrere Profile oder hat eines
 Geheimbilder, beginnt das Spiel mit **„Wer spielt?“**: je Profil eine Kachel, dazu „Neu“. Die
@@ -321,6 +341,9 @@ gleich, allein, zu zweit und online ([ADR 0082](../decisions/0082-sprung-nur-bei
 Steuerknöpfen darf die Kamera 200 Spielpixel über den linken Levelrand hinaus: Am Start steht der
 Wolf so rechts neben ◀ ▶ ▼ statt darunter. Die Welt bleibt dieselbe, der Wolf startet an derselben
 Stelle, und die Bestwege rechnen damit Bild für Bild gleich ([ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
+
+Im Menü bedient der erste Gamepad jede Seite: Steuerkreuz oder Stick wählen, A nimmt, B geht
+zurück ([ADR 0092](../decisions/0092-ersteinrichtung.md)).
 
 Das Spiel merkt sich für die ganze Seite, womit gerade gespielt wird: Tastatur, Finger oder
 Gamepad. Nur mit der Tastatur stehen die Tastenzeilen unter den Menüs, nur dann nennen Aufgabe,

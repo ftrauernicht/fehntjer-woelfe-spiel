@@ -117,7 +117,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  quiz-pruefen.mjs  das Bonus-Quiz ohne Browser: 5000 Matheaufgaben je Klasse nachgerechnet,
                                     Bonus, Tagesgrenze, Bonuskonto, Lernkartei (CI, spiel:bauen, ADR 0087)
                  quiz-ablauf-pruefen.mjs  das Bonus-Quiz im Browser: Knopf am Ziel, fuenf Fragen, Bonus,
-                                    Tagesgrenze, Ueben, zu zweit ohne, Elternbereich; --fotos (CI, ADR 0087)
+                                    Tagesgrenze, Ueben, zu zweit ohne, Klasse nur durch die Schranke,
+                                    Elternbereich; --fotos (CI, ADR 0087)
                  quellkarten-vite.mjs Vite-Plugin: Quellkarten "hidden", nach dem Bau neben
                                     ihn (ausgabe/quellkarten), nie ausgeliefert (ADR 0088)
                  fehler-aufloesen.mjs Fehlercode oder Datei:Zeile:Spalte -> Quelldatei, Zeile,
@@ -126,6 +127,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Absturz meldet genau einmal ohne verbotene Felder,
                                     Schalter aus, Tagesgrenze, ?level=, der Schalter im
                                     Elternbereich ohne Ueberlauf; --fotos (CI, ADR 0088)
+                 ersteinrichtung-pruefen.mjs die Ersteinrichtung: im Bau beim ersten Start, Neuladen,
+                                    "Später", Grundwerte, Neustart, Geraet mit Profil; im
+                                    Entwicklungsserver mit Dienst Elternseite, Online, Klasse,
+                                    ohne Netz, Kopieren von einem anderen Geraet; --fotos (CI, ADR 0092)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -192,7 +197,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  lauf.ts      ein Lauf der Bestenliste: Format, Grenzen, Pruefung, Urteil; fern-lauf umwandeln (ADR 0060)
                  bestenliste.ts Listen, Rangfolge, Namen mit Nummer, Paarnamen „A & B“, Zeit, Status-Texte (ADR 0060, 0086)
                  - keine davon kennt Phaser (ADR 0006)
-src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke
+src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen mit „Für Erwachsene“, „Über“ mit „Spenden“, Elternschranke, Ersteinrichtung (ADR 0092)
                  fuer-eltern.ts    Impressum, Datenschutz und Spendenwege: was dieser Bau hat, Seite oeffnen (ADR 0070)
                  szene-auswahl.ts  die Levelauswahl: Reiter, Raster, Blätterpfeile, Band (ADR 0059)
                  szene-fanshop.ts  der Fanshop: Reiter, Unterreiter, Artikel, ganzer Wolf zur Probe (ADR 0048, 0081)
@@ -215,7 +220,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
-                 szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Klasse, Start, Fragen, "Fast! So geht's:", Ergebnis (ADR 0087)
+                 szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Start, Fragen, "Fast! So geht's:", Ergebnis; die Klasse nur durch die Elternschranke (ADR 0087)
+                 elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087)
                  bonus-knopf.ts    "Bonus holen?" am Ziel, Taste B, Gamepad Y (ADR 0087)
                  quiz-ablage.ts    Teil "quiz" des Profils, Katalog, Tagesgrenze und Bonus buchen (ADR 0087)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)

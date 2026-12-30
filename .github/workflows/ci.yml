@@ -6,7 +6,8 @@ name: CI
 #
 #   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build,
 #                dazu Online zu zweit ohne Browser (Gleichlauf und Treff, ADR 0058),
-#                der Abgleich-Dienst auf PGlite und die Fehlerberichte (ADR 0088).
+#                der Abgleich-Dienst auf PGlite, die Fehlerberichte (ADR 0088) und
+#                die Ersteinrichtung im gebauten Spiel (ADR 0092).
 #                Reicht ausgabe/atlas/ an die Browser-Jobs weiter, damit der
 #                Atlas nur einmal gerechnet wird.
 #   bestwege     Je Level die gelernten Bestwege beider Personas, zweimal vom
@@ -132,6 +133,15 @@ jobs:
         env:
           CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
         run: node werkzeug/fehlerbericht-pruefen.mjs --port 9869 --dienst-port 5390
+
+      - name: Ersteinrichtung (gebautes Spiel, Elternseite, Kopieren von einem anderen Gerät)
+        # ADR 0092: Das gebaute Spiel zeigt beim ersten Start die Einrichtung, ein Geraet mit Profil
+        # nie; Neuladen mittendrin, "Später" mit den Grundwerten, Online und Klasse hinter der
+        # Schranke, ohne Netz, Kopieren mit Bildercode (Dienst auf PGlite). Ohne Ueberlauf auf
+        # 1280 x 800 und 844 x 390, mit der Schrift des Linux-Runners.
+        env:
+          CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
+        run: node werkzeug/ersteinrichtung-pruefen.mjs --port 9870 --dienst-port 5391
 
       - name: Atlas weiterreichen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
