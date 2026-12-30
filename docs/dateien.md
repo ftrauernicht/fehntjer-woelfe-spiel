@@ -108,6 +108,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     (wolf-*), nach dem Lauf sicher loeschen, alte
                                     Reste beim naechsten Start wegraeumen
                  wegwerf-profil-pruefen.mjs die Regeln dazu ohne Browser (CI)
+                 fussball-fragen-pruefen.mjs der Fussball-Fragenkatalog: Schema,
+                                    eindeutige IDs, keine doppelten Antworten,
+                                    Laengen, Quelle und Pruefdatum (CI, docs/quiz-fragen.md)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
@@ -131,6 +134,7 @@ src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutz
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
 src/haupt.ts     Phaser-Start; fängt vorher die Meldung des Browsers zum Installieren ab (ADR 0079)
 src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst aus dem Netz, ein neuer Stand erst beim nächsten Start (ADR 0079)
+src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md)
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033)

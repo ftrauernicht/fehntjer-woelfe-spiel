@@ -87,6 +87,11 @@ jobs:
         # die Platte voll. Prueft das Loeschen und die Altlastenrunde ohne Browser.
         run: node werkzeug/wegwerf-profil-pruefen.mjs
 
+      - name: Fussball-Fragen (Schema, IDs, Antworten, Quellen)
+        # Der Katalog fuers Bonus-Quiz ist handgeschrieben. Freigeben tut der
+        # Betreiber; hier nur, dass jede Frage vollstaendig und eindeutig ist.
+        run: node werkzeug/fussball-fragen-pruefen.mjs
+
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.
