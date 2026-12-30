@@ -1,0 +1,4873 @@
+[
+  {
+    "id": "fb-jugend-001",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wie heißt die jüngste Jugend im Fußball?",
+    "richtig": "G-Jugend, die Bambini",
+    "falsch": [
+      "A-Jugend",
+      "F-Jugend"
+    ],
+    "erklaerung": "Die Jüngsten spielen in der G-Jugend. Man nennt sie auch Bambini.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-002",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Nach den Bambini kommst du in die …",
+    "richtig": "F-Jugend",
+    "falsch": [
+      "A-Jugend",
+      "D-Jugend"
+    ],
+    "erklaerung": "Nach der G-Jugend kommt die F-Jugend.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-003",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wie viele Tore stehen beim Bambini-Spiel?",
+    "richtig": "Vier kleine Tore",
+    "falsch": [
+      "Zwei große Tore",
+      "Ein Tor"
+    ],
+    "erklaerung": "Es gibt vier Minitore. Jedes Team greift zwei Tore an.",
+    "bild": "bild-vier-minitore",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-004",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Beim 3 gegen 3: Wie viele Kinder sind in einem Team auf dem Feld?",
+    "richtig": "Drei",
+    "falsch": [
+      "Fünf",
+      "Elf"
+    ],
+    "erklaerung": "Drei gegen drei heißt: drei Kinder in jedem Team.",
+    "bild": "bild-drei-gegen-drei",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-005",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wie viele Kinder spielen beim kleinsten Spiel in einem Team?",
+    "richtig": "Zwei",
+    "falsch": [
+      "Eins",
+      "Sechs"
+    ],
+    "erklaerung": "Beim 2 gegen 2 sind zwei Kinder in jedem Team.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/2_gegen_2_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-006",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Gibt es beim Spiel auf vier Minitore einen Torwart?",
+    "richtig": "Nein, keiner hält mit der Hand",
+    "falsch": [
+      "Ja, einer in jedem Team",
+      "Ja, zwei in jedem Team"
+    ],
+    "erklaerung": "Auf vier Minitore spielt ihr ohne Torwart. Alle dürfen mitlaufen.",
+    "bild": "bild-vier-minitore",
+    "quelle": "https://www.dfb.de/news/detail/faq-alles-zu-den-neuen-spielformen-im-kinderfussball-236371/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-007",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Der Ball ist im Aus. Wie kommt er wieder ins Spiel?",
+    "richtig": "Mit dem Fuß reindribbeln",
+    "falsch": [
+      "Mit den Händen reinwerfen",
+      "Der Trainer rollt ihn rein"
+    ],
+    "erklaerung": "Du dribbelst den Ball rein oder passt ihn zu einem Kind aus deinem Team.",
+    "bild": "bild-eindribbeln",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-008",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wer sagt bei den Bambini, ob es ein Foul war?",
+    "richtig": "Die Kinder selbst",
+    "falsch": [
+      "Ein Schiedsrichter",
+      "Die Eltern am Rand"
+    ],
+    "erklaerung": "Ihr regelt das selbst. Die Erwachsenen helfen nur, wenn ihr nicht weiterkommt.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-009",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Von wo darfst du beim 3 gegen 3 ein Tor schießen?",
+    "richtig": "Nah am Tor, in der Schusszone",
+    "falsch": [
+      "Von überall auf dem Feld",
+      "Nur von der Mittellinie"
+    ],
+    "erklaerung": "Tore zählen nur, wenn du aus der Schusszone vor dem Tor schießt.",
+    "bild": "bild-torschusszone",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-010",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Was passiert nach einem Tor bei den Bambini?",
+    "richtig": "Beide Teams wechseln Kinder",
+    "falsch": [
+      "Alle machen eine lange Pause",
+      "Das Spiel ist zu Ende"
+    ],
+    "erklaerung": "Nach jedem Tor wird gewechselt. So kommt jedes Kind oft dran.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-011",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wer spielt beim Kinderfußball mit?",
+    "richtig": "Alle Kinder",
+    "falsch": [
+      "Nur die Besten",
+      "Nur die Größten"
+    ],
+    "erklaerung": "Kein Kind bleibt zu Hause. Alle spielen mit.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-012",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Dein Team gewinnt beim Festival. Wohin geht ihr dann?",
+    "richtig": "Ein Feld weiter hoch",
+    "falsch": [
+      "Ein Feld weiter runter",
+      "Nach Hause"
+    ],
+    "erklaerung": "Wer gewinnt, steigt ein Feld auf. Wer verliert, geht ein Feld runter.",
+    "bild": "bild-festival-felder",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-013",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Welchen Ball nehmen die Bambini?",
+    "richtig": "Einen leichten Ball, Größe 3",
+    "falsch": [
+      "Einen schweren Ball, Größe 5",
+      "Einen Tennisball"
+    ],
+    "erklaerung": "Ihr spielt mit einem leichten Ball in Größe 3.",
+    "bild": "bild-ball-groesse-3",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-014",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Was ist der Unterschied zwischen 2 gegen 2 und 3 gegen 3?",
+    "richtig": "Das Feld beim 2 gegen 2 ist kleiner",
+    "falsch": [
+      "Beim 2 gegen 2 gibt es Torhüter",
+      "Beim 2 gegen 2 gibt es Einwurf"
+    ],
+    "erklaerung": "Beim 2 gegen 2 ist das Feld etwa 20 mal 16 Meter groß, beim 3 gegen 3 etwa 26 mal 20 Meter.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-015",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Dürfen beim Festival 2 gegen 2 und 3 gegen 3 gemischt werden?",
+    "richtig": "Ja, das ist sogar erwünscht",
+    "falsch": [
+      "Nein, das ist verboten",
+      "Nur in der Halle"
+    ],
+    "erklaerung": "Die Bambini dürfen beide Spielformen beim selben Festival spielen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-016",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Wie lange spielen die Bambini beim Festival zusammen?",
+    "richtig": "Weniger als eine Stunde",
+    "falsch": [
+      "Zwei Stunden",
+      "Den ganzen Tag"
+    ],
+    "erklaerung": "Insgesamt wird 40 bis 50 Minuten gespielt, mit Pausen dazwischen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-017",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G"
+    ],
+    "klassen": [
+      0,
+      0
+    ],
+    "frage": "Ab wie vielen Kindern bildet man beim 2 gegen 2 ein zweites Team?",
+    "richtig": "Ab 4 Kindern",
+    "falsch": [
+      "Ab 2 Kindern",
+      "Ab 10 Kindern"
+    ],
+    "erklaerung": "Ab vier Kindern lohnt sich ein zweites Team. Dann spielen mehr Kinder gleichzeitig.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/2_gegen_2_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-018",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie groß ist die Torschusszone vor den Minitoren?",
+    "richtig": "6 Meter",
+    "falsch": [
+      "11 Meter",
+      "16 Meter"
+    ],
+    "erklaerung": "Die Schusszone reicht 6 Meter weit ins Feld.",
+    "bild": "bild-torschusszone",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-019",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wo startet das Spiel nach einem Tor beim 3 gegen 3?",
+    "richtig": "An der Grundlinie",
+    "falsch": [
+      "In der Mitte beim Anstoß",
+      "Am Elfmeterpunkt"
+    ],
+    "erklaerung": "Nach einem Tor geht es an der Grundlinie weiter. Die Grundlinie ist die Linie hinter den Toren.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-020",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Wann darf der Gegner nach einem Tor wieder in die Schusszone?",
+    "richtig": "Wenn der Ball einmal herausgespielt wurde",
+    "falsch": [
+      "Sofort",
+      "Nach einer Minute"
+    ],
+    "erklaerung": "Erst muss der Ball einmal aus der Schusszone gespielt werden. Dann darf der Gegner wieder hinein.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-021",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Es steht unentschieden. Wer gewinnt beim 3 gegen 3?",
+    "richtig": "Wer das letzte Tor geschossen hat",
+    "falsch": [
+      "Beide Teams verlieren",
+      "Das Team mit mehr Kindern"
+    ],
+    "erklaerung": "Bei Gleichstand gewinnt das Team mit dem letzten Tor.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-022",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Ein Spiel endet 0:0. Wie findet ihr den Sieger?",
+    "richtig": "Mit Schere, Stein, Papier",
+    "falsch": [
+      "Mit Elfmeterschießen",
+      "Der Trainer entscheidet"
+    ],
+    "erklaerung": "Bei 0:0 spielt ihr eine Runde Schere, Stein, Papier.",
+    "bild": "bild-schere-stein-papier",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-023",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wo wird beim 3 gegen 3 eine Ecke gemacht?",
+    "richtig": "An der Grenze der Schusszone",
+    "falsch": [
+      "Direkt an der Eckfahne",
+      "In der Mitte des Feldes"
+    ],
+    "erklaerung": "Die Ecke gibt es dort, wo die Schusszone endet, also bei 6 Metern.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-024",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Dein Team hat den Ball an der Grundlinie. Was macht der Gegner?",
+    "richtig": "Er geht aus der Schusszone",
+    "falsch": [
+      "Er stellt sich direkt davor",
+      "Er holt sich den Ball"
+    ],
+    "erklaerung": "Der Gegner geht aus eurer Schusszone. Er darf erst angreifen, wenn der Ball draußen ist.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-025",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie geht ein Penalty bei den Kleinen?",
+    "richtig": "Allein auf einen Verteidiger zudribbeln",
+    "falsch": [
+      "Vom Elfmeterpunkt schießen",
+      "Auf eine Torwand schießen"
+    ],
+    "erklaerung": "Du startest in der Mitte und dribbelst allein auf einen Verteidiger zu.",
+    "bild": "bild-penalty-dribbeln",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-026",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie groß ist das Feld beim 3 gegen 3 ungefähr?",
+    "richtig": "26 mal 20 Meter",
+    "falsch": [
+      "70 mal 50 Meter",
+      "100 mal 60 Meter"
+    ],
+    "erklaerung": "Das Feld ist ungefähr 26 Meter lang und 20 Meter breit.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-027",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie viele 3-gegen-3-Felder passen auf einen großen Fußballplatz?",
+    "richtig": "Etwa 8",
+    "falsch": [
+      "Etwa 2",
+      "Etwa 30"
+    ],
+    "erklaerung": "Auf einen großen Platz passen meistens acht Kinderfußball-Felder.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-028",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Es fehlen Minitore. Was kann man nehmen?",
+    "richtig": "Tore aus Stangen oder Hütchen",
+    "falsch": [
+      "Gar nichts, dann fällt es aus",
+      "Zwei große Tore"
+    ],
+    "erklaerung": "Man kann Tore aus Stangen oder Hütchen aufbauen.",
+    "bild": "bild-huetchentor",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-029",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie viele Kinder dürfen beim 3 gegen 3 höchstens am Rand warten?",
+    "richtig": "Drei",
+    "falsch": [
+      "Fünf",
+      "Zehn"
+    ],
+    "erklaerung": "Es warten nie mehr Kinder am Rand, als auf dem Feld spielen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-030",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Ab wie vielen Kindern soll es beim 3 gegen 3 ein zweites Team geben?",
+    "richtig": "Ab 6 Kindern",
+    "falsch": [
+      "Ab 3 Kindern",
+      "Ab 12 Kindern"
+    ],
+    "erklaerung": "Mit sechs Kindern könnt ihr zwei Teams bilden. Dann spielen alle mehr.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-031",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Gibt es bei G- und F-Jugend eine Meisterschaft mit Tabelle?",
+    "richtig": "Nein, es gibt Festivals",
+    "falsch": [
+      "Ja, mit Tabelle",
+      "Ja, mit Pokal für den Ersten"
+    ],
+    "erklaerung": "Statt einer Meisterschaft gibt es Festivals und kurze Turniere.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-032",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Was machen die Kinder zwischen zwei Spielen beim Festival?",
+    "richtig": "Feld wechseln und etwas trinken",
+    "falsch": [
+      "Nach Hause fahren",
+      "Elfmeter üben"
+    ],
+    "erklaerung": "In der kurzen Pause wechselt ihr das Feld und trinkt etwas.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-033",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Wie viele Tore stehen beim 3 gegen 3 in der Halle?",
+    "richtig": "Vier Minitore",
+    "falsch": [
+      "Zwei Handballtore",
+      "Ein Tor"
+    ],
+    "erklaerung": "Auch in der Halle spielt ihr beim 3 gegen 3 auf vier Minitore.",
+    "bild": "bild-vier-minitore",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-034",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F"
+    ],
+    "klassen": [
+      0,
+      2
+    ],
+    "frage": "Gibt es beim 3 gegen 3 in der Halle einen Torwart?",
+    "richtig": "Nein",
+    "falsch": [
+      "Ja, einen pro Team",
+      "Ja, aber nur bei Ecken"
+    ],
+    "erklaerung": "In der Halle gibt es beim 2 gegen 2 und 3 gegen 3 keinen Torwart.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-035",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Was machen alle Kinder vor und nach jedem Spiel?",
+    "richtig": "Sich abklatschen",
+    "falsch": [
+      "Sich verbeugen",
+      "Ein Lied singen"
+    ],
+    "erklaerung": "Vor und nach dem Spiel klatschen sich alle einmal ab. Das gehört zum Fair Play.",
+    "bild": "bild-abklatschen",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-036",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Ein Team liegt mit 3 Toren hinten. Was darf es tun?",
+    "richtig": "Ein Kind mehr aufs Feld schicken",
+    "falsch": [
+      "Einen Elfmeter schießen",
+      "Das Spiel neu anfangen"
+    ],
+    "erklaerung": "Das Team darf ein Kind mehr einsetzen, bis es nur noch ein Tor zurückliegt.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-037",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Was dürfen Eltern am Spielfeldrand?",
+    "richtig": "Laut anfeuern",
+    "falsch": [
+      "Den Kindern zurufen, was sie tun sollen",
+      "Aufs Feld laufen"
+    ],
+    "erklaerung": "Eltern sind Fans. Sie jubeln und feuern an. Anweisungen geben sie nicht.",
+    "bild": "bild-fans-jubeln",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-038",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Was macht der Trainer beim Kinderfußball-Spiel?",
+    "richtig": "Er hilft nur, wenn es nötig ist",
+    "falsch": [
+      "Er pfeift jedes Foul",
+      "Er spielt selbst mit"
+    ],
+    "erklaerung": "Der Trainer begleitet das Spiel. Er hilft nur bei Streit oder wenn etwas passiert.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-039",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Wann wird beim Kinderfußball spätestens gewechselt?",
+    "richtig": "Nach 2 Minuten",
+    "falsch": [
+      "Nach 20 Minuten",
+      "Nur in der Pause"
+    ],
+    "erklaerung": "Gewechselt wird bei jedem Tor oder spätestens nach 2 Minuten.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-040",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Wie weit müssen Gegner beim Eindribbeln weg sein?",
+    "richtig": "3 Meter",
+    "falsch": [
+      "1 Meter",
+      "9 Meter"
+    ],
+    "erklaerung": "Die anderen Kinder bleiben 3 Meter weg. So hast du Platz.",
+    "bild": "bild-eindribbeln",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-041",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Du hast den Ball eingedribbelt. Darfst du gleich aufs Tor schießen?",
+    "richtig": "Ja, das darfst du",
+    "falsch": [
+      "Nein, erst muss jemand passen",
+      "Nur mit dem Kopf"
+    ],
+    "erklaerung": "Nach dem Eindribbeln darfst du selbst direkt ein Tor schießen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-042",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Ein Einpass rollt direkt ins Tor. Zählt das?",
+    "richtig": "Nein, das zählt nicht",
+    "falsch": [
+      "Ja, ganz normal",
+      "Ja, sogar doppelt"
+    ],
+    "erklaerung": "Aus einem Einpass gibt es kein direktes Tor. Erst muss jemand anderes den Ball spielen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-043",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Wie soll ein Spiel beim Festival anfangen?",
+    "richtig": "Mit einem Fair-Play-Anstoß",
+    "falsch": [
+      "Mit einem Elfmeter",
+      "Mit einem Kopfball"
+    ],
+    "erklaerung": "Für den Start wird ein Fair-Play-Anstoß empfohlen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-044",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Einem Team fehlen Kinder. Was macht man?",
+    "richtig": "Man leiht sich Kinder aus",
+    "falsch": [
+      "Das Team darf nicht spielen",
+      "Das Team verliert sofort"
+    ],
+    "erklaerung": "Die Teams leihen sich gegenseitig Kinder aus. So können alle spielen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_gegen_3_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-045",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "Warum spielen Kinder auf kleinen Feldern mit wenigen Kindern?",
+    "richtig": "Jeder hat oft den Ball",
+    "falsch": [
+      "Weil es billiger ist",
+      "Damit es schneller vorbei ist"
+    ],
+    "erklaerung": "In kleinen Teams kommt jedes Kind viel öfter an den Ball.",
+    "quelle": "https://www.dfb.de/news/detail/faq-alles-zu-den-neuen-spielformen-im-kinderfussball-236371/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-046",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Warum gibt es Eindribbeln statt Einwurf?",
+    "richtig": "Damit es kaum Kopfbälle gibt",
+    "falsch": [
+      "Weil Kinder nicht werfen dürfen",
+      "Damit das Spiel länger dauert"
+    ],
+    "erklaerung": "Wenn der Ball flach bleibt, gibt es kaum Kopfbälle. Das schützt den Kopf.",
+    "quelle": "https://www.dfb.de/news/detail/bundestag-bestaetigt-neue-spielformen-im-kinderfussball-ab-2024-237711/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-047",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      0,
+      4
+    ],
+    "frage": "In welcher Jugend steht zum ersten Mal ein Torwart im Tor?",
+    "richtig": "F-Jugend",
+    "falsch": [
+      "G-Jugend",
+      "D-Jugend"
+    ],
+    "erklaerung": "Beim 3+1 der F-Jugend gibt es zum ersten Mal einen Torwart.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-048",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Welcher Ball wird beim Kinderfußball in der Halle gespielt?",
+    "richtig": "Ein Futsal-Ball",
+    "falsch": [
+      "Ein Handball",
+      "Ein Volleyball"
+    ],
+    "erklaerung": "In der Halle nimmt man einen leichten Futsal-Ball. Der springt weniger.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-049",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Gibt es beim Kinderfußball in der Halle eine Bande?",
+    "richtig": "Nein, ohne Bande",
+    "falsch": [
+      "Ja, rundherum",
+      "Nur hinter den Toren"
+    ],
+    "erklaerung": "Gespielt wird ohne Bande. Der Ball kann ins Aus gehen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-050",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "G",
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Wie wird in der Halle eine Ecke ausgeführt?",
+    "richtig": "Flach einkicken oder eindribbeln",
+    "falsch": [
+      "Mit beiden Händen einwerfen",
+      "Hoch in den Strafraum flanken"
+    ],
+    "erklaerung": "In der Halle wird der Ball flach eingekickt oder eingedribbelt.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-051",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Welche Jugend ist U8 und U9?",
+    "richtig": "F-Jugend",
+    "falsch": [
+      "G-Jugend",
+      "E-Jugend"
+    ],
+    "erklaerung": "Mit 7 bis 8 Jahren spielst du meistens in der F-Jugend.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-052",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Nach der F-Jugend kommst du in die …",
+    "richtig": "E-Jugend",
+    "falsch": [
+      "G-Jugend",
+      "A-Jugend"
+    ],
+    "erklaerung": "Nach der F-Jugend kommt die E-Jugend.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-053",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Welche zwei Spielformen hat die F-Jugend in Niedersachsen?",
+    "richtig": "3 gegen 3 und 3+1 gegen 3+1",
+    "falsch": [
+      "7 gegen 7 und 9 gegen 9",
+      "11 gegen 11"
+    ],
+    "erklaerung": "Die F-Jugend spielt 3 gegen 3 auf Minitore und 3+1 gegen 3+1 auf zwei Tore.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-054",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Wofür steht die 1 beim 3+1 gegen 3+1?",
+    "richtig": "Für den Torwart",
+    "falsch": [
+      "Für den Trainer",
+      "Für den Kapitän"
+    ],
+    "erklaerung": "Drei Kinder spielen im Feld, eins steht im Tor.",
+    "bild": "bild-drei-plus-eins",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-055",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Wie viele Tore stehen beim 3+1 gegen 3+1?",
+    "richtig": "Zwei",
+    "falsch": [
+      "Vier",
+      "Sechs"
+    ],
+    "erklaerung": "Beim 3+1 hat jedes Team ein Tor mit Torwart.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-056",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Wie hoch ist das Tor beim 3+1 der F-Jugend?",
+    "richtig": "1,65 Meter",
+    "falsch": [
+      "2,44 Meter",
+      "3 Meter"
+    ],
+    "erklaerung": "Das Jugendtor wird für die F-Jugend niedriger gemacht, auf 1,65 Meter.",
+    "bild": "bild-jugendtor",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-057",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      1,
+      2
+    ],
+    "frage": "Wo darf der Torwart beim 3+1 den Ball in die Hand nehmen?",
+    "richtig": "In der 6-Meter-Zone",
+    "falsch": [
+      "In der ganzen eigenen Hälfte",
+      "Auf dem ganzen Feld"
+    ],
+    "erklaerung": "Hütchen bei 6 Metern zeigen, wo der Torwart die Hand nehmen darf.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-058",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F"
+    ],
+    "klassen": [
+      2,
+      2
+    ],
+    "frage": "Torwart nimmt einen Rückpass in die Hand. Was gibt es?",
+    "richtig": "Indirekten Freistoß an der 8-Meter-Linie",
+    "falsch": [
+      "Elfmeter",
+      "Rote Karte"
+    ],
+    "erklaerung": "Nach einem Rückpass darf der Torwart nicht die Hand nehmen. Sonst gibt es einen indirekten Freistoß.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/3_1_gegen_3_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-059",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Wie breit ist das Jugendtor in F- und E-Jugend?",
+    "richtig": "5 Meter",
+    "falsch": [
+      "2 Meter",
+      "7 Meter"
+    ],
+    "erklaerung": "Das Jugendtor ist 5 Meter breit.",
+    "bild": "bild-jugendtor",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-060",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Ab wo darf man beim 3+1 und 4+1 Tore schießen?",
+    "richtig": "Ab der Mittellinie",
+    "falsch": [
+      "Von überall",
+      "Nur aus der Schusszone"
+    ],
+    "erklaerung": "Tore zählen nur aus der gegnerischen Hälfte, also ab der Mittellinie.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-061",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Darf der Torwart beim Abstoß direkt über die Mittellinie schießen?",
+    "richtig": "Nein, erst in der eigenen Hälfte abspielen",
+    "falsch": [
+      "Ja, so weit er will",
+      "Ja, aber nur flach"
+    ],
+    "erklaerung": "Der Ball muss in der eigenen Hälfte noch einmal berührt werden, bevor er über die Mittellinie geht.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-062",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Wo startet das Spiel nach einem Tor beim 3+1 und 4+1?",
+    "richtig": "Beim Torwart",
+    "falsch": [
+      "In der Mitte beim Anstoß",
+      "An der Eckfahne"
+    ],
+    "erklaerung": "Nach einem Tor wird gewechselt, dann startet das Spiel beim Torwart.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-063",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Wo wird beim 3+1 und 4+1 eine Ecke ausgeführt?",
+    "richtig": "An der Ecke der Grundlinie",
+    "falsch": [
+      "An der Mittellinie",
+      "Am Rand der Schusszone"
+    ],
+    "erklaerung": "Mit zwei Jugendtoren gibt es eine ganz normale Ecke von der Ecke des Feldes.",
+    "bild": "bild-eckfahne",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-064",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      1,
+      4
+    ],
+    "frage": "Wie bringt der Torwart den Ball nach Toraus ins Spiel?",
+    "richtig": "Abstoß, Abwurf oder Abschlag",
+    "falsch": [
+      "Mit einem Einwurf",
+      "Mit einem Kopfball"
+    ],
+    "erklaerung": "Der Torwart darf den Ball abstoßen, werfen oder aus der Hand schießen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-065",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E"
+    ],
+    "klassen": [
+      2,
+      4
+    ],
+    "frage": "In der Halle: Welcher Freistoß gilt beim Kinderfußball?",
+    "richtig": "Indirekter Freistoß",
+    "falsch": [
+      "Direkter Freistoß",
+      "Gar kein Freistoß"
+    ],
+    "erklaerung": "In der Halle sind alle Freistöße indirekt. Erst muss ein zweites Kind den Ball berühren.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-066",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E",
+      "D"
+    ],
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Aus wie vielen Metern schießt man in der Jugend den Strafstoß?",
+    "richtig": "8 Meter",
+    "falsch": [
+      "11 Meter",
+      "16 Meter"
+    ],
+    "erklaerung": "In F-, E- und D-Jugend wird der Strafstoß aus 8 Metern geschossen.",
+    "bild": "bild-strafstoss",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-067",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "F",
+      "E",
+      "D"
+    ],
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Ein Mitspieler passt zum Torwart zurück. Darf er ihn fangen?",
+    "richtig": "Nein, nur mit dem Fuß spielen",
+    "falsch": [
+      "Ja, immer",
+      "Ja, aber nur kurz"
+    ],
+    "erklaerung": "Das ist die Rückpassregel. Der Torwart spielt den Ball dann mit dem Fuß weiter.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-068",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Welche Jugend ist U10 und U11?",
+    "richtig": "E-Jugend",
+    "falsch": [
+      "F-Jugend",
+      "D-Jugend"
+    ],
+    "erklaerung": "In der 3. und 4. Klasse spielst du meistens in der E-Jugend.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-069",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Nach der E-Jugend kommst du in die …",
+    "richtig": "D-Jugend",
+    "falsch": [
+      "F-Jugend",
+      "G-Jugend"
+    ],
+    "erklaerung": "Nach der E-Jugend kommt die D-Jugend.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-070",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie spielt die E-Jugend in Niedersachsen?",
+    "richtig": "4+1 gegen 4+1",
+    "falsch": [
+      "3 gegen 3",
+      "11 gegen 11"
+    ],
+    "erklaerung": "Die E-Jugend spielt mit vier Feldspielern und einem Torwart pro Team.",
+    "bild": "bild-vier-plus-eins",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-071",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie groß ist das Feld beim 4+1 der E-Jugend?",
+    "richtig": "40 mal 25 Meter",
+    "falsch": [
+      "26 mal 20 Meter",
+      "70 mal 50 Meter"
+    ],
+    "erklaerung": "Das E-Jugend-Feld ist ungefähr 40 Meter lang und 25 Meter breit.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-072",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie hoch ist das Tor in der E-Jugend?",
+    "richtig": "2 Meter",
+    "falsch": [
+      "1 Meter",
+      "3 Meter"
+    ],
+    "erklaerung": "Das Jugendtor der E-Jugend ist 5 Meter breit und 2 Meter hoch.",
+    "bild": "bild-jugendtor",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-073",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Welche Ballgröße spielt die E-Jugend?",
+    "richtig": "Größe 4",
+    "falsch": [
+      "Größe 3",
+      "Größe 5"
+    ],
+    "erklaerung": "Die E-Jugend spielt mit einem Leichtball in Größe 4.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-074",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wo darf der Torwart beim 4+1 den Ball in die Hand nehmen?",
+    "richtig": "In der 10-Meter-Zone",
+    "falsch": [
+      "In der 6-Meter-Zone",
+      "Auf dem ganzen Feld"
+    ],
+    "erklaerung": "Hütchen bei 10 Metern zeigen die Zone, in der der Torwart die Hand nehmen darf.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-075",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Was ist der Twin-Modus in der E-Jugend?",
+    "richtig": "Zwei Spiele auf zwei Feldern gleichzeitig",
+    "falsch": [
+      "Zwei Torhüter in einem Tor",
+      "Ein Spiel mit zwei Bällen"
+    ],
+    "erklaerung": "Beide Vereine bilden je zwei Teams. Die spielen auf zwei Feldern nebeneinander.",
+    "bild": "bild-twin-modus",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-076",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Ab wie vielen Kindern spielt ein E-Team im Twin-Modus?",
+    "richtig": "Ab 10 Kindern",
+    "falsch": [
+      "Ab 5 Kindern",
+      "Ab 20 Kindern"
+    ],
+    "erklaerung": "Mit mindestens zehn Kindern gibt es zwei Teams auf zwei Feldern.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-077",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie viele Kinder dürfen beim 4+1 höchstens am Rand warten?",
+    "richtig": "Vier",
+    "falsch": [
+      "Zwei",
+      "Elf"
+    ],
+    "erklaerung": "Pro Team gibt es höchstens vier Wechselspieler.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-078",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie lange spielt die E-Jugend höchstens insgesamt?",
+    "richtig": "60 Minuten",
+    "falsch": [
+      "90 Minuten",
+      "20 Minuten"
+    ],
+    "erklaerung": "Die ganze Spielzeit beträgt höchstens 60 Minuten, oft aufgeteilt in drei mal 20.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-079",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Wie geht es in der E-Jugend nach einem Seitenaus weiter?",
+    "richtig": "Eindribbeln oder Einpassen",
+    "falsch": [
+      "Einwurf mit beiden Händen",
+      "Abstoß vom Tor"
+    ],
+    "erklaerung": "Auch in der E-Jugend wird der Ball reingedribbelt oder reingepasst.",
+    "bild": "bild-eindribbeln",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-080",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Gibt es in der E-Jugend Abseits?",
+    "richtig": "Nein, noch nicht",
+    "falsch": [
+      "Ja, wie bei den Großen",
+      "Nur bei Ecken"
+    ],
+    "erklaerung": "Von der G- bis zur E-Jugend gibt es kein Abseits.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-081",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E"
+    ],
+    "klassen": [
+      3,
+      4
+    ],
+    "frage": "Welche Tore stehen bei der E-Jugend in der Halle?",
+    "richtig": "Handballtore",
+    "falsch": [
+      "Minitore",
+      "Große 7-Meter-Tore"
+    ],
+    "erklaerung": "In der Halle spielt die E-Jugend auf zwei Handballtore.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-082",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E",
+      "D"
+    ],
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie viel Spielzeit soll jedes Kind mindestens bekommen?",
+    "richtig": "Drei Viertel der Spielzeit",
+    "falsch": [
+      "Ein Viertel der Spielzeit",
+      "Nur wer gut ist, spielt"
+    ],
+    "erklaerung": "Jedes Kind soll mindestens 75 Prozent der Spielzeit auf dem Feld sein.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/4_1_gegen_4_1_NFV-Rahmenrichtlinien_Kinderfu%C3%9Fball_26-27.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-083",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E",
+      "D"
+    ],
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welcher Jugend kann Abseits zum ersten Mal gelten?",
+    "richtig": "In der D-Jugend",
+    "falsch": [
+      "In der F-Jugend",
+      "In der E-Jugend"
+    ],
+    "erklaerung": "Ab der D-Jugend kann Abseits gelten. Vorher gibt es keins.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/6_1_gegen_6_1_NFV-Rahmenrichtlinien_D-Jugend.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-084",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E",
+      "D"
+    ],
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Seit welcher Saison gelten die neuen Kinderfußball-Spielformen verbindlich?",
+    "richtig": "Seit 2024/25",
+    "falsch": [
+      "Seit 1990/91",
+      "Erst ab 2030/31"
+    ],
+    "erklaerung": "Seit der Saison 2024/25 spielen G-, F- und E-Jugend überall so.",
+    "quelle": "https://www.dfb.de/news/detail/bundestag-bestaetigt-neue-spielformen-im-kinderfussball-ab-2024-237711/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-085",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Welche Jugend ist U12 und U13?",
+    "richtig": "D-Jugend",
+    "falsch": [
+      "E-Jugend",
+      "C-Jugend"
+    ],
+    "erklaerung": "In der 5. und 6. Klasse spielst du meistens in der D-Jugend.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-086",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Welche Spielformen nennt die NFV-Jugendordnung für die D-Jugend?",
+    "richtig": "9 gegen 9 oder 7 gegen 7",
+    "falsch": [
+      "4+1 gegen 4+1",
+      "11 gegen 11"
+    ],
+    "erklaerung": "Die Jugendordnung nennt für die D-Jugend 9 gegen 9 oder 7 gegen 7.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-087",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Welche Spielform testet der NFV 2026/27 in der D-Jugend?",
+    "richtig": "6+1 gegen 6+1",
+    "falsch": [
+      "3 gegen 3",
+      "11 gegen 11"
+    ],
+    "erklaerung": "In Pilotprojekten spielt die D-Jugend 6+1 gegen 6+1, als Schritt nach dem 4+1 der E-Jugend.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/6_1_gegen_6_1_NFV-Rahmenrichtlinien_D-Jugend.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-088",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie groß ist das Feld beim 9 gegen 9 ungefähr?",
+    "richtig": "70 mal 50 Meter",
+    "falsch": [
+      "40 mal 25 Meter",
+      "26 mal 20 Meter"
+    ],
+    "erklaerung": "Das 9er-Feld der D-Jugend ist ungefähr 70 mal 50 Meter groß.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-089",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Das 9er-Feld der D-Jugend reicht von …",
+    "richtig": "Strafraum zu Strafraum",
+    "falsch": [
+      "Torlinie zu Torlinie",
+      "Mittellinie zu Eckfahne"
+    ],
+    "erklaerung": "Gespielt wird auf dem großen Platz vom einen 16-Meter-Raum zum anderen.",
+    "bild": "bild-d-feld",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-090",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie groß darf das Feld beim 7 gegen 7 der D-Jugend höchstens sein?",
+    "richtig": "Ein halbes Großfeld",
+    "falsch": [
+      "Ein ganzes Großfeld",
+      "Ein Viertel Großfeld"
+    ],
+    "erklaerung": "Beim 7 gegen 7 ist das Feld höchstens so groß wie ein halber großer Platz.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-091",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie groß sind die Tore in der D-Jugend?",
+    "richtig": "5 mal 2 Meter",
+    "falsch": [
+      "7,32 mal 2,44 Meter",
+      "1,20 mal 0,80 Meter"
+    ],
+    "erklaerung": "Auch die D-Jugend spielt auf Jugendtore, 5 Meter breit und 2 Meter hoch.",
+    "bild": "bild-jugendtor",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-092",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie lange spielt die D-Jugend insgesamt?",
+    "richtig": "60 Minuten",
+    "falsch": [
+      "90 Minuten",
+      "40 Minuten"
+    ],
+    "erklaerung": "Die D-Jugend spielt insgesamt 60 Minuten. Man kann sie in Hälften, Drittel oder Viertel teilen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-093",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie oft darf in der D-Jugend gewechselt werden?",
+    "richtig": "Beliebig oft",
+    "falsch": [
+      "Nur dreimal",
+      "Gar nicht"
+    ],
+    "erklaerung": "Wechselspieler dürfen in der D-Jugend beliebig oft rein und raus.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-094",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Kann die D-Jugend eine Meisterschaftsrunde spielen?",
+    "richtig": "Ja, das ist möglich",
+    "falsch": [
+      "Nein, nur Festivals",
+      "Nein, nur Hallenturniere"
+    ],
+    "erklaerung": "Die D-Jugend kann in einer Meisterschaftsrunde oder im Twin-Modus spielen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-095",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Welche Ballgröße spielt die D-Jugend?",
+    "richtig": "Größe 4 oder 5",
+    "falsch": [
+      "Größe 3",
+      "Größe 2"
+    ],
+    "erklaerung": "Die D-Jugend spielt mit Größe 4 oder 5 und 350 Gramm.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-096",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie schwer ist der Ball der D-Jugend?",
+    "richtig": "350 Gramm",
+    "falsch": [
+      "290 Gramm",
+      "450 Gramm"
+    ],
+    "erklaerung": "Der D-Jugend-Ball wiegt 350 Gramm. Der Ball der Kleinen wiegt 290 Gramm.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-097",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Wie groß ist der Strafraum in der D-Jugend ungefähr?",
+    "richtig": "29 mal 12 Meter",
+    "falsch": [
+      "40 mal 16 Meter",
+      "10 mal 5 Meter"
+    ],
+    "erklaerung": "Der Strafraum der D-Jugend ist ungefähr 29 Meter breit und 12 Meter tief.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-098",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Was empfiehlt der NFV in der D-Jugend statt Einwurf?",
+    "richtig": "Eindribbeln als Self-Pass",
+    "falsch": [
+      "Einrollen mit der Hand",
+      "Einen Abstoß"
+    ],
+    "erklaerung": "Der Self-Pass hält das Spiel flüssig. Darum wird er statt Einwurf empfohlen.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/6_1_gegen_6_1_NFV-Rahmenrichtlinien_D-Jugend.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-099",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "D"
+    ],
+    "klassen": [
+      5,
+      5
+    ],
+    "frage": "Im Twin-Modus 6+1: Wie viele Kinder pro Team spielen gleichzeitig?",
+    "richtig": "14",
+    "falsch": [
+      "7",
+      "11"
+    ],
+    "erklaerung": "Auf zwei Feldern spielen je sieben Kinder, das sind 14 pro Verein.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/6_1_gegen_6_1_NFV-Rahmenrichtlinien_D-Jugend.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-100",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E",
+      "D"
+    ],
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo stehen die Trainer beim Kinderfußball?",
+    "richtig": "In einer gemeinsamen Coaching-Zone",
+    "falsch": [
+      "Auf dem Spielfeld",
+      "Hinter dem gegnerischen Tor"
+    ],
+    "erklaerung": "Beide Trainer stehen zusammen in einer Coaching-Zone und halten sich zurück.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-jugend-101",
+    "fach": "fussball",
+    "thema": "jugend",
+    "jugend": [
+      "E",
+      "D"
+    ],
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie weit sollen Eltern vom Spielfeld weg stehen?",
+    "richtig": "Mindestens 5 Meter",
+    "falsch": [
+      "Mindestens 1 Meter",
+      "Mindestens 50 Meter"
+    ],
+    "erklaerung": "Empfohlen sind mindestens 5 Meter Abstand. Hütchen zeigen die Grenze.",
+    "quelle": "https://www.nfv.de/fileadmin/user_upload/NFV/Inhalt/Spielbetrieb/Junioren/Kinderfu%C3%9Fball/Anhang_1___2_Jugendordnung_Stand_07-2026.pdf",
+    "geprueft": "2026-12-30",
+    "ablauf": "2027-07-31",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-001",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie viele Spieler hat ein Team bei den Erwachsenen höchstens auf dem Feld?",
+    "richtig": "Elf",
+    "falsch": [
+      "Neun",
+      "Zwölf"
+    ],
+    "erklaerung": "Ein Team spielt mit höchstens elf Spielern, der Torwart zählt mit.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-002",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie viele Spieler braucht ein Team mindestens, damit gespielt wird?",
+    "richtig": "Sieben",
+    "falsch": [
+      "Drei",
+      "Zehn"
+    ],
+    "erklaerung": "Hat ein Team weniger als sieben Spieler, darf das Spiel nicht weiterlaufen.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-003",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      0,
+      3
+    ],
+    "frage": "Wer darf im eigenen Strafraum den Ball mit der Hand spielen?",
+    "richtig": "Der Torwart",
+    "falsch": [
+      "Der Kapitän",
+      "Jeder Verteidiger"
+    ],
+    "erklaerung": "Nur der Torwart darf in seinem Strafraum die Hände benutzen.",
+    "bild": "bild-torwart",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-004",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      0,
+      3
+    ],
+    "frage": "Wer soll Gegentore verhindern?",
+    "richtig": "Der Torwart",
+    "falsch": [
+      "Der Stürmer",
+      "Der Schiedsrichter"
+    ],
+    "erklaerung": "Der Torwart hütet das Tor und hält die Schüsse.",
+    "bild": "bild-torwart",
+    "quelle": "https://www.bundesliga.com/de/faq/fussball-allgemein/torwart-abwehr-mittelfeld-angriff-welche-positionen-gibt-es-im-fussball-22370",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-005",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was ist die Hauptaufgabe eines Mittelstürmers?",
+    "richtig": "Tore schießen",
+    "falsch": [
+      "Das Tor hüten",
+      "Einwürfe machen"
+    ],
+    "erklaerung": "Der Mittelstürmer spielt ganz vorne und soll Tore schießen.",
+    "quelle": "https://www.bundesliga.com/de/faq/fussball-allgemein/torwart-abwehr-mittelfeld-angriff-welche-positionen-gibt-es-im-fussball-22370",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-006",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wo spielen Außenverteidiger?",
+    "richtig": "Hinten auf den Seiten",
+    "falsch": [
+      "Vorne in der Mitte",
+      "Im Tor"
+    ],
+    "erklaerung": "Außenverteidiger spielen in der Abwehr am Rand und stoppen Angriffe über außen.",
+    "quelle": "https://www.bundesliga.com/de/faq/fussball-allgemein/torwart-abwehr-mittelfeld-angriff-welche-positionen-gibt-es-im-fussball-22370",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-007",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie wird der Mittelstürmer oft genannt?",
+    "richtig": "Der Neuner",
+    "falsch": [
+      "Der Einser",
+      "Der Sechser"
+    ],
+    "erklaerung": "Der Mittelstürmer heißt oft Neuner. Der Sechser spielt im defensiven Mittelfeld.",
+    "quelle": "https://www.bundesliga.com/de/faq/fussball-allgemein/torwart-abwehr-mittelfeld-angriff-welche-positionen-gibt-es-im-fussball-22370",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-008",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Welche Aufgabe hat ein Sechser?",
+    "richtig": "Er verbindet Abwehr und Mittelfeld",
+    "falsch": [
+      "Er hält die Elfmeter",
+      "Er macht alle Einwürfe"
+    ],
+    "erklaerung": "Der Sechser ist der defensive Mittelfeldspieler. Er hilft hinten und baut das Spiel auf.",
+    "quelle": "https://www.bundesliga.com/de/faq/fussball-allgemein/torwart-abwehr-mittelfeld-angriff-welche-positionen-gibt-es-im-fussball-22370",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-009",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      0,
+      3
+    ],
+    "frage": "Wer leitet ein Spiel bei den Erwachsenen?",
+    "richtig": "Der Schiedsrichter",
+    "falsch": [
+      "Der Kapitän",
+      "Der Trainer"
+    ],
+    "erklaerung": "Der Schiedsrichter entscheidet auf dem Platz. Seine Entscheidungen gelten.",
+    "bild": "bild-schiedsrichter",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-010",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was muss der Kapitän am Arm tragen?",
+    "richtig": "Eine Kapitänsbinde",
+    "falsch": [
+      "Eine Uhr",
+      "Ein Schweißband"
+    ],
+    "erklaerung": "Jedes Team hat einen Kapitän mit einer Armbinde.",
+    "bild": "bild-kapitaensbinde",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-011",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Welcher Buchstabe steht oft auf der Kapitänsbinde?",
+    "richtig": "C",
+    "falsch": [
+      "K",
+      "T"
+    ],
+    "erklaerung": "Das C steht für Captain, das englische Wort für Kapitän.",
+    "bild": "bild-kapitaensbinde",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-012",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was gehört zur Pflicht-Ausrüstung eines Spielers?",
+    "richtig": "Schienbeinschoner",
+    "falsch": [
+      "Handschuhe",
+      "Eine Mütze"
+    ],
+    "erklaerung": "Trikot, kurze Hose, Stutzen, Schienbeinschoner und Schuhe sind Pflicht.",
+    "bild": "bild-schienbeinschoner",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-013",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wo trägt man die Schienbeinschoner?",
+    "richtig": "Unter den Stutzen",
+    "falsch": [
+      "Über den Stutzen",
+      "In der Sporttasche"
+    ],
+    "erklaerung": "Die Stutzen müssen die Schienbeinschoner bedecken.",
+    "bild": "bild-schienbeinschoner",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-014",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Welche Farben tragen die Torhüter?",
+    "richtig": "Andere Farben als alle anderen",
+    "falsch": [
+      "Dieselben Trikots wie ihr Team",
+      "Immer schwarze Trikots"
+    ],
+    "erklaerung": "Torhüter müssen sich von allen Spielern und vom Schiri gut unterscheiden.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-015",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Ein Spieler verliert den Schuh und schießt ein Tor. Zählt es?",
+    "richtig": "Ja, das Tor zählt",
+    "falsch": [
+      "Nein, das zählt nicht",
+      "Nur mit Videobeweis"
+    ],
+    "erklaerung": "Verliert man aus Versehen einen Schuh, zählt das Tor. Den Schuh zieht man danach schnell wieder an.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-016",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wie lange dauert ein Spiel bei den Erwachsenen?",
+    "richtig": "2 mal 45 Minuten",
+    "falsch": [
+      "2 mal 30 Minuten",
+      "2 mal 20 Minuten"
+    ],
+    "erklaerung": "Ein Spiel hat zwei Halbzeiten mit je 45 Minuten.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-017",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie lange dauert eine Verlängerung bei den Erwachsenen höchstens?",
+    "richtig": "2 mal 15 Minuten",
+    "falsch": [
+      "2 mal 45 Minuten",
+      "2 mal 30 Minuten"
+    ],
+    "erklaerung": "Eine Verlängerung hat zwei gleich lange Hälften von höchstens 15 Minuten.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-018",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wo liegt der Ball beim Anstoß?",
+    "richtig": "Auf dem Anstoßpunkt in der Mitte",
+    "falsch": [
+      "Am Elfmeterpunkt",
+      "An der Eckfahne"
+    ],
+    "erklaerung": "Der Anstoß wird vom Punkt in der Mitte des Feldes ausgeführt.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-019",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wo stehen alle Spieler beim Anstoß?",
+    "richtig": "In der eigenen Hälfte",
+    "falsch": [
+      "Wo sie wollen",
+      "Im eigenen Strafraum"
+    ],
+    "erklaerung": "Beim Anstoß sind alle in ihrer Hälfte, nur der Schütze steht am Ball.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-020",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Kann man aus dem Anstoß direkt ein Tor schießen?",
+    "richtig": "Ja, das zählt",
+    "falsch": [
+      "Nein, nie",
+      "Nur in der zweiten Halbzeit"
+    ],
+    "erklaerung": "Aus dem Anstoß darf man direkt aufs gegnerische Tor schießen.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-021",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie heißt der Kreis in der Mitte des Feldes?",
+    "richtig": "Anstoßkreis",
+    "falsch": [
+      "Torraum",
+      "Strafraum"
+    ],
+    "erklaerung": "In der Mitte liegt der Anstoßkreis. Er hat einen Radius von 9,15 Metern.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-022",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie heißt der kleine Raum direkt vor dem Tor?",
+    "richtig": "Torraum",
+    "falsch": [
+      "Anstoßkreis",
+      "Eckbereich"
+    ],
+    "erklaerung": "Direkt vor dem Tor liegt der Torraum. Er ist kleiner als der Strafraum.",
+    "bild": "bild-strafraum",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-023",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie weit reicht der Strafraum ins Feld?",
+    "richtig": "16,5 Meter",
+    "falsch": [
+      "5,5 Meter",
+      "11 Meter"
+    ],
+    "erklaerung": "Der Strafraum reicht 16,5 Meter weit ins Feld.",
+    "bild": "bild-strafraum",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-024",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie heißen die langen Linien an der Seite des Feldes?",
+    "richtig": "Seitenlinien",
+    "falsch": [
+      "Torlinien",
+      "Mittellinien"
+    ],
+    "erklaerung": "Die langen Linien sind Seitenlinien, die kurzen sind Torlinien.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-025",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie groß ist das Tor bei den Erwachsenen?",
+    "richtig": "7,32 Meter breit, 2,44 Meter hoch",
+    "falsch": [
+      "5 Meter breit, 2 Meter hoch",
+      "10 Meter breit, 3 Meter hoch"
+    ],
+    "erklaerung": "Das große Tor ist 7,32 Meter breit und 2,44 Meter hoch.",
+    "bild": "bild-grosses-tor",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-026",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie schwer ist ein Spielball bei den Erwachsenen?",
+    "richtig": "410 bis 450 Gramm",
+    "falsch": [
+      "100 bis 150 Gramm",
+      "1 bis 2 Kilogramm"
+    ],
+    "erklaerung": "Zum Spielbeginn wiegt der Ball zwischen 410 und 450 Gramm.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-027",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Der Ball liegt genau auf der Seitenlinie. Ist er im Aus?",
+    "richtig": "Nein, er ist noch im Spiel",
+    "falsch": [
+      "Ja, er ist im Aus",
+      "Nur wenn er still liegt"
+    ],
+    "erklaerung": "Der Ball ist erst im Aus, wenn er die Linie ganz überquert hat.",
+    "bild": "bild-ball-auf-linie",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-028",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Mit wie vielen Händen wirft man beim Einwurf?",
+    "richtig": "Mit beiden Händen",
+    "falsch": [
+      "Mit einer Hand",
+      "Mit gar keiner, man schießt"
+    ],
+    "erklaerung": "Beim Einwurf wirft man mit beiden Händen von hinten über den Kopf.",
+    "bild": "bild-einwurf",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-029",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo müssen beim Einwurf die Füße sein?",
+    "richtig": "Am Boden, auf oder hinter der Linie",
+    "falsch": [
+      "Ein Fuß darf in der Luft sein",
+      "Beide im Spielfeld"
+    ],
+    "erklaerung": "Beide Füße berühren beim Einwurf den Boden auf oder hinter der Seitenlinie.",
+    "bild": "bild-einwurf",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-030",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie weit müssen Gegner beim Einwurf weg sein?",
+    "richtig": "2 Meter",
+    "falsch": [
+      "9,15 Meter",
+      "Gar nicht"
+    ],
+    "erklaerung": "Beim Einwurf bleiben die Gegner mindestens 2 Meter weg.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-031",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Kann man aus einem Einwurf direkt ein Tor werfen?",
+    "richtig": "Nein, das zählt nicht",
+    "falsch": [
+      "Ja, ganz normal",
+      "Ja, sogar doppelt"
+    ],
+    "erklaerung": "Aus einem Einwurf gibt es kein direktes Tor.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-032",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Ein Einwurf fliegt direkt ins gegnerische Tor. Was gibt es?",
+    "richtig": "Abstoß",
+    "falsch": [
+      "Tor",
+      "Eckstoß"
+    ],
+    "erklaerung": "Weil das Tor nicht zählt, geht es mit Abstoß für die anderen weiter.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-033",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Ein Einwurf ist falsch ausgeführt. Was passiert?",
+    "richtig": "Der Gegner wirft ein",
+    "falsch": [
+      "Er wird einfach wiederholt",
+      "Es gibt einen Elfmeter"
+    ],
+    "erklaerung": "Wird falsch eingeworfen, bekommt das andere Team den Einwurf.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-034",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Ein Verteidiger schießt den Ball über die eigene Torlinie. Was gibt es?",
+    "richtig": "Eckstoß",
+    "falsch": [
+      "Abstoß",
+      "Einwurf"
+    ],
+    "erklaerung": "Berührt zuletzt ein Verteidiger den Ball, gibt es Ecke für die Angreifer.",
+    "bild": "bild-eckfahne",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-035",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Ein Stürmer schießt am Tor vorbei ins Aus. Was gibt es?",
+    "richtig": "Abstoß",
+    "falsch": [
+      "Eckstoß",
+      "Einwurf"
+    ],
+    "erklaerung": "Berührt zuletzt ein Angreifer den Ball, gibt es Abstoß.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-036",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Von wo wird ein Abstoß ausgeführt?",
+    "richtig": "Aus dem Torraum",
+    "falsch": [
+      "Von der Mittellinie",
+      "Vom Elfmeterpunkt"
+    ],
+    "erklaerung": "Beim Abstoß liegt der Ball irgendwo im Torraum.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-037",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Kann man aus einer Ecke direkt ein Tor schießen?",
+    "richtig": "Ja, das zählt",
+    "falsch": [
+      "Nein, nie",
+      "Nur wenn es jemand berührt"
+    ],
+    "erklaerung": "Geht eine Ecke direkt ins gegnerische Tor, zählt der Treffer.",
+    "bild": "bild-eckfahne",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-038",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie weit müssen Gegner bei einer Ecke weg sein?",
+    "richtig": "9,15 Meter",
+    "falsch": [
+      "2 Meter",
+      "5 Meter"
+    ],
+    "erklaerung": "Bei der Ecke bleiben Gegner 9,15 Meter vom Eckviertelkreis weg.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-039",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Darf man die Eckfahne für die Ecke wegnehmen?",
+    "richtig": "Nein, sie bleibt stehen",
+    "falsch": [
+      "Ja, wenn sie stört",
+      "Ja, der Schütze darf sie umlegen"
+    ],
+    "erklaerung": "Die Eckfahne darf nicht verschoben werden.",
+    "bild": "bild-eckfahne",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-040",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Der Torwart hält den Ball länger als 8 Sekunden. Was gibt es?",
+    "richtig": "Eckstoß für den Gegner",
+    "falsch": [
+      "Elfmeter",
+      "Gelbe Karte"
+    ],
+    "erklaerung": "Hält der Torwart den Ball zu lange fest, bekommt das andere Team eine Ecke.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-041",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie weit ist der Elfmeterpunkt vom Tor weg?",
+    "richtig": "11 Meter",
+    "falsch": [
+      "9 Meter",
+      "16 Meter"
+    ],
+    "erklaerung": "Darum heißt er Elfmeter: 11 Meter vom Tor.",
+    "bild": "bild-elfmeterpunkt",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-042",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wo steht der Torwart beim Elfmeter?",
+    "richtig": "Auf der Torlinie",
+    "falsch": [
+      "Am Elfmeterpunkt",
+      "Am Rand des Strafraums"
+    ],
+    "erklaerung": "Der Torwart bleibt auf der Torlinie, bis der Ball geschossen ist.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-043",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo stehen die anderen Spieler beim Elfmeter?",
+    "richtig": "Außerhalb des Strafraums",
+    "falsch": [
+      "Direkt neben dem Schützen",
+      "Auf der Torlinie"
+    ],
+    "erklaerung": "Alle anderen warten außerhalb des Strafraums und hinter dem Elfmeterpunkt.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-044",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie muss der Ball beim Elfmeter gespielt werden?",
+    "richtig": "Mit dem Fuß nach vorne",
+    "falsch": [
+      "Mit der Hand",
+      "Rückwärts zu einem Mitspieler"
+    ],
+    "erklaerung": "Der Schütze spielt den Ball mit dem Fuß nach vorne.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-045",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie weit muss die Mauer beim Freistoß weg sein?",
+    "richtig": "9,15 Meter",
+    "falsch": [
+      "2 Meter",
+      "20 Meter"
+    ],
+    "erklaerung": "Gegner bleiben beim Freistoß mindestens 9,15 Meter vom Ball weg.",
+    "bild": "bild-mauer",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-046",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was zeigt eine gelbe Karte?",
+    "richtig": "Eine Verwarnung",
+    "falsch": [
+      "Einen Platzverweis",
+      "Ein Tor"
+    ],
+    "erklaerung": "Gelb ist eine Verwarnung. Der Spieler darf weiterspielen.",
+    "bild": "bild-gelbe-karte",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-047",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was bedeutet die rote Karte?",
+    "richtig": "Der Spieler muss vom Feld",
+    "falsch": [
+      "Es gibt einen Freistoß",
+      "Das Spiel ist vorbei"
+    ],
+    "erklaerung": "Rot ist ein Feldverweis. Der Spieler muss den Platz verlassen.",
+    "bild": "bild-rote-karte",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-048",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Ein Spieler wird zum zweiten Mal verwarnt. Was zeigt der Schiri?",
+    "richtig": "Erst Gelb, dann Rot",
+    "falsch": [
+      "Nur noch einmal Gelb",
+      "Gar keine Karte mehr"
+    ],
+    "erklaerung": "Nach der zweiten Verwarnung zeigt der Schiri Gelb und gleich danach Rot.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-049",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wann ist ein Spieler im Abseits?",
+    "richtig": "Er ist näher am Tor als Ball und vorletzter Gegner",
+    "falsch": [
+      "Er steht in der eigenen Hälfte",
+      "Er steht direkt neben dem Ball"
+    ],
+    "erklaerung": "Abseits ist man in der gegnerischen Hälfte, wenn man näher am Tor ist als der Ball und der vorletzte Gegner.",
+    "bild": "bild-abseits",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-050",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Kann man in der eigenen Hälfte im Abseits stehen?",
+    "richtig": "Nein, nie",
+    "falsch": [
+      "Ja, immer",
+      "Ja, bei Ecken"
+    ],
+    "erklaerung": "Abseits gibt es nur in der Hälfte des Gegners.",
+    "bild": "bild-abseits",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-051",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Gibt es Abseits direkt nach einem Einwurf?",
+    "richtig": "Nein, nach Einwurf nie",
+    "falsch": [
+      "Ja, wie sonst auch",
+      "Nur bei Kopfbällen"
+    ],
+    "erklaerung": "Nach Einwurf, Abstoß und Ecke gibt es kein Abseits.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-052",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Was gibt der Schiri bei Abseits?",
+    "richtig": "Indirekten Freistoß",
+    "falsch": [
+      "Elfmeter",
+      "Eckstoß"
+    ],
+    "erklaerung": "Bei Abseits gibt es indirekten Freistoß für die andere Mannschaft.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-053",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Was heißt Vorteil beim Schiedsrichter?",
+    "richtig": "Er lässt nach einem Foul weiterspielen",
+    "falsch": [
+      "Er gibt einen Freistoß ganz nah am Tor",
+      "Ein Team bekommt einen Spieler mehr"
+    ],
+    "erklaerung": "Hat das gefoulte Team gerade eine gute Chance, lässt der Schiri weiterlaufen.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-054",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo kommt ein Einwechselspieler aufs Feld?",
+    "richtig": "An der Mittellinie",
+    "falsch": [
+      "Hinter dem Tor",
+      "An der Eckfahne"
+    ],
+    "erklaerung": "Eingewechselt wird an der Mittellinie, wenn der andere Spieler draußen ist.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-055",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wann darf bei den Erwachsenen eingewechselt werden?",
+    "richtig": "Wenn das Spiel unterbrochen ist",
+    "falsch": [
+      "Mitten in einem Angriff",
+      "Nur in der Halbzeit"
+    ],
+    "erklaerung": "Gewechselt wird in einer Unterbrechung und mit Zeichen des Schiris.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-056",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Darf ein Feldspieler mit dem Torwart den Platz tauschen?",
+    "richtig": "Ja, in einer Pause mit Bescheid",
+    "falsch": [
+      "Nein, nie",
+      "Ja, jederzeit ohne Bescheid"
+    ],
+    "erklaerung": "Das geht in einer Unterbrechung, wenn der Schiedsrichter vorher Bescheid bekommt.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-057",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Darf der Torwart einen Einwurf vom Mitspieler fangen?",
+    "richtig": "Nein, das ist verboten",
+    "falsch": [
+      "Ja, immer",
+      "Ja, aber nur im Torraum"
+    ],
+    "erklaerung": "Kommt der Ball direkt per Einwurf vom Mitspieler, darf der Torwart nicht die Hand nehmen.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-regeln-058",
+    "fach": "fussball",
+    "thema": "regeln",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer schreibt die Fußballregeln für die ganze Welt?",
+    "richtig": "Das IFAB",
+    "falsch": [
+      "Jeder Verein selbst",
+      "Die Fans im Stadion"
+    ],
+    "erklaerung": "Das IFAB gibt die Spielregeln heraus, auf Englisch, Französisch, Deutsch und Spanisch.",
+    "quelle": "https://assets.dfb.de/uploads/000/336/376/original_REGELHEFT_SCHIRIS_2026_27_GESAMT_web.pdf",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-001",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie oft wurden die deutschen Männer Weltmeister?",
+    "richtig": "Viermal",
+    "falsch": [
+      "Zweimal",
+      "Sechsmal"
+    ],
+    "erklaerung": "Deutschland wurde 1954, 1974, 1990 und 2014 Weltmeister.",
+    "bild": "bild-wm-pokal",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-002",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welchem Jahr wurde Deutschland zum ersten Mal Weltmeister?",
+    "richtig": "1954",
+    "falsch": [
+      "1974",
+      "1930"
+    ],
+    "erklaerung": "Den ersten Titel holte Deutschland 1954 in der Schweiz.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-003",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welcher Stadt war das WM-Finale 1954?",
+    "richtig": "Bern",
+    "falsch": [
+      "München",
+      "Rom"
+    ],
+    "erklaerung": "Das Finale 1954 fand im Wankdorfstadion in Bern statt.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-004",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie nennt man den WM-Sieg von 1954?",
+    "richtig": "Das Wunder von Bern",
+    "falsch": [
+      "Das Sommermärchen",
+      "Das Wunder von Rio"
+    ],
+    "erklaerung": "Der Titel von 1954 heißt bis heute das Wunder von Bern.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-005",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Gegen wen gewann Deutschland das WM-Finale 1954?",
+    "richtig": "Ungarn",
+    "falsch": [
+      "Brasilien",
+      "Italien"
+    ],
+    "erklaerung": "Deutschland schlug 1954 die favorisierte Mannschaft aus Ungarn.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-006",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie ging das WM-Finale 1954 aus?",
+    "richtig": "3:2 für Deutschland",
+    "falsch": [
+      "1:0 für Deutschland",
+      "2:1 für Deutschland"
+    ],
+    "erklaerung": "Deutschland lag 0:2 zurück und gewann noch 3:2.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-007",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer war 1954 Kapitän der deutschen Weltmeister?",
+    "richtig": "Fritz Walter",
+    "falsch": [
+      "Franz Beckenbauer",
+      "Philipp Lahm"
+    ],
+    "erklaerung": "Fritz Walter führte die Mannschaft von 1954 als Kapitän an.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-008",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer war 1954 Bundestrainer?",
+    "richtig": "Sepp Herberger",
+    "falsch": [
+      "Joachim Löw",
+      "Helmut Schön"
+    ],
+    "erklaerung": "Sepp Herberger war der Trainer der Weltmeister von 1954.",
+    "quelle": "https://de.wikipedia.org/wiki/Wunder_von_Bern",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-009",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "In welchem Land wurde Deutschland 1974 Weltmeister?",
+    "richtig": "In Deutschland",
+    "falsch": [
+      "In Italien",
+      "In Brasilien"
+    ],
+    "erklaerung": "1974 fand die WM in Deutschland statt, und Deutschland gewann zu Hause.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1974",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-010",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welcher Stadt war das WM-Finale 1974?",
+    "richtig": "München",
+    "falsch": [
+      "Berlin",
+      "Bern"
+    ],
+    "erklaerung": "Das Finale 1974 wurde im Münchner Olympiastadion gespielt.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1974",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-011",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Gegen wen gewann Deutschland das WM-Finale 1974?",
+    "richtig": "Niederlande",
+    "falsch": [
+      "Ungarn",
+      "Argentinien"
+    ],
+    "erklaerung": "Deutschland gewann das Finale 1974 mit 2:1 gegen die Niederlande.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1974",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-012",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer war 1974 Bundestrainer?",
+    "richtig": "Helmut Schön",
+    "falsch": [
+      "Sepp Herberger",
+      "Joachim Löw"
+    ],
+    "erklaerung": "Helmut Schön betreute die Weltmeister von 1974.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1974",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-013",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welchem Land wurde Deutschland 1990 Weltmeister?",
+    "richtig": "Italien",
+    "falsch": [
+      "Spanien",
+      "Frankreich"
+    ],
+    "erklaerung": "Die WM 1990 fand in Italien statt.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1990",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-014",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie fiel das Siegtor im WM-Finale 1990?",
+    "richtig": "Durch einen Elfmeter",
+    "falsch": [
+      "Durch einen Kopfball nach Ecke",
+      "Durch ein Eigentor"
+    ],
+    "erklaerung": "Das Finale 1990 war das erste WM-Finale, das ein Elfmeter entschied.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1990",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-015",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer wurde als Spieler 1974 und als Teamchef 1990 Weltmeister?",
+    "richtig": "Franz Beckenbauer",
+    "falsch": [
+      "Fritz Walter",
+      "Joachim Löw"
+    ],
+    "erklaerung": "Franz Beckenbauer gewann den Titel als Spieler und später als Teamchef.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1990",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-016",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Gegen wen spielte Deutschland in den WM-Finals 1990 und 2014?",
+    "richtig": "Argentinien",
+    "falsch": [
+      "Brasilien",
+      "Niederlande"
+    ],
+    "erklaerung": "Beide Male hieß der Gegner Argentinien, und beide Male gewann Deutschland.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-017",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welcher Stadt war das WM-Finale 2014?",
+    "richtig": "Rio de Janeiro",
+    "falsch": [
+      "Berlin",
+      "Buenos Aires"
+    ],
+    "erklaerung": "Deutschland gewann 2014 im Maracanã-Stadion in Rio de Janeiro.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-018",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie endete das WM-Finale 2014?",
+    "richtig": "1:0 nach Verlängerung",
+    "falsch": [
+      "3:2 nach 90 Minuten",
+      "Im Elfmeterschießen"
+    ],
+    "erklaerung": "Das Siegtor fiel in der Verlängerung, in der 113. Minute.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-019",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie hoch gewann Deutschland 2014 im Halbfinale gegen Brasilien?",
+    "richtig": "7:1",
+    "falsch": [
+      "2:1",
+      "3:0"
+    ],
+    "erklaerung": "Gegen Gastgeber Brasilien gewann Deutschland 7:1.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-020",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer war 2014 Kapitän der deutschen Weltmeister?",
+    "richtig": "Philipp Lahm",
+    "falsch": [
+      "Fritz Walter",
+      "Lothar Matthäus"
+    ],
+    "erklaerung": "Philipp Lahm war 2014 Mannschaftskapitän.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-021",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wer war 2014 Bundestrainer?",
+    "richtig": "Joachim Löw",
+    "falsch": [
+      "Sepp Herberger",
+      "Helmut Schön"
+    ],
+    "erklaerung": "Joachim Löw führte Deutschland 2014 zum vierten Titel.",
+    "quelle": "https://de.wikipedia.org/wiki/Finale_der_Fu%C3%9Fball-Weltmeisterschaft_2014",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-022",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie oft fand eine Männer-WM in Deutschland statt?",
+    "richtig": "Zweimal",
+    "falsch": [
+      "Einmal",
+      "Viermal"
+    ],
+    "erklaerung": "Die WM war 1974 und 2006 in Deutschland.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_2006",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-023",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie nennen viele die WM 2006 in Deutschland?",
+    "richtig": "Sommermärchen",
+    "falsch": [
+      "Wunder von Bern",
+      "Wintermärchen"
+    ],
+    "erklaerung": "Wegen der tollen Stimmung heißt die WM 2006 oft Sommermärchen.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_2006",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-024",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Welchen Platz holte Deutschland bei der WM 2006?",
+    "richtig": "Platz drei",
+    "falsch": [
+      "Platz eins",
+      "Platz acht"
+    ],
+    "erklaerung": "Deutschland wurde bei der Heim-WM 2006 Dritter.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_2006",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-025",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wie oft wurden die deutschen Frauen Weltmeisterinnen?",
+    "richtig": "Zweimal",
+    "falsch": [
+      "Viermal",
+      "Noch nie"
+    ],
+    "erklaerung": "Die deutschen Frauen gewannen die WM 2003 und 2007.",
+    "bild": "bild-wm-pokal-frauen",
+    "quelle": "https://www.dfb.de/news/detail/wm-2007-dfb-team-verteidigt-den-titel-123343",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-026",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "In welchen Jahren wurden die deutschen Frauen Weltmeisterinnen?",
+    "richtig": "2003 und 2007",
+    "falsch": [
+      "1954 und 1974",
+      "2011 und 2015"
+    ],
+    "erklaerung": "2003 in den USA und 2007 in China holten die Frauen den Titel.",
+    "quelle": "https://www.dfb.de/news/detail/wm-2007-dfb-team-verteidigt-den-titel-123343",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-027",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie gewannen die deutschen Frauen 2003 das WM-Finale?",
+    "richtig": "Mit einem Golden Goal",
+    "falsch": [
+      "Im Elfmeterschießen",
+      "Mit 5:0"
+    ],
+    "erklaerung": "Gegen Schweden fiel das 2:1 in der Verlängerung als Golden Goal.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_der_Frauen_2003",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-028",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie viele Gegentore bekamen die deutschen Frauen bei der WM 2007?",
+    "richtig": "Keins",
+    "falsch": [
+      "Eins",
+      "Zehn"
+    ],
+    "erklaerung": "Die deutsche Torhüterin blieb im ganzen Turnier ohne Gegentor. Das gab es vorher nie.",
+    "quelle": "https://www.dfb.de/news/detail/wm-2007-dfb-team-verteidigt-den-titel-123343",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-029",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo fand die Frauen-WM 2011 statt?",
+    "richtig": "In Deutschland",
+    "falsch": [
+      "In China",
+      "In den USA"
+    ],
+    "erklaerung": "2011 war die Frauen-WM in Deutschland. Weltmeister wurde Japan.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_der_Frauen_2011",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-030",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Seit wann gibt es die Frauen-WM?",
+    "richtig": "Seit 1991",
+    "falsch": [
+      "Seit 1930",
+      "Seit 2011"
+    ],
+    "erklaerung": "Die erste Frauen-WM fand 1991 in China statt.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_der_Frauen",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-031",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie oft findet eine Fußball-WM der Männer statt?",
+    "richtig": "Alle vier Jahre",
+    "falsch": [
+      "Jedes Jahr",
+      "Alle zwei Jahre"
+    ],
+    "erklaerung": "Die Weltmeisterschaft gibt es alle vier Jahre.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-032",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wann fand die erste Fußball-WM statt?",
+    "richtig": "1930",
+    "falsch": [
+      "1954",
+      "1900"
+    ],
+    "erklaerung": "Die erste WM spielte man 1930 in Uruguay.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1930",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-033",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Welches Land wurde 1930 erster Weltmeister?",
+    "richtig": "Uruguay",
+    "falsch": [
+      "Brasilien",
+      "England"
+    ],
+    "erklaerung": "Gastgeber Uruguay gewann das erste Finale gegen Argentinien.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_1930",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-034",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Welches Land hat die meisten WM-Titel?",
+    "richtig": "Brasilien",
+    "falsch": [
+      "Deutschland",
+      "Spanien"
+    ],
+    "erklaerung": "Brasilien wurde fünfmal Weltmeister, so oft wie kein anderes Land.",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-035",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Woraus ist der WM-Pokal?",
+    "richtig": "Aus Gold",
+    "falsch": [
+      "Aus Silber",
+      "Aus Bronze"
+    ],
+    "erklaerung": "Der Pokal besteht aus 18-karätigem Gold und wiegt gut 6 Kilogramm.",
+    "bild": "bild-wm-pokal",
+    "quelle": "https://de.wikipedia.org/wiki/FIFA-WM-Pokal",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-036",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Was zeigt der WM-Pokal?",
+    "richtig": "Zwei Spieler, die eine Weltkugel halten",
+    "falsch": [
+      "Einen Löwen mit Ball",
+      "Eine große Schale"
+    ],
+    "erklaerung": "Zwei jubelnde Fußballer halten gemeinsam die Erde hoch.",
+    "bild": "bild-wm-pokal",
+    "quelle": "https://de.wikipedia.org/wiki/FIFA-WM-Pokal",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-037",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Darf der Weltmeister den echten WM-Pokal behalten?",
+    "richtig": "Nein, er bleibt bei der FIFA",
+    "falsch": [
+      "Ja, für immer",
+      "Ja, bis zur nächsten WM"
+    ],
+    "erklaerung": "Das Original bleibt Eigentum der FIFA. Der Weltmeister bekommt eine vergoldete Nachbildung.",
+    "quelle": "https://de.wikipedia.org/wiki/FIFA-WM-Pokal",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-038",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Seit welchem Jahr gibt es den heutigen WM-Pokal?",
+    "richtig": "Seit 1974",
+    "falsch": [
+      "Seit 1930",
+      "Seit 2006"
+    ],
+    "erklaerung": "Der heutige Pokal wurde 1974 zum ersten Mal vergeben, in Deutschland.",
+    "quelle": "https://de.wikipedia.org/wiki/FIFA-WM-Pokal",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-039",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wie hieß der WM-Pokal bis 1970?",
+    "richtig": "Coupe Jules Rimet",
+    "falsch": [
+      "Henri-Delaunay-Pokal",
+      "Meisterschale"
+    ],
+    "erklaerung": "Bis 1970 spielte man um die Coupe Jules Rimet.",
+    "quelle": "https://de.wikipedia.org/wiki/Coupe_Jules_Rimet",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-040",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Welches Land durfte den alten Jules-Rimet-Pokal behalten?",
+    "richtig": "Brasilien",
+    "falsch": [
+      "Italien",
+      "Uruguay"
+    ],
+    "erklaerung": "Nach dem dritten Titel 1970 durfte Brasilien den Pokal für immer behalten.",
+    "quelle": "https://de.wikipedia.org/wiki/Coupe_Jules_Rimet",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-041",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "In welchen drei Ländern fand die WM 2026 statt?",
+    "richtig": "USA, Kanada und Mexiko",
+    "falsch": [
+      "Spanien, Portugal und Marokko",
+      "Deutschland, Österreich und die Schweiz"
+    ],
+    "erklaerung": "Die WM 2026 war zum ersten Mal in drei Ländern zugleich.",
+    "quelle": "https://inside.fifa.com/de/news/spanien-gewinnt-die-fifa-fussball-weltmeisterschaft-2026-new-yorknew-jersey",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-042",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wer wurde 2026 Fußball-Weltmeister?",
+    "richtig": "Spanien",
+    "falsch": [
+      "Argentinien",
+      "Frankreich"
+    ],
+    "erklaerung": "Spanien gewann im Juli 2026 den Titel.",
+    "bild": "bild-wm-pokal",
+    "quelle": "https://inside.fifa.com/de/news/spanien-gewinnt-die-fifa-fussball-weltmeisterschaft-2026-new-yorknew-jersey",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-043",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Gegen wen gewann Spanien das WM-Finale 2026?",
+    "richtig": "Argentinien",
+    "falsch": [
+      "Frankreich",
+      "England"
+    ],
+    "erklaerung": "Spanien schlug Argentinien 1:0 nach Verlängerung.",
+    "quelle": "https://inside.fifa.com/de/news/spanien-gewinnt-die-fifa-fussball-weltmeisterschaft-2026-new-yorknew-jersey",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-044",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Der wievielte WM-Titel war 2026 für Spanien?",
+    "richtig": "Der zweite",
+    "falsch": [
+      "Der erste",
+      "Der fünfte"
+    ],
+    "erklaerung": "Spanien war schon 2010 Weltmeister. 2026 kam der zweite Titel dazu.",
+    "quelle": "https://inside.fifa.com/de/news/spanien-gewinnt-die-fifa-fussball-weltmeisterschaft-2026-new-yorknew-jersey",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-045",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie viele Mannschaften spielten bei der WM 2026 mit?",
+    "richtig": "48",
+    "falsch": [
+      "32",
+      "24"
+    ],
+    "erklaerung": "48 Mannschaften spielten 2026 in 16 Stadien um den Titel.",
+    "quelle": "https://inside.fifa.com/de/news/spanien-gewinnt-die-fifa-fussball-weltmeisterschaft-2026-new-yorknew-jersey",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-046",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie schied Deutschland bei der WM 2026 aus?",
+    "richtig": "Im Elfmeterschießen",
+    "falsch": [
+      "In der Gruppenphase",
+      "Im Finale"
+    ],
+    "erklaerung": "Im Sechzehntelfinale verlor Deutschland gegen Paraguay im Elfmeterschießen.",
+    "quelle": "https://www.dfb.de/news/aus-nach-elfmeterschiessen-deutschland-scheitert-an-paraguay",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-wm-047",
+    "fach": "fussball",
+    "thema": "wm",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Welche Tiere waren die Maskottchen der WM 2026?",
+    "richtig": "Elch, Adler und Jaguar",
+    "falsch": [
+      "Löwe, Bär und Wolf",
+      "Hase, Fuchs und Igel"
+    ],
+    "erklaerung": "Jedes Gastgeberland hatte ein Tier: Elch für Kanada, Adler für die USA, Jaguar für Mexiko.",
+    "bild": "bild-maskottchen-2026",
+    "quelle": "https://de.wikipedia.org/wiki/Fu%C3%9Fball-Weltmeisterschaft_2026",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-001",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "In welchem Landkreis liegt Großefehn?",
+    "richtig": "Landkreis Aurich",
+    "falsch": [
+      "Landkreis Leer",
+      "Landkreis Wittmund"
+    ],
+    "erklaerung": "Großefehn liegt im Süden des Landkreises Aurich.",
+    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-002",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Welche Stadt ist Kreisstadt des Landkreises Aurich?",
+    "richtig": "Aurich",
+    "falsch": [
+      "Norden",
+      "Emden"
+    ],
+    "erklaerung": "Die Kreisstadt heißt wie der Landkreis: Aurich.",
+    "quelle": "https://de.wikipedia.org/wiki/Aurich",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-003",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Welche Landkreise gehören zu Ostfriesland?",
+    "richtig": "Aurich, Leer und Wittmund",
+    "falsch": [
+      "Aurich, Emsland und Cuxhaven",
+      "Leer, Oldenburg und Friesland"
+    ],
+    "erklaerung": "Ostfriesland besteht aus den Landkreisen Aurich, Leer und Wittmund und der Stadt Emden.",
+    "quelle": "https://de.wikipedia.org/wiki/Landkreis_Aurich",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-004",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie viele alte Windmühlen gibt es in Großefehn?",
+    "richtig": "Fünf",
+    "falsch": [
+      "Zwei",
+      "Zehn"
+    ],
+    "erklaerung": "In Großefehn stehen fünf historische Windmühlen.",
+    "bild": "bild-muehle",
+    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-005",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Wie nennt sich Großefehn wegen seiner Mühlen auch?",
+    "richtig": "Fünf-Mühlen-Land",
+    "falsch": [
+      "Drei-Brücken-Land",
+      "Zehn-Mühlen-Dorf"
+    ],
+    "erklaerung": "Wegen der fünf Mühlen heißt Großefehn auch Fünf-Mühlen-Land.",
+    "bild": "bild-muehle",
+    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-006",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie heißt Großefehn auf Plattdeutsch?",
+    "richtig": "Grootfehn",
+    "falsch": [
+      "Grotefehntje",
+      "Groot Mölenland"
+    ],
+    "erklaerung": "Auf Plattdeutsch sagt man Grootfehn.",
+    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-007",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Welcher Ortsteil ist die älteste Fehnsiedlung Ostfrieslands?",
+    "richtig": "Westgroßefehn",
+    "falsch": [
+      "Ostgroßefehn",
+      "Mittegroßefehn"
+    ],
+    "erklaerung": "In Westgroßefehn fing alles an. Ostgroßefehn ist der jüngste der drei Orte.",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-008",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "In welchem Jahr wurde die Fehnsiedlung Großefehn angelegt?",
+    "richtig": "1633",
+    "falsch": [
+      "1933",
+      "1833"
+    ],
+    "erklaerung": "Vier Bürger aus Emden legten das Fehn im Jahr 1633 an.",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-009",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Was gruben die ersten Siedler im Fehn aus dem Moor?",
+    "richtig": "Torf",
+    "falsch": [
+      "Gold",
+      "Kohle"
+    ],
+    "erklaerung": "Die Siedler stachen Torf und machten das Moor danach zu Ackerland.",
+    "bild": "bild-torf",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-010",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was ist typisch für ein Fehndorf?",
+    "richtig": "Ein Kanal mit Häusern auf beiden Seiten",
+    "falsch": [
+      "Ein Berg mit einer Burg",
+      "Ein großer Hafen am Meer"
+    ],
+    "erklaerung": "Die Siedler gruben einen Kanal und bauten ihre Häuser an beiden Ufern.",
+    "bild": "bild-fehnkanal",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-011",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Welche Schiffe wurden früher in Westgroßefehn gebaut?",
+    "richtig": "Tjalken",
+    "falsch": [
+      "Containerschiffe",
+      "Ruderboote aus Plastik"
+    ],
+    "erklaerung": "In Westgroßefehn gab es Werften, die vor allem Tjalken bauten.",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-012",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wo kann man in Westgroßefehn die Geschichte des Fehns ansehen?",
+    "richtig": "Im Fehnmuseum Eiland",
+    "falsch": [
+      "Im Mühlenstadion",
+      "Im Rathaus Aurich"
+    ],
+    "erklaerung": "Das Fehnmuseum Eiland zeigt, wie das Fehndorf entstanden ist.",
+    "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-013",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      2,
+      5
+    ],
+    "frage": "Was gibt es bei den Mühlentagen auf dem Fehnkanal?",
+    "richtig": "Ein Bootsrennen",
+    "falsch": [
+      "Ein Eisschnelllaufen",
+      "Ein Drachenfest"
+    ],
+    "erklaerung": "Zu den Mühlentagen im Mai oder Juni gehört ein Bootsrennen in Ostgroßefehn.",
+    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-014",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie heißt der Fußballkreis, zu dem Großefehn gehört?",
+    "richtig": "NFV-Kreis Ostfriesland",
+    "falsch": [
+      "NFV-Kreis Emsland",
+      "NFV-Kreis Cuxhaven"
+    ],
+    "erklaerung": "Der frühere Kreis Aurich gehört seit 2017 zum NFV-Kreis Ostfriesland.",
+    "quelle": "https://www.kreis-ostfriesland.nfv.de/nfv-kreis/dat-suend-we",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-015",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Aus welchen Kreisen entstand 2017 der Fußballkreis Ostfriesland?",
+    "richtig": "Aurich, Emden, Leer und Wittmund",
+    "falsch": [
+      "Aurich, Norden, Juist und Borkum",
+      "Leer, Emsland, Oldenburg und Vechta"
+    ],
+    "erklaerung": "Vier Fußballkreise schlossen sich 2017 zum Kreis Ostfriesland zusammen.",
+    "quelle": "https://www.kreis-ostfriesland.nfv.de/nfv-kreis/dat-suend-we",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-016",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      3,
+      5
+    ],
+    "frage": "Wie heißt der Fußballverband in Niedersachsen?",
+    "richtig": "Niedersächsischer Fußballverband",
+    "falsch": [
+      "Norddeutscher Sportbund",
+      "Ostfriesischer Ballverband"
+    ],
+    "erklaerung": "Der NFV ist der Verband für alle Fußballvereine in Niedersachsen.",
+    "quelle": "https://de.wikipedia.org/wiki/Nieders%C3%A4chsischer_Fu%C3%9Fballverband",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-017",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wo hat der Niedersächsische Fußballverband seinen Sitz?",
+    "richtig": "Barsinghausen",
+    "falsch": [
+      "Aurich",
+      "Hamburg"
+    ],
+    "erklaerung": "Der NFV hat seinen Sitz in Barsinghausen.",
+    "quelle": "https://de.wikipedia.org/wiki/Nieders%C3%A4chsischer_Fu%C3%9Fballverband",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-018",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie heißt die Sportanlage des SV Großefehn?",
+    "richtig": "Mühlenstadion",
+    "falsch": [
+      "Fehnstadion",
+      "Kanalarena"
+    ],
+    "erklaerung": "Der SV Großefehn spielt und trainiert im Mühlenstadion.",
+    "bild": "bild-muehlenstadion",
+    "quelle": "https://www.sv-grossefehn.de/index.php/verein/sportstaetten/sportanlage-muehlenstadion",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-019",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Was ist an der Tribüne im Mühlenstadion gemalt?",
+    "richtig": "Eine Mühle",
+    "falsch": [
+      "Ein Schiff",
+      "Ein Leuchtturm"
+    ],
+    "erklaerung": "An der Rückwand der Tribüne ist ein Mühlen-Gemälde.",
+    "bild": "bild-muehle",
+    "quelle": "https://www.sv-grossefehn.de/index.php/verein/sportstaetten/sportanlage-muehlenstadion",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-020",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Wann war der erste Spatenstich für die Tribüne im Mühlenstadion?",
+    "richtig": "1997",
+    "falsch": [
+      "1959",
+      "2017"
+    ],
+    "erklaerung": "Der Spatenstich war 1997. Noch im selben Jahr wurde die Tribüne fertig.",
+    "quelle": "https://www.sv-grossefehn.de/index.php/verein/sportstaetten/sportanlage-muehlenstadion",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-021",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      4,
+      5
+    ],
+    "frage": "Was geschah 1959 beim Fußball auf dem Fehn?",
+    "richtig": "Zwei Mannschaften wurden eine",
+    "falsch": [
+      "Das Mühlenstadion wurde eröffnet",
+      "Der Verein hörte auf"
+    ],
+    "erklaerung": "1959 schlossen sich zwei Mannschaften zusammen. Auch die Jugend wurde zusammengelegt.",
+    "quelle": "https://www.sv-grossefehn.de/index.php/verein/geschichte",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-022",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Wie heißt die F-Jugend des SV Großefehn?",
+    "richtig": "Fehntjer Wölfe",
+    "falsch": [
+      "Fehntjer Füchse",
+      "Kanal-Kicker"
+    ],
+    "erklaerung": "Die F-Jugend des SV Großefehn sind die Fehntjer Wölfe.",
+    "bild": "bild-wolf",
+    "quelle": "https://fehntjer-woelfe.de/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  },
+  {
+    "id": "fb-heimat-023",
+    "fach": "fussball",
+    "thema": "heimat",
+    "klassen": [
+      1,
+      5
+    ],
+    "frage": "Welches Trikot trägt der Wolf im Wappen der Fehntjer Wölfe?",
+    "richtig": "Rot-weiß",
+    "falsch": [
+      "Blau-gelb",
+      "Grün-schwarz"
+    ],
+    "erklaerung": "Der Wolf im Wappen trägt ein rot-weißes Trikot.",
+    "bild": "bild-wolf",
+    "quelle": "https://fehntjer-woelfe.de/",
+    "geprueft": "2026-12-30",
+    "freigabe": "offen"
+  }
+]
