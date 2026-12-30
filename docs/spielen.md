@@ -389,6 +389,16 @@ beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften
 zeigt die Kachel nur einen Hinweis. Als App fehlt der Vollbild-Knopf, das Spiel hat ohnehin keine
 Browserleiste.
 
+**Wenn der Start hängt** ([ADR 0056](../decisions/0056-laden-in-paketen-webp-fingerabdruck.md), Nachtrag):
+Scheitert das Spiel beim Start, bleibt die Ladeanzeige nicht stumm stehen. Sie sagt „Das Spiel ist
+hängen geblieben.“ und zeigt „Noch mal versuchen“, sofort bei einem Fehler im Spiel, sonst 15 Sekunden
+nach „100 %“ oder nach einer Minute ohne neue Daten. Darunter steht klein ein Fehlercode zum
+Abschreiben: die erste Zeile der Meldung, die Stelle im Code, welcher Teil gerade lud, ob mit WebGL
+(und größter Texturkante) oder Canvas gezeichnet wird, der Arbeitsspeicher, Browser und
+Hauptversion, der Stand des Baus. Er enthält keine Adressen, Pfade oder Namen. Kommt das Spiel
+doch noch, verschwindet der Hinweis wieder. „Noch mal versuchen“ wirft online die
+Dateien weg, die der Service Worker gemerkt hat, und lädt neu; Profile und Spielstand bleiben.
+
 **Tipp zum Browser** ([ADR 0084](../decisions/0084-tipp-anderer-browser.md)): Manche Tablets haben
 als Standardbrowser nur eine einfache Hülle um die Android System WebView, etwa Jelly unter LineageOS.
 Dort ruckelt das Spiel eher, und als App installieren lässt es sich nicht. Erkennt das Spiel so einen

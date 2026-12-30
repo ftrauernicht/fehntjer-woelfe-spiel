@@ -53,7 +53,11 @@
   #laden.fehler .fehlertext{display:block}
   #laden.fehler button{display:inline-block;font:inherit;font-size:clamp(18px,3.2vmin,26px);font-weight:700;color:#fff;
     background:#18181b;border:3px solid #fff;border-radius:14px;padding:12px 28px;cursor:pointer}
-  #laden.fehler .bahn,#laden.fehler [data-prozent]{display:none}
+  #laden.fehler .bahn,#laden.fehler [data-prozent],#laden.fehler .kommt{display:none}
+  /* Der Fehlercode fuer Eltern und Betreiber (spiel/start-wache.ts): klein, markierbar zum Abschreiben. */
+  #laden .fehlercode{display:none;max-width:min(90vw,760px);font-size:clamp(11px,1.9vmin,15px);font-weight:400;opacity:.85;
+    line-height:1.35;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+  #laden.startfehler .fehlercode:not(:empty){display:block}
   @media (prefers-reduced-motion:reduce){#laden .balken{animation:none;left:3px}}
   /* Der Dreh-Hinweis (ADR 0068, spiel/dreh-hinweis.ts): nur mit dem Finger und hochkant. Er steht
      im leeren Band ueber dem Spielbild (das Bild ist 16:9 und mittig, also 56.25vw hoch) und
@@ -87,11 +91,12 @@
 <body>
 <div id="laden" role="status" aria-live="polite">
   <h1>Fehntjer Wölfe</h1>
-  <p>Das Spiel kommt gleich …</p>
+  <p class="kommt">Das Spiel kommt gleich …</p>
   <div class="bahn" aria-hidden="true"><div class="balken"></div></div>
   <p data-prozent></p>
-  <p class="fehlertext">Das Laden hat nicht geklappt. Ist das Netz da?</p>
+  <p class="fehlertext" data-fehlertext>Das Laden hat nicht geklappt. Ist das Netz da?</p>
   <button type="button" data-neu>Noch mal versuchen</button>
+  <p class="fehlercode" data-fehlercode></p>
 </div>
 <div id="spiel"></div>
 <div id="drehen" aria-label="Handy quer halten" role="img">

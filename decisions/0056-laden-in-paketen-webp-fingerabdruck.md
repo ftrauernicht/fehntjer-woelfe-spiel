@@ -94,3 +94,43 @@ Wissensblatt.
   Entwicklungsbau laut.
 - `werkzeug/auslieferung-pruefen.mjs` prüft jetzt Atlas mit Fingerabdruck, immutable, WebP und
   dass `kulisse.png`/`wolf.png` fehlen.
+
+## Nachtrag vom 30.12.2026 — kein stummes Hängen nach „100 %“
+
+**Anlass.** Auf einem älteren Android-Tablet (LineageOS, Browser Jelly auf der Android System
+WebView, 2 GB) blieb die Ladeanzeige nach einem Update bei „100 %“ stehen, auch nach dem Löschen der
+Websitedaten. In Firefox am PC und auf einem neuen Android-Handy lief derselbe Stand. Was dort
+scheiterte, ließ sich nicht ablesen: „100 %“ heißt, dass die Dateien der ersten Szene geladen sind.
+Wirft danach deren `create()`, kommt das Ereignis nie, bei dem die Anzeige verschwindet, und einen
+Fehlerweg gab es nur für Dateien, die nicht ankamen. Dazu ist „100 %“ gerundet: Eine kleine Datei
+kann noch fehlen, und eine hängende Anfrage hatte keine Zeitgrenze.
+
+**Entscheidung.**
+
+1. `src/spiel/start-wache.ts` ist der erste Import in `haupt.ts` und kommt ohne Phaser aus. Ein
+   ungefangener Fehler aus dem eigenen Code (geworfen dort oder durch ihn hindurch, am Stapel
+   erkannt), solange `data-spiel="laedt"` gilt, zeigt sofort den Fehlerzustand der Ladeanzeige.
+   Phaser ruft `create()` aus dem Ladeereignis heraus auf, ein Fehler dort landet also hier.
+   Abgelehnte Promises und Fehler fremder Skripte werden nur gemerkt: Im Hintergrund darf etwas
+   scheitern, ohne dass das Spiel kaputt ist. Kommt die Szene trotz eines Fehlers, geht der
+   Hinweis wieder.
+2. Zeitgrenzen in `ladeanzeige.ts`, je Szene: 15 s ab 99 % (gerundet steht dort schon „100 %“)
+   oder ab dem Ende des Ladens ohne aufgebaute Szene, 60 s ohne ein neues Byte. Kommt die Szene danach doch noch, geht der
+   Hinweis wieder: Ein langsames Gerät soll keinen Fehler über einem laufenden Spiel stehen haben.
+3. Text „Das Spiel ist hängen geblieben.“, Knopf „Noch mal versuchen“, darunter klein der
+   Fehlercode: erste Zeile der Meldung (ohne Adressen und Pfade, gekürzt), Datei und Stelle im
+   gebauten Code, Szene, Zeichenweg (WebGL1/2 mit `MAX_TEXTURE_SIZE`, oder Canvas, verlorener
+   Kontext), `navigator.deviceMemory`, Browser mit Hauptversion (und `wv` für die WebView), Stand
+   des Baus. Nichts davon ist persönlich. Derselbe Text steht als `data-startfehler` an `<html>`.
+4. „Noch mal versuchen“ nach so einem Fehler löscht online die Zwischenspeicher `fw-*` des Service
+   Workers und meldet ihn ab, dann lädt es neu. Profile und Spielstand im localStorage bleiben
+   unangetastet. Offline oder nach einem Ladefehler (Netz) lädt der Knopf nur neu, wie bisher.
+
+**Geprüft.** `werkzeug/app-pruefen.mjs`, Teil 5, im gebauten Stand: ein erzwungener Absturz in
+`create()` nach 100 % zeigt den Fehlerzustand mit Code, „Noch mal versuchen“ startet bis ins Menü,
+der Spielstand bleibt; eine hängende kleine Datei des Menüs löst nach 15 s die Zeitgrenze aus, und
+als sie doch noch kommt, startet das Spiel und der Hinweis ist weg.
+
+**Verworfen.** Den Fehlercode an einen Server schicken: Das Spiel sendet ohne „Online“ nichts
+([0004](0004-offline-zuerst-backend-spaeter.md)), und Eltern können die Zeile ablesen. Die ganze
+Fehlermeldung samt Stapel zeigen: zu lang für den Schirm, und Pfade gehören nicht vor ein Kind.

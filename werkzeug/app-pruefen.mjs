@@ -265,7 +265,7 @@ try {
   aufraeumen.unshift(() => ws.close());
 
   /** Ein frischer Browser-Kontext (leerer Speicher, kein Service Worker) mit einer Seite, wie ein Geraet. */
-  async function geraet({ breite, hoehe, dpr = 1, mobil = false, touch = false, ua = null, profil = false, geschafft = false, aufforderung = false, standard = false }) {
+  async function geraet({ breite, hoehe, dpr = 1, mobil = false, touch = false, ua = null, profil = false, geschafft = false, aufforderung = false, standard = false, absturz = false }) {
     // Der Standard-Kontext ist ein echtes (leeres) Profil; nur dort haelt Chrome das Spiel fuer installierbar,
     // ein eigener Kontext gilt als Inkognito-Fenster. Er wird nur einmal benutzt, als erstes Geraet.
     const browserContextId = standard ? undefined : (await cdp("Target.createBrowserContext", {})).browserContextId;
@@ -286,6 +286,16 @@ try {
       if (${profil} && !localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) {
         localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(profile))});
         if (${geschafft}) localStorage.setItem(${jsWert(schluessel("pruefung01", "erfolge"))}, ${jsWert(JSON.stringify(erfolge))});
+      }
+      // Ein Absturz in create(), wie auf dem Tablet am 30.12.2026: Die erste Schrift der Szene wirft,
+      // sobald der Balken auf 100 % steht. window.name = "heil" schaltet ihn ab (ueberlebt das Neuladen).
+      if (${absturz}) {
+        const messen = CanvasRenderingContext2D.prototype.measureText;
+        CanvasRenderingContext2D.prototype.measureText = function (...a) {
+          if (window.name !== "heil" && document.documentElement.dataset.spiel === "laedt"
+            && document.querySelector("#laden [data-prozent]")?.textContent === "100 %") throw new TypeError("Probe: Absturz in create");
+          return messen.apply(this, a);
+        };
       }
       // Chromes Meldung "installierbar", nachgestellt: Kopflos kommt sie nicht verlaesslich.
       window.__aufforderung = { gerufen: 0, antwort: "accepted" };
@@ -528,6 +538,58 @@ try {
     const neuAktiv = await bis(async () => (await w2(`caches.keys().then((k) => k.filter((n) => n.startsWith("fw-")).join(","))`)) === `fw-${sw.stand}-zwei`, 20000);
     pruefe(neuAktiv, `nach dem Schliessen aller Seiten: beim naechsten Start gilt Stand 2, der alte Zwischenspeicher ist weg (${await w2(`caches.keys().then((k) => k.join(","))`)})`);
     await cdp("Target.disposeBrowserContext", { browserContextId: g.browserContextId });
+  }
+
+  // --- 5. Kein stummes Haengen nach 100 % (ADR 0056, Nachtrag 30.12.2026) ---------------------------
+  console.log("5. Startfehler: sichtbar mit Code statt stumm bei 100 %");
+  await vorschauStarten();
+  const startfehler = (g) => g.werten(`(() => { const k = document.getElementById("laden"), c = k.querySelector("[data-fehlercode]"), b = k.querySelector("[data-neu]");
+    const sichtbar = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none"; };
+    return { klasse: k.className, text: k.querySelector("[data-fehlertext]").textContent, code: c.textContent, codeDa: sichtbar(c), knopf: sichtbar(b),
+      prozentWeg: !sichtbar(k.querySelector("[data-prozent]")), marke: document.documentElement.dataset.startfehler ?? null, spiel: document.documentElement.dataset.spiel }; })()`);
+  {
+    const g = await geraet({ ...TABLET, geschafft: true, absturz: true });
+    await gehe(g);
+    const da = await bis(async () => (await startfehler(g)).klasse.includes("startfehler"), 40000);
+    const f = await startfehler(g);
+    pruefe(da && f.klasse.includes("fehler") && f.knopf && f.prozentWeg && f.text === "Das Spiel ist hängen geblieben.",
+      `Absturz in create() nach 100 %: sofort der Fehlerzustand mit „Noch mal versuchen“ statt „100 %“ (${f.klasse}; ${f.text})`);
+    pruefe(f.codeDa && f.code.startsWith("TypeError: Probe: Absturz in create @index-") && / · menue · /.test(f.code) && / · (WebGL[12] \d+|Canvas) · /.test(f.code)
+      && / · Chrome \d+ · /.test(f.code) && f.code.includes(" · Stand 20") && f.marke === f.code,
+      `darunter klein der Fehlercode: Meldung, Stelle im Code, Szene, Zeichenweg, Browser, Stand (${f.code})`);
+    pruefe(!/https?:|127\.0\.0\.1|Flinker|[A-Za-z]:\\/.test(f.code), "im Code keine Adresse, kein Pfad, kein Name");
+    await g.foto("app-startfehler");
+    // "Noch mal versuchen": Dateien des Service Workers weg, neu laden - der Spielstand bleibt.
+    await g.swBereit();
+    await g.werten(`window.name = "heil"`);
+    const p = await g.werten(`(() => { const r = document.querySelector("#laden [data-neu]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await g.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] });
+    await schlaf(60);
+    await g.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    pruefe(await g.imMenue(), "„Noch mal versuchen“ laedt neu, und das Spiel kommt bis ins Menue");
+    pruefe(await g.werten(`!!localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)}) && !!localStorage.getItem(${jsWert(schluessel("pruefung01", "erfolge"))})`),
+      "Profil und Spielstand sind danach noch da (localStorage nie angefasst)");
+    await g.zu();
+  }
+  {
+    // Eine kleine Datei des Menues kommt nicht: Der Balken zeigt (gerundet) 100 %, die Szene startet nie.
+    const g = await geraet({ ...TABLET, geschafft: true });
+    await g.s("Fetch.enable", { patterns: [{ urlPattern: "*wolf-titel-*.json", requestStage: "Request" }] });
+    const gehalten = [];
+    const hoeren = ws.onmessage;
+    ws.onmessage = (e) => { const n = JSON.parse(e.data); if (n.method === "Fetch.requestPaused") gehalten.push(n.params.requestId); hoeren(e); };
+    const ab = Date.now();
+    await gehe(g);
+    const da = await bis(async () => (await startfehler(g)).klasse.includes("startfehler"), 40000);
+    const f = await startfehler(g), dauer = Math.round((Date.now() - ab) / 1000);
+    pruefe(da && f.knopf && /^Zeit: Szene fehlt 15 s nach dem Laden/.test(f.code) && / · menue · /.test(f.code),
+      `eine kleine Datei haengt, der Balken steht bei 99-100 %: nach der Zeitgrenze der Fehlerzustand mit Code (${dauer} s; ${f.code})`);
+    await g.foto("app-startfehler-zeit");
+    for (const requestId of gehalten) await g.s("Fetch.continueRequest", { requestId }).catch(() => {});
+    pruefe(await g.imMenue() && !(await startfehler(g)).klasse.includes("fehler") && (await startfehler(g)).marke === null,
+      "kommt die Datei doch noch, startet das Spiel und der Hinweis verschwindet wieder");
+    ws.onmessage = hoeren;
+    await g.zu();
   }
 } catch (f) {
   rot++;

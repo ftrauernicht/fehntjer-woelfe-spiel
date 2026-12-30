@@ -162,7 +162,8 @@ dem ersten geschafften Level fragt es die Eltern einmal danach
 
 **Laden und Schärfe.** Eine Ladeanzeige steht sofort. Die Kulisse kommt in Paketen je Level als
 WebP mit Fingerabdruck im Namen, das nächste Level wird vorgeholt; bei Fast 4G ist das Menü nach
-etwa 1,5 s bedienbar ([0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Gezeichnet
+etwa 1,5 s bedienbar ([0056](decisions/0056-laden-in-paketen-webp-fingerabdruck.md)). Scheitert
+der Start, zeigt die Ladeanzeige „Noch mal versuchen“ und einen kurzen Fehlercode, statt stehen zu bleiben. Gezeichnet
 wird in Geräteauflösung, gerechnet weiter in Spielpixeln
 ([0057](decisions/0057-zeichnen-in-geraeteaufloesung.md)). Messwerte:
 [`wissen/2026-12-24-ladezeit.md`](wissen/2026-12-24-ladezeit.md).
