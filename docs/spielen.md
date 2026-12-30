@@ -327,6 +327,14 @@ ruft er „Auto!“, geht an den Rand und wirft nicht, bis es vorbei ist. Wer am
 für den hält das Auto wie im Dorf. Einzeln ausprobieren: `?level=bosseln-probe` (nur im Entwicklungsbau,
 in der Auswahl mit `?buehnen`).
 
+**Soden und Loren** gibt es in Level 8, „Im Moor“
+([ADR 0093](../decisions/0093-soden-und-lore-im-moor.md)). Die grünen Polster im Moorwasser tragen,
+aber wer stehen bleibt, sinkt langsam mit ein: Die Sode wackelt, es blubbert. Nach zweieinhalb
+Sekunden sind die Pfoten nass, und es geht zurück zum letzten Rettungspunkt wie nach jedem Sturz ins
+Wasser. Wer weiterläuft, merkt kaum etwas; ist man herunter, taucht die Sode wieder auf. Über die
+breiten Stellen fährt die Lore der Moorbahn: aufspringen, mitfahren, am anderen Ufer absteigen. Leer
+kommt sie zurück.
+
 Pfeiltasten oder WASD, Leertaste springt, X tritt, unten hockt. Ein Gamepad geht ebenso:
 Steuerkreuz oder Stick, A springt, X oder B tritt. Auf Handy und Tablet sind von Anfang an
 Knöpfe da, auf anderen Geräten ab der ersten Berührung: links ◀ ▶ ▼, rechts Springen (dicker

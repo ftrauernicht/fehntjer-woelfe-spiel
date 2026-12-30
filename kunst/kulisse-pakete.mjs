@@ -37,7 +37,7 @@ export const MENUE = [
 ];
 
 /** Code, der nur in EINEM Level laeuft (spiel/meer.ts nur, wenn die Daten Boote haben). */
-const EIGENER_CODE = { "spiel/meer.ts": "meer", "logik/meer-zier.ts": "meer" };
+const EIGENER_CODE = { "spiel/meer.ts": "meer", "logik/meer-zier.ts": "meer", "spiel/moor.ts": "moor", "logik/moor-zier.ts": "moor" };
 /**
  * Teile, die ein Level in seinen Daten nennt UND Code fuer andere Level zeigt: Der Heuwagen steht im
  * Wallheckenland als Ding und faehrt in spiel/dorf.ts als Anhaenger durch Dorf und Gallimarkt. Nach
