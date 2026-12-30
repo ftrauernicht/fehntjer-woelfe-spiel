@@ -96,7 +96,7 @@ wie es dazu kam und warum es so ist, steht in den [ADRs](decisions/).
 | 4 | Auf dem Gallimarkt | Leer: Riesenrad, Autoscooter und Wildwasserbahn nach der Uhr, vom Morgen bis zum Feuerwerk | [0040](decisions/0040-fahrgeschaefte-fahren-nach-der-uhr.md) |
 | 5 | Im Hafen | Greetsiel: Kutter, Kräne, Laderaum und eine Möwe, die aufs Brötchen aus ist | [0042](decisions/0042-die-moewe-kommt-wenn-man-wegschaut.md) |
 | 6 | Am Timmeler Meer | Wind, den Fahnen ankündigen; Stege, Tretboote, Jollen | [0051](decisions/0051-wind-am-timmeler-meer.md) |
-| 7 | Boßeln im Winter | Großefehn: Kanalstraße mit Raureif; Glatteis, auf dem man rutscht, und Kloots einer Boßelgruppe, über die man springt | [0090](decisions/0090-glatteis-und-kloots-beim-bosseln.md) |
+| 7 | Boßeln im Winter | Großefehn: Kanalstraße mit Raureif; Glatteis, auf dem man rutscht, und Kugeln einer Boßelgruppe in Warnwesten, über die man springt; für das Auto warten alle am Rand | [0090](decisions/0090-glatteis-und-kloots-beim-bosseln.md) |
 | Koop 1 | An der Schleuse | Westgroßefehn: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; nur zu zweit | [0053](decisions/0053-koop-stellen-und-leveltyp.md) |
 | Koop 2 | Im Wallheckenland | Strackholt: Räuberleiter über Wallhecken, Weidegatter mit zwei Platten, Doppelpass in den Gulfhof, Heuboden und Baumhaus; öffnet sich nach der Schleuse | [0091](decisions/0091-koop-level-in-einer-reihe.md) |
 | Koop 3 | In der Mühle | Ostgroßefehn: Flügelbremse, auf dem Flügel zur Galerie, zwei Sackaufzüge bis zum Kappenboden; öffnet sich nach dem Wallheckenland | [0089](decisions/0089-sackaufzug-und-fluegelbremse.md) |

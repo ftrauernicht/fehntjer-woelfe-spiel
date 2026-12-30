@@ -74,7 +74,7 @@ export interface SzeneIntern {
   hafen: { stand: HafenStand; nachLaden(uhr: number): void } | null;
   /** Die Jollen am Timmeler Meer (spiel/meer.ts); Tretboote und Wind folgen der Uhr. */
   meer: { stand: MeerStand; nachLaden(uhr: number): void } | null;
-  /** Welcher Kloot-Wurf welchen Wolf schon gestossen hat (spiel/bosseln.ts); Eis und Kloots folgen der Uhr. */
+  /** Welcher Wurf welchen Wolf schon gestossen hat und welcher fuer ein Auto ausfiel (spiel/bosseln.ts); Eis und Kugeln folgen der Uhr. */
   bosseln: { stand: BosselnStand; nachLaden(uhr: number): void } | null;
   bot?: { versetzt(): void };
   karteZeigen(): void;

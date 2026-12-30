@@ -312,7 +312,7 @@ export const GEGNER_SCHONFRIST = 1.2;
 export const GEGNER_RUECKSTOSS = 520;
 export const GEGNER_RUECKSTOSS_HOCH = 300;
 
-// --- Glatt und rund: Eis und Kloot (Level 7, ADR 0090) ---------------------
+// --- Glatt und rund: Eis und Kugel (Level 7, ADR 0090) ---------------------
 
 /**
  * AUF EIS GREIFEN DIE PFOTEN SCHLECHTER. Anfahren und Bremsen bekommen nur
@@ -330,27 +330,27 @@ export const EIS_ANLAUF = 0.3;
 export const EIS_BREMSE = 0.12;
 
 /**
- * DIE KLOOT DER BOSSLER rollt aus: Sie startet mit KLOOT_TEMPO und wird
+ * DIE KUGEL DER BOSSLER rollt aus: Sie startet mit BOSSEL_TEMPO und wird
  * gleichmaessig langsamer, bis sie am Ende ihrer Bahn liegt. Vorher holt der
- * Werfer KLOOT_AUSHOLEN Sekunden lang aus - so sieht man sie kommen.
- * Danach liegt sie KLOOT_LIEGT Sekunden still und wird geholt.
+ * Werfer BOSSEL_AUSHOLEN Sekunden lang aus - so sieht man sie kommen.
+ * Danach liegt sie BOSSEL_LIEGT Sekunden still und wird geholt.
  */
-export const KLOOT_TEMPO = 8;           // Kacheln/s beim Abwurf: eine Bahn von 20 Kacheln rollt 5 s
-export const KLOOT_AUSHOLEN = 0.9;
-export const KLOOT_LIEGT = 1.2;
+export const BOSSEL_TEMPO = 8;           // Kacheln/s beim Abwurf: eine Bahn von 20 Kacheln rollt 5 s
+export const BOSSEL_AUSHOLEN = 0.9;
+export const BOSSEL_LIEGT = 1.2;
 /** So gross wie die Bosselkugel im Dorf (Kacheln): grosser als echt, damit man sie im Bild sieht. */
-export const KLOOT_RADIUS = 0.42;
-/** Langsamer als das stoesst nicht mehr (Kacheln/s): Eine fast liegende Kloot rollt man einfach mit. */
-export const KLOOT_STOESST_AB = 1.2;
+export const BOSSEL_RADIUS = 0.42;
+/** Langsamer als das stoesst nicht mehr (Kacheln/s): Eine fast liegende Kugel rollt man einfach mit. */
+export const BOSSEL_STOESST_AB = 1.2;
 /**
- * WAS EINE KLOOT TUT, DIE DEN WOLF ERWISCHT: Sie stoesst ihn ein Stueck in
+ * WAS EINE KUGEL TUT, DIE DEN WOLF ERWISCHT: Sie stoesst ihn ein Stueck in
  * ihre Richtung, er huepft und kann kurz nicht steuern. Keine Karte, kein
  * Punkt weg - die Boessler sind keine Gegner. Ueber eine Kante traegt der
  * Stoss nicht (ADR 0073 gilt, weil der Wolf dabei taumelt).
  */
-export const KLOOT_STOSS = 600;
-export const KLOOT_STOSS_HOCH = 300;
-export const KLOOT_TAUMEL = 0.35;
+export const BOSSEL_STOSS = 600;
+export const BOSSEL_STOSS_HOCH = 300;
+export const BOSSEL_TAUMEL = 0.35;
 
 // --- Fuechse -------------------------------------------------------------
 

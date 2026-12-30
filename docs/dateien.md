@@ -189,7 +189,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  markt.ts     Riesenrad, Autoscooter, Wildwasserbahn, Waage (ADR 0040)
                  hafen.ts     Möwe, Netzbäume, Kräne, Schiff, Laderaum (ADR 0042)
                  wind.ts, meer.ts  Böen nach der Uhr, Tretboote, Jollen, Bootshaus (ADR 0051)
-                 bosseln.ts   Glatteis und Kloots nach der Uhr (ADR 0090); bosseln-zier.ts die Lagen der gemalten Kulisse
+                 bosseln.ts   Glatteis und Boßelkugeln nach der Uhr, Wurfpause fürs Auto (ADR 0090); bosseln-zier.ts die Lagen der gemalten Kulisse
                  eingabe.ts   was ein Spieler je Takt will: fünf Schalter, ein Byte
                  bildformat.ts wie breit das Bild für ein Fenster wird (16:9 bis 21:9)
                  gleich-rechnen.ts sin, cos, atan2, acos, hypot: in jedem Browser dieselben Bits (ADR 0050)
@@ -235,7 +235,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  markt.ts          stellt Fahrgeschaefte, Buden und Lampen ins Bild
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
-                 bosseln.ts        Eis, Randeis, Raureif, Werfer und Kloots beim Boßeln im Winter
+                 bosseln.ts        Eis, Randeis, Raureif, Werfer und Kugeln beim Boßeln im Winter
                  koop-bauten.ts    Haus, Laternen, Museum und Kiebitze an der Schleuse; Glockenhaus, Gulfhof, Kühe und Weidezaun im Wallheckenland; Müllerhaus und Mühle innen; die Kiebitze fliegen auf (ADR 0053, 0089, 0091)
                  muehle-bild.ts    die gezeichnete Mühle von Ostgroßefehn mit Galerie und Flügelkreuz, dazu das Innere der Mühle; nur Bild (ADR 0089)
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei. Lässt alles los, wenn die Seite verschwindet oder ein Finger verloren geht
@@ -257,6 +257,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
                  gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 kunst/bruecke.mjs, kunst/dorf.mjs, kunst/hintergrund.mjs  zeichnen Klappbruecke, Dorfteile und Landschaft
+kunst/warnweste.mjs  faerbt den Rumpf des Boesslers zur gelben Warnweste um (bosseler-weste-*)
 kunst/dorf-kulisse.mjs, kunst/markt-kulisse.mjs, kunst/hafen-kulisse.mjs, kunst/meer-kulisse.mjs, kunst/bosseln-kulisse.mjs  zeichnen Haeuser, Buden und Pflaster aus den Leveltabellen
 ausgabe/         Renderergebnisse und Atlas, nicht eingecheckt
 ```

@@ -9,7 +9,7 @@
  *   glatt   Auf vereisten Stellen kommt der Wolf langsamer in Fahrt und
  *           rutscht weiter, wenn er loslaesst. Eis liegt nie direkt vor
  *           Wasser: Wer ausrutscht, rutscht auf festen Boden.
- *   rund    Die Boessler werfen ihre Kloot dem Wolf entgegen. Man sieht
+ *   rund    Die Boessler werfen ihre Kugel dem Wolf entgegen. Man sieht
  *           den Werfer ausholen und springt drueber. Wen sie erwischt, den
  *           stoesst sie zurueck; keine Karte, kein Punkt weg.
  *
@@ -20,8 +20,8 @@
  * Wie ein Teil hier steht und welche Masse gelten: Kopf von level-probe.ts.
  */
 import type { Ausnahme, BallEintrag, KahnEintrag, KlappenEintrag, TeilEintrag } from "./auflage.ts";
-import type { EisEintrag, KlootEintrag } from "./bosseln.ts";
-import type { EinwegEintrag } from "./dorf.ts";
+import type { EisEintrag, WurfEintrag } from "./bosseln.ts";
+import type { EinwegEintrag, QuerungEintrag } from "./dorf.ts";
 import type { GegnerEintrag, Grenzen } from "./level.ts";
 
 export const BODEN_ZEILE = 13;
@@ -33,10 +33,10 @@ export const GELAENDE: Array<[von: number, bis: number, zeile: number]> = [
   [78, 100, 13],    // hinter der Klappbruecke
   [100, 160, 13],   // die lange Strasse: hier kommen die Boessler
   [165, 205, 13],   // zweite Bahn, Baelle zwischen den Wuerfen
-  [209, 260, 13],   // Glatteis unter dem Steg, dann Kloot auf Eis
+  [209, 260, 13],   // Glatteis unter dem Steg, dann Kugel auf Eis
   [264, 300, 13],   // Hof mit Unterstand
   [305, 351, 13],   // Dach und Scheune
-  [355, 400, 13],   // das letzte Eis mit Kloot
+  [355, 400, 13],   // das letzte Eis mit Kugel
   [404, 460, 13],   // Bollerwagen und Stadion
 ];
 export const KANAL: Array<[von: number, bis: number]> = [
@@ -54,7 +54,7 @@ export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [
 
 /**
  * DAS EIS. Erst allein auf freier Strecke, dann unter dem Steg, dann mit der
- * Kloot. Jede Stelle endet mindestens fuenf Kacheln vor dem Wasser (der
+ * Kugel. Jede Stelle endet mindestens fuenf Kacheln vor dem Wasser (der
  * Rutschweg aus vollem Lauf ist knapp vier), das prueft werkzeug/bosseln-pruefen.mjs.
  */
 export const EIS: EisEintrag[] = [
@@ -66,11 +66,11 @@ export const EIS: EisEintrag[] = [
 ];
 
 /**
- * DIE KLOOTS. Jede Bahn liegt auf freier Strasse: kein Wasser, kein Fuchs.
+ * DIE WUERFE. Jede Bahn liegt auf freier Strasse: kein Wasser, kein Fuchs.
  * Die erste und die dritte haben Daecher daneben - wer oben geht, laesst die
- * Kloot unter sich durchrollen.
+ * Kugel unter sich durchrollen.
  */
-export const KLOOTS: KlootEintrag[] = [
+export const WUERFE: WurfEintrag[] = [
   { wurf: 138, bis: 118, takt: 7.5 },
   { wurf: 194, bis: 174, takt: 7.5, versatz: 2.5 },
   { wurf: 256, bis: 236, takt: 7.5, versatz: 1 },
@@ -79,14 +79,24 @@ export const KLOOTS: KlootEintrag[] = [
 ];
 export const BOLLERWAGEN = 426;
 
+/**
+ * DAS AUTO. Hinter dem Werfer der zweiten Bahn quert eine Nebenstrasse, und
+ * dort kommt alle elf Sekunden ein Auto aus der Tiefe - Regeln wie im Dorf
+ * (ADR 0039): Wer am Zebrastreifen wartet, fuer den haelt es. Solange es kommt
+ * oder haelt, geht der Werfer an den Rand und wirft nicht (ADR 0090). Die
+ * Kugel rollt von der Strasse weg, nie hinueber; und wer am Bordstein
+ * wartet, steht hinter dem Abwurf, wo keine Kugel hinkommt.
+ */
+export const QUERUNGEN: QuerungEintrag[] = [{ x: 197.8, takt: 11, versatz: 4 }];
+
 export const EINWEG: EinwegEintrag[] = [
   // Das erste Fehnhaus am Start und das zweite hinter der Wieke: auf dem First steht man.
   [7, 15, 10.4, "fehnhaus"], [60, 68, 10.4, "fehnhaus"], [62.5, 65.5, 7.8, "schornstein"],
-  // An der langen Strasse: zwei Haeuser und die Scheune, oben ueber die Kloot hinweg.
+  // An der langen Strasse: zwei Haeuser und die Scheune, oben ueber die Kugel hinweg.
   [112, 120, 10.4, "fehnhaus"], [123, 131, 10.4, "fehnhaus"], [134, 144, 7.8, "scheune"],
   // Hinter der zweiten Bahn: ein Gartenhaus.
   [178, 184, 10.6, "gartenhaus"],
-  // Glatteis: neben der Kloot ein Holzstapel unter dem Dach.
+  // Glatteis: neben der Kugel ein Holzstapel unter dem Dach.
   [242, 247, 10.4, "holzstapel"],
   // Der Hof: Fehnhaus, dann der Unterstand (NIEDRIG).
   [268, 276, 10.4, "fehnhaus"], [279, 286, 10.4, "fehnhaus"],
@@ -103,7 +113,7 @@ export const BAELLE: BallEintrag[] = [
   [4], [9, "oben"], [12, "oben"], [17.2], [36], [47], [61, "oben"], [66, "oben"], [63.6, "oben"], [82], [86], [94], [97],
   // Die Boessler kommen: unten zwischen den Wuerfen, oben auf den Daechern.
   [104], [108], [114, "oben"], [117.5, "oben"], [125, "oben"], [128.5, "oben"], [137, "oben"], [141, "oben"], [151], [155],
-  [168], [170.8], [178.5, "oben"], [182, "oben"], [200], [203],
+  [168], [170.8], [178.5, "oben"], [182, "oben"], [190.5], [195.6],
   // Glatteis: unter dem Steg, auf dem Steg, am Holzstapel.
   [211], [218.5], [222.5, "unten"], [234], [243.5, "oben"], [255],
   // Der Hof und der Unterstand.
@@ -117,7 +127,7 @@ export const POKALE: Array<[x: number, standzeile: number, art: "bronze" | "silb
   [63.4, 7.5, "bronze"],    // auf dem Schornstein des zweiten Fehnhauses
   [141.5, 7.5, "silber"],   // auf der Scheune an der Boesselstrasse
   [292, 12.7, "bronze"],    // unter dem Vordach des Unterstands
-  [244, 10.1, "silber"],    // auf dem Holzstapel neben der Kloot auf Eis
+  [244, 10.1, "silber"],    // auf dem Holzstapel neben der Kugel auf Eis
   [337.6, 4.9, "gold"],     // auf dem Taubenschlag der Scheune
 ];
 

@@ -21,7 +21,12 @@ export interface FahrtEintrag { readonly von: number; readonly bis: number; read
 /** Ein Einkaufswagen: steht bei `von` und rollt bis `bis`, solange einer darauf steht. */
 export interface WagenEintrag { readonly von: number; readonly bis: number }
 /** Eine Querstrasse, STRASSE_BREIT Kacheln breit ab `x`. */
-export interface QuerungEintrag { readonly x: number; readonly versatz?: number }
+/**
+ * Eine Querstrasse bei `x` (linker Bordstein, Kacheln). `takt`: alle wieviel
+ * Sekunden ein Auto kommt, ohne Angabe AUTO.TAKT wie im Dorf. Auf einer
+ * Nebenstrasse beim Boesseln kommt seltener eins (ADR 0090).
+ */
+export interface QuerungEintrag { readonly x: number; readonly versatz?: number; readonly takt?: number }
 /** Eine Bosselkugel rollt alle `takt` Sekunden von `von` nach `bis`. */
 export interface KugelEintrag { readonly von: number; readonly bis: number; readonly takt: number; readonly versatz?: number }
 export type ZettelArt = "tee" | "kluntje" | "sahne";
@@ -66,6 +71,9 @@ export const AUTO_HOCH = 3.3, RAND = 0.4;
 /** So nah am Bordstein (Kacheln) und so lange (s) muss man stehen, damit es haelt. */
 export const WARTEN_BIS = 3, WARTEN_LANG = 0.35;
 
+/** Alle wieviel Sekunden an dieser Querstrasse ein Auto kommt. */
+export const autoTakt = (q: QuerungEintrag): number => q.takt ?? AUTO.TAKT;
+
 /** Groesse eines Autos (1 = auf dem Zebrastreifen). Gleiches Tempo in der Tiefe, darum 1/z. */
 export function autoMass(p: number): number {
   return 1 / Math.max(0.7, 4.5 - 3.5 * (p / AUTO.LINIE));
@@ -89,7 +97,7 @@ export function autoSchritt(a: AutoStand, q: QuerungEintrag, dt: number, wolf: n
   if (a.haelt && (wolf < q.x - nachLinks || wolf > ende + nachRechts)) a.haelt = 0;
   if (a.haelt === 2) return;
   const neu = a.p + dt;
-  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % AUTO.TAKT;
+  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % autoTakt(q);
 }
 
 /**
@@ -110,7 +118,7 @@ export function autoSchrittAlle(a: AutoStand, q: QuerungEintrag, dt: number,
   if (a.haelt && woelfe.every((w) => w.x < q.x - nachLinks || w.x > ende + nachRechts)) a.haelt = 0;
   if (a.haelt === 2) return;
   const neu = a.p + dt;
-  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % AUTO.TAKT;
+  a.p = a.haelt ? Math.min(AUTO.HALT, neu) : neu % autoTakt(q);
 }
 
 /**
@@ -172,7 +180,7 @@ export const KASSE = "kasse", BAND_TEMPO = -3.4 * KACHEL;
 /** Zustand, der sich nicht aus der Uhr ergibt. Reine Daten, damit der Spielstand ihn mitnimmt. */
 export interface DorfStand { autos: AutoStand[]; wagen: WagenStand[]; zettel: boolean[] }
 export const dorfStart = (L: DorfDaten): DorfStand => ({
-  autos: (L.QUERUNGEN ?? []).map((q) => ({ p: (q.versatz ?? 0) % AUTO.TAKT, haelt: 0, steht: 0 })),
+  autos: (L.QUERUNGEN ?? []).map((q) => ({ p: (q.versatz ?? 0) % autoTakt(q), haelt: 0, steht: 0 })),
   wagen: (L.WAGEN ?? []).map((w) => ({ x: k(w.von), v: 0, leer: 0 })),
   zettel: (L.ZETTEL ?? []).map(() => false),
 });

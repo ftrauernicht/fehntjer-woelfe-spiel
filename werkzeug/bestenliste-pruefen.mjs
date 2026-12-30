@@ -110,7 +110,7 @@ try {
   // Ein Lauf im Takt eines Menschen: jede Bildlaenge einzeln gespeichert. Durchs Tor kommt
   // derselbe Weg nur mit denselben Laengen - hier 1/60 s, wie gelernt.
   const meerMensch = alsMensch(laufAusArchiv("meer", "durchkommer"), () => 1000 / 60);
-  // Das neueste Level (ADR 0090): Glatteis und Kloots muessen im Pruefer genauso laufen wie im Spiel.
+  // Das neueste Level (ADR 0090): Glatteis und Kugeln muessen im Pruefer genauso laufen wie im Spiel.
   const bosselnD = laufAusArchiv("bosseln", "durchkommer");
   const n1 = (await einreichen(anna, { ...probeD, geraet: { rang: "platin", baelle: 99, zeitMs: 1 } })).daten;
   pruefe(n1.status === "wartet", `probe allein eingereicht: ${n1.status}`);

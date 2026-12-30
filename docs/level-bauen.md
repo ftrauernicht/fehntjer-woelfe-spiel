@@ -34,7 +34,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 122 s |
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | offen: 36 von 52 Bällen bis Kachel 333; die Bälle bei 227 und 229 (Kranbahn, nur über den Fischer) findet der Zufallssucher nicht |
 | Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
-| Boßeln im Winter | `level-bosseln.ts`, 460 Kacheln | 64 s | 52 von 52 Bällen (Platin), 97 s |
+| Boßeln im Winter | `level-bosseln.ts`, 460 Kacheln | 67 s | 52 von 52 Bällen (Platin), 108 s |
 
 Koop-Level spielt der Lerner nicht, er spielt allein. Für sie gibt es eine feste Folge für beide
 Spieler (`probe/<name>-zuzweit.json`, siehe [Spielen](spielen.md)):
@@ -52,11 +52,14 @@ zusammen geschafft ist ([ADR 0091](../decisions/0091-koop-level-in-einer-reihe.m
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
 schaffen, kein Gegner an einer Wasserkante ([ADR 0051](../decisions/0051-wind-am-timmeler-meer.md)).
 Es läuft in `npm run level:pruefen` mit.
-`werkzeug/bosseln-pruefen.mjs` rechnet ebenso Eis und Kloots nach: Eis auf Gelände und fünf Kacheln
-vor jedem Wasser (mehr als der Rutschweg), kein Gegner auf Eis oder in einer Kloot-Bahn, jede Bahn auf
-durchgehendem Gelände, der Takt lässt einen Wurf ganz zu ([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)).
-Auch das läuft in `npm run level:pruefen` mit.
-`werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
+`werkzeug/bosseln-pruefen.mjs` rechnet ebenso Eis und Boßelkugeln nach: Eis auf Gelände und fünf Kacheln
+vor jedem Wasser (mehr als der Rutschweg), kein Gegner auf Eis oder in einer Kugelbahn, jede Bahn auf
+durchgehendem Gelände, der Takt lässt einen Wurf ganz zu. Liegt eine Querstraße hinter einem Werfer,
+rollt keine Kugel über sie, kein Eis liegt näher als fünf Kacheln, und wer am Bordstein wartet, steht
+dort, wo keine Kugel hinkommt; nachgespielt wird, dass dann das Auto hält und kein Wurf losgeht
+([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)). Auch das läuft in `npm run level:pruefen` mit.
+`werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten, für den Takt des Dorfs
+und für jeden eigenen Takt einer Querstraße (`QUERUNGEN[].takt`); es läuft ebenfalls in `npm run level:pruefen` mit.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit
 Taste, Mausklick und Finger. `werkzeug/menue-pruefen.mjs` prüft Hauptmenü, Hilfe, Einstellungen und Elternschranke

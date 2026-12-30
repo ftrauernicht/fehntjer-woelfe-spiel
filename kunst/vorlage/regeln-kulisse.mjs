@@ -72,6 +72,8 @@ export const TEILE = {
   "meer-voegel": ["ente", "haubentaucher", "reiher", "schwan"],
   // Der Boessler wirft im Dorf die Kugeln; bereit schaut er nach rechts und wird im Spiel gespiegelt.
   bosseler: ["bosseler-bereit", "bosseler-wurf"],
+  // Derselbe Mann in gelber Warnweste, beim Boesseln im Winter: umgefaerbt aus bosseler (kunst/warnweste.mjs).
+  "bosseler-weste": ["bosseler-weste-bereit", "bosseler-weste-wurf"],
 };
 
 /**
@@ -161,6 +163,7 @@ export const HOEHE_IN_KACHELN = {
   kurre: 92 / 48, krankiste: 62 / 48, fischkisten: 78 / 48, "korso-rumpf": 150 / 48, "korso-haus": 136 / 48,
   "korso-ausguck": 40 / 48, "korso-kiste": 78 / 48, broetchen: 0.75, winde: 46 / 48, "moewe-auf": 54 / 48, "moewe-ab": 1.5,
   "bosseler-bereit": 144 / 48, "bosseler-wurf": 130 / 48, // gleicher Massstab: vorgebeugt ist er kleiner
+  "bosseler-weste-bereit": 144 / 48, "bosseler-weste-wurf": 130 / 48,
   katze: 70 / 48, seehund: 62 / 48, fischer: 144 / 48, // ein Erwachsener: deutlich groesser als der Wolf (96)
   tretboot: 64 / 48, jolle: 66 / 48,
   // Gleicher Massstab: Die winkende Hand ragt etwas ueber den Kopf.
@@ -228,7 +231,7 @@ export const ROLLE = {
   kurre: "plattform", krankiste: "plattform", fischkisten: "plattform", "korso-rumpf": "plattform", "korso-haus": "plattform",
   "korso-ausguck": "plattform", "korso-kiste": "plattform", broetchen: "beute", winde: "schmuck",
   "moewe-auf": "schmuck", "moewe-ab": "schmuck", katze: "schmuck", seehund: "schmuck", fischer: "schmuck",
-  "bosseler-bereit": "schmuck", "bosseler-wurf": "schmuck",
+  "bosseler-bereit": "schmuck", "bosseler-wurf": "schmuck", "bosseler-weste-bereit": "schmuck", "bosseler-weste-wurf": "schmuck",
   tretboot: "plattform", jolle: "plattform", "verleiher-zeigt": "schmuck", "verleiher-winkt": "schmuck",
   ente: "schmuck", haubentaucher: "schmuck", reiher: "schmuck", schwan: "schmuck",
 };
