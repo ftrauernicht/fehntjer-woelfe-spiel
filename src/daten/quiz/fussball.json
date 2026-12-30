@@ -3604,7 +3604,7 @@
     "erklaerung": "Großefehn liegt im Süden des Landkreises Aurich.",
     "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-002",
@@ -3623,7 +3623,7 @@
     "erklaerung": "Die Kreisstadt heißt wie der Landkreis: Aurich.",
     "quelle": "https://de.wikipedia.org/wiki/Aurich",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-003",
@@ -3642,7 +3642,7 @@
     "erklaerung": "Ostfriesland besteht aus den Landkreisen Aurich, Leer und Wittmund und der Stadt Emden.",
     "quelle": "https://de.wikipedia.org/wiki/Landkreis_Aurich",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-004",
@@ -3662,7 +3662,7 @@
     "bild": "bild-muehle",
     "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-005",
@@ -3682,7 +3682,7 @@
     "bild": "bild-muehle",
     "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-006",
@@ -3701,7 +3701,7 @@
     "erklaerung": "Auf Plattdeutsch sagt man Grootfehn.",
     "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-007",
@@ -3720,7 +3720,7 @@
     "erklaerung": "In Westgroßefehn fing alles an. Ostgroßefehn ist der jüngste der drei Orte.",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-008",
@@ -3739,7 +3739,7 @@
     "erklaerung": "Vier Bürger aus Emden legten das Fehn im Jahr 1633 an.",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-009",
@@ -3759,7 +3759,7 @@
     "bild": "bild-torf",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-010",
@@ -3779,7 +3779,7 @@
     "bild": "bild-fehnkanal",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-011",
@@ -3798,7 +3798,7 @@
     "erklaerung": "In Westgroßefehn gab es Werften, die vor allem Tjalken bauten.",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-012",
@@ -3817,26 +3817,7 @@
     "erklaerung": "Das Fehnmuseum Eiland zeigt, wie das Fehndorf entstanden ist.",
     "quelle": "https://de.wikipedia.org/wiki/Westgro%C3%9Fefehn",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
-  },
-  {
-    "id": "fb-heimat-013",
-    "fach": "fussball",
-    "thema": "heimat",
-    "klassen": [
-      2,
-      5
-    ],
-    "frage": "Was gibt es bei den Mühlentagen auf dem Fehnkanal?",
-    "richtig": "Ein Bootsrennen",
-    "falsch": [
-      "Ein Eisschnelllaufen",
-      "Ein Drachenfest"
-    ],
-    "erklaerung": "Zu den Mühlentagen im Mai oder Juni gehört ein Bootsrennen in Ostgroßefehn.",
-    "quelle": "https://de.wikipedia.org/wiki/Gro%C3%9Fefehn",
-    "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-014",
@@ -3855,7 +3836,7 @@
     "erklaerung": "Der frühere Kreis Aurich gehört seit 2017 zum NFV-Kreis Ostfriesland.",
     "quelle": "https://www.kreis-ostfriesland.nfv.de/nfv-kreis/dat-suend-we",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-015",
@@ -3874,7 +3855,7 @@
     "erklaerung": "Vier Fußballkreise schlossen sich 2017 zum Kreis Ostfriesland zusammen.",
     "quelle": "https://www.kreis-ostfriesland.nfv.de/nfv-kreis/dat-suend-we",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-016",
@@ -3893,7 +3874,7 @@
     "erklaerung": "Der NFV ist der Verband für alle Fußballvereine in Niedersachsen.",
     "quelle": "https://de.wikipedia.org/wiki/Nieders%C3%A4chsischer_Fu%C3%9Fballverband",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-017",
@@ -3912,7 +3893,7 @@
     "erklaerung": "Der NFV hat seinen Sitz in Barsinghausen.",
     "quelle": "https://de.wikipedia.org/wiki/Nieders%C3%A4chsischer_Fu%C3%9Fballverband",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-018",
@@ -3932,7 +3913,7 @@
     "bild": "bild-muehlenstadion",
     "quelle": "https://www.sv-grossefehn.de/index.php/verein/sportstaetten/sportanlage-muehlenstadion",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-019",
@@ -3952,7 +3933,7 @@
     "bild": "bild-muehle",
     "quelle": "https://www.sv-grossefehn.de/index.php/verein/sportstaetten/sportanlage-muehlenstadion",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-021",
@@ -3971,7 +3952,7 @@
     "erklaerung": "1959 schlossen sich zwei Mannschaften zusammen. Auch die Jugend wurde zusammengelegt.",
     "quelle": "https://www.sv-grossefehn.de/index.php/verein/geschichte",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-022",
@@ -3991,7 +3972,7 @@
     "bild": "bild-wolf",
     "quelle": "https://fehntjer-woelfe.de/",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   },
   {
     "id": "fb-heimat-023",
@@ -4011,6 +3992,6 @@
     "bild": "bild-wolf",
     "quelle": "https://fehntjer-woelfe.de/",
     "geprueft": "2026-12-30",
-    "freigabe": "offen"
+    "freigabe": "frei"
   }
 ]

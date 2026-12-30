@@ -5,16 +5,15 @@ Bonuspunkte für den Fanshop. Die Fragen zum Fußball sind handgeschrieben und l
 Daten in [`src/daten/quiz/fussball.json`](../src/daten/quiz/fussball.json). Neue Fragen
 oder neue Fächer sind neue Einträge, kein neuer Code.
 
-Stand 30.12.2026: 192 Fragen, überarbeitet nach einer Prüfung durch zwei Personas (siehe unten),
-170 davon freigegeben (Meine Jugend, Regeln, Deutschland und WM). Die 22 Fragen zu
-Großefehn und Ostfriesland bleiben offen, bis der Verein sie freigibt.
+Stand 30.12.2026: 191 Fragen, überarbeitet nach einer Prüfung durch zwei Personas (siehe unten),
+alle vom Betreiber freigegeben.
 
 | Thema | Inhalt | Fragen |
 |---|---|---|
 | `jugend` | Meine Jugend: Spielformen und Regeln von F- und E-Jugend, dazu was in der D unabhängig von der Spielform gilt | 73 |
 | `regeln` | Ecke, Einwurf, Elfmeter, Abseits, Karten, Positionen, Ausrüstung | 54 |
 | `wm` | Deutschland und Weltmeisterschaften, Männer und Frauen | 43 |
-| `heimat` | Großefehn, Aurich, Ostfriesland, Verein und Fußballkreis | 22 |
+| `heimat` | Großefehn, Aurich, Ostfriesland, Verein und Fußballkreis | 21 |
 
 In „Meine Jugend“ gelten 59 Fragen für die F-Jugend, 38 für die E-Jugend und 8 für die D-Jugend
 (eine Frage kann für mehrere gelten).
