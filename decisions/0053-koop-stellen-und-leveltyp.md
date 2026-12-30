@@ -153,3 +153,9 @@ Hälfte des Vogels. Jetzt wächst der Flügel aus der Schulter nach oben oder un
 schlägt stufenlos (3,5 Schläge je Sekunde, jeder Vogel mit eigenem Takt). Die Holle wird zuletzt
 gezeichnet und bleibt auch über dem erhobenen Flügel zu sehen. Reine Anzeige in
 `src/spiel/koop-bauten.ts`, nichts davon steht im Spielstand.
+
+## Nachtrag: das zweite Koop-Level (30.12.2026)
+
+Mit „Im Wallheckenland“ gibt es ein zweites Koop-Level. Die eigene Reihe aus Punkt 2 öffnet sich
+seitdem nacheinander wie die Saison, und die Stellen tragen eine Bildart (`art`), die nur das Bild
+wählt: [0091](0091-koop-level-in-einer-reihe.md).

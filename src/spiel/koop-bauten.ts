@@ -1,5 +1,6 @@
 /**
- * WAS NUR DASTEHT - Haeuser, Laternen und Voegel aus der Gegend (ADR 0053, Level "An der Schleuse").
+ * WAS NUR DASTEHT - Haeuser, Laternen und Tiere aus der Gegend (ADR 0053, "An der Schleuse" und
+ * "Im Wallheckenland").
  *
  * Gemalt nach dem, was an der Schleuse Westgrossefehn steht
  * (wissen/2026-12-24-schleuse-westgrossefehn.md): das Backsteinhaus mit der
@@ -7,6 +8,9 @@
  * Ziegeldach, Kiebitze in den Wiesen am Fehntjer Tief. Nichts davon traegt
  * oder haelt auf; alles liegt hinter dem Weg. Kein echter Name: Am Museum
  * steht nur "Museum" (Betreiber, 24.12.2026).
+ *
+ * Aus Strackholt (wissen/2026-12-30-wallhecken-strackholt.md): das Glockenhaus der Barbara-
+ * Kirche, ein Gulfhof aus rotem Klinker, aufgeschnitten, Kuehe hinter dem Weidezaun.
  *
  * Die Kiebitze fliegen auf, wenn ein Wolf nah kommt, und setzen sich wieder.
  * Das ist reine Anzeige aus dem Abstand: kein Stand, nichts in der Pruefsumme.
@@ -32,6 +36,10 @@ export function bautenMalen(s: Phaser.Scene, level: Level, boden: number): Kiebi
     if (art === "verlaatshus") verlaatshus(s.add.graphics().setDepth(TIEFE_HAUS), x, boden, s);
     else if (art === "laterne") laterne(s.add.graphics().setDepth(TIEFE_DING), x, boden);
     else if (art === "museum") museum(s.add.graphics().setDepth(TIEFE_HAUS), x, W.k(bis ?? xk + 20), boden);
+    else if (art === "glockenhaus") glockenhaus(s.add.graphics().setDepth(TIEFE_HAUS), x, boden);
+    else if (art === "gulfhof") gulfhof(s.add.graphics().setDepth(TIEFE_HAUS), x, W.k(bis ?? xk + 30), boden);
+    else if (art === "kuh") kuh(s.add.graphics().setDepth(TIEFE_HAUS + 0.1), x, boden, i % 2 ? -1 : 1);
+    else if (art === "weide") weidezaun(s.add.graphics().setDepth(TIEFE_HAUS + 0.2), x, W.k(bis ?? xk + 10), boden);
     else {
       const bild = s.add.graphics().setDepth(TIEFE_DING + 0.2);
       voegel.push({ x, y: boden - 4, bild, blick: i % 2 ? -1 : 1 });
@@ -220,4 +228,112 @@ function museum(g: Grafik, x: number, bis: number, boden: number): void {
   flaeche(g.fillStyle(0x2d2a26), [mx, boden - W.k(3.1) - 22, mx + 90, boden - W.k(3.1) - 22, mx + 76, boden - W.k(3.1), mx + 12, boden - W.k(3.1)]);
   g.fillStyle(HOLZ).fillRect(mx + 44, boden - W.k(3.1) - 80, 4, 58);
   g.fillStyle(0xc8a46a).fillTriangle(mx + 48, boden - W.k(3.1) - 78, mx + 48, boden - W.k(3.1) - 30, mx + 82, boden - W.k(3.1) - 30);
+}
+
+/**
+ * DAS GLOCKENHAUS DER BARBARA-KIRCHE in Strackholt: vier Pfeiler aus altem Backstein, dazwischen
+ * drei Glocken, oben ein graues Ziegeldach zwischen zwei Giebelmauern, auf dem First eine Kugel
+ * mit Kreuz und Schwan. Es steht frei neben der Kirche.
+ */
+function glockenhaus(g: Grafik, x: number, boden: number): void {
+  const b = W.k(4.4), h = W.k(3.2), dach = W.k(1.7), oben = boden - h;
+  mauer(g, x, oben, b, h, 0x8c4a3a);
+  g.fillStyle(0x000000, 0.15).fillRect(x, oben, b, h);
+  // Drei Oeffnungen zwischen den Pfeilern, darin die Glocken; unten Spitzbogen im Mauerwerk.
+  const w = (b - 4 * 20) / 3;
+  for (let k = 0; k < 3; k++) {
+    const ox = x + 20 + k * (w + 20);
+    g.fillStyle(0x3b2a26).fillRect(ox, oben + 8, w, h * 0.46);
+    const gx = ox + w / 2, gy = oben + 22;
+    g.fillStyle(0x4a4a44).fillRect(gx - 2, oben + 8, 4, 14);
+    flaeche(g.fillStyle(0x6d6a5c), [gx - 9, gy, gx + 9, gy, gx + 18, gy + 34, gx - 18, gy + 34]);
+    g.fillStyle(0x55524a).fillRect(gx - 20, gy + 32, 40, 5);
+    g.lineStyle(3, 0xe4d6c2).beginPath().arc(ox + w / 2, oben + h * 0.86, w * 0.36, Math.PI, 0).strokePath();
+  }
+  // Dach zwischen den Giebelmauern, die Mauern ein Stueck hoeher.
+  flaeche(g.fillStyle(DACH_GRAU), [x + 4, oben + 2, x + b - 4, oben + 2, x + b - 10, oben - dach, x + 10, oben - dach]);
+  g.fillStyle(0x323840);
+  for (let ry = oben - dach + 12; ry < oben; ry += 12) g.fillRect(x + 8, ry, b - 16, 3);
+  g.fillStyle(0x7c3f31).fillRect(x - 4, oben - dach - 12, 14, dach + 14).fillRect(x + b - 10, oben - dach - 12, 14, dach + 14);
+  g.fillStyle(0xd9b44a).fillCircle(x + b / 2, oben - dach - 10, 7);
+  g.lineStyle(3, 0xbfa24a).beginPath().moveTo(x + b / 2, oben - dach - 16).lineTo(x + b / 2, oben - dach - 52)
+    .moveTo(x + b / 2 - 10, oben - dach - 36).lineTo(x + b / 2 + 10, oben - dach - 36).strokePath();
+  // Der Schwan als Wetterfahne.
+  g.fillStyle(0xe8d27a).fillEllipse(x + b / 2 + 4, oben - dach - 58, 18, 8).fillRect(x + b / 2 - 4, oben - dach - 72, 3, 14).fillCircle(x + b / 2 - 3, oben - dach - 73, 3);
+}
+
+/**
+ * EIN GULFHOF AUS ROTEM KLINKER, aufgeschnitten: links die grosse Scheune unter dem roten Dach, die
+ * Tuer im Giebel malt spiel/koop-stellen.ts. Drinnen Staender, Heu und zwei Kaelber hinter einer
+ * Latte. Rechts das Wohnhaus mit weissen Sprossenfenstern und weissem Ortgang, wie in Strackholt.
+ * Nichts davon traegt: Heuboden und Heuballen stehen in den Leveldaten.
+ */
+function gulfhof(g: Grafik, x: number, bis: number, boden: number): void {
+  const wohn = W.k(11), scheune = bis - wohn, wand = W.k(5.4), first = W.k(4.6);
+  mauer(g, x, boden - wand, scheune - x, wand, 0x8a3526);
+  g.fillStyle(0x000000, 0.32).fillRect(x, boden - wand, scheune - x, wand);
+  // Das Dach der Scheune: tief und rot, mit Ziegelreihen.
+  flaeche(g.fillStyle(DACH_ROT), [x - 30, boden - wand + 8, x + W.k(3), boden - wand - first, scheune + 20, boden - wand - first, scheune + 20, boden - wand + 8]);
+  g.fillStyle(0x9e4424);
+  for (let ry = boden - wand - first + 16; ry < boden - wand; ry += 16) {
+    const t = (boden - wand + 8 - ry) / (first + 8);
+    g.fillRect(x - 30 + t * (W.k(3) + 30), ry, scheune + 50 - x - t * (W.k(3) + 30), 3);
+  }
+  g.lineStyle(6, WEISS).beginPath().moveTo(x - 30, boden - wand + 8).lineTo(scheune + 20, boden - wand + 8).strokePath();
+  // Staender und Rahmholz der Gulf, oben Heu.
+  g.fillStyle(HOLZ_DUNKEL);
+  for (let fx = x + W.k(2.5); fx < scheune - W.k(1); fx += W.k(6)) g.fillRect(fx, boden - wand + 10, 14, wand - 10);
+  g.fillRect(x, boden - wand + 10, scheune - x, 12);
+  g.fillStyle(0xc9a54c).fillEllipse(x + W.k(5), boden - wand + 4, W.k(6), 34).fillEllipse(scheune - W.k(6), boden - wand + 2, W.k(7), 30);
+  // Zwei Kaelber hinter einer Latte, ganz hinten.
+  const kx = x + W.k(11);
+  kuhMalen(g, kx, boden - 6, 0.62, 1);
+  kuhMalen(g, kx + W.k(2.2), boden - 6, 0.6, -1);
+  g.fillStyle(HOLZ).fillRect(kx - 30, boden - 46, W.k(3.6), 8).fillRect(kx - 30, boden - 24, W.k(3.6), 8);
+  g.fillStyle(HOLZ_DUNKEL).fillRect(kx - 30, boden - 54, 8, 54).fillRect(kx - 30 + W.k(3.6) - 8, boden - 54, 8, 54);
+  // Das Wohnhaus: Klinker, weisse Fenster, Tuer, rotes Dach mit weissem Ortgang zur Strasse.
+  const wh = W.k(3.6), wx = scheune;
+  mauer(g, wx, boden - wh, wohn, wh);
+  flaeche(g.fillStyle(DACH_ROT), [wx - 10, boden - wh + 4, wx + W.k(2), boden - wh - W.k(2.8), wx + wohn - W.k(2), boden - wh - W.k(2.8), wx + wohn + 14, boden - wh + 4]);
+  g.fillStyle(0x9e4424);
+  for (let ry = boden - wh - W.k(2.8) + 14; ry < boden - wh; ry += 14) g.fillRect(wx + W.k(1), ry, wohn - W.k(2), 3);
+  g.lineStyle(6, WEISS).beginPath().moveTo(wx + wohn + 14, boden - wh + 4).lineTo(wx + wohn - W.k(2), boden - wh - W.k(2.8)).strokePath();
+  g.fillStyle(STEIN_DUNKEL).fillRect(wx + wohn * 0.62, boden - wh - W.k(3.2), 22, 44);
+  fenster(g, wx + 36, boden - wh + 30, 36, 50);
+  fenster(g, wx + 120, boden - wh + 30, 36, 50);
+  fenster(g, wx + wohn - 90, boden - wh + 30, 36, 50);
+  g.fillStyle(0x24503a).fillRect(wx + 210, boden - W.k(2.3), 44, W.k(2.3)).lineStyle(3, WEISS).strokeRect(wx + 210, boden - W.k(2.3), 44, W.k(2.3));
+  g.fillStyle(WEISS).fillRect(wx + 214, boden - W.k(2.3) + 6, 36, 14);
+}
+
+/** Eine schwarzbunte Kuh von der Seite, `m` gross; Fuss bei (x, boden), Blick nach `blick`. */
+function kuhMalen(g: Grafik, x: number, boden: number, m: number, blick: 1 | -1): void {
+  const k = (v: number) => v * m, b = blick;
+  g.fillStyle(0x2a2a2a);
+  for (const fx of [-34, -20, 22, 34]) g.fillRect(x + k(fx) * b - k(4), boden - k(40), k(8), k(40));
+  g.fillStyle(WEISS).fillRoundedRect(x - k(46), boden - k(80), k(92), k(46), k(16));
+  g.fillStyle(0x1f1f1f).fillEllipse(x - k(18) * b, boden - k(64), k(34), k(26)).fillEllipse(x + k(16) * b, boden - k(52), k(26), k(18))
+    .fillEllipse(x + k(30) * b, boden - k(72), k(18), k(12));
+  g.fillStyle(0xf2c4c4).fillEllipse(x - k(4) * b, boden - k(36), k(18), k(10));
+  // Kopf, Ohren, Hoerner, das rosa Maul.
+  const hx = x + k(54) * b, hy = boden - k(78);
+  g.fillStyle(0x1f1f1f).fillRoundedRect(hx - k(14), hy - k(14), k(28), k(36), k(8));
+  g.fillStyle(WEISS).fillRect(hx - k(4), hy - k(12), k(8), k(26));
+  g.fillStyle(0xf2c4c4).fillEllipse(hx + k(2) * b, hy + k(22), k(26), k(14));
+  g.fillStyle(0x1f1f1f).fillEllipse(hx - k(20) * b, hy - k(8), k(16), k(8));
+  g.fillStyle(0xe9e2cf).fillTriangle(hx - k(6), hy - k(14), hx - k(2), hy - k(14), hx - k(8), hy - k(24));
+  // Der Schwanz mit Quaste.
+  g.lineStyle(k(4), 0x2a2a2a).beginPath().moveTo(x - k(46) * b, boden - k(76)).lineTo(x - k(52) * b, boden - k(40)).strokePath();
+  g.fillStyle(0x1f1f1f).fillEllipse(x - k(52) * b, boden - k(36), k(8), k(14));
+}
+
+/** Eine Kuh auf der Weide, hinter dem Zaun. Sie steht und schaut; ihr geschieht nichts. */
+function kuh(g: Grafik, x: number, boden: number, blick: 1 | -1): void { kuhMalen(g, x, boden - 4, 1, blick); }
+
+/** Der Weidezaun: Holzpfaehle und zwei Draehte, von `x` bis `bis`. */
+function weidezaun(g: Grafik, x: number, bis: number, boden: number): void {
+  g.lineStyle(2, 0x6d747c);
+  for (const y of [boden - 38, boden - 62]) g.beginPath().moveTo(x, y).lineTo(bis, y).strokePath();
+  g.fillStyle(HOLZ);
+  for (let px = x; px <= bis; px += W.k(2.5)) g.fillRect(px - 5, boden - 74, 10, 74);
 }

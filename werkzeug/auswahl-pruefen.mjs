@@ -282,6 +282,27 @@ try {
     await new Promise((r) => setTimeout(r, 200)); await foto("6-zusammen-koop");
     await werten(`messhaken.scene.getScene("auswahl").waehlen(0)`);
     await new Promise((r) => setTimeout(r, 200)); await foto("6-zusammen-saison");
+    // DIE KOOP-REIHE (ADR 0091): Das zweite Koop-Level ist offen, weil das erste zusammen geschafft ist ...
+    const koop2 = KOOP_LEVEL[1];
+    if (koop2) {
+      pruefe(await bis("koop2-offen", `w.tafeln[${saison + 1}]?.offen && ${unten(saison + 1)} === "noch nicht geschafft"`),
+        `zu zweit: „${koop.titel}“ zusammen geschafft, also ist „${koop2.titel}“ offen`);
+      // ... und zu, solange das erste nicht geschafft ist. Die Saison bleibt davon unberuehrt.
+      // Die Ablage liest den Speicher beim Laden: darum neu laden, dann zu zweit.
+      await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify({ ...zusammen, level: { [erstes.name]: zusammen.level[erstes.name] } }))})`);
+      await neuLaden();
+      await werten(`void messhaken.scene.getScene("auswahl").scene.restart({ spieler: 2 })`);
+      await bis("zu-zweit-neu", `w.spieler === 2 && w.tafeln.length > ${saison + 1}`);
+      await werten(`messhaken.scene.getScene("auswahl").waehlen(${saison + 1})`);
+      pruefe(await bis("koop2-zu", `w.tafeln[${saison}].offen && !w.tafeln[${saison + 1}].offen
+          && ${unten(saison + 1)} === "Erst „${koop.titel}“ zusammen schaffen" && w.hinweis.text === "Dieses Level ist noch zu."`),
+        `ohne „${koop.titel}“ ist „${koop2.titel}“ zu und sagt „Erst „${koop.titel}“ zusammen schaffen“`);
+      await new Promise((r) => setTimeout(r, 200)); await foto("6b-koop-reihe-zu");
+      // Zurueck aufs erste Level: Die Auswahl merkt sich die letzte Wahl, und die Pruefungen danach
+      // erwarten die Saison vorn.
+      await werten(`messhaken.scene.getScene("auswahl").waehlen(0)`);
+      await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify(zusammen))})`);
+    }
   }
   // Zu zweit Geschafftes oeffnet das naechste Level wie allein (ADR 0083); die Medaillen allein bleiben, wie sie sind.
   await werten(`localStorage.setItem(${PROFIL_ZUSAMMEN}, ${jsWert(JSON.stringify({ ...zusammen, level: { ...zusammen.level, [LEVEL_LISTE[2]?.name ?? "x"]: { rang: "gold", baelle: 1, zeit: 9 } } }))})`);

@@ -7,7 +7,7 @@
 Jump’n’Run im Browser mit dem Maskottchen der **Fehntjer Wölfe**, einer
 Nachwuchsmannschaft des SV Großefehn e.V. Gespielt wird in Ostfriesland: auf dem Fehn,
 an der Wieke, im Dorf, auf dem Gallimarkt, im Hafen, am Timmeler Meer und beim Boßeln im Winter,
-zu zweit auch an der Schleuse. Für Kinder gemacht: ohne Werbung, ohne Konto, offline.
+zu zweit auch an der Schleuse und im Wallheckenland. Für Kinder gemacht: ohne Werbung, ohne Konto, offline.
 
 Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des Vereins. Es wird
 **privat** betrieben und ist kein offizielles Angebot des Vereins. Es läuft unter [games.fehntjer-woelfe.de](https://games.fehntjer-woelfe.de); die
@@ -26,7 +26,7 @@ Ein Spiel von Eltern und Fans für die Jugend des SV Großefehn, mit Wissen des 
 
 | | |
 |---|---|
-| **Level** | sieben in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer, Boßeln im Winter; dazu das Koop-Level An der Schleuse |
+| **Level** | sieben in der Saison, jedes an einem echten Ort, neu gezeichnet: Durchs Fehn, An der Wieke, Im Dorf, Auf dem Gallimarkt, Im Hafen, Am Timmeler Meer, Boßeln im Winter; dazu die Koop-Level An der Schleuse und Im Wallheckenland |
 | **Spielen** | Tastatur, Gamepad oder Touch; allein oder zu zweit an einem Gerät, im Koop-Level nur zu zweit |
 | **Fortschritt** | Bronze, Silber, Gold und Platin je Level; bis zu acht Profile je Gerät, Namen aus Wortlisten, keine freie Eingabe |
 | **Fanshop** | Trikot, Schuhe, Mütze oder Kappe, Augenfarbe, Fellfarbe und Muster für den eigenen Wolf, frei kombinierbar, bezahlt mit Punkten aus dem Spiel |
@@ -85,7 +85,7 @@ ihn frei, solange der Pull Request keine Workflow-Datei ändert. Mitarbeit:
 
 ## Stand
 
-Spielbar sind sechs Level der Saison und ein Koop-Level. Hier steht, was das Spiel heute kann;
+Spielbar sind sieben Level der Saison und zwei Koop-Level. Hier steht, was das Spiel heute kann;
 wie es dazu kam und warum es so ist, steht in den [ADRs](decisions/).
 
 | | Level | Ort und was es lehrt | ADR |
@@ -97,7 +97,8 @@ wie es dazu kam und warum es so ist, steht in den [ADRs](decisions/).
 | 5 | Im Hafen | Greetsiel: Kutter, Kräne, Laderaum und eine Möwe, die aufs Brötchen aus ist | [0042](decisions/0042-die-moewe-kommt-wenn-man-wegschaut.md) |
 | 6 | Am Timmeler Meer | Wind, den Fahnen ankündigen; Stege, Tretboote, Jollen | [0051](decisions/0051-wind-am-timmeler-meer.md) |
 | 7 | Boßeln im Winter | Großefehn: Kanalstraße mit Raureif; Glatteis, auf dem man rutscht, und Kloots einer Boßelgruppe, über die man springt | [0090](decisions/0090-glatteis-und-kloots-beim-bosseln.md) |
-| Koop | An der Schleuse | Westgroßefehn: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; nur zu zweit | [0053](decisions/0053-koop-stellen-und-leveltyp.md) |
+| Koop 1 | An der Schleuse | Westgroßefehn: Räuberleiter, zwei Platten, Doppelpass, Schleusenkammer; nur zu zweit | [0053](decisions/0053-koop-stellen-und-leveltyp.md) |
+| Koop 2 | Im Wallheckenland | Strackholt: Räuberleiter über Wallhecken, Weidegatter mit zwei Platten, Doppelpass in den Gulfhof, Heuboden und Baumhaus; öffnet sich nach der Schleuse | [0091](decisions/0091-koop-level-in-einer-reihe.md) |
 
 Jedes Saison-Level ist vom Bot mit Platin durchgespielt; Länge und Bestzeiten stehen unter
 [Ein Level dazubauen](docs/level-bauen.md#ein-level-dazubauen).

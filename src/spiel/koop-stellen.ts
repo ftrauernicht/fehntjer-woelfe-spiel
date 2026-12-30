@@ -35,6 +35,9 @@ const KLINKER = 0x9b3b2a, FUGE = 0xd9c9b0, HOLZ = 0x7a5232, HOLZ_DUNKEL = 0x4e34
 const LAMPE_AUS = 0x5b616a, LAMPE_AN = 0x3fbf4a, PASS_GELB = 0xffcc33;
 const SCHEUNE_GRUEN = 0x1f4d36, WASSER_KAMMER = 0x3d5f58, GELAENDER = 0x8d949c;
 const TOR_HOLZ = 0x4a4136, TOR_FUGE = 0x2f2922, EISEN = 0x23262a, STEINKANTE = 0xcfc8b8;
+/** Wallheckenland: Erde des Walls, Grasnarbe, Eiche, das verzinkte Gatter, die Tuer des Gulfhofs. */
+const ERDE = 0x6b4a2e, ERDE_DUNKEL = 0x4f3520, GRAS = 0x5f9a3c, GRAS_DUNKEL = 0x467a2c, EICHE_LAUB = 0x5d8f3a, EICHE_DUNKEL = 0x467a2e,
+  EICHE_STAMM = 0x5a4330, ZINK = 0xb8c0c4, HOF_GRUEN = 0x2f5b3a, HEU = 0xd9b85a, HEU_DUNKEL = 0xb8963c;
 
 interface Sperre {
   /** Der Koerper, der den Weg versperrt (in `tragend`). */
@@ -75,7 +78,13 @@ export class KoopStellen {
     // --- Raeuberleiter: eine Klinkermauer, unten die Pforte, hinten der Riegel.
     for (const e of level.LEITERN ?? []) {
       const x = W.k(e.x), b = W.k(e.breite), oben = boden - W.k(e.hoch), pforte = boden - W.k(K.PFORTE_HOCH);
-      this.schild(e.x - 3.5, "raeuberleiter");
+      this.schild(e.x - 3.5, "raeuberleiter", level.BODEN_ZEILE, e.art === "wallhecke");
+      if (e.art === "wallhecke") {
+        const tor = wallheckeBauen(szene, x, b, oben, pforte, boden);
+        fest(x, oben, b, pforte - oben);
+        this.sperren.push({ koerper: fest(x, pforte, b, boden - pforte), blatt: tor, hub: boden - pforte, art: "fluegel", y0: pforte, lampen: [] });
+        continue;
+      }
       g(TIEFE.hinten).fillStyle(0x2a2124).fillRect(x + 6, pforte, b - 12, boden - pforte);
       const tuer = g(TIEFE.hinten + 0.1);
       planken(tuer, 0, 0, b - 12, boden - pforte);
@@ -99,7 +108,8 @@ export class KoopStellen {
       for (const a of [e.a, e.b])
         szene.add.image(W.k(a), boden - pl.oberkante - 2, "kulisse", "waagplatte").setOrigin(0, 0)
           .setScale(masz * W.k(K.PLATTE_BREIT) / pl.breite, masz).setDepth(0.4);
-      this.sperreBauen(e.sperre, boden, fest, 2);
+      if (e.art === "gatter") this.gatterBauen(e.sperre, boden, fest);
+      else this.sperreBauen(e.sperre, boden, fest, 2);
     }
 
     // --- Doppelpass: Ball, Tor mit Netz, Schleusentor dahinter.
@@ -117,6 +127,7 @@ export class KoopStellen {
       szene.physics.add.collider(bild, netz);
       this.baelle.push({ bild, ring: g(4.6), netz, spot });
       if (e.art === "scheune") this.scheunentorBauen(e.sperre, boden, fest);
+      else if (e.art === "hof") this.hoftorBauen(e.sperre, boden, fest);
       else this.sperreBauen(e.sperre, boden, fest, 0);
     }
 
@@ -155,6 +166,15 @@ export class KoopStellen {
     for (const e of level.TUERME ?? []) {
       const x = W.k(e.x), b = W.k(e.breite), oben = boden - W.k(e.hoch);
       this.schild(e.x - 3.5, "raeuberleiter");
+      if (e.art === "heuboden" || e.art === "baumhaus" || e.art === "strohmiete") {
+        if (e.art === "heuboden") heubodenMalen(g(TIEFE.hinten + 0.6), x, b, oben, boden);
+        else if (e.art === "strohmiete") strohmieteMalen(g(TIEFE.hinten + 0.6), x, b, oben, boden);
+        else baumhausMalen(g(TIEFE.hinten - 0.2), g(TIEFE.hinten + 0.6), x, b, oben, boden);
+        const p = fest(x - 6, oben, b + 12, 14);
+        const pb = p.body as Phaser.Physics.Arcade.StaticBody;
+        pb.checkCollision.down = pb.checkCollision.left = pb.checkCollision.right = false;
+        continue;
+      }
       const t = g(TIEFE.hinten + 0.6);
       t.fillStyle(HOLZ_DUNKEL);
       for (const fx of [x + 6, x + b - 18]) t.fillRect(fx, oben, 12, boden - oben + 6);
@@ -278,6 +298,86 @@ export class KoopStellen {
       hub: hoch, art: "fluegel", y0: oben, lampen: [] });
   }
 
+  /**
+   * DIE GROSSE TUER DES GULFHOFS: zwei dunkelgruene Fluegel mit weissem Rahmen unter einem flachen
+   * Bogen im Klinkergiebel, darueber das Uhlenloch. So sieht man sie an den Hoefen um Strackholt
+   * (wissen/2026-12-30-wallhecken-strackholt.md). Der Giebel reicht so hoch wie das Schleusentor
+   * (SPERRE.HOCH): Auch die Raeuberleiter kommt nicht hinueber. Nach dem Doppelpass dreht sie auf.
+   */
+  private hoftorBauen(xk: number, boden: number, fest: (x: number, y: number, b: number, h: number) => Kasten): void {
+    const s = this.szene, mitte = W.k(xk + K.SPERRE.BREIT / 2), halb = W.k(1.45), hoch = W.k(4.1), oben = boden - hoch;
+    const giebel = boden - W.k(K.SPERRE.HOCH) - 20;
+    const wand = s.add.graphics().setDepth(TIEFE.hinten + 0.7);
+    // Der Giebel: Klinker, nach oben spitz, mit weissem Ortgang.
+    const gl = mitte - halb - W.k(1.1), gr = mitte + halb + W.k(1.1);
+    klinker(wand, gl, giebel + 60, gr - gl, oben - giebel - 60);
+    flaeche(wand.fillStyle(FUGE), [gl, giebel + 62, mitte, giebel - 34, gr, giebel + 62]);
+    wand.fillStyle(KLINKER);
+    for (let ry = giebel - 24; ry < giebel + 62; ry += 12) {
+      const t = (ry - (giebel - 34)) / 96, h2 = (gr - gl) / 2 * t;
+      wand.fillRect(mitte - h2 + 2, ry, 2 * h2 - 4, 10);
+    }
+    wand.lineStyle(8, 0xf4f1ea).beginPath().moveTo(gl - 10, giebel + 66).lineTo(mitte, giebel - 40).lineTo(gr + 10, giebel + 66).strokePath();
+    // Das Uhlenloch: ein Dreieck unter dem First, durch das frueher die Eulen in die Scheune kamen.
+    wand.fillStyle(0x2a1d18).fillTriangle(mitte - 16, giebel + 10, mitte + 16, giebel + 10, mitte, giebel - 14);
+    // Die Oeffnung, oben ein flacher Bogen aus weiss gestrichenen Steinen.
+    wand.fillStyle(0x2a1d18).fillRect(mitte - halb, oben, 2 * halb, hoch);
+    wand.fillStyle(0xf4f1ea).fillRect(mitte - halb - 10, oben - 14, 2 * halb + 20, 14)
+      .fillRect(mitte - halb - 10, oben, 10, hoch).fillRect(mitte + halb, oben, 10, hoch);
+    wand.lineStyle(3, SCHWARZ).strokeRect(mitte - halb - 10, oben - 14, 2 * halb + 20, hoch + 14);
+    const fluegel = (rechts: boolean) => {
+      const f = s.add.graphics().setDepth(TIEFE.hinten + 0.9);
+      const w = rechts ? -halb : halb;
+      f.fillStyle(HOF_GRUEN).fillRect(Math.min(0, w), 0, halb, hoch);
+      f.fillStyle(0x1c3a26);
+      for (let fy = 16; fy < hoch - 6; fy += 16) f.fillRect(Math.min(0, w), fy, halb, 2);
+      // Weisse Streben im Z, wie an den alten Toren.
+      f.lineStyle(7, 0xf4f1ea).beginPath().moveTo(0, hoch * 0.12).lineTo(w * 0.92, hoch * 0.12)
+        .lineTo(0, hoch * 0.88).lineTo(w * 0.92, hoch * 0.88).strokePath();
+      f.lineStyle(3, SCHWARZ).strokeRect(Math.min(0, w), 0, halb, hoch);
+      f.setPosition(rechts ? mitte + halb : mitte - halb, oben);
+      return f;
+    };
+    const links = fluegel(false), rechts = fluegel(true);
+    this.sperren.push({ koerper: fest(W.k(xk), boden - W.k(K.SPERRE.HOCH), W.k(K.SPERRE.BREIT), W.k(K.SPERRE.HOCH)),
+      blatt: links, blatt2: rechts, hub: hoch, art: "fluegel", y0: oben, lampen: [] });
+  }
+
+  /**
+   * DAS WEIDEGATTER: ein verzinktes Gatter mit fuenf Rohren zwischen zwei Holzpfosten, wie an jeder
+   * Weide auf der Geest. Es sitzt in einer dichten Wallhecke; die Eichenzweige darueber schliessen so
+   * hoch, wie das Schleusentor reicht (SPERRE.HOCH), darum kommt auch die Raeuberleiter nicht hinueber.
+   * Auf dem linken Pfosten zeigt ein Kasten mit zwei Lampen, welche Platte besetzt ist.
+   */
+  private gatterBauen(xk: number, boden: number, fest: (x: number, y: number, b: number, h: number) => Kasten): void {
+    const s = this.szene, x = W.k(xk), b = W.k(K.SPERRE.BREIT), mitte = x + b / 2, hoch = W.k(K.SPERRE.HOCH), oben = boden - hoch;
+    const breit = W.k(3), links = mitte - breit / 2, gh = W.k(2.1);
+    // Die Hecke ueber dem Gatter: Erdwall links und rechts, Busch und Eichenlaub bis ueber die Sperre.
+    const hecke = s.add.graphics().setDepth(TIEFE.hinten + 0.3);
+    for (const [wx, ww] of [[links - W.k(1.6), W.k(1.4)], [links + breit + W.k(0.2), W.k(1.4)]] as const) {
+      hecke.fillStyle(ERDE).fillRoundedRect(wx, boden - W.k(1.1), ww, W.k(1.1) + 6, { tl: 16, tr: 16, bl: 0, br: 0 });
+      hecke.fillStyle(GRAS).fillRoundedRect(wx, boden - W.k(1.1) - 6, ww, 14, 7);
+    }
+    hecke.fillStyle(EICHE_STAMM).fillRect(links - W.k(1.1), oben + 40, 22, boden - oben - 40 - W.k(1)).fillRect(links + breit + W.k(0.6), oben + 60, 20, boden - oben - 60 - W.k(1));
+    laub(hecke, mitte, oben + W.k(1.6), W.k(3.4), W.k(2.4), 11);
+    laub(hecke, mitte, boden - gh - W.k(0.9), W.k(2.9), W.k(1.1), 7);
+    // Die beiden Pfosten, vor dem Wolf.
+    const v = s.add.graphics().setDepth(TIEFE.vorn);
+    for (const px of [links - 14, links + breit]) v.fillStyle(HOLZ_DUNKEL).fillRect(px, boden - gh - 26, 14, gh + 26).lineStyle(3, SCHWARZ).strokeRect(px, boden - gh - 26, 14, gh + 26);
+    // Das Gatter selbst: dreht sich am linken Pfosten auf (wie ein Scheunenfluegel).
+    const blatt = s.add.graphics().setDepth(TIEFE.blatt);
+    blatt.lineStyle(6, ZINK);
+    for (let k = 0; k < 5; k++) blatt.beginPath().moveTo(0, 10 + k * (gh - 20) / 4).lineTo(breit, 10 + k * (gh - 20) / 4).strokePath();
+    blatt.lineStyle(7, ZINK).beginPath().moveTo(3, 4).lineTo(3, gh - 4).moveTo(breit - 3, 4).lineTo(breit - 3, gh - 4)
+      .moveTo(6, gh - 10).lineTo(breit * 0.45, 10).strokePath();
+    blatt.lineStyle(2, 0x5b616a).strokeRect(0, 4, breit, gh - 8);
+    blatt.setPosition(links, boden - gh);
+    // Lampenkasten auf dem linken Pfosten.
+    v.fillStyle(SCHWARZ).fillRoundedRect(links - 40, boden - gh - 64, 66, 34, 8);
+    const l = [0, 1].map((i) => s.add.circle(links - 23 + i * 32, boden - gh - 47, 10, LAMPE_AUS).setStrokeStyle(2, 0x5b616a).setDepth(TIEFE.vorn + 0.1));
+    this.sperren.push({ koerper: fest(x, oben, b, hoch), blatt, hub: gh, art: "fluegel", y0: boden - gh, lampen: l });
+  }
+
   /** Ein Schleusentor: zwei Pfosten, ein Blatt, das im Boden versinkt, und so viele Lampen wie Platten. */
   private sperreBauen(xk: number, boden: number, fest: (x: number, y: number, b: number, h: number) => Kasten, lampen: number): void {
     const x = W.k(xk), b = W.k(K.SPERRE.BREIT), hoch = W.k(K.SPERRE.HOCH), oben = boden - hoch;
@@ -297,7 +397,7 @@ export class KoopStellen {
    * DAS SCHILD VOR JEDER STELLE: ein Pfahl, eine weisse Tafel im Stickerstil,
    * darauf die Stelle aus zwei echten Woelfen nachgestellt, darunter ein Wort.
    */
-  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse", zeile = this.level.BODEN_ZEILE): void {
+  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse", zeile = this.level.BODEN_ZEILE, wall = false): void {
     const s = this.szene, boden = W.k(zeile), x = W.k(xk), bb = 150, bh = 132, oben = boden - 230;
     const g = s.add.graphics().setDepth(TIEFE.schild);
     g.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben + bh - 4, 12, boden - oben - bh + 8);
@@ -308,7 +408,9 @@ export class KoopStellen {
         .setScale(gross / info.zoom).setFlipX(links).setDepth(TIEFE.schild + 0.1);
     const zier = s.add.graphics().setDepth(TIEFE.schild + 0.05);
     if (art === "raeuberleiter") {
-      zier.fillStyle(KLINKER).fillRect(x + 34, oben + 30, 26, 70);
+      if (wall) zier.fillStyle(ERDE).fillRoundedRect(x + 30, oben + 52, 34, 48, { tl: 10, tr: 10, bl: 0, br: 0 })
+        .fillStyle(GRAS).fillRect(x + 30, oben + 50, 34, 7).fillStyle(EICHE_LAUB).fillCircle(x + 47, oben + 36, 16);
+      else zier.fillStyle(KLINKER).fillRect(x + 34, oben + 30, 26, 70);
       wolf(-14, 100, "hocke-02");
       wolf(-8, 72, "abdruck-02", 0.36, false);
       zier.lineStyle(4, 0xbf0b02).beginPath().moveTo(x + 2, oben + 34).lineTo(x + 24, oben + 18).strokePath()
@@ -524,4 +626,134 @@ function klinker(g: Grafik, x: number, y: number, b: number, h: number): void {
       if (e > a) g.fillRect(a, ry + 1, e - a, Math.min(10, y + h - ry - 1));
     }
   if (b > 12) g.lineStyle(4, SCHWARZ).strokeRect(x, y, b, h);
+}
+
+/** Ein Vieleck aus x, y, x, y ... fuellen. */
+function flaeche(g: Grafik, xy: readonly number[]): void {
+  g.beginPath().moveTo(xy[0]!, xy[1]!);
+  for (let i = 2; i < xy.length; i += 2) g.lineTo(xy[i]!, xy[i + 1]!);
+  g.closePath().fillPath();
+}
+
+/**
+ * Eichenlaub als Wolke aus Kreisen um (mx, my), `b` breit und `h` hoch. Die Kreise stehen fest nach
+ * ihrer Nummer, nicht nach Zufall: Das Bild zieht keine Zufallszahl (ADR 0050).
+ */
+function laub(g: Grafik, mx: number, my: number, b: number, h: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const t = (i * 0.618) % 1, u = (i * 0.382 + 0.2) % 1;
+    g.fillStyle(i % 3 ? EICHE_LAUB : EICHE_DUNKEL).fillCircle(mx + (t - 0.5) * b, my + (u - 0.5) * h, h * 0.42 + (i % 4) * 4);
+  }
+}
+
+/**
+ * DIE WALLHECKE: ein Erdwall mit Grasnarbe, oben Brombeer- und Faulbaumbusch und eine Eiche dahinter.
+ * Die Seiten sind steil: Was schraeg aussaehe, laese sich wie eine Rampe - und eine Rampe gibt es nicht.
+ * Unten geht das Hecktor durch den Wall, ein Holzgatter mit Querlatten und Strebe; drueben steht der
+ * Riegel. Gibt das Tor zurueck, das sich am linken Pfosten aufdreht.
+ */
+function wallheckeBauen(s: Phaser.Scene, x: number, b: number, oben: number, pforte: number, boden: number): Grafik {
+  const hinten = s.add.graphics().setDepth(TIEFE.hinten - 0.1);
+  // Die Eiche hinter dem Wall: Stamm vom Wall hinauf, die Krone weit darueber.
+  hinten.fillStyle(EICHE_STAMM).fillRect(x + b * 0.6 - 12, oben - W.k(2.4), 24, W.k(2.4) + 4);
+  hinten.lineStyle(10, EICHE_STAMM).beginPath().moveTo(x + b * 0.6, oben - W.k(1.6)).lineTo(x + b * 0.6 - W.k(1.2), oben - W.k(2.6)).strokePath();
+  laub(hinten, x + b * 0.6, oben - W.k(3), Math.max(W.k(3.6), b * 1.1), W.k(1.9), 12);
+  // Die Hecke auf der Krone: Brombeere, Faulbaum, junge Eichen, ein dichter Streifen hinter dem Wolf.
+  const busch = s.add.graphics().setDepth(TIEFE.hinten);
+  const n = Math.max(3, Math.round(b / 30));
+  for (let k = 0; k < n; k++) {
+    const bx = x + 10 + k * (b - 20) / (n - 1);
+    busch.fillStyle(k % 2 ? EICHE_DUNKEL : EICHE_LAUB).fillCircle(bx, oben - 18 - (k % 3) * 6, 22 + (k % 2) * 6);
+  }
+  for (let k = 0; k < n; k++) busch.fillStyle(0x3a1f3a).fillCircle(x + 16 + k * (b - 30) / Math.max(1, n - 1), oben - 12 - (k % 2) * 14, 3.5);
+  const w = s.add.graphics().setDepth(TIEFE.hinten + 0.2);
+  // Der Wall: oben und an den Flanken Grasnarbe, unten die Erde, wo Weidevieh und Regen sie freilegen.
+  const form = { tl: 26, tr: 26, bl: 0, br: 0 };
+  w.fillStyle(GRAS).fillRoundedRect(x, oben, b, boden - oben + 6, form);
+  w.fillStyle(GRAS_DUNKEL);
+  for (let k = 0; k < Math.floor(b / 14); k++) w.fillTriangle(x + 4 + k * 14, oben + 28 + (k % 3) * 9, x + 10 + k * 14, oben + 12 + (k % 2) * 6, x + 16 + k * 14, oben + 30 + (k % 3) * 9);
+  const erde = oben + (boden - oben) * 0.42;
+  w.fillStyle(ERDE).fillRect(x, erde, b, boden - erde + 6);
+  // Die Grasnarbe haengt in Zacken ueber die Erde.
+  w.fillStyle(GRAS);
+  for (let k = 0; k <= Math.floor(b / 16); k++) w.fillTriangle(x + k * 16 - 8, erde - 1, x + k * 16 + 8, erde - 1, x + k * 16, erde + 12 + (k % 3) * 6);
+  w.fillStyle(ERDE_DUNKEL).fillRect(x, oben + (boden - oben) * 0.75, b, (boden - oben) * 0.25 + 6);
+  for (let i = 0; i < Math.floor(b / 26); i++) {
+    const px = x + 14 + i * 26, py = erde + 26 + ((i * 37) % 40);
+    w.fillStyle(0x8f8a80).fillEllipse(px, py, 14, 9);
+    w.lineStyle(2, ERDE_DUNKEL).beginPath().moveTo(px + 6, py + 12).lineTo(px + 14, py + 26).strokePath();
+  }
+  w.lineStyle(4, SCHWARZ).strokeRoundedRect(x, oben, b, boden - oben + 6, form);
+  // Der Durchgang durch den Wall, dunkel, mit dem Gatter davor.
+  w.fillStyle(0x2e2418).fillRect(x + 6, pforte, b - 12, boden - pforte);
+  const tor = s.add.graphics().setDepth(TIEFE.hinten + 0.3);
+  const tb = b - 12, th = boden - pforte;
+  tor.fillStyle(HOLZ);
+  for (let k = 0; k < 4; k++) tor.fillRect(0, 10 + k * (th - 26) / 3, tb, 10);
+  tor.fillRect(2, 4, 9, th - 4).fillRect(tb - 11, 4, 9, th - 4);
+  tor.lineStyle(8, HOLZ).beginPath().moveTo(8, th - 10).lineTo(tb - 8, 14).strokePath();
+  tor.lineStyle(2, HOLZ_DUNKEL).strokeRect(0, 4, tb, th - 4);
+  tor.setPosition(x + 6, pforte);
+  // Der Riegel hinten: ein Holzpflock mit Querholz, den man von drueben sieht.
+  w.fillStyle(HOLZ_DUNKEL).fillRect(x + b + 4, pforte + 36, 10, boden - pforte - 36).fillRect(x + b, pforte + 44, 22, 8);
+  return tor;
+}
+
+/**
+ * DER HEUBODEN: ein Boden aus Bohlen auf zwei schweren Staendern mit Kopfbaendern, wie unter dem
+ * Dach eines Gulfhofs. Obendrauf Heu, die Leiter liegt oben: Hinauf kommt man nur mit Raeuberleiter.
+ */
+function heubodenMalen(t: Grafik, x: number, b: number, oben: number, boden: number): void {
+  t.fillStyle(HOLZ_DUNKEL);
+  for (const fx of [x + 4, x + b - 22]) t.fillRect(fx, oben, 18, boden - oben + 6);
+  t.lineStyle(8, HOLZ_DUNKEL).beginPath().moveTo(x + 22, oben + 50).lineTo(x + 56, oben + 14)
+    .moveTo(x + b - 22, oben + 50).lineTo(x + b - 56, oben + 14).strokePath();
+  // Heu obendrauf, hinten hoch, vorn ein loser Rand.
+  t.fillStyle(HEU_DUNKEL).fillEllipse(x + b * 0.35, oben - 22, b * 0.7, 52).fillStyle(HEU).fillEllipse(x + b * 0.62, oben - 16, b * 0.62, 40);
+  t.lineStyle(2, HEU_DUNKEL);
+  for (let k = 0; k < 9; k++) t.beginPath().moveTo(x + 10 + k * (b - 20) / 8, oben - 4).lineTo(x + 16 + k * (b - 20) / 8, oben - 18 - (k % 3) * 5).strokePath();
+  // Die Leiter, hochgezogen und flach oben abgelegt.
+  t.fillStyle(HOLZ).fillRect(x + b * 0.15, oben - 34, b * 0.6, 5).fillRect(x + b * 0.15, oben - 22, b * 0.6, 5);
+  for (let k = 0; k < 6; k++) t.fillRect(x + b * 0.15 + k * b * 0.11, oben - 34, 4, 17);
+  t.fillStyle(HOLZ).fillRect(x - 6, oben, b + 12, 16).lineStyle(3, SCHWARZ).strokeRect(x - 6, oben, b + 12, 16);
+}
+
+/**
+ * DAS BAUMHAUS in einer alten Eiche: dicker Stamm, darin eine Plattform aus Brettern mit Gelaender,
+ * die Krone ringsum. Kein Seil, keine Sprossen am Stamm: Hinauf geht es nur zu zweit.
+ */
+function baumhausMalen(krone: Grafik, t: Grafik, x: number, b: number, oben: number, boden: number): void {
+  const mx = x + b / 2;
+  krone.fillStyle(EICHE_STAMM).fillRect(mx - 22, oben - W.k(1.5), 44, boden - oben + W.k(1.5) + 4);
+  krone.lineStyle(16, EICHE_STAMM).beginPath().moveTo(mx, oben - 10).lineTo(mx - W.k(1.6), oben - W.k(1.9))
+    .moveTo(mx, oben - 30).lineTo(mx + W.k(1.7), oben - W.k(2.2)).strokePath();
+  laub(krone, mx, oben - W.k(2.4), W.k(5.4), W.k(2.6), 14);
+  t.fillStyle(ERDE_DUNKEL).fillEllipse(mx, boden - 6, 92, 20);
+  t.fillStyle(0x4a3726);
+  for (let y = oben + 40; y < boden - 30; y += 36) t.fillRect(mx - 16 + ((y / 36) % 2) * 10, y, 10, 3);
+  // Gelaender und Bretter.
+  t.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben - 46, 8, 46).fillRect(x + b - 2, oben - 46, 8, 46).fillRect(x - 6, oben - 46, b + 12, 7);
+  t.fillStyle(HOLZ).fillRect(x - 6, oben, b + 12, 16).lineStyle(3, SCHWARZ).strokeRect(x - 6, oben, b + 12, 16);
+}
+
+/**
+ * DIE STROHMIETE am Wallheckenweg: eckige Strohballen, versetzt gestapelt wie Mauersteine, oben eine
+ * Plane mit alten Reifen, damit der Wind sie nicht nimmt. Glatt und hoch: Allein kommt keiner hinauf.
+ */
+function strohmieteMalen(t: Grafik, x: number, b: number, oben: number, boden: number): void {
+  const hoehe = boden - oben, reihen = Math.round(hoehe / 44), rh = hoehe / reihen, bw = 72;
+  for (let r = 0; r < reihen; r++) {
+    const y = boden - (r + 1) * rh, versatz = r % 2 ? bw / 2 : 0;
+    for (let bx = x - versatz; bx < x + b; bx += bw) {
+      const l = Math.max(x, bx), rr = Math.min(x + b, bx + bw);
+      t.fillStyle(r % 2 ? HEU : 0xd9b85a).fillRect(l, y, rr - l, rh);
+      t.lineStyle(2, HEU_DUNKEL).strokeRect(l, y, rr - l, rh);
+      // Zwei Schnuere um jeden Ballen.
+      t.lineStyle(2, 0x8a6a2a).beginPath().moveTo(l, y + rh * 0.3).lineTo(rr, y + rh * 0.3).moveTo(l, y + rh * 0.7).lineTo(rr, y + rh * 0.7).strokePath();
+    }
+  }
+  // Die Plane oben, an den Seiten ein Stueck hinunter, darauf zwei Reifen.
+  t.fillStyle(0x2f3a2c).fillRect(x - 6, oben, b + 12, 16).fillRect(x - 6, oben, 10, 40).fillRect(x + b - 4, oben, 10, 40);
+  t.lineStyle(3, SCHWARZ).strokeRect(x - 6, oben, b + 12, 16);
+  for (const rx of [x + b * 0.25, x + b * 0.75]) t.fillStyle(0x1e1e1e).fillEllipse(rx, oben - 2, 40, 12).fillStyle(0x3a3a3a).fillEllipse(rx, oben - 3, 18, 5);
 }

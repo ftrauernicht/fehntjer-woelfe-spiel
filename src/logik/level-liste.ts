@@ -19,12 +19,13 @@ import * as BosselnProbe from "./level-bosseln-probe.ts";
 import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
 import * as Schleuse from "./level-schleuse.ts";
+import * as Wallhecken from "./level-wallhecken.ts";
 import * as Wieke from "./level-wieke.ts";
 
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter";
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter" | "strackholt";
   /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
   readonly tag?: true;
   /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
@@ -48,11 +49,13 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
 /**
  * KOOP-LEVEL (ADR 0044 Punkt 2, ADR 0053): Was nur zu zweit geht, steht in eigenen
  * Leveln mit `LEVELTYP: "zuzweit"`. Sie stehen nicht in der Saison oben - die
- * bleibt allein zu schaffen - sondern hier, und nur zu zweit startbar.
- * Plan: plaene/2026-12-24-koop-level.md.
+ * bleibt allein zu schaffen - sondern hier, und nur zu zweit startbar. Sie bilden eine eigene
+ * Reihe (ADR 0091): Das erste ist offen, jedes weitere, sobald das davor zusammen geschafft ist.
+ * Plan: plaene/2026-12-24-koop-level.md, plaene/2026-12-30-wallhecken.md.
  */
 export const KOOP_LEVEL: readonly LevelEintrag[] = [
   { name: "schleuse", titel: "An der Schleuse", daten: Schleuse, kulisse: "ostgrossefehn" },
+  { name: "wallhecken", titel: "Im Wallheckenland", daten: Wallhecken, kulisse: "strackholt" },
 ];
 
 /**
@@ -71,8 +74,24 @@ export const ALLE_LEVEL: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVE
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>
   ALLE_LEVEL.find((l) => l.name === name);
 
-/** Das naechste Level - oder keines, wenn dies das letzte ist. */
+/**
+ * Das naechste Level - oder keines, wenn dies das letzte ist. Die Saison und die Koop-Level sind
+ * zwei Reihen (ADR 0091): Nach der Schleuse kommt das naechste Koop-Level, nach dem letzten
+ * Saison-Level keines - auch kein Koop-Level, denn das ginge allein gar nicht los.
+ */
 export function naechstesLevel(name: string): LevelEintrag | undefined {
-  const i = LEVEL_LISTE.findIndex((l) => l.name === name);
-  return i < 0 ? undefined : LEVEL_LISTE[i + 1];
+  for (const reihe of [LEVEL_LISTE, KOOP_LEVEL]) {
+    const i = reihe.findIndex((l) => l.name === name);
+    if (i >= 0) return reihe[i + 1];
+  }
+  return undefined;
+}
+
+/** Das Level vor diesem in seiner Reihe (Saison oder Koop) - fuer "Erst ... schaffen". */
+export function vorigesLevel(name: string): LevelEintrag | undefined {
+  for (const reihe of [LEVEL_LISTE, KOOP_LEVEL]) {
+    const i = reihe.findIndex((l) => l.name === name);
+    if (i >= 0) return reihe[i - 1];
+  }
+  return undefined;
 }
