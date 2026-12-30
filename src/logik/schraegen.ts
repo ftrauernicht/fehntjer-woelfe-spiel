@@ -23,6 +23,17 @@ export interface MuehlenEintrag {
   readonly galerie: readonly [von: number, bis: number, zeile: number];
   /** Startlage in Sekunden Vorlauf. */
   readonly versatz?: number;
+  /**
+   * Von Hand gemalt statt aus der Kulisse (spiel/muehle-bild.ts): Die Szene setzt dann keine
+   * Bilder dafuer, nur die Galerie. So hat jede Muehle ihr eigenes Aussehen (ADR 0089).
+   */
+  readonly gemalt?: "ostgrossefehn";
+  /**
+   * Bis zu diesem Winkel ueber der Waagerechten traegt ein Fluegel (Grad), sonst FLUEGEL_TRAEGT[1].
+   * In Ostgrossefehn kaum ueber die Waagerechte: Wer auf der Spitze sitzen bliebe, kaeme so hoch,
+   * dass ihn die Kamera nicht mehr mit dem anderen zusammen zeigt (ADR 0089).
+   */
+  readonly traegtBis?: number;
 }
 
 /**
@@ -63,16 +74,19 @@ export function fluegelWinkel(m: MuehlenEintrag, nr: number, t: number): number 
   return ((g % 360) + 360) % 360;
 }
 
-/** Was zur Zeit t traegt: die Fluegel in ihrem Winkel, dazu jeder Walm. */
+/**
+ * Was zur Zeit t traegt: die Fluegel in ihrem Winkel, dazu jeder Walm. `zeiten`: je Muehle eine
+ * eigene Zeit, wo eine Bremse sie anhaelt (logik/koop-stellen.ts, ADR 0089); sonst gilt t.
+ */
 export function schraegen(muehlen: readonly MuehlenEintrag[], daecher: readonly DachEintrag[],
-                          t: number): Schraege[] {
+                          t: number, zeiten?: ReadonlyArray<number | undefined>): Schraege[] {
   const aus: Schraege[] = [];
   for (const [mi, m] of muehlen.entries())
     for (let nr = 0; nr < FLUEGEL_ZAHL; nr++) {
-      const w = fluegelWinkel(m, nr, t), rechts = w < 90 || w > 270;
+      const w = fluegelWinkel(m, nr, zeiten?.[mi] ?? t), rechts = w < 90 || w > 270;
       // Hoehe ueber der Waagerechten, auf beiden Seiten gleich gezaehlt.
       const hoch = rechts ? (w > 270 ? w - 360 : w) : 180 - w;
-      if (hoch < FLUEGEL_TRAEGT[0] || hoch > FLUEGEL_TRAEGT[1]) continue;
+      if (hoch < FLUEGEL_TRAEGT[0] || hoch > (m.traegtBis ?? FLUEGEL_TRAEGT[1])) continue;
       const r = hoch * Math.PI / 180, s = rechts ? 1 : -1;
       const dx = G.cos(r) * s, dy = -G.sin(r);
       // Senkrecht zur Rute, immer nach oben.

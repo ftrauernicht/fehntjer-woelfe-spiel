@@ -346,6 +346,14 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   // Dazu jeder andere Einwegboden, den das Level angibt (logik/dorf.ts).
   for (const [i, [von, bis, zeile, art]] of (L.EINWEG ?? []).entries())
     einweg(`einweg:${i}`, `${art} ${zahl(von)}-${zahl(bis)}`, von, bis, zeile);
+  // In der Muehle (Koop, ADR 0089): Bretterboeden und der Ast an der Bremse tragen von oben, Waende sind Kaesten.
+  for (const [i, [von, bis, zeile]] of (L.BOEDEN ?? []).entries())
+    einweg(`boden:${i}`, `Bretterboden ${zahl(von)}-${zahl(bis)}`, von, bis, zeile);
+  for (const [i, e] of (L.BREMSEN ?? []).entries())
+    einweg(`ast:${i}`, `Ast ${zahl(e.ast[0])}-${zahl(e.ast[1])}`, ...e.ast);
+  for (const [i, [von, bis, oben, unten]] of (L.WAENDE ?? []).entries())
+    aus.push({ id: `wand-koop:${i}`, art: "mauer", quelle: `Wand ${zahl(von)}-${zahl(bis)}`, von: k(von), bis: k(bis),
+      oben: k(oben), unten: k(unten), wasser: false, beweglich: false });
   // Heuwagen und Einkaufswagen fahren an Land, sonst wie der Kahn; sie tragen nur von oben.
   for (const [art, name, liste] of [["anhaenger", "heuwagen", L.ANHAENGER], ["wagen", "einkaufswagen", L.WAGEN]] as const)
     for (const [i, e] of (liste ?? []).entries()) {

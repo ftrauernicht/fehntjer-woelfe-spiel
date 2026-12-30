@@ -236,7 +236,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  hafen.ts          stellt Möwe, Kutter, Kräne und die gemalte Kaje ins Bild
                  meer.ts           Boote, Fahnen, Kräuseln, Verleiherin und Vögel am Timmeler Meer
                  bosseln.ts        Eis, Randeis, Raureif, Werfer und Kloots beim Boßeln im Winter
-                 koop-bauten.ts    Haus, Laternen, Museum und Kiebitze an der Schleuse; Glockenhaus, Gulfhof, Kühe und Weidezaun im Wallheckenland; die Kiebitze fliegen auf (ADR 0053, 0091)
+                 koop-bauten.ts    Haus, Laternen, Museum und Kiebitze an der Schleuse; Glockenhaus, Gulfhof, Kühe und Weidezaun im Wallheckenland; Müllerhaus und Mühle innen; die Kiebitze fliegen auf (ADR 0053, 0089, 0091)
+                 muehle-bild.ts    die gezeichnete Mühle von Ostgroßefehn mit Galerie und Flügelkreuz, dazu das Innere der Mühle; nur Bild (ADR 0089)
                  eingabe-quellen.ts Tastatur, Gamepad, Touch je Spieler; allein steuern alle drei. Lässt alles los, wenn die Seite verschwindet oder ein Finger verloren geht
                  touch-knoepfe.ts  die Knöpfe für Tablets; liest jedes Bild, was unter den Fingern liegt
                  eingabeart.ts     womit gerade gespielt wird (Tasten, Finger, Gamepad); danach richten sich die Hinweise
