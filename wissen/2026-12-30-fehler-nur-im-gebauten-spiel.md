@@ -1,8 +1,10 @@
 # Fehler, die nur im gebauten Spiel auftreten
 
 **Stand 30.12.2026.** Anlass: Das gebaute Spiel blieb auf einem Tablet bei „100 %“ stehen, im
-Entwicklungsserver lief alles. Hier steht, warum es solche Fehler gibt, wie dieser gefunden wurde
-und wie sich ein Fehlercode oder Fehlerbericht auf eine Zeile im Quelltext zurückführen lässt
+Entwicklungsserver lief alles. Ursache, verworfene Verdachte und die Prüfung dagegen stehen in
+[`2026-12-30-start-haengt-nur-im-bau.md`](2026-12-30-start-haengt-nur-im-bau.md). Hier steht,
+warum es solche Fehler überhaupt gibt, wie sie jetzt von selbst ankommen und wie sich ein
+Fehlercode oder Fehlerbericht auf eine Zeile im Quelltext zurückführen lässt
 ([ADR 0088](../decisions/0088-fehlerberichte.md)).
 
 ## Woher sie kommen
@@ -12,7 +14,7 @@ Der Entwicklungsserver und der Bau führen nicht denselben Code aus. Es gibt Wei
 
 | Weiche | im Entwicklungsserver | im Bau |
 |---|---|---|
-| `vorholen()` in `src/spiel/laden.ts` | kehrt sofort zurück (ohne Fingerabdruck nichts zu holen) | ruft die `preload`-Arbeit der nächsten Szene gegen einen **Mitschreiber** auf, der nur `atlas`, `image` und `json` kennt |
+| `vorholen()` in `src/spiel/laden.ts` | bis zum 30.12.2026 sofort zurück; seitdem läuft der Bedarf gegen den Mitschreiber und wirft laut, nur das Holen fehlt | Bedarf der nächsten Szene gegen einen **Mitschreiber** statt eines Laders, dann Holen in den Zwischenspeicher; ein Fehler überspringt nur das Vorausholen |
 | `swAnmelden()` in `src/spiel/app.ts` | kein Service Worker | Service Worker mit Liste aller Dateien, Dateien aus seinem Speicher |
 | `laden.ts`, fehlende Kulisse | meldet fehlende Dateien in der Konsole | holt Dateien mit Fingerabdruck im Namen |
 | `messhaken`, `gleichRechnen`, Debug-Menü | da | weg |
@@ -23,25 +25,12 @@ Dazu kommt, was die Messwerkzeuge alle gemeinsam haben: Sie starten mit `?level=
 oder mit einem frischen Profil. Ein Fehler, der nur im Menü mit einem bestimmten Profil auftritt,
 fällt dann keinem auf.
 
-## Der Fall vom 30.12.2026
+## Der Fall vom 30.12.2026, aufgelöst
 
-Das Menü holt im Hintergrund das erste Level vor. `vorholen()` lässt dafür die `preload`-Arbeit
-des Levels gegen den Mitschreiber laufen, um die Dateinamen zu erfahren. Seit der Fanshop eigene
-Karten für Fell, Trikot, Schuhe, Muster und Augen lädt, ruft diese Arbeit für ein Profil mit
-eigenem Look `karteLaden()` in `src/spiel/wolf-look.ts` auf, und das ruft
-`szene.load.addFile(new KartenDatei(…))`. Der Mitschreiber hat kein `addFile`; die Ausnahme riss
-die Menüszene mit, die Ladeanzeige blieb bei 100 % stehen.
-
-Im Entwicklungsserver kehrt `vorholen()` vorher zurück. Die Messwerkzeuge laufen ohne eigenen
-Look oder im Entwicklungsserver. Sichtbar wurde der Fehler erst durch den Fehlercode der
-Startwache (Nachtrag zu ADR 0056), abfotografiert vom Tablet:
-
-```
-TypeError: e.load.addFile is not a function @index-….js:4001:7854 · menue · WebGL1 16384 · …
-```
-
-Nachgestellt im Bau vor der Korrektur, mit einem Profil, das braunes Fell trägt (Fanshop-Stand
-`hat:fell-braun:…` und `trage:fellfarbe:…:fell-braun`):
+Der Fehlercode vom Tablet lautete `TypeError: e.load.addFile is not a function @index-….js:4000:7853
+· menue · …`. Nachgestellt im Bau vor der Korrektur (#53), mit einem Profil, das braunes Fell
+trägt (Fanshop-Stand `hat:fell-braun:…` und `trage:fellfarbe:…:fell-braun`), kommt derselbe Fehler
+an einer Stelle desselben Baus, und die Quellkarte dieses Baus führt ihn auf die Zeile zurück:
 
 ```
 $ node werkzeug/fehler-aufloesen.mjs "TypeError: e.load.addFile is not a function @index-DQ5-Rz_Q.js:4001:7854 · menue · …"
@@ -50,21 +39,20 @@ index-DQ5-Rz_Q.js:4001:7854
        szene.load.addFile(new KartenDatei(szene.load, key, datei, cache));
 ```
 
-Die Korrektur gibt `karteLaden()` eine Weiche für Lader ohne `addFile` und fängt in `vorholen()`
-jeden Fehler ab: Vorausholen darf die startende Szene nie mitreißen.
+Die Stelle aus dem Foto (`4000:7853`) gehört zu einem anderen Bau; ohne dessen Quellkarte lässt
+sie sich nicht auflösen. Darum bewahrt der Image-Lauf die Karten jedes ausgelieferten Baus auf.
 
 ## Was daraus folgt
 
-- **Kür fängt ihre Fehler selbst.** Was nur nebenbei läuft (Vorausholen, Vorschau, Messen), läuft
-  in `try`/`catch`, damit es den eigentlichen Ablauf nicht mitnimmt.
-- **Ein Ersatzobjekt kennt nur, was es kennen muss, bis jemand mehr braucht.** Wer gegen einen
-  Mitschreiber, einen Prüf-Lader oder einen anderen Stellvertreter arbeitet, prüft vor dem Aufruf,
-  ob es die Methode gibt, oder der Stellvertreter wird mitgezogen.
-- **Im Bau prüfen, nicht nur im Entwicklungsserver**, und mit einem Profil, das etwas trägt. Die
-  Prüfungen `app-pruefen` und `fehlerbericht-pruefen` laufen gegen den gebauten Stand.
-- **Fehler kommen jetzt von selbst an.** Die Startwache schickt sie als Fehlerbericht an den
-  Abgleich-Dienst (ADR 0088). `GET /fehler/uebersicht` zeigt sie gesammelt, mit Stelle, Stand und
-  Browser (Lesen: `docs/spielen.md`, „Fehlerberichte“).
+- **Fehler kommen jetzt von selbst an.** Die Startwache schickt jeden unbehandelten Fehler als
+  Fehlerbericht an den Abgleich-Dienst, nicht nur beim Start (ADR 0088). `GET /fehler/uebersicht`
+  zeigt sie gesammelt, mit Stelle, Stapel, Stand und Browser (Lesen: `docs/spielen.md`,
+  „Fehlerberichte“). Ein Fehler, den `vorholen` im Bau abfängt, erscheint dort nicht; er steht nur
+  in der Konsole.
+- **Im Bau prüfen, nicht nur im Entwicklungsserver.** `app-pruefen` und `fehlerbericht-pruefen`
+  laufen gegen den gebauten Stand, `app-pruefen` auch mit einem Profil, das etwas trägt.
+- **Stellen gehören zu genau einem Bau.** Den Bau nennt der Bericht (`stand`, `bau`); die passenden
+  Karten liegen unter demselben Tag.
 
 ## Eine Stelle auflösen
 

@@ -1,6 +1,6 @@
 # 0066 — Ein Schalter „Online“ statt drei, der Fanshop geht mit Online auf, Kinder werden an Erwachsene verwiesen
 
-- **Status:** Angenommen
+- **Status:** Angenommen; „mit Online aus geht nichts ins Internet“ gilt seit [0088](0088-fehlerberichte.md) für alles außer Fehlerberichten, die einen eigenen Schalter haben
 - **Datum:** 2026-12-28
 - **Ändert:** Punkt 1 von [0065](0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md) (je eine
   Zeile für „Weiterspielen“ und „Online“), die Schalter aus
