@@ -35,6 +35,7 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | offen: 36 von 52 Bällen bis Kachel 333; die Bälle bei 227 und 229 (Kranbahn, nur über den Fischer) findet der Zufallssucher nicht |
 | Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
 | Boßeln im Winter | `level-bosseln.ts`, 460 Kacheln | 67 s | 52 von 52 Bällen (Platin), 108 s |
+| Im Moor | `level-moor.ts`, 460 Kacheln | 69 s | 51 von 52 Bällen (Gold), 88 s; den Ball unter der Plattform bei 324,5 (im Laufweg des Fuchses) holt der Lerner nicht |
 
 Koop-Level spielt der Lerner nicht, er spielt allein. Für sie gibt es eine feste Folge für beide
 Spieler (`probe/<name>-zuzweit.json`, siehe [Spielen](spielen.md)):
@@ -58,6 +59,11 @@ durchgehendem Gelände, der Takt lässt einen Wurf ganz zu. Liegt eine Querstra�
 rollt keine Kugel über sie, kein Eis liegt näher als fünf Kacheln, und wer am Bordstein wartet, steht
 dort, wo keine Kugel hinkommt; nachgespielt wird, dass dann das Auto hält und kein Wurf losgeht
 ([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)). Auch das läuft in `npm run level:pruefen` mit.
+`werkzeug/moor-pruefen.mjs` rechnet Soden und Loren nach: mindestens 2 s, bevor man auf einer frischen
+Sode nass wird, jede Sode ganz im Moor, von Stand zu Stand höchstens 2,5 Kacheln, ein Rettungspunkt vor
+jeder Stelle, kein Gegner darüber, am Ufer davor oder an der Landung, jede Lore bündig von Ufer zu Ufer über eine Stelle,
+die breiter ist als der weiteste Sprung, kein Ball auf einer Sode ([ADR 0093](../decisions/0093-soden-und-lore-im-moor.md)).
+Es läuft ebenfalls in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten, für den Takt des Dorfs
 und für jeden eigenen Takt einer Querstraße (`QUERUNGEN[].takt`); es läuft ebenfalls in `npm run level:pruefen` mit.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten

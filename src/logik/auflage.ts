@@ -21,6 +21,7 @@ import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 import type { DorfDaten } from "./dorf.ts";
 import type { KoopDaten } from "./koop-stellen.ts";
 import type { BosselnDaten } from "./bosseln.ts";
+import { LORE_BREIT, loreZeile, SODE_BREIT, type MoorDaten } from "./moor.ts";
 import { kranLage, kurreLage, rumpfDeck, rumpfWaende, type HafenDaten } from "./hafen.ts";
 import { gondelLage, GONDEL_BREIT, scooterLage, stammLage, WAAGE_RUHE, type MarktDaten } from "./markt.ts";
 import { tretbootX, type MeerDaten } from "./meer.ts";
@@ -133,7 +134,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten, KoopDaten, BosselnDaten {
+export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten, KoopDaten, BosselnDaten, MoorDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;
@@ -163,14 +164,15 @@ export const EINWEG_DICKE = 14;
  * jedem Bericht seit dem ersten Level, und die Pruefsummen bleiben vergleichbar.
  */
 export type TraegerArt = "klappe" | "kahn" | "anhaenger" | "wagen" | "gondel" | "scooter" | "stamm" | "platte"
-  | "kurre" | "kran" | "schiff" | "tretboot" | "jolle";
+  | "kurre" | "kran" | "schiff" | "tretboot" | "jolle" | "sode" | "lore";
 export const traegerName = (art: TraegerArt, nr: number) => nr ? `${art}${nr + 1}` : art;
 
 export type Teile = Readonly<Record<string, TeilMasse>>;
 
 export type FlaechenArt =
   "gelaende" | "ding" | "steg" | "wasser" | "klappe" | "kahn" | "schranke" | "einweg" | "anhaenger" | "wagen"
-  | "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "tretboot" | "jolle" | "mauer";
+  | "gondel" | "scooter" | "stamm" | "platte" | "kurre" | "kran" | "schiff" | "tretboot" | "jolle" | "mauer"
+  | "sode" | "lore";
 
 /**
  * Eine waagerechte Flaeche, auf der etwas aufliegen kann, samt dem festen
@@ -414,6 +416,14 @@ export function grundFlaechen(level: LevelDaten, teile: Teile): Flaeche[] {
   for (const [i, b] of (L.BOOTSHAEUSER ?? []).entries())
     aus.push({ id: `bootshaus:${i}`, art: "mauer", quelle: `Bootshaus ${zahl(b.von)}-${zahl(b.bis)}`, von: k(b.von), bis: k(b.bis),
       oben: k(b.oben), unten: k(b.tuer), wasser: false, beweglich: false });
+
+  // Im Moor (logik/moor.ts, ADR 0093): Soden, wo sie ungestoert liegen, und Loren am Startufer.
+  for (const [i, [x, zeile]] of (L.SODEN ?? []).entries())
+    aus.push({ id: traegerName("sode", i), art: "sode", quelle: `Sode bei ${zahl(x)}`, von: k(x), bis: k(x + SODE_BREIT),
+      oben: k(zeile ?? L.BODEN_ZEILE), unten: k(zeile ?? L.BODEN_ZEILE) + EINWEG_DICKE, wasser: false, beweglich: true });
+  for (const [i, e] of (L.LOREN ?? []).entries())
+    aus.push({ id: traegerName("lore", i), art: "lore", quelle: `Lore ${zahl(e.von)}-${zahl(e.bis)} (Fahrbereich)`,
+      von: k(e.von), bis: k(e.bis + LORE_BREIT), oben: k(loreZeile(L)), unten: k(loreZeile(L)) + EINWEG_DICKE, wasser: false, beweglich: true });
 
   return aus;
 }

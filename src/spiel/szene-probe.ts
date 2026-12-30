@@ -41,6 +41,8 @@ import { Meer, meerLaden } from "./meer.js";
 import { hatMeer } from "../logik/meer.js";
 import { Bosseln, bosselnLaden } from "./bosseln.js";
 import { griff, hatBosseln } from "../logik/bosseln.js";
+import { Moor, moorLaden } from "./moor.js";
+import { hatMoor } from "../logik/moor.js";
 import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
@@ -255,6 +257,7 @@ export function levelLaden(szene: Phaser.Scene, levelName: string, looks: readon
   if (hatHafen(l.daten)) hafenLaden(szene, levelName, l.daten);
   if (hatMeer(l.daten)) meerLaden(szene, levelName, l.daten);
   if (hatBosseln(l.daten)) bosselnLaden(szene, levelName, l.daten);
+  if (hatMoor(l.daten)) moorLaden(szene, levelName, l.daten);
   dorfLaden(szene, levelName, l.daten);
 }
 
@@ -335,6 +338,8 @@ export class SzeneProbe extends Phaser.Scene {
   private meer: Meer | null = null;
   /** Eis, Kugeln und Raureif (spiel/bosseln.ts) - null, wo es nichts davon gibt. */
   private bosseln: Bosseln | null = null;
+  /** Sinkende Soden, Loren und Moorwasser (spiel/moor.ts) - null, wo es nichts davon gibt. */
+  private moor: Moor | null = null;
   /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
@@ -567,6 +572,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
     if (this.meer) teile.push(`meer:${JSON.stringify(this.meer.stand)}`);
     if (this.bosseln) teile.push(`bosseln:${JSON.stringify(this.bosseln.stand)}`);
+    if (this.moor) teile.push(`moor:${JSON.stringify(this.moor.stand)}`);
     if (this.koopStellen) teile.push(`koop:${JSON.stringify(this.koopStellen.stand)}`,
       ...this.koopStellen.baelle.map((b, i) => `passball${i}:${koerper(b.bild)}`));
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
@@ -894,6 +900,8 @@ export class SzeneProbe extends Phaser.Scene {
     // Nach dem Gelaende: Der Raureif legt sich auf das, was schon gekachelt ist.
     this.bosseln = !hatBosseln(this.level) ? null : new Bosseln(this, this.levelName, this.level, masz,
       () => this.dorf?.stand.autos ?? []);
+    this.moor = !hatMoor(this.level) ? null : new Moor(this, this.levelName, this.level, k.teile, masz,
+      (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile));
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -1698,7 +1706,8 @@ export class SzeneProbe extends Phaser.Scene {
       this.traeger.push({ name: traegerName("kahn", i), bild, koerper, deck: deckVon(bild, []), leisten: [] });
     for (const f of this.dorf?.fahrende ?? [])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
-    for (const f of [...(this.markt?.fahrende ?? []), ...(this.hafen?.fahrende ?? []), ...(this.meer?.fahrende ?? [])])
+    for (const f of [...(this.markt?.fahrende ?? []), ...(this.hafen?.fahrende ?? []), ...(this.meer?.fahrende ?? []),
+                     ...(this.moor?.fahrende ?? [])])
       this.traeger.push({ name: traegerName(f.art, f.nr), bild: f.bild, koerper: f.koerper, deck: deckVon(f.bild, []), leisten: [] });
     for (const b of this.beute.getChildren() as Phaser.Physics.Arcade.Image[]) {
       const r = b.displayHeight / 2;
@@ -3737,6 +3746,10 @@ export class SzeneProbe extends Phaser.Scene {
       nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
     })), this.beute.getChildren() as Phaser.Physics.Arcade.Image[]);
     this.meer?.schritt(dt, this.uhr, lagen.map(({ z, koerper, amBoden }) => ({
+      lebt: z.lebt && !this.geschafft, amBoden, koerper,
+      nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
+    })));
+    this.moor?.schritt(dt, this.uhr, lagen.map(({ z, koerper, amBoden }) => ({
       lebt: z.lebt && !this.geschafft, amBoden, koerper,
       nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
     })));

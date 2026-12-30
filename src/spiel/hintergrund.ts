@@ -44,6 +44,7 @@ const EIGENE: Record<string, string[]> = {
   timmel: ["gittermast"],
   fehnwinter: ["muehle", "fluegel", "kirche", "bruecke"],
   strackholt: ["barbarakirche"],
+  eversmeer: [],
 };
 /** Ein eigener Himmel, wo die Kulisse eine andere Jahreszeit hat. Sonst der blaue. */
 const HIMMEL: Record<string, string> = { fehnwinter: "himmel-winter" };

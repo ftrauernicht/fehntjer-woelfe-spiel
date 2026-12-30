@@ -316,9 +316,14 @@ try {
 
   // Blaettern mit 14 Leveln: Attrappen nur im Speicher dieser Seite, ein Neuladen raeumt sie ab.
   // Die Seite gilt dafuer als Touch-Geraet (wie in fanshop-laden-pruefen.mjs): Sonst hoert Phaser keine Finger.
+  // Die Liste muss DIESELBE Instanz sein, die das Spiel benutzt. Hat der Spielserver eine Leveldatei
+  // nach dem Start neu geladen, holt das Spiel "/logik/level-liste.ts?t=..." - ein blosses
+  // import("/logik/level-liste.ts") bekaeme eine zweite, leere Liste daneben, die Attrappen kaemen nie an,
+  // und das Blaettern war rot (lokal nach Aenderungen am Level, in der CI mit frischem Server gruen).
   cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await neuLaden();
-  await werten(`(async () => { const m = await import("/logik/level-liste.ts");
+  await werten(`(async () => { const m = await import(performance.getEntriesByType("resource").map((e) => e.name)
+      .find((n) => n.includes("/logik/level-liste.ts")) ?? "/logik/level-liste.ts");
     for (let i = m.LEVEL_LISTE.length; i < 14; i++) m.LEVEL_LISTE.push({ ...m.LEVEL_LISTE[0], name: "attrappe-" + (i + 1), titel: "Attrappe " + (i + 1) }); })()`);
   await werten(`void messhaken.scene.getScene("auswahl").scene.restart({})`);
   const SEITE = (s, von, bis) => `w.seite === ${s} && w.tafeln.filter((t) => t.rahmen.visible).map((t) => w.tafeln.indexOf(t)).join() === "${Array.from({ length: bis - von + 1 }, (_, i) => von + i).join()}"`;

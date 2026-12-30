@@ -74,6 +74,8 @@ export const TEILE = {
   bosseler: ["bosseler-bereit", "bosseler-wurf"],
   // Derselbe Mann in gelber Warnweste, beim Boesseln im Winter: umgefaerbt aus bosseler (kunst/warnweste.mjs).
   "bosseler-weste": ["bosseler-weste-bereit", "bosseler-weste-wurf"],
+  // Im Moor (ADR 0093): die sinkende Sode und die Lore der Moorbahn, gezeichnet (kunst/moor.mjs).
+  moor: ["moorsode", "moorlore"],
 };
 
 /**
@@ -166,6 +168,7 @@ export const HOEHE_IN_KACHELN = {
   "bosseler-weste-bereit": 144 / 48, "bosseler-weste-wurf": 130 / 48,
   katze: 70 / 48, seehund: 62 / 48, fischer: 144 / 48, // ein Erwachsener: deutlich groesser als der Wolf (96)
   tretboot: 64 / 48, jolle: 66 / 48,
+  moorsode: 60 / 48, moorlore: 56 / 48,
   // Gleicher Massstab: Die winkende Hand ragt etwas ueber den Kopf.
   "verleiher-zeigt": 144 / 48, "verleiher-winkt": 147 / 48,
   // Gleicher Massstab wie auf dem Bogen: Ente klein, Reiher gross.
@@ -232,7 +235,7 @@ export const ROLLE = {
   "korso-ausguck": "plattform", "korso-kiste": "plattform", broetchen: "beute", winde: "schmuck",
   "moewe-auf": "schmuck", "moewe-ab": "schmuck", katze: "schmuck", seehund: "schmuck", fischer: "schmuck",
   "bosseler-bereit": "schmuck", "bosseler-wurf": "schmuck", "bosseler-weste-bereit": "schmuck", "bosseler-weste-wurf": "schmuck",
-  tretboot: "plattform", jolle: "plattform", "verleiher-zeigt": "schmuck", "verleiher-winkt": "schmuck",
+  tretboot: "plattform", jolle: "plattform", moorsode: "plattform", moorlore: "plattform", "verleiher-zeigt": "schmuck", "verleiher-winkt": "schmuck",
   ente: "schmuck", haubentaucher: "schmuck", reiher: "schmuck", schwan: "schmuck",
 };
 
@@ -324,7 +327,11 @@ export const TRAGEND = {
  *
  * In Pixeln der SPIELGROESSE.
  */
-export const OBERKANTE = {};
+export const OBERKANTE = {
+  // Die Moorsode (kunst/moor.mjs): Ueber dem Polster stehen an den Enden Grasbueschel, die Messung
+  // naehme deren Spitzen. Getreten wird auf die Buckel des Polsters.
+  moorsode: 18,
+};
 
 /**
  * WO EIN GELAENDER VOR DEM DECK STEHT - seine Unterkante, von Hand.

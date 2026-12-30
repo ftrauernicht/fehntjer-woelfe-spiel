@@ -237,6 +237,51 @@ KULISSEN.strackholt = {
   ],
 };
 
+// Das Ewige Meer bei Eversmeer: Hochmoor, flach bis zum Horizont. Moorbirken und Kiefern am Rand,
+// Heide und Wollgras auf der Flaeche, Torfstapel zum Trocknen, der grosse dunkle See. Der Dunst ueber
+// dem Moor ist IN die Streifen gemalt - eine eigene Nebelebene kostete das alte Tablet Fuellrate
+// (ADR 0093), diese kostet nichts (wissen/2026-12-30-ewiges-meer.md).
+const E = { fern: "#bfd0d2", mittel: "#b3c4b4", nah: "#a9b99d", birke: "#aebfae", birkeFern: "#c3d2d2", kiefer: "#98ae9f", heide: "#bfa6b4",
+  heideTief: "#ad94a6", torf: "#b9a693", see: "#8b8a80", seeFern: "#a9b4b6", dunst: "#eef3f2", wolle: "#f7f8f4", turm: "#b4ab9c" };
+/** Moorbirke: duenner heller Stamm, lockere Krone aus kleinen Kreisen - im Moor bleiben sie klein. */
+const moorbirke = (x, y, h, farbe = E.birke) => kasten("#e3e9e6", x - 1.5, y - h, 3, h + 2)
+  + Array.from({ length: 6 }, (_, i) => kreis(farbe, (x + (i % 3 - 1) * h * 0.16).toFixed(1), (y - h * (0.72 + (i % 2) * 0.16)).toFixed(1), (h * 0.16).toFixed(1))).join("");
+/** Kiefer: krummer Stamm, flache Schirmkrone. */
+const kiefer = (x, y, h) => linie(E.kiefer, Math.max(2, h / 20), [x, y], [x + h * 0.06, y - h * 0.6], [x - h * 0.04, y - h * 0.86])
+  + `<ellipse cx="${x - h * 0.02}" cy="${y - h * 0.9}" rx="${h * 0.3}" ry="${h * 0.12}" fill="${E.kiefer}"/>` + `<ellipse cx="${x + h * 0.14}" cy="${y - h * 0.74}" rx="${h * 0.18}" ry="${h * 0.08}" fill="${E.kiefer}"/>`;
+/** Ein Torfhaufen zum Trocknen, von weitem: eine kleine braune Kuppel aus Soden. */
+const torfhaufen = (x, y, b = 22) => eck(E.torf, [x, y], [x + b * 0.2, y - b * 0.55], [x + b * 0.5, y - b * 0.7], [x + b * 0.8, y - b * 0.55], [x + b, y])
+  + linie("#a89480", 1, [x + b * 0.15, y - b * 0.3], [x + b * 0.85, y - b * 0.3]);
+/** Heide: flache Polster in Rosa-Braun, wie im Spaetsommer. */
+const heide = (x, y, b) => `<ellipse cx="${x + b / 2}" cy="${y}" rx="${b / 2}" ry="${b / 9}" fill="${E.heide}"/>` + `<ellipse cx="${x + b * 0.6}" cy="${y + 1}" rx="${b / 4}" ry="${b / 14}" fill="${E.heideTief}"/>`;
+/** Dunst: ein heller, weicher Streifen ueber dem Horizont - in das Bild gemalt, kein eigenes Bild. */
+const dunst = (oben, hoch, deckt) => `<defs><linearGradient id="dunst${oben}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${E.dunst}" stop-opacity="0"/>`
+  + `<stop offset="0.6" stop-color="${E.dunst}" stop-opacity="${deckt}"/><stop offset="1" stop-color="${E.dunst}" stop-opacity="${deckt * 0.6}"/></linearGradient></defs>`
+  + `<rect x="0" y="${oben}" width="${BREIT}" height="${hoch}" fill="url(#dunst${oben})"/>`;
+/** Der Aussichtsturm am See, weit weg: Holzgeruest mit Dach. Er steht einmal im Streifen. */
+const turm = (x, y) => [x, x + 26].map((p) => linie(E.turm, 3, [p, y], [p + (p === x ? 6 : -6), y - 58])).join("") + linie(E.turm, 2, [x + 2, y - 20], [x + 24, y - 40])
+  + kasten(E.turm, x + 2, y - 62, 24, 5) + eck(E.turm, [x - 2, y - 62], [x + 14, y - 74], [x + 30, y - 62]);
+/** Das Ewige Meer: breit und dunkel, am fernen Rand graublau, vorn moorbraun, mit Glanzbogen. */
+const ewigesMeer = () => `<defs><linearGradient id="ewig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${E.seeFern}"/>`
+  + `<stop offset="0.5" stop-color="#9a978b"/><stop offset="1" stop-color="${E.see}"/></linearGradient></defs>`
+  + kasten("#9fb092", 0, 583, BREIT, 4) + `<rect x="0" y="586" width="${BREIT}" height="27" fill="url(#ewig)"/>` + kasten("#9fb092", 0, 612, BREIT, 3)
+  + Array.from({ length: 60 }, (_, i) => { const x = (i * 389) % 2520, yy = 592 + (i * 7) % 16, b = 6 + (i * 5) % 9;
+    return `<path d="M${x},${yy} q${b / 2},-2 ${b},0" fill="none" stroke="#dfe7e6" stroke-width="1.2" stroke-linecap="round" opacity="0.75"/>`; }).join("");
+const wollgras = (n, boden, streu) => Array.from({ length: n }, () => { const x = z() * BREIT, yy = boden - z() * streu; return kreis(E.wolle, x.toFixed(1), yy.toFixed(1), (1.2 + z() * 1.4).toFixed(1)); }).join("");
+KULISSEN.eversmeer = {
+  farben: { fern: E.fern, mittel: E.mittel, nah: E.nah },
+  fern: () => baumkante(E.birkeFern, y.fern, 110, 3, 9) + Array.from({ length: 30 }, () => moorbirke(z() * BREIT, y.fern + 2, 16 + z() * 12, E.birkeFern)).join("")
+    + dunst(y.fern - 40, 52, 0.75),
+  mittel: () => [40, 150, 330, 610, 690, 980, 1240, 1300, 1580, 1890, 2050, 2330, 2440].map((x, i) => (i % 4 === 2 ? kiefer(x, y.mittel + 2, 46 + (i * 9) % 20) : moorbirke(x, y.mittel + 2, 36 + (i * 7) % 18))).join("")
+    + [210, 760, 1100, 1700, 2200].map((x, i) => heide(x, y.mittel + 2, 120 + (i * 37) % 80)).join("")
+    + [430, 452, 474, 1420, 1444, 2120].map((x) => torfhaufen(x, y.mittel + 2)).join("") + turm(1960, y.mittel + 2) + dunst(y.mittel - 26, 34, 0.5),
+  nah: () => ewigesMeer() + wollgras(140, 582, 10) + [80, 640, 1180, 1520, 2010, 2420].map((x) => schilf(x, 588) + schilf(x + 24, 589)).join("")
+    + [300, 900, 1760, 2280].map((x) => moorbirke(x, 584, 64, "#9fb39b")).join(""),
+  stehen: [
+    { teil: "windrad", ebene: "fern", wo: [0.05, 0.09, 0.13, 0.55, 0.59], mass: [0.7, 0.75, 0.68, 0.72, 0.78] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
