@@ -103,7 +103,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  app-pruefen.mjs    als App: Liste gegen den Bau, offline bis ins
                                     Menue, das Angebot auf Tablet, iPhone und
                                     iPad, ein neuer Stand wartet; die Erkennung
-                                    des Browsers für den Tipp (CI, ADR 0079, 0084)
+                                    des Browsers für den Tipp; Startfehler mit
+                                    Code; ein Profil mit eigenem Look startet und
+                                    das Vorausholen holt seine Farbkarten (CI,
+                                    ADR 0056, 0079, 0084)
                  wegwerf-profil.mjs Wegwerf-Ordner fuer Browserprofile: anlegen
                                     (wolf-*), nach dem Lauf sicher loeschen, alte
                                     Reste beim naechsten Start wegraeumen
