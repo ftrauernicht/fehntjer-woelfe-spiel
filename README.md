@@ -85,7 +85,7 @@ ihn frei, solange der Pull Request keine Workflow-Datei ändert. Mitarbeit:
 
 ## Stand
 
-Spielbar sind sechs Level der Saison und ein Koop-Level. Hier steht, was das Spiel heute kann;
+Spielbar sind sieben Level der Saison und zwei Koop-Level. Hier steht, was das Spiel heute kann;
 wie es dazu kam und warum es so ist, steht in den [ADRs](decisions/).
 
 | | Level | Ort und was es lehrt | ADR |
