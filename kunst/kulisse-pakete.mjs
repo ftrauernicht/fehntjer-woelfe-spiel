@@ -38,6 +38,12 @@ export const MENUE = [
 
 /** Code, der nur in EINEM Level laeuft (spiel/meer.ts nur, wenn die Daten Boote haben). */
 const EIGENER_CODE = { "spiel/meer.ts": "meer", "logik/meer-zier.ts": "meer" };
+/**
+ * Teile, die ein Level in seinen Daten nennt UND Code fuer andere Level zeigt: Der Heuwagen steht im
+ * Wallheckenland als Ding und faehrt in spiel/dorf.ts als Anhaenger durch Dorf und Gallimarkt. Nach
+ * der Regel unten kaeme er ins Paket des Wallheckenlands, und Dorf und Gallimarkt fehlte er.
+ */
+const GEMEIN = ["heuwagen"];
 /** Nennt Teile nur, um ihre Masse aus kulisse-teile.json zu lesen - zeigt nichts aus dem Atlas. */
 const NUR_MASSE = ["logik/auflage.ts"];
 
@@ -68,6 +74,7 @@ export function paketeZuordnen(namen) {
   const zuordnung = {};
   for (const name of namen) {
     if (MENUE.includes(name)) { zuordnung[name] = "menue"; continue; }
+    if (GEMEIN.includes(name)) { zuordnung[name] = "gemein"; continue; }
     const muster = new RegExp(`["'\`]${alsMuster(name)}["'\`]`);
     const wo = q.filter((x) => muster.test(x.text));
     const level = new Set(wo.filter(istLevel).map((x) => x.level));
