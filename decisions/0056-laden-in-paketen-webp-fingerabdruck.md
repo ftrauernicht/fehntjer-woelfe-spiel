@@ -125,11 +125,16 @@ kann noch fehlen, und eine hängende Anfrage hatte keine Zeitgrenze.
 4. „Noch mal versuchen“ nach so einem Fehler löscht online die Zwischenspeicher `fw-*` des Service
    Workers und meldet ihn ab, dann lädt es neu. Profile und Spielstand im localStorage bleiben
    unangetastet. Offline oder nach einem Ladefehler (Netz) lädt der Knopf nur neu, wie bisher.
+5. Geht der WebGL-Kontext verloren (wenig Grafikspeicher) und kommt binnen 3 s nicht zurück, zeigt
+   die Ladeanzeige denselben Fehlerzustand mit „WebGL-Kontext verloren“, auch mitten im Spiel: Das
+   Bild stünde sonst still, ohne dass etwas wirft. Kommt er zurück, geht der Hinweis wieder.
 
 **Geprüft.** `werkzeug/app-pruefen.mjs`, Teil 5, im gebauten Stand: ein erzwungener Absturz in
 `create()` nach 100 % zeigt den Fehlerzustand mit Code, „Noch mal versuchen“ startet bis ins Menü,
 der Spielstand bleibt; eine hängende kleine Datei des Menüs löst nach 15 s die Zeitgrenze aus, und
-als sie doch noch kommt, startet das Spiel und der Hinweis ist weg.
+als sie doch noch kommt, startet das Spiel und der Hinweis ist weg; ein verlorener WebGL-Kontext
+(`WEBGL_lose_context`) zeigt nach 3 s den Fehlerzustand, ein zurückgegebener nimmt ihn wieder weg.
+In der CI zeichnet Chrome ohne Grafikkarte mit Canvas, dort entfällt dieser Schritt.
 
 **Verworfen.** Den Fehlercode an einen Server schicken: Das Spiel sendet ohne „Online“ nichts
 ([0004](0004-offline-zuerst-backend-spaeter.md)), und Eltern können die Zeile ablesen. Die ganze

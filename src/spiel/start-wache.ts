@@ -75,7 +75,7 @@ function zeichenweg(): string {
   if (!c) return "kein Canvas";
   try {
     const gl = (c.getContext("webgl2") ?? c.getContext("webgl")) as WebGLRenderingContext | null;
-    if (gl) return `WebGL${gl instanceof WebGLRenderingContext ? "1" : "2"} ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}${gl.isContextLost() ? " verloren" : ""}`;
+    if (gl) return `WebGL${gl instanceof WebGLRenderingContext ? "1" : "2"} ${gl.isContextLost() ? "verloren" : gl.getParameter(gl.MAX_TEXTURE_SIZE)}`;
     if (c.getContext("2d")) return "Canvas";
   } catch { /* weiter */ }
   return "?";
@@ -92,7 +92,7 @@ function browser(): string {
 export function fehlercode(was: string): string {
   const speicher = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   return [kuerzen(was), szene, zeichenweg(), speicher ? `${speicher} GB` : "", browser(),
-    `Stand ${__SPIEL_STAND__}`, ...merker].filter(Boolean).join(" · ");
+    `Stand ${__SPIEL_STAND__}`, ...merker.filter((m) => m !== was)].filter(Boolean).join(" · ");
 }
 
 /** Den Fehlerzustand zeigen: Text, Knopf, darunter der Code. */
@@ -120,8 +120,32 @@ export function szeneDa(): void {
 
 /** Welche Szene gerade laedt (fuer den Code). */
 export function szeneLaedt(name: string): void { szene = name; }
-/** Etwas, das im Code mitstehen soll, etwa ein verlorener WebGL-Kontext. */
+/** Etwas, das im Code mitstehen soll. */
 export function merken(was: string): void { if (!merker.includes(was)) merker.push(was); }
+
+/** So lange darf der Browser brauchen, einen verlorenen WebGL-Kontext zurueckzugeben. */
+const KONTEXT_FRIST_MS = 3000;
+
+/**
+ * DER WEBGL-KONTEXT GEHT VERLOREN (wenig Grafikspeicher, etwa 2 GB und ein
+ * kleiner Grafikchip): Das Bild bleibt stehen oder wird schwarz, ohne dass
+ * irgendetwas wirft. Kommt er nicht binnen KONTEXT_FRIST_MS zurueck, zeigt die
+ * Ladeanzeige den Fehlerzustand - auch mitten im Spiel, denn weiter geht es
+ * dann ohnehin nicht. Kommt er zurueck, geht der Hinweis wieder.
+ */
+export function kontextBewachen(canvas: HTMLCanvasElement): void {
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  canvas.addEventListener("webglcontextlost", () => {
+    merken("WebGL-Kontext verloren");
+    clearTimeout(uhr);
+    uhr = setTimeout(() => startFehler("fehler", "WebGL-Kontext verloren"), KONTEXT_FRIST_MS);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    clearTimeout(uhr);
+    merken("WebGL-Kontext zurueck");
+    szeneDa();
+  });
+}
 /** Die letzte Meldung, die nicht sofort zum Fehler wurde (abgelehnte Promise) - fuer die Zeitgrenze. */
 export const letzteMeldung = (): string | null => zuletzt;
 

@@ -392,7 +392,8 @@ Browserleiste.
 **Wenn der Start hängt** ([ADR 0056](../decisions/0056-laden-in-paketen-webp-fingerabdruck.md), Nachtrag):
 Scheitert das Spiel beim Start, bleibt die Ladeanzeige nicht stumm stehen. Sie sagt „Das Spiel ist
 hängen geblieben.“ und zeigt „Noch mal versuchen“, sofort bei einem Fehler im Spiel, sonst 15 Sekunden
-nach „100 %“ oder nach einer Minute ohne neue Daten. Darunter steht klein ein Fehlercode zum
+nach „100 %“, nach einer Minute ohne neue Daten oder wenn der Grafikspeicher ausgeht (der
+WebGL-Kontext geht verloren und kommt nicht binnen 3 Sekunden zurück, dann auch mitten im Spiel). Darunter steht klein ein Fehlercode zum
 Abschreiben: die erste Zeile der Meldung, die Stelle im Code, welcher Teil gerade lud, ob mit WebGL
 (und größter Texturkante) oder Canvas gezeichnet wird, der Arbeitsspeicher, Browser und
 Hauptversion, der Stand des Baus. Er enthält keine Adressen, Pfade oder Namen. Kommt das Spiel

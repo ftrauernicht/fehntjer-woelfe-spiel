@@ -589,6 +589,19 @@ try {
     pruefe(await g.imMenue() && !(await startfehler(g)).klasse.includes("fehler") && (await startfehler(g)).marke === null,
       "kommt die Datei doch noch, startet das Spiel und der Hinweis verschwindet wieder");
     ws.onmessage = hoeren;
+    // Der WebGL-Kontext geht verloren (wenig Grafikspeicher): Das Bild steht stumm, nichts wirft.
+    const webgl = await g.werten(`(() => { const c = document.querySelector("#spiel canvas"); const gl = c.getContext("webgl2") || c.getContext("webgl");
+      const x = gl && gl.getExtension("WEBGL_lose_context"); if (!x) return false; window.__kontext = x; x.loseContext(); return true; })()`);
+    if (!webgl) console.log("         (ohne WebGL gezeichnet, etwa in der CI mit --disable-gpu: Kontextverlust nicht pruefbar)");
+    else {
+      const weg = await bis(async () => (await startfehler(g)).klasse.includes("startfehler"), 8000);
+      const k = await startfehler(g);
+      pruefe(weg && k.knopf && /^WebGL-Kontext verloren · menue · WebGL[12] verloren · /.test(k.code),
+        `WebGL-Kontext verloren und nach 3 s nicht zurueck: Fehlerzustand mit Code, auch ueber dem Menue (${k.code})`);
+      await g.foto("app-kontext-verloren");
+      await g.werten(`window.__kontext.restoreContext()`);
+      pruefe(await bis(async () => !(await startfehler(g)).klasse.includes("fehler"), 8000), "kommt der Kontext zurueck, geht der Hinweis wieder");
+    }
     await g.zu();
   }
 } catch (f) {

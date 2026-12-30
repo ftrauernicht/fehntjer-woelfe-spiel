@@ -1,5 +1,5 @@
 // Zuerst: Die Startwache muss stehen, bevor irgendein anderes Modul laeuft und scheitern kann.
-import { merken } from "./spiel/start-wache.js";
+import { kontextBewachen } from "./spiel/start-wache.js";
 import Phaser from "phaser";
 import * as W from "./logik/werte.js";
 import { levelEintrag } from "./logik/level-liste.js";
@@ -73,8 +73,8 @@ const spiel = new Phaser.Game({
 });
 
 kulisseZusammenfuehren(spiel);
-// Ein verlorener WebGL-Kontext (wenig Grafikspeicher) steht im Fehlercode der Ladeanzeige.
-spiel.events.once(Phaser.Core.Events.READY, () => spiel.canvas.addEventListener("webglcontextlost", () => merken("WebGL-Kontext verloren")));
+// Ein verlorener WebGL-Kontext (wenig Grafikspeicher) haengt das Spiel stumm auf: dann der Fehlerzustand.
+spiel.events.once(Phaser.Core.Events.READY, () => kontextBewachen(spiel.canvas));
 // So viele Bildpunkte, wie der Bildschirm hat - die Spielpixel bleiben, wie sie sind (ADR 0057).
 spiel.events.once(Phaser.Core.Events.READY, () => scharfZeichnen(spiel));
 
