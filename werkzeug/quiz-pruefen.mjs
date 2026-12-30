@@ -28,7 +28,7 @@ import { STUFEN } from "../src/logik/quiz-frage.ts";
 import { eintragFehler, katalogLesen, stellbar } from "../src/logik/quiz-fussball.ts";
 import {
   BONUS_RUNDEN_TAG, FRAGEN_JE_RUNDE, antwortMerken, alsText, bonusFuer, fussballFuer, geltendeMischung, geltenderTag, jugendAus,
-  jugendVon, lage, leer, lesen, rundeBauen, rundeMerken, stufeFuer, tagPlus, vorlesText, woche,
+  jugendVon, lage, leer, lesen, nurMathe, rundeBauen, rundeMerken, stufeFuer, tagPlus, vorlesText, woche,
 } from "../src/logik/quiz.ts";
 import {
   alsText as fanshopText, bonusGutschreiben, bonusRunden, bonusSumme, bonusVerdichten, kontostand, leer as fanshopLeer, lesen as fanshopLesen,
@@ -253,6 +253,22 @@ console.log("6. Lernkartei, Anpassung, Mischung");
   pruefe(nurFb.filter((f) => f.fach === "fussball").length === 5, "\"fussball\": fuenf Fussballfragen, wenn es genug gibt");
   const wenig = rundeBauen({ ...s0, mischung: "fussball" }, { klasse: 3, katalog: kat.slice(0, 2), heute }, zufallAus(3));
   pruefe(wenig.length === 5 && wenig.filter((f) => f.fach === "fussball").length === 2, "reicht der Fussball nicht, fuellt Mathe auf");
+  // Vorschule und G-Jugend: nur Mathe (Betreiber 30.12.2026), auch wenn alles freigegeben waere,
+  // "fussball" eingestellt ist und es Fragen fuer jede Klasse gaebe (kat hat klassen 0 bis 5).
+  const allesFrei = [...katalog.map(ja), ...kat];
+  const nieFussball = (st, klasse) => {
+    let n = 0;
+    for (let i = 0; i < 60; i++) n += rundeBauen(st, { klasse, katalog: allesFrei, heute }, zufallAus(700 + i)).filter((f) => f.fach === "fussball").length;
+    return n === 0 && geltendeMischung(st, { klasse, katalog: allesFrei, heute }) === "mathe";
+  };
+  pruefe(nieFussball({ ...leer(), klasse: 0, mischung: "fussball" }, 0) && nurMathe({ ...leer(), klasse: 0 }),
+    "Vorschule: nie eine Fussballfrage, auch mit \"fussball\" und allem freigegeben");
+  pruefe(nieFussball({ ...leer(), klasse: 1, jugend: "G", mischung: "beides" }, 1) && nurMathe({ ...leer(), klasse: 2, jugend: "G" }),
+    "Jugend G festgelegt, Klasse 1: nur Mathe");
+  pruefe(!nurMathe({ ...leer(), klasse: 1 }) && !nurMathe(leer()) && !nurMathe({ ...leer(), klasse: 3, jugend: "E" }),
+    "Klasse 1 bis 6 ohne G-Jugend: Fussball moeglich");
+  pruefe(fussballFuer(katalog.map(ja), 0, heute).length === 0 && katalog.every((f) => f.klassen[0] >= 1 && !f.jugend?.includes("G")),
+    "der Katalog hat keine Frage fuer Vorschule oder G-Jugend");
   pruefe(jugendAus(0) === "G" && jugendAus(2) === "F" && jugendAus(3) === "E" && jugendAus(5) === "D"
     && jugendVon({ ...s0, jugend: "D" }) === "D" && jugendVon(leer()) === null, "Jugend aus der Klasse: G, F, E, D; festgelegt gilt sie");
 

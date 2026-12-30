@@ -67,12 +67,17 @@ for (const [i, f] of fragen.entries()) {
   const k = f.klassen;
   const kOk = Array.isArray(k) && k.length === 2 && k.every((x) => Number.isInteger(x) && x >= 0 && x <= 5) && k[0] <= k[1];
   if (!kOk) fehler(`${wo}: klassen muss [kleinste, groesste] mit 0..5 sein`);
+  // Vorschule und G-Jugend bekommen nur Mathe (Betreiber 30.12.2026, ADR 0087): Fussball
+  // beginnt bei Klasse 1, und keine Frage ist fuer die G-Jugend gedacht.
+  else if (k[0] < 1) fehler(`${wo}: klassen beginnt bei ${k[0]}; Fussball gibt es erst ab Klasse 1`);
 
   // Jugend: nur und immer bei thema jugend, und die Klassen muessen dazu passen
   if (f.thema === "jugend") {
     const jg = f.jugend;
     if (!Array.isArray(jg) || jg.length === 0 || !jg.every((x) => x in JUGEND_KLASSEN) || new Set(jg).size !== jg.length) {
       fehler(`${wo}: jugend muss eine Liste aus G, F, E, D ohne Doppelte sein`);
+    } else if (jg.includes("G")) {
+      fehler(`${wo}: G-Jugend bekommt nur Mathe, "G" gehoert nicht in jugend`);
     } else if (kOk) {
       const lo = Math.min(...jg.map((x) => JUGEND_KLASSEN[x][0]));
       const hi = Math.max(...jg.map((x) => JUGEND_KLASSEN[x][1]));

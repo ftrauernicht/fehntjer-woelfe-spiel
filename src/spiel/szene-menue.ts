@@ -80,7 +80,7 @@ import { medaille } from "./punkte-bild.js";
 import type { Schalter } from "../logik/eingabe.js";
 import { STUFEN, STUFE_KURZ, stufeText, type Stufe } from "../logik/quiz-frage.js";
 import { JUGENDEN } from "../logik/quiz-fussball.js";
-import { fussballFuer, jugendAus, MISCHUNGEN, woche, wochentag, type Mischung } from "../logik/quiz.js";
+import { fussballFuer, jugendAus, MISCHUNGEN, nurMathe, woche, wochentag, type Mischung } from "../logik/quiz.js";
 import { heute, KATALOG as QUIZ_KATALOG, klasseSetzen, quizAendernFuer, quizAn, quizStand, quizStandVon } from "./quiz-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -1070,11 +1070,22 @@ export class SzeneMenue extends Phaser.Scene {
       }, s.jugend === j);
     zeile(376, "Fragen");
     const WORT: Record<Mischung, string> = { mathe: "Mathe", fussball: "Fußball", beides: "Beides" };
-    for (const [i, m] of MISCHUNGEN.entries())
+    if (nurMathe(s)) {
+      // Vorschule und G-Jugend bekommen nur Mathe (logik/quiz.ts). Die Wahl steht
+      // grau da statt zu fehlen, damit sichtbar bleibt, dass es sie spaeter gibt.
+      for (const [i, m] of MISCHUNGEN.entries()) {
+        const x = 486 + i * 210, an = m === "mathe";
+        this.neu(this.add.rectangle(x, 376, 196, 64, an ? GRAU : 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
+        this.passend(this.schrift(x, 376, WORT[m], 32, { fett: true, farbe: an ? "#ffffff" : "#8a9099" }), 168);
+      }
+      this.schrift(486 - 98, 428, s.klasse === 0 ? "In der Vorschule gibt es nur Mathe. Fußball kommt ab Klasse 1."
+        : "In der G-Jugend gibt es nur Mathe. Fußball kommt ab der F-Jugend.", 24,
+        { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).setName("nur-mathe");
+    } else for (const [i, m] of MISCHUNGEN.entries())
       this.knopf(`q-mischung-${m}`, 486 + i * 210, 376, 196, 64, WORT[m], () => {
         quizAendernFuer(p.id, { mischung: m }); this.zeigen("quizprofil", { auf: `q-mischung-${m}` });
       }, s.mischung === m);
-    if (s.mischung !== "mathe" && fussballFuer(QUIZ_KATALOG, s.klasse ?? 1, heute().iso).length === 0)
+    if (!nurMathe(s) && s.mischung !== "mathe" && fussballFuer(QUIZ_KATALOG, s.klasse ?? 1, heute().iso).length === 0)
       this.schrift(486 - 98, 428, "Fußballfragen kommen noch. Bis dahin gibt es nur Mathe.", 24,
         { farbe: "#3a3f46", ursprung: [0, 0.5], mitte: false }).setName("fussball-noch-nicht");
     // Die Woche: je Tag, wie viele Runden und wie viele Fragen richtig.

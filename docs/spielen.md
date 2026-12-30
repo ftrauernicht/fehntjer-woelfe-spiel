@@ -464,8 +464,8 @@ bleibt, wie sie ist. Höchstens zehn Bonusrunden am Tag je Profil, die Sterne ze
 gehen; danach heißt der Knopf „Quiz üben?“, und es gibt keine Punkte. Ein Lauf ohne Punkte bringt
 keinen Bonus, Üben geht trotzdem. **✕** oder **Esc** hört auf, ohne Bonus. Zu zweit gibt es kein Quiz.
 Nach dem Quiz steht „+N Bonus“ unter dem Zähler. Mathe kommt aus Regeln nach dem Kerncurriculum
-Niedersachsen und passt sich an; Fußballfragen kommen nur, wenn sie freigegeben sind
-([Fragen für das Bonus-Quiz](quiz-fragen.md)). Die Klasse stellt das Kind unter Einstellungen ein;
+Niedersachsen und passt sich an; Fußballfragen kommen nur, wenn sie freigegeben sind, und erst ab
+Klasse 1 ([Fragen für das Bonus-Quiz](quiz-fragen.md)). Vorschule und G-Jugend bekommen nur Mathe. Die Klasse stellt das Kind unter Einstellungen ein;
 unter „Für Erwachsene“, „Bonus-Quiz“ gibt es das Quiz an oder aus und je Profil Klasse, Jugend,
 Fragen und die Woche.
 

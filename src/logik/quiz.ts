@@ -251,9 +251,19 @@ export interface RundenWahl {
 export const fussballFuer = (katalog: readonly FussballFrage[], klasse: Stufe, heute: string): FussballFrage[] =>
   katalog.filter((f) => stellbar(f, heute) && passtZu(f, klasse));
 
-/** Die Mischung, die wirklich gilt: ohne stellbare Fussballfragen nur Mathe. */
+/**
+ * VORSCHULE UND G-JUGEND BEKOMMEN NUR MATHE (Betreiber 30.12.2026). Die Bambini
+ * lesen noch kaum, und was sie auf dem Platz brauchen, lernen sie dort, nicht im
+ * Quiz. Der Fussballkatalog beginnt darum bei Klasse 1 und hat keine Frage fuer
+ * G (werkzeug/fussball-fragen-pruefen.mjs). Hier gilt es zusaetzlich fuer eine
+ * festgelegte G-Jugend: Ein Kind in Klasse 1, das noch bei den Bambini spielt,
+ * bekaeme sonst Fragen zu Spielformen, die es nicht kennt.
+ */
+export const nurMathe = (s: QuizStand): boolean => s.klasse === 0 || jugendVon(s) === "G";
+
+/** Die Mischung, die wirklich gilt: Vorschule und G-Jugend und ohne stellbare Fussballfragen nur Mathe. */
 export const geltendeMischung = (s: QuizStand, w: RundenWahl): Mischung =>
-  s.mischung !== "mathe" && fussballFuer(w.katalog, w.klasse, w.heute).length === 0 ? "mathe" : s.mischung;
+  nurMathe(s) || w.klasse === 0 || (s.mischung !== "mathe" && fussballFuer(w.katalog, w.klasse, w.heute).length === 0) ? "mathe" : s.mischung;
 
 /**
  * FUENF FRAGEN. Bei "beides" zwei oder drei aus dem Fussball, davon etwa die
