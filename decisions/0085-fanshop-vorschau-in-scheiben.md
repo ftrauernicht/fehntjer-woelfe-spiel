@@ -171,7 +171,10 @@ einmal in eine Textur (Phaser `DynamicTexture`) und zeigt sie statt der Einzelte
 | WebGL in Software (`--disable-gpu`), ungebremst: bis fertig | 15,3 ms | 12,7 ms |
 | WebGL mit Grafikkarte: Markierung im Median (lokal) | | 25, 26 ms |
 
-In der CI (Job „Menü, Auswahl, Profile, Fanshop, zu zweit“, Pull Request #CI_PR): CI_WERTE.
+In der CI (Job „Menü, Auswahl, Profile, Fanshop, zu zweit“, Pull Request #48), drei Läufe, jeweils
+schon in der ersten Reihe: 51 ms im Median (je Tipp 53, 49, 55, 35, 51), 33 ms (36, 29, 31, 33, 33) und
+45 ms (29, 51, 32, 45, 52). Der Abstand der Bilder vor dem Tipp lag bei 16 bis 19 ms, der Läufer
+zeichnet im Laden also wieder rund 60 Bilder je Sekunde.
 
 Zum Vergleich, im selben Lauf gemessen: Alles gebacken, auch Wolken und Flügel, kostete 7,5 ms je
 Bild, nur die Wolken still 13 ms. Die Markierung kam in allen drei Fassungen gleich schnell (35 bis
