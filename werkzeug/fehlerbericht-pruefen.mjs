@@ -34,7 +34,7 @@
  * Exit 0 gruen, 1 rot.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as netzServer } from "node:net";
 import { extname, join, resolve } from "node:path";
@@ -159,9 +159,11 @@ try {
   const spielServer = createServer((q, a) => {
     const pfad = decodeURIComponent(new URL(q.url, "http://x").pathname).slice(1) || "index.html";
     const datei = join(BAU, pfad);
-    if (pfad.includes("..") || !existsSync(datei) || statSync(datei).isDirectory()) { a.writeHead(404); a.end(); return; }
+    // Gleich lesen statt vorher pruefen (CodeQL js/file-system-race): Fehlt die Datei oder ist es ein Ordner, wirft readFileSync.
+    let inhalt;
+    try { if (pfad.includes("..")) throw new Error("ausserhalb"); inhalt = readFileSync(datei); } catch { a.writeHead(404); a.end(); return; }
     a.writeHead(200, { "content-type": ART[extname(pfad)] ?? "application/octet-stream", "cache-control": "no-cache", "referrer-policy": "no-referrer" });
-    a.end(readFileSync(datei));
+    a.end(inhalt);
   });
   await new Promise((r) => spielServer.listen(spielPort, "127.0.0.1", r));
   aufraeumen.push(() => new Promise((r) => { spielServer.closeAllConnections(); spielServer.close(r); }));
