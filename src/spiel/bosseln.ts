@@ -4,7 +4,7 @@
  *
  * Aufgebaut wie spiel/meer.ts: anlegen, `schritt`, `stand` (was in den
  * Spielstand gehoert). Eis, Raureif, Eisrand am Kanal, Werfer und Rufe sind
- * reine Anzeige: Sie lesen die Spieluhr und merken sich nichts.
+ * reine Anzeige: Sie lesen die Spieluhr und die Autos und rechnen nichts.
  */
 import Phaser from "phaser";
 import type { Level } from "../logik/level.js";
@@ -12,66 +12,84 @@ import * as B from "../logik/bosseln.js";
 import { BOSSELN_ZIER, bosselnZierStuecke } from "../logik/bosseln-zier.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
+import type { AutoStand } from "../logik/dorf.js";
 
 type Bild = Phaser.GameObjects.Image;
 
-/** Ueber dem Boden (0), unter Wolf (4) und Wasser (5); die Kloot rollt vor dem Werfer. */
-const TIEFE = { eis: 0.6, werfer: 2.6, ruf: 2.7, kloot: 3.6, eisrand: 5.06 };
+/** Ueber dem Boden (0), unter Wolf (4) und Wasser (5); die Kugel rollt vor dem Werfer. */
+const TIEFE = { eis: 0.6, werfer: 2.6, ruf: 2.7, kugel: 3.6, eisrand: 5.06 };
 /** Raureif: Gras und Erde werden blasser und kuehler, aber nicht weiss - sonst saehe man das Eis nicht mehr. */
 const FROST = 0xdfe8ee, FROST_ERDE = 0xc9d2d8;
 /** Eis muss man lesen koennen: hellblau mit weissem Glanz und dunklerem Rand, nicht der Raureif-Ton. */
 const EIS = { flaeche: 0xa8def5, rand: 0x3f86b0, glanz: 0xffffff, riss: 0x6fb0d4 };
 /** So weit hinter dem Abwurf steht der Werfer (Kacheln), und so lange (s) sieht man den Wurf. */
 const WERFER_ABSTAND = 0.9, WURF_DAUER = 0.45;
+/**
+ * Kommt ein Auto, geht der Werfer so weit (Kacheln) von der Strasse weg an den
+ * Rand, so schnell (Kacheln/s), und ruft so lange (s) "Auto!".
+ */
+const ZUR_SEITE = 1.6, SEITE_TEMPO = 2.4, AUTO_RUF = 1.2;
 /** Fester Zufall aus einer Zahl (0..1): Wo Glanz und Schollen liegen, aendert sich nie. */
 const hash = (n: number): number => (Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) >>> 0) / 4294967296;
 
 /** Was die Szene je Bild und Wolf hereingibt - zu zweit zwei davon (ADR 0049). */
 export interface BosselnLage {
   lebt: boolean; koerper: Phaser.Physics.Arcade.Body; taumelt: boolean;
-  /** Die Kloot hat ihn erwischt und stoesst ihn in diese Richtung. */
+  /** Die Kugel hat ihn erwischt und stoesst ihn in diese Richtung. */
   stossen(richtung: 1 | -1): void;
 }
 
 export class Bosseln {
   stand: B.BosselnStand;
-  private kloots: Array<{ bild: Bild; werfer: Bild; ruf: Sprechblase }> = [];
+  private kugeln: Array<{ bild: Bild; werfer: Bild; ruf: Sprechblase; auto: Sprechblase; strasse: number; seite: number; x: number; y: number }> = [];
   private glanz: Phaser.GameObjects.Graphics;
 
-  constructor(szene: Phaser.Scene, levelName: string, private level: Level, masz: number) {
+  /** `autos`: die Autos an den Querstrassen (spiel/dorf.ts), in der Reihenfolge von QUERUNGEN. */
+  constructor(szene: Phaser.Scene, levelName: string, private level: Level, masz: number,
+              private autos: () => ReadonlyArray<AutoStand>) {
     this.stand = B.bosselnStart(level);
     for (const z of zierBilder(levelName, level)) szene.add.image(z.i * BOSSELN_ZIER.BREIT, z.oben, z.name).setOrigin(0, 0).setDepth(z.tiefe);
     this.raureif(szene);
     this.eisZeichnen(szene);
     this.eisrand(szene);
     this.glanz = szene.add.graphics().setDepth(TIEFE.eis + 0.01);
-    const boden = (e: B.KlootEintrag) => W.k(e.zeile ?? level.BODEN_ZEILE);
-    for (const e of level.KLOOTS ?? []) {
+    const boden = (e: B.WurfEintrag) => W.k(e.zeile ?? level.BODEN_ZEILE);
+    for (const e of level.WUERFE ?? []) {
       const r = e.bis >= e.wurf ? 1 : -1;
-      const werfer = szene.add.image(W.k(e.wurf - r * WERFER_ABSTAND), boden(e) + 3, "kulisse", "bosseler-bereit")
+      const werfer = szene.add.image(W.k(e.wurf - r * WERFER_ABSTAND), boden(e) + 3, "kulisse", "bosseler-weste-bereit")
         .setOrigin(0.5, 1).setScale(masz).setDepth(TIEFE.werfer);
-      this.kloots.push({ werfer,
-        bild: szene.add.image(W.k(e.wurf), boden(e) - W.k(W.KLOOT_RADIUS), "kulisse", "bosselkugel").setScale(masz).setDepth(TIEFE.kloot),
-        ruf: new Sprechblase(szene, werfer.x, werfer.y - W.k(3.4), "Kloot kommt!", 22).setDepth(TIEFE.ruf).setVisible(false) });
+      this.kugeln.push({ werfer, x: werfer.x, y: werfer.y, seite: 0, strasse: B.strasseDerBahn(e, level.QUERUNGEN ?? []),
+        bild: szene.add.image(W.k(e.wurf), boden(e) - W.k(W.BOSSEL_RADIUS), "kulisse", "bosselkugel").setScale(masz).setDepth(TIEFE.kugel),
+        ruf: new Sprechblase(szene, werfer.x, werfer.y - W.k(3.4), "Kugel kommt!", 22).setDepth(TIEFE.ruf).setVisible(false),
+        auto: new Sprechblase(szene, werfer.x, werfer.y - W.k(3.4), "Auto!", 22).setDepth(TIEFE.ruf).setVisible(false) });
     }
-    this.anzeigen(0);
+    this.anzeigen(0, true);
   }
 
-  nachLaden(uhr: number): void { this.anzeigen(uhr); }
+  nachLaden(uhr: number): void { this.anzeigen(uhr, true); }
+
+  /** Das Auto an der Strasse hinter dieser Bahn, oder keins. */
+  private autoDerBahn(i: number): AutoStand | undefined {
+    const s = this.kugeln[i]!.strasse;
+    return s < 0 ? undefined : this.autos()[s];
+  }
 
   /** Steht diese Sohle auf Eis? Fuer `bewegen` in der Szene. */
   aufEis(k: Phaser.Physics.Arcade.Body): boolean { return B.aufEis(this.level, k.left, k.right, k.bottom); }
 
   /**
-   * Ein Bild weiter: Wen eine rollende Kloot erwischt, den stoesst sie - jeden
-   * Wurf nur einmal, und wer schon taumelt, bleibt verschont.
+   * Ein Bild weiter: Wen eine rollende Kugel erwischt, den stoesst sie - jeden
+   * Wurf nur einmal, und wer schon taumelt, bleibt verschont. Kommt an der
+   * Strasse hinter dem Werfer ein Auto, faellt der Wurf aus.
    */
   schritt(uhr: number, woelfe: readonly BosselnLage[]): void {
-    for (const [i, e] of (this.level.KLOOTS ?? []).entries()) {
-      const l = B.klootLage(e, uhr), zeile = e.zeile ?? this.level.BODEN_ZEILE, getroffen = this.stand.getroffen[i]!;
+    for (const [i, e] of (this.level.WUERFE ?? []).entries()) {
+      const l = B.wurfLage(e, uhr), zeile = e.zeile ?? this.level.BODEN_ZEILE, getroffen = this.stand.getroffen[i]!;
+      if (B.wurfFaelltAus(l, this.autoDerBahn(i))) this.stand.aus[i] = l.wurfNr;
+      if (this.stand.aus[i] === l.wurfNr) continue;
       for (const [j, w] of woelfe.entries()) {
         if (!w.lebt || w.taumelt || getroffen[j] === l.wurfNr) continue;
-        if (!B.klootTrifft(l, w.koerper.center.x / W.KACHEL, w.koerper.bottom / W.KACHEL, zeile)) continue;
+        if (!B.wurfTrifft(l, w.koerper.center.x / W.KACHEL, w.koerper.bottom / W.KACHEL, zeile)) continue;
         getroffen[j] = l.wurfNr;
         w.stossen(l.richtung);
       }
@@ -127,8 +145,12 @@ export class Bosseln {
     }
   }
 
-  /** Glanz auf dem Eis, Werfer, Rufe und Kloots. Liest nur die Uhr, schreibt nichts, was gerechnet wird. */
-  private anzeigen(uhr: number): void {
+  /**
+   * Glanz auf dem Eis, Werfer, Rufe und Kugeln. Liest Uhr, Stand und Autos,
+   * schreibt nichts, was gerechnet wird. `sofort`: nach dem Laden steht der
+   * Werfer gleich dort, wo er hingehoert, statt hinzugehen.
+   */
+  private anzeigen(uhr: number, sofort = false): void {
     const g = this.glanz.clear();
     for (const [n, [von, bis, zeile = this.level.BODEN_ZEILE]] of (this.level.EIS ?? []).entries()) {
       const y = W.k(zeile);
@@ -140,16 +162,27 @@ export class Bosseln {
         g.fillStyle(0xffffff, hell).fillRect(x - 5, y - 1, 10, 2).fillRect(x - 1, y - 5, 2, 10);
       }
     }
-    for (const [i, e] of (this.level.KLOOTS ?? []).entries()) {
-      const k = this.kloots[i]!, l = B.klootLage(e, uhr);
+    for (const [i, e] of (this.level.WUERFE ?? []).entries()) {
+      const k = this.kugeln[i]!, l = B.wurfLage(e, uhr), aus = this.stand.aus[i] === l.wurfNr;
+      const auto = this.autoDerBahn(i), wartet = auto !== undefined && B.autoDa(auto);
+      // Kommt ein Auto, geht er an den Rand, weg von der Strasse, und schaut hin.
+      const ziel = wartet ? ZUR_SEITE : 0, geht = !sofort && Math.abs(ziel - k.seite) > 0.01, weg = ziel > k.seite;
+      k.seite = sofort ? ziel : k.seite + Math.max(-SEITE_TEMPO / 60, Math.min(SEITE_TEMPO / 60, ziel - k.seite));
+      // Beim Gehen wippt er ein wenig: Man sieht, dass er geht und nicht gleitet.
+      const wippen = geht ? Math.abs((uhr * 3) % 1 * 2 - 1) * 5 : 0;
+      k.werfer.setPosition(k.x + W.k(k.seite) * l.richtung, k.y - wippen);
+      k.ruf.setX(k.werfer.x); k.auto.setX(k.werfer.x);
+      k.auto.setVisible(wartet && auto.p < AUTO_RUF);
       // Der Werfer schaut der Bahn entgegen. Auf dem Bogen schaut "bereit" nach rechts, "wurf" nach links.
-      const wurf = l.phase === "rollt" && l.seit < WURF_DAUER, links = l.richtung < 0;
-      k.werfer.setFrame(wurf ? "bosseler-wurf" : "bosseler-bereit").setFlipX(wurf ? !links : links);
-      k.ruf.setVisible(l.phase === "ausholen");
-      const da = l.phase === "rollt" || l.phase === "liegt";
+      const wurf = !aus && l.phase === "rollt" && l.seit < WURF_DAUER, links = l.richtung < 0;
+      // Er schaut, wohin er geht; steht er am Rand, schaut er zur Strasse, sonst der Bahn entgegen.
+      const zurStrasse = !(geht && weg) && (wartet || k.seite > 0.05);
+      k.werfer.setFrame(wurf ? "bosseler-weste-wurf" : "bosseler-weste-bereit").setFlipX(wurf || zurStrasse ? !links : links);
+      k.ruf.setVisible(!aus && l.phase === "ausholen");
+      const da = !aus && (l.phase === "rollt" || l.phase === "liegt");
       k.bild.setVisible(da);
-      if (da) k.bild.setX(W.k(l.x)).setRotation(l.richtung * l.weg / W.KLOOT_RADIUS)
-        .setAlpha(l.phase === "liegt" ? Phaser.Math.Clamp((W.KLOOT_LIEGT - l.seit) / 0.4, 0, 1) : Math.min(1, l.weg / 0.5));
+      if (da) k.bild.setX(W.k(l.x)).setRotation(l.richtung * l.weg / W.BOSSEL_RADIUS)
+        .setAlpha(l.phase === "liegt" ? Phaser.Math.Clamp((W.BOSSEL_LIEGT - l.seit) / 0.4, 0, 1) : Math.min(1, l.weg / 0.5));
     }
   }
 }

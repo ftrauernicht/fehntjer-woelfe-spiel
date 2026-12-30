@@ -44,7 +44,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "meer", titel: "Am Timmeler Meer", daten: Meer, kulisse: "timmel",
     tipp: "Neu: Wind! Heben sich die Fahnen, kommt gleich eine Böe.\nIm Sprung trägt dich Rückenwind weiter, Gegenwind bremst." },
   { name: "bosseln", titel: "Boßeln im Winter", daten: Bosseln, kulisse: "fehnwinter",
-    tipp: "Neu: Glatteis! Auf dem hellblauen Eis rutschst du weiter.\nRuft ein Boßler „Kloot kommt!“, spring über die Kugel." },
+    tipp: "Neu: Glatteis! Auf dem hellblauen Eis rutschst du weiter.\nRuft ein Boßler „Kugel kommt!“, spring drüber." },
 ];
 
 /**

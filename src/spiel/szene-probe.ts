@@ -333,7 +333,7 @@ export class SzeneProbe extends Phaser.Scene {
   private hafen: Hafen | null = null;
   /** Tretboote, Jollen, Wind und Fahnen (spiel/meer.ts) - null, wo es nichts davon gibt. */
   private meer: Meer | null = null;
-  /** Eis, Kloots und Raureif (spiel/bosseln.ts) - null, wo es nichts davon gibt. */
+  /** Eis, Kugeln und Raureif (spiel/bosseln.ts) - null, wo es nichts davon gibt. */
   private bosseln: Bosseln | null = null;
   /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
   private fluessig!: Fluessig;
@@ -892,7 +892,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.meer = !hatMeer(this.level) ? null : new Meer(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
     // Nach dem Gelaende: Der Raureif legt sich auf das, was schon gekachelt ist.
-    this.bosseln = !hatBosseln(this.level) ? null : new Bosseln(this, this.levelName, this.level, masz);
+    this.bosseln = !hatBosseln(this.level) ? null : new Bosseln(this, this.levelName, this.level, masz,
+      () => this.dorf?.stand.autos ?? []);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -1988,16 +1989,16 @@ export class SzeneProbe extends Phaser.Scene {
   }
 
   /**
-   * DIE KLOOT HAT IHN ERWISCHT (ADR 0090). Kein Treffer: keine Karte, kein
+   * DIE KUGEL HAT IHN ERWISCHT (ADR 0090). Kein Treffer: keine Karte, kein
    * Punkt weg, keine Schonfrist. Nur ein Stoss in ihre Richtung, ein Hopser
    * und kurz keine Steuerung. Ueber eine Kante traegt er nicht, weil der Wolf
    * dabei taumelt (ADR 0073, in bewegen).
    */
-  private klootStoss(richtung: 1 | -1): void {
+  private kugelStoss(richtung: 1 | -1): void {
     if (!this.lebt || this.geschafft) return;
-    this.taumel = W.KLOOT_TAUMEL;
-    (this.wolf.body as Phaser.Physics.Arcade.Body).setVelocity(richtung * W.KLOOT_STOSS, -W.KLOOT_STOSS_HOCH);
-    this.melden({ art: "treffer", grund: "kloot" });
+    this.taumel = W.BOSSEL_TAUMEL;
+    (this.wolf.body as Phaser.Physics.Arcade.Body).setVelocity(richtung * W.BOSSEL_STOSS, -W.BOSSEL_STOSS_HOCH);
+    this.melden({ art: "treffer", grund: "kugel-stoss" });
   }
 
   /**
@@ -3741,7 +3742,7 @@ export class SzeneProbe extends Phaser.Scene {
     })));
     this.bosseln?.schritt(this.uhr, lagen.map(({ z, koerper }) => ({
       lebt: z.lebt && !this.geschafft, koerper, taumelt: z.taumel > 0,
-      stossen: (richtung: 1 | -1) => { this.alsWolf(z, () => this.klootStoss(richtung)); },
+      stossen: (richtung: 1 | -1) => { this.alsWolf(z, () => this.kugelStoss(richtung)); },
     })));
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.

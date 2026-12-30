@@ -20,7 +20,7 @@ import * as W from "./werte.js";
 import { imWasser, type Spanne } from "./welt.js";
 
 export type TodGrund = "wasser" | "loch" | "gegner" | "auto" | "unbekannt";
-export type TrefferGrund = "fuchs" | "keiler" | "ball-flach" | "ball-flanke" | "kugel" | "kloot" | "unbekannt";
+export type TrefferGrund = "fuchs" | "keiler" | "ball-flach" | "ball-flanke" | "kugel" | "kugel-stoss" | "unbekannt";
 export type SteckGrund = "wand" | "decke" | "kante" | "unbekannt";
 export type FortschrittGrund =
   "rettung" | "ball-getreten" | "ball-verloren" | "pokal" | "zettel" | "ziel";

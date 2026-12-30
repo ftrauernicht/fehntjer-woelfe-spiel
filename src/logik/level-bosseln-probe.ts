@@ -7,13 +7,13 @@
  *
  *   Eis allein        8-20: anlaufen, loslassen, rutschen
  *   Eis und Steg      28-40: geduckt unter dem Steg durchschlittern
- *   Kloot allein      Werfer bei 64, die Kloot rollt bis 46
- *   Kloot auf Eis     Werfer bei 92, die Kloot rollt ueber das Eis 78-86 bis 72
+ *   Kugel allein      Werfer bei 64, die Kugel rollt bis 46
+ *   Kugel auf Eis     Werfer bei 92, die Kugel rollt ueber das Eis 78-86 bis 72
  *
  * Wie ein Teil hier steht: Kopf von level-probe.ts.
  */
 import type { BallEintrag, KahnEintrag, KlappenEintrag, TeilEintrag } from "./auflage.ts";
-import type { EisEintrag, KlootEintrag } from "./bosseln.ts";
+import type { EisEintrag, WurfEintrag } from "./bosseln.ts";
 import type { GegnerEintrag, Grenzen } from "./level.ts";
 
 export const BODEN_ZEILE = 13;
@@ -25,7 +25,7 @@ export const KANAL: Array<[von: number, bis: number]> = [];
 export const NIEDRIG: Array<[von: number, bis: number, unterkante: number]> = [[33, 38, 11.3]];
 
 export const EIS: EisEintrag[] = [[8, 20], [28, 40], [78, 86]];
-export const KLOOTS: KlootEintrag[] = [
+export const WUERFE: WurfEintrag[] = [
   { wurf: 64, bis: 46, takt: 7 },
   { wurf: 92, bis: 72, takt: 7.5, versatz: 2 },
 ];

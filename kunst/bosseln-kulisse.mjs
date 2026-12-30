@@ -20,6 +20,7 @@ import { eck, fest, kasten, kreis, linie, MUSTER } from "./formen.mjs";
 import { DICKE, K, reihe, text, X } from "./markt-bauten.mjs";
 import { ALLE_LEVEL } from "../src/logik/level-liste.ts";
 import { hatBosseln } from "../src/logik/bosseln.ts";
+import { STRASSE_BREIT } from "../src/logik/dorf.ts";
 import { BOSSELN_ZIER, bosselnZierStuecke } from "../src/logik/bosseln-zier.ts";
 
 const ZIEL = new URL("../ausgabe/atlas/", import.meta.url);
@@ -29,8 +30,9 @@ const bild = (name, x, o, b, h, svg) => sharp(Buffer.from(`<svg xmlns="http://ww
 
 /** Winterfarben: roter Klinker, weisse Sprossenfenster, gruene Tueren, dunkle Pfannen unter Schnee. */
 const M = { klinker: "#a85a48", klinkerHell: "#b9705b", fuge: "#e8dccb", weiss: "#f4f3ee", glas: "#a9c4d2", gruen: "#2f5a45", blau: "#2c5577",
-  pfanne: "#7a3f35", pfanneTief: "#5f3029", schnee: "#f3f7f9", schneeSchatten: "#d6e3ea", holz: "#9a7b58", holzTief: "#7a5f43", holzHell: "#b99a72",
+  gelaender: "#24493a", pfanne: "#7a3f35", pfanneTief: "#5f3029", schnee: "#f3f7f9", schneeSchatten: "#d6e3ea", holz: "#9a7b58", holzTief: "#7a5f43", holzHell: "#b99a72",
   reif: "#eef4f7", hecke: "#5f7f63", heckeTief: "#4b6a52", stamm: "#6f5f52", birke: "#eef1ef", gelb: "#e2b844", rot: "#bf0b02",
+  weste: "#f2d81e", reflex: "#d4dbe0",
   jacke: ["#2f5a45", "#7d2a35", "#2c5577", "#8a9099", "#c46a2b"], haut: "#f0c9a8", hose: "#4a4e57", stiefel: "#3d3a38", muetze: ["#bf0b02", "#e2b844", "#f4f3ee", "#2c5577"] };
 
 // --- Bausteine -------------------------------------------------------------------
@@ -61,6 +63,14 @@ const laterne = (x, G) => kasten("#2f4a3c", x - 3, G - 196, 6, 196, 2)
   + `<path d="M${x} ${G - 194} q 0 -22 22 -22 q 16 0 16 18" fill="none" stroke="#2f4a3c" stroke-width="5" stroke-linecap="round"/>`
   + eck("#2f4a3c", [x + 28, G - 200], [x + 48, G - 200], [x + 43, G - 190], [x + 33, G - 190]) + kasten("#fff1c4", x + 32, G - 190, 12, 6, 2)
   + `<path d="M${x + 2} ${G - 214} q 4 -6 20 -6" fill="none" stroke="${M.schnee}" stroke-width="3" stroke-linecap="round"/>`;
+/**
+ * Gelaender an der Kante zum Wasser wie in der Ortsmitte von Ostgrossefehn:
+ * dunkelgruene Eisenpfosten mit weisser Kappe, dazwischen zwei gruene Stangen.
+ * Von `a` bis `b` (Weltpunkte), am Ende `b` der letzte Pfosten an der Kante.
+ */
+const gelaender = (a, b, G) => { const n = Math.max(1, Math.round(Math.abs(b - a) / 46)), d = (b - a) / n;
+  return linie(M.gelaender, 5, [a, G - 50], [b, G - 50]) + linie(M.gelaender, 4, [a, G - 26], [b, G - 26])
+    + reihe(n + 1, (i) => kasten(M.gelaender, a + i * d - 4, G - 58, 8, 58, 2) + kreis(M.weiss, a + i * d, G - 61, 6) + kreis(M.schnee, a + i * d - 1, G - 64, 3)); };
 /** Ein dreieckiges Warnschild an einem Pfahl, mit kurzem Wort darunter. */
 const warnschild = (x, G, innen, wort) => kasten("#8a9099", x - 3, G - 170, 6, 170) + eck(M.rot, [x, G - 252], [x - 46, G - 172], [x + 46, G - 172]) + eck(M.weiss, [x, G - 236], [x - 32, G - 180], [x + 32, G - 180])
   + innen(x, G - 194) + kasten(M.weiss, x - 64, G - 166, 128, 34, 5) + `<rect x="${x - 64}" y="${G - 166}" width="128" height="34" rx="5" fill="none" stroke="${M.rot}" stroke-width="3"/>` + text(x, G - 141, 22, wort, "#18181b");
@@ -69,11 +79,17 @@ const flocke = (x, y) => reihe(3, (i) => `<g transform="rotate(${i * 60} ${x} ${
 /** Im Schild: ein Werfer mit Kugel (Boesseln). */
 const werfer = (x, y) => kreis("#18181b", x - 8, y - 16, 5) + linie("#18181b", 4, [x - 8, y - 10], [x - 2, y + 6]) + linie("#18181b", 3, [x - 6, y - 6], [x + 10, y]) + linie("#18181b", 3, [x - 2, y + 6], [x - 12, y + 18])
   + linie("#18181b", 3, [x - 2, y + 6], [x + 8, y + 18]) + kreis("#18181b", x + 16, y + 14, 5);
-/** Ein Mensch der Gruppe, von der Seite: Winterjacke, Muetze, Schal. Ohne Strich - er traegt nichts. */
+/**
+ * Ein Mensch der Gruppe, von der Seite: Winterjacke, Muetze, Schal, darueber die
+ * gelbe Warnweste mit Reflexstreifen - Pflicht beim Boesseln auf der Strasse.
+ * Ohne Strich: Er traegt nichts.
+ */
 const mensch = (x, G, nr, blick = 1, haelt = "") => { const j = M.jacke[nr % M.jacke.length], m = M.muetze[nr % M.muetze.length], h = 150 + (nr % 3) * 10;
   return `<g transform="translate(${x} ${G}) scale(${blick} 1)">` + kasten(M.stiefel, -16, -14, 14, 14, 3) + kasten(M.stiefel, 4, -14, 14, 14, 3)
     + kasten(M.hose, -14, -h * 0.45, 12, h * 0.45 - 10, 4) + kasten(M.hose, 4, -h * 0.45, 12, h * 0.45 - 10, 4)
-    + kasten(j, -22, -h * 0.82, 46, h * 0.42, 14) + kasten(j, 14, -h * 0.74, 12, h * 0.3, 6) + kasten(M.weiss, -2, -h * 0.82, 2, h * 0.4)
+    + kasten(j, -22, -h * 0.82, 46, h * 0.42, 14) + kasten(M.weste, -20, -h * 0.8, 40, h * 0.39, 11)
+    + kasten(M.reflex, -20, -h * 0.63, 40, 5) + kasten(M.reflex, -20, -h * 0.51, 40, 5)
+    + kasten(j, 14, -h * 0.74, 12, h * 0.3, 6) + kasten(M.weiss, -2, -h * 0.82, 2, h * 0.4)
     + kreis(M.haut, 2, -h * 0.9, 15) + kreis("#2b2b2b", 9, -h * 0.91, 2) + linie("#a0523f", 2, [5, -h * 0.86], [11, -h * 0.86])
     + `<path d="M-14,${-h * 0.92} q16,-26 32,0 Z" fill="${m}"/>` + kreis(M.weiss, 2, -h * 0.99, 5) + kasten(M.rot, -10, -h * 0.82, 26, 7, 3) + haelt + "</g>"; };
 const tasse = (x, y) => kasten(M.weiss, x, y - 12, 12, 12, 2) + `<path d="M${x + 12},${y - 10} q6,2 0,7" stroke="${M.weiss}" stroke-width="2.5" fill="none"/>`;
@@ -126,16 +142,23 @@ for (const { name, daten: L } of ALLE_LEVEL) {
   const hinten = (von, bis, s) => lage.hinten.push([X(von), X(bis), s]);
   const breit = L.LEVEL_BREITE;
 
-  // Hecken, Baeume, Laternen in festem Abstand - nur wo Land ist und kein Haus steht.
-  const frei = (x, r = 2) => L.GELAENDE.some(([a, b]) => x - r >= a && x + r <= b) && !(L.EINWEG ?? []).some(([a, b]) => x + r > a - 1 && x - r < b + 1);
+  // Hecken, Baeume, Laternen in festem Abstand - nur wo Land ist, kein Haus steht und keine Strasse quert.
+  const frei = (x, r = 2) => L.GELAENDE.some(([a, b]) => x - r >= a && x + r <= b) && !(L.EINWEG ?? []).some(([a, b]) => x + r > a - 1 && x - r < b + 1)
+    && !(L.QUERUNGEN ?? []).some((q) => x + r > q.x - 1 && x - r < q.x + STRASSE_BREIT + 1);
   for (let x = 6; x < breit - 20; x += 9) if (frei(x, 3)) hinten(x - 3, x + 3, hecke(X(x - 2.2), X(x + 2.2), G, 40 + (x % 3) * 6));
   for (let x = 24; x < breit - 20; x += 37) if (frei(x, 2)) hinten(x - 3, x + 3, x % 2 ? baum(X(x), G, 280 + (x % 5) * 20) : birke(X(x), G, 240 + (x % 4) * 18));
   for (let x = 30; x < breit - 20; x += 46) if (frei(x, 1)) hinten(x - 1, x + 1, laterne(X(x), G));
 
+  // An jedem Kanal auf beiden Ufern ein Stueck Gelaender, bis an die Kante.
+  for (const [a, b] of L.KANAL) {
+    hinten(a - 3, a, gelaender(X(a - 2.6), X(a) - 4, G));
+    hinten(b, b + 3, gelaender(X(b + 2.6), X(b) + 4, G));
+  }
+
   // Schilder: Glatteis vor dem ersten Eis jedes Abschnitts, "Boesseln!" vor der ersten Bahn.
   const vorEis = (L.EIS ?? []).filter(([von], i, alle) => i === 0 || von - alle[i - 1][1] > 30).map(([von]) => von - 3.5);
   for (const x of vorEis) hinten(x - 2, x + 2, warnschild(X(x), G, flocke, "Glatt!"));
-  const ersteBahn = (L.KLOOTS ?? []).map((e) => Math.min(e.wurf, e.bis)).sort((p, q) => p - q)[0];
+  const ersteBahn = (L.WUERFE ?? []).map((e) => Math.min(e.wurf, e.bis)).sort((p, q) => p - q)[0];
   if (ersteBahn !== undefined) hinten(ersteBahn - 18, ersteBahn - 10, warnschild(X(ersteBahn - 14), G, werfer, "Boßeln!"));
 
   // Am Ziel: der Bollerwagen mit Tee und Kluntje, dahinter die Gruppe mit Tassen.
