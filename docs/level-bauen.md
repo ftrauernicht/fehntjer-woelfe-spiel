@@ -39,6 +39,9 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
 schaffen, kein Gegner an einer Wasserkante ([ADR 0051](../decisions/0051-wind-am-timmeler-meer.md)).
 Es läuft in `npm run level:pruefen` mit.
+`werkzeug/bosseln-pruefen.mjs` rechnet ebenso Eis und Kloots nach: Eis auf Gelände und fünf Kacheln
+vor jedem Wasser (mehr als der Rutschweg), kein Gegner auf Eis oder in einer Kloot-Bahn, jede Bahn auf
+durchgehendem Gelände, der Takt lässt einen Wurf ganz zu ([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)).
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit

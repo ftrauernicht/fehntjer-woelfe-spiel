@@ -20,6 +20,7 @@ import { flaechenLage, stegPfosten } from "./flaeche-lage.ts";
 import type { DachEintrag, MuehlenEintrag } from "./schraegen.ts";
 import type { DorfDaten } from "./dorf.ts";
 import type { KoopDaten } from "./koop-stellen.ts";
+import type { BosselnDaten } from "./bosseln.ts";
 import { kranLage, kurreLage, rumpfDeck, rumpfWaende, type HafenDaten } from "./hafen.ts";
 import { gondelLage, GONDEL_BREIT, scooterLage, stammLage, WAAGE_RUHE, type MarktDaten } from "./markt.ts";
 import { tretbootX, type MeerDaten } from "./meer.ts";
@@ -132,7 +133,7 @@ export interface KahnEintrag {
  * Schnittstelle und nicht als Import von level-probe.ts: Das naechste
  * Level hat dieselbe Form, aber eine andere Datei.
  */
-export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten, KoopDaten {
+export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten, KoopDaten, BosselnDaten {
   readonly BODEN_ZEILE: number;
   readonly GELAENDE: ReadonlyArray<readonly [number, number, number]>;
   readonly KANAL: ReadonlyArray<readonly [number, number]>;

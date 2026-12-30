@@ -42,7 +42,10 @@ const EIGENE: Record<string, string[]> = {
   greetsiel: ["muehle-gruen", "muehle-rot", "fluegel", "schiefturm"],
   fehn: ["muehle", "fluegel", "kirche", "mast", "bruecke"],
   timmel: ["gittermast"],
+  fehnwinter: ["muehle", "fluegel", "kirche", "bruecke"],
 };
+/** Ein eigener Himmel, wo die Kulisse eine andere Jahreszeit hat. Sonst der blaue. */
+const HIMMEL: Record<string, string> = { fehnwinter: "himmel-winter" };
 
 /** Gemerkt wird in den Einstellungen (spiel/einstellungen.ts), nicht hier. */
 const gemerkt = (): boolean => einstellungen().landschaft;
@@ -50,7 +53,7 @@ const gemerkt = (): boolean => einstellungen().landschaft;
 export function hintergrundLaden(szene: Phaser.Scene, kulisse: string): void {
   szene.load.json("hintergrund-info", "hintergrund.json");
   const eigene = EIGENE[kulisse] ?? EIGENE.fehn!;
-  for (const n of ["himmel", "wolke", "windrad", "rotor", ...eigene, ...EBENEN.map((e) => `${kulisse}-${e}`)]) szene.load.image(`hintergrund-${n}`, `hintergrund-${n}.png`);
+  for (const n of [HIMMEL[kulisse] ?? "himmel", "wolke", "windrad", "rotor", ...eigene, ...EBENEN.map((e) => `${kulisse}-${e}`)]) szene.load.image(`hintergrund-${n}`, `hintergrund-${n}.png`);
 }
 
 export class Hintergrund {
@@ -71,7 +74,7 @@ export class Hintergrund {
       return b;
     };
     // So breit wie das breiteste Bild (Handy quer); was ueber den Rand ragt, sieht keiner.
-    bild("himmel", 0, 0, "himmel").setOrigin(0, 0).setDisplaySize(W.BILD.breiteMax, W.BILD.hoehe);
+    bild(HIMMEL[kulisse] ?? "himmel", 0, 0, "himmel").setOrigin(0, 0).setDisplaySize(W.BILD.breiteMax, W.BILD.hoehe);
     for (const [x, y, mass, tempo] of WOLKEN)
       this.wolken.push({ bild: bild("wolke", x, y, "wolken").setScale(mass), x, tempo: tempo * (WIND[kulisse] ?? 1) });
 

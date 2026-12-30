@@ -39,6 +39,8 @@ import { Hafen, hafenLaden } from "./hafen.js";
 import { hatHafen } from "../logik/hafen.js";
 import { Meer, meerLaden } from "./meer.js";
 import { hatMeer } from "../logik/meer.js";
+import { Bosseln, bosselnLaden } from "./bosseln.js";
+import { griff, hatBosseln } from "../logik/bosseln.js";
 import { Fluessig } from "./fluessig.js";
 import { Markt, marktLaden } from "./markt.js";
 import { hatMarkt } from "../logik/markt.js";
@@ -252,6 +254,7 @@ export function levelLaden(szene: Phaser.Scene, levelName: string, looks: readon
   if (hatMarkt(l.daten)) marktLaden(szene, levelName, l.daten);
   if (hatHafen(l.daten)) hafenLaden(szene, levelName, l.daten);
   if (hatMeer(l.daten)) meerLaden(szene, levelName, l.daten);
+  if (hatBosseln(l.daten)) bosselnLaden(szene, levelName, l.daten);
   dorfLaden(szene, levelName, l.daten);
 }
 
@@ -330,6 +333,8 @@ export class SzeneProbe extends Phaser.Scene {
   private hafen: Hafen | null = null;
   /** Tretboote, Jollen, Wind und Fahnen (spiel/meer.ts) - null, wo es nichts davon gibt. */
   private meer: Meer | null = null;
+  /** Eis, Kloots und Raureif (spiel/bosseln.ts) - null, wo es nichts davon gibt. */
+  private bosseln: Bosseln | null = null;
   /** Zwischenbilder auf Bildschirmen ueber 60 Hz (spiel/fluessig.ts). */
   private fluessig!: Fluessig;
   /** Zeit aus Bildern ohne Rechenschritt, in ms. */
@@ -561,6 +566,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.markt) teile.push(`markt:${JSON.stringify(this.markt.stand)}`);
     if (this.hafen) teile.push(`hafen:${JSON.stringify(this.hafen.stand)}`);
     if (this.meer) teile.push(`meer:${JSON.stringify(this.meer.stand)}`);
+    if (this.bosseln) teile.push(`bosseln:${JSON.stringify(this.bosseln.stand)}`);
     if (this.koopStellen) teile.push(`koop:${JSON.stringify(this.koopStellen.stand)}`,
       ...this.koopStellen.baelle.map((b, i) => `passball${i}:${koerper(b.bild)}`));
     for (const t of this.klappen) teile.push(`klappe:${t.bild.angle}`);
@@ -885,6 +891,8 @@ export class SzeneProbe extends Phaser.Scene {
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
     this.meer = !hatMeer(this.level) ? null : new Meer(this, this.levelName, this.level, k.teile, masz,
       (von, bis, zeile) => this.einwegBauen(tragend, von, bis, zeile), koerper);
+    // Nach dem Gelaende: Der Raureif legt sich auf das, was schon gekachelt ist.
+    this.bosseln = !hatBosseln(this.level) ? null : new Bosseln(this, this.levelName, this.level, masz);
 
     // --- Was traegt. Der Koerper umfasst nur die TRAGENDE Flaeche zwischen
     //     Narbe und Pfostenansatz - sonst stiesse der Wolf seitlich an einen
@@ -1977,6 +1985,19 @@ export class SzeneProbe extends Phaser.Scene {
     // Die dritte Karte ist rot.
     if (this.treffer_zahl >= W.TREFFER_BIS_AUS) this.aus("gegner");
     return true;
+  }
+
+  /**
+   * DIE KLOOT HAT IHN ERWISCHT (ADR 0090). Kein Treffer: keine Karte, kein
+   * Punkt weg, keine Schonfrist. Nur ein Stoss in ihre Richtung, ein Hopser
+   * und kurz keine Steuerung. Ueber eine Kante traegt er nicht, weil der Wolf
+   * dabei taumelt (ADR 0073, in bewegen).
+   */
+  private klootStoss(richtung: 1 | -1): void {
+    if (!this.lebt || this.geschafft) return;
+    this.taumel = W.KLOOT_TAUMEL;
+    (this.wolf.body as Phaser.Physics.Arcade.Body).setVelocity(richtung * W.KLOOT_STOSS, -W.KLOOT_STOSS_HOCH);
+    this.melden({ art: "treffer", grund: "kloot" });
   }
 
   /**
@@ -3715,6 +3736,10 @@ export class SzeneProbe extends Phaser.Scene {
       lebt: z.lebt && !this.geschafft, amBoden, koerper,
       nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; },
     })));
+    this.bosseln?.schritt(this.uhr, lagen.map(({ z, koerper }) => ({
+      lebt: z.lebt && !this.geschafft, koerper, taumelt: z.taumel > 0,
+      stossen: (richtung: 1 | -1) => { this.alsWolf(z, () => this.klootStoss(richtung)); },
+    })));
     // Was auf Klappe und Kahn liegt, faehrt mit - vor dem Ausscheiden
     // unten: Die Welt wartet nicht, bis der Wolf wieder steht.
     this.mitfahren(traegerVorher, dt);
@@ -4421,7 +4446,24 @@ export class SzeneProbe extends Phaser.Scene {
       : (this.gedrueckt("rechts") ? 1 : 0) - (this.gedrueckt("links") ? 1 : 0);
     const anteil = amBoden ? 1 : W.LUFT_ANTEIL;
     let vx = koerper.velocity.x;
-    if (richtung !== 0) {
+    /*
+     * AUF EIS (ADR 0090) greifen die Pfoten schlechter: anfahren und bremsen
+     * nur mit einem Anteil. Ueber dem Hoechsttempo - wer geduckt aufs Eis
+     * schlittert - wird abgebremst statt abgeschnitten: Man rutscht weiter.
+     * Ohne Eis ist es die Rechnung von vorher, Zeile fuer Zeile.
+     */
+    if (amBoden && this.bosseln?.aufEis(koerper)) {
+      const g = griff(true), vorher = Math.abs(vx);
+      if (richtung !== 0) {
+        vx += richtung * W.BESCHLEUNIGUNG * g.anlauf * dt;
+        const hoechst = hockt ? W.HOCKE_TEMPO : W.RENN_TEMPO;
+        if (Math.abs(vx) > hoechst)
+          vx = Math.sign(vx) * (vorher > hoechst ? Math.max(hoechst, vorher - W.BREMSUNG * g.bremse * dt) : hoechst);
+      } else if (!geschubst) {
+        const ab = W.BREMSUNG * g.bremse * dt;
+        vx = Math.abs(vx) <= ab ? 0 : vx - Math.sign(vx) * ab;
+      }
+    } else if (richtung !== 0) {
       vx += richtung * W.BESCHLEUNIGUNG * anteil * dt;
       // Geduckt wird gekrochen, nicht gerannt.
       const hoechst = hockt ? W.HOCKE_TEMPO : W.RENN_TEMPO;

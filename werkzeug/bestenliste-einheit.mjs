@@ -169,7 +169,7 @@ pruefe(vorabWerte(mitGeraet(probeS, { rang: "platin", baelle: 43, zeitMs: 1 }))?
 const kurz = { ...probe, bilder: 600, eingaben: base64Aus(new Uint8Array(600)), geraet: { rang: "gold", baelle: 30, zeitMs: 10000 } };
 pruefe(fehler(kurz) === "ok" && vorabWerte(laufPruefen(kurz).daten) === null,
   `10 s fuer Durchs Fehn (Untergrenze ${Math.round(untergrenzeMs("probe") / 1000)} s): nicht vorlaeufig`);
-const BESTWEGE = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer"].map((l) => laufAusArchiv(l, "durchkommer")).concat([schleuse]);
+const BESTWEGE = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer", "bosseln"].map((l) => laufAusArchiv(l, "durchkommer")).concat([schleuse]);
 const knapp = BESTWEGE.map((w) => ({ level: w.level, anteil: laufPruefen(w).daten.zeitMs / untergrenzeMs(w.level) }));
 pruefe(knapp.every((k) => k.anteil > 1.3),
   `jeder gelernte Bestweg liegt weit ueber der Untergrenze (${knapp.map((k) => `${k.level} ${k.anteil.toFixed(2)}`).join(", ")})`);
