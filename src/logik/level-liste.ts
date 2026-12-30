@@ -14,6 +14,8 @@ import * as Dorf from "./level-dorf.ts";
 import * as Gallimarkt from "./level-gallimarkt.ts";
 import * as Hafen from "./level-hafen.ts";
 import * as Meer from "./level-meer.ts";
+import * as Bosseln from "./level-bosseln.ts";
+import * as BosselnProbe from "./level-bosseln-probe.ts";
 import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
 import * as Schleuse from "./level-schleuse.ts";
@@ -22,7 +24,7 @@ import * as Wieke from "./level-wieke.ts";
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel";
+  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter";
   /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
   readonly tag?: true;
   /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
@@ -39,6 +41,8 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
   { name: "hafen", titel: "Im Hafen", daten: Hafen, kulisse: "greetsiel", laengstens: 150 },
   { name: "meer", titel: "Am Timmeler Meer", daten: Meer, kulisse: "timmel",
     tipp: "Neu: Wind! Heben sich die Fahnen, kommt gleich eine Böe.\nIm Sprung trägt dich Rückenwind weiter, Gegenwind bremst." },
+  { name: "bosseln", titel: "Boßeln im Winter", daten: Bosseln, kulisse: "fehnwinter",
+    tipp: "Neu: Glatteis! Auf dem hellblauen Eis rutschst du weiter.\nRuft ein Boßler „Kloot kommt!“, spring über die Kugel." },
 ];
 
 /**
@@ -58,6 +62,7 @@ export const KOOP_LEVEL: readonly LevelEintrag[] = [
  */
 export const BUEHNEN: readonly LevelEintrag[] = [
   { name: "koop-probe", titel: "Koop-Probe", daten: KoopProbe, kulisse: "spetzerfehn" },
+  { name: "bosseln-probe", titel: "Bossel-Probe", daten: BosselnProbe, kulisse: "fehnwinter" },
 ];
 
 /** Alles, was sich laden laesst - fuer `?level=`, Szene und level:pruefen. */

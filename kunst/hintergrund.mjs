@@ -172,6 +172,46 @@ KULISSEN.timmel = {
   ],
 };
 
+// Grossefehn im Winter: Raureif auf den Wiesen, kahle Baeume, Schnee auf den Daechern, der Kanal
+// vom Ufer her zugefroren. Alles blasser und kuehler als sonst, damit vorn das Eis zu lesen bleibt.
+const W = { fern: "#d9e4ea", mittel: "#c9d7de", nah: "#d3e0e5", baum: "#a9b9c1", baumFern: "#c3d1d8", ziegel: "#c8aea8", dach: "#b9a29b",
+  schnee: "#f4f8fa", eis: "#e6f0f4", riss: "#c3d6de", offen: "#9db4bf", ufer: "#bac9cf" };
+/** Kahler Laubbaum: Stamm und Aeste als Striche, ein paar Zweige - im Winter traegt keiner Blaetter. */
+const kahlerBaum = (x, y, h, farbe = W.baum) => { let s = linie(farbe, Math.max(2, h / 28), [x, y], [x, y - h * 0.62]);
+  for (const [w, l, a] of [[-0.55, 0.42, 0.5], [0.6, 0.38, 0.56], [-0.25, 0.5, 0.7], [0.3, 0.46, 0.76], [0, 0.4, 0.62]]) {
+    const ax = x, ay = y - h * a, ex = x + w * h * 0.5, ey = ay - l * h * 0.6;
+    s += linie(farbe, Math.max(1.2, h / 46), [ax, ay], [ex, ey]) + linie(farbe, 1, [(ax + ex) / 2, (ay + ey) / 2], [(ax + ex) / 2 + w * h * 0.16, (ay + ey) / 2 - h * 0.14]);
+  }
+  return s; };
+/** Birke: weisser Stamm mit dunklen Streifen, feine haengende Zweige. */
+const birke = (x, y, h) => kasten("#eef2f2", x - 2.5, y - h, 5, h + 2) + [0.2, 0.42, 0.63, 0.8].map((a) => kasten("#8c9aa1", x - 2.5, y - h * a, 5, 2)).join("")
+  + [[-1, 0.7], [1, 0.62], [-1, 0.48], [1, 0.4]].map(([r, a]) => linie("#b6c3c9", 1, [x, y - h * a], [x + r * h * 0.22, y - h * a - h * 0.12], [x + r * h * 0.3, y - h * a + h * 0.05])).join("");
+/** Fehnhaus im Winter: wie sonst, nur mit Schnee auf dem Walmdach und Rauch aus dem Schornstein. */
+const winterhaus = (x, y, b, h = 30) => kasten(W.ziegel, x, y - h, b, h + 4)
+  + eck(W.dach, [x - 6, y - h + 1], [x + 16, y - h - 25], [x + b - 16, y - h - 25], [x + b + 6, y - h + 1])
+  + eck(W.schnee, [x + 2, y - h - 7], [x + 16, y - h - 25], [x + b - 16, y - h - 25], [x + b - 2, y - h - 7])
+  + kasten(W.ziegel, x + b * 0.3, y - h - 34, 8, 14) + kasten(W.schnee, x + b * 0.3 - 1, y - h - 36, 10, 3)
+  + `<path d="M${x + b * 0.3 + 4},${y - h - 38} q-8,-10 2,-18 q9,-8 0,-18" fill="none" stroke="#e8eef1" stroke-width="5" stroke-linecap="round" opacity="0.8"/>`
+  + fenster(x + 12, y - h + 8, Math.floor((b - 14) / 24), 24);
+/** Der Kanal im Winter: vom Ufer her Eis mit Rissen, in der Mitte ein dunkler, offener Streifen. */
+const eiskanal = () => kasten(W.ufer, 0, 586, BREIT, 5) + kasten(W.eis, 0, 590, BREIT, 20) + kasten(W.ufer, 0, 609, BREIT, 4)
+  + Array.from({ length: 9 }, (_, i) => { const x = i * 290 + z() * 120, b = 80 + z() * 140; return `<ellipse cx="${x.toFixed(0)}" cy="600" rx="${(b / 2).toFixed(0)}" ry="4" fill="${W.offen}" opacity="0.7"/>`; }).join("")
+  + Array.from({ length: 40 }, () => { const x = z() * BREIT, yy = 592 + z() * 14; return linie(W.riss, 1.2, [x, yy], [x + 8 + z() * 14, yy + (z() - 0.5) * 6]); }).join("");
+const raureifWiese = (n) => Array.from({ length: n }, () => { const x = z() * BREIT, yy = 586 - z() * 8; return linie("#eef4f6", 1.4, [x, yy], [x + (z() - 0.5) * 5, yy - 5 - z() * 6]); }).join("");
+KULISSEN.fehnwinter = {
+  farben: { fern: W.fern, mittel: W.mittel, nah: W.nah },
+  fern: () => baumkante(W.baumFern, y.fern, 120, 4, 11) + Array.from({ length: 34 }, () => kahlerBaum(z() * BREIT, y.fern + 2, 26 + z() * 20, W.baumFern)).join(""),
+  mittel: () => [70, 130, 520, 590, 960, 1300, 1360, 1690, 2140, 2200, 2480].map((x, i) => (i % 3 === 1 ? birke(x, y.mittel, 50 + (i * 7) % 18) : kahlerBaum(x, y.mittel + 2, 60 + (i * 11) % 30))).join("")
+    + winterhaus(210, y.mittel, 96) + winterhaus(720, y.mittel, 110, 32) + winterhaus(870, y.mittel, 86, 28) + winterhaus(1460, y.mittel, 100)
+    + winterhaus(1800, y.mittel, 96) + winterhaus(1940, y.mittel, 84, 28) + winterhaus(2300, y.mittel, 106, 31),
+  nah: () => eiskanal() + raureifWiese(160) + [160, 820, 1250, 1900].map((x) => birke(x, 586, 70)).join("")
+    + zaun(560, 584, 8) + zaun(2050, 584, 7) + schilf(420, 590) + schilf(1120, 590) + schilf(1700, 590) + schilf(2480, 590),
+  stehen: [
+    { teil: "muehle", ebene: "fern", wo: [0.42] }, { teil: "windrad", ebene: "fern", wo: [0.06, 0.1, 0.7, 0.92], mass: [0.8, 0.9, 0.85, 1] },
+    { teil: "kirche", ebene: "mittel", wo: [0.62] }, { teil: "bruecke", ebene: "nah", wo: [0.18, 0.78] },
+  ],
+};
+
 /**
  * Einzelne Bilder: Breite, Hoehe, Ankerpunkt (Anteile) und was sich daran
  * dreht. Der Fuss reicht unter den Horizont, der Streifen davor deckt ihn zu.
@@ -233,7 +273,7 @@ let nr = 0;
 for (const [name, k] of Object.entries(KULISSEN))
   for (const ebene of ["fern", "mittel", "nah"]) {
     saat = 101 + nr++ * 977;
-    await schreiben(`${name}-${ebene}`, BREIT, HOCH, k[ebene]().replace(/^/, kasten(F[ebene], 0, HORIZONT[ebene], BREIT, 720 - HORIZONT[ebene])), OBEN);
+    await schreiben(`${name}-${ebene}`, BREIT, HOCH, k[ebene]().replace(/^/, kasten(k.farben?.[ebene] ?? F[ebene], 0, HORIZONT[ebene], BREIT, 720 - HORIZONT[ebene])), OBEN);
   }
 // Nachts brennt in der Altstadt Licht: dieselben Fenster noch einmal, zwei von dreien warm.
 saat = 101 + 7 * 977;
@@ -246,6 +286,8 @@ const himmel = (name, farben) => schreiben(`himmel-${name}`, 8, 720, `<defs><lin
 await himmel("morgen", [[0, "#9fc4dc"], [0.45, "#e6dcd6"], [0.75, "#fbdcb4"]]);
 await himmel("abend", [[0, "#5c79b4"], [0.4, "#c490a6"], [0.72, "#f8b878"]]);
 await himmel("nacht", [[0, "#10163a"], [0.5, "#2a2d60"], [0.8, "#5a4a7c"]]);
+// Ein klarer, blasser Wintertag: oben kuehles Blau, zum Horizont fast weiss.
+await himmel("winter", [[0, "#a9c3d6"], [0.55, "#dbe6ee"], [0.8, "#eef3f6"]]);
 await schreiben("sterne", 1280, 420, Array.from({ length: 130 }, () => `<circle cx="${(z() * 1280).toFixed(0)}" cy="${(z() * z() * 420).toFixed(0)}" r="${(0.7 + z() * 1.1).toFixed(1)}" fill="#fff" opacity="${(0.35 + z() * 0.6).toFixed(2)}"/>`).join(""));
 await writeFile(new URL("hintergrund.json", ZIEL), JSON.stringify({
   streifen: { breite: BREIT, oben: OBEN, horizont: HORIZONT },

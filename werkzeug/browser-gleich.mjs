@@ -69,7 +69,7 @@ const ARG = process.argv.slice(2);
 const MIT_WERT = new Set(["--engines", "--persona", "--alle", "--wiederholen", "--aus", "--playwright", "--staende"]);
 const schalter = (n, vor) => { const i = ARG.indexOf(n); return i < 0 ? vor : (ARG[i + 1] ?? vor); };
 const FREI = ARG.filter((a, i) => !a.startsWith("--") && !MIT_WERT.has(ARG[i - 1]));
-const ALLE_LEVEL = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer", "schleuse"];
+const ALLE_LEVEL = ["probe", "wieke", "dorf", "gallimarkt", "hafen", "meer", "bosseln", "schleuse"];
 const LEVEL = !FREI.length || FREI.includes("alle") ? ALLE_LEVEL : FREI;
 const ENGINES = schalter("--engines", "chromium,firefox,webkit").split(",");
 const PERSONA = schalter("--persona", "durchkommer");

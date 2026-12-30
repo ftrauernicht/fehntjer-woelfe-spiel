@@ -34,11 +34,16 @@ Werkzeuge ohne eigenen Level-Schalter nehmen `LEVEL=<name>` aus der Umgebung.
 | Auf dem Gallimarkt | `level-gallimarkt.ts`, 468 Kacheln | 60 s | 50 von 50 Bällen (Platin), 122 s |
 | Im Hafen | `level-hafen.ts`, 474 Kacheln | 68 s | offen: 36 von 52 Bällen bis Kachel 333; die Bälle bei 227 und 229 (Kranbahn, nur über den Fischer) findet der Zufallssucher nicht |
 | Am Timmeler Meer | `level-meer.ts`, 474 Kacheln | 64 s | 46 von 46 Bällen (Platin), 96 s |
+| Boßeln im Winter | `level-bosseln.ts`, 460 Kacheln | 64 s | 52 von 52 Bällen (Platin), 97 s |
 
 `werkzeug/wind-pruefen.mjs` rechnet ohne Browser nach, dass jeder Wind fair ist: Zeichen vor Kraft,
 eine Fahne vor jeder Strecke über Wasser, jede Pflichtlücke auch bei Flaute oder Gegenwind zu
 schaffen, kein Gegner an einer Wasserkante ([ADR 0051](../decisions/0051-wind-am-timmeler-meer.md)).
 Es läuft in `npm run level:pruefen` mit.
+`werkzeug/bosseln-pruefen.mjs` rechnet ebenso Eis und Kloots nach: Eis auf Gelände und fünf Kacheln
+vor jedem Wasser (mehr als der Rutschweg), kein Gegner auf Eis oder in einer Kloot-Bahn, jede Bahn auf
+durchgehendem Gelände, der Takt lässt einen Wurf ganz zu ([ADR 0090](../decisions/0090-glatteis-und-kloots-beim-bosseln.md)).
+Auch das läuft in `npm run level:pruefen` mit.
 `werkzeug/dorf-pruefen.mjs` prüft ohne Browser, dass Autos für Wartende halten.
 `werkzeug/auswahl-pruefen.mjs` prüft Auswahl, Freischalten und Speicher mit echten
 Tastendrücken, dazu das Raster ohne Browser (1 bis 30 Kacheln), Reiter, Band und Blättern mit
