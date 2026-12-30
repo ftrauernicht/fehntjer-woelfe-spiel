@@ -121,6 +121,9 @@ for (const { name, titel, daten: L, laengstens = LAENGE[1] } of ALLE_LEVEL) {
     ...(L.PAESSE ?? []).map((e) => [e.ball - 6, Math.max(e.tor + 4, e.sperre + 2)]),
     ...(L.KAMMERN ?? []).map((e) => [Math.min(...e.platten) - 4, e.bis + 2]),
     ...(L.TUERME ?? []).map((e) => [e.x - 4, e.x + e.breite + 2]),
+    // Sackaufzug: vom Schild ueber beide Koerbe; Fluegelbremse: von der Platte bis hinter die Galerie.
+    ...(L.AUFZUEGE ?? []).map((e) => [Math.min(e.a, e.b, e.schild ?? e.b - 3.5) - 1, Math.max(e.a, e.b) + 4]),
+    ...(L.BREMSEN ?? []).map((e) => { const m = L.MUEHLEN[e.muehle]; return [Math.min(e.platte, m.galerie[0]) - 4, Math.max(e.ast[1], m.galerie[1]) + 2]; }),
   ];
   if (stellen.length) {
     const dort = [...L.FUECHSE, ...L.KEILER].filter((f) => stellen.some(([a, b]) => f[3] > a && f[2] < b));

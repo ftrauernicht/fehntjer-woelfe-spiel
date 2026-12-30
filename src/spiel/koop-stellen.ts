@@ -14,10 +14,12 @@
  */
 import Phaser from "phaser";
 import * as K from "../logik/koop-stellen.js";
-import type { Teile } from "../logik/auflage.js";
+import { EINWEG_DICKE, type Teile } from "../logik/auflage.js";
+import { fluegelWinkel } from "../logik/schraegen.js";
 import type { Level } from "../logik/level.js";
 import * as W from "../logik/werte.js";
 import { bautenMalen, kiebitzeStellen, type Kiebitz } from "./koop-bauten.js";
+import { muehleMalen, type MuehlenBild } from "./muehle-bild.js";
 
 type Kasten = Phaser.GameObjects.Rectangle;
 type Grafik = Phaser.GameObjects.Graphics;
@@ -53,6 +55,10 @@ interface Sperre {
 /** Eine Schleusenkammer im Bild: der Kammerboden (ein Kahn) mit Koerper, das Wasser darunter. */
 interface Kammer { boden: Kasten; deck: Grafik; wasser: Grafik; lampen: Phaser.GameObjects.Arc[] }
 interface Ball { bild: Phaser.Physics.Arcade.Image; ring: Grafik; netz: Kasten; spot: { x: number; y: number } }
+/** Ein Sackaufzug im Bild: die beiden Koerbe (Koerper und Bild) und das Seil. */
+interface Aufzug { a: Kasten; b: Kasten; bildA: Grafik; bildB: Grafik; seil: Grafik; gesagt: boolean }
+/** Eine gemalte Muehle (ADR 0089): Nummer in MUEHLEN, ihr Kreuz und ihre Windrose. */
+interface Muehle extends MuehlenBild { nr: number }
 
 export class KoopStellen {
   stand: K.KoopStand;
@@ -60,6 +66,11 @@ export class KoopStellen {
   private sperren: Sperre[] = [];
   private kammern: Kammer[] = [];
   private kiebitze: Kiebitz[] = [];
+  private aufzuege: Aufzug[] = [];
+  private muehlen: Muehle[] = [];
+  private bremsLampen: Phaser.GameObjects.Arc[] = [];
+  private bremseGesagt = false;
+  private uhr = 0;
   private hinweis: Phaser.GameObjects.Text;
   private hinweisBis = 0;
 
@@ -190,6 +201,76 @@ export class KoopStellen {
       const pb = p.body as Phaser.Physics.Arcade.StaticBody;
       pb.checkCollision.down = pb.checkCollision.left = pb.checkCollision.right = false;
     }
+
+    // --- In der Muehle (ADR 0089): Bretterboeden, Waende, Tueren mit Riegel.
+    const einweg = (x: number, y: number, b: number, h: number = EINWEG_DICKE): Kasten => {
+      const r = fest(x, y, b, h);
+      const rb = r.body as Phaser.Physics.Arcade.StaticBody;
+      rb.checkCollision.down = rb.checkCollision.left = rb.checkCollision.right = false;
+      return r;
+    };
+    for (const [von, bis, oben, unten] of level.WAENDE ?? []) {
+      const x = W.k(von), y = W.k(oben), b = W.k(bis - von), h = W.k(unten - oben);
+      // Aussen Backstein bis zum Boden, innen Holz.
+      if (unten >= level.BODEN_ZEILE && unten - oben > 8) klinker(g(TIEFE.hinten + 0.8), x, y, b, h);
+      else planken(g(TIEFE.hinten + 0.8), x, y, b, h);
+      fest(x, y, b, h);
+    }
+    for (const [von, bis, zeile] of level.BOEDEN ?? []) {
+      bretter(g(TIEFE.hinten + 0.85), W.k(von), W.k(zeile), W.k(bis - von));
+      einweg(W.k(von), W.k(zeile), W.k(bis - von));
+    }
+    for (const e of level.TUEREN ?? []) {
+      const x = W.k(e.x), b = W.k(K.SPERRE.BREIT), unten = W.k(e.zeile), oben = unten - W.k(K.TUER_HOCH);
+      g(TIEFE.hinten + 0.9).fillStyle(0x2a2124).fillRect(x - 4, oben - 4, b + 8, unten - oben + 4);
+      const tuer = g(TIEFE.hinten + 0.95);
+      tuer.fillStyle(SCHEUNE_GRUEN).fillRect(0, 0, b, unten - oben);
+      tuer.fillStyle(0x2f6a4b);
+      for (let fy = 12; fy < unten - oben - 6; fy += 16) tuer.fillRect(4, fy, b - 8, 3);
+      tuer.lineStyle(3, SCHWARZ).strokeRect(0, 0, b, unten - oben);
+      tuer.setPosition(x, oben);
+      // Der Riegel: ein Hebel mit roter Kugel, wo man ihn umlegt.
+      const rx = W.k(e.riegel + 0.5), ry = W.k(e.riegelZeile ?? e.zeile);
+      g(TIEFE.hinten + 0.95).fillStyle(HOLZ_DUNKEL).fillRect(rx - 5, ry - 54, 10, 54).fillRect(rx - 16, ry - 6, 32, 6)
+        .fillStyle(0xbf0b02).lineStyle(2, SCHWARZ).fillCircle(rx, ry - 58, 8).strokeCircle(rx, ry - 58, 8);
+      this.sperren.push({ koerper: fest(x, oben, b, unten - oben), blatt: tuer, hub: unten - oben, art: "rollt", y0: oben, lampen: [] });
+    }
+    // --- Sackaufzuege: zwei Koerbe, oben eine Rolle, das Seil dazwischen.
+    for (const e of level.AUFZUEGE ?? []) {
+      this.schild(e.schild ?? e.b - 3.5, "sackaufzug", e.unten);
+      const korb = () => {
+        const k = g(TIEFE.hinten + 1);
+        const b = W.k(K.AUFZUG.BREIT), d = W.k(K.AUFZUG.DICKE);
+        k.fillStyle(HOLZ).fillRect(0, 0, b, d).fillStyle(HOLZ_DUNKEL);
+        for (let fx = 20; fx < b; fx += 24) k.fillRect(fx, 0, 2, d);
+        k.lineStyle(3, SCHWARZ).strokeRect(0, 0, b, d);
+        // Zwei Seile vom Korb nach oben bis zum Buegel.
+        k.lineStyle(3, 0xc9b48a).beginPath().moveTo(6, 0).lineTo(b / 2, -W.k(1.6)).lineTo(b - 6, 0).strokePath();
+        return k;
+      };
+      const d = W.k(K.AUFZUG.DICKE);
+      const a = einweg(W.k(e.a), W.k(e.oben), W.k(K.AUFZUG.BREIT), d), b = einweg(W.k(e.b), W.k(e.unten), W.k(K.AUFZUG.BREIT), d);
+      // Oben ein Balken mit einer Rolle ueber jedem Korb; das Seil laeuft von einer zur anderen.
+      const ry = W.k(e.oben - 4.2), mA = W.k(e.a + K.AUFZUG.BREIT / 2), mB = W.k(e.b + K.AUFZUG.BREIT / 2);
+      const balken = g(TIEFE.hinten + 0.9).fillStyle(HOLZ_DUNKEL).fillRect(Math.min(mA, mB) - 30, ry - 30, Math.abs(mA - mB) + 60, 12);
+      for (const m of [mA, mB]) balken.fillStyle(HOLZ).lineStyle(3, SCHWARZ).fillCircle(m, ry - 18, 16).strokeCircle(m, ry - 18, 16);
+      this.aufzuege.push({ a, b, bildA: korb(), bildB: korb(), seil: g(TIEFE.hinten + 0.92), gesagt: false });
+    }
+    // --- Fluegelbremse: die Platte, und der Ast der Trauerweide, von dem der Fluegel abholt.
+    for (const e of level.BREMSEN ?? []) {
+      this.schild(e.platte - 3.5, "bremse");
+      szene.add.image(W.k(e.platte), boden - pl.oberkante - 2, "kulisse", "waagplatte").setOrigin(0, 0)
+        .setScale(masz * W.k(K.PLATTE_BREIT) / pl.breite, masz).setDepth(0.4);
+      // Eine Lampe zeigt, ob die Bremse geloest ist.
+      g(TIEFE.hinten).fillStyle(HOLZ_DUNKEL).fillRect(W.k(e.platte + 3.2), boden - W.k(2), 10, W.k(2));
+      this.bremsLampen.push(szene.add.circle(W.k(e.platte + 3.2) + 5, boden - W.k(2) - 8, 9, LAMPE_AUS)
+        .setStrokeStyle(2, SCHWARZ).setDepth(TIEFE.hinten + 0.1));
+      const [av, ab, az] = e.ast;
+      weide(g(TIEFE.hinten - 0.3), W.k(av), W.k(ab), W.k(az), boden);
+      einweg(W.k(av), W.k(az), W.k(ab - av));
+    }
+    for (const [nr, m] of (level.MUEHLEN ?? []).entries())
+      if (m.gemalt) this.muehlen.push({ nr, ...muehleMalen(szene, m, boden) });
 
     // --- Was nur dasteht: Haus des Schleusenwaerters, Museum, Laternen, Kiebitze.
     this.kiebitze = bautenMalen(szene, level, boden);
@@ -397,7 +478,8 @@ export class KoopStellen {
    * DAS SCHILD VOR JEDER STELLE: ein Pfahl, eine weisse Tafel im Stickerstil,
    * darauf die Stelle aus zwei echten Woelfen nachgestellt, darunter ein Wort.
    */
-  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse", zeile = this.level.BODEN_ZEILE, wall = false): void {
+  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse" | "sackaufzug" | "bremse",
+                 zeile = this.level.BODEN_ZEILE, wall = false): void {
     const s = this.szene, boden = W.k(zeile), x = W.k(xk), bb = 150, bh = 132, oben = boden - 230;
     const g = s.add.graphics().setDepth(TIEFE.schild);
     g.fillStyle(HOLZ_DUNKEL).fillRect(x - 6, oben + bh - 4, 12, boden - oben - bh + 8);
@@ -426,6 +508,26 @@ export class KoopStellen {
       wolf(46, 78, "idle-00", 0.24, true);
       zier.lineStyle(4, 0xbf0b02).beginPath().moveTo(x + 66, oben + 16).lineTo(x + 66, oben + 46).strokePath()
         .fillStyle(0xbf0b02).fillTriangle(x + 58, oben + 44, x + 74, oben + 44, x + 66, oben + 56);
+    } else if (art === "sackaufzug") {
+      // Zwei Koerbe an einem Seil: der eine oben steigt ein und sinkt, der andere unten kommt hoch.
+      zier.fillStyle(HOLZ).fillRect(x - 60, oben + 52, 40, 6).fillRect(x + 14, oben + 102, 40, 6);
+      zier.lineStyle(3, 0x9c8760).beginPath().moveTo(x - 40, oben + 52).lineTo(x - 40, oben + 14).lineTo(x + 34, oben + 14)
+        .lineTo(x + 34, oben + 102).strokePath();
+      wolf(-40, 52, "idle-00", 0.26);
+      wolf(34, 102, "idle-00", 0.26, true);
+      zier.lineStyle(4, 0xbf0b02).beginPath().moveTo(x - 6, oben + 40).lineTo(x - 6, oben + 70).moveTo(x + 64, oben + 92).lineTo(x + 64, oben + 62).strokePath()
+        .fillStyle(0xbf0b02).fillTriangle(x - 14, oben + 68, x + 2, oben + 68, x - 6, oben + 80)
+        .fillTriangle(x + 56, oben + 64, x + 72, oben + 64, x + 64, oben + 52);
+    } else if (art === "bremse") {
+      // Einer steht auf der Platte, und das Fluegelkreuz dreht sich.
+      zier.fillStyle(0x8a9099).fillRect(x - 66, oben + 98, 42, 7);
+      wolf(-45, 98, "idle-00", 0.32);
+      zier.lineStyle(7, 0x1f4d36);
+      // Vier Ruten schraeg, wie ein X: 40 px lang, also 28 px in jede Richtung.
+      for (const [dx, dy] of [[28, 28], [-28, 28], [-28, -28], [28, -28]] as const)
+        zier.beginPath().moveTo(x + 30, oben + 56).lineTo(x + 30 + dx, oben + 56 + dy).strokePath();
+      zier.fillStyle(0x3a3d42).fillCircle(x + 30, oben + 56, 7);
+      zier.lineStyle(4, 0xbf0b02).beginPath().arc(x + 30, oben + 56, 50, Math.PI * 1.1, Math.PI * 1.6).strokePath();
     } else if (art === "platten") {
       zier.fillStyle(0x8a9099).fillRect(x - 62, oben + 98, 40, 7).fillRect(x - 6, oben + 98, 40, 7);
       zier.fillStyle(HOLZ).fillRect(x + 44, oben + 22, 14, 82);
@@ -439,7 +541,8 @@ export class KoopStellen {
       zier.lineStyle(4, 0xbf0b02).beginPath().arc(x - 6, oben + 98, 34, Math.PI * 1.15, Math.PI * 1.85).strokePath();
       s.add.image(x - 6, oben + 58, "kulisse", "ball").setScale(0.5).setDepth(TIEFE.schild + 0.1);
     }
-    s.add.text(x, oben + bh - 6, { raeuberleiter: "Räuberleiter", platten: "Zwei Platten", doppelpass: "Doppelpass", schleuse: "Schleuse" }[art], {
+    s.add.text(x, oben + bh - 6, { raeuberleiter: "Räuberleiter", platten: "Zwei Platten", doppelpass: "Doppelpass", schleuse: "Schleuse",
+      sackaufzug: "Sackaufzug", bremse: "Bremse" }[art], {
       fontFamily: "system-ui, sans-serif", fontSize: "17px", fontStyle: "bold", color: "#18181b" })
       .setOrigin(0.5, 1).setDepth(TIEFE.schild + 0.1);
   }
@@ -536,6 +639,50 @@ export class KoopStellen {
       const dy = W.k(K.kammerBoden(e, k)) - deckVorher;
       if (dy !== 0) for (const l of lebend) if (anBord(l)) l.nehmen?.(0, dy);
     }
+    // --- Tueren in der Muehle: einer am Riegel, und sie ist offen.
+    for (const e of L.TUEREN ?? []) {
+      const s = st.sperren[n++]!;
+      if (!s.offen && lebend.some((l) => K.amTuerRiegel(e, l.koerper.center.x, l.koerper.bottom, l.amBoden))) {
+        s.offen = true;
+        this.sagen(W.k(e.x), "Tür auf!", uhr, 2, e.zeile - 3);
+      }
+      K.sperreSchritt(s, false, false, dt);
+    }
+    // --- Sackaufzuege: Wer drauf steht, faehrt mit.
+    for (const [i, e] of (L.AUFZUEGE ?? []).entries()) {
+      const a = st.aufzuege![i]!, vor = K.aufzugHoehen(e, a);
+      const auf = (x: number, oben: number) => lebend.filter((l) => l.amBoden && l.koerper.center.x >= W.k(x)
+        && l.koerper.center.x <= W.k(x + K.AUFZUG.BREIT) && Math.abs(l.koerper.bottom - W.k(oben)) < 8);
+      // Platz unter dem Korb bis zum naechsten Kopf (Kacheln).
+      const frei = (x: number, oben: number) => lebend.reduce((m, l) => {
+        const kk = l.koerper, unterkante = W.k(oben + K.AUFZUG.DICKE);
+        if (kk.right <= W.k(x) || kk.left >= W.k(x + K.AUFZUG.BREIT) || kk.top < unterkante - 2) return m;
+        return Math.min(m, (kk.top - unterkante) / W.KACHEL);
+      }, Infinity);
+      const aufA = auf(e.a, vor.a), aufB = auf(e.b, vor.b);
+      const ds = K.aufzugSchritt(a, e, { aufA: aufA.length, aufB: aufB.length, freiA: frei(e.a, vor.a), freiB: frei(e.b, vor.b) }, dt);
+      if (ds !== 0) {
+        const dy = W.k(ds * (e.unten - e.oben));
+        for (const l of aufA) l.nehmen?.(0, dy);
+        for (const l of aufB) l.nehmen?.(0, -dy);
+        const az = this.aufzuege[i]!;
+        if (!az.gesagt && aufA.length && aufB.length) {
+          az.gesagt = true;
+          this.sagen(W.k((e.a + e.b + K.AUFZUG.BREIT) / 2), "Einer runter,\neiner rauf!", uhr, 2.5, e.oben - 2);
+        }
+      }
+    }
+    // --- Fluegelbremsen: Wer auf der Platte steht, loest die Bremse.
+    for (const [i, e] of (L.BREMSEN ?? []).entries()) {
+      const geloest = lebend.some((l) => K.aufPlatte(e.platte, l.koerper.center.x, l.amBoden, Math.abs(l.koerper.bottom - W.k(boden)) < 6));
+      K.bremsSchritt(st.bremsen![i]!, geloest, dt);
+      this.bremsLampen[i]?.setFillStyle(geloest ? LAMPE_AN : LAMPE_AUS);
+      if (geloest && !this.bremseGesagt) {
+        this.bremseGesagt = true;
+        this.sagen(W.k(e.platte + 1.5), "Die Flügel drehen sich!", uhr, 2.5);
+      }
+    }
+    this.uhr = uhr;
     kiebitzeStellen(this.kiebitze, lagen.map((l) => l.koerper.center.x), uhr);
     if (this.hinweis.visible && uhr > this.hinweisBis) this.hinweis.setVisible(false);
     this.stellen();
@@ -550,6 +697,11 @@ export class KoopStellen {
       this.stand.paesse[i]!.ruhe = 0;
       K.passGetreten(this.stand.paesse[i]!, nr, uhr);
     }
+  }
+
+  /** Die Zeit jeder gebremsten Muehle (ADR 0089), jetzt und einen Takt vorher; ungebremst undefined. */
+  muehlenZeiten(anzahl: number): { jetzt: Array<number | undefined>; vorher: Array<number | undefined> } {
+    return { jetzt: K.muehlenZeiten(this.level, this.stand, false, anzahl), vorher: K.muehlenZeiten(this.level, this.stand, true, anzahl) };
   }
 
   getrennt(xa: number, xb: number): number | null { return K.getrennt(this.level, this.stand, xa, xb); }
@@ -583,6 +735,25 @@ export class KoopStellen {
 
   /** Torblaetter und Koerper nach dem Stand. */
   private stellen(): void {
+    // Die Koerbe der Sackaufzuege und das Seil ueber die Rolle.
+    for (const [i, e] of (this.level.AUFZUEGE ?? []).entries()) {
+      const az = this.aufzuege[i]!, h = K.aufzugHoehen(e, this.stand.aufzuege![i]!);
+      for (const [r, bild, zeile] of [[az.a, az.bildA, h.a], [az.b, az.bildB, h.b]] as const) {
+        const y = W.k(zeile);
+        if (r.y !== y) { r.y = y; (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject(); }
+        bild.setPosition(r.x, y);
+      }
+      const ry = W.k(e.oben - 4.2) - 34, mA = az.a.x + W.k(K.AUFZUG.BREIT / 2), mB = az.b.x + W.k(K.AUFZUG.BREIT / 2);
+      az.seil.clear().lineStyle(4, 0xc9b48a).beginPath()
+        .moveTo(mA, W.k(h.a - 1.6)).lineTo(mA, ry).lineTo(mB, ry).lineTo(mB, W.k(h.b - 1.6)).strokePath();
+    }
+    // Die gemalten Muehlen: das Kreuz nach der Zeit ihrer Bremse, die Windrose dreht langsam mit.
+    for (const mu of this.muehlen) {
+      const m = this.level.MUEHLEN![mu.nr]!;
+      const z = K.muehlenZeiten(this.level, this.stand, false, mu.nr + 1)[mu.nr] ?? this.uhr;
+      mu.kreuz.setAngle(-fluegelWinkel(m, 0, z));
+      mu.rose.setAngle(this.uhr * 20);
+    }
     for (const [i, sp] of this.sperren.entries()) {
       const s = this.stand.sperren[i]!;
       if (sp.art === "senkt") sp.blatt.y = sp.y0 + s.auf * sp.hub * 0.97;
@@ -756,4 +927,32 @@ function strohmieteMalen(t: Grafik, x: number, b: number, oben: number, boden: n
   t.fillStyle(0x2f3a2c).fillRect(x - 6, oben, b + 12, 16).fillRect(x - 6, oben, 10, 40).fillRect(x + b - 4, oben, 10, 40);
   t.lineStyle(3, SCHWARZ).strokeRect(x - 6, oben, b + 12, 16);
   for (const rx of [x + b * 0.25, x + b * 0.75]) t.fillStyle(0x1e1e1e).fillEllipse(rx, oben - 2, 40, 12).fillStyle(0x3a3a3a).fillEllipse(rx, oben - 3, 18, 5);
+}
+
+/** Ein Bretterboden in der Muehle: Planken obenauf, darunter ein dunkler Balken. */
+function bretter(g: Grafik, x: number, y: number, b: number): void {
+  g.fillStyle(HOLZ_DUNKEL).fillRect(x, y + 8, b, 16);
+  g.fillStyle(HOLZ).fillRect(x, y, b, 12);
+  g.fillStyle(HOLZ_DUNKEL);
+  for (let fx = x + 26; fx < x + b; fx += 28) g.fillRect(fx, y, 2, 12);
+  g.lineStyle(3, SCHWARZ).strokeRect(x, y, b, 24);
+}
+
+/**
+ * Eine Trauerweide: dicker Stamm, ein waagerechter Ast (von-bis auf Hoehe y, der Einstieg
+ * fuer den Fluegel), darueber die haengenden Zweige. Am Ufer in Ostgrossefehn steht eine.
+ */
+function weide(g: Grafik, von: number, bis: number, y: number, boden: number): void {
+  const stamm = bis + 30;
+  g.fillStyle(0x4a3a2c).fillRect(stamm - 18, y - 40, 36, boden - y + 40);
+  g.fillStyle(0x4a3a2c).fillRect(von - 10, y, stamm - von + 10, 16);
+  g.lineStyle(3, SCHWARZ).strokeRect(stamm - 18, y - 40, 36, boden - y + 40).strokeRect(von - 10, y, stamm - von + 10, 16);
+  // Haengende Zweige: hellgruene Striche, die vom Kronendach fallen, nicht ueber den Ast.
+  g.fillStyle(0x6f9a4a).fillEllipse(stamm + 10, y - 90, 260, 120);
+  g.lineStyle(3, 0x87b05a);
+  for (let i = 0; i < 22; i++) {
+    const zx = stamm - 110 + i * 11, lang = 70 + ((i * 37) % 60);
+    if (zx > von - 20 && zx < bis + 10) continue;
+    g.beginPath().moveTo(zx, y - 60).lineTo(zx + 6, y - 60 + lang).strokePath();
+  }
 }

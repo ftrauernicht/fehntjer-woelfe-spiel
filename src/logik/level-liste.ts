@@ -16,6 +16,7 @@ import * as Hafen from "./level-hafen.ts";
 import * as Meer from "./level-meer.ts";
 import * as Bosseln from "./level-bosseln.ts";
 import * as BosselnProbe from "./level-bosseln-probe.ts";
+import * as Muehle from "./level-muehle.ts";
 import * as KoopProbe from "./level-koop-probe.ts";
 import * as Probe from "./level-probe.ts";
 import * as Schleuse from "./level-schleuse.ts";
@@ -56,6 +57,7 @@ export const LEVEL_LISTE: readonly LevelEintrag[] = [
 export const KOOP_LEVEL: readonly LevelEintrag[] = [
   { name: "schleuse", titel: "An der Schleuse", daten: Schleuse, kulisse: "ostgrossefehn" },
   { name: "wallhecken", titel: "Im Wallheckenland", daten: Wallhecken, kulisse: "strackholt" },
+  { name: "muehle", titel: "In der Mühle", daten: Muehle, kulisse: "ostgrossefehn" },
 ];
 
 /**

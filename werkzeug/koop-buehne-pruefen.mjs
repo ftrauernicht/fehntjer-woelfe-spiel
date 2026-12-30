@@ -17,6 +17,11 @@
  *   4. Ein geschlossenes Tor haelt zusammen: Der vordere kommt nicht davon, die
  *      Blase fliegt nicht hinueber, die Eckfahne drueben zaehlt noch nicht.
  *   5. Spielstand, Levelauswahl (allein gesperrt, zu zweit offen), keine Fehler.
+ *   6. Fluegelbremse (ADR 0089): allein kein Ast, ohne Platte steht die Muehle;
+ *      auf der Platte dreht sie und laeuft danach in die Ruhestellung; zu zweit
+ *      Raeuberleiter auf den Ast, der Fluegel holt ihn, oben auf die Galerie.
+ *   7. Sackaufzug: allein sinkt der Korb und kommt zurueck, zu zweit kommt einer
+ *      hinauf; die Tuer haelt, bis drueben der Riegel geschoben ist.
  *
  * Mit --fotos legt es Bilder in voller Groesse ab. Exit 0 gruen, 1 rot.
  */
@@ -59,7 +64,18 @@ const bis = async (js, frist = 8000) => {
   while (Date.now() - ab < frist) { if (await frage(js)) return true; await schlaf(40); }
   return false;
 };
-const woelfe = () => frage(`s.woelfe.map((z) => ({ x: z.wolf.x / 48, y: z.wolf.y / 48, lebt: z.lebt, blase: !!z.blase, boden: z.wolf.body.blocked.down }))`);
+const woelfe = () => frage(`s.woelfe.map((z) => ({ x: z.wolf.x / 48, y: z.wolf.y / 48, unten: z.wolf.body.bottom / 48, lebt: z.lebt, blase: !!z.blase, boden: z.wolf.body.blocked.down }))`);
+/** Laesst Wolf `i` mit seinen Tasten bis Kachel `ziel` gehen (auf `genau` Kacheln). */
+const gehen = async (i, ziel, frist = 5000, genau = 0.25) => {
+  const ab = Date.now();
+  while (Date.now() - ab < frist) {
+    const x = (await woelfe())[i].x, d = ziel - x;
+    if (Math.abs(d) < genau) break;
+    const t = i === 0 ? (d > 0 ? "KeyD" : "KeyA") : (d > 0 ? "ArrowRight" : "ArrowLeft");
+    await halten([t], Math.abs(d) > 1.5 ? 90 : 25);
+  }
+  await schlaf(150);
+};
 const sperre = (i) => frage(`s.koopStellen.stand.sperren[${i}].auf`);
 const neuStart = async () => {
   await frage(`void s.scene.start("probe", { level: "koop-probe", spieler: 2 })`);
@@ -231,6 +247,103 @@ try {
     const fehler = await werten(`seitenFehler.splice(0)`);
     pruefe(!fehler.length, `keine Fehler in der Seite${fehler.length ? `: ${fehler.join("; ")}` : ""}`);
   }
+
+  const B = Probe.BREMSEN[0], M = Probe.MUEHLEN[0], A = Probe.AUFZUEGE[0];
+  const ast = B.ast, galerie = M.galerie;
+  const bremse = () => frage(`s.koopStellen.stand.bremsen[0].zeit`);
+  const stillSeit = async (ms) => { const v = await bremse(); await schlaf(ms); return v === (await bremse()); };
+
+  console.log("6. Fluegelbremse");
+  {
+    await neuStart();
+    await frage(`void (s.koopStellen.stand.sperren[0].offen = s.koopStellen.stand.sperren[1].offen = s.koopStellen.stand.sperren[2].offen = true)`);
+    await setzen(0, ast[1] + 2); await setzen(1, galerie[0] - 2);
+    pruefe(await stillSeit(800), "ohne Platte steht die Muehle");
+    // Allein: unter dem Ast hochspringen.
+    await gehen(0, (ast[0] + ast[1]) / 2);
+    let hoechst = 99;
+    druecken(["KeyW"]);
+    for (let t = 0; t < 20; t++) { await schlaf(40); hoechst = Math.min(hoechst, (await woelfe())[0].unten); }
+    await loslassen(["KeyW"]); await schlaf(600);
+    pruefe(hoechst > ast[2] + 0.5 && (await woelfe())[0].unten > 12.9, `allein kommt keiner auf den Ast (hoechstens Zeile ${hoechst.toFixed(2)}, Ast auf ${ast[2]})`);
+    // Die Platte loest die Bremse; geht er herunter, laeuft die Muehle in die Ruhestellung.
+    await setzen(1, B.platte + 1);
+    pruefe(await bis(`s.koopStellen.stand.bremsen[0].zeit > 0.5`, 3000), "auf der Platte dreht sich die Muehle");
+    await foto("6a-bremse-los");
+    await setzen(1, galerie[0] - 2);
+    await schlaf(2500);
+    const z = await bremse();
+    pruefe(Math.abs(z - Math.round(z / 4) * 4) < 1e-6 && await stillSeit(800), `ohne Platte laeuft sie aus und steht in der Ruhestellung (Zeit ${z.toFixed(3)})`);
+    // Zu zweit: Raeuberleiter auf den Ast, dann zur Platte.
+    await neuStart();
+    await frage(`void (s.koopStellen.stand.sperren[0].offen = s.koopStellen.stand.sperren[1].offen = s.koopStellen.stand.sperren[2].offen = true)`);
+    await setzen(0, ast[1] + 2); await setzen(1, galerie[0] - 2);
+    // Wie in der festen Folge: Spieler 2 dicht neben ihm springt senkrecht, landet auf seinem Kopf und
+    // wird hochgeworfen. Die Tasten kommen in Echtzeit an; trifft er den Kopf nicht, versucht er es nochmal.
+    let oben = false, versuche = 0;
+    while (!oben && versuche++ < 4) {
+      await gehen(0, ast[1], 5000, 0.1);
+      druecken(["KeyS"]); await schlaf(250);
+      await gehen(1, (await woelfe())[0].x - 0.45, 8000, 0.06);
+      druecken(["ArrowUp"]);
+      const vor = await frage(`s.woelfe.map((z) => [z.wolf.body.center.x, z.geduckt])`);
+      oben = await bis(`s.woelfe[1].wolf.body.bottom / 48 < ${ast[2] + 0.15} && s.woelfe[1].wolf.body.blocked.down`, 1500);
+      if (!oben) console.log(`    Versuch ${versuche}: Abstand ${(vor[0][0] - vor[1][0]).toFixed(1)} px, hockt ${vor[0][1]}`);
+      await loslassen(["ArrowUp", "KeyS"]);
+      await schlaf(300);
+    }
+    pruefe(oben, `zu zweit: Raeuberleiter, und Spieler 2 steht auf dem Ast (${versuche}. Versuch)`);
+    await gehen(1, ast[1] - 0.5);
+    await setzen(0, B.platte + 1);
+    pruefe(await bis(`s.woelfe[1].wolf.body.bottom / 48 < ${ast[2] - 0.3}`, 8000), "Spieler 1 auf der Platte: der Fluegel holt Spieler 2 vom Ast");
+    await bis(`s.woelfe[1].wolf.body.bottom / 48 < ${galerie[2] - 0.5}`, 8000);
+    druecken(["ArrowLeft"]);
+    const drauf = await bis(`(() => { const w = s.woelfe[1].wolf; return Math.abs(w.body.bottom / 48 - ${galerie[2]}) < 0.05 && w.body.blocked.down && w.x / 48 < ${galerie[1] - 0.2}; })()`, 4000);
+    await loslassen(["ArrowLeft"]);
+    await foto("6b-galerie");
+    pruefe(drauf, "oben zur Nabe gelaufen: Spieler 2 steht auf der Galerie");
+    const T = Probe.TUEREN[0];
+    await gehen(1, T.riegel + 0.5);
+    pruefe(await bis(`s.koopStellen.stand.sperren[3].offen`, 2000), "der Hebel auf der Galerie oeffnet die Tuer hinter der Muehle");
+  }
+
+  console.log("7. Sackaufzug");
+  {
+    const mA = A.a + 1, mB = A.b + 1, T = Probe.TUEREN[1];
+    const s_ = () => frage(`s.koopStellen.stand.aufzuege[0].s`);
+    await neuStart();
+    await frage(`void [0, 1, 2, 3].forEach((i) => (s.koopStellen.stand.sperren[i].offen = true))`);
+    // Allein: Korb A sinkt mit ihm, steigt er aus, kommt der Korb zurueck.
+    await setzen(1, Probe.RETTUNG[5]); await setzen(0, mA);
+    pruefe(await bis(`s.koopStellen.stand.aufzuege[0].s >= 1`, 8000), "allein in Korb A: er sinkt bis unten");
+    await foto("7a-allein");
+    await gehen(0, A.a - 1.5);
+    pruefe(await bis(`s.koopStellen.stand.aufzuege[0].s === 0`, 6000), "steigt er aus, faehrt der Aufzug zurueck in die Ruhe");
+    await setzen(0, mB);
+    const w0 = await woelfe();
+    pruefe(Math.abs(w0[0].unten - A.unten) < 0.05 && (await s_()) === 0, "in Korb B allein bleibt er unten - oben ist er nicht");
+    // Zu zweit: Spieler 2 wartet in Korb B, Spieler 1 steigt oben in Korb A.
+    // Wer zuletzt einsteigt, dessen Korb sinkt: Spieler 2 steht schon eine Weile in B, dann kommt Spieler 1.
+    await setzen(0, A.a - 2); await setzen(1, mB); await schlaf(500);
+    await setzen(0, mA);
+    pruefe(await bis(`s.koopStellen.stand.aufzuege[0].s >= 1`, 4000), "zu zweit: Korb A sinkt, Korb B steigt");
+    let w = await woelfe();
+    pruefe(Math.abs(w[1].unten - A.oben) < 0.1, `Spieler 2 ist oben (Zeile ${w[1].unten.toFixed(2)})`);
+    await foto("7b-zuzweit");
+    // Die Tuer haelt, bis drueben der Riegel geschoben ist.
+    await gehen(1, T.riegel - 2);
+    await setzen(0, A.a - 2);
+    await halten(["KeyA"], 900);
+    w = await woelfe();
+    pruefe(w[0].x > T.x + 0.5 && !(await frage(`s.koopStellen.stand.sperren[4].offen`)), `die Tuer ist zu, Spieler 1 bleibt auf dem Absatz (x ${w[0].x.toFixed(1)})`);
+    await gehen(1, T.riegel + 0.5);
+    pruefe(await bis(`s.koopStellen.stand.sperren[4].offen`, 2000), "Spieler 2 schiebt den Riegel: die Tuer geht auf");
+    await gehen(0, T.x - 3);
+    w = await woelfe();
+    pruefe(w[0].x < T.x && Math.abs(w[0].unten - A.oben) < 0.05, `Spieler 1 kommt durch die Tuer nach (x ${w[0].x.toFixed(1)})`);
+    const fehler = await werten(`seitenFehler.splice(0)`);
+    pruefe(!fehler.length, `keine Fehler in der Seite${fehler.length ? `: ${fehler.join("; ")}` : ""}`);
+  }
 } finally { await schliessen(); }
-console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten und Doppelpass gehen zu zweit und nur zu zweit.");
+console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten, Doppelpass, Fluegelbremse und Sackaufzug gehen zu zweit und nur zu zweit.");
 process.exit(rot ? 1 : 0);

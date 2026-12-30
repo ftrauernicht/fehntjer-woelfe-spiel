@@ -8,13 +8,16 @@
  * allein zu hoch und zu zweit sicher zu schaffen, das Schleusentor schliesst
  * nie auf jemandem und bleibt lange genug offen, ein Doppelpass zaehlt nur mit
  * zwei verschiedenen Woelfen in der Zeit - und was nur zu zweit geht, steht
- * nur in Koop-Leveln. Exit 0 gruen, 1 rot.
+ * nur in Koop-Leveln. Dazu Sackaufzug und Fluegelbremse (ADR 0089): Allein
+ * faehrt man nur hinunter, und eine gebremste Muehle traegt niemanden hinauf.
+ * Exit 0 gruen, 1 rot.
  *
  * Im Browser, mit echten Tastendruecken: werkzeug/koop-buehne-pruefen.mjs.
  */
 import * as K from "../src/logik/koop-stellen.ts";
 import * as Probe from "../src/logik/level-koop-probe.ts";
 import * as Schleuse from "../src/logik/level-schleuse.ts";
+import { schraegen } from "../src/logik/schraegen.ts";
 import { ALLE_LEVEL, BUEHNEN, KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { ABSPRUNG, KACHEL, SCHWERKRAFT, k } from "../src/logik/werte.ts";
 import { tastenAus, tastenZeichen, folgeVerdichten } from "../src/spiel/bot-folge.ts";
@@ -102,7 +105,10 @@ console.log("Doppelpass");
 console.log("Getrennt");
 {
   const s = K.koopStart(Probe, 2);
-  pruefe(s.sperren.length === 3 && s.paesse.length === 1 && s.schwung.length === 2, "drei Tore, ein Pass, zwei Woelfe im Stand");
+  pruefe(s.sperren.length === 5 && s.paesse.length === 1 && s.schwung.length === 2 && s.aufzuege.length === 1 && s.bremsen.length === 1,
+    "fuenf Tore (drei Stellen, zwei Tueren), ein Pass, ein Aufzug, eine Bremse, zwei Woelfe im Stand");
+  const alt = K.koopStart(Schleuse, 2);
+  pruefe(!("aufzuege" in alt) && !("bremsen" in alt), "ohne Aufzug und Bremse bleibt der Stand wie vorher (Pruefsummen der Schleuse)");
   pruefe(K.getrennt(Probe, s, k(10), k(20)) === k(14), "die geschlossene Pforte trennt 10 und 20");
   pruefe(K.getrennt(Probe, s, k(20), k(30)) === null, "zwischen 20 und 30 steht nichts");
   pruefe(K.grenze(Probe, s, k(50)) === k(14), "Eckfahnen zaehlen nur bis zum ersten geschlossenen Tor");
@@ -148,6 +154,75 @@ console.log("Schleusenkammer");
   pruefe(lagen[n].links === E.oben && lagen[n + 1].rechts === E.unten, "wer vor den Toren wartet, steht auf der richtigen Hoehe");
 }
 
+console.log("Sackaufzug");
+{
+  const E = Probe.AUFZUEGE[0], H = E.unten - E.oben;
+  const lauf = (st, lage, sek) => { for (let i = 0; i < Math.round(sek * 60); i++) K.aufzugSchritt(st, E, { freiA: Infinity, freiB: Infinity, ...lage }, DT); };
+  const a = K.aufzugStart();
+  pruefe(K.aufzugHoehen(E, a).a === E.oben && K.aufzugHoehen(E, a).b === E.unten, "in Ruhe: A oben, B unten");
+  lauf(a, { aufA: 1, aufB: 0 }, H / K.AUFZUG.TEMPO + 0.1);
+  pruefe(a.s === 1, "wer allein oben einsteigt, faehrt hinunter - und der leere Korb B steht oben");
+  lauf(a, { aufA: 0, aufB: 0 }, 0.5);
+  pruefe(a.s === 1, `steigt er aus, wartet der Aufzug noch (${K.AUFZUG.WARTEN} s)`);
+  lauf(a, { aufA: 0, aufB: 0 }, K.AUFZUG.WARTEN + H / K.AUFZUG.ZURUECK);
+  pruefe(a.s === 0, "dann fahren beide leer zurueck in die Ruhelage");
+  const b = K.aufzugStart();
+  lauf(b, { aufA: 0, aufB: 1 }, 1);
+  pruefe(b.s === 0, "wer allein unten wartet, faehrt nirgends hin");
+  lauf(b, { aufA: 1, aufB: 1 }, H / K.AUFZUG.TEMPO + 0.1);
+  pruefe(b.s === 1, "einer wartet unten, der andere steigt oben ein: oben kommt der untere an");
+  lauf(b, { aufA: 1, aufB: 1 }, 3);
+  pruefe(b.s === 1, "bleiben beide stehen, bleibt es so - kein Hin und Her");
+  lauf(b, { aufA: 1, aufB: 0 }, 1);
+  pruefe(b.s === 1, "der obere steigt aus: der untere bleibt unten, er ist ja schwerer");
+  lauf(b, { aufA: 0, aufB: 1 }, H / K.AUFZUG.TEMPO + 0.1);
+  pruefe(b.s === 0, "wer allein oben im Korb B bleibt, faehrt wieder hinunter");
+  const c = K.aufzugStart();
+  lauf(c, { aufA: 1, aufB: 0 }, 0.5);
+  const halb = c.s;
+  lauf(c, { aufA: 1, aufB: 1 }, 0.3);
+  pruefe(c.s < halb, "springt einer unterwegs auf den steigenden Korb, kehrt es um: Wer zuletzt einsteigt, sinkt");
+  // Ein Kopf 2 Kacheln unter Korb A in Ruhe: Der Platz wird kleiner, je tiefer der Korb kommt.
+  const d = K.aufzugStart();
+  for (let i = 0; i < 300; i++) K.aufzugSchritt(d, E, { aufA: 1, aufB: 0, freiA: 2 - (K.aufzugHoehen(E, d).a - E.oben), freiB: Infinity }, DT);
+  const tiefA = K.aufzugHoehen(E, d).a;
+  pruefe(Math.abs((tiefA - E.oben) - (2 - K.AUFZUG.LUFT)) < 1e-9, `steht einer unter Korb A, haelt der ${K.AUFZUG.LUFT} Kacheln ueber seinem Kopf an`);
+  const e = { s: 1, zuletzt: -1, vorA: 0, vorB: 0, leer: 5 };
+  lauf(e, { aufA: 0, aufB: 0, freiB: 0.1 }, 5);
+  pruefe(e.s === 1, "auch leer faehrt kein Korb auf einen Wolf");
+  pruefe(K.amTuerRiegel(Probe.TUEREN[1], k(133), k(7), true) && !K.amTuerRiegel(Probe.TUEREN[1], k(133), k(13), true)
+    && !K.amTuerRiegel(Probe.TUEREN[1], k(136), k(7), true) && !K.amTuerRiegel(Probe.TUEREN[1], k(133), k(7), false),
+    "den Riegel schiebt nur auf, wer drueben auf dem Boden davor steht");
+}
+
+console.log("Fluegelbremse");
+{
+  const M = Probe.MUEHLEN[0], E = Probe.BREMSEN[0];
+  const b = { zeit: 0, vorher: 0 };
+  for (let i = 0; i < 60; i++) K.bremsSchritt(b, false, DT);
+  pruefe(b.zeit === 0, "niemand auf der Platte: Die Muehle steht");
+  for (let i = 0; i < 90; i++) K.bremsSchritt(b, true, DT);
+  pruefe(Math.abs(b.zeit - 1.5) < 1e-9 && b.vorher < b.zeit, "auf der Platte dreht sie sich mit dem Wind");
+  let t = 0;
+  while (b.zeit % K.BREMSE.VIERTEL !== 0 && t < 5) { K.bremsSchritt(b, false, DT); t += DT; }
+  pruefe(b.zeit === K.BREMSE.VIERTEL && t <= K.BREMSE.VIERTEL / K.BREMSE.NACHLAUF + DT,
+    `herunter: Sie laeuft ${t.toFixed(2)} s nach und steht genau in der naechsten Ruhelage`);
+  const n = b.zeit;
+  for (let i = 0; i < 120; i++) K.bremsSchritt(b, false, DT);
+  pruefe(b.zeit === n && b.vorher === n, "und bleibt dort stehen");
+  // Im Nachlauf kommt keiner von der Platte bis zum Ast: dort laeuft man RENN_TEMPO.
+  const weg = (E.ast[0] - (E.platte + K.PLATTE_BREIT)) * KACHEL / 430;
+  pruefe(weg > K.BREMSE.VIERTEL / K.BREMSE.NACHLAUF, `von der Platte zum Ast ${weg.toFixed(2)} s, der Nachlauf hoechstens ${(K.BREMSE.VIERTEL / K.BREMSE.NACHLAUF).toFixed(2)} s`);
+  const ruhe = schraegen([M], [], 0), tief = Math.max(...ruhe.map((f) => Math.max(f.ay, f.by))) / KACHEL;
+  pruefe(ruhe.length === 2 && tief < E.ast[2] - K.SOLO_HOEHE - 0.5,
+    `in Ruhe tragen nur die zwei waagerechten Fluegel, oben in Nabenhoehe (Zeile ${tief.toFixed(2)}) - vom Ast unerreichbar`);
+  const s = K.koopStart(Probe, 2);
+  s.bremsen[0].zeit = 1; s.bremsen[0].vorher = 0.98;
+  const z = K.muehlenZeiten(Probe, s, false, 1), v = K.muehlenZeiten(Probe, s, true, 1);
+  pruefe(z[0] === 1 && v[0] === 0.98 && K.muehlenZeiten(Schleuse, K.koopStart(Schleuse, 2), false, 2).every((x) => x === undefined),
+    "die Szene bekommt die Zeit der gebremsten Muehle; ohne Bremse keine");
+}
+
 console.log("Regeln fuer level:pruefen");
 {
   const gut = K.koopRegeln(Probe, Probe.KANAL);
@@ -167,6 +242,16 @@ console.log("Regeln fuer level:pruefen");
   pruefe(rotBei({ ...Schleuse, KAMMERN: [{ ...E, platten: [123, 125] }] }, "Platten"), "zwei Platten, die sich ueberlappen: rot");
   pruefe(rotBei({ ...Schleuse, KAMMERN: [{ ...E, bis: E.von + 6 }] }, "passen beide"), "eine Kammer, zu eng fuer zwei: rot");
   pruefe(rotBei({ ...Schleuse, TUERME: [{ x: 326, breite: 3, hoch: 3.2 }] }, "Turm"), "ein Turm, auf den man allein kommt: rot");
+  const A = Probe.AUFZUEGE[0], B = Probe.BREMSEN[0];
+  pruefe(rotBei({ ...Probe, AUFZUEGE: [{ ...A, unten: 12 }] }, "Sackaufzug"), "ein Aufzug, so kurz, dass die Raeuberleiter reicht: rot");
+  pruefe(rotBei({ ...Probe, WAENDE: [] }, "Wand bis unters Dach"), "ein Aufzug ohne Wand ueber der Tuer: rot");
+  pruefe(rotBei({ ...Probe, TUEREN: [Probe.TUEREN[0], { ...Probe.TUEREN[1], riegel: 136 }] }, "Riegel liegt drueben"), "ein Riegel auf der Seite der Treppe: rot");
+  pruefe(rotBei({ ...Probe, TUEREN: [Probe.TUEREN[0]] }, "eine Tuer, durch die"), "ein Aufzug ohne Tuer fuer den anderen: rot");
+  pruefe(rotBei({ ...Probe, BREMSEN: [{ ...B, platte: 104 }] }, "vom Ast"), "eine Bremsplatte gleich neben dem Ast: rot");
+  pruefe(rotBei({ ...Probe, BREMSEN: [{ ...B, ast: [110, 111.6, 10] }] }, "Ast"), "ein Ast, auf den man allein springt: rot");
+  pruefe(rotBei({ ...Probe, MUEHLEN: [{ ...Probe.MUEHLEN[0], galerie: [95.5, 112.5, 7.5] }] }, "Galerie"), "eine Galerie, auf die die Raeuberleiter reicht: rot");
+  pruefe(rotBei({ ...Probe, MUEHLEN: [{ ...Probe.MUEHLEN[0], nabe: 2.5 }] }, "Boden so nah"), "Fluegel, die man vom Boden aus erreicht: rot");
+  pruefe(rotBei({ ...Probe, MUEHLEN: [{ ...Probe.MUEHLEN[0], versatz: 1 }] }, "Ruhelage"), "eine gebremste Muehle, die nicht in Ruhelage startet: rot");
 }
 
 console.log("Folgen zu zweit");
@@ -184,5 +269,5 @@ console.log("Folgen zu zweit");
     "verdichtet wird nach beiden Spielern");
 }
 
-console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten, Doppelpass und Schleusenkammer rechnen richtig.");
+console.log(rot ? `ROT: ${rot}` : "GRUEN: Raeuberleiter, Platten, Doppelpass, Schleusenkammer, Sackaufzug und Fluegelbremse rechnen richtig.");
 process.exit(rot ? 1 : 0);

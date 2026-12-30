@@ -121,6 +121,9 @@ try {
   pruefe(n4.status === "wartet", "meer im Takt eines Menschen eingereicht");
   const n4c = (await einreichen(dirk, bosselnD)).daten;
   pruefe(n4c.status === "wartet", "bosseln allein eingereicht");
+  const muehle = laufAusZuzweit("muehle");
+  const n4m = (await einreichen(cara, muehle)).daten;
+  pruefe(n4m.status === "wartet", "muehle zu zweit eingereicht (Sackaufzug und Fluegelbremse, ADR 0089)");
   // Online zu zweit (ADR 0058): die Aufzeichnung des Gleichlaufs, umgewandelt wie im Spiel.
   const fern = LAUF.laufAusFern(fernLaufAus("schleuse"), { rang: "silber", baelle: 30, zeitMs: Math.round(5532 * 1000 / 60) });
   pruefe(fern?.eingaben === schleuse.eingaben && fern?.takt === "fest" && fern?.physikRest === 0,
@@ -146,6 +149,9 @@ try {
     `schleuse online zu zweit: ${s.status}, ${s.rang}, ${s.baelle} Baelle`);
   s = await status(cara, n4.nr);
   pruefe(s.status === "eingetragen" && s.rang === "bronze" && s.baelle === 10, `meer, menschlicher Takt: ${s.status} ${s.rang} ${s.zeitMs} ms`);
+  s = await status(cara, n4m.nr);
+  pruefe(s.status === "eingetragen" && s.kategorie === "zuzweit" && s.rang === "silber" && s.baelle === 26,
+    `muehle zu zweit: ${s.status}, ${s.rang}, ${s.baelle} Baelle - der Pruefdienst spielt Aufzug und Bremse gleich nach`);
 
   // --- 2. Die Liste ------------------------------------------------------------------------
   abschnitt("2. Die Liste: Reihenfolge, Namen, eigener Platz");
@@ -163,6 +169,9 @@ try {
   // ADR 0086): ein Eintrag mit beiden Namen, in der Reihenfolge der Einreichung.
   pruefe(l.eintraege?.length === 1 && l.eintraege[0].name === `Flinker Wolf 7 · ${unterscheidung(anna.id)} & Mutiger Otter 12 · ${unterscheidung(ben.id)}`,
     `schleuse zu zweit: derselbe Lauf zweier Profile ist ein Eintrag („${l.eintraege?.[0]?.name}“)`);
+  l = (await rufe("/bestenliste/liste", { level: "muehle", kategorie: "zuzweit" })).daten;
+  pruefe(l.eintraege?.length === 1 && l.eintraege[0].rang === "silber" && l.levelPruefsumme === levelSumme("muehle"),
+    `muehle zu zweit: ${l.eintraege?.map((e) => `${e.platz}. ${e.name} ${e.rang}`).join(", ")}`);
   pruefe((await rufe("/bestenliste/liste", { level: "koop-probe", kategorie: "allein" })).status === 400, "Testbuehne hat keine Liste");
 
   // --- 3. Ein Profil, ein Platz ------------------------------------------------------------
