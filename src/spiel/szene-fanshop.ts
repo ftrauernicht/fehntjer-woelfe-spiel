@@ -41,6 +41,7 @@ import { VORLAGE, type Verlauf } from "../logik/umfaerben.js";
 import { fanshopMerken, fanshopStand, punkte } from "./fanshop-ablage.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
+import { GebackenerHintergrund, istHintergrundTeil } from "./hintergrund-backen.js";
 import { wolfLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
@@ -146,6 +147,8 @@ export class SzeneFanshop extends Phaser.Scene {
   private neuBeimOeffnen = new Set<string>();
   private ebene!: Phaser.GameObjects.Container;
   private landschaft!: Hintergrund;
+  /** Was am Hintergrund stillsteht, als Bild (hintergrund-backen.ts). */
+  private kulisseBild!: GebackenerHintergrund;
   private wolf!: Phaser.GameObjects.Sprite;
   private info!: WolfInfo;
   /**
@@ -202,6 +205,10 @@ export class SzeneFanshop extends Phaser.Scene {
     this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, this.masz);
+    // Alles bis hierher ist Hintergrund, und die Kamera steht still: Was sich nicht bewegt, wird
+    // einmal gezeichnet statt in jedem Bild (ADR 0085, Nachtrag). Wolken und Fluegel bleiben lebendig.
+    const { wolken, fluegel } = this.landschaft.bewegt;
+    this.kulisseBild = new GebackenerHintergrund(this, this.children.list.filter(istHintergrundTeil), [...wolken, ...fluegel]);
 
     this.wolf = this.add.sprite(250, BODEN_Y - 6, "wolf", "idle-00")
       .setScale(3 / this.info.zoom).setOrigin(this.info.anker.x, this.info.anker.y);
@@ -236,6 +243,7 @@ export class SzeneFanshop extends Phaser.Scene {
    */
   update(zeit: number): void {
     this.landschaft.stellen(zeit / 1000);
+    this.kulisseBild.stellen();
     this.gamepad(zeit);
     // Im Bild eines Tipps keine Arbeit nebenher: Es gehoert der Markierung.
     if (this.nachTippOffen) return;

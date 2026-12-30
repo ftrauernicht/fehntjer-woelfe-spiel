@@ -224,6 +224,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)
+                 hintergrund-backen.ts  im Fanshop: was am Hintergrund stillsteht, einmal als Bild statt in jedem Bild (ADR 0085)
                  tageslauf.ts      vom Morgen bis zum Feuerwerk, reine Zierde (ADR 0040)
                  fluessig.ts       Zwischenbilder für Schirme über 60 Hz, reine Anzeige (ADR 0041)
                  gleich-physik.ts  Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
