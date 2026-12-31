@@ -20,6 +20,8 @@ import { LEVEL_LISTE } from "../logik/level-liste.js";
 import { freischaltung, type Freischaltung } from "../logik/levelmaker-frei.js";
 import { einstellungen } from "./einstellungen.js";
 import { geschafft } from "./erfolge-ablage.js";
+import { betreiber } from "./betreiber-ablage.js";
+import { levelmakerFrei } from "../logik/betreiber.js";
 import { onlineGebaut } from "./online.js";
 import { ENTWURF_SCHLUESSEL, gespeichert, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
@@ -63,7 +65,8 @@ export function levelmakerStand(): Freischaltung {
   const alleGeschafft = freischaltung(namen, liste, false, false).frei, schon = gemerkt();
   // Nur ein gespeichertes Profil merkt es sich; das vorlaeufige der Ersteinrichtung schreibt nichts.
   if (alleGeschafft && !schon && gespeichert()) teilSchreiben(TEIL, JSON.stringify({ frei: true }));
-  return freischaltung(namen, liste, schon || alleGeschafft, elternFrei());
+  // Auch der Betreiber kann ihn freischalten (ADR 0096); das merkt sich das Geraet nicht, es gilt, solange er es tut.
+  return freischaltung(namen, liste, schon || alleGeschafft || levelmakerFrei(betreiber()), elternFrei());
 }
 
 /**

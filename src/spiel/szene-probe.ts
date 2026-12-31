@@ -70,6 +70,7 @@ import { BonusKnopf } from "./bonus-knopf.js";
 import { quizAn, quizLage } from "./quiz-ablage.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert, mitspieler } from "./profil-ablage.js";
+import { profilName } from "./betreiber-ablage.js";
 import type { Profil } from "../logik/profile.js";
 import { drehHinweisWieder } from "./dreh-hinweis.js";
 import { EINWEG_DICKE, levelPlatzieren, STEG_ART, traegerName, type Platz, type Platzierung, type Teile }
@@ -1470,7 +1471,7 @@ export class SzeneProbe extends Phaser.Scene {
      * "Spieler 2", wie bei den Tasten.
      */
     const online = this.fern ? fernSitzung()?.namen() ?? null : null;
-    const lokal = !this.fern && this.profil2 ? [aktiv(), this.profil2].map((p) => `${p.name} ${p.zahl}`) : null;
+    const lokal = !this.fern && this.profil2 ? [aktiv(), this.profil2].map((p) => profilName(p)) : null;
     for (const z of this.woelfe) {
       const farbe = `#${z.aussehen.schild.farbe.toString(16).padStart(6, "0")}`;
       const name = online?.namen[z.nr];
