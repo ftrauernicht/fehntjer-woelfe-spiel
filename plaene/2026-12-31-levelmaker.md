@@ -54,7 +54,7 @@ Kinder bauen eigene Level und spielen die Level anderer Kinder. Gebaut wird im S
 |---|---|---|
 | 1 | **Grundlage:** Bauplan-Format, strenger Leser, Level aus einem Bauplan spielen, Gleichheitsbeweis, Regeln in `src/logik`, Sprung-Hülle | nein |
 | 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja (gebaut; vorerst nur nach `?levelmaker`) |
-| 3 | **Markt:** einreichen, Prüfer, Reiter, Bewerten, Favoriten, Melden; **Leitstand** für den Betreiber mit Moderation, Fehlerberichten und Statistik | ja |
+| 3 | **Markt:** einreichen, Prüfer, Reiter, Bewerten, Favoriten, Melden; **Leitstand** für den Betreiber mit Moderation, Fehlerberichten und Statistik | ja (Markt gebaut, [ADR 0099](../decisions/0099-levelmarkt.md); Moderation im Leitstand offen) |
 | 4 | **Zu zweit bauen** und einen Entwurf über den Treff-Raum teilen | ja |
 | 5 | **Weitere Bausteine:** Klappe, Kahn, Lore, Soden, Eis, Wind, Auto | ja |
 | 6 | **Später:** gleichzeitig bauen, Bestenliste je Markt-Level, Bot in der Nacht | ja |
@@ -108,6 +108,11 @@ und Druckplatten (`PLATTEN`). So steht es vorläufig in `GRUNDBAUSTEINE` (`src/l
   schlösse ein neues Saison-Level den Levelmaker wieder.
 
 ### Auf dem Dienst (Skizze für Stufe 3)
+
+> Gebaut mit ADR 0099. Abweichungen von dieser Skizze: alle Wege sind POST mit JSON wie der Abgleich
+> (`/markt/liste`, `/markt/level` statt GET), dazu `/markt/favoriten` und `/markt/zurueckziehen`;
+> der Lauf des Erbauers kommt mit, die Regeln prüft die Prüfseite (Atlas); „Beliebt“ zählt
+> Favoriten doppelt und Stimmen einfach aus 30 Tagen, Spiele werden nicht gezählt.
 
 ```sql
 markt_level     (id, profil → abgleich_profil (id) ON DELETE CASCADE, bauplan jsonb, pruefsumme, typ, groesse,

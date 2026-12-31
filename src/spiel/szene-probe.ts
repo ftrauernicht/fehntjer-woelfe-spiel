@@ -26,7 +26,7 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken, zusammenMerken, zusammenMerkenFuer } from "./erfolge-ablage.js";
-import { abschlussMerken, abschlussMerkenFuer, lookKennungenVon, lookVon, meineLookKennungen, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
+import { abschlussMerken, abschlussMerkenFuer, lookKennungenVon, lookVon, marktAbschlussMerken, meineLookKennungen, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import type { Look } from "../logik/fanshop.js";
 import { allesLaden, vorholen } from "./laden.js";
@@ -65,11 +65,15 @@ import { Laufbuch } from "./laufbuch.js";
 import { Schiri } from "./schiri.js";
 import type { PausenDaten, PausenWahl } from "./szene-pause.js";
 import { levelmakerOeffnen, type Probieren } from "./levelmaker-tuer.js";
+import { levelmarktOeffnen, type MarktSpiel } from "./levelmarkt-tuer.js";
+import { marktDa } from "./levelmarkt-ablage.js";
+import type { Lauf } from "../logik/lauf.js";
 import type { QuizDaten } from "./szene-quiz.js";
 import { BonusKnopf } from "./bonus-knopf.js";
 import { quizAn, quizLage } from "./quiz-ablage.js";
 import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert, mitspieler } from "./profil-ablage.js";
+import { profilName } from "./betreiber-ablage.js";
 import type { Profil } from "../logik/profile.js";
 import { drehHinweisWieder } from "./dreh-hinweis.js";
 import { EINWEG_DICKE, levelPlatzieren, STEG_ART, traegerName, type Platz, type Platzierung, type Teile }
@@ -460,6 +464,13 @@ export class SzeneProbe extends Phaser.Scene {
    * Fortschritt in der Saison, nichts fuer die Bestenliste. null: ein Level wie jedes.
    */
   private probieren: Probieren | null = null;
+  /**
+   * EIN LEVEL AUS DEM MARKT (ADR 0099): Es zaehlt nicht fuer die Saison, die Bestenliste oder das
+   * Quiz. Beim ersten Schaffen gibt es Fanshop-Punkte, im eigenen Level nicht. null: kein Markt-Level.
+   */
+  private marktLevel: MarktSpiel | null = null;
+  /** Probieren vom Start bis ins Ziel geschafft: der Lauf dazu, fuer den Markt (ADR 0099). */
+  private durchgespielt: Lauf | null = null;
   private masz = 0.5;
   /** Die EINE Zufallsquelle des Spiels. Siehe logik/zufall.ts. */
   private zufall: Zufall = zufallAus(1);
@@ -495,9 +506,11 @@ export class SzeneProbe extends Phaser.Scene {
    * `scene.start("probe", { level })` waehlt; ein `restart()` ohne Angabe bleibt im Level.
    * Wer ein Level nennt und keine Spielerzahl, spielt allein.
    */
-  init(daten?: { level?: string; spieler?: number; fern?: boolean; probieren?: Probieren }): void {
+  init(daten?: { level?: string; spieler?: number; fern?: boolean; probieren?: Probieren; markt?: MarktSpiel }): void {
     // Ein restart() ohne Angabe bekommt dieselben Daten wieder (Phaser): "Nochmal" probiert an derselben Stelle.
     this.probieren = daten?.probieren ?? null;
+    this.marktLevel = daten?.markt ?? null;
+    this.durchgespielt = null;
     // Online nur mit laufender Sitzung (spiel/fern-spiel.ts) - nie aus einer Adresszeile.
     this.fern = daten?.fern === true && fernLaeuft() ? new FernAnzeige() : null;
     // Auch bei gleichem Namen neu, wenn inzwischen ein Bauplan an der Stelle des Levels steht (ADR 0094).
@@ -1372,7 +1385,9 @@ export class SzeneProbe extends Phaser.Scene {
     // Die Bestenliste (ADR 0060): ab dem ersten Bild mitschreiben - nur im Bau mit Bestenliste.
     // Je create() ein neues: Dieselbe Szene spielt nacheinander verschiedene Level.
     this.laufbuch?.weg();
-    this.laufbuch = bestenlisteDa() && !messung && !this.probieren ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
+    // Probieren vom Start an schreibt auch mit: Ein Lauf bis ins Ziel ist der Beweis fuer den Markt (ADR 0099).
+    const fuerListe = bestenlisteDa() && !this.probieren && !this.marktLevel, fuerMarkt = marktDa() && this.probieren?.ab === 0;
+    this.laufbuch = !messung && (fuerListe || fuerMarkt) ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
     this.laufbuch?.beginnen();
     // Nur im Entwicklungsbau: Pruefwerkzeuge uebernehmen hier, bevor das erste Bild laeuft.
     if (import.meta.env.DEV) (globalThis as { __nachCreate?: (s: SzeneProbe) => void }).__nachCreate?.(this);
@@ -1470,7 +1485,7 @@ export class SzeneProbe extends Phaser.Scene {
      * "Spieler 2", wie bei den Tasten.
      */
     const online = this.fern ? fernSitzung()?.namen() ?? null : null;
-    const lokal = !this.fern && this.profil2 ? [aktiv(), this.profil2].map((p) => `${p.name} ${p.zahl}`) : null;
+    const lokal = !this.fern && this.profil2 ? [aktiv(), this.profil2].map((p) => profilName(p)) : null;
     for (const z of this.woelfe) {
       const farbe = `#${z.aussehen.schild.farbe.toString(16).padStart(6, "0")}`;
       const name = online?.namen[z.nr];
@@ -3320,6 +3335,7 @@ export class SzeneProbe extends Phaser.Scene {
       level: this.levelName,
       levelPruefsumme: this.levelSumme,
       bau: __SPIEL_BAU__.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "spiel",
+      ...(this.levelHerkunft === "bauplan" ? { bauplanLevel: { name: this.levelName, daten: this.level } } : {}),
     };
   }
 
@@ -3546,7 +3562,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.hinweisText.setVisible(false);
     this.scene.pause();
     this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was), zuZweit: this.spielerZahl === 2,
-      ...(frage ? { frage } : {}), ...(this.probieren ? { zumBauen: true } : {}),
+      ...(frage ? { frage } : {}), ...(this.probieren ? { zumBauen: true } : {}), ...(this.marktLevel ? { zumMarkt: true } : {}),
       texturen: this.woelfe.map((z) => z.aussehen.textur) } satisfies PausenDaten);
     return true;
   }
@@ -3592,13 +3608,22 @@ export class SzeneProbe extends Phaser.Scene {
     // Wie R: Der Auftrag kommt im selben Level nicht wieder gross (ADR 0068).
     if (was === "nochmal") { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
     if (this.probieren) { this.zumBauen(); return; }
+    if (this.marktLevel) { this.zumMarkt(); return; }
     this.scene.start("auswahl", { level: this.levelName, spieler: this.spielerZahl });
   }
 
-  /** Zurueck in den Levelmaker, an dieselbe Stelle. */
+  /** Zurueck in den Levelmaker, an dieselbe Stelle - ganz geschafft mit dem Lauf fuer den Markt. */
   private zumBauen(): void {
     const zurueck = this.probieren?.zurueck;
-    if (zurueck) void levelmakerOeffnen(this, { zurueck });
+    if (zurueck) void levelmakerOeffnen(this, { zurueck: { ...zurueck, ...(this.durchgespielt ? { durchgespielt: this.durchgespielt } : {}) } });
+  }
+
+  /** Zurueck in den Markt (an dieses Level, zum Bewerten) oder in die Favoriten der Levelauswahl. */
+  private zumMarkt(): void {
+    const m = this.marktLevel;
+    if (!m) return;
+    if (m.von === "auswahl") this.scene.start("auswahl", { abschnitt: "favoriten", favorit: m.id, spieler: this.spielerZahl });
+    else void levelmarktOeffnen(this, { level: m.id, geschafft: this.geschafft });
   }
 
   /**
@@ -3721,6 +3746,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (!this.geschafft) return false;
     // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
     if (this.probieren && (this.gedrueckt("auswahl") || this.gedrueckt("weiter"))) { this.zumBauen(); return true; }
+    if (this.marktLevel && (this.gedrueckt("auswahl") || this.gedrueckt("weiter"))) { this.zumMarkt(); return true; }
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }
     if (this.gedrueckt("weiter")) {
       const n = naechstesLevel(this.levelName);
@@ -4305,8 +4331,8 @@ export class SzeneProbe extends Phaser.Scene {
        */
       const zuZweit = lagen.length > 1;
       let laufPunkte = 0;
-      // Probieren aus dem Levelmaker zaehlt nicht (ADR 0094, Stufe 2).
-      if (!this.probieren && (this.fern ? this.verwundbar : !this.botDabei)) {
+      // Probieren aus dem Levelmaker zaehlt nicht (ADR 0094, Stufe 2). Ein Markt-Level zaehlt eigen (unten).
+      if (!this.probieren && !this.marktLevel && (this.fern ? this.verwundbar : !this.botDabei)) {
         const zweiter = zuZweit ? this.profil2 : null;
         const vorher = punkte(), vorher2 = zweiter ? punkteVon(zweiter.id) : 0;
         const erfolg = { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr };
@@ -4334,12 +4360,31 @@ export class SzeneProbe extends Phaser.Scene {
        * zweit gibt es keins - zwei Kinder in verschiedenen Klassen an einer
        * Frage, und wessen Bonus waere es? Der Knopf aendert am Lauf nichts mehr.
        */
-      if (!zuZweit && !this.probieren && this.quizErlaubt()) this.bonusKnopfZeigen(laufPunkte);
+      // EIN LEVEL AUS DEM MARKT (ADR 0099): Punkte nur beim ersten Schaffen, im eigenen gar nicht - je Profil,
+      // auch fuer Spieler 2 mit eigenem Profil. Erfolge, Saison und Bestenliste bleiben unberuehrt.
+      let marktNeu = false;
+      if (this.marktLevel && !this.botDabei && gespeichert()) {
+        const zweiter = zuZweit ? this.profil2 : null;
+        const vorher = punkte(), vorher2 = zweiter ? punkteVon(zweiter.id) : 0;
+        if (!this.marktLevel.eigen) marktNeu = marktAbschlussMerken(aktiv().id, this.marktLevel.id);
+        if (zweiter) marktAbschlussMerken(zweiter.id, this.marktLevel.id);
+        const cam = this.cameras.main, v = this.koopKamera?.sicht() ?? { x: cam.worldView.x, y: cam.worldView.y, zoom: cam.zoom };
+        const imBild = (w: Phaser.GameObjects.Sprite) => { const k = w.getTopCenter(); return { x: (k.x - v.x) * v.zoom, y: (k.y - v.y) * v.zoom }; };
+        const zwei = zweiter && this.woelfe[1];
+        this.pokalSchau.tafelWeg();
+        if (punkte() > vorher) this.punkteFlug.starten(this.uhr, vorher, punkte() - vorher, imBild(this.wolf), 0,
+          zwei ? { x: -140, rand: this.woelfe[0]!.aussehen.schild.farbe, name: this.woelfe[0]!.schild?.text ?? "" } : undefined);
+        if (zweiter && zwei && punkteVon(zweiter.id) > vorher2) this.punkteFlug2.starten(this.uhr, vorher2, punkteVon(zweiter.id) - vorher2,
+          imBild(zwei.wolf), 0, { x: 140, rand: zwei.aussehen.schild.farbe, name: zwei.schild?.text ?? "" });
+      }
+      if (!zuZweit && !this.probieren && !this.marktLevel && this.quizErlaubt()) this.bonusKnopfZeigen(laufPunkte);
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
       // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst
       // fuehrt beide zu einem Eintrag zusammen (ADR 0086). Ohne Profil fuer Spieler 2: "& Gast".
-      if (lauf && !this.botDabei && !this.probieren && gespeichert()) {
+      // Probieren vom Start bis ins Ziel: Dieser Lauf darf mit dem Level in den Markt (ADR 0099).
+      if (lauf && !this.botDabei && this.probieren?.ab === 0) this.durchgespielt = lauf;
+      if (lauf && !this.botDabei && !this.probieren && !this.marktLevel && gespeichert()) {
         // Mit dem Look, den jeder Wolf dabei trug (ADR 0100) - neben dem Lauf, nicht in ihm.
         void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined,
           meineLookKennungen());
@@ -4361,7 +4406,12 @@ export class SzeneProbe extends Phaser.Scene {
       }
       const naechstes = naechstesLevel(this.levelName);
       if (this.probieren) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
+        + (this.durchgespielt && marktDa() ? "\nJetzt kannst du es im Markt zeigen." : "")
         + (this.touchKnoepfe?.sichtbar ? "\n\nAls Nächstes: zurück zum Bauen" : "\n\nEnter: zurück zum Bauen\nR: nochmal")).setVisible(true);
+      else if (this.marktLevel) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
+        + (marktNeu ? "\nZum ersten Mal geschafft!" : "")
+        + (this.touchKnoepfe?.sichtbar ? "\n\nAls Nächstes: zurück zum Markt" : `\n\nEnter: zurück ${this.marktLevel.von === "auswahl" ? "zu den Favoriten" : "zum Markt"}\nR: nochmal`))
+        .setVisible(true);
       else this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
         // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.

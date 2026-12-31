@@ -725,6 +725,82 @@ Gebaut wie oben, mit diesen Abweichungen und Ergänzungen:
   dann die Seite in Chrome); `images.yml` prüft gegen Postgres 18 mit und baut das Image. Für ältere Stände
   ohne Leitstand-Image lässt „freigeben“ dessen `:betrieb` stehen.
 
+## Umgesetzt in Stufe 2
+
+Eingriffe an Profilen und an der Bestenliste, der Teil `betreiber` im Spiel. Gebaut wie oben, mit diesen
+Abweichungen und Ergänzungen:
+
+- **Dateien:** `server/leitstand/aktionen.mjs` (Register, Wege `/api/aktion` und `/api/zuruecknehmen`),
+  `server/leitstand/signatur.mjs` (P-256), `server/leitstand/stand.mjs` (Stand lesen, für Ansichten und
+  Aktionen), `server/betreiber-teil.mjs` (der Abgleich baut den Teil und vermerkt die Zustellung),
+  `server/quellkarten.mjs` (Auflösen der Stellen, auch für `werkzeug/fehler-aufloesen.mjs`),
+  `src/logik/betreiber.ts` (Regeln, Lesen, Bauen, Overlay), `src/spiel/betreiber-ablage.ts`.
+- **Aktionen:** `punkte`, `name`, `name-frei`, `level`, `level-zurueck`, `frei`, `frei-weg` für Profile,
+  `lauf-ungueltig`, `lauf-loeschen`, `lauf-aendern` für die Bestenliste. Jede braucht einen Grund (3 bis 200
+  Zeichen, ohne Steuer- und Formatzeichen) und eine Kennung `einmal` (Unique-Index im Protokoll). Eine
+  Aktion, die nichts ändern würde (derselbe Name, derselbe Wert), antwortet 409. Höchstens 10.000 Punkte je
+  Eingriff, als Summe zwischen −10.000.000 und 10.000.000.
+- **Rückgängig:** Der Protokolleintrag hält in `nachher.wirkung` fest, welche Zeilen in
+  `leitstand.aenderung` er ein- und ausgeschaltet hat (bei Läufen `nachher.zeilen`). Zurückgenommen wird nur,
+  wenn der Zustand noch genau dem `nachher` entspricht; sonst 409 mit dem Hinweis, erst den neueren Eingriff
+  zurückzunehmen. Eine Rücknahme ist selbst ein Eingriff und lässt sich zurücknehmen. Die Seite bietet
+  „Rückgängig“ 30 Sekunden in einer Leiste an, danach im Profil, in der Bestenliste und im Protokoll.
+- **Bestenliste:** Korrekturen laufen über zwei Funktionen der neuen Rolle `leitstand_korrektor` (ohne
+  Anmeldung): `lauf_zeilen(nr)` sperrt alle Zeilen derselben Kennung und desselben Levels,
+  `lauf_setzen(…)` ändert Status, Rang, Bälle, Zeit und `korrigiert`. Der Korrektor darf auf
+  `bestenliste_lauf` nur diese Spalten lesen und schreiben; eine Zeile anlegen oder löschen kann er nicht.
+  Öffentlich und auf dem Gerät erscheint ein ungültiger oder gelöschter Lauf als „abgelehnt“, ohne Grund.
+  Reicht ein zweites Gerät einen schon korrigierten Lauf zu zweit nach, bekommt seine Zeile denselben
+  Status. Das Aufräumen nach sieben Tagen lässt korrigierte Zeilen stehen; sie gehen nach 400 Tagen.
+- **Abgleich-Migration `betreiber-1`:** eine benannte Migration in eigener Tabelle
+  `abgleich_migration_teil` statt der nächsten Nummer, damit parallele Migrationen anderer Teile (Markt)
+  nicht kollidieren. Sie fügt nur `bestenliste_lauf.korrigiert` hinzu.
+- **Leitstand-Migration 3:** `aenderung`, `profil_stand`, `bestenliste_korrektur`, `protokoll.einmal`, die
+  Funktionen `bestenliste_eintraege` (Leser), `lauf_zeilen` und `lauf_setzen` (Korrektor). Das Aufräumen
+  löscht beendete Eingriffe und inaktive Korrekturen nach 400 Tagen; ein gelöschtes Profil nimmt seine
+  Eingriffe sofort mit.
+- **Spiel:** Der Abgleich verwirft den Teil `betreiber` vom Gerät und hängt den frischen an die Antwort,
+  auch beim Koppeln. Fehler beim Lesen der Eingriffe brechen den Abgleich nie ab (Rechte werden vorher
+  geprüft, dazu ein Sicherungspunkt). Im Spiel gelten Name, Punkte, gesetzte Levelwerte und
+  Freischaltungen beim Lesen; gespeichert bleibt das Gespielte, offline gilt der zuletzt empfangene Teil.
+  Der Name wird nur beim Anlegen eines Profils gewürfelt; eine spätere Namenswahl, die gesperrt werden
+  müsste, gibt es nicht.
+- **Signatur:** `einrichten.mjs schluessel <datei>` erzeugt den privaten Schlüssel (Datei 0600) und gibt den
+  öffentlichen aus. Ohne `LEITSTAND_SIGNATUR_DATEI` gehen Namen unsigniert hinaus; das Spiel braucht die
+  Signatur erst im Treff (Stufe 3). Der öffentliche Schlüssel kommt mit Stufe 3 nach
+  `BETREIBER_SCHLUESSEL` in `src/logik/betreiber.ts`.
+- **Quellkarten:** `LEITSTAND_QUELLKARTEN` zeigt auf einen Ordner (nur lesen) mit den Artefakten
+  `quellkarten-<tag>` der Baue, gern je Bau ein Unterordner. Der Fehlerbericht zeigt dann bis zu 20 Stellen
+  im Quelltext; Fehlermeldungen nennen keine Pfade des Servers.
+- **Prüfungen:** `leitstand-pruefen.mjs` Teile 19 bis 21c (Eingriffe, Rechte, Bestenliste, gelöschtes
+  Profil, Signatur, Quellkarten) und das Nachziehen eines Schemas aus Stufe 1 und eines Abgleichs ohne
+  `betreiber-1`; `leitstand-seite-pruefen.mjs` mit Gutschrift, Umbenennen, Level, Korrektur und je
+  Rückgängig auf Handy und Desktop; `betreiber-pruefen.mjs` (neu, ohne Browser); `profile-pruefen.mjs`
+  Teil 6 (Kachel, Punkte, Overlay im Spiel).
+
+### Umstellung im Betrieb für Stufe 2
+
+Einmalig, als Superuser:
+
+```sql
+CREATE ROLE leitstand_korrektor NOLOGIN;
+GRANT leitstand_korrektor TO leitstand;
+```
+
+Dann in dieser Reihenfolge, wie bisher je ein Lauf, der endet:
+
+1. `abgleich-migration` (oder der Abgleich selbst, wenn er noch migriert): legt `abgleich_migration_teil`
+   an, führt `betreiber-1` aus und gibt dem Korrektor seine Spalten (`ABGLEICH_LEITSTAND_KORREKTOR`, Vorgabe
+   `leitstand_korrektor`).
+2. `abgleich` und `pruefer` mit dem neuen Image (es enthält `server/betreiber-teil.mjs`).
+3. `leitstand-migration`: Migration 3; `LEITSTAND_ABGLEICH_ROLLE` muss gesetzt sein, sonst kann der
+   Abgleich den Teil nicht lesen (der Lauf weist darauf hin), `LEITSTAND_KORREKTOR_ROLLE` nur bei anderem
+   Namen.
+4. `leitstand` mit, falls gewünscht, `LEITSTAND_SIGNATUR_DATEI` (Geheimnis, nur lesbar für den Dienst) und
+   `LEITSTAND_QUELLKARTEN` (Volume, nur lesen).
+
+Fehlt die Rolle `leitstand_korrektor`, bricht die Leitstand-Migration mit dem passenden `CREATE ROLE` ab.
+
 ## Nach der Sicherheitsprüfung
 
 Eine unabhängige Prüfung vor dem Livegang fand zwei hohe Befunde, beide mit Nachweis. Beide sind behoben,

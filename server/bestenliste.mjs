@@ -57,6 +57,8 @@ export const BESTENLISTE_GRENZEN = {
   vorlaeufigJeProfil: 2,
   /** Abgelehnte und ueberholte Laeufe: so lange ist ihr Status noch abrufbar. */
   erledigtBehaltenMs: 7 * 24 * 3600 * 1000,
+  /** Korrigierte Laeufe, die nicht mehr gelten: so lange wie das Protokoll des Leitstands (400 Tage). */
+  korrigiertBehaltenMs: 400 * 24 * 3600 * 1000,
 };
 
 /** Die Pruefsumme der Leveldaten, wie dieser Bau sie kennt. */
@@ -69,6 +71,14 @@ const kennungVon = (l) => createHash("sha256")
   .update(`${l.level}|${l.levelPruefsumme}|${l.spieler}|${l.startwert}|${l.physikRest}|${l.takt}|${l.eingaben}|${l.deltaMs ?? ""}`
     + ((l.regel ?? 1) === 1 ? "" : `|regel${l.regel}`))
   .digest("hex");
+
+/**
+ * Was ein Geraet ueber seinen eigenen Lauf erfaehrt: Hat der Betreiber ihn fuer ungueltig
+ * erklaert oder geloescht (ADR 0096, Stufe 2), heisst das dort "abgelehnt" ohne Grund -
+ * kein Hinweis auf den Eingriff.
+ */
+const KORREKTUR_STATUS = ["ungueltig", "geloescht"];
+const oeffentlich = (status) => (KORREKTUR_STATUS.includes(status) ? "abgelehnt" : status);
 
 const zeileAlsEintrag = (z) => ({ rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms, eingereicht: z.eingereicht });
 
@@ -131,7 +141,7 @@ const PAARE = (nurGeprueft = false) => `paare AS (
            CASE WHEN status IN ('eingetragen', 'ueberholt') THEN baelle ELSE ${nurGeprueft ? "NULL" : "vorab_baelle"} END AS w_baelle,
            CASE WHEN status IN ('eingetragen', 'ueberholt') THEN zeit_ms ELSE ${nurGeprueft ? "NULL" : "vorab_zeit_ms"} END AS w_zeit
     FROM bestenliste_lauf
-    WHERE level = $1 AND level_summe = $2 AND kategorie = $3 AND status <> 'abgelehnt'
+    WHERE level = $1 AND level_summe = $2 AND kategorie = $3 AND status NOT IN ('abgelehnt', 'ungueltig', 'geloescht')
   ) z GROUP BY kennung
 ), beste AS (
   SELECT DISTINCT ON (paar) nr, kennung, paar, profile, looks, gast, rang, baelle, zeit_ms, eingereicht, vorlaeufig
@@ -161,11 +171,11 @@ async function paareBereinigen(q, level, summe, jetzt) {
       AND kennung NOT IN (SELECT kennung FROM beste)`, [level, summe, "zuzweit", jetzt]);
 }
 
-/** Die Anzeigenamen dieser Profile, aus ihrem Stand beim Dienst. */
-async function namenVon(q, ids) {
+/** Die Anzeigenamen dieser Profile, aus ihrem Stand beim Dienst; `betreiber`: Namen des Betreibers (Map). */
+async function namenVon(q, ids, betreiber = new Map()) {
   if (!ids.length) return new Map();
   const { rows } = await q("SELECT id, stand FROM abgleich_profil WHERE id = ANY($1::text[])", [[...new Set(ids)]]);
-  return new Map(rows.map((z) => [z.id, anzeigeName(safeProfil(z.stand), z.id)]));
+  return new Map(rows.map((z) => [z.id, anzeigeName(safeProfil(z.stand), z.id, betreiber.get(z.id) ?? null)]));
 }
 
 /** Wie viele andere Profile stehen in dieser Liste vor diesem Eintrag? (Platz = das + 1) */
@@ -181,8 +191,10 @@ async function davor(q, liste, z) {
 /**
  * Die Wege fuer den Dienst. `anmelden(q, id, geheimnis)` und `Fehler` kommen
  * aus abgleich-dienst.mjs, `zaehler` ebenso (Ratenbegrenzung im Speicher).
+ * `betreiberNamen(q, ids)`: Namen, die der Betreiber vergeben hat (ADR 0096, Stufe 2,
+ * betreiber-teil.mjs) - sie gelten in der Liste, ohne Hinweis auf die Aenderung.
  */
-export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehler }) {
+export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehler, betreiberNamen = async () => new Map() }) {
   const G = { ...BESTENLISTE_GRENZEN, ...grenzen };
   const jeIp = zaehler(3600_000, uhr);
 
@@ -205,7 +217,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         if (!listenName(JSON.parse(zeile.stand)?.profil)) throw new Fehler(400, "Name nicht aus den Wortlisten");
         const kennung = kennungVon(l);
         const schon = (await q("SELECT nr, status, grund FROM bestenliste_lauf WHERE profil = $1 AND kennung = $2", [id, kennung])).rows[0];
-        if (schon) return { nr: Number(schon.nr), status: schon.status, ...(schon.grund ? { grund: schon.grund } : {}) };
+        if (schon) return { nr: Number(schon.nr), status: oeffentlich(schon.status), ...(schon.grund ? { grund: schon.grund } : {}) };
         const jetzt = uhr();
         const z = (await q(`SELECT count(*) FILTER (WHERE status IN ('wartet', 'pruefen'))::int AS offen,
                                    count(*) FILTER (WHERE eingereicht > $2)::int AS heute
@@ -228,6 +240,15 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
           if (nrImPaar !== null && andere.some((z) => z.spieler_nr === nrImPaar))
             throw new Fehler(400, "Diesen Wolf hat schon ein anderes Profil eingereicht");
           geprueft = andere.find((z) => z.status === "eingetragen" || z.status === "ueberholt") ?? null;
+          // Hat der Betreiber diesen Lauf beim anderen Profil fuer ungueltig erklaert oder geloescht,
+          // gilt das auch fuer diese Einreichung (sonst kaeme er ueber das zweite Profil zurueck).
+          const korrigiert = andere.find((z) => KORREKTUR_STATUS.includes(z.status));
+          if (korrigiert) {
+            const r = await q(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert,
+                spieler_nr, gast, korrigiert) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, false, true) RETURNING nr`,
+              [id, l.level, l.levelPruefsumme, d.kategorie, korrigiert.status, kennung, jetzt, nrImPaar]);
+            return { nr: Number(r.rows[0].nr), status: "abgelehnt" };
+          }
         }
         if (geprueft) {
           const r = await q(`INSERT INTO bestenliste_lauf
@@ -269,8 +290,8 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
                                 FROM bestenliste_lauf WHERE profil = $1 AND nr = ANY($2::bigint[])`, [id, nummern]);
       const laeufe = [];
       for (const z of rows) {
-        const e = { nr: Number(z.nr), level: z.level, kategorie: z.kategorie, status: z.status,
-                    ...(z.grund ? { grund: z.grund } : {}) };
+        const e = { nr: Number(z.nr), level: z.level, kategorie: z.kategorie, status: oeffentlich(z.status),
+                    ...(z.grund && !KORREKTUR_STATUS.includes(z.status) ? { grund: z.grund } : {}) };
         if (z.status === "eingetragen" || z.status === "ueberholt")
           Object.assign(e, { rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms });
         const liste = { level: z.level, summe: z.level_summe, kategorie: z.kategorie };
@@ -298,6 +319,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
           ORDER BY ${ORDNUNG.replace(/(\w+) (ASC|DESC)/g, "b.$1 $2")} LIMIT $4`,
         [level, liste.summe, kategorie, LISTE_LAENGE]);
       const gesamt = (await q(`WITH ${BESTE} SELECT count(*)::int AS n FROM beste`, [level, liste.summe, kategorie])).rows[0].n;
+      const vomBetreiber = await betreiberNamen(q, rows.map((z) => z.profil));
       let eigen = null, eigeneId = null;
       if (id !== undefined) {
         await anmelden(q, id, geheimnis);
@@ -308,7 +330,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       return {
         level, kategorie, levelPruefsumme: liste.summe, aktuell: liste.summe === aktuelleSumme(level), gesamt,
         eintraege: rows.map((z, i) => ({
-          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil), ...zeileAlsEintrag(z), look: lookAusZeile(z.look),
+          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil, vomBetreiber.get(z.profil) ?? null), ...zeileAlsEintrag(z), look: lookAusZeile(z.look),
           ...(z.profil === eigeneId ? { eigen: true } : {}),
           ...(z.vorlaeufig ? { vorlaeufig: true } : {}),
         })),
@@ -333,7 +355,8 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       const z = (await q(`WITH ${PAARE()} SELECT * FROM beste WHERE $4 = ANY(profile) ORDER BY ${ORDNUNG} LIMIT 1`, [...werte, id])).rows[0];
       if (z) eigen = { platz: 1 + await davorPaar(q, liste, z), ...zeileAlsEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
     }
-    const namen = await namenVon(q, rows.flatMap((z) => z.profile));
+    const ids = rows.flatMap((z) => z.profile);
+    const namen = await namenVon(q, ids, await betreiberNamen(q, ids));
     return {
       level: liste.level, kategorie: liste.kategorie, levelPruefsumme: liste.summe, aktuell: liste.summe === aktuelleSumme(liste.level),
       gesamt,
@@ -354,13 +377,19 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
 
   return {
     wege,
-    /** Stuendlich: Erledigtes nach seiner Frist weg, Laeufe alter Leveldaten ohne den Lauf selbst. */
+    /**
+     * Stuendlich: Erledigtes nach seiner Frist weg, Laeufe alter Leveldaten ohne den Lauf selbst.
+     * Was der Betreiber korrigiert hat (ADR 0096, Stufe 2), bleibt so lange wie sein Eintrag im
+     * Protokoll, damit es sich zuruecknehmen laesst - "geloescht" heisst bis dahin: nicht gezeigt.
+     */
     async aufraeumen() {
       const grenze = uhr() - G.erledigtBehaltenMs;
       // Zu zweit kann sich ein Paar geaendert haben (zweite Einreichung, Profil geloescht): bereinigen.
       for (const [level, summe] of AKTUELL)
         await db.transaktion((q) => paareBereinigen(q, level, summe, uhr()));
-      await db.abfrage("DELETE FROM bestenliste_lauf WHERE status IN ('abgelehnt', 'ueberholt') AND geaendert < $1", [grenze]);
+      await db.abfrage("DELETE FROM bestenliste_lauf WHERE status IN ('abgelehnt', 'ueberholt') AND NOT korrigiert AND geaendert < $1", [grenze]);
+      await db.abfrage(`DELETE FROM bestenliste_lauf WHERE korrigiert AND status IN ('abgelehnt', 'ueberholt', 'ungueltig', 'geloescht')
+        AND geaendert < $1`, [uhr() - G.korrigiertBehaltenMs]);
       for (const [level, summe] of AKTUELL)
         await db.abfrage("UPDATE bestenliste_lauf SET lauf = NULL WHERE level = $1 AND level_summe <> $2 AND lauf IS NOT NULL AND status = 'eingetragen'", [level, summe]);
       jeIp.aufraeumen();
@@ -395,7 +424,7 @@ export async function naechsterLauf(db, uhr) {
 export async function nachzupruefen(db, pruefbau) {
   for (const [level, summe] of AKTUELL) {
     const { rows } = await db.abfrage(`SELECT nr, lauf, rang, baelle, zeit_ms FROM bestenliste_lauf
-        WHERE level = $1 AND level_summe = $2 AND status = 'eingetragen' AND lauf IS NOT NULL
+        WHERE level = $1 AND level_summe = $2 AND status = 'eingetragen' AND lauf IS NOT NULL AND NOT korrigiert
           AND pruefbau IS DISTINCT FROM $3 ORDER BY nr LIMIT 1`, [level, summe, pruefbau]);
     if (rows[0]) return { nr: Number(rows[0].nr), lauf: JSON.parse(rows[0].lauf), vorher: rows[0] };
   }
@@ -456,13 +485,16 @@ async function paarUrteil(q, z, urteil, pruefbau, jetzt) {
   return (await q("SELECT status FROM bestenliste_lauf WHERE nr = $1", [z.nr])).rows[0].status;
 }
 
-/** Ergebnis einer Nachpruefung: gleich geblieben (neuer Bau vermerkt) oder nicht mehr gueltig. */
+/**
+ * Ergebnis einer Nachpruefung: gleich geblieben (neuer Bau vermerkt) oder nicht mehr gueltig.
+ * Einen Lauf, den der Betreiber inzwischen korrigiert hat, laesst sie stehen (ADR 0096).
+ */
 export async function nachpruefungEintragen(db, uhr, nr, urteil, vorher, pruefbau) {
   const gleich = urteil.eingetragen && rangWert(urteil.rang) === vorher.rang && urteil.baelle === vorher.baelle
     && urteil.zeitMs === vorher.zeit_ms;
   if (gleich) await db.abfrage("UPDATE bestenliste_lauf SET pruefbau = $2 WHERE nr = $1 AND status = 'eingetragen'", [nr, pruefbau]);
   else await db.abfrage(`UPDATE bestenliste_lauf SET status = 'abgelehnt', grund = 'nicht-mehr-nachspielbar', lauf = NULL,
-                           geaendert = $2, pruefbau = $3 WHERE nr = $1 AND status = 'eingetragen'`, [nr, uhr(), pruefbau]);
+                           geaendert = $2, pruefbau = $3 WHERE nr = $1 AND status = 'eingetragen' AND NOT korrigiert`, [nr, uhr(), pruefbau]);
   return gleich;
 }
 

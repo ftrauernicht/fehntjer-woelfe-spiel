@@ -21,7 +21,7 @@ function el(tag, attr, ...kinder) {
     else if (k === "text") e.textContent = v;
     else e.setAttribute(k, v === true ? "" : String(v));
   }
-  for (const k of kinder.flat()) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : String(k));
+  for (const k of kinder.flat(Infinity)) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : String(k));
   return e;
 }
 const $ = (id) => document.getElementById(id);
@@ -169,6 +169,90 @@ function knopf(text, tun, { klasse = "", art = "button" } = {}) {
   });
   return b;
 }
+
+// --- EINGRIFFE: DIALOG, GRUND, RUECKGAENGIG (Stufe 2) ------------------------------------
+
+/** Eine Kennung je Absenden: Ein doppelter Klick wirkt auf dem Server nur einmal. */
+const einmalNeu = () => (crypto.randomUUID ? crypto.randomUUID() : zuB64(crypto.getRandomValues(new Uint8Array(18))));
+
+/** Vorher und nachher nebeneinander, als Tabelle. `zeilen`: [[Bezeichnung, vorher, nachher], ...] */
+function vergleich(zeilen) {
+  return el("table", { class: "tabelle vergleich" },
+    el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "jetzt"), el("th", {}, "danach"))),
+    el("tbody", {}, zeilen.map(([name, vor, nach]) => el("tr", { class: String(vor) === String(nach) ? "" : "anders" },
+      el("th", {}, name), el("td", {}, vor ?? "–"), el("td", {}, nach ?? "–")))));
+}
+
+/**
+ * EIN EINGRIFF IM DIALOG: Felder, eine Vorschau "jetzt -> danach", ein Pflichtfeld Grund.
+ * `vorschau()` liefert die Zeilen fuer `vergleich` (oder null, solange die Eingabe nicht passt),
+ * `absenden(grund, einmal)` ruft die Schnittstelle. Ein Fehler bleibt im Dialog stehen.
+ */
+function eingriffDialog({ titel, text = null, felder = [], vorschau = () => null, hinweis = null, knopfText = "Speichern", gefahr = false, absenden }) {
+  const grund = el("textarea", { id: "eingriff-grund", rows: 2, maxlength: 200, required: true, placeholder: "etwa: Gutschrift nach Rückmeldung der Eltern" });
+  const platz = el("div"), bild = el("div", { class: "vorschau" });
+  const ok = el("button", { type: "submit", class: gefahr ? "gefahr" : "haupt" }, knopfText);
+  const einmal = einmalNeu();
+  const neuZeichnen = () => {
+    const v = vorschau();
+    bild.replaceChildren(v ? vergleich(v) : el("p", { class: "leise klein" }, "Noch unvollständig."));
+    ok.disabled = !v || grund.value.trim().length < 3;
+  };
+  const form = el("form", { method: "dialog" },
+    el("h2", {}, titel), text ? el("p", { class: "leise klein" }, text) : null, ...felder, bild,
+    el("label", { for: "eingriff-grund" }, "Grund (Pflicht, steht im Protokoll)"), grund,
+    hinweis ? el("p", { class: "hinweis klein" }, hinweis) : null, platz,
+    el("div", { class: "knopfreihe" }, ok, el("button", { type: "button", onclick: () => d.close() }, "Abbrechen")));
+  const d = el("dialog", { class: "eingriff", "aria-labelledby": "eingriff-titel" }, form);
+  form.querySelector("h2").id = "eingriff-titel";
+  form.addEventListener("input", neuZeichnen);
+  form.addEventListener("change", neuZeichnen);
+  return new Promise((fertig) => {
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      ok.disabled = true;
+      platz.replaceChildren();
+      try {
+        const r = await absenden(grund.value.trim(), einmal);
+        d.close();
+        fertig(r);
+      } catch (f) {
+        if (!(f instanceof ApiFehler && f.status === 401)) platz.replaceChildren(meldung(f.message));
+        ok.disabled = false;
+      }
+    });
+    d.addEventListener("close", () => { d.remove(); fertig(null); });
+    document.body.append(d);
+    neuZeichnen();
+    d.showModal();
+    (felder.find((f) => f.querySelector?.("input, select")))?.querySelector("input, select")?.focus();
+  });
+}
+
+/** Ein Eingriff, dann eine Leiste mit "Rueckgaengig" fuer 30 Sekunden. */
+let leisteUhr = 0;
+function rueckgaengigAnbieten(protokoll, text, danach) {
+  clearTimeout(leisteUhr);
+  const alt = $("hinweis-leiste");
+  if (alt) alt.remove();
+  const leiste = el("div", { id: "hinweis-leiste", class: "hinweis-leiste", role: "status" }, el("span", {}, text),
+    el("button", { type: "button", onclick: async () => { leiste.remove(); await zuruecknehmenDialog(protokoll, danach); } }, "Rückgängig"));
+  document.body.append(leiste);
+  leisteUhr = setTimeout(() => leiste.remove(), 30_000);
+}
+
+/** Einen Eingriff zuruecknehmen: auch das mit Grund und im Protokoll; laesst sich selbst zuruecknehmen. */
+async function zuruecknehmenDialog(protokoll, danach) {
+  const r = await eingriffDialog({
+    titel: "Zurücknehmen", text: `Eintrag #${protokoll} im Protokoll wird zurückgenommen. Das geht nur, solange danach nichts anderes daran geändert wurde.`,
+    vorschau: () => [["Eintrag", `#${protokoll}`, "zurückgenommen"]], knopfText: "Zurücknehmen",
+    absenden: (grund, einmal) => api("/api/zuruecknehmen", { protokoll, grund, einmal }),
+  });
+  if (r) { rueckgaengigAnbieten(r.protokoll, "Zurückgenommen.", danach); await danach?.(); }
+}
+
+const RANG_WAHL = [["", "nicht geschafft"], ["bronze", "Bronze"], ["silber", "Silber"], ["gold", "Gold"], ["platin", "Platin"]];
+const wertText = (w) => (w ? `${RANGNAME[w.rang]} · ${w.baelle} B · ${sekunden(w.zeit)}` : "nicht geschafft");
 
 // --- ANMELDEN UND EINRICHTEN ---------------------------------------------------------
 
@@ -332,7 +416,7 @@ function profileZeigen() {
       const r = await api("/api/profile/suchen", letzteSuche);
       ergebnis.replaceChildren(r.treffer.length
         ? el("div", {}, r.treffer.map((t) => el("button", { type: "button", class: "zeile", onclick: () => profilZeigen(t.id) },
-            el("div", { class: "zeilenkopf" }, el("strong", {}, `${t.name} ${t.zahl}`), el("span", { class: "wert leise" }, `#${t.nummer}`)),
+            el("div", { class: "zeilenkopf" }, el("strong", {}, t.betreiberName ? `${t.betreiberName} (${t.name} ${t.zahl})` : `${t.name} ${t.zahl}`), el("span", { class: "wert leise" }, `#${t.nummer}`)),
             el("div", { class: "leise klein" }, `zuletzt abgeglichen ${vorWann(t.letzterAbgleich)}`))),
           r.mehr ? el("p", { class: "leise klein" }, "Mehr als 20 Treffer - bitte genauer suchen.") : null)
         : el("p", { class: "leise" }, "Kein Profil gefunden."));
@@ -347,35 +431,156 @@ async function profilZeigen(id) {
   zustand.abschnitt = "profile";
   await laden("Profil", async () => {
     const p = await api("/api/profil", { id });
+    const b = p.betreiber, neu = () => profilZeigen(id);
     const zurueck = el("button", { type: "button", onclick: () => profileZeigen() }, "← Zur Suche");
     const pk = p.punkte;
-    seite(`${p.name} ${p.zahl}`,
-      el("p", { class: "leise" }, `#${p.nummer} · zuletzt abgeglichen ${zeit(p.letzterAbgleich)}${p.bildcode ? " · mit Bildcode" : ""}`,
+    /** Jeder Eingriff an diesem Profil: mit der Nummer des Standes, den diese Seite zeigt. */
+    const eingriff = (art, eingabe, grund, einmal) => api("/api/aktion", { art, ziel: id, eingabe, grund, einmal, stand_nr: b.standNr });
+    const fertig = (r, text) => { if (r) { rueckgaengigAnbieten(r.protokoll, text, neu); void neu(); } };
+    const angekommen = b.standNr === 0 ? null : b.zugestelltNr !== null && b.zugestelltNr >= b.standNr
+      ? marke("auf dem Gerät angekommen", "gruen")
+      : marke("noch nicht auf dem Gerät", "gelb");
+    seite(b.name ? b.name : `${p.name} ${p.zahl}`,
+      el("p", { class: "leise" }, b.name ? `gewürfelt: ${p.name} ${p.zahl} · ` : "", `#${p.nummer} · zuletzt abgeglichen ${zeit(p.letzterAbgleich)}${p.bildcode ? " · mit Bildcode" : ""}`,
         p.inListe ? null : " · ", p.inListe ? null : marke("erscheint nicht in der Bestenliste")),
+      angekommen ? el("p", {}, angekommen, el("span", { class: "leise klein" },
+        b.zugestelltZeit ? ` Eingriffe Stand ${b.standNr}, Gerät hat ${b.zugestelltNr} (bestätigt ${zeit(b.zugestelltZeit)}).` : ` Eingriffe Stand ${b.standNr}. Kommt mit dem nächsten Abgleich.`)) : null,
       karte("Punkte", pk
         ? el("table", { class: "tabelle" }, el("tbody", {},
             el("tr", {}, el("td", {}, "Medaillen"), el("td", { class: "r" }, zahl(pk.raenge))),
             el("tr", {}, el("td", {}, "Meilensteine"), el("td", { class: "r" }, zahl(pk.meilensteine))),
             el("tr", {}, el("td", {}, "Geschaffte Läufe"), el("td", { class: "r" }, zahl(pk.abschluesse))),
             el("tr", {}, el("td", {}, "Bonus"), el("td", { class: "r" }, zahl(pk.bonus))),
+            pk.betreiber ? el("tr", {}, el("td", {}, "Vom Betreiber"), el("td", { class: "r" }, `${pk.betreiber > 0 ? "+" : "−"} ${zahl(Math.abs(pk.betreiber))}`)) : null,
             el("tr", {}, el("td", {}, "Im Fanshop ausgegeben"), el("td", { class: "r" }, `− ${zahl(pk.ausgegeben)}`)),
             el("tr", {}, el("td", {}, el("strong", {}, "Kontostand")), el("td", { class: "r" }, el("strong", {}, zahl(pk.kontostand))))))
-        : el("p", { class: "leise" }, "Kein Fanshop-Stand.")),
-      karte("Level", el("table", { class: "tabelle" },
-        el("thead", {}, el("tr", {}, el("th", {}, "Level"), el("th", {}, "Allein"), el("th", {}, "Zu zweit"))),
-        el("tbody", {}, p.level.map((l) => el("tr", {}, el("td", {}, l.titel),
-          el("td", {}, l.art === "koop" ? "" : laufZelle(l.allein)), el("td", {}, laufZelle(l.zusammen))))))),
+        : el("p", { class: "leise" }, "Kein Fanshop-Stand."),
+        el("div", { class: "knopfreihe" }, knopf("Punkte ändern", async () => fertig(await punkteDialog(p, eingriff), "Punkte geändert.")))),
+      karte("Name",
+        el("p", {}, b.name ? [el("strong", {}, b.name), el("span", { class: "leise" }, ` statt ${p.name} ${p.zahl}`)] : el("span", {}, `${p.name} ${p.zahl} (gewürfelt)`)),
+        el("p", { class: "leise klein" }, "Der Name gilt in Bestenliste, Markt und Treff und auf dem Gerät."),
+        el("div", { class: "knopfreihe" },
+          knopf("Umbenennen", async () => fertig(await nameDialog(p, eingriff), "Umbenannt.")),
+          b.name ? knopf("Gewürfelten Namen zurück", async () => fertig(await eingriffDialog({
+            titel: "Gewürfelten Namen zurück", vorschau: () => [["Name", b.name, `${p.name} ${p.zahl}`]],
+            absenden: (grund, einmal) => eingriff("name-frei", {}, grund, einmal) }), "Name zurückgesetzt.")) : null)),
+      karte("Level", el("p", { class: "leise klein" }, "So, wie es auf dem Gerät gilt. „gesetzt“: vom Betreiber; was danach besser gespielt wird, zählt wieder. Gesetzte Werte kommen nie in die Bestenliste."),
+        el("div", { class: "breite-tabelle" }, el("table", { class: "tabelle" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Level (zum Ändern antippen)"), el("th", {}, "Allein"), el("th", {}, "Zu zweit"))),
+          el("tbody", {}, p.level.map((l) => el("tr", {},
+            // Der Name ist der Knopf: eine Spalte weniger, damit die Tabelle auch auf dem Handy passt.
+            el("td", {}, el("button", { type: "button", class: "verweis", "aria-label": `${l.titel} ändern`,
+              onclick: async () => fertig(await levelDialog(p, l, eingriff), "Level geändert.") }, l.titel), l.frei ? [" ", marke("frei", "gruen")] : null),
+            el("td", {}, l.art === "koop" ? "" : [laufZelle(l.allein), l.alleinGesetzt ? [" ", marke("gesetzt", "gelb")] : null]),
+            el("td", {}, laufZelle(l.zusammen), l.zusammenGesetzt ? [" ", marke("gesetzt", "gelb")] : null)))))),
+        el("div", { class: "knopfreihe" }, b.frei.levelmaker
+          ? knopf("Levelmaker-Freischaltung entfernen", async () => fertig(await eingriffDialog({ titel: "Levelmaker", vorschau: () => [["Levelmaker", "frei (Betreiber)", "wie gespielt"]],
+              absenden: (grund, einmal) => eingriff("frei-weg", { art: "levelmaker" }, grund, einmal) }), "Freischaltung entfernt."))
+          : knopf("Levelmaker freischalten", async () => fertig(await eingriffDialog({ titel: "Levelmaker freischalten", vorschau: () => [["Levelmaker", "wie gespielt", "frei"]],
+              absenden: (grund, einmal) => eingriff("frei", { art: "levelmaker" }, grund, einmal) }), "Levelmaker frei.")))),
+      karte("Eingriffe an diesem Profil", b.aenderungen.length
+        ? el("ul", { class: "liste" }, b.aenderungen.map((a) => el("li", {}, el("div", { class: "zeilenkopf" },
+            el("span", {}, aenderungText(a, p.level)), a.protokoll ? knopf("Rückgängig", () => zuruecknehmenDialog(a.protokoll, neu)) : null),
+            el("div", { class: "leise klein" }, `${zeit(a.zeit)}${a.protokoll ? ` · Protokoll #${a.protokoll}` : ""}`))))
+        : el("p", { class: "leise" }, "Keine.")),
       karte("Fanshop", p.fanshop
         ? el("div", {}, el("h3", {}, "Getragen"), p.fanshop.getragen.length ? el("p", {}, p.fanshop.getragen.map((g) => g.name).join(", ")) : el("p", { class: "leise" }, "Grundausstattung"),
             el("h3", {}, `Besitz (${p.fanshop.besitz.length})`),
-            p.fanshop.besitz.length ? el("ul", { class: "liste" }, p.fanshop.besitz.map((b) => el("li", {}, el("div", { class: "zeilenkopf" }, el("span", {}, b.name), el("span", { class: "wert leise" }, `${zahl(b.preis)} P`)))))
+            p.fanshop.besitz.length ? el("ul", { class: "liste" }, p.fanshop.besitz.map((x) => el("li", {}, el("div", { class: "zeilenkopf" }, el("span", {}, x.name), el("span", { class: "wert leise" }, `${zahl(x.preis)} P`)))))
               : el("p", { class: "leise" }, "Noch nichts gekauft."))
         : el("p", { class: "leise" }, "Kein Fanshop-Stand.")),
-      el("p", { class: "leise klein" }, `Gespeicherte Teile: ${p.teile.join(", ") || "keine"}. Ändern kommt mit Stufe 2.`),
+      el("p", { class: "leise klein" }, `Gespeicherte Teile: ${p.teile.join(", ") || "keine"}. Jeder Eingriff steht mit Grund im Protokoll; das Kind sieht keinen Hinweis.`),
       zurueck);
   });
 }
 const laufZelle = (x) => (x ? el("span", {}, medaille(x.rang), el("span", { class: "leise klein" }, ` · ${x.baelle} B · ${sekunden(x.zeit)}`)) : el("span", { class: "leise" }, "–"));
+
+const FREI_TEXT = { saison: "Level frei", zusammen: "Level zu zweit frei", levelmaker: "Levelmaker frei" };
+function aenderungText(a, level = []) {
+  const i = a.inhalt ?? {};
+  const titel = (n) => level.find((l) => l.name === n)?.titel ?? n;
+  if (a.art === "punkte") return `${i.wert > 0 ? "+" : "−"}${zahl(Math.abs(i.wert))} Punkte`;
+  if (a.art === "name") return `Name „${i.text}“`;
+  if (a.art === "level") return `${titel(i.level)} ${i.teil === "zusammen" ? "zu zweit" : "allein"}: ${wertText(i.wert)}`;
+  if (a.art === "frei") return `${FREI_TEXT[i.art] ?? i.art}${i.level ? `: ${titel(i.level)}` : ""}`;
+  return a.art;
+}
+
+function punkteDialog(p, eingriff) {
+  const wert = el("input", { id: "punkte-wert", type: "number", inputmode: "numeric", step: 1, min: -10000, max: 10000, placeholder: "etwa 50 oder -20" });
+  const vor = p.punkte?.kontostand ?? 0, roh = p.punkte?.roh ?? 0;
+  return eingriffDialog({
+    titel: "Punkte ändern", text: "Eine Gutschrift (oder ein Abzug) kommt zum Kontostand dazu. Gekauftes bleibt; der Kontostand fällt nie unter 0.",
+    felder: [el("div", {}, el("label", { for: "punkte-wert" }, "Punkte (+ oder −, höchstens 10.000)"), wert)],
+    vorschau: () => {
+      const n = Number(wert.value);
+      if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 10000) return null;
+      // Wie kontostand() in src/logik/fanshop.ts: erst alles zusammen, dann nie unter 0.
+      return [["Vom Betreiber", zahl(p.betreiber.punkte), zahl(p.betreiber.punkte + n)], ["Kontostand", zahl(vor), zahl(Math.max(0, roh + p.betreiber.punkte + n))]];
+    },
+    absenden: (grund, einmal) => eingriff("punkte", { wert: Number(wert.value) }, grund, einmal),
+  });
+}
+
+/** Wie src/logik/betreiber.ts (betreiberNameGilt): Der Server prueft dasselbe noch einmal. */
+const NAME_REGEL = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF0-9](?:[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF0-9.'\u2019-]| (?! ))*$/;
+const nameGilt = (t) => { const n = [...t].length; return n >= 2 && n <= 24 && NAME_REGEL.test(t) && !t.endsWith(" "); };
+
+function nameDialog(p, eingriff) {
+  const name = el("input", { id: "name-neu", maxlength: 24, autocomplete: "off", spellcheck: "false", placeholder: "etwa: Sturmwolf", value: p.betreiber.name ?? "" });
+  return eingriffDialog({
+    titel: "Umbenennen", felder: [el("div", {}, el("label", { for: "name-neu" }, "Neuer Name (2–24 Zeichen)"), name)],
+    hinweis: "Keine echten Vor- oder Nachnamen: Der Name ist in Bestenliste, Markt und Treff für alle sichtbar. Nur Fantasienamen wie „Sturmwolf“.",
+    vorschau: () => {
+      const t = name.value.normalize("NFC").trim().replace(/\s+/g, " ");
+      return nameGilt(t) && t !== p.betreiber.name ? [["Name", p.betreiber.name ?? `${p.name} ${p.zahl}`, t]] : null;
+    },
+    absenden: (grund, einmal) => eingriff("name", { text: name.value }, grund, einmal),
+  });
+}
+
+function levelDialog(p, l, eingriff) {
+  const koop = l.art === "koop";
+  const teil = el("select", { id: "level-teil" }, koop ? [] : el("option", { value: "erfolge" }, "Allein"), el("option", { value: "zusammen" }, "Zu zweit"));
+  const was = el("select", { id: "level-was" },
+    el("option", { value: "setzen" }, "Wert setzen"), el("option", { value: "zurueck" }, "Gesetzten Wert entfernen (gespielt gilt)"),
+    el("option", { value: "frei" }, l.frei ? "Freischaltung entfernen" : "Freischalten (ohne Wert)"));
+  const rang = el("select", { id: "level-rang" }, RANG_WAHL.map(([v, t]) => el("option", { value: v }, t)));
+  const baelle = el("input", { id: "level-baelle", type: "number", min: 0, max: 999, step: 1, inputmode: "numeric" });
+  const sek = el("input", { id: "level-zeit", type: "number", min: 0.1, max: 36000, step: 0.1, inputmode: "decimal" });
+  const werte = el("div", { class: "drei" }, el("div", {}, el("label", { for: "level-rang" }, "Medaille"), rang),
+    el("div", {}, el("label", { for: "level-baelle" }, "Bälle"), baelle), el("div", {}, el("label", { for: "level-zeit" }, "Bestzeit (s)"), sek));
+  const jetzt = () => (teil.value === "zusammen" ? l.zusammen : l.allein);
+  const gesetzt = () => (teil.value === "zusammen" ? l.zusammenGesetzt : l.alleinGesetzt);
+  const gespielt = () => (teil.value === "zusammen" ? l.zusammenGespielt : l.alleinGespielt);
+  const vorbelegen = () => { const w = jetzt(); rang.value = w?.rang ?? ""; baelle.value = w ? String(w.baelle) : ""; sek.value = w ? String(w.zeit) : ""; };
+  teil.addEventListener("change", vorbelegen);
+  vorbelegen();
+  const neuWert = () => {
+    if (!rang.value) return null;
+    const b = Number(baelle.value), z = Number(sek.value);
+    return Number.isInteger(b) && b >= 0 && b <= 999 && z > 0 && z <= 36000 ? { rang: rang.value, baelle: b, zeit: z } : undefined;
+  };
+  return eingriffDialog({
+    titel: l.titel, text: "Gesetzte Werte liegen über dem Gespielten. Spielt das Kind danach besser, zählt das wieder. In die Bestenliste kommt davon nichts.",
+    felder: [el("div", {}, el("label", { for: "level-teil" }, "Teil"), teil), el("div", {}, el("label", { for: "level-was" }, "Was"), was), werte],
+    vorschau: () => {
+      werte.hidden = was.value !== "setzen";
+      if (was.value === "setzen") {
+        const w = neuWert();
+        if (w === undefined || JSON.stringify(w) === JSON.stringify(jetzt())) return null;
+        return [[`${teil.value === "zusammen" ? "Zu zweit" : "Allein"}`, wertText(jetzt()), wertText(w)]];
+      }
+      if (was.value === "zurueck") return gesetzt() ? [["Wert", wertText(jetzt()), `${wertText(gespielt())} (gespielt)`]] : null;
+      return [["Freischaltung", l.frei ? "frei" : "wie gespielt", l.frei ? "wie gespielt" : "frei"]];
+    },
+    absenden: (grund, einmal) => {
+      if (was.value === "setzen") return eingriff("level", { teil: teil.value, level: l.name, wert: neuWert() }, grund, einmal);
+      if (was.value === "zurueck") return eingriff("level-zurueck", { teil: teil.value, level: l.name }, grund, einmal);
+      return eingriff(l.frei ? "frei-weg" : "frei", { art: koop ? "zusammen" : "saison", level: l.name }, grund, einmal);
+    },
+  });
+}
 
 // --- BESTENLISTE --------------------------------------------------------------------
 
@@ -402,16 +607,56 @@ async function bestenlisteZeigen() {
           el("div", { class: "leise klein" }, `${e.baelle ?? "–"} Bälle · ${e.zeitMs === null ? "–" : sekunden(e.zeitMs / 1000)} · ${tag(e.eingereicht)}`,
             e.spielerNr ? ` · Wolf ${e.spielerNr}` : "", e.gast ? " · mit Gast" : ""),
           el("div", {}, statusMarke(e.status), e.vorlaeufig ? [" ", marke("vorläufig", "gelb")] : null, e.alteFassung ? [" ", marke("alte Levelfassung")] : null,
-            e.grund ? el("span", { class: "leise klein" }, ` ${e.grund}`) : null))))
-          : el("p", { class: "leise" }, "Noch keine Einträge."));
+            e.korrigiert ? [" ", marke("korrigiert", "gelb")] : null,
+            e.grund ? el("span", { class: "leise klein" }, ` ${e.grund}`) : null),
+          e.korrektur ? el("div", { class: "leise klein" }, `Korrektur: ${e.korrektur.grund}`) : null,
+          korrekturKnoepfe(e, neu)))) : el("p", { class: "leise" }, "Noch keine Einträge."));
       } catch (f) { if (!(f instanceof ApiFehler && f.status === 401)) liste.replaceChildren(meldung(f.message)); }
     };
     seite("Bestenliste", karte(null, el("label", { for: "liste-level" }, "Level"), wahl, umschalter,
-      el("p", { class: "leise klein" }, "Alle Läufe mit Status, auch abgelehnte. Korrigieren kommt mit Stufe 2.")), liste);
+      el("p", { class: "leise klein" }, "Alle Läufe mit Status, auch abgelehnte. Korrekturen brauchen einen Grund, lassen sich zurücknehmen und erscheinen öffentlich ohne Hinweis. Einträge erfinden geht nicht.")), liste);
     await neu();
   });
 }
-const STATUS = { eingetragen: ["eingetragen", "gruen"], wartet: ["wartet", "gelb"], pruefen: ["wird geprüft", "gelb"], ueberholt: ["überholt", ""], abgelehnt: ["abgelehnt", "rot"] };
+const STATUS = { eingetragen: ["eingetragen", "gruen"], wartet: ["wartet", "gelb"], pruefen: ["wird geprüft", "gelb"], ueberholt: ["überholt", ""], abgelehnt: ["abgelehnt", "rot"],
+                 ungueltig: ["ungültig (Betreiber)", "rot"], geloescht: ["gelöscht (Betreiber)", "rot"] };
+
+/** Ungueltig, loeschen, Werte aendern - und zuruecknehmen, was zuletzt korrigiert wurde. */
+function korrekturKnoepfe(e, neu) {
+  const aktion = (art, eingabe, grund, einmal) => api("/api/aktion", { art, ziel: String(e.nr), eingabe, grund, einmal });
+  const fertig = (r, text) => { if (r) { rueckgaengigAnbieten(r.protokoll, text, neu); void neu(); } };
+  const kopf = `${e.name} #${e.nummer}`;
+  const werte = `${e.rang ? RANGNAME[e.rang] : "–"} · ${e.baelle ?? "–"} B · ${e.zeitMs === null ? "–" : sekunden(e.zeitMs / 1000)}`;
+  const knoepfe = [];
+  if (["wartet", "pruefen", "eingetragen", "ueberholt"].includes(e.status))
+    knoepfe.push(knopf("Ungültig", async () => fertig(await eingriffDialog({ titel: "Eintrag ungültig", text: kopf,
+      vorschau: () => [["Status", STATUS[e.status]?.[0] ?? e.status, "ungültig"], ["Werte", werte, werte]], knopfText: "Ungültig machen", gefahr: true,
+      absenden: (grund, einmal) => aktion("lauf-ungueltig", {}, grund, einmal) }), "Eintrag ungültig.")));
+  if (e.status !== "geloescht")
+    knoepfe.push(knopf("Löschen", async () => fertig(await eingriffDialog({ titel: "Eintrag löschen", text: `${kopf}. Gelöscht heißt: nicht mehr gezeigt. Der Originalwert bleibt 400 Tage, zum Zurücknehmen.`,
+      vorschau: () => [["Status", STATUS[e.status]?.[0] ?? e.status, "gelöscht"]], knopfText: "Löschen", gefahr: true,
+      absenden: (grund, einmal) => aktion("lauf-loeschen", {}, grund, einmal) }), "Eintrag gelöscht.")));
+  if (e.status === "eingetragen") knoepfe.push(knopf("Werte ändern", async () => fertig(await laufWerteDialog(e, kopf, werte, aktion), "Werte geändert.")));
+  if (e.korrektur?.protokoll) knoepfe.push(knopf("Korrektur zurücknehmen", () => zuruecknehmenDialog(e.korrektur.protokoll, neu)));
+  return knoepfe.length ? el("div", { class: "knopfreihe klein-knoepfe" }, knoepfe) : null;
+}
+
+function laufWerteDialog(e, kopf, werte, aktion) {
+  const rang = el("select", { id: "lauf-rang" }, RANG_WAHL.slice(1).map(([v, t]) => el("option", { value: v, selected: v === e.rang }, t)));
+  const baelle = el("input", { id: "lauf-baelle", type: "number", min: 0, max: 999, step: 1, value: e.baelle ?? "" });
+  const sek = el("input", { id: "lauf-zeit", type: "number", min: 0.01, step: 0.01, value: e.zeitMs === null ? "" : e.zeitMs / 1000 });
+  const neuWerte = () => {
+    const b = Number(baelle.value), ms = Math.round(Number(sek.value) * 1000);
+    return Number.isInteger(b) && b >= 0 && b <= 999 && ms >= 1 && ms <= 36_000_000 ? { rang: rang.value, baelle: b, zeitMs: ms } : null;
+  };
+  return eingriffDialog({
+    titel: "Werte ändern", text: `${kopf}. Der Originalwert bleibt erhalten und lässt sich wiederherstellen.`,
+    felder: [el("div", { class: "drei" }, el("div", {}, el("label", { for: "lauf-rang" }, "Medaille"), rang),
+      el("div", {}, el("label", { for: "lauf-baelle" }, "Bälle"), baelle), el("div", {}, el("label", { for: "lauf-zeit" }, "Zeit (s)"), sek))],
+    vorschau: () => { const w = neuWerte(); return w ? [["Werte", werte, `${RANGNAME[w.rang]} · ${w.baelle} B · ${sekunden(w.zeitMs / 1000)}`]] : null; },
+    absenden: (grund, einmal) => aktion("lauf-aendern", neuWerte(), grund, einmal),
+  });
+}
 const statusMarke = (s) => marke(...(STATUS[s] ?? [s, ""]));
 
 // --- FEHLERBERICHTE -----------------------------------------------------------------
@@ -441,6 +686,11 @@ async function fehlerEintragZeigen(kennung) {
         feld("Stelle", f.stelle), feld("Stand", f.stand), feld("Bau", f.bau), feld("Art", f.art), feld("Szene", f.szene), feld("Zustand", f.zustand),
         feld("Level", f.level), feld("Modus", f.modus), feld("Speicher", f.speicher), feld("Textur", f.textur), feld("WebView", f.webview),
         feld("Browser", paare(f.browser)), feld("Zeichner", paare(f.zeichner))))),
+      f.aufgeloest?.length ? karte("Im Quelltext", el("ol", { class: "stapel" }, f.aufgeloest.map((a) => el("li", {},
+        el("div", { class: "code leise" }, a.von),
+        a.fehler ? el("div", { class: "leise klein" }, a.fehler)
+          : [el("div", { class: "code" }, `${a.quelle}:${a.zeile}:${a.spalte}${a.funktion ? `  in ${a.funktion}` : ""}`), a.auszug ? el("div", { class: "code leise" }, a.auszug) : null]))))
+        : f.quellkarten === false ? el("p", { class: "leise klein" }, "Ohne Quellkarten (LEITSTAND_QUELLKARTEN nicht gesetzt).") : null,
       f.stapel.length ? karte("Stapel", el("ol", { class: "stapel code" }, f.stapel.map((z) => el("li", {}, String(z))))) : null,
       el("button", { type: "button", onclick: () => { void fehlerZeigen(); } }, "← Alle Fehlerberichte"));
   });
@@ -462,18 +712,45 @@ const AKTION = {
   "einrichtungscode-erzeugt": "Einrichtungscode erzeugt", "einrichtungscode-falsch": "Falscher Einrichtungscode", "einrichten-gesperrt": "Einrichten gesperrt",
   "einrichten-ruht": "Einrichten ruht für einen Anschluss", "entsperrt": "Entsperrt (Kommandozeile)",
   "ueberall-abgemeldet": "Überall abgemeldet", "notfall-alles-gesperrt": "Notfall: alles gesperrt", "profil-angesehen": "Profil angesehen",
+  "eingriff-punkte": "Punkte geändert", "eingriff-name": "Umbenannt", "eingriff-name-frei": "Gewürfelter Name zurück", "eingriff-level": "Level gesetzt",
+  "eingriff-level-zurueck": "Gesetzten Levelwert entfernt", "eingriff-frei": "Freigeschaltet", "eingriff-frei-weg": "Freischaltung entfernt",
+  "bestenliste-ungueltig": "Bestenliste: ungültig", "bestenliste-geloescht": "Bestenliste: gelöscht", "bestenliste-geaendert": "Bestenliste: Werte geändert",
+  "zurueckgenommen": "Zurückgenommen",
 };
+const UMKEHRBAR = new Set(["eingriff-punkte", "eingriff-name", "eingriff-name-frei", "eingriff-level", "eingriff-level-zurueck", "eingriff-frei",
+  "eingriff-frei-weg", "bestenliste-ungueltig", "bestenliste-geloescht", "bestenliste-geaendert", "zurueckgenommen"]);
 
-function protokollListe(eintraege) {
+/** Was ein Eingriff geaendert hat, in einer Zeile. */
+function wirkungText(e) {
+  const v = e.vorher ?? {}, n = e.nachher ?? {};
+  if (!e.nachher) return "";
+  const zeileText = (z) => `${STATUS[z.status]?.[0] ?? z.status}, ${z.rang ? RANGNAME[["", "bronze", "silber", "gold", "platin"][z.rang]] : "–"} · ${z.baelle ?? "–"} B · ${z.zeit_ms === null ? "–" : sekunden(z.zeit_ms / 1000)}`;
+  const lv = e.levelTitel ?? n.level;
+  if (e.ziel_art === "lauf" && n.zeilen?.length) return `${lv} (${n.kategorie === "zuzweit" ? "zu zweit" : "allein"}): ${zeileText(v.zeilen?.[0] ?? {})} → ${zeileText(n.zeilen[0])}`;
+  if (n.teil) return `${lv} ${n.teil === "zusammen" ? "zu zweit" : "allein"}: ${wertText(v.wert)} → ${wertText(n.wert)}`;
+  const teile = [];
+  if (n.wert !== undefined && typeof n.wert === "number") teile.push(`${n.wert > 0 ? "+" : "−"}${zahl(Math.abs(n.wert))} Punkte`);
+  if (v.name !== n.name) teile.push(`Name: ${v.name ?? "gewürfelt"} → ${n.name ?? "gewürfelt"}`);
+  if (n.inhalt?.art) teile.push(`${FREI_TEXT[n.inhalt.art] ?? n.inhalt.art}${n.inhalt.level ? `: ${e.levelTitel ?? n.inhalt.level}` : ""}`);
+  if (n.art && !n.inhalt) teile.push(`${FREI_TEXT[n.art] ?? n.art}${n.level ? `: ${lv}` : ""}`);
+  if (v.kontostand !== n.kontostand) teile.push(`Kontostand ${zahl(v.kontostand)} → ${zahl(n.kontostand)}`);
+  return teile.join(" · ");
+}
+
+function protokollListe(eintraege, neu = null) {
   if (!eintraege.length) return el("p", { class: "leise" }, "Noch keine Einträge.");
   return el("ul", { class: "liste" }, eintraege.map((e) => el("li", {},
-    el("div", { class: "zeilenkopf" }, el("span", {}, AKTION[e.aktion] ?? e.aktion, e.ergebnis === "abgelehnt" ? [" ", marke("abgelehnt", "rot")] : null),
-      el("span", { class: "wert leise klein" }, zeit(e.zeit))),
+    el("div", { class: "zeilenkopf" }, el("span", {}, AKTION[e.aktion] ?? e.aktion, e.ergebnis === "abgelehnt" ? [" ", marke("abgelehnt", "rot")] : null,
+        e.bezug ? el("span", { class: "leise" }, ` (#${e.bezug})`) : null),
+      el("span", { class: "wert leise klein" }, `#${e.nr} · ${zeit(e.zeit)}`)),
+    UMKEHRBAR.has(e.aktion) && e.nachher ? el("div", { class: "klein" }, wirkungText(e)) : null,
     el("div", { class: "leise klein" },
       e.passkey ? `mit „${e.passkey}“` : "ohne Anmeldung",
       e.ziel_art === "profil" && e.zielName ? ` · ${e.zielName} #${e.zielNummer}` : "",
       e.ziel_art === "profil-geloescht" ? " · Profil inzwischen gelöscht" : "",
-      e.grund ? ` · ${Object.hasOwn(GRUND, e.grund) ? GRUND[e.grund] : e.grund}` : ""))));
+      e.grund ? ` · ${Object.hasOwn(GRUND, e.grund) ? GRUND[e.grund] : e.grund}` : ""),
+    e.zurueckgenommen ? el("div", { class: "leise klein" }, "zurückgenommen") : null,
+    neu && UMKEHRBAR.has(e.aktion) && e.nachher && e.ziel && !e.zurueckgenommen ? el("div", { class: "knopfreihe klein-knoepfe" }, knopf("Rückgängig", () => zuruecknehmenDialog(e.nr, neu))) : null)));
 }
 
 async function protokollZeigen() {
@@ -481,7 +758,7 @@ async function protokollZeigen() {
     const liste = el("div"), mehr = el("div");
     const holen = async (vor) => {
       const r = await api("/api/protokoll", vor ? { vor } : {});
-      liste.append(protokollListe(r.eintraege));
+      liste.append(protokollListe(r.eintraege, () => protokollZeigen()));
       mehr.replaceChildren(r.weiter ? knopf("Ältere laden", () => holen(r.weiter)) : el("p", { class: "leise klein" }, "Ende des Protokolls. Einträge bleiben 400 Tage."));
     };
     seite("Protokoll", karte(null, liste, mehr));
@@ -540,7 +817,7 @@ function mehrZeigen() {
           try { await api("/api/ueberall-abmelden"); zustand.sitzung = null; zeigen("anmelden", "Überall abgemeldet."); }
           catch (f) { platz.replaceChildren(meldung(f.message)); }
         }, { klasse: "gefahr" })), platz),
-    el("p", { class: "leise klein" }, "Fehntjer Wölfe · Leitstand Stufe 1 (nur lesen)"));
+    el("p", { class: "leise klein" }, "Fehntjer Wölfe · Leitstand Stufe 2 (lesen und eingreifen)"));
 }
 
 // --- STEUERUNG ----------------------------------------------------------------------

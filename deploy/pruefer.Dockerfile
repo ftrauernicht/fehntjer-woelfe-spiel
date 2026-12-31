@@ -56,7 +56,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
-COPY server/package.json server/datenbank.mjs server/bestenliste.mjs ./server/
+COPY server/package.json server/datenbank.mjs server/levelmarkt-schema.mjs server/bestenliste.mjs server/levelmarkt.mjs ./server/
 COPY server/pruefer ./server/pruefer
 COPY src/logik ./src/logik
 COPY --from=bau /bau/ausgabe/pruefen ./ausgabe/pruefen

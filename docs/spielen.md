@@ -38,6 +38,7 @@ Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los
 | **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | **Levelmaker** | eigene Level bauen und probieren, siehe unten. Zuerst mit Schloss und „Noch N Level“; vorerst nur nach `?levelmaker` zu sehen |
+| **Markt** | Level aus dem Levelmaker teilen und die von anderen spielen, siehe unten. Nur im Bau mit `VITE_MARKT=an`, vorerst wie der Levelmaker nur nach `?levelmaker`. Mit sieben Kacheln stehen vier in einer Reihe |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
 | Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
@@ -175,8 +176,33 @@ stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Ent
   Probieren bringt keine Medaille, keine Fanshop-Punkte und keinen Fortschritt.
 - **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät. Wer ein Profil löscht, löscht seine
   Entwürfe mit.
+- **Für den Markt** merkt sich ein Entwurf den Lauf, wenn das Kind ihn beim Probieren vom Start bis ins
+  Ziel geschafft hat („Jetzt kannst du es im Markt zeigen.“). Ändert es danach etwas, passt der Lauf
+  nicht mehr, und es muss wieder durchspielen.
 - **Nur im Entwicklungsserver** steht auf der Liste „Eingebaut (DEV)“: Jedes eingebaute Level öffnet sich
   dort im Levelmaker, „Sichern“ lädt es als Bauplan herunter, unverändert mit derselben Prüfsumme.
+
+**Der Markt** ([ADR 0099](../decisions/0099-levelmarkt.md)) zeigt Level, die Kinder im Levelmaker
+gebaut haben. Oben die Reiter **Neu**, **Beliebt** (Favoriten doppelt, Fußbälle einfach, beides aus den
+letzten 30 Tagen), **Beste** (Schnitt der Fußbälle, gerechnet, als hätten schon drei Profile drei
+gegeben) und **Meine**, rechts der Filter **Alle / Allein / Zu zweit**; acht Karten je Seite. Eine
+Karte zeigt Name, Kulisse, „von …“ mit dem Namen aus der Wortliste und die Fußbälle. Die Seite eines
+Levels hat **Spielen**, **Favorit** (Herz), **Melden** (drei Gründe: „Nicht schaffbar“, „Gemein
+gebaut“, „Unpassendes Bild“) und darunter fünf Fußbälle zum Antippen; das eigene Level kann man nicht
+bewerten oder melden, dafür steht dort sein Status und „Aus dem Markt“. Zu zweit wählt vorher
+Spieler 2 sein Profil. Am Ziel gibt es beim ersten Schaffen 10 Fanshop-Punkte, für eigene Level
+keine; Bestenliste und Erfolge zählen Markt-Level nicht.
+
+**Einreichen** („Meine“, „Level einreichen“) zeigt die Entwürfe des Profils mit „✓ Selbst
+geschafft“, „Noch nicht geschafft“ oder „Schon im Markt“. Danach wählt das Kind bis zu drei
+Merkmale aus der Wortliste und tippt „In den Markt!“. Der Dienst nimmt das Level an, der
+Prüf-Arbeiter spielt den Lauf nach; bis dahin steht unter „Meine“ „Wird geprüft“. Höchstens drei
+am Tag, 20 im Markt. Ist der Schalter **„Level im Markt teilen“** aus (unter „Für Erwachsene“ beim
+Levelmaker, zuerst an), kann das Kind weiter Level aus dem Markt spielen, aber keine einreichen.
+**Favoriten** liegen auf dem Gerät mitsamt dem Level und stehen in der Levelauswahl im Reiter
+„Favoriten“, spielbar auch ohne Netz; beim Dienst liegt nur, welches Profil welches Level gemerkt
+hat, damit sie auf anderen Geräten auch da sind. Ohne „Online“ sagt der Markt „Der Markt ist noch
+nicht eingeschaltet.“ und führt über „Für Erwachsene“ zur Elternschranke.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
@@ -300,11 +326,13 @@ npx vite build --mode pruefen                                  # Prüfseite nach
 ABGLEICH_BESTENLISTE=an npm run abgleich-dienst                # Dienst mit den Wegen /bestenliste/…
 (cd server && PRUEFER_SEITE=../ausgabe/pruefen node pruefer/arbeiter.mjs)   # Arbeiter, gleiche Datenbank
 MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
+# Markt dazu: ABGLEICH_MARKT=an beim Dienst, VITE_MARKT=an beim Spiel
 ```
 
 | Variable | |
 |---|---|
 | `ABGLEICH_BESTENLISTE` | `an`: der Dienst bietet `/bestenliste/lauf`, `/stand`, `/liste`; sonst gibt es sie nicht |
+| `ABGLEICH_MARKT` | `an`: der Dienst bietet `/markt/einreichen`, `/liste`, `/level`, `/bewerten`, `/melden`, `/favorit`, `/favoriten`, `/zurueckziehen`; der Arbeiter prüft eingereichte Level mit (ADR 0099) |
 | `ABGLEICH_ZIEL` | nur Vite: wohin `/api` geht, Vorgabe `http://127.0.0.1:5290` |
 | `PRUEFER_SEITE` | Ordner der gebauten Prüfseite oder ihre Adresse |
 | `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
@@ -337,6 +365,8 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` (mit dem Bonuskonto aus dem Quiz), `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) und `…:quiz` (Klasse und Lernkartei, [ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)) |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
+| `fehntjer-woelfe:entwurf:<id>` | ein Entwurf des Levelmakers, mit dem Lauf fürs Einreichen und der Nummer im Markt ([ADR 0094](../decisions/0094-levelmaker-und-markt.md), [0099](../decisions/0099-levelmarkt.md)) |
+| `fehntjer-woelfe:marktfavorit:<profil>:<level>` | ein Favorit aus dem Markt mit dem ganzen Level, damit er ohne Netz spielbar ist ([ADR 0099](../decisions/0099-levelmarkt.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt

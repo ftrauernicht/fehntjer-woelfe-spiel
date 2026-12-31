@@ -1,5 +1,5 @@
 /**
- * WAS DER LEITSTAND ZEIGT, Stufe 1: nur lesen (ADR 0096).
+ * WAS DER LEITSTAND ZEIGT (ADR 0096). Die Eingriffe selbst stehen in aktionen.mjs.
  *
  * Alles aus Daten, die fuer Abgleich, Bestenliste und Fehlerberichte ohnehin beim
  * Dienst liegen. Gerechnet wird mit denselben Dateien wie im Spiel (src/logik/),
@@ -13,14 +13,14 @@
  * Die Tabellen des Abgleichs liest der Leitstand nie selbst, nur ueber die
  * Funktionen des Lesers in seinem Schema (schema.mjs, Befund H1).
  */
-import { lesen as erfolgeLesen } from "../../src/logik/erfolge.ts";
-import { bonusSumme, kontostand, lesen as fanshopLesen, verdient } from "../../src/logik/fanshop.ts";
+import { bonusSumme, verdient } from "../../src/logik/fanshop.ts";
 import { KATALOG } from "../../src/logik/fanshop-katalog.ts";
 import { KOOP_LEVEL, LEVEL_LISTE, levelEintrag } from "../../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../../src/logik/level-pruefsumme.ts";
 import { listenName, rangAusWert, unterscheidung } from "../../src/logik/bestenliste.ts";
-import { profilAus } from "../../src/logik/profile.ts";
+import { aufloesen, stellenIn } from "../quellkarten.mjs";
 import { Fehler, protokollieren } from "./gemeinsam.mjs";
+import { standLesen } from "./stand.mjs";
 
 export const SCHWELLE = 5;
 const TAG_MS = 24 * 3600_000;
@@ -35,22 +35,7 @@ const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const runden = (x, n = 1) => (x === null ? null : Math.round(x * 10 ** n) / 10 ** n);
 export const tagVon = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** Ein gespeicherter Stand, nachsichtig gelesen wie im Spiel. Kaputtes: null. */
-function standLesen(text) {
-  let s;
-  try { s = JSON.parse(text); } catch { return null; }
-  if (!s || typeof s !== "object") return null;
-  const teil = (n) => (s.teile && typeof s.teile === "object" && s.teile[n] ? JSON.stringify(s.teile[n]) : null);
-  return {
-    profil: profilAus(s.profil),
-    erfolge: erfolgeLesen(teil("erfolge")),
-    zusammen: erfolgeLesen(teil("zusammen")),
-    fanshop: fanshopLesen(teil("fanshop")),
-    teile: s.teile && typeof s.teile === "object" ? Object.keys(s.teile).sort() : [],
-  };
-}
-
-export function ansichten({ db, S, uhr }) {
+export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null }) {
   let zwischen = null;   // { bis, daten } - die Statistik, zehn Minuten
 
   async function statistikRechnen() {
@@ -159,18 +144,35 @@ export function ansichten({ db, S, uhr }) {
              letzte24h: zeilen.filter((z) => z.letztes >= jetzt - TAG_MS).length, meldungen: zeilen.reduce((a, z) => a + z.anzahl, 0) };
   };
 
+  /** Die Namen des Betreibers (Stufe 2): Map id -> Name, fuer alle oder fuer diese Profile. */
+  async function betreiberNamen(ids = null) {
+    const { rows } = await db.abfrage(`SELECT profil, inhalt FROM ${S}.aenderung WHERE art = 'name' AND aktiv
+      ${ids ? "AND profil = ANY ($1::text[])" : ""} ORDER BY nr`, ids ? [[...new Set(ids)]] : []);
+    return new Map(rows.filter((z) => typeof z.inhalt?.text === "string").map((z) => [z.profil, z.inhalt.text]));
+  }
+
+  /** "Mia (Flinker Wolf 7)": der Name des Betreibers vorn, der gewuerfelte dahinter. */
+  const nameMit = (s, b) => (s?.profil ? (b ? `${b} (${s.profil.name} ${s.profil.zahl})` : `${s.profil.name} ${s.profil.zahl}`) : "?");
+
   async function namenVon(ids) {
     if (!ids.length) return new Map();
     const { rows } = await db.abfrage(`SELECT id, stand FROM ${S}.abgleich_profile($1::text[])`, [[...new Set(ids)]]);
-    return new Map(rows.map((z) => { const s = standLesen(z.stand); return [z.id, s?.profil ? `${s.profil.name} ${s.profil.zahl}` : "?"]; }));
+    const b = await betreiberNamen(ids);
+    return new Map(rows.map((z) => [z.id, nameMit(standLesen(z.stand), b.get(z.id))]));
   }
 
   async function protokollZeilen(where = "", werte = [], grenze = 50) {
-    const { rows } = await db.abfrage(`SELECT p.nr, p.zeit, p.zugang, z.bezeichnung AS passkey, p.aktion, p.ziel_art, p.ziel, p.vorher, p.nachher, p.grund, p.bezug, p.ergebnis
+    // "zurueckgenommen": es gibt eine Ruecknahme, die selbst nicht wieder zurueckgenommen wurde -
+    // dann bietet die Seite dort kein "Rueckgaengig" mehr an (der Server prueft ohnehin selbst).
+    const { rows } = await db.abfrage(`SELECT p.nr, p.zeit, p.zugang, z.bezeichnung AS passkey, p.aktion, p.ziel_art, p.ziel, p.vorher, p.nachher, p.grund, p.bezug, p.ergebnis,
+        EXISTS (SELECT 1 FROM ${S}.protokoll r WHERE r.aktion = 'zurueckgenommen' AND r.bezug = p.nr
+          AND NOT EXISTS (SELECT 1 FROM ${S}.protokoll r2 WHERE r2.aktion = 'zurueckgenommen' AND r2.bezug = r.nr)) AS zurueckgenommen
       FROM ${S}.protokoll p LEFT JOIN ${S}.zugang z ON z.id = p.zugang ${where} ORDER BY p.nr DESC LIMIT ${grenze}`, werte);
     const namen = await namenVon(rows.filter((z) => z.ziel_art === "profil" && z.ziel).map((z) => z.ziel));
+    const titel = (n) => (typeof n === "string" ? (levelEintrag(n)?.titel ?? n) : null);
     return rows.map((z) => ({ ...z, nr: Number(z.nr), zielName: z.ziel_art === "profil" ? (namen.get(z.ziel) ?? null) : null,
-      zielNummer: z.ziel_art === "profil" && z.ziel ? unterscheidung(z.ziel) : null }));
+      zielNummer: z.ziel_art === "profil" && z.ziel ? unterscheidung(z.ziel) : null,
+      levelTitel: titel(z.nachher?.level ?? z.nachher?.inhalt?.level) }));
   }
 
   const istId = (v) => typeof v === "string" && /^[a-z0-9]{6,24}$/.test(v);
@@ -199,7 +201,14 @@ export function ansichten({ db, S, uhr }) {
       const z = (await fehlerZeilen()).find((x) => x.schluessel.startsWith(k.kennung));
       if (!z) throw new Fehler(404, "Diesen Eintrag gibt es nicht (mehr).");
       const b = z.beispiel;
-      return { kennung: k.kennung, anzahl: z.anzahl, erstes: z.erstes, letztes: z.letztes, browser: z.browser, zeichner: z.zeichner,
+      // Stufe 2: die Stellen gleich aufgeloest, wenn die Quellkarten des Baus eingehaengt sind.
+      const stellen = quellkarten ? stellenIn([b.stelle ?? "", ...(Array.isArray(b.stapel) ? b.stapel : [])].join("\n")).slice(0, 20) : [];
+      const aufgeloest = stellen.map((st) => {
+        const r = aufloesen(st, quellkarten, { frischMs: 5 * 60_000 });
+        const von = `${st.datei}:${st.zeile}:${st.spalte}`;
+        return r.fehler ? { von, fehler: r.fehler } : { von, quelle: r.quelle, zeile: r.quellZeile, spalte: r.quellSpalte, funktion: r.funktion, auszug: r.auszug };
+      });
+      return { kennung: k.kennung, quellkarten: quellkarten !== null, aufgeloest, anzahl: z.anzahl, erstes: z.erstes, letztes: z.letztes, browser: z.browser, zeichner: z.zeichner,
         text: b.text, stelle: b.stelle, stapel: Array.isArray(b.stapel) ? b.stapel : [], szene: b.szene, zustand: b.zustand, level: b.level,
         modus: b.modus, stand: b.stand, bau: b.bau, art: b.art, speicher: b.speicher, textur: b.textur, webview: b.webview };
     } },
@@ -212,14 +221,17 @@ export function ansichten({ db, S, uhr }) {
       const m = /^(.*?)\s*(\d{1,2})?$/.exec(text);
       const name = (m?.[1] ?? "").toLocaleLowerCase("de"), zahl = m?.[2] ? Number(m[2]) : null;
       const { rows } = await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile()`);
+      const vomBetreiber = await betreiberNamen(), ganz = text.toLocaleLowerCase("de");
       const treffer = [];
       for (const z of rows) {
         if (nummer && unterscheidung(z.id) !== nummer) continue;
         const s = standLesen(z.stand);
         if (!s?.profil) continue;
-        if (name && !s.profil.name.toLocaleLowerCase("de").includes(name)) continue;
-        if (zahl !== null && s.profil.zahl !== zahl) continue;
-        treffer.push({ id: z.id, name: s.profil.name, zahl: s.profil.zahl, nummer: unterscheidung(z.id), letzterAbgleich: z.abgleich });
+        const b = vomBetreiber.get(z.id) ?? null;
+        // Auch der Name, den der Betreiber vergeben hat, wird gefunden.
+        const passt = (!name || s.profil.name.toLocaleLowerCase("de").includes(name)) && (zahl === null || s.profil.zahl === zahl);
+        if (!passt && !(ganz && b?.toLocaleLowerCase("de").includes(ganz))) continue;
+        treffer.push({ id: z.id, name: s.profil.name, zahl: s.profil.zahl, betreiberName: b, nummer: unterscheidung(z.id), letzterAbgleich: z.abgleich });
         if (treffer.length > 20) break;
       }
       treffer.sort((a, b) => b.letzterAbgleich - a.letzterAbgleich);
@@ -233,17 +245,29 @@ export function ansichten({ db, S, uhr }) {
       const s = standLesen(z.stand);
       if (!s?.profil) throw new Fehler(422, "Der gespeicherte Stand ist nicht lesbar.");
       await protokollieren(db.abfrage, S, uhr, { zugang: ctx.sitzung.zugang, aktion: "profil-angesehen", zielArt: "profil", ziel: z.id });
-      const e = s.erfolge ?? { level: {} }, zu = s.zusammen ?? { level: {} }, f = s.fanshop;
+      // Stufe 2: was der Betreiber gesetzt hat. Punkte und Medaillen so, wie sie auf dem Geraet gelten.
+      const { lage, sicht } = await betreiberSicht(z.id, z.stand);
+      const e = lage.wirksam.erfolge, zu = lage.wirksam.zusammen, f = s.fanshop;
       const v = f ? verdient(e, SAISON, f.abschluesse, zu, KOOP) : null;
       const ausgegeben = f ? Object.values(f.besitz).reduce((a, b) => a + b, 0) : 0;
       const zeile = (x) => (x ? { rang: x.rang, baelle: x.baelle, zeit: x.zeit } : null);
+      const gesetzt = (teil, name) => !!lage.b.level[teil][name];
       return {
         id: z.id, name: s.profil.name, zahl: s.profil.zahl, nummer: unterscheidung(z.id), farbe: s.profil.farbe,
         bildcode: s.profil.code !== null, letzterAbgleich: z.abgleich, inListe: listenName(s.profil) !== null,
+        betreiber: sicht,
         punkte: f ? { raenge: v.raenge, meilensteine: v.meilensteine, abschluesse: v.abschluesse, bonus: bonusSumme(f), ausgegeben,
-                      kontostand: kontostand(f, e, SAISON, zu, KOOP) } : null,
-        level: [...LEVEL_LISTE, ...KOOP_LEVEL].map((l) => ({ name: l.name, titel: l.titel, art: KOOP.includes(l.name) ? "koop" : "saison",
-          allein: KOOP.includes(l.name) ? null : zeile(e.level[l.name]), zusammen: zeile(zu.level[l.name]) })),
+                      betreiber: lage.b.punkte, kontostand: lage.kontostand,
+                      // Ohne Betreiber und ohne Untergrenze 0: daraus rechnet die Vorschau einer Gutschrift.
+                      roh: v.summe + bonusSumme(f) - ausgegeben } : null,
+        level: [...LEVEL_LISTE, ...KOOP_LEVEL].map((l) => {
+          const koop = KOOP.includes(l.name);
+          return { name: l.name, titel: l.titel, art: koop ? "koop" : "saison",
+            allein: koop ? null : zeile(e.level[l.name]), zusammen: zeile(zu.level[l.name]),
+            alleinGespielt: koop ? null : zeile(lage.gespielt.erfolge.level[l.name]), zusammenGespielt: zeile(lage.gespielt.zusammen.level[l.name]),
+            alleinGesetzt: !koop && gesetzt("erfolge", l.name), zusammenGesetzt: gesetzt("zusammen", l.name),
+            frei: koop ? lage.b.frei.zusammen.includes(l.name) : lage.b.frei.saison.includes(l.name) };
+        }),
         fanshop: f ? {
           besitz: Object.entries(f.besitz).map(([id, preis]) => ({ id, name: ARTIKEL.get(id)?.name ?? id, preis })).sort((a, b) => a.name.localeCompare(b.name, "de")),
           getragen: Object.entries(f.angelegt).filter(([, w]) => w?.id).map(([platz, w]) => ({ platz, id: w.id, name: ARTIKEL.get(w.id)?.name ?? w.id })),
@@ -257,15 +281,21 @@ export function ansichten({ db, S, uhr }) {
       if (!e || !SUMME.has(e.name)) throw new Fehler(400, "Welches Level?");
       if (k.kategorie !== "allein" && k.kategorie !== "zuzweit") throw new Fehler(400, "allein oder zuzweit?");
       // Reihenfolge und Grenze (200) setzt die Funktion.
-      const { rows } = await db.abfrage(`SELECT * FROM ${S}.bestenliste_laeufe($1, $2)`, [e.name, k.kategorie]);
+      const { rows } = await db.abfrage(`SELECT * FROM ${S}.bestenliste_eintraege($1, $2)`, [e.name, k.kategorie]);
       const namen = await namenVon(rows.map((z) => z.profil));
       const aktuell = SUMME.get(e.name);
+      // Die letzte gueltige Korrektur je Lauf: Grund und Eintrag im Protokoll (zum Zuruecknehmen).
+      const korr = new Map((await db.abfrage(`SELECT DISTINCT ON (kennung) kennung, art, grund, protokoll FROM ${S}.bestenliste_korrektur
+          WHERE aktiv AND kennung = ANY ($1::text[]) ORDER BY kennung, nr DESC`, [[...new Set(rows.map((z) => z.kennung))]])).rows
+        .map((z) => [z.kennung, { art: z.art, grund: z.grund, protokoll: z.protokoll === null ? null : Number(z.protokoll) }]));
       return { level: e.name, titel: e.titel, kategorie: k.kategorie, eintraege: rows.map((z) => ({
         // Ohne die volle Profil-ID: Name und Nummer reichen, um das Profil ueber die Suche zu finden.
         nr: Number(z.nr), status: z.status, grund: z.grund, name: namen.get(z.profil) ?? "?", nummer: unterscheidung(z.profil),
         rang: rangAusWert(z.rang ?? z.vorab_rang) ?? null, baelle: z.baelle ?? z.vorab_baelle, zeitMs: z.zeit_ms ?? z.vorab_zeit_ms,
         vorlaeufig: (z.status === "wartet" || z.status === "pruefen") && z.vorab_rang !== null, eingereicht: z.eingereicht,
-        paar: z.kennung.slice(0, 8), spielerNr: z.spieler_nr, gast: z.gast, alteFassung: z.level_summe !== aktuell })) };
+        paar: z.kennung.slice(0, 8), spielerNr: z.spieler_nr, gast: z.gast, alteFassung: z.level_summe !== aktuell,
+        // Nur hier sichtbar: Oeffentlich steht ein korrigierter Eintrag wie jeder andere da.
+        korrigiert: z.korrigiert === true, korrektur: korr.get(z.kennung) ?? null })) };
     } },
 
     "/api/protokoll": { tun: async (k) => {
