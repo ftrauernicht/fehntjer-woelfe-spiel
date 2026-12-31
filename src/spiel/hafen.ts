@@ -11,6 +11,7 @@ import { HAFEN_ZIER, hafenZierStuecke } from "../logik/hafen-zier.js";
 import type { Level } from "../logik/level.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
+import { frontBild, levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -81,7 +82,8 @@ export class Hafen {
       const y = W.k(r.oben) + 14, nr = this.dunkel.length;
       this.dunkel.push({ von: W.k(r.von), bis: W.k(r.bis), oben: W.k(r.oben),
         flaeche: szene.add.rectangle(W.k(r.von), y, W.k(r.bis - r.von), boden - y, 0x101018, 0.35).setOrigin(0, 0).setDepth(TIEFE.dunkel),
-        front: szene.add.image(W.k(r.von), y, `zier-${levelName}-rumpf-${nr}`).setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.1) });
+        front: szene.add.image(W.k(r.von), y, frontBild(szene, `zier-${levelName}-rumpf-${nr}`, "rumpf", W.k(r.bis - r.von), boden - y))
+          .setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
     this.theken = (level.BUDEN ?? []).map(([x, zeile]) => teil("broetchen", W.k(x), W.k(zeile), TIEFE.figur));
     this.hungrige = (level.HUNGRIGE ?? []).map((e) => {
@@ -277,10 +279,12 @@ const NAH_HUNGRIG = 8;
 
 /** Die gemalten Lagen (kunst/hafen-kulisse.mjs), Stueck fuer Stueck. */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = hafenZierStuecke(L.LEVEL_BREITE, W.KACHEL);
   return HAFEN_ZIER.LAGEN.flatMap((z) => Array.from({ length: n }, (_, i) => ({ ...z, i, name: `zier-${levelName}-${z.lage}-${i}` })));
 }
 export function hafenLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
   for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
-  for (const i of (L.RUEMPFE ?? []).keys()) szene.load.image(`zier-${levelName}-rumpf-${i}`, `zier-${levelName}-rumpf-${i}.png`);
+  if (levelGemalt(levelName)) for (const i of (L.RUEMPFE ?? []).keys()) szene.load.image(`zier-${levelName}-rumpf-${i}`, `zier-${levelName}-rumpf-${i}.png`);
 }

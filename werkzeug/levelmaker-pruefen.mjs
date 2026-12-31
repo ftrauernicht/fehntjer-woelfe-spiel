@@ -172,7 +172,15 @@ const weltPunkt = async (x, z) => {
 };
 const weltTipp = async (x, z) => tipp(...Object.values(await weltPunkt(x, z)));
 const weltZiehen = async (x1, x2, z) => { const a = await weltPunkt(x1, z); const b = await wert(`l.weltPunkt(${x2}, ${z})`); await ziehen(a, b); };
-const werkzeug = async (w) => { await lmKnopf(`werkzeug-${w}`); return bis(`l.werkzeug === ${jsWert(w)}`); };
+/** Ein Werkzeug waehlen - steht es in einem anderen Reiter, erst den Reiter (wie ein Kind es tippt). */
+const werkzeug = async (w) => {
+  if (!(await lmNamen()).includes(`werkzeug-${w}`)) {
+    const r = await wert(`l.reiterFuer(${jsWert(w)})`);
+    await lmKnopf(`reiter-${r}`);
+    await bis(`l.reiter === ${jsWert(r)} && l.knoepfe.some((k) => k.name === ${jsWert(`werkzeug-${w}`)})`);
+  }
+  await lmKnopf(`werkzeug-${w}`); return bis(`l.werkzeug === ${jsWert(w)}`);
+};
 const bau = () => wert(`l.bau`);
 const regeln = async () => { await werten(`messhaken.scene.getScene("levelmaker").regelnJetzt()`); return wert(`({ befunde: l.befunde, marken: l.marken })`); };
 const neuLaden = async (suche = "") => {

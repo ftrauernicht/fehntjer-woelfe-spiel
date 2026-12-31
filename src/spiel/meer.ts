@@ -17,6 +17,7 @@ import { STILL, windAn, windLage, windSchub, windStrecke, WIND_VORLAUF, type Win
 import { MoorWasser } from "./moorwasser.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
+import { frontBild, levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -75,7 +76,9 @@ export class Meer {
     for (const [i, b] of (level.BOOTSHAEUSER ?? []).entries()) {
       fest(W.k(b.von), W.k(b.oben), W.k(b.bis - b.von), W.k(b.tuer - b.oben));
       this.haeuser.push({ von: W.k(b.von), bis: W.k(b.bis), oben: W.k(b.oben),
-        front: szene.add.image(W.k(b.von) - 24, W.k(b.oben) - 70, `zier-${levelName}-bootshaus-${i}`).setOrigin(0, 0).setDepth(TIEFE.haus) });
+        front: szene.add.image(W.k(b.von) - 24, W.k(b.oben) - 70,
+          frontBild(szene, `zier-${levelName}-bootshaus-${i}`, "bootshaus", W.k(b.bis - b.von) + 48, W.k(level.BODEN_ZEILE - b.oben) + 70))
+          .setOrigin(0, 0).setDepth(TIEFE.haus) });
     }
     if (level.VERLEIH) {
       const [x, zeile] = level.VERLEIH;
@@ -83,7 +86,8 @@ export class Meer {
       this.verleih = { bild, ruf: new Sprechblase(szene, bild.x, bild.y - W.k(3.3)).setDepth(TIEFE.figur + 0.1) };
     }
     // Die Voegel schwimmen IM Wasser: Der Wassersaum davor deckt ihre Wasserlinie zu.
-    for (const [x, zeile, name, spiegeln] of MEER_VOEGEL)
+    // Die Voegel gehoeren zum Timmeler Meer, an ihre Stellen dort; ein Level aus dem Levelmaker hat sie nicht.
+    if (levelGemalt(levelName)) for (const [x, zeile, name, spiegeln] of MEER_VOEGEL)
       teil(name, W.k(x), W.k(zeile), zeile >= level.BODEN_ZEILE + 0.3 ? TIEFE.vogel : -1).setOrigin(0.5, 1).setFlipX(spiegeln);
     for (const z of zierBilder(levelName, level)) szene.add.image(z.i * MEER_ZIER.BREIT, z.oben, z.name).setOrigin(0, 0).setDepth(z.tiefe);
     this.stellen(0);
@@ -222,10 +226,12 @@ export class Meer {
 
 /** Die gemalten Lagen (kunst/meer-kulisse.mjs), Stueck fuer Stueck. */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = meerZierStuecke(L.LEVEL_BREITE, W.KACHEL);
   return MEER_ZIER.LAGEN.flatMap((z) => Array.from({ length: n }, (_, i) => ({ ...z, i, name: `zier-${levelName}-${z.lage}-${i}` })));
 }
 export function meerLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
   for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
-  for (const i of (L.BOOTSHAEUSER ?? []).keys()) szene.load.image(`zier-${levelName}-bootshaus-${i}`, `zier-${levelName}-bootshaus-${i}.png`);
+  if (levelGemalt(levelName)) for (const i of (L.BOOTSHAEUSER ?? []).keys()) szene.load.image(`zier-${levelName}-bootshaus-${i}`, `zier-${levelName}-bootshaus-${i}.png`);
 }

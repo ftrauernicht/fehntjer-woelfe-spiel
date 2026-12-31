@@ -20,6 +20,8 @@ import { BELEGUNG_ALLEIN, BELEGUNG_SPIELER_1, BELEGUNG_SPIELER_2, Buendel, type 
 import { WOLF_FELDER, wolfZustand, type WolfZustand } from "./woelfe.js";
 import { KoopKamera } from "./koop-kamera.js";
 import { KoopStellen } from "./koop-stellen.js";
+import { bautenMalen, kiebitzeStellen, type Kiebitz } from "./koop-bauten.js";
+import { levelGemalt } from "./bauplan-zier.js";
 import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kameraZiel, KOOP, MAX_ABSTAND, naechster, zuWeit,
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
@@ -286,6 +288,8 @@ export class SzeneProbe extends Phaser.Scene {
   private koopKamera: KoopKamera | null = null;
   /** Nur im Koop-Level: Raeuberleiter, Platten, Doppelpass (koop-stellen.ts, ADR 0053); sonst null. */
   private koopStellen: KoopStellen | null = null;
+  /** Kiebitze am Weg in einem Level ohne Koop-Stellen (nur aus dem Levelmaker; die Koop-Stellen haben ihre eigenen). */
+  private kiebitze: Kiebitz[] = [];
   private declare wolf: Phaser.Physics.Arcade.Sprite;
   private info!: AtlasInfo;
   /** Nur noch die Tasten, die den Lauf verlassen; was gespielt wird, kommt aus `spieler`. */
@@ -847,7 +851,8 @@ export class SzeneProbe extends Phaser.Scene {
       // viel von der Schnittflaeche jedes Abschlusses sichtbar bleibt.
       // Wo Pflaster liegt (kunst/dorf-kulisse.mjs), waechst kein Gras: Seine
       // Halme staechen sonst durch die Steine. Dort ist gleich Erde.
-      const grasAb = Math.max(x0, Math.min(x1, hatMarkt(this.level)
+      // Pflaster gibt es nur gemalt, also nur in eingebauten Leveln (spiel/bauplan-zier.ts).
+      const grasAb = !levelGemalt(this.levelName) ? x0 : Math.max(x0, Math.min(x1, hatMarkt(this.level)
         ? (von >= MARKT_PFLASTER[0] && bis <= MARKT_PFLASTER[1] ? x1 : x0) : W.k(pflasterBis(this.level))));
       if (grasAb < x1)
         flaecheKacheln(this, "kulisse",
@@ -1357,6 +1362,9 @@ export class SzeneProbe extends Phaser.Scene {
 
     this.mitfahrerSuchen();
     if (this.spielerZahl > 1) this.koopAnlegen(breite, hoehe, oben);
+    // Was am Weg steht (Laterne, Kuh, Kiebitz), malen sonst die Koop-Stellen. Im Levelmaker gibt es das
+    // auch allein und ohne Koop-Stelle; kein eingebautes Level hat das. Nur Bild, nichts in der Pruefsumme.
+    this.kiebitze = !this.koopStellen && this.level.BAUTEN?.length ? bautenMalen(this, this.level, W.k(this.level.BODEN_ZEILE)) : [];
     if (this.probieren) this.probierenAb(this.probieren.ab);
 
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
@@ -3819,6 +3827,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (!weiter.length) return;
 
     // Koop-Level: Raeuberleiter, Platten, Doppelpass - vor dem Bewegen, damit der Schwung zaehlt.
+    if (this.kiebitze.length) kiebitzeStellen(this.kiebitze, weiter.map((l) => l.koerper.center.x), this.uhr);
     this.koopStellen?.schritt(dt, this.uhr, weiter.map(({ z, koerper, amBoden }) =>
       ({ nr: z.nr, lebt: z.lebt, amBoden, hockt: z.geduckt, koerper,
          nehmen: (dx: number, dy: number) => { z.wolf.x += dx; z.wolf.y += dy; } })));

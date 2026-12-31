@@ -190,11 +190,12 @@ meldet("Luecke zu weit", (b) => { b.level.GELAENDE[1] = [50, 80, 13]; b.level.KA
 // Eine Wand von 3,5 Kacheln ohne Zwischenstufe - die Sprunghoehe ist 3,08.
 meldet("Wand zu hoch", (b) => { b.level.GELAENDE = [[0, 40, 13], [44, 80, 13], [70, 80, 9.5], [84, 250, 13]]; },
   /Stadiontor .* zu erreichen/, 70);
-meldet("Fremder Baustein", (b) => { b.level.WAGEN = [{ von: 10, bis: 20 }]; }, /Nur Grundbausteine/);
+// Seit ADR 0097 hat der Levelmaker fuer jede Tabelle der eingebauten Level ein Werkzeug. Fremd bleiben
+// nur AUSNAHMEN (lehnt schon der Leser ab) und in einem Allein-Level die Stellen, die nur zu zweit gehen.
 meldet("Zu-zweit-Stelle im Allein-Level", (b) => { b.level.LEITERN = [{ x: 100, breite: 1, hoch: 4 }]; }, /Nur Grundbausteine/);
-meldet("Klappe im Levelmaker", (b) => { b.level.KLAPPEN = [{ x: 40, zeile: 13 }]; }, /bleiben leer/);
 meldet("Unbekanntes Teil", (b) => { b.level.DINGE = [[30, "rakete"]]; }, /Atlas/, 30);
-meldet("Schmuck als Ding", (b) => { b.level.DINGE = [[30, "busch"]]; }, /Atlas/, 30);
+// Dinge und Schmuck duerfen Plattform, Hindernis oder Schmuck sein (wie in den eingebauten Leveln), aber kein Gegner.
+meldet("Gegner als Ding", (b) => { b.level.DINGE = [[30, "fuchs"]]; }, /Atlas/, 30);
 meldet("Kein Boden am Start", (b) => { b.level.GELAENDE[0] = [0, 40, 12]; }, /Start bei x 3/);
 meldet("Ball schwebt", (b) => { b.level.BAELLE[0] = [41]; }, /Auflage/, 41);
 meldet("Tor ausserhalb", (b) => { b.level.STADION.x = 245; b.level.GELAENDE[3] = [84, 250, 13]; }, /Stadion .* passt/);

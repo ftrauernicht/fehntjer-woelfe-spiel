@@ -139,6 +139,8 @@ const NUR_ANZEIGE = new Set(["anzeige", "pokalSchau", "punkteFlug", "punkteFlug2
                              "auftragWeg", "auftragTasten", "auftragNichtWieder", "fluegelkreuze", "landschaft", "tageslauf", "fluessig",
                              // Zu zweit: Zoom und Kameras folgen jedes Bild den Woelfen.
                              "koopKamera",
+                             // Kiebitze am Weg ohne Koop-Stelle (nur aus dem Levelmaker): folgen jedes Bild Uhr und Woelfen.
+                             "kiebitze",
                              // Allein am Touch-Geraet: wie weit die Kamera links ueber den Rand darf; folgt jedes Bild den Knoepfen.
                              "kameraLinks",
                              // Karten, verlorene Punkte, Weg zur Fahne (spiel/schiri.ts): laeuft nach der Uhr aus.

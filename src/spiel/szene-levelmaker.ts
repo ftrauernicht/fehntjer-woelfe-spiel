@@ -1,19 +1,24 @@
 /**
  * DER LEVELMAKER (ADR 0094, Stufe 2) - eigene Level bauen und gleich probieren.
  *
- * Vier Seiten in einer Szene:
+ * Fuenf Seiten in einer Szene:
  *
  *   liste    die eigenen Entwuerfe als Karten, dazu "Neues Level"
  *   anlegen  allein oder zu zweit, Groesse, Kulisse
  *   name     zwei Raeder: Eigenschaft und Ding (logik/levelnamen.ts)
  *   bau      oben Name, Rueckgaengig, Wiederholen, Probieren; darunter die
  *            Uebersicht des ganzen Levels; in der Mitte das Level; unten die
- *            Bausteine
+ *            Bausteine, nach Reitern geordnet (Boden, Am Wasser, Bewegt ...),
+ *            ganz rechts der Radierer
+ *   eingebaut nur im Entwicklungsbau: ein eingebautes Level als Bauplan oeffnen
+ *            und unveraendert wieder sichern (Beweis "alles darstellbar")
  *
- * Was ein Baustein mit dem Level macht, steht in logik/levelmaker.ts; hier wird
- * nur getippt, gezogen und gezeichnet. Finger und Maus zuerst: Ein Tipp setzt,
- * Ziehen mit Boden, Wasser, Plattform und Steg zieht einen Streifen, Ziehen mit
- * allen anderen schiebt die Ansicht (mit zwei Fingern schiebt es immer).
+ * Was ein Baustein mit dem Level macht, steht in logik/levelmaker.ts und
+ * logik/levelmaker-teile.ts; hier wird nur getippt, gezogen und gezeichnet.
+ * Finger und Maus zuerst: Ein Tipp setzt, noch ein Tipp auf denselben Baustein
+ * nimmt seine naechste Stufe, Ziehen mit Streifen-Werkzeugen (Boden, Wasser,
+ * Plattform, Steg, fester Steg, Eis, Wind, Bretter) zieht einen Streifen, Ziehen
+ * mit allen anderen schiebt die Ansicht (mit zwei Fingern schiebt es immer).
  *
  * Die Szene hat zwei Kameras: die Hauptkamera fuer alles Feste (Knoepfe, Leisten)
  * und eine Weltkamera, verkleinert, fuer das Level. Was zur Welt gehoert, sieht
@@ -25,16 +30,18 @@
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { levelPlatzieren, type Platzierung, type Teile } from "../logik/auflage.js";
-import { BAUPLAN_LEVEL, bauplanEintrag, bauplanLesen, GROESSEN, type Groesse } from "../logik/bauplan.js";
-import { marktRegeln, MINDEST_BAELLE } from "../logik/bauregeln.js";
+import { BAUPLAN_LEVEL, bauplanAusLevel, bauplanEintrag, bauplanLesen, GROESSEN, type Groesse } from "../logik/bauplan.js";
+import { levelRegeln, marktRegeln, MINDEST_BAELLE } from "../logik/bauregeln.js";
 import { entwurfMachen } from "../logik/entwurf.js";
 import type { Level } from "../logik/level.js";
-import { KULISSEN, laufzeitLevelSetzen, type Kulisse } from "../logik/level-liste.js";
+import { ALLE_LEVEL, bauplanPakete, KULISSEN, laufzeitLevelSetzen, levelEintrag, type Kulisse } from "../logik/level-liste.js";
 import * as LM from "../logik/levelmaker.js";
+import * as LT from "../logik/levelmaker-teile.js";
 import { DINGE, EIGENSCHAFTEN, levelName, nameErlaubt } from "../logik/levelnamen.js";
 import { erdKachel, flaecheKacheln, stegBauen } from "./kulisse-bauen.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
-import { levelPakete, menueLaden, paketeLaden } from "./laden.js";
+import { menueLaden, paketDa, paketeLaden } from "./laden.js";
+import { dateiDa } from "./dateien.js";
 import { levelmakerOnline } from "./levelmaker-ablage.js";
 import { entwuerfe, entwurfLoeschen, entwurfPlatz, entwurfSpeichern, neueEntwurfId, type EntwurfEintrag } from "./levelmaker-entwuerfe.js";
 import type { LevelmakerDaten, LevelmakerProbe } from "./levelmaker-tuer.js";
@@ -46,24 +53,43 @@ const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
 const GRUEN = 0x2e8b3d;
 const WASSER = 0x273b33, WASSER_OBEN = 0x4e6f5c, MEERWASSER = 0x2a1b12, MEERWASSER_OBEN = 0x6b4630;
 
-/** Die feste Aufteilung des Bildes (Spielpixel, 720 hoch). */
-const OBEN_LEISTE = 64, UEBERSICHT = { y: 70, h: 44 }, SICHT = { y: 120, h: 486 }, UNTEN = { y: 612, h: 104 };
-/** So viel kleiner zeigt die Weltkamera das Level: Zeile 4,5 bis 15,5 passen in die Sicht. */
-const ZOOM = 0.9;
+/**
+ * Die feste Aufteilung des Bildes (Spielpixel, 720 hoch): oben Leiste und Uebersicht, in der Mitte
+ * das Level, darunter die Werkzeuge des gewaehlten Reiters, ganz unten die Reiter. Die Reiter sind
+ * 68 hoch: Auf dem Telefon quer (844 x 390) sind das noch 37 Bildpunkte fuer einen Kinderfinger.
+ */
+const OBEN_LEISTE = 64, UEBERSICHT = { y: 70, h: 44 }, SICHT = { y: 120, h: 426 }, UNTEN = { y: 552, h: 86 }, REITER_ZEILE = { y: 644, h: 72 };
+/** So viel kleiner zeigt die Weltkamera das Level: knapp elf Zeilen um MITTE_ZEILE passen in die Sicht. */
+const ZOOM = 0.82;
 /** Diese Zeile steht in der Mitte der Sicht. */
 const MITTE_ZEILE = 10;
 /** Ab so vielen Punkten Weg ist ein Tipp ein Wischen. */
 const WISCHEN_AB = 14;
 
-type Seite = "liste" | "anlegen" | "name" | "bau" | "loeschen";
-type Werkzeug = "boden" | "wasser" | "plattform" | "steg" | "ding" | "ball" | "pokal" | "fuchs" | "keiler" | "ziel" | "radierer";
-/** Diese Werkzeuge ziehen Streifen; mit allen anderen schiebt Ziehen die Ansicht. */
-const STREIFEN: readonly Werkzeug[] = ["boden", "wasser", "plattform", "steg"];
-const WERKZEUGE: ReadonlyArray<{ id: Werkzeug; wort: string }> = [
-  { id: "boden", wort: "Boden" }, { id: "wasser", wort: "Wasser" }, { id: "plattform", wort: "Plattform" },
-  { id: "steg", wort: "Steg" }, { id: "ding", wort: "Dinge" }, { id: "ball", wort: "Ball" }, { id: "pokal", wort: "Pokal" },
-  { id: "fuchs", wort: "Fuchs" }, { id: "keiler", wort: "Keiler" }, { id: "ziel", wort: "Ziel" }, { id: "radierer", wort: "Radierer" },
+type Seite = "liste" | "anlegen" | "name" | "bau" | "loeschen" | "eingebaut";
+/** Ein Grundbaustein (logik/levelmaker.ts) oder ein weiterer Baustein (id aus logik/levelmaker-teile.ts). */
+type Werkzeug = string;
+/** Die Grundbausteine aus Stufe 2, je in ihrem Reiter; die weiteren kommen aus TEIL_ARTEN. */
+const GRUND: ReadonlyArray<{ id: Werkzeug; wort: string; reiter: LT.Reiter; streifen?: true }> = [
+  { id: "boden", wort: "Boden", reiter: "boden", streifen: true }, { id: "wasser", wort: "Wasser", reiter: "boden", streifen: true },
+  { id: "plattform", wort: "Plattform", reiter: "boden", streifen: true }, { id: "steg", wort: "Steg", reiter: "boden", streifen: true },
+  { id: "fuchs", wort: "Fuchs", reiter: "gegner" }, { id: "keiler", wort: "Keiler", reiter: "gegner" },
+  { id: "ball", wort: "Ball", reiter: "sammeln" }, { id: "pokal", wort: "Pokal", reiter: "sammeln" }, { id: "ziel", wort: "Ziel", reiter: "sammeln" },
+  { id: "ding", wort: "Dinge", reiter: "zier" },
 ];
+/** Werkzeuge mit Auswahlleiste: welches Teil, welche Pflanze, welcher Bau am Weg. */
+const MIT_WAHL = ["ding", "schmuck", "bauten"];
+/** Die Werkzeuge eines Reiters, in der Reihenfolge der Leiste. */
+const werkzeugeIn = (r: LT.Reiter): Array<{ id: Werkzeug; wort: string }> =>
+  [...GRUND.filter((g) => g.reiter === r), ...LT.TEIL_ARTEN.filter((a) => a.reiter === r)].map(({ id, wort }) => ({ id, wort }));
+const reiterVon = (w: Werkzeug): LT.Reiter | null => GRUND.find((g) => g.id === w)?.reiter ?? LT.teilArt(w)?.reiter ?? null;
+const istStreifen = (w: Werkzeug): boolean => !!GRUND.find((g) => g.id === w)?.streifen || !!LT.teilArt(w)?.gezogen;
+
+/** Was levelPlatzieren hinstellt (auflage.ts) und der Levelmaker darum an seinem Platz zeichnet. */
+const PLATZ_TABELLEN = ["DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION", "SCHMUCK", "ZETTEL"];
+/** Was weltZeichnen selbst zeichnet oder gar nicht zeigt; alles andere zeigt levelmaker-teile.ts (bilderVon). */
+const SELBST_GEZEICHNET = new Set([...PLATZ_TABELLEN, "LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GRENZEN", "GELAENDE",
+  "KANAL", "FUECHSE", "KEILER", "AUSNAHMEN"]);
 
 interface Knopf { name: string; x: number; y: number; b: number; h: number; tun: () => void }
 interface Geste {
@@ -77,7 +103,12 @@ export class SzeneLevelmaker extends Phaser.Scene {
   bau: LM.Bau | null = null;
   entwurfId: string | null = null;
   werkzeug: Werkzeug = "boden";
+  reiter: LT.Reiter = "boden";
   ding = "";
+  pflanze = "";
+  baute = 0;
+  /** Welche Seite der Auswahlleiste zu sehen ist. */
+  private wahlSeite = 0;
   befunde: LM.KinderBefund[] = [];
   marken: LM.Sprungmarke[] = [];
   knoepfe: Knopf[] = [];
@@ -116,8 +147,9 @@ export class SzeneLevelmaker extends Phaser.Scene {
   preload(): void {
     ladeanzeigeAnhaengen(this, "levelmaker");
     menueLaden(this);
-    // Dieselben Pakete wie das Level beim Probieren (spiel/laden.ts): Alle Teile des Katalogs liegen darin.
-    paketeLaden(this, levelPakete(BAUPLAN_LEVEL));
+    // Die Teile aller Kulissen-Grundbausteine liegen in "gemein"; was nur eine Kulisse oder eine Mechanik
+    // braucht, kommt beim Oeffnen eines Levels dazu (paketeFuer, nachladen).
+    paketeLaden(this, ["gemein"]);
   }
 
   create(daten: LevelmakerDaten = {}): void {
@@ -167,6 +199,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     else if (seite === "anlegen") this.anlegenSeite();
     else if (seite === "name") this.nameSeite();
     else if (seite === "loeschen") this.loeschenSeite();
+    else if (seite === "eingebaut") this.eingebautSeite();
     else this.bauSeite();
   }
 
@@ -215,6 +248,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.vorschauBild(b, x - kb / 2 + 18, y + 18, kb - 36, 46);
       this.rundKnopf(`weg-${n}`, x + kb / 2 - 26, y - kh / 2 + 26, 22, "✕", () => { this.loeschen = e; this.zeigen("loeschen"); });
     }
+    // Nur im Entwicklungsbau: jedes eingebaute Level als Bauplan oeffnen (ADR 0097).
+    if (import.meta.env.DEV) this.knopf("eingebaut", B - 130, 52, 220, 60, "Eingebaut (DEV)", () => this.zeigen("eingebaut"));
     if (!levelmakerOnline())
       this.schrift(B / 2, 690, "Ohne Internet baust du an deinen Leveln weiter. Neue gibt es mit Internet.", 22, { farbe: "#ffffff", fett: true })
         .setStroke("#18181b", 5);
@@ -232,6 +267,52 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.loeschen = null;
       this.zeigen("liste");
     }, true);
+  }
+
+  /** NUR ENTWICKLUNGSBAU: die eingebauten Level, jedes laesst sich als Bauplan oeffnen. */
+  private eingebautSeite(): void {
+    const B = this.breite;
+    this.titel("Eingebaute Level", "Nur im Entwicklungsbau. Öffnen und unverändert sichern.");
+    for (const [i, e] of ALLE_LEVEL.entries())
+      this.knopf(`eingebaut-${e.name}`, B / 2 - 420 + (i % 4) * 280, 210 + Math.floor(i / 4) * 90, 260, 74, e.name, () => this.eingebautOeffnen(e.name));
+    this.knopf("zurueck", B / 2, 650, 280, 84, "Zurück", () => this.zeigen("liste"));
+  }
+
+  /**
+   * Ein eingebautes Level im Levelmaker (nur Entwicklungsbau): jeder Eintrag ein Teil (ROH), das Gerechnete
+   * fest. `bauplanText` gibt es unveraendert zurueck - mit derselben Pruefsumme (levelmaker-alle-pruefen.mjs).
+   */
+  eingebautOeffnen(name: string): void {
+    const e = levelEintrag(name);
+    if (!import.meta.env.DEV || !e) return;
+    const r = bauplanLesen(JSON.stringify(bauplanAusLevel(e)), { herkunft: "eingebaut" });
+    if (!r.ok) { this.hinweis("Dieses Level liest sich nicht als Bauplan."); return; }
+    this.bau = LM.bauAusEingebautem(r.bauplan, this.teile);
+    this.entwurfId = null;
+    this.verlauf = []; this.vor = [];
+    this.zurueckNach = null;
+    this.reiter = "boden"; this.werkzeug = "radierer";
+    this.zeigen("bau");
+  }
+
+  /** In welchem Reiter ein Werkzeug steht (fuer die Pruefung; der Radierer steht immer da). */
+  reiterFuer(w: Werkzeug): LT.Reiter | null { return reiterVon(w); }
+
+  /** Der Bauplan, wie er jetzt gespeichert wuerde - fuer die Pruefung und "Sichern". */
+  bauplanText(): string | null {
+    return this.bau ? JSON.stringify(LM.bauZuBauplan(this.bau, this.teile)) : null;
+  }
+
+  /** Nur Entwicklungsbau: den Bauplan des eingebauten Levels als Datei herunterladen. */
+  private sichern(): void {
+    const text = this.bauplanText(), bau = this.bau;
+    if (!text || !bau?.eingebaut) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = `${bau.eingebaut}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    this.hinweis("Gesichert.");
   }
 
   /** ANLEGEN: wer spielt, wie lang, wo. */
@@ -289,7 +370,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.bau = LM.neuerBau(this.neu.typ, this.neu.kulisse, this.neu.groesse, this.neu.name);
     this.entwurfId = neueEntwurfId();
     this.verlauf = []; this.vor = [];
-    this.werkzeug = "boden"; this.ding = LM.DINGE_JE_KULISSE[this.bau.kulisse][0]!;
+    this.werkzeug = "boden"; this.reiter = "boden";
     this.zurueckNach = null;
     this.speichern();
     this.zeigen("bau");
@@ -300,22 +381,44 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.bau = e.gelesen.bau;
     this.entwurfId = e.gelesen.entwurf.id;
     this.verlauf = []; this.vor = [];
-    if (!LM.DINGE_JE_KULISSE[this.bau.kulisse].includes(this.ding)) this.ding = LM.DINGE_JE_KULISSE[this.bau.kulisse][0]!;
+    if (this.reiter === "zuzweit" && this.bau.typ !== "zuzweit") { this.reiter = "boden"; this.werkzeug = "boden"; }
     this.zurueckNach = sicht ?? null;
     this.zeigen("bau");
   }
 
   // --- DER BAU -------------------------------------------------------------------
 
+  /** Die Pakete, die der Bau jetzt braucht: die seiner Kulisse, seiner Mechaniken und der Werkzeuge im Reiter. */
+  private paketeFuer(bau: LM.Bau): string[] {
+    const aus = bauplanPakete(bau.kulisse, LM.bauTabellen(bau));
+    for (const w of [...werkzeugeIn(this.reiter).map((x) => x.id), this.werkzeug]) {
+      const p = LT.teilArt(w)?.paket;
+      if (p && !aus.includes(p)) aus.push(p);
+    }
+    return aus.filter((p) => !paketDa(p) && dateiDa(`kulisse-${p}.json`));
+  }
+
+  /** Laedt Pakete nach und zeigt dann die Seite neu. Waehrenddessen steht "Einen Moment" da. */
+  private nachladen(pakete: readonly string[]): void {
+    this.schrift(this.breite / 2, 360, "Einen Moment …", 34, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 7);
+    paketeLaden(this, pakete);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => { if (this.seite === "bau") this.zeigen("bau"); });
+    this.load.start();
+  }
+
   private bauSeite(): void {
     const bau = this.bau!, B = this.breite;
+    const fehlt = this.paketeFuer(bau);
+    if (fehlt.length) { this.welt.setVisible(false); this.nachladen(fehlt); return; }
     // Oben: zurueck, Name, Rueckgaengig, Wiederholen, Probieren.
     this.ui.add(this.add.rectangle(0, 0, B, OBEN_LEISTE + UEBERSICHT.h + 12, 0xf4f4f2).setOrigin(0, 0));
-    this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => { this.speichern(); this.zeigen("liste"); });
-    this.passend(this.schrift(170, 34, levelName(bau.name[0], bau.name[1]), 28, { fett: true, ursprung: [0, 0.5] }), B - 720);
+    this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => { this.speichern(); this.zeigen(bau.eingebaut ? "eingebaut" : "liste"); });
+    this.passend(this.schrift(170, 34, bau.eingebaut ? `${bau.eingebaut} (eingebaut)` : levelName(bau.name[0], bau.name[1]), 28,
+      { fett: true, ursprung: [0, 0.5] }), B - 720);
     this.knopf("rueckgaengig", B - 520, 34, 90, 56, "↶", () => this.rueckgaengig());
     this.knopf("wiederholen", B - 420, 34, 90, 56, "↷", () => this.wiederholen());
-    this.knopf("probieren", B - 175, 34, 300, 56, "▶ Probieren", () => this.probieren(), true);
+    if (bau.eingebaut) this.knopf("sichern", B - 175, 34, 300, 56, "Sichern", () => this.sichern(), true);
+    else this.knopf("probieren", B - 175, 34, 300, 56, "▶ Probieren", () => this.probieren(), true);
     // Die Uebersicht: das ganze Level klein; antippen oder ziehen springt dorthin.
     const ue = this.add.rectangle(20, UEBERSICHT.y, B - 40, UEBERSICHT.h, 0x8fc5e8).setOrigin(0, 0).setStrokeStyle(2, SCHWARZ);
     this.ui.add(ue);
@@ -339,36 +442,73 @@ export class SzeneLevelmaker extends Phaser.Scene {
     }).setOrigin(0, 0).setInteractive({ useHandCursor: true }).setName("status");
     this.statusText.on("pointerup", () => this.befundZeigen());
     this.ui.add(this.statusText);
-    // Unten: die Bausteine.
+    // Unten: die Werkzeuge des Reiters, darunter die Reiter und der Radierer.
     this.ui.add(this.add.rectangle(0, UNTEN.y - 6, B, 720 - UNTEN.y + 6, 0xf4f4f2).setOrigin(0, 0));
-    const n = WERKZEUGE.length, wb = Math.min(122, (B - 20) / n);
+    this.ui.add(this.add.rectangle(0, REITER_ZEILE.y - 4, B, 720 - REITER_ZEILE.y + 4, 0xdcdcd8).setOrigin(0, 0));
+    const werkzeuge = werkzeugeIn(this.reiter), n = werkzeuge.length, wb = Math.min(150, (B - 20) / n);
     const x0 = (B - n * wb) / 2 + wb / 2, my = UNTEN.y + UNTEN.h / 2;
-    for (const [i, w] of WERKZEUGE.entries()) this.werkzeugKnopf(w.id, w.wort, x0 + i * wb, my, wb - 8, UNTEN.h - 6);
-    if (this.werkzeug === "ding") this.dingLeiste();
+    for (const [i, w] of werkzeuge.entries()) this.werkzeugKnopf(w.id, w.wort, x0 + i * wb, my, wb - 8, UNTEN.h - 6);
+    const reiter = LT.REITER.filter((r) => r.id !== "zuzweit" || bau.typ === "zuzweit");
+    const rad = 150, rb = Math.min(170, (B - 30 - rad) / reiter.length), ry = REITER_ZEILE.y + REITER_ZEILE.h / 2;
+    for (const [i, r] of reiter.entries()) this.reiterKnopf(r.id, r.wort, r.bild, 10 + rb * i + rb / 2, ry, rb - 6, REITER_ZEILE.h - 4);
+    this.werkzeugKnopf("radierer", "Radierer", B - 10 - rad / 2, ry, rad - 6, REITER_ZEILE.h - 4, true);
+    if (MIT_WAHL.includes(this.werkzeug)) this.wahlLeiste();
     this.weltZeichnen();
     this.sichtSetzen(this.zurueckNach !== null ? W.k(this.zurueckNach) : this.sichtBreite() / 2 - W.k(1));
     this.regelnBald(0);
   }
 
-  private werkzeugKnopf(id: Werkzeug, wort: string, x: number, y: number, b: number, h: number): void {
+  /** Ein Reiter: Bild und Wort nebeneinander; der gewaehlte ist rot. */
+  private reiterKnopf(id: LT.Reiter, wort: string, bild: string, x: number, y: number, b: number, h: number): void {
+    const an = this.reiter === id;
+    const rahmen = this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(12).setStrokeStyle(3, SCHWARZ);
+    this.ui.add(rahmen);
+    this.atlasBild(bild, x - b / 2 + 26, y, 40, h - 12);
+    this.passend(this.schrift(x + 20, y, wort, 22, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 60);
+    this.anmelden({ name: `reiter-${id}`, x, y, b, h, tun: () => {
+      if (this.reiter === id) return;
+      this.reiter = id;
+      if (this.werkzeug !== "radierer") this.werkzeug = werkzeugeIn(id)[0]!.id;
+      this.zeigen("bau");
+    } }, rahmen);
+  }
+
+  /** Ein Bild aus dem Atlas, eingepasst; fehlt es (noch), bleibt die Stelle leer. */
+  private atlasBild(frame: string, x: number, y: number, b: number, h: number): boolean {
+    if (!frame || !this.textures.get("kulisse").has(frame)) return false;
+    const i = this.add.image(x, y, "kulisse", frame);
+    i.setScale(Math.min(b / i.width, h / i.height));
+    this.ui.add(i);
+    return true;
+  }
+
+  private werkzeugKnopf(id: Werkzeug, wort: string, x: number, y: number, b: number, h: number, flach = false): void {
     const an = this.werkzeug === id;
     const rahmen = this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(14).setStrokeStyle(3, SCHWARZ);
     this.ui.add(rahmen);
-    this.werkzeugBild(id, x, y - 12, b * 0.7, h * 0.5, an);
-    this.passend(this.schrift(x, y + h / 2 - 17, wort, 18, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 6);
-    this.anmelden({ name: `werkzeug-${id}`, x, y, b, h, tun: () => { this.werkzeug = id; this.zeigen("bau"); } }, rahmen);
+    if (flach) {
+      this.werkzeugBild(id, x - b / 2 + 28, y, 44, h - 10, an);
+      this.passend(this.schrift(x + 18, y, wort, 20, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 64);
+    } else {
+      this.werkzeugBild(id, x, y - 12, b * 0.7, h * 0.5, an);
+      this.passend(this.schrift(x, y + h / 2 - 17, wort, 18, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 6);
+    }
+    this.anmelden({ name: `werkzeug-${id}`, x, y, b, h, tun: () => {
+      if (this.werkzeug !== id) this.wahlSeite = 0;
+      this.werkzeug = id;
+      const r = reiterVon(id);
+      if (r) this.reiter = r;
+      this.zeigen("bau");
+    } }, rahmen);
   }
 
-  /** Ein Bild je Baustein: aus dem Atlas, wo es ihn gibt; Wasser und Radierer gezeichnet. */
+  /** Ein Bild je Baustein: aus dem Atlas, wo es eins gibt; sonst gezeichnet. */
   private werkzeugBild(id: Werkzeug, x: number, y: number, b: number, h: number, an: boolean): void {
-    const bild = (frame: string) => {
-      if (!this.textures.get("kulisse").has(frame)) return;
-      const i = this.add.image(x, y, "kulisse", frame);
-      i.setScale(Math.min(b / i.width, h / i.height));
-      this.ui.add(i);
-    };
+    const bild = (frame: string) => { this.atlasBild(frame, x, y, b, h); };
     const g = this.add.graphics();
     this.ui.add(g);
+    const kasten = (farbe: number, bh = 0.6) => g.fillStyle(farbe).fillRoundedRect(x - b / 2, y - h * bh / 2, b, h * bh, 6)
+      .lineStyle(2, SCHWARZ).strokeRoundedRect(x - b / 2, y - h * bh / 2, b, h * bh, 6);
     switch (id) {
       case "boden": bild("moor-mitte"); return;
       case "wasser":
@@ -376,7 +516,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
         return;
       case "plattform": bild("moor-links"); return;
       case "steg": bild("bohlen-mittel"); return;
-      case "ding": bild(this.ding || "torf-1"); return;
+      case "ding": bild(this.ding || LM.dingeJeKulisse(this.bau!.kulisse, this.teile)[0] || "torf-1"); return;
+      case "schmuck": bild(this.pflanze || LM.pflanzenJeKulisse(this.bau!.kulisse, this.teile)[0] || "birke"); return;
       case "ball": bild("ball"); return;
       case "pokal": bild("pokal-gold"); return;
       case "fuchs": bild("fuchs"); return;
@@ -386,22 +527,57 @@ export class SzeneLevelmaker extends Phaser.Scene {
         g.fillStyle(an ? WEISS : 0xf2a5a0).fillRoundedRect(x - b * 0.32, y - h * 0.28, b * 0.64, h * 0.56, 8)
           .lineStyle(3, SCHWARZ).strokeRoundedRect(x - b * 0.32, y - h * 0.28, b * 0.64, h * 0.56, 8)
           .lineBetween(x - b * 0.05, y - h * 0.28, x - b * 0.05, y + h * 0.28);
+        return;
+      // Was es im Atlas nicht als eigenes Bild gibt: in den Farben, in denen der Levelmaker es zeichnet.
+      case "eis": kasten(0xbfe6f5, 0.35); return;
+      case "mauer": kasten(0x9b3b2a, 0.9); return;
+      case "leiter": kasten(0x9b3b2a, 0.8); return;
+      case "rumpf": kasten(0x2f4f6f, 0.6); return;
+      case "bootshaus": kasten(0x8f3b2b, 0.8); return;
+      case "haus": g.fillStyle(0x6e2a1f).fillTriangle(x - b / 2, y - h * 0.05, x, y - h * 0.45, x + b / 2, y - h * 0.05);
+        g.fillStyle(0xc9b79c).fillRect(x - b * 0.4, y - h * 0.05, b * 0.8, h * 0.45); return;
+      case "bollerwagen": g.fillStyle(0x3b6ea5).fillRect(x - b * 0.4, y - h * 0.2, b * 0.8, h * 0.3);
+        g.fillStyle(SCHWARZ).fillCircle(x - b * 0.25, y + h * 0.18, h * 0.1).fillCircle(x + b * 0.25, y + h * 0.18, h * 0.1); return;
+      case "bauten": bild("eckfahne-an"); return;
     }
+    bild(LT.teilArt(id)?.bild ?? "");
   }
 
-  /** Mit "Dinge": welches Teil der Kulisse - eine kleine Auswahl ueber den Bausteinen. */
-  private dingLeiste(): void {
-    const namen = LM.DINGE_JE_KULISSE[this.bau!.kulisse], B = this.breite, b = 140, y = UNTEN.y - 50;
-    const x0 = B / 2 - ((namen.length - 1) * (b + 12)) / 2;
-    for (const [i, name] of namen.entries()) {
-      const x = x0 + i * (b + 12), an = this.ding === name;
-      const r = this.add.rectangle(x, y, b, 76, an ? ROT : WEISS).setRounded(14).setStrokeStyle(3, SCHWARZ);
+  /**
+   * Dinge, Pflanzen, Bauten am Weg: welches - EINE Reihe ueber den Werkzeugen, damit vom Level genug zu
+   * sehen bleibt. Passt nicht alles hinein, blaettern zwei Pfeile weiter.
+   */
+  private wahlLeiste(): void {
+    const bau = this.bau!, B = this.breite;
+    const wahl: Array<{ name: string; bild: string; wort?: string; an: boolean; tun: () => void }> =
+      this.werkzeug === "ding" ? LM.dingeJeKulisse(bau.kulisse, this.teile).map((n) => ({ name: n, bild: n, an: this.ding === n, tun: () => { this.ding = n; } }))
+      : this.werkzeug === "schmuck" ? LM.pflanzenJeKulisse(bau.kulisse, this.teile).map((n) => ({ name: n, bild: n, an: this.pflanze === n, tun: () => { this.pflanze = n; } }))
+      : LT.BAUTEN_ARTEN.map((n, i) => ({ name: n, bild: "", wort: LT.teilArt("bauten")!.stufen[i], an: this.baute === i, tun: () => { this.baute = i; } }));
+    if (this.werkzeug === "ding" && !wahl.some((w) => w.an) && wahl[0]) { this.ding = wahl[0].name; wahl[0].an = true; }
+    if (this.werkzeug === "schmuck" && !wahl.some((w) => w.an) && wahl[0]) { this.pflanze = wahl[0].name; wahl[0].an = true; }
+    const b = 104, h = 70, luecke = 8, y = UNTEN.y - 46, platz = Math.max(3, Math.floor((B - 40) / (b + luecke)));
+    const blaettern = wahl.length > platz, jeSeite = blaettern ? platz - 2 : platz;
+    const seiten = Math.ceil(wahl.length / jeSeite);
+    // Die Seite mit dem Gewaehlten zuerst, sonst die zuletzt angesehene.
+    if (this.wahlSeite >= seiten) this.wahlSeite = 0;
+    const zeigen = wahl.slice(this.wahlSeite * jeSeite, (this.wahlSeite + 1) * jeSeite);
+    const n = zeigen.length + (blaettern ? 2 : 0);
+    let x = B / 2 - ((n - 1) * (b + luecke)) / 2;
+    const chip = (name: string, an: boolean, tun: () => void, malen: (x: number) => void) => {
+      const r = this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(14).setStrokeStyle(3, SCHWARZ);
       this.ui.add(r);
-      const bild = this.add.image(x, y, "kulisse", name);
-      bild.setScale(Math.min((b - 20) / bild.width, 60 / bild.height));
-      this.ui.add(bild);
-      this.anmelden({ name: `ding-${name}`, x, y, b, h: 76, tun: () => { this.ding = name; this.zeigen("bau"); } }, r);
-    }
+      malen(x);
+      this.anmelden({ name, x, y, b, h, tun }, r);
+      x += b + luecke;
+    };
+    if (blaettern) chip("wahl-zurueck", false, () => { this.wahlSeite = (this.wahlSeite + seiten - 1) % seiten; this.zeigen("bau"); },
+      (cx) => this.schrift(cx, y, "◀", 30, { fett: true }));
+    for (const w of zeigen) chip(`wahl-${w.name}`, w.an, () => { w.tun(); this.zeigen("bau"); }, (cx) => {
+      if (!this.atlasBild(w.bild, cx, y, b - 18, h - 14))
+        this.passend(this.schrift(cx, y, w.wort ?? w.name, 18, { fett: true, farbe: w.an ? "#ffffff" : "#18181b" }), b - 10);
+    });
+    if (blaettern) chip("wahl-weiter", false, () => { this.wahlSeite = (this.wahlSeite + 1) % seiten; this.zeigen("bau"); },
+      (cx) => this.schrift(cx, y, "▶", 30, { fett: true }));
   }
 
   // --- DIE WELT ZEICHNEN ----------------------------------------------------------
@@ -461,7 +637,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
           [0, 1].map((j) => pfaehle.find((p) => p.nr === i * 2 + j)?.y ?? W.k(13)), kbm.hoehe, 4).destroy();
       // Die Teile, wo die Regel sie hinstellt (auflage.ts). Was schwebt oder steckt, bekommt einen roten Rahmen.
       for (const p of this.platz!.teile) {
-        if (!["DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION"].includes(p.tabelle)) continue;
+        if (!PLATZ_TABELLEN.includes(p.tabelle)) continue;
         if (p.tabelle === "STADION" && bau.ziel === null) continue;
         const tm = t[p.name];
         if (!tm) continue;
@@ -478,6 +654,14 @@ export class SzeneLevelmaker extends Phaser.Scene {
           g.fillTriangle(W.k(bis) + 10, W.k(z) + 8, W.k(bis) - 4, W.k(z), W.k(bis) - 4, W.k(z) + 16);
           this.add.image(W.k(x), W.k(z), "kulisse", art).setOrigin(0.5, 1).setScale(masz).setDepth(5);
         }
+      // Alle weiteren Tabellen: wie levelmaker-teile.ts sie zeigt (Kahn, Klappe, Muehle, Raeuberleiter ...).
+      for (const [tab, wert] of Object.entries(L as unknown as Record<string, unknown>)) {
+        if (SELBST_GEZEICHNET.has(tab) || wert === undefined) continue;
+        const eintraege = LT.EINZELWERT.has(tab) ? [wert] : Array.isArray(wert) ? wert : [];
+        // Die Stege aus dem Werkzeug "Steg" stehen schon da (stegBauen); nur weitere Einwegboeden kommen dazu.
+        for (const e of tab === "EINWEG" ? eintraege.slice(bau.stege.length) : eintraege)
+          for (const b of LT.bilderVon(tab, e, t, L.BODEN_ZEILE)) this.bildMalen(b);
+      }
       // Der Start: Hier steht der Wolf.
       this.add.image(W.k(LM.START), W.k(LM.BODEN), "wolf-titel", "idle-00").setScale(this.wolfMasz * 0.9)
         .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setDepth(5);
@@ -491,6 +675,34 @@ export class SzeneLevelmaker extends Phaser.Scene {
         }).setOrigin(0.5).setDepth(7);
       }
     });
+  }
+
+  /** Ein Bild aus levelmaker-teile.ts in der Welt. */
+  private bildMalen(b: LT.Bild): void {
+    const tiefe = 4;
+    if (b.a === "teil") {
+      if (!this.textures.get("kulisse").has(b.name)) return;
+      this.add.image(b.x, b.y, "kulisse", b.name).setOrigin(b.ux ?? 0, b.uy ?? 1).setScale(this.masz * (b.masz ?? 1))
+        .setAngle(b.winkel ?? 0).setAlpha(b.alpha ?? 1).setDepth(tiefe);
+    } else if (b.a === "kasten") {
+      if ((b.alpha ?? 1) <= 0) return;
+      this.add.rectangle(b.x, b.y, b.b, b.h, b.farbe, b.alpha ?? 0.85).setOrigin(0, 0).setStrokeStyle(2, SCHWARZ, 0.6).setDepth(tiefe - 0.5);
+    } else if (b.a === "kreis") {
+      this.add.circle(b.x, b.y, b.r).setStrokeStyle(6, b.farbe, 0.9).setDepth(tiefe - 0.6);
+    } else {
+      const g = this.add.graphics().setDepth(tiefe + 1).lineStyle(5, WEISS, 0.9);
+      const p = b.punkte;
+      for (let i = 1; i < p.length; i++) g.lineBetween(p[i - 1]![0], p[i - 1]![1], p[i]![0], p[i]![1]);
+      if (b.pfeil && p.length >= 2) {
+        // Pfeilspitzen an beiden Enden: Es faehrt hin und her.
+        g.fillStyle(WEISS, 0.95);
+        for (const [a, c] of [[p[1]!, p[0]!], [p[p.length - 2]!, p[p.length - 1]!]] as const) {
+          const w = Math.atan2(c[1] - a[1], c[0] - a[0]), l = 14;
+          g.fillTriangle(c[0] + Math.cos(w) * 4, c[1] + Math.sin(w) * 4, c[0] - Math.cos(w - 0.5) * l, c[1] - Math.sin(w - 0.5) * l,
+            c[0] - Math.cos(w + 0.5) * l, c[1] - Math.sin(w + 0.5) * l);
+        }
+      }
+    }
   }
 
   /** Die Sprungmarken: ein Bogen von Kante zu Kante und ein Schild darueber. */
@@ -522,6 +734,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
     for (const [v, b, z] of bau.stege) g.fillStyle(0x8a5a2b).fillRect(X(v), Y(z), (b - v) * s, 3);
     for (const [x] of bau.baelle) g.fillStyle(WEISS).fillRect(X(x), y0 + 6, 2, 6);
     for (const [x] of [...bau.fuechse, ...bau.keiler]) g.fillStyle(0xd2691e).fillRect(X(x) - 1, y0 + 14, 3, 6);
+    for (const t of bau.teile) {
+      const q = LM.teilKasten(bau, t, this.teile);
+      if (q) g.fillStyle(0x8a5a2b).fillRect(X(q.von), Math.max(y0 + 2, Y(q.oben)), Math.max(2, (q.bis - q.von) * s), 4);
+    }
     if (bau.ziel !== null) g.fillStyle(ROT).fillRect(X(bau.ziel), y0 + 2, Math.max(4, 7 * s), h - 4);
   }
 
@@ -581,7 +797,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.vorschauWeg();
       return;
     }
-    this.geste = { id: p.id, art: STREIFEN.includes(this.werkzeug) ? "zeichnen" : "tippen", startX: p.x, startY: p.y,
+    this.geste = { id: p.id, art: istStreifen(this.werkzeug) ? "zeichnen" : "tippen", startX: p.x, startY: p.y,
       welt: { x: w.x, y: w.y }, scroll: this.sichtMitte() };
   }
 
@@ -608,12 +824,12 @@ export class SzeneLevelmaker extends Phaser.Scene {
 
   private vorschauZeigen(a: { x: number; y: number }, b: { x: number; y: number }): void {
     const von = Math.floor(Math.min(a.x, b.x) / W.KACHEL), bis = Math.ceil(Math.max(a.x, b.x) / W.KACHEL);
-    const zeile = this.werkzeug === "boden" || this.werkzeug === "wasser" ? LM.BODEN : Math.round(a.y / W.KACHEL);
+    const zeile = ["boden", "wasser", "eis", "wind", "niedrig"].includes(this.werkzeug) ? LM.BODEN : Math.round(a.y / W.KACHEL);
     if (!this.vorschau) {
       [this.vorschau] = this.inDieWelt(() => { this.add.rectangle(0, 0, 1, 1, ROT, 0.3).setOrigin(0, 0).setDepth(10).setStrokeStyle(3, ROT); }) as
         [Phaser.GameObjects.Rectangle];
     }
-    const y = W.k(zeile), unten = this.werkzeug === "steg" ? y + 14 : W.k(16);
+    const y = W.k(zeile), unten = this.werkzeug === "steg" || this.werkzeug === "bretter" ? y + 14 : W.k(16);
     this.vorschau!.setPosition(W.k(von), y).setSize(W.k(bis - von), unten - y);
   }
 
@@ -634,6 +850,16 @@ export class SzeneLevelmaker extends Phaser.Scene {
       case "fuchs": case "keiler": a = LM.gegnerSetzen(bau, this.werkzeug, x); break;
       case "ziel": a = LM.zielSetzen(bau, x, t); break;
       case "radierer": a = LM.radieren(bau, x, zeile, t); break;
+      default: {
+        const art = LT.teilArt(this.werkzeug);
+        a = LM.teilSetzen(bau, this.werkzeug, x, zeile, bis, t, this.werkzeug === "schmuck" ? this.pflanze || undefined : undefined,
+          this.werkzeug === "bauten" ? this.baute : undefined);
+        // Noch einmal getippt: Die neue Stufe steht kurz in der Mitte, damit man weiss, was sich geaendert hat.
+        if (!("hinweis" in a) && art && art.stufen.length > 1 && a.bau.teile.length === bau.teile.length) {
+          const neu = a.bau.teile.find((q, i) => q !== bau.teile[i]);
+          if (neu) { this.aendern(a.bau); this.hinweis(art.stufen[neu.stufe] ?? ""); return; }
+        }
+      }
     }
     if ("hinweis" in a) { this.hinweis(a.hinweis); return; }
     this.aendern(a.bau);
@@ -684,8 +910,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const bau = this.bau;
     if (!bau || this.seite !== "bau" || !this.level || !this.platz) return;
     const b = LM.bauZuBauplan(bau, this.teile);
-    this.marken = LM.sprungmarken(this.platz.flaechen);
-    this.befunde = [...LM.sprungBefunde(this.marken), ...LM.kinderBefunde(marktRegeln(b, this.teile), bau)];
+    this.marken = LM.sprungmarken(this.platz.flaechen, this.level, this.teile);
+    // Ein eingebautes Level (nur Entwicklungsbau) misst sich an den Regeln fuer eingebaute Level, nicht am Markt.
+    const regeln = bau.eingebaut ? levelRegeln(b.level, this.teile) : marktRegeln(b, this.teile);
+    this.befunde = [...LM.sprungBefunde(this.marken), ...LM.kinderBefunde(regeln, bau)];
     this.befundNr = 0;
     this.statusZeigen();
     this.markenZeichnen();
@@ -731,7 +959,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private speichern(): void {
     const bau = this.bau, id = this.entwurfId;
     if (!bau || !id) return;
-    const e = entwurfMachen(id, aktiv().id, Date.now(), bau.ziel !== null, LM.bauZuBauplan(bau, this.teile));
+    // Mit den Teilen: Welche Eintraege zusammen ein Baustein sind, weiss nur der Levelmaker (logik/entwurf.ts).
+    const e = entwurfMachen(id, aktiv().id, Date.now(), bau.ziel !== null, LM.bauZuBauplan(bau, this.teile), bau.teile);
     if (!entwurfSpeichern(e)) this.hinweis("Speichern ging nicht. Der Speicher ist voll.");
   }
 
