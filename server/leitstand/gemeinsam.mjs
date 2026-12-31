@@ -71,10 +71,12 @@ export function bezeichnungAus(v) {
  * Ein Eintrag ins Protokoll. `q` ist die Abfrage einer laufenden Transaktion
  * (oder db.abfrage). Werte als JSON; nie eine IP, nie ein Token.
  */
-export async function protokollieren(q, S, uhr, { zugang = null, aktion, zielArt = null, ziel = null, vorher = null, nachher = null, grund = null, bezug = null, ergebnis = "ok" }) {
-  const r = await q(`INSERT INTO ${S}.protokoll (zeit, zugang, aktion, ziel_art, ziel, vorher, nachher, grund, bezug, ergebnis)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING nr`,
-    [uhr(), zugang, aktion, zielArt, ziel, vorher === null ? null : JSON.stringify(vorher), nachher === null ? null : JSON.stringify(nachher), grund, bezug, ergebnis]);
+export async function protokollieren(q, S, uhr, { zugang = null, aktion, zielArt = null, ziel = null, vorher = null, nachher = null, grund = null, bezug = null, ergebnis = "ok", einmal = null }) {
+  // `einmal` (Stufe 2): eine Kennung je Absenden aus der Seite; doppelt scheitert am eindeutigen Index.
+  const r = await q(`INSERT INTO ${S}.protokoll (zeit, zugang, aktion, ziel_art, ziel, vorher, nachher, grund, bezug, ergebnis${einmal === null ? "" : ", einmal"})
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10${einmal === null ? "" : ", $11"}) RETURNING nr`,
+    [uhr(), zugang, aktion, zielArt, ziel, vorher === null ? null : JSON.stringify(vorher), nachher === null ? null : JSON.stringify(nachher), grund, bezug, ergebnis,
+     ...(einmal === null ? [] : [einmal])]);
   return Number(r.rows[0].nr);
 }
 

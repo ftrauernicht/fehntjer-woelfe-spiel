@@ -8,9 +8,12 @@
  *        einmal laeuft. Weitere Umgebung: LEITSTAND_DIENST_ROLLE (leitstand_dienst),
  *        LEITSTAND_ABGLEICH_ROLLE (Rolle des Abgleichs; ohne: keine Rechte fuer ihn),
  *        LEITSTAND_ABGLEICH_SCHEMA (public), LEITSTAND_LESER_ROLLE (leitstand_leser) und
- *        LEITSTAND_LOESCHER_ROLLE (leitstand_loescher): NOLOGIN-Rollen, denen die
- *        Funktionen gehoeren, die Tabellen des Abgleichs lesen oder das Protokoll leeren.
- *        Der Besitzer muss Mitglied beider sein (siehe Plan, Abschnitt Betrieb).
+ *        LEITSTAND_LOESCHER_ROLLE (leitstand_loescher), LEITSTAND_KORREKTOR_ROLLE
+ *        (leitstand_korrektor, Stufe 2): NOLOGIN-Rollen, denen die Funktionen gehoeren,
+ *        die Tabellen des Abgleichs lesen, das Protokoll leeren oder die Bestenliste
+ *        korrigieren. Der Besitzer muss Mitglied aller drei sein (Plan, Abschnitt Betrieb).
+ *        LEITSTAND_ABGLEICH_ROLLE braucht es ab Stufe 2 auch, damit der Abgleich die
+ *        Eingriffe zum Geraet bringt (Teil "betreiber").
  *   node server/leitstand/einrichten.mjs code
  *        Ein Einrichtungscode fuer den ersten (oder einen neuen) Passkey: eine Stunde
  *        gueltig, einmal. Steht nur hier im Terminal; gespeichert wird der Hash. Hebt
@@ -21,6 +24,12 @@
  *        Notfall: alle Passkeys sperren, alle Sitzungen beenden. Danach mit "code" neu.
  *   node server/leitstand/einrichten.mjs status
  *        Passkeys und offene Sitzungen (ohne Geheimnisse).
+ *   node server/leitstand/einrichten.mjs schluessel <datei> [nummer]
+ *        Ein neuer Schluessel fuer die Signatur der Betreibernamen (ECDSA P-256, Stufe 2):
+ *        der private Teil in <datei> (nur fuer den Besitzer lesbar, nie ueberschrieben),
+ *        der oeffentliche Teil hier im Terminal - er kommt nach src/logik/betreiber.ts
+ *        (BETREIBER_SCHLUESSEL). Der Dienst liest die Datei aus LEITSTAND_SIGNATUR_DATEI.
+ *        Braucht keine Datenbank.
  *
  * Im Betrieb:  docker compose exec leitstand node server/leitstand/einrichten.mjs code
  * Datenbank wie beim Dienst: PG*-Variablen mit LEITSTAND_DB_PASSWORT_DATEI, oder DATABASE_URL.
@@ -29,14 +38,23 @@ import { postgres, wartenAuf, zielAusUmgebung } from "../datenbank.mjs";
 import { allesSperren, codeErzeugen, entsperren } from "./anmeldung.mjs";
 import { abgeschirmt } from "./gemeinsam.mjs";
 import { istName, schemaEinrichten } from "./schema.mjs";
+import { schluesselErzeugen } from "./signatur.mjs";
 
 const e = process.env;
-const [befehl, zusatz] = process.argv.slice(2);
+const [befehl, zusatz, nummer] = process.argv.slice(2);
+if (befehl === "schluessel") {
+  if (!zusatz) { console.error("Wohin? node server/leitstand/einrichten.mjs schluessel <datei> [nummer]"); process.exit(2); }
+  try {
+    const oeffentlich = await schluesselErzeugen(zusatz, Number(nummer ?? 1));
+    console.log(`Privater Schluessel in ${zusatz}. Fuer src/logik/betreiber.ts (BETREIBER_SCHLUESSEL):\n\n  ${oeffentlich.nummer}: { x: "${oeffentlich.x}", y: "${oeffentlich.y}" },\n`);
+    process.exit(0);
+  } catch (f) { console.error(f instanceof Error ? f.message : String(f)); process.exit(1); }
+}
 const schema = e.LEITSTAND_SCHEMA ?? "leitstand";
 if (!istName(schema)) { console.error(`LEITSTAND_SCHEMA ist kein gueltiger Name: ${schema}`); process.exit(2); }
 const ziel = zielAusUmgebung({ ...e, ABGLEICH_DB_PASSWORT_DATEI: e.LEITSTAND_DB_PASSWORT_DATEI });
 if (!["migrieren", "code", "entsperren", "sperren", "status"].includes(befehl ?? "")) {
-  console.error("Befehle: migrieren | code | entsperren | sperren --alle | status");
+  console.error("Befehle: migrieren | code | entsperren | sperren --alle | status | schluessel <datei> [nummer]");
   process.exit(2);
 }
 if (ziel === null) { console.error("Keine Datenbank: PGHOST (mit LEITSTAND_DB_PASSWORT_DATEI) oder DATABASE_URL setzen."); process.exit(2); }
@@ -48,7 +66,9 @@ try {
   if (befehl === "migrieren") {
     await schemaEinrichten(db, { schema, abgleich: e.LEITSTAND_ABGLEICH_SCHEMA ?? "public",
       dienstRolle: e.LEITSTAND_DIENST_ROLLE ?? "leitstand_dienst", abgleichRolle: e.LEITSTAND_ABGLEICH_ROLLE || null,
-      leserRolle: e.LEITSTAND_LESER_ROLLE ?? "leitstand_leser", loescherRolle: e.LEITSTAND_LOESCHER_ROLLE ?? "leitstand_loescher" });
+      leserRolle: e.LEITSTAND_LESER_ROLLE ?? "leitstand_leser", loescherRolle: e.LEITSTAND_LOESCHER_ROLLE ?? "leitstand_loescher",
+      korrektorRolle: e.LEITSTAND_KORREKTOR_ROLLE ?? "leitstand_korrektor" });
+    if (!e.LEITSTAND_ABGLEICH_ROLLE) console.log("Hinweis: ohne LEITSTAND_ABGLEICH_ROLLE erreichen Eingriffe die Geraete nicht (Teil \"betreiber\").");
     console.log(`Schema ${schema} ist auf dem neuesten Stand.`);
   } else if (befehl === "entsperren") {
     const r = await entsperren(db, { schema });
