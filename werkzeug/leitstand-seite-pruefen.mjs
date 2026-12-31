@@ -1,0 +1,281 @@
+#!/usr/bin/env node
+/**
+ * DIE SEITE DES LEITSTANDS IM BROWSER (ADR 0096) - kopfloses Chrome ueber CDP,
+ * mit dem virtuellen Authenticator von Chrome als Passkey.
+ *
+ *   node werkzeug/leitstand-seite-pruefen.mjs [--port 9301] [--dienst-port 5363] [--fotos <ordner>]
+ *
+ * Startet den Leitstand selbst (PGlite mit erfundenen Profilen) unter
+ * http://localhost:<dienst-port> - localhost gilt dem Browser als sicherer Ort,
+ * darum gehen dort Passkeys und das Cookie __Host-leitstand mit Secure genau wie
+ * im Betrieb unter https. Dann, je fuer Handy (390 x 844) und Desktop (1280 x 800):
+ * einrichten mit Code, alle Bereiche ansehen, abmelden, mit dem Passkey wieder
+ * anmelden. Geprueft wird jedes Mal: keine Verletzung der CSP, kein Fehler in der
+ * Konsole, nichts breiter als der Bildschirm, das Cookie fuer Skripte unsichtbar.
+ *
+ * --fotos: Bildschirmfotos jeder Ansicht (ganze Seite) in diesen Ordner.
+ * Chrome: CHROME_PFAD oder CHROMIUM_PFAD, sonst die ueblichen Orte (google-chrome zuerst).
+ * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer".
+ * Exit 0 gruen, 1 rot.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { einrichten, pglite } from "../server/datenbank.mjs";
+import { leitstandStarten } from "../server/leitstand-dienst.mjs";
+import { codeErzeugen } from "../server/leitstand/anmeldung.mjs";
+import { schemaEinrichten } from "../server/leitstand/schema.mjs";
+import { LEVEL_LISTE, KOOP_LEVEL } from "../src/logik/level-liste.ts";
+import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
+import { wegwerfProfil } from "./wegwerf-profil.mjs";
+
+const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
+const CDP_PORT = Number(arg("--port", 9301)), DIENST_PORT = Number(arg("--dienst-port", 5363));
+const FOTOS = arg("--fotos", null) ? resolve(arg("--fotos")) : null;
+const WINDOWS = process.platform === "win32";
+const CHROME = process.env.CHROME_PFAD ?? process.env.CHROMIUM_PFAD ?? (WINDOWS ? "C:/Program Files/Google/Chrome/Application/chrome.exe"
+  : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => existsSync(p)) ?? "google-chrome");
+const CHROME_SCHALTER = (process.env.CHROME_SCHALTER ?? "").split(/\s+/).filter(Boolean);
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+let rot = 0;
+const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); return ok; };
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+
+// --- Leitstand mit erfundenen Daten -----------------------------------------------------------
+const db = await pglite();
+await einrichten(db);
+await schemaEinrichten(db, { dienstRolle: null });
+const jetzt = Date.now(), TAG = 86400_000;
+const NAMEN = ["Flinker Wolf", "Schlaue Moewe", "Mutiger Otter", "Kleiner Fuchs", "Wilder Wolf", "Frecher Dachs", "Stiller Reiher", "Schneller Hase",
+  "Tapferer Biber", "Lustige Robbe", "Starker Wolf", "Wache Eule", "Treuer Wolf", "Kluge Krabbe"];
+const RAENGE = ["bronze", "silber", "gold", "platin"];
+const ids = [];
+for (let i = 0; i < NAMEN.length; i++) {
+  const id = `seite${String(i).padStart(2, "0")}abc`;
+  ids.push(id);
+  const level = {};
+  LEVEL_LISTE.forEach((l, k) => { if (k <= (i % 8)) level[l.name] = { rang: RAENGE[(i + k) % 4], baelle: 2 + ((i * 3 + k) % 6), zeit: 55 + ((i * 7 + k * 11) % 80) }; });
+  const dinge = ["hat:trikot-blau:40", ...(i % 2 ? ["hat:schuhe-gelb:20"] : []), ...(i % 3 === 0 ? ["ziel:probe:4"] : []),
+    `trage:trikot:${jetzt - i}:trikot-blau`];
+  const stand = { profil: { id, name: NAMEN[i], zahl: 3 + i * 5, farbe: i % 8, code: i % 4 === 0 ? ["wolf", "ball", "stern"] : null },
+    teile: { erfolge: { version: 1, level }, fanshop: { version: 1, dinge }, ...(i < 6 ? { zusammen: { version: 1, level: { [KOOP_LEVEL[0].name]: { rang: "silber", baelle: 4, zeit: 120 } } } } : {}) } };
+  await db.abfrage("INSERT INTO abgleich_profil (id, hash, stand, abgleich) VALUES ($1, 'h', $2, $3)", [id, JSON.stringify(stand), jetzt - (i % 9) * 2 * TAG - i * 3600_000]);
+}
+const S1 = levelPruefsumme(LEVEL_LISTE[0].daten);
+for (let i = 0; i < 6; i++) {
+  await db.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert, rang, baelle, zeit_ms, grund, vorab_rang, vorab_baelle, vorab_zeit_ms)
+    VALUES ($1, $2, $3, 'allein', $4, $5, $6, $6, $7, $8, $9, $10, $7, $8, $9)`,
+  [ids[i], LEVEL_LISTE[0].name, i === 5 ? "alte-fassung" : S1, ["eingetragen", "eingetragen", "pruefen", "eingetragen", "abgelehnt", "ueberholt"][i], `kennung${i}`,
+    jetzt - i * 5 * 3600_000, i === 2 ? null : 4 - (i % 3), 5 - (i % 3), 58_000 + i * 2100, i === 4 ? "Lauf weicht ab" : null]);
+}
+const fehlerZeile = (k, n, alter, b) => db.abfrage(`INSERT INTO fehler_bericht (schluessel, anzahl, erstes, letztes, beispiel, browser, zeichner) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+  [k.repeat(64 / k.length), n, jetzt - alter, jetzt - alter / 4, JSON.stringify(b), JSON.stringify({ "Chrome 140": n - 1, "Safari 18": 1 }), JSON.stringify({ WebGL2: n })]);
+await fehlerZeile("a1", 4, 3 * 3600_000, { text: "TypeError: Cannot read properties of undefined (reading 'x')", stelle: "index-Ab12.js:4001:7854",
+  stapel: ["index-Ab12.js:4001:7854", "index-Ab12.js:3990:120"], stand: "2026-12-30", bau: "0.0.1-abc", art: "fehler", szene: "spiel", zustand: "laeuft", level: "hafen", modus: "allein", speicher: 4 });
+await fehlerZeile("b2", 17, 5 * TAG, { text: "Unhandled rejection: AbortError", stelle: "index-Ab12.js:120:44", stand: "2026-12-28", art: "versprechen", szene: "menue" });
+await fehlerZeile("c3", 2, 12 * TAG, { text: "WebGL: CONTEXT_LOST_WEBGL", stelle: "", stand: "2026-12-20", art: "fehler", szene: "spiel", level: "meer" });
+
+// Ein Verlauf der aktiven Profile (sonst gaebe es den Balken erst ab dem zweiten Tag), mit einem Tag unter 5.
+for (let t = 1; t <= 20; t++) {
+  const tag = new Date(jetzt - t * TAG).toISOString().slice(0, 10);
+  for (const [k, w] of [["tag", t === 6 ? 3 : 5 + ((t * 7) % 9)], ["woche", 9], ["monat", 14], ["gesamt", 14]])
+    await db.abfrage("INSERT INTO leitstand.stat_tag (tag, art, schluessel, wert) VALUES ($1, 'aktiv', $2, $3)", [tag, k, w]);
+}
+const HERKUNFT = `http://localhost:${DIENST_PORT}`;
+const ls = await leitstandStarten({ datenbank: db, herkunft: HERKUNFT, port: DIENST_PORT, host: "127.0.0.1" });
+const aufraeumen = [() => ls.schliessen(), () => db.schliessen()];
+
+// --- Chrome ---------------------------------------------------------------------------------
+const profil = wegwerfProfil("leitstand-seite");
+const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profil.pfad}`, "--no-first-run",
+  "--no-default-browser-check", "--lang=de-DE", ...CHROME_SCHALTER, "about:blank"], { stdio: "ignore", detached: !WINDOWS, env: { ...process.env, LANG: "de_DE.UTF-8", TZ: "Europe/Berlin" } });
+profil.mitBrowser(chrome);
+aufraeumen.push(() => {
+  try { chrome.kill(); } catch { /* weg */ }
+  if (WINDOWS) spawn("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+  else try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* weg */ }
+  return profil.wegraeumen();
+});
+const ende = async (code) => { for (const a of aufraeumen) await Promise.resolve().then(a).catch(() => {}); process.exit(code); };
+
+let wsUrl = null;
+for (let i = 0; i < 80 && !wsUrl; i++) {
+  await schlaf(250);
+  try { wsUrl = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json()).webSocketDebuggerUrl; } catch { /* noch nicht */ }
+}
+if (!wsUrl) { console.error(`Chrome kam nicht hoch (${CHROME})`); await ende(1); }
+const ws = new WebSocket(wsUrl);
+await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
+aufraeumen.unshift(() => ws.close());
+let nr = 0;
+const offen = new Map(), meldungen = new Map();
+ws.onmessage = (e) => {
+  const n = JSON.parse(e.data);
+  if (n.id && offen.has(n.id)) { offen.get(n.id)(n); offen.delete(n.id); }
+  const m = n.sessionId && meldungen.get(n.sessionId);
+  if (!m) return;
+  if (n.method === "Runtime.exceptionThrown") m.push(`Ausnahme: ${n.params.exceptionDetails.exception?.description ?? n.params.exceptionDetails.text}`);
+  if (n.method === "Runtime.consoleAPICalled" && (n.params.type === "error" || n.params.type === "warning")) m.push(`Konsole: ${n.params.args.map((a) => a.value ?? a.description).join(" ")}`);
+  if (n.method === "Log.entryAdded" && (n.params.entry.level === "error" || /Content Security Policy|Trusted Type/i.test(n.params.entry.text))) m.push(`Log: ${n.params.entry.text}`);
+};
+const cdp = (method, params = {}, sessionId) => new Promise((r, f) => {
+  const i = ++nr;
+  offen.set(i, (n) => (n.error ? f(new Error(`${method}: ${n.error.message}`)) : r(n.result)));
+  ws.send(JSON.stringify({ id: i, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+
+async function geraet(name, { breite, hoehe, mobil, hell = false }) {
+  const { browserContextId } = await cdp("Target.createBrowserContext", {});
+  const { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId });
+  const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
+  meldungen.set(sessionId, []);
+  const s = (m, p) => cdp(m, p, sessionId);
+  await s("Page.enable"); await s("Runtime.enable"); await s("Log.enable");
+  await s("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: mobil ? 2 : 1, mobile: mobil });
+  if (mobil) await s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await s("Emulation.setTimezoneOverride", { timezoneId: "Europe/Berlin" });
+  // Handy dunkel, Desktop hell: so ist jedes Farbschema einmal auf den Fotos.
+  await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: hell ? "light" : "dark" }] });
+  await s("Emulation.setLocaleOverride", { locale: "de-DE" }).catch(() => {});
+  // Verletzungen der CSP sammeln - eingeschleust ueber CDP, darum selbst nicht von der CSP betroffen.
+  await s("Page.addScriptToEvaluateOnNewDocument", { source: `window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.violatedDirective + " " + e.blockedURI));` });
+  await s("WebAuthn.enable", { enableUI: false });
+  const { authenticatorId } = await s("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true,
+    hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  const werten = async (ausdruck) => {
+    const a = await s("Runtime.evaluate", { expression: ausdruck, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (a.exceptionDetails) throw new Error(a.exceptionDetails.exception?.description ?? "Fehler in der Seite");
+    return a.result?.value;
+  };
+  const bis = async (ausdruck, frist = 10_000) => {
+    const ab = Date.now();
+    while (Date.now() - ab < frist) { if (await werten(ausdruck).catch(() => false)) return true; await schlaf(100); }
+    return false;
+  };
+  /** Wartet, bis die Ansicht mit dieser Ueberschrift fertig geladen ist. */
+  const ansicht = (titel) => bis(`(() => { const h = document.querySelector("#inhalt h1, #inhalt h2"); return !!h && ${JSON.stringify(titel)}.split("|").some((t) => h.textContent.includes(t)) && !document.querySelector("#inhalt").textContent.includes("Lädt …"); })()`);
+  const klick = (selektor, text = null) => werten(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selektor)})].find((x) => ${text === null ? "true" : `x.textContent.includes(${JSON.stringify(text)})`}); if (!e) throw new Error("nicht gefunden: " + ${JSON.stringify(`${selektor} ${text ?? ""}`)}); e.click(); return true; })()`);
+  const fuellen = (selektor, wert) => werten(`(() => { const e = document.querySelector(${JSON.stringify(selektor)}); e.value = ${JSON.stringify(wert)}; e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const nr = { n: 0 };
+  /** Prueft die Ansicht und macht ein Foto. */
+  const ansehen = async (was) => {
+    await schlaf(150);
+    const breiteDa = await werten("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)");
+    const zuBreit = await werten(`[...document.querySelectorAll("#inhalt *, .kopf *, .leiste *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + e.textContent.slice(0, 40))`);
+    pruefe(breiteDa <= breite && zuBreit.length === 0, `${name} ${was}: nichts breiter als ${breite} px${zuBreit.length ? ` (${zuBreit.join(" | ")})` : ""}`);
+    const csp = await werten("window.__csp"), m = meldungen.get(sessionId);
+    pruefe(csp.length === 0 && m.length === 0, `${name} ${was}: keine CSP-Verletzung, kein Fehler in der Konsole${csp.length || m.length ? ` (${[...csp, ...m].join(" | ")})` : ""}`);
+    m.length = 0;
+    if (FOTOS) {
+      // Die ganze Seite: Bildschirm kurz so hoch wie der Inhalt, damit die feste Leiste unten
+      // bleibt und nicht mitten im Inhalt steht (wie bei captureBeyondViewport).
+      const hoch = await werten("Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight))");
+      const masse = { width: breite, deviceScaleFactor: mobil ? 2 : 1, mobile: mobil };
+      await s("Emulation.setDeviceMetricsOverride", { ...masse, height: hoch });
+      await schlaf(150);
+      const { data } = await s("Page.captureScreenshot", { format: "png" });
+      await s("Emulation.setDeviceMetricsOverride", { ...masse, height: hoehe });
+      const datei = join(FOTOS, `${name}-${String(++nr.n).padStart(2, "0")}-${was.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`);
+      writeFileSync(datei, Buffer.from(data, "base64"));
+      console.log(`         Foto: ${datei}`);
+    }
+  };
+  /** Nach einem absichtlich falschen Schritt: genau die erwartete Ablehnung in der Konsole, sonst nichts. */
+  const nurAbgelehnt = () => {
+    const m = meldungen.get(sessionId), ok = m.length > 0 && m.every((x) => /status of 401/.test(x));
+    m.length = 0;
+    return ok;
+  };
+  const zu = () => cdp("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
+  const passkeys = async () => (await s("WebAuthn.getCredentials", { authenticatorId })).credentials;
+  return { s, werten, bis, ansicht, klick, fuellen, ansehen, zu, passkeys, nurAbgelehnt };
+}
+
+async function durchgang(name, groesse, { erster }) {
+  console.log(`\n${name} (${groesse.breite} x ${groesse.hoehe})`);
+  const g = await geraet(name, groesse);
+  await g.s("Page.navigate", { url: HERKUNFT + "/" });
+  pruefe(await g.ansicht("Anmelden"), `${name}: die Seite startet mit der Anmeldung`);
+  pruefe(await g.werten(`getComputedStyle(document.getElementById("leiste")).display === "none" && !document.getElementById("inhalt").textContent.includes("null")`),
+    `${name}: vor der Anmeldung keine Leiste, kein Platzhaltertext`);
+  if (erster) {
+    pruefe(await g.werten(`document.body.textContent.includes("Noch kein Passkey")`), `${name}: noch kein Passkey - nur Einrichten mit Code`);
+    await g.ansehen("anmelden-leer");
+  }
+  await g.klick("button", erster ? "Einrichten mit Code" : "Einrichtungscode");
+  pruefe(await g.ansicht("Passkey einrichten"), `${name}: Einrichten mit Code`);
+  await g.fuellen("#code", "FALS-CHER0-CODE");
+  await g.fuellen("#bezeichnung", name === "handy" ? "Handy" : "Laptop");
+  await g.klick("button[type=submit]");
+  pruefe(await g.bis(`document.querySelector(".meldung.fehler")?.textContent.includes("gilt nicht")`), `${name}: falscher Code wird abgelehnt`);
+  pruefe(g.nurAbgelehnt(), `${name}: in der Konsole nur die erwartete Antwort 401`);
+  const code = await codeErzeugen(db);
+  await g.fuellen("#code", code);
+  if (erster) await g.ansehen("einrichten");
+  await g.klick("button[type=submit]");
+  pruefe(await g.ansicht("Übersicht"), `${name}: Passkey angelegt, angemeldet, Übersicht`);
+  pruefe((await g.passkeys()).length === 1 && (await g.passkeys())[0].isResidentCredential, `${name}: der Authenticator hat einen auffindbaren Passkey`);
+  pruefe(await g.werten("document.cookie") === "", `${name}: das Sitzungscookie ist fuer Skripte unsichtbar (HttpOnly)`);
+  const kekse = (await g.s("Network.getCookies", { urls: [HERKUNFT] }).catch(() => ({ cookies: [] }))).cookies;
+  const keks = kekse.find((k) => k.name === "__Host-leitstand");
+  pruefe(!!keks && keks.secure && keks.httpOnly && keks.sameSite === "Strict" && keks.path === "/", `${name}: Cookie __Host-leitstand, Secure, HttpOnly, SameSite=Strict`);
+  pruefe(await g.werten(`document.querySelectorAll("#inhalt .unter").length > 0`), `${name}: Werte unter 5 erscheinen als "< 5"`);
+  pruefe(await g.werten(`document.querySelectorAll("svg.verlauf rect").length === 21`), `${name}: Verlauf der aktiven Profile, 21 Tage`);
+  await g.ansehen("uebersicht");
+
+  await g.werten(`location.hash = "#/statistik"`);
+  pruefe(await g.ansicht("Statistik"), `${name}: Statistik`);
+  await g.ansehen("statistik");
+
+  await g.werten(`location.hash = "#/profile"`);
+  pruefe(await g.ansicht("Profile"), `${name}: Profile`);
+  await g.fuellen("#suche-name", "wolf");
+  await g.klick("button[type=submit]");
+  pruefe(await g.bis(`document.querySelectorAll("button.zeile").length === 4`), `${name}: Suche "wolf" findet vier Profile`);
+  await g.ansehen("profile-suche");
+  await g.klick("button.zeile", "Flinker Wolf");
+  pruefe(await g.ansicht("Flinker Wolf 3"), `${name}: Profil Flinker Wolf 3`);
+  pruefe(await g.werten(`!location.hash.includes("seite")`), `${name}: die Profil-ID steht nicht in der Adresse`);
+  await g.ansehen("profil");
+
+  await g.werten(`location.hash = "#/bestenliste"`);
+  pruefe(await g.bis(`document.querySelectorAll("#inhalt ol.liste > li").length === 6`), `${name}: Bestenliste mit allen sechs Laeufen`);
+  await g.ansehen("bestenliste");
+
+  await g.werten(`location.hash = "#/mehr"`);
+  pruefe(await g.ansicht("Mehr"), `${name}: Mehr`);
+  await g.ansehen("mehr");
+  await g.klick("button.zeile", "Fehlerberichte");
+  pruefe(await g.bis(`document.querySelectorAll("button.zeile").length === 3`), `${name}: drei Fehlerberichte`);
+  await g.ansehen("fehler");
+  await g.klick("button.zeile", "TypeError");
+  pruefe(await g.ansicht("Fehlerbericht"), `${name}: ein Fehlerbericht`);
+  await g.ansehen("fehlerbericht");
+  await g.werten(`location.hash = "#/protokoll"`);
+  pruefe(await g.bis(`document.querySelector("#inhalt").textContent.includes("Profil angesehen")`), `${name}: Protokoll zeigt "Profil angesehen"`);
+  await g.ansehen("protokoll");
+  await g.werten(`location.hash = "#/passkeys"`);
+  pruefe(await g.ansicht("Passkeys"), `${name}: Passkeys`);
+  await g.ansehen("passkeys");
+
+  await g.werten(`location.hash = "#/mehr"`);
+  await g.ansicht("Mehr");
+  await g.klick("button", "Abmelden");
+  pruefe(await g.ansicht("Anmelden") && await g.werten(`document.body.textContent.includes("Abgemeldet")`), `${name}: abgemeldet`);
+  if (!erster) await g.ansehen("anmelden");
+  await g.klick("button", "Mit Passkey anmelden");
+  pruefe(await g.ansicht("Übersicht|Mehr|Statistik"), `${name}: mit dem Passkey wieder angemeldet (ohne Benutzernamen)`);
+  await g.zu();
+}
+
+try {
+  await durchgang("handy", { breite: 390, hoehe: 844, mobil: true }, { erster: true });
+  await durchgang("desktop", { breite: 1280, hoehe: 800, mobil: false, hell: true }, { erster: false });
+  const p = (await db.abfrage("SELECT aktion, count(*)::int AS n FROM leitstand.protokoll GROUP BY aktion")).rows;
+  const n = Object.fromEntries(p.map((z) => [z.aktion, z.n]));
+  pruefe(n["passkey-angelegt"] === 2 && n.anmeldung >= 4 && n["profil-angesehen"] === 2 && n.abmeldung === 2, `Protokoll danach: ${JSON.stringify(n)}`);
+} catch (f) {
+  pruefe(false, `Abbruch: ${f.message}`);
+}
+console.log(`\nleitstand-seite-pruefen: ${rot ? `ROT (${rot})` : "GRUEN"}`);
+await ende(rot ? 1 : 0);

@@ -1,7 +1,8 @@
 # Die Images fuer den eigenen Betrieb (ADR 0054): Spiel (games.fehntjer-woelfe.de) und
 # Abgleich-Dienst (api.fehntjer-woelfe.de), dazu der Treff fuer Online zu zweit (ADR 0058,
-# noch nicht in Betrieb). Die Test-Gates des Repos stehen in ci.yml; hier nur, was die
-# Images brauchen.
+# noch nicht in Betrieb), der Pruefer der Bestenliste (ADR 0060) und der Leitstand des
+# Betreibers (ADR 0096, leitstand.fehntjer-woelfe.de). Die Test-Gates des Repos stehen in
+# ci.yml; hier nur, was die Images brauchen.
 #
 #   Push auf einen Zweig              -> beide Images als :<commit>
 #   Push auf main                     -> beide Images als :<commit>, dann :betrieb (ADR 0062)
@@ -51,6 +52,7 @@ env:
   SPIEL: ghcr.io/ftrauernicht/fehntjer-woelfe-spiel
   TREFF: ghcr.io/ftrauernicht/fehntjer-woelfe-treff
   PRUEFER: ghcr.io/ftrauernicht/fehntjer-woelfe-pruefer
+  LEITSTAND: ghcr.io/ftrauernicht/fehntjer-woelfe-leitstand
 
 jobs:
   # Was wird gebaut, unter welchem Tag?
@@ -146,6 +148,12 @@ jobs:
           printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
           PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
           ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/dienst-pruefen.mjs
+      - name: Leitstand gegen Postgres 18 (echte Rollen und Rechte)
+        # ADR 0096: Rollen und Schemata mit Zufallsnamen, danach wieder weg.
+        run: |
+          node werkzeug/leitstand-pruefen.mjs
+          PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
+          ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/leitstand-pruefen.mjs
 
   bauen:
     name: Image ${{ matrix.name }}
@@ -177,6 +185,11 @@ jobs:
           - name: pruefer
             datei: deploy/pruefer.Dockerfile
             bild: ghcr.io/ftrauernicht/fehntjer-woelfe-pruefer
+            adressen: false
+          # Der Verwaltungsbereich des Betreibers (ADR 0096); kennt keine Adressen des Spiels.
+          - name: leitstand
+            datei: deploy/leitstand.Dockerfile
+            bild: ghcr.io/ftrauernicht/fehntjer-woelfe-leitstand
             adressen: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -286,5 +299,10 @@ jobs:
           # Erst alle pruefen, dann alle setzen: nie nur einige. Spiel und Pruefer muessen
           # aus demselben Commit stammen, sonst passen die Leveldaten nicht (ADR 0060).
           for b in "$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER"; do docker buildx imagetools inspect "$b:$TAG" >/dev/null; done
-          for b in "$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
+          # Den Leitstand gibt es erst seit ADR 0096: Ein aelterer Stand (Zuruecksetzen von Hand)
+          # hat kein Image dafuer - dann bleibt sein :betrieb, wie es ist.
+          bilder=("$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER")
+          if docker buildx imagetools inspect "$LEITSTAND:$TAG" >/dev/null 2>&1; then bilder+=("$LEITSTAND")
+          else echo "::notice::Kein Leitstand-Image fuer $TAG - :betrieb des Leitstands bleibt."; fi
+          for b in "${bilder[@]}"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
           echo "betrieb = $TAG" >> "$GITHUB_STEP_SUMMARY"

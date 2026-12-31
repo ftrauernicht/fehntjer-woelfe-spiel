@@ -26,6 +26,10 @@ name: CI
 #                die Sprung-Huelle gegen das echte Spiel.
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
+#   leitstand    Der Leitstand des Betreibers (ADR 0096): Anmelden mit Passkey, Rechte der
+#                Datenbankrollen, Schutz der Schnittstelle, Ansichten - auf PGlite, ueber den
+#                Draht und gegen Postgres 18; dann die Seite in Chrome mit virtuellem
+#                Authenticator auf Handy und Desktop.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
 #                Werkzeugkette nur als Hinweis (ADR 0055).
 #
@@ -372,6 +376,50 @@ jobs:
           CHROMIUM_PFAD: /usr/bin/google-chrome
         run: node werkzeug/levelmaker-pruefen.mjs --port 9871
 
+  leitstand:
+    name: Leitstand (Passkeys, Rollen, Seite)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-trixie
+        env:
+          # Wegwerf-Datenbank nur fuer diesen Lauf, von aussen nicht erreichbar.
+          POSTGRES_PASSWORD: nur-fuer-die-pruefung
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten des Dienstes
+        run: npm ci --prefix server --no-audit --no-fund
+
+      - name: Schnittstelle, Anmeldung, Rollen (PGlite, über den Draht)
+        run: |
+          node werkzeug/leitstand-pruefen.mjs
+          node werkzeug/leitstand-pruefen.mjs --pg-draht
+
+      - name: Gegen Postgres 18 (echte Rollen, wie im Betrieb)
+        run: |
+          printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
+          PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
+          ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/leitstand-pruefen.mjs
+
+      - name: Seite in Chrome (Passkey über CDP, Handy und Desktop)
+        # google-chrome des Runners; /usr/bin/chromium hat dort keine Sandbox.
+        env:
+          CHROME_PFAD: /usr/bin/google-chrome
+          CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
+        run: node werkzeug/leitstand-seite-pruefen.mjs --port 9872 --dienst-port 5392
+
   audit:
     name: Abhängigkeiten auf Schwachstellen prüfen
     runs-on: ubuntu-24.04
@@ -390,7 +438,7 @@ jobs:
         # Was im Browser der Kinder landet, bricht ab "moderate" ab.
         run: npm audit --omit=dev --audit-level=moderate
 
-      - name: Ausgeliefert (Abgleich-Dienst)
+      - name: Ausgeliefert (Abgleich-Dienst und Leitstand)
         run: npm audit --omit=dev --audit-level=moderate
         working-directory: server
 
