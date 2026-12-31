@@ -15,87 +15,21 @@
  * (images.yml) herunterladen und mit --karten darauf zeigen. Der Dateiname im
  * Code traegt einen Fingerabdruck: Passt keine Karte, ist es ein anderer Bau.
  *
- * Ohne Abhaengigkeiten: Node bringt die Quellkarten-Lesung mit (node:module, SourceMap).
+ * Die Lesung selbst steht in server/quellkarten.mjs; der Leitstand nutzt dieselbe.
  * Exit 0: alles aufgeloest; 1: mindestens eine Stelle nicht; 2: falsch aufgerufen.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { SourceMap } from "node:module";
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { aufloesen as kartenAufloesen, stellenIn } from "../server/quellkarten.mjs";
 
 const WURZEL = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const STELLE = /([\w.-]+\.m?js):(\d+):(\d+)/g;
+export { stellenIn };
 
-/** Alle Stellen in einem Text, in der Reihenfolge, ohne Doppelte. */
-export function stellenIn(text) {
-  const raus = [];
-  for (const m of String(text).matchAll(STELLE)) {
-    const s = { datei: m[1], zeile: Number(m[2]), spalte: Number(m[3]) };
-    if (!raus.some((r) => r.datei === s.datei && r.zeile === s.zeile && r.spalte === s.spalte)) raus.push(s);
-  }
-  return raus;
-}
-
-/** Die Karte zu einer Datei: <karten>/assets/<datei>.map oder <karten>/<datei>.map, sonst irgendwo darunter. */
-function karteFinden(karten, datei) {
-  for (const p of [join(karten, "assets", `${datei}.map`), join(karten, `${datei}.map`)]) if (existsSync(p)) return p;
-  const suchen = (o) => {
-    for (const e of readdirSync(o, { withFileTypes: true })) {
-      if (e.isDirectory()) { const t = suchen(join(o, e.name)); if (t) return t; }
-      else if (e.name === `${datei}.map`) return join(o, e.name);
-    }
-    return null;
-  };
-  return existsSync(karten) ? suchen(karten) : null;
-}
-
-/** "../../src/spiel/wolf-look.ts" -> "src/spiel/wolf-look.ts"; Pakete als "node_modules/phaser/...". */
-const quelleKurz = (q) => {
-  const t = String(q).replaceAll("\\", "/").replace(/^(?:\.\.\/)+/, "").replace(/^\/@fs\//, "");
-  const nm = t.lastIndexOf("node_modules/");
-  return nm >= 0 ? t.slice(nm) : t;
-};
-
-/**
- * Die Funktion um eine Zeile, aus dem Quelltext in der Karte: die naechste Zeile
- * darueber, die eine Funktion oder Methode beginnt. Eine Naeherung - sie liest
- * kein TypeScript, aber im Stil dieses Repos trifft sie.
- */
-function funktionUm(zeilen, zeile) {
-  const KOPF = [
-    /\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)\s*[(<]/,
-    /^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+)?=>/,
-    /^\s*(?:public |private |protected |static |async |override )*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::\s*[^{]+)?\{\s*$/,
-  ];
-  for (let i = Math.min(zeile - 1, zeilen.length - 1); i >= 0; i--) {
-    for (const re of KOPF) {
-      const m = re.exec(zeilen[i]);
-      if (m && !["if", "for", "while", "switch", "catch", "return"].includes(m[1])) return m[1];
-    }
-  }
-  return null;
-}
-
-const karten = new Map();
-/** Loest eine Stelle auf; null, wenn es keine Karte gibt oder die Stelle nicht darin vorkommt. */
+/** Loest eine Stelle auf (server/quellkarten.mjs); null-sicher wie bisher, mit Hinweis auf den Ordner. */
 export function aufloesen(stelle, kartenOrdner = join(WURZEL, "ausgabe", "quellkarten")) {
-  const pfad = karteFinden(kartenOrdner, stelle.datei);
-  if (!pfad) return { ...stelle, fehler: `keine Quellkarte fuer ${stelle.datei} unter ${kartenOrdner}` };
-  if (!karten.has(pfad)) {
-    const roh = JSON.parse(readFileSync(pfad, "utf8"));
-    karten.set(pfad, { roh, karte: new SourceMap(roh) });
-  }
-  const { roh, karte } = karten.get(pfad);
-  const o = karte.findOrigin(stelle.zeile, stelle.spalte);
-  if (!o || !o.fileName) return { ...stelle, fehler: "Stelle nicht in der Karte (anderer Bau?)" };
-  const i = roh.sources.findIndex((q) => q === o.fileName || o.fileName.endsWith(String(q).replace(/^(?:\.\.\/)+/, "")));
-  const text = i >= 0 ? roh.sourcesContent?.[i] : null;
-  const zeilen = text ? text.split(/\r?\n/) : [];
-  return {
-    ...stelle, quelle: quelleKurz(i >= 0 ? roh.sources[i] : o.fileName), quellZeile: o.lineNumber, quellSpalte: o.columnNumber,
-    name: o.name || null, funktion: zeilen.length ? funktionUm(zeilen, o.lineNumber) : null,
-    auszug: zeilen[o.lineNumber - 1]?.trim().slice(0, 140) ?? null,
-  };
+  const r = kartenAufloesen(stelle, kartenOrdner);
+  return r.fehler && !existsSync(kartenOrdner) ? { ...r, fehler: `${r.fehler} (kein Ordner ${kartenOrdner})` } : r;
 }
 
 const selbst = (p) => resolve(p).toLowerCase();

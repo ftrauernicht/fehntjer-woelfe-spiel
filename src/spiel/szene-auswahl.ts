@@ -22,6 +22,8 @@ import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
 import type { Richtung } from "../logik/menue.js";
 import { erfolge, geschafft, zusammen } from "./erfolge-ablage.js";
+import { betreiber } from "./betreiber-ablage.js";
+import { saisonFrei, zusammenFrei } from "../logik/betreiber.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
@@ -250,8 +252,10 @@ export class SzeneAuswahl extends Phaser.Scene {
     const koop = leveltyp(l.daten) === "zuzweit";
     const inReihe = KOOP_LEVEL.includes(l);
     const zweiDa = startbar(l.daten, this.spieler);
-    const frei = saison ? offen(offenNach, reihe, l.name)
-      : zweiDa && (!inReihe || offen(offenNach, KOOP_LEVEL.map((k) => k.name), l.name));
+    // Dazu, was der Betreiber freigeschaltet hat (ADR 0096, spiel/betreiber-ablage.ts).
+    const vomBetreiber = betreiber();
+    const frei = saison ? offen(offenNach, reihe, l.name) || saisonFrei(vomBetreiber, l.name)
+      : zweiDa && (!inReihe || offen(offenNach, KOOP_LEVEL.map((k) => k.name), l.name) || zusammenFrei(vomBetreiber, l.name));
     const e = saison ? stand.level[l.name] : undefined;
     // Gemerkt wird fuer die Saison und die Koop-Level; die Koop-Probe unter den Testbuehnen zeigt nichts.
     const merkt = saison || KOOP_LEVEL.includes(l);

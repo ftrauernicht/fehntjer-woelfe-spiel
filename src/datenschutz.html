@@ -155,7 +155,9 @@ ebenfalls dabei. Der Eintrag zeigt dann die Namen beider Profile, bei einem Mits
 „Gast“. Wird ein Profil gelöscht, verschwindet sein Name aus dem Eintrag. Der Lauf bleibt unter dem
 anderen Profil stehen.</p>
 <p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
-Eingetragene Läufe bleiben, bis das Profil gelöscht wird.</p>
+Eingetragene Läufe bleiben, bis das Profil gelöscht wird. Hat der Betreiber einen Lauf korrigiert
+(siehe unten), bleibt die Zeile mit dem ursprünglichen Wert 400 Tage, damit sich die Korrektur
+zurücknehmen lässt; danach wird sie gelöscht, mit dem Profil sofort.</p>
 
 <h3>Markt für selbst gebaute Level</h3>
 <p>Im Markt stellen Kinder Level, die sie im Levelmaker gebaut haben, für andere bereit und spielen
@@ -198,7 +200,7 @@ vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens e
 beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
 nicht protokolliert.</p>
 
-<h3>Einsicht durch den Betreiber</h3>
+<h3>Einsicht und Korrekturen durch den Betreiber</h3>
 <p>Der Betreiber hat einen eigenen Verwaltungsbereich, der nur ihm zugänglich ist (Anmeldung mit
 Passkey). Dort kann er ein online gespeichertes Profil ansehen, etwa wenn Eltern sich mit einer
 Frage melden. Er sieht dabei nur, was der Spiel-Dienst ohnehin speichert: Name aus der Wortliste mit
@@ -209,6 +211,28 @@ Profil gelöscht, verliert der Eintrag sofort den Bezug zum Profil; nach 400 Tag
 gelöscht. Zusammengefasste Zahlen (etwa wie viele Profile ein Level geschafft haben) sieht der
 Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speichert keine
 IP-Adressen.</p>
+<p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im Spiel
+kann der Betreiber an einem online gespeicherten Profil</p>
+<ul>
+<li>Punkte gutschreiben oder abziehen (höchstens 10.000 auf einmal),</li>
+<li>den Namen ändern: einen frei gewählten Namen mit 2 bis 24 Zeichen statt des Namens aus der
+Wortliste, etwa wenn ein Kind seinen Namen nicht mag. Er gilt dann auch in der Bestenliste und
+beim Spielen zu zweit. Echte Vor- oder Nachnamen vergibt der Betreiber nicht,</li>
+<li>den Fortschritt je Level setzen: geschafft, Pokal, Bälle und Bestzeit, dazu freigeschaltete Level
+und den Levelmaker, etwa nach dem Wechsel auf ein neues Gerät.</li>
+</ul>
+<p>Der gespeicherte Spielstand selbst wird dabei nicht überschrieben. Jede Korrektur ist ein eigener
+Eintrag, den das Spiel beim nächsten Abgleich übernimmt. Im Spiel erscheint dazu kein Hinweis.
+Gesetzter Fortschritt kommt nie in die Bestenliste. Spielt das Kind ein Level danach besser, zählt
+wieder das Gespielte.</p>
+<p><strong>Korrekturen an der Bestenliste:</strong> Der Betreiber kann einen Eintrag ungültig machen,
+ausblenden oder seine Werte berichtigen, etwa bei einem Fehler im Level. Öffentlich ist eine
+Korrektur nicht als solche gekennzeichnet. Einträge anlegen kann der Betreiber nicht. Das Gerät
+des Kindes erfährt bei einem ungültigen oder ausgeblendeten Lauf nur, dass er nicht zählt.</p>
+<p>Jede Korrektur braucht einen Grund und wird protokolliert: wann, mit welchem Zugang, welches
+Profil oder welcher Eintrag, der Wert vorher und nachher und der Grund. Jede Korrektur lässt sich
+zurücknehmen. Korrekturen und Protokoll werden 400 Tage aufbewahrt. Wird das Profil gelöscht,
+werden auch seine Korrekturen sofort gelöscht.</p>
 
 <h2>Fehlerberichte</h2>
 <p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst

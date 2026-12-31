@@ -59,6 +59,7 @@ import {
   aktiv, angemeldet, codeSetzen, gespeichert, keinProfil, mitspieler, mitspielerSetzen, namensVorschlag, profilAnlegen, profile,
   profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
+import { profilName, profilZeilen } from "./betreiber-ablage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -602,7 +603,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.pad2 = { richtung: null, seit: 0, a: true, b: true };   // gehaltene Knoepfe von vorher nicht werten
     const s = profile(), eins = aktiv(), andere = mitspielerWahl(s, eins.id), neu = !voll(s);
     this.schrift(W.BILD.breite / 2, 78, "Wer ist Spieler 2?", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
-    this.neu(this.add.text(W.BILD.breite / 2, 150, `Spieler 1: ${eins.name} ${eins.zahl}`, {
+    this.neu(this.add.text(W.BILD.breite / 2, 150, `Spieler 1: ${profilName(eins)}`, {
       fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#bf0b02",
       padding: { x: 12, y: 5 } }).setOrigin(0.5));
     const n = andere.length + 1 + (neu ? 1 : 0);
@@ -827,7 +828,7 @@ export class SzeneMenue extends Phaser.Scene {
       const y3 = Y[2]!, p = aktiv();
       this.schloss(232, y3 + 4, 2);
       this.schrift(300, y3 - 14, "Geheimbilder", 36, { fett: true, ursprung: [0, 0.5] });
-      this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      this.passend(this.schrift(300, y3 + 26, `für ${profilName(p)}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
       // Hat das Profil schon Bilder, fragt Aendern wie Ausschalten erst nach den alten (codealt).
       const aendern = (dann: "neu" | "aus"): void => {
         if (p.code) { this.codeAltDann = dann; this.zeigen("codealt"); return; }
@@ -843,7 +844,7 @@ export class SzeneMenue extends Phaser.Scene {
       const y4 = gespeichert() ? Y[3]! : Y[2]!, p = aktiv(), k = quizStand().klasse;
       this.tafelBild(232, y4);
       this.schrift(300, y4 - 14, "Klasse", 36, { fett: true, ursprung: [0, 0.5] });
-      this.passend(this.schrift(300, y4 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      this.passend(this.schrift(300, y4 + 26, `für ${profilName(p)}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
       // Stellen nur Erwachsene (ADR 0087, Nachtrag „Klasse“): erst "Frag deine Eltern", dann die Schranke.
       this.knopf("klasse", (SPALTE[0]! + SPALTE[1]!) / 2, y4, B * 2 + 12, H, k === null ? "Noch nicht gewählt" : stufeText(k),
         () => this.zeigen("klassefrage"));
@@ -1170,7 +1171,7 @@ export class SzeneMenue extends Phaser.Scene {
     const jetzt = quizStand().klasse, p = aktiv();
     const zurueck = (): void => this.zeigen(this.klasseVon === "einrichtung" ? "einrichtungeltern" : "einstellungen", { auf: "klasse" });
     this.tafel();
-    this.passend(this.schrift(640, 150, `Klasse für ${p.name} ${p.zahl}`, 44, { fett: true }), 920);
+    this.passend(this.schrift(640, 150, `Klasse für ${profilName(p)}`, 44, { fett: true }), 920);
     this.schrift(640, 206, "Dann passen die Fragen im Bonus-Quiz.", 26, { farbe: "#3a3f46" });
     for (const [i, st] of STUFEN.entries()) {
       const x = 640 + ((i % 3) - 1) * 300, y = 310 + Math.floor(i / 3) * 124;
@@ -1199,7 +1200,7 @@ export class SzeneMenue extends Phaser.Scene {
       const x = i < 4 || liste.length <= 4 ? (liste.length <= 4 ? 640 : 410) : 870, y = 300 + (i % 4) * 66;
       const k = quizStandVon(p.id)?.klasse ?? null;
       this.knopf(`qprofil-${p.id}`, x, y, liste.length <= 4 ? 620 : 440, 58,
-        `${p.name} ${p.zahl}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
+        `${profilName(p)}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
     }
     this.zurueckKnopf(596);
     return 0;
@@ -1210,7 +1211,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = profile().liste.find((q) => q.id === this.profilId), s = p ? quizStandVon(p.id) : null;
     if (!p || !s) { this.zeigen("quiz"); return; }
     this.tafel();
-    this.passend(this.schrift(640, 132, `${p.name} ${p.zahl}`, 40, { fett: true }), 800);
+    this.passend(this.schrift(640, 132, `${profilName(p)}`, 40, { fett: true }), 800);
     const zeile = (y: number, wort: string) => this.schrift(170, y, wort, 26, { fett: true, ursprung: [0, 0.5], mitte: false });
     zeile(204, "Klasse");
     // "Vorschule" ist das laengste Wort: sein Knopf breiter, damit es nicht klein gedrueckt wird.
@@ -1691,7 +1692,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = aktiv(), x = 285, y = 74, b = 270, h = 84;
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(20));
     this.profilBild(p.farbe, x - b / 2 + 42, y, 30);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x - b / 2 + 84, y - 14, oben, 21, { fett: true, ursprung: [0, 0.5] }), b - 96);
     this.passend(this.schrift(x - b / 2 + 84, y + 14, unten, 21, { ursprung: [0, 0.5] }), b - 96);
     this.anmelden("profil", rahmen, this.eckRing(x, y, b, h, 20), () => this.zeigen("profile"));
@@ -1905,10 +1906,10 @@ export class SzeneMenue extends Phaser.Scene {
         { farbe: "#3a3f46", breite: 360 });
     } else if (hilfe) {
       this.profilBild(p.farbe, 330, 230, 52);
-      this.passend(this.schrift(330, 306, `${p.name} ${p.zahl}`, 24, { fett: true }), 380);
+      this.passend(this.schrift(330, 306, `${profilName(p)}`, 24, { fett: true }), 380);
     } else {
       this.profilBild(p.farbe, 330, 262, 74);
-      this.passend(this.schrift(330, 372, `${p.name} ${p.zahl}`, 26, { fett: true }), 380);
+      this.passend(this.schrift(330, 372, `${profilName(p)}`, 26, { fett: true }), 380);
     }
     this.codeSlots = this.neu(this.add.container(0, 0));
     this.slotsZeichnen();
@@ -2141,7 +2142,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Alles fertig!", 44, { fett: true });
     this.winkeWolf(p.farbe, 640, 300, 96);
-    this.passend(this.schrift(640, 448, `${p.name} ${p.zahl}`, 40, { fett: true }), 800);
+    this.passend(this.schrift(640, 448, `${profilName(p)}`, 40, { fett: true }), 800);
     const los = this.knopf("los", 640, 572, 400, 104, "Los geht's!", () => {
       const weiter = weiterKachel(geschafft(), LEVEL_LISTE.map((l) => l.name));
       this.scene.start("probe", { level: weiter.level });
@@ -2177,7 +2178,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Profil", 44, { fett: true });
     this.profilBild(p.farbe, 380, 320, 100);
-    this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
+    this.passend(this.schrift(380, 470, `${profilName(p)}`, 30, { fett: true }), 420);
     this.schrift(380, 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
     if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
@@ -2197,7 +2198,7 @@ export class SzeneMenue extends Phaser.Scene {
     const y = 360;
     this.tafel(760, 470, y);
     this.profilBild(p.farbe, 640, y - 110, 64);
-    this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
+    this.passend(this.schrift(640, y + 8, `„${profilName(p)}“ löschen?`, 40, { fett: true }), 700);
     this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
       : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
@@ -2215,7 +2216,7 @@ export class SzeneMenue extends Phaser.Scene {
   private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void): Knopf {
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
     this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x, y + h * 0.24, oben, 23, { fett: true }), b - 18);
     this.passend(this.schrift(x, y + h * 0.38, unten, 23), b - 18);
     if (p.code) this.schloss(x + b / 2 - 28, y - h / 2 + 28);
@@ -2276,7 +2277,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Karte zum Weiterspielen", 44, { fett: true });
     this.profilBild(p.farbe, 250, 268, 76);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(350, 248, oben, 40, { fett: true, ursprung: [0, 0.5] }), 330);
     this.passend(this.schrift(350, 294, unten, 40, { ursprung: [0, 0.5] }), 330);
     const k = this.karte;

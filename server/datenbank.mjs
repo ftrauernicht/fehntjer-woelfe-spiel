@@ -100,9 +100,21 @@ const MIGRATIONEN = [
    CREATE INDEX fehler_bericht_letztes ON fehler_bericht (letztes);`,
 ];
 
-/** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */
+/**
+ * MIGRATIONEN MIT NAMEN, fuer eigene Teile neben der Reihe oben: Sie haben keine Nummer,
+ * damit zwei Vorhaben, die gleichzeitig entstehen, sich nicht um dieselbe streiten. Jede
+ * laeuft einmal (vermerkt in abgleich_migration_teil), nach der Reihe oben, und ist so
+ * geschrieben, dass ein zweiter Lauf nichts aendert. Nie eine bestehende aendern.
+ */
+const TEIL_MIGRATIONEN = [
+  // Der Betreiber korrigiert die Bestenliste (ADR 0096, Stufe 2): neue Status "ungueltig" und
+  // "geloescht", neue Werte mit korrigiert = true. Die Nachpruefung laesst solche Werte stehen.
+  { name: "betreiber-1", sql: "ALTER TABLE bestenliste_lauf ADD COLUMN IF NOT EXISTS korrigiert boolean NOT NULL DEFAULT false" },
+];
+
 /** Wie viele Migrationen es gibt - fuer die Pruefungen. */
 export const MIGRATIONEN_ZAHL = MIGRATIONEN.length;
+export const TEIL_MIGRATIONEN_NAMEN = TEIL_MIGRATIONEN.map((m) => m.name);
 
 const SPERRE = 52_0052;
 
@@ -119,6 +131,7 @@ export const ABGLEICH_RECHTE = {
   bestenliste_lauf: "SELECT, INSERT, UPDATE, DELETE",
   fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
+  abgleich_migration_teil: "SELECT",
   // Der Markt (ADR 0099) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
   ...LEVELMARKT_RECHTE,
 };
@@ -128,8 +141,13 @@ export async function einrichten(db) {
   // Ist alles da, ohne jede Aenderung am Schema: So startet auch eine Laufzeitrolle ohne
   // CREATE-Recht (Abgleich und Pruefer mit eigener Besitzerrolle, siehe abgleichMigrieren).
   const stand = async (q) => Number((await q("SELECT coalesce(max(nr), 0) AS nr FROM abgleich_migration")).rows[0].nr);
-  const da = (await db.abfrage("SELECT to_regclass('abgleich_migration') IS NOT NULL AS da")).rows[0].da;
-  if (da && await stand(db.abfrage) >= MIGRATIONEN.length) return marktEinrichten(db);
+  const benannt = async (q) => new Set((await q("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name));
+  const da = (await db.abfrage(`SELECT to_regclass('abgleich_migration') IS NOT NULL AS da,
+    to_regclass('abgleich_migration_teil') IS NOT NULL AS teil`)).rows[0];
+  if (da.da && da.teil && await stand(db.abfrage) >= MIGRATIONEN.length) {
+    const schon = await benannt(db.abfrage);
+    if (TEIL_MIGRATIONEN.every((m) => schon.has(m.name))) return marktEinrichten(db);
+  }
   try {
     await db.transaktion(async (q) => {
       await q("SELECT pg_advisory_xact_lock($1)", [SPERRE]);
@@ -137,6 +155,13 @@ export async function einrichten(db) {
       for (let nr = await stand(q) + 1; nr <= MIGRATIONEN.length; nr++) {
         for (const teil of MIGRATIONEN[nr - 1].split(/;\s*(?:\n|$)/).map((t) => t.trim()).filter(Boolean)) await q(teil);
         await q("INSERT INTO abgleich_migration (nr, zeit) VALUES ($1, $2)", [nr, Date.now()]);
+      }
+      await q("CREATE TABLE IF NOT EXISTS abgleich_migration_teil (name text PRIMARY KEY, zeit bigint NOT NULL)");
+      const schon = await benannt(q);
+      for (const m of TEIL_MIGRATIONEN) {
+        if (schon.has(m.name)) continue;
+        for (const teil of m.sql.split(/;\s*(?:\n|$)/).map((t) => t.trim()).filter(Boolean)) await q(teil);
+        await q("INSERT INTO abgleich_migration_teil (name, zeit) VALUES ($1, $2)", [m.name, Date.now()]);
       }
     });
   } catch (f) {
@@ -166,7 +191,7 @@ async function marktEinrichten(db) {
  * gegen eine Sicht tauschen und nichts anlegen. Ohne diesen Lauf bleibt alles wie
  * bisher: Der Abgleich migriert beim Start selbst und besitzt seine Tabellen.
  */
-export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitstand_leser", ohne } = {}) {
+export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitstand_leser", korrektor = "leitstand_korrektor", ohne } = {}) {
   for (const r of dienstRollen) if (!ROLLENNAME.test(r)) throw new Error(`Kein gueltiger Rollenname: ${r}`);
   await einrichten(db);
   const dienst = [], hinweise = [];
@@ -194,7 +219,7 @@ export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitst
     });
     dienst.push(r);
   }
-  return { dienst, leser: await leitstandRechte(db, { leser, ...(ohne ? { ohne } : {}) }), hinweise };
+  return { dienst, leser: await leitstandRechte(db, { leser, korrektor, ...(ohne ? { ohne } : {}) }), hinweise };
 }
 
 /**
@@ -282,8 +307,19 @@ const ROLLENNAME = /^[a-z_][a-z0-9_]{0,62}$/;
 export const LEITSTAND_SPALTEN = {
   abgleich_profil: ["id", "stand", "abgleich"],
   bestenliste_lauf: ["nr", "profil", "level", "kategorie", "status", "grund", "rang", "baelle", "zeit_ms", "vorab_rang", "vorab_baelle",
-    "vorab_zeit_ms", "eingereicht", "kennung", "spieler_nr", "gast", "level_summe"],
+    "vorab_zeit_ms", "eingereicht", "kennung", "spieler_nr", "gast", "level_summe", "korrigiert"],
   fehler_bericht: ["schluessel", "anzahl", "erstes", "letztes", "beispiel", "browser", "zeichner"],
+};
+
+/**
+ * Was der KORREKTOR des Leitstands an der Bestenliste darf (ADR 0096, Stufe 2): eine
+ * NOLOGIN-Rolle, der die Funktionen lauf_zeilen und lauf_setzen gehoeren. Lesen nur, was
+ * sie zum Finden und Wiederherstellen braucht, schreiben nur Status und Werte - nie einen
+ * Lauf anlegen, nie das Profil, nie den Lauf selbst.
+ */
+export const KORREKTOR_SPALTEN = {
+  lesen: ["nr", "kennung", "level", "kategorie", "status", "rang", "baelle", "zeit_ms", "korrigiert"],
+  schreiben: ["status", "rang", "baelle", "zeit_ms", "korrigiert", "geaendert"],
 };
 
 /**
@@ -298,9 +334,11 @@ export const LEITSTAND_SPALTEN = {
  * den Leser nicht (kein Leitstand, Pruefungen ohne Rollen), passiert ebenfalls nichts.
  * `ohne`: Rollen, die hier nichts (mehr) lesen sollen - Dienst und Besitzer des
  * Leitstands bekamen das in einer frueheren Fassung; es wird zurueckgenommen.
+ * `korrektor`: die zweite NOLOGIN-Rolle des Leitstands (Stufe 2, KORREKTOR_SPALTEN); ohne
+ * die Rolle passiert auch hier nichts.
  * Gibt zurueck, wem etwas gegeben wurde.
  */
-export async function leitstandRechte(db, { leser = "leitstand_leser", ohne = ["leitstand_dienst", "leitstand"] } = {}) {
+export async function leitstandRechte(db, { leser = "leitstand_leser", korrektor = "leitstand_korrektor", ohne = ["leitstand_dienst", "leitstand"] } = {}) {
   const da = async (rolle) => !!rolle && ROLLENNAME.test(rolle)
     && (await db.abfrage("SELECT 1 FROM pg_roles WHERE rolname = $1", [rolle])).rows.length > 0;
   const eigen = (await db.abfrage(`SELECT pg_has_role(current_user, c.relowner, 'USAGE') AS ja FROM pg_class c
@@ -310,7 +348,7 @@ export async function leitstandRechte(db, { leser = "leitstand_leser", ohne = ["
   const s = `"${String(schema).replace(/"/g, '""')}"`;
   const vergeben = [];
   for (const r of ohne) {
-    if (r === leser || !(await da(r))) continue;
+    if (r === leser || r === korrektor || !(await da(r))) continue;
     await db.transaktion(async (q) => { for (const t of Object.keys(LEITSTAND_SPALTEN)) await q(`REVOKE ALL ON ${t} FROM ${r}`); });
   }
   if (await da(leser)) {
@@ -323,6 +361,15 @@ export async function leitstandRechte(db, { leser = "leitstand_leser", ohne = ["
       }
     });
     vergeben.push(leser);
+  }
+  // Der Korrektor (Stufe 2): Status und Werte der Bestenliste, sonst nichts.
+  if (korrektor !== leser && await da(korrektor)) {
+    await db.transaktion(async (q) => {
+      if (!(await q("SELECT has_schema_privilege($1, $2, 'USAGE') AS ja", [korrektor, schema])).rows[0].ja) await q(`GRANT USAGE ON SCHEMA ${s} TO ${korrektor}`);
+      for (const t of Object.keys(LEITSTAND_SPALTEN)) await q(`REVOKE ALL ON ${t} FROM ${korrektor}`);
+      await q(`GRANT SELECT (${KORREKTOR_SPALTEN.lesen.join(", ")}), UPDATE (${KORREKTOR_SPALTEN.schreiben.join(", ")}) ON bestenliste_lauf TO ${korrektor}`);
+    });
+    vergeben.push(korrektor);
   }
   return vergeben;
 }

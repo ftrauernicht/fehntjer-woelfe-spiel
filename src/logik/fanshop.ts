@@ -385,12 +385,13 @@ export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
 /**
  * Punkte, die man gerade ausgeben kann. Nie unter null - etwa wenn zwei
  * Geraete zugleich eingekauft haben und der Abgleich beides zusammenlegt.
- * `zusammen` und `koopReihe` wie bei `verdient`.
+ * `zusammen` und `koopReihe` wie bei `verdient`. `betreiber`: Gutschriften minus Abzuege
+ * des Betreibers (ADR 0096, logik/betreiber.ts) - sie aendern nichts am Gekauften.
  */
 export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[],
-                           zusammen: Erfolge = keine(), koopReihe: readonly string[] = []): number {
+                           zusammen: Erfolge = keine(), koopReihe: readonly string[] = [], betreiber = 0): number {
   const aus = Object.values(s.besitz).reduce((a, b) => a + b, 0);
-  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) + marktSumme(s) - aus);
+  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) + marktSumme(s) + betreiber - aus);
 }
 
 // --- MARKT-LEVEL (ADR 0099) -------------------------------------------------------

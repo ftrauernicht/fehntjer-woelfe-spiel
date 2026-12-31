@@ -162,13 +162,123 @@ const MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.profile_vorhanden(text[]) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.bestenliste_laeufe(text, text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.fehler_berichte() FROM PUBLIC;`,
+  // 3: Eingriffe (Stufe 2). Was der Betreiber an einem Profil aendert, steht als Zeile in
+  // aenderung (aktiv oder beendet, nie geloescht, solange es zurueckgenommen werden kann);
+  // daraus baut der Abgleich den Teil "betreiber". profil_stand zaehlt je Profil die
+  // Aenderungen (nr) und was das Geraet schon hat (zugestellt_*, schreibt der Abgleich).
+  // Korrekturen der Bestenliste mit Grund und den Werten vorher und nachher. Die Bestenliste
+  // selbst aendert nur der KORREKTOR (NOLOGIN) ueber lauf_setzen; dem Loescher gehoert weiter
+  // protokoll_geloeschte, das jetzt auch die Aenderungen geloeschter Profile entfernt.
+  // Wiederholbar geschrieben (IF NOT EXISTS, OR REPLACE).
+  (S, A) => `
+   CREATE TABLE IF NOT EXISTS ${S}.aenderung (
+     nr                bigserial PRIMARY KEY,
+     profil            text    NOT NULL,
+     art               text    NOT NULL,        -- punkte | name | level | frei
+     inhalt            jsonb   NOT NULL,
+     signatur          text,                    -- Name: ECDSA P-256 ueber signaturText (logik/betreiber.ts)
+     zeit              bigint  NOT NULL,
+     zugang            int,                     -- welcher Passkey
+     aktiv             boolean NOT NULL DEFAULT true,
+     ersetzt           bigint,                  -- welche fruehere Zeile sie abgeloest hat
+     protokoll         bigint,                  -- der Eintrag, der sie angelegt hat
+     beendet           bigint,                  -- wann sie (zuletzt) beendet wurde
+     beendet_protokoll bigint
+   );
+   CREATE INDEX IF NOT EXISTS aenderung_profil ON ${S}.aenderung (profil, aktiv);
+   CREATE TABLE IF NOT EXISTS ${S}.profil_stand (
+     profil          text   PRIMARY KEY,
+     nr              bigint NOT NULL,           -- steigt mit jeder Aenderung und Ruecknahme
+     geaendert       bigint NOT NULL,
+     zugestellt_nr   bigint,                    -- schreibt der Abgleich: diese nr hat das Geraet
+     zugestellt_zeit bigint
+   );
+   CREATE TABLE IF NOT EXISTS ${S}.bestenliste_korrektur (
+     nr        bigserial PRIMARY KEY,
+     kennung   text    NOT NULL,                -- je Lauf (bei zweien: beide Zeilen)
+     art       text    NOT NULL,                -- ungueltig | geloescht | geaendert
+     grund     text    NOT NULL,
+     vorher    jsonb   NOT NULL,                -- je Zeile: nr, status, rang, baelle, zeit_ms, korrigiert
+     nachher   jsonb   NOT NULL,
+     zeit      bigint  NOT NULL,
+     zugang    int,
+     aktiv     boolean NOT NULL DEFAULT true,
+     protokoll bigint
+   );
+   CREATE INDEX IF NOT EXISTS korrektur_kennung ON ${S}.bestenliste_korrektur (kennung);
+   -- einmal: gegen doppeltes Absenden (eine Kennung je Absenden aus der Seite)
+   ALTER TABLE ${S}.protokoll ADD COLUMN IF NOT EXISTS einmal text;
+   CREATE UNIQUE INDEX IF NOT EXISTS protokoll_einmal ON ${S}.protokoll (einmal);
+   CREATE OR REPLACE FUNCTION ${S}.bestenliste_eintraege(lv text, kat text) RETURNS TABLE (nr bigint, profil text, status text, grund text, rang smallint,
+       baelle integer, zeit_ms integer, vorab_rang smallint, vorab_baelle integer, vorab_zeit_ms integer, eingereicht bigint, kennung text,
+       spieler_nr smallint, gast boolean, level_summe text, korrigiert boolean)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     BEGIN
+       RETURN QUERY SELECT b.nr, b.profil, b.status, b.grund, b.rang, b.baelle, b.zeit_ms, b.vorab_rang, b.vorab_baelle, b.vorab_zeit_ms,
+           b.eingereicht, b.kennung, b.spieler_nr, b.gast, b.level_summe, b.korrigiert
+         FROM ${A}.bestenliste_lauf b WHERE b.level = lv AND b.kategorie = kat
+         ORDER BY (b.status = 'eingetragen') DESC, coalesce(b.rang, b.vorab_rang) DESC NULLS LAST, coalesce(b.baelle, b.vorab_baelle) DESC NULLS LAST,
+           coalesce(b.zeit_ms, b.vorab_zeit_ms) ASC NULLS LAST, b.eingereicht ASC LIMIT 200;
+     END $f$;
+   -- Alle Zeilen desselben Laufs (zu zweit: eine je Profil), gefunden ueber eine seiner Nummern.
+   CREATE OR REPLACE FUNCTION ${S}.lauf_zeilen(n bigint) RETURNS TABLE (nr bigint, kennung text, level text, kategorie text, status text,
+       rang smallint, baelle integer, zeit_ms integer, korrigiert boolean)
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     BEGIN
+       RETURN QUERY SELECT b.nr, b.kennung, b.level, b.kategorie, b.status, b.rang, b.baelle, b.zeit_ms, b.korrigiert
+         FROM ${A}.bestenliste_lauf b
+         WHERE b.kennung = (SELECT x.kennung FROM ${A}.bestenliste_lauf x WHERE x.nr = n)
+           AND b.level = (SELECT x.level FROM ${A}.bestenliste_lauf x WHERE x.nr = n)
+         ORDER BY b.nr FOR UPDATE;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.lauf_setzen(n bigint, st text, r smallint, ba integer, z integer, korr boolean, jetzt bigint) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       IF st IS NULL OR NOT (st = ANY (ARRAY['wartet', 'pruefen', 'eingetragen', 'ueberholt', 'abgelehnt', 'ungueltig', 'geloescht'])) THEN
+         RAISE EXCEPTION 'unbekannter Status';
+       END IF;
+       UPDATE ${A}.bestenliste_lauf SET status = st, rang = r, baelle = ba, zeit_ms = z, korrigiert = korr, geaendert = jetzt WHERE nr = n;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       RETURN c;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.protokoll_geloeschte() RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE da text[]; n integer;
+     BEGIN
+       da := ${S}.profile_vorhanden(ARRAY(SELECT DISTINCT p.ziel FROM ${S}.protokoll p WHERE p.ziel_art = 'profil' AND p.ziel IS NOT NULL));
+       UPDATE ${S}.protokoll SET ziel_art = 'profil-geloescht', ziel = NULL, vorher = NULL, nachher = NULL
+        WHERE ziel_art = 'profil' AND ziel IS NOT NULL AND NOT (ziel = ANY (da));
+       GET DIAGNOSTICS n = ROW_COUNT;
+       da := ${S}.profile_vorhanden(ARRAY(SELECT a.profil FROM ${S}.aenderung a UNION SELECT s.profil FROM ${S}.profil_stand s));
+       DELETE FROM ${S}.aenderung a WHERE NOT (a.profil = ANY (da));
+       DELETE FROM ${S}.profil_stand s WHERE NOT (s.profil = ANY (da));
+       RETURN n;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.protokoll_aufraeumen() RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE n integer; grenze bigint;
+     BEGIN
+       grenze := (extract(epoch FROM clock_timestamp()) * 1000)::bigint - ${PROTOKOLL_TAGE}::bigint * 86400000;
+       DELETE FROM ${S}.protokoll WHERE zeit < grenze;
+       GET DIAGNOSTICS n = ROW_COUNT;
+       -- Beendete Eingriffe, deren Eintraege es nicht mehr gibt, lassen sich nicht mehr zuruecknehmen.
+       DELETE FROM ${S}.aenderung WHERE NOT aktiv AND coalesce(beendet, zeit) < grenze;
+       DELETE FROM ${S}.bestenliste_korrektur WHERE NOT aktiv AND zeit < grenze;
+       RETURN n;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.bestenliste_eintraege(text, text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.lauf_zeilen(bigint) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint) FROM PUBLIC;`,
 ];
 
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */
 const LESER_FUNKTIONEN = ["abgleich_profile(text[])", "abgleich_zaehlung(bigint, bigint, bigint)", "profile_vorhanden(text[])",
-  "bestenliste_laeufe(text, text)", "fehler_berichte()"];
+  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)"];
 /** Was der laufende Dienst davon aufrufen darf (profile_vorhanden braucht nur der Loescher). */
 const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden"));
+/** Die Funktionen, die die Bestenliste aendern (Stufe 2): sie gehoeren dem Korrektor. */
+const KORREKTOR_FUNKTIONEN = ["lauf_zeilen(bigint)", "lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint)"];
 
 export const LS_MIGRATIONEN_ZAHL = MIGRATIONEN.length;
 const SPERRE = 52_0096;
@@ -185,10 +295,13 @@ const SPERRE = 52_0096;
  *                 muss Mitglied sein (GRANT leitstand_leser TO leitstand), sonst kann er ihr die
  *                 Funktionen nicht uebergeben. null (nur Entwicklung): sie bleiben beim Besitzer.
  *   loescherRolle NOLOGIN-Rolle fuer protokoll_geloeschte() ("leitstand_loescher"), ebenso.
+ *   korrektorRolle NOLOGIN-Rolle fuer lauf_zeilen und lauf_setzen ("leitstand_korrektor", Stufe 2),
+ *                 ebenso; der Abgleich gibt ihr Status und Werte der Bestenliste (datenbank.mjs).
+ *   bis           nur bis zu dieser Migration (Pruefungen: ein Stand von frueher, dann nachziehen).
  */
 export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "public", dienstRolle = "leitstand_dienst", abgleichRolle = null,
-  leserRolle = null, loescherRolle = null } = {}) {
-  for (const n of [schema, abgleich, dienstRolle, abgleichRolle, leserRolle, loescherRolle]) if (n !== null && !istName(n)) throw new Error(`Kein gueltiger Name: ${n}`);
+  leserRolle = null, loescherRolle = null, korrektorRolle = null, bis = MIGRATIONEN.length } = {}) {
+  for (const n of [schema, abgleich, dienstRolle, abgleichRolle, leserRolle, loescherRolle, korrektorRolle]) if (n !== null && !istName(n)) throw new Error(`Kein gueltiger Name: ${n}`);
   const S = schema, A = abgleich;
   await db.transaktion(async (q) => {
     // Auch die Migration nur mit festem Pfad und ohne Zeilenrichtlinien (wie gemeinsam.mjs: abgeschirmt).
@@ -197,16 +310,26 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     await q(`CREATE SCHEMA IF NOT EXISTS ${S}`);
     await q(`CREATE TABLE IF NOT EXISTS ${S}.migration (nr integer PRIMARY KEY, zeit bigint NOT NULL)`);
     const { rows } = await q(`SELECT coalesce(max(nr), 0) AS nr FROM ${S}.migration`);
-    for (let nr = Number(rows[0].nr) + 1; nr <= MIGRATIONEN.length; nr++) {
+    const ziel = Math.max(Number(rows[0].nr), Math.min(bis, MIGRATIONEN.length));
+    /** Gibt es die Objekte der Stufe 2 schon (Migration 3)? Sonst nur die Rechte von Stufe 1. */
+    const stufe2 = ziel >= 3;
+    for (let nr = Number(rows[0].nr) + 1; nr <= ziel; nr++) {
       // Wie in datenbank.mjs nach ";" am Zeilenende zerlegen, aber nicht innerhalb einer Funktion ($f$ ... $f$).
       for (const teil of teileAus(MIGRATIONEN[nr - 1](S, A))) await q(teil);
       await q(`INSERT INTO ${S}.migration (nr, zeit) VALUES ($1, $2)`, [nr, Date.now()]);
+    }
+    // Die NOLOGIN-Rollen muss es geben (einmal im Betrieb angelegt, Plan "Betrieb"): lieber hier
+    // eine klare Meldung als eine Funktion, die beim Besitzer bleibt.
+    for (const r of [leserRolle, loescherRolle, korrektorRolle].filter(Boolean)) {
+      if (!(await q("SELECT 1 FROM pg_roles WHERE rolname = $1", [r])).rows.length)
+        throw new Error(`Die Rolle ${r} fehlt: CREATE ROLE ${r} NOLOGIN; GRANT ${r} TO ${(await q("SELECT current_user AS u")).rows[0].u};`);
     }
     // Eine Funktion einer anderen Rolle uebergeben: Die neue Rolle braucht dafuer kurz CREATE im
     // Schema - nur innerhalb dieser Transaktion, danach wieder weg.
     const uebergeben = async (rolle, funktionen) => {
       await q(`GRANT CREATE ON SCHEMA ${S} TO ${rolle}`);
-      for (const f of funktionen) await q(`ALTER FUNCTION ${S}.${f} OWNER TO ${rolle}`);
+      for (const f of funktionen)
+        if ((await q("SELECT to_regprocedure($1) IS NOT NULL AS da", [`${S}.${f}`])).rows[0].da) await q(`ALTER FUNCTION ${S}.${f} OWNER TO ${rolle}`);
       await q(`REVOKE CREATE ON SCHEMA ${S} FROM ${rolle}`);
     };
     if (leserRolle) await uebergeben(leserRolle, LESER_FUNKTIONEN);
@@ -216,7 +339,13 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       await q(`REVOKE ALL ON ${S}.protokoll FROM ${loescherRolle}`);
       await q(`GRANT SELECT (ziel_art, ziel, vorher, nachher), UPDATE (ziel_art, ziel, vorher, nachher) ON ${S}.protokoll TO ${loescherRolle}`);
       await q(`GRANT EXECUTE ON FUNCTION ${S}.profile_vorhanden(text[]) TO ${loescherRolle}`);
+      // Aenderungen geloeschter Profile entfernen (Stufe 2): nur die Spalte profil lesen, nur loeschen.
+      if (stufe2) {
+        await q(`REVOKE ALL ON ${S}.aenderung, ${S}.profil_stand FROM ${loescherRolle}`);
+        await q(`GRANT SELECT (profil), DELETE ON ${S}.aenderung, ${S}.profil_stand TO ${loescherRolle}`);
+      }
     }
+    if (korrektorRolle && stufe2) await uebergeben(korrektorRolle, KORREKTOR_FUNKTIONEN);
     if (dienstRolle) {
       const D = dienstRolle;
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${D}`);
@@ -226,11 +355,28 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       await q(`REVOKE UPDATE, DELETE, TRUNCATE ON ${S}.protokoll FROM ${D}`);
       await q(`GRANT SELECT, INSERT ON ${S}.protokoll TO ${D}`);
       await q(`GRANT USAGE ON SEQUENCE ${S}.zugang_id_seq, ${S}.protokoll_nr_seq TO ${D}`);
-      await q(`GRANT EXECUTE ON FUNCTION ${S}.protokoll_aufraeumen(), ${S}.protokoll_geloeschte(), ${DIENST_LESEN.map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
+      await q(`GRANT EXECUTE ON FUNCTION ${S}.protokoll_aufraeumen(), ${S}.protokoll_geloeschte(), ${DIENST_LESEN.filter((f) => stufe2 || !f.startsWith("bestenliste_eintraege")).map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
+    }
+    if (dienstRolle && stufe2) {
+      const D = dienstRolle;
+      // Stufe 2: Eingriffe anlegen und beenden (nie loeschen), Korrekturen festhalten.
+      await q(`REVOKE ALL ON ${S}.aenderung, ${S}.profil_stand, ${S}.bestenliste_korrektur FROM ${D}`);
+      await q(`GRANT SELECT, INSERT, UPDATE (aktiv, beendet, beendet_protokoll) ON ${S}.aenderung TO ${D}`);
+      await q(`GRANT SELECT, INSERT, UPDATE (nr, geaendert) ON ${S}.profil_stand TO ${D}`);
+      await q(`GRANT SELECT, INSERT, UPDATE (aktiv) ON ${S}.bestenliste_korrektur TO ${D}`);
+      await q(`GRANT USAGE ON SEQUENCE ${S}.aenderung_nr_seq, ${S}.bestenliste_korrektur_nr_seq TO ${D}`);
+      await q(`GRANT EXECUTE ON FUNCTION ${KORREKTOR_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
     }
     if (abgleichRolle) {
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${abgleichRolle}`);
       await q(`GRANT EXECUTE ON FUNCTION ${S}.protokoll_geloeschte() TO ${abgleichRolle}`);
+    }
+    if (abgleichRolle && stufe2) {
+      // Stufe 2: den Teil "betreiber" bauen (nur lesen) und die Zustellung vermerken. Die Namen
+      // der Bestenliste kommen aus denselben Zeilen. Nichts vom Protokoll, keine Gruende.
+      await q(`REVOKE ALL ON ${S}.aenderung, ${S}.profil_stand FROM ${abgleichRolle}`);
+      await q(`GRANT SELECT (nr, profil, art, inhalt, signatur, aktiv) ON ${S}.aenderung TO ${abgleichRolle}`);
+      await q(`GRANT SELECT (profil, nr, geaendert, zugestellt_nr), UPDATE (zugestellt_nr, zugestellt_zeit) ON ${S}.profil_stand TO ${abgleichRolle}`);
     }
   });
 }
