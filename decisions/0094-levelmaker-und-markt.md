@@ -126,3 +126,55 @@ und es darf nichts anrichten.
 - `auflage.ts` merkt sich die freien Teile je Flächenliste. Eine Flächenliste darf darum nach dem
   Bauen nicht mehr verändert werden; `levelPlatzieren` baut für jeden Durchgang eine neue.
 - Nächste Schritte und offene Fragen: Stufe 2 im Plan.
+
+## Nachtrag 31.12.2026: Stufe 2, Levelmaker allein
+
+Gebaut ist der Levelmaker selbst: anlegen, bauen, probieren, Entwürfe auf dem Gerät, Freischaltung.
+Noch nicht für alle sichtbar (Punkt 9).
+
+1. **Bausteine.** Boden, Wasser, Plattform, Steg, Dinge, Ball, Pokal, Fuchs, Keiler, Ziel und der
+   Radierer. Boden, Wasser, Plattform und Steg zieht man als Streifen; die anderen setzt ein Tipp.
+   Alles rastet auf Kacheln. Die Rechnung steht in `src/logik/levelmaker.ts` (ohne Phaser): ein kleiner
+   Bau-Zustand, aus dem `bauZuLevel` die Tabellen eines Levels macht.
+2. **Stege sind Einweg-Bretter** (`EINWEG` mit der Art `bohlensteg`), keine `NIEDRIG`. `NIEDRIG` ist ein
+   fester Block von 2,5 Kacheln Dicke, durch den man nicht von unten springt. Das Einweg-Brett gibt es
+   in der Physik schon (Dorf), es ist von unten durchspringbar, und am Spiel ändert sich nichts.
+   Gezeichnet wird es als Bohlensteg auf Pfählen, die Pfähle stehen nach der Auflage. `marktRegeln`
+   lässt im Levelmaker nur diese eine Einweg-Art zu.
+3. **Plattformen sind erhöhtes Gelände** (fest, bis zum Boden), in fünf Höhen von einer bis fünf
+   Kacheln über dem Boden. Die oberste ist mit Absicht zu hoch: Dafür gibt es das rote „Zu hoch“.
+4. **Rettungsfahnen setzt der Levelmaker selbst:** am Start, hinter jedem Graben und alle 40 Kacheln.
+   Das ist immer gültig, kostet keinen Knopf, und kein Kind baut ein Level ohne Fahne. Der Start steht
+   fest bei Kachel 3; die ersten Kacheln bleiben frei.
+5. **Pokalgrenzen** rechnet der Levelmaker aus Bällen, Füchsen, Keilern und Pokalen (`grenzenAus`):
+   Gold ist, was es ohne Bälle gibt, plus vier Fünftel der Bälle; Bronze ein Drittel davon, Silber zwei
+   Drittel; fürs Tor ein Viertel der Bälle, mindestens einer.
+6. **Dinge:** je Kulisse vier passende Teile aus den Paketen `menue` und `gemein`. Damit braucht der
+   Levelmaker kein eigenes Kulissenpaket, und der Atlas bleibt, wie er ist.
+7. **Zu zweit** gibt es als Leveltyp ohne eigene Bausteine. Probieren zu zweit fragt erst nach Spieler 2,
+   wie vor jedem Level zu zweit (ADR 0083).
+8. **Live-Prüfung:** nach jeder Änderung (gebündelt nach einer Viertelsekunde) `marktRegeln` und die
+   Sprungmarken zwischen Standflächen nach der Sprung-Tabelle, grün „Sprung passt“, rot „Zu weit“ oder
+   „Zu hoch“. Ohne Start und Ziel kein Probieren.
+9. **Noch nicht für alle sichtbar.** Im gebauten Spiel erscheint die Kachel erst, wenn einmal
+   `?levelmaker` in der Adresse stand; das Gerät merkt es sich, `?levelmaker=aus` nimmt es zurück. Im
+   Entwicklungsserver ist sie immer da. Ein späterer kleiner Pull Request schaltet die Kachel für alle
+   frei. Freischaltung und Online gelten wie geplant: frei nach allen Saison-Leveln (im Profil gemerkt)
+   oder durch die Eltern (für das ganze Gerät), grau ohne „Online“ in einem Bau, der etwas online kann.
+10. **Entwürfe** liegen je Entwurf unter einem eigenen Schlüssel im Speicher des Browsers, mit Art,
+    Version, Profil und dem Bauplan der Stufe 1; gelesen wird mit dem strengen Leser. Ein kaputter
+    Entwurf steht als „Kaputtes Level“ in der Liste und lässt sich löschen; die anderen berührt er nicht.
+    Höchstens 11 je Profil (mit der Karte „Neues Level“ füllen sie die Liste). Entwürfe bleiben auf dem
+    Gerät und gehen nicht in den Abgleich.
+11. **Probieren zählt nicht.** Kein Erfolg, keine Fanshop-Punkte, kein Quiz, kein Lauf für die
+    Bestenliste. Die Pause und das Ende führen zurück zum Bauen, an dieselbe Stelle. Der Probelauf
+    beginnt an der letzten Fahne vor der Stelle, die man gerade gesehen hat.
+12. **Erst beim Öffnen geladen.** Szene, Regeln und Rechnung sind ein eigener Chunk von 57 KB (18 KB
+    gzip). Im Startpaket bleiben die Kachel und ihre Seiten; der Hauptchunk wächst um 23 KB (8 KB gzip),
+    weil Teile von Leser und Koop-Regeln, die beide Chunks brauchen, dort liegen. „Menü bedienbar“ blieb
+    in je drei Messungen gleich (1,71 bis 1,74 s gegen 1,68 bis 1,74 s, `ladezeit-pruefen.mjs`, fast4g).
+
+Geprüft in `werkzeug/levelmaker-pruefen.mjs` (CI): die Rechnung ohne Browser, dann im Browser mit dem
+Finger Freischaltung, Anlegen, Bausteine, Rückgängig, Sprunganzeige, Probieren allein und zu zweit,
+Entwürfe, kein Fortschritt aus dem Probieren. Zum Schluss ein Beispiellevel (klein, angetippt), das eine
+feste Tastenfolge bis ins Stadion bringt und das die Prüfseite zweimal bitgleich nachspielt.

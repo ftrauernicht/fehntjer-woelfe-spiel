@@ -37,6 +37,7 @@ Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
+| **Levelmaker** | eigene Level bauen und probieren, siehe unten. Zuerst mit Schloss und „Noch N Level“; vorerst nur nach `?levelmaker` zu sehen |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
 | Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
@@ -131,6 +132,34 @@ dir jetzt leisten und hast es noch nicht gesehen. Wie ein neuer Artikel entsteht
 ([ADR 0086](../decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)): Spieler 1
 immer, Spieler 2 am selben Gerät, wenn er ein Profil gewählt hat, und online jeder Wolf auf beiden
 Geräten. Spieler 2 ohne Profil trägt den ausgelieferten.
+
+**Der Levelmaker** ([ADR 0094](../decisions/0094-levelmaker-und-markt.md), Nachtrag Stufe 2): Kinder
+bauen eigene Level. Im gebauten Spiel ist die Kachel erst da, wenn einmal `?levelmaker` an der Adresse
+stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Entwicklungsserver immer.
+
+- **Freischaltung:** Die Kachel trägt ein Schloss und „Noch N Level“, bis jedes Level der Saison einmal
+  geschafft ist; danach bleibt sie frei, auch wenn neue Level dazukommen. Antippen sagt, was fehlt, und
+  führt über „Für Erwachsene“ und die Elternschranke zum Schalter „Schon jetzt freischalten“ (für alle
+  Profile auf dem Gerät; auch unter dem Zahnrad, „Für Erwachsene“, „Levelmaker“). Kennt der Bau etwas,
+  das online geht, und ist „Online“ aus, ist die Kachel blass: Neue Level gibt es dann nicht, an
+  vorhandenen baut man über „Meine Level“ weiter.
+- **Liste:** die eigenen Level als Karten mit Name, Kulisse, Größe und einem kleinen Bild, dazu „Neues
+  Level“. Ein kaputter Entwurf heißt „Kaputtes Level“ und lässt sich löschen. Höchstens 11 je Profil.
+- **Neues Level:** wer spielt (allein, zu zweit), wie lang (klein 250, mittel 350, groß 450 Kacheln), wo
+  (eine der acht Kulissen); dann der Name aus zwei Rädern (▲ ▼) oder „Würfeln“, dann „Bauen“.
+- **Bauen:** unten die Bausteine Boden, Wasser, Plattform, Steg, Dinge (vier je Kulisse), Ball, Pokal,
+  Fuchs, Keiler, Ziel, Radierer. Tippen setzt, Ziehen mit Boden, Wasser, Plattform und Steg zieht einen
+  Streifen, Ziehen mit den anderen und Wischen mit zwei Fingern schiebt die Ansicht. Nochmal auf einen
+  Pokal, Fuchs oder Keiler tippen wechselt Pokal oder Revier. Oben „← Fertig“, Rückgängig ↶,
+  Wiederholen ↷ und „▶ Probieren“, darunter das ganze Level klein: Antippen springt dorthin. Mit der
+  Tastatur: Esc zurück, Strg+Z, Strg+Y, Pfeile.
+- **Was die Regeln sagen**, steht oben in der Sicht, rot, wenn etwas nicht geht; Antippen springt zur
+  Stelle. Zwischen Kanten, die nur mit einem Sprung zu erreichen sind, steht ein Bogen: grün „Sprung
+  passt“, rot „Zu weit“ oder „Zu hoch“. Fahnen und Pokalgrenzen setzt der Levelmaker selbst.
+- **Probieren** (erst mit Ziel) beginnt an der Fahne vor der Stelle, die man gerade sieht; zu zweit wählt
+  vorher Spieler 2 sein Profil. Am Ende oder über die Pause geht es zurück zum Bauen, an dieselbe Stelle.
+  Probieren bringt keine Medaille, keine Fanshop-Punkte und keinen Fortschritt.
+- **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen

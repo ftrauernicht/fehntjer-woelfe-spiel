@@ -92,6 +92,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  bauplan-pruefen.mjs jedes Level als Bauplan gleich dem Modul; --browser:
                                     Bestwege ueber die Pruefseite mit Bauplan (CI, ADR 0094)
                  bauplan-beispiele.mjs ein kleines und ein dichtes Markt-Level (450 Kacheln)
+                 levelmaker-pruefen.mjs der Levelmaker: Rechnung, im Browser mit dem Finger
+                                    Freischaltung, Bauen, Sprunganzeige, Probieren ohne Punkte,
+                                    Entwuerfe; ein Beispiellevel bitgleich ueber die Pruefseite (CI, ADR 0094)
                  sprung-huelle-pruefen.mjs Grenzfaelle der Sprung-Huelle im echten Spiel (CI)
                  sprung-tabelle.mjs Sprung-Tabelle schreiben oder gegen die Rechnung pruefen (CI)
                  regeln-zeit.mjs  Leser und Regeln im Browser bei gebremster CPU messen
@@ -173,6 +176,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bauplan.ts   ein Level als Bauplan: Format, strenger Leser, Pruefsumme, Umwandeln (ADR 0094)
                  bauregeln.ts Regeln fuer jedes Level, nur eingebaute, nur Levelmaker; Erreichbarkeit (ADR 0094)
                  levelnamen.ts Namen der Markt-Level aus zwei Wortlisten, Entwurf (ADR 0094)
+                 levelmaker.ts was ein Baustein mit dem Level macht; Bau-Zustand zu Bauplan, Fahnen, Pokalgrenzen, Sprungmarken, Saetze fuer Kinder (ADR 0094, Stufe 2)
+                 levelmaker-frei.ts wann der Levelmaker frei ist, "Noch N Level" (ADR 0094)
+                 entwurf.ts   ein Entwurf des Levelmakers: Version, Profil, Bauplan; liest kaputte, ohne zu werfen (ADR 0094)
                  sprung-huelle.ts wie weit und hoch ein Wolf springt, Schritt fuer Schritt nachgerechnet (ADR 0094)
                  sprung-tabelle.ts dieselben Weiten als Tabelle, erzeugt von werkzeug/sprung-tabelle.mjs
                  erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
@@ -238,6 +244,10 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
                  bauplan-laden.ts  einen Bauplan lesen und als Level eintragen; ?bauplan= nur im Entwicklungsserver (ADR 0094)
+                 szene-levelmaker.ts der Levelmaker: Liste, Anlegen, Name, Bauen mit Finger und Maus, Probieren; erst beim Oeffnen geladen (ADR 0094, Stufe 2)
+                 levelmaker-tuer.ts  oeffnet den Levelmaker (laedt ihn nach) und traegt, was ein Probelauf braucht
+                 levelmaker-ablage.ts sichtbar (?levelmaker), frei (Profil, Eltern), Online; klein, fuers Menue
+                 levelmaker-entwuerfe.ts die Entwuerfe im Browser, einer je Schluessel, nur fuer das aktive Profil
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Start, Fragen, "Fast! So geht's:", Ergebnis; die Klasse nur durch die Elternschranke (ADR 0087)
                  elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087)
