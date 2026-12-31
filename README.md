@@ -138,10 +138,12 @@ aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-gerae
 wählt das Kind den Namen seines Wolfs, danach stellen die Eltern auf einer Seite Online, die Klasse fürs
 Bonus-Quiz, Fehlerberichte und „Als App“ ein oder lassen es bei „Später“ ([0092](decisions/0092-ersteinrichtung.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe, Fellfarbe und Muster,
-jeder Platz frei mit jedem anderen kombinierbar und vor dem Kauf zusammen anzuprobieren; der Wolf
-wird im Spiel umgefärbt ([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
+jeder Platz frei mit jedem anderen kombinierbar und vor dem Kauf zusammen anzuprobieren. Die Trikots
+gibt es in den Vereinsfarben Heim (rot), Auswärts (grau) und Ausweich (dunkelgrau) und in fünf
+weiteren Farben, Mütze und Kappe in sieben Farben. Der Wolf wird im Spiel umgefärbt
+([0044](decisions/0044-profile-koop-level-und-fell-im-fanshop.md),
 [0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md), [0071](decisions/0071-augenfarben-im-fanshop.md),
-[0081](decisions/0081-fanshop-als-baukasten.md)). Neue Artikel sind Einträge im Katalog
+[0081](decisions/0081-fanshop-als-baukasten.md), [0095](decisions/0095-vereinsfarben-und-farbvarianten.md)). Neue Artikel sind Einträge im Katalog
 ([Artikel anlegen](docs/fanshop-artikel-anlegen.md)). In einem Bau mit Online-Funktionen
 geht der Fanshop mit dem Schalter „Online“ auf; Punkte sammelt man auch ohne.
 

@@ -109,10 +109,16 @@ export type Aussehen =
    * ODER eine eigene, feste Farbe (`verlauf`), die auf jedem Fell gleich bleibt.
    */
   | { readonly art: "fellmuster"; readonly muster: string; readonly ton?: number; readonly verlauf?: Verlauf }
+  /** `verlauf.akzent`: die Farbe der weissen Streifen (ADR 0095), etwa fuer ein weisses Trikot. */
   | { readonly art: "trikot"; readonly verlauf: Verlauf }
   | { readonly art: "schuhe"; readonly verlauf: Verlauf }
-  /** Etwas, das auf dem Kopf sitzt und ihm folgt. `bild` ist der Dateiname in kunst/artikel/ ohne .svg. */
-  | { readonly art: "aufsatz"; readonly bild: string }
+  /**
+   * Etwas, das auf dem Kopf sitzt und ihm folgt. `bild` ist der Dateiname in
+   * kunst/artikel/ ohne .svg. Mit `verlauf` dieselbe Zeichnung in anderer
+   * Farbe (ADR 0095): Ihre drei Rottoene werden Schatten, Grundton und Licht
+   * des Verlaufs (logik/umfaerben.ts, aufsatzFaerben); Weiss bleibt.
+   */
+  | { readonly art: "aufsatz"; readonly bild: string; readonly verlauf?: Verlauf }
   /** Eine Farbe fuer die Iris - sie ist flach, ohne Schatten und Licht (logik/umfaerben.ts, IRIS). */
   | { readonly art: "augen"; readonly farbe: string }
   /** So, wie der Wolf ausgeliefert wird - nichts umfaerben, nichts aufsetzen. */
@@ -174,6 +180,11 @@ export function katalogFehler(k: readonly Artikel[]): string[] {
     if (!a.name.trim() || a.name.length > 14) f.push(`${a.id}: Name leer oder laenger als 14 Zeichen`);
     if (au.art === "augen" && !FARBE.test(au.farbe)) f.push(`${a.id}: Augenfarbe als #RRGGBB (grosse Buchstaben)`);
     if ((au.art === "fellfarbe" || au.art === "trikot" || au.art === "schuhe") && !verlaufOk(au.verlauf))
+      f.push(`${a.id}: Verlauf mit drei Farben #RRGGBB (grosse Buchstaben)`);
+    const v = "verlauf" in au ? au.verlauf : undefined;
+    if (v?.akzent !== undefined && (au.art !== "trikot" || !FARBE.test(v.akzent)))
+      f.push(`${a.id}: akzent nur am Trikot, als #RRGGBB (grosse Buchstaben)`);
+    if (au.art === "aufsatz" && au.verlauf !== undefined && !verlaufOk(au.verlauf))
       f.push(`${a.id}: Verlauf mit drei Farben #RRGGBB (grosse Buchstaben)`);
     if (au.art === "fellmuster") {
       if ((au.ton === undefined) === (au.verlauf === undefined)) f.push(`${a.id}: Muster braucht genau eines - ton oder verlauf`);
@@ -560,6 +571,11 @@ export interface Look {
   readonly schuhe?: Verlauf;
   /** Was auf dem Kopf sitzt, von unten nach oben (Reihenfolge der PLAETZE). */
   readonly aufsaetze?: readonly string[];
+  /**
+   * Aufsaetze in anderer Farbe (ADR 0095): Bild -> Verlauf. Fehlt ein Bild,
+   * bleibt der Aufsatz in den Farben seiner Zeichnung.
+   */
+  readonly aufsatzVerlauf?: Readonly<Record<string, Verlauf>>;
   /** Die Farbe der Iris (#RRGGBB). Fehlt sie, bleiben die Augen blau. */
   readonly augen?: string;
 }
@@ -570,6 +586,7 @@ export function look(s: FanshopStand, k: readonly Artikel[], probe: Probe = {}):
   const getragene = getrageneAlle(s, k, probe);
   let muster: { name: string; ton?: number; verlauf?: Verlauf } | null = null;
   const aufsaetze: string[] = [];
+  const aufsatzVerlauf: Record<string, Verlauf> = {};
   for (const p of PLAETZE) {
     const a = getragene.get(p)?.aussehen;
     if (!a) continue;
@@ -577,12 +594,13 @@ export function look(s: FanshopStand, k: readonly Artikel[], probe: Probe = {}):
     else if (a.art === "fellmuster") muster = { name: a.muster, ...(a.ton !== undefined ? { ton: a.ton } : {}), ...(a.verlauf ? { verlauf: a.verlauf } : {}) };
     else if (a.art === "trikot") l.trikot = a.verlauf;
     else if (a.art === "schuhe") l.schuhe = a.verlauf;
-    else if (a.art === "aufsatz") aufsaetze.push(a.bild);
+    else if (a.art === "aufsatz") { aufsaetze.push(a.bild); if (a.verlauf) aufsatzVerlauf[a.bild] = a.verlauf; }
     else if (a.art === "augen") l.augen = a.farbe;
   }
   // Das Muster erst nach der Fellfarbe: Sein Ton ist eine Stufe genau dieses Fells.
   if (muster) l.muster = { name: muster.name, verlauf: muster.verlauf ?? abstufen(l.fell ?? VORLAGE.fell, muster.ton ?? 0) };
   if (aufsaetze.length) l.aufsaetze = aufsaetze;
+  if (Object.keys(aufsatzVerlauf).length) l.aufsatzVerlauf = aufsatzVerlauf;
   return l;
 }
 
@@ -591,11 +609,18 @@ export function look(s: FanshopStand, k: readonly Artikel[], probe: Probe = {}):
  * eine Textur. Die Augen haengen nur an, wenn sie anders sind, und ein
  * einzelner Aufsatz steht da, wo frueher der Kopf-Artikel stand: So behaelt
  * jeder Look ohne Augenfarbe und mit hoechstens einem Aufsatz seinen alten
- * Schluessel und Texturnamen.
+ * Schluessel und Texturnamen. Ein umgefaerbter Aufsatz traegt seine drei
+ * Toene am Namen (ADR 0095); einer in seinen eigenen Farben heisst wie vorher.
  */
 export const lookSchluessel = (l: Look): string =>
-  JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.aufsaetze?.length ? l.aufsaetze.join("+") : undefined,
+  JSON.stringify([l.fell, l.muster, l.trikot, l.schuhe, l.aufsaetze?.length ? l.aufsaetze.map((n) => aufsatzName(l, n)).join("+") : undefined,
                   ...(l.augen ? [l.augen] : [])]);
+
+/** Ein Aufsatz mit seiner Farbe als Name: "kappe" oder "kappe:#..#..#..". */
+export function aufsatzName(l: Look, bild: string): string {
+  const v = l.aufsatzVerlauf?.[bild];
+  return v ? `${bild}:${v.dunkel}${v.mittel}${v.hell}` : bild;
+}
 
 /**
  * Zur Probe: der Look, wenn `a` angelegt waere - auch wenn man ihn noch nicht

@@ -50,7 +50,7 @@ import { poseBei } from "../kunst/animation.mjs";
 import { AUSSCHNITT, BREITE, HOEHE, SPALTEN, auftraege, kachel } from "../kunst/atlas-raster.mjs";
 import { KARTENFARBE, AUGENFARBE, teileUmfaerben, bauUmfaerben, musterTeile, gruppenLesen, kopfMatrix,
          bereichVon, helligkeit, artikelBau as bauMitArtikel } from "../kunst/ausstattung.mjs";
-import { faerben, tafel, VORLAGE, artikelLage, rgb, mal } from "../src/logik/umfaerben.ts";
+import { faerben, tafel, VORLAGE, artikelLage, rgb, mal, aufsatzFaerben, aufsatzFarbe } from "../src/logik/umfaerben.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { anprobieren, leer, probieren, TECHNIK } from "../src/logik/fanshop.ts";
 
@@ -159,8 +159,24 @@ async function musterDaten(name) {
 
 const artikelBau = (mitKoerper) => bauMitArtikel(BAU, mitKoerper);
 
-async function artikelTeil(name) {
-  return gruppenLesen(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8")).artikel ?? "";
+/**
+ * Der Aufsatz als Teil des Rigs. Mit `verlauf` in dieser Farbe (ADR 0095):
+ * jede rote Fuellung ueber die Helligkeit in den Verlauf, wie das Spiel die
+ * Bildpunkte faerbt (logik/umfaerben.ts, aufsatzFarbe/aufsatzFaerben).
+ */
+async function artikelTeil(name, verlauf = null) {
+  const teil = gruppenLesen(await readFile(`${WURZEL}kunst/artikel/${name}.svg`, "utf8")).artikel ?? "";
+  if (!verlauf) return teil;
+  const t = tafel(VORLAGE.trikot, verlauf);
+  return teil.replace(/fill="(#[0-9A-Fa-f]{6})"/g, (_, f) => `fill="${aufsatzFarbe(f, t)}"`);
+}
+
+/** Das Artikelbild umgefaerbt wie im Spiel (spiel/wolf-look.ts, aufsatzQuelle): Bildpunkte, nicht Pfade. */
+async function artikelBildGefaerbt(ar, verlauf) {
+  if (!verlauf) return ar.png;
+  const roh = new Uint8ClampedArray(await sharp(ar.png).ensureAlpha().raw().toBuffer());
+  aufsatzFaerben(roh, tafel(VORLAGE.trikot, verlauf));
+  return sharp(Buffer.from(roh.buffer), { raw: { width: ar.b, height: ar.h, channels: 4 } }).png().toBuffer();
 }
 
 /**
@@ -306,6 +322,10 @@ const PROBEN = {
   "trikot-blau": { trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" } },
   kappe: { artikel: "kappe" },
   muetze: { artikel: "muetze" },
+  // ADR 0095: Aufsaetze in Farbe, Trikots in Vereinsfarben und Weiss mit Akzent.
+  "kappe-gelb": { artikel: "kappe", artikelVerlauf: { dunkel: "#C98A00", mittel: "#F2B705", hell: "#FFD95C" } },
+  "muetze-grau": { artikel: "muetze", artikelVerlauf: { dunkel: "#656B74", mittel: "#8A9099", hell: "#B6BCC4" } },
+  "trikot-weiss": { trikot: { dunkel: "#B4BAC3", mittel: "#E9ECF0", hell: "#FFFFFF", akzent: "#BF0B02" } },
   zusammen: { fell: { dunkel: "#6B4630", mittel: "#8A5D3E", hell: "#A9794F" },
               trikot: { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, artikel: "kappe" },
   "augen-braun": { augen: "#8B5A2B" },
@@ -364,19 +384,20 @@ async function probeRechnen(a, basis, probe, quellen) {
   }, ak);
   let laufzeit = await sharp(Buffer.from(bild.buffer), { raw: { width: BREITE, height: HOEHE, channels: 4 } }).png().toBuffer();
   if (probe.artikel) {
-    // So, wie das Spiel es zeichnet: das Artikelbild mit einer Matrix (Canvas setTransform).
+    // So, wie das Spiel es zeichnet: das Artikelbild (umgefaerbt) mit einer Matrix (Canvas setTransform).
     const ar = quellen.artikel[probe.artikel];
+    const png = await artikelBildGefaerbt(ar, probe.artikelVerlauf);
     const m = artikelLage(kopfImBild(a), { x: ARTIKEL_RAHMEN.x, y: ARTIKEL_RAHMEN.y }, ARTIKEL_MASZ);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${BREITE}" height="${HOEHE}">`
       + `<image width="${BREITE}" height="${HOEHE}" href="data:image/png;base64,${laufzeit.toString("base64")}"/>`
-      + `<image width="${ar.b}" height="${ar.h}" transform="matrix(${m.join(" ")})" href="data:image/png;base64,${ar.png.toString("base64")}"/></svg>`;
+      + `<image width="${ar.b}" height="${ar.h}" transform="matrix(${m.join(" ")})" href="data:image/png;base64,${png.toString("base64")}"/></svg>`;
     laufzeit = new Resvg(svg).render().asPng();
   }
-  // Aus dem Rig, ohne Muster: das gibt es nur ueber die Karte.
+  // Aus dem Rig, ohne Muster: das gibt es nur ueber die Karte. Der Aufsatz mit umgefaerbten Pfaden.
   const e = echtSvg(pose, probe);
   const bau = probe.artikel ? { ...artikelBau(true), SCHEIBEN: e.bau.SCHEIBEN } : e.bau;
-  const echt = await zeichnen(figurSvg(probe.artikel ? { ...e.teile, artikel: quellen.artikel[probe.artikel].teil } : e.teile,
-                                       pose, bau, rahmen));
+  const teil = probe.artikel && (probe.artikelVerlauf ? await artikelTeil(probe.artikel, probe.artikelVerlauf) : quellen.artikel[probe.artikel].teil);
+  const echt = await zeichnen(figurSvg(probe.artikel ? { ...e.teile, artikel: teil } : e.teile, pose, bau, rahmen));
   const lauf = await sharp(laufzeit).ensureAlpha().raw().toBuffer();
   let abw = 0, sicht = 0;
   for (let i = 0; i < lauf.length; i += 4) {
@@ -426,6 +447,20 @@ async function kopfPruefen() {
   console.log(`  Kopf-Artikel gegen Rig: hoechstens ${schlimmste.abweichend.toFixed(2)} % abweichend`
     + (schlimmste.bild ? ` (${schlimmste.art} in ${schlimmste.bild})` : ""));
   if (schlimmste.abweichend > 3) throw new Error("Ein Kopf-Artikel sitzt nicht, wo der Kopf ist - kopfMatrix pruefen");
+  // Jede Farbe eines Aufsatzes (ADR 0095): Bildpunkte umgefaerbt (Spiel) gegen Pfade umgefaerbt (Rig).
+  // Die Lage ist dieselbe wie oben; es reichen Ruhe, Sprung und Jubel.
+  let farbig = { abweichend: 0 };
+  const farbProben = alle.filter((a) => ["idle-00", "scheitel-02", "jubel-08"].includes(a.schluessel));
+  for (const a of farbProben) {
+    const basis = await kachelAusAtlas(info, a.schluessel);
+    for (const k of KATALOG.filter((x) => x.aussehen.art === "aufsatz" && x.aussehen.verlauf)) {
+      const r = await probeRechnen(a, basis, { artikel: k.aussehen.bild, artikelVerlauf: k.aussehen.verlauf }, quellen);
+      if (r.abweichend > farbig.abweichend) farbig = { abweichend: r.abweichend, bild: a.schluessel, art: k.id };
+    }
+  }
+  console.log(`  Kopf-Artikel in Farbe gegen Rig: hoechstens ${farbig.abweichend.toFixed(2)} % abweichend`
+    + (farbig.bild ? ` (${farbig.art} in ${farbig.bild})` : ""));
+  if (farbig.abweichend > 3) throw new Error("Ein umgefaerbter Kopf-Artikel weicht vom Rig ab - aufsatzFaerben pruefen");
 }
 
 async function musterBilder(ordner) {
@@ -522,8 +557,9 @@ async function ladenBild(look, art) {
   const svgMit = async (farben) => {
     const neu = umfaerber(farben);
     let t = teileUmfaerben(teile, neu);
-    // Die Karte zeigt einen Aufsatz allein (anprobiert am Wolf der Vorlage), also hoechstens einen.
-    if (look.aufsaetze?.length && welche.includes("artikel")) t = { ...t, artikel: await artikelTeil(look.aufsaetze[0]) };
+    // Die Karte zeigt einen Aufsatz allein (anprobiert am Wolf der Vorlage), also hoechstens einen - in seiner Farbe.
+    const auf = look.aufsaetze?.[0];
+    if (auf && welche.includes("artikel")) t = { ...t, artikel: await artikelTeil(auf, look.aufsatzVerlauf?.[auf]) };
     return figurSvg(t, pose, nur(bauUmfaerben(artikelBau(true), neu)), opt);
   };
   const bild = await zeichnen(await svgMit(look), b, h);

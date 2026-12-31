@@ -35,7 +35,7 @@ import Phaser from "phaser";
 import { lookSchluessel, type Look } from "../logik/fanshop.js";
 import { artikelLage, bereicheKurz, faerbenKompakt, rotKurz, type Faerbung } from "../logik/umfaerben.js";
 import {
-  artikelBild, AUGEN, AUSSTATTUNG, BEREICHE, faerbung, istVorlage, karteBild, karteDa, kurz, musterBild,
+  aufsatzQuelle, AUGEN, AUSSTATTUNG, BEREICHE, faerbung, istVorlage, karteBild, karteDa, kurz, musterBild,
   type Ausstattung,
 } from "./wolf-look.js";
 
@@ -176,10 +176,8 @@ export class LookProbe {
     const muster = bereiche && l.muster && karteDa(this.szene, musterBild(l.muster.name)) ? musterBild(l.muster.name) : null;
     const aus = this.szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
     const aufsaetze = (l.aufsaetze ?? []).flatMap((name) => {
-      const art = aus?.artikel[name];
-      return art && this.szene.textures.exists(artikelBild(name))
-        ? [{ bild: this.szene.textures.get(artikelBild(name)).getSourceImage() as CanvasImageSource, ecke: art.ecke, massstab: art.massstab }]
-        : [];
+      const art = aus?.artikel[name], bild = aufsatzQuelle(this.szene, l, name);
+      return art && bild ? [{ bild, ecke: art.ecke, massstab: art.massstab }] : [];
     });
     // Die Ruhe ab der Stelle, an der der Wolf gerade steht, dann der Rest.
     const ruhe = this.animationen.idle!.bilder, start = Math.max(0, ruhe.indexOf(erstes));

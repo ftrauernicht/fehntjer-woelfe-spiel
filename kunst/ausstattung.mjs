@@ -35,7 +35,10 @@ export const helligkeit = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
  *    (Schnauze, Brust, Pfoten, Schwanzspitze) sind heller und bleiben, wie
  *    sie sind - auch ein brauner Wolf hat eine helle Schnauze.
  *    Die Augen sind nie Fell: Ihre Lederhaut ist ebenfalls grau schattiert.
- *  - TRIKOT ist das Rot an Rumpf und Aermeln.
+ *  - TRIKOT ist das Rot an Rumpf und Aermeln, dazu die reinweissen Streifen
+ *    an Seite und Aermeln (ADR 0095): Sie bleiben beim Umfaerben weiss, ausser
+ *    ein Trikot nennt einen Akzent (logik/umfaerben.ts, Verlauf.akzent). Die
+ *    Pfoten sind Creme (#EFEDE8) und darum keine Streifen.
  *  - SCHUH ist das Rot an den Beinen (Stutzenring und Schuh).
  *  - Das Rosa in Ohr und Maul ist rot, gehoert aber zum Kopf und bleibt.
  *  - IRIS ist das Blau in den Augenteilen (istIris). Pupille, Lederhaut und
@@ -50,6 +53,8 @@ export const helligkeit = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
  *    Fell ist dort nur, was ganz oberhalb liegt (Ruhelage des Teils, y 682).
  */
 export const BEIN_FELL_BIS = 682;
+/** Reines Weiss an Rumpf und Armen: die Streifen des Trikots (#FFFFFF, #FEFEFE). */
+const STREIFEN_AB = 250;
 
 /**
  * DIE IRIS ist das kraeftige Blau im Augenteil: #4295CD, #4A96CA, #3D97D3,
@@ -75,6 +80,7 @@ export function bereichVon(teil, fuellung, wo = null) {
   }
   if (r > 100 && r > g * 1.6 && r > b * 1.6 && teil !== "kopf" && teil !== "schwanz")
     return teil.startsWith("bein") ? "schuh" : "trikot";
+  if (Math.min(r, g, b) >= STREIFEN_AB && (teil === "rumpf" || teil.startsWith("arm"))) return "trikot";
   return "sonst";
 }
 

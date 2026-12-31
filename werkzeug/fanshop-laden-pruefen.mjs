@@ -328,10 +328,11 @@ try {
     `gebacken sieht er aus wie einzeln gezeichnet (${backe.anders} von ${backe.werte} Werten anders, hoechstens um ${backe.max})`);
 
   console.log("2. Zur Probe, zu teuer");
-  await druck("ArrowDown"); await druck("ArrowRight");
+  // Das blaue Trikot ist die vierte Karte der ersten Reihe (nach Heim, Auswaerts, Ausweich; ADR 0095).
+  await druck("ArrowDown"); await druck("ArrowRight"); await druck("ArrowRight"); await druck("ArrowRight");
   z = await shop();
   pruefe(z.gewaehlt === "trikot-heim" && z.wahl === "artikel-trikot-blau" && z.textur === (await shop()).textur,
-    "Pfeile: runter, rechts - der Rahmen steht auf dem Auswaertstrikot, angetippt ist es noch nicht");
+    "Pfeile: runter, dreimal rechts - der Rahmen steht auf dem blauen Trikot, angetippt ist es noch nicht");
   await druck("Enter");
   z = await shop();
   pruefe(z.gewaehlt === "trikot-blau", "Enter tippt es an: gewaehlt");
@@ -435,10 +436,34 @@ try {
   pruefe(z.kontostand === "5 Punkte" && typeof nach.geaendert === "number" && !JSON.stringify(nach).includes("kontostand"),
     "Kontostand 5, gerechnet - nicht gespeichert");
   pruefe(await steht("Ausziehen") && await steht("Trägst du"), "jetzt bietet der Knopf „Ausziehen“ an");
+  // Blaettern (ADR 0095): 15 Kopfbedeckungen, Ohne und die Muetzen vorn, die Kappen auf Seite 2.
+  const karten = () => werten(`messhaken.scene.getScene("fanshop").knoepfe.filter((k) => k.name.startsWith("artikel-")).map((k) => k.name.slice(8))`);
+  const seite1 = await karten();
+  pruefe(seite1.length === 8 && seite1[0] === "kopf-frei" && seite1.slice(1).every((id) => id.startsWith("muetze")) && await steht("1/2"),
+    `Seite 1 von 2: Ohne und sieben Muetzen (${seite1.join(", ")})`);
+  const pfeile = await werten(`(() => { const f = messhaken.scene.getScene("fanshop"), k = f.knoepfe;
+    const r = (n) => k.find((x) => x.name === n)?.rahmen.getBounds(), w = r("seite-weiter"), z = r("seite-zurueck");
+    const karten = k.filter((x) => x.name.startsWith("artikel-")).map((x) => x.rahmen.getBounds());
+    const ueber = (a, b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+    return { da: !!(w && z), frei: !!(w && z) && karten.every((b) => !ueber(b, w) && !ueber(b, z)), links: z?.x, rechts: w?.right }; })()`);
+  pruefe(pfeile.da && pfeile.frei && pfeile.links > 470 && pfeile.rechts < 1240,
+    `zwei Pfeile zum Blaettern, neben den Karten und im Brett (${Math.round(pfeile.links)} bis ${Math.round(pfeile.rechts)})`);
+  await knopfKlick("fanshop", "seite-weiter", tippen);
+  const seite2 = await karten();
+  pruefe(seite2.length === 7 && seite2.every((id) => id.startsWith("kappe")) && await steht("2/2"),
+    `Pfeil nach rechts: Seite 2, sieben Kappen (${seite2.join(", ")}) - keine einzelne Karte auf der letzten Seite`);
+  pruefe((await shop()).gewaehlt === "muetze" && (await gespeichert()).dinge.some((d) => /^trage:kopf:\d+:muetze$/.test(d)),
+    "Blaettern waehlt nichts und zieht nichts an");
+  await foto("3b-kopf-seite2");
   const kappe = await knopf("fanshop", "artikel-kappe");
   await tippenMitZweitemFinger(kappe.x, kappe.y, 250, 420);
   pruefe((await shop()).gewaehlt === "kappe", "ein zweiter Finger, der zwischendurch woanders tippt, schluckt den Tipp nicht");
   pruefe(!(await gespeichert()).dinge.some((d) => /^trage:kopf:\d+:kappe$/.test(d)), "die Kappe ist nur zur Probe auf - gespeichert bleibt die Muetze");
+  await knopfKlick("fanshop", "seite-weiter", tippen);
+  pruefe((await karten())[0] === "kopf-frei", "noch einmal nach rechts: rundherum wieder Seite 1");
+  await knopfKlick("fanshop", "seite-zurueck", tippen);
+  pruefe((await karten())[0] === "kappe", "nach links: wieder die Kappen");
+  await knopfKlick("fanshop", "seite-zurueck", tippen);
   const ohne = await knopf("fanshop", "artikel-kopf-frei");
   await tippenMitZweitemFinger(ohne.x, ohne.y, 250, 420, "ballen");
   pruefe((await shop()).gewaehlt === "kopf-frei", "liegt der Handballen schon auf, zaehlt der Tipp des Fingers trotzdem");
@@ -588,8 +613,8 @@ try {
     const r = e.ergebnisse, ohne = r.filter((x) => !x.aufsatz), mit = r.filter((x) => x.aufsatz);
     const min = (liste, k) => Math.min(...liste.map((x) => x[k]).filter((x) => x !== null));
     const zeig = (x) => x.wahl.join("+");
-    const erwartet = [...new Set(KATALOG.map((a) => a.platz))].reduce((n, p) => n * KATALOG.filter((a) => a.platz === p).length, 1);
-    pruefe(e.anzahl === erwartet, `${e.anzahl} Kombinationen gerechnet (je ein Artikel pro Platz), ${(e.ms / 1000).toFixed(1)} s`);
+    pruefe(e.anzahl === e.erwartet && e.paare.da === e.paare.alle,
+      `${e.anzahl} Kombinationen gerechnet (je ein Artikel pro Platz), darin jedes Paar aus zwei Plaetzen (${e.paare.da} von ${e.paare.alle}), ${(e.ms / 1000).toFixed(1)} s`);
     const irisFalsch = r.filter((x) => x.iris < 0.98);
     pruefe(!irisFalsch.length, `in jeder Kombination ist die Iris zu sehen und hat ihre Farbe (schlechteste ${min(r, "iris")})${irisFalsch.length ? " - z. B. " + zeig(irisFalsch[0]) : ""}`);
     const farbe = (liste, k, grenze) => { const f = liste.filter((x) => x[k] !== null && x[k] < grenze); return [f, min(liste, k)]; };
