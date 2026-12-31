@@ -259,6 +259,8 @@ function verlaufZeichnen(verlauf) {
   const ns = "http://www.w3.org/2000/svg", b = 300, h = 60, w = b / verlauf.length;
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
+  // Balken duerfen sich strecken; sonst bleibt der Verlauf auf breiten Schirmen ein schmaler Streifen.
+  svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Aktive Profile je Tag, letzte 30 Tage");
   // Eine Klasse statt eines style-Attributs: Die CSP erlaubt keine Stile im Markup.
