@@ -71,7 +71,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 |---|---|---|
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
-| | Menü, Auswahl, Profile, Fanshop, zu zweit | die Oberfläche mit echten Tasten, Klicks und Fingern |
+| | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
 | [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
@@ -219,7 +219,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
-- Levelmaker und Markt: die Grundlage steht, für Spieler noch unsichtbar. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
+- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Die Kachel zeigt sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))

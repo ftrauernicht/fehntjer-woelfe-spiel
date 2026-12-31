@@ -26,7 +26,8 @@
  *        e  Direktstart mit ?level=: kein Bericht.
  *        f  Die Quellkarten sind beim Spiel-Server nicht abrufbar.
  *   4. Der Schalter unter "Für Erwachsene" im Entwicklungsserver (ebenfalls mit
- *      Dienstadresse): fuenf Zeilen ohne Ueberlauf auf 1280 x 800 und 844 x 390,
+ *      Dienstadresse): sechs Zeilen (mit "Levelmaker", den der Entwicklungsserver immer
+ *      zeigt, ADR 0094) ohne Ueberlauf auf 1280 x 800 und 844 x 390,
  *      die Seite "Fehlerberichte" mit "✓ An" zuerst, "Aus" mit der Maus gemerkt.
  *
  * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer":
@@ -384,8 +385,9 @@ try {
     await g.werten(`void ${M}.zeigen("erwachsene")`);
     await schlaf(400);
     const namen = await g.werten(`${M}.knoepfe.map((k) => k.name)`);
-    pruefe(namen.includes("fehlerberichte") && namen.filter((n) => n !== "zurueck").length === 5,
-      `${name}: „Für Erwachsene“ mit fuenf Zeilen, darunter „Fehlerberichte“ (${namen.join(", ")})`);
+    // Sechs Zeilen: Profile, Online, App, Bonus-Quiz, Fehlerberichte und Levelmaker (im Entwicklungsserver immer, ADR 0094).
+    pruefe(namen.includes("fehlerberichte") && namen.includes("levelmaker-eltern") && namen.filter((n) => n !== "zurueck").length === 6,
+      `${name}: „Für Erwachsene“ mit sechs Zeilen, darunter „Fehlerberichte“ und „Levelmaker“ (${namen.join(", ")})`);
     let fehler = await ueberlauf();
     pruefe(fehler.length === 0, `${name}: „Für Erwachsene“ ohne Ueberlauf${fehler.length ? ": " + fehler.join("; ") : ""}`);
     await foto(`fehlerberichte-erwachsene-${name}`);

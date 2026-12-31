@@ -22,7 +22,7 @@
  * Jeder Befund hat einen Text fuer Entwickler und, wenn er rot ist, einen fuer
  * Kinder (`kind`) und die Stelle im Level (`x`), an die der Levelmaker springt.
  */
-import { befundeAus, freieTeile, HOECHSTE_LUFT, levelPlatzieren, sperrend, type Befund, type Flaeche, type Teile } from "./auflage.ts";
+import { befundeAus, freieTeile, HOECHSTE_LUFT, levelPlatzieren, sperrend, STEG_ART, type Befund, type Flaeche, type Teile } from "./auflage.ts";
 import { GROESSEN } from "./bauplan.ts";
 import type { Level } from "./level.ts";
 import { STRASSE_BREIT } from "./dorf.ts";
@@ -221,8 +221,9 @@ export function eingebautRegeln(e: EingebautesLevel, m: Laengenmessung): Regelbe
  * Vorlaeufig: Der Betreiber legt die Liste fuer Stufe 2 fest (plaene/2026-12-31-levelmaker.md).
  */
 export const GRUNDBAUSTEINE = {
+  // EINWEG nur mit der Art STEG_ART: der Steg aus dem Levelmaker (Stufe 2, Betreiber 31.12.2026).
   allein: ["LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GRENZEN", "GELAENDE", "KANAL", "NIEDRIG", "DINGE",
-    "SCHMUCK", "POKALE", "BAELLE", "KLAPPEN", "KAEHNE", "STADION", "RETTUNG", "FUECHSE", "KEILER"],
+    "SCHMUCK", "POKALE", "BAELLE", "KLAPPEN", "KAEHNE", "STADION", "RETTUNG", "FUECHSE", "KEILER", "EINWEG"],
   zuzweit: ["LEITERN", "PLATTEN"],
 } as const;
 /** Diese Pflicht-Tabellen gibt es im Bauplan immer, im Levelmaker bleiben sie leer (Stufe 5). */
@@ -243,6 +244,9 @@ export interface MarktLevel {
 }
 
 /** WAS EIN LEVEL AUS DEM LEVELMAKER EINHALTEN MUSS - dazu alles aus levelRegeln. */
+/** So viele Baelle braucht ein Level aus dem Levelmaker mindestens. */
+export const MINDEST_BAELLE = 3;
+
 export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   const { aus, pruefe } = sammler();
   const L = b.level, typ = b.kopf.typ;
@@ -262,6 +266,17 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   const voll = LEER_PFLICHT.filter((t) => L[t].length);
   pruefe(!voll.length, `${LEER_PFLICHT.join(" und ")} bleiben leer${voll.length ? `: ${voll.join(", ")}` : ""}`,
     { kind: "Diesen Baustein gibt es im Levelmaker noch nicht." });
+
+  // --- Mindestens drei Baelle (Entscheidung des Betreibers, ADR 0094 Nachtrag): sonst gaebe es
+  // Level, deren Tor mit einem einzigen Ball aufgeht und deren Bronze null ist. Nur fuer den Levelmaker;
+  // levelRegeln und eingebautRegeln bleiben, wie sie sind.
+  pruefe(L.BAELLE.length >= MINDEST_BAELLE, `Mindestens ${MINDEST_BAELLE} Baelle (${L.BAELLE.length})`,
+    { kind: `Leg noch mehr Bälle hin. Mindestens ${MINDEST_BAELLE}.` });
+
+  // --- Einwegboeden nur als Steg: Galerie, Dach und Rah gehoeren zu Bildern, die der Levelmaker nicht hat.
+  const fremdeEinweg = (L.EINWEG ?? []).filter((e) => e[3] !== STEG_ART);
+  pruefe(!fremdeEinweg.length, `EINWEG nur als ${STEG_ART}${fremdeEinweg.length ? `: ${JSON.stringify(fremdeEinweg)}` : ""}`,
+    { x: fremdeEinweg[0]?.[0], kind: "Diesen Baustein gibt es im Levelmaker noch nicht." });
 
   // --- Teile, die es im Atlas gibt und die dorthin passen
   const unbekannt = [...L.DINGE.filter(([, n]) => !DING_ROLLEN.has(teile[n]?.rolle ?? "")),
@@ -289,6 +304,34 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   return [...levelRegeln(L, teile), ...aus];
 }
 
+/** Eine Flaeche, auf der der Wolf stehen kann - in Spielpixeln, wie auflage.ts rechnet. */
+export interface Stand { readonly art: Flaeche["art"]; readonly von: number; readonly bis: number; readonly oben: number }
+
+/**
+ * DIE STANDFLAECHEN: die FREIEN Teile aller festen, ruhenden Flaechen (auflage.ts). Wo eine
+ * Kiste oder eine Stufe auf dem Boden steht, laeuft der Wolf nicht hindurch, sondern muss hinauf.
+ * Die Sprunganzeige des Levelmakers rechnet mit denselben Flaechen wie die Regel.
+ */
+export function standflaechen(alle: readonly Flaeche[]): Stand[] {
+  return alle.filter((f) => !f.wasser && !f.beweglich)
+    .flatMap((f) => freieTeile(f, alle).map(([von, bis]) => ({ art: f.art, von, bis, oben: f.oben })))
+    .filter((f) => f.bis - f.von >= 4);
+}
+
+/**
+ * KOMMT DER WOLF VON a NACH b? Mit vollem Anlauf, nach der Sprung-Tabelle. Liegen sie
+ * uebereinander: hinauf bis zur Sprunghoehe, hinunter, wenn die untere seitlich vorsteht.
+ */
+export function sprungMoeglich(a: Stand, b: Stand): boolean {
+  const gleich = HOECHSTE_LUFT / KACHEL;
+  const dy = (a.oben - b.oben) / KACHEL;
+  const luecke = Math.max(b.von - a.bis, a.von - b.bis) / KACHEL;
+  if (luecke >= 0) { const w = tabellenWeite(dy, true); return w >= 0 && luecke <= w; }
+  if (dy > gleich) return dy <= tabellenHoehe(true);
+  if (dy >= -gleich) return true;
+  return b.bis > a.bis + 1 || b.von < a.von - 1;
+}
+
 /**
  * KOMMT MAN HIN? - ein Graph der Standflaechen (alle Flaechen nach dem Platzieren, auflage.ts) mit
  * Kanten, wo die Sprung-Tabelle den Sprung erlaubt.
@@ -303,24 +346,8 @@ function erreichbarkeit(L: Level, teile: Teile, alle: readonly Flaeche[], befund
                         typ: "allein" | "zuzweit"): Regelbefund[] {
   const { aus, pruefe } = sammler();
   const stufe: Stufe = typ === "allein" ? "regel" : "hinweis";
-  // Standflaechen sind die FREIEN Teile (auflage.ts): Wo eine Kiste oder eine Stufe auf dem Boden
-  // steht, laeuft der Wolf nicht hindurch, sondern muss hinauf.
-  interface Stand { readonly art: Flaeche["art"]; readonly von: number; readonly bis: number; readonly oben: number }
-  const flaechen: Stand[] = alle.filter((f) => !f.wasser && !f.beweglich)
-    .flatMap((f) => freieTeile(f, alle).map(([von, bis]) => ({ art: f.art, von, bis, oben: f.oben })))
-    .filter((f) => f.bis - f.von >= 4);
+  const flaechen = standflaechen(alle);
   const hoehe = tabellenHoehe(true);
-  const gleich = HOECHSTE_LUFT / KACHEL;
-
-  const kannHin = (a: Stand, b: Stand): boolean => {
-    const dy = (a.oben - b.oben) / KACHEL;
-    const luecke = Math.max(b.von - a.bis, a.von - b.bis) / KACHEL;
-    if (luecke >= 0) { const w = tabellenWeite(dy, true); return w >= 0 && luecke <= w; }
-    // Sie liegen uebereinander: hinauf bis zur Sprunghoehe, hinunter, wenn die untere seitlich vorsteht.
-    if (dy > gleich) return dy <= hoehe;
-    if (dy >= -gleich) return true;
-    return b.bis > a.bis + 1 || b.von < a.von - 1;
-  };
 
   const startX = k(3), bodenY = k(L.BODEN_ZEILE);
   const start = flaechen
@@ -332,7 +359,7 @@ function erreichbarkeit(L: Level, teile: Teile, alle: readonly Flaeche[], befund
   const offen = [start];
   while (offen.length) {
     const a = offen.pop()!;
-    for (const b of flaechen) if (!erreicht.has(b) && kannHin(a, b)) { erreicht.add(b); offen.push(b); }
+    for (const b of flaechen) if (!erreicht.has(b) && sprungMoeglich(a, b)) { erreicht.add(b); offen.push(b); }
   }
 
   // Das Ziel: der Boden unter dem Stadiontor.

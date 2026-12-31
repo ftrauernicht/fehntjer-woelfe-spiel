@@ -1,7 +1,7 @@
 # Plan: Levelmaker und Markt
 
 *Entwurf vom 31.12.2026 mit den Entscheidungen des Betreibers. Stufe 1 (Grundlage) ist gebaut und für
-Spieler unsichtbar. Was dabei entschieden wurde, steht in [ADR 0094](../decisions/0094-levelmaker-und-markt.md);
+Spieler unsichtbar. Stufe 2 (Levelmaker allein) ist gebaut und zeigt sich erst nach `?levelmaker`. Was dabei entschieden wurde, steht in [ADR 0094](../decisions/0094-levelmaker-und-markt.md);
 Messungen und Befunde in [Levelmaker: die Grundlage](../wissen/2026-12-31-levelmaker-grundlage.md).*
 
 ## Worum es geht
@@ -50,7 +50,7 @@ Kinder bauen eigene Level und spielen die Level anderer Kinder. Gebaut wird im S
 | Stufe | Inhalt | Für Spieler sichtbar |
 |---|---|---|
 | 1 | **Grundlage:** Bauplan-Format, strenger Leser, Level aus einem Bauplan spielen, Gleichheitsbeweis, Regeln in `src/logik`, Sprung-Hülle | nein |
-| 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja |
+| 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja (gebaut; vorerst nur nach `?levelmaker`) |
 | 3 | **Markt:** einreichen, Prüfer, Reiter, Bewerten, Favoriten, Melden; **Leitstand** für den Betreiber mit Moderation, Fehlerberichten und Statistik | ja |
 | 4 | **Zu zweit bauen** und einen Entwurf über den Treff-Raum teilen | ja |
 | 5 | **Weitere Bausteine:** Klappe, Kahn, Lore, Soden, Eis, Wind, Auto | ja |
@@ -334,6 +334,29 @@ Gemessene Werte der Sprung-Hülle (größte Lücke in Kacheln, die in jeder Anla
 
 Sprunghöhe allein 3,08 Kacheln, Räuberleiter zu zweit 5,41 (Kopf des Hockenden 1,35) bis 5,50 (1,44).
 
+## Stufe 2: Levelmaker allein
+
+Gebaut; Entscheidungen im [Nachtrag zu ADR 0094](../decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein).
+
+- [x] **Bausteine:** Boden, Wasser, Plattform, Steg (Einweg, von unten durchspringbar), Dinge (vier je
+  Kulisse), Ball, Pokal, Fuchs und Keiler mit Revier, Ziel, Radierer. Start fest, Rettungsfahnen automatisch.
+- [x] **Anlegen:** allein oder zu zweit, Kulisse (eine der acht), klein, mittel oder groß, Name aus zwei Rädern.
+- [x] **Bedienung mit Finger und Maus:** Raster auf Kacheln, Streifen ziehen, Wischen schiebt die Ansicht,
+  Übersicht zum Springen, Pfeile, Rückgängig und Wiederholen; Tastatur: Esc, Strg+Z, Strg+Y, Pfeile.
+- [x] **Live-Prüfung:** `marktRegeln` und Sprungmarken („Sprung passt“, „Zu weit“, „Zu hoch“) mit Sätzen
+  für Kinder; Pokalgrenzen aus den Bällen; ohne Ziel und mit weniger als drei Bällen kein Probieren.
+- [x] **Probieren** an der Fahne vor der sichtbaren Stelle, zurück an dieselbe Stelle; zu zweit über die
+  Wahl von Spieler 2. Keine Punkte, kein Fortschritt, keine Bestenliste.
+- [x] **Entwürfe** auf dem Gerät, je einer unter eigenem Schlüssel, mit Version und Profil, kaputte einzeln.
+  Neu nur mit „Online“ (in einem Bau, der online kann), weiterbauen auch ohne. Wer ein Profil löscht,
+  löscht seine Entwürfe mit.
+- [x] **Freischaltung:** Kachel mit Schloss und „Noch N Level“, frei nach allen Saison-Leveln (gemerkt),
+  Eltern hinter der Schranke; grau ohne „Online“.
+- [x] **Prüfung** `werkzeug/levelmaker-pruefen.mjs` in der CI, mit einem Beispiellevel, das die Prüfseite
+  bitgleich nachspielt.
+- [ ] **Für alle sichtbar machen:** ein kleiner Pull Request, der die Bedingung `?levelmaker` entfernt.
+- [ ] **Controller:** Bauen mit dem Gamepad fehlt; die Tastatur reicht für Rückgängig und Ansicht.
+
 ## Risiken
 
 - **Böse Baupläne.** Ein Bauplan kommt aus dem Netz und läuft im Browser anderer Kinder und im Prüfer.
@@ -358,6 +381,11 @@ Sprunghöhe allein 3,08 Kacheln, Räuberleiter zu zweit 5,41 (Kopf des Hockenden
   Tag je Profil halten das klein.
 
 ## Offene Fragen für Stufe 2
+
+*Beantwortet mit Stufe 2 (Nachtrag zu ADR 0094): Stege ja, als Einweg-Bretter; Keiler ja; Dinge vier je
+Kulisse; Grenzen rechnet der Levelmaker; Raster sind Kacheln, Teile rutschen auf tragende Stellen; keine
+Mindestlänge. Die Wortlisten (2) sind abgenommen. Dazu entschieden: mindestens drei Bälle, und Entwürfe
+gehen mit dem Profil. Offen bleiben die Zier (5) und der Controller (6).*
 
 1. **Grundbausteine:** Gehören Stege (`NIEDRIG`) und Keiler schon in Stufe 2? Welche Dinge aus dem Atlas
    sollen wählbar sein (alle mit Rolle `plattform` und `hindernis` sind über 50)?

@@ -174,6 +174,8 @@ const NICHT_IM_STAND: Record<string, string> = {
     + "und dessen Werte stehen unter FELDER",
   spielerZahl: "wie viele spielen - kommt mit scene.start; der Stand prueft, ob die Zahl der Woelfe passt",
   laufbuch: "Aufnahme fuer die Bestenliste (Tasten und Bildlaengen), nicht die Welt",
+  probieren: "Probelauf aus dem Levelmaker (ADR 0094): wo er begann und wohin es zurueckgeht - "
+    + "kommt mit scene.start wie spielerZahl, nicht die Welt",
   messend: "Zaehler laufender Messungen, nur damit sie nicht in die Bestenliste geraten",
   mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
     + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",

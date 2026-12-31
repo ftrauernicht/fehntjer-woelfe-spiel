@@ -362,6 +362,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: node werkzeug/quiz-ablauf-pruefen.mjs --port 9868
 
+      - name: Levelmaker
+        # ADR 0094, Stufe 2: Freischaltung, Bauen mit dem Finger, Regelanzeige, Probieren
+        # ohne Punkte, Entwuerfe (auch kaputte) und ein Beispiellevel, das die Pruefseite
+        # bitgleich nachspielt. Die Pruefseite startet den Starter des Pruefers; der nimmt
+        # sonst /usr/bin/chromium, das auf dem Runner ohne nutzbare Sandbox abbricht.
+        if: ${{ !cancelled() }}
+        env:
+          CHROMIUM_PFAD: /usr/bin/google-chrome
+        run: node werkzeug/levelmaker-pruefen.mjs --port 9871
+
   audit:
     name: Abhängigkeiten auf Schwachstellen prüfen
     runs-on: ubuntu-24.04
