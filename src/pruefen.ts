@@ -6,7 +6,9 @@
  * vom ersten Bild bis zum Tor nachrechnet und sagt, was dabei herauskommt.
  * Der Pruef-Arbeiter (server/pruefer/) oeffnet sie in einem kopflosen
  * Chromium und ruft `__pruefseite.nachspielen(lauf)` - fuer ein Level aus dem
- * Levelmaker `__pruefseite.nachspielen(lauf, bauplan)` (ADR 0094, noch nicht im Dienst).
+ * Levelmaker `__pruefseite.nachspielen(lauf, bauplan)` (ADR 0094). Fuer den Markt
+ * (ADR 0099) `__pruefseite.marktPruefen(lauf, bauplan)`: nachspielen und dazu die
+ * Regeln des Levelmakers, mit den Massen der Teile aus dem Atlas.
  *
  * Gebaut wird sie getrennt vom Spiel (`vite build --mode pruefen`, nach
  * ausgabe/pruefen/), damit die ausgelieferte Seite sich nicht aendert. Im
@@ -23,6 +25,9 @@ import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { laufPruefen } from "./logik/lauf.js";
 import { laufzeitLevelLoeschen, levelEintrag } from "./logik/level-liste.js";
 import { bauplanEintragen } from "./spiel/bauplan-laden.js";
+import { bauplanLesen } from "./logik/bauplan.js";
+import type { Teile } from "./logik/auflage.js";
+import { marktRegelGruende } from "./logik/levelmarkt-einreichen.js";
 
 adressenEinsetzen();
 
@@ -116,8 +121,24 @@ async function nachspielen(roh: unknown, bauplanRoh?: unknown) {
   }
 }
 
+/**
+ * FUER DEN MARKT (ADR 0099): erst nachspielen wie oben (das laedt auch den Atlas), dann die roten
+ * Regeln des Levelmakers (logik/bauregeln.ts, `marktRegeln`) mit den Massen der Teile, wie der
+ * Levelmaker sie beim Bauen zeigt. `regeln`: Texte fuer Entwickler, leer heisst alles gut.
+ */
+async function marktPruefen(roh: unknown, bauplanRoh: unknown) {
+  const n = await nachspielen(roh, bauplanRoh);
+  if ("fehler" in n) return n;
+  const b = bauplanLesen(bauplanRoh, { herkunft: "netz" });
+  if (!b.ok) return { fehler: "bauplan", gruende: b.fehler };
+  const teile = (spiel.cache.json.get("kulisse-info") as { teile?: Teile } | undefined)?.teile;
+  if (!teile) throw new Error("Die Masse der Kulissenteile fehlen.");
+  return { ...n, regeln: marktRegelGruende(b.bauplan, teile) };
+}
+
 (globalThis as unknown as { __pruefseite: unknown }).__pruefseite = {
   nachspielen,
+  marktPruefen,
   bereit: () => spiel.isBooted,
   ...(import.meta.env.DEV ? { spiel } : {}),
 };

@@ -68,6 +68,13 @@ export interface Einstellungen {
    * Bau kennt es nicht und sendet ohnehin nichts.
    */
   readonly fehlerberichte: boolean;
+  /**
+   * "Level im Markt teilen" (ADR 0099): Darf ein Kind auf diesem Geraet eigene Level in den
+   * Markt einreichen? Zuerst AN (Entscheidung des Betreibers); aus nur hinter der
+   * Elternschranke. Aus heisst: bauen und Markt-Level spielen ja, einreichen nein. Ein Feld
+   * mehr ohne neue Version, wie quiz: Ein aelterer Bau kennt den Markt nicht.
+   */
+  readonly marktTeilen: boolean;
 }
 
 /**
@@ -84,7 +91,7 @@ const ALTE_SCHALTER = ["abgleich", "bestenliste"] as const;
 const mitAltenSchaltern = (e: Einstellungen): Einstellungen =>
   Object.assign({}, e, Object.fromEntries(ALTE_SCHALTER.map((k) => [k, e.online])));
 
-export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false, quiz: true, fehlerberichte: true });
+export const VOR: Einstellungen = mitAltenSchaltern({ version: VERSION, landschaft: true, touch: "auto", online: false, appGefragt: false, appSpaeter: 0, browserTippGezeigt: false, quiz: true, fehlerberichte: true, marktTeilen: true });
 
 /**
  * Was vor diesem Modul an eigener Stelle lag. Gelesen wird es nur, solange
@@ -111,6 +118,7 @@ export function lesen(text: string | null, alt: AlteMerker = {}): Einstellungen 
     browserTippGezeigt: roh.browserTippGezeigt === true,
     quiz: roh.quiz !== false,
     fehlerberichte: roh.fehlerberichte !== false,
+    marktTeilen: roh.marktTeilen !== false,
   });
 }
 

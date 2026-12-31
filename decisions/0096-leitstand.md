@@ -1,11 +1,12 @@
 # 0096 — Leitstand: eigener Dienst unter eigener Adresse, Passkey als einziger Zugang, Eingriffe als Teil `betreiber`, den nur der Dienst schreibt
 
-- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 gebaut
+- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 und 2 gebaut
 - **Datum:** 2026-12-31
 - **Plan:** [Leitstand für den Betreiber](../plaene/2026-12-31-leitstand.md), Entscheidungen des Betreibers vom 31.12.2026
 - **Ergänzt und ändert:** [0094](0094-levelmaker-und-markt.md) Punkt 10 (Leitstand)
 - **Berührt:** [0047](0047-profile-auf-dem-geraet.md) und [0052](0052-weiterspielen-auf-anderen-geraeten.md) (Zusammenführen), [0060](0060-weltweite-bestenliste.md) und [0080](0080-pruefer-heilt-und-bestenliste-vorlaeufig.md) (Bestenliste), [0044](0044-profile-koop-level-und-fell-im-fanshop.md) (Namen nur aus Wortlisten), [0088](0088-fehlerberichte.md) (Fehlerberichte), [0066](0066-ein-schalter-online.md) und [0070](0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md) (Datenschutz)
-- **Betrifft:** neu `server/leitstand-dienst.mjs`, `server/leitstand/`, `deploy/leitstand.Dockerfile`, `src/logik/betreiber.ts`; geändert `server/datenbank.mjs`, `abgleich-dienst.mjs`, `bestenliste.mjs`, `src/logik/abgleich.ts`, `src/spiel/erfolge-ablage.ts`, `fanshop-ablage.ts`, `profil-ablage.ts`, `src/datenschutz.html`, CI
+- **Betrifft:** neu `server/leitstand-dienst.mjs`, `server/leitstand/`, `deploy/leitstand.Dockerfile`, `src/logik/betreiber.ts`; geändert `server/datenbank.mjs`, `abgleich-dienst.mjs`, `bestenliste.mjs`, `src/logik/abgleich.ts`, `src/spiel/erfolge-ablage.ts`, `fanshop-ablage.ts`, `profil-ablage.ts`, `src/datenschutz.html`, CI; mit Stufe 2 neu `server/betreiber-teil.mjs`,
+  `server/quellkarten.mjs`, `server/leitstand/aktionen.mjs`, `signatur.mjs`, `stand.mjs`, `src/spiel/betreiber-ablage.ts`
 
 ## Kontext
 
@@ -185,3 +186,21 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
   Software) und `werkzeug/leitstand-seite-pruefen.mjs` (Chrome mit virtuellem Authenticator). Abweichungen
   vom Plan stehen dort im Abschnitt „Umgesetzt in Stufe 1“. Für Spieler ändert sich nichts: kein Knopf, keine
   Adresse im Spiel.
+- Stufe 2 (Eingriffe) ist gebaut: Punkte, Name, Levelfortschritt und Freischaltungen je Profil, Korrekturen
+  der Bestenliste, je mit Grund, Protokoll und Rückgängig; der Teil `betreiber` im Spiel; Quellkarten im
+  Fehlerbericht. Abweichungen und Ergänzungen stehen im Plan im Abschnitt „Umgesetzt in Stufe 2“, darunter:
+  - Eine dritte Rolle ohne Anmeldung, `leitstand_korrektor`, besitzt die beiden Funktionen, mit denen der
+    Leitstand Läufe der Bestenliste liest und ändert. Sie darf nur Status und Werte einzelner Spalten
+    ändern, keine Zeile anlegen oder löschen. So ändert der Leitstand weiterhin keine Tabelle des Abgleichs
+    mit eigenen Rechten (Befund H1 bleibt geschlossen), und Einträge erfinden ist technisch ausgeschlossen.
+  - Die Spalte `bestenliste_lauf.korrigiert` kommt als benannte Abgleich-Migration `betreiber-1` (Tabelle
+    `abgleich_migration_teil`), nicht als nächste Nummer, damit Migrationen anderer Teile daneben bestehen.
+  - Rückgängig nur, solange der Zustand dem `nachher` des Eintrags entspricht; sonst zuerst den neueren
+    Eingriff zurücknehmen (409). Eine Korrektur, die nichts ändert, wird abgelehnt.
+  - Öffentlich und auf dem Gerät heißt ein ungültiger oder gelöschter Lauf „abgelehnt“, ohne Grund und ohne
+    Hinweis auf den Betreiber.
+  - Den Namen wählt ein Kind nur beim Anlegen des Profils (gewürfelt). Eine Sperre der Namenswahl, solange ein
+    Betreibername gilt (Punkt 8), ist darum nicht nötig.
+  - Namen werden signiert, sobald `LEITSTAND_SIGNATUR_DATEI` gesetzt ist. Den öffentlichen Schlüssel prüft
+    das Spiel erst mit Stufe 3 (Treff); bis dahin gilt der Name auf dem Gerät auch ohne Signatur, weil er nur
+    vom eigenen Abgleich kommt.

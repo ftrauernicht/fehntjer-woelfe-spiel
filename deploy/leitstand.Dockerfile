@@ -13,9 +13,10 @@
 # Zwei Aufrufe desselben Images im Betrieb:
 #   node server/leitstand/einrichten.mjs migrieren   als Besitzer des Schemas, einmal je Start
 #   node server/leitstand-dienst.mjs                 der Dienst, mit der schwaecheren Rolle
-# Dazu von Hand: node server/leitstand/einrichten.mjs code | sperren --alle | status
+# Dazu von Hand: node server/leitstand/einrichten.mjs code | sperren --alle | status | schluessel
 #
-# Schreibt nirgends hin (laeuft mit read_only: true).
+# Schreibt nirgends hin (laeuft mit read_only: true). Liest, wenn eingehaengt, die Quellkarten
+# der Spielbaue (LEITSTAND_QUELLKARTEN) und den Schluessel fuer Namen (LEITSTAND_SIGNATUR_DATEI).
 
 FROM node:26-alpine AS abhaengigkeiten
 WORKDIR /app/server
@@ -29,7 +30,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
-COPY server/package.json server/leitstand-dienst.mjs server/datenbank.mjs server/netz.mjs ./server/
+COPY server/package.json server/leitstand-dienst.mjs server/datenbank.mjs server/levelmarkt-schema.mjs server/netz.mjs server/quellkarten.mjs ./server/
 COPY server/leitstand ./server/leitstand
 COPY src/logik ./src/logik
 USER 10001:10001

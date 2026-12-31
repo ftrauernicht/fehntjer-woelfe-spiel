@@ -5,8 +5,11 @@
 !server/package-lock.json
 !server/leitstand-dienst.mjs
 !server/datenbank.mjs
+!server/levelmarkt-schema.mjs
 !server/netz.mjs
+!server/quellkarten.mjs
 !server/leitstand/
 !server/leitstand/**
+server/leitstand/node_modules
 !src/logik/
 !src/logik/**

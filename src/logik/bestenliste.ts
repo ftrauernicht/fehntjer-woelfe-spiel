@@ -129,9 +129,13 @@ export function unterscheidung(id: string): string {
   return String(1000 + (h % 9000));
 }
 
-/** "Flinker Wolf 7 · 4821" - oder der Ersatz, wenn der Name nicht aus den Listen kommt. */
-export function anzeigeName(profil: { name?: unknown; zahl?: unknown } | null | undefined, id: string): string {
-  return `${listenName(profil) ?? "Treuer Wolf"} · ${unterscheidung(id)}`;
+/**
+ * "Flinker Wolf 7 · 4821" - oder der Ersatz, wenn der Name nicht aus den Listen kommt.
+ * `betreiber`: ein Name, den der Betreiber vergeben hat (ADR 0096, Stufe 2, im Leitstand
+ * geprueft); er steht dann statt des Namens aus den Listen da, mit derselben Nummer.
+ */
+export function anzeigeName(profil: { name?: unknown; zahl?: unknown } | null | undefined, id: string, betreiber: string | null = null): string {
+  return `${betreiber ?? listenName(profil) ?? "Treuer Wolf"} · ${unterscheidung(id)}`;
 }
 
 /** So heisst in der Liste, wer zu zweit ohne Profil mitgespielt hat (ADR 0086). */

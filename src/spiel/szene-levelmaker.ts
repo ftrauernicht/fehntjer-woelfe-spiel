@@ -43,7 +43,7 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { menueLaden, paketDa, paketeLaden, wolfLaden } from "./laden.js";
 import { dateiDa } from "./dateien.js";
 import { levelmakerOnline } from "./levelmaker-ablage.js";
-import { entwuerfe, entwurfLoeschen, entwurfPlatz, entwurfSpeichern, neueEntwurfId, type EntwurfEintrag } from "./levelmaker-entwuerfe.js";
+import { durchgespieltMerken, entwuerfe, entwurfLoeschen, entwurfPlatz, entwurfSpeichern, neueEntwurfId, type EntwurfEintrag } from "./levelmaker-entwuerfe.js";
 import type { LevelmakerDaten, LevelmakerProbe } from "./levelmaker-tuer.js";
 import { aktiv } from "./profil-ablage.js";
 import { spielBildAufstellen, type SpielBild } from "./levelmaker-spielbild.js";
@@ -182,7 +182,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.scale.off("resize", neuLegen);
       this.speichern();
     });
-    // Zurueck vom Probieren: derselbe Entwurf, dieselbe Stelle.
+    // Zurueck vom Probieren: derselbe Entwurf, dieselbe Stelle. Ganz geschafft: Jetzt darf er in den Markt (ADR 0099).
+    if (daten.zurueck?.durchgespielt) durchgespieltMerken(daten.zurueck.entwurf, daten.zurueck.durchgespielt);
     const z = daten.zurueck && entwuerfe().find((e) => e.gelesen.ok && e.gelesen.entwurf.id === daten.zurueck!.entwurf);
     if (z && z.gelesen.ok) { this.oeffnen(z, daten.zurueck!.sicht); return; }
     this.zeigen("liste");

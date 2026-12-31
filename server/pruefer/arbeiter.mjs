@@ -31,6 +31,12 @@
  * Wie es ihm geht, schreibt er in eine kleine Datei (server/pruefer/gesund.mjs)
  * - fuer den HEALTHCHECK im Container und eine Ueberwachung.
  *
+ * DER MARKT (ADR 0099): Ein eingereichtes Level aus dem Levelmaker (markt_level, Status
+ * "wartet") kommt mit dem Lauf seines Erbauers. Der Arbeiter spielt ihn im Level des
+ * Bauplans nach (`__pruefseite.marktPruefen`), dazu die roten Regeln des Levelmakers; erst
+ * wenn beides haelt, steht das Level im Markt ("offen"). Laeufe der Bestenliste gehen vor.
+ * Technische Fehler wie oben: Das Level wartet weiter.
+ *
  * Ist nichts zu tun, prueft der Arbeiter eingetragene Laeufe nach, die ein
  * anderer Bau der Pruefseite gerechnet hat (neue Spielfassung, gleiche
  * Leveldaten). Kommt dabei etwas anderes heraus, faellt der Eintrag heraus.
@@ -57,8 +63,10 @@ import { fileURLToPath } from "node:url";
 import { chromiumStarten } from "./chromium.mjs";
 import { gesundDatei as gesundDateiAusUmgebung, gesundSchreiben } from "./gesund.mjs";
 import { haengendeLoesen, nachpruefungEintragen, nachzupruefen, naechsterLauf, urteilEintragen, zurueckstellen } from "../bestenliste.mjs";
+import { marktHaengendeLoesen, marktUrteilEintragen, marktZurueckstellen, naechstesMarktLevel } from "../levelmarkt.mjs";
 import { einrichten, pglite, postgres, wartenAuf, zielAusUmgebung } from "../datenbank.mjs";
 import { laufPruefen, urteilen } from "../../src/logik/lauf.ts";
+import { einreichungPruefen, marktUrteil } from "../../src/logik/levelmarkt-einreichen.ts";
 
 const ARTEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json",
                 ".png": "image/png", ".webp": "image/webp", ".css": "text/css" };
@@ -145,11 +153,18 @@ export async function arbeiterStarten({
         await starten();
       },
       async nachspielen(lauf) {
+        return this.werten(`__pruefseite.nachspielen(${JSON.stringify(lauf)})`);
+      },
+      /** Markt: Lauf und Bauplan; zurueck kommt das Nachgespielte und `regeln` (rote Regeln, leer = gut). */
+      async marktPruefen(lauf, bauplan) {
+        return this.werten(`__pruefseite.marktPruefen(${JSON.stringify(lauf)}, ${JSON.stringify(bauplan)})`);
+      },
+      async werten(ausdruck) {
         if (browser && gerechnet >= laeufeJeBrowser) weg();
         if (!browser) await starten();   // ein StartFehler: der Lauf hat noch nichts damit zu tun
         gerechnet++;
         try {
-          const r = await browser.werten(`__pruefseite.nachspielen(${JSON.stringify(lauf)})`, fristMs);
+          const r = await browser.werten(ausdruck, fristMs);
           if (!r || r.fehler) throw new Error(r?.fehler ?? "keine Antwort");
           return r;
         } catch (f) { weg(); throw f; }
@@ -198,6 +213,7 @@ export async function arbeiterStarten({
       melden(`Lauf ${offen.nr} (${g.daten.lauf.level}, ${g.daten.kategorie}): ${status}${urteil.eingetragen ? "" : ` - ${urteil.grund}`} in ${n.ms} ms`);
       return true;
     }
+    if (await marktEiner(p)) return true;
     if (!nachpruefen) return false;
     const alt = await nachzupruefen(db, pruefbau);
     if (!alt) return false;
@@ -213,6 +229,41 @@ export async function arbeiterStarten({
       if (f.start) throw f;
       return false;
     }
+    return true;
+  }
+
+  /** Ein Level aus dem Markt: true, wenn es etwas zu tun gab. Wirft bei kaputtem Browser. */
+  async function marktEiner(p) {
+    const offen = await naechstesMarktLevel(db, uhr);
+    if (!offen) return false;
+    // Dieselbe strenge Lesung wie beim Einreichen - die Zeile kam aus der Datenbank, nicht von hier.
+    const e = einreichungPruefen({ bauplan: offen.bauplan, lauf: offen.lauf });
+    if (!e.ok) { await marktUrteilEintragen(db, uhr, offen.id, { ok: false, grund: e.fehler === "bauplan" ? "bauplan" : "leveldaten" }, pruefbau); return true; }
+    const ab = Date.now();
+    let n;
+    try {
+      n = await p.marktPruefen(e.lauf.lauf, offen.bauplan);
+    } catch (f) {
+      if (f.start) {
+        await marktZurueckstellen(db, uhr, offen.id, { technisch: true });
+        melden(`Markt ${offen.id}: Browser kam nicht hoch - das Level wartet weiter`);
+        throw f;
+      }
+      const zeit = Date.now() - ab >= fristMs || /Zeitlimit/.test(f.message);
+      const danach = await gesundDanach(p);
+      if (danach !== true) {
+        await marktZurueckstellen(db, uhr, offen.id, { technisch: true });
+        melden(`Markt ${offen.id}: Nachspielen gescheitert (${f.message}), und der Browser kommt nicht wieder - das Level wartet weiter`);
+        throw danach;
+      }
+      const status = await marktZurueckstellen(db, uhr, offen.id, { grund: zeit ? "zeit" : "absturz", ...rueckoff });
+      melden(`Markt ${offen.id}: Nachspielen gescheitert (${f.message}) bei gesundem Browser - ${status === "abgelehnt" ? "abgelehnt" : "spaeter noch einmal"}`);
+      return true;
+    }
+    gelungen();
+    const urteil = n.bauplanPruefsumme !== e.pruefsumme ? { ok: false, grund: "bauplan" } : marktUrteil(e.lauf, n, n.regeln ?? []);
+    const status = await marktUrteilEintragen(db, uhr, offen.id, urteil, pruefbau);
+    melden(`Markt ${offen.id} (${e.bauplan.kopf.typ}): ${status}${urteil.ok ? "" : ` - ${urteil.grund}`}${n.regeln?.length ? ` (${n.regeln.join("; ")})` : ""} in ${n.ms} ms`);
     return true;
   }
 
@@ -265,7 +316,10 @@ export async function arbeiterStarten({
     })());
   }
   // Haengen gebliebene Pruefungen (Arbeiter abgestuerzt) nach doppelter Frist zurueck - nie verworfen.
-  const waechter = setInterval(() => void haengendeLoesen(db, uhr, 2 * fristMs, rueckoff).catch(() => {}), fristMs);
+  const waechter = setInterval(() => {
+    void haengendeLoesen(db, uhr, 2 * fristMs, rueckoff).catch(() => {});
+    void marktHaengendeLoesen(db, uhr, 2 * fristMs).catch(() => {});
+  }, fristMs);
   waechter.unref();
 
   return {
@@ -276,8 +330,9 @@ export async function arbeiterStarten({
     async bisLeer(hoechstensMs = 600_000) {
       const bis = Date.now() + hoechstensMs;
       while (Date.now() < bis) {
-        const { rows } = await db.abfrage("SELECT count(*)::int AS n FROM bestenliste_lauf WHERE status IN ('wartet', 'pruefen')");
-        if (rows[0].n === 0) return true;
+        const { rows } = await db.abfrage(`SELECT (SELECT count(*) FROM bestenliste_lauf WHERE status IN ('wartet', 'pruefen'))
+                                                + (SELECT count(*) FROM markt_level WHERE status IN ('wartet', 'pruefen')) AS n`);
+        if (Number(rows[0].n) === 0) return true;
         await new Promise((r) => setTimeout(r, 300));
       }
       return false;

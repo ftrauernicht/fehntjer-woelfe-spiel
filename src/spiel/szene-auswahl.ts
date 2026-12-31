@@ -22,6 +22,8 @@ import { leveltyp, NUR_ZU_ZWEIT, startbar } from "../logik/koop-stellen.js";
 import { abschnitte, KACHEL_FLAECHE, rasterRechnen, rasterSchritt, type AbschnittName, type Raster } from "../logik/auswahl.js";
 import type { Richtung } from "../logik/menue.js";
 import { erfolge, geschafft, zusammen } from "./erfolge-ablage.js";
+import { betreiber } from "./betreiber-ablage.js";
+import { saisonFrei, zusammenFrei } from "../logik/betreiber.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
@@ -30,6 +32,14 @@ import { mittigHalten, RAND } from "./buehne.js";
 import { fernLevelWaehlen, fernSitzung, fernZeichen } from "./fern-spiel.js";
 import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { medaille, medailleZusammen, type Medaillenart } from "./punkte-bild.js";
+import { BAUPLAN_LEVEL, favoriten, marktDa, marktLevelSetzen, type Favorit } from "./levelmarkt-ablage.js";
+import { fanshopStand } from "./fanshop-ablage.js";
+import { marktSchonGeschafft } from "../logik/fanshop.js";
+import { levelName } from "../logik/levelnamen.js";
+import { herz } from "./markt-bild.js";
+
+/** Kachelnamen der Favoriten: so, damit sie sich nie mit einem eingebauten Level verwechseln. */
+const FAVORIT = "markt:";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -77,6 +87,8 @@ export class SzeneAuswahl extends Phaser.Scene {
   private gedrueckt = new Map<number, object>();
   /** Je Abschnitt die Kachel, auf der man zuletzt stand. */
   private merker = new Map<number, number>();
+  /** Die Favoriten aus dem Markt, wie sie beim Oeffnen auf dem Geraet lagen. */
+  private favoriten: Favorit[] = [];
 
   constructor() { super("auswahl"); }
 
@@ -86,7 +98,7 @@ export class SzeneAuswahl extends Phaser.Scene {
    * `level`: worauf die Wahl steht, wenn man aus einem Level zurueckkommt.
    * `spieler`: zu zweit oder allein. Offen ist zu zweit dasselbe wie allein.
    */
-  create(daten: { level?: string; spieler?: number; fern?: boolean }): void {
+  create(daten: { level?: string; spieler?: number; fern?: boolean; abschnitt?: AbschnittName; favorit?: string }): void {
     this.spieler = daten.spieler === 2 ? 2 : 1;
     this.fern = daten.fern === true && this.spieler === 2 && fernSitzung()?.sitzung?.gastgeber === true;
     this.tafeln = []; this.reiter = []; this.raster = []; this.punkte = []; this.gedrueckt.clear(); this.merker.clear();
@@ -97,7 +109,10 @@ export class SzeneAuswahl extends Phaser.Scene {
     const reihe = LEVEL_LISTE.map((l) => l.name);
     // Testbuehnen nur mit ?buehnen (ADR 0053).
     const buehnen = new URLSearchParams(location.search).has("buehnen") ? BUEHNEN : [];
-    const teile = abschnitte<LevelEintrag>(LEVEL_LISTE, KOOP_LEVEL, buehnen);
+    // Die Favoriten aus dem Markt (ADR 0099): auf dem Geraet, darum auch ohne Netz. Online zu zweit nicht -
+    // das andere Geraet hat den Bauplan nicht.
+    this.favoriten = marktDa() && !this.fern ? favoriten() : [];
+    const teile = abschnitte<LevelEintrag | Favorit>(LEVEL_LISTE, KOOP_LEVEL, buehnen, this.favoriten);
     const { zoom, teile: kulisse } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { breite: number; hoehe: number; oberkante: number }> };
     const masz = 1 / zoom;
@@ -133,6 +148,11 @@ export class SzeneAuswahl extends Phaser.Scene {
         // Bild vor dem Wort: ein Pokal fuer die Level, zwei Woelfe fuer "Zusammen" (wie die Kacheln im Menue).
         const bilder: Array<[string, string, number, boolean]> = a.name === "saison" ? [["kulisse", "pokal-gold", 0, false]]
           : a.name === "zuzweit" ? [["wolf-titel", "idle-00", -13, false], ["wolf-titel", "idle-00", 13, true]] : [];
+        if (a.name === "favoriten") {
+          const links = x - (30 + 8 + wort.width) / 2;
+          wort.setX(links + 38 + wort.width / 2);
+          herz(this, links + 15, REITER.y, 26, true);
+        }
         if (bilder.length) {
           const breit = bilder.length > 1 ? 52 : 30, links = x - (breit + 8 + wort.width) / 2;
           wort.setX(links + breit + 8 + wort.width / 2);
@@ -152,7 +172,8 @@ export class SzeneAuswahl extends Phaser.Scene {
       const nummern: number[] = [];
       for (const [j, l] of a.eintraege.entries()) {
         nummern.push(this.tafeln.length);
-        this.tafelBauen(l, raster, j, k, a.name === "saison", stand, offenNach, reihe, masz);
+        if ("karte" in l) this.favoritBauen(l, raster, j, k);
+        else this.tafelBauen(l, raster, j, k, a.name === "saison", stand, offenNach, reihe, masz);
       }
       this.raster.push({ raster, tafeln: nummern });
     }
@@ -173,7 +194,9 @@ export class SzeneAuswahl extends Phaser.Scene {
       fontFamily: SCHRIFT, fontSize: "19px", fontStyle: "bold", color: "#18181b" }).setOrigin(0.5);
 
     const namen = this.tafeln.map((t) => t.name);
-    const start = daten.level && namen.includes(daten.level) ? daten.level : weiterBei(offenNach, reihe);
+    const start = daten.favorit && namen.includes(FAVORIT + daten.favorit) ? FAVORIT + daten.favorit
+      : daten.abschnitt === "favoriten" && this.favoriten[0] ? FAVORIT + this.favoriten[0].karte.id
+      : daten.level && namen.includes(daten.level) ? daten.level : weiterBei(offenNach, reihe);
     this.waehlen(Math.max(0, namen.indexOf(start)));
 
     const t = this.input.keyboard!;
@@ -229,8 +252,10 @@ export class SzeneAuswahl extends Phaser.Scene {
     const koop = leveltyp(l.daten) === "zuzweit";
     const inReihe = KOOP_LEVEL.includes(l);
     const zweiDa = startbar(l.daten, this.spieler);
-    const frei = saison ? offen(offenNach, reihe, l.name)
-      : zweiDa && (!inReihe || offen(offenNach, KOOP_LEVEL.map((k) => k.name), l.name));
+    // Dazu, was der Betreiber freigeschaltet hat (ADR 0096, spiel/betreiber-ablage.ts).
+    const vomBetreiber = betreiber();
+    const frei = saison ? offen(offenNach, reihe, l.name) || saisonFrei(vomBetreiber, l.name)
+      : zweiDa && (!inReihe || offen(offenNach, KOOP_LEVEL.map((k) => k.name), l.name) || zusammenFrei(vomBetreiber, l.name));
     const e = saison ? stand.level[l.name] : undefined;
     // Gemerkt wird fuer die Saison und die Koop-Level; die Koop-Probe unter den Testbuehnen zeigt nichts.
     const merkt = saison || KOOP_LEVEL.includes(l);
@@ -297,6 +322,36 @@ export class SzeneAuswahl extends Phaser.Scene {
     this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
     rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });
     this.tafeln.push({ name: l.name, offen: frei, koop, abschnitt, seite: p.seite, zeile: p.zeile, spalte: p.spalte,
+      x, y, breite: b, hoehe: h, rahmen, ring, teile });
+  }
+
+  /**
+   * EIN FAVORIT AUS DEM MARKT (ADR 0099): Name aus den Wortlisten, wer es gebaut hat, allein oder zu
+   * zweit, und ob es schon geschafft ist (dann gibt es keine Punkte mehr). Ein Herz statt Medaillen.
+   */
+  private favoritBauen(f: Favorit, raster: Raster, j: number, abschnitt: number): void {
+    const i = this.tafeln.length, p = raster.plaetze[j]!, { breite: b, hoehe: h } = raster, { x, y } = p;
+    const koop = f.karte.typ === "zuzweit", frei = startbar(f.bauplan.level, this.spieler);
+    const teile: Phaser.GameObjects.GameObject[] = [];
+    const neu = <T extends Phaser.GameObjects.GameObject>(o: T): T => { teile.push(o); return o; };
+    const rahmen = neu(this.add.rectangle(x, y, b, h, frei ? WEISS : 0xd5dade).setRounded(18).setStrokeStyle(3, SCHWARZ));
+    const ring = neu(this.add.rectangle(x, y, b + 2 * RING.abstand, h + 2 * RING.abstand).setRounded(18 + RING.abstand)
+      .setStrokeStyle(RING.dicke, ROT).setVisible(false));
+    const hoch = h >= 170;
+    const schrift = (ty: number, t: string, groesse: number, farbe: string, fett = false) =>
+      neu(this.add.text(x, ty, t, { fontFamily: SCHRIFT, fontSize: `${groesse}px`, color: farbe, align: "center",
+        fontStyle: fett ? "bold" : "normal", lineSpacing: 2 }).setOrigin(0.5));
+    schrift(y - h / 2 + (hoch ? 22 : 18), koop ? "Markt · Zu zweit" : "Markt", hoch ? 16 : 15, "#5b616a");
+    const titel = schrift(y - h / 2 + (hoch ? 48 : 42), levelName(f.karte.name[0], f.karte.name[1]), hoch ? 22 : 21, frei ? "#18181b" : "#5b616a", true);
+    for (let g = (hoch ? 22 : 21) - 1; titel.width > b - 28 && g >= 15; g--) titel.setFontSize(g);
+    neu(herz(this, x, hoch ? y + 8 : y + 4, hoch ? 40 : 28, true)).setAlpha(frei ? 1 : 0.6);
+    const geschafft = marktSchonGeschafft(fanshopStand(), f.karte.id);
+    const unten = schrift(y + h / 2 - 30, !frei ? NUR_ZU_ZWEIT : `von ${f.karte.erbauer}\n${geschafft ? "geschafft" : "noch nicht geschafft"}`,
+      hoch ? 15 : 14, "#3a3f46");
+    unten.setWordWrapWidth(b - 24);
+    this.tippbar(rahmen, () => this.waehlen(i), () => { this.waehlen(i); this.spielen(); });
+    rahmen.on("pointerover", () => { if (this.tafeln[i]?.seite === this.seite && this.tafeln[i]?.abschnitt === this.abschnitt) this.waehlen(i); });
+    this.tafeln.push({ name: FAVORIT + f.karte.id, offen: frei, koop, abschnitt, seite: p.seite, zeile: p.zeile, spalte: p.spalte,
       x, y, breite: b, hoehe: h, rahmen, ring, teile });
   }
 
@@ -417,6 +472,13 @@ export class SzeneAuswahl extends Phaser.Scene {
   private spielen(): void {
     const t = this.tafeln[this.wahl]!;
     if (!t.offen) return;
+    const f = t.name.startsWith(FAVORIT) ? this.favoriten.find((x) => FAVORIT + x.karte.id === t.name) : undefined;
+    if (f) {
+      // Wie das Probieren im Levelmaker: Der Bauplan steht fuer dieses Spiel unter BAUPLAN_LEVEL.
+      marktLevelSetzen(f.bauplan);
+      this.scene.start("probe", { level: BAUPLAN_LEVEL, spieler: this.spieler, markt: { id: f.karte.id, eigen: f.karte.eigen === true, von: "auswahl" } });
+      return;
+    }
     if (this.fern) fernLevelWaehlen(t.name);
     else this.scene.start("probe", { level: t.name, spieler: this.spieler });
   }

@@ -12,6 +12,9 @@
  * einrichten mit Code, alle Bereiche ansehen, abmelden, mit dem Passkey wieder
  * anmelden. Geprueft wird jedes Mal: keine Verletzung der CSP, kein Fehler in der
  * Konsole, nichts breiter als der Bildschirm, das Cookie fuer Skripte unsichtbar.
+ * Stufe 2: Punkte gutschreiben, umbenennen und zuruecknehmen, ein Level setzen und
+ * ueber die Liste der Eingriffe zuruecknehmen, einen Lauf der Bestenliste aendern und
+ * die Korrektur zuruecknehmen - jeder Dialog mit Grund, jeder Eingriff im Protokoll.
  *
  * --fotos: Bildschirmfotos jeder Ansicht (ganze Seite) in diesen Ordner.
  * Chrome: CHROME_PFAD oder CHROMIUM_PFAD, sonst die ueblichen Orte (google-chrome zuerst).
@@ -160,15 +163,21 @@ async function geraet(name, { breite, hoehe, mobil, hell = false }) {
   const fuellen = (selektor, wert) => werten(`(() => { const e = document.querySelector(${jsWert(selektor)}); e.value = ${jsWert(wert)}; e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
   const nr = { n: 0 };
   /** Prueft die Ansicht und macht ein Foto. */
-  const ansehen = async (was) => {
+  const ansehen = async (was, { ganz = true } = {}) => {
     await schlaf(150);
     const breiteDa = await werten("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)");
-    const zuBreit = await werten(`[...document.querySelectorAll("#inhalt *, .kopf *, .leiste *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + e.textContent.slice(0, 40))`);
+    const zuBreit = await werten(`[...document.querySelectorAll("#inhalt *, .kopf *, .leiste *, dialog[open] *, #hinweis-leiste *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + e.textContent.slice(0, 40))`);
     pruefe(breiteDa <= breite && zuBreit.length === 0, `${name} ${was}: nichts breiter als ${breite} px${zuBreit.length ? ` (${zuBreit.join(" | ")})` : ""}`);
     const csp = await werten("window.__csp"), m = meldungen.get(sessionId);
     pruefe(csp.length === 0 && m.length === 0, `${name} ${was}: keine CSP-Verletzung, kein Fehler in der Konsole${csp.length || m.length ? ` (${[...csp, ...m].join(" | ")})` : ""}`);
     m.length = 0;
-    if (FOTOS) {
+    if (FOTOS && !ganz) {
+      // Ein offener Dialog: nur der Bildschirm, so wie man ihn sieht.
+      const { data } = await s("Page.captureScreenshot", { format: "png" });
+      const datei = join(FOTOS, `${name}-${String(++nr.n).padStart(2, "0")}-${was.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`);
+      writeFileSync(datei, Buffer.from(data, "base64"));
+      console.log(`         Foto: ${datei}`);
+    } else if (FOTOS) {
       // Die ganze Seite: Bildschirm kurz so hoch wie der Inhalt, damit die feste Leiste unten
       // bleibt und nicht mitten im Inhalt steht (wie bei captureBeyondViewport).
       const hoch = await werten("Math.ceil(Math.max(document.documentElement.scrollHeight, innerHeight))");
@@ -240,9 +249,80 @@ async function durchgang(name, groesse, { erster }) {
   pruefe(await g.werten(`!location.hash.includes("seite")`), `${name}: die Profil-ID steht nicht in der Adresse`);
   await g.ansehen("profil");
 
+  // Stufe 2: Eingriffe am Profil.
+  const offen = `!!document.querySelector("dialog[open]")`;
+  const absenden = async (grund) => {
+    await g.fuellen("#eingriff-grund", grund);
+    pruefe(await g.werten(`!document.querySelector("dialog[open] button[type=submit]").disabled`), `${name}: mit Grund laesst sich absenden`);
+  };
+  const kontostand = () => g.werten(`[...document.querySelectorAll("#inhalt tr")].find((t) => t.textContent.includes("Kontostand"))?.textContent.replace(/[^0-9]/g, "")`);
+  const vorher = Number(await kontostand());
+  await g.klick("button", "Punkte ändern");
+  pruefe(await g.bis(offen), `${name}: Dialog "Punkte ändern"`);
+  await g.fuellen("#punkte-wert", "50");
+  pruefe(await g.werten(`document.querySelector("dialog[open] button[type=submit]").disabled`), `${name}: ohne Grund laesst sich nicht absenden`);
+  await absenden("Gutschrift nach Rückmeldung der Eltern");
+  const danach = Number(await g.werten(`[...document.querySelectorAll("dialog[open] .vorschau tr")].find((t) => t.textContent.includes("Kontostand")).lastElementChild.textContent.replace(/[^0-9]/g, "")`));
+  await g.ansehen("punkte-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && !!document.getElementById("hinweis-leiste") && document.querySelector("#inhalt").textContent.includes("Vom Betreiber")`),
+    `${name}: Gutschrift gespeichert, Leiste mit "Rückgängig"`);
+  const nachher = Number(await kontostand());
+  pruefe(nachher === danach && nachher > vorher && await g.werten(`document.querySelector("#inhalt").textContent.includes("noch nicht auf dem Gerät")`),
+    `${name}: Kontostand ${vorher} -> ${nachher}, wie die Vorschau sagte; "noch nicht auf dem Gerät"`);
+  await g.ansehen("profil-gutschrift");
+
+  const titel = name === "handy" ? "Sturmwolf" : "Nebelwolf";
+  await g.klick("button", "Umbenennen");
+  pruefe(await g.bis(offen) && await g.werten(`document.querySelector("dialog[open]").textContent.includes("Keine echten Vor- oder Nachnamen")`), `${name}: Umbenennen mit Hinweis auf Klarnamen`);
+  await g.fuellen("#name-neu", "Mia Muster<");
+  await g.fuellen("#eingriff-grund", "Wunsch der Eltern");
+  pruefe(await g.werten(`document.querySelector("dialog[open] button[type=submit]").disabled`), `${name}: ein Name mit "<" laesst sich nicht absenden`);
+  await g.fuellen("#name-neu", titel);
+  await absenden("Wunsch der Eltern");
+  await g.ansehen("name-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.ansicht(titel), `${name}: umbenannt in ${titel}`);
+  await g.klick("#hinweis-leiste button");
+  pruefe(await g.bis(offen) && await g.werten(`document.querySelector("dialog[open] h2").textContent === "Zurücknehmen"`), `${name}: "Rückgängig" fragt nach einem Grund`);
+  await absenden("Versehen");
+  await g.ansehen("zuruecknehmen-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.ansicht("Flinker Wolf 3"), `${name}: zurueckgenommen, der gewuerfelte Name gilt wieder`);
+
+  await g.klick("#inhalt td button.verweis");
+  pruefe(await g.bis(offen), `${name}: Dialog fuer ein Level`);
+  await g.fuellen("#level-rang", "platin");
+  await g.fuellen("#level-baelle", "7");
+  await g.fuellen("#level-zeit", "48.5");
+  await absenden("Fortschritt vom alten Tablet");
+  await g.ansehen("level-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && [...document.querySelectorAll("#inhalt .marke-klein")].some((m) => m.textContent === "gesetzt")`), `${name}: Level gesetzt, als "gesetzt" markiert`);
+  await g.ansehen("profil-level");
+  await g.werten(`(() => { const li = [...document.querySelectorAll("#inhalt ul.liste li")].find((x) => x.textContent.includes("Platin")); li.querySelector("button").click(); return true; })()`);
+  pruefe(await g.bis(offen), `${name}: "Rückgängig" in der Liste der Eingriffe`);
+  await absenden("doch nicht");
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ![...document.querySelectorAll("#inhalt .marke-klein")].some((m) => m.textContent === "gesetzt")`), `${name}: Level wieder wie gespielt`);
+
   await g.werten(`location.hash = "#/bestenliste"`);
   pruefe(await g.bis(`document.querySelectorAll("#inhalt ol.liste > li").length === 6`), `${name}: Bestenliste mit allen sechs Laeufen`);
   await g.ansehen("bestenliste");
+  await g.klick("#inhalt ol.liste button", "Werte ändern");
+  pruefe(await g.bis(offen), `${name}: Dialog "Werte ändern"`);
+  await g.fuellen("#lauf-baelle", "1");
+  await absenden("Lauf mit Fehler im Level, nachgemessen");
+  await g.ansehen("lauf-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && [...document.querySelectorAll("#inhalt .marke-klein")].some((m) => m.textContent === "korrigiert") && document.querySelector("#inhalt").textContent.includes("Korrektur: Lauf mit Fehler")`),
+    `${name}: Lauf korrigiert, mit Grund`);
+  await g.ansehen("bestenliste-korrigiert");
+  await g.klick("#inhalt ol.liste button", "Korrektur zurücknehmen");
+  pruefe(await g.bis(offen), `${name}: Korrektur zuruecknehmen`);
+  await absenden("Originalwert war richtig");
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ![...document.querySelectorAll("#inhalt .marke-klein")].some((m) => m.textContent === "korrigiert")`), `${name}: Originalwert wieder da`);
 
   await g.werten(`location.hash = "#/mehr"`);
   pruefe(await g.ansicht("Mehr"), `${name}: Mehr`);
@@ -255,6 +335,7 @@ async function durchgang(name, groesse, { erster }) {
   await g.ansehen("fehlerbericht");
   await g.werten(`location.hash = "#/protokoll"`);
   pruefe(await g.bis(`document.querySelector("#inhalt").textContent.includes("Profil angesehen")`), `${name}: Protokoll zeigt "Profil angesehen"`);
+  pruefe(await g.werten(`document.querySelector("#inhalt").textContent.includes("Gutschrift nach Rückmeldung der Eltern")`), `${name}: Protokoll zeigt den Grund des Eingriffs`);
   await g.ansehen("protokoll");
   await g.werten(`location.hash = "#/passkeys"`);
   pruefe(await g.ansicht("Passkeys"), `${name}: Passkeys`);
@@ -275,7 +356,10 @@ try {
   await durchgang("desktop", { breite: 1280, hoehe: 800, mobil: false, hell: true }, { erster: false });
   const p = (await db.abfrage("SELECT aktion, count(*)::int AS n FROM leitstand.protokoll GROUP BY aktion")).rows;
   const n = Object.fromEntries(p.map((z) => [z.aktion, z.n]));
-  pruefe(n["passkey-angelegt"] === 2 && n.anmeldung >= 4 && n["profil-angesehen"] === 2 && n.abmeldung === 2, `Protokoll danach: ${JSON.stringify(n)}`);
+  pruefe(n["passkey-angelegt"] === 2 && n.anmeldung >= 4 && n["profil-angesehen"] >= 2 && n.abmeldung === 2 && n["eingriff-punkte"] === 2 && n["eingriff-name"] === 2
+    && n["eingriff-level"] === 2 && n["bestenliste-geaendert"] === 2 && n.zurueckgenommen === 6, `Protokoll danach: ${JSON.stringify(n)}`);
+  const k = (await db.abfrage("SELECT count(*)::int AS n FROM bestenliste_lauf WHERE korrigiert OR baelle = 1")).rows[0].n;
+  pruefe(k === 0, "die korrigierten Laeufe haben nach dem Zuruecknehmen wieder ihre Originalwerte");
 } catch (f) {
   pruefe(false, `Abbruch: ${f.message}`);
 }

@@ -59,6 +59,7 @@ import {
   aktiv, angemeldet, codeSetzen, gespeichert, keinProfil, mitspieler, mitspielerSetzen, namensVorschlag, profilAnlegen, profile,
   profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
+import { profilName, profilZeilen } from "./betreiber-ablage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -88,6 +89,12 @@ import { fussballFuer, jugendAus, MISCHUNGEN, nurMathe, woche, wochentag, type M
 import { elternFrei, elternFreigeben, entwuerfeDa, levelmakerOnline, levelmakerSichtbar, levelmakerStand } from "./levelmaker-ablage.js";
 import { nochText } from "../logik/levelmaker-frei.js";
 import { levelmakerOeffnen, type LevelmakerProbe } from "./levelmaker-tuer.js";
+import { levelmarktOeffnen, type MarktSpiel } from "./levelmarkt-tuer.js";
+import { marktDa } from "./levelmarkt-ablage.js";
+import { herz } from "./markt-bild.js";
+
+/** Ein Level aus dem Markt zu zweit (ADR 0099): erst waehlt Spieler 2 sein Profil, dann geht es hinein. */
+export interface MarktProbe { readonly level: string; readonly spieler: 2; readonly markt: MarktSpiel }
 import { heute, KATALOG as QUIZ_KATALOG, klasseSetzen, quizAendernFuer, quizAn, quizStand, quizStandVon } from "./quiz-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -144,7 +151,7 @@ const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a
 /** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
 const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
 
-type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "levelmaker" | "freunde";
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "levelmaker" | "markt" | "freunde";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -160,13 +167,15 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "bestenliste", da: true },
   // Der Levelmaker (ADR 0094, Stufe 2): im Bau erst nach einmal `?levelmaker`, siehe `kachelDa`.
   { id: "levelmaker", da: true },
+  // Der Markt fuer Level aus dem Levelmaker (ADR 0099): nur im Bau mit VITE_MARKT und wo der Levelmaker zu sehen ist.
+  { id: "markt", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
   // Online zu zweit (ADR 0058) hat keine eigene Kachel mehr: Es steht unter "Zu zweit" (ADR 0076).
 ];
 /** Gibt es hinter "Für Erwachsene" etwas? Profile, Online oder "Als App installieren" (ADR 0065, 0066, 0079). */
 const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut() || appKachelDa();
 /** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
-type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit" | "einrichtung" | "levelmaker";
+type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit" | "einrichtung" | "levelmaker" | "markt";
 /**
  * "Als App installieren" in der Ersteinrichtung nur, wo es mit einem Tipp oder zwei Bildern geht
  * (ADR 0079, `ANGEBOT_WEGE`): Ein Hinweis aufs Browsermenue waere fuer den ersten Start zu viel.
@@ -174,9 +183,9 @@ type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fansh
  */
 const appMoeglich = (): boolean => appKachelDa() && ANGEBOT_WEGE.includes(appWeg());
 const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa())
-  && (k.id !== "levelmaker" || levelmakerSichtbar());
+  && (k.id !== "levelmaker" || levelmakerSichtbar()) && (k.id !== "markt" || (marktDa() && levelmakerSichtbar()));
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", levelmaker: "Levelmaker", freunde: "Freunde" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", levelmaker: "Levelmaker", markt: "Markt", freunde: "Freunde" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -216,9 +225,9 @@ const einrichtungNoetig = (): boolean => EINRICHTUNG_GEWOLLT && keinProfil();
 const EINRICHTUNG_SCHRITT: Readonly<Partial<Record<Seite, string>>> =
   { einrichtung: "name", einrichtunghand: "hand", einrichtungeltern: "eltern", einrichtunglos: "los" };
 
-/** Bis drei Kacheln eine Reihe, darueber zwei. Mittelpunkt und Groesse je Kachel. */
+/** Bis drei Kacheln eine Reihe, darueber zwei; ab sieben vier je Reihe (ADR 0099). Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
-  const jeReihe = Math.min(3, n), reihen = Math.ceil(n / 3);
+  const jeReihe = n > 6 ? 4 : Math.min(3, n), reihen = Math.ceil(n / jeReihe);
   // Zwei Reihen beginnen so tief, dass das Zahnrad von der rechten Kachel aus
   // noch "hoch" liegt (hoechstens 45 Grad, logik/menue.ts).
   const [b, h, abstand, obenY] = reihen === 1 ? [284, 284, 40, 376] : [236, 196, 26, 282];
@@ -273,6 +282,8 @@ export class SzeneMenue extends Phaser.Scene {
   private fuerSpieler2 = false;
   /** Probieren zu zweit aus dem Levelmaker: Nach "Wer ist Spieler 2?" geht es in dieses Level statt in die Auswahl. */
   private levelmakerProbe: LevelmakerProbe | null = null;
+  /** Ein Markt-Level zu zweit: wartet, bis Spieler 2 sein Profil gewaehlt hat (ADR 0099). */
+  private marktProbe: MarktProbe | null = null;
   /** Kam die Elternseite des Levelmakers von seiner Kachel (dann fuehrt Zurueck dorthin) oder von "Für Erwachsene"? */
   private levelmakerVonKachel = false;
   /** Gamepad 2 auf "Wer ist Spieler 2?": was im letzten Bild gedrueckt war (wie in der Bestenliste). */
@@ -340,7 +351,7 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
-  create(daten?: { auf?: string; fern?: "warten" | "ende"; eltern?: "bestenliste"; levelmakerProbe?: LevelmakerProbe }): void {
+  create(daten?: { auf?: string; fern?: "warten" | "ende"; eltern?: "bestenliste" | "markt"; levelmakerProbe?: LevelmakerProbe; marktProbe?: MarktProbe }): void {
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { oberkante: number }> };
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
@@ -360,6 +371,13 @@ export class SzeneMenue extends Phaser.Scene {
     this.gedrueckt.clear();
     this.fuerSpieler2 = false;
     this.levelmakerProbe = daten?.levelmakerProbe ?? null;
+    this.marktProbe = daten?.marktProbe ?? null;
+    // Einmalige Auftraege nicht stehen lassen: Phaser gibt einem spaeteren scene.start("menue") ohne Daten
+    // die alten wieder mit, und dann stuende man erneut vor der Schranke oder vor "Wer ist Spieler 2?".
+    if (daten && (daten.eltern || daten.levelmakerProbe || daten.marktProbe)) {
+      const { eltern: _e, levelmakerProbe: _l, marktProbe: _m, ...rest } = daten;
+      this.sys.settings.data = rest;
+    }
     this.pad1 = { richtung: null, seit: 0, a: true, b: true };   // A, das ins Menue fuehrte, nicht gleich werten
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
@@ -401,7 +419,9 @@ export class SzeneMenue extends Phaser.Scene {
     else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
     else if (wartenderLink()) this.zeigen("linkfrage");
     // Probieren zu zweit aus dem Levelmaker (ADR 0094): erst waehlt Spieler 2 sein Profil, wie vor jedem Level zu zweit.
-    else if (this.levelmakerProbe) this.zeigen("spieler2");
+    else if (this.levelmakerProbe || this.marktProbe) this.zeigen("spieler2");
+    // Aus dem Markt mit Online aus: wie aus der Bestenliste, danach zurueck in den Markt.
+    else if (daten?.eltern === "markt") this.zurSchranke("markt", "start", "markt");
     else if (daten?.eltern === "bestenliste") {
       // Aus der Bestenliste: erst die Schranke, dann der Schalter "Online"; "An" und "Zurück" fuehren in die Liste.
       this.zurSchranke("bestenliste", "start", "bestenliste");
@@ -546,6 +566,8 @@ export class SzeneMenue extends Phaser.Scene {
         else if (!levelmakerOnline()) this.zeigen("levelmakeronline");
         else this.erstProfil(() => void levelmakerOeffnen(this));
         return;
+      // Spielen braucht nur Online; ist es aus, sagt der Markt selbst, wer es einschalten kann (ADR 0066).
+      case "markt": this.erstProfil(() => void levelmarktOeffnen(this)); return;
       case "freunde": return;   // spaetere Stufe
     }
   }
@@ -561,9 +583,10 @@ export class SzeneMenue extends Phaser.Scene {
 
   private zuZweitLos(): void {
     this.fuerSpieler2 = false;
-    const probe = this.levelmakerProbe;
-    this.levelmakerProbe = null;
+    const probe = this.levelmakerProbe, markt = this.marktProbe;
+    this.levelmakerProbe = null; this.marktProbe = null;
     if (probe) this.scene.start("probe", probe);
+    else if (markt) this.scene.start("probe", markt);
     else this.scene.start("auswahl", { spieler: 2 });
   }
 
@@ -580,7 +603,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.pad2 = { richtung: null, seit: 0, a: true, b: true };   // gehaltene Knoepfe von vorher nicht werten
     const s = profile(), eins = aktiv(), andere = mitspielerWahl(s, eins.id), neu = !voll(s);
     this.schrift(W.BILD.breite / 2, 78, "Wer ist Spieler 2?", 56, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 10);
-    this.neu(this.add.text(W.BILD.breite / 2, 150, `Spieler 1: ${eins.name} ${eins.zahl}`, {
+    this.neu(this.add.text(W.BILD.breite / 2, 150, `Spieler 1: ${profilName(eins)}`, {
       fontFamily: SCHRIFT, fontSize: "24px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#bf0b02",
       padding: { x: 12, y: 5 } }).setOrigin(0.5));
     const n = andere.length + 1 + (neu ? 1 : 0);
@@ -805,7 +828,7 @@ export class SzeneMenue extends Phaser.Scene {
       const y3 = Y[2]!, p = aktiv();
       this.schloss(232, y3 + 4, 2);
       this.schrift(300, y3 - 14, "Geheimbilder", 36, { fett: true, ursprung: [0, 0.5] });
-      this.passend(this.schrift(300, y3 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      this.passend(this.schrift(300, y3 + 26, `für ${profilName(p)}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
       // Hat das Profil schon Bilder, fragt Aendern wie Ausschalten erst nach den alten (codealt).
       const aendern = (dann: "neu" | "aus"): void => {
         if (p.code) { this.codeAltDann = dann; this.zeigen("codealt"); return; }
@@ -821,7 +844,7 @@ export class SzeneMenue extends Phaser.Scene {
       const y4 = gespeichert() ? Y[3]! : Y[2]!, p = aktiv(), k = quizStand().klasse;
       this.tafelBild(232, y4);
       this.schrift(300, y4 - 14, "Klasse", 36, { fett: true, ursprung: [0, 0.5] });
-      this.passend(this.schrift(300, y4 + 26, `für ${p.name} ${p.zahl}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
+      this.passend(this.schrift(300, y4 + 26, `für ${profilName(p)}`, 20, { farbe: "#3a3f46", ursprung: [0, 0.5] }), 260);
       // Stellen nur Erwachsene (ADR 0087, Nachtrag „Klasse“): erst "Frag deine Eltern", dann die Schranke.
       this.knopf("klasse", (SPALTE[0]! + SPALTE[1]!) / 2, y4, B * 2 + 12, H, k === null ? "Noch nicht gewählt" : stufeText(k),
         () => this.zeigen("klassefrage"));
@@ -1096,7 +1119,8 @@ export class SzeneMenue extends Phaser.Scene {
     if (fehlerberichteGebaut()) zeilen.push(["fehlerberichte", "Fehlerberichte", "An oder aus. Hilft, Fehler im Spiel zu finden.",
       () => this.zeigen("fehlerberichte")]);
     // Der Levelmaker (ADR 0094): frueher freischalten, nur wo es die Kachel schon gibt.
-    if (levelmakerSichtbar()) zeilen.push(["levelmaker-eltern", "Levelmaker", "Früher freischalten, für alle Profile hier.",
+    if (levelmakerSichtbar()) zeilen.push(["levelmaker-eltern", "Levelmaker",
+      marktDa() ? "Früher freischalten, Level im Markt teilen." : "Früher freischalten, für alle Profile hier.",
       () => { this.levelmakerVonKachel = false; this.zeigen("levelmakereltern"); }]);
     // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten, fuenf und sechs noch enger.
     const eng = zeilen.length > 3, fuenf = zeilen.length > 4, sechs = zeilen.length > 5;
@@ -1147,7 +1171,7 @@ export class SzeneMenue extends Phaser.Scene {
     const jetzt = quizStand().klasse, p = aktiv();
     const zurueck = (): void => this.zeigen(this.klasseVon === "einrichtung" ? "einrichtungeltern" : "einstellungen", { auf: "klasse" });
     this.tafel();
-    this.passend(this.schrift(640, 150, `Klasse für ${p.name} ${p.zahl}`, 44, { fett: true }), 920);
+    this.passend(this.schrift(640, 150, `Klasse für ${profilName(p)}`, 44, { fett: true }), 920);
     this.schrift(640, 206, "Dann passen die Fragen im Bonus-Quiz.", 26, { farbe: "#3a3f46" });
     for (const [i, st] of STUFEN.entries()) {
       const x = 640 + ((i % 3) - 1) * 300, y = 310 + Math.floor(i / 3) * 124;
@@ -1176,7 +1200,7 @@ export class SzeneMenue extends Phaser.Scene {
       const x = i < 4 || liste.length <= 4 ? (liste.length <= 4 ? 640 : 410) : 870, y = 300 + (i % 4) * 66;
       const k = quizStandVon(p.id)?.klasse ?? null;
       this.knopf(`qprofil-${p.id}`, x, y, liste.length <= 4 ? 620 : 440, 58,
-        `${p.name} ${p.zahl}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
+        `${profilName(p)}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
     }
     this.zurueckKnopf(596);
     return 0;
@@ -1187,7 +1211,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = profile().liste.find((q) => q.id === this.profilId), s = p ? quizStandVon(p.id) : null;
     if (!p || !s) { this.zeigen("quiz"); return; }
     this.tafel();
-    this.passend(this.schrift(640, 132, `${p.name} ${p.zahl}`, 40, { fett: true }), 800);
+    this.passend(this.schrift(640, 132, `${profilName(p)}`, 40, { fett: true }), 800);
     const zeile = (y: number, wort: string) => this.schrift(170, y, wort, 26, { fett: true, ursprung: [0, 0.5], mitte: false });
     zeile(204, "Klasse");
     // "Vorschule" ist das laengste Wort: sein Knopf breiter, damit es nicht klein gedrueckt wird.
@@ -1271,8 +1295,9 @@ export class SzeneMenue extends Phaser.Scene {
   private onlineSchalterSeite(): number {
     this.tafel();
     this.schrift(640, 132, "Online", 44, { fett: true });
-    for (const [i, t] of this.onlineTeile().entries()) {
-      const y = 204 + i * 60;
+    const teile = this.onlineTeile(), abstand = teile.length > 4 ? 52 : 60;
+    for (const [i, t] of teile.entries()) {
+      const y = (teile.length > 4 ? 192 : 204) + i * abstand;
       t.bild(236, y);
       this.passend(this.schrift(290, y, t.kurz, 26, { ursprung: [0, 0.5], mitte: false }), 820);
     }
@@ -1346,6 +1371,15 @@ export class SzeneMenue extends Phaser.Scene {
       genau: "In die Bestenliste kommen. Für einen neuen besten Lauf schickt das Spiel das Level und welche Tasten wann gedrückt "
         + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname und Nummer.",
     });
+    // Der Markt (ADR 0099): was beim Einreichen, Bewerten, Merken und Melden hingeht. Gleich mit src/datenschutz.html.
+    if (marktDa() && levelmakerSichtbar()) teile.push({
+      bild: (x, y) => this.neu(herz(this, x, y, 36, true)),
+      kurz: "Im Markt teilt Ihr Kind selbst gebaute Level und spielt die von anderen.",
+      genau: "Im Markt Level teilen und spielen. Für ein eingereichtes Level gehen das Level und die Tasten, mit denen Ihr Kind "
+        + "es selbst geschafft hat, an den Server; dazu Bewertungen, Favoriten und Meldungen, mit Spielname und Nummer. "
+        + "Namen und Merkmale der Level kommen aus festen Wortlisten, Freitext gibt es nicht. Einreichen lässt sich unter "
+        + "„Für Erwachsene“ beim Levelmaker ausschalten.",
+    });
     // Im Laden gibt es mehr als Kleidung: auch Augen, Fellfarbe und Fellmuster (logik/fanshop-katalog.ts).
     teile.push({
       bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, this.kappenWolf(), "idle-00")), 40, 48),
@@ -1379,6 +1413,7 @@ export class SzeneMenue extends Phaser.Scene {
         if (angeschaltet) this.erstProfil(() => void levelmakerOeffnen(this));
         else this.zeigen("levelmakeronline", { auf: "erwachsene" });
         return;
+      case "markt": this.erstProfil(() => void levelmarktOeffnen(this)); return;
       // Aus der Ersteinrichtung (ADR 0092): zurueck auf die Elternseite, die Wahl auf dem, was jetzt gilt.
       case "einrichtung": this.zeigen("einrichtungeltern", { auf: onlineAn() ? "online-an" : "online-aus" }); return;
     }
@@ -1430,8 +1465,22 @@ export class SzeneMenue extends Phaser.Scene {
     for (const [i, w] of [true, false].entries())
       this.knopf(`levelmaker-${w ? "an" : "aus"}`, 780 + i * 190, y, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
         () => { elternFreigeben(w); this.zeigen("levelmakereltern", { auf: `levelmaker-${w ? "an" : "aus"}` }); }, an === w);
-    this.schrift(640, 400, "Sonst geht der Levelmaker auf, wenn ein Kind jedes Level einmal geschafft hat. "
-      + "Eigene Level bleiben auf diesem Gerät.", 24, { farbe: "#3a3f46", breite: 900 });
+    if (!marktDa()) {
+      this.schrift(640, 400, "Sonst geht der Levelmaker auf, wenn ein Kind jedes Level einmal geschafft hat. "
+        + "Eigene Level bleiben auf diesem Gerät.", 24, { farbe: "#3a3f46", breite: 900 });
+      this.zurueckKnopf(586);
+      return an ? 0 : 1;
+    }
+    // DER MARKT (ADR 0099): Einreichen zuerst an. Aus heisst: bauen und Level aus dem Markt spielen ja, teilen nein.
+    this.schrift(640, 318, "Sonst geht er auf, wenn ein Kind jedes Level einmal geschafft hat.", 22, { farbe: "#3a3f46", breite: 900 });
+    const teilen = einstellungen().marktTeilen, y2 = 400;
+    this.passend(this.schrift(160, y2, "Level im Markt teilen", 30, { fett: true, ursprung: [0, 0.5], mitte: false }), 560);
+    for (const [i, w] of [true, false].entries())
+      this.knopf(`markt-teilen-${w ? "an" : "aus"}`, 780 + i * 190, y2, 176, 76, teilen === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+        () => { einstellen({ marktTeilen: w }); this.zeigen("levelmakereltern", { auf: `markt-teilen-${w ? "an" : "aus"}` }); }, teilen === w);
+    this.schrift(640, 482, teilen
+      ? "Ein Kind kann eigene Level in den Markt stellen, wenn es sie selbst geschafft hat. Name und Merkmale nur aus Wortlisten."
+      : "Eigene Level bleiben auf diesem Gerät. Level aus dem Markt spielen geht weiter.", 22, { farbe: "#3a3f46", breite: 900 });
     this.zurueckKnopf(586);
     return an ? 0 : 1;
   }
@@ -1643,7 +1692,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = aktiv(), x = 285, y = 74, b = 270, h = 84;
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(20));
     this.profilBild(p.farbe, x - b / 2 + 42, y, 30);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x - b / 2 + 84, y - 14, oben, 21, { fett: true, ursprung: [0, 0.5] }), b - 96);
     this.passend(this.schrift(x - b / 2 + 84, y + 14, unten, 21, { ursprung: [0, 0.5] }), b - 96);
     this.anmelden("profil", rahmen, this.eckRing(x, y, b, h, 20), () => this.zeigen("profile"));
@@ -1857,10 +1906,10 @@ export class SzeneMenue extends Phaser.Scene {
         { farbe: "#3a3f46", breite: 360 });
     } else if (hilfe) {
       this.profilBild(p.farbe, 330, 230, 52);
-      this.passend(this.schrift(330, 306, `${p.name} ${p.zahl}`, 24, { fett: true }), 380);
+      this.passend(this.schrift(330, 306, `${profilName(p)}`, 24, { fett: true }), 380);
     } else {
       this.profilBild(p.farbe, 330, 262, 74);
-      this.passend(this.schrift(330, 372, `${p.name} ${p.zahl}`, 26, { fett: true }), 380);
+      this.passend(this.schrift(330, 372, `${profilName(p)}`, 26, { fett: true }), 380);
     }
     this.codeSlots = this.neu(this.add.container(0, 0));
     this.slotsZeichnen();
@@ -2093,7 +2142,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Alles fertig!", 44, { fett: true });
     this.winkeWolf(p.farbe, 640, 300, 96);
-    this.passend(this.schrift(640, 448, `${p.name} ${p.zahl}`, 40, { fett: true }), 800);
+    this.passend(this.schrift(640, 448, `${profilName(p)}`, 40, { fett: true }), 800);
     const los = this.knopf("los", 640, 572, 400, 104, "Los geht's!", () => {
       const weiter = weiterKachel(geschafft(), LEVEL_LISTE.map((l) => l.name));
       this.scene.start("probe", { level: weiter.level });
@@ -2129,7 +2178,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Profil", 44, { fett: true });
     this.profilBild(p.farbe, 380, 320, 100);
-    this.passend(this.schrift(380, 470, `${p.name} ${p.zahl}`, 30, { fett: true }), 420);
+    this.passend(this.schrift(380, 470, `${profilName(p)}`, 30, { fett: true }), 420);
     this.schrift(380, 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
     if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
@@ -2149,7 +2198,7 @@ export class SzeneMenue extends Phaser.Scene {
     const y = 360;
     this.tafel(760, 470, y);
     this.profilBild(p.farbe, 640, y - 110, 64);
-    this.passend(this.schrift(640, y + 8, `„${p.name} ${p.zahl}“ löschen?`, 40, { fett: true }), 700);
+    this.passend(this.schrift(640, y + 8, `„${profilName(p)}“ löschen?`, 40, { fett: true }), 700);
     this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
       : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", 26, { farbe: "#3a3f46", breite: 700 });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
@@ -2167,7 +2216,7 @@ export class SzeneMenue extends Phaser.Scene {
   private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void): Knopf {
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
     this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x, y + h * 0.24, oben, 23, { fett: true }), b - 18);
     this.passend(this.schrift(x, y + h * 0.38, unten, 23), b - 18);
     if (p.code) this.schloss(x + b / 2 - 28, y - h / 2 + 28);
@@ -2228,7 +2277,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Karte zum Weiterspielen", 44, { fett: true });
     this.profilBild(p.farbe, 250, 268, 76);
-    const [oben, unten] = zeilen(p);
+    const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(350, 248, oben, 40, { fett: true, ursprung: [0, 0.5] }), 330);
     this.passend(this.schrift(350, 294, unten, 40, { ursprung: [0, 0.5] }), 330);
     const k = this.karte;
@@ -2452,6 +2501,13 @@ export class SzeneMenue extends Phaser.Scene {
       void levelmakerOeffnen(this, { zurueck });
       return;
     }
+    // Vom Markt-Level zu zweit zurueck in den Markt, an dasselbe Level.
+    if (this.seite === "spieler2" && this.marktProbe) {
+      const level = this.marktProbe.markt.id;
+      this.marktProbe = null; this.fuerSpieler2 = false;
+      void levelmarktOeffnen(this, { level });
+      return;
+    }
     if (this.seite === "levelmakereltern" && this.levelmakerVonKachel) { this.zeigen("start", { auf: "levelmaker" }); return; }
     // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
     if (this.seite === "profile" && !angemeldet()) return;
@@ -2617,6 +2673,18 @@ export class SzeneMenue extends Phaser.Scene {
         return;
       }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
+      case "markt": {
+        // Ein Marktstand: Dach mit roten und weissen Streifen, darunter Ball und Herz - Level zum Tauschen und Mögen.
+        const g = this.neu(this.add.graphics()), dachY = y - h * 0.32, breit = b * 0.8, streifen = 5;
+        for (let i = 0; i < streifen; i++)
+          g.fillStyle(i % 2 ? WEISS : ROT).fillRect(x - breit / 2 + (i * breit) / streifen, dachY, breit / streifen, h * 0.2);
+        g.lineStyle(3, SCHWARZ).strokeRect(x - breit / 2, dachY, breit, h * 0.2);
+        g.fillStyle(0x8b5a2b).fillRect(x - breit / 2 + 4, dachY + h * 0.2, 8, h * 0.62).fillRect(x + breit / 2 - 12, dachY + h * 0.2, 8, h * 0.62);
+        g.fillStyle(0xdfe2e6).fillRect(x - breit / 2, y + h * 0.34, breit, h * 0.16).lineStyle(3, SCHWARZ).strokeRect(x - breit / 2, y + h * 0.34, breit, h * 0.16);
+        this.einpassen(this.neu(this.add.image(x - b * 0.16, y + h * 0.34, "kulisse", "ball")), b * 0.2, h * 0.3, 0.5, 1);
+        this.neu(herz(this, x + b * 0.16, y + h * 0.18, Math.min(b * 0.22, h * 0.3), true)).setName("markt-herz");
+        return;
+      }
       case "levelmaker": {
         // Ein kleines Level: ein Stueck Boden, darauf ein Heuballen, ein Ball und eine Fahne. Alles aus dem Menuepaket.
         const boden = y + h / 2, bilder = [

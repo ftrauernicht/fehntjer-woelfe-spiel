@@ -38,6 +38,15 @@ Die Spieler sind Kinder. Darum ist die Angriffsfläche mit Absicht klein:
   flüchtig im Speicher für die Ratenbegrenzung und schreibt sie nirgends hin. Je Verbindung
   höchstens 200 Nachrichten je Sekunde (Vorrat 400), 1 KB je Steuernachricht, 256 KB je Stand,
   10 falsche Raumcodes je IP in 10 Minuten.
+- **Der Markt glaubt dem Gerät ebenfalls nichts** (`server/levelmarkt.mjs`, `server/levelmarkt-schema.mjs`,
+  [ADR 0099](decisions/0099-levelmarkt.md)): nur in einem Bau mit `VITE_MARKT=an` und im Dienst mit
+  `ABGLEICH_MARKT=an`. Der Bauplan geht durch denselben strengen Leser wie im Spiel (höchstens 512 KB,
+  Größe 250, 350 oder 450 Kacheln), Name und Merkmale sind Nummern aus Wortlisten, freien Text gibt es
+  nicht. Sichtbar wird ein Level erst, wenn der Prüf-Arbeiter den mitgeschickten Lauf des Erbauers
+  bitgleich bis ins Ziel nachgespielt und die Regeln für den Markt geprüft hat. Grenzen: drei
+  Einreichungen je Profil und Tag, 20 Level je Profil im Markt, 50 Favoriten, Melden und Bewerten je
+  Profil und je IP begrenzt; drei Meldungen von verschiedenen Profilen blenden ein Level aus. Die
+  Tabellen gehören der Besitzerrolle, die Laufzeitrolle darf nur lesen und schreiben.
 - **Die weltweite Bestenliste ist freiwillig und glaubt dem Gerät nichts** (`server/bestenliste.mjs`,
   `server/pruefer/`, [ADR 0060](decisions/0060-weltweite-bestenliste.md)): Sie gibt es nur in einem
   Bau mit `VITE_BESTENLISTE=an` und im Dienst nur mit `ABGLEICH_BESTENLISTE=an`; eingereicht wird

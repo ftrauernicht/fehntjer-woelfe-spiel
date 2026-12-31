@@ -8,8 +8,8 @@
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
-  src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, ADR 0004, 0052, 0054,
-  0058, 0060, 0064, 0087, 0088, 0096.
+  src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs,
+  src/spiel/levelmarkt-ablage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -68,7 +68,8 @@ Server fragt das Spiel nie an.</p>
 <dl class="speicher">
 <dt>Einstellungen</dt>
 <dd>Hintergrund, Knöpfe zum Antippen, der Schalter „Online“, ob es nach einem Level das
-Bonus-Quiz gibt und ob Fehlerberichte gesendet werden. Schlüssel
+Bonus-Quiz gibt, ob Fehlerberichte gesendet werden und ob eigene Level im Markt geteilt werden
+dürfen. Schlüssel
 <code>fehntjer-woelfe:einstellungen</code>.</dd>
 <dt>Profile</dt>
 <dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt,
@@ -89,6 +90,16 @@ je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
 <dt>Zähler der Fehlerberichte</dt>
 <dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
 fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:fehlerberichte</code>.</dd>
+<dt>Level aus dem Levelmaker</dt>
+<dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
+der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel geschafft, liegt dazu
+dieser Lauf (welche Tasten in welchem Bild gedrückt waren), damit es das Level in den Markt stellen
+kann, und nach dem Einstellen die Nummer des Levels im Markt. Schlüssel
+<code>fehntjer-woelfe:entwurf:…</code>.</dd>
+<dt>Favoriten aus dem Markt</dt>
+<dd>Je Profil die Level aus dem Markt, die das Kind sich gemerkt hat: das Level selbst, damit es
+auch ohne Internet spielbar ist, sein Name, die Fußbälle und der Name des Erbauers aus der
+Wortliste. Schlüssel <code>fehntjer-woelfe:marktfavorit:…</code>.</dd>
 <dt>Beste Läufe für die Bestenliste</dt>
 <dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
 der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
@@ -105,7 +116,7 @@ Zugriff auf die Kamera. Das Bild wird nur im Browser ausgewertet und weder versc
 gespeichert.</p>
 
 <h2>Die Online-Funktionen</h2>
-<p>Es gibt drei, alle zuerst aus. Sie laufen auf einem eigenen Server des Betreibers in Deutschland
+<p>Es gibt vier, alle zuerst aus. Sie laufen auf einem eigenen Server des Betreibers in Deutschland
 unter <code>api.fehntjer-woelfe.de</code>. Andere Firmen oder Dienste bekommen die Daten nicht.
 <span class="offen">[offen: Steht der Server in einem Rechenzentrum oder bei einem Hoster? Dann
 dessen Rolle (Auftragsverarbeitung) hier nennen.]</span></p>
@@ -144,7 +155,35 @@ ebenfalls dabei. Der Eintrag zeigt dann die Namen beider Profile, bei einem Mits
 „Gast“. Wird ein Profil gelöscht, verschwindet sein Name aus dem Eintrag. Der Lauf bleibt unter dem
 anderen Profil stehen.</p>
 <p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
-Eingetragene Läufe bleiben, bis das Profil gelöscht wird.</p>
+Eingetragene Läufe bleiben, bis das Profil gelöscht wird. Hat der Betreiber einen Lauf korrigiert
+(siehe unten), bleibt die Zeile mit dem ursprünglichen Wert 400 Tage, damit sich die Korrektur
+zurücknehmen lässt; danach wird sie gelöscht, mit dem Profil sofort.</p>
+
+<h3>Markt für selbst gebaute Level</h3>
+<p>Im Markt stellen Kinder Level, die sie im Levelmaker gebaut haben, für andere bereit und spielen
+die Level anderer. Einstellen geht nur, wenn „Online“ an ist und der Schalter „Level im Markt
+teilen“ auch (zuerst an, unter „Für Erwachsene“ beim Levelmaker). Ist er aus, kann das Kind weiter
+Level aus dem Markt spielen, aber keine einstellen.</p>
+<p>Wer ein Level einstellt, schickt zusammen mit der Kennung des Profils den Bauplan des Levels
+(wo was steht, Hintergrund, Größe), seinen Namen und bis zu drei Merkmale, beides nur aus festen
+Wortlisten, und den eigenen Lauf vom Start bis ins Ziel (Tasten je Bild, Länge jedes Bildes). Ein
+Prüfprogramm auf dem Server spielt diesen Lauf nach. Erst wenn er dasselbe Ergebnis bringt, steht
+das Level im Markt. Freien Text, eigene Bilder oder Zeichnungen gibt es nicht.</p>
+<p><strong>Öffentlich zu sehen</strong> sind für jedes Level im Markt der Bauplan, Name und
+Merkmale, ob allein oder zu zweit, der Name des Erbauers aus der Wortliste mit Zahl und einer
+vierstelligen Nummer, die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
+des Erbauers zeigt der Markt nicht.</p>
+<p><strong>Fußbälle, Favoriten, Melden:</strong> Gibt ein Kind einem Level Fußbälle, merkt es sich ein
+Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des Profils. So zählt
+jedes Profil nur einmal, und die Favoriten sind auf allen Geräten des Profils da. Wer was gegeben
+oder gemeldet hat, ist nicht öffentlich. Zum Melden gibt es drei feste Gründe. Nach drei Meldungen
+von verschiedenen Profilen ist das Level nicht mehr zu sehen, bis der Betreiber entschieden hat.</p>
+<p><strong>Wie lange:</strong> Ein Level bleibt im Markt, bis das Kind es zurückzieht oder das Profil
+gelöscht wird. Mit dem Profil löscht der Dienst seine Level samt allen Fußbällen, Favoriten und
+Meldungen daran, dazu die Fußbälle, Favoriten und Meldungen, die das Profil bei anderen Leveln
+gegeben hat. Ein abgelehntes Level löscht der Dienst nach sieben Tagen, den Lauf dazu schon bei der
+Ablehnung. Den Lauf eines angenommenen Levels behält er, solange das Level im Markt steht, damit es
+bei Zweifeln erneut nachgespielt werden kann.</p>
 
 <h3>Online zu zweit</h3>
 <p>Zwei Kinder spielen an zwei Geräten zusammen. Über den Treff-Dienst gehen dabei nur die Tasten,
@@ -161,16 +200,39 @@ vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens e
 beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
 nicht protokolliert.</p>
 
-<h3>Einsicht durch den Betreiber</h3>
+<h3>Einsicht und Korrekturen durch den Betreiber</h3>
 <p>Der Betreiber hat einen eigenen Verwaltungsbereich, der nur ihm zugänglich ist (Anmeldung mit
 Passkey). Dort kann er ein online gespeichertes Profil ansehen, etwa wenn Eltern sich mit einer
 Frage melden. Er sieht dabei nur, was der Spiel-Dienst ohnehin speichert: Name aus der Wortliste mit
-Zahl, Fortschritt, Fanshop, Läufe in der Bestenliste und wann zuletzt abgeglichen wurde. Jedes
+Zahl, Fortschritt, Fanshop, Läufe in der Bestenliste, Level im Markt mit ihren Meldungen und wann
+zuletzt abgeglichen wurde. Jedes
 Ansehen eines Profils wird protokolliert: wann, mit welchem Zugang und welches Profil. Wird das
 Profil gelöscht, verliert der Eintrag sofort den Bezug zum Profil; nach 400 Tagen wird er ganz
 gelöscht. Zusammengefasste Zahlen (etwa wie viele Profile ein Level geschafft haben) sieht der
 Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speichert keine
 IP-Adressen.</p>
+<p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im Spiel
+kann der Betreiber an einem online gespeicherten Profil</p>
+<ul>
+<li>Punkte gutschreiben oder abziehen (höchstens 10.000 auf einmal),</li>
+<li>den Namen ändern: einen frei gewählten Namen mit 2 bis 24 Zeichen statt des Namens aus der
+Wortliste, etwa wenn ein Kind seinen Namen nicht mag. Er gilt dann auch in der Bestenliste und
+beim Spielen zu zweit. Echte Vor- oder Nachnamen vergibt der Betreiber nicht,</li>
+<li>den Fortschritt je Level setzen: geschafft, Pokal, Bälle und Bestzeit, dazu freigeschaltete Level
+und den Levelmaker, etwa nach dem Wechsel auf ein neues Gerät.</li>
+</ul>
+<p>Der gespeicherte Spielstand selbst wird dabei nicht überschrieben. Jede Korrektur ist ein eigener
+Eintrag, den das Spiel beim nächsten Abgleich übernimmt. Im Spiel erscheint dazu kein Hinweis.
+Gesetzter Fortschritt kommt nie in die Bestenliste. Spielt das Kind ein Level danach besser, zählt
+wieder das Gespielte.</p>
+<p><strong>Korrekturen an der Bestenliste:</strong> Der Betreiber kann einen Eintrag ungültig machen,
+ausblenden oder seine Werte berichtigen, etwa bei einem Fehler im Level. Öffentlich ist eine
+Korrektur nicht als solche gekennzeichnet. Einträge anlegen kann der Betreiber nicht. Das Gerät
+des Kindes erfährt bei einem ungültigen oder ausgeblendeten Lauf nur, dass er nicht zählt.</p>
+<p>Jede Korrektur braucht einen Grund und wird protokolliert: wann, mit welchem Zugang, welches
+Profil oder welcher Eintrag, der Wert vorher und nachher und der Grund. Jede Korrektur lässt sich
+zurücknehmen. Korrekturen und Protokoll werden 400 Tage aufbewahrt. Wird das Profil gelöscht,
+werden auch seine Korrekturen sofort gelöscht.</p>
 
 <h2>Fehlerberichte</h2>
 <p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst
@@ -212,7 +274,9 @@ unbedingt nötig (§ 25 Abs. 2 Nr. 2 TDDDG)? (2) Online-Funktionen: Einwilligung
 Art. 6 Abs. 1 lit. a in Verbindung mit Art. 8 DSGVO? Reicht dafür der Schalter hinter der
 Elternschranke, oder braucht es mehr? Oder trägt Art. 6 Abs. 1 lit. b oder f? (3) Zählen der
 IP-Adressen gegen Missbrauch: berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO?
-(4) Öffentliche Bestenliste mit Wortlisten-Namen: welche Grundlage?]</p>
+(4) Öffentliche Bestenliste mit Wortlisten-Namen: welche Grundlage? (5) Markt: Level, die ein Kind
+gebaut hat, öffentlich mit dem Wortlisten-Namen des Erbauers; reicht der Schalter „Level im Markt
+teilen“ der Eltern, der zuerst an ist, oder muss er zuerst aus sein?]</p>
 
 <h2>Ihre Rechte</h2>
 <p>Sie haben das Recht auf Auskunft über die gespeicherten Daten (Art. 15 DSGVO), auf Berichtigung
@@ -221,7 +285,7 @@ IP-Adressen gegen Missbrauch: berechtigtes Interesse nach Art. 6 Abs. 1 lit. f D
 (Art. 7 Abs. 3): Schalter aus, und das Profil im Spiel löschen.</p>
 <p>Am schnellsten geht Löschen im Spiel selbst. Für alles andere genügt eine E-Mail an
 {{email-link}}. Weil der Dienst keine Namen oder Kontaktdaten kennt, hilft es, den Namen des
-Profils oder den Eintrag in der Bestenliste zu nennen. <span class="offen">[offen: Wie findet der
+Profils, den Eintrag in der Bestenliste oder den Namen eines Levels im Markt zu nennen. <span class="offen">[offen: Wie findet der
 Betreiber ein Profil zu einer Anfrage, und wie prüft er, dass sie von den Eltern kommt?]</span></p>
 
 <h2>Beschwerde</h2>

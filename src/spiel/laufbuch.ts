@@ -38,6 +38,11 @@ export interface LaufbuchAnschluss {
   level: string;
   levelPruefsumme: string;
   bau: string;
+  /**
+   * Ein Level aus einem Bauplan (Levelmaker, Markt, ADR 0099) steht in keiner Liste: Gegen genau
+   * diese Daten wird der fertige Lauf geprueft. Fehlt es, gilt die Liste der eingebauten Level.
+   */
+  bauplanLevel?: Parameters<typeof laufPruefen>[1];
 }
 
 export class Laufbuch {
@@ -94,7 +99,7 @@ export class Laufbuch {
     };
     this.weg();
     // Die Zeit der Liste ist die Summe der Bildlaengen (logik/lauf.ts) - so rechnet auch der Dienst.
-    const p = laufPruefen(laufBauen(teile));
+    const p = laufPruefen(laufBauen(teile), this.a.bauplanLevel);
     return p.ok ? laufBauen({ ...teile, geraet: { ...geraet, zeitMs: p.daten.zeitMs } }) : null;
   }
 

@@ -100,6 +100,11 @@ jobs:
         # werkzeug/bestenliste-pruefen.mjs und bestenliste-spiel-pruefen.mjs.
         run: node werkzeug/bestenliste-einheit.mjs
 
+      - name: Eingriffe des Betreibers (Teil „betreiber“)
+        # ADR 0096, Stufe 2: Namensregel, strenges Lesen, Bauen, gesetzte Werte über dem
+        # Gespielten, Kontostand, Zusammenführen, Signatur. Ohne Browser und ohne Dienst.
+        run: node werkzeug/betreiber-pruefen.mjs
+
       - name: Wegwerf-Ordner der Werkzeuge (Anlegen, Wegraeumen, Altlasten)
         # Browserprofile der Pruefungen liegen im Temp-Ordner; ohne sicheres Loeschen lief
         # die Platte voll. Prueft das Loeschen und die Altlastenrunde ohne Browser.
@@ -174,6 +179,18 @@ jobs:
         env:
           CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
         run: node werkzeug/ersteinrichtung-pruefen.mjs --port 9870 --dienst-port 5391
+
+      - name: Markt fuer Level aus dem Levelmaker (Dienst, Pruefer, Spiel)
+        # ADR 0099: Einreichen nur nach eigenem Durchspielen, der echte Pruef-Arbeiter spielt den
+        # Lauf bitgleich nach, erst dann sichtbar; dreimal gemeldet ausgeblendet; Favorit ohne Netz
+        # spielbar, Punkte nur beim ersten Mal; Profil loeschen nimmt alles mit; Schalter der Eltern.
+        # Vite startet das Werkzeug selbst (VITE_MARKT=an). Der Starter des Pruefers nimmt sonst
+        # /usr/bin/chromium, das auf dem Runner ohne nutzbare Sandbox abbricht.
+        if: ${{ !cancelled() }}
+        env:
+          CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
+          CHROMIUM_PFAD: /usr/bin/google-chrome
+        run: node werkzeug/levelmarkt-pruefen.mjs --browser --vite-port 5392 --port 9875 --dienst-port 5393
 
       - name: Atlas weiterreichen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
