@@ -1,0 +1,12 @@
+# Build-Kontext fuer deploy/leitstand.Dockerfile: alles weg, ausser dem Leitstand,
+# dem, was er mit dem Abgleich teilt, und der Logik des Spiels.
+*
+!server/package.json
+!server/package-lock.json
+!server/leitstand-dienst.mjs
+!server/datenbank.mjs
+!server/netz.mjs
+!server/leitstand/
+!server/leitstand/**
+!src/logik/
+!src/logik/**
