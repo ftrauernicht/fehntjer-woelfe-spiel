@@ -33,6 +33,7 @@ import { fanshopStand } from "./fanshop-ablage.js";
 import { bonusBuchen, geltenderTagJetzt, heute, KATALOG, klasseSetzen, quizLage, quizMerken, quizStand } from "./quiz-ablage.js";
 import { SCHRANKE_FRAGE, SCHRANKE_KIND, SCHRANKE_TITEL, schrankeZiehen } from "./elternschranke.js";
 import { aktiv } from "./profil-ablage.js";
+import { profilName } from "./betreiber-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const SCHWARZ = 0x18181b, WEISS = 0xffffff, ROT = 0xbf0b02, GRUEN = 0x3a9b4a, GOLD = 0xf2c230, HELLGRAU = 0xc8ccd2;
@@ -213,7 +214,7 @@ export class SzeneQuiz extends Phaser.Scene {
   /** Die Klassenwahl, nach der Schranke. Fuer wen, steht oben: Ein Erwachsener stellt sie ein. */
   private klassenSeite(): number {
     const p = aktiv();
-    this.einpassen(this.schrift(640, 140, `Klasse für ${p.name} ${p.zahl}`, 50, { fett: true }), 1000, 70);
+    this.einpassen(this.schrift(640, 140, `Klasse für ${profilName(p)}`, 50, { fett: true }), 1000, 70);
     this.schrift(640, 204, "Dann passen die Fragen.", 30, { farbe: GRAU_TEXT });
     const jetzt = quizStand().klasse;
     for (const [i, s] of STUFEN.entries()) {

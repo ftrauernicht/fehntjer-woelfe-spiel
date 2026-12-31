@@ -115,3 +115,34 @@ details > summary { cursor: pointer; min-height: 32px; }
 @media (min-width: 1000px) {
   .leiste { max-width: 980px; margin: 0 auto; border: 1px solid var(--linie); border-bottom: 0; border-radius: var(--rund) var(--rund) 0 0; }
 }
+/* Stufe 2: Eingriffe im Dialog, mit Vorschau "jetzt -> danach" und Pflichtfeld Grund. */
+textarea {
+  font: inherit; width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--linie);
+  background: var(--karte); color: var(--text); resize: vertical; min-height: 64px;
+}
+textarea:focus-visible { outline: 3px solid var(--rot); outline-offset: 1px; }
+dialog.eingriff {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--linie);
+  border-radius: var(--rund); background: var(--karte); color: var(--text); overflow: auto;
+}
+dialog.eingriff::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.eingriff h2 { margin-bottom: 6px; }
+.vorschau { margin: 12px 0 4px; }
+.vergleich th:first-child { width: 34%; }
+.vergleich tr.anders td:last-child { font-weight: 700; color: var(--rot); }
+.hinweis { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--grund); border-left: 4px solid var(--warn); }
+.drei { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
+@media (min-width: 480px) { .drei { grid-template-columns: 1.3fr 1fr 1fr; } }
+.klein-knoepfe button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.tabelle td .marke-klein { margin-top: 2px; }
+.tabelle td button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.breite-tabelle { overflow-x: auto; }
+button.verweis { min-height: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--leise); text-underline-offset: 3px; cursor: pointer; }
+button.verweis:hover { text-decoration-color: var(--rot); }
+.hinweis-leiste {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 4;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--schwarz); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
+}
+.hinweis-leiste button { min-height: 40px; background: #fff; color: var(--schwarz); border: 0; font-weight: 600; }

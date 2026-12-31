@@ -209,8 +209,10 @@ Betrieb**, bevor Rechtsgrundlage und Texte stehen; die Absprachen folgen am Ende
 ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md)). Dienst und Bestenliste laufen
 unter `https://api.fehntjer-woelfe.de`, der Treff unter `wss://api.fehntjer-woelfe.de/treff`, der
 Prüfer spielt eingereichte Läufe nach. Für den Betreiber gibt es einen eigenen Verwaltungsbereich,
-den Leitstand, mit Passkey als einzigem Zugang; Stufe 1 liest nur, Spieler sehen nichts davon
-([0096](decisions/0096-leitstand.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
+den Leitstand, mit Passkey als einzigem Zugang. Dort lassen sich Online-Profile ansehen und Punkte,
+Name und Levelfortschritt korrigieren, ebenso Einträge der Bestenliste, jeweils mit Grund, Protokoll und
+Rückgängig. Die Änderungen kommen beim nächsten Abgleich als eigener Teil ins Spiel, ohne den
+gespeicherten Stand zu überschreiben ([0096](decisions/0096-leitstand.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
 [0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den

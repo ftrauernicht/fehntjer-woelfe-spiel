@@ -17,6 +17,9 @@
  *      Elternschranke Bildcode aus und Loeschen. --fotos <ordner> legt Bilder ab.
  *   5. "Wer ist Spieler 2?" (ADR 0083): Kacheln ohne Spieler 1, "Ohne Profil", "Neu",
  *      Geheimbilder, vorgewaehlt die letzte Wahl, Pfeile und L, Gamepad 2, Esc.
+ *   6. Eingriffe des Betreibers (ADR 0096, Stufe 2): der Teil "betreiber", wie ihn der Abgleich
+ *      bringt - Name auf der Kachel, Punkte mit Gutschrift, gesetzter Wert ueber dem Gespielten,
+ *      gespeichert bleibt das Gespielte; das Spiel schreibt den Teil nie selbst.
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -515,6 +518,37 @@ try {
     const neu = await mit();
     pruefe(await inAuswahl() && neu.zahl === 4 && neu.aktiv === A.id && neu.mit !== null && ![A.id, B.id, C.id].includes(neu.mit),
       "„Das bin ich!“: ein viertes Profil, es spielt als Spieler 2, Spieler 1 bleibt");
+  }
+
+  // --- 6. Eingriffe des Betreibers (ADR 0096)
+  console.log("6. Eingriffe des Betreibers");
+  {
+    const { betreiberBauen } = await import("../src/logik/betreiber.ts");
+    const { kontostand, leer: fanshopLeer } = await import("../src/logik/fanshop.ts");
+    const { LEVEL_LISTE, KOOP_LEVEL } = await import("../src/logik/level-liste.ts");
+    const D = { id: "dddd44", name: "Flinker Wolf", zahl: 9, farbe: 0, code: null };
+    const E = { id: "eeee55", name: "Flinke Möwe", zahl: 3, farbe: 3, code: ["ball", "wolf", "stern"] };
+    const teil = JSON.stringify(betreiberBauen([
+      { nr: 1, art: "punkte", inhalt: { wert: 500 } },
+      { nr: 2, art: "name", inhalt: { text: "Sturm Wolf", seit: 1, schluessel: 0 }, signatur: null },
+      { nr: 3, art: "level", inhalt: { teil: "erfolge", level: ERSTES, wert: { rang: "bronze", baelle: 1, zeit: 99 } } },
+    ], 3, Date.now()));
+    const gespielt = JSON.stringify(eintragen(keine(), ERSTES, { rang: "gold", baelle: 20, zeit: 50 }));
+    const K = (id, t) => `fehntjer-woelfe:profil:${id}:${t}`;
+    await neuLaden(`(() => { localStorage.clear(); localStorage.setItem("fehntjer-woelfe:profile", ${jsWert(JSON.stringify({ version: 1, aktiv: E.id, liste: [D, E] }))});
+      localStorage.setItem(${jsWert(K(D.id, "erfolge"))}, ${jsWert(gespielt)}); localStorage.setItem(${jsWert(K(D.id, "betreiber"))}, ${jsWert(teil)}); })()`).catch(() => {});
+    await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
+    pruefe(await steht("Sturm") && await steht("Wolf") && !(await steht("Flinker")), "die Kachel zeigt den Namen vom Betreiber (in zwei Zeilen), nicht den gewuerfelten");
+    await foto("betreiber-kachel");
+    const sicht = await werten(`${MODUL("erfolge-ablage")}.then((e) => ${MODUL("fanshop-ablage")}.then((f) => ({ erfolge: e.erfolgeVon(${jsWert(D.id)}), punkte: f.punkteVon(${jsWert(D.id)}) })))`);
+    pruefe(sicht.erfolge.level[ERSTES]?.rang === "bronze", "der gesetzte Wert (Bronze) gilt ueber dem gespielten Gold");
+    const erwartet = kontostand(fanshopLeer(), sicht.erfolge, LEVEL_LISTE.map((l) => l.name), keine(), KOOP_LEVEL.map((l) => l.name), 500);
+    pruefe(sicht.punkte === erwartet && erwartet >= 500, `die Punkte rechnen mit der Gutschrift (+500) und dem gesetzten Wert: ${sicht.punkte}`);
+    const danach = await alles();
+    pruefe(danach[K(D.id, "erfolge")] === gespielt && danach[K(D.id, "betreiber")] === teil, "gespeichert bleibt das Gespielte; den Teil schreibt das Spiel nicht");
+    await neuLaden(`localStorage.setItem(${jsWert(K(D.id, "betreiber"))}, ${jsWert(JSON.stringify({ ...JSON.parse(teil), version: 99 }))})`).catch(() => {});
+    await bis(`g.scene.isActive("menue") && m.seite === "profile"`);
+    pruefe(await steht("Flinker") && await steht(`Wolf ${D.zahl}`) && !(await steht("Sturm")), "ein Teil einer neueren Fassung gilt nicht: der gewuerfelte Name steht wieder da");
   }
 } finally { await schliessen(); }
 console.log(rot ? `ROT: ${rot}` : "GRUEN: Namen, Profilregel und Speicher stimmen.");

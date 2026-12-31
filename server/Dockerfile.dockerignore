@@ -8,5 +8,6 @@
 !server/netz.mjs
 !server/bestenliste.mjs
 !server/fehlerberichte.mjs
+!server/betreiber-teil.mjs
 !src/logik/
 !src/logik/**

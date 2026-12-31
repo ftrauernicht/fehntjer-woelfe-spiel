@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * DER LEITSTAND - der Verwaltungsbereich des Betreibers (ADR 0096, Plan
- * plaene/2026-12-31-leitstand.md). Stufe 1: anmelden und lesen.
+ * plaene/2026-12-31-leitstand.md). Stufe 1: anmelden und lesen. Stufe 2: Eingriffe an
+ * Profilen und Bestenliste, jeder mit Grund, Protokoll und Ruecknahme (leitstand/aktionen.mjs).
  *
  * Eine eigene Webseite unter eigener Herkunft (https://leitstand.fehntjer-woelfe.de),
  * nicht in der App, ohne Knopf im Spiel. Der Dienst liefert Seite und Schnittstelle
@@ -24,6 +25,11 @@
  *   LEITSTAND_ZAEHLUNG_TOKEN_DATEI  Bearer fuer GET /gesund/zaehlung (Icinga), mindestens
  *                        24 Zeichen. Fehlt sie, gibt es den Weg nicht.
  *   LEITSTAND_AUS        "an": Notschalter, dann antwortet nur noch /gesund.
+ *   LEITSTAND_SIGNATUR_DATEI  privater Schluessel fuer die Namen des Betreibers (Stufe 2,
+ *                        einrichten.mjs schluessel). Fehlt sie, bleiben Namen unsigniert.
+ *   LEITSTAND_QUELLKARTEN  Ordner mit den Quellkarten der Spielbaue (Artefakte
+ *                        "quellkarten-<tag>", gern ein Unterordner je Bau), nur lesend
+ *                        eingehaengt. Dann zeigt ein Fehlerbericht seine Stellen im Quelltext.
  *
  *   LEITSTAND_HERKUNFT=http://localhost:5295 npm run leitstand --prefix server
  *                        lokal, mit PGlite im Speicher; der Einrichtungscode steht dann in der Ausgabe
@@ -46,6 +52,8 @@ import { fileURLToPath } from "node:url";
 import { pglite, postgres, wartenAuf, zielAusUmgebung, einrichten } from "./datenbank.mjs";
 import { clientIp, ipSchluessel, proxyPruefer, zaehler } from "./netz.mjs";
 import { anmeldung, ANMELDE_GRENZEN, codeErzeugen } from "./leitstand/anmeldung.mjs";
+import { aktionen } from "./leitstand/aktionen.mjs";
+import { signiererLaden } from "./leitstand/signatur.mjs";
 import { ansichten } from "./leitstand/ansichten.mjs";
 import { abgeschirmt, Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
 import { istName, LS_MIGRATIONEN_ZAHL, schemaEinrichten, schemaStand } from "./leitstand/schema.mjs";
@@ -89,7 +97,7 @@ const DATEIEN = { "/": "index.html", "/leitstand.js": "leitstand.js", "/stil.css
  */
 export async function leitstandStarten({
   datenbank, herkunft, port = 5295, host = "127.0.0.1", schema = "leitstand", uhr = Date.now, grenzen = {},
-  zaehlungToken = "", proxy = "", aus = false,
+  zaehlungToken = "", proxy = "", aus = false, signierer = null, quellkarten = null,
 } = {}) {
   if (!istName(schema)) throw new Error(`Kein gueltiges Schema: ${schema}`);
   const h = new URL(herkunft);
@@ -99,8 +107,9 @@ export async function leitstandStarten({
   const db = abgeschirmt(datenbank), S = schema;
   const vertraut = proxyPruefer(proxy);
   const a = anmeldung({ db, S, uhr, grenzen: G, herkunft });
-  const v = ansichten({ db, S, uhr });
-  const WEGE = { ...a.wege, ...v.wege };
+  const k = aktionen({ db, S, uhr, signierer });
+  const v = ansichten({ db, S, uhr, betreiberSicht: k.betreiberSicht, quellkarten });
+  const WEGE = { ...a.wege, ...v.wege, ...k.wege };
   const proMinute = zaehler(60_000, uhr), zaehlungFehler = zaehler(10 * 60_000, uhr);
   const tokenHash = zaehlungToken ? sha(`fehntjer-woelfe:leitstand:zaehlung:${zaehlungToken}`) : null;
 
@@ -256,6 +265,7 @@ export async function aufSchemaWarten(datenbank, schema, { abbruch = () => false
       try {
         await db.abfrage(`SELECT 1 FROM ${schema}.abgleich_zaehlung(0, 0, 0)`);
         await db.abfrage(`SELECT 1 FROM ${schema}.bestenliste_laeufe('', '')`);
+        await db.abfrage(`SELECT 1 FROM ${schema}.bestenliste_eintraege('', '')`);
         await db.abfrage(`SELECT 1 FROM ${schema}.fehler_berichte() LIMIT 1`);
         rechte = true;
       } catch { /* noch nicht */ }
@@ -292,11 +302,17 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   }
   let zaehlungToken = "";
   if (e.LEITSTAND_ZAEHLUNG_TOKEN_DATEI) zaehlungToken = readFileSync(e.LEITSTAND_ZAEHLUNG_TOKEN_DATEI, "utf8").trim();
+  // Stufe 2: Schluessel fuer die Namen (ohne: Namen ohne Signatur) und die Quellkarten der Spielbaue.
+  let signierer = null;
+  try { signierer = signiererLaden(e.LEITSTAND_SIGNATUR_DATEI || ""); }
+  catch (f) { console.error(`LEITSTAND_SIGNATUR_DATEI: ${f.message}`); process.exit(1); }
+  const quellkarten = e.LEITSTAND_QUELLKARTEN || null;
   const d = await leitstandStarten({
     datenbank, herkunft, schema, port: Number(e.LEITSTAND_PORT ?? 5295), host: e.LEITSTAND_HOST ?? "127.0.0.1",
-    proxy: e.LEITSTAND_VERTRAUTER_PROXY ?? "", zaehlungToken, aus: e.LEITSTAND_AUS === "an",
+    proxy: e.LEITSTAND_VERTRAUTER_PROXY ?? "", zaehlungToken, aus: e.LEITSTAND_AUS === "an", signierer, quellkarten,
   });
-  console.log(`Leitstand laeuft: ${d.adresse} fuer ${herkunft} (${datenbank.art})${e.LEITSTAND_AUS === "an" ? " - ABGESCHALTET" : ""}, Zaehlung: ${zaehlungToken ? "an" : "aus"}`);
+  console.log(`Leitstand laeuft: ${d.adresse} fuer ${herkunft} (${datenbank.art})${e.LEITSTAND_AUS === "an" ? " - ABGESCHALTET" : ""}, Zaehlung: ${zaehlungToken ? "an" : "aus"}`
+    + `, Namen signiert: ${signierer ? "ja" : "nein"}, Quellkarten: ${quellkarten ? "ja" : "nein"}`);
   // Nur Entwicklung: Die Kommandozeile erreicht die Datenbank im Speicher nicht, darum gleich hier ein Code.
   if (ziel === null) console.log(`Einrichtungscode (eine Stunde): ${await codeErzeugen(abgeschirmt(datenbank), { schema })}`);
   let einmal = false;

@@ -19,6 +19,7 @@ import { KOOP_LEVEL, LEVEL_LISTE } from "../logik/level-liste.js";
 import { erfolge, erfolgeVon, zusammen, zusammenVon } from "./erfolge-ablage.js";
 import { aktiv, beiWechsel, profilTeilLesen, profilTeilSchreiben, teilLesen, teilSchreiben } from "./profil-ablage.js";
 import { abgleichBald } from "./abgleich-ablage.js";
+import { betreiberPunkte } from "./betreiber-ablage.js";
 
 const TEIL = "fanshop";
 
@@ -47,9 +48,9 @@ export function abschlussMerken(level: string): void {
   fanshopMerken(abschlussZaehlen(fanshopStand(), level));
 }
 
-/** Was das aktive Profil gerade ausgeben kann. */
+/** Was das aktive Profil gerade ausgeben kann - mit den Gutschriften des Betreibers (ADR 0096). */
 export const punkte = (): number => kontostand(fanshopStand(), erfolge(), LEVEL_LISTE.map((l) => l.name),
-  zusammen(), KOOP_LEVEL.map((l) => l.name));
+  zusammen(), KOOP_LEVEL.map((l) => l.name), betreiberPunkte());
 
 // --- SPIELER 2 MIT EIGENEM PROFIL (ADR 0083) ------------------------------------
 // Ohne Zwischenspeicher: Er ist nie das aktive Profil, und gelesen wird nur am Ziel.
@@ -72,7 +73,7 @@ export function abschlussMerkenFuer(id: string, level: string): void {
 export function punkteVon(id: string): number {
   if (id === aktiv().id) return punkte();
   return kontostand(fanshopVon(id) ?? leer(), erfolgeVon(id), LEVEL_LISTE.map((l) => l.name),
-    zusammenVon(id) ?? keine(), KOOP_LEVEL.map((l) => l.name));
+    zusammenVon(id) ?? keine(), KOOP_LEVEL.map((l) => l.name), betreiberPunkte(id));
 }
 
 /** Was der Wolf des aktiven Profils traegt. */

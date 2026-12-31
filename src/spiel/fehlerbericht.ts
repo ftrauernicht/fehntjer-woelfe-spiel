@@ -30,6 +30,7 @@ import {
 } from "../logik/fehlerbericht.js";
 import { INDEX_SCHLUESSEL } from "../logik/profile.js";
 import { einstellungen } from "./einstellungen.js";
+import { betreiberName } from "./betreiber-ablage.js";
 
 const DIENST = (import.meta.env.VITE_ABGLEICH_DIENST ?? "").trim().replace(/\/+$/, "");
 /** Nur Tag und Zahl, kein Bezug zu einem Profil. */
@@ -53,11 +54,17 @@ function riegelOffen(): boolean {
   return einstellungen().fehlerberichte && navigator.onLine !== false;
 }
 
-/** Die Namen der Profile auf diesem Geraet: Sie werden aus dem Text entfernt, falls eine Meldung einen zitiert. */
+/**
+ * Die Namen der Profile auf diesem Geraet: Sie werden aus dem Text entfernt, falls eine Meldung einen zitiert.
+ * Dazu Namen vom Betreiber (ADR 0096), falls einer vergeben ist.
+ */
 function profilNamen(): string[] {
   try {
-    const p = JSON.parse(localStorage.getItem(INDEX_SCHLUESSEL) ?? "null") as { liste?: Array<{ name?: unknown; zahl?: unknown }> } | null;
-    return (p?.liste ?? []).flatMap((e) => (typeof e.name === "string" ? [`${e.name} ${String(e.zahl ?? "")}`.trim(), e.name] : []));
+    const p = JSON.parse(localStorage.getItem(INDEX_SCHLUESSEL) ?? "null") as { liste?: Array<{ id?: unknown; name?: unknown; zahl?: unknown }> } | null;
+    return (p?.liste ?? []).flatMap((e) => [
+      ...(typeof e.name === "string" ? [`${e.name} ${String(e.zahl ?? "")}`.trim(), e.name] : []),
+      ...(typeof e.id === "string" ? [betreiberName(e.id)].filter((n): n is string => !!n) : []),
+    ]);
   } catch { return []; }
 }
 
