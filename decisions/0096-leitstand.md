@@ -1,6 +1,6 @@
 # 0096 — Leitstand: eigener Dienst unter eigener Adresse, Passkey als einziger Zugang, Eingriffe als Teil `betreiber`, den nur der Dienst schreibt
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 gebaut
 - **Datum:** 2026-12-31
 - **Plan:** [Leitstand für den Betreiber](../plaene/2026-12-31-leitstand.md), Entscheidungen des Betreibers vom 31.12.2026
 - **Ergänzt und ändert:** [0094](0094-levelmaker-und-markt.md) Punkt 10 (Leitstand)
@@ -79,8 +79,8 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
    Levelwerte legt `erfolge-ablage.ts` beim Lesen über die gespeicherten Erfolge, für Anzeige,
    Freischaltung und Punkte zugleich; gespeichert bleibt, was gespielt wurde. Darum bringt kein Abgleich
    einen gesenkten Wert zurück. Ein Lauf, der nach dem Setzen wirklich besser gespielt wird, zählt wieder
-   (Teil `nachgespielt`), sofern der Betreiber das bestätigt (Plan, Frage 1). Gesetzte Werte haben keinen
-   Lauf und erscheinen nie in der Bestenliste.
+   (Teil `nachgespielt`). Das Kind bekommt vorerst keinen Hinweis auf Änderungen. Gesetzte Werte haben
+   keinen Lauf und erscheinen nie in der Bestenliste.
 
 8. **Freitextnamen.** 2 bis 24 Zeichen nach NFC, nur lateinische Buchstaben mit Umlauten und Akzenten,
    Ziffern, Leerzeichen, Bindestrich, Punkt, Apostroph; dieselbe Regel auf Dienst und Gerät. Angezeigt nur als
@@ -161,4 +161,7 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
   Wiederherstellungstest. Einzelheiten im Plan, Abschnitt „Betrieb“.
 - Die Datenschutzerklärung nennt, dass der Betreiber Online-Profile einsehen (Stufe 1) und ändern (Stufe 2)
   kann, und die neuen Zähler (Stufe 3).
-- Offen bis zur Annahme: die Fragen an den Betreiber im Plan.
+- Die Antworten des Betreibers auf die zwölf Fragen (Plan, letzter Abschnitt) gelten wie hier beschrieben:
+  Protokoll 400 Tage, Einträge zu gelöschten Profilen sofort ohne Profil-ID und Werte; frische Bestätigung
+  nur für Passkeys; Quellkarten in Stufe 2; Rückfragenummer im Elternbereich mit Stufe 3; Statistik ohne
+  Ausfuhr.

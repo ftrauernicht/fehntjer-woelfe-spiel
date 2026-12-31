@@ -1,8 +1,8 @@
 # Plan: Leitstand für den Betreiber
 
-*Entwurf vom 31.12.2026 mit den Entscheidungen des Betreibers vom selben Tag. Noch nichts davon ist gebaut.
-Die Entscheidungen, die der Plan vorschlägt, stehen in [ADR 0096](../decisions/0096-leitstand.md)
-(vorgeschlagen). Er baut auf Punkt 10 von [ADR 0094](../decisions/0094-levelmaker-und-markt.md) und dem
+*Vom 31.12.2026, mit den Entscheidungen des Betreibers vom selben Tag. Der Betreiber hat den Plan am
+31.12.2026 abgenommen und alle Fragen am Ende beantwortet. Die Entscheidungen stehen in
+[ADR 0096](../decisions/0096-leitstand.md) (angenommen). Er baut auf Punkt 10 von [ADR 0094](../decisions/0094-levelmaker-und-markt.md) und dem
 Abschnitt „Leitstand“ im [Plan zum Levelmaker](2026-12-31-levelmaker.md) auf und ändert dort einiges, mit
 Begründung in ADR 0096.*
 
@@ -412,7 +412,7 @@ kein Abgleich den alten Wert zurück: **gesenkt bleibt gesenkt**.
 
 Hochsetzen allein ginge auch ohne diese Schicht, Senken nicht. Darum gilt für beides dieselbe Schicht.
 
-**Was ein neuer, wirklich gespielter Lauf danach bewirkt,** ist die erste offene Frage unten. Der Vorschlag:
+**Was ein neuer, wirklich gespielter Lauf danach bewirkt,** hat der Betreiber entschieden (Frage 1 unten):
 Ein Lauf, der **nach** dem Setzen gespielt wird, zählt wieder, wenn er besser ist als der gesetzte Wert. Das
 Gerät merkt sich solche Läufe in einem eigenen Teil `nachgespielt` (je Kennung der Änderung ein Erfolg,
 zusammengeführt wie `erfolge`). Der wirksame Wert ist dann `bester(gesetzt, nachgespielt)`. Ein Abgleich
@@ -447,7 +447,7 @@ Der Leitstand ändert die Zeile in `bestenliste_lauf` und schreibt vorher eine K
   überschreibt er bei `korrigiert` die Werte nicht, er bestätigt nur, dass der Lauf noch gültig ist. Das
   ändert `abschliessen` in `bestenliste.mjs`.
 - Ein neuer, besserer Lauf desselben Profils verdrängt einen geänderten Eintrag wie jeden anderen.
-- Öffentlich sichtbar ist von der Korrektur nichts, nur ihr Ergebnis (Frage unten). Der Grund bleibt im
+- Öffentlich sichtbar ist von der Korrektur nichts, nur ihr Ergebnis (Frage 3 unten). Der Grund bleibt im
   Leitstand.
 
 ### Markt-Moderation (g)
@@ -572,7 +572,7 @@ Die Nutzer sind Kinder. Darum:
 - **Stufe 2 speichert die Eingriffe:** Profil-ID, Werte, Grund, Zeit. Nötig für Rückgängig und
   Nachvollziehbarkeit. Sie verschwinden mit dem Profil. Im Protokoll ersetzt der Leitstand die Profil-ID
   eines gelöschten Profils durch „gelöscht“ und leert `vorher` und `nachher`; das Protokoll selbst bleibt
-  400 Tage (Frage unten).
+  400 Tage (Frage 5 unten).
 - **Der Grund** soll beschreiben, was passiert ist, nicht wer das Kind ist. Das Formular sagt das.
 - **Stufe 3 zählt anonym:** keine ID, keine IP, nur Tag, Level, Abschnitt und Bau. Nur mit „Online“. Rohdaten
   90 Tage. Gruppen unter 5 unsichtbar.
@@ -699,43 +699,32 @@ fremden Dienste.
 - **Wirkung auf Freischaltungen.** Ein gesenktes Level kann spätere sperren. Der Dialog sagt es vorher.
 - **Gleichzeitig PR #65.** Die Namenswahl und die Freischaltung des Levelmakers liegen in dessen Bereich.
   Stufe 2 kommt danach.
-- **PGlite und Rollen.** Wenn PGlite `SET ROLE` nicht trägt, prüft nur der Lauf gegen Postgres 18 die
-  Rechte, also erst nach dem Push. Das wird in Stufe 1 als Erstes ausprobiert.
-- **`__Host-` auf `localhost`.** Chrome behandelt `http://localhost` als sicher; ob es das Präfix dort annimmt,
-  wird zu Beginn von Stufe 1 geprüft. Sonst gilt für Prüfungen ein Cookie-Name ohne Präfix, nur wenn die
-  Herkunft `http://localhost` ist.
+- **PGlite und Rollen** (geklärt zu Beginn von Stufe 1): PGlite 0.6 kann `CREATE ROLE`, `SET ROLE`, Rechte
+  auf einzelne Spalten und verweigert `UPDATE`, `DELETE` und `CREATE` wie Postgres. Die Prüfungen laufen
+  darum schon in der CI mit echten Rollen; der Lauf gegen Postgres 18 prüft es noch einmal.
+- **`__Host-` auf `localhost`** (geklärt zu Beginn von Stufe 1): Chrome behandelt `http://localhost` und
+  `http://127.0.0.1` als sicheren Kontext, nimmt dort `__Host-`-Cookies mit `Secure` an und schickt sie
+  zurück. Auch der virtuelle Authenticator legt dort Passkeys an (`rpID` `localhost`). Es braucht keinen
+  anderen Cookie-Namen für Prüfungen.
 
-## Offene Fragen an den Betreiber
+## Fragen an den Betreiber und seine Antworten
 
-Jeweils mit Empfehlung.
+Am 31.12.2026 hat der Betreiber alle zwölf Fragen so beantwortet, wie empfohlen. Das gilt jetzt:
 
-1. **„Gesenkt bleibt gesenkt“ und neues Spielen.** Soll ein Lauf, den das Kind **nach** der Änderung wirklich
-   besser spielt, wieder zählen? *Empfehlung: ja* (Teil `nachgespielt`, oben). Der Abgleich bringt den alten
-   Wert nie zurück; nur neues Spielen hebt ihn. Sonst sieht ein Kind nach einem Gold-Lauf weiter Bronze.
-2. **Sieht das Kind, dass sich etwas geändert hat?** Etwa „+50 Punkte“ einmal im Fanshop.
-   *Empfehlung: in Stufe 2 nichts anzeigen.* Bei einem Abzug wäre ein Hinweis seltsam; später entscheiden.
-3. **Korrigierte Bestenliste öffentlich kennzeichnen?** *Empfehlung: nein.* Der Grund bleibt im Leitstand; ein
-   Zeichen „korrigiert“ neben einem Kindernamen stellt das Kind bloß.
-4. **Betreibername: Zeichen, Nummer, Kennzeichnung.** *Empfehlung:* 2 bis 24 Zeichen wie oben, ohne Nummer
-   dahinter, ohne besonderes Zeichen in der Liste. Und keine Klarnamen von Kindern.
-5. **Wie lange bleibt das Protokoll?** *Empfehlung: 400 Tage*, Einträge zu gelöschten Profilen sofort ohne
-   Profil-ID und ohne Werte.
-6. **Einrichtungscode über die Kommandozeile oder aus einer Geheimdatei?** *Empfehlung: Kommandozeile*, sie
-   hinterlässt nichts auf der Platte.
-7. **Sperre für alle nach 10 Fehlversuchen (15 Minuten)?** Wer sie absichtlich auslöst, sperrt den Betreiber
-   kurz aus. *Empfehlung: ja*, mit Icinga-Meldung.
-8. **Frische Bestätigung wofür?** *Empfehlung:* für Passkeys anlegen und sperren. Für alle anderen Eingriffe
-   genügt die Sitzung, weil jeder rückgängig zu machen ist.
-9. **Profile ansehen protokollieren?** *Empfehlung: ja* (oben).
-10. **Stellen in Fehlerberichten auflösen.** Mit den Quellkarten des Baus im Image des Leitstands zeigt er
-    Datei, Funktion und Zeile statt `index-….js:4001`. Die Karten enthalten den Quelltext, der ohnehin
-    öffentlich ist. *Empfehlung: ja, in Stufe 2*, wenn der Bau sie ohne großen Umweg mitgeben kann; sonst
-    bleibt `werkzeug/fehler-aufloesen.mjs`.
-11. **Nummer für Rückfragen im Elternbereich.** Damit Eltern dem Betreiber sagen können, um welches Profil es
-    geht, könnte der Elternbereich Name, Zahl und Nummer zeigen. *Empfehlung: ja, mit Stufe 3* (berührt das
-    Menü, darum nach PR #65).
-12. **Statistik nur für den Betreiber?** *Empfehlung: ja*, keine Ausfuhr. Wer Zahlen weitergibt, gibt Summen
-    weiter.
+1. **„Gesenkt bleibt gesenkt“ und neues Spielen:** Ein Lauf, den das Kind **nach** der Änderung wirklich
+   besser spielt, zählt wieder (Teil `nachgespielt`). Der Abgleich bringt den alten Wert nie zurück.
+2. **Hinweis an das Kind:** vorerst keiner, auch nicht bei Punkten vom Betreiber.
+3. **Korrekturen in der Bestenliste** werden öffentlich nicht gekennzeichnet. Der Grund bleibt im Leitstand.
+4. **Betreibernamen:** 2 bis 24 Zeichen nach der Regel oben, ohne Nummer dahinter, ohne besonderes Zeichen
+   in der Liste. Keine Klarnamen von Kindern.
+5. **Protokoll:** 400 Tage. Einträge zu gelöschten Profilen verlieren sofort Profil-ID und Werte.
+6. **Einrichtungscode** über die Kommandozeile.
+7. **Sperre für alle:** 15 Minuten nach 10 Fehlversuchen in 10 Minuten, mit Meldung an Icinga.
+8. **Frische Bestätigung** nur für Passkeys anlegen und sperren.
+9. **Profile ansehen** wird protokolliert.
+10. **Stellen in Fehlerberichten auflösen** mit den Quellkarten des Baus, in Stufe 2.
+11. **Rückfragenummer im Elternbereich** (Name, Zahl und Nummer), mit Stufe 3.
+12. **Statistik** nur für den Betreiber, keine Ausfuhr.
 
 ## Nicht in diesem Plan
 
