@@ -8,9 +8,11 @@
     "node": ">=25"
   },
   "scripts": {
-    "start": "node abgleich-dienst.mjs"
+    "start": "node abgleich-dienst.mjs",
+    "leitstand": "node leitstand-dienst.mjs"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^14.2.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {

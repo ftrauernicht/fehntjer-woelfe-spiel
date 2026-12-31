@@ -145,10 +145,27 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     "Später", Grundwerte, Neustart, Geraet mit Profil; im
                                     Entwicklungsserver mit Dienst Elternseite, Online, Klasse,
                                     ohne Netz, Kopieren von einem anderen Geraet; --fotos (CI, ADR 0092)
+                 leitstand-pruefen.mjs der Leitstand ueber HTTP mit echten Datenbankrollen: Rechte, Kopfzeilen,
+                                    Herkunft, Einrichtungscode, Passkey-Faelschungen, Sperren, Sitzungsfristen,
+                                    frische Bestaetigung, Ansichten mit "unter 5", Protokoll; PGlite,
+                                    --pg-draht oder Postgres (CI, ADR 0096)
+                 leitstand-seite-pruefen.mjs die Seite des Leitstands in Chrome mit virtuellem Authenticator:
+                                    einrichten, alle Bereiche, abmelden, wieder anmelden; CSP, Konsole,
+                                    Ueberlauf auf 390 x 844 und 1280 x 800; --fotos (CI, ADR 0096)
+                 passkey-attrappe.mjs ein Passkey in Software (ES256, CBOR) fuer die Pruefungen, mit
+                                    Faelschungen auf Wunsch (ADR 0096)
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
-                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration; Leserechte fuer den Leitstand
+                 netz.mjs       Bremse je IP und vertrauter Proxy, fuer Abgleich und Leitstand
+                 leitstand-dienst.mjs  der Leitstand des Betreibers: eigene Herkunft, Passkey, nur POST /api/* (ADR 0096)
+                 leitstand/schema.mjs  sein Schema mit Besitzerrolle, Protokoll nur fortschreiben, 400 Tage
+                 leitstand/anmeldung.mjs  WebAuthn, Einrichtungscode, Sitzungen, Schutz-Token, Sperren
+                 leitstand/ansichten.mjs  Statistik (Gruppen unter 5 verborgen), Profile, Bestenliste, Fehler, Protokoll
+                 leitstand/gemeinsam.mjs  Fehler, Hashes, Protokolleintrag, Sperre nach Fehlversuchen
+                 leitstand/einrichten.mjs  Kommandozeile: migrieren, code, sperren --alle, status
+                 leitstand/seite/  die Seite: HTML, ein Modul ohne innerHTML, CSS fuers Handy, Manifest
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
                  fehlerberichte.mjs  POST /fehler, zusammengefasst je Fehler, 90 Tage; GET /fehler/uebersicht mit Token (ADR 0088)
                  pruefer/arbeiter.mjs  der Pruef-Arbeiter: spielt Laeufe in kopflosem Chromium nach
@@ -163,7 +180,8 @@ treff/           treff.mjs      der Treff fuer Online zu zweit: Raeume, Weiterre
 deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Zwischenspeicher (ADR 0054)
                  betreiber.json  Name, Anschrift, E-Mail fuer Impressum und Datenschutz; im Repo Platzhalter (ADR 0070)
                  pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
-.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
+                 leitstand.Dockerfile  der Leitstand als Image: Dienst und Migration (ADR 0096)
+.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer, Leitstand; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
 src/index.html   das Spiel
 src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen), auf Wunsch in einem Bauplan (ADR 0094)
