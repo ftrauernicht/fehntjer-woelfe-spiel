@@ -67,12 +67,25 @@ export function mengeZusammen(a: Menge, b: Menge): Menge {
  * Welche Teile wie zusammengehen. Ein Teil, der hier fehlt, geht nach
  * `juengerer` - das ist sicher, aber verliert beim aelteren Geraet etwas.
  * Wer einen Teil baut, der nur waechst, traegt ihn als "menge" ein.
+ *
+ * "dienst": einen Teil schreibt nur der Abgleich-Dienst (ADR 0096, Teil "betreiber",
+ * logik/betreiber.ts). Das Geraet haelt eine Kopie; es gilt die mit der hoeheren `nr`.
+ * Aeltere Baue kennen das nicht und nehmen den juengeren - auch das ist die Fassung des
+ * Dienstes, denn `geaendert` steigt mit jeder Aenderung.
  */
-export const TEIL_ART: Readonly<Record<string, "erfolge" | "menge">> = {
+export const TEIL_ART: Readonly<Record<string, "erfolge" | "menge" | "dienst">> = {
   erfolge: "erfolge",
   // Zu zweit Geschafftes (ADR 0078): dieselbe Form, dasselbe Zusammengehen.
   zusammen: "erfolge",
   fanshop: "menge",
+  // Was nach einem Eingriff des Betreibers gespielt wurde (ADR 0096): je Schluessel das Beste.
+  nachgespielt: "erfolge",
+  betreiber: "dienst",
+};
+
+const nrVon = (v: unknown): number => {
+  const n = (v as { nr?: unknown } | null)?.nr;
+  return typeof n === "number" && Number.isSafeInteger(n) ? n : -1;
 };
 
 const istMenge = (v: unknown): v is Menge => !!v && typeof v === "object" && Array.isArray((v as Menge).dinge)
@@ -90,6 +103,7 @@ export function teilZusammen(teil: string, a: unknown, b: unknown): unknown {
     return erfolgeZusammen(ea, eb);
   }
   if (art === "menge" && istMenge(a) && istMenge(b)) return mengeZusammen(a, b);
+  if (art === "dienst") { const na = nrVon(a), nb = nrVon(b); return na !== nb ? (na > nb ? a : b) : juengerer(a, b); }
   return juengerer(a, b);
 }
 

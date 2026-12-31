@@ -7,7 +7,8 @@
  * Laeuft als BESITZER der Tabellen des Abgleichs (etwa PGUSER=abgleich_besitzer), im
  * Betrieb als eigener Compose-Dienst vor Abgleich und Pruefer, mit demselben Image wie
  * der Abgleich. Zieht die Migrationen nach, gibt den Laufzeitrollen nur Datenrechte
- * (datenbank.mjs: ABGLEICH_RECHTE) und dem Leser des Leitstands seine Spalten. Bricht
+ * (datenbank.mjs: ABGLEICH_RECHTE), dem Leser des Leitstands seine Spalten und dem
+ * Korrektor (Stufe 2) Status und Werte der Bestenliste. Bricht
  * ab, wenn eine Laufzeitrolle danach noch umbauen koennte (Besitz, CREATE im Schema,
  * Superuser).
  *
@@ -18,6 +19,8 @@
  *   ABGLEICH_DIENST_ROLLEN               Laufzeitrollen, mit Komma: "abgleich" (und die des
  *                                        Pruefers, falls er eine eigene hat). Pflicht.
  *   ABGLEICH_LEITSTAND_LESER             Leserolle des Leitstands, Vorgabe leitstand_leser
+ *   ABGLEICH_LEITSTAND_KORREKTOR         Rolle des Leitstands fuer Korrekturen der Bestenliste
+ *                                        (Stufe 2), Vorgabe leitstand_korrektor
  *
  * Ohne diesen Lauf bleibt alles wie bisher: Der Abgleich migriert beim Start selbst.
  */
@@ -32,8 +35,9 @@ if (ziel === null) { console.error("Keine Datenbank: PGHOST (mit ABGLEICH_DB_PAS
 const db = await postgres(ziel, { verbindungen: 1 });
 try {
   if (!(await wartenAuf(db, { hoechstens: 5000 }))) process.exit(1);
-  const r = await abgleichMigrieren(db, { dienstRollen: rollen, leser: e.ABGLEICH_LEITSTAND_LESER || "leitstand_leser" });
-  console.log(`Abgleich migriert. Datenrechte: ${r.dienst.join(", ")}; Leser des Leitstands: ${r.leser.join(", ") || "keiner (Rolle fehlt)"}.`);
+  const r = await abgleichMigrieren(db, { dienstRollen: rollen, leser: e.ABGLEICH_LEITSTAND_LESER || "leitstand_leser",
+    korrektor: e.ABGLEICH_LEITSTAND_KORREKTOR || "leitstand_korrektor" });
+  console.log(`Abgleich migriert. Datenrechte: ${r.dienst.join(", ")}; Rollen des Leitstands: ${r.leser.join(", ") || "keine (Rollen fehlen)"}.`);
   for (const h of r.hinweise) console.log(`Hinweis: ${h}`);
 } catch (f) {
   console.error(`Migration abgebrochen: ${f.message}`);
