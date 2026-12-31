@@ -117,7 +117,11 @@ Mechanik ist erst fertig, wenn ein Kind sie im Levelmaker bauen kann.** Dazu geh
 1. ein Eintrag in `TEIL_ARTEN` (`src/logik/levelmaker-teile.ts`): Wort, Reiter, Kartenbild aus den
    vorhandenen Sprites, wenige feste Stufen statt Zahlen, Raster, höchstens wie viele, was er an Wasser
    oder Hügel mitbringt, und die Einträge, die er in die Tabellen schreibt;
-2. ein Bild für den Editor in `Z` (dieselbe Datei), damit die neue Tabelle in der Bauansicht zu sehen ist;
+2. ein Bild für den Editor in `Z` (dieselbe Datei): Es ist die Fläche zum Radieren und erneuten Antippen
+   und das Bild, solange keine Klasse des Spiels die Tabelle malt. Malt eine Klasse sie (Dorf, Markt, Hafen,
+   Meer, Bosseln, Moor, Stellen zu zweit), gehört die Tabelle in `SPIEL_TABELLEN`
+   (`src/spiel/levelmaker-spielbild.ts`); dann zeigt die Bauansicht genau die Zeichnung des Spiels
+   ([ADR 0098](../decisions/0098-spielbild-im-levelmaker.md));
 3. Live-Regeln ohne falsches Rot: Was in einem eingebauten Level steht, darf im Levelmaker nicht rot werden.
    Eine Tabelle ohne Werkzeug steht mit Begründung in `GRUND_TABELLEN` (heute nur `AUSNAHMEN`);
 4. ein Sprite, das nur eine Kulisse lädt, in `PAKET_JE_TABELLE` (`src/logik/level-liste.ts`).

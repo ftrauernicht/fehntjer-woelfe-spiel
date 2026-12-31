@@ -40,12 +40,13 @@ import * as LT from "../logik/levelmaker-teile.js";
 import { DINGE, EIGENSCHAFTEN, levelName, nameErlaubt } from "../logik/levelnamen.js";
 import { erdKachel, flaecheKacheln, stegBauen } from "./kulisse-bauen.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
-import { menueLaden, paketDa, paketeLaden } from "./laden.js";
+import { menueLaden, paketDa, paketeLaden, wolfLaden } from "./laden.js";
 import { dateiDa } from "./dateien.js";
 import { levelmakerOnline } from "./levelmaker-ablage.js";
 import { entwuerfe, entwurfLoeschen, entwurfPlatz, entwurfSpeichern, neueEntwurfId, type EntwurfEintrag } from "./levelmaker-entwuerfe.js";
 import type { LevelmakerDaten, LevelmakerProbe } from "./levelmaker-tuer.js";
 import { aktiv } from "./profil-ablage.js";
+import { spielBildAufstellen, type SpielBild } from "./levelmaker-spielbild.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, GRAU = 0x8a9099, WEISS = 0xffffff;
@@ -89,7 +90,7 @@ const istStreifen = (w: Werkzeug): boolean => !!GRUND.find((g) => g.id === w)?.s
 const PLATZ_TABELLEN = ["DINGE", "BAELLE", "POKALE", "RETTUNG", "STADION", "SCHMUCK", "ZETTEL"];
 /** Was weltZeichnen selbst zeichnet oder gar nicht zeigt; alles andere zeigt levelmaker-teile.ts (bilderVon). */
 const SELBST_GEZEICHNET = new Set([...PLATZ_TABELLEN, "LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GRENZEN", "GELAENDE",
-  "KANAL", "FUECHSE", "KEILER", "AUSNAHMEN"]);
+  "KANAL", "FUECHSE", "KEILER", "AUSNAHMEN", "NIEDRIG"]);
 
 interface Knopf { name: string; x: number; y: number; b: number; h: number; tun: () => void }
 interface Geste {
@@ -124,6 +125,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private oben!: Phaser.Cameras.Scene2D.Camera;
   private weltDinge: Phaser.GameObjects.GameObject[] = [];
   private markenDinge: Phaser.GameObjects.GameObject[] = [];
+  /** Was die Klassen des Spiels im Level aufgestellt haben (levelmaker-spielbild.ts). */
+  private spielBild: SpielBild | null = null;
   private vorschau: Phaser.GameObjects.Rectangle | null = null;
   private sichtRahmen: Phaser.GameObjects.Graphics | null = null;
   private statusText: Phaser.GameObjects.Text | null = null;
@@ -398,18 +401,25 @@ export class SzeneLevelmaker extends Phaser.Scene {
     return aus.filter((p) => !paketDa(p) && dateiDa(`kulisse-${p}.json`));
   }
 
-  /** Laedt Pakete nach und zeigt dann die Seite neu. Waehrenddessen steht "Einen Moment" da. */
-  private nachladen(pakete: readonly string[]): void {
+  /**
+   * Der ganze Wolf: Die Schilder vor den Stellen zu zweit zeigen ihn, wie im Spiel (levelmaker-spielbild.ts).
+   * Nur in Leveln zu zweit, und nur einmal; beim Probieren braucht ihn die Probe-Szene ohnehin.
+   */
+  private wolfFehlt(bau: LM.Bau): boolean { return bau.typ === "zuzweit" && !this.textures.exists("wolf"); }
+
+  /** Laedt Pakete (und den Wolf) nach und zeigt dann die Seite neu. Waehrenddessen steht "Einen Moment" da. */
+  private nachladen(pakete: readonly string[], wolf = false): void {
     this.schrift(this.breite / 2, 360, "Einen Moment …", 34, { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 7);
     paketeLaden(this, pakete);
+    if (wolf) wolfLaden(this);
     this.load.once(Phaser.Loader.Events.COMPLETE, () => { if (this.seite === "bau") this.zeigen("bau"); });
     this.load.start();
   }
 
   private bauSeite(): void {
     const bau = this.bau!, B = this.breite;
-    const fehlt = this.paketeFuer(bau);
-    if (fehlt.length) { this.welt.setVisible(false); this.nachladen(fehlt); return; }
+    const fehlt = this.paketeFuer(bau), wolf = this.wolfFehlt(bau);
+    if (fehlt.length || wolf) { this.welt.setVisible(false); this.nachladen(fehlt, wolf); return; }
     // Oben: zurueck, Name, Rueckgaengig, Wiederholen, Probieren.
     this.ui.add(this.add.rectangle(0, 0, B, OBEN_LEISTE + UEBERSICHT.h + 12, 0xf4f4f2).setOrigin(0, 0));
     this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => { this.speichern(); this.zeigen(bau.eingebaut ? "eingebaut" : "liste"); });
@@ -463,8 +473,9 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const an = this.reiter === id;
     const rahmen = this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(12).setStrokeStyle(3, SCHWARZ);
     this.ui.add(rahmen);
-    this.atlasBild(bild, x - b / 2 + 26, y, 40, h - 12);
-    this.passend(this.schrift(x + 20, y, wort, 22, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 60);
+    // Bild oben, Wort darunter ueber die ganze Breite: So bleibt das Wort auch auf kleinen Handys lesbar.
+    this.atlasBild(bild, x, y - 15, b - 20, 28);
+    this.passend(this.schrift(x, y + 16, wort, 24, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 12);
     this.anmelden({ name: `reiter-${id}`, x, y, b, h, tun: () => {
       if (this.reiter === id) return;
       this.reiter = id;
@@ -487,11 +498,12 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const rahmen = this.add.rectangle(x, y, b, h, an ? ROT : WEISS).setRounded(14).setStrokeStyle(3, SCHWARZ);
     this.ui.add(rahmen);
     if (flach) {
-      this.werkzeugBild(id, x - b / 2 + 28, y, 44, h - 10, an);
-      this.passend(this.schrift(x + 18, y, wort, 20, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 64);
+      // In der Zeile der Reiter: aufgebaut wie ein Reiter.
+      this.werkzeugBild(id, x, y - 15, b - 20, 28, an);
+      this.passend(this.schrift(x, y + 16, wort, 24, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 12);
     } else {
       this.werkzeugBild(id, x, y - 12, b * 0.7, h * 0.5, an);
-      this.passend(this.schrift(x, y + h / 2 - 17, wort, 18, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 6);
+      this.passend(this.schrift(x, y + h / 2 - 18, wort, 21, { fett: true, farbe: an ? "#ffffff" : "#18181b" }), b - 8);
     }
     this.anmelden({ name: `werkzeug-${id}`, x, y, b, h, tun: () => {
       if (this.werkzeug !== id) this.wahlSeite = 0;
@@ -528,19 +540,66 @@ export class SzeneLevelmaker extends Phaser.Scene {
           .lineStyle(3, SCHWARZ).strokeRoundedRect(x - b * 0.32, y - h * 0.28, b * 0.64, h * 0.56, 8)
           .lineBetween(x - b * 0.05, y - h * 0.28, x - b * 0.05, y + h * 0.28);
         return;
-      // Was es im Atlas nicht als eigenes Bild gibt: in den Farben, in denen der Levelmaker es zeichnet.
-      case "eis": kasten(0xbfe6f5, 0.35); return;
-      case "mauer": kasten(0x9b3b2a, 0.9); return;
-      case "leiter": kasten(0x9b3b2a, 0.8); return;
-      case "rumpf": kasten(0x2f4f6f, 0.6); return;
-      case "bootshaus": kasten(0x8f3b2b, 0.8); return;
-      case "haus": g.fillStyle(0x6e2a1f).fillTriangle(x - b / 2, y - h * 0.05, x, y - h * 0.45, x + b / 2, y - h * 0.05);
-        g.fillStyle(0xc9b79c).fillRect(x - b * 0.4, y - h * 0.05, b * 0.8, h * 0.45); return;
+      // Was es im Atlas nicht als eigenes Bild gibt, zeichnet das Spiel: der Baustein so, wie er im Level steht.
+      case "eis": case "mauer": case "leiter": case "rumpf": case "bootshaus": case "haus":
+        if (this.symbolBild(id, 0, x, y, b, h)) return;
+        kasten(0x9b3b2a, 0.8); return;
+      // Den Bollerwagen malt nur die Kulisse des eingebauten Levels; hier bleibt die Zeichnung des Levelmakers.
       case "bollerwagen": g.fillStyle(0x3b6ea5).fillRect(x - b * 0.4, y - h * 0.2, b * 0.8, h * 0.3);
         g.fillStyle(SCHWARZ).fillCircle(x - b * 0.25, y + h * 0.18, h * 0.1).fillCircle(x + b * 0.25, y + h * 0.18, h * 0.1); return;
       case "bauten": bild("eckfahne-an"); return;
     }
     bild(LT.teilArt(id)?.bild ?? "");
+  }
+
+  /** Ein Bild aus symbol(), eingepasst wie atlasBild; false, wenn es keins gibt. */
+  private symbolBild(id: string, stufe: number, x: number, y: number, b: number, h: number): boolean {
+    const key = this.symbol(id, stufe);
+    if (!key) return false;
+    const i = this.add.image(x, y, key);
+    i.setScale(Math.min(b / i.width, h / i.height));
+    this.ui.add(i);
+    return true;
+  }
+
+  /**
+   * DAS BILD EINES BAUSTEINS FUER DIE LEISTE, gezeichnet wie im Spiel: Der Baustein wird einmal auf ein
+   * Stueck Land gestellt (dieselben Klassen wie im Level, levelmaker-spielbild.ts), abfotografiert und
+   * wieder abgeraeumt. Das Foto bleibt als Textur, je Baustein und Stufe einmal. Ohne Bild (null), wenn
+   * sich der Baustein so nicht setzen laesst.
+   */
+  private symbol(id: string, stufe: number): string | null {
+    const key = `levelmaker-symbol-${id}-${stufe}`;
+    if (this.textures.exists(key)) return key;
+    const a = LT.teilArt(id);
+    if (!a || !this.bau) return null;
+    const x = 30;
+    const r = LM.teilSetzen(LM.neuerBau(a.zuzweit ? "zuzweit" : "allein", this.bau.kulisse, 250, [0, 0]), id, x, 12,
+      a.gezogen ? x + a.gezogen.min : null, this.teile, undefined, id === "bauten" ? stufe : undefined);
+    if ("hinweis" in r) return null;
+    const q = LM.teilKasten(r.bau, r.bau.teile.at(-1)!, this.teile);
+    if (!q) return null;
+    const L = LM.bauZuLevel(r.bau, this.teile);
+    // Nur das Stueck Land um den Baustein: Mehr kommt nicht aufs Foto.
+    const von = Math.floor(q.von) - 2, bis = Math.ceil(q.bis) + 2;
+    const vorher = new Set(this.children.list);
+    this.gelaendeMalen(L.GELAENDE.filter(([v, w]) => w > von && v < bis).map(([v, w, z]) => [Math.max(v, von), Math.min(w, bis), z] as const), W.k(16));
+    const land = new Set(this.children.list);
+    const bild = spielBildAufstellen(this, L, this.teile, this.masz, this.textures.exists("wolf"));
+    const neu = this.children.list.filter((o) => !vorher.has(o));
+    // Verborgenes (Sprechblasen, Koerper) bleibt verborgen: draw() malt sonst alles, was es bekommt.
+    const sichtbar = neu.filter((o) => (o as unknown as { visible?: boolean }).visible !== false);
+    // Knapp um den Baustein, unten ein Streifen Land, auf dem er steht. Ragt ein Bild hoeher als der
+    // Kasten (Dach des Bootshauses), kommt es mit aufs Foto.
+    const oben = Math.min(W.k(q.oben), ...sichtbar.filter((o) => !land.has(o) && o instanceof Phaser.GameObjects.Image).map((o) => (o as Phaser.GameObjects.Image).getBounds().top));
+    const rand = 12, x0 = W.k(q.von) - rand, y0 = Math.max(oben, W.k(LM.BODEN) - 900) - rand;
+    const breit = W.k(q.bis - q.von) + 2 * rand, hoch = W.k(LM.BODEN) + 24 - y0;
+    const dt = bild.tabellen.size ? this.textures.addDynamicTexture(key, Math.ceil(breit), Math.ceil(hoch)) : null;
+    // In der Reihenfolge der Tiefe, wie die Kamera sie malt.
+    dt?.draw(sichtbar.sort((p, s) => ((p as unknown as { depth?: number }).depth ?? 0) - ((s as unknown as { depth?: number }).depth ?? 0)), -x0, -y0).render();
+    for (const o of neu) o.destroy();
+    bild.weg();
+    return dt ? key : null;
   }
 
   /**
@@ -549,10 +608,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
    */
   private wahlLeiste(): void {
     const bau = this.bau!, B = this.breite;
-    const wahl: Array<{ name: string; bild: string; wort?: string; an: boolean; tun: () => void }> =
+    const wahl: Array<{ name: string; bild: string; wort?: string; stufe?: number; an: boolean; tun: () => void }> =
       this.werkzeug === "ding" ? LM.dingeJeKulisse(bau.kulisse, this.teile).map((n) => ({ name: n, bild: n, an: this.ding === n, tun: () => { this.ding = n; } }))
       : this.werkzeug === "schmuck" ? LM.pflanzenJeKulisse(bau.kulisse, this.teile).map((n) => ({ name: n, bild: n, an: this.pflanze === n, tun: () => { this.pflanze = n; } }))
-      : LT.BAUTEN_ARTEN.map((n, i) => ({ name: n, bild: "", wort: LT.teilArt("bauten")!.stufen[i], an: this.baute === i, tun: () => { this.baute = i; } }));
+      : LT.BAUTEN_ARTEN.map((n, i) => ({ name: n, bild: "", wort: LT.teilArt("bauten")!.stufen[i], stufe: i, an: this.baute === i, tun: () => { this.baute = i; } }));
     if (this.werkzeug === "ding" && !wahl.some((w) => w.an) && wahl[0]) { this.ding = wahl[0].name; wahl[0].an = true; }
     if (this.werkzeug === "schmuck" && !wahl.some((w) => w.an) && wahl[0]) { this.pflanze = wahl[0].name; wahl[0].an = true; }
     const b = 104, h = 70, luecke = 8, y = UNTEN.y - 46, platz = Math.max(3, Math.floor((B - 40) / (b + luecke)));
@@ -573,8 +632,11 @@ export class SzeneLevelmaker extends Phaser.Scene {
     if (blaettern) chip("wahl-zurueck", false, () => { this.wahlSeite = (this.wahlSeite + seiten - 1) % seiten; this.zeigen("bau"); },
       (cx) => this.schrift(cx, y, "◀", 30, { fett: true }));
     for (const w of zeigen) chip(`wahl-${w.name}`, w.an, () => { w.tun(); this.zeigen("bau"); }, (cx) => {
-      if (!this.atlasBild(w.bild, cx, y, b - 18, h - 14))
-        this.passend(this.schrift(cx, y, w.wort ?? w.name, 18, { fett: true, farbe: w.an ? "#ffffff" : "#18181b" }), b - 10);
+      if (this.atlasBild(w.bild, cx, y, b - 18, h - 14)) return;
+      // Bauten am Weg: das Bild aus dem Spiel, darunter klein das Wort.
+      const mitBild = w.stufe !== undefined && this.symbolBild("bauten", w.stufe, cx, y - 9, b - 16, h - 30);
+      this.passend(this.schrift(cx, mitBild ? y + h / 2 - 12 : y, w.wort ?? w.name, mitBild ? 14 : 18,
+        { fett: true, farbe: w.an ? "#ffffff" : "#18181b" }), b - 10);
     });
     if (blaettern) chip("wahl-weiter", false, () => { this.wahlSeite = (this.wahlSeite + 1) % seiten; this.zeigen("bau"); },
       (cx) => this.schrift(cx, y, "▶", 30, { fett: true }));
@@ -585,6 +647,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private weltLeeren(): void {
     for (const o of [...this.weltDinge, ...this.markenDinge]) o.destroy();
     this.weltDinge = []; this.markenDinge = [];
+    this.spielBild?.weg();
+    this.spielBild = null;
   }
 
   /** Alles, was `malen` anlegt, gehoert der Welt: Die Hauptkamera sieht es nicht. */
@@ -616,25 +680,18 @@ export class SzeneLevelmaker extends Phaser.Scene {
         this.add.rectangle(W.k(von) - 10, wy, W.k(bis - von) + 20, unten - wy, wf).setOrigin(0, 0).setDepth(2);
         this.add.rectangle(W.k(von) - 10, wy, W.k(bis - von) + 20, 5, wo).setOrigin(0, 0).setDepth(2);
       }
-      // Gelaende wie im Spiel (szene-probe.ts): hoch zuerst, darunter Erde bis zum Boden davor.
-      const ml = t["moor-links"]!;
-      for (const [von, bis, zeile] of [...L.GELAENDE].sort((a, b) => a[2] - b[2])) {
-        const x0 = W.k(von), x1 = W.k(bis), bildY = W.k(zeile) - ml.oberkante;
-        const drunter = L.GELAENDE.filter(([v, b2, z]) => z > zeile && b2 > von && v < bis).map(([, , z]) => W.k(z) - ml.oberkante);
-        const bisY = drunter.length ? Math.min(...drunter) + W.k(0.9) : unten;
-        flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" }, x0, x1, bildY, masz);
-        const erdeOben = bildY + ml.hoehe - 16;
-        if (bisY > erdeOben) {
-          const erde = this.add.tileSprite(x0 + 4, erdeOben, x1 - x0 - 8, bisY - erdeOben, erdKachel(this, "kulisse", "moor-mitte")).setOrigin(0, 0);
-          erde.tileScaleX = masz; erde.tileScaleY = masz;
-        }
-      }
+      this.gelaendeMalen(L.GELAENDE, unten);
       // Stege: Bohlen auf Pfosten, wie im Spiel.
       const kbm = t["bohlen-mittel"]!;
       const pfaehle = this.platz!.teile.filter((p) => p.tabelle === "EINWEG");
       for (const [i, [von, bis, zeile]] of bau.stege.entries())
         stegBauen(this, "kulisse", { bohle: "bohlen-mittel", pfahl: "pfahl" }, W.k(von), W.k(bis), W.k(zeile) - kbm.oberkante + kbm.hoehe,
           [0, 1].map((j) => pfaehle.find((p) => p.nr === i * 2 + j)?.y ?? W.k(13)), kbm.hoehe, 4).destroy();
+      // Feste Stege genauso, mit den Pfosten bis in den Boden darunter (szene-probe.ts, Tabelle NIEDRIG).
+      const pfosten = this.platz!.teile.filter((p) => p.tabelle === "NIEDRIG");
+      for (const [i, [von, bis, unterkante]] of L.NIEDRIG.entries())
+        stegBauen(this, "kulisse", { bohle: "bohlen-mittel", pfahl: "pfahl" }, W.k(von), W.k(bis), W.k(unterkante),
+          [0, 1].map((j) => pfosten.find((p) => p.nr === i * 2 + j)?.y ?? W.k(13)), kbm.hoehe, 4).destroy();
       // Die Teile, wo die Regel sie hinstellt (auflage.ts). Was schwebt oder steckt, bekommt einen roten Rahmen.
       for (const p of this.platz!.teile) {
         if (!PLATZ_TABELLEN.includes(p.tabelle)) continue;
@@ -654,13 +711,21 @@ export class SzeneLevelmaker extends Phaser.Scene {
           g.fillTriangle(W.k(bis) + 10, W.k(z) + 8, W.k(bis) - 4, W.k(z), W.k(bis) - 4, W.k(z) + 16);
           this.add.image(W.k(x), W.k(z), "kulisse", art).setOrigin(0.5, 1).setScale(masz).setDepth(5);
         }
-      // Alle weiteren Tabellen: wie levelmaker-teile.ts sie zeigt (Kahn, Klappe, Muehle, Raeuberleiter ...).
+      // Was im Spiel eine eigene Klasse malt (Strasse, Riesenrad, Kutter, Bootshaus, Turm ...), malt sie hier auch.
+      this.spielBild = spielBildAufstellen(this, L, t, masz, this.textures.exists("wolf"));
+      const gemalt = this.spielBild.tabellen, koop = this.spielBild.koop;
+      // Alle weiteren Tabellen: wie levelmaker-teile.ts sie zeigt (Kahn, Klappe, Muehle ...); von dem, was das
+      // Spiel schon gemalt hat, nur der Weg.
       for (const [tab, wert] of Object.entries(L as unknown as Record<string, unknown>)) {
         if (SELBST_GEZEICHNET.has(tab) || wert === undefined) continue;
         const eintraege = LT.EINZELWERT.has(tab) ? [wert] : Array.isArray(wert) ? wert : [];
         // Die Stege aus dem Werkzeug "Steg" stehen schon da (stegBauen); nur weitere Einwegboeden kommen dazu.
-        for (const e of tab === "EINWEG" ? eintraege.slice(bau.stege.length) : eintraege)
-          for (const b of LT.bilderVon(tab, e, t, L.BODEN_ZEILE)) this.bildMalen(b);
+        for (const e of tab === "EINWEG" ? eintraege.slice(bau.stege.length) : eintraege) {
+          // Eine gemalte Muehle malen die Koop-Stellen; von den anderen das Bild, die Galerie gehoert dazu.
+          if (tab === "MUEHLEN" && koop && (e as { gemalt?: string }).gemalt) continue;
+          for (const b of LT.bilderVon(tab, e, t, L.BODEN_ZEILE))
+            if (!gemalt.has(tab) && (tab !== "MUEHLEN" || b.a === "teil") || b.a === "weg") this.bildMalen(b);
+        }
       }
       // Der Start: Hier steht der Wolf.
       this.add.image(W.k(LM.START), W.k(LM.BODEN), "wolf-titel", "idle-00").setScale(this.wolfMasz * 0.9)
@@ -675,6 +740,22 @@ export class SzeneLevelmaker extends Phaser.Scene {
         }).setOrigin(0.5).setDepth(7);
       }
     });
+  }
+
+  /** Gelaende wie im Spiel (szene-probe.ts): hoch zuerst, darunter Erde bis zum Boden davor. */
+  private gelaendeMalen(gelaende: ReadonlyArray<readonly [number, number, number]>, unten: number): void {
+    const ml = this.teile["moor-links"]!, masz = this.masz;
+    for (const [von, bis, zeile] of [...gelaende].sort((a, b) => a[2] - b[2])) {
+      const x0 = W.k(von), x1 = W.k(bis), bildY = W.k(zeile) - ml.oberkante;
+      const drunter = gelaende.filter(([v, b2, z]) => z > zeile && b2 > von && v < bis).map(([, , z]) => W.k(z) - ml.oberkante);
+      const bisY = drunter.length ? Math.min(...drunter) + W.k(0.9) : unten;
+      flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" }, x0, x1, bildY, masz);
+      const erdeOben = bildY + ml.hoehe - 16;
+      if (bisY > erdeOben) {
+        const erde = this.add.tileSprite(x0 + 4, erdeOben, x1 - x0 - 8, bisY - erdeOben, erdKachel(this, "kulisse", "moor-mitte")).setOrigin(0, 0);
+        erde.tileScaleX = masz; erde.tileScaleY = masz;
+      }
+    }
   }
 
   /** Ein Bild aus levelmaker-teile.ts in der Welt. */
