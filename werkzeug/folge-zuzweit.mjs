@@ -11,16 +11,7 @@
  * Schreibweise der Folgen mit einem Strich vor Spieler 2 ("RJ|LS").
  *
  * --regie  ERZEUGT die Folge. Eine Regie (werkzeug/regie/*.mjs) ist eine Liste
- *          von Schritten: diese Tasten halten, bis eine Bedingung gilt oder n
- *          Bilder lang. Die Bedingung darf auf beide Woelfe schauen (a, b: x, y,
- *          unten in Kacheln, boden, lebt, blase, vx, vy), auf die Koop-Stellen (k)
- *          und auf die Szene (s). Statt fester Tasten `t` darf ein Schritt
- *          `tasten` haben: einen Ausdruck, der je Bild die Tasten liefert, mit
- *          den Helfern geh(w, x) ("R", "L" oder "" - zur Kachel x hin), uhr
- *          (Spieluhr), fuchs(von, bis) (x des unbesiegten Fuchses dort, sonst
- *          null) und ball(i) (Doppelpass-Ball i: x, vx).
- *          Gespielt wird mit `botRegie`, im Spieltakt,
- *          verwundbar, ohne Einsetzen - wie ein Mensch vom Start an.
+ *          von Schritten; was sie darf, steht in werkzeug/regie-lauf.mjs.
  *          Heraus kommt probe/<level>-zuzweit.json. Danach wird sofort geprueft.
  * --pruefen spielt die gespeicherte Folge OHNE Regie ab: zweimal schnell, einmal
  *          mit Zeichnen. Gruen heisst: geschafft, und alle drei Laeufe enden mit
@@ -37,6 +28,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
+import { protokollZeilen, regieAusdruck } from "./regie-lauf.mjs";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9838));
@@ -91,51 +83,9 @@ try {
   if (regie) {
     console.log(`Regie fuer ${level}: ${regie.schritte.length} Schritte`);
     startwert = regie.startwert ?? 7;
-    const r = await werten(`(async () => {
-      const s = ${S};
-      const schritte = ${jsWert(regie.schritte)};
-      const lage = (z) => { const k = z.wolf.body; return { x: z.wolf.x / 48, y: z.wolf.y / 48, unten: k.bottom / 48,
-        boden: k.blocked.down || k.touching.down, lebt: z.lebt, blase: !!z.blase, vx: k.velocity.x, vy: k.velocity.y }; };
-      const geh = (w, x) => w.x < x - 0.12 ? "R" : w.x > x + 0.12 ? "L" : "";
-      const fuchs = (von, bis) => { for (const f of s.fuechse.getChildren()) if (f.active && !f.getData("heim") && f.x / 48 > von && f.x / 48 < bis) return f.x / 48; return null; };
-      const ball = (i) => { const B = s.koopStellen.baelle[i].bild; return { x: B.x / 48, vx: B.body.velocity.x }; };
-      const PARAM = ["a", "b", "k", "s", "bild", "seit", "geh", "fuchs", "ball", "uhr"];
-      const tests = schritte.map((st) => st.bis ? new Function(...PARAM, "return (" + st.bis + ");") : null);
-      const tasten = schritte.map((st) => st.tasten ? new Function(...PARAM, "return (" + st.tasten + ");") : null);
-      const werte = (i, seit) => [lage(s.woelfe[0]), lage(s.woelfe[1]), s.koopStellen?.stand, s, i, seit, geh, fuchs, ball, s.uhr];
-      let j = 0, ab = 0, fehler = null;
-      const protokoll = [];
-      const mitTritt = (t) => { const [e, z = ""] = t.split("|"); return (e.includes("S") ? e : e + "S") + "|" + (z.includes("S") ? z : z + "S"); };
-      const waehle = (i) => {
-        for (;;) {
-          if (j >= schritte.length) return null;
-          const st = schritte[j], seit = i - ab;
-          let weiter;
-          if (st.bis) {
-            weiter = tests[j](...werte(i, seit));
-            if (!weiter && seit >= (st.frist ?? 1200)) {
-              fehler = "Schritt " + j + " (" + (st.was ?? st.bis) + ") nach " + seit + " Bildern nicht erreicht; Woelfe bei "
-                + s.woelfe.map((z) => (z.wolf.x / 48).toFixed(2) + "/" + (z.wolf.y / 48).toFixed(2)).join(" und ")
-                + " " + JSON.stringify(s.woelfe.map(lage));
-              return null;
-            }
-          } else weiter = seit >= st.n;
-          if (!weiter) {
-            const t = tasten[j] ? tasten[j](...werte(i, seit)) : st.t;
-            return st.tritt && seit % 12 < 2 ? mitTritt(t) : t;
-          }
-          protokoll.push({ schritt: j, was: st.was ?? "", bild: i,
-            wo: s.woelfe.map((z) => (z.wolf.x / 48).toFixed(1) + "/" + (z.wolf.body.bottom / 48).toFixed(1)).join(" "),
-            punkte: s.gefuellt, getreten: s.getreten });
-          j++; ab = i;
-        }
-      };
-      const e = await s.botRegie(waehle, ${regie.max ?? 20000}, { startwert: ${startwert}, abbrechenBeiTod: false, abbrechenBeiZiel: true, zellenAlle: 0 });
-      return { fehler, protokoll, folge: e.folge, erg: ${AUSWERTEN} };
-    })()`);
+    const r = await werten(regieAusdruck(S, regie.schritte, { max: regie.max ?? 20000, startwert, auswerten: AUSWERTEN }));
     for (const p of r.protokoll) if (regie.schritte[p.schritt].foto) fotoBilder.push({ name: regie.schritte[p.schritt].foto, bild: p.bild });
-    for (const p of r.protokoll) if (p.was)
-      console.log(`  Bild ${String(p.bild).padStart(5)}  ${p.was.padEnd(48)} [${p.wo}; ${p.getreten} Baelle, ${p.punkte} P.]`);
+    for (const z of protokollZeilen(r.protokoll)) console.log(z);
     if (r.fehler) {
       console.log(`ROT: ${r.fehler}`); process.exitCode = 1;
       if (arg("--aus", null)) writeFileSync(arg("--aus", null), JSON.stringify({ level, startwert, folge: r.folge }));

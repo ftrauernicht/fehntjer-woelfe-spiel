@@ -131,7 +131,18 @@ Die erste Zeile läuft in der CI und wird rot, sobald eine Tabelle im Schema ode
 Level kein Werkzeug hat. Die zweite öffnet zuerst jedes eingebaute Level im Levelmaker (nur im
 Entwicklungsbau, Knopf „Eingebaut (DEV)“) und sichert es unverändert mit derselben Prüfsumme; dann baut
 sie je Baustein ein kleines Beispiel mit dem Finger, probiert es und lässt die Prüfseite den Lauf
-zweimal bitgleich nachspielen.
+zweimal bitgleich nachspielen. Jedes Beispiel muss ins Ziel kommen, auch zu zweit. Wo es dafür eine
+abgestimmte Folge beider Spieler braucht (Räuberleiter, Doppelpass, Schleusenkammer, Sackaufzug, Tür
+mit Riegel), steht sie fest in `probe/levelmaker-zuzweit.json`, zusammen mit der Prüfsumme des
+Beispiellevels; dabei muss die Stelle benutzt sein (Tor offen, Kammer unten), nicht umgangen. Die
+Regie dazu steht in `werkzeug/regie/levelmaker.mjs`. Wer einen dieser Bausteine ändert, nimmt die
+Folge neu auf:
+
+```bash
+SPIEL_URL=<server> node werkzeug/levelmaker-alle-pruefen.mjs --browser --port <p> --ohne-eingebaut --nur <werkzeug> --regie
+```
+
+Ein neuer Baustein zu zweit, den die einfache Folge nicht schafft, bekommt dort eine Regie.
 
 ### Wie weit ein Wolf springt
 
