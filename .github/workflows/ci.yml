@@ -362,6 +362,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: node werkzeug/quiz-ablauf-pruefen.mjs --port 9868
 
+      - name: Levelmaker
+        # ADR 0094, Stufe 2: Freischaltung, Bauen mit dem Finger, Regelanzeige, Probieren
+        # ohne Punkte, Entwuerfe (auch kaputte) und ein Beispiellevel, das die Pruefseite
+        # bitgleich nachspielt.
+        if: ${{ !cancelled() }}
+        run: node werkzeug/levelmaker-pruefen.mjs --port 9871
+
   audit:
     name: Abhängigkeiten auf Schwachstellen prüfen
     runs-on: ubuntu-24.04
