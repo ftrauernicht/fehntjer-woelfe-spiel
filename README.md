@@ -121,7 +121,9 @@ an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 Profile bekommen ihre Punkte, und zu zweit Geschafftes öffnet das nächste Level
 ([0083](decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Jeder Wolf trägt den
 Look seines Profils, am selben Gerät und online
-([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)). Koop-Level stehen in einer eigenen Reihe und starten
+([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)), auch im Menü, in der
+Levelauswahl und in der Bestenliste, dort so, wie er beim Lauf angezogen war
+([0100](decisions/0100-profil-wolf-ueberall-im-eigenen-look.md)). Koop-Level stehen in einer eigenen Reihe und starten
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online“ unter „Zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, Spielnamen über den Wölfen, drei feste Emotes, kein Chat; der
 Raum bleibt über mehrere Level, oben zeigt eine Ampel, ob der andere da ist, und neu gestartet wird
@@ -223,7 +225,6 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
-- Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
 - Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Die Kachel zeigt sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
