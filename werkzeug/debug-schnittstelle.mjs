@@ -12,6 +12,8 @@
  *   GET  /__debug/lerner/weg?persona=&quelle=&art=best|neueste|zelle[&zelle=|&x=]
  *                                die Folge, die das Spiel abspielen soll
  *   GET  /__debug/lernkarte/...  die Lernkarte (werkzeug/lernkarte.mjs), eingebettet
+ *   GET  /__debug/bauplan/<name> ein Bauplan fuer `?bauplan=` (ADR 0094): ausgabe/bauplaene/<name>.json
+ *                                oder das eingebaute Level <name>, umgewandelt
  *
  * `apply: "serve"`: Im Bau (vite build) gibt es das Plugin nicht. Die Wege
  * antworten nur Anfragen von diesem Rechner, und Starten/Anhalten nur mit
@@ -395,6 +397,25 @@ export function debugSchnittstelle() {
         const url = new URL(u, "http://localhost");
         const pfad = url.pathname;
         try {
+          // Ein Bauplan fuer `?bauplan=<name>` (ADR 0094, src/spiel/bauplan-laden.ts): die Datei aus
+          // ausgabe/bauplaene/ (werkzeug/bauplan-pruefen.mjs --schreiben) oder das eingebaute Level, frisch
+          // umgewandelt. Geprueft wird erst im Spiel, mit demselben strengen Leser wie fuer das Netz.
+          if (pfad.startsWith("/__debug/bauplan/")) {
+            const name = pfad.slice("/__debug/bauplan/".length);
+            if (!NAME_OK.test(name)) return senden(antwort, 400, { fehler: "Name" });
+            const datei = join(ORT, "ausgabe", "bauplaene", `${name}.json`);
+            let text = null;
+            try { text = readFileSync(datei, "utf8"); } catch { /* keine Datei: dann das eingebaute Level */ }
+            if (text === null) {
+              const { levelEintrag } = await server.ssrLoadModule("/logik/level-liste.ts");
+              const { bauplanAusLevel } = await server.ssrLoadModule("/logik/bauplan.ts");
+              const e = levelEintrag(name);
+              if (!e) return senden(antwort, 404, { fehler: `kein Bauplan und kein Level "${name}"` });
+              text = JSON.stringify(bauplanAusLevel(e));
+            }
+            antwort.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+            return antwort.end(text);
+          }
           if (pfad.startsWith("/__debug/lernkarte")) {
             const rest = pfad.slice("/__debug/lernkarte".length) || "/";
             return await lernkarteBeantworten(rest, url, antwort, { ordner: ORDNER });

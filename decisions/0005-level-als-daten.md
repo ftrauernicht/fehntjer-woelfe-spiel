@@ -1,6 +1,6 @@
 # 0005 — Level sind Daten, der Editor ist Tiled
 
-- **Status:** akzeptiert, noch nicht umgesetzt
+- **Status:** Abgelöst durch [0094](0094-levelmaker-und-markt.md)
 - **Datum:** 2026-12-13
 - **Betrifft:** Level-Format, Inhaltspflege, Skalierung
 
@@ -62,3 +62,9 @@ eine Stunde, die nicht ins Spiel fließt.
 
 - Schema festlegen, sobald der vertikale Schnitt steht — nicht vorher. Welche
   Eigenschaften ein Level braucht, weiß man erst, wenn ein Level existiert
+
+## Nachtrag 31.12.2026: abgelöst durch 0094
+
+Level sind Daten geblieben: eine Datei aus Tabellen je Level (ADR 0033), geprüft von `level:pruefen`.
+Tiled kam nie zum Einsatz. Gebaut wird künftig im Spiel, im Levelmaker, und ein Level aus dem
+Levelmaker ist ein Bauplan mit denselben Tabellen ([0094](0094-levelmaker-und-markt.md)).

@@ -97,6 +97,13 @@ export const KOJOTE = 0.10;
 /** Sprungpuffer: Kurz vor dem Aufsetzen gedrueckt zaehlt beim Aufsetzen. */
 export const PUFFER = 0.12;
 
+/**
+ * So breit ist der Koerper des Wolfs, in Kacheln: schmaler als das Bild (szene-probe.ts,
+ * create). Die Sprung-Huelle (logik/sprung-huelle.ts) braucht ihn: Ein Wolf steht an der
+ * Kante, solange ein Stueck seines Koerpers aufliegt.
+ */
+export const KOERPER_BREIT = 0.8;
+
 /** Umrechnung Kacheln -> Pixel, damit Levelmase lesbar bleiben. */
 export const k = (n: number): number => n * KACHEL;
 

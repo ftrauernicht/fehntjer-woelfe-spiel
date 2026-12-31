@@ -20,6 +20,8 @@ node werkzeug/lerner.mjs <name> sammler --minuten 5 --url <server>           # s
 ```
 
 Die ersten beiden laufen in jedem Bau mit. Dass man durchkommt, beweist nur der Lerner.
+Die Regeln hinter `level:pruefen` stehen in `src/logik/bauregeln.ts`; dieselben prüft später der
+Levelmaker im Browser ([ADR 0094](../decisions/0094-levelmaker-und-markt.md)).
 Liegt ein Ball erst nach einem Umweg zurück und nach oben, hilft `werkzeug/wegweiser.mjs`:
 Man nennt ihm die Etappen (`probe/<name>-etappen.json`), gesucht wird weiter mit Zufall,
 und jede Etappe wird vom Levelanfang aus nachgespielt. Ist ein genannter Ball weggerollt,
@@ -86,3 +88,37 @@ Fremden; in Phase 1, dass keine Anfrage das Gerät verlässt.
 `werkzeug/weiterspielen-pruefen.mjs` prüft dasselbe im Spiel mit drei Browsern als drei Geräte,
 über die Knöpfe; es braucht einen Entwicklungsserver mit `VITE_ABGLEICH_DIENST`. `werkzeug/namen-uebersicht.mjs`
 schreibt die [Übersicht der Wortlisten](../plaene/2026-12-24-namen-wortlisten.md) neu.
+
+## Ein Level als Bauplan
+
+Ein Level aus dem Levelmaker kommt als Bauplan ins Spiel: JSON mit Kopf und denselben Tabellen wie
+eine Leveldatei, gelesen von einem strengen Leser (`src/logik/bauplan.ts`,
+[ADR 0094](../decisions/0094-levelmaker-und-markt.md)). Jedes eingebaute Level lässt sich als Bauplan
+spielen; die Prüfsumme bleibt dieselbe.
+
+```bash
+node werkzeug/bauplan-pruefen.mjs                 # jedes Level als Bauplan gleich dem Modul?
+node werkzeug/bauplan-pruefen.mjs --schreiben     # dazu ausgabe/bauplaene/<name>.json
+# ansehen: npm run spielen, dann /?bauplan=<name> (nur im Entwicklungsserver)
+node werkzeug/lerner.mjs <name> durchkommer --bestweg 2 --bauplan --url <server>   # Bestweg über den Bauplan
+SPIEL_URL=<server> node werkzeug/bauplan-pruefen.mjs --browser                     # Bestwege über die Prüfseite
+node werkzeug/bauplan-einheit.mjs                 # Leser mit bösen Eingaben, Regeln des Levelmakers
+```
+
+Wer einem Level eine neue Tabelle gibt, beschreibt sie auch im Schema von `bauplan.ts` (`TABELLEN`).
+Sonst lehnt der Leser das Level ab, und `bauplan-pruefen.mjs` wird rot.
+
+### Wie weit ein Wolf springt
+
+`src/logik/sprung-huelle.ts` rechnet einen Sprung Schritt für Schritt wie das Spiel nach. Die Regeln
+lesen die Weiten aus `sprung-tabelle.ts`; nach einer Änderung an `werte.ts` wird sie neu geschrieben
+(`node werkzeug/sprung-tabelle.mjs --schreiben`) und im Spiel nachgeprüft
+(`SPIEL_URL=<server> node werkzeug/sprung-huelle-pruefen.mjs`). Größte Lücke in Kacheln, die in jeder
+Phase des Anlaufs gelingt:
+
+| Höhenunterschied | −2 | −1 | 0 | +1 | +2 | +3 |
+|---|---|---|---|---|---|---|
+| mit Anlauf | 8,71 | 8,25 | 7,81 | 7,35 | 6,46 | 4,83 |
+| aus dem Stand | 6,58 | 6,13 | 5,69 | 5,23 | 4,50 | 3,29 |
+
+Sprunghöhe allein 3,08 Kacheln, mit Räuberleiter zu zweit 5,41.

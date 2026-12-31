@@ -1,0 +1,128 @@
+# 0094 — Levelmaker und Markt: Level als geprüfte Baupläne, geteilt nur online
+
+- **Status:** Angenommen; Stufe 1 (Grundlage) gebaut, für Spieler unsichtbar
+- **Datum:** 2026-12-31
+- **Plan:** [Levelmaker und Markt](../plaene/2026-12-31-levelmaker.md), Entscheidungen des Betreibers vom 31.12.2026
+- **Löst ab:** [0005](0005-level-als-daten.md) (Editor ist Tiled), [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md) Regel 4 („Teilen geht ohne Netz“)
+- **Ergänzt:** [0060](0060-weltweite-bestenliste.md) (keine Moderation) um das Melden
+- **Betrifft:** `src/logik/bauplan.ts`, `levelnamen.ts`, `bauregeln.ts`, `sprung-huelle.ts`, `sprung-tabelle.ts`, `level-liste.ts` (`KULISSEN`, Laufzeit-Register), `auflage.ts`, `lauf.ts`, `werte.ts` (`KOERPER_BREIT`), `src/spiel/bauplan-laden.ts`, `szene-probe.ts` (`levelHerkunft`), `src/haupt.ts`, `src/pruefen.ts`, `werkzeug/level-pruefen.mjs`, `lerner.mjs` (`--bauplan`), `debug-schnittstelle.mjs`, neue Werkzeuge `bauplan-einheit.mjs`, `bauplan-pruefen.mjs`, `bauplan-beispiele.mjs`, `sprung-huelle-pruefen.mjs`, `sprung-tabelle.mjs`, `regeln-zeit.mjs`, CI
+
+## Kontext
+
+Kinder sollen eigene Level bauen und die Level anderer spielen. ADR 0005 sah dafür Tiled vor, ADR 0043
+hielt fest, dass ein geteiltes Level zuerst eine Datei sein soll, die ohne Netz weitergegeben wird. Der
+Betreiber hat am 31.12.2026 anders entschieden: Gebaut wird im Spiel, geteilt nur über einen Markt im
+Netz, und nur mit eingeschalteter Online-Funktion (ADR 0066). Ein Level aus dem Netz läuft im Browser
+anderer Kinder und im Prüfer der Bestenliste. Es muss dort genau so laufen wie ein eingebautes Level,
+und es darf nichts anrichten.
+
+## Entscheidung
+
+1. **Menüpunkte „Levelmaker“ und „Markt“, nur online.** Bauen und Einreichen setzen „Online“ voraus;
+   Entwürfe bleiben auf dem Gerät. Kein Austausch über Dateien. Allein- und Zu-zweit-Level sind baubar,
+   Zu-zweit-Bausteine nur in Zu-zweit-Leveln. Größen 250, 350 und 450 Kacheln, nicht mehr.
+   **Freigeschaltet wird der Levelmaker nach der Saison:** sobald jedes Einzelspieler-Level aus
+   `LEVEL_LISTE` (heute 8) einmal geschafft ist, gleich mit welcher Medaille. Die Freischaltung wird
+   gespeichert und bleibt, auch wenn später ein Saison-Level dazukommt. Eltern können vorher im
+   Elternbereich hinter der Elternschranke freischalten. Alle Bausteine sind dann auf einmal da; bis
+   dahin trägt die Kachel ein Schloss mit dem Fortschritt („Noch 3 Level“). Der Markt zum Spielen ist
+   davon unabhängig und offen, sobald „Online“ an ist. In Stufe 1 ist dafür nichts gebaut.
+2. **Ein Level aus dem Levelmaker ist ein Bauplan.** JSON mit `art`, `version` (1), einem Kopf (`typ`,
+   `kulisse` aus den acht Landschaften, `groesse`, `name` als zwei Indizes in die Wortlisten) und genau den
+   Tabellen eines eingebauten Levels. Die Prüfsumme ist `levelPruefsumme` über die Tabellen, wie für ein
+   Modul. Ein eingebautes Level, als Bauplan geladen, ist darum dasselbe Level mit derselben Summe; alle
+   Läufe, Archive und Bestenlisten-Einträge bleiben gültig.
+3. **Ein strenger Leser in `src/logik/bauplan.ts`.** Er beschreibt jede Tabelle als Schema und lässt
+   nichts anderes herein: Typ und Bereich jeder Zahl, Wörter aus festen Listen, Teilnamen nach Muster,
+   Höchstzahlen je Liste, höchstens 512 KiB, nur eigene Schlüssel (`__proto__`, `constructor` und
+   `toString` werden als unbekannt abgewiesen), keine Getter, Proxys oder Lücken. Gründe gibt es
+   kindgerecht und für Entwickler, höchstens 20. Das Ergebnis ist tief gefroren. Zwei Herkünfte:
+   „netz“ (Größen 250/350/450, erlaubter Name, keine `AUSNAHMEN`) und „eingebaut“ (nur Werkzeuge und
+   Entwicklungsserver, Breiten bis 600).
+4. **Keine Moderation von Texten, dafür Melden.** Es gibt keinen Freitext: Name aus zwei Wortlisten
+   (`levelnamen.ts`, gesperrte Paare möglich), Merkmale zum Antippen. Gemeldet wird mit festen Gründen
+   („Nicht schaffbar“, „Gemein gebaut“, „Unpassendes Bild“). Nach drei Meldungen verschiedener Profile ist
+   ein Level ausgeblendet, bis der Betreiber entscheidet (im Leitstand, Punkt 10; dazu Icinga).
+5. **Prüfen ohne Bot.** Im Browser laufen schnelle Regeln, kein Lerner. Eingereicht wird erst nach dem
+   eigenen Durchspielen seit der letzten Änderung, und der Dienst spielt genau diesen Lauf im Prüfer nach:
+   `__pruefseite.nachspielen(lauf, bauplan)`. Diese Schnittstelle ist gebaut; der öffentliche Weg zum
+   Einreichen kommt erst mit dem Markt (Stufe 3).
+6. **Die Regeln stehen in `src/logik/bauregeln.ts`.** `levelRegeln` gilt für jedes Level,
+   `eingebautRegeln` nur für die eingebauten (Saison allein, Koop zu zweit, Länge 90 bis 120 s),
+   `marktRegeln` für den Levelmaker (Größe, Grundbausteine, Teile im Atlas, Start auf festem Boden,
+   Auflage nach ADR 0030, Erreichbarkeit). Die Maße der Teile kommen als Eingabe. `level-pruefen.mjs`
+   ruft dieselben Funktionen; seine Ausgabe ist Zeile für Zeile dieselbe wie vorher, nur die Zeile
+   zum LEVELTYP steht bei den Koop-Leveln weiter hinten.
+7. **Die Sprung-Hülle rechnet das Spiel nach, nicht die Formel.** `sprung-huelle.ts` spielt einen Sprung
+   Schritt für Schritt wie Arcade und die Szene (feste 60 Hz, Kojotenzeit, schwerer Fall, Körper an der
+   Kante, OVERLAP_BIAS). Die Weite hängt von der Phase des Anlaufs ab, also davon, wo der Wolf im letzten
+   Bild auf der Kante steht (im Spiel gemessen 376 bis 382 px bei gleicher Höhe). Gilt als Weite, was in
+   jeder Phase gelingt. Die Regeln lesen eine erzeugte Tabelle (`sprung-tabelle.ts`, je Spielpixel
+   Höhe); die CI rechnet sie nach. `sprung-huelle-pruefen.mjs` spielt die Grenzfälle im echten Spiel:
+   Die gerechnete Lücke gelingt, ein Spielpixel mehr nicht, in vier Phasen und sieben Höhen, aus dem
+   Stand und für die Sprunghöhe. Die Räuberleiter ist nur gerechnet (5,41 Kacheln mit der vorsichtigen
+   Kopfhöhe); im Spiel belegen sie die festen Folgen der Koop-Level.
+8. **Erreichbarkeit rechnet großzügig.** Ein Graph der freien Standflächen mit Kanten, wo die Tabelle den
+   Sprung erlaubt; immer mit Anlauf, ohne Decken, ohne bewegliche Teile. Was sie für unerreichbar hält,
+   ist es; was sie für erreichbar hält, beweist erst das Durchspielen. In Zu-zweit-Leveln ist sie nur ein
+   Hinweis.
+9. **Im gebauten Spiel bleibt alles beim Alten.** `?bauplan=<level>` gibt es nur im Entwicklungsserver;
+   `bauplan.ts` und die Wortlisten fallen aus dem Spielbündel heraus. Sichtbar ändert sich nichts.
+
+10. **Leitstand für den Betreiber (Stufe 3).** Eine eigene Webseite unter eigener Adresse, nicht in der
+    App und ohne Knopf im Spiel, vom Handy erreichbar. Inhalt: Moderation des Markts (Gemeldetes
+    zurückholen oder löschen, Freigabe entziehen, Erbauer sperren), Fehlerberichte lesbar statt als JSON,
+    Statistik nur als Summen (aktive Online-Profile je Tag und Woche; je Level geschafft, Medaillen,
+    Bälle, Zeiten; Spielversionen; Fanshop-Artikel gekauft und getragen). Neu und anonym, nur mit
+    „Online“: Tode je Levelabschnitt, Abbruchrate, Treff-Räume je Tag. Gruppen unter 5 bleiben
+    unsichtbar, keine IP-Adressen oder Gerätekennungen, Rohdaten 90 Tage.
+
+    Der Betreiber hat Zugriff auf alles: Er sieht Punkte und Levelfortschritt jedes Online-Profils und
+    kann sie ändern (geschafft, Pokalstufe, Bälle, Bestzeit, Freischaltungen von Saison, Zusammen und
+    Levelmaker), und er kann jedem Spieler per Freitext einen Namen geben. Alles geht als Ereignis über
+    den Abgleich (Gutschrift, Abzug und Storno in der Menge des Fanshops, Namen und Fortschritt in einem
+    eigenen Teil `betreiber`),
+    nie durch Überschreiben, denn der Abgleich brächte den alten Stand zurück. Jede Änderung lässt sich
+    rückgängig machen und steht im Protokoll. Ein Betreibername ist vom Server signiert und gilt überall:
+    in der Bestenliste, als Erbauername im Markt und im Treff. Spieler wählen weiter nur aus den
+    Wortlisten. **Freitextnamen sind öffentlich sichtbar und liegen in der Verantwortung des Betreibers.**
+    Bearbeiteter Fortschritt fließt nicht automatisch in die Bestenliste. Dort greift nur der Betreiber
+    direkt ein: Er kann Einträge für ungültig erklären, löschen und ändern (Zeit, Bälle, Rang), wenn es
+    nötig ist oder ein Eintrag zu auffällig wirkt. Jeder Eingriff ist in der Datenbank als „vom Betreiber
+    korrigiert“ mit Grund gekennzeichnet und steht im Protokoll; der ursprüngliche Wert bleibt gespeichert
+    und lässt sich wiederherstellen.
+
+    Mit Schreibrechten auf alle Profile ist der Leitstand ein lohnendes Angriffsziel. Pflicht sind
+    darum ein Passkey (WebAuthn) als einziger Zugang, eine Sperre gegen Durchprobieren, ein Protokoll
+    jeder Aktion, kurze Sitzungen (15 Minuten ohne Aktion, höchstens 2 Stunden) und kein Schlüssel in
+    einer URL. Die Datenschutzerklärung wird vorher ergänzt: um die neuen Zähler und darum, dass der
+    Betreiber den Spielstand von Online-Profilen einsehen und ändern kann. Tabellen im Plan.
+
+## Begründung
+
+- **Ein Format für alles.** Wäre ein Bauplan ein eigenes Format neben den Levelmodulen, gäbe es zwei
+  Wahrheiten. Weil er dieselben Tabellen trägt und dieselbe Prüfsumme hat, beweist jeder eingebaute
+  Bestweg, dass der Weg über den Bauplan dasselbe Spiel ist (18 Bestwege bitgleich über die Prüfseite,
+  probe und wieke auch über den Lerner).
+- **Streng statt bequem.** Ein Bauplan ist so wenig vertrauenswürdig wie ein Lauf. Ein Leser, der nur
+  kennt, was das Schema beschreibt, lässt sich in Tests mit bösen Eingaben festnageln. Die Lücke mit
+  geerbten Schlüsseln (`TABELLEN["constructor"]`) haben genau diese Tests gefunden.
+- **Kein Bot vor dem Spielen.** Ein Lerner braucht Minuten bis Stunden. Das eigene Durchspielen beweist
+  Schaffbarkeit sofort, und der Prüfer beweist, dass der Lauf echt ist.
+- **Schnell genug für das alte Tablet.** Leser und Regeln brauchen für ein dichtes Level mit 450 Kacheln
+  bei 6-fach gebremster CPU im Median 36 ms (vorher 47 ms; zwei Änderungen in `auflage.ts`, die am
+  Ergebnis nachweislich nichts ändern).
+
+## Konsequenzen
+
+- ADR 0005 ist abgelöst: Level bleiben Daten, aber der Editor ist der Levelmaker im Spiel.
+- ADR 0043 Regel 4 ist abgelöst: Geteilt wird nur online. Die übrigen Regeln gelten weiter; Regel 1
+  („Ein Level bleibt reine Daten“) ist die Voraussetzung für den Bauplan.
+- ADR 0060 bekommt das Melden dazu; Freitext bleibt ausgeschlossen.
+- Wer eine Tabelle zu einem Level hinzufügt, muss sie auch im Schema von `bauplan.ts` beschreiben; sonst
+  scheitert die Gleichheit in der CI (`bauplan-pruefen.mjs`).
+- Wer an Physikwerten in `werte.ts` dreht, schreibt die Sprung-Tabelle neu
+  (`node werkzeug/sprung-tabelle.mjs --schreiben`) und spielt `sprung-huelle-pruefen.mjs`.
+- `auflage.ts` merkt sich die freien Teile je Flächenliste. Eine Flächenliste darf darum nach dem
+  Bauen nicht mehr verändert werden; `levelPlatzieren` baut für jeden Durchgang eine neue.
+- Nächste Schritte und offene Fragen: Stufe 2 im Plan.

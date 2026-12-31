@@ -7,7 +7,8 @@ name: CI
 #   bauen        Typen, Level-Regeln, Atlas, Kulisse und der Produktions-Build,
 #                dazu Online zu zweit ohne Browser (Gleichlauf und Treff, ADR 0058),
 #                der Abgleich-Dienst auf PGlite, die Fehlerberichte (ADR 0088) und
-#                die Ersteinrichtung im gebauten Spiel (ADR 0092).
+#                die Ersteinrichtung im gebauten Spiel (ADR 0092), und der strenge
+#                Leser fuer Bauplaene samt Gleichheit aller Level (ADR 0094).
 #                Reicht ausgabe/atlas/ an die Browser-Jobs weiter, damit der
 #                Atlas nur einmal gerechnet wird.
 #   bestwege     Je Level die gelernten Bestwege beider Personas, zweimal vom
@@ -20,6 +21,9 @@ name: CI
 #                wird nur bei einem neuen Druck (ADR 0082). In den Koop-Leveln
 #                statt der Lerner-Wege die feste Folge zu zweit (probe/<level>-
 #                zuzweit.json): dreimal nachgespielt, am Ziel und bitgleich.
+#                Im Level probe zusaetzlich der Laufzeit-Pfad des Levelmakers
+#                (ADR 0094): Bestweg und Pruefseite mit dem Level als Bauplan, und
+#                die Sprung-Huelle gegen das echte Spiel.
 #   oberflaeche  Menü, Levelauswahl, Profile, Fanshop und zu zweit mit echten
 #                Tasten, Klicks und Fingern über CDP.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
@@ -102,10 +106,23 @@ jobs:
         # eine eigene Rechnung, Rundung des Bonus, zehn Runden am Tag.
         run: node werkzeug/quiz-pruefen.mjs
 
+      - name: Sprung-Tabelle passt zu den Physikwerten
+        # ADR 0094: Die Regeln des Levelmakers lesen Sprungweiten aus einer erzeugten
+        # Tabelle. Wer an werte.ts dreht, muss sie neu schreiben.
+        run: node werkzeug/sprung-tabelle.mjs
+
       - name: Kulisse, Schweben, Level-Regeln, Atlas, Build
         # spiel:bauen enthält level:pruefen (Level-Regeln und gleich-rechnen)
         # und atlas (Wolf, Fanshop, App-Symbol) - genau die Kette wie lokal.
         run: npm run spiel:bauen
+
+      - name: Bauplan (strenger Leser, Regeln des Levelmakers, Gleichheit)
+        # ADR 0094: boese Eingaben, Prototyp-Verschmutzung, Groessen 250/350/450;
+        # jedes eingebaute Level als Bauplan Wert fuer Wert und mit derselben
+        # Pruefsumme wie das Modul. Braucht den Atlas (Masse der Teile).
+        run: |
+          node werkzeug/bauplan-einheit.mjs
+          node werkzeug/bauplan-pruefen.mjs
 
       - name: Impressum und Datenschutz
         # ADR 0070: mit Platzhaltern oder als Entwurf nichts ausliefern; im Bau keine
@@ -229,6 +246,34 @@ jobs:
             fi
           done
           exit $rot
+
+      - name: Bestweg ueber den Bauplan (Laufzeit-Pfad, ADR 0094)
+        # Derselbe Zielweg, aber die Leveldaten kommen als Bauplan durch den strengen
+        # Leser (?bauplan=probe): bitgleich, am Ziel, und der Lerner bestaetigt, dass
+        # die Szene wirklich den Bauplan spielt.
+        if: ${{ !cancelled() && matrix.level == 'probe' }}
+        run: |
+          ausgabe=$(node werkzeug/lerner.mjs probe durchkommer --bestweg 2 --port 9863 --bauplan 2>&1) || true
+          echo "$ausgabe"
+          echo "$ausgabe" | grep -q 'Leveldaten aus dem Bauplan' \
+            && echo "$ausgabe" | grep -qE '^  GLEICH: 2 von 2' \
+            && [ "$(echo "$ausgabe" | grep -cE '^  Lauf [0-9]+: Ende geschafft,')" -eq 2 ]
+
+      - name: Bauplan ueber die Pruefseite (Pruefer-Schnittstelle, ADR 0094)
+        # __pruefseite.nachspielen(lauf, bauplan) gegen nachspielen(lauf): gleiches Ende,
+        # gleiche Bilder und End-Pruefsumme; ein kaputter Bauplan wird abgewiesen.
+        # Der Starter des Pruefers nimmt sonst /usr/bin/chromium, das auf dem Runner ohne
+        # nutzbare Sandbox abbricht; die anderen Browserpruefungen nehmen google-chrome.
+        if: ${{ !cancelled() && matrix.level == 'probe' }}
+        env:
+          CHROMIUM_PFAD: /usr/bin/google-chrome
+        run: node werkzeug/bauplan-pruefen.mjs --browser --kurz --port 9864
+
+      - name: Sprung-Huelle gegen das Spiel (ADR 0094)
+        # Knapp innerhalb der gerechneten Weite gelingt der Sprung im Spiel, einen
+        # Spielpixel weiter nicht - in zwei Anlauf-Phasen, dazu die Sprunghoehe.
+        if: ${{ !cancelled() && matrix.level == 'probe' }}
+        run: node werkzeug/sprung-huelle-pruefen.mjs --kurz --port 9865
 
       - name: Rückstoß am ersten Ufer (feste Tastenfolgen)
         # ADR 0073: Level 1, erstes Ufer - ein Treffer stößt nicht mehr ins Wasser,

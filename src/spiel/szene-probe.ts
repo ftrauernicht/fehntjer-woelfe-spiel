@@ -8,7 +8,7 @@ import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
-import { LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { ausBauplan, LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
 import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
@@ -262,6 +262,8 @@ export function levelLaden(szene: Phaser.Scene, levelName: string, looks: readon
 }
 
 export class SzeneProbe extends Phaser.Scene {
+  /** Woher die Leveldaten kommen: aus dem Levelmodul oder aus einem Bauplan (ADR 0094). Fuer Werkzeuge. */
+  levelHerkunft: "modul" | "bauplan" = "modul";
   /** Das Level, das laeuft: gesetzt in init(), gleich ueber jeden Neustart. */
   levelName = "";
   private level!: Level;
@@ -485,7 +487,8 @@ export class SzeneProbe extends Phaser.Scene {
   init(daten?: { level?: string; spieler?: number; fern?: boolean }): void {
     // Online nur mit laufender Sitzung (spiel/fern-spiel.ts) - nie aus einer Adresszeile.
     this.fern = daten?.fern === true && fernLaeuft() ? new FernAnzeige() : null;
-    if (daten?.level && daten.level !== this.levelName) this.levelSetzen(daten.level);
+    // Auch bei gleichem Namen neu, wenn inzwischen ein Bauplan an der Stelle des Levels steht (ADR 0094).
+    if (daten?.level && (daten.level !== this.levelName || levelEintrag(daten.level)?.daten !== this.level)) this.levelSetzen(daten.level);
     if (daten?.spieler) this.spielerZahl = Math.max(1, Math.min(2, Math.floor(daten.spieler)));
     else if (daten?.level) this.spielerZahl = 1;
     // Ein Koop-Level startet nur zu zweit (ADR 0053) - wer es direkt aufruft, spielt es zu zweit.
@@ -498,6 +501,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (!l) throw new Error(`Level "${name}" steht nicht in level-liste.ts`);
     this.levelName = l.name;
     this.level = l.daten;
+    this.levelHerkunft = ausBauplan(l.name) ? "bauplan" : "modul";
     this.levelSumme = levelPruefsumme(l.daten as unknown as Record<string, unknown>);
     this.kanaele = l.daten.KANAL.map(([von, bis]) => ({ von, bis }));
   }
@@ -1141,7 +1145,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Der Koerper ist schmaler als das Bild: eine Kachel breit, zwei hoch,
     // mit der Unterkante genau auf der Sohle. Masse in Texturpixeln, weil
     // Phaser den Versatz dort misst - nicht in Spielpixeln.
-    const koerperB = W.KACHEL * 0.8 / masz;
+    const koerperB = W.KACHEL * W.KOERPER_BREIT / masz;
     const koerperH = this.info.hoeheImStand / masz;
     const ankerX = this.info.anker.x * this.info.bild.breite;
     const ankerY = this.info.anker.y * this.info.bild.hoehe;
@@ -3090,7 +3094,8 @@ export class SzeneProbe extends Phaser.Scene {
    */
   laufAbspielen(roh: unknown, optionen: FolgeOptionen = {}):
       Promise<Nachgespielt & { pruefsummen: string[]; uhr: number; warnungen: string[] }> {
-    const p = laufPruefen(roh);
+    // Spielt die Szene einen Bauplan (ADR 0094), gilt der Lauf fuer genau dessen Level.
+    const p = laufPruefen(roh, this.levelHerkunft === "bauplan" ? { name: this.levelName, daten: this.level } : undefined);
     if (!p.ok) throw new Error(`Kein gueltiger Lauf (${p.fehler}).`);
     const d = p.daten;
     if (d.lauf.level !== this.levelName) throw new Error(`Lauf fuer ${d.lauf.level}, die Szene hat ${this.levelName}.`);
