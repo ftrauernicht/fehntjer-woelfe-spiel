@@ -139,7 +139,9 @@ const und = (...p: Pruefung[]): Pruefung => (t, u) => { for (const f of p) { con
  * Riegel: allein zu hoch, mit Raeuberleiter sicher (koopRegeln: SOLO_HOEHE + 0,4 bis RAEUBER_HOEHE - 0,6).
  */
 const MAUER_HOCH = 4.3;
-/** So viel schmaler (Kacheln, je Seite) ist die Wand ueber der Tuer mit Riegel als die Tuer selbst: 2,4 Spielpixel. */
+/** So breit ist die Mauer der Raeuberleiter und die Mauer ueber der Tuer mit Riegel (Kacheln). */
+const MAUER_BREIT = 3;
+/** So viel weiter rechts (Kacheln) als die Tuer beginnt die Mauer ueber ihr: 2,4 Spielpixel. */
 const TUER_FUGE = 0.05;
 /** So lang ist der Kahn (kahn-beladen, 421 Spielpixel), in Kacheln. */
 const KAHN_LANG = 421 / KACHEL;
@@ -316,7 +318,7 @@ art({ id: "bauten", wort: "Am Weg", reiter: "zier", bild: "eckfahne-an", tabelle
 // ---- Zu zweit
 art({ id: "leiter", wort: "Räuberleiter", reiter: "zuzweit", bild: "", tabellen: ["LEITERN"], zuzweit: true,
   stufen: ["Mauer", "Wallhecke"], hoechstens: 8, raster: 1, pruefen: und(zuZweit, (t, u) => u.land(t.x - 3, t.x + 7) ? null : "Vor und hinter die Mauer gehört Boden."),
-  eintraege: (t) => ({ LEITERN: [t.stufe === 1 ? { x: t.x, breite: 4, hoch: 4, art: "wallhecke" } : { x: t.x, breite: 3, hoch: MAUER_HOCH }] }) });
+  eintraege: (t) => ({ LEITERN: [t.stufe === 1 ? { x: t.x, breite: 4, hoch: 4, art: "wallhecke" } : { x: t.x, breite: MAUER_BREIT, hoch: MAUER_HOCH }] }) });
 art({ id: "platten", wort: "Zwei Platten", reiter: "zuzweit", bild: "waagplatte", tabellen: ["PLATTEN"], zuzweit: true,
   stufen: ["Schleusentor", "Gatter"], hoechstens: 8, raster: 0.5, pruefen: und(zuZweit, anLand(13, "Die Platten")),
   eintraege: (t) => ({ PLATTEN: [{ a: t.x, b: t.x + 5, sperre: t.x + 11, ...(t.stufe === 1 ? { art: "gatter" } : {}) }] }) });
@@ -354,15 +356,14 @@ art({ id: "bretter", wort: "Bretterboden", reiter: "zuzweit", bild: "bohlen-mitt
   gezogen: { min: 2, standard: 4, max: 12 }, stufen: ["Unten", "Mitte", "Oben"], hoechstens: 30, raster: 0.5, pruefen: zuZweit,
   eintraege: (t) => ({ BOEDEN: [[t.x, t.bis ?? t.x + 4, stufeVon(t, [11, 9, 7])]] }) });
 art({ id: "tuer", wort: "Tür mit Riegel", reiter: "zuzweit", bild: "tor", tabellen: ["TUEREN", "WAENDE"], zuzweit: true, stufen: [],
-  hoechstens: 6, raster: 0.5, pruefen: und(zuZweit, anLand(4, "Die Tür")),
-  // Der Riegel liegt hinter der Tuer: Nur wer drueben ist, macht dem anderen auf. Hinueber kommt einer mit
-  // Raeuberleiter: Die Wand ueber der Tuer ist so hoch wie die Mauer der Raeuberleiter. (Eine Wand bis hoch hinauf
-  // wie in der Muehle braucht einen zweiten Weg zum Riegel, den der Baustein allein nicht hat.)
-  // Die Wand ist eine Spur schmaler als die Tuer (TUER_FUGE je Seite): Wer vom Kopf des anderen an der Tuer
-  // hochspringt und dabei zur Tuer drueckt, stiesse sonst von unten an die Wand und blieb wie unter einer Decke
-  // an der Fuge haengen.
-  eintraege: (t) => ({ TUEREN: [{ x: t.x, zeile: BODEN, riegel: t.x + 2 }],
-    WAENDE: [[r(t.x + TUER_FUGE), r(t.x + SPERRE.BREIT - TUER_FUGE), r(BODEN - MAUER_HOCH), r(BODEN - TUER_HOCH)]] }) });
+  hoechstens: 6, raster: 0.5, pruefen: und(zuZweit, anLand(MAUER_BREIT + 2, "Die Tür")),
+  // Vorn die Tuer, darueber eine Mauer so breit und hoch wie die der Raeuberleiter, unter ihr der Durchgang; der Riegel
+  // liegt dahinter: Nur wer drueben ist, macht dem anderen auf. Hinueber kommt einer mit Raeuberleiter. (Eine Wand bis
+  // hoch hinauf wie in der Muehle braucht einen zweiten Weg zum Riegel, den der Baustein allein nicht hat.)
+  // Die Mauer beginnt eine Spur rechts der Tuer (TUER_FUGE): Wer vom Kopf des anderen an der Tuer hochspringt und dabei
+  // zur Tuer drueckt, stiesse sonst von unten an die Mauer und blieb wie unter einer Decke an der Fuge haengen.
+  eintraege: (t) => ({ TUEREN: [{ x: t.x, zeile: BODEN, riegel: t.x + MAUER_BREIT + 0.2 }],
+    WAENDE: [[r(t.x + TUER_FUGE), t.x + MAUER_BREIT, r(BODEN - MAUER_HOCH), r(BODEN - TUER_HOCH)]] }) });
 
 export const TEIL_ARTEN: readonly TeilArt[] = ARTEN;
 export const teilArt = (id: string): TeilArt | undefined => ARTEN.find((a) => a.id === id);

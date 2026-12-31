@@ -476,9 +476,8 @@ die Bilder einer Kulisse erst, wenn sie gewählt ist.
 
 ### Noch offen
 
-- Einige Bausteine sind im Bauen nur angedeutet (Kasten statt Bild): Am Weg, Fischbude, Turm,
-  Räuberleiter. Im Spiel sehen sie aus wie in den eingebauten Leveln; nur die Fischbude selbst ist im
-  Hafen ins Bild gemalt, aus dem Levelmaker gibt es dort nur das Brötchen.
+- Bollerwagen, Bretterboden und Wand ohne weitere Stelle zu zweit zeigt der Levelmaker mit seiner eigenen
+  Zeichnung (ADR 0098, Konsequenzen). Fischbude und Tür mit Riegel zeichnet das Spiel (ADR 0098, Nachtrag).
 
 ## Risiken
 

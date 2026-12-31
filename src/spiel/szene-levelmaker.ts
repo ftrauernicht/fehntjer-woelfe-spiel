@@ -541,7 +541,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
           .lineBetween(x - b * 0.05, y - h * 0.28, x - b * 0.05, y + h * 0.28);
         return;
       // Was es im Atlas nicht als eigenes Bild gibt, zeichnet das Spiel: der Baustein so, wie er im Level steht.
-      case "eis": case "mauer": case "leiter": case "rumpf": case "bootshaus": case "haus":
+      case "eis": case "mauer": case "leiter": case "tuer": case "rumpf": case "bootshaus": case "haus":
         if (this.symbolBild(id, 0, x, y, b, h)) return;
         kasten(0x9b3b2a, 0.8); return;
       // Den Bollerwagen malt nur die Kulisse des eingebauten Levels; hier bleibt die Zeichnung des Levelmakers.
