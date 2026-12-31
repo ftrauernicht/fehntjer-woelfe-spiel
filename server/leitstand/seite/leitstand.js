@@ -191,7 +191,7 @@ async function anmeldenZeigen(hinweis) {
     karte("Anmelden",
       el("p", { class: "leise" }, "Nur für den Betreiber. Die Anmeldung geht ausschließlich mit einem hinterlegten Passkey."),
       hinweis ? meldung(hinweis, "") : null,
-      s.ruhtBis ? meldung(`Die Anmeldung ruht bis ${new Date(s.ruhtBis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr (zu viele Fehlversuche).`) : null,
+      s.gebremstBis ? meldung(`Viele Fehlschläge: Bis ${new Date(s.gebremstBis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr werden sie gebremst. Mit dem hinterlegten Passkey geht die Anmeldung trotzdem.`, "") : null,
       s.eingerichtet ? anmelden : el("p", {}, "Noch kein Passkey hinterlegt."),
       platz,
       el("div", { class: "trenner" }),
@@ -448,11 +448,19 @@ async function fehlerEintragZeigen(kennung) {
 
 // --- MEHR: PROTOKOLL, PASSKEYS, ABMELDEN ----------------------------------------------
 
+/** Die festen Gruende aus dem Protokoll (server/leitstand/gemeinsam.mjs, GRUENDE). */
+const GRUND = {
+  "unbekannt": "Passkey unbekannt", "gesperrt": "Passkey gesperrt", "art": "falsche Art", "herkunft": "fremde Herkunft", "rp-id": "falsche rpID",
+  "benutzerpruefung": "ohne Benutzerprüfung", "anwesenheit": "ohne Anwesenheit", "signatur": "Signatur ungültig", "zaehler": "Zähler rückwärts",
+  "algorithmus": "Algorithmus nicht erlaubt", "format": "Antwort unvollständig", "ungueltig": "ungültig",
+};
+
 const AKTION = {
   "anmeldung": "Angemeldet", "abmeldung": "Abgemeldet", "anmeldung-fehlgeschlagen": "Anmeldung fehlgeschlagen",
-  "anmeldung-gesperrt": "Anmeldung gesperrt", "bestaetigt": "Mit Passkey bestätigt", "bestaetigung-fehlgeschlagen": "Bestätigung fehlgeschlagen",
+  "anmeldung-gebremst": "Anmeldung gebremst", "anmeldung-gesperrt": "Anmeldung gesperrt", "bestaetigt": "Mit Passkey bestätigt", "bestaetigung-fehlgeschlagen": "Bestätigung fehlgeschlagen",
   "passkey-angelegt": "Passkey angelegt", "passkey-gesperrt": "Passkey gesperrt", "passkey-anlegen-fehlgeschlagen": "Passkey anlegen fehlgeschlagen",
   "einrichtungscode-erzeugt": "Einrichtungscode erzeugt", "einrichtungscode-falsch": "Falscher Einrichtungscode", "einrichten-gesperrt": "Einrichten gesperrt",
+  "einrichten-ruht": "Einrichten ruht für einen Anschluss", "entsperrt": "Entsperrt (Kommandozeile)",
   "ueberall-abgemeldet": "Überall abgemeldet", "notfall-alles-gesperrt": "Notfall: alles gesperrt", "profil-angesehen": "Profil angesehen",
 };
 
@@ -465,7 +473,7 @@ function protokollListe(eintraege) {
       e.passkey ? `mit „${e.passkey}“` : "ohne Anmeldung",
       e.ziel_art === "profil" && e.zielName ? ` · ${e.zielName} #${e.zielNummer}` : "",
       e.ziel_art === "profil-geloescht" ? " · Profil inzwischen gelöscht" : "",
-      e.grund ? ` · ${e.grund}` : ""))));
+      e.grund ? ` · ${Object.hasOwn(GRUND, e.grund) ? GRUND[e.grund] : e.grund}` : ""))));
 }
 
 async function protokollZeigen() {
@@ -539,7 +547,7 @@ function mehrZeigen() {
 
 const ANZEIGEN = { start: startZeigen, statistik: statistikZeigen, profile: profileZeigen, bestenliste: bestenlisteZeigen,
                    mehr: mehrZeigen, fehler: fehlerZeigen, protokoll: protokollZeigen, passkeys: passkeysZeigen };
-const abschnittAusAnker = () => { const a = location.hash.replace(/^#\/?/, ""); return a in ANZEIGEN ? a : "start"; };
+const abschnittAusAnker = () => { const a = location.hash.replace(/^#\/?/, ""); return Object.hasOwn(ANZEIGEN, a) ? a : "start"; };
 
 function zeigen(abschnitt, hinweis) {
   if (!zustand.sitzung || abschnitt === "anmelden") {

@@ -146,9 +146,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Entwicklungsserver mit Dienst Elternseite, Online, Klasse,
                                     ohne Netz, Kopieren von einem anderen Geraet; --fotos (CI, ADR 0092)
                  leitstand-pruefen.mjs der Leitstand ueber HTTP mit echten Datenbankrollen: Rechte, Kopfzeilen,
-                                    Herkunft, Einrichtungscode, Passkey-Faelschungen, Sperren, Sitzungsfristen,
-                                    frische Bestaetigung, Ansichten mit "unter 5", Protokoll; PGlite,
-                                    --pg-draht oder Postgres (CI, ADR 0096)
+                                    Herkunft, Einrichtungscode, Passkey-Faelschungen, Bremsen, Sitzungsfristen,
+                                    frische Bestaetigung, Ansichten mit "unter 5", Protokoll; Nachweise
+                                    der Sicherheitspruefung (Aussperren, Zeilenrichtlinie, Besitzerrolle
+                                    des Abgleichs); PGlite, --pg-draht oder Postgres (CI, ADR 0096)
                  leitstand-seite-pruefen.mjs die Seite des Leitstands in Chrome mit virtuellem Authenticator:
                                     einrichten, alle Bereiche, abmelden, wieder anmelden; CSP, Konsole,
                                     Ueberlauf auf 390 x 844 und 1280 x 800; --fotos (CI, ADR 0096)
@@ -157,14 +158,15 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
 decisions/       Architecture Decision Records - das Warum
 wissen/          Recherchiertes - damit nichts zweimal gesucht wird
 server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teilt src/logik/ (ADR 0052)
-                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration; Leserechte fuer den Leitstand
-                 netz.mjs       Bremse je IP und vertrauter Proxy, fuer Abgleich und Leitstand
+                 datenbank.mjs  Postgres (pg) oder PGlite, Schema als Migration; Datenrechte der Laufzeitrolle, Leserechte fuer den Leitstand
+                 abgleich-einrichten.mjs  Migration des Abgleichs mit eigener Besitzerrolle (optional, ADR 0096)
+                 netz.mjs       Bremse je IP (IPv6 je /64) und vertrauter Proxy (auch IPv6-CIDR), fuer Abgleich und Leitstand
                  leitstand-dienst.mjs  der Leitstand des Betreibers: eigene Herkunft, Passkey, nur POST /api/* (ADR 0096)
-                 leitstand/schema.mjs  sein Schema mit Besitzerrolle, Protokoll nur fortschreiben, 400 Tage
-                 leitstand/anmeldung.mjs  WebAuthn, Einrichtungscode, Sitzungen, Schutz-Token, Sperren
+                 leitstand/schema.mjs  sein Schema mit Besitzerrolle, Protokoll nur fortschreiben, 400 Tage; Lesen ueber Funktionen einer Rolle ohne Rechte
+                 leitstand/anmeldung.mjs  WebAuthn, Einrichtungscode, Sitzungen, Schutz-Token, Bremsen (gueltige Anmeldung kommt immer durch)
                  leitstand/ansichten.mjs  Statistik (Gruppen unter 5 verborgen), Profile, Bestenliste, Fehler, Protokoll
-                 leitstand/gemeinsam.mjs  Fehler, Hashes, Protokolleintrag, Sperre nach Fehlversuchen
-                 leitstand/einrichten.mjs  Kommandozeile: migrieren, code, sperren --alle, status
+                 leitstand/gemeinsam.mjs  Fehler, Hashes, Protokolleintrag mit festen Gruenden, Bremse, abgeschirmte Abfragen
+                 leitstand/einrichten.mjs  Kommandozeile: migrieren, code, entsperren, sperren --alle, status
                  leitstand/seite/  die Seite: HTML, ein Modul ohne innerHTML, CSS fuers Handy, Manifest
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
                  fehlerberichte.mjs  POST /fehler, zusammengefasst je Fehler, 90 Tage; GET /fehler/uebersicht mit Token (ADR 0088)

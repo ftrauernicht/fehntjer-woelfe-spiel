@@ -41,23 +41,27 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
 
 2. **Eigenes Schema `leitstand`, zwei eigene Rollen.** Die Rolle `leitstand` besitzt das Schema und führt
    dessen Migrationen in einem kurzen, eigenen Lauf aus. Der laufende Dienst meldet sich als
-   `leitstand_dienst` an: auf die öffentlichen Tabellen nur die nötigen Spalten (`abgleich_profil` ohne den
-   Hash des Geheimnisses, `bestenliste_lauf` mit `UPDATE` nur auf Status und Werte), auf das Protokoll nur
-   `INSERT` und `SELECT`. Die Rolle des Abgleichs darf im Schema `leitstand` nur lesen, was sie für den Teil
-   `betreiber` braucht, und die Zustellung vermerken. Rechte vergeben Migration und Abgleich beim Start
-   selbst, wiederholbar; ohne Leitstand läuft der Abgleich wie heute.
+   `leitstand_dienst` an, auf das Protokoll nur `INSERT` und `SELECT`. Tabellen des Abgleichs liest keine
+   dieser Rollen selbst, sondern nur über Funktionen, die der Rolle `leitstand_leser` gehören (ohne
+   Anmeldung, nur die nötigen Spalten: `abgleich_profil` ohne den Hash des Geheimnisses); Protokolleinträge
+   gelöschter Profile leert eine Funktion der Rolle `leitstand_loescher`. Alle mit festem `search_path` und
+   `row_security = off`. Die Rolle des Abgleichs darf im Schema `leitstand` nur lesen, was sie für den Teil
+   `betreiber` braucht, und die Zustellung vermerken. Rechte vergeben Migration und Abgleich selbst,
+   wiederholbar; ohne Leitstand läuft der Abgleich wie heute. Optional bekommt der Abgleich eine eigene
+   Besitzerrolle für Migrationen, seine Laufzeitrolle dann nur Datenrechte.
 
 3. **Passkey als einziger Zugang.** WebAuthn mit `rpID` genau `leitstand.fehntjer-woelfe.de` (nicht die
    Hauptdomain), Benutzerprüfung Pflicht, auffindbare Schlüssel, ohne Attestierung. Den ersten Passkey
-   richtet ein **Einrichtungscode** ein, den ein Befehl auf dem Server erzeugt (128 Bit, eine Stunde, einmal,
-   fünf Versuche). Weitere Passkeys und das Sperren brauchen eine frische Bestätigung (höchstens fünf
+   richtet ein **Einrichtungscode** ein, den ein Befehl auf dem Server erzeugt (160 Bit, eine Stunde, einmal,
+   fünf Versuche je IP). Weitere Passkeys und das Sperren brauchen eine frische Bestätigung (höchstens fünf
    Minuten alt). Notfall: alle Passkeys per Befehl sperren und neu einrichten; Notschalter `LEITSTAND_AUS`.
 
 4. **Sitzungen und Schutz.** Cookie `__Host-leitstand` (`Secure`, `HttpOnly`, `SameSite=Strict`), in der
    Datenbank nur als Hash, 15 Minuten ohne Aktion, höchstens 2 Stunden. Gegen fremde Formulare: `SameSite`,
    genau geprüfter `Origin`, nur JSON, ein zweites Token im Kopf. Die Schnittstelle nimmt **nur POST**,
-   auch zum Lesen, damit keine Profil-ID in einer Adresse steht. Bremsen je IP nur im Speicher, eine Sperre
-   für alle nach 10 Fehlversuchen in 10 Minuten. CSP ohne Inline-Skript mit Trusted Types; die Seite setzt
+   auch zum Lesen, damit keine Profil-ID in einer Adresse steht. Bremsen je IP nur im Speicher, eine Bremse
+   für alle nach 10 Fehlschlägen in 10 Minuten, die nur Fehlschläge aufhält: Eine gültige Anmeldung kommt
+   immer durch, und gezählt wird nur mit offener Herausforderung und bekanntem Passkey. CSP ohne Inline-Skript mit Trusted Types; die Seite setzt
    alles als Text.
 
 5. **Protokoll und Rückgängig für alles.** Jede Aktion (auch Anmeldung, Fehlversuch, Passkey, das Ansehen
@@ -115,6 +119,14 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
 - **Eigenes Schema statt Tabellen im öffentlichen.** Sonst könnte ein Fehler im Abgleich, dessen Rolle heute
   alles besitzt, einen Passkey eintragen. Mit dem eigenen Schema ist das ausgeschlossen, und das Protokoll
   bleibt auch bei einem Fehler im Leitstand selbst unverändert.
+- **Lesen über eine Rolle ohne Rechte.** Wer eine Tabelle besitzt, kann eine Zeilenrichtlinie oder eine Sicht
+  mit eigener Funktion unterschieben, und die läuft als die Rolle, die liest. Die Sicherheitsprüfung vor dem
+  Livegang hat gezeigt, dass der Abgleich so einen Passkey hätte eintragen können (Plan, Abschnitt „Nach der
+  Sicherheitsprüfung“). Darum liest nur eine Rolle, die außer den angezeigten Spalten nichts darf, und
+  `row_security = off` macht aus einer untergeschobenen Richtlinie einen Fehler.
+- **Bremse statt Sperre.** Eine Sperre, die auch den richtigen Passkey anhält, ließ sich von jedem mit
+  erfundenen Antworten auslösen und hielt den Betreiber dauerhaft draußen. Raten verhindert der Passkey
+  selbst; die Bremse hält nur Lärm auf, Icinga meldet ihn (Antwort 7 des Betreibers so umgesetzt).
 - **Ein Teil, den nur der Dienst schreibt, statt Ereignissen in Mengen (Plan zum Levelmaker).** Einträge wie
   `gutschrift:…` in der Menge des Fanshops könnte jedes Gerät selbst erzeugen und nie wieder loswerden.
   Mit der Quelle allein beim Dienst gibt es weder Fälschung noch Konflikt, das Gerät braucht keine Regeln
@@ -146,6 +158,8 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
 | `stat_aktiv` mit Hash je Profil und Wochensalz (Plan zum Levelmaker) | neuer Wert je Profil, obwohl der Zeitpunkt des letzten Abgleichs schon reicht |
 | Zähler im Abgleich mitschicken | der Abgleich ist mit der Profil-ID angemeldet; die Zähler wären einem Profil zuzuordnen |
 | Seite mit Rahmenwerk und Bau-Schritt | mehr Abhängigkeiten und mehr Code im Browser des Betreibers als nötig |
+| Sperre für alle, auch für gültige Anmeldungen | von außen beliebig oft auszulösen; sperrt nur den Betreiber aus, nie einen Angreifer |
+| Lesen der Tabellen des Abgleichs mit der Rolle des Dienstes | der Besitzer dieser Tabellen könnte Code als Dienst ausführen lassen |
 
 ## Konsequenzen
 
@@ -156,7 +170,8 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
 - ADR 0044 gilt weiter für alles, was Spieler wählen. Freitext gibt es nur vom Betreiber.
 - Der Abgleich bekommt eine Aufgabe dazu: den Teil `betreiber` bauen und verwerfen. Ohne Leitstand ändert
   sich für ihn nichts.
-- Im Betrieb sind nötig: DNS, eine Seite im Proxy, zwei Compose-Dienste, zwei Datenbankrollen, Geheimnisse
+- Im Betrieb sind nötig: DNS, eine Seite im Proxy, zwei Compose-Dienste, vier Datenbankrollen (zwei mit
+  Anmeldung), empfohlen eine Besitzerrolle und ein Migrationslauf für den Abgleich, Geheimnisse
   (Passwörter, Signaturschlüssel, Bearer für Icinga), Icinga-Prüfungen, das Schema in Sicherung und
   Wiederherstellungstest. Einzelheiten im Plan, Abschnitt „Betrieb“.
 - Die Datenschutzerklärung nennt, dass der Betreiber Online-Profile einsehen (Stufe 1) und ändern (Stufe 2)

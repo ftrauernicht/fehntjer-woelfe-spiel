@@ -99,11 +99,14 @@ Ein Wechsel mit `SET ROLE` innerhalb einer Verbindung ginge einfacher, ließe si
 zurückdrehen. So kann auch ein Fehler im laufenden Dienst, etwa eingeschleustes SQL, das Protokoll nicht
 ändern. Der Dienst wartet beim Start, bis die Migrationen den Stand haben, den er braucht.
 
-In der Tabelle oben steht `leitstand` für beide Rollen; die Rechte auf die öffentlichen Tabellen bekommt
-`leitstand_dienst`.
+In der Tabelle oben steht `leitstand` für die Rollen des Leitstands. Seit der Sicherheitsprüfung (Abschnitt
+„Nach der Sicherheitsprüfung“) liest keine Rolle mit Anmeldung die öffentlichen Tabellen selbst: Die
+Leserechte bekommt die Rolle `leitstand_leser` (ohne Anmeldung), und ihr gehören die Funktionen, über die
+der Dienst liest.
 
 Die Rechte auf die öffentlichen Tabellen vergibt der Abgleich bei jedem Start (`GRANT` ist wiederholbar),
-nur wenn die Rolle `leitstand` existiert. So ist die Reihenfolge der Bereitstellung egal: Ohne Leitstand
+nur wenn die Rolle `leitstand_leser` existiert; hat der Abgleich eine eigene Besitzerrolle, tut es ihr
+Migrationslauf. So ist die Reihenfolge der Bereitstellung egal: Ohne Leitstand
 läuft der Abgleich wie heute, und er fragt `to_regclass('leitstand.aenderung')`, bevor er einen Teil
 `betreiber` bauen will.
 
@@ -119,7 +122,7 @@ leitstand.zugang       (id serial PK, credential_id text UNIQUE, schluessel byte
 leitstand.einrichtung  (code_hash text PK, ablauf bigint, versuche int DEFAULT 0, verbraucht bigint NULL)
 leitstand.sitzung      (token_hash text PK, zugang int, schutz_hash text,             -- Hash des Tokens gegen fremde Formulare
                         angelegt bigint, letzte_aktion bigint, bestaetigt bigint)       -- bestaetigt: letzte frische Passkey-Bestätigung
-leitstand.sperre       (wer text PK, fehlversuche int, fenster_ab bigint, gesperrt_bis bigint)   -- wer: "alle" oder "einrichtung"
+leitstand.sperre       (wer text PK, fehlversuche int, fenster_ab bigint, gesperrt_bis bigint)   -- "alle": Bremse; "einrichtung": nur fenster_ab = letzte Freigabe
 leitstand.protokoll    (nr bigserial PK, zeit bigint, zugang int NULL, aktion text, ziel_art text, ziel text,
                         vorher jsonb, nachher jsonb, grund text, bezug bigint NULL,    -- bezug: welcher Eintrag zurückgenommen wurde
                         ergebnis text)                                                  -- ok | abgelehnt
@@ -181,10 +184,12 @@ Zugang zur Kommandozeile:
 docker compose exec leitstand node server/leitstand/einrichten.mjs code
 ```
 
-Das Programm erzeugt 128 Bit Zufall, zeigt sie einmal als acht Gruppen zu vier Zeichen an und speichert nur
+Das Programm erzeugt 160 Bit Zufall, zeigt sie einmal als acht Gruppen zu vier Zeichen an und speichert nur
 den Hash, eine Stunde gültig. Auf der Seite `Einrichten` gibt der Betreiber den Code ein (POST, nie in der
 Adresse), danach legt das Gerät den Passkey an. Der Code ist dann verbraucht. Nach fünf falschen
-Eingaben ist jeder offene Code ungültig, und das Einrichten ruht eine Stunde.
+Eingaben von einer IP (IPv6: einem /64-Netz) ruht das Einrichten **für diese IP** bis zu einer Stunde. Kein
+Code wird dabei verworfen: Sonst könnte jeder mit fünf falschen Eingaben das Einrichten für alle anhalten.
+Ein neuer Code (`einrichten.mjs code`) oder `einrichten.mjs entsperren` hebt die Ruhe sofort auf.
 
 Ein Code in einer Geheimdatei, die der Dienst beim Start liest, ginge auch. Er läge dann aber dauerhaft auf
 der Platte; der Weg über die Kommandozeile hinterlässt nichts. Wer auf dem Server Befehle ausführen kann,
@@ -226,12 +231,20 @@ Einen Passkey kann man nicht erraten. Die Bremsen schützen vor Lärm und vor de
 
 - je IP höchstens 60 Anfragen in der Minute und 10 Anmeldeversuche in 10 Minuten, **nur im Speicher**
   (wie beim Abgleich);
-- für alle zusammen: nach 10 Fehlversuchen in 10 Minuten ruht die Anmeldung 15 Minuten (`sperre` in der
-  Datenbank, damit ein Neustart sie nicht aufhebt);
+- für alle zusammen: nach 10 Fehlschlägen in 10 Minuten werden 15 Minuten lang **Fehlschläge** gebremst
+  (Antwort 429 statt 401; `sperre` in der Datenbank, damit ein Neustart sie nicht aufhebt). Eine gültige
+  Anmeldung oder Bestätigung kommt immer durch;
 - Einrichtungscode siehe oben.
 
-Die Sperre für alle lässt sich von außen auslösen. Das ist Absicht: Der Betreiber wartet im schlimmsten
-Fall eine Viertelstunde, und Icinga meldet es.
+Mitgezählt wird nur, was eine offene, vom Server ausgegebene Herausforderung trägt **und** einen bekannten
+Passkey nennt. Herausforderung, Art und Herkunft liest der Dienst selbst aus `clientDataJSON`, bevor er die
+Bibliothek ruft. Antworten ohne offene Herausforderung werden verworfen: kein Protokoll, keine Bremse, nur
+gezählt (`verworfen1h` für Icinga). Ein unbekannter Passkey steht im Protokoll, zählt aber nicht, denn
+Credential-IDs kann jeder erfinden. Ins Protokoll kommt nur ein fester Grund (`unbekannt`, `signatur`,
+`herkunft` …), nie der Fehlertext der Bibliothek. Offene Herausforderungen: höchstens 256, die älteste fällt
+weg. Die Bremsen je IP fassen IPv6 je /64 zusammen.
+
+`einrichten.mjs entsperren` hebt Bremse und Einrichtungsruhe sofort auf.
 
 ### Kopfzeilen und CSP
 
@@ -521,7 +534,7 @@ Profil-ID und kein Suchbegriff in einer Adresse und damit in einem Zugriffsproto
 | `POST /api/aktion` | `{art, ziel, eingabe, grund, stand_nr, einmal}` | 2 |
 | `POST /api/zuruecknehmen` | `{protokoll, grund, einmal}` | 2 |
 | `GET /gesund` | `{ok}`, 503 ohne Datenbank; ohne Anmeldung | 1 |
-| `GET /gesund/zaehlung` | mit `Authorization: Bearer`: Anmeldungen und Fehlversuche (1 h, 24 h), neue Passkeys (24 h), Sperre aktiv, später gemeldete Level | 1 |
+| `GET /gesund/zaehlung` | mit `Authorization: Bearer`: Anmeldungen und Fehlversuche (1 h, 24 h), verworfene Antworten (1 h), neue Passkeys (24 h), Bremse aktiv, IPs mit ruhendem Einrichten, später gemeldete Level | 1 |
 
 Nummer meint die vierstellige Unterscheidungsnummer aus der Bestenliste (`unterscheidung` in
 `bestenliste.ts`). Mit Name, Zahl und Nummer („Flinker Wolf 7 · 4821“) findet der Betreiber ein Profil, wenn
@@ -557,8 +570,9 @@ Bestenliste; Stufe 3 `POST /statistik`. Die öffentlichen Wege bleiben sonst, wi
 | **CSRF** | `SameSite=Strict`, `Origin` genau geprüft, nur JSON, Schutz-Token | – |
 | **Clickjacking** | `frame-ancestors 'none'` | – |
 | **Andere Unterdomain übernommen** (etwa ein Fehler im Spiel) | `__Host-`-Cookie, `rpID` genau der Leitstand, keine CORS-Freigabe | – |
-| **Durchprobieren** | Passkeys sind nicht zu erraten; Code mit 128 Bit und fünf Versuchen; Bremsen je IP und für alle | Die Sperre für alle lässt sich auslösen (15 Minuten Warten) |
-| **Fehler im Abgleich-Dienst** | eigenes Schema; die Rolle des Abgleichs kann weder Passkeys noch Sitzungen noch Protokoll schreiben | Der Abgleich kann wie heute jeden Spielstand schreiben |
+| **Durchprobieren** | Passkeys sind nicht zu erraten; Code mit 160 Bit und fünf Versuchen je IP; Bremsen je IP und für alle | Die Bremse für alle lässt sich auslösen; sie hält dann nur Fehlschläge auf, nie den richtigen Passkey |
+| **Aussperren** (erfundene Antworten, falsche Codes) | Gezählt wird nur mit offener Herausforderung und bekanntem Passkey; gültige Anmeldung und Bestätigung gehen immer durch; Einrichtungsruhe nur je IP, kein Code verworfen; `entsperren` | – |
+| **Fehler im Abgleich-Dienst** | eigenes Schema; die Rolle des Abgleichs kann weder Passkeys noch Sitzungen noch Protokoll schreiben. Er kann auch keinen Code als Rolle des Leitstands ausführen lassen: Der Leitstand liest seine Tabellen nur über Funktionen einer Rolle ohne Anmeldung und Rechte, mit `row_security = off` und festem `search_path`; mit eigener Besitzerrolle des Abgleichs kann dessen Laufzeitrolle auch keine Zeilenrichtlinie mehr setzen | Der Abgleich kann wie heute jeden Spielstand schreiben |
 | **Fehler im Leitstand will Spuren löschen** (etwa eingeschleustes SQL) | Die Rolle des laufenden Dienstes kann das Protokoll nur ergänzen; die Besitzerrolle kennt nur der kurze Migrationslauf | – |
 | **Innentäter** | Es gibt nur den Betreiber. Protokoll, Icinga-Meldung bei Anmeldung und neuem Passkey | Wer Root auf dem Server hat, hat alles |
 | **Abhängigkeiten** | zwei Pakete in Produktion, Lockfile, Dependabot, CodeQL | – |
@@ -599,14 +613,16 @@ Alles läuft in der CI, ohne Docker und ohne echtes Postgres, außer der Rechtep
 - **`werkzeug/leitstand-pruefen.mjs`** (Node, PGlite im Speicher, wie `dienst-pruefen.mjs`; auch mit
   `--pg-draht`): Abgleich-Dienst und Leitstand auf derselben Datenbank, Uhr von außen gestellt.
   - Migrationen beider Schemas, mehrfach gestartet.
-  - Einrichtungscode: einmal gültig, verfällt nach einer Stunde, fünf Fehlversuche.
+  - Einrichtungscode: einmal gültig, verfällt nach einer Stunde, fünf Fehlversuche je IP.
   - Passkeys mit einem **Software-Authenticator** (`werkzeug/passkey-attrappe.mjs`: ES256, Attestierung
     „none“, Zähler): anlegen, anmelden, falsche Herkunft, falsche `rpID`, falsche Signatur, wiederholte
     Herausforderung, gesperrter Passkey.
   - Sitzung: 15 Minuten, 2 Stunden, Abmelden, überall abmelden; Cookie-Attribute.
   - CSRF: ohne Token, mit falschem Token, falscher `Origin`, falscher `Content-Type` → 403.
   - Kopfzeilen: CSP, HSTS und die übrigen auf jeder Antwort.
-  - Bremsen und Sperre.
+  - Bremsen; gültige Anmeldung während der Bremse; kein Aussperren mit erfundenen Antworten (Teil 16).
+  - Rollen: eingeschleuste Zeilenrichtlinie, Tabelle gegen Sicht getauscht, Schema namens
+    `leitstand_dienst` (Teil 17); Abgleich mit eigener Besitzerrolle (Teil 18).
   - Jede Aktion: Protokoll mit `vorher`, `nachher`, Grund; ohne Grund abgelehnt; Rückgängig stellt her;
     Rücknahme der Rücknahme; 409 bei veraltetem `stand_nr`; doppeltes Absenden.
   - **Mit simulierten Geräten** (dieselbe Zusammenführung wie das Spiel): Gutschrift kommt beim nächsten
@@ -647,7 +663,8 @@ Was im Betrieb einzurichten ist (dort, nicht in diesem Repository):
   Benutzer, keine Capabilities, nur im Netz der Datenbank (der zweite auch in dem des Proxys):
   - `leitstand-migration`: `node server/leitstand/einrichten.mjs migrieren`, mit `PGUSER=leitstand` und
     dessen Passwortdatei, dazu `LEITSTAND_ABGLEICH_ROLLE=<Rolle des Abgleichs>` (sie darf danach nur
-    `protokoll_geloeschte()` aufrufen); läuft bei jedem Start einmal und endet.
+    `protokoll_geloeschte()` aufrufen); `LEITSTAND_LESER_ROLLE` und `LEITSTAND_LOESCHER_ROLLE` nur, wenn die
+    Rollen anders heißen als `leitstand_leser` und `leitstand_loescher`. Läuft bei jedem Start einmal und endet.
   - `leitstand`: der Dienst, `depends_on` mit `service_completed_successfully` auf die Migration,
     Speichergrenze 256 MB. Umgebung:
 
@@ -660,13 +677,18 @@ LEITSTAND_VERTRAUTER_PROXY
 LEITSTAND_TREFF=<interne Adresse des Treffs>                 (Stufe 3)
 ```
 
-- **Datenbank:** Rollen `leitstand` (Besitzer des Schemas, `CREATE` in der Datenbank) und `leitstand_dienst`
-  (mit Anmeldung, sonst nichts) einmal anlegen. Die Rechte vergeben Migration und Abgleich selbst.
+- **Datenbank:** Rollen `leitstand` (Besitzer des Schemas, `CREATE` in der Datenbank), `leitstand_dienst`
+  (mit Anmeldung, sonst nichts), `leitstand_leser` und `leitstand_loescher` (beide ohne Anmeldung)
+  einmal anlegen; `leitstand` ist Mitglied von Leser und Löscher, damit die Migration ihnen ihre
+  Funktionen übergeben kann. Für `leitstand` und `leitstand_dienst`: `search_path = pg_catalog, pg_temp`
+  und `row_security = off` (Abschnitt „Nach der Sicherheitsprüfung“). Die Rechte vergeben Migration und
+  Abgleich selbst. Empfohlen: eigene Besitzerrolle für den Abgleich (ebenda).
 - **Geheimnisse:** Passwörter beider Rollen; privater Signaturschlüssel (erzeugt mit
   `einrichten.mjs schluessel`, der öffentliche Teil kommt per Pull Request ins Spiel); Bearer für Icinga.
 - **Icinga:** HTTP-Prüfung auf `/gesund` mit Zertifikatsablauf; Prüfung auf `/gesund/zaehlung`: Warnung ab 3
-  Fehlversuchen in der Stunde, kritisch ab 10 oder bei aktiver Sperre; Meldung bei jeder Anmeldung und jedem
-  neuen Passkey. Später gemeldete Level.
+  Fehlversuchen in der Stunde, kritisch ab 10 oder bei aktiver Bremse; Warnung bei vielen verworfenen
+  Antworten (`verworfen1h`, etwa ab 50) oder ruhendem Einrichten (`sperre.einrichtenIps` > 0); Meldung bei
+  jeder Anmeldung und jedem neuen Passkey. Später gemeldete Level.
 - **Sicherung:** Das Schema `leitstand` liegt in derselben Datenbank und ist in der bestehenden Sicherung
   enthalten; der Wiederherstellungstest muss es einschließen. Der Signaturschlüssel gehört in die
   Sicherung der Geheimnisse. Ist er verloren: neuen Schlüssel erzeugen, öffentlichen Teil mit neuer Nummer
@@ -691,10 +713,10 @@ Gebaut wie oben, mit diesen Abweichungen und Ergänzungen:
   Pflege als Nutzen.
 - **`server/netz.mjs`:** Bremse je IP und vertrauter Proxy, bisher in `abgleich-dienst.mjs`, jetzt für beide
   Dienste. Das Image des Abgleichs kopiert die Datei mit.
-- **Abgleich:** vergibt beim Start die Leserechte (`leitstandRechte` in `datenbank.mjs`; Rollennamen über
-  `ABGLEICH_LEITSTAND_DIENST`, `ABGLEICH_LEITSTAND_BESITZER`, Schema `ABGLEICH_LEITSTAND_SCHEMA`, Vorgaben
-  `leitstand_dienst`, `leitstand`, `leitstand`) und ruft nach dem Löschen eines Profils und nach dem
-  Aufräumen `leitstand.protokoll_geloeschte()` auf. Ohne Leitstand passiert dabei nichts.
+- **Abgleich:** vergibt beim Start die Leserechte (`leitstandRechte` in `datenbank.mjs`; Leserolle über
+  `ABGLEICH_LEITSTAND_LESER`, Schema `ABGLEICH_LEITSTAND_SCHEMA`, Vorgaben `leitstand_leser` und
+  `leitstand`) und ruft nach dem Löschen eines Profils und nach dem Aufräumen
+  `leitstand.protokoll_geloeschte()` auf. Ohne Leitstand passiert dabei nichts.
 - **Gold und Platin zusammen** zeigt die Statistik nur, wenn auch der Rest des Levels 0 oder mindestens 5
   Profile umfasst; sonst ließe sich eine kleine Gruppe aus der Differenz ablesen.
 - **Ohne Datenbank** (nur Entwicklung) läuft der Dienst auf PGlite im Speicher und schreibt den
@@ -702,6 +724,153 @@ Gebaut wie oben, mit diesen Abweichungen und Ergänzungen:
 - **CI:** ein eigener Job `leitstand` in `ci.yml` (PGlite, über den Draht, Postgres 18 mit echten Rollen,
   dann die Seite in Chrome); `images.yml` prüft gegen Postgres 18 mit und baut das Image. Für ältere Stände
   ohne Leitstand-Image lässt „freigeben“ dessen `:betrieb` stehen.
+
+## Nach der Sicherheitsprüfung
+
+Eine unabhängige Prüfung vor dem Livegang fand zwei hohe Befunde, beide mit Nachweis. Beide sind behoben,
+die Nachweise laufen als Teile 16 bis 18 in `werkzeug/leitstand-pruefen.mjs` mit: vor der Änderung rot,
+danach grün.
+
+### H1: Der Abgleich konnte Code als Rolle des Leitstands ausführen lassen
+
+Wem eine Tabelle gehört, der kann eine Zeilenrichtlinie mit eigener Funktion auf sie setzen oder sie durch
+eine Sicht ersetzen. Liest eine andere Rolle die Tabelle, läuft diese Funktion **als die lesende Rolle**.
+Der Abgleich besitzt seine Tabellen. Mit eingeschleustem Code im öffentlichen Abgleich hätte er so über
+`protokoll_geloeschte()` (als Besitzer des Schemas `leitstand`) oder über die Lesezugriffe des Dienstes
+einen eigenen Passkey in `zugang` schreiben können. Das stündliche Aufräumen hätte es ausgelöst. Ein
+Schema namens `leitstand_dienst` hätte über den `search_path` (`"$user"` steht vorn) Tabellen ohne
+Schema-Präfix umgeleitet.
+
+Jetzt:
+
+- **Keine Rolle mit Rechten im Leitstand liest Tabellen des Abgleichs.** Gelesen wird über Funktionen im
+  Schema `leitstand` (`abgleich_profile`, `abgleich_zaehlung`, `bestenliste_laeufe`, `fehler_berichte`,
+  `profile_vorhanden`), `SECURITY DEFINER`, Besitzer `leitstand_leser`: ohne Anmeldung, mit `SELECT` nur auf
+  die angezeigten Spalten (in der Bestenliste nicht mehr den ganzen Lauf, Befund N3), sonst nichts. Läuft
+  dort fremder Code, kann er nichts schreiben und nichts vom Leitstand lesen.
+- **`protokoll_geloeschte()` gehört `leitstand_loescher`** (ohne Anmeldung): `SELECT` und `UPDATE` nur auf
+  `ziel_art, ziel, vorher, nachher` von `protokoll` und `EXECUTE` auf `profile_vorhanden`. Sie fasst keine
+  Tabelle des Abgleichs selbst an.
+- **Jede Funktion** hat `SET search_path = pg_catalog, pg_temp` und `SET row_security = off`: Eine
+  Zeilenrichtlinie führt dann zu einem Fehler statt zu fremdem Code.
+- **Dienst und Kommandozeile** stellen in jeder Transaktion `search_path` und `row_security` genauso ein
+  (`abgeschirmt` in `gemeinsam.mjs`) und nennen jede Tabelle mit Schema. Im Betrieb zusätzlich
+  `ALTER ROLE … SET`, siehe unten.
+- **Optional: eigene Besitzerrolle für den Abgleich.** Dann besitzt die Laufzeitrolle nichts mehr und darf
+  nichts anlegen; sie kann keine Zeilenrichtlinie setzen und keine Tabelle tauschen. Migrationen laufen in
+  einem eigenen, kurzen Lauf (`node server/abgleich-einrichten.mjs migrieren`, gleiches Image wie der
+  Abgleich). Ohne diese Umstellung läuft alles wie bisher; der Abgleich startet auch ohne `CREATE`-Recht,
+  wenn keine Migration aussteht (`einrichten` ändert dann nichts am Schema).
+
+### H2: Aussperren ohne Anmeldung von einer IP
+
+Eine erfundene Credential-ID zählte als Fehlversuch für alle, bevor irgendeine Herausforderung geprüft
+war. Elf solche Anfragen hielten die Anmeldung 15 Minuten an, beliebig wiederholbar. Fünf falsche
+Einrichtungscodes hielten das Einrichten für alle eine Stunde an und verwarfen den gültigen Code. Auch die
+Bestätigung in einer laufenden Sitzung scheiterte während der Sperre.
+
+Jetzt (Abschnitt „Gegen Durchprobieren“): Eine gültige Signatur geht immer durch, die Bremse hält nur
+Fehlschläge auf. Gezählt wird nur mit offener Herausforderung und bekanntem Passkey. Die Einrichtungsruhe
+gilt nur je IP, kein Code wird verworfen; `einrichten.mjs code` hebt sie auf, `einrichten.mjs entsperren`
+hebt Bremse und Ruhe auf.
+
+**Antwort 7 des Betreibers** („Sperre nach 10 Fehlversuchen“) bleibt als Bremse: Nach 10 Fehlschlägen in 10
+Minuten antwortet der Dienst 15 Minuten lang auf jeden weiteren Fehlschlag mit 429, Icinga meldet es. Sie
+sperrt aber den richtigen Passkey nicht aus. Raten verhindert ein Passkey ohnehin; eine Sperre, die auch die
+gültige Anmeldung anhält, hätte nur Angreifern genützt, die den Betreiber aussperren wollen.
+
+### Niedrige Befunde
+
+- **N1:** Ins Protokoll kommen nur feste Gründe (`GRUENDE` in `gemeinsam.mjs`), nie der Fehlertext der
+  Bibliothek. Die Konsole bekommt bei Datenbankfehlern nur Code und Meldung, keine Werte.
+- **N2:** höchstens 256 offene Herausforderungen, Abgelaufenes fällt beim Anlegen weg; die Bremsen je IP
+  und der vertraute Proxy kennen IPv6 (Bündelung je /64, CIDR in `LEITSTAND_VERTRAUTER_PROXY`).
+- **N3:** siehe H1, Spaltenrechte auf `bestenliste_lauf`.
+- Außerdem: `supportedAlgorithmIDs` auch beim Anlegen eines Passkeys; `/api/bestenliste` ohne volle
+  Profil-ID; `LEITSTAND_SCHEMA` wird geprüft.
+
+### Umstellung im Betrieb
+
+Einmalig, als Superuser (`psql`), Rollennamen wie im Plan; `abgleich` steht für die heutige Rolle des
+Abgleichs, `<db>` für die Datenbank.
+
+**1. Rollen des Leitstands** (neu oder ergänzt):
+
+```sql
+CREATE ROLE leitstand_leser NOLOGIN;
+CREATE ROLE leitstand_loescher NOLOGIN;
+GRANT leitstand_leser, leitstand_loescher TO leitstand;
+ALTER ROLE leitstand        SET search_path = pg_catalog, pg_temp;
+ALTER ROLE leitstand        SET row_security = off;
+ALTER ROLE leitstand_dienst SET search_path = pg_catalog, pg_temp;
+ALTER ROLE leitstand_dienst SET row_security = off;
+```
+
+**2. Eigene Besitzerrolle des Abgleichs** (empfohlen, in einer Transaktion):
+
+```sql
+BEGIN;
+CREATE ROLE abgleich_besitzer LOGIN PASSWORD '…';           -- Passwort als eigenes Geheimnis
+ALTER TABLE public.abgleich_migration OWNER TO abgleich_besitzer;
+ALTER TABLE public.abgleich_profil    OWNER TO abgleich_besitzer;
+ALTER TABLE public.abgleich_kopplung  OWNER TO abgleich_besitzer;
+ALTER TABLE public.abgleich_geloescht OWNER TO abgleich_besitzer;
+ALTER TABLE public.bestenliste_lauf   OWNER TO abgleich_besitzer;   -- die Folge bestenliste_lauf_nr_seq zieht mit
+ALTER TABLE public.fehler_bericht     OWNER TO abgleich_besitzer;
+-- damit der laufende Abgleich bis zum ersten Migrationslauf weiterarbeitet (der vergibt dasselbe)
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.abgleich_profil, public.abgleich_kopplung,
+  public.abgleich_geloescht, public.bestenliste_lauf, public.fehler_bericht TO abgleich;
+GRANT SELECT ON public.abgleich_migration TO abgleich;
+GRANT USAGE, SELECT ON SEQUENCE public.bestenliste_lauf_nr_seq TO abgleich;
+GRANT USAGE, CREATE ON SCHEMA public TO abgleich_besitzer;
+REVOKE CREATE ON SCHEMA public FROM abgleich, PUBLIC;
+REVOKE CREATE ON DATABASE <db> FROM abgleich, PUBLIC;
+COMMIT;
+```
+
+Gehört der Rolle `abgleich` die Datenbank oder das Schema `public`, zuerst
+`ALTER DATABASE <db> OWNER TO abgleich_besitzer;` und `ALTER SCHEMA public OWNER TO abgleich_besitzer;` –
+Besitzer dürfen immer anlegen. Prüfen (alles muss `f` sein):
+
+```sql
+SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'abgleich';
+SELECT pg_has_role('abgleich', d.datdba, 'USAGE') FROM pg_database d WHERE datname = current_database();
+SELECT has_schema_privilege('abgleich', 'public', 'CREATE');
+SELECT pg_has_role('abgleich', c.relowner, 'USAGE') FROM pg_class c WHERE c.oid = 'public.abgleich_profil'::regclass;
+```
+
+Der Migrationslauf prüft dasselbe und bricht sonst ab. Die Umstellung ist gegen ein echtes Postgres
+nachgespielt: Abgleich startet vor und nach jedem Schritt, seine Laufzeitrolle kann danach weder eine
+Zeilenrichtlinie setzen noch eine Tabelle anlegen, umbenennen oder ein Schema anlegen.
+
+**3. Reihenfolge der Dienste**, jeder neue Lauf vor dem, der von ihm abhängt (`depends_on` mit
+`service_completed_successfully`):
+
+1. `abgleich-migration` (neu, Image des Abgleichs): `node server/abgleich-einrichten.mjs migrieren`,
+   `PGUSER=abgleich_besitzer` mit dessen Passwortdatei in `ABGLEICH_DB_PASSWORT_DATEI`,
+   `ABGLEICH_DIENST_ROLLEN=abgleich` (mit Komma die Rolle des Prüfers, falls er eine eigene hat),
+   `ABGLEICH_LEITSTAND_LESER=leitstand_leser`. Läuft bei jedem Start einmal und endet.
+2. `abgleich` und `pruefer` wie bisher, nach der Migration.
+3. `leitstand-migration` wie bisher (übergibt die Funktionen an Leser und Löscher).
+4. `leitstand`.
+
+Ohne Schritt 2 und ohne `abgleich-migration` funktioniert Schritt 1 auch: Dann vergibt der Abgleich die
+Leserechte beim Start selbst. Ein Release mit neuer Migration des Abgleichs braucht nach der Umstellung den
+Migrationslauf; ohne ihn bricht der Abgleich mit einer klaren Meldung ab.
+
+**Rückweg** (falls nötig):
+
+```sql
+BEGIN;
+ALTER TABLE public.abgleich_migration OWNER TO abgleich;    -- ebenso die anderen fünf Tabellen
+GRANT CREATE ON SCHEMA public TO abgleich;
+COMMIT;
+```
+
+Dann den Dienst `abgleich-migration` aus der Compose-Datei nehmen; der Abgleich migriert und vergibt wieder
+selbst. `abgleich_besitzer` kann bleiben oder mit `DROP OWNED BY abgleich_besitzer; DROP ROLE
+abgleich_besitzer;` gehen (erst nach dem Übertragen der Tabellen). Die Rollen des Leitstands aus Schritt 1
+bleiben in jedem Fall.
 
 ## Umfang
 
@@ -746,7 +915,8 @@ Am 31.12.2026 hat der Betreiber alle zwölf Fragen so beantwortet, wie empfohlen
    in der Liste. Keine Klarnamen von Kindern.
 5. **Protokoll:** 400 Tage. Einträge zu gelöschten Profilen verlieren sofort Profil-ID und Werte.
 6. **Einrichtungscode** über die Kommandozeile.
-7. **Sperre für alle:** 15 Minuten nach 10 Fehlversuchen in 10 Minuten, mit Meldung an Icinga.
+7. **Sperre für alle:** 15 Minuten nach 10 Fehlversuchen in 10 Minuten, mit Meldung an Icinga. Umgesetzt als
+   Bremse für Fehlschläge: Der richtige Passkey kommt auch dann durch (Abschnitt „Nach der Sicherheitsprüfung“).
 8. **Frische Bestätigung** nur für Passkeys anlegen und sperren.
 9. **Profile ansehen** wird protokolliert.
 10. **Stellen in Fehlerberichten auflösen** mit den Quellkarten des Baus, in Stufe 2.

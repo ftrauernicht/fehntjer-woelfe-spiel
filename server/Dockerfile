@@ -32,7 +32,7 @@ WORKDIR /app
 # "type": "module" fuer src/logik/*.ts - im Repo steht es in der package.json der Wurzel.
 RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
-COPY server/package.json server/abgleich-dienst.mjs server/datenbank.mjs server/netz.mjs server/bestenliste.mjs server/fehlerberichte.mjs ./server/
+COPY server/package.json server/abgleich-dienst.mjs server/abgleich-einrichten.mjs server/datenbank.mjs server/netz.mjs server/bestenliste.mjs server/fehlerberichte.mjs ./server/
 COPY src/logik ./src/logik
 # Eigene UID statt "node" (1000): ein unprivilegierter Benutzer, der sonst niemandem gehoert.
 USER 10001:10001

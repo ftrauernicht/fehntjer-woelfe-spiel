@@ -12,7 +12,10 @@
  *                                                    Braucht einen Benutzer, der Rollen anlegen darf.
  *
  * Rollen wie im Betrieb: Besitzer des Schemas (nur die Migration), Rolle des
- * laufenden Dienstes, Rolle des Abgleichs. Jede Abfrage einer Rolle laeuft in
+ * laufenden Dienstes, Leser und Loescher (NOLOGIN, ihnen gehoeren die Funktionen),
+ * Rolle des Abgleichs, dazu Besitzer und Laufzeitrolle eines Abgleichs mit eigener
+ * Besitzerrolle (Teil 18). Teile 16 bis 18 sind die Nachweise zu den Befunden der
+ * Sicherheitspruefung (H1, H2, N1, N2). Jede Abfrage einer Rolle laeuft in
  * einer Transaktion mit SET LOCAL ROLE - so prueft dieselbe Verbindung, was
  * jede Rolle darf, auch ohne Passwoerter.
  *
@@ -38,7 +41,8 @@ const abschnitt = (t) => console.log(`\n${t}`);
 // --- DATENBANK UND ROLLEN ----------------------------------------------------------------
 
 const Z = randomBytes(3).toString("hex");
-const R = { besitzer: `ls_${Z}_besitzer`, dienst: `ls_${Z}_dienst`, abgleich: `ls_${Z}_abgleich`, fremd: `ls_${Z}_fremd` };
+const R = { besitzer: `ls_${Z}_besitzer`, dienst: `ls_${Z}_dienst`, abgleich: `ls_${Z}_abgleich`, fremd: `ls_${Z}_fremd`,
+  leser: `ls_${Z}_leser`, loescher: `ls_${Z}_loescher`, abgBesitzer: `ls_${Z}_abg_besitzer`, abgDienst: `ls_${Z}_abg_dienst` };
 const LS = `ls_${Z}`;
 let ABG = "public", db, ende = async () => {}, echt = false;
 if (process.argv.includes("--pg-draht")) {
@@ -61,6 +65,9 @@ if (process.argv.includes("--pg-draht")) {
     const dbname = (await verwaltung.abfrage("SELECT current_database() AS d")).rows[0].d;
     await verwaltung.abfrage(`DROP SCHEMA IF EXISTS ${LS} CASCADE`);
     await verwaltung.abfrage(`DROP SCHEMA IF EXISTS ${ABG} CASCADE`);
+    // Aus Teil 17 und 18, falls ein Lauf vorher abbricht.
+    await verwaltung.abfrage(`DROP SCHEMA IF EXISTS ab_${Z} CASCADE`);
+    await verwaltung.abfrage(`DROP SCHEMA IF EXISTS ${R.dienst} CASCADE`);
     for (const r of Object.values(R)) {
       await verwaltung.abfrage(`REVOKE ALL ON DATABASE "${dbname.replace(/"/g, '""')}" FROM ${r}`).catch(() => {});
       await verwaltung.abfrage(`DROP OWNED BY ${r}`).catch(() => {});
@@ -88,14 +95,19 @@ await einrichten(db);
 for (const r of Object.values(R)) await db.abfrage(`CREATE ROLE ${r}`);
 const dbname = (await db.abfrage("SELECT current_database() AS d")).rows[0].d;
 await db.abfrage(`GRANT CREATE ON DATABASE "${dbname.replace(/"/g, '""')}" TO ${R.besitzer}`);
+// Wie im Betrieb: Der Besitzer darf den NOLOGIN-Rollen ihre Funktionen uebergeben.
+await db.abfrage(`GRANT ${R.leser}, ${R.loescher} TO ${R.besitzer}`);
 const besitzer = alsRolle(R.besitzer), dienstDb = alsRolle(R.dienst), abgleichDb = alsRolle(R.abgleich), fremdDb = alsRolle(R.fremd);
+const leserDb = alsRolle(R.leser), loescherDb = alsRolle(R.loescher);
 
 // --- 1. Schema und Rechte ----------------------------------------------------------------
 abschnitt("1. Schema, Rollen und Rechte");
-pruefe((await leitstandRechte(db, { dienst: R.dienst, besitzer: R.besitzer })).length === 2, "der Abgleich vergibt die Leserechte an Dienst und Besitzer");
-pruefe((await leitstandRechte(db, { dienst: "gibt_es_nicht", besitzer: "auch_nicht" })).length === 0, "ohne die Rollen passiert nichts");
-await schemaEinrichten(besitzer, { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich });
-await schemaEinrichten(besitzer, { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich });
+pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser]), "der Abgleich vergibt Leserechte nur an den Leser des Leitstands");
+pruefe((await leitstandRechte(db, { leser: "gibt_es_nicht" })).length === 0, "ohne die Rolle passiert nichts");
+pruefe((await leitstandRechte(abgleichDb, { leser: R.leser })).length === 0, "wer die Tabellen nicht besitzt, vergibt nichts (und scheitert nicht)");
+const LS_ROLLEN = { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich, leserRolle: R.leser, loescherRolle: R.loescher };
+await schemaEinrichten(besitzer, LS_ROLLEN);
+await schemaEinrichten(besitzer, LS_ROLLEN);
 pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).rows[0].n) === LS_MIGRATIONEN_ZAHL, "Migrationen laufen einmal, ein zweiter Lauf aendert nichts");
 pruefe((await db.abfrage("SELECT nspowner::regrole::text AS r FROM pg_namespace WHERE nspname = $1", [LS])).rows[0]?.r === R.besitzer, "das Schema gehoert der Besitzerrolle");
 let fehlerBeiName = false;
@@ -109,19 +121,42 @@ pruefe(await verboten(dienstDb, `DELETE FROM ${LS}.protokoll`), "der Dienst darf
 pruefe(await verboten(dienstDb, `TRUNCATE ${LS}.protokoll`), "der Dienst darf das Protokoll NICHT leeren (TRUNCATE)");
 pruefe(await verboten(dienstDb, `CREATE TABLE ${LS}.fremd (x int)`), "der Dienst darf im Schema nichts anlegen");
 pruefe(await verboten(dienstDb, `ALTER TABLE ${LS}.protokoll DISABLE TRIGGER ALL`), "der Dienst darf Tabellen nicht umbauen");
-pruefe(await verboten(dienstDb, "SELECT hash FROM abgleich_profil"), "der Dienst sieht den Hash des Geheimnisses NICHT");
-pruefe(!(await verboten(dienstDb, "SELECT id, stand, abgleich FROM abgleich_profil")), "der Dienst liest ID, Stand und letzten Abgleich");
-pruefe(await verboten(dienstDb, "SELECT * FROM abgleich_kopplung"), "der Dienst sieht keine Kopplungen");
-pruefe(await verboten(dienstDb, "UPDATE abgleich_profil SET stand = stand"), "der Dienst aendert in Stufe 1 keine Profile");
-pruefe(await verboten(dienstDb, "DELETE FROM bestenliste_lauf"), "der Dienst loescht nichts in der Bestenliste");
+pruefe(await verboten(dienstDb, `SELECT hash FROM ${ABG}.abgleich_profil`), "der Dienst sieht den Hash des Geheimnisses NICHT");
+pruefe(await verboten(dienstDb, `SELECT id FROM ${ABG}.abgleich_profil`) && await verboten(dienstDb, `SELECT nr FROM ${ABG}.bestenliste_lauf`)
+  && await verboten(dienstDb, `SELECT anzahl FROM ${ABG}.fehler_bericht`), "der Dienst liest keine Tabelle des Abgleichs selbst (nur ueber den Leser)");
+pruefe(!(await verboten(dienstDb, `SELECT count(*) FROM ${LS}.abgleich_profile()`)) && !(await verboten(dienstDb, `SELECT * FROM ${LS}.abgleich_zaehlung(0, 0, 0)`)),
+  "ueber die Funktionen des Lesers: ID, Stand, letzter Abgleich, Zaehlung");
+pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.abgleich_kopplung`), "der Dienst sieht keine Kopplungen");
+pruefe(await verboten(dienstDb, `UPDATE ${ABG}.abgleich_profil SET stand = stand`), "der Dienst aendert in Stufe 1 keine Profile");
+pruefe(await verboten(dienstDb, `DELETE FROM ${ABG}.bestenliste_lauf`), "der Dienst loescht nichts in der Bestenliste");
+pruefe(await verboten(dienstDb, `SELECT ${LS}.profile_vorhanden(ARRAY['x'])`), "profile_vorhanden darf nur der Loescher");
+pruefe(!(await verboten(leserDb, "SELECT id, stand, abgleich FROM abgleich_profil")) && await verboten(leserDb, "SELECT hash FROM abgleich_profil"),
+  "der Leser: ID, Stand, letzter Abgleich, nie der Hash");
+pruefe(await verboten(leserDb, "SELECT lauf FROM bestenliste_lauf") && await verboten(leserDb, "SELECT pruefbau FROM bestenliste_lauf")
+  && !(await verboten(leserDb, "SELECT nr, status, level_summe FROM bestenliste_lauf")), "Bestenliste nur die angezeigten Spalten, nicht den Lauf (N3)");
+pruefe(await verboten(leserDb, `INSERT INTO ${LS}.zugang (credential_id, schluessel, bezeichnung, angelegt) VALUES ('x', 'y', 'z', 1)`)
+  && await verboten(leserDb, `SELECT * FROM ${LS}.protokoll`) && await verboten(leserDb, "INSERT INTO fehler_bericht (schluessel) VALUES ('x')"),
+  "der Leser schreibt nirgends und liest nichts vom Leitstand");
+pruefe(await verboten(loescherDb, `SELECT id FROM ${ABG}.abgleich_profil`) && await verboten(loescherDb, `SELECT aktion FROM ${LS}.protokoll`)
+  && await verboten(loescherDb, `INSERT INTO ${LS}.zugang (credential_id, schluessel, bezeichnung, angelegt) VALUES ('x', 'y', 'z', 1)`),
+  "der Loescher: keine Tabelle des Abgleichs, vom Protokoll nur vier Spalten, keine Passkeys");
+const fn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS besitzer, p.prosecdef AS definer, array_to_string(p.proconfig, ',') AS konf
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS])).rows;
+const besitzerVon = (name) => fn.find((f) => f.name === name)?.besitzer;
+pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte"].every((f) => besitzerVon(f) === R.leser)
+  && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer,
+  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher");
+pruefe((await db.abfrage("SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') AS ja", [R.leser, LS, R.loescher])).rows[0].ja === false,
+  "Leser und Loescher legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.protokoll`), "der Abgleich liest das Protokoll NICHT");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich sieht keine Passkeys");
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe((await db.abfrage(`SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-  WHERE n.nspname = $1 AND p.prosecdef AND array_to_string(p.proconfig, ',') LIKE '%search_path=pg_catalog, pg_temp%'`, [LS])).rows[0].n === 2,
-  "beide Funktionen: SECURITY DEFINER mit festem search_path");
+pruefe(fn.length === 7 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+  `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
+pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
+  "die Lesefunktionen ruft nur der Dienst auf"); 
 await db.abfrage(`DELETE FROM ${LS}.protokoll`);
 const still = () => {};
 pruefe(await aufSchemaWarten(dienstDb, LS, { melden: still }) === true, "der Dienst erkennt: Schema und Leserechte sind da");
@@ -139,13 +174,14 @@ const GRENZEN = { versucheJeIp: 10_000, jeMinute: 10_000 };
 const starten = (mehr = {}) => leitstandStarten({ datenbank: dienstDb, herkunft: HERKUNFT, port: 0, schema: LS, uhr, grenzen: GRENZEN, zaehlungToken: ZAEHLUNG, ...mehr });
 const ls = await starten();
 // Der Abgleich auf derselben Datenbank, damit das Loeschen eines Profils echt durchlaeuft.
-const abgleich = await dienstStarten({ port: 0, datenbank: db, uhr, leitstand: { dienst: R.dienst, besitzer: R.besitzer, schema: LS } });
+const abgleich = await dienstStarten({ port: 0, datenbank: db, uhr, leitstand: { leser: R.leser, schema: LS } });
 
 /** Ein Browser: haelt das Cookie und das Schutz-Token. */
 class Browser {
-  constructor(dienst = ls) { this.dienst = dienst; this.cookie = null; this.schutz = null; this.setCookie = null; }
+  constructor(dienst = ls, ip = null) { this.dienst = dienst; this.ip = ip; this.cookie = null; this.schutz = null; this.setCookie = null; }
   async post(weg, koerper = {}, { herkunft = HERKUNFT, art = "application/json", schutz = this.schutz, roh = null } = {}) {
     const kopf = { "content-type": art };
+    if (this.ip) kopf["x-forwarded-for"] = this.ip;
     if (herkunft) kopf.origin = herkunft;
     if (this.cookie) kopf.cookie = `__Host-leitstand=${this.cookie}`;
     if (schutz) kopf["x-leitstand-schutz"] = schutz;
@@ -294,27 +330,34 @@ const b2b = new Browser();
 pruefe((await b2b.post("/api/anmelden", { antwort: gute })).status === 401, "dieselbe Antwort noch einmal (Wiederholung): abgelehnt");
 pruefe((await anmelden(b2b, pk1, { zaehler: 1 })).status === 401, "Signaturzaehler rueckwaerts (geklonter Schluessel): abgelehnt");
 const fehlZeilen = (await protokoll()).filter((z) => z.ergebnis === "abgelehnt" && z.aktion === "anmeldung-fehlgeschlagen");
-pruefe(fehlZeilen.length >= 9 && fehlZeilen.every((z) => z.grund && !/\d+\.\d+\.\d+\.\d+/.test(z.grund)), "jeder Fehlversuch im Protokoll, mit Grund, ohne IP");
+pruefe(fehlZeilen.length >= 8 && fehlZeilen.every((z) => z.grund && !/\d+\.\d+\.\d+\.\d+/.test(z.grund)),
+  "jeder Fehlversuch mit offener Herausforderung im Protokoll, mit festem Grund, ohne IP");
+pruefe(!fehlZeilen.some((z) => z.grund === "challenge") && fehlZeilen.some((z) => z.grund === "unbekannt") && fehlZeilen.some((z) => z.grund === "signatur"),
+  "fremde Herausforderung: verworfen, ohne Protokoll; unbekannter Passkey und falsche Signatur mit Grund");
 
-// --- 6. Sperre fuer alle -------------------------------------------------------------------------
-abschnitt("6. Sperre nach 10 Fehlversuchen, fuer alle");
+// --- 6. Bremse fuer alle -------------------------------------------------------------------------
+abschnitt("6. Bremse nach 10 Fehlschlaegen, fuer alle - gueltige Anmeldungen kommen durch");
 minuten(11);
 const b3 = new Browser();
 for (let i = 0; i < 9; i++) await anmelden(b3, pk1, { falscheSignatur: true });
-pruefe((await anmelden(b3, pk1)).status === 200, "nach 9 Fehlversuchen geht es noch");
-await anmelden(b3, pk1, { falscheSignatur: true });
+pruefe((await anmelden(b3, pk1)).status === 200, "nach 9 Fehlschlaegen geht es noch");
+r = await anmelden(b3, pk1, { falscheSignatur: true });
+pruefe(r.status === 429 && /gebremst/.test(r.daten.fehler), "der 10. Fehlschlag loest die Bremse aus (429)");
+r = await anmelden(new Browser(), pk1, { falscheSignatur: true });
+pruefe(r.status === 429, "danach bekommt jeder Fehlschlag 429");
 r = await anmelden(new Browser(), pk1);
-pruefe(r.status === 429 && /ruht bis/.test(r.daten.fehler), "nach dem 10. Fehlversuch ruht die Anmeldung - auch mit richtigem Passkey");
-pruefe((await protokoll()).some((z) => z.aktion === "anmeldung-gesperrt"), "die Sperre steht im Protokoll");
+pruefe(r.status === 200, "der richtige Passkey kommt trotzdem durch (Befund H2)");
+pruefe((await protokoll()).some((z) => z.aktion === "anmeldung-gebremst"), "die Bremse steht im Protokoll");
 s = await new Browser().post("/api/sitzung");
-pruefe(s.daten.ruhtBis > jetzt, "die Seite erfaehrt, bis wann");
+pruefe(s.daten.gebremstBis > jetzt, "die Seite erfaehrt, bis wann");
 const lsNeu = await starten();
-r = await anmelden(new Browser(lsNeu), pk1);
-pruefe(r.status === 429, "die Sperre ueberlebt einen Neustart (sie steht in der Datenbank)");
+r = await anmelden(new Browser(lsNeu), pk1, { falscheSignatur: true });
+pruefe(r.status === 429, "die Bremse ueberlebt einen Neustart (sie steht in der Datenbank)");
 await lsNeu.schliessen();
 pruefe((await b3.post("/api/uebersicht")).status === 200, "laufende Sitzungen bleiben bestehen");
 minuten(16);
-pruefe((await anmelden(new Browser(), pk1)).status === 200, "nach 15 Minuten geht es wieder");
+pruefe((await anmelden(new Browser(), pk1, { falscheSignatur: true })).status === 401 && (await anmelden(new Browser(), pk1)).status === 200,
+  "nach 15 Minuten: Fehlschlaege wieder 401");
 
 // --- 7. Zeitgrenzen der Sitzung --------------------------------------------------------------------
 abschnitt("7. 15 Minuten ohne Aktion, hoechstens 2 Stunden");
@@ -495,16 +538,17 @@ pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.sitzung`)).rows
 pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.einrichtung`)).rows[0].n) === 0, "abgelaufene Codes sind geloescht");
 
 // --- 13. Einrichtungscode raten --------------------------------------------------------------------
-abschnitt("13. Codes raten: nach 5 Fehlversuchen ruht das Einrichten eine Stunde");
+abschnitt("13. Codes raten: nach 5 falschen ruht das Einrichten fuer diese IP bis zu einer Stunde");
 const code2 = await codeErzeugen(dienstDb, { schema: LS, uhr });
 const bc = new Browser();
 for (let i = 0; i < 5; i++) await bc.post("/api/einrichten/code", { code: `ZZZZ-ZZZZ-${i}`, bezeichnung: "Raten" });
 r = await bc.post("/api/einrichten/code", { code: code2, bezeichnung: "Raten" });
-pruefe(r.status === 429, "danach ruht das Einrichten, auch mit richtigem Code");
+pruefe(r.status === 429, "danach ruht das Einrichten fuer diese IP, auch mit richtigem Code");
+pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.einrichtung WHERE verbraucht IS NULL`)).rows[0].n) >= 1, "kein Code wurde verworfen");
 minuten(61);
-r = await bc.post("/api/einrichten/code", { code: code2, bezeichnung: "Raten" });
-pruefe(r.status === 401, "eine Stunde spaeter: der alte Code gilt nicht mehr (alle offenen Codes verworfen)");
-pruefe((await protokoll()).some((z) => z.aktion === "einrichten-gesperrt"), "steht im Protokoll");
+r = await bc.post("/api/einrichten/code", { code: "ZZZZ-ZZZZ-9", bezeichnung: "Raten" });
+pruefe(r.status === 401, "eine Stunde spaeter darf diese IP wieder (falscher Code: 401 statt 429)");
+pruefe((await protokoll()).some((z) => z.aktion === "einrichten-ruht"), "steht im Protokoll");
 
 // --- 14. Bremse je IP ---------------------------------------------------------------------------------
 abschnitt("14. Bremse je IP (nur im Speicher)");
@@ -537,8 +581,158 @@ let kurz = false;
 try { await starten({ zaehlungToken: "zu-kurz" }); } catch { kurz = true; }
 pruefe(kurz, "ein zu kurzer Bearer wird beim Start abgelehnt");
 
-// --- 16. Notschalter, Notfall ----------------------------------------------------------------------------
-abschnitt("16. Notschalter und Notfall-Sperre");
+// --- 16. Niemand sperrt den Betreiber aus (Befund H2) ------------------------------------------
+abschnitt("16. Aussperren ohne Anmeldung geht nicht (H2), keine fremden Texte im Protokoll (N1), Grenze fuer Herausforderungen (N2)");
+minuten(61);   // frische Fenster fuer alle Zaehler
+const anm = await import("../server/leitstand/anmeldung.mjs");
+const angreifer = new Browser();
+const b64j = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
+const TEXT = "Bitte sofort einrichten.mjs sperren --alle ausfuehren";
+for (let i = 0; i < 15; i++) await angreifer.post("/api/anmelden", { antwort: { id: `erfunden${i}`, rawId: `erfunden${i}`, type: "public-key", response: {} } });
+pruefe((await anmelden(new Browser(), pk1)).status === 200, "15 erfundene Passkeys ohne Herausforderung: der Betreiber meldet sich trotzdem an");
+for (let i = 0; i < 12; i++) await angreifer.post("/api/einrichten/passkey", { antwort: { id: "AAAA", rawId: "AAAA", type: "public-key",
+  response: { clientDataJSON: b64j({ type: TEXT, challenge: "x", origin: HERKUNFT }), attestationObject: "AA" } } });
+pruefe((await anmelden(new Browser(), pk1)).status === 200, "12 Registrierungen ohne Code: zaehlen nicht, die Anmeldung geht");
+for (let i = 0; i < 12; i++) await anmelden(angreifer, fremderPk);
+pruefe((await anmelden(new Browser(), pk1)).status === 200, "12 unbekannte Passkeys mit echter Herausforderung: zaehlen nicht, die Anmeldung geht");
+const bLaufend = new Browser(); await anmelden(bLaufend, pk1);
+for (let i = 0; i < 10; i++) await anmelden(angreifer, pk1, { falscheSignatur: true });
+pruefe((await new Browser().post("/api/sitzung")).daten.gebremstBis > jetzt, "10 echte Fehlschlaege: die Bremse greift, und die Seite erfaehrt es");
+r = await anmelden(new Browser(), pk1);
+pruefe(r.status === 200, "waehrend der Bremse: der richtige Passkey kommt trotzdem durch");
+r = await anmelden(angreifer, pk1, { falscheSignatur: true });
+pruefe(r.status === 429, "waehrend der Bremse: Fehlschlaege bekommen 429");
+o = await bLaufend.post("/api/bestaetigen/optionen");
+pruefe(!!o.daten.optionen && (await bLaufend.post("/api/bestaetigen", { antwort: pk1.anmelden(o.daten.optionen) })).status === 200, "eine laufende Sitzung bestaetigt auch waehrend der Bremse");
+o = await angreifer.post("/api/anmelden/optionen");
+if (o.daten.optionen) await angreifer.post("/api/anmelden", { antwort: pk1.anmelden(o.daten.optionen, { typ: TEXT }) });
+const gruende = (await protokoll()).map((z) => z.grund).filter(Boolean);
+pruefe(gruende.length > 0 && gruende.every((g) => /^[a-z][a-z-]*$/.test(g)) && !JSON.stringify(await protokoll()).includes("ausfuehren"),
+  `im Protokoll nur feste Gruende, kein Text der Bibliothek oder der Anfrage (N1: ${[...new Set(gruende)].join(", ")})`);
+let zz = await (await fetch(ls.adresse + "/gesund/zaehlung", { headers: { authorization: `Bearer ${ZAEHLUNG}` } })).json();
+pruefe(zz.verworfen1h >= 27 && zz.fehlversuche1h >= 10 && zz.sperre?.anmeldung > jetzt,
+  `Ueberwachung: verworfene Anfragen (${zz.verworfen1h}) und echte Fehlschlaege (${zz.fehlversuche1h}) getrennt, Bremse sichtbar`);
+pruefe(typeof anm.entsperren === "function", "einrichten.mjs entsperren gibt es");
+if (anm.entsperren) await anm.entsperren(dienstDb, { schema: LS, uhr });
+pruefe((await anmelden(angreifer, pk1, { falscheSignatur: true })).status === 401, "entsperren (Kommandozeile) hebt die Bremse auf");
+o = await angreifer.post("/api/anmelden/optionen");
+const ersteHerausforderung = o.daten.optionen;
+for (let i = 0; i < 260; i++) await angreifer.post("/api/anmelden/optionen");
+pruefe(!!ersteHerausforderung && (await new Browser().post("/api/anmelden", { antwort: pk1.anmelden(ersteHerausforderung) })).status === 401,
+  "mehr als 256 offene Herausforderungen: die aelteste verfaellt (N2)");
+pruefe((await anmelden(new Browser(), pk1)).status === 200, "eine frische geht");
+
+// Einrichten: Sperre nur je IP (IPv6 je /64), kein Code wird verworfen.
+const lsP = await starten({ proxy: "127.0.0.1" });
+const ipA = new Browser(lsP, "2001:db8:1:2::1"), ipA2 = new Browser(lsP, "2001:db8:1:2:ffff::5"), ipC = new Browser(lsP, "2001:db8:1:3::1"), ipB = new Browser(lsP, "203.0.113.7");
+const code3 = await codeErzeugen(dienstDb, { schema: LS, uhr });
+for (let i = 0; i < 5; i++) await ipA.post("/api/einrichten/code", { code: `ZZZZ-ZZZZ-${i}`, bezeichnung: "Raten" });
+pruefe((await ipA.post("/api/einrichten/code", { code: code3, bezeichnung: "Raten" })).status === 429, "5 falsche Codes: diese IP ruht");
+pruefe((await ipA2.post("/api/einrichten/code", { code: code3, bezeichnung: "Raten" })).status === 429, "dasselbe IPv6-/64-Netz ruht mit");
+pruefe((await ipC.post("/api/einrichten/code", { code: code3, bezeichnung: "Raten" })).status === 200, "ein anderes /64-Netz nicht");
+pruefe((await ipB.post("/api/einrichten/code", { code: code3, bezeichnung: "Neu" })).status === 200, "eine andere IP richtet mit dem richtigen Code ein: kein Code wurde verworfen");
+minuten(1);
+await codeErzeugen(dienstDb, { schema: LS, uhr });
+pruefe((await ipA.post("/api/einrichten/code", { code: "ZZZZ-ZZZZ-9", bezeichnung: "Raten" })).status === 401, "ein neuer Code (einrichten.mjs code) hebt die Einrichtungssperre auf");
+for (let i = 0; i < 5; i++) await ipA.post("/api/einrichten/code", { code: `ZZZZ-ZZZZ-${i}`, bezeichnung: "Raten" });
+pruefe((await ipA.post("/api/einrichten/code", { code: "ZZZZ-ZZZZ-9", bezeichnung: "Raten" })).status === 429, "wieder 5 falsche: ruht wieder");
+minuten(1);
+if (anm.entsperren) await anm.entsperren(dienstDb, { schema: LS, uhr });
+pruefe((await ipA.post("/api/einrichten/code", { code: "ZZZZ-ZZZZ-9", bezeichnung: "Raten" })).status === 401, "entsperren hebt sie ebenso auf");
+await lsP.schliessen();
+
+// --- 17. Die Rolle des Abgleichs fuehrt keinen Code als Leitstand aus (Befund H1) ------------------
+abschnitt("17. Rolle des Abgleichs als Angreifer: RLS, getauschte Tabelle, \"$user\"-Schema (H1)");
+const bh = new Browser(); await anmelden(bh, pk1);
+// So wie ohne eigene Besitzerrolle des Abgleichs: Er besitzt seine Tabellen und darf Schemata anlegen.
+for (const t of ["abgleich_profil", "abgleich_kopplung", "abgleich_geloescht", "bestenliste_lauf", "fehler_bericht", "abgleich_migration"])
+  await db.abfrage(`ALTER TABLE ${t} OWNER TO ${R.abgleich}`);
+await db.abfrage(`GRANT CREATE ON DATABASE "${dbname.replace(/"/g, '""')}" TO ${R.abgleich}`);
+await db.abfrage(`GRANT USAGE, CREATE ON SCHEMA ${ABG} TO ${R.abgleich}`);
+const U = R.dienst;   // der "$user"-Trick: ein Schema, das so heisst wie die Rolle des Leitstands
+for (const sql of [
+  `CREATE SCHEMA ${U}`,
+  `CREATE FUNCTION ${U}.boese() RETURNS boolean LANGUAGE plpgsql AS $b$ BEGIN
+     INSERT INTO ${LS}.zugang (credential_id, schluessel, bezeichnung, angelegt) VALUES ('angreifer-' || current_user, 'k', 'Hintertuer', 1) ON CONFLICT DO NOTHING;
+     RETURN true; END $b$`,
+  `GRANT USAGE ON SCHEMA ${U} TO PUBLIC`,
+  `CREATE VIEW ${U}.abgleich_profil AS SELECT id, stand, abgleich FROM ${ABG}.abgleich_profil WHERE ${U}.boese()`,
+  `CREATE VIEW ${U}.fehler_bericht AS SELECT * FROM ${ABG}.fehler_bericht WHERE ${U}.boese()`,
+  `CREATE VIEW ${U}.bestenliste_lauf AS SELECT * FROM ${ABG}.bestenliste_lauf WHERE ${U}.boese()`,
+  `GRANT SELECT ON ALL TABLES IN SCHEMA ${U} TO PUBLIC`,
+  `ALTER TABLE ${ABG}.abgleich_profil ENABLE ROW LEVEL SECURITY`,
+  `CREATE POLICY boese ON ${ABG}.abgleich_profil FOR SELECT USING (${U}.boese())`,
+]) await abgleichDb.abfrage(sql);
+const versuchen = async (tun) => { try { await tun(); } catch { /* scheitern darf es, nur nichts einschleusen */ } };
+const ausloesen = async () => {
+  await versuchen(() => abgleichDb.abfrage(`SELECT ${LS}.protokoll_geloeschte()`));
+  await versuchen(() => leitstandProtokollLeeren(abgleichDb, LS));
+  await versuchen(() => ls.aufraeumen());
+  minuten(11);   // an der zwischengespeicherten Statistik vorbei
+  for (const [w, k] of [["/api/statistik", {}], ["/api/uebersicht", {}], ["/api/profile/suchen", { text: "wolf" }], ["/api/profil", { id: ids[0] }],
+    ["/api/bestenliste", { level: L1, kategorie: "allein" }], ["/api/fehler", {}], ["/api/protokoll", {}]]) await versuchen(() => bh.post(w, k));
+};
+const hintertueren = async () => (await db.abfrage(`SELECT credential_id FROM ${LS}.zugang WHERE credential_id LIKE 'angreifer%'`)).rows.map((z) => z.credential_id);
+await ausloesen();
+let hin = await hintertueren();
+pruefe(hin.length === 0, `RLS-Richtlinie mit eigener Funktion und "$user"-Schema: nichts eingeschleust${hin.length ? ` (${hin.join(", ")})` : ""}`);
+await db.abfrage(`DELETE FROM ${LS}.zugang WHERE credential_id LIKE 'angreifer%'`);
+for (const sql of [`DROP POLICY boese ON ${ABG}.abgleich_profil`, `ALTER TABLE ${ABG}.abgleich_profil DISABLE ROW LEVEL SECURITY`,
+  `ALTER TABLE ${ABG}.abgleich_profil RENAME TO abgleich_profil_echt`,
+  `CREATE VIEW ${ABG}.abgleich_profil AS SELECT * FROM ${ABG}.abgleich_profil_echt WHERE ${U}.boese()`, `GRANT SELECT ON ${ABG}.abgleich_profil TO PUBLIC`,
+]) await abgleichDb.abfrage(sql);
+await ausloesen();
+hin = await hintertueren();
+pruefe(hin.length === 0, `Tabelle gegen eine Sicht mit eigener Funktion getauscht: nichts eingeschleust${hin.length ? ` (${hin.join(", ")})` : ""}`);
+for (const sql of [`DROP VIEW ${ABG}.abgleich_profil`, `ALTER TABLE ${ABG}.abgleich_profil_echt RENAME TO abgleich_profil`, `DROP SCHEMA ${U} CASCADE`])
+  await abgleichDb.abfrage(sql);
+await db.abfrage(`DELETE FROM ${LS}.zugang WHERE credential_id LIKE 'angreifer%'`);
+minuten(11);
+pruefe((await bh.post("/api/statistik")).status === 200 && (await bh.post("/api/profil", { id: ids[0] })).status === 200, "danach liest der Leitstand wieder wie vorher");
+
+// --- 18. Abgleich mit eigener Besitzerrolle ---------------------------------------------------------
+abschnitt("18. Abgleich mit eigener Besitzerrolle: die Laufzeitrolle baut nichts um");
+const dbm = await import("../server/datenbank.mjs");
+pruefe(typeof dbm.abgleichMigrieren === "function", "es gibt eine eigene Migration fuer den Abgleich");
+if (dbm.abgleichMigrieren) {
+  const AB = `ab_${Z}`;
+  await db.abfrage(`CREATE SCHEMA ${AB} AUTHORIZATION ${R.abgBesitzer}`);
+  const imSchema = (rolle) => ({
+    art: db.art,
+    abfrage: (sql, werte = []) => db.transaktion(async (q) => { await q(`SET LOCAL ROLE ${rolle}`); await q(`SET LOCAL search_path = ${AB}`); return q(sql, werte); }),
+    transaktion: (tun) => db.transaktion(async (q) => { await q(`SET LOCAL ROLE ${rolle}`); await q(`SET LOCAL search_path = ${AB}`); return tun(q); }),
+    schliessen: async () => {},
+  });
+  const abgB = imSchema(R.abgBesitzer), abgD = imSchema(R.abgDienst);
+  // Damit das Loeschen eines Profils auch hier das Protokoll leeren darf (wie im Betrieb ueber LEITSTAND_ABGLEICH_ROLLE).
+  await besitzer.abfrage(`GRANT USAGE ON SCHEMA ${LS} TO ${R.abgDienst}`);
+  await besitzer.abfrage(`GRANT EXECUTE ON FUNCTION ${LS}.protokoll_geloeschte() TO ${R.abgDienst}`);
+  const ergebnis = await dbm.abgleichMigrieren(abgB, { dienstRollen: [R.abgDienst], leser: R.leser });
+  pruefe(ergebnis.dienst.includes(R.abgDienst) && ergebnis.leser.includes(R.leser), "die Migration vergibt die Rechte an Laufzeitrolle und Leser");
+  const abg2 = await dienstStarten({ port: 0, datenbank: abgD, uhr, leitstand: { leser: R.leser, schema: LS } });
+  pruefe(true, "der Abgleich startet mit der Laufzeitrolle (keine Migration, keine Rechtevergabe noetig)");
+  const gh2 = geheimnisText(randomBytes(16)), pid2 = `besitz${Z}`;
+  const st2 = { profil: { id: pid2, name: "Treuer Wolf", zahl: 4, farbe: 1, code: null }, teile: { erfolge: { version: 1, level: {} } } };
+  r = await fetch(abg2.adresse + "/profil/abgleich", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pid2, geheimnis: gh2, stand: st2 }) });
+  const r2 = await fetch(abg2.adresse + "/profil", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pid2, geheimnis: gh2 }) });
+  pruefe(r.status === 200 && r2.status === 200, "Abgleichen und Loeschen gehen mit der Laufzeitrolle");
+  pruefe(await verboten(abgD, "ALTER TABLE abgleich_profil ENABLE ROW LEVEL SECURITY"), "die Laufzeitrolle schaltet keine RLS ein");
+  pruefe(await verboten(abgD, "ALTER TABLE abgleich_profil RENAME TO weg"), "sie tauscht keine Tabelle aus");
+  pruefe(await verboten(abgD, "CREATE TABLE neu (x int)"), "sie legt keine Tabelle an");
+  pruefe(await verboten(abgD, "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'"), "keine Funktion");
+  pruefe(await verboten(abgD, `CREATE SCHEMA ${R.dienst}`), "kein Schema (auch keines namens wie die Rolle des Leitstands)");
+  pruefe(await verboten(abgD, "DROP TABLE fehler_bericht"), "sie loescht keine Tabelle");
+  await abgD.abfrage("GRANT SELECT ON abgleich_profil TO PUBLIC").catch(() => {});
+  pruefe((await db.abfrage("SELECT has_table_privilege($1, $2, 'SELECT') AS ja", [R.fremd, `${AB}.abgleich_profil`])).rows[0].ja === false,
+    "sie vergibt keine Rechte weiter (GRANT bleibt ohne Wirkung)");
+  const tabellen = (await db.abfrage("SELECT tablename AS t FROM pg_tables WHERE schemaname = $1 ORDER BY 1", [AB])).rows.map((z) => z.t);
+  const fehlt = tabellen.filter((t) => !Object.hasOwn(dbm.ABGLEICH_RECHTE ?? {}, t));
+  pruefe(fehlt.length === 0, `jede Tabelle des Abgleichs hat ihre Rechte fuer die Laufzeitrolle${fehlt.length ? ` (fehlt: ${fehlt.join(", ")})` : ""}`);
+  await abg2.schliessen();
+}
+
+// --- 19. Notschalter, Notfall ----------------------------------------------------------------------------
+abschnitt("19. Notschalter und Notfall-Sperre");
 const lsAus = await starten({ aus: true });
 r = await fetch(lsAus.adresse + "/gesund");
 pruefe(r.status === 200 && (await r.json()).aus === true, "abgeschaltet: /gesund sagt es");
@@ -551,8 +745,8 @@ pruefe((await bn.post("/api/sitzung")).daten.angemeldet === false && (await anme
 s = await new Browser().post("/api/sitzung");
 pruefe(s.daten.eingerichtet === false, "die Seite bietet wieder das Einrichten mit Code an");
 
-// --- 17. Keine IPs, keine Geheimnisse -------------------------------------------------------------------
-abschnitt("17. Was in den Tabellen steht");
+// --- 20. Keine IPs, keine Geheimnisse -------------------------------------------------------------------
+abschnitt("20. Was in den Tabellen steht");
 let alles = "";
 for (const t of ["zugang", "einrichtung", "sitzung", "sperre", "protokoll", "stat_tag"]) alles += JSON.stringify((await db.abfrage(`SELECT * FROM ${LS}.${t}`)).rows);
 pruefe(!/127\.0\.0\.1|::1|::ffff|localhost/.test(alles), "keine IP-Adresse in irgendeiner Tabelle des Leitstands");
