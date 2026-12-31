@@ -5,7 +5,8 @@
  * Speicher und ohne Bild: eine Levelszene, die einen Lauf (logik/lauf.ts)
  * vom ersten Bild bis zum Tor nachrechnet und sagt, was dabei herauskommt.
  * Der Pruef-Arbeiter (server/pruefer/) oeffnet sie in einem kopflosen
- * Chromium und ruft `__pruefseite.nachspielen(lauf)`.
+ * Chromium und ruft `__pruefseite.nachspielen(lauf)` - fuer ein Level aus dem
+ * Levelmaker `__pruefseite.nachspielen(lauf, bauplan)` (ADR 0094, noch nicht im Dienst).
  *
  * Gebaut wird sie getrennt vom Spiel (`vite build --mode pruefen`, nach
  * ausgabe/pruefen/), damit die ausgelieferte Seite sich nicht aendert. Im
@@ -20,6 +21,8 @@ import { SzeneProbe } from "./spiel/szene-probe.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { laufPruefen } from "./logik/lauf.js";
+import { laufzeitLevelLoeschen, levelEintrag } from "./logik/level-liste.js";
+import { bauplanEintragen } from "./spiel/bauplan-laden.js";
 
 adressenEinsetzen();
 
@@ -58,31 +61,59 @@ spiel.events.once(Phaser.Core.Events.READY, () => {
   if (r) { r.preRender = nichts; r.postRender = nichts; }
 });
 
-let geladen: { level: string; spieler: number } | null = null;
+let geladen: { level: string; spieler: number; daten: unknown } | null = null;
 
 /** Die Levelszene fuer dieses Level und diese Spielerzahl - neu gestartet, wenn noetig. */
 async function szeneFuer(level: string, spieler: number): Promise<SzeneProbe> {
   let s = spiel.scene.getScene("probe") as SzeneProbe | null;
-  if (s && geladen?.level === level && geladen.spieler === spieler) return s;
+  // Auch neu, wenn unter demselben Namen jetzt andere Daten stehen (ein Bauplan kam oder ging).
+  const daten = levelEintrag(level)?.daten;
+  if (s && geladen?.level === level && geladen.spieler === spieler && geladen.daten === daten) return s;
   const fertig = new Promise<void>((r) => {
     const warten = () => { const x = spiel.scene.getScene("probe") as SzeneProbe | null; x?.events.once(Phaser.Scenes.Events.CREATE, () => r()); };
     if (s) { s.events.once(Phaser.Scenes.Events.CREATE, () => r()); spiel.scene.start("probe", { level, spieler }); }
     else { spiel.scene.add("probe", new SzeneProbe(level, spieler), false); warten(); spiel.scene.start("probe", { level, spieler }); }
   });
   await fertig;
-  geladen = { level, spieler };
+  geladen = { level, spieler, daten };
   s = spiel.scene.getScene("probe") as SzeneProbe;
   return s;
 }
 
-/** Ein Lauf hin, das Ergebnis des Nachspielens zurueck (oder `fehler`, wenn er schon in der Form nicht taugt). */
-async function nachspielen(roh: unknown) {
-  const p = laufPruefen(roh);
-  if (!p.ok) return { fehler: p.fehler };
-  const t0 = performance.now();
-  const s = await szeneFuer(p.daten.lauf.level, p.daten.lauf.spieler);
-  const e = await s.laufAbspielen(p.daten.lauf);
-  return { ...e, ms: Math.round(performance.now() - t0) };
+/**
+ * Ein Lauf hin, das Ergebnis des Nachspielens zurueck (oder `fehler`, wenn er schon in der Form nicht taugt).
+ *
+ * MIT BAUPLAN (ADR 0094, vorbereitet fuer den Markt in Stufe 3): Lauf und Bauplan hin, der Lauf wird im
+ * Level des Bauplans nachgespielt. Der Bauplan ist so wenig vertrauenswuerdig wie der Lauf und wird streng
+ * gelesen (logik/bauplan.ts); taugt er nicht, kommt `fehler: "bauplan"` mit den Gruenden zurueck. Er gilt
+ * nur fuer diesen einen Lauf und ist danach wieder ausgetragen. Ein umgewandeltes eingebautes Level (Kopf
+ * mit `eingebaut`) nimmt die Pruefseite nur im Entwicklungsserver an - fuer den Gleichheitsbeweis
+ * (werkzeug/bauplan-pruefen.mjs --browser); gebaut liest sie Bauplaene wie aus dem Netz.
+ */
+async function nachspielen(roh: unknown, bauplanRoh?: unknown) {
+  if (bauplanRoh === undefined) {
+    const p = laufPruefen(roh);
+    if (!p.ok) return { fehler: p.fehler };
+    const t0 = performance.now();
+    const s = await szeneFuer(p.daten.lauf.level, p.daten.lauf.spieler);
+    const e = await s.laufAbspielen(p.daten.lauf);
+    return { ...e, ms: Math.round(performance.now() - t0) };
+  }
+  const herkunft = import.meta.env.DEV && (bauplanRoh as { kopf?: { eingebaut?: unknown } } | null)?.kopf?.eingebaut !== undefined
+    ? "eingebaut" : "netz";
+  const b = bauplanEintragen(bauplanRoh, herkunft);
+  if (!b.ok) return { fehler: "bauplan", gruende: b.fehler };
+  try {
+    const p = laufPruefen(roh, levelEintrag(b.name));
+    if (!p.ok) return { fehler: p.fehler };
+    const t0 = performance.now();
+    const s = await szeneFuer(p.daten.lauf.level, p.daten.lauf.spieler);
+    if (s.levelHerkunft !== "bauplan") throw new Error("Die Szene spielt nicht den Bauplan.");
+    const e = await s.laufAbspielen(p.daten.lauf);
+    return { ...e, ms: Math.round(performance.now() - t0), herkunft: s.levelHerkunft, bauplanPruefsumme: b.pruefsumme };
+  } finally {
+    laufzeitLevelLoeschen(b.name);
+  }
 }
 
 (globalThis as unknown as { __pruefseite: unknown }).__pruefseite = {

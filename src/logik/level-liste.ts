@@ -24,10 +24,14 @@ import * as Schleuse from "./level-schleuse.ts";
 import * as Wallhecken from "./level-wallhecken.ts";
 import * as Wieke from "./level-wieke.ts";
 
+/** Die Landschaften hinter einem Level (kunst/hintergrund.mjs). Auch ein Bauplan waehlt eine davon (logik/bauplan.ts). */
+export const KULISSEN = ["spetzerfehn", "ostgrossefehn", "leer", "greetsiel", "timmel", "fehnwinter", "strackholt", "eversmeer"] as const;
+export type Kulisse = typeof KULISSEN[number];
+
 export interface LevelEintrag {
   readonly name: string; readonly titel: string; readonly daten: Level;
   /** Welche Landschaft dahinter liegt (kunst/hintergrund.mjs). Auch sie ist keine Geometrie. */
-  readonly kulisse: "spetzerfehn" | "ostgrossefehn" | "leer" | "greetsiel" | "timmel" | "fehnwinter" | "strackholt" | "eversmeer";
+  readonly kulisse: Kulisse;
   /** Vorn im Level ist Morgen, hinten Nacht (spiel/tageslauf.ts). */
   readonly tag?: true;
   /** Laengster Platin-Weg in Sekunden, wenn nicht die allgemeine Regel gilt (ADR 0036, werkzeug/level-pruefen.mjs). */
@@ -76,8 +80,20 @@ export const BUEHNEN: readonly LevelEintrag[] = [
 /** Alles, was sich laden laesst - fuer `?level=`, Szene und level:pruefen. */
 export const ALLE_LEVEL: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVEL, ...BUEHNEN];
 
+/**
+ * LEVEL AUS EINEM BAUPLAN, zur Laufzeit eingetragen (ADR 0094, logik/bauplan.ts). Heute nur in der
+ * Entwicklung (`?bauplan=`) und auf der Pruefseite der Bestenliste. Ein Eintrag mit dem Namen eines
+ * eingebauten Levels tritt an dessen Stelle - so spielt der Gleichheitsbeweis ein eingebautes Level
+ * ueber den Bauplan, mit denselben Bildern, Archiven und Bestwegen. LEVEL_LISTE bleibt, wie sie ist.
+ */
+const laufzeit = new Map<string, LevelEintrag>();
+export const laufzeitLevelSetzen = (e: LevelEintrag): void => { laufzeit.set(e.name, e); };
+export const laufzeitLevelLoeschen = (name: string): void => { laufzeit.delete(name); };
+/** Kommt dieses Level gerade aus einem Bauplan? */
+export const ausBauplan = (name: string): boolean => laufzeit.has(name);
+
 export const levelEintrag = (name: string | null | undefined): LevelEintrag | undefined =>
-  ALLE_LEVEL.find((l) => l.name === name);
+  (name ? laufzeit.get(name) : undefined) ?? ALLE_LEVEL.find((l) => l.name === name);
 
 /**
  * Das naechste Level - oder keines, wenn dies das letzte ist. Die Saison und die Koop-Level sind

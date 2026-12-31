@@ -1,6 +1,6 @@
 # 0043 — Menü, Level-Editor, Fanshop und Level teilen: vorgemerkt, nicht gebaut
 
-- **Status:** Angenommen
+- **Status:** Angenommen; Regel 4 abgelöst durch [0094](0094-levelmaker-und-markt.md)
 - **Datum:** 2026-12-23
 - **Baut auf:** [0033](0033-level-sind-austauschbar.md), [0036](0036-laenge-ist-eine-regel.md)
 - **Betrifft:** künftige Arbeit; heute keine Zeile Code
@@ -38,3 +38,10 @@ Gebaut wird nichts davon. Für alles, was ab jetzt entsteht, gelten diese vier R
 - Das Menü ist das Gerüst für Editor, Fanshop und geteilte Level. Es kommt darum zuerst.
 - Punkte für den Fanshop lassen sich aus dem ableiten, was heute schon gespeichert wird
   (Pokale, Erfolge). Es braucht keinen zweiten Spielstand.
+
+## Nachtrag 31.12.2026: Regel 4 abgelöst durch 0094
+
+Der Betreiber hat entschieden, dass Level nur online geteilt werden, über den Markt und mit
+eingeschalteter Online-Funktion. Ein Austausch über Dateien ist nicht vorgesehen. Regel 4 gilt damit
+nicht mehr; geprüft wird ein geteiltes Level weiter mit denselben Regeln wie ein eingebautes, jetzt aus
+`src/logik/bauregeln.ts` ([0094](0094-levelmaker-und-markt.md)). Die Regeln 1 bis 3 gelten weiter.

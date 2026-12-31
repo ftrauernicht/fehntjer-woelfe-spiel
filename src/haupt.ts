@@ -3,6 +3,7 @@ import { kontextBewachen } from "./spiel/start-wache.js";
 import Phaser from "phaser";
 import * as W from "./logik/werte.js";
 import { levelEintrag } from "./logik/level-liste.js";
+import { bauplanAusAdresse } from "./spiel/bauplan-laden.js";
 import { bildBreite } from "./logik/bildformat.js";
 import { SzeneAuswahl } from "./spiel/szene-auswahl.js";
 import { SzeneFanshop } from "./spiel/szene-fanshop.js";
@@ -28,7 +29,9 @@ import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
  * der Liste von selbst.
  */
 const adresse = new URLSearchParams(location.search);
-const direkt = levelEintrag(adresse.get("level"));
+// Nur in der Entwicklung: `?bauplan=<name>` spielt ein Level aus einem Bauplan (ADR 0094). Im Bau faellt der Zweig weg.
+const bauplanLevel = import.meta.env.DEV ? bauplanAusAdresse(adresse) : null;
+const direkt = levelEintrag(bauplanLevel ?? adresse.get("level"));
 const spieler = adresse.get("spieler") === "2" ? 2 : 1;
 
 // Als App: erkennen, ob sie es schon ist, die Installation abfangen, Service Worker (ADR 0079).

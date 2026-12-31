@@ -225,3 +225,18 @@ Spiel ist mit `VITE_BESTENLISTE=an` gebaut. Der Prüf-Arbeiter läuft als eigene
 `deploy/pruefer.Dockerfile` mit einem Browser zugleich und ist von außen nicht erreichbar; die
 Vorlage oben ist damit betrieben. Der Schalter hinter der Elternschranke steht zuerst auf Aus.
 Offen bleiben Rechtsgrundlage und Texte und die Beobachtung echter Läufe aus Firefox und Safari.
+
+## Nachtrag 31.12.2026: Melden im Markt (0094)
+
+Für den Markt der Level aus dem Levelmaker kommt das Melden dazu ([0094](0094-levelmaker-und-markt.md)):
+feste Gründe statt Freitext, nach drei Meldungen verschiedener Profile ausgeblendet, bis der Betreiber
+entscheidet. Für die Bestenliste bleibt es bei Punkt 2: kein Freitext, keine Moderation. Die Prüfseite
+nimmt seit 0094 zu einem Lauf auch einen Bauplan an (`nachspielen(lauf, bauplan)`); der Dienst nutzt das
+erst mit dem Markt.
+
+Mit dem Leitstand (Stufe 3 von 0094) kann der Betreiber einem Profil einen Namen per Freitext geben. Ein
+solcher Name ist vom Server signiert und darf dann auch in der Liste stehen; Spieler selbst wählen
+weiter nur aus den Wortlisten. Der Betreiber kann Einträge für ungültig erklären, löschen und ändern
+(Zeit, Bälle, Rang); jeder Eingriff ist als „vom Betreiber korrigiert“ mit Grund gekennzeichnet, steht
+im Protokoll, und der ursprüngliche Wert lässt sich wiederherstellen. Im Leitstand bearbeiteter
+Fortschritt eines Profils kommt nicht von selbst in die Liste.

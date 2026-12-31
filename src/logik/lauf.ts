@@ -30,7 +30,7 @@
  * Dienst und Werkzeuge rechnen mit demselben Code.
  */
 import type { FernLauf } from "./fern.ts";
-import { startbar } from "./koop-stellen.ts";
+import { startbar, type KoopDaten } from "./koop-stellen.ts";
 import { ALLE_LEVEL, BUEHNEN, levelEintrag } from "./level-liste.ts";
 
 export const LAUF_ART = "fehntjer-woelfe-lauf";
@@ -253,7 +253,8 @@ const BAU = /^[A-Za-z0-9._-]{1,40}$/;
  * Liest einen Lauf, wie er ueber die Leitung kommt. Prueft nur die FORM:
  * ob er gelten KANN. Ob er gilt, sagt erst das Nachspielen.
  */
-export function laufPruefen(roh: unknown): { ok: true; daten: LaufDaten } | { ok: false; fehler: LaufFehler } {
+export function laufPruefen(roh: unknown, bauplanLevel?: { readonly name: string; readonly daten: KoopDaten }):
+  { ok: true; daten: LaufDaten } | { ok: false; fehler: LaufFehler } {
   const r = roh as Partial<Record<keyof Lauf, unknown>> | null;
   if (!r || typeof r !== "object" || Array.isArray(r) || r.art !== LAUF_ART || r.version !== LAUF_VERSION)
     return { ok: false, fehler: "form" };
@@ -265,8 +266,13 @@ export function laufPruefen(roh: unknown): { ok: true; daten: LaufDaten } | { ok
       // Ohne Feld: Fassung 1, die Laeufe vor ADR 0082. Eine Fassung, die dieser Bau nicht kennt, ist kein Lauf fuer ihn.
       || (r.regel !== undefined && !istRegel(r.regel)))
     return { ok: false, fehler: "form" };
-  if (typeof r.level !== "string" || !LISTEN_LEVEL.includes(r.level)) return { ok: false, fehler: "level" };
-  if ((r.spieler !== 1 && r.spieler !== 2) || !startbar(levelEintrag(r.level)!.daten, r.spieler))
+  // Mit einem Bauplan (ADR 0094, Pruefseite) gilt genau dessen Level. Ein Level aus dem Levelmaker steht in
+  // keiner Liste; ein eingebautes, als Bauplan geladen, braucht seine Liste wie sonst auch (keine Testbuehne).
+  if (typeof r.level !== "string") return { ok: false, fehler: "level" };
+  const eingebaut = ALLE_LEVEL.some((e) => e.name === r.level);
+  if (bauplanLevel ? r.level !== bauplanLevel.name || (eingebaut && !LISTEN_LEVEL.includes(r.level)) : !LISTEN_LEVEL.includes(r.level))
+    return { ok: false, fehler: "level" };
+  if ((r.spieler !== 1 && r.spieler !== 2) || !startbar(bauplanLevel?.daten ?? levelEintrag(r.level)!.daten, r.spieler))
     return { ok: false, fehler: "spieler" };
   const bilder = r.bilder as number;
   if (bilder < 1 || bilder > HOECHSTENS_BILDER) return { ok: false, fehler: "zu-lang" };

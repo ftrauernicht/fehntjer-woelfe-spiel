@@ -236,18 +236,18 @@ function gelaendeNarbe(von: number, bis: number, zeile: number, teile: Teile):
   // Wie in create(): Das Bild sitzt um die Narbe des linken Abschlusses hoeher.
   const bildY = k(zeile) - ml.oberkante;
   const n = pm.length;
+  // Die kleinste der bis zu drei Narben an dieser Spalte - ohne fuer jede Spalte eine Funktion zu bauen.
+  const kleiner = (best: number | null, v: number | null | undefined): number | null =>
+    v !== null && v !== undefined && (best === null || v < best) ? v : best;
   return (gx: number) => {
     if (gx < x0 || gx >= x1) return null;
     let best: number | null = null;
-    const nimm = (v: number | null | undefined) => {
-      if (v !== null && v !== undefined && (best === null || v < best)) best = v;
-    };
     if (gx >= lage.mitteVon && gx < lage.mitteBis) {
       const p = (((gx - lage.mitteVon) % (2 * n)) + 2 * n) % (2 * n);
-      nimm(pm[p < n ? p : 2 * n - 1 - p]);
+      best = kleiner(best, pm[p < n ? p : 2 * n - 1 - p]);
     }
-    if (gx >= lage.rechts && gx - lage.rechts < pr.length) nimm(pr[gx - lage.rechts]);
-    if (gx >= lage.links && gx - lage.links < pl.length) nimm(pl[gx - lage.links]);
+    if (gx >= lage.rechts && gx - lage.rechts < pr.length) best = kleiner(best, pr[gx - lage.rechts]);
+    if (gx >= lage.links && gx - lage.links < pl.length) best = kleiner(best, pl[gx - lage.links]);
     return best === null ? null : bildY + best;
   };
 }
@@ -456,7 +456,7 @@ export function schrankeFlaeche(level: LevelDaten, teile: Teile, torY: number): 
     wasser: false, beweglich: true };
 }
 
-type Strecke = readonly [number, number];
+export type Strecke = readonly [number, number];
 
 function vereinigen(s: readonly Strecke[]): Strecke[] {
   const sortiert = [...s].filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
@@ -496,7 +496,18 @@ const laenge = (s: readonly Strecke[]) => s.reduce((n, [a, b]) => n + (b - a), 0
  * seines Fahrbereichs. Wer dort steht, scheitert stattdessen an der
  * Pruefung "ragt in" - das ist die ehrlichere Meldung.
  */
-function freieTeile(f: Flaeche, alle: readonly Flaeche[]): Strecke[] {
+export function freieTeile(f: Flaeche, alle: readonly Flaeche[]): Strecke[] {
+  // Gemerkt je Flaechenliste: Jedes Teil fragt dieselben Flaechen derselben Liste. Eine Liste wird
+  // nach dem Bauen nicht mehr veraendert (levelPlatzieren baut fuer jeden Durchgang eine neue).
+  let je = frei.get(alle);
+  if (!je) { je = new Map(); frei.set(alle, je); }
+  let aus = je.get(f);
+  if (!aus) { aus = freieTeileRechnen(f, alle); je.set(f, aus); }
+  return aus;
+}
+const frei = new WeakMap<readonly Flaeche[], Map<Flaeche, Strecke[]>>();
+
+function freieTeileRechnen(f: Flaeche, alle: readonly Flaeche[]): Strecke[] {
   const deckt = alle
     .filter((g) => g !== f && !g.wasser && !g.beweglich
       && g.oben < f.oben && g.unten >= f.oben - HOECHSTE_LUFT
@@ -535,6 +546,10 @@ function stueckeUnter(fv: number, fb: number, kandidaten: readonly Flaeche[],
                       alle: readonly Flaeche[]): Stueck[] {
   const aus: Stueck[] = [];
   for (const f of kandidaten) {
+    // Eine Flaeche neben der Spanne hat darunter keine freien Stuecke - ohne freieTeile zu fragen.
+    // Das Ergebnis bleibt dasselbe; der Levelmaker prueft damit ein volles Level in wenigen
+    // Millisekunden (ADR 0094), vorher rechnete jedes Teil alle Flaechen des Levels durch.
+    if (f.bis <= fv || f.von >= fb) continue;
     for (const [a, b] of freieTeile(f, alle)) {
       const von = Math.max(a, fv), bis = Math.min(b, fb);
       if (bis > von) aus.push({ f, von, bis });
@@ -601,10 +616,11 @@ const quellen = (s: readonly Stueck[]) => [...new Set(s.map((x) => x.f.quelle))]
  */
 export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche[],
                         wahl?: Wahl): AuflageErgebnis {
-  const wo = `${teil.name} bei ${zahl(x, 2).replace(/0$/, "")}`;
+  // Nur fuer Meldungen - erst gebaut, wenn es eine gibt.
+  const wo = () => `${teil.name} bei ${zahl(x, 2).replace(/0$/, "")}`;
   const nein = (grund: string, rest: Partial<AuflageErgebnis> = {}): AuflageErgebnis =>
     ({ ok: false, y: null, getragenAnteil: 0, luftPx: 0, unterlage: "",
-       ebenen: 0, ...rest, grund: `${wo}: ${grund}` });
+       ebenen: 0, ...rest, grund: `${wo()}: ${grund}` });
 
   if (teil.auflage === "frei")
     return { ok: true, y: null, getragenAnteil: 0, luftPx: 0, unterlage: "frei", ebenen: 0 };
@@ -674,7 +690,7 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
       getragenAnteil: wasserAnteil, luftPx: 0, unterlage: quellen(wasserStuecke), ebenen: 1,
       ...(teil.auflage === "steckt" ? { steckt: { in: "wasser" as const, px: tiefe } } : {}) };
     const g = ragtIn(yFuss, spiegel);
-    if (g) return { ...ergebnis, ok: false, grund: `${wo}: ${ragtText(g)}` };
+    if (g) return { ...ergebnis, ok: false, grund: `${wo()}: ${ragtText(g)}` };
     return ergebnis;
   }
 
@@ -708,7 +724,7 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
    * abfallenden Abschluss liegt der Fuss nicht auf, auch wenn der Koerper
    * darunter weitergeht.
    */
-  const getragen: Strecke[] = [];
+  const getragen: [number, number][] = [];
   const kerben: Array<[number, number, number]> = [];
   let luft = 0;
   for (const s of tragen) {
@@ -722,7 +738,13 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
       if (b <= a) continue;
       const n = s.f.narbe(gx);
       const l = n === null ? Infinity : n - yFuss;
-      if (l <= HOECHSTE_LUFT) { getragen.push([a, b]); luft = Math.max(luft, l); }
+      if (l <= HOECHSTE_LUFT) {
+        // Anliegende Spalten gleich zusammen: vereinigen kaeme auf dieselben Strecken, nur langsamer.
+        const z = getragen[getragen.length - 1];
+        if (z && z[0] <= a && a <= z[1]) z[1] = Math.max(z[1], b);
+        else getragen.push([a, b]);
+        luft = Math.max(luft, l);
+      }
       else kerben.push([a, b, l]);
     }
   }
@@ -737,7 +759,7 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
     const sonstRichtig = genug(anteil) && !ragtIn(yFuss, ebene);
     return { ...ergebnis, ok: false,
       ...(sonstRichtig ? { aufBeweglichem: beweglich.f.quelle } : {}),
-      grund: `${wo}: steht auf ${beweglich.f.quelle} - beweglich; mitfahren `
+      grund: `${wo()}: steht auf ${beweglich.f.quelle} - beweglich; mitfahren `
         + `koennen bisher nur Baelle (R6)` };
   }
   if (!genug(anteil)) {
@@ -755,11 +777,11 @@ export function auflage(teil: AuflageTeil, x: number, flaechen: readonly Flaeche
       teile.push(l === Infinity
         ? `keine sichtbare Narbe bei ${kachelText(a, 2)}-${kachelText(b, 2)}`
         : `Narbe bis ${zahl(l)} px unter dem Fuss bei ${kachelText(a, 2)}-${kachelText(b, 2)}`);
-    return { ...ergebnis, ok: false, grund: `${wo}: nur ${Math.round(anteil * 100)} % `
+    return { ...ergebnis, ok: false, grund: `${wo()}: nur ${Math.round(anteil * 100)} % `
       + `des Fusses haben Boden (${teile.join(", ")})` };
   }
   const g = ragtIn(yFuss, ebene);
-  if (g) return { ...ergebnis, ok: false, grund: `${wo}: ${ragtText(g)}` };
+  if (g) return { ...ergebnis, ok: false, grund: `${wo()}: ${ragtText(g)}` };
   return ergebnis;
 }
 
@@ -984,7 +1006,11 @@ export type Befund = Platz;
 
 /** Jedes platzierte Teil mit seinem Ergebnis - auch die, die in Ordnung sind. */
 export function befundeLevel(level: LevelDaten, teile: Teile): Befund[] {
-  const p = levelPlatzieren(level, teile);
+  return befundeAus(levelPlatzieren(level, teile));
+}
+
+/** Wie befundeLevel, aus einer schon gerechneten Platzierung - wer auch die Flaechen braucht, platziert nur einmal. */
+export function befundeAus(p: Platzierung): Befund[] {
   return [...p.teile, ...p.verwaist.map((a, i): Befund => ({
     tabelle: "AUSNAHMEN", nr: i, name: a.tabelle, x: a.x, xLinks: a.x, auflage: "steht",
     y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,

@@ -149,6 +149,7 @@ const NICHT_IM_STAND: Record<string, string> = {
   info: "Atlasdaten, in jedem Lauf gleich",
   level: "die Leveldaten zu levelName - der Name steht im Stand und wird verglichen",
   levelSumme: "aus den Leveldaten gerechnet",
+  levelHerkunft: "ob die Leveldaten aus Modul oder Bauplan kommen (ADR 0094) - gleiche Daten, gleiche Summe; verglichen wird die Summe",
   kanaele: "aus den Leveldaten gerechnet",
   tasten: "Tastatur des Menschen (nur noch Nochmal, Weiter, Auswahl)",
   spieler: "die Eingabequellen - der Spieler, nicht die Welt",

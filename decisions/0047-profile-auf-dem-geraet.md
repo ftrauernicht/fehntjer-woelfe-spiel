@@ -103,3 +103,10 @@
   lesen den Fortschritt aus dem Namensraum des aktiven Profils.
 - Wer einen neuen Teil baut, der nur wächst (Fanshop-Besitz), legt ihn als Menge
   `{ version, dinge, geaendert }` an und trägt ihn in `TEIL_ART` in `abgleich.ts` ein.
+
+## Nachtrag 31.12.2026: Namen und Fortschritt vom Betreiber (0094)
+
+Mit dem Leitstand (Stufe 3 von [0094](0094-levelmaker-und-markt.md)) kann der Betreiber einem
+Online-Profil einen Freitextnamen geben und Punkte und Fortschritt ändern. Das geht nur als Ereignis,
+das der Abgleich wie eine Menge zusammenführt; der Grundsatz von oben (alles lässt sich ohne Konflikt
+vereinigen) bleibt. Kinder wählen ihren Namen weiter aus den Wortlisten.

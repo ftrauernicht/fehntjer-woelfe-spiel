@@ -87,6 +87,14 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Rangfolge, Namen (CI, ADR 0060)
                  bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,
                                     dazu Faelschungen - fuer die Pruefungen
+                 bauplan-einheit.mjs strenger Leser mit boesen Eingaben, Gleichheit aller
+                                    Level, Regeln des Levelmakers, Sprung-Huelle (CI, ADR 0094)
+                 bauplan-pruefen.mjs jedes Level als Bauplan gleich dem Modul; --browser:
+                                    Bestwege ueber die Pruefseite mit Bauplan (CI, ADR 0094)
+                 bauplan-beispiele.mjs ein kleines und ein dichtes Markt-Level (450 Kacheln)
+                 sprung-huelle-pruefen.mjs Grenzfaelle der Sprung-Huelle im echten Spiel (CI)
+                 sprung-tabelle.mjs Sprung-Tabelle schreiben oder gegen die Rechnung pruefen (CI)
+                 regeln-zeit.mjs  Leser und Regeln im Browser bei gebremster CPU messen
                  bestenliste-pruefen.mjs Dienst und Pruef-Arbeiter von Ende zu Ende:
                                     echte Laeufe rein, gefaelschte nicht
                  bestenliste-spiel-pruefen.mjs im Spiel: Mitschreiben bitgenau, Lauf
@@ -155,13 +163,18 @@ deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Z
 .github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
 src/index.html   das Spiel
 src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
-src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen)
+src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen), auf Wunsch in einem Bauplan (ADR 0094)
 src/haupt.ts     Phaser-Start; fängt vorher die Meldung des Browsers zum Installieren ab (ADR 0079)
 src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst aus dem Netz, ein neuer Stand erst beim nächsten Start (ADR 0079)
 src/daten/quiz/fussball.json  Fussball-Fragen fuers Bonus-Quiz ab Klasse 1, Entwurf: alle noch nicht freigegeben (docs/quiz-fragen.md, ADR 0087)
 src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  bewegung.ts  welche Animation zu welchem Zustand
-                 level-liste.ts, level-<name>.ts  die Level (ADR 0033)
+                 level-liste.ts, level-<name>.ts  die Level (ADR 0033); KULISSEN, Laufzeit-Register fuer Bauplaene
+                 bauplan.ts   ein Level als Bauplan: Format, strenger Leser, Pruefsumme, Umwandeln (ADR 0094)
+                 bauregeln.ts Regeln fuer jedes Level, nur eingebaute, nur Levelmaker; Erreichbarkeit (ADR 0094)
+                 levelnamen.ts Namen der Markt-Level aus zwei Wortlisten, Entwurf (ADR 0094)
+                 sprung-huelle.ts wie weit und hoch ein Wolf springt, Schritt fuer Schritt nachgerechnet (ADR 0094)
+                 sprung-tabelle.ts dieselben Weiten als Tabelle, erzeugt von werkzeug/sprung-tabelle.mjs
                  erfolge.ts   was geschafft ist und was offen steht, allein und zu zweit vereint (ADR 0034, 0083)
                  fanshop.ts   Punkte, Plaetze, Katalog-Schema, Probe, Konflikte, Kauf, Anlegen, "Neu", Bonuskonto (ADR 0048, 0081, 0087)
                  quiz.ts      das Bonus-Quiz: Bonus, Tagesgrenze, Teil "quiz" mit Klasse und Lernkartei, Anpassung, Runde bauen, Vorschule und G nur Mathe (ADR 0087)
@@ -224,6 +237,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level
+                 bauplan-laden.ts  einen Bauplan lesen und als Level eintragen; ?bauplan= nur im Entwicklungsserver (ADR 0094)
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Start, Fragen, "Fast! So geht's:", Ergebnis; die Klasse nur durch die Elternschranke (ADR 0087)
                  elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087)

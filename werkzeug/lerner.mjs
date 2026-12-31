@@ -16,6 +16,7 @@
  *   --pruefen-alle  beim Start JEDE Zelle nachpruefen, nicht nur eine Stichprobe
  *   --nur-pruefen   nachpruefen, Archiv schreiben, fertig (Leveldaten geaendert?)
  *   --bestweg <n>   den besten Weg n-mal vom Levelanfang abspielen und vergleichen
+ *   --bauplan       (mit --bestweg) das Level aus seinem Bauplan spielen (ADR 0094)
  *
  * ANHALTEN UND SPERRE (fuer das Debug-Menue, gilt aber fuer jeden Start):
  *   <archiv>.halt   anlegen = sanft anhalten. Geprueft zwischen zwei Runden
@@ -128,7 +129,18 @@ const NUR_PRUEFEN = hat("--nur-pruefen");
 const VERGESSEN_AB = schalter("--vergessen-ab", null) === null ? null : Number(schalter("--vergessen-ab"));
 const BESTWEG = Number(schalter("--bestweg", 0));
 const SICHTBAR = hat("--sichtbar");
-const URL_SPIEL = schalter("--url", process.env.SPIEL_URL ?? "http://localhost:5180/");
+/**
+ * --bauplan (nur mit --bestweg): Das Spiel spielt das Level aus seinem Bauplan statt aus dem Modul
+ * (`?bauplan=<level>`, ADR 0094). Gleiche Leveldaten heisst gleiche Pruefsumme; dass die Szene
+ * wirklich den Bauplan spielt, fragt einrichten() nach. So beweist ein Bestweg den Laufzeit-Pfad.
+ */
+const BAUPLAN = hat("--bauplan");
+if (BAUPLAN && !hat("--bestweg")) { console.error("--bauplan nur zusammen mit --bestweg"); process.exit(2); }
+const URL_SPIEL = (() => {
+  const u = schalter("--url", process.env.SPIEL_URL ?? "http://localhost:5180/");
+  if (!BAUPLAN) return u;
+  const x = new URL(u); x.searchParams.set("bauplan", LEVEL); return x.href;
+})();
 
 /**
  * WIE VIELE ERKUNDUNGEN JE AUFRUF IN DER SEITE. Ein Aufruf ueber CDP
@@ -806,6 +818,11 @@ class Arbeiter {
     if (summe !== LEVEL_SUMME) throw new Error(
       `Das Spiel auf ${URL_SPIEL} hat Leveldaten ${summe}, die Datei hier ${LEVEL_SUMME}. `
       + `Laeuft der Server aus einem anderen Stand?`);
+    if (BAUPLAN) {
+      const herkunft = await this.chrome.werten(`globalThis.messhaken.scene.getScene("probe").levelHerkunft`);
+      if (herkunft !== "bauplan") throw new Error(`--bauplan: Die Szene spielt Leveldaten aus "${herkunft}", nicht aus dem Bauplan.`);
+      console.log(`  Leveldaten aus dem Bauplan (Laufzeit-Pfad), Pruefsumme ${summe} wie das Modul`);
+    }
   }
   /** Ein Aufruf in die Seite. Ist die Seite neu geladen (HMR), richtet er sie wieder ein. */
   async werten(ausdruck, frist) {
