@@ -95,6 +95,10 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                  levelmaker-pruefen.mjs der Levelmaker: Rechnung, im Browser mit dem Finger
                                     Freischaltung, Bauen, Sprunganzeige, Probieren ohne Punkte,
                                     Entwuerfe; ein Beispiellevel bitgleich ueber die Pruefseite (CI, ADR 0094)
+                 levelmarkt-pruefen.mjs der Markt: Rechnung, Dienst ueber HTTP (Grenzen, Melden, Loeschen,
+                                    Migration); mit --browser im Spiel mit echtem Pruef-Arbeiter (CI, ADR 0099)
+                 levelmarkt-spiel.mjs  Teil 3 davon: einreichen nach Probieren von Hand, allein und zu zweit,
+                                    Favorit ohne Netz, Punkte einmal, Schalter der Eltern, Fotos
                  sprung-huelle-pruefen.mjs Grenzfaelle der Sprung-Huelle im echten Spiel (CI)
                  sprung-tabelle.mjs Sprung-Tabelle schreiben oder gegen die Rechnung pruefen (CI)
                  regeln-zeit.mjs  Leser und Regeln im Browser bei gebremster CPU messen
@@ -178,6 +182,8 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  leitstand/einrichten.mjs  Kommandozeile: migrieren, code, entsperren, sperren --alle, status, schluessel
                  leitstand/seite/  die Seite: HTML, ein Modul ohne innerHTML, CSS fuers Handy, Manifest
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
+                 levelmarkt.mjs  Wege des Markts (/markt/...), Grenzen, Melden, Favoriten; Warteschlange fuer den Pruefer (ADR 0099)
+                 levelmarkt-schema.mjs  Tabellen des Markts als eigene, benannte Migration; Rechte der Laufzeitrolle (ADR 0099)
                  fehlerberichte.mjs  POST /fehler, zusammengefasst je Fehler, 90 Tage; GET /fehler/uebersicht mit Token (ADR 0088)
                  pruefer/arbeiter.mjs  der Pruef-Arbeiter: spielt Laeufe in kopflosem Chromium nach
                  pruefer/chromium.mjs  Chromium starten und ueber DevTools steuern, ohne Puppeteer;
@@ -204,7 +210,9 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  level-liste.ts, level-<name>.ts  die Level (ADR 0033); KULISSEN, Laufzeit-Register fuer Bauplaene
                  bauplan.ts   ein Level als Bauplan: Format, strenger Leser, Pruefsumme, Umwandeln (ADR 0094)
                  bauregeln.ts Regeln fuer jedes Level, nur eingebaute, nur Levelmaker; Erreichbarkeit (ADR 0094)
-                 levelnamen.ts Namen der Markt-Level aus zwei Wortlisten, Entwurf (ADR 0094)
+                 levelnamen.ts Namen der Markt-Level aus zwei Wortlisten und die Merkmale, Entwurf (ADR 0094, 0099)
+                 levelmarkt.ts Markt: Kennung, Reiter, Status, Meldegruende, Grenzen, "Beste" und "Beliebt", Saetze fuer Kinder (ADR 0099)
+                 levelmarkt-einreichen.ts was eingereicht werden darf und wie der Pruefer urteilt; dieselbe Datei im Spiel, im Dienst und im Arbeiter (ADR 0099)
                  levelmaker.ts was ein Baustein mit dem Level macht; Bau-Zustand zu Bauplan, Fahnen, Pokalgrenzen, Sprungmarken, Saetze fuer Kinder (ADR 0094, Stufe 2)
                  levelmaker-frei.ts wann der Levelmaker frei ist, "Noch N Level" (ADR 0094)
                  entwurf.ts   ein Entwurf des Levelmakers: Version, Profil, Bauplan; liest kaputte, ohne zu werfen (ADR 0094)
@@ -278,7 +286,11 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  szene-levelmaker.ts der Levelmaker: Liste, Anlegen, Name, Bauen mit Finger und Maus, Probieren; erst beim Oeffnen geladen (ADR 0094, Stufe 2)
                  levelmaker-tuer.ts  oeffnet den Levelmaker (laedt ihn nach) und traegt, was ein Probelauf braucht
                  levelmaker-ablage.ts sichtbar (?levelmaker), frei (Profil, Eltern), Online; klein, fuers Menue
-                 levelmaker-entwuerfe.ts die Entwuerfe im Browser, einer je Schluessel, nur fuer das aktive Profil
+                 levelmaker-entwuerfe.ts die Entwuerfe im Browser, einer je Schluessel, nur fuer das aktive Profil; der Lauf fuers Einreichen
+                 szene-levelmarkt.ts der Markt: Reiter, Karten, Seite eines Levels, Fussbaelle, Melden, Einreichen; erst beim Oeffnen geladen (ADR 0099)
+                 levelmarkt-tuer.ts  oeffnet den Markt (laedt ihn nach)
+                 levelmarkt-ablage.ts Markt da und an, Wege zum Dienst, Favoriten im Browser (ohne Netz spielbar)
+                 markt-bild.ts     Herz und Fussbaelle zum Zeichnen
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Start, Fragen, "Fast! So geht's:", Ergebnis; die Klasse nur durch die Elternschranke (ADR 0087)
                  elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087)

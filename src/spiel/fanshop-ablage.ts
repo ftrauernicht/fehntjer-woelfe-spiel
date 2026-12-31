@@ -11,7 +11,7 @@
  * Speicher gilt der Stand bis zum Neuladen, und was eine neuere Fassung
  * geschrieben hat, wird nicht ueberschrieben.
  */
-import { abschlussZaehlen, alsText, kontostand, leer, lesen, look, type FanshopStand, type Look } from "../logik/fanshop.js";
+import { abschlussZaehlen, alsText, kontostand, leer, lesen, look, marktGeschafft, marktSchonGeschafft, type FanshopStand, type Look } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { lookKennungen } from "../logik/look-teilen.js";
 import { keine } from "../logik/erfolge.js";
@@ -46,6 +46,21 @@ export function fanshopMerken(neu: FanshopStand): void {
 /** Ein Level ist geschafft, allein oder zusammen (ADR 0078). Aufzurufen dort, wo auch erfolgMerken oder zusammenMerken steht. */
 export function abschlussMerken(level: string): void {
   fanshopMerken(abschlussZaehlen(fanshopStand(), level));
+}
+
+/**
+ * Ein Level aus dem Markt geschafft (ADR 0099): Beim ersten Mal gibt es MARKT_PUNKTE, danach
+ * nichts mehr. `id`: das Profil (Spieler 2 hat ein eigenes). true, wenn es diesmal Punkte gab.
+ */
+export function marktAbschlussMerken(id: string, level: string): boolean {
+  const f = fanshopVon(id);
+  if (!f || marktSchonGeschafft(f, level)) return false;
+  const neu = marktGeschafft(f, level);
+  if (neu === f) return false;
+  if (id === aktiv().id) { fanshopMerken(neu); return true; }
+  profilTeilSchreiben(id, TEIL, alsText(neu, Date.now()));
+  abgleichBald(id);
+  return true;
 }
 
 /** Was das aktive Profil gerade ausgeben kann - mit den Gutschriften des Betreibers (ADR 0096). */

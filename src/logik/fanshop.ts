@@ -17,6 +17,7 @@
  */
 import { besserer, keine, type Erfolge, type Rang } from "./erfolge.ts";
 import { abstufen, VORLAGE, type Verlauf } from "./umfaerben.ts";
+import { istMarktId, MARKT_PUNKTE } from "./levelmarkt.ts";
 
 // --- PUNKTE ------------------------------------------------------------------
 
@@ -265,12 +266,17 @@ export interface FanshopStand {
   readonly bonus: Readonly<Record<string, number>>;
   /** Verdichtete Tage: "<tag>" -> Punkte und Runden. Siehe `bonusVerdichten`. */
   readonly bonusTage: Readonly<Record<string, { readonly punkte: number; readonly runden: number }>>;
+  /**
+   * Markt-Level, die dieses Profil schon einmal geschafft hat (ADR 0099): je Level einmal
+   * MARKT_PUNKTE. Fehlt es (alter Stand), ist nichts geschafft.
+   */
+  readonly markt: readonly string[];
   /** Eintraege, die eine neuere Fassung geschrieben hat: unverstanden, aber nicht verloren. */
   readonly fremd: readonly string[];
 }
 
 export const leer = (): FanshopStand =>
-  ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {}, bonus: {}, bonusTage: {}, fremd: [] });
+  ({ version: VERSION, besitz: {}, angelegt: {}, gesehen: [], abschluesse: {}, bonus: {}, bonusTage: {}, markt: [], fremd: [] });
 
 /**
  * GESPEICHERT WIRD EINE MENGE (logik/abgleich.ts, Teil "fanshop"), damit zwei
@@ -284,6 +290,7 @@ export const leer = (): FanshopStand =>
  *   trage:<platz>:<zeit>:<artikel> angelegt (mehrere: die juengste Wahl gilt)
  *   bonus:<tag>:<zeit>:<punkte>    eine Bonusrunde des Quiz (ADR 0087)
  *   bonustag:<tag>:<punkte>:<runden> ein verdichteter Tag (mehrere: je das Groessere)
+ *   markt:<level>                  ein Level aus dem Markt zum ersten Mal geschafft (ADR 0099)
  *
  * Abschluesse als groesste Zahl statt als Zaehler: Spielt ein Kind an zwei
  * Geraeten, verliert der Abgleich hoechstens ein paar Abschlusspunkte - er
@@ -318,7 +325,7 @@ export function lesen(text: string | null): FanshopStand | null {
   const besitz: Record<string, number> = {}, abschluesse: Record<string, number> = {}, bonus: Record<string, number> = {};
   const bonusTage: Record<string, { punkte: number; runden: number }> = {};
   const angelegt: Partial<Record<Platz, Wahl>> = {};
-  const gesehen = new Set<string>(), fremd = new Set<string>();
+  const gesehen = new Set<string>(), fremd = new Set<string>(), markt = new Set<string>();
   for (const d of roh.dinge) {
     if (typeof d !== "string") continue;
     const [art, ...teil] = d.split(":");
@@ -344,11 +351,14 @@ export function lesen(text: string | null): FanshopStand | null {
     } else if (art === "bonustag" && teil.length === 3 && TAG.test(teil[0]!) && ganz(teil[1]) !== null && ganz(teil[2]) !== null) {
       const alt = bonusTage[teil[0]!];
       bonusTage[teil[0]!] = { punkte: Math.max(alt?.punkte ?? 0, ganz(teil[1])!), runden: Math.max(alt?.runden ?? 0, ganz(teil[2])!) };
-    } else if (!["hat", "sah", "ziel", "trage", "bonus", "bonustag"].includes(art!)) {
+    } else if (art === "markt" && teil.length === 1 && istMarktId(teil[0])) {
+      markt.add(teil[0]!);
+    } else if (!["hat", "sah", "ziel", "trage", "bonus", "bonustag", "markt"].includes(art!)) {
       fremd.add(d);
     }
   }
-  return { version: VERSION, besitz, angelegt, gesehen: [...gesehen].sort(), abschluesse, bonus, bonusTage, fremd: [...fremd].sort() };
+  return { version: VERSION, besitz, angelegt, gesehen: [...gesehen].sort(), abschluesse, bonus, bonusTage, markt: [...markt].sort(),
+           fremd: [...fremd].sort() };
 }
 
 /** Zum Speichern: die Menge, wie logik/abgleich.ts sie kennt (`Menge`). */
@@ -360,6 +370,7 @@ export function alsText(s: FanshopStand, jetzt: number): string {
     ...Object.entries(s.angelegt).map(([p, w]) => `trage:${p}:${w!.zeit}:${w!.id}`),
     ...Object.entries(s.bonus).map(([k, n]) => `bonus:${k}:${n}`),
     ...Object.entries(s.bonusTage).map(([t, b]) => `bonustag:${t}:${b.punkte}:${b.runden}`),
+    ...(s.markt ?? []).map((id) => `markt:${id}`),
     ...s.fremd,
   ].sort();
   return JSON.stringify({ version: VERSION, dinge, geaendert: jetzt });
@@ -380,7 +391,21 @@ export function abschlussZaehlen(s: FanshopStand, level: string): FanshopStand {
 export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[],
                            zusammen: Erfolge = keine(), koopReihe: readonly string[] = [], betreiber = 0): number {
   const aus = Object.values(s.besitz).reduce((a, b) => a + b, 0);
-  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) + betreiber - aus);
+  return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) + marktSumme(s) + betreiber - aus);
+}
+
+// --- MARKT-LEVEL (ADR 0099) -------------------------------------------------------
+
+/** Punkte aus dem Markt: je Level, das zum ersten Mal geschafft wurde, MARKT_PUNKTE. */
+export const marktSumme = (s: FanshopStand): number => (s.markt ?? []).length * MARKT_PUNKTE;
+
+/** Schon einmal geschafft? */
+export const marktSchonGeschafft = (s: FanshopStand, id: string): boolean => (s.markt ?? []).includes(id);
+
+/** Ein Markt-Level zum ersten Mal geschafft. Ein zweites Mal aendert nichts (Entscheidung des Betreibers). */
+export function marktGeschafft(s: FanshopStand, id: string): FanshopStand {
+  if (!istMarktId(id) || marktSchonGeschafft(s, id)) return s;
+  return { ...s, markt: [...(s.markt ?? []), id].sort() };
 }
 
 // --- DAS BONUSKONTO (ADR 0087) ---------------------------------------------------

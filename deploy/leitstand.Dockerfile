@@ -30,7 +30,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 RUN printf '{ "private": true, "type": "module" }\n' > /app/package.json
 COPY --from=abhaengigkeiten /app/server/node_modules ./server/node_modules
-COPY server/package.json server/leitstand-dienst.mjs server/datenbank.mjs server/netz.mjs server/quellkarten.mjs ./server/
+COPY server/package.json server/leitstand-dienst.mjs server/datenbank.mjs server/levelmarkt-schema.mjs server/netz.mjs server/quellkarten.mjs ./server/
 COPY server/leitstand ./server/leitstand
 COPY src/logik ./src/logik
 USER 10001:10001

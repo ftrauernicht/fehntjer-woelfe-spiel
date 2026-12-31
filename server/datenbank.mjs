@@ -27,6 +27,7 @@
  * bestehende aendern - eine neue anhaengen. Zeiten sind Millisekunden (bigint).
  */
 import { readFileSync } from "node:fs";
+import { LEVELMARKT_RECHTE, levelmarktEinrichten } from "./levelmarkt-schema.mjs";
 
 const MIGRATIONEN = [
   `CREATE TABLE abgleich_profil (
@@ -131,6 +132,8 @@ export const ABGLEICH_RECHTE = {
   fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
   abgleich_migration_teil: "SELECT",
+  // Der Markt (ADR 0099) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
+  ...LEVELMARKT_RECHTE,
 };
 const ABGLEICH_FOLGEN = ["bestenliste_lauf_nr_seq"];
 
@@ -143,7 +146,7 @@ export async function einrichten(db) {
     to_regclass('abgleich_migration_teil') IS NOT NULL AS teil`)).rows[0];
   if (da.da && da.teil && await stand(db.abfrage) >= MIGRATIONEN.length) {
     const schon = await benannt(db.abfrage);
-    if (TEIL_MIGRATIONEN.every((m) => schon.has(m.name))) return;
+    if (TEIL_MIGRATIONEN.every((m) => schon.has(m.name))) return marktEinrichten(db);
   }
   try {
     await db.transaktion(async (q) => {
@@ -163,6 +166,17 @@ export async function einrichten(db) {
     });
   } catch (f) {
     if (f?.code === "42501") throw new Error("Migrationen des Abgleichs stehen aus, und diese Rolle darf das Schema nicht aendern: "
+      + "zuerst mit der Besitzerrolle migrieren (node server/abgleich-einrichten.mjs migrieren).");
+    throw f;
+  }
+  await marktEinrichten(db);
+}
+
+/** Die benannten Migrationen des Markts (ADR 0099), nach denen des Abgleichs: Sie verweisen auf abgleich_profil. */
+async function marktEinrichten(db) {
+  try { await levelmarktEinrichten(db); }
+  catch (f) {
+    if (f?.code === "42501") throw new Error("Migrationen des Markts stehen aus, und diese Rolle darf das Schema nicht aendern: "
       + "zuerst mit der Besitzerrolle migrieren (node server/abgleich-einrichten.mjs migrieren).");
     throw f;
   }
