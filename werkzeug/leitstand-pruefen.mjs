@@ -42,7 +42,7 @@ const abschnitt = (t) => console.log(`\n${t}`);
 
 const Z = randomBytes(3).toString("hex");
 const R = { besitzer: `ls_${Z}_besitzer`, dienst: `ls_${Z}_dienst`, abgleich: `ls_${Z}_abgleich`, fremd: `ls_${Z}_fremd`,
-  leser: `ls_${Z}_leser`, loescher: `ls_${Z}_loescher`, abgBesitzer: `ls_${Z}_abg_besitzer`, abgDienst: `ls_${Z}_abg_dienst` };
+  leser: `ls_${Z}_leser`, loescher: `ls_${Z}_loescher`, korrektor: `ls_${Z}_korrektor`, abgBesitzer: `ls_${Z}_abg_besitzer`, abgDienst: `ls_${Z}_abg_dienst` };
 const LS = `ls_${Z}`;
 let ABG = "public", db, ende = async () => {}, echt = false;
 if (process.argv.includes("--pg-draht")) {
@@ -96,19 +96,52 @@ for (const r of Object.values(R)) await db.abfrage(`CREATE ROLE ${r}`);
 const dbname = (await db.abfrage("SELECT current_database() AS d")).rows[0].d;
 await db.abfrage(`GRANT CREATE ON DATABASE "${dbname.replace(/"/g, '""')}" TO ${R.besitzer}`);
 // Wie im Betrieb: Der Besitzer darf den NOLOGIN-Rollen ihre Funktionen uebergeben.
-await db.abfrage(`GRANT ${R.leser}, ${R.loescher} TO ${R.besitzer}`);
+await db.abfrage(`GRANT ${R.leser}, ${R.loescher}, ${R.korrektor} TO ${R.besitzer}`);
 const besitzer = alsRolle(R.besitzer), dienstDb = alsRolle(R.dienst), abgleichDb = alsRolle(R.abgleich), fremdDb = alsRolle(R.fremd);
-const leserDb = alsRolle(R.leser), loescherDb = alsRolle(R.loescher);
+const leserDb = alsRolle(R.leser), loescherDb = alsRolle(R.loescher), korrektorDb = alsRolle(R.korrektor);
 
 // --- 1. Schema und Rechte ----------------------------------------------------------------
 abschnitt("1. Schema, Rollen und Rechte");
 pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser]), "der Abgleich vergibt Leserechte nur an den Leser des Leitstands");
 pruefe((await leitstandRechte(db, { leser: "gibt_es_nicht" })).length === 0, "ohne die Rolle passiert nichts");
 pruefe((await leitstandRechte(abgleichDb, { leser: R.leser })).length === 0, "wer die Tabellen nicht besitzt, vergibt nichts (und scheitert nicht)");
-const LS_ROLLEN = { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich, leserRolle: R.leser, loescherRolle: R.loescher };
+pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser, R.korrektor]),
+  "Stufe 2: auch der Korrektor bekommt seine Spalten (Status und Werte der Bestenliste)");
+const LS_ROLLEN = { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich, leserRolle: R.leser, loescherRolle: R.loescher, korrektorRolle: R.korrektor };
+let ohneRolle = "";
+try { await schemaEinrichten(besitzer, { ...LS_ROLLEN, korrektorRolle: `ls_${Z}_gibtsnicht` }); } catch (f) { ohneRolle = f.message; }
+pruefe(/fehlt: CREATE ROLE/.test(ohneRolle), "fehlt eine NOLOGIN-Rolle, bricht die Migration mit einer klaren Meldung ab");
 await schemaEinrichten(besitzer, LS_ROLLEN);
 await schemaEinrichten(besitzer, LS_ROLLEN);
 pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).rows[0].n) === LS_MIGRATIONEN_ZAHL, "Migrationen laufen einmal, ein zweiter Lauf aendert nichts");
+// Ein Abgleich von vorher (ohne die benannte Migration "betreiber-1") wird beim Start nachgezogen.
+{
+  const alt = await pglite();
+  await einrichten(alt);
+  await alt.abfrage("DROP TABLE abgleich_migration_teil");
+  await alt.abfrage("ALTER TABLE bestenliste_lauf DROP COLUMN korrigiert");
+  await einrichten(alt);
+  const teil = (await alt.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
+  const spalte = (await alt.abfrage("SELECT 1 FROM information_schema.columns WHERE table_name = 'bestenliste_lauf' AND column_name = 'korrigiert'")).rows.length;
+  await einrichten(alt);
+  pruefe(JSON.stringify(teil) === '["betreiber-1"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 1,
+    "Abgleich: die benannte Migration betreiber-1 laeuft auf einem alten Stand einmal nach (Spalte korrigiert)");
+  await alt.schliessen();
+}
+// Ein Leitstand von Stufe 1 (Migrationen 1 und 2, Funktionen schon uebergeben) wird nachgezogen.
+const LS_ALT = `${LS}_alt`;
+await schemaEinrichten(besitzer, { ...LS_ROLLEN, schema: LS_ALT, korrektorRolle: null, bis: 2 });
+await dienstDb.abfrage(`INSERT INTO ${LS_ALT}.protokoll (zeit, aktion) VALUES ($1, 'aus-stufe-1')`, [Date.now()]);
+await schemaEinrichten(besitzer, { ...LS_ROLLEN, schema: LS_ALT });
+const altFn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS besitzer FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS_ALT])).rows;
+pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS_ALT}.migration`)).rows[0].n) === LS_MIGRATIONEN_ZAHL
+  && altFn.find((f) => f.name === "protokoll_geloeschte")?.besitzer === R.loescher && altFn.find((f) => f.name === "lauf_setzen")?.besitzer === R.korrektor
+  && (await db.abfrage(`SELECT count(*) AS n FROM ${LS_ALT}.protokoll`)).rows[0].n == 1,
+  "ein Schema von Stufe 1 wird nachgezogen: Protokoll bleibt, Funktionen bei ihren Rollen");
+let laeuft = true;
+try { await dienstDb.abfrage(`SELECT ${LS_ALT}.protokoll_geloeschte()`); } catch { laeuft = false; }
+pruefe(laeuft, "protokoll_geloeschte (jetzt auch fuer Eingriffe) laeuft nach dem Nachziehen");
+await db.abfrage(`DROP SCHEMA ${LS_ALT} CASCADE`);
 pruefe((await db.abfrage("SELECT nspowner::regrole::text AS r FROM pg_namespace WHERE nspname = $1", [LS])).rows[0]?.r === R.besitzer, "das Schema gehoert der Besitzerrolle");
 let fehlerBeiName = false;
 try { await schemaEinrichten(besitzer, { schema: "x; DROP TABLE y" }); } catch { fehlerBeiName = true; }
@@ -127,7 +160,7 @@ pruefe(await verboten(dienstDb, `SELECT id FROM ${ABG}.abgleich_profil`) && awai
 pruefe(!(await verboten(dienstDb, `SELECT count(*) FROM ${LS}.abgleich_profile()`)) && !(await verboten(dienstDb, `SELECT * FROM ${LS}.abgleich_zaehlung(0, 0, 0)`)),
   "ueber die Funktionen des Lesers: ID, Stand, letzter Abgleich, Zaehlung");
 pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.abgleich_kopplung`), "der Dienst sieht keine Kopplungen");
-pruefe(await verboten(dienstDb, `UPDATE ${ABG}.abgleich_profil SET stand = stand`), "der Dienst aendert in Stufe 1 keine Profile");
+pruefe(await verboten(dienstDb, `UPDATE ${ABG}.abgleich_profil SET stand = stand`), "der Dienst aendert nie einen gespeicherten Stand (Eingriffe sind eigene Zeilen)");
 pruefe(await verboten(dienstDb, `DELETE FROM ${ABG}.bestenliste_lauf`), "der Dienst loescht nichts in der Bestenliste");
 pruefe(await verboten(dienstDb, `SELECT ${LS}.profile_vorhanden(ARRAY['x'])`), "profile_vorhanden darf nur der Loescher");
 pruefe(!(await verboten(leserDb, "SELECT id, stand, abgleich FROM abgleich_profil")) && await verboten(leserDb, "SELECT hash FROM abgleich_profil"),
@@ -143,17 +176,19 @@ pruefe(await verboten(loescherDb, `SELECT id FROM ${ABG}.abgleich_profil`) && aw
 const fn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS besitzer, p.prosecdef AS definer, array_to_string(p.proconfig, ',') AS konf
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS])).rows;
 const besitzerVon = (name) => fn.find((f) => f.name === name)?.besitzer;
-pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte"].every((f) => besitzerVon(f) === R.leser)
-  && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer,
-  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher");
-pruefe((await db.abfrage("SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') AS ja", [R.leser, LS, R.loescher])).rows[0].ja === false,
-  "Leser und Loescher legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
+pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte", "bestenliste_eintraege"].every((f) => besitzerVon(f) === R.leser)
+  && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer
+  && besitzerVon("lauf_zeilen") === R.korrektor && besitzerVon("lauf_setzen") === R.korrektor,
+  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher, lauf_zeilen und lauf_setzen dem Korrektor");
+pruefe((await db.abfrage("SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') OR has_schema_privilege($4, $2, 'CREATE') AS ja",
+  [R.leser, LS, R.loescher, R.korrektor])).rows[0].ja === false,
+  "Leser, Loescher und Korrektor legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.protokoll`), "der Abgleich liest das Protokoll NICHT");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich sieht keine Passkeys");
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe(fn.length === 7 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+pruefe(fn.length === 10 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
   `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
   "die Lesefunktionen ruft nur der Dienst auf"); 
@@ -731,8 +766,266 @@ if (dbm.abgleichMigrieren) {
   await abg2.schliessen();
 }
 
-// --- 19. Notschalter, Notfall ----------------------------------------------------------------------------
-abschnitt("19. Notschalter und Notfall-Sperre");
+// --- 19.-21. Eingriffe (Stufe 2) ------------------------------------------------------------------------
+{
+const bk = new Browser(); await anmelden(bk, pk1);
+const abg = async (weg, koerper, dienst = abgleich) => {
+  const x = await fetch(dienst.adresse + weg, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
+  return { status: x.status, daten: await x.json().catch(() => ({})) };
+};
+const kennung = () => randomBytes(12).toString("base64url");
+const [E1, E2, E3] = LEVEL_LISTE.map((l) => l.name), K1 = KOOP_LEVEL[0].name;
+const pid = `eingr${Z}`, gh = geheimnisText(randomBytes(16));
+const geraet = { profil: { id: pid, name: "Flinker Wolf", zahl: 5, farbe: 2, code: null },
+  teile: { erfolge: { version: 1, level: { [E1]: { rang: "gold", baelle: 5, zeit: 70 } } }, fanshop: { version: 1, dinge: ["hat:trikot-blau:40"] } } };
+
+abschnitt("19. Eingriffe an einem Profil: Grund, Protokoll, Stand, Zuruecknehmen");
+pruefe((await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: geraet })).status === 200, "ein Profil ueber den Abgleich angelegt");
+let pr = (await bk.post("/api/profil", { id: pid })).daten;
+pruefe(pr.betreiber.standNr === 0 && pr.betreiber.aenderungen.length === 0 && pr.betreiber.punkte === 0 && pr.betreiber.name === null, "ohne Eingriff: Stand 0, nichts gesetzt");
+const start = pr.punkte.kontostand;
+let standNr = 0;
+const aktion = async (art, eingabe, mehr = {}) => {
+  const x = await bk.post("/api/aktion", { art, ziel: pid, eingabe, grund: "Pruefung im Test", einmal: kennung(), stand_nr: standNr, ...mehr });
+  if (x.status === 200 && x.daten.standNr !== undefined) standNr = x.daten.standNr;
+  return x;
+};
+const zurueck = async (protokollNr, mehr = {}) => {
+  const x = await bk.post("/api/zuruecknehmen", { protokoll: protokollNr, grund: "zurueck im Test", einmal: kennung(), ...mehr });
+  if (x.status === 200 && x.daten.standNr !== undefined) standNr = x.daten.standNr;
+  return x;
+};
+const zeilenZahl = async () => Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.aenderung WHERE profil = $1`, [pid])).rows[0].n);
+
+pruefe((await aktion("punkte", { wert: 50 }, { grund: "" })).status === 400 && (await aktion("punkte", { wert: 50 }, { grund: " a " })).status === 400,
+  "ohne Grund (oder zu kurz): 400");
+pruefe((await aktion("punkte", { wert: 50 }, { grund: "x\u202Ey" })).status === 400, "Grund mit Steuerzeichen: 400");
+pruefe((await aktion("punkte", { wert: 50 }, { einmal: "kurz" })).status === 400, "ohne Kennung des Absendens: 400");
+pruefe((await aktion("punkte", { wert: 50 }, { stand_nr: 7 })).status === 409, "veralteter Stand (zweites Fenster): 409, nichts geaendert");
+for (const w of [0, 10_001, -10_001, 1.5, "50", null]) if ((await aktion("punkte", { wert: w })).status !== 400) pruefe(false, `Punkte ${w} muss 400 sein`);
+pruefe(await zeilenZahl() === 0, "ungueltige Punkte (0, ueber 10.000, Kommazahl, Text): 400, keine Zeile");
+const einmal1 = kennung();
+const [g1, g2] = await Promise.all([aktion("punkte", { wert: 50 }, { einmal: einmal1 }), aktion("punkte", { wert: 50 }, { einmal: einmal1 })]);
+pruefe(g1.status === 200 && g2.status === 200 && g1.daten.protokoll === g2.daten.protokoll && await zeilenZahl() === 1, "zweimal gleichzeitig abgeschickt: wirkt einmal");
+standNr = 1;
+pr = (await bk.post("/api/profil", { id: pid })).daten;
+pruefe(pr.punkte.kontostand === start + 50 && pr.punkte.betreiber === 50 && pr.betreiber.standNr === 1, `Gutschrift: Kontostand ${start} -> ${start + 50}, Stand 1`);
+const e1 = (await db.abfrage(`SELECT * FROM ${LS}.protokoll WHERE nr = $1`, [g1.daten.protokoll])).rows[0];
+pruefe(e1.aktion === "eingriff-punkte" && e1.grund === "Pruefung im Test" && e1.zugang === id1 && e1.vorher.kontostand === start && e1.nachher.kontostand === start + 50
+  && e1.nachher.wirkung.an.length === 1, "im Protokoll: Aktion, Grund, Passkey, vorher und nachher, Wirkung");
+pruefe(JSON.stringify(JSON.parse((await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [pid])).rows[0].stand)) === JSON.stringify(
+  JSON.parse((await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [pid])).rows[0].stand)) && !(await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [pid])).rows[0].stand.includes("betreiber"),
+  "der gespeicherte Stand bleibt unberuehrt (kein Ueberschreiben)");
+
+let a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: geraet });
+pruefe(a.status === 200 && a.daten.stand.teile.betreiber?.punkte === 50 && a.daten.stand.teile.betreiber.nr === 1, "der Abgleich bringt den Teil 'betreiber' zum Geraet");
+pruefe(!(await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [pid])).rows[0].stand.includes("betreiber"), "gespeichert wird er nie");
+pruefe((await db.abfrage(`SELECT zugestellt_nr FROM ${LS}.profil_stand WHERE profil = $1`, [pid])).rows[0].zugestellt_nr === null, "noch nicht bestaetigt: das Geraet hatte ihn nicht");
+a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: a.daten.stand });
+pr = (await bk.post("/api/profil", { id: pid })).daten;
+pruefe(pr.betreiber.zugestelltNr === 1 && pr.betreiber.zugestelltZeit === jetzt, "beim naechsten Abgleich bestaetigt das Geraet Stand 1 (im Leitstand: angekommen)");
+a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: { ...geraet, teile: { ...geraet.teile, betreiber: { nr: 999, punkte: 99999 } } } });
+pruefe(a.daten.stand.teile.betreiber.nr === 1 && a.daten.stand.teile.betreiber.punkte === 50, "ein gefaelschter Teil vom Geraet wird verworfen");
+pruefe(Number((await db.abfrage(`SELECT zugestellt_nr FROM ${LS}.profil_stand WHERE profil = $1`, [pid])).rows[0].zugestellt_nr) === 1, "und bestaetigt keinen Stand, den es nicht gibt");
+const kop = await abg("/profil/kopplung", { id: pid, geheimnis: gh });
+a = await abg("/profil/koppeln", { code: kop.daten.code });
+pruefe(a.status === 200 && a.daten.stand.teile.betreiber?.punkte === 50, "auch beim Koppeln eines neuen Geraets kommt der Teil mit");
+
+// Name
+for (const n of ["A", "<b>Wolf</b>", "Mia\u202Etsoh", "x".repeat(25), "Wolf🐺"]) if ((await aktion("name", { text: n })).status !== 400) pruefe(false, `Name ${n} muss 400 sein`);
+pruefe(true, "ungueltige Namen (zu kurz, zu lang, Klammern, Schreibrichtung, Emoji): 400");
+const n1 = await aktion("name", { text: "  Sturm   wolf " });
+pruefe(n1.status === 200 && n1.daten.nachher.name === "Sturm wolf", "umbenannt (Raender und doppelte Leerzeichen bereinigt)");
+pruefe((await aktion("name", { text: "Sturm wolf" })).status === 409, "derselbe Name noch einmal: 409");
+a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: geraet });
+pruefe(a.daten.stand.teile.betreiber.name?.text === "Sturm wolf" && a.daten.stand.teile.betreiber.name.signatur === null, "der Name kommt zum Geraet (ohne Schluessel: ohne Signatur)");
+let su = await bk.post("/api/profile/suchen", { text: "sturm" });
+pruefe(su.daten.treffer.some((t) => t.id === pid && t.betreiberName === "Sturm wolf"), "die Suche findet auch den Namen vom Betreiber");
+const n2 = await aktion("name", { text: "Mondwolf" });
+pruefe(n2.status === 200 && (await zurueck(n1.daten.protokoll)).status === 409, "ersetzter Name: der aeltere laesst sich erst zuruecknehmen, wenn der neuere zurueck ist");
+pruefe((await zurueck(n2.daten.protokoll)).status === 200 && (await bk.post("/api/profil", { id: pid })).daten.betreiber.name === "Sturm wolf", "den neueren zurueck: der vorige gilt wieder");
+
+// Level
+pruefe((await aktion("level", { teil: "erfolge", level: "gibtsnicht", wert: null })).status === 400 && (await aktion("level", { teil: "erfolge", level: K1, wert: null })).status === 400,
+  "unbekanntes Level oder Level zu zweit als 'allein': 400");
+pruefe((await aktion("level", { teil: "erfolge", level: E1, wert: { rang: "diamant", baelle: 1, zeit: 1 } })).status === 400, "unmoeglicher Wert: 400");
+pruefe((await aktion("level", { teil: "erfolge", level: E2, wert: null })).status === 409, "'nicht geschafft' fuer ein nicht geschafftes Level: 409 (gilt schon)");
+const vorLevel = (await bk.post("/api/profil", { id: pid })).daten.punkte.kontostand;
+const l1 = await aktion("level", { teil: "erfolge", level: E1, wert: { rang: "bronze", baelle: 1, zeit: 99 } });
+pr = (await bk.post("/api/profil", { id: pid })).daten;
+let zl = pr.level.find((x) => x.name === E1);
+pruefe(l1.status === 200 && zl.allein.rang === "bronze" && zl.alleinGespielt.rang === "gold" && zl.alleinGesetzt, "gesenkt: gilt Bronze, gespielt bleibt Gold, als 'gesetzt' markiert");
+pruefe(pr.punkte.kontostand < vorLevel, `die Punkte rechnen mit dem, was gilt (${vorLevel} -> ${pr.punkte.kontostand})`);
+a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: geraet });
+const k = a.daten.stand.teile.betreiber.level.erfolge[E1]?.k;
+pruefe(a.daten.stand.teile.betreiber.level.erfolge[E1]?.e?.rang === "bronze" && Number.isInteger(k), "der gesetzte Wert kommt zum Geraet, mit der Nummer der Aenderung");
+const nachgespielt = { version: 1, level: { [`erfolge|${E1}|${k}`]: { rang: "silber", baelle: 2, zeit: 90 } } };
+await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: { ...geraet, teile: { ...geraet.teile, nachgespielt } } });
+zl = (await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === E1);
+pruefe(zl.allein.rang === "silber", "danach besser gespielt (Silber): zaehlt wieder");
+const l2 = await aktion("level-zurueck", { teil: "erfolge", level: E1 });
+zl = (await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === E1);
+pruefe(l2.status === 200 && zl.allein.rang === "gold" && !zl.alleinGesetzt, "gesetzten Wert entfernt: das Gespielte gilt wieder");
+pruefe((await aktion("level-zurueck", { teil: "erfolge", level: E1 })).status === 409, "nichts gesetzt: 409");
+const l3 = await aktion("level", { teil: "erfolge", level: E1, wert: { rang: "platin", baelle: 9, zeit: 30 } });
+pruefe(l3.status === 200 && (await zurueck(l2.daten.protokoll)).status === 409, "Entfernen zuruecknehmen, waehrend schon ein neuer Wert gilt: 409");
+pruefe((await zurueck(l3.daten.protokoll)).status === 200 && (await zurueck(l2.daten.protokoll)).status === 200
+  && (await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === E1).allein.rang === "silber",
+  "der Reihe nach zurueck: der erste gesetzte Wert gilt wieder (Bronze, mit dem danach gespielten Silber)");
+const lz = await aktion("level", { teil: "zusammen", level: K1, wert: { rang: "gold", baelle: 2, zeit: 50 } });
+pruefe(lz.status === 200 && (await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === K1).zusammen.rang === "gold", "Level zu zweit setzen");
+
+// Freischaltungen
+const f1 = await aktion("frei", { art: "saison", level: E3 });
+pruefe(f1.status === 200 && (await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === E3).frei, "ein Level freigeschaltet");
+pruefe((await aktion("frei", { art: "saison", level: E3 })).status === 409 && (await aktion("frei", { art: "saison", level: K1 })).status === 400, "doppelt: 409; falsche Art: 400");
+const f2 = await aktion("frei", { art: "levelmaker" });
+pruefe(f2.status === 200 && (await bk.post("/api/profil", { id: pid })).daten.betreiber.frei.levelmaker, "Levelmaker freigeschaltet");
+pruefe((await aktion("frei-weg", { art: "saison", level: E3 })).status === 200 && !(await bk.post("/api/profil", { id: pid })).daten.level.find((x) => x.name === E3).frei, "Freischaltung entfernt");
+a = await abg("/profil/abgleich", { id: pid, geheimnis: gh, stand: geraet });
+pruefe(a.daten.stand.teile.betreiber.frei.levelmaker === true && a.daten.stand.teile.betreiber.frei.saison.length === 0, "Freischaltungen kommen zum Geraet");
+
+// Zuruecknehmen
+const vorZ = (await bk.post("/api/profil", { id: pid })).daten;
+let z1 = await zurueck(g1.daten.protokoll);
+pr = (await bk.post("/api/profil", { id: pid })).daten;
+pruefe(z1.status === 200 && pr.betreiber.punkte === 0 && pr.betreiber.standNr === vorZ.betreiber.standNr + 1, "die Gutschrift zurueckgenommen: 0 Punkte vom Betreiber, Stand steigt");
+const ez = (await db.abfrage(`SELECT * FROM ${LS}.protokoll WHERE nr = $1`, [z1.daten.protokoll])).rows[0];
+pruefe(ez.aktion === "zurueckgenommen" && Number(ez.bezug) === g1.daten.protokoll && ez.grund === "zurueck im Test", "auch das steht im Protokoll, mit Bezug und Grund");
+pruefe((await zurueck(g1.daten.protokoll)).status === 409, "zweimal zuruecknehmen: 409");
+pruefe((await zurueck(z1.daten.protokoll)).status === 200 && (await bk.post("/api/profil", { id: pid })).daten.betreiber.punkte === 50, "die Ruecknahme zurueckgenommen: die Gutschrift gilt wieder");
+pruefe((await zurueck(g1.daten.protokoll, { grund: "" })).status === 400, "Zuruecknehmen ohne Grund: 400");
+const angesehen = (await db.abfrage(`SELECT nr FROM ${LS}.protokoll WHERE aktion = 'profil-angesehen' ORDER BY nr DESC LIMIT 1`)).rows[0].nr;
+pruefe((await zurueck(Number(angesehen))).status === 400 && (await zurueck(99_999_999)).status === 404, "nur Eingriffe lassen sich zuruecknehmen; unbekannt: 404");
+pruefe((await aktion("punkte", { wert: 5 }, { ziel: "gibtsnicht1" })).status === 404 && (await aktion("punkte", { wert: 5 }, { ziel: "../x" })).status === 400, "unbekanntes Profil: 404, ungueltige ID: 400");
+pruefe((await aktion("unbekannt", {})).status === 400, "unbekannter Eingriff: 400");
+pruefe((await new Browser().post("/api/aktion", { art: "punkte" })).status === 401 && (await bk.post("/api/aktion", { art: "punkte" }, { schutz: "" })).status === 403,
+  "ohne Anmeldung 401, ohne Schutz-Token 403");
+const lp = (await bk.post("/api/protokoll")).daten.eintraege;
+pruefe(lp.some((x) => x.aktion === "eingriff-name" && x.zielName?.startsWith("Sturm wolf (Flinker Wolf 5)")), "das Protokoll nennt das Profil mit beiden Namen");
+
+abschnitt("20. Rechte der Rollen an den Eingriffen");
+pruefe(await verboten(dienstDb, `DELETE FROM ${LS}.aenderung`) && await verboten(dienstDb, `UPDATE ${LS}.aenderung SET inhalt = '{}'`)
+  && await verboten(dienstDb, `UPDATE ${LS}.profil_stand SET zugestellt_nr = 1`), "der Dienst: Eingriffe nie loeschen oder umschreiben, nur beenden; Zustellung nicht faelschen");
+pruefe(await verboten(dienstDb, `UPDATE ${ABG}.bestenliste_lauf SET status = 'eingetragen'`) && await verboten(dienstDb, `INSERT INTO ${ABG}.bestenliste_lauf (profil) VALUES ('x')`),
+  "der Dienst aendert die Bestenliste nicht selbst, nur ueber den Korrektor - und legt keinen Lauf an");
+pruefe(!(await verboten(abgleichDb, `SELECT nr, profil, art, inhalt, signatur, aktiv FROM ${LS}.aenderung`)) && await verboten(abgleichDb, `SELECT zugang FROM ${LS}.aenderung`)
+  && await verboten(abgleichDb, `SELECT protokoll FROM ${LS}.aenderung`), "der Abgleich liest von den Eingriffen nur, was das Geraet braucht (kein Passkey, kein Protokoll)");
+pruefe(await verboten(abgleichDb, `INSERT INTO ${LS}.aenderung (profil, art, inhalt, zeit) VALUES ('x', 'punkte', '{}', 1)`) && await verboten(abgleichDb, `UPDATE ${LS}.aenderung SET aktiv = true`)
+  && await verboten(abgleichDb, `UPDATE ${LS}.profil_stand SET nr = 99`) && await verboten(abgleichDb, `SELECT grund FROM ${LS}.bestenliste_korrektur`),
+  "der Abgleich legt keinen Eingriff an, schaltet keinen ein, zaehlt keinen Stand hoch, liest keine Gruende");
+const ausAbgleich = await abgleichDb.transaktion(async (q) => (await import("../server/betreiber-teil.mjs")).betreiberFuer(q, LS, pid, { uhr }));
+pruefe(ausAbgleich?.punkte === 50 && ausAbgleich.name?.text === "Sturm wolf", "mit genau diesen Rechten baut die Rolle des Abgleichs den Teil");
+pruefe(await verboten(korrektorDb, `SELECT stand FROM ${ABG}.abgleich_profil`) && await verboten(korrektorDb, `SELECT lauf FROM ${ABG}.bestenliste_lauf`)
+  && await verboten(korrektorDb, `UPDATE ${ABG}.bestenliste_lauf SET profil = 'x'`) && await verboten(korrektorDb, `INSERT INTO ${ABG}.bestenliste_lauf (profil) VALUES ('x')`)
+  && await verboten(korrektorDb, `DELETE FROM ${ABG}.bestenliste_lauf`), "der Korrektor: kein Profil, kein Lauf, keine neue oder geloeschte Zeile");
+pruefe(await verboten(fremdDb, `SELECT ${LS}.lauf_setzen(1, 'eingetragen', 1::smallint, 1, 1, false, 1)`) && await verboten(abgleichDb, `SELECT * FROM ${LS}.lauf_zeilen(1)`),
+  "lauf_setzen und lauf_zeilen ruft nur der Dienst auf");
+pruefe(await verboten(loescherDb, `SELECT inhalt FROM ${LS}.aenderung`) && await verboten(loescherDb, `INSERT INTO ${LS}.aenderung (profil, art, inhalt, zeit) VALUES ('x', 'p', '{}', 1)`),
+  "der Loescher: von den Eingriffen nur die Spalte profil, und nur loeschen");
+
+abschnitt("21. Bestenliste korrigieren");
+const abgleich2 = await dienstStarten({ port: 0, datenbank: db, uhr, bestenliste: true, leitstand: { leser: R.leser, korrektor: R.korrektor, schema: LS } });
+const S1b = (await import("../src/logik/level-pruefsumme.ts")).levelPruefsumme(LEVEL_LISTE[0].daten);
+const laufNeu = async (profil, kat, status, rang, baelle, zeitMs, kenn) => Number((await db.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status,
+  kennung, eingereicht, geaendert, rang, baelle, zeit_ms, lauf) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10, '{}') RETURNING nr`,
+  [profil, E1, S1b, kat, status, kenn, jetzt, rang, baelle, zeitMs])).rows[0].nr);
+const zahlLaeufe = async () => Number((await db.abfrage("SELECT count(*) AS n FROM bestenliste_lauf")).rows[0].n);
+const nrA = await laufNeu(pid, "allein", "eingetragen", 4, 9, 50_000, `kA${Z}`);
+let liste = await abg("/bestenliste/liste", { level: E1, kategorie: "allein" }, abgleich2);
+pruefe(liste.daten.eintraege.some((x) => x.name === `Sturm wolf · ${unterscheidung(pid)}`), "oeffentlich: der Name vom Betreiber, mit Nummer");
+const laufAktion = (art, ziel, eingabe = {}, mehr = {}) => bk.post("/api/aktion", { art, ziel: String(ziel), eingabe, grund: "Korrektur im Test", einmal: kennung(), ...mehr });
+const vorZahl = await zahlLaeufe();
+pruefe((await laufAktion("lauf-aendern", nrA, { rang: "silber", baelle: 1000, zeitMs: 1 })).status === 400 && (await laufAktion("lauf-aendern", 99_999_999, { rang: "silber", baelle: 1, zeitMs: 1 })).status === 404,
+  "unmoegliche Werte: 400; unbekannter Lauf: 404");
+pruefe((await laufAktion("lauf-anlegen", nrA)).status === 400, "Eintraege erfinden geht nicht (es gibt keinen solchen Eingriff)");
+const ka = await laufAktion("lauf-aendern", nrA, { rang: "silber", baelle: 2, zeitMs: 90_000 });
+let zeile = (await db.abfrage("SELECT status, rang, baelle, zeit_ms, korrigiert FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows[0];
+pruefe(ka.status === 200 && zeile.status === "eingetragen" && zeile.rang === 2 && zeile.baelle === 2 && zeile.zeit_ms === 90_000 && zeile.korrigiert, "Werte geaendert, als korrigiert vermerkt");
+liste = await abg("/bestenliste/liste", { level: E1, kategorie: "allein" }, abgleich2);
+const oeff = liste.daten.eintraege.find((x) => x.name.startsWith("Sturm wolf"));
+pruefe(oeff?.rang === "silber" && oeff.baelle === 2 && !/korrig|betreiber/i.test(JSON.stringify(liste.daten)), "oeffentlich: die neuen Werte, ohne Hinweis auf die Korrektur");
+let lb = (await bk.post("/api/bestenliste", { level: E1, kategorie: "allein" })).daten.eintraege.find((x) => x.nr === nrA);
+pruefe(lb.korrigiert && lb.korrektur?.grund === "Korrektur im Test" && lb.korrektur.protokoll === ka.daten.protokoll && lb.name.startsWith("Sturm wolf (Flinker Wolf 5)"),
+  "im Leitstand: korrigiert, mit Grund und Eintrag zum Zuruecknehmen");
+const { nachpruefungEintragen, nachzupruefen } = await import("../server/bestenliste.mjs");
+await nachpruefungEintragen(db, uhr, nrA, { eingetragen: false }, { rang: 2, baelle: 2, zeit_ms: 90_000 }, "neuer-bau");
+pruefe((await db.abfrage("SELECT status FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows[0].status === "eingetragen", "eine spaetere Nachpruefung laesst korrigierte Werte stehen");
+const naechste = await nachzupruefen(db, "noch-ein-bau");
+pruefe(!naechste || naechste.nr !== nrA, "korrigierte Laeufe werden nicht nachgeprueft");
+const kz = await bk.post("/api/zuruecknehmen", { protokoll: ka.daten.protokoll, grund: "doch richtig", einmal: kennung() });
+zeile = (await db.abfrage("SELECT status, rang, baelle, zeit_ms, korrigiert FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows[0];
+pruefe(kz.status === 200 && zeile.rang === 4 && zeile.baelle === 9 && zeile.zeit_ms === 50_000 && !zeile.korrigiert, "zurueckgenommen: der Originalwert ist wieder da");
+lb = (await bk.post("/api/bestenliste", { level: E1, kategorie: "allein" })).daten.eintraege.find((x) => x.nr === nrA);
+pruefe(!lb.korrigiert && lb.korrektur === null, "und die Korrektur gilt nicht mehr");
+pruefe((await bk.post("/api/zuruecknehmen", { protokoll: ka.daten.protokoll, grund: "nochmal", einmal: kennung() })).status === 409, "zweimal zuruecknehmen: 409");
+
+const ku = await laufAktion("lauf-ungueltig", nrA);
+liste = await abg("/bestenliste/liste", { level: E1, kategorie: "allein" }, abgleich2);
+pruefe(ku.status === 200 && !liste.daten.eintraege.some((x) => x.name.startsWith("Sturm wolf")), "ungueltig: steht nicht mehr in der Liste");
+const eigen = await abg("/bestenliste/stand", { id: pid, geheimnis: gh, nummern: [nrA] }, abgleich2);
+pruefe(eigen.daten.laeufe[0]?.status === "abgelehnt" && !("grund" in eigen.daten.laeufe[0]), "das Geraet erfaehrt nur 'abgelehnt', ohne Hinweis auf den Betreiber");
+pruefe((await laufAktion("lauf-ungueltig", nrA)).status === 409 && (await laufAktion("lauf-aendern", nrA, { rang: "gold", baelle: 1, zeitMs: 1000 })).status === 409,
+  "schon ungueltig: nicht noch einmal, und Werte aendern nur bei eingetragenen Laeufen");
+const kl = await laufAktion("lauf-loeschen", nrA);
+pruefe(kl.status === 200 && (await db.abfrage("SELECT status FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows[0].status === "geloescht", "geloescht (die Zeile bleibt, nur nicht gezeigt)");
+const { bestenlisteWege } = await import("../server/bestenliste.mjs");
+const { zaehler } = await import("../server/netz.mjs");
+await db.abfrage("UPDATE bestenliste_lauf SET geaendert = $1 WHERE nr = $2", [jetzt - 30 * 86400_000, nrA]);
+await bestenlisteWege({ db, uhr, anmelden: async () => null, Fehler: Error, zaehler }).aufraeumen();
+pruefe((await db.abfrage("SELECT 1 FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows.length === 1, "das Aufraeumen nach 7 Tagen laesst korrigierte Laeufe stehen (zum Zuruecknehmen)");
+pruefe((await bk.post("/api/zuruecknehmen", { protokoll: kl.daten.protokoll, grund: "versehen", einmal: kennung() })).status === 200
+  && (await bk.post("/api/zuruecknehmen", { protokoll: ku.daten.protokoll, grund: "versehen", einmal: kennung() })).status === 200
+  && (await db.abfrage("SELECT status FROM bestenliste_lauf WHERE nr = $1", [nrA])).rows[0].status === "eingetragen", "der Reihe nach zurueck: wieder eingetragen");
+liste = await abg("/bestenliste/liste", { level: E1, kategorie: "allein" }, abgleich2);
+pruefe(liste.daten.eintraege.some((x) => x.name.startsWith("Sturm wolf") && x.rang === "platin"), "und oeffentlich wieder mit dem Originalwert");
+
+const paarK = `kP${Z}`;
+const p1n = await laufNeu(ids[0], "zuzweit", "eingetragen", 3, 4, 70_000, paarK), p2n = await laufNeu(ids[1], "zuzweit", "eingetragen", 3, 4, 70_000, paarK);
+const kp = await laufAktion("lauf-ungueltig", p2n);
+const paar = (await db.abfrage("SELECT status FROM bestenliste_lauf WHERE nr = ANY ($1::bigint[])", [[p1n, p2n]])).rows.map((x) => x.status);
+pruefe(kp.status === 200 && paar.length === 2 && paar.every((x) => x === "ungueltig"), "zu zweit: ein Eintrag, beide Zeilen werden ungueltig");
+liste = await abg("/bestenliste/liste", { level: E1, kategorie: "zuzweit" }, abgleich2);
+pruefe(!liste.daten.eintraege.some((x) => x.namen?.length === 2 && x.zeitMs === 70_000), "und das Paar steht nicht mehr in der Liste");
+pruefe(await zahlLaeufe() === vorZahl + 2, "kein Eingriff hat einen Lauf angelegt (nur die zwei des Tests sind dazugekommen)");
+const kor = (await db.abfrage(`SELECT * FROM ${LS}.bestenliste_korrektur ORDER BY nr`)).rows;
+pruefe(kor.length === 4 && kor.every((x) => x.grund && x.vorher && x.nachher), "jede Korrektur mit Grund, vorher und nachher");
+await abgleich2.schliessen();
+
+abschnitt("21b. Geloeschtes Profil: Eingriffe weg, nicht mehr zuruecknehmbar");
+pruefe(await zeilenZahl() > 0, "vorher: Eingriffe da");
+const weg = await fetch(abgleich.adresse + "/profil", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pid, geheimnis: gh }) });
+pruefe(weg.status === 200 && await zeilenZahl() === 0 && (await db.abfrage(`SELECT 1 FROM ${LS}.profil_stand WHERE profil = $1`, [pid])).rows.length === 0,
+  "nach dem Loeschen: keine Eingriffe und kein Stand mehr zu diesem Profil");
+pruefe(!JSON.stringify(await protokoll()).includes(pid), "die ID steht nirgends mehr im Protokoll");
+pruefe((await zurueck(g1.daten.protokoll)).status === 409, "Zuruecknehmen geht dann nicht mehr");
+
+abschnitt("21c. Signatur der Namen und Quellkarten");
+const { generateKeyPairSync } = await import("node:crypto");
+const { signiererAus } = await import("../server/leitstand/signatur.mjs");
+const { nameSignaturGilt } = await import("../src/logik/betreiber.ts");
+const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const pub = publicKey.export({ format: "jwk" });
+const lsSig = await starten({ signierer: signiererAus({ ...privateKey.export({ format: "jwk" }), kid: "1" }) });
+const bs = new Browser(lsSig); await anmelden(bs, pk1);
+const pid2 = `signa${Z}`, gh2 = geheimnisText(randomBytes(16));
+await abg("/profil/abgleich", { id: pid2, geheimnis: gh2, stand: { ...geraet, profil: { ...geraet.profil, id: pid2 } } });
+const sn = await bs.post("/api/aktion", { art: "name", ziel: pid2, eingabe: { text: "Nebelwolf" }, grund: "Signaturpruefung", einmal: kennung(), stand_nr: 0 });
+a = await abg("/profil/abgleich", { id: pid2, geheimnis: gh2, stand: { ...geraet, profil: { ...geraet.profil, id: pid2 } } });
+const nm = a.daten.stand.teile.betreiber.name;
+pruefe(sn.status === 200 && nm.schluessel === 1 && await nameSignaturGilt(nm, { 1: { x: pub.x, y: pub.y } }), "mit Schluessel: der Name kommt signiert, das Geraet kann ihn pruefen");
+await lsSig.schliessen();
+const ordner = (await import("node:path")).join(process.cwd(), "ausgabe", "quellkarten");
+const lsKarten = await starten({ quellkarten: ordner });
+const bq = new Browser(lsKarten); await anmelden(bq, pk1);
+const fk = await bq.post("/api/fehler/eintrag", { kennung: "ab".repeat(6) });
+pruefe(fk.status === 200 && fk.daten.quellkarten === true && Array.isArray(fk.daten.aufgeloest), "mit Quellkarten: der Fehlerbericht bringt aufgeloeste Stellen mit (oder sagt, dass die Karte fehlt)");
+pruefe(fk.daten.aufgeloest.every((x) => x.fehler ? !x.fehler.includes(ordner) : typeof x.quelle === "string"), "keine Pfade des Servers in der Antwort");
+await lsKarten.schliessen();
+}
+
+// --- 22. Notschalter, Notfall ----------------------------------------------------------------------------
+abschnitt("22. Notschalter und Notfall-Sperre");
 const lsAus = await starten({ aus: true });
 r = await fetch(lsAus.adresse + "/gesund");
 pruefe(r.status === 200 && (await r.json()).aus === true, "abgeschaltet: /gesund sagt es");
@@ -745,10 +1038,10 @@ pruefe((await bn.post("/api/sitzung")).daten.angemeldet === false && (await anme
 s = await new Browser().post("/api/sitzung");
 pruefe(s.daten.eingerichtet === false, "die Seite bietet wieder das Einrichten mit Code an");
 
-// --- 20. Keine IPs, keine Geheimnisse -------------------------------------------------------------------
-abschnitt("20. Was in den Tabellen steht");
+// --- 23. Keine IPs, keine Geheimnisse -------------------------------------------------------------------
+abschnitt("23. Was in den Tabellen steht");
 let alles = "";
-for (const t of ["zugang", "einrichtung", "sitzung", "sperre", "protokoll", "stat_tag"]) alles += JSON.stringify((await db.abfrage(`SELECT * FROM ${LS}.${t}`)).rows);
+for (const t of ["zugang", "einrichtung", "sitzung", "sperre", "protokoll", "stat_tag", "aenderung", "profil_stand", "bestenliste_korrektur"]) alles += JSON.stringify((await db.abfrage(`SELECT * FROM ${LS}.${t}`)).rows);
 pruefe(!/127\.0\.0\.1|::1|::ffff|localhost/.test(alles), "keine IP-Adresse in irgendeiner Tabelle des Leitstands");
 pruefe(![b1.cookie, b1.schutz, b6.cookie, ZAEHLUNG, code1, code2].some((g) => g && alles.includes(g)), "kein Token, kein Code, kein Bearer im Klartext");
 pruefe(!/user-agent|mozilla|chrome/i.test(alles), "keine Geraetedaten");
