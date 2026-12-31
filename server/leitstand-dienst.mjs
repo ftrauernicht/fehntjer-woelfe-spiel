@@ -30,7 +30,9 @@
  *
  * Die Migrationen des Schemas laufen NICHT hier, sondern mit der Besitzerrolle in
  * einem eigenen Lauf (server/leitstand/einrichten.mjs migrieren). Der Dienst wartet,
- * bis Schema und Leserechte da sind.
+ * bis Schema und Leserechte da sind. Jede Abfrage laeuft abgeschirmt (fester
+ * search_path, row_security=off; leitstand/gemeinsam.mjs), Tabellen des Abgleichs
+ * liest er nur ueber die Funktionen des Lesers (leitstand/schema.mjs).
  *
  * Wege (siehe Plan, Abschnitt "Endpunkte"): GET fuer die Seite, /robots.txt, /gesund und
  * /gesund/zaehlung; alles andere POST mit JSON unter /api/, auch zum Lesen - so steht
@@ -42,10 +44,10 @@ import { readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pglite, postgres, wartenAuf, zielAusUmgebung, einrichten } from "./datenbank.mjs";
-import { clientIp, proxyPruefer, zaehler } from "./netz.mjs";
+import { clientIp, ipSchluessel, proxyPruefer, zaehler } from "./netz.mjs";
 import { anmeldung, ANMELDE_GRENZEN, codeErzeugen } from "./leitstand/anmeldung.mjs";
 import { ansichten } from "./leitstand/ansichten.mjs";
-import { Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
+import { abgeschirmt, Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
 import { istName, LS_MIGRATIONEN_ZAHL, schemaEinrichten, schemaStand } from "./leitstand/schema.mjs";
 
 export const LEITSTAND_GRENZEN = {
@@ -94,7 +96,7 @@ export async function leitstandStarten({
   if (!/^https?:$/.test(h.protocol) || h.origin !== herkunft) throw new Error(`LEITSTAND_HERKUNFT muss eine Herkunft sein wie https://leitstand.fehntjer-woelfe.de, nicht ${herkunft}`);
   if (zaehlungToken && zaehlungToken.length < 24) throw new Error("Der Bearer fuer /gesund/zaehlung braucht mindestens 24 Zeichen");
   const G = { ...LEITSTAND_GRENZEN, ...grenzen };
-  const db = datenbank, S = schema;
+  const db = abgeschirmt(datenbank), S = schema;
   const vertraut = proxyPruefer(proxy);
   const a = anmeldung({ db, S, uhr, grenzen: G, herkunft });
   const v = ansichten({ db, S, uhr });
@@ -125,10 +127,13 @@ export async function leitstandStarten({
         count(*) FILTER (WHERE aktion = 'passkey-angelegt' AND zeit >= $2)::int AS neue_passkeys24h
       FROM ${S}.protokoll WHERE zeit >= $2`, [stunde, tag])).rows[0];
     const p = (await db.abfrage(`SELECT count(*) FILTER (WHERE gesperrt IS NULL)::int AS aktiv FROM ${S}.zugang`)).rows[0];
+    // fehlversuche: was im Protokoll steht (mit offener Herausforderung); verworfen1h: Antworten ohne
+    // eine, nur im Speicher - viele davon sind Rauschen oder ein Versuch, die Bremse auszuloesen.
+    const m = a.stand();
     return {
       jetzt, anmeldungen1h: z.anmeldungen1h, anmeldungen24h: z.anmeldungen24h, fehlversuche1h: z.fehlversuche1h,
-      fehlversuche24h: z.fehlversuche24h, neuePasskeys24h: z.neue_passkeys24h, passkeys: p.aktiv,
-      sperre: { anmeldung: await gesperrtBis(db.abfrage, S, uhr, "alle"), einrichtung: await gesperrtBis(db.abfrage, S, uhr, "einrichtung") },
+      fehlversuche24h: z.fehlversuche24h, verworfen1h: m.verworfen1h, neuePasskeys24h: z.neue_passkeys24h, passkeys: p.aktiv,
+      sperre: { anmeldung: await gesperrtBis(db.abfrage, S, uhr, "alle"), einrichtenIps: m.einrichtenRuht },
     };
   }
 
@@ -178,10 +183,12 @@ export async function leitstandStarten({
   }
 
   const server = createServer((req, res) => {
-    const ip = clientIp(req, vertraut);
+    // Die Bremsen zaehlen je IPv4-Adresse oder IPv6-/64-Netz; gespeichert wird beides nie.
+    const ip = ipSchluessel(clientIp(req, vertraut));
     const weg = (req.url ?? "").split("?")[0];
     const fehler = (f) => {
-      if (!(f instanceof Fehler)) console.error(f);
+      // Ohne Detail und Parameter der Datenbank (darin koennen Werte aus der Anfrage stehen).
+      if (!(f instanceof Fehler)) console.error("Fehler im Leitstand:", f?.code ?? "", String(f?.message ?? f).slice(0, 200));
       // Nur eigene Fehlertexte gehen hinaus, und nur als JSON mit nosniff; fremde Ausnahmen bleiben im Log.
       const text = f instanceof Fehler ? String(f.message) : "Fehler im Leitstand";
       json(res, f instanceof Fehler ? f.status : 500, { fehler: text, ...(f instanceof Fehler ? f.mehr ?? {} : {}) },
@@ -238,11 +245,21 @@ export async function leitstandStarten({
  * auf die Tabellen des Abgleichs da sind. Beim Start im Betrieb kann der Dienst vor
  * der Migration oder vor dem Abgleich bereit sein.
  */
-export async function aufSchemaWarten(db, schema, { abbruch = () => false, melden = console.error } = {}) {
+export async function aufSchemaWarten(datenbank, schema, { abbruch = () => false, melden = console.error } = {}) {
+  if (!istName(schema)) throw new Error(`Kein gueltiges Schema: ${schema}`);
+  const db = abgeschirmt(datenbank);
   for (let n = 1; ; n++) {
     const stand = await schemaStand(db, schema);
     let rechte = false;
-    try { await db.abfrage("SELECT id, stand, abgleich FROM abgleich_profil LIMIT 0"); await db.abfrage("SELECT 1 FROM fehler_bericht LIMIT 0"); rechte = true; } catch { /* noch nicht */ }
+    // Ueber die Funktionen des Lesers: Sie scheitern, solange der Abgleich ihm keine Leserechte gegeben hat.
+    if (stand >= LS_MIGRATIONEN_ZAHL) {
+      try {
+        await db.abfrage(`SELECT 1 FROM ${schema}.abgleich_zaehlung(0, 0, 0)`);
+        await db.abfrage(`SELECT 1 FROM ${schema}.bestenliste_laeufe('', '')`);
+        await db.abfrage(`SELECT 1 FROM ${schema}.fehler_berichte() LIMIT 1`);
+        rechte = true;
+      } catch { /* noch nicht */ }
+    }
     if (stand >= LS_MIGRATIONEN_ZAHL && rechte) return true;
     melden(`Warte auf ${stand < LS_MIGRATIONEN_ZAHL ? `das Schema ${schema} (Stand ${stand}, gebraucht ${LS_MIGRATIONEN_ZAHL})` : "die Leserechte vom Abgleich-Dienst"} - Versuch ${n}`);
     for (let t = 0; t < 5000; t += 100) { if (abbruch()) return false; await new Promise((r) => setTimeout(r, 100)); }
@@ -281,7 +298,7 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   });
   console.log(`Leitstand laeuft: ${d.adresse} fuer ${herkunft} (${datenbank.art})${e.LEITSTAND_AUS === "an" ? " - ABGESCHALTET" : ""}, Zaehlung: ${zaehlungToken ? "an" : "aus"}`);
   // Nur Entwicklung: Die Kommandozeile erreicht die Datenbank im Speicher nicht, darum gleich hier ein Code.
-  if (ziel === null) console.log(`Einrichtungscode (eine Stunde): ${await codeErzeugen(datenbank, { schema })}`);
+  if (ziel === null) console.log(`Einrichtungscode (eine Stunde): ${await codeErzeugen(abgeschirmt(datenbank), { schema })}`);
   let einmal = false;
   beenden = (s) => {
     if (einmal) return;

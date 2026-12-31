@@ -105,16 +105,82 @@ export const MIGRATIONEN_ZAHL = MIGRATIONEN.length;
 
 const SPERRE = 52_0052;
 
+/**
+ * WAS DIE LAUFZEITROLLE DARF, wenn der Abgleich eine eigene Besitzerrolle hat
+ * (abgleichMigrieren): je Tabelle nur Daten lesen und schreiben, nie das Schema.
+ * Kommt mit einer Migration eine Tabelle dazu, gehoert sie hierher - die Pruefung
+ * (werkzeug/leitstand-pruefen.mjs, Teil 18) meldet jede vergessene.
+ */
+export const ABGLEICH_RECHTE = {
+  abgleich_profil: "SELECT, INSERT, UPDATE, DELETE",
+  abgleich_kopplung: "SELECT, INSERT, UPDATE, DELETE",
+  abgleich_geloescht: "SELECT, INSERT, UPDATE, DELETE",
+  bestenliste_lauf: "SELECT, INSERT, UPDATE, DELETE",
+  fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
+  abgleich_migration: "SELECT",
+};
+const ABGLEICH_FOLGEN = ["bestenliste_lauf_nr_seq"];
+
 export async function einrichten(db) {
-  await db.transaktion(async (q) => {
-    await q("SELECT pg_advisory_xact_lock($1)", [SPERRE]);
-    await q("CREATE TABLE IF NOT EXISTS abgleich_migration (nr integer PRIMARY KEY, zeit bigint NOT NULL)");
-    const { rows } = await q("SELECT coalesce(max(nr), 0) AS nr FROM abgleich_migration");
-    for (let nr = Number(rows[0].nr) + 1; nr <= MIGRATIONEN.length; nr++) {
-      for (const teil of MIGRATIONEN[nr - 1].split(/;\s*(?:\n|$)/).map((t) => t.trim()).filter(Boolean)) await q(teil);
-      await q("INSERT INTO abgleich_migration (nr, zeit) VALUES ($1, $2)", [nr, Date.now()]);
-    }
-  });
+  // Ist alles da, ohne jede Aenderung am Schema: So startet auch eine Laufzeitrolle ohne
+  // CREATE-Recht (Abgleich und Pruefer mit eigener Besitzerrolle, siehe abgleichMigrieren).
+  const stand = async (q) => Number((await q("SELECT coalesce(max(nr), 0) AS nr FROM abgleich_migration")).rows[0].nr);
+  const da = (await db.abfrage("SELECT to_regclass('abgleich_migration') IS NOT NULL AS da")).rows[0].da;
+  if (da && await stand(db.abfrage) >= MIGRATIONEN.length) return;
+  try {
+    await db.transaktion(async (q) => {
+      await q("SELECT pg_advisory_xact_lock($1)", [SPERRE]);
+      await q("CREATE TABLE IF NOT EXISTS abgleich_migration (nr integer PRIMARY KEY, zeit bigint NOT NULL)");
+      for (let nr = await stand(q) + 1; nr <= MIGRATIONEN.length; nr++) {
+        for (const teil of MIGRATIONEN[nr - 1].split(/;\s*(?:\n|$)/).map((t) => t.trim()).filter(Boolean)) await q(teil);
+        await q("INSERT INTO abgleich_migration (nr, zeit) VALUES ($1, $2)", [nr, Date.now()]);
+      }
+    });
+  } catch (f) {
+    if (f?.code === "42501") throw new Error("Migrationen des Abgleichs stehen aus, und diese Rolle darf das Schema nicht aendern: "
+      + "zuerst mit der Besitzerrolle migrieren (node server/abgleich-einrichten.mjs migrieren).");
+    throw f;
+  }
+}
+
+/**
+ * DIE MIGRATION DES ABGLEICHS MIT EIGENER BESITZERROLLE (Befund H1 im Leitstand):
+ * Laeuft als Besitzer der Tabellen in einem eigenen, kurzen Lauf
+ * (server/abgleich-einrichten.mjs). Danach bekommen die Laufzeitrollen (Abgleich,
+ * Pruefer) nur Datenrechte nach ABGLEICH_RECHTE und der Leser des Leitstands seine
+ * Spalten. Die Laufzeitrolle kann dann keine Zeilenrichtlinie setzen, keine Tabelle
+ * gegen eine Sicht tauschen und nichts anlegen. Ohne diesen Lauf bleibt alles wie
+ * bisher: Der Abgleich migriert beim Start selbst und besitzt seine Tabellen.
+ */
+export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitstand_leser", ohne } = {}) {
+  for (const r of dienstRollen) if (!ROLLENNAME.test(r)) throw new Error(`Kein gueltiger Rollenname: ${r}`);
+  await einrichten(db);
+  const dienst = [], hinweise = [];
+  for (const r of dienstRollen) {
+    await db.transaktion(async (q) => {
+      const s = (await q("SELECT current_schema() AS s")).rows[0].s, sq = `"${String(s).replace(/"/g, '""')}"`;
+      const recht = async (sql, werte) => (await q(sql, werte)).rows[0].ja === true;
+      if (!(await q("SELECT 1 FROM pg_roles WHERE rolname = $1", [r])).rows.length) throw new Error(`Die Rolle ${r} gibt es nicht.`);
+      // Kein Schreiben ins Schema, auch wenn es frueher einmal vergeben wurde.
+      if (await recht("SELECT has_schema_privilege($1, $2, 'CREATE') AS ja", [r, s])) await q(`REVOKE CREATE ON SCHEMA ${sq} FROM ${r}`);
+      if (!(await recht("SELECT has_schema_privilege($1, $2, 'USAGE') AS ja", [r, s]))) await q(`GRANT USAGE ON SCHEMA ${sq} TO ${r}`);
+      for (const [tabelle, rechte] of Object.entries(ABGLEICH_RECHTE)) {
+        await q(`REVOKE ALL ON ${tabelle} FROM ${r}`);
+        await q(`GRANT ${rechte} ON ${tabelle} TO ${r}`);
+      }
+      for (const f of ABGLEICH_FOLGEN) await q(`GRANT USAGE, SELECT ON SEQUENCE ${f} TO ${r}`);
+      // Nachpruefen statt hoffen: Darf die Laufzeitrolle doch noch umbauen, ist nichts gewonnen.
+      if (await recht("SELECT rolsuper OR rolbypassrls AS ja FROM pg_roles WHERE rolname = $1", [r])) throw new Error(`${r} ist Superuser oder umgeht RLS - als Laufzeitrolle ungeeignet.`);
+      if (await recht("SELECT pg_has_role($1, c.relowner, 'USAGE') AS ja FROM pg_class c WHERE c.oid = to_regclass('abgleich_profil')", [r]))
+        throw new Error(`${r} besitzt die Tabellen (oder ist Mitglied des Besitzers): zuerst ALTER TABLE ... OWNER TO die Besitzerrolle.`);
+      if (await recht("SELECT has_schema_privilege($1, $2, 'CREATE') AS ja", [r, s]))
+        throw new Error(`${r} darf weiter im Schema ${s} anlegen (ueber PUBLIC oder als Besitzer des Schemas oder der Datenbank).`);
+      if (await recht("SELECT has_database_privilege($1, current_database(), 'CREATE') AS ja", [r]))
+        hinweise.push(`${r} darf in der Datenbank Schemata anlegen: REVOKE CREATE ON DATABASE ... FROM ${r} empfohlen.`);
+    });
+    dienst.push(r);
+  }
+  return { dienst, leser: await leitstandRechte(db, { leser, ...(ohne ? { ohne } : {}) }), hinweise };
 }
 
 /**
@@ -198,38 +264,51 @@ export async function pglite(ordner = undefined) {
 
 const ROLLENNAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
+/** Genau diese Spalten liest der Leitstand (ueber die Funktionen seines Lesers), nie den Hash oder einen Lauf. */
+export const LEITSTAND_SPALTEN = {
+  abgleich_profil: ["id", "stand", "abgleich"],
+  bestenliste_lauf: ["nr", "profil", "level", "kategorie", "status", "grund", "rang", "baelle", "zeit_ms", "vorab_rang", "vorab_baelle",
+    "vorab_zeit_ms", "eingereicht", "kennung", "spieler_nr", "gast", "level_summe"],
+  fehler_bericht: ["schluessel", "anzahl", "erstes", "letztes", "beispiel", "browser", "zeichner"],
+};
+
 /**
- * Der Leitstand liest einige Tabellen dieses Schemas, mit eigener Rolle und nur
- * den Spalten, die er braucht (nie den Hash des Geheimnisses). Die Tabellen
- * gehoeren der Rolle des Abgleichs, darum vergibt er die Rechte - bei jedem
- * Start, denn GRANT ist wiederholbar. Gibt es eine Rolle nicht (kein Leitstand,
- * Pruefungen ohne Rollen), passiert fuer sie nichts. Gibt zurueck, wem etwas
- * gegeben wurde.
+ * Der Leitstand liest einige Tabellen dieses Schemas - aber nicht selbst, sondern
+ * ueber Funktionen, die seiner Rolle LESER gehoeren (NOLOGIN, leitstand/schema.mjs).
+ * Nur sie bekommt hier Rechte, und nur auf die Spalten in LEITSTAND_SPALTEN. Laeuft
+ * in einer Funktion des Lesers fremder Code (etwa ueber eine Zeilenrichtlinie, die
+ * der Besitzer dieser Tabellen gesetzt hat), kann er nichts ausser diese Spalten lesen.
  *
- *   dienst    die Rolle des laufenden Leitstands: lesen, was er anzeigt
- *   besitzer  die Rolle, der das Schema "leitstand" gehoert: nur die IDs der Profile,
- *             damit ihre Funktion Protokolleintraege geloeschter Profile leeren kann
+ * Vergeben kann das nur, wer die Tabellen besitzt: der Abgleich beim Start (ohne
+ * eigene Besitzerrolle) oder abgleichMigrieren. Sonst: nichts, ohne Fehler. Gibt es
+ * den Leser nicht (kein Leitstand, Pruefungen ohne Rollen), passiert ebenfalls nichts.
+ * `ohne`: Rollen, die hier nichts (mehr) lesen sollen - Dienst und Besitzer des
+ * Leitstands bekamen das in einer frueheren Fassung; es wird zurueckgenommen.
+ * Gibt zurueck, wem etwas gegeben wurde.
  */
-export async function leitstandRechte(db, { dienst = "leitstand_dienst", besitzer = "leitstand" } = {}) {
+export async function leitstandRechte(db, { leser = "leitstand_leser", ohne = ["leitstand_dienst", "leitstand"] } = {}) {
   const da = async (rolle) => !!rolle && ROLLENNAME.test(rolle)
     && (await db.abfrage("SELECT 1 FROM pg_roles WHERE rolname = $1", [rolle])).rows.length > 0;
+  const eigen = (await db.abfrage(`SELECT pg_has_role(current_user, c.relowner, 'USAGE') AS ja FROM pg_class c
+    WHERE c.oid = to_regclass('abgleich_profil')`)).rows[0]?.ja === true;
+  if (!eigen) return [];
   const schema = (await db.abfrage("SELECT current_schema() AS s")).rows[0].s;
   const s = `"${String(schema).replace(/"/g, '""')}"`;
   const vergeben = [];
-  if (await da(dienst)) {
-    await db.transaktion(async (q) => {
-      await q(`GRANT USAGE ON SCHEMA ${s} TO ${dienst}`);
-      await q(`GRANT SELECT (id, stand, abgleich) ON abgleich_profil TO ${dienst}`);
-      await q(`GRANT SELECT ON bestenliste_lauf, fehler_bericht, abgleich_migration TO ${dienst}`);
-    });
-    vergeben.push(dienst);
+  for (const r of ohne) {
+    if (r === leser || !(await da(r))) continue;
+    await db.transaktion(async (q) => { for (const t of Object.keys(LEITSTAND_SPALTEN)) await q(`REVOKE ALL ON ${t} FROM ${r}`); });
   }
-  if (await da(besitzer)) {
+  if (await da(leser)) {
     await db.transaktion(async (q) => {
-      await q(`GRANT USAGE ON SCHEMA ${s} TO ${besitzer}`);
-      await q(`GRANT SELECT (id) ON abgleich_profil TO ${besitzer}`);
+      // USAGE auf "public" hat meist schon jeder; GRANT darauf darf nur dessen Besitzer.
+      if (!(await q("SELECT has_schema_privilege($1, $2, 'USAGE') AS ja", [leser, schema])).rows[0].ja) await q(`GRANT USAGE ON SCHEMA ${s} TO ${leser}`);
+      for (const [t, spalten] of Object.entries(LEITSTAND_SPALTEN)) {
+        await q(`REVOKE ALL ON ${t} FROM ${leser}`);
+        await q(`GRANT SELECT (${spalten.join(", ")}) ON ${t} TO ${leser}`);
+      }
     });
-    vergeben.push(besitzer);
+    vergeben.push(leser);
   }
   return vergeben;
 }

@@ -9,6 +9,9 @@
  * zusammenfasst, kommt als null heraus ("unter 5"), und Mittelwerte und Zeiten
  * dazu fehlen. Die Ansicht eines einzelnen Profils ist davon ausgenommen - sie
  * dient der Hilfe im Einzelfall und steht darum jedes Mal im Protokoll.
+ *
+ * Die Tabellen des Abgleichs liest der Leitstand nie selbst, nur ueber die
+ * Funktionen des Lesers in seinem Schema (schema.mjs, Befund H1).
  */
 import { lesen as erfolgeLesen } from "../../src/logik/erfolge.ts";
 import { bonusSumme, kontostand, lesen as fanshopLesen, verdient } from "../../src/logik/fanshop.ts";
@@ -52,7 +55,7 @@ export function ansichten({ db, S, uhr }) {
 
   async function statistikRechnen() {
     const jetzt = uhr();
-    const { rows } = await db.abfrage("SELECT id, stand, abgleich FROM abgleich_profil");
+    const { rows } = await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile()`);
     const aktiv = { tag: 0, woche: 0, monat: 0, gesamt: rows.length };
     const level = new Map();
     const lv = (name, teil) => {
@@ -126,8 +129,7 @@ export function ansichten({ db, S, uhr }) {
     const jetzt = uhr(), tag = tagVon(jetzt);
     const da = (await db.abfrage(`SELECT 1 FROM ${S}.stat_tag WHERE tag = $1 AND art = 'aktiv' LIMIT 1`, [tag])).rows[0];
     if (da) return false;
-    const r = (await db.abfrage(`SELECT count(*) FILTER (WHERE abgleich >= $1)::int AS tag, count(*) FILTER (WHERE abgleich >= $2)::int AS woche,
-        count(*) FILTER (WHERE abgleich >= $3)::int AS monat, count(*)::int AS gesamt FROM abgleich_profil`,
+    const r = (await db.abfrage(`SELECT tag, woche, monat, gesamt FROM ${S}.abgleich_zaehlung($1, $2, $3)`,
       [jetzt - TAG_MS, jetzt - 7 * TAG_MS, jetzt - 30 * TAG_MS])).rows[0];
     await db.transaktion(async (q) => {
       for (const k of ["tag", "woche", "monat", "gesamt"])
@@ -145,7 +147,7 @@ export function ansichten({ db, S, uhr }) {
   }
 
   async function fehlerZeilen() {
-    const { rows } = await db.abfrage("SELECT schluessel, anzahl, erstes, letztes, beispiel, browser, zeichner FROM fehler_bericht ORDER BY letztes DESC LIMIT 500");
+    const { rows } = await db.abfrage(`SELECT schluessel, anzahl, erstes, letztes, beispiel, browser, zeichner FROM ${S}.fehler_berichte()`);
     return rows.map((z) => {
       const j = (t) => { try { return JSON.parse(t); } catch { return {}; } };
       return { ...z, beispiel: j(z.beispiel), browser: j(z.browser), zeichner: j(z.zeichner) };
@@ -159,7 +161,7 @@ export function ansichten({ db, S, uhr }) {
 
   async function namenVon(ids) {
     if (!ids.length) return new Map();
-    const { rows } = await db.abfrage("SELECT id, stand FROM abgleich_profil WHERE id = ANY($1::text[])", [[...new Set(ids)]]);
+    const { rows } = await db.abfrage(`SELECT id, stand FROM ${S}.abgleich_profile($1::text[])`, [[...new Set(ids)]]);
     return new Map(rows.map((z) => { const s = standLesen(z.stand); return [z.id, s?.profil ? `${s.profil.name} ${s.profil.zahl}` : "?"]; }));
   }
 
@@ -209,7 +211,7 @@ export function ansichten({ db, S, uhr }) {
       // "Flinker Wolf 7": eine Zahl am Ende ist die Zahl des Profils.
       const m = /^(.*?)\s*(\d{1,2})?$/.exec(text);
       const name = (m?.[1] ?? "").toLocaleLowerCase("de"), zahl = m?.[2] ? Number(m[2]) : null;
-      const { rows } = await db.abfrage("SELECT id, stand, abgleich FROM abgleich_profil");
+      const { rows } = await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile()`);
       const treffer = [];
       for (const z of rows) {
         if (nummer && unterscheidung(z.id) !== nummer) continue;
@@ -226,7 +228,7 @@ export function ansichten({ db, S, uhr }) {
 
     "/api/profil": { tun: async (k, ctx) => {
       if (!istId(k.id)) throw new Fehler(400, "Welches Profil?");
-      const z = (await db.abfrage("SELECT id, stand, abgleich FROM abgleich_profil WHERE id = $1", [k.id])).rows[0];
+      const z = (await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile(ARRAY[$1::text])`, [k.id])).rows[0];
       if (!z) throw new Fehler(404, "Dieses Profil gibt es nicht (mehr).");
       const s = standLesen(z.stand);
       if (!s?.profil) throw new Fehler(422, "Der gespeicherte Stand ist nicht lesbar.");
@@ -254,14 +256,13 @@ export function ansichten({ db, S, uhr }) {
       const e = levelEintrag(k.level);
       if (!e || !SUMME.has(e.name)) throw new Fehler(400, "Welches Level?");
       if (k.kategorie !== "allein" && k.kategorie !== "zuzweit") throw new Fehler(400, "allein oder zuzweit?");
-      const { rows } = await db.abfrage(`SELECT nr, profil, status, grund, rang, baelle, zeit_ms, vorab_rang, vorab_baelle, vorab_zeit_ms, eingereicht,
-          kennung, spieler_nr, gast, level_summe FROM bestenliste_lauf WHERE level = $1 AND kategorie = $2
-        ORDER BY (status = 'eingetragen') DESC, coalesce(rang, vorab_rang) DESC NULLS LAST, coalesce(baelle, vorab_baelle) DESC NULLS LAST,
-          coalesce(zeit_ms, vorab_zeit_ms) ASC NULLS LAST, eingereicht ASC LIMIT 200`, [e.name, k.kategorie]);
+      // Reihenfolge und Grenze (200) setzt die Funktion.
+      const { rows } = await db.abfrage(`SELECT * FROM ${S}.bestenliste_laeufe($1, $2)`, [e.name, k.kategorie]);
       const namen = await namenVon(rows.map((z) => z.profil));
       const aktuell = SUMME.get(e.name);
       return { level: e.name, titel: e.titel, kategorie: k.kategorie, eintraege: rows.map((z) => ({
-        nr: Number(z.nr), status: z.status, grund: z.grund, name: namen.get(z.profil) ?? "?", nummer: unterscheidung(z.profil), profil: z.profil,
+        // Ohne die volle Profil-ID: Name und Nummer reichen, um das Profil ueber die Suche zu finden.
+        nr: Number(z.nr), status: z.status, grund: z.grund, name: namen.get(z.profil) ?? "?", nummer: unterscheidung(z.profil),
         rang: rangAusWert(z.rang ?? z.vorab_rang) ?? null, baelle: z.baelle ?? z.vorab_baelle, zeitMs: z.zeit_ms ?? z.vorab_zeit_ms,
         vorlaeufig: (z.status === "wartet" || z.status === "pruefen") && z.vorab_rang !== null, eingereicht: z.eingereicht,
         paar: z.kennung.slice(0, 8), spielerNr: z.spieler_nr, gast: z.gast, alteFassung: z.level_summe !== aktuell })) };

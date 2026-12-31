@@ -27,10 +27,13 @@
  *   ABGLEICH_BESTENLISTE "an": die Wege der Bestenliste (server/bestenliste.mjs,
  *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
  *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
- *   ABGLEICH_LEITSTAND_DIENST, ABGLEICH_LEITSTAND_BESITZER, ABGLEICH_LEITSTAND_SCHEMA
- *                        Rollen und Schema des Leitstands (ADR 0096), Vorgabe leitstand_dienst,
- *                        leitstand, leitstand. Gibt es die Rollen, bekommen sie beim Start
- *                        Leserechte auf genau die Spalten, die der Leitstand zeigt.
+ *   ABGLEICH_LEITSTAND_LESER, ABGLEICH_LEITSTAND_SCHEMA
+ *                        Leserolle und Schema des Leitstands (ADR 0096), Vorgabe leitstand_leser
+ *                        und leitstand. Gibt es die Rolle und besitzt der Abgleich seine Tabellen,
+ *                        bekommt sie beim Start Leserechte auf genau die Spalten, die der
+ *                        Leitstand zeigt. Mit eigener Besitzerrolle des Abgleichs vergibt sie
+ *                        stattdessen server/abgleich-einrichten.mjs migrieren - dort laufen dann
+ *                        auch die Migrationen; der Dienst selbst aendert am Schema nichts.
  *   FEHLER_LESEN_TOKEN   wer die Fehlerberichte lesen darf (ADR 0088): GET /fehler/uebersicht
  *                        mit "Authorization: Bearer <Token>", mindestens 24 Zeichen.
  *                        Oder FEHLER_LESEN_TOKEN_DATEI (Docker-Secret). Fehlt beides,
@@ -131,8 +134,8 @@ export async function dienstStarten({
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
   await einrichten(db);
-  const ls = { dienst: "leitstand_dienst", besitzer: "leitstand", schema: "leitstand", ...leitstand };
-  await leitstandRechte(db, ls);
+  const ls = { leser: "leitstand_leser", schema: "leitstand", ...leitstand };
+  await leitstandRechte(db, { leser: ls.leser });
   const vorn = pfad.replace(/\/+$/, "");
   const vertraut = proxyPruefer(proxy);
   const herkuenfte = String(herkunft ?? "").split(",").map((t) => t.trim()).filter(Boolean);
@@ -348,8 +351,7 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     bestenliste: e.ABGLEICH_BESTENLISTE === "an",
     fehlerToken: await tokenAusUmgebung(e),
     leitstand: {
-      ...(e.ABGLEICH_LEITSTAND_DIENST ? { dienst: e.ABGLEICH_LEITSTAND_DIENST } : {}),
-      ...(e.ABGLEICH_LEITSTAND_BESITZER ? { besitzer: e.ABGLEICH_LEITSTAND_BESITZER } : {}),
+      ...(e.ABGLEICH_LEITSTAND_LESER ? { leser: e.ABGLEICH_LEITSTAND_LESER } : {}),
       ...(e.ABGLEICH_LEITSTAND_SCHEMA ? { schema: e.ABGLEICH_LEITSTAND_SCHEMA } : {}),
     },
   });
