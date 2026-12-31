@@ -5,8 +5,10 @@
 !server/abgleich-dienst.mjs
 !server/abgleich-einrichten.mjs
 !server/datenbank.mjs
+!server/levelmarkt-schema.mjs
 !server/netz.mjs
 !server/bestenliste.mjs
+!server/levelmarkt.mjs
 !server/fehlerberichte.mjs
 !src/logik/
 !src/logik/**

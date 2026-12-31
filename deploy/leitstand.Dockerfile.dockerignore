@@ -5,6 +5,7 @@
 !server/package-lock.json
 !server/leitstand-dienst.mjs
 !server/datenbank.mjs
+!server/levelmarkt-schema.mjs
 !server/netz.mjs
 !server/leitstand/
 !server/leitstand/**

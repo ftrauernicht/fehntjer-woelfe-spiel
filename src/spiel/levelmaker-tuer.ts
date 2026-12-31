@@ -6,11 +6,17 @@
  * Start auf dem Tablet so schnell wie vorher (app-pruefen.mjs misst ihn).
  */
 import type Phaser from "phaser";
+import type { Lauf } from "../logik/lauf.js";
 
 /** Wohin es nach dem Probieren zurueckgeht: welcher Entwurf, und wo die Ansicht stand (Kacheln). */
 export interface ZurueckZumBauen {
   readonly entwurf: string;
   readonly sicht: number;
+  /**
+   * Vom Start bis ins Ziel geschafft (ADR 0098): der Lauf, mit dem der Entwurf in den Markt darf.
+   * Der Levelmaker merkt ihn am Entwurf (spiel/levelmaker-entwuerfe.ts, durchgespieltMerken).
+   */
+  readonly durchgespielt?: Lauf;
 }
 
 /** Was die Szene "probe" zum Probieren mitbekommt. */

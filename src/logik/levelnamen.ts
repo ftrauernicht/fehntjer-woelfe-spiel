@@ -56,6 +56,28 @@ export function nameErlaubt(eigenschaft: number, ding: number): boolean {
     && !GESPERRTE_PAARE.some(([e, d]) => e === eigenschaft && d === ding);
 }
 
+// --- MERKMALE (ADR 0098) --------------------------------------------------------------
+//
+// Statt einer Beschreibung waehlt ein Kind beim Einreichen bis zu drei Merkmale zum
+// Antippen. Wie die Namen: feste Woerter, im Markt nur ihre Nummern. DARUM AUCH HIER NUR
+// ANHAENGEN; ein Merkmal, das wegsoll, kommt nach GESTRICHENE_MERKMALE.
+
+/** Was ein Level ausmacht, kurz und harmlos. Nur anhaengen. */
+export const MERKMALE: readonly string[] = [
+  "Für Anfänger", "Für Profis", "Viele Bälle", "Viel Wasser", "Viele Sprünge", "Viele Gegner",
+  "Zum Rennen", "Zum Knobeln", "Mit Geheimweg", "Zum Lachen", "Kurz und knackig", "Lang",
+];
+
+/** Nummern, die belegt bleiben, aber nicht mehr gewaehlt werden duerfen. */
+export const GESTRICHENE_MERKMALE: readonly number[] = [];
+
+/** So viele Merkmale hat ein Level hoechstens. */
+export const MERKMALE_HOECHSTENS = 3;
+
+/** Darf es dieses Merkmal geben? */
+export const merkmalErlaubt = (n: number): boolean =>
+  Number.isInteger(n) && n >= 0 && n < MERKMALE.length && !GESTRICHENE_MERKMALE.includes(n);
+
 /** "Nasse Wieke". Nur fuer erlaubte Nummern aufrufen. */
 export function levelName(eigenschaft: number, ding: number): string {
   const d = DINGE[ding]!;

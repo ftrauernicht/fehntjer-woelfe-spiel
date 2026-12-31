@@ -69,6 +69,11 @@ function entwurfVon(k: string): string | null {
     return o && typeof o === "object" && typeof (o as { profil?: unknown }).profil === "string" ? (o as { profil: string }).profil : null;
   } catch { return null; }
 }
+/**
+ * Favoriten aus dem Markt (ADR 0098) liegen mit Bauplan unter diesem Schluessel plus Profil und Level
+ * (spiel/levelmarkt-ablage.ts). Auch sie gehen mit dem Profil.
+ */
+const FAVORIT_SCHLUESSEL = "fehntjer-woelfe:marktfavorit:";
 const weg = (k: string): void => { try { localStorage.removeItem(k); } catch { /* gesperrt */ } };
 function alleSchluessel(): string[] {
   try { return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ""); } catch { return []; }
@@ -250,7 +255,8 @@ export function codeSetzen(id: string, code: Bildcode | null): void {
 export function profilLoeschen(id: string): void {
   if (nurLesen) return;
   const vorn = praefix(id);
-  for (const k of alleSchluessel()) if (k.startsWith(vorn) || (k.startsWith(ENTWURF_SCHLUESSEL) && entwurfVon(k) === id)) weg(k);
+  for (const k of alleSchluessel())
+    if (k.startsWith(vorn) || (k.startsWith(ENTWURF_SCHLUESSEL) && entwurfVon(k) === id) || k.startsWith(`${FAVORIT_SCHLUESSEL}${id}:`)) weg(k);
   const war = laden().aktiv === id;
   stand = entfernen(laden(), id);
   listeMerken();

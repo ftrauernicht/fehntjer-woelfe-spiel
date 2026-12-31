@@ -27,6 +27,9 @@
  *   ABGLEICH_BESTENLISTE "an": die Wege der Bestenliste (server/bestenliste.mjs,
  *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
  *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
+ *   ABGLEICH_MARKT       "an": die Wege des Markts fuer Level aus dem Levelmaker
+ *                        (server/levelmarkt.mjs, ADR 0098). Sonst (Vorgabe) gibt es sie
+ *                        nicht. Nachgespielt wird wie bei der Bestenliste im Pruef-Arbeiter.
  *   ABGLEICH_LEITSTAND_LESER, ABGLEICH_LEITSTAND_SCHEMA
  *                        Leserolle und Schema des Leitstands (ADR 0096), Vorgabe leitstand_leser
  *                        und leitstand. Gibt es die Rolle und besitzt der Abgleich seine Tabellen,
@@ -54,6 +57,7 @@
  *   DELETE /profil           {id, geheimnis}              -> {ok}          alles weg
  *   GET    /gesund                                        -> {ok}          503, wenn die Datenbank nicht antwortet
  *   POST   /bestenliste/...                               nur mit ABGLEICH_BESTENLISTE=an, siehe bestenliste.mjs
+ *   POST   /markt/...                                     nur mit ABGLEICH_MARKT=an, siehe levelmarkt.mjs
  *   POST   /fehler           ein Fehlerbericht des Spiels  -> {ok}          siehe fehlerberichte.mjs
  *   GET    /fehler/uebersicht                             -> {zaehlung, liste}  nur mit Lese-Token
  *
@@ -75,6 +79,7 @@ import {
 } from "../src/logik/kopplung.ts";
 import { einrichten, leitstandProtokollLeeren, leitstandRechte, pglite, postgres, wartenAuf, zielAusUmgebung } from "./datenbank.mjs";
 import { bestenlisteWege } from "./bestenliste.mjs";
+import { levelmarktWege } from "./levelmarkt.mjs";
 import { fehlerWege, tokenAusUmgebung } from "./fehlerberichte.mjs";
 import { LAUF_HOECHSTENS_BYTES } from "../src/logik/lauf.ts";
 import { clientIp, proxyPruefer, zaehler } from "./netz.mjs";
@@ -129,7 +134,7 @@ class Fehler extends Error { constructor(status, text) { super(text); this.statu
 export async function dienstStarten({
   port = 5290, host = "127.0.0.1", datenbank, uhr = Date.now, grenzen = {},
   pfad = "", herkunft = "", proxy = "", bestenliste = false, bestenlisteGrenzen = {},
-  fehlerToken = "", fehlerGrenzen = {}, leitstand = {},
+  markt = false, marktGrenzen = {}, fehlerToken = "", fehlerGrenzen = {}, leitstand = {},
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
@@ -236,6 +241,9 @@ export async function dienstStarten({
   // die Migration immer an; ohne die Wege bleibt sie leer.
   const liste = bestenliste ? bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler }) : null;
   if (liste) Object.assign(WEGE, liste.wege);
+  // Der Markt (ADR 0098): ebenso. Die Tabellen legt levelmarkt-schema.mjs immer an.
+  const levelmarkt = markt ? levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler }) : null;
+  if (levelmarkt) Object.assign(WEGE, levelmarkt.wege);
   // Fehlerberichte (ADR 0088): Annehmen immer, Lesen nur mit Token. Eigene Grenzen ohne IP (siehe dort).
   const fehler = fehlerWege({ db, uhr, grenzen: fehlerGrenzen, token: fehlerToken, Fehler, zaehler });
   await fehler.aufraeumen();
@@ -243,7 +251,7 @@ export async function dienstStarten({
   const ohneIp = (weg) => weg === "POST /fehler" || weg === "GET /fehler/uebersicht";
   /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand, ein Fehlerbericht klein. */
   const hoechstens = (weg) => (weg === "POST /fehler" ? fehler.hoechstens
-    : (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
+    : levelmarkt?.hoechstens(weg) ?? (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
 
   /**
    * CORS: Nur eine Herkunft aus der Liste bekommt sich selbst zurueck, nie "*".
@@ -306,6 +314,7 @@ export async function dienstStarten({
     void aufraeumen().catch((f) => console.error("Aufraeumen:", f.message));
     proMinute.aufraeumen(); koppelnIp.aufraeumen(); koppelnFehler.aufraeumen();
     if (liste) void liste.aufraeumen().catch((f) => console.error("Aufraeumen Bestenliste:", f.message));
+    if (levelmarkt) void levelmarkt.aufraeumen().catch((f) => console.error("Aufraeumen Markt:", f.message));
     void fehler.aufraeumen().catch((f) => console.error("Aufraeumen Fehlerberichte:", f.message));
     fehler.raeumeZaehler();
   }, 3600_000);
@@ -349,6 +358,7 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     datenbank, port: Number(e.ABGLEICH_PORT ?? 5290), host: e.ABGLEICH_HOST ?? "127.0.0.1",
     pfad: e.ABGLEICH_PFAD ?? "", herkunft: e.ABGLEICH_HERKUNFT ?? "", proxy: e.ABGLEICH_VERTRAUTER_PROXY ?? "",
     bestenliste: e.ABGLEICH_BESTENLISTE === "an",
+    markt: e.ABGLEICH_MARKT === "an",
     fehlerToken: await tokenAusUmgebung(e),
     leitstand: {
       ...(e.ABGLEICH_LEITSTAND_LESER ? { leser: e.ABGLEICH_LEITSTAND_LESER } : {}),

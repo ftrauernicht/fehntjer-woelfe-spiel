@@ -27,6 +27,7 @@
  * bestehende aendern - eine neue anhaengen. Zeiten sind Millisekunden (bigint).
  */
 import { readFileSync } from "node:fs";
+import { LEVELMARKT_RECHTE, levelmarktEinrichten } from "./levelmarkt-schema.mjs";
 
 const MIGRATIONEN = [
   `CREATE TABLE abgleich_profil (
@@ -118,6 +119,8 @@ export const ABGLEICH_RECHTE = {
   bestenliste_lauf: "SELECT, INSERT, UPDATE, DELETE",
   fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
+  // Der Markt (ADR 0098) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
+  ...LEVELMARKT_RECHTE,
 };
 const ABGLEICH_FOLGEN = ["bestenliste_lauf_nr_seq"];
 
@@ -126,7 +129,7 @@ export async function einrichten(db) {
   // CREATE-Recht (Abgleich und Pruefer mit eigener Besitzerrolle, siehe abgleichMigrieren).
   const stand = async (q) => Number((await q("SELECT coalesce(max(nr), 0) AS nr FROM abgleich_migration")).rows[0].nr);
   const da = (await db.abfrage("SELECT to_regclass('abgleich_migration') IS NOT NULL AS da")).rows[0].da;
-  if (da && await stand(db.abfrage) >= MIGRATIONEN.length) return;
+  if (da && await stand(db.abfrage) >= MIGRATIONEN.length) return marktEinrichten(db);
   try {
     await db.transaktion(async (q) => {
       await q("SELECT pg_advisory_xact_lock($1)", [SPERRE]);
@@ -138,6 +141,17 @@ export async function einrichten(db) {
     });
   } catch (f) {
     if (f?.code === "42501") throw new Error("Migrationen des Abgleichs stehen aus, und diese Rolle darf das Schema nicht aendern: "
+      + "zuerst mit der Besitzerrolle migrieren (node server/abgleich-einrichten.mjs migrieren).");
+    throw f;
+  }
+  await marktEinrichten(db);
+}
+
+/** Die benannten Migrationen des Markts (ADR 0098), nach denen des Abgleichs: Sie verweisen auf abgleich_profil. */
+async function marktEinrichten(db) {
+  try { await levelmarktEinrichten(db); }
+  catch (f) {
+    if (f?.code === "42501") throw new Error("Migrationen des Markts stehen aus, und diese Rolle darf das Schema nicht aendern: "
       + "zuerst mit der Besitzerrolle migrieren (node server/abgleich-einrichten.mjs migrieren).");
     throw f;
   }

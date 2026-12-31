@@ -26,6 +26,12 @@ interface ImportMetaEnv {
    */
   readonly VITE_BESTENLISTE?: string;
   /**
+   * "an": der Markt fuer Level aus dem Levelmaker (ADR 0098) - die Kachel "Markt",
+   * Einreichen, Favoriten und der Schalter "Level im Markt teilen" hinter der
+   * Elternschranke. Wirkt nur mit VITE_ABGLEICH_DIENST.
+   */
+  readonly VITE_MARKT?: string;
+  /**
    * Adresse des Treffs fuer Online zu zweit (ADR 0058), etwa "wss://…" im Betrieb
    * oder "ws://127.0.0.1:8797" lokal. Fehlt sie, gibt es Online zu zweit nicht,
    * auch keinen Schalter, und das Spiel oeffnet nie eine Verbindung.

@@ -72,6 +72,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
+| | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit (`levelmarkt-pruefen`) |
 | | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`) ([ADR 0096](decisions/0096-leitstand.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
@@ -203,6 +204,15 @@ aus den Wortlisten mit Nummer, zu zweit beide Namen in einem Eintrag
 nachgespielt hat. Sie braucht den Bauschalter `VITE_BESTENLISTE=an` und den Schalter „Online“
 ([0060](decisions/0060-weltweite-bestenliste.md)).
 
+**Der Markt:** selbst gebaute Level aus dem Levelmaker teilen und die von anderen spielen. Einreichen
+geht erst, wenn das Kind sein Level selbst vom Start bis ins Ziel geschafft hat; der Prüf-Arbeiter
+spielt diesen Lauf bitgleich nach, erst dann steht das Level im Markt. Reiter „Neu“, „Beliebt“,
+„Beste“ und „Meine“, ein bis fünf Fußbälle je Profil, Favoriten (auch ohne Netz spielbar, unter
+„Level“), Melden mit drei festen Gründen (nach drei Meldungen ausgeblendet). Name und Merkmale nur
+aus Wortlisten. Er braucht den Bauschalter `VITE_MARKT=an`, im Dienst `ABGLEICH_MARKT=an` und den
+Schalter „Online“; Eltern können das Teilen abschalten
+([0098](decisions/0098-levelmarkt.md)).
+
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
 Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proof of Concept in
 Betrieb**, bevor Rechtsgrundlage und Texte stehen; die Absprachen folgen am Ende des PoC
@@ -214,7 +224,7 @@ den Leitstand, mit Passkey als einzigem Zugang; Stufe 1 liest nur, Spieler sehen
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
 [0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den
-Repository-Variablen `ABGLEICH_DIENST`, `TREFF_DIENST` und `BESTENLISTE`; leer gebaut, zeigt das
+Repository-Variablen `ABGLEICH_DIENST`, `TREFF_DIENST`, `BESTENLISTE` und `MARKT`; leer gebaut, zeigt das
 Spiel keine Online-Funktion und fragt kein Netz.
 
 **Offen:**
@@ -224,7 +234,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
-- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)). Die Kachel zeigt sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
+- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)). Der Markt ist gebaut, die Moderation im Leitstand fehlt noch ([0098](decisions/0098-levelmarkt.md)). Die Kacheln „Levelmaker“ und „Markt“ zeigen sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))

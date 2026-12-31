@@ -132,19 +132,20 @@ export function rasterSchritt(raster: Raster, von: number, richtung: Richtung): 
 
 // --- ABSCHNITTE ------------------------------------------------------------------
 
-export type AbschnittName = "saison" | "zuzweit" | "proben";
+export type AbschnittName = "saison" | "zuzweit" | "favoriten" | "proben";
 
 export interface Abschnitt<T> { readonly name: AbschnittName; readonly titel: string; readonly eintraege: readonly T[] }
 
 /**
  * Die Reiter der Auswahl: die Saison (fuer Kinder "Level"), was nur zu zweit geht
- * ("Zusammen", ADR 0053) und -
+ * ("Zusammen", ADR 0053), die Favoriten aus dem Markt (ADR 0098) und -
  * nur mit `?buehnen` - die Testbuehnen. Ein leerer Abschnitt bekommt keinen Reiter.
  */
-export function abschnitte<T>(saison: readonly T[], zuZweit: readonly T[], proben: readonly T[]): Abschnitt<T>[] {
+export function abschnitte<T>(saison: readonly T[], zuZweit: readonly T[], proben: readonly T[], favoriten: readonly T[] = []): Abschnitt<T>[] {
   const alle: Abschnitt<T>[] = [
     { name: "saison", titel: "Level", eintraege: saison },
     { name: "zuzweit", titel: "Zusammen", eintraege: zuZweit },
+    { name: "favoriten", titel: "Favoriten", eintraege: favoriten },
     { name: "proben", titel: "Probebühnen", eintraege: proben },
   ];
   return alle.filter((a) => a.eintraege.length > 0);

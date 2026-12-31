@@ -21,6 +21,7 @@
 #   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de       (ADR 0054)
 #   TREFF_DIENST    = wss://api.fehntjer-woelfe.de/treff   (ADR 0058)
 #   BESTENLISTE     = an                                   (ADR 0060)
+#   MARKT           = an                                   (ADR 0098)
 #
 # Zum Spiel-Image gehoeren die Quellkarten desselben Baus als Artefakt "quellkarten-<tag>",
 # 90 Tage (ADR 0088); damit loest werkzeug/fehler-aufloesen.mjs Fehlerberichte auf.
@@ -220,6 +221,7 @@ jobs:
             VITE_ABGLEICH_DIENST=${{ matrix.adressen && vars.ABGLEICH_DIENST || '' }}
             VITE_TREFF_DIENST=${{ matrix.adressen && vars.TREFF_DIENST || '' }}
             VITE_BESTENLISTE=${{ matrix.adressen && vars.BESTENLISTE || '' }}
+            VITE_MARKT=${{ matrix.adressen && vars.MARKT || '' }}
             SPIEL_BETREIBER=${{ matrix.adressen && vars.SPIEL_BETREIBER || '' }}
             VITE_SPENDE_ENTWICKLUNG=${{ matrix.adressen && vars.SPENDE_ENTWICKLUNG || '' }}
             VITE_SPENDE_VEREIN=${{ matrix.adressen && vars.SPENDE_VEREIN || '' }}
@@ -246,6 +248,7 @@ jobs:
             VITE_ABGLEICH_DIENST=${{ vars.ABGLEICH_DIENST || '' }}
             VITE_TREFF_DIENST=${{ vars.TREFF_DIENST || '' }}
             VITE_BESTENLISTE=${{ vars.BESTENLISTE || '' }}
+            VITE_MARKT=${{ vars.MARKT || '' }}
             SPIEL_BETREIBER=${{ vars.SPIEL_BETREIBER || '' }}
             VITE_SPENDE_ENTWICKLUNG=${{ vars.SPENDE_ENTWICKLUNG || '' }}
             VITE_SPENDE_VEREIN=${{ vars.SPENDE_VEREIN || '' }}
