@@ -262,7 +262,11 @@ jobs:
       - name: Bauplan ueber die Pruefseite (Pruefer-Schnittstelle, ADR 0094)
         # __pruefseite.nachspielen(lauf, bauplan) gegen nachspielen(lauf): gleiches Ende,
         # gleiche Bilder und End-Pruefsumme; ein kaputter Bauplan wird abgewiesen.
+        # Der Starter des Pruefers nimmt sonst /usr/bin/chromium, das auf dem Runner ohne
+        # nutzbare Sandbox abbricht; die anderen Browserpruefungen nehmen google-chrome.
         if: ${{ !cancelled() && matrix.level == 'probe' }}
+        env:
+          CHROMIUM_PFAD: /usr/bin/google-chrome
         run: node werkzeug/bauplan-pruefen.mjs --browser --kurz --port 9864
 
       - name: Sprung-Huelle gegen das Spiel (ADR 0094)
