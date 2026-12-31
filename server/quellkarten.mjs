@@ -10,7 +10,7 @@
  *
  * Ohne Abhaengigkeiten: Node bringt die Quellkarten-Lesung mit (node:module, SourceMap).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { SourceMap } from "node:module";
 import { join } from "node:path";
 
@@ -80,8 +80,14 @@ function funktionUm(zeilen, zeile) {
 const karten = new Map();
 function karteLaden(pfad) {
   if (karten.has(pfad)) { const k = karten.get(pfad); karten.delete(pfad); karten.set(pfad, k); return k; }
-  if (statSync(pfad).size > HOECHSTENS.karteBytes) throw new Error("Quellkarte zu gross");
-  const roh = JSON.parse(readFileSync(pfad, "utf8"));
+  // Groesse und Inhalt aus derselben geoeffneten Datei (kein Wechsel zwischen Pruefen und Lesen).
+  const fd = openSync(pfad, "r");
+  let text;
+  try {
+    if (fstatSync(fd).size > HOECHSTENS.karteBytes) throw new Error("Quellkarte zu gross");
+    text = readFileSync(fd, "utf8");
+  } finally { closeSync(fd); }
+  const roh = JSON.parse(text);
   const k = { roh, karte: new SourceMap(roh) };
   karten.set(pfad, k);
   // Die zuletzt gebrauchten behalten, die anderen gehen.

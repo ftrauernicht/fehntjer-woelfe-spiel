@@ -10,7 +10,7 @@
  * eingehaengt), als JWK mit der Nummer in "kid". Ohne Datei bleibt die Signatur leer.
  */
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { signaturText } from "../../src/logik/betreiber.ts";
 
 /** Den Schluessel aus der Datei lesen. null: keine Datei angegeben. Wirft, wenn sie nicht taugt. */
@@ -35,10 +35,13 @@ export function signiererAus(jwk) {
 /** Ein neues Schluesselpaar: privat in die Datei (0600, nie ueberschreiben), oeffentlich zurueck. */
 export async function schluesselErzeugen(datei, nummer = 1) {
   if (!Number.isSafeInteger(nummer) || nummer < 1) throw new Error("Die Nummer ist eine ganze Zahl ab 1.");
-  if (existsSync(datei)) throw new Error(`${datei} gibt es schon - ein Schluessel wird nie ueberschrieben.`);
   const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const jwk = { ...privateKey.export({ format: "jwk" }), kid: String(nummer) };
-  writeFileSync(datei, `${JSON.stringify(jwk)}\n`, { mode: 0o600, flag: "wx" });
+  // "wx": nur anlegen, nie ueberschreiben - in einem Schritt, ohne vorherige Pruefung.
+  try { writeFileSync(datei, `${JSON.stringify(jwk)}\n`, { mode: 0o600, flag: "wx" }); } catch (f) {
+    if (f?.code === "EEXIST") throw new Error(`${datei} gibt es schon - ein Schluessel wird nie ueberschrieben.`);
+    throw f;
+  }
   const pub = createPublicKey(privateKey).export({ format: "jwk" });
   return { nummer, x: pub.x, y: pub.y };
 }
