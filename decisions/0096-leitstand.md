@@ -165,3 +165,8 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
   Protokoll 400 Tage, Einträge zu gelöschten Profilen sofort ohne Profil-ID und Werte; frische Bestätigung
   nur für Passkeys; Quellkarten in Stufe 2; Rückfragenummer im Elternbereich mit Stufe 3; Statistik ohne
   Ausfuhr.
+- Stufe 1 (anmelden und lesen) ist gebaut: `server/leitstand-dienst.mjs`, `server/leitstand/`,
+  `deploy/leitstand.Dockerfile`, Prüfungen `werkzeug/leitstand-pruefen.mjs` (Schnittstelle, Rollen, Passkey in
+  Software) und `werkzeug/leitstand-seite-pruefen.mjs` (Chrome mit virtuellem Authenticator). Abweichungen
+  vom Plan stehen dort im Abschnitt „Umgesetzt in Stufe 1“. Für Spieler ändert sich nichts: kein Knopf, keine
+  Adresse im Spiel.

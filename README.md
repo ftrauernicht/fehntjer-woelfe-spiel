@@ -72,9 +72,10 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
+| | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`) ([ADR 0096](decisions/0096-leitstand.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
-| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst und Leitstand gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer, Leitstand) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
@@ -205,7 +206,9 @@ Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proo
 Betrieb**, bevor Rechtsgrundlage und Texte stehen; die Absprachen folgen am Ende des PoC
 ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md)). Dienst und Bestenliste laufen
 unter `https://api.fehntjer-woelfe.de`, der Treff unter `wss://api.fehntjer-woelfe.de/treff`, der
-Prüfer spielt eingereichte Läufe nach. Die CI baut Spiel, Abgleich, Treff und Prüfer als
+Prüfer spielt eingereichte Läufe nach. Für den Betreiber gibt es einen eigenen Verwaltungsbereich,
+den Leitstand, mit Passkey als einzigem Zugang; Stufe 1 liest nur, Spieler sehen nichts davon
+([0096](decisions/0096-leitstand.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
 [0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den

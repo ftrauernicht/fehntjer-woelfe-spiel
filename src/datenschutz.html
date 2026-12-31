@@ -4,11 +4,12 @@
   nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
   [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
 
-  Grundlage ist, was der Code tut (Stand 30.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
+  Grundlage ist, was der Code tut (Stand 31.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
-  src/logik/fehlerbericht.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088.
+  src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, ADR 0004, 0052, 0054,
+  0058, 0060, 0064, 0087, 0088, 0096.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -26,7 +27,7 @@
 <header><a href="./">Fehntjer Wölfe</a></header>
 <main>
 <h1>Datenschutz</h1>
-<p class="stand">Stand: 30. Dezember 2026</p>
+<p class="stand">Stand: 31. Dezember 2026</p>
 <p>Hier steht, was das Spiel speichert und was es verschickt.</p>
 
 <div class="kurz">
@@ -159,6 +160,17 @@ verlässt.</p>
 vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens etwa zehn Minuten,
 beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
 nicht protokolliert.</p>
+
+<h3>Einsicht durch den Betreiber</h3>
+<p>Der Betreiber hat einen eigenen Verwaltungsbereich, der nur ihm zugänglich ist (Anmeldung mit
+Passkey). Dort kann er ein online gespeichertes Profil ansehen, etwa wenn Eltern sich mit einer
+Frage melden. Er sieht dabei nur, was der Spiel-Dienst ohnehin speichert: Name aus der Wortliste mit
+Zahl, Fortschritt, Fanshop, Läufe in der Bestenliste und wann zuletzt abgeglichen wurde. Jedes
+Ansehen eines Profils wird protokolliert: wann, mit welchem Zugang und welches Profil. Wird das
+Profil gelöscht, verliert der Eintrag sofort den Bezug zum Profil; nach 400 Tagen wird er ganz
+gelöscht. Zusammengefasste Zahlen (etwa wie viele Profile ein Level geschafft haben) sieht der
+Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speichert keine
+IP-Adressen.</p>
 
 <h2>Fehlerberichte</h2>
 <p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst

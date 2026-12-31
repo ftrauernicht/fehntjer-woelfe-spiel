@@ -646,14 +646,14 @@ Was im Betrieb einzurichten ist (dort, nicht in diesem Repository):
   `ghcr.io/ftrauernicht/fehntjer-woelfe-leitstand:betrieb`, beide `read_only`, eigener unprivilegierter
   Benutzer, keine Capabilities, nur im Netz der Datenbank (der zweite auch in dem des Proxys):
   - `leitstand-migration`: `node server/leitstand/einrichten.mjs migrieren`, mit `PGUSER=leitstand` und
-    dessen Passwortdatei; läuft bei jedem Start einmal und endet.
+    dessen Passwortdatei, dazu `LEITSTAND_ABGLEICH_ROLLE=<Rolle des Abgleichs>` (sie darf danach nur
+    `protokoll_geloeschte()` aufrufen); läuft bei jedem Start einmal und endet.
   - `leitstand`: der Dienst, `depends_on` mit `service_completed_successfully` auf die Migration,
     Speichergrenze 256 MB. Umgebung:
 
 ```text
 LEITSTAND_HERKUNFT=https://leitstand.fehntjer-woelfe.de     (Origin, WebAuthn-Herkunft, rpID daraus)
 PGHOST, PGPORT, PGDATABASE, PGUSER=leitstand_dienst, LEITSTAND_DB_PASSWORT_DATEI
-LEITSTAND_ABGLEICH_ROLLE=<Rolle des Abgleichs>              (für die Rechte im Schema leitstand; auch für die Migration)
 LEITSTAND_SIGNATUR_DATEI                                     (privater Schlüssel, Stufe 2)
 LEITSTAND_ZAEHLUNG_TOKEN_DATEI                               (Bearer für Icinga)
 LEITSTAND_VERTRAUTER_PROXY
@@ -675,6 +675,33 @@ LEITSTAND_TREFF=<interne Adresse des Treffs>                 (Stufe 3)
   mit den anderen (ADR 0062).
 
 Bis der Betrieb steht, ist der Leitstand nur gebaut und geprüft; das Spiel merkt davon nichts.
+
+## Umgesetzt in Stufe 1
+
+Gebaut wie oben, mit diesen Abweichungen und Ergänzungen:
+
+- **Dateien:** Statt einzelner Dateien für Statistik, Fehler und Profile liegt alles Lesende in
+  `server/leitstand/ansichten.mjs`; Protokoll, Sperren und Hashes teilen sich `server/leitstand/gemeinsam.mjs`.
+  `aktionen` kommt mit Stufe 2.
+- **Die Seite** ist ohne `// @ts-check`: Die Typen der WebAuthn-Objekte im Browser hätten mehr Umwandlungen
+  als Nutzen gebracht. Geprüft wird sie stattdessen im Browser (`leitstand-seite-pruefen.mjs`), mit CSP,
+  Trusted Types und Konsole.
+- **Gemeinsame `server/package.json`:** `@simplewebauthn/server` steht neben `pg`. Das Image des Abgleichs
+  bekommt das Paket damit auch mit, benutzt es aber nicht. Eine eigene Paketdatei für zwei Dateien wäre mehr
+  Pflege als Nutzen.
+- **`server/netz.mjs`:** Bremse je IP und vertrauter Proxy, bisher in `abgleich-dienst.mjs`, jetzt für beide
+  Dienste. Das Image des Abgleichs kopiert die Datei mit.
+- **Abgleich:** vergibt beim Start die Leserechte (`leitstandRechte` in `datenbank.mjs`; Rollennamen über
+  `ABGLEICH_LEITSTAND_DIENST`, `ABGLEICH_LEITSTAND_BESITZER`, Schema `ABGLEICH_LEITSTAND_SCHEMA`, Vorgaben
+  `leitstand_dienst`, `leitstand`, `leitstand`) und ruft nach dem Löschen eines Profils und nach dem
+  Aufräumen `leitstand.protokoll_geloeschte()` auf. Ohne Leitstand passiert dabei nichts.
+- **Gold und Platin zusammen** zeigt die Statistik nur, wenn auch der Rest des Levels 0 oder mindestens 5
+  Profile umfasst; sonst ließe sich eine kleine Gruppe aus der Differenz ablesen.
+- **Ohne Datenbank** (nur Entwicklung) läuft der Dienst auf PGlite im Speicher und schreibt den
+  Einrichtungscode gleich in die Ausgabe, weil die Kommandozeile diese Datenbank nicht erreicht.
+- **CI:** ein eigener Job `leitstand` in `ci.yml` (PGlite, über den Draht, Postgres 18 mit echten Rollen,
+  dann die Seite in Chrome); `images.yml` prüft gegen Postgres 18 mit und baut das Image. Für ältere Stände
+  ohne Leitstand-Image lässt „freigeben“ dessen `:betrieb` stehen.
 
 ## Umfang
 
