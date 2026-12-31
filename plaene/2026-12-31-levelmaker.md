@@ -460,6 +460,9 @@ kommen bei den Dingen alle Teile der gewählten Kulisse und die gemeinsamen stat
   (nur Entwicklungsbau).
 - [x] **Regel „IMMER“** als CI-Tor und in `docs/level-bauen.md`.
 - [x] **Beispiel je Baustein** im Browser, angetippt, probiert und bitgleich nachgespielt.
+- [x] **Bausteine zu zweit mit fester Folge** (Räuberleiter, Doppelpass, Schleusenkammer, Sackaufzug,
+  Tür mit Riegel): Regie in `werkzeug/regie/levelmaker.mjs`, Folge in `probe/levelmaker-zuzweit.json`,
+  jedes Beispiel kommt ins Ziel; Tür mit Riegel mit Wand in Räuberleiter-Höhe (ADR 0097, Nachtrag).
 
 ### Gemessen (gebautes Spiel, 31.12.2026)
 
@@ -478,9 +481,6 @@ die Bilder einer Kulisse erst, wenn sie gewählt ist.
 
 ### Noch offen
 
-- Fünf Bausteine zu zweit (Räuberleiter, Doppelpass, Schleusenkammer, Sackaufzug, Tür mit Riegel)
-  sind im Beispiel mit fester Folge gebaut, angetippt und bitgleich nachgespielt, erreichen das Ziel
-  aber nicht: Dafür braucht es eine abgestimmte Folge beider Spieler je Stelle.
 - Einige Bausteine sind im Bauen nur angedeutet (Kasten statt Bild): Am Weg, Fischbude, Turm,
   Räuberleiter. Im Spiel sehen sie aus wie in den eingebauten Leveln; nur die Fischbude selbst ist im
   Hafen ins Bild gemalt, aus dem Levelmaker gibt es dort nur das Brötchen.

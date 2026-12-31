@@ -31,9 +31,11 @@ name: CI
 #                Draht und gegen Postgres 18; dann die Seite in Chrome mit virtuellem
 #                Authenticator auf Handy und Desktop.
 #   bausteine    Jeder Baustein des Levelmakers (ADR 0097) als kleines Beispiel mit
-#                dem Finger gebaut, probiert und von der Pruefseite bitgleich
-#                nachgespielt; vorher jedes eingebaute Level im Levelmaker
-#                geoeffnet und mit derselben Pruefsumme gesichert.
+#                dem Finger gebaut, probiert, ins Ziel gebracht und von der
+#                Pruefseite bitgleich nachgespielt (zu zweit, wo noetig, mit der
+#                festen Folge aus probe/levelmaker-zuzweit.json); vorher jedes
+#                eingebaute Level im Levelmaker geoeffnet und mit derselben
+#                Pruefsumme gesichert.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
 #                Werkzeugkette nur als Hinweis (ADR 0055).
 #
@@ -474,8 +476,11 @@ jobs:
           cat vite.log; exit 1
 
       - name: Jeder Baustein im Beispiel
-        # ADR 0097. Die Pruefseite startet den Starter des Pruefers (Port + 1); der nimmt
-        # sonst /usr/bin/chromium, das auf dem Runner ohne nutzbare Sandbox abbricht.
+        # ADR 0097. Jedes Beispiel muss ins Ziel, auch zu zweit: Raeuberleiter, Doppelpass,
+        # Schleusenkammer, Sackaufzug und Tuer mit Riegel mit ihrer festen Folge
+        # (probe/levelmaker-zuzweit.json), keine Ausnahme. Die Pruefseite startet den Starter
+        # des Pruefers (Port + 1); der nimmt sonst /usr/bin/chromium, das auf dem Runner ohne
+        # nutzbare Sandbox abbricht.
         env:
           CHROMIUM_PFAD: /usr/bin/google-chrome
         run: node werkzeug/levelmaker-alle-pruefen.mjs --browser --port 9874

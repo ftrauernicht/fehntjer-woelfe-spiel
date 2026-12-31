@@ -21,11 +21,13 @@
  *   2. Im Browser (--browser), wie ein Kind mit dem Finger: jedes eingebaute Level im
  *      Levelmaker oeffnen (nur Entwicklungsbau) und unveraendert sichern; fuer jedes Werkzeug
  *      ein kleines Beispiellevel antippen, probieren, mit fester Tastenfolge spielen (zu zweit:
- *      eine Folge je Spieler) und auf der Pruefseite zweimal bitgleich nachspielen.
+ *      eine Folge je Spieler) und auf der Pruefseite zweimal bitgleich nachspielen. Jedes Beispiel muss ins
+ *      Ziel; Bausteine zu zweit mit Regie spielen ihre feste Folge aus probe/levelmaker-zuzweit.json,
+ *      --regie nimmt sie neu auf (werkzeug/regie/levelmaker.mjs).
  *
  *   node werkzeug/levelmaker-alle-pruefen.mjs
  *   SPIEL_URL=http://localhost:5173/ node werkzeug/levelmaker-alle-pruefen.mjs --browser [--port 9311]
- *       [--fotos ordner] [--breite 1280 --hoehe 800] [--nur kahn,klappe] [--ohne-beispiele] [--ohne-eingebaut]
+ *       [--fotos ordner] [--breite 1280 --hoehe 800] [--nur kahn,klappe] [--ohne-beispiele] [--ohne-eingebaut] [--regie]
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
