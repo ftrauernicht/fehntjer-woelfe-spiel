@@ -53,3 +53,16 @@ mit der Folge „20 Bilder rechts, 4 rechts und treten, 16 rechts und springen�
 Silber. Nur laufen und springen reicht nicht: Ohne Treten füllt sich der Pokal nicht, und das Tor bleibt
 zu („fertig“ nach 4800 Bildern). Im Levelmaker gespielt (`laufAbspielen` in der Szene des Probelaufs) und
 zweimal über die Prüfseite: dieselbe Endprüfsumme.
+
+## Drei Bälle und eine Zeile mehr für Erwachsene
+
+Mit weniger als drei Bällen meldete die Anzeige erst zwei Sätze zugleich: den alten aus den gemeinsamen
+Grenzregeln („Leg mindestens zwei Bälle hin“) und den neuen aus `marktRegeln`. Unterhalb von
+`MINDEST_BAELLE` schweigt der Levelmaker darum zu allem, was an der Ballzahl hängt (Pokalgrenzen, „Das Tor
+verlangt“); ein Satz reicht. Die Grenzregeln selbst blieben unverändert, weil die eingebauten Level sie
+mit nutzen.
+
+Die Zeile „Levelmaker“ unter „Für Erwachsene“ steht im Entwicklungsserver immer da. Prüfungen, die dort
+die Zeilen zählen, laufen gegen den Entwicklungsserver und sehen sie also: `menue-pruefen.mjs` und
+`fehlerbericht-pruefen.mjs` erwarten die Zeile jetzt mit (dort sind es sechs Zeilen und „Zurück“). Auf 844 × 390 passen auch sieben
+Knöpfe (mit „Profile“) ohne Überlauf.

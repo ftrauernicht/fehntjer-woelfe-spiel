@@ -174,7 +174,19 @@ Noch nicht für alle sichtbar (Punkt 9).
     weil Teile von Leser und Koop-Regeln, die beide Chunks brauchen, dort liegen. „Menü bedienbar“ blieb
     in je drei Messungen gleich (1,71 bis 1,74 s gegen 1,68 bis 1,74 s, `ladezeit-pruefen.mjs`, fast4g).
 
+13. **Mindestens drei Bälle** (Entscheidung des Betreibers). Probieren und später Einreichen gehen erst,
+    wenn mindestens drei Bälle im Level liegen. Mit weniger wäre ein Tor mit einem einzigen Ball möglich
+    und Bronze bei null. Die Regel steht in `marktRegeln` (`MINDEST_BAELLE`), die Live-Anzeige sagt „Leg
+    noch mehr Bälle hin. Mindestens 3.“ und verschweigt bis dahin die Sätze über Pokalgrenzen und Tor.
+    `levelRegeln` und `eingebautRegeln` bleiben, wie sie sind; die eingebauten Level sind nicht betroffen.
+14. **Entwürfe gehen mit dem Profil** (Entscheidung des Betreibers). Wer ein Profil löscht, löscht auch
+    alle Entwürfe, deren Feld `profil` darauf zeigt (`profilLoeschen`). Entwürfe anderer Profile und
+    unlesbare bleiben stehen.
+15. **Wortlisten abgenommen.** Die Namenslisten in `levelnamen.ts` und die Kindertexte des Levelmakers
+    hat der Betreiber durchgesehen und abgenommen.
+
 Geprüft in `werkzeug/levelmaker-pruefen.mjs` (CI): die Rechnung ohne Browser, dann im Browser mit dem
 Finger Freischaltung, Anlegen, Bausteine, Rückgängig, Sprunganzeige, Probieren allein und zu zweit,
-Entwürfe, kein Fortschritt aus dem Probieren. Zum Schluss ein Beispiellevel (klein, angetippt), das eine
+Entwürfe, kein Fortschritt aus dem Probieren, kein Probieren mit zwei Bällen, Entwürfe gehen mit dem
+Profil. Zum Schluss ein Beispiellevel (klein, angetippt), das eine
 feste Tastenfolge bis ins Stadion bringt und das die Prüfseite zweimal bitgleich nachspielt.

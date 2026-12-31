@@ -24,7 +24,7 @@
  */
 import { auflage, auflageTeil, levelPlatzieren, STEG_ART, type Flaeche, type Teile, type Wahl } from "./auflage.ts";
 import { BAUPLAN_ART, BAUPLAN_VERSION, GROESSEN, type Bauplan, type Groesse } from "./bauplan.ts";
-import { sprungMoeglich, standflaechen, type Regelbefund, type Stand } from "./bauregeln.ts";
+import { MINDEST_BAELLE, sprungMoeglich, standflaechen, type Regelbefund, type Stand } from "./bauregeln.ts";
 import type { Level } from "./level.ts";
 import { KULISSEN, type Kulisse } from "./level-liste.ts";
 import { nameErlaubt } from "./levelnamen.ts";
@@ -630,8 +630,8 @@ export interface KinderBefund {
 
 /** Befunde, die erst etwas sagen, wenn das Ziel steht - vorher steht das Tor nur als Platzhalter am Ende. */
 const MIT_ZIEL = ["Das Stadiontor bei", "Nichts zu holen liegt hinter dem Tor", "Das Stadion (", "Genug Baelle fuers Tor", "HINWEIS Ball bei"];
-/** Befunde ueber die Pokalgrenzen: Mit weniger als zwei Baellen reicht der Satz "Leg mindestens zwei Bälle hin". */
-const MIT_BAELLEN = ["Schwellen steigen", "Gold geht nicht ohne", "Gold ist erreichbar", "Genug Baelle fuers Tor"];
+/** Befunde ueber die Pokalgrenzen: Mit weniger als MINDEST_BAELLE Baellen reicht der Satz "Leg noch mehr Bälle hin". */
+const MIT_BAELLEN = ["Schwellen steigen", "Gold geht nicht ohne", "Gold ist erreichbar", "Genug Baelle fuers Tor", "Das Tor verlangt"];
 
 /**
  * DIE REGELN FUER KINDER: nur, was nicht passt, jeder Satz einmal, das Wichtigste zuerst.
@@ -641,7 +641,7 @@ const MIT_BAELLEN = ["Schwellen steigen", "Gold geht nicht ohne", "Gold ist erre
 export function kinderBefunde(befunde: readonly Regelbefund[], bau: Bau): KinderBefund[] {
   const offen = befunde.filter((b) => !b.ok && b.stufe !== "nebenbei")
     .filter((b) => bau.ziel !== null || !MIT_ZIEL.some((t) => b.text.startsWith(t)))
-    .filter((b) => bau.baelle.length >= 2 || !MIT_BAELLEN.some((t) => b.text.startsWith(t)));
+    .filter((b) => bau.baelle.length >= MINDEST_BAELLE || !MIT_BAELLEN.some((t) => b.text.startsWith(t)));
   const aus: KinderBefund[] = bau.ziel === null ? [{ text: "Stell das Ziel auf.", rot: true }] : [];
   for (const b of [...offen.filter((o) => o.stufe === "regel"), ...offen.filter((o) => o.stufe !== "regel")]) {
     const text = b.kind ?? "Hier stimmt etwas nicht.";

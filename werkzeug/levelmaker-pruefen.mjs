@@ -65,6 +65,12 @@ console.log("1. Die Rechnung");
   b = nachher(LM.gegnerSetzen(b, "fuchs", 80));
   b = nachher(LM.zielSetzen(b, 300, TEILE));
   pruefe(b.ziel === LM.zielHoechstens(250, TEILE), `das Ziel bleibt im Level (bei ${b.ziel})`);
+  // Mindestens drei Baelle (Nachtrag zu ADR 0094): mit zweien sagt die Anzeige es, mit dreien nicht mehr.
+  const zweiBaelle = LM.kinderBefunde(marktRegeln(LM.bauZuBauplan(b, TEILE), TEILE), b);
+  pruefe(zweiBaelle.some((x) => x.text === "Leg noch mehr Bälle hin. Mindestens 3."), `mit zwei Baellen: „Leg noch mehr Bälle hin. Mindestens 3.“ (${zweiBaelle.map((x) => x.text).join(" | ")})`);
+  b = nachher(LM.ballSetzen(b, 30, 12, TEILE));
+  const dreiBaelle = LM.kinderBefunde(marktRegeln(LM.bauZuBauplan(b, TEILE), TEILE), b);
+  pruefe(!dreiBaelle.some((x) => /Bälle hin/.test(x.text)), `mit drei Baellen kein Satz mehr ueber zu wenige Baelle (${dreiBaelle.map((x) => x.text).join(" | ") || "nichts"})`);
   const plan = LM.bauZuBauplan(b, TEILE);
   const gelesen = bauplanLesen(JSON.stringify(plan), { herkunft: "netz" });
   pruefe(gelesen.ok, `der Bauplan besteht den strengen Leser (${gelesen.ok ? "ok" : gelesen.fehler})`);
@@ -449,6 +455,13 @@ try {
   await werkzeug("ball"); await weltTipp(12, 12); await weltTipp(16, 12);
   await werkzeug("ziel"); await weltTipp(100, 12);
   await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
+  // Mit zwei Baellen geht Probieren noch nicht (Nachtrag zu ADR 0094: mindestens drei).
+  await lmKnopf("probieren");
+  await schlaf(400);
+  pruefe(!(await wert(`g.scene.isActive("probe") || g.scene.isActive("menue")`)) && await wert(`l.letzterHinweis === "Leg noch mehr Bälle hin. Mindestens 3."`),
+    `mit zwei Baellen: kein Probieren, Hinweis „Leg noch mehr Bälle hin. Mindestens 3.“ (${await wert("l.letzterHinweis")})`);
+  await werkzeug("ball"); await weltTipp(20, 12);
+  await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
   await lmKnopf("probieren");
   pruefe(await bis(`g.scene.isActive("menue") && m.seite === "spieler2"`, 20000), "Probieren zu zweit fragt erst: Wer ist Spieler 2?");
   await druck("Escape");
@@ -470,6 +483,25 @@ try {
   await werten(`(() => { const p = messhaken.scene.getScene("pause"); p.ja(0); p.ja(1); })()`);
   pruefe(await bis(`g.scene.isActive("levelmaker") && l.seite === "bau" && !g.scene.isActive("probe")`, 20000), "aus dem Probelauf zu zweit zurueck zum Bauen");
   await lmKnopf("fertig"); await bis(`l.seite === "liste"`);
+
+  // --- PROFIL LOESCHEN: seine Entwuerfe gehen mit (Nachtrag zu ADR 0094), die der anderen bleiben.
+  {
+    const ids = await werten(`${modul("/spiel/profil-ablage.ts")}.then((p) => {
+      const fiete = p.aktiv().id, hanna = p.profilAnlegen({ name: "Hanna", zahl: 3 })?.id ?? null;
+      const ablegen = (id, profil) => localStorage.setItem("fehntjer-woelfe:entwurf:" + id,
+        JSON.stringify({ art: "fehntjer-woelfe-entwurf", version: 1, id, profil, geaendert: 1, ziel: null, bauplan: {} }));
+      ablegen("hannaeins", hanna); ablegen("hannazwei", hanna); ablegen("fieteeins", fiete);
+      localStorage.setItem("fehntjer-woelfe:entwurf:kaputt02", "{kaputt");
+      p.profilLoeschen(hanna);
+      if (p.aktiv().id !== fiete) p.profilWaehlen(fiete);
+      return { fiete, hanna, profile: p.profile().liste.map((x) => x.id) };
+    })`);
+    const da = (id) => werten(`localStorage.getItem("fehntjer-woelfe:entwurf:${id}") !== null`);
+    pruefe(ids.hanna && !ids.profile.includes(ids.hanna) && !(await da("hannaeins")) && !(await da("hannazwei")),
+      "Profil geloescht: seine beiden Entwuerfe sind weg");
+    pruefe(await da("fieteeins") && await da("kaputt02"), "der Entwurf des anderen Profils und ein unlesbarer bleiben");
+    await werten(`["fieteeins", "kaputt02"].forEach((id) => localStorage.removeItem("fehntjer-woelfe:entwurf:" + id))`);
+  }
 
   if (!NUR_FOTOS) {
     // --- DAS BEISPIELLEVEL (Teil 3): klein, 250 Kacheln, angetippt.

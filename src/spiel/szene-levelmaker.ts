@@ -26,7 +26,7 @@ import Phaser from "phaser";
 import * as W from "../logik/werte.js";
 import { levelPlatzieren, type Platzierung, type Teile } from "../logik/auflage.js";
 import { BAUPLAN_LEVEL, bauplanEintrag, bauplanLesen, GROESSEN, type Groesse } from "../logik/bauplan.js";
-import { marktRegeln } from "../logik/bauregeln.js";
+import { marktRegeln, MINDEST_BAELLE } from "../logik/bauregeln.js";
 import { entwurfMachen } from "../logik/entwurf.js";
 import type { Level } from "../logik/level.js";
 import { KULISSEN, laufzeitLevelSetzen, type Kulisse } from "../logik/level-liste.js";
@@ -713,6 +713,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private probieren(): void {
     const bau = this.bau!;
     if (bau.ziel === null) { this.hinweis("Stell erst das Ziel auf."); return; }
+    // Wie die Regel (bauregeln.ts): ohne genug Baelle kein Probieren, spaeter auch kein Einreichen.
+    if (bau.baelle.length < MINDEST_BAELLE) { this.hinweis(`Leg noch mehr Bälle hin. Mindestens ${MINDEST_BAELLE}.`); return; }
     this.speichern();
     const r = bauplanLesen(JSON.stringify(LM.bauZuBauplan(bau, this.teile)), { herkunft: "netz" });
     if (!r.ok) { this.hinweis("Das Level ist kaputt. Nimm die letzte Änderung zurück."); return; }

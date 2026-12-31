@@ -156,10 +156,11 @@ stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Ent
 - **Was die Regeln sagen**, steht oben in der Sicht, rot, wenn etwas nicht geht; Antippen springt zur
   Stelle. Zwischen Kanten, die nur mit einem Sprung zu erreichen sind, steht ein Bogen: grün „Sprung
   passt“, rot „Zu weit“ oder „Zu hoch“. Fahnen und Pokalgrenzen setzt der Levelmaker selbst.
-- **Probieren** (erst mit Ziel) beginnt an der Fahne vor der Stelle, die man gerade sieht; zu zweit wählt
+- **Probieren** (erst mit Ziel und mindestens drei Bällen) beginnt an der Fahne vor der Stelle, die man gerade sieht; zu zweit wählt
   vorher Spieler 2 sein Profil. Am Ende oder über die Pause geht es zurück zum Bauen, an dieselbe Stelle.
   Probieren bringt keine Medaille, keine Fanshop-Punkte und keinen Fortschritt.
-- **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät.
+- **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät. Wer ein Profil löscht, löscht seine
+  Entwürfe mit.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen

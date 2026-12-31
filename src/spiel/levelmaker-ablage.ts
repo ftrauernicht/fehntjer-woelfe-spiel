@@ -21,12 +21,15 @@ import { freischaltung, type Freischaltung } from "../logik/levelmaker-frei.js";
 import { einstellungen } from "./einstellungen.js";
 import { geschafft } from "./erfolge-ablage.js";
 import { onlineGebaut } from "./online.js";
-import { gespeichert, teilLesen, teilSchreiben } from "./profil-ablage.js";
+import { ENTWURF_SCHLUESSEL, gespeichert, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
 const SICHTBAR = "fehntjer-woelfe:levelmaker-sichtbar";
 const ELTERN = "fehntjer-woelfe:levelmaker-eltern";
-/** Nicht unter "profil:" - die Entwuerfe sind kein Teil des Profilstands und gehen nicht in den Abgleich. */
-export const ENTWURF_SCHLUESSEL = "fehntjer-woelfe:entwurf:";
+/**
+ * Nicht unter "profil:" - die Entwuerfe sind kein Teil des Profilstands und gehen nicht in den Abgleich.
+ * Der Schluessel steht in profil-ablage.ts, denn beim Loeschen eines Profils gehen seine Entwuerfe mit.
+ */
+export { ENTWURF_SCHLUESSEL };
 const TEIL = "levelmaker";
 
 export const holen = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };

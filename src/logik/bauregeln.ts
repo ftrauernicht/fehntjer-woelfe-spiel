@@ -244,6 +244,9 @@ export interface MarktLevel {
 }
 
 /** WAS EIN LEVEL AUS DEM LEVELMAKER EINHALTEN MUSS - dazu alles aus levelRegeln. */
+/** So viele Baelle braucht ein Level aus dem Levelmaker mindestens. */
+export const MINDEST_BAELLE = 3;
+
 export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   const { aus, pruefe } = sammler();
   const L = b.level, typ = b.kopf.typ;
@@ -263,6 +266,12 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   const voll = LEER_PFLICHT.filter((t) => L[t].length);
   pruefe(!voll.length, `${LEER_PFLICHT.join(" und ")} bleiben leer${voll.length ? `: ${voll.join(", ")}` : ""}`,
     { kind: "Diesen Baustein gibt es im Levelmaker noch nicht." });
+
+  // --- Mindestens drei Baelle (Entscheidung des Betreibers, ADR 0094 Nachtrag): sonst gaebe es
+  // Level, deren Tor mit einem einzigen Ball aufgeht und deren Bronze null ist. Nur fuer den Levelmaker;
+  // levelRegeln und eingebautRegeln bleiben, wie sie sind.
+  pruefe(L.BAELLE.length >= MINDEST_BAELLE, `Mindestens ${MINDEST_BAELLE} Baelle (${L.BAELLE.length})`,
+    { kind: `Leg noch mehr Bälle hin. Mindestens ${MINDEST_BAELLE}.` });
 
   // --- Einwegboeden nur als Steg: Galerie, Dach und Rah gehoeren zu Bildern, die der Levelmaker nicht hat.
   const fremdeEinweg = (L.EINWEG ?? []).filter((e) => e[3] !== STEG_ART);

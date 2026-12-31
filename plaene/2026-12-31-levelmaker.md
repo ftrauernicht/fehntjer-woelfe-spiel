@@ -344,11 +344,12 @@ Gebaut; Entscheidungen im [Nachtrag zu ADR 0094](../decisions/0094-levelmaker-un
 - [x] **Bedienung mit Finger und Maus:** Raster auf Kacheln, Streifen ziehen, Wischen schiebt die Ansicht,
   Übersicht zum Springen, Pfeile, Rückgängig und Wiederholen; Tastatur: Esc, Strg+Z, Strg+Y, Pfeile.
 - [x] **Live-Prüfung:** `marktRegeln` und Sprungmarken („Sprung passt“, „Zu weit“, „Zu hoch“) mit Sätzen
-  für Kinder; Pokalgrenzen aus den Bällen; ohne Ziel kein Probieren.
+  für Kinder; Pokalgrenzen aus den Bällen; ohne Ziel und mit weniger als drei Bällen kein Probieren.
 - [x] **Probieren** an der Fahne vor der sichtbaren Stelle, zurück an dieselbe Stelle; zu zweit über die
   Wahl von Spieler 2. Keine Punkte, kein Fortschritt, keine Bestenliste.
 - [x] **Entwürfe** auf dem Gerät, je einer unter eigenem Schlüssel, mit Version und Profil, kaputte einzeln.
-  Neu nur mit „Online“ (in einem Bau, der online kann), weiterbauen auch ohne.
+  Neu nur mit „Online“ (in einem Bau, der online kann), weiterbauen auch ohne. Wer ein Profil löscht,
+  löscht seine Entwürfe mit.
 - [x] **Freischaltung:** Kachel mit Schloss und „Noch N Level“, frei nach allen Saison-Leveln (gemerkt),
   Eltern hinter der Schranke; grau ohne „Online“.
 - [x] **Prüfung** `werkzeug/levelmaker-pruefen.mjs` in der CI, mit einem Beispiellevel, das die Prüfseite
@@ -383,7 +384,8 @@ Gebaut; Entscheidungen im [Nachtrag zu ADR 0094](../decisions/0094-levelmaker-un
 
 *Beantwortet mit Stufe 2 (Nachtrag zu ADR 0094): Stege ja, als Einweg-Bretter; Keiler ja; Dinge vier je
 Kulisse; Grenzen rechnet der Levelmaker; Raster sind Kacheln, Teile rutschen auf tragende Stellen; keine
-Mindestlänge. Offen bleiben die Namen (2), die Zier (5) und der Controller (6).*
+Mindestlänge. Die Wortlisten (2) sind abgenommen. Dazu entschieden: mindestens drei Bälle, und Entwürfe
+gehen mit dem Profil. Offen bleiben die Zier (5) und der Controller (6).*
 
 1. **Grundbausteine:** Gehören Stege (`NIEDRIG`) und Keiler schon in Stufe 2? Welche Dinge aus dem Atlas
    sollen wählbar sein (alle mit Rolle `plattform` und `hindernis` sind über 50)?

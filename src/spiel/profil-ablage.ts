@@ -57,6 +57,18 @@ const holen = (k: string): string | null => { try { return localStorage.getItem(
 const setzen = (k: string, v: string): boolean => {
   try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch { return false; }
 };
+/**
+ * Entwuerfe des Levelmakers (ADR 0094) liegen ausserhalb der Namensraeume, je einer unter diesem
+ * Schluessel plus Kennung; wem einer gehoert, steht in seinem Feld `profil`. Mit dem Profil gehen
+ * auch seine Entwuerfe (Entscheidung des Betreibers). Ein kaputter ohne lesbares Profil bleibt.
+ */
+export const ENTWURF_SCHLUESSEL = "fehntjer-woelfe:entwurf:";
+function entwurfVon(k: string): string | null {
+  try {
+    const o: unknown = JSON.parse(holen(k) ?? "null");
+    return o && typeof o === "object" && typeof (o as { profil?: unknown }).profil === "string" ? (o as { profil: string }).profil : null;
+  } catch { return null; }
+}
 const weg = (k: string): void => { try { localStorage.removeItem(k); } catch { /* gesperrt */ } };
 function alleSchluessel(): string[] {
   try { return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? ""); } catch { return []; }
@@ -238,7 +250,7 @@ export function codeSetzen(id: string, code: Bildcode | null): void {
 export function profilLoeschen(id: string): void {
   if (nurLesen) return;
   const vorn = praefix(id);
-  for (const k of alleSchluessel()) if (k.startsWith(vorn)) weg(k);
+  for (const k of alleSchluessel()) if (k.startsWith(vorn) || (k.startsWith(ENTWURF_SCHLUESSEL) && entwurfVon(k) === id)) weg(k);
   const war = laden().aktiv === id;
   stand = entfernen(laden(), id);
   listeMerken();

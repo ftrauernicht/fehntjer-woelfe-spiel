@@ -203,6 +203,17 @@ meldet("Luecke im Boden", (b) => { b.level.KANAL[1] = [80, 83]; }, /ohne Luecke/
 meldet("Fahne im Wasser", (b) => { b.level.RETTUNG = [2, 42, 86]; }, /Rettungspunkte/, 42);
 meldet("Fuchs ausserhalb seines Weges", (b) => { b.level.FUECHSE = [[120, 13, 95, 110]]; }, /Revier/, 120);
 meldet("Zu wenige Baelle fuers Tor", (b) => { b.level.GRENZEN = { ...b.level.GRENZEN, torBaelle: 9 }; }, /Tor verlangt/);
+// Mindestens drei Baelle (Entscheidung des Betreibers, Nachtrag zu ADR 0094): nur im Levelmaker.
+meldet("Nur zwei Baelle", (b) => { b.level.BAELLE = b.level.BAELLE.slice(0, 2);
+  b.level.GRENZEN = { bronze: 1, silber: 2, gold: 3, torBaelle: 1 }; }, /Mindestens 3 Baelle/);
+{
+  const b = gut(); b.level.BAELLE = b.level.BAELLE.slice(0, 3);
+  b.level.GRENZEN = { bronze: 1, silber: 2, gold: 3, torBaelle: 1 };
+  const r = regeln(b).find((x) => /Mindestens 3 Baelle/.test(x.text));
+  pruefe(r?.ok === true, `Drei Baelle reichen (${r ? (r.ok ? "gruen" : "rot") : "keine Regel"})`);
+  pruefe(regeln((() => { const c = gut(); c.level.BAELLE = c.level.BAELLE.slice(0, 2); return c; })())
+    .find((x) => /Mindestens 3 Baelle/.test(x.text))?.kind === "Leg noch mehr Bälle hin. Mindestens 3.", "Kindertext: „Leg noch mehr Bälle hin. Mindestens 3.“");
+}
 {
   // Zu zweit ist die Erreichbarkeit nur ein Hinweis: Raeuberleiter und Platten rechnet sie nicht.
   const b = gut(); b.kopf.typ = "zuzweit"; b.level.LEVELTYP = "zuzweit";
