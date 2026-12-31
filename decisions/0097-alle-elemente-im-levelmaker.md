@@ -95,10 +95,44 @@ vorkommen, auch im Levelmaker zur Verfügung stehen.“**
     je Spieler) und lässt die Prüfseite den Lauf zweimal bitgleich nachspielen. Kommt die einfache
     Folge nicht ans Ziel (das Tretboot ist gerade drüben), sucht die Prüfung eine Variante: weiter
     hinten anlaufen, warten, aufspringen, mitfahren. Vorher öffnet sie jedes eingebaute Level über
-    „Eingebaut (DEV)“ und sichert es mit derselben Prüfsumme.
+    „Eingebaut (DEV)“ und sichert es mit derselben Prüfsumme. Jedes Beispiel muss ins Ziel kommen, auch
+    zu zweit (Nachtrag unten).
 
 Physik, Bestwege, Level 1 und die eingebauten Level sind unverändert: alle 13 mit derselben Prüfsumme
 (`bauplan-pruefen.mjs`), die Bestwege bitgleich.
+
+## Nachtrag: Bausteine zu zweit mit fester Folge (31.12.2026)
+
+Fünf Bausteine zu zweit kamen im Beispiel nicht ins Ziel: Räuberleiter, Doppelpass, Schleusenkammer,
+Sackaufzug, Tür mit Riegel. Die einfache Folge drückt für beide Spieler dieselben Tasten; diese Stellen
+brauchen eine abgestimmte Folge beider. Die Prüfung erlaubte darum zu zweit „nicht geschafft“.
+
+1. **Feste Folge je Baustein, wie bei den Koop-Leveln.** Eine Regie je Baustein
+   (`werkzeug/regie/levelmaker.mjs`, dieselbe Sprache wie `regie/schleuse.mjs`, gemeinsamer Teil in
+   `werkzeug/regie-lauf.mjs`) erzeugt mit `--regie` eine feste Folge für beide Spieler. Sie liegt mit
+   der Prüfsumme des Beispiellevels und dem Ergebnis in `probe/levelmaker-zuzweit.json`. Die Prüfung
+   spielt nur noch diese Folge ab: im Levelmaker beim Probieren und zweimal auf der Prüfseite, mit
+   „geschafft“, gleichem Ende und gleicher Endprüfsumme wie aufgenommen. Die Regie liest die Lage aus
+   den Tabelleneinträgen des Teils; geändert wird die Folge nur mit `--regie`. Ändert sich ein Beispiel,
+   ist die Prüfung rot, bis die Folge neu aufgenommen ist.
+2. **Die Stelle muss benutzt sein.** Nach dem Nachspielen prüft je Baustein ein Ausdruck den Stand der
+   Stelle: Pforte offen, Doppelpass getroffen, Kammer unten, Tür offen. Den Sackaufzug kann man unten
+   umgehen (wie in der Koop-Probe); die Folge fährt trotzdem hinauf, und die Tür oben muss offen sein.
+3. **Keine Ausnahme mehr.** Jedes Beispiel muss ins Ziel kommen, allein wie zu zweit; die Bausteine zu
+   zweit sind im CI-Job „Levelmaker, alle Bausteine“ Pflicht. Die Kulisse eines Beispiels hängt an der
+   Stelle des Werkzeugs in `TEIL_ARTEN`, nicht mehr an der Auswahl mit `--nur`: So entsteht mit `--nur`
+   dasselbe Level wie im ganzen Lauf.
+4. **Die Tür mit Riegel war allein nicht zu schaffen und ist geändert.** Über der Tür stand eine Wand
+   bis Zeile 3, zehn Kacheln über dem Boden. Mit Räuberleiter kommt die Sohle 5,41 Kacheln hoch; einen
+   anderen Weg zum Riegel hinter der Tür bringt der Baustein nicht mit (in der Mühle führt die Galerie
+   dorthin). Eine sorgfältige feste Folge blieb auf dem Kopf des anderen unter der Wand stehen. Jetzt ist
+   die Wand über der Tür so hoch wie die Mauer der Räuberleiter (4,3 Kacheln über dem Boden; allein zu
+   hoch, mit Räuberleiter sicher): Einer springt hinüber und schiebt drüben den Riegel auf. Außerdem ist
+   die Wand je Seite 0,05 Kacheln schmaler als die Tür. Sonst blieb, wer vom Kopf des anderen an der
+   Tür hochspringt und dabei zur Tür drückt, an der Fuge zwischen Tür und Wand hängen wie unter einer
+   Decke; mit der schmaleren Wand geht derselbe Sprung mit gedrückter Richtungstaste durch.
+   Die eingebauten Level tragen ihre Türen als Tabellen und sind unverändert (alle 13 mit derselben
+   Prüfsumme).
 
 ## Verworfene Alternativen
 
@@ -108,6 +142,11 @@ Physik, Bestwege, Level 1 und die eingebauten Level sind unverändert: alle 13 m
   freie Zahl braucht eigene Regeln. Feste Stufen aus den eingebauten Leveln sind gespielt und geprüft.
 - **Alle Kulissenpakete im Levelmaker laden.** Das Tablet mit 2 GB und WebGL 1 trägt nicht alles
   gleichzeitig; geladen wird, was der Bau braucht.
+- **Bausteine zu zweit per Suche statt fester Folge** (wie die Varianten allein). Eine Suche über zwei
+  Spieler mit Hocken, Zuspielen und Warten wäre groß und bewiese nur, dass sie etwas gefunden hat; die
+  Regie sagt, was geschieht, und die Folge ist danach fest wie bei den Koop-Leveln.
+- **Die Folge in der CI jedes Mal aus der Regie erzeugen.** Dann prüfte die CI die Regie, nicht eine
+  feste Folge; eine Änderung am Baustein fiele erst auf, wenn die Regie scheitert.
 - **Gemalte Zier der eingebauten Level in jedem Level.** Sie ist für einen Ort gemalt (Fassaden der
   Geisterbahn, Häuser im Dorf) und stünde im eigenen Level an falscher Stelle.
 
