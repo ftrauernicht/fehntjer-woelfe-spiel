@@ -8,7 +8,15 @@
  *
  * Gerechnet wird mit dem echten Weg des Spiels (spiel/wolf-look.ts,
  * lookTextur): je Kombination aus einem Artikel pro Platz das Bild "idle-00",
- * und jeder Bildpunkt wird gegen das gehalten, was dort zu sehen sein muss:
+ * und jeder Bildpunkt wird gegen das gehalten, was dort zu sehen sein muss.
+ *
+ * WELCHE KOMBINATIONEN (ADR 0095): Alle waeren mit 8 Trikots und 15
+ * Kopfbedeckungen 38 400, im Browser rund sechs Minuten. Gerechnet wird
+ * darum jede Kombination der kleineren Plaetze, jede mit jedem Artikel des
+ * zweitgroessten Platzes, und der groesste Platz reihum dazu. So kommt JEDES
+ * PAAR aus zwei Plaetzen mindestens einmal vor (das Ergebnis meldet es), in
+ * gut einem Fuenfzehntel der Zeit. Die volle Liste prueft die Logik ohne
+ * Browser (werkzeug/fanshop-pruefen.mjs). Was gemessen wird:
  *
  *   Iris        wo die Augenkarte ganz Iris sagt: die Augenfarbe des Looks
  *               (oder das Blau der Vorlage) - kein Aufsatz verdeckt sie, kein
@@ -56,6 +64,8 @@ export const KOMBI_MESSEN = `(async () => {
 
   const plaetze = L.PLAETZE.filter((p) => K.KATALOG.some((a) => a.platz === p));
   const je = plaetze.map((p) => K.KATALOG.filter((a) => a.platz === p));
+  // Der groesste Platz geht reihum, alle anderen voll (siehe oben).
+  const reihum = je.reduce((m, x, i) => (x.length > je[m].length ? i : m), 0);
   const besitz = Object.fromEntries(K.KATALOG.filter((a) => !a.grund).map((a) => [a.id, a.preis]));
   const ergebnisse = [];
   const messen = (wahl) => {
@@ -97,9 +107,27 @@ export const KOMBI_MESSEN = `(async () => {
                       muster: anteil(z.muster), trikot: anteil(z.trikot), schuhe: anteil(z.schuhe), fremd: z.fremd });
   };
   const ab = performance.now();
-  const rek = (i, wahl) => { if (i === plaetze.length) return messen(wahl); for (const a of je[i]) rek(i + 1, [...wahl, a]); };
+  const paare = new Set();
+  let nr = 0;
+  const rek = (i, wahl) => {
+    if (i === plaetze.length) {
+      const voll = [...wahl];
+      // Je Durchgang um eins versetzt: Sonst liefe der groesste Platz im Gleichtakt mit einem
+      // kleineren, dessen Zahl ihn teilt (15 Muetzen, 5 Augen), und Paare fehlten.
+      const n = je[reihum].length;
+      voll.splice(reihum, 0, je[reihum][(nr + Math.floor(nr / n)) % n]);
+      nr++;
+      for (const x of voll) for (const y of voll) if (x.platz < y.platz) paare.add(x.id + "|" + y.id);
+      return messen(voll);
+    }
+    if (i === reihum) return rek(i + 1, wahl);
+    for (const a of je[i]) rek(i + 1, [...wahl, a]);
+  };
   rek(0, []);
   const ms = Math.round(performance.now() - ab);
+  let allePaare = 0;
+  for (let i = 0; i < je.length; i++) for (let k = i + 1; k < je.length; k++) allePaare += je[i].length * je[k].length;
+  const erwartet = je.reduce((n, x, i) => (i === reihum ? n : n * x.length), 1);
 
   // Je Aufsatz alle Bilder: Wie viel Iris bleibt sichtbar?
   const augenGanz = karten.get("wolf-augen"), atlasGanz = t.get("wolf").getSourceImage();
@@ -107,7 +135,9 @@ export const KOMBI_MESSEN = `(async () => {
     const x = cc.getContext("2d", { willReadFrequently: true }); x.drawImage(q, 0, 0); return x.getImageData(0, 0, q.width, q.height).data; };
   const GA = gross(atlasGanz), GK = gross(augenGanz), breite = atlasGanz.width;
   const aufsaetze = [];
-  for (const a of K.KATALOG.filter((x) => x.aussehen.art === "aufsatz")) {
+  // Je Zeichnung einmal: Die Farbe aendert nicht, was ein Aufsatz verdeckt (ADR 0095).
+  const formen = K.KATALOG.filter((x, i, alle) => x.aussehen.art === "aufsatz" && alle.findIndex((y) => y.aussehen.bild === x.aussehen.bild) === i);
+  for (const a of formen) {
     const key = WL.lookTextur(f, { aufsaetze: [a.aussehen.bild] });
     const GR = gross(t.get(key).getSourceImage());
     t.remove(key);
@@ -127,5 +157,5 @@ export const KOMBI_MESSEN = `(async () => {
     }
     aufsaetze.push({ id: a.id, bilder, schlechteste });
   }
-  return { ms, anzahl: ergebnisse.length, ergebnisse, aufsaetze };
+  return { ms, anzahl: ergebnisse.length, erwartet, paare: { da: paare.size, alle: allePaare }, ergebnisse, aufsaetze };
 })()`;

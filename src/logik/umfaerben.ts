@@ -21,8 +21,15 @@
 
 export type Rgb = readonly [number, number, number];
 
-/** Drei Toene eines Bereichs: Schatten, Grundton, Licht. */
-export interface Verlauf { readonly dunkel: string; readonly mittel: string; readonly hell: string }
+/**
+ * Drei Toene eines Bereichs: Schatten, Grundton, Licht.
+ *
+ * `akzent` (nur am Trikot, ADR 0095): die Farbe, die das reine Weiss im
+ * Bereich annimmt - die weissen Streifen an Seite und Aermeln. Ohne `akzent`
+ * bleibt Weiss weiss. Ein weisses Trikot mit weissen Streifen haette keine
+ * Streifen mehr.
+ */
+export interface Verlauf { readonly dunkel: string; readonly mittel: string; readonly hell: string; readonly akzent?: string }
 
 export const rgb = (f: string): Rgb => {
   const m = /^#?([0-9a-f]{6})$/i.exec(f);
@@ -66,9 +73,18 @@ export function abstufen(v: Verlauf, ton: number): Verlauf {
 export const IRIS = "#4295CD";
 
 /**
+ * Ab dieser Helligkeit gilt ein Bildpunkt im Trikot als Streifen und nimmt den
+ * Akzent an (Verlauf.akzent). Die Streifen der Vorlage sind reines Weiss
+ * (#FFFFFF, #FEFEFE); das Brustfell daneben ist Creme (#EEECE7, Helligkeit
+ * 236) und gehoert nicht zum Trikot - ein Kantenpunkt dazwischen ist dunkler.
+ */
+export const AKZENT_AB = 240;
+
+/**
  * Eine Tafel von 256 Farben: Helligkeit -> neue Farbe.
  * Stuetzpunkte: Schwarz bleibt Schwarz, die drei Toene der Vorlage werden die
- * drei neuen, Weiss bleibt Weiss. Dazwischen gerade Linien.
+ * drei neuen, Weiss bleibt Weiss - oder wird der Akzent des Ziels.
+ * Dazwischen gerade Linien.
  */
 export function tafel(vorlage: Verlauf, ziel: Verlauf): Uint8Array {
   const punkte: [number, Rgb][] = [
@@ -77,7 +93,10 @@ export function tafel(vorlage: Verlauf, ziel: Verlauf): Uint8Array {
       const [r, g, b] = rgb(vorlage[k]);
       return [hell(r, g, b), rgb(ziel[k])];
     }),
-    [255, [255, 255, 255]],
+    // Der Akzent erst ab AKZENT_AB: Darunter liegen Kantenpunkte, halb Trikot,
+    // halb Creme vom Brustfell - die wuerden sonst zu einem farbigen Saum.
+    ...(ziel.akzent ? [[AKZENT_AB, [255, 255, 255]] as [number, Rgb]] : []),
+    [255, ziel.akzent ? rgb(ziel.akzent) : [255, 255, 255]],
   ];
   punkte.sort((a, b) => a[0] - b[0]);
   const t = new Uint8Array(256 * 3);
@@ -258,4 +277,41 @@ export const mal = (m: Matrix, n: Matrix): Matrix => [
  */
 export function artikelLage(kopf: Matrix, ecke: { x: number; y: number }, massstab: number): Matrix {
   return mal(kopf, [1 / massstab, 0, 0, 1 / massstab, ecke.x, ecke.y]);
+}
+
+/**
+ * EIN AUFSATZ IN ANDERER FARBE (ADR 0095): Eine Zeichnung, viele Farben, wie
+ * beim Trikot. Gezeichnet ist der Aufsatz in den drei Rottoenen der Vorlage
+ * (VORLAGE.trikot); umgefaerbt wird, was ROT ist, ueber die Helligkeit wie
+ * beim Wolf (tafel). Weiss (Bommel, Umschlag, Knopf), der Schatten am Bommel,
+ * Kontur und Rand sind nicht rot und bleiben.
+ *
+ * Rot heisst: Rot liegt mindestens AUFSATZ_ROT ueber Gruen und Blau. Auch ein
+ * Kantenpunkt, der zu einem Fuenftel rot und sonst weiss ist, zaehlt noch -
+ * sonst bliebe an jedem Umschlag ein rosa Saum stehen. Fell (mit Blaustich)
+ * und Creme (Rot hoechstens 2 ueber Gruen) sind nicht rot; im Artikelbild
+ * steht ohnehin nur, was der Aufsatz am Kopf aendert.
+ *
+ * Dieselbe Regel gilt fuer die Pfade der Zeichnung (werkzeug/fanshop-atlas.mjs,
+ * Kartenbild und Vergleich mit dem Rig) und fuer die Bildpunkte des fertigen
+ * Artikelbilds im Spiel (spiel/wolf-look.ts).
+ */
+export const AUFSATZ_ROT = 12;
+export const istAufsatzRot = (r: number, g: number, b: number): boolean => r - (g > b ? g : b) >= AUFSATZ_ROT;
+
+/** Faerbt ein Artikelbild (RGBA) an Ort und Stelle um; `t` aus tafel(VORLAGE.trikot, verlauf). */
+export function aufsatzFaerben(bild: Uint8ClampedArray, t: Uint8Array): void {
+  for (let i = 0; i < bild.length; i += 4) {
+    if (bild[i + 3] === 0 || !istAufsatzRot(bild[i]!, bild[i + 1]!, bild[i + 2]!)) continue;
+    const l = hell(bild[i]!, bild[i + 1]!, bild[i + 2]!) * 3;
+    bild[i] = t[l]!; bild[i + 1] = t[l + 1]!; bild[i + 2] = t[l + 2]!;
+  }
+}
+
+/** Die Fuellfarbe eines Aufsatz-Pfads in `verlauf` - oder die alte, wenn sie nicht rot ist. */
+export function aufsatzFarbe(fuellung: string, t: Uint8Array): string {
+  const [r, g, b] = rgb(fuellung);
+  if (!istAufsatzRot(r, g, b)) return fuellung;
+  const l = hell(r, g, b) * 3;
+  return hex([t[l]!, t[l + 1]!, t[l + 2]!]);
 }

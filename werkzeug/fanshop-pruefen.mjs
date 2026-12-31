@@ -16,7 +16,8 @@ import * as F from "../src/logik/fanshop.ts";
 import { BEREICHE, KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { eintragen, keine } from "../src/logik/erfolge.ts";
-import { abstufen, faerben, faerbenKompakt, bereicheKurz, rotKurz, tafel, VORLAGE, rgb, SCHWELLE, IRIS } from "../src/logik/umfaerben.ts";
+import { abstufen, faerben, faerbenKompakt, bereicheKurz, rotKurz, tafel, VORLAGE, rgb, SCHWELLE, IRIS, AKZENT_AB,
+         aufsatzFaerben, aufsatzFarbe, istAufsatzRot } from "../src/logik/umfaerben.ts";
 import { bereichVon } from "../kunst/ausstattung.mjs";
 import { mengeZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 
@@ -319,7 +320,7 @@ console.log("\n  Baukasten (ADR 0081)");
           : a.platz === "trikot" ? l.trikot === au?.verlauf
           : a.platz === "schuhe" ? l.schuhe === au?.verlauf
           : a.platz === "augen" ? l.augen === au?.farbe
-          : a.platz === "kopf" ? (au ? l.aufsaetze?.includes(au.bild) : !l.aufsaetze) : false);
+          : a.platz === "kopf" ? (au ? l.aufsaetze?.includes(au.bild) && l.aufsatzVerlauf?.[au.bild] === au.verlauf : !l.aufsaetze) : false);
         if (!ok && falsch.length < 5) falsch.push(`${wahl.map((x) => x.id).join("+")}: ${a.id}`);
       }
       schluessel.add(F.lookSchluessel(l));
@@ -337,6 +338,67 @@ console.log("\n  Baukasten (ADR 0081)");
   const s = F.lesen(alt), l = s && F.look(s, KATALOG);
   pruefe(l && l.augen === "#E0A020" && l.muster?.name === "streifen" && F.alsText(s, 9) === alt,
     "ein Stand von vorher (augen-bernstein, Streifen) gilt unveraendert und wird unveraendert zurueckgeschrieben");
+}
+
+console.log("\n  Vereinsfarben und Farbvarianten (ADR 0095)");
+{
+  const name = (id) => artikel(id)?.name;
+  pruefe(name("trikot-heim") === "Heim" && name("trikot-auswaerts") === "Auswärts" && name("trikot-ausweich") === "Ausweich"
+    && name("trikot-blau") === "Blau", "Heim, Auswärts, Ausweich; das blaue Trikot heisst jetzt „Blau“ (Kennung trikot-blau bleibt)");
+  const v = (id) => artikel(id).aussehen.verlauf;
+  pruefe(v("trikot-auswaerts").mittel === "#8A9099", `Auswärts in Wolfsgrau (${v("trikot-auswaerts").mittel})`);
+  const hellig = (f) => { const [r, g, b] = rgb(f); return 0.299 * r + 0.587 * g + 0.114 * b; };
+  const aw = v("trikot-ausweich"), sw = v("trikot-schwarz");
+  pruefe(hellig(aw.mittel) - hellig(sw.mittel) >= 25 && hellig(aw.hell) - hellig(aw.dunkel) >= 50,
+    `Ausweich (${aw.mittel}) klar heller als Schwarz (${sw.mittel}), mit sichtbaren Falten (${aw.dunkel} bis ${aw.hell})`);
+  const trikots = KATALOG.filter((a) => a.platz === "trikot");
+  pruefe(trikots.length === 8 && trikots.filter((a) => !a.grund).every((a) => a.preis === 40),
+    `${trikots.length} Trikots, jedes 40 (${trikots.map((a) => a.name).join(", ")})`);
+  const kopf = KATALOG.filter((a) => a.platz === "kopf" && !a.grund);
+  const formen = (b) => kopf.filter((a) => a.aussehen.bild === b);
+  pruefe(formen("muetze").length === 7 && formen("kappe").length === 7 && formen("muetze").every((a) => a.preis === 15)
+    && formen("kappe").every((a) => a.preis === 25), "je sieben Mützen (15) und Kappen (25)");
+  pruefe(artikel("muetze").aussehen.verlauf === undefined && artikel("kappe").aussehen.verlauf === undefined,
+    "die roten behalten Kennung und Zeichnung (muetze, kappe, ohne Umfaerben)");
+  pruefe(F.katalogFehler([{ id: "x", platz: "schuhe", name: "X", preis: 1, aussehen: { art: "schuhe", verlauf: { ...v("trikot-blau"), akzent: "#FFFFFF" } } }])
+    .some((x) => x.includes("akzent")), "Pruefung: einen Akzent gibt es nur am Trikot");
+
+  // Bestehende Profile: gekauftes trikot-blau, kappe und muetze laden unveraendert.
+  const alt = JSON.stringify({ version: 1, dinge: ["hat:kappe:25", "hat:muetze:15", "hat:trikot-blau:40", "sah:kappe",
+    "trage:kopf:8:kappe", "trage:trikot:7:trikot-blau"], geaendert: 9 });
+  const s = F.lesen(alt), l = s && F.look(s, KATALOG);
+  pruefe(l && l.trikot?.mittel === "#1B4FA6" && l.aufsaetze?.join() === "kappe" && l.aufsatzVerlauf === undefined,
+    "ein Stand mit trikot-blau und Kappe: blaues Trikot, rote Kappe wie vorher");
+  pruefe(l && F.lookSchluessel(l) === JSON.stringify([undefined, undefined, { dunkel: "#0F2F6E", mittel: "#1B4FA6", hell: "#5F8FDA" }, undefined, "kappe"]),
+    "... mit demselben Look-Schluessel wie vorher (gleiche Textur)");
+  pruefe(s && F.alsText(s, 9) === alt && F.angebot(s, KATALOG, artikel("muetze"), 0).art === "anziehen",
+    "... unveraendert zurueckgeschrieben; die Muetze gehoert ihm weiter");
+  const gelb = F.look({ ...F.leer(), besitz: { "kappe-gelb": 25 }, angelegt: { kopf: { id: "kappe-gelb", zeit: 1 } } }, KATALOG);
+  pruefe(gelb.aufsaetze?.join() === "kappe" && gelb.aufsatzVerlauf?.kappe?.mittel === "#F2B705"
+    && F.lookSchluessel(gelb) !== F.lookSchluessel({ aufsaetze: ["kappe"] }), "die gelbe Kappe: dieselbe Zeichnung, eigene Farbe, eigener Look");
+
+  // Der Akzent: nur reines Weiss im Trikot wird zur Streifenfarbe.
+  const weiss = v("trikot-weiss"), tw = tafel(VORLAGE.trikot, weiss), to = tafel(VORLAGE.trikot, { ...weiss, akzent: undefined });
+  const bei = (t, l) => [t[l * 3], t[l * 3 + 1], t[l * 3 + 2]].join();
+  pruefe(bei(tw, 255) === rgb(weiss.akzent).join() && bei(tw, 254) !== bei(to, 254), `Weiss wird ${weiss.akzent}: die Streifen am weissen Trikot sind rot`);
+  pruefe([0, 47, 64, 139, 200, AKZENT_AB].every((l) => bei(tw, l) === bei(to, l)),
+    `darunter (bis ${AKZENT_AB}) wie ohne Akzent - kein roter Saum am Brustfell`);
+  pruefe(bereichVon("rumpf", "#FFFFFF") === "trikot" && bereichVon("arm-vorn", "#FFFFFF") === "trikot" && bereichVon("arm-hinten", "#FEFEFE") === "trikot"
+    && bereichVon("arm-vorn", "#EFEDE8") === "sonst" && bereichVon("rumpf", "#EEECE7") === "sonst" && bereichVon("kopf", "#FFFFFF") === "sonst"
+    && bereichVon("bein-vorn", "#FFFFFF") === "sonst", "die weissen Streifen gehoeren zum Trikot; Pfoten, Brustfell, Schnauze und Schuhweiss nicht");
+
+  // Aufsatz umfaerben: die drei Rottoene der Zeichnung werden die drei Toene des Verlaufs.
+  const gruen = artikel("muetze-gruen").aussehen.verlauf, tg = tafel(VORLAGE.trikot, gruen);
+  pruefe(aufsatzFarbe("#BF0B02", tg) === gruen.mittel && aufsatzFarbe("#8F0801", tg) === gruen.dunkel && aufsatzFarbe("#E4675C", tg) === gruen.hell,
+    `Rot, Schatten und Licht der Mütze werden ${gruen.mittel}, ${gruen.dunkel}, ${gruen.hell}`);
+  pruefe(["#FFFFFF", "#E6E4DE", "#1A1A1D", "#9AA1AA", "#B9BFC7", "#EEECE7"].every((f) => aufsatzFarbe(f, tg) === f),
+    "Bommel, Umschlag, Schatten am Bommel, Kontur, Fell und Creme bleiben");
+  const px = new Uint8ClampedArray([191, 11, 2, 255, 255, 255, 255, 255, 242, 206, 204, 255, 191, 11, 2, 0, 26, 26, 29, 128]);
+  aufsatzFaerben(px, tg);
+  pruefe(px.slice(0, 3).join() === rgb(gruen.mittel).join() && px.slice(4, 7).join() === "255,255,255" && px[8] < 242
+    && px.slice(12, 15).join() === "191,11,2" && px.slice(16, 19).join() === "26,26,29",
+    `Bildpunkte: Rot wird Grün, Weiss bleibt, ein rosa Kantenpunkt wird mitgefaerbt (${px.slice(8, 11).join()}), Durchsichtiges und Kontur bleiben`);
+  pruefe(istAufsatzRot(242, 206, 204) && !istAufsatzRot(238, 236, 231), "ein Fuenftel Rot zaehlt, Creme nicht");
 }
 
 console.log("\n  Umfaerben");
