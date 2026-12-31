@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { dateiAdresse, dateiDa } from "./dateien.js";
+import { bauplanPakete, levelEintrag, levelGemalt } from "../logik/level-liste.js";
 
 /**
  * WAS JEDE SZENE LAEDT - und nicht mehr (ADR 0056).
@@ -27,9 +28,18 @@ const VORSILBE = "kulisse~";
 /** Pakete, die schon Seiten von "kulisse" sind. */
 const eingehaengt = new Set<string>();
 
-/** Die Pakete, die ein Level braucht; ein Level ohne eigenes Paket hat alles in "gemein". */
-export const levelPakete = (level: string): string[] =>
-  ["menue", "gemein", ...(dateiDa(`kulisse-${level}.json`) ? [level] : [])];
+/**
+ * Die Pakete, die ein Level braucht; ein Level ohne eigenes Paket hat alles in "gemein". Ein Level aus
+ * dem Levelmaker hat kein eigenes Paket: Es laedt die seiner Kulisse und die seiner Mechaniken (level-liste.ts).
+ */
+export function levelPakete(level: string): string[] {
+  const e = levelEintrag(level);
+  const eigene = e && !levelGemalt(level) ? bauplanPakete(e.kulisse, e.daten as unknown as Record<string, unknown>) : [level];
+  return ["menue", "gemein", ...eigene.filter((p) => dateiDa(`kulisse-${p}.json`))];
+}
+
+/** Steckt dieses Paket schon in "kulisse"? (Der Levelmaker laedt nach, was eine Kulisse oder Mechanik braucht.) */
+export const paketDa = (paket: string): boolean => eingehaengt.has(paket);
 
 export function paketeLaden(szene: Phaser.Scene, pakete: readonly string[]): void {
   for (const p of pakete) if (!eingehaengt.has(p))

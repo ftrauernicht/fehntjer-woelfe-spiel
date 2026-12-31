@@ -46,6 +46,12 @@ const EIGENER_CODE = { "spiel/meer.ts": "meer", "logik/meer-zier.ts": "meer", "s
 const GEMEIN = ["heuwagen"];
 /** Nennt Teile nur, um ihre Masse aus kulisse-teile.json zu lesen - zeigt nichts aus dem Atlas. */
 const NUR_MASSE = ["logik/auflage.ts"];
+/**
+ * Der Levelmaker nennt Teile ALLER Level (Werkzeugbilder, Dinge je Kulisse), zeigt sie aber nur aus
+ * den Paketen, die ein Level seiner Kulisse ohnehin laedt (spiel/laden.ts, levelPakete). Zaehlte er
+ * hier mit, wanderten Tretboot, Lore und Co. nach "gemein" - und das Menue luede sie mit.
+ */
+const LEVELMAKER = ["logik/levelmaker.ts", "logik/levelmaker-teile.ts", "spiel/szene-levelmaker.ts", "spiel/bauplan-zier.ts"];
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
@@ -58,7 +64,7 @@ function quellen() {
     }
   };
   gehe("");
-  return alle.map((datei) => ({ datei, text: readFileSync(SRC + datei, "utf8"),
+  return alle.filter((datei) => !LEVELMAKER.includes(datei)).map((datei) => ({ datei, text: readFileSync(SRC + datei, "utf8"),
     level: /^logik\/level-(.+)\.ts$/.exec(datei)?.[1] ?? null }));
 }
 

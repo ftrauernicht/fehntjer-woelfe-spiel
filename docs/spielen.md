@@ -147,20 +147,36 @@ stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Ent
   Level“. Ein kaputter Entwurf heißt „Kaputtes Level“ und lässt sich löschen. Höchstens 11 je Profil.
 - **Neues Level:** wer spielt (allein, zu zweit), wie lang (klein 250, mittel 350, groß 450 Kacheln), wo
   (eine der acht Kulissen); dann der Name aus zwei Rädern (▲ ▼) oder „Würfeln“, dann „Bauen“.
-- **Bauen:** unten die Bausteine Boden, Wasser, Plattform, Steg, Dinge (vier je Kulisse), Ball, Pokal,
-  Fuchs, Keiler, Ziel, Radierer. Tippen setzt, Ziehen mit Boden, Wasser, Plattform und Steg zieht einen
-  Streifen, Ziehen mit den anderen und Wischen mit zwei Fingern schiebt die Ansicht. Nochmal auf einen
-  Pokal, Fuchs oder Keiler tippen wechselt Pokal oder Revier. Oben „← Fertig“, Rückgängig ↶,
+- **Bauen:** Alles, was in den Leveln des Spiels vorkommt, gibt es auch als Baustein
+  ([ADR 0097](../decisions/0097-alle-elemente-im-levelmaker.md)). Ganz unten die Reiter **Boden** (Boden,
+  Wasser, Plattform, Steg, fester Steg, Glatteis, Mauer), **Am Wasser** (Klappbrücke, Kahn, Kutter,
+  Tretboot, Segeljolle, Lore, Moorpolster), **Bewegt** (Heuwagen, Einkaufswagen, Riesenrad, Autoscooter,
+  Stammbahn, Waage, Netzbaum, Kran), **Gefahr** (Fuchs, Keiler, Straße, Rollkugel, Boßler, Wind),
+  **Sammeln** (Ball, Pokal, Ziel, Einkaufszettel, Dosenwerfen, Fischbude, Hungrig, Netz mit Winde),
+  **Spezial** (Mühle, Gulfhof, Geisterbahn, Kutter an Land, Bootshaus, Bootsverleih), **Zier** (Dinge und
+  Pflanzen der Kulisse, Bollerwagen, Haus, Fahne, Am Weg) und in Leveln zu zweit **Zu zweit**
+  (Räuberleiter, Zwei Platten, Doppelpass, Schleusenkammer, Turm, Sackaufzug, Flügelbremse, Bretterboden,
+  Tür mit Riegel); rechts daneben immer der Radierer. Darüber die Bausteine des gewählten Reiters.
+  Tippen setzt, Ziehen mit Boden, Wasser, Plattform, Steg, festem Steg, Glatteis, Bretterboden und Wind
+  zieht einen Streifen, Ziehen mit den anderen und Wischen mit zwei Fingern schiebt die Ansicht. Nochmal
+  auf einen Baustein tippen nimmt seine nächste Stufe (etwa Kahn „Kurz“ oder „Weit“, Pokal, Revier);
+  das Wort dazu steht kurz oben. Was ein Baustein braucht, bringt er mit: Der Kahn gräbt seinen Graben,
+  die Flügelbremse stellt ihre Mühle dazu. Bilder, die nur eine Kulisse hat (Hafen, Meer, Moor, Dorf),
+  lädt der Levelmaker erst, wenn ein Baustein sie braucht. Oben „← Fertig“, Rückgängig ↶,
   Wiederholen ↷ und „▶ Probieren“, darunter das ganze Level klein: Antippen springt dorthin. Mit der
   Tastatur: Esc zurück, Strg+Z, Strg+Y, Pfeile.
 - **Was die Regeln sagen**, steht oben in der Sicht, rot, wenn etwas nicht geht; Antippen springt zur
   Stelle. Zwischen Kanten, die nur mit einem Sprung zu erreichen sind, steht ein Bogen: grün „Sprung
-  passt“, rot „Zu weit“ oder „Zu hoch“. Fahnen und Pokalgrenzen setzt der Levelmaker selbst.
+  passt“, rot „Zu weit“ oder „Zu hoch“. Was fährt (Kahn, Wagen, Lore …), zählt dabei als Boden;
+  rot wird es nur an Wegen (Boden, Plattform, Steg, Dinge), nicht an Dach oder Galerie eines Bausteins.
+  Fahnen und Pokalgrenzen setzt der Levelmaker selbst.
 - **Probieren** (erst mit Ziel und mindestens drei Bällen) beginnt an der Fahne vor der Stelle, die man gerade sieht; zu zweit wählt
   vorher Spieler 2 sein Profil. Am Ende oder über die Pause geht es zurück zum Bauen, an dieselbe Stelle.
   Probieren bringt keine Medaille, keine Fanshop-Punkte und keinen Fortschritt.
 - **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät. Wer ein Profil löscht, löscht seine
   Entwürfe mit.
+- **Nur im Entwicklungsserver** steht auf der Liste „Eingebaut (DEV)“: Jedes eingebaute Level öffnet sich
+  dort im Levelmaker, „Sichern“ lädt es als Bauplan herunter, unverändert mit derselben Prüfsumme.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen

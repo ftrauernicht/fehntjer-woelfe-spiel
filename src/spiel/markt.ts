@@ -12,6 +12,7 @@ import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
 import { MARKT_ZIER, zierStuecke } from "../logik/markt-zier.js";
 import * as W from "../logik/werte.js";
+import { frontBild, levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -93,7 +94,8 @@ export class Markt {
       // Die Rueckwand: Drinnen sieht man nicht bis in die Stadt.
       flaeche(0x4a4458, TIEFE.rueckwand);
       this.dunkel.push({ von: W.k(von), bis: W.k(bis), oben: W.k(oben), flaeche: flaeche(0x0c0d18, TIEFE.dunkel).setAlpha(0.6),
-        front: szene.add.image(W.k(bis), y, `zier-${levelName}-fassade-${i}`).setOrigin(1, 0).setDepth(TIEFE.dunkel + 0.1) });
+        front: szene.add.image(W.k(bis), y, frontBild(szene, `zier-${levelName}-fassade-${i}`, "fassade", W.k(bis - von), hoch))
+          .setOrigin(1, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
     this.stellen(0);
   }
@@ -240,10 +242,12 @@ export class Markt {
 
 /** Alle Stuecke der gemalten Kulisse (kunst/markt-kulisse.mjs). */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = zierStuecke(L.LEVEL_BREITE, W.KACHEL);
   return MARKT_ZIER.LAGEN.flatMap((z) => Array.from({ length: n - z.ab }, (_, j) => ({ ...z, i: z.ab + j, name: `zier-${levelName}-${z.lage}-${z.ab + j}` })));
 }
 export function marktLaden(szene: Phaser.Scene, levelName: string, L: Level): void {
   for (const { name } of zierBilder(levelName, L)) szene.load.image(name, `${name}.png`);
-  for (const i of (L.DUNKEL ?? []).keys()) szene.load.image(`zier-${levelName}-fassade-${i}`, `zier-${levelName}-fassade-${i}.png`);
+  if (levelGemalt(levelName)) for (const i of (L.DUNKEL ?? []).keys()) szene.load.image(`zier-${levelName}-fassade-${i}`, `zier-${levelName}-fassade-${i}.png`);
 }

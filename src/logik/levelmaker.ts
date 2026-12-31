@@ -21,6 +21,10 @@
  * Jede Aenderung ist eine Funktion Bau -> Bau (oder ein Hinweis, warum nicht).
  * Rueckgaengig und Wiederholen merken sich ganze Baue: Ein Level hat hoechstens
  * ein paar hundert Eintraege, eine Kopie kostet nichts.
+ *
+ * Alle weiteren Bausteine (Kahn, Klappe, Muehle, Raeuberleiter ...) sind `Teile`
+ * (logik/levelmaker-teile.ts): Werkzeug, Anker, Stufe. Ihre Eintraege haengt
+ * `bauZuLevel` an die Tabellen an, nach denen der Grundbausteine.
  */
 import { auflage, auflageTeil, levelPlatzieren, STEG_ART, type Flaeche, type Teile, type Wahl } from "./auflage.ts";
 import { BAUPLAN_ART, BAUPLAN_VERSION, GROESSEN, type Bauplan, type Groesse } from "./bauplan.ts";
@@ -29,7 +33,13 @@ import type { Level } from "./level.ts";
 import { KULISSEN, type Kulisse } from "./level-liste.ts";
 import { nameErlaubt } from "./levelnamen.ts";
 import { tabellenHoehe } from "./sprung-tabelle.ts";
+import { STRASSE_BREIT } from "./dorf.ts";
+import { bilderKasten, bilderVon, EINZELWERT, ROH, teilArt, teilEintraege, zierJeKulisse, type PruefUmgebung, type Teil,
+  type TeilArt, type Umgebung } from "./levelmaker-teile.ts";
 import { FUCHS_WERT, FUND_WERT, KACHEL, k, KEILER_ANSTOSS, KEILER_WERT } from "./werte.ts";
+
+export type { Teil } from "./levelmaker-teile.ts";
+export { ROH as ROH_ART } from "./levelmaker-teile.ts";
 
 export type Pokalart = "bronze" | "silber" | "gold";
 export type Leveltyp = "allein" | "zuzweit";
@@ -55,6 +65,17 @@ export interface Bau {
   readonly keiler: ReadonlyArray<readonly [number, number, number]>;
   /** Linke Kante des Stadiontors; null, solange kein Ziel steht. */
   readonly ziel: number | null;
+  /** Alle weiteren Bausteine, in der Reihenfolge, in der sie gesetzt wurden (logik/levelmaker-teile.ts). */
+  readonly teile: readonly Teil[];
+  /**
+   * Nur fuer ein eingebautes Level, das der Entwicklungsserver im Levelmaker oeffnet: Tabellen, die
+   * der Levelmaker so nicht rechnet (Gelaende, Rettung, Grenzen ...), unveraendert, und Tabellen, die
+   * das Level gar nicht hat. So kommt beim Speichern genau das Level heraus, das hineinging.
+   */
+  readonly fest?: Readonly<Record<string, unknown>>;
+  readonly fehlt?: readonly string[];
+  /** Name des eingebauten Levels, wenn der Bau eines ist (nur Entwicklungsserver). */
+  readonly eingebaut?: string;
 }
 
 // --- Feste Groessen -----------------------------------------------------------------
@@ -98,7 +119,7 @@ export const GROESSEN_NAMEN: Readonly<Record<Groesse, string>> = { 250: "Klein",
  * (spiel/laden.ts, levelPakete). Ein Teil aus einem Levelpaket muesste sonst in "gemein"
  * wandern und waere in jedem Level im Speicher des Tablets.
  */
-export const DINGE_JE_KULISSE: Readonly<Record<Kulisse, readonly string[]>> = {
+const DINGE_STUFE2: Readonly<Record<Kulisse, readonly string[]>> = {
   spetzerfehn: ["torf-1", "torf-2", "baumstumpf", "heuballen"],
   ostgrossefehn: ["heuballen", "heuballen-stapel", "mehlsack", "baumstumpf"],
   leer: ["einkaufswagen", "mehlsack", "mehlsack-stapel", "baumstumpf"],
@@ -109,6 +130,17 @@ export const DINGE_JE_KULISSE: Readonly<Record<Kulisse, readonly string[]>> = {
   eversmeer: ["torf-1", "torf-2", "torflore", "baumstumpf"],
 };
 
+/**
+ * DIE DINGE EINER KULISSE (seit ADR 0097): die vier der Stufe 2 vorn, dann alles,
+ * was in den eingebauten Leveln dieser Kulisse als Ding steht, und was in Leveln mehrerer Kulissen
+ * steht (logik/levelmaker-teile.ts, zierJeKulisse). Die Bilder liegen in den Paketen, die ein Level
+ * dieser Kulisse laedt (spiel/laden.ts, levelPakete).
+ */
+export const dingeJeKulisse = (kulisse: Kulisse, teile: Teile): string[] =>
+  zierJeKulisse(teile, "DINGE", kulisse, DINGE_STUFE2[kulisse]);
+/** Die Pflanzen einer Kulisse, ebenso (Tabelle SCHMUCK). */
+export const pflanzenJeKulisse = (kulisse: Kulisse, teile: Teile): string[] => zierJeKulisse(teile, "SCHMUCK", kulisse);
+
 /** Ein Hinweis fuer das Kind, warum etwas nicht ging. Kurz, ohne Tastennamen. */
 export type Aenderung = { readonly bau: Bau } | { readonly hinweis: string };
 
@@ -116,7 +148,7 @@ export type Aenderung = { readonly bau: Bau } | { readonly hinweis: string };
 
 export function neuerBau(typ: Leveltyp, kulisse: Kulisse, groesse: Groesse, name: readonly [number, number]): Bau {
   return { typ, kulisse, groesse, name: [name[0], name[1]], wasser: [], huegel: [], stege: [], dinge: [], baelle: [],
-    pokale: [], fuechse: [], keiler: [], ziel: null };
+    pokale: [], fuechse: [], keiler: [], ziel: null, teile: [] };
 }
 
 /** Ein erlaubter Name, ausgehend von `von`, in Richtung `schritt` auf einem der beiden Raeder. */
@@ -305,7 +337,7 @@ export function flaechenVon(bau: Bau, teile: Teile): Flaeche[] {
 /** DING: das Teil auf die naechste tragende Stelle bei x. */
 export function dingSetzen(bau: Bau, x: number, name: string, teile: Teile): Aenderung {
   const t = teile[name];
-  if (!t || !DINGE_JE_KULISSE[bau.kulisse].includes(name)) return { hinweis: "Dieses Teil gibt es hier nicht." };
+  if (!t || !dingeJeKulisse(bau.kulisse, teile).includes(name)) return { hinweis: "Dieses Teil gibt es hier nicht." };
   if (bau.dinge.length >= HOECHSTENS.dinge) return { hinweis: "Mehr Dinge passen nicht ins Level." };
   const breite = t.breite / KACHEL, links = x - breite / 2;
   if (links < START_FREI - 1) return { hinweis: "Hier startet der Wolf. Da bleibt Platz." };
@@ -415,11 +447,13 @@ export function zielSetzen(bau: Bau, x: number, teile: Teile): Aenderung {
     huegel: bau.huegel.flatMap(([v, b, z]) => ohne([v, b], spanne).filter(([p, q]) => q - p >= 1).map(([p, q]) => [p, q, z] as const)),
     stege: bau.stege.filter(([v, b]) => !ueberlappt([v, b], spanne)) };
   neu = abraeumen(neu, spanne[0], spanne[1], teile);
+  // Was in der Spanne des Tors steht, muss weichen - auch ein Kahn oder eine Muehle.
+  neu = { ...neu, teile: neu.teile.filter((t) => { const q = teilKasten(neu, t, teile); return !q || !ueberlappt([q.von, q.bis], spanne); }) };
   return { bau: gegnerNachziehen(neu) };
 }
 
 /** Was am Punkt (x, zeile) liegt, als Wort - fuer den Radiergummi und die Pruefung. */
-export type Treffer = "pokal" | "ball" | "ding" | "fuchs" | "keiler" | "ziel" | "steg" | "plattform" | "wasser";
+export type Treffer = "pokal" | "ball" | "ding" | "fuchs" | "keiler" | "ziel" | "steg" | "plattform" | "wasser" | "teil";
 
 /** RADIERGUMMI: nimmt das oberste Ding an dieser Stelle weg. Wasser wird wieder Boden. */
 export function radieren(bau: Bau, x: number, zeile: number, teile: Teile): { bau: Bau; was: Treffer } | { hinweis: string } {
@@ -437,6 +471,9 @@ export function radieren(bau: Bau, x: number, zeile: number, teile: Teile): { ba
   if (i >= 0) return weg("keiler", { keiler: bau.keiler.filter((_, j) => j !== i) });
   i = bau.dinge.findIndex(([dx, n]) => x >= dx && x <= dx + breite(n) && zeile >= unten(dx + breite(n) / 2) - hoehe(n) - 1.5);
   if (i >= 0) return weg("ding", { dinge: bau.dinge.filter((_, j) => j !== i) });
+  // Die weiteren Bausteine: der zuletzt gesetzte zuerst, denn er liegt oben.
+  i = teilBei(bau, x, zeile, teile);
+  if (i >= 0) return weg("teil", { teile: bau.teile.filter((_, j) => j !== i) });
   const z = zielSpanne(bau, teile);
   if (z && x >= z[0] && x <= z[1] && zeile < BODEN) return weg("ziel", { ziel: null });
   i = bau.stege.findIndex(([v, b, sz]) => x >= v && x <= b && zeile >= sz - 2 && zeile <= sz + 1.5);
@@ -457,12 +494,13 @@ export function radieren(bau: Bau, x: number, zeile: number, teile: Teile): { ba
 // --- Was der Levelmaker dazurechnet ----------------------------------------------------
 
 /** Pokalgrenzen aus Baellen, Gegnern und Pokalen: Gold geht nur mit Baellen, das Tor will ein Viertel. */
-export function grenzenAus(baelle: number, fuechse: number, keiler: number, pokale: readonly Pokalart[]):
+export function grenzenAus(baelle: number, fuechse: number, keiler: number, pokale: readonly Pokalart[], zettel = 0):
   { bronze: number; silber: number; gold: number; torBaelle: number } {
   const ohneBaelle = fuechse * FUCHS_WERT + keiler * (KEILER_WERT + KEILER_ANSTOSS)
     + pokale.reduce((n, p) => n + FUND_WERT[p], 0);
   const gold = ohneBaelle + Math.ceil(baelle * 0.8);
-  return { bronze: Math.floor(gold / 3), silber: Math.floor((gold * 2) / 3), gold, torBaelle: Math.max(1, Math.floor(baelle / 4)) };
+  // Mit Einkaufszettel will das Tor den Zettel statt der Baelle (ADR 0039, wie im Dorf).
+  return { bronze: Math.floor(gold / 3), silber: Math.floor((gold * 2) / 3), gold, torBaelle: zettel ? 0 : Math.max(1, Math.floor(baelle / 4)) };
 }
 
 /**
@@ -470,12 +508,17 @@ export function grenzenAus(baelle: number, fuechse: number, keiler: number, poka
  * Strecke laenger als RETTUNG_ABSTAND ohne Fahne ist. Jede steht, wo sie wirklich
  * steht (auflage.ts) - sonst rutscht sie ein Stueck nach rechts oder entfaellt.
  */
-export function rettungAus(bau: Bau, teile: Teile, alle?: readonly Flaeche[]): number[] {
-  const flaechen = alle ?? levelPlatzieren(bauZuLevel(bau, teile, [2]), teile).flaechen;
+export function rettungAus(bau: Bau, teile: Teile, alle?: readonly Flaeche[], level?: Level): number[] {
+  const L = level ?? bauZuLevel(bau, teile, [2]);
+  const flaechen = alle ?? levelPlatzieren(L, teile).flaechen;
   const fahne = teile["eckfahne-aus"];
   const ende = (bau.ziel ?? bau.groesse - 12) - 2;
+  // Auf der Fahrbahn steht keine Fahne (levelRegeln): Strasse, Kugelbahn, Autoscooter.
+  const fahrbahn = [...(L.QUERUNGEN ?? []).map((q) => [q.x - 0.5, q.x + STRASSE_BREIT + 0.5] as const),
+    ...(L.KUGELN ?? []).map((e) => [Math.min(e.von, e.bis) - 0.5, Math.max(e.von, e.bis) + 0.5] as const),
+    ...(L.SCOOTER ?? []).map((e) => [e.von - 0.5, e.bis + 3] as const)];
   const steht = (x: number): boolean => {
-    if (!fahne || istWasser(bau, x) || x >= ende) return false;
+    if (!fahne || istWasser(bau, x) || x >= ende || fahrbahn.some(([a, b]) => x + 0.5 > a && x < b)) return false;
     const mast = ((fahne.fussVon ?? 0) + (fahne.fussBis ?? fahne.breite)) / 2 / KACHEL;
     return auflage(auflageTeil("eckfahne-aus", fahne), x - mast, flaechen).ok;
   };
@@ -497,59 +540,298 @@ export function rettungAus(bau: Bau, teile: Teile, alle?: readonly Flaeche[]): n
   return aus;
 }
 
+/** Die Tabellen, die die Grundbausteine fuellen und an die Teile ihre Eintraege anhaengen. */
+const GRUND_LISTEN = ["DINGE", "BAELLE", "POKALE", "FUECHSE", "KEILER", "EINWEG", "KLAPPEN", "KAEHNE", "NIEDRIG", "SCHMUCK"] as const;
+/** Was der Levelmaker selbst rechnet und darum nie aus Teilen kommt. */
+const GERECHNET = new Set(["LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GELAENDE", "KANAL", "RETTUNG", "STADION", "GRENZEN"]);
+
+/**
+ * DIE TABELLEN AUS GRUNDBAUSTEINEN UND TEILEN, ohne Gelaende und ohne Gerechnetes. Erst die
+ * Grundbausteine, dann jeder Teil in seiner Reihenfolge - so haben Verweise (Pokal Nummer 3,
+ * Muehle Nummer 0) immer dieselbe Zahl.
+ */
+export function bauTabellen(bau: Bau): Record<string, unknown> {
+  const zeile = (x: number) => bodenZeile(bau, x) ?? BODEN;
+  const gegner = (l: Bau["fuechse"]) => l.map(([x, v, b]) => [x, zeile(x), v, b] as [number, number, number, number]);
+  const aus: Record<string, unknown> = {
+    DINGE: bau.dinge.map(([x, n]) => [x, n] as [number, string]),
+    BAELLE: bau.baelle.map(([x, w]) => (w ? [x, w] : [x]) as [number, Wahl?]),
+    POKALE: bau.pokale.map(([x, z, a]) => [x, z, a] as [number, number, Pokalart]),
+    FUECHSE: gegner(bau.fuechse), KEILER: gegner(bau.keiler),
+    EINWEG: bau.stege.map(([v, b, z]) => [v, b, z, STEG_ART] as [number, number, number, string]),
+    KLAPPEN: [], KAEHNE: [], NIEDRIG: [], SCHMUCK: [],
+  };
+  const u: Umgebung = { nr: (t) => Array.isArray(aus[t]) ? (aus[t] as unknown[]).length : 0, boden: BODEN };
+  for (const t of bau.teile) for (const [tab, w] of Object.entries(teilEintraege(t, u))) {
+    if (GERECHNET.has(tab)) continue;
+    if (EINZELWERT.has(tab)) { aus[tab] = w; continue; }
+    if (!Array.isArray(aus[tab])) aus[tab] = [];
+    (aus[tab] as unknown[]).push(...(w as unknown[]));
+  }
+  return aus;
+}
+
 /** Das Level, wie die Szene es spielt. `rettung` nur fuer die Rechnung der Fahnen selbst. */
 export function bauZuLevel(bau: Bau, teile: Teile, rettung?: readonly number[]): Level {
   const gelaende: Array<[number, number, number]> = [
     ...landSpannen(bau).map(([v, b]) => [v, b, BODEN] as [number, number, number]),
     ...bau.huegel.map(([v, b, z]) => [v, b, z] as [number, number, number]),
   ];
-  const zeile = (x: number) => bodenZeile(bau, x) ?? BODEN;
-  const gegner = (l: Bau["fuechse"]) => l.map(([x, v, b]) => [x, zeile(x), v, b] as [number, number, number, number]);
-  const level = {
+  const tab = bauTabellen(bau);
+  const anzahl = (t: string) => Array.isArray(tab[t]) ? (tab[t] as unknown[]).length : 0;
+  const level: Record<string, unknown> = {
     LEVEL_BREITE: bau.groesse, BODEN_ZEILE: BODEN, OBEN, LEVELTYP: bau.typ,
     GELAENDE: gelaende, KANAL: bau.wasser.map(([v, b]) => [v, b] as [number, number]),
-    NIEDRIG: [], DINGE: bau.dinge.map(([x, n]) => [x, n] as [number, string]), SCHMUCK: [],
-    POKALE: bau.pokale.map(([x, z, a]) => [x, z, a] as [number, number, Pokalart]),
-    BAELLE: bau.baelle.map(([x, w]) => (w ? [x, w] : [x]) as [number, Wahl?]),
-    KLAPPEN: [], KAEHNE: [],
-    FUECHSE: gegner(bau.fuechse), KEILER: gegner(bau.keiler),
-    EINWEG: bau.stege.map(([v, b, z]) => [v, b, z, STEG_ART] as [number, number, number, string]),
+    ...tab,
     RETTUNG: [...(rettung ?? [2])],
     STADION: { x: bau.ziel ?? zielHoechstens(bau.groesse, teile) },
-    GRENZEN: grenzenAus(bau.baelle.length, bau.fuechse.length, bau.keiler.length, bau.pokale.map((p) => p[2])),
+    GRENZEN: grenzenAus(anzahl("BAELLE"), anzahl("FUECHSE"), anzahl("KEILER"),
+      (tab["POKALE"] as Array<[number, number, Pokalart]>).map((p) => p[2]), anzahl("ZETTEL")),
   };
-  if (rettung) return level as unknown as Level;
+  // Leere Tabellen, die nur Teile fuellen, gibt es im Level nicht: wie in den eingebauten Leveln.
+  for (const t of Object.keys(level))
+    if (!GRUND_LISTEN.includes(t as typeof GRUND_LISTEN[number]) && Array.isArray(level[t]) && !(level[t] as unknown[]).length
+      && !["KANAL", "RETTUNG", "GELAENDE"].includes(t)) delete level[t];
+  const fertig = (l: Record<string, unknown>): Level => {
+    if (!bau.fest && !bau.fehlt) return l as unknown as Level;
+    const aus = { ...l, ...bau.fest };
+    for (const t of bau.fehlt ?? []) delete aus[t];
+    return aus as unknown as Level;
+  };
+  if (rettung) return fertig(level);
   // Die Fahnen haengen am fertigen Boden: erst ohne sie platzieren, dann setzen.
-  return { ...level, RETTUNG: rettungAus(bau, teile, levelPlatzieren(level as unknown as Level, teile).flaechen) } as unknown as Level;
+  const ohne = fertig(level);
+  return fertig({ ...level, RETTUNG: rettungAus(bau, teile, levelPlatzieren(ohne, teile).flaechen, ohne) });
 }
 
 /** Der Bauplan fuer Probieren, Entwurf und spaeter den Markt (ADR 0094). */
 export function bauZuBauplan(bau: Bau, teile: Teile): Bauplan {
   return { art: BAUPLAN_ART, version: BAUPLAN_VERSION,
-    kopf: { typ: bau.typ, kulisse: bau.kulisse, groesse: bau.groesse, name: [bau.name[0], bau.name[1]] },
+    kopf: bau.eingebaut ? { typ: bau.typ, kulisse: bau.kulisse, groesse: bau.groesse, eingebaut: bau.eingebaut }
+      : { typ: bau.typ, kulisse: bau.kulisse, groesse: bau.groesse, name: [bau.name[0], bau.name[1]] },
     level: bauZuLevel(bau, teile) };
+}
+
+/** Wie viele Eintraege die Teile an eine Tabelle haengen. */
+function teilAnzahl(bau: Pick<Bau, "teile">, tabelle: string): number {
+  const leer = bauTabellen({ ...neuerBau("allein", "spetzerfehn", 250, [0, 0]), teile: bau.teile });
+  const w = leer[tabelle];
+  return Array.isArray(w) ? w.length : 0;
 }
 
 /**
  * Aus einem gelesenen Bauplan wieder ein Bau. Nur, was der Levelmaker selbst baut, kommt
- * zurueck; ein fremder Bauplan (eingebautes Level) gibt null.
+ * zurueck; ein fremder Bauplan (eingebautes Level) gibt null. `teile` sind die Teile aus dem
+ * Entwurf: Sie gelten nur, wenn sie genau die Tabellen ergeben, die im Bauplan stehen. Sonst
+ * (alter Entwurf, oder einer, der nicht passt) wird jeder weitere Eintrag ein Teil fuer sich (ROH).
  */
-export function bauAusBauplan(b: Bauplan, ziel: boolean): Bau | null {
+export function bauAusBauplan(b: Bauplan, ziel: boolean, teile?: unknown): Bau | null {
   const L = b.level, k0 = b.kopf;
   if (!k0.name || !(GROESSEN as readonly number[]).includes(k0.groesse) || !(KULISSEN as readonly string[]).includes(k0.kulisse)) return null;
   if (L.BODEN_ZEILE !== BODEN || (L.EINWEG ?? []).some((e) => e[3] !== STEG_ART)) return null;
-  return {
-    typ: k0.typ, kulisse: k0.kulisse, groesse: k0.groesse as Groesse, name: [k0.name[0], k0.name[1]],
-    wasser: vereinen(L.KANAL.map(([v, w]) => [v, w] as const)),
-    huegel: L.GELAENDE.filter(([, , z]) => z < BODEN).map(([v, w, z]) => [v, w, z] as const),
-    stege: (L.EINWEG ?? []).map(([v, w, z]) => [v, w, z] as const),
-    dinge: L.DINGE.map(([x, n]) => [x, n] as const),
-    baelle: L.BAELLE.map(([x, w]) => (w ? [x, w] as const : [x] as const)),
-    pokale: L.POKALE.map(([x, z, a]) => [x, z, a as Pokalart] as const),
-    fuechse: L.FUECHSE.map(([x, , v, w]) => [x, v, w] as const),
-    keiler: L.KEILER.map(([x, , v, w]) => [x, v, w] as const),
-    ziel: ziel ? L.STADION.x : null,
+  const roh = L as unknown as Record<string, unknown>;
+  const mitTeilen = (liste: readonly Teil[]): Bau | null => {
+    const n = (t: string) => teilAnzahl({ teile: liste }, t);
+    const vorn = <T>(t: string, l: readonly T[]): readonly T[] => l.slice(0, Math.max(0, l.length - n(t)));
+    const bau: Bau = {
+      typ: k0.typ, kulisse: k0.kulisse, groesse: k0.groesse as Groesse, name: [k0.name![0], k0.name![1]],
+      wasser: vereinen(L.KANAL.map(([v, w]) => [v, w] as const)),
+      huegel: L.GELAENDE.filter(([, , z]) => z < BODEN).map(([v, w, z]) => [v, w, z] as const),
+      stege: vorn("EINWEG", L.EINWEG ?? []).map(([v, w, z]) => [v, w, z] as const),
+      dinge: vorn("DINGE", L.DINGE).map(([x, n2]) => [x, n2] as const),
+      baelle: vorn("BAELLE", L.BAELLE).map(([x, w]) => (w ? [x, w] as const : [x] as const)),
+      pokale: vorn("POKALE", L.POKALE).map(([x, z, a]) => [x, z, a as Pokalart] as const),
+      fuechse: vorn("FUECHSE", L.FUECHSE).map(([x, , v, w]) => [x, v, w] as const),
+      keiler: vorn("KEILER", L.KEILER).map(([x, , v, w]) => [x, v, w] as const),
+      ziel: ziel ? L.STADION.x : null, teile: liste,
+    };
+    // Passen die Teile? Jede Tabelle ausser dem Gerechneten muss genau so herauskommen.
+    const tab = bauTabellen(bau);
+    for (const t of new Set([...Object.keys(tab), ...Object.keys(roh)])) {
+      if (GERECHNET.has(t)) continue;
+      if (JSON.stringify(tab[t] ?? []) !== JSON.stringify(roh[t] ?? [])) return null;
+    }
+    return bau;
   };
+  const gelesen = teileLesen(teile);
+  if (gelesen) { try { const b2 = mitTeilen(gelesen); if (b2) return b2; } catch { /* passt nicht: wie ohne Teile */ } }
+  return mitTeilen(rohTeile(roh, new Set(["DINGE", "BAELLE", "POKALE", "FUECHSE", "KEILER", "EINWEG"])));
+}
+
+/** Jeder Eintrag einer weiteren Tabelle als ROH-Teil, in der Reihenfolge des Levels. */
+function rohTeile(L: Record<string, unknown>, ohne: ReadonlySet<string>): Teil[] {
+  const aus: Teil[] = [];
+  for (const [tabelle, w] of Object.entries(L)) {
+    if (GERECHNET.has(tabelle) || ohne.has(tabelle) || tabelle === "AUSNAHMEN") continue;
+    if (EINZELWERT.has(tabelle)) { if (w !== undefined) aus.push({ art: ROH, x: 0, stufe: 0, roh: { tabelle, eintrag: w } }); continue; }
+    if (!Array.isArray(w)) continue;
+    for (const e of w) aus.push({ art: ROH, x: rohX(e), stufe: 0, roh: { tabelle, eintrag: e } });
+  }
+  return aus;
+}
+
+/** Ein x fuer einen ROH-Eintrag: die erste Zahl darin (nur zum Sortieren und Anzeigen). */
+function rohX(e: unknown): number {
+  const zahl = JSON.stringify(e).match(/-?\d+(\.\d+)?/);
+  return zahl ? Number(zahl[0]) : 0;
+}
+
+/** Hoechstens so viele Teile hat ein Bau. */
+export const TEILE_HOECHSTENS = 400;
+
+/**
+ * Teile aus einem Entwurf, vorsichtig gelesen: nur Werkzeuge, die es gibt, endliche Zahlen in
+ * Grenzen. Ob sie zum Bauplan passen, prueft danach bauAusBauplan. Was nicht passt: undefined.
+ */
+export function teileLesen(roh: unknown): Teil[] | undefined {
+  if (!Array.isArray(roh) || roh.length > TEILE_HOECHSTENS) return undefined;
+  const zahl = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const aus: Teil[] = [];
+  for (const t of roh) {
+    if (!t || typeof t !== "object" || Array.isArray(t)) return undefined;
+    const o = t as Record<string, unknown>;
+    if (Object.keys(o).some((s) => !["art", "x", "stufe", "bis", "name"].includes(s))) return undefined;
+    if (typeof o["art"] !== "string" || !teilArt(o["art"]) || !zahl(o["x"], -20, 620) || !zahl(o["stufe"], 0, 20)
+      || !Number.isInteger(o["stufe"])) return undefined;
+    if (o["bis"] !== undefined && !zahl(o["bis"], -20, 620)) return undefined;
+    if (o["name"] !== undefined && (typeof o["name"] !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(o["name"]))) return undefined;
+    aus.push({ art: o["art"], x: o["x"] as number, stufe: o["stufe"] as number,
+      ...(o["bis"] !== undefined ? { bis: o["bis"] as number } : {}), ...(o["name"] !== undefined ? { name: o["name"] as string } : {}) });
+  }
+  return aus;
+}
+
+/**
+ * EIN EINGEBAUTES LEVEL IM LEVELMAKER (nur Entwicklungsserver, Beweis "alles darstellbar"): Jeder
+ * Eintrag wird ein ROH-Teil, das Gerechnete bleibt fest. Gespeichert kommt dasselbe Level heraus.
+ */
+export function bauAusEingebautem(b: Bauplan, teile: Teile): Bau {
+  const L = b.level as unknown as Record<string, unknown>;
+  const bau0: Bau = {
+    typ: b.kopf.typ, kulisse: b.kopf.kulisse, groesse: b.kopf.groesse as Groesse, name: [0, 0],
+    wasser: [], huegel: [], stege: [], dinge: [], baelle: [], pokale: [], fuechse: [], keiler: [],
+    ziel: (b.level.STADION as { x: number }).x, teile: rohTeile(L, new Set()), eingebaut: b.kopf.eingebaut ?? "eingebaut",
+  };
+  const vorher = bauZuLevel(bau0, teile) as unknown as Record<string, unknown>;
+  const fest: Record<string, unknown> = {};
+  for (const [t, w] of Object.entries(L)) if (JSON.stringify(vorher[t]) !== JSON.stringify(w)) fest[t] = w;
+  const fehlt = Object.keys(vorher).filter((t) => !(t in L));
+  return { ...bau0, fest, fehlt };
+}
+
+// --- Die weiteren Bausteine (Teile) ------------------------------------------------------
+
+/** Wo ein Teil im Level liegt, in Kacheln und Zeilen - fuer Radierer, erneutes Antippen und Rahmen. */
+export function teilKasten(bau: Bau, t: Teil, teile: Teile): { von: number; bis: number; oben: number; unten: number } | null {
+  const u: Umgebung = { nr: () => 0, boden: BODEN };
+  const bilder = Object.entries(teilEintraege(t, u)).flatMap(([tab, w]) =>
+    EINZELWERT.has(tab) ? bilderVon(tab, w, teile) : (w as unknown[]).flatMap((e) => bilderVon(tab, e, teile)));
+  const q = bilderKasten(bilder, teile);
+  void bau;
+  return q ? { von: q.x0 / KACHEL, bis: q.x1 / KACHEL, oben: q.y0 / KACHEL, unten: q.y1 / KACHEL } : null;
+}
+
+/** Der oberste Teil an (x, zeile), oder -1. */
+export function teilBei(bau: Bau, x: number, zeile: number, teile: Teile, art?: string): number {
+  for (let i = bau.teile.length - 1; i >= 0; i--) {
+    const t = bau.teile[i]!;
+    if (art !== undefined && t.art !== art) continue;
+    const q = teilKasten(bau, t, teile);
+    if (q && x >= q.von - 0.3 && x <= q.bis + 0.3 && zeile >= q.oben - 0.5 && zeile <= q.unten + 0.5) return i;
+  }
+  return -1;
+}
+
+/** Graebt und schuettet auf, was ein Baustein an Gelaende mitbringt (Graben der Klappe, Ufer der Schleuse). */
+function gelaendeAnlegen(bau: Bau, a: TeilArt, t: Teil, teile: Teile): Aenderung {
+  let neu: Bau = bau;
+  for (const [v, w] of a.gelaende?.wasser?.(t) ?? []) {
+    // Wo schon Wasser ist, bleibt es; nur was fehlt, wird gegraben.
+    if (neu.wasser.some(([p, q]) => p <= v && q >= w)) continue;
+    const g = wasserZiehen(neu, v, w, teile);
+    if ("hinweis" in g) return g;
+    neu = g.bau;
+  }
+  for (const [v, w, z] of a.gelaende?.huegel?.(t) ?? []) {
+    const g = huegelSetzen(neu, v, w, z, teile);
+    if ("hinweis" in g) return g;
+    neu = g.bau;
+  }
+  return { bau: neu };
+}
+
+/** Was ein Werkzeug ueber das Level wissen darf (logik/levelmaker-teile.ts). */
+export function pruefUmgebung(bau: Bau): PruefUmgebung {
+  return {
+    groesse: bau.groesse, typ: bau.typ,
+    nass: (x) => istWasser(bau, x),
+    graben: (x) => bau.wasser.find(([v, b]) => x > v && x < b) ?? null,
+    land: (von, bis) => von >= 0 && bis <= bau.groesse && !bau.wasser.some((w) => ueberlappt(w, [von, bis]))
+      && !bau.huegel.some(([v, b]) => ueberlappt([v, b], [von, bis])),
+  };
+}
+
+/**
+ * EIN WEITERER BAUSTEIN (Teil): Tippen setzt ihn, noch einmal Tippen auf denselben nimmt die
+ * naechste Stufe, Ziehen (bei Streifen) legt ihn von x bis `bis`. Was er an Gelaende braucht
+ * (Graben, Ufer), legt er selbst an.
+ */
+export function teilSetzen(bau: Bau, artId: string, x: number, zeile: number, bis: number | null, teile: Teile, name?: string,
+                           startStufe?: number): Aenderung {
+  const a = teilArt(artId);
+  if (!a) return { hinweis: "Diesen Baustein gibt es nicht." };
+  if (a.zuzweit && bau.typ !== "zuzweit") return { hinweis: "Das geht nur in einem Level zu zweit." };
+  const u = pruefUmgebung(bau);
+  // Noch einmal auf denselben: die naechste Stufe (nur Tippen, nicht Ziehen).
+  const hier = bis === null ? teilBei(bau, x, zeile, teile, artId) : -1;
+  if (hier >= 0) {
+    const alt = bau.teile[hier]!;
+    // Mit Auswahl (Pflanze, Bau am Weg): Das Gewaehlte ersetzt, was dort steht.
+    if (name !== undefined || startStufe !== undefined) {
+      const neu = { ...alt, ...(name !== undefined ? { name } : {}), ...(startStufe !== undefined ? { stufe: startStufe } : {}) };
+      if (neu.name === alt.name && neu.stufe === alt.stufe) return { hinweis: "Das steht hier schon." };
+      if (a.pruefen?.(neu, u)) return { hinweis: a.pruefen(neu, u)! };
+      return { bau: { ...bau, teile: bau.teile.map((t, j) => j === hier ? neu : t) } };
+    }
+    if (a.stufen.length < 2) return { hinweis: "Das gibt es nur so." };
+    for (let i = 1; i < a.stufen.length; i++) {
+      const stufe = (alt.stufe + i) % a.stufen.length;
+      if (a.id === "zettel" && bau.teile.some((t, j) => j !== hier && t.art === "zettel" && t.stufe === stufe)) continue;
+      const neu = { ...alt, stufe };
+      // Braucht die neue Stufe mehr Wasser (weiter fahrender Kahn), graebt sie es dazu.
+      const g = gelaendeAnlegen(bau, a, neu, teile);
+      if ("hinweis" in g) continue;
+      if (!a.pruefen?.(neu, pruefUmgebung(g.bau))) return { bau: { ...g.bau, teile: g.bau.teile.map((t, j) => j === hier ? neu : t) } };
+    }
+    return { hinweis: "Hier passt keine andere Größe." };
+  }
+  if (bau.teile.filter((t) => t.art === artId).length >= a.hoechstens) return { hinweis: "Mehr davon passen nicht ins Level." };
+  if (bau.teile.length >= TEILE_HOECHSTENS) return { hinweis: "Mehr passt nicht ins Level." };
+  const rast = (v: number) => Math.round(v / a.raster) * a.raster;
+  let von = rast(x + (a.versatz ?? 0)), ende: number | undefined;
+  if (a.gezogen) {
+    const [p, q] = bis === null ? [rast(x - a.gezogen.standard / 2), rast(x + a.gezogen.standard / 2)] : [rast(Math.min(x, bis)), rast(Math.max(x, bis))];
+    von = p; ende = Math.min(p + a.gezogen.max, Math.max(q, p + a.gezogen.min));
+  }
+  let stufe = Math.max(0, Math.min(Math.max(0, a.stufen.length - 1), startStufe ?? 0));
+  if (a.id === "zettel") {
+    stufe = [0, 1, 2].find((s) => !bau.teile.some((t) => t.art === "zettel" && t.stufe === s)) ?? 0;
+  }
+  const t: Teil = { art: artId, x: von, stufe, ...(ende !== undefined ? { bis: ende } : {}), ...(name ? { name } : {}) };
+  // Gelaende, das der Baustein mitbringt: erst graben oder aufschuetten, dann pruefen.
+  const g = gelaendeAnlegen(bau, a, t, teile);
+  if ("hinweis" in g) return g;
+  const neu = g.bau;
+  const h = a.pruefen?.(t, pruefUmgebung(neu));
+  if (h) return { hinweis: h };
+  const q = teilKasten(neu, t, teile);
+  if (q && q.von < START_FREI - 1) return { hinweis: "Hier startet der Wolf. Da bleibt Platz." };
+  if (q && q.bis > neu.groesse + 0.5) return { hinweis: "Das passt nicht mehr ins Level." };
+  const ziel = zielSpanne(neu, teile);
+  if (q && ziel && ueberlappt([q.von, q.bis], ziel)) return { hinweis: "Vor dem Ziel ist dafür kein Platz." };
+  // Ein Streifen derselben Art, den der neue ueberdeckt, geht.
+  const teileNeu = a.gezogen ? neu.teile.filter((o) => o.art !== artId || !ueberlappt([o.x, o.bis ?? o.x], [t.x, t.bis ?? t.x])) : neu.teile;
+  return { bau: { ...neu, teile: [...teileNeu, t] } };
 }
 
 /**
@@ -580,9 +862,13 @@ export interface Sprungmarke {
  * Gerechnet mit denselben Standflaechen und derselben Sprung-Tabelle wie die Regel
  * "Kommt man hin?" (bauregeln.ts). Kleine Stufen (eine Kiste, eine Kante bis gut eine
  * Kachel) bekommen keine gruene Marke, sonst stuende an jeder Kiste eine.
+ *
+ * Mit dem Level zaehlt auch, was faehrt (Kahn, Wagen, Lore ...), als Absprung - wie in der Regel.
+ * Eine Marke bekommt nur, was fest steht: Wann der Kahn wo ist, zeigt der Weg, den der Levelmaker malt.
  */
-export function sprungmarken(alle: readonly Flaeche[]): Sprungmarke[] {
-  const f = standflaechen(alle).sort((a, b) => a.von - b.von);
+export function sprungmarken(alle: readonly Flaeche[], L?: Level, teile?: Teile): Sprungmarke[] {
+  const mit = standflaechen(alle, L, teile).sort((a, b) => a.von - b.von);
+  const f = mit.filter((s) => !s.faehrt);
   const gleich = 2 / KACHEL, hoehe = tabellenHoehe(true), klein = 1.3;
   const aus: Sprungmarke[] = [];
   const luecke = (a: Stand, b: Stand) => Math.max(b.von - a.bis, a.von - b.bis) / KACHEL;
@@ -590,7 +876,7 @@ export function sprungmarken(alle: readonly Flaeche[]): Sprungmarke[] {
   const startX = k(START);
   for (const b of f) {
     if (b.von <= startX && startX <= b.bis && b.oben >= k(BODEN) - 2) continue;
-    const andere = f.filter((a) => a !== b);
+    const andere = mit.filter((a) => a !== b);
     // Laeuft man einfach hin (oder faellt hinunter), braucht es keine Marke.
     const laufen = andere.some((a) => {
       const l = luecke(a, b), d = dy(a, b);
@@ -604,9 +890,15 @@ export function sprungmarken(alle: readonly Flaeche[]): Sprungmarke[] {
     const links = andere.filter((a) => a.bis <= b.von + 2 || (luecke(a, b) < 0 && dy(a, b) > gleich));
     const kandidaten = links.length ? links : andere;
     if (!kandidaten.length) continue;
-    const gut = kandidaten.filter((a) => sprungMoeglich(a, b));
+    // Geht es von links nicht, aber von rechts (Dachluke im Dorf, vom hoeheren Regal dahinter), passt es auch.
+    const vonLinks = kandidaten.filter((a) => sprungMoeglich(a, b));
+    const gut = vonLinks.length ? vonLinks : andere.filter((a) => sprungMoeglich(a, b));
     const naechste = (l: readonly Stand[]) => [...l].sort((p, q) => Math.max(0, luecke(p, b)) - Math.max(0, luecke(q, b))
       || Math.abs(dy(p, b)) - Math.abs(dy(q, b)))[0]!;
+    // Rot nur fuer das, was ein Kind als Weg baut: Boden und Plattform, Steg, Dinge. Dach, Galerie, Deck
+    // und fester Steg gehoeren zu einem Baustein (Muehle, Hof, Kutter, Durchgang); ob man dort hinaufkommt,
+    // zaehlt nur, wenn dort etwas liegt - das sagt die Regel "Kommt man hin?" am Ball.
+    if (!gut.length && !b.weg) continue;
     const a = naechste(gut.length ? gut : kandidaten);
     const l = Math.max(0, luecke(a, b)), d = dy(a, b);
     if (gut.length && l < 1 && d <= klein) continue;

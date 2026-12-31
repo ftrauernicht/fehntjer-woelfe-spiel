@@ -30,6 +30,10 @@ name: CI
 #                Datenbankrollen, Schutz der Schnittstelle, Ansichten - auf PGlite, ueber den
 #                Draht und gegen Postgres 18; dann die Seite in Chrome mit virtuellem
 #                Authenticator auf Handy und Desktop.
+#   bausteine    Jeder Baustein des Levelmakers (ADR 0097) als kleines Beispiel mit
+#                dem Finger gebaut, probiert und von der Pruefseite bitgleich
+#                nachgespielt; vorher jedes eingebaute Level im Levelmaker
+#                geoeffnet und mit derselben Pruefsumme gesichert.
 #   audit        npm audit: ausgeliefert (Spiel, server/ und treff/) ab "moderate",
 #                Werkzeugkette nur als Hinweis (ADR 0055).
 #
@@ -124,9 +128,12 @@ jobs:
         # ADR 0094: boese Eingaben, Prototyp-Verschmutzung, Groessen 250/350/450;
         # jedes eingebaute Level als Bauplan Wert fuer Wert und mit derselben
         # Pruefsumme wie das Modul. Braucht den Atlas (Masse der Teile).
+        # ADR 0097: Jede Tabelle des Schemas und der eingebauten Level hat ein Werkzeug im
+        # Levelmaker; jeder Baustein rechnet, liest sich zurueck und wird nicht falsch rot.
         run: |
           node werkzeug/bauplan-einheit.mjs
           node werkzeug/bauplan-pruefen.mjs
+          node werkzeug/levelmaker-alle-pruefen.mjs
 
       - name: Impressum und Datenschutz
         # ADR 0070: mit Platzhaltern oder als Entwurf nichts ausliefern; im Bau keine
@@ -419,6 +426,47 @@ jobs:
           CHROME_PFAD: /usr/bin/google-chrome
           CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
         run: node werkzeug/leitstand-seite-pruefen.mjs --port 9872 --dienst-port 5392
+
+  bausteine:
+    name: Levelmaker, alle Bausteine
+    needs: bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Wie bei der Oberflaeche: ohne Software-Rasterizer nimmt Phaser den Canvas-Renderer.
+      CHROME_SCHALTER: --disable-gpu --disable-software-rasterizer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: atlas
+          path: ausgabe/atlas/
+
+      - name: Spielserver starten
+        run: |
+          nohup npx vite --port 5216 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs "$SPIEL_URL" > /dev/null && exit 0
+            sleep 1
+          done
+          cat vite.log; exit 1
+
+      - name: Jeder Baustein im Beispiel
+        # ADR 0097. Die Pruefseite startet den Starter des Pruefers (Port + 1); der nimmt
+        # sonst /usr/bin/chromium, das auf dem Runner ohne nutzbare Sandbox abbricht.
+        env:
+          CHROMIUM_PFAD: /usr/bin/google-chrome
+        run: node werkzeug/levelmaker-alle-pruefen.mjs --browser --port 9874
 
   audit:
     name: Abhängigkeiten auf Schwachstellen prüfen

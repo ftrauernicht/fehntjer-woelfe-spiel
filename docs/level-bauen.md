@@ -108,6 +108,31 @@ node werkzeug/bauplan-einheit.mjs                 # Leser mit bösen Eingaben, R
 Wer einem Level eine neue Tabelle gibt, beschreibt sie auch im Schema von `bauplan.ts` (`TABELLEN`).
 Sonst lehnt der Leser das Level ab, und `bauplan-pruefen.mjs` wird rot.
 
+### Alles, was ein Level hat, kann auch der Levelmaker
+
+Entscheidung des Betreibers ([ADR 0097](../decisions/0097-alle-elemente-im-levelmaker.md)): Jedes
+Element, das in einem eingebauten Level vorkommt, gibt es auch als Baustein im Levelmaker. **Eine neue
+Mechanik ist erst fertig, wenn ein Kind sie im Levelmaker bauen kann.** Dazu gehören:
+
+1. ein Eintrag in `TEIL_ARTEN` (`src/logik/levelmaker-teile.ts`): Wort, Reiter, Kartenbild aus den
+   vorhandenen Sprites, wenige feste Stufen statt Zahlen, Raster, höchstens wie viele, was er an Wasser
+   oder Hügel mitbringt, und die Einträge, die er in die Tabellen schreibt;
+2. ein Bild für den Editor in `Z` (dieselbe Datei), damit die neue Tabelle in der Bauansicht zu sehen ist;
+3. Live-Regeln ohne falsches Rot: Was in einem eingebauten Level steht, darf im Levelmaker nicht rot werden.
+   Eine Tabelle ohne Werkzeug steht mit Begründung in `GRUND_TABELLEN` (heute nur `AUSNAHMEN`);
+4. ein Sprite, das nur eine Kulisse lädt, in `PAKET_JE_TABELLE` (`src/logik/level-liste.ts`).
+
+```bash
+node werkzeug/levelmaker-alle-pruefen.mjs                    # jede Tabelle hat ein Werkzeug, jeder Baustein rechnet
+SPIEL_URL=<server> node werkzeug/levelmaker-alle-pruefen.mjs --browser --port <p>   # Beispiel je Baustein, angetippt
+```
+
+Die erste Zeile läuft in der CI und wird rot, sobald eine Tabelle im Schema oder in einem eingebauten
+Level kein Werkzeug hat. Die zweite öffnet zuerst jedes eingebaute Level im Levelmaker (nur im
+Entwicklungsbau, Knopf „Eingebaut (DEV)“) und sichert es unverändert mit derselben Prüfsumme; dann baut
+sie je Baustein ein kleines Beispiel mit dem Finger, probiert es und lässt die Prüfseite den Lauf
+zweimal bitgleich nachspielen.
+
 ### Wie weit ein Wolf springt
 
 `src/logik/sprung-huelle.ts` rechnet einen Sprung Schritt für Schritt wie das Spiel nach. Die Regeln

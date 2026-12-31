@@ -12,6 +12,7 @@ import * as B from "../logik/bosseln.js";
 import { BOSSELN_ZIER, bosselnZierStuecke } from "../logik/bosseln-zier.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
+import { levelGemalt } from "./bauplan-zier.js";
 import type { AutoStand } from "../logik/dorf.js";
 
 type Bild = Phaser.GameObjects.Image;
@@ -189,6 +190,8 @@ export class Bosseln {
 
 /** Die gemalten Lagen (kunst/bosseln-kulisse.mjs), Stueck fuer Stueck. */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = bosselnZierStuecke(L.LEVEL_BREITE, W.KACHEL);
   return BOSSELN_ZIER.LAGEN.flatMap((z) => Array.from({ length: n }, (_, i) => ({ ...z, i, name: `zier-${levelName}-${z.lage}-${i}` })));
 }

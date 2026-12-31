@@ -11,6 +11,7 @@ import type { Teile } from "../logik/auflage.js";
 import type { Level } from "../logik/level.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
+import { haeuserZeichnen, levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -206,6 +207,7 @@ export class Dorf {
 
   /** Haeuser, Regale und Pflaster sind gemalt, in Weltkoordinaten (kunst/dorf-kulisse.mjs). */
   private gemaeuer(levelName: string): void {
+    if (!levelGemalt(levelName)) haeuserZeichnen(this.szene, this.level.HAEUSER ?? [], this.level.BODEN_ZEILE, TIEFE.hinten);
     for (const { lage, i, name } of zierBilder(levelName, this.level))
       this.szene.add.image(i * D.ZIER.BREIT, D.ZIER.OBEN, name).setOrigin(0, 0).setDepth(TIEFE[lage]);
   }
@@ -213,6 +215,8 @@ export class Dorf {
 
 /** Alle Stuecke der gemalten Kulisse; leer, wo das Level keine Haeuser hat. */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = L.HAEUSER?.length ? Math.ceil(W.k(L.LEVEL_BREITE) / D.ZIER.BREIT) : 0;
   return (["hinten", "boden"] as const).flatMap((lage) => Array.from({ length: n }, (_, i) =>
     ({ lage, i, name: `zier-${levelName}-${lage}-${i}` })));

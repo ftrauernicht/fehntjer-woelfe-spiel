@@ -15,6 +15,7 @@ import * as M from "../logik/moor.js";
 import { MOOR_ZIER, moorZierStuecke } from "../logik/moor-zier.js";
 import { MoorWasser, welle } from "./moorwasser.js";
 import * as W from "../logik/werte.js";
+import { levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -183,6 +184,8 @@ export class Moor {
 
 /** Die gemalten Lagen (kunst/moor-kulisse.mjs), Stueck fuer Stueck. */
 function zierBilder(levelName: string, L: Level) {
+  // Ein Level aus dem Levelmaker hat keine gemalte Kulisse (spiel/bauplan-zier.ts).
+  if (!levelGemalt(levelName)) return [];
   const n = moorZierStuecke(L.LEVEL_BREITE, W.KACHEL);
   return MOOR_ZIER.LAGEN.flatMap((z) => Array.from({ length: n }, (_, i) => ({ ...z, i, name: `zier-${levelName}-${z.lage}-${i}` })));
 }

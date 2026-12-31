@@ -28,6 +28,9 @@ import type { Level } from "./level.ts";
 import { STRASSE_BREIT } from "./dorf.ts";
 import { koopRegeln, leveltyp } from "./koop-stellen.ts";
 import { tabellenHoehe, tabellenWeite } from "./sprung-tabelle.ts";
+import { werkzeugTabellen } from "./levelmaker-teile.ts";
+import { kranLage, kurreLage } from "./hafen.ts";
+import { WAAGE_RUHE } from "./markt.ts";
 import { FUCHS_WERT, FUND_WERT, k, KACHEL, KEILER_ANSTOSS, KEILER_WERT } from "./werte.ts";
 
 /**
@@ -215,21 +218,25 @@ export function eingebautRegeln(e: EingebautesLevel, m: Laengenmessung): Regelbe
 // --- Nur fuer Level aus dem Levelmaker ------------------------------------
 
 /**
- * DIE GRUNDBAUSTEINE: Nur diese Tabellen darf ein Level aus dem Levelmaker fuellen
- * (Stufe 2; weitere Bausteine kommen in Stufe 5 dazu). Zu zweit kommen die Stellen
- * dazu, die nur zu zweit gehen - in einem Allein-Level sind sie verboten.
- * Vorlaeufig: Der Betreiber legt die Liste fuer Stufe 2 fest (plaene/2026-12-31-levelmaker.md).
+ * DIE BAUSTEINE: Nur diese Tabellen darf ein Level aus dem Levelmaker fuellen. Seit ADR 0097
+ * (Betreiber 31.12.2026) sind das alle, fuer die der Levelmaker ein Werkzeug hat
+ * (logik/levelmaker-teile.ts) - also alle Tabellen der eingebauten Level ausser AUSNAHMEN.
+ * Zu zweit kommen die Stellen dazu, die nur zu zweit gehen; in einem Allein-Level sind sie verboten.
  */
-export const GRUNDBAUSTEINE = {
+const ALLEIN_GRUND = ["LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GRENZEN", "GELAENDE", "KANAL", "NIEDRIG", "DINGE",
+  "SCHMUCK", "POKALE", "BAELLE", "KLAPPEN", "KAEHNE", "STADION", "RETTUNG", "FUECHSE", "KEILER", "EINWEG"];
+const ALLEIN = [...new Set([...ALLEIN_GRUND, ...werkzeugTabellen(false)])];
+export const GRUNDBAUSTEINE: { readonly allein: readonly string[]; readonly zuzweit: readonly string[] } = {
   // EINWEG nur mit der Art STEG_ART: der Steg aus dem Levelmaker (Stufe 2, Betreiber 31.12.2026).
-  allein: ["LEVEL_BREITE", "BODEN_ZEILE", "OBEN", "LEVELTYP", "GRENZEN", "GELAENDE", "KANAL", "NIEDRIG", "DINGE",
-    "SCHMUCK", "POKALE", "BAELLE", "KLAPPEN", "KAEHNE", "STADION", "RETTUNG", "FUECHSE", "KEILER", "EINWEG"],
-  zuzweit: ["LEITERN", "PLATTEN"],
-} as const;
-/** Diese Pflicht-Tabellen gibt es im Bauplan immer, im Levelmaker bleiben sie leer (Stufe 5). */
-const LEER_PFLICHT = ["KLAPPEN", "KAEHNE"] as const;
-/** Was als DING im Levelmaker stehen darf (Rolle in kulisse-teile.json). */
-const DING_ROLLEN = new Set(["plattform", "hindernis"]);
+  allein: ALLEIN,
+  zuzweit: werkzeugTabellen(true).filter((t) => !ALLEIN.includes(t)),
+};
+/**
+ * Was als DING oder SCHMUCK im Levelmaker stehen darf (Rolle in kulisse-teile.json): jedes Teil mit einer
+ * dieser Rollen, in beiden Tabellen. In den eingebauten Leveln steht Wollgras als Ding und ein Baumstumpf
+ * als Schmuck, und was dort steht, darf im Levelmaker nicht rot werden.
+ */
+const DING_ROLLEN = new Set(["plattform", "hindernis", "schmuck"]);
 
 /**
  * So hoch ueber der Sohle erreicht der Wolf einen Ball - grosszuegig gerechnet (Kacheln).
@@ -263,9 +270,6 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
   const zuZweitAllein = typ === "allein" ? GRUNDBAUSTEINE.zuzweit.filter((t) => gefuellt((L as unknown as Record<string, unknown>)[t])) : [];
   pruefe(!fremd.length, `Nur Grundbausteine${fremd.length ? `, dazu: ${fremd.join(", ")}` : ""}`, {
     kind: zuZweitAllein.length ? "Zu-zweit-Stellen gibt es nur in Zu-zweit-Leveln." : "Diesen Baustein gibt es im Levelmaker noch nicht." });
-  const voll = LEER_PFLICHT.filter((t) => L[t].length);
-  pruefe(!voll.length, `${LEER_PFLICHT.join(" und ")} bleiben leer${voll.length ? `: ${voll.join(", ")}` : ""}`,
-    { kind: "Diesen Baustein gibt es im Levelmaker noch nicht." });
 
   // --- Mindestens drei Baelle (Entscheidung des Betreibers, ADR 0094 Nachtrag): sonst gaebe es
   // Level, deren Tor mit einem einzigen Ball aufgeht und deren Bronze null ist. Nur fuer den Levelmaker;
@@ -280,9 +284,15 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
 
   // --- Teile, die es im Atlas gibt und die dorthin passen
   const unbekannt = [...L.DINGE.filter(([, n]) => !DING_ROLLEN.has(teile[n]?.rolle ?? "")),
-    ...L.SCHMUCK.filter(([, n]) => teile[n]?.rolle !== "schmuck")];
+    ...L.SCHMUCK.filter(([, n]) => !DING_ROLLEN.has(teile[n]?.rolle ?? ""))];
   pruefe(!unbekannt.length, `Dinge und Schmuck gibt es im Atlas, mit passender Rolle${unbekannt.length ? `: ${JSON.stringify(unbekannt)}` : ""}`,
     { x: unbekannt[0]?.[0], kind: "Dieses Teil kennt das Spiel nicht." });
+
+  // --- Wer Hunger hat, gibt seinen Pokal erst fuer ein Broetchen her, und das gibt es nur an einer
+  // Fischbude (spiel/hafen.ts). Ohne Bude bleibt der Pokal zu, und "Kommt man hin?" sieht das nicht.
+  const hungrigOhneBude = (L.HUNGRIGE ?? []).length > 0 && !(L.BUDEN ?? []).length;
+  pruefe(!hungrigOhneBude, "Wer Hunger hat, findet eine Fischbude",
+    { x: L.HUNGRIGE?.[0]?.x, kind: "Wer Hunger hat, braucht eine Fischbude." });
 
   // --- Start: Der Wolf beginnt bei x = 3 auf der Bodenzeile (szene-probe.ts) - dort muss Land sein.
   const START = 3, halb = 0.5;
@@ -305,17 +315,50 @@ export function marktRegeln(b: MarktLevel, teile: Teile): Regelbefund[] {
 }
 
 /** Eine Flaeche, auf der der Wolf stehen kann - in Spielpixeln, wie auflage.ts rechnet. */
-export interface Stand { readonly art: Flaeche["art"]; readonly von: number; readonly bis: number; readonly oben: number }
+export interface Stand {
+  readonly art: Flaeche["art"]; readonly von: number; readonly bis: number; readonly oben: number;
+  /** Faehrt (Kahn, Wagen, Kran ...): zaehlt als Absprung, bekommt aber selbst keine Sprungmarke. */
+  readonly faehrt?: true;
+  /** Ein Weg, wie ihn das Kind baut (Boden, Plattform, Steg, Ding) - nicht Dach, Galerie oder Deck eines Bausteins. */
+  readonly weg?: true;
+}
+
+/** Flaechen aus GELAENDE, EINWEG und DINGE (ids aus auflage.ts). */
+const WEG_ID = /^(gelaende|einweg|ding):/;
 
 /**
  * DIE STANDFLAECHEN: die FREIEN Teile aller festen, ruhenden Flaechen (auflage.ts). Wo eine
  * Kiste oder eine Stufe auf dem Boden steht, laeuft der Wolf nicht hindurch, sondern muss hinauf.
  * Die Sprunganzeige des Levelmakers rechnet mit denselben Flaechen wie die Regel.
+ *
+ * Mit dem Level (`L`) zaehlt auch, was faehrt: Kahn, Wagen, Lore, Tretboot und Klappe ueber ihren
+ * ganzen Fahrbereich (so stehen sie schon in auflage.ts), Jolle und Kutter ebenso, Kran und Netzbaum
+ * am Anfang und am Ende ihres Weges. Begruendung: Wer draufsteht, faehrt mit - und die Regel soll eher
+ * "erreichbar" sagen als zu Unrecht "unerreichbar" (ADR 0097). Die Schranke am
+ * Tor zaehlt nie: Sie faellt erst, wenn das Tor offen ist.
  */
-export function standflaechen(alle: readonly Flaeche[]): Stand[] {
-  return alle.filter((f) => !f.wasser && !f.beweglich)
-    .flatMap((f) => freieTeile(f, alle).map(([von, bis]) => ({ art: f.art, von, bis, oben: f.oben })))
+export function standflaechen(alle: readonly Flaeche[], L?: Level, teile?: Teile): Stand[] {
+  const fest = alle.filter((f) => !f.wasser && !f.beweglich)
+    .flatMap((f) => freieTeile(f, alle).map(([von, bis]) => ({ art: f.art, von, bis, oben: f.oben, ...(WEG_ID.test(f.id) ? { weg: true as const } : {}) })))
     .filter((f) => f.bis - f.von >= 4);
+  if (!L || !teile) return fest;
+  const breit = (n: string) => teile[n]?.breite ?? KACHEL;
+  const faehrt: Array<Omit<Stand, "faehrt">> = alle.filter((f) => f.beweglich && !f.wasser && f.art !== "schranke")
+    .map((f) => ({ art: f.art, von: f.von, bis: f.bis, oben: f.oben }));
+  for (const e of L.JOLLEN ?? []) faehrt.push({ art: "jolle", von: k(e.von), bis: k(e.bis + e.breit), oben: k(e.zeile) });
+  for (const e of L.SCHIFFE ?? []) for (const [dx, zeile, n] of e.boeden)
+    faehrt.push({ art: "schiff", von: k(e.von + dx), bis: k(e.bis + dx) + breit(n), oben: k(zeile) });
+  for (const e of L.KRAENE ?? []) {
+    const o = kranLage(e, 0), [x, z] = e.weg.at(-1)!;
+    faehrt.push({ art: "kran", von: o.x, bis: o.x + breit("krankiste"), oben: o.y }, { art: "kran", von: k(x), bis: k(x) + breit("krankiste"), oben: k(z) });
+  }
+  // Die Platte der Waage hebt sich, wenn genug Baelle in der Schale liegen (Gallimarkt: aufs Dach der Waage).
+  for (const e of L.WAAGEN ?? []) faehrt.push({ art: "platte", von: k(e.platte[0]), bis: k(e.platte[1]), oben: k(L.BODEN_ZEILE - WAAGE_RUHE - e.hub) });
+  for (const e of L.KURREN ?? []) {
+    const o = kurreLage(e, 0);
+    faehrt.push({ art: "kurre", von: o.x, bis: o.x + breit("kurre"), oben: k(e.hoch) });
+  }
+  return [...fest, ...faehrt.map((f) => ({ ...f, faehrt: true as const }))];
 }
 
 /**
@@ -346,7 +389,7 @@ function erreichbarkeit(L: Level, teile: Teile, alle: readonly Flaeche[], befund
                         typ: "allein" | "zuzweit"): Regelbefund[] {
   const { aus, pruefe } = sammler();
   const stufe: Stufe = typ === "allein" ? "regel" : "hinweis";
-  const flaechen = standflaechen(alle);
+  const flaechen = standflaechen(alle, L, teile);
   const hoehe = tabellenHoehe(true);
 
   const startX = k(3), bodenY = k(L.BODEN_ZEILE);

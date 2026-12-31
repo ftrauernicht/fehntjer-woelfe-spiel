@@ -81,6 +81,35 @@ export const BUEHNEN: readonly LevelEintrag[] = [
 export const ALLE_LEVEL: readonly LevelEintrag[] = [...LEVEL_LISTE, ...KOOP_LEVEL, ...BUEHNEN];
 
 /**
+ * Hat dieses Level eine GEMALTE KULISSE (zier-<name>-..., Fassaden, Rumpf, Bootshaus aus kunst/*-kulisse.mjs)?
+ * Nur die eingebauten. Ein Level aus dem Levelmaker hat keine; dort zeichnet die Szene, was sonst gemalt
+ * waere, selbst (spiel/bauplan-zier.ts).
+ */
+export const levelGemalt = (name: string): boolean => ALLE_LEVEL.some((l) => l.name === name);
+
+/**
+ * WELCHE MECHANIK BILDER AUS DEM PAKET EINES LEVELS BRAUCHT (kunst/kulisse-pakete.mjs): Teile, die nur
+ * der Code eines Levels nennt, liegen in dessen Paket. Ein Level aus dem Levelmaker laedt das Paket,
+ * sobald es die Tabelle hat (ADR 0097).
+ */
+export const PAKET_JE_TABELLE: Readonly<Record<string, string>> = {
+  ZETTEL: "dorf", SCHIFFE: "hafen", HUNGRIGE: "hafen", TRETBOOTE: "meer", JOLLEN: "meer", VERLEIH: "meer", SODEN: "moor", LOREN: "moor",
+};
+
+/**
+ * Die Levelpakete fuer ein Level aus dem Levelmaker: die aller eingebauten Level seiner Kulisse (Dinge und
+ * Pflanzen, die dort stehen) und die der Mechaniken, die es benutzt. Ob es ein Paket gibt, weiss der Aufrufer.
+ */
+export function bauplanPakete(kulisse: Kulisse, daten: Readonly<Record<string, unknown>>): string[] {
+  const aus = ALLE_LEVEL.filter((l) => l.kulisse === kulisse).map((l) => l.name);
+  for (const [tabelle, paket] of Object.entries(PAKET_JE_TABELLE)) {
+    const w = daten[tabelle];
+    if ((Array.isArray(w) ? w.length > 0 : w !== undefined) && !aus.includes(paket)) aus.push(paket);
+  }
+  return aus;
+}
+
+/**
  * LEVEL AUS EINEM BAUPLAN, zur Laufzeit eingetragen (ADR 0094, logik/bauplan.ts). Heute nur in der
  * Entwicklung (`?bauplan=`) und auf der Pruefseite der Bestenliste. Ein Eintrag mit dem Namen eines
  * eingebauten Levels tritt an dessen Stelle - so spielt der Gleichheitsbeweis ein eingebautes Level

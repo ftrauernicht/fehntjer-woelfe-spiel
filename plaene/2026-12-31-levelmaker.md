@@ -44,6 +44,9 @@ Kinder bauen eigene Level und spielen die Level anderer Kinder. Gebaut wird im S
   Elternbereich hinter der Elternschranke vorher freischalten. Mit der Freischaltung sind alle Bausteine
   auf einmal da. Bis dahin zeigt die Kachel „Levelmaker“ ein Schloss mit dem Fortschritt, etwa „Noch 3
   Level“. Der Markt zum Spielen hängt nicht daran: Er ist offen, sobald „Online“ eingeschaltet ist.
+- **Alle Elemente im Levelmaker** (31.12.2026): „Es sollten IMMER ALLE Elemente, die in jedem Level
+  vorkommen, auch im Levelmaker zur Verfügung stehen.“ Umgesetzt mit [ADR 0097](../decisions/0097-alle-elemente-im-levelmaker.md),
+  Inventur im Abschnitt „Alle Elemente im Levelmaker“.
 
 ## Stufen
 
@@ -356,6 +359,126 @@ Gebaut; Entscheidungen im [Nachtrag zu ADR 0094](../decisions/0094-levelmaker-un
   bitgleich nachspielt.
 - [ ] **Für alle sichtbar machen:** ein kleiner Pull Request, der die Bedingung `?levelmaker` entfernt.
 - [ ] **Controller:** Bauen mit dem Gamepad fehlt; die Tastatur reicht für Rückgängig und Ansicht.
+
+## Alle Elemente im Levelmaker
+
+Entscheidung des Betreibers vom 31.12.2026, gebaut nach [ADR 0097](../decisions/0097-alle-elemente-im-levelmaker.md).
+Prüftor `werkzeug/levelmaker-alle-pruefen.mjs` (CI, Schritt „Bauplan“), Beispiele im Browser im CI-Job
+„Levelmaker, alle Bausteine“.
+
+### Inventur
+
+Je Tabelle des Bauplan-Schemas: in welchen eingebauten Leveln sie vorkommt, ob es sie in Stufe 2 schon
+gab, und mit welchem Werkzeug (Reiter) man sie jetzt baut. Erzeugt aus `BAUPLAN_TABELLEN`, den
+eingebauten Leveln und `TEIL_ARTEN`; dieselbe Liste druckt die Prüfung bei jedem Lauf.
+
+| Tabelle | eingebaute Level | Stand vorher | im Levelmaker |
+|---|---|---|---|
+| ANHAENGER | Im Dorf, Gallimarkt | neu | Heuwagen (Bewegt) |
+| AUFZUEGE | Mühle, Koop-Probe | neu | Sackaufzug (Zu zweit, nur zu zweit) |
+| AUSNAHMEN | nur im Schema | bewusst nicht | Freitext nur für eingebaute Level |
+| BAELLE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | Ball |
+| BAHNEN | Gallimarkt | neu | Stammbahn (Bewegt) |
+| BAUTEN | Schleuse, Wallhecken, Mühle | neu | Am Weg (Zier) |
+| BODEN_ZEILE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | fest |
+| BOEDEN | Mühle, Koop-Probe | neu | Sackaufzug (Zu zweit, nur zu zweit), Bretterboden (Zu zweit, nur zu zweit) |
+| BOLLERWAGEN | Boßeln, Boßel-Probe | neu | Bollerwagen (Zier) |
+| BOOTSHAEUSER | Timmeler Meer | neu | Bootshaus (Spezial) |
+| BREMSEN | Mühle, Koop-Probe | neu | Flügelbremse (Zu zweit, nur zu zweit) |
+| BUDEN | Hafen | neu | Fischbude (Sammeln) |
+| DAECHER | An der Wieke | neu | Gulfhof (Spezial) |
+| DINGE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Moor, Schleuse, Wallhecken, Mühle | schon (Stufe 2) | Dinge (vier je Kulisse) |
+| DOSEN | Gallimarkt | neu | Dosenwerfen (Sammeln) |
+| DUNKEL | Gallimarkt | neu | Geisterbahn (Spezial) |
+| EINWEG | Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor | schon (Stufe 2) | Steg (nur Bohlensteg) |
+| EIS | Boßeln, Boßel-Probe | neu | Glatteis (Boden) |
+| FAHNEN | Timmeler Meer | neu | Wind (Gefahr), Fahne (Zier) |
+| FUECHSE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle | schon (Stufe 2) | Fuchs |
+| GELAENDE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | Boden, Plattform |
+| GRENZEN | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | rechnet der Levelmaker |
+| HAEUSER | Im Dorf | neu | Haus (Zier) |
+| HUNGRIGE | Hafen | neu | Hungrig (Sammeln) |
+| JOLLEN | Timmeler Meer | neu | Segeljolle (Am Wasser) |
+| KAEHNE | Durchs Fehn, Gallimarkt | neu | Kahn (Am Wasser) |
+| KAMMERN | Schleuse | neu | Schleusenkammer (Zu zweit, nur zu zweit) |
+| KANAL | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle | schon (Stufe 2) | Wasser |
+| KEILER | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor | schon (Stufe 2) | Keiler |
+| KLAPPEN | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Boßeln, Schleuse, Mühle | neu | Klappbrücke (Am Wasser) |
+| KRAENE | Hafen | neu | Kran (Bewegt) |
+| KUGELN | Im Dorf | neu | Rollkugel (Gefahr) |
+| KURREN | Hafen | neu | Netzbaum (Bewegt) |
+| LEITERN | Schleuse, Wallhecken, Koop-Probe | neu | Räuberleiter (Zu zweit, nur zu zweit) |
+| LEVELTYP | Schleuse, Wallhecken, Mühle, Koop-Probe | schon (Stufe 2) | allein/zu zweit beim Anlegen |
+| LEVEL_BREITE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | Größe beim Anlegen |
+| LOREN | Moor | neu | Lore (Am Wasser) |
+| MAUERN | Gallimarkt | neu | Mauer (Boden), Geisterbahn (Spezial) |
+| MUEHLEN | An der Wieke, Mühle, Koop-Probe | neu | Mühle (Spezial), Flügelbremse (Zu zweit, nur zu zweit) |
+| NETZE | Hafen | neu | Netz mit Winde (Sammeln) |
+| NIEDRIG | Durchs Fehn, An der Wieke, Boßeln, Boßel-Probe | neu | Fester Steg (Boden) |
+| OBEN | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | fest |
+| PAESSE | Schleuse, Wallhecken, Mühle, Koop-Probe | neu | Doppelpass (Zu zweit, nur zu zweit) |
+| PLATTEN | Schleuse, Wallhecken, Koop-Probe | neu | Zwei Platten (Zu zweit, nur zu zweit) |
+| POKALE | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle | schon (Stufe 2) | Pokal; dazu Dosenwerfen (Sammeln), Hungrig (Sammeln), Netz mit Winde (Sammeln) |
+| QUERUNGEN | Im Dorf, Boßeln | neu | Straße (Gefahr) |
+| RAEDER | Gallimarkt | neu | Riesenrad (Bewegt) |
+| RETTUNG | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | setzt der Levelmaker |
+| RUEMPFE | Hafen | neu | Kutter an Land (Spezial) |
+| SCHIFFE | Hafen | neu | Kutter (Am Wasser) |
+| SCHMUCK | Durchs Fehn, An der Wieke, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe | neu | Pflanzen (Zier) |
+| SCOOTER | Gallimarkt | neu | Autoscooter (Bewegt) |
+| SODEN | Moor | neu | Moorpolster (Am Wasser) |
+| STADION | Durchs Fehn, An der Wieke, Im Dorf, Gallimarkt, Hafen, Timmeler Meer, Boßeln, Moor, Schleuse, Wallhecken, Mühle, Koop-Probe, Boßel-Probe | schon (Stufe 2) | Ziel |
+| TRETBOOTE | Timmeler Meer | neu | Tretboot (Am Wasser) |
+| TUEREN | Mühle, Koop-Probe | neu | Sackaufzug (Zu zweit, nur zu zweit), Tür mit Riegel (Zu zweit, nur zu zweit) |
+| TUERME | Schleuse, Wallhecken | neu | Turm (Zu zweit, nur zu zweit) |
+| VERLEIH | Timmeler Meer | neu | Bootsverleih (Spezial) |
+| WAAGEN | Gallimarkt | neu | Waage (Bewegt) |
+| WAENDE | Mühle, Koop-Probe | neu | Sackaufzug (Zu zweit, nur zu zweit), Tür mit Riegel (Zu zweit, nur zu zweit) |
+| WAGEN | Im Dorf | neu | Einkaufswagen (Bewegt) |
+| WINDE | Timmeler Meer | neu | Wind (Gefahr) |
+| WUERFE | Boßeln, Boßel-Probe | neu | Boßler (Gefahr) |
+| ZETTEL | Im Dorf | neu | Einkaufszettel (Sammeln) |
+
+Zusammen: 64 Tabellen; 15 gab es in Stufe 2 schon (als Werkzeug oder vom Levelmaker gerechnet), 48 sind
+neu, eine (`AUSNAHMEN`) bleibt mit Absicht draußen. Die neuen Tabellen bedienen 47 neue Werkzeuge; dazu
+kommen bei den Dingen alle Teile der gewählten Kulisse und die gemeinsamen statt vier je Kulisse.
+
+### Erledigt
+
+- [x] **Werkzeuge** für jede Tabelle (`src/logik/levelmaker-teile.ts`), mit festen Stufen statt Zahlen,
+  Raster auf Kacheln, Rückgängig und Radierer für jeden Baustein.
+- [x] **Reiter** in der Werkzeugleiste: Boden, Am Wasser, Bewegt, Gefahr, Sammeln, Spezial, Zier, Zu zweit
+  (nur in Leveln zu zweit); Kartenbilder aus den vorhandenen Sprites.
+- [x] **Pakete:** nur die der gewählten Kulisse und der gesetzten Bausteine, nachgeladen.
+- [x] **Live-Regeln** ohne falsches Rot für eingebaute Konstellationen; fahrende Teile zählen als Boden.
+- [x] **Gegenprobe:** jedes eingebaute Level im Levelmaker öffnen und mit derselben Prüfsumme sichern
+  (nur Entwicklungsbau).
+- [x] **Regel „IMMER“** als CI-Tor und in `docs/level-bauen.md`.
+- [x] **Beispiel je Baustein** im Browser, angetippt, probiert und bitgleich nachgespielt.
+
+### Gemessen (gebautes Spiel, 31.12.2026)
+
+| | vorher (`main`) | nachher |
+|---|---|---|
+| Hauptchunk `index` | 2.324,02 kB, gzip 653,59 kB | 2.323,83 kB, gzip 653,51 kB |
+| Levelmaker-Chunk (nachgeladen) | 57,00 kB, gzip 18,24 kB | 92,51 kB, gzip 29,30 kB |
+| Menü bedienbar (fast4g, 3 Läufe) | 1,80 s, 0,87 MB | 1,85 s, 0,87 MB |
+| Level 1 über das Menü | 4,70 s, 3,50 MB | 4,76 s, 3,50 MB |
+| Level 1 direkt | 4,50 s | 4,47 s |
+| zweiter Besuch | 0,43 s | 0,47 s |
+
+Der Start lädt dieselben Bytes; die Unterschiede in den Zeiten liegen im Rauschen zweier Messreihen
+hintereinander. Was dazukommt, steht im Levelmaker-Chunk und kommt erst, wenn der Levelmaker aufgeht;
+die Bilder einer Kulisse erst, wenn sie gewählt ist.
+
+### Noch offen
+
+- Fünf Bausteine zu zweit (Räuberleiter, Doppelpass, Schleusenkammer, Sackaufzug, Tür mit Riegel)
+  sind im Beispiel mit fester Folge gebaut, angetippt und bitgleich nachgespielt, erreichen das Ziel
+  aber nicht: Dafür braucht es eine abgestimmte Folge beider Spieler je Stelle.
+- Einige Bausteine sind im Bauen nur angedeutet (Kasten statt Bild): Am Weg, Fischbude, Turm,
+  Räuberleiter. Im Spiel sehen sie aus wie in den eingebauten Leveln; nur die Fischbude selbst ist im
+  Hafen ins Bild gemalt, aus dem Levelmaker gibt es dort nur das Brötchen.
 
 ## Risiken
 

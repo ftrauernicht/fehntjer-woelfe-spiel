@@ -46,6 +46,7 @@ const AUSNAHMEN = [
   ["src/spiel/hafen.ts", /Math\.sin\(uhr \* 13\)/, "Fluegelschlag der Moewe - nur Bild"],
   ["src/spiel/koop-bauten.ts", /Math\.sin\(\(uhr \* SCHLAEGE/, "Fluegelschlag der Kiebitze - nur Bild, nicht im Spielstand"],
   ["src/spiel/markt.ts", /fillCircle|lineBetween\(cx \+ Math\.cos/, "Lichter am Riesenrad - nur Bild"],
+  ["src/logik/levelmaker-teile.ts", /teil\(T, "gondel", k\(e\.x \+ Math\.cos\(w\)/, "Gondeln des Riesenrads im Bild des Levelmakers - nur Bild, nie im Spielablauf"],
 ];
 const VERBOTEN = /Math\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|pow|exp|expm1|log|log2|log10|log1p|hypot|cbrt)\b|[\w)\]]\s*\*\*\s*[\w(]|Phaser\.Math\.(Angle|Rotate|SinCosTableGenerator|Interpolation)/;
 
