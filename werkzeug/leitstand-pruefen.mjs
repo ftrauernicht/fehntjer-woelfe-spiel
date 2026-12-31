@@ -201,7 +201,9 @@ pruefe(await aufSchemaWarten(dienstDb, `${LS}_fehlt`, { melden: () => versuche++
 
 // --- DIENSTE --------------------------------------------------------------------------------
 
-let jetzt = Date.now();
+// Feste Startzeit 10:00 UTC des laufenden Tages: Die Pruefung stellt die Uhr um gut vier Stunden vor.
+// Mit der echten Uhrzeit liefe ein Abendlauf ueber Mitternacht, und der Tagesstand zaehlte zwei Tage.
+let jetzt = (() => { const t = new Date(); t.setUTCHours(10, 0, 0, 0); return t.getTime(); })();
 const uhr = () => jetzt;
 const HERKUNFT = "https://leitstand.fehntjer-woelfe.de";
 const ZAEHLUNG = "zaehl-" + randomBytes(18).toString("base64url");
