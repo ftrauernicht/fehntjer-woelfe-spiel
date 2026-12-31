@@ -27,6 +27,7 @@ import { codeErzeugen } from "../server/leitstand/anmeldung.mjs";
 import { schemaEinrichten } from "../server/leitstand/schema.mjs";
 import { LEVEL_LISTE, KOOP_LEVEL } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
+import { jsWert } from "./mess-chrome.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
@@ -152,10 +153,11 @@ async function geraet(name, { breite, hoehe, mobil, hell = false }) {
     while (Date.now() - ab < frist) { if (await werten(ausdruck).catch(() => false)) return true; await schlaf(100); }
     return false;
   };
+  // Werte in den Ausdruecken ueber jsWert, wie in den anderen Pruefern (CodeQL js/bad-code-sanitization).
   /** Wartet, bis die Ansicht mit dieser Ueberschrift fertig geladen ist. */
-  const ansicht = (titel) => bis(`(() => { const h = document.querySelector("#inhalt h1, #inhalt h2"); return !!h && ${JSON.stringify(titel)}.split("|").some((t) => h.textContent.includes(t)) && !document.querySelector("#inhalt").textContent.includes("Lädt …"); })()`);
-  const klick = (selektor, text = null) => werten(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selektor)})].find((x) => ${text === null ? "true" : `x.textContent.includes(${JSON.stringify(text)})`}); if (!e) throw new Error("nicht gefunden: " + ${JSON.stringify(`${selektor} ${text ?? ""}`)}); e.click(); return true; })()`);
-  const fuellen = (selektor, wert) => werten(`(() => { const e = document.querySelector(${JSON.stringify(selektor)}); e.value = ${JSON.stringify(wert)}; e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const ansicht = (titel) => bis(`(() => { const h = document.querySelector("#inhalt h1, #inhalt h2"); return !!h && ${jsWert(titel)}.split("|").some((t) => h.textContent.includes(t)) && !document.querySelector("#inhalt").textContent.includes("Lädt …"); })()`);
+  const klick = (selektor, text = null) => werten(`(() => { const e = [...document.querySelectorAll(${jsWert(selektor)})].find((x) => ${text === null ? "true" : `x.textContent.includes(${jsWert(text)})`}); if (!e) throw new Error("nicht gefunden: " + ${jsWert(`${selektor} ${text ?? ""}`)}); e.click(); return true; })()`);
+  const fuellen = (selektor, wert) => werten(`(() => { const e = document.querySelector(${jsWert(selektor)}); e.value = ${jsWert(wert)}; e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
   const nr = { n: 0 };
   /** Prueft die Ansicht und macht ein Foto. */
   const ansehen = async (was) => {

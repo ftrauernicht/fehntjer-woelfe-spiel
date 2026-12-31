@@ -182,7 +182,9 @@ export async function leitstandStarten({
     const weg = (req.url ?? "").split("?")[0];
     const fehler = (f) => {
       if (!(f instanceof Fehler)) console.error(f);
-      json(res, f instanceof Fehler ? f.status : 500, { fehler: f instanceof Fehler ? f.message : "Fehler im Leitstand", ...(f?.mehr ?? {}) },
+      // Nur eigene Fehlertexte gehen hinaus, und nur als JSON mit nosniff; fremde Ausnahmen bleiben im Log.
+      const text = f instanceof Fehler ? String(f.message) : "Fehler im Leitstand";
+      json(res, f instanceof Fehler ? f.status : 500, { fehler: text, ...(f instanceof Fehler ? f.mehr ?? {} : {}) },
         f?.cookie ? { "Set-Cookie": f.cookie } : {});
     };
     if (req.method === "GET" || req.method === "HEAD") { get(req, res, weg, ip).catch(fehler); return; }

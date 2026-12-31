@@ -183,7 +183,9 @@ pruefe(r.headers.get("strict-transport-security")?.startsWith("max-age=") && r.h
   && r.headers.get("referrer-policy") === "no-referrer" && r.headers.get("cross-origin-opener-policy") === "same-origin", "HSTS, nosniff, Referrer-Policy, COOP");
 pruefe(r.headers.get("x-robots-tag") === "noindex, nofollow" && /noindex/.test(html), "nicht fuer Suchmaschinen");
 pruefe(!r.headers.get("access-control-allow-origin"), "keine CORS-Kopfzeilen");
-pruefe(!/\son\w+=|<script>|\sstyle=/.test(html), "kein Inline-Skript, keine Inline-Ereignisse, kein Inline-Stil in der Seite");
+// Jedes Skript-Element muss eine Quelle haben; Gross- und Kleinschreibung zaehlen nicht (<SCRIPT>).
+const skripte = html.match(/<script\b[^>]*>/gi) ?? [];
+pruefe(!/\son\w+=|\sstyle=/i.test(html) && skripte.length > 0 && skripte.every((s) => /\ssrc=/i.test(s)), "kein Inline-Skript, keine Inline-Ereignisse, kein Inline-Stil in der Seite");
 r = await fetch(ls.adresse + "/leitstand.js");
 const js = await r.text();
 pruefe(r.status === 200 && !/innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|document\.write/.test(js.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")), "das Skript baut nichts aus HTML-Text");
