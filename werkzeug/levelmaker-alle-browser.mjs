@@ -19,7 +19,7 @@
  *
  * Mit --fotos: je Reiter die Werkzeugleiste, je Werkzeug das Level im Levelmaker und beim Probieren.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
 import { protokollZeilen, regieAusdruck } from "./regie-lauf.mjs";
@@ -77,7 +77,10 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
   const NUR = arg("--nur", null)?.split(",") ?? null;
   const OHNE_BEISPIELE = process.argv.includes("--ohne-beispiele");
   const REGIE_NEU = process.argv.includes("--regie");
-  const folgen = existsSync(FOLGEN_DATEI) ? JSON.parse(readFileSync(FOLGEN_DATEI, "utf8")) : { startwert: STARTWERT, folgen: {} };
+  // Ohne vorherige Existenzpruefung lesen (kein Pruefen-dann-Benutzen): fehlt die Datei, beginnt die Aufnahme leer.
+  let folgen;
+  try { folgen = JSON.parse(readFileSync(FOLGEN_DATEI, "utf8")); }
+  catch (e) { if (e.code !== "ENOENT") throw e; folgen = { startwert: STARTWERT, folgen: {} }; }
   let neueFolgen = 0;
   const URL_SPIEL = process.env.SPIEL_URL ?? "http://localhost:5180/";
   console.log(`2. Im Browser (${BREITE} × ${HOEHE})`);
