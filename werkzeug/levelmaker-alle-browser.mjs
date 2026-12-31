@@ -10,12 +10,20 @@
  *      Kommt die einfache Folge nicht ans Ziel (ein Boot ist gerade drueben), sucht die Pruefung eine
  *      Variante: weiter hinten anlaufen, warten, aufspringen und mitfahren. Die gefundene Folge steht im
  *      Bericht und mit Bauplan und Ergebnis in alle-beispiel-<werkzeug>.json.
+ *      Jedes Beispiel muss ins Ziel kommen, auch zu zweit. Wo es dafuer eine abgestimmte Folge beider
+ *      Spieler braucht (Raeuberleiter, Doppelpass, Schleusenkammer, Sackaufzug, Tuer mit Riegel), steht
+ *      sie fest in probe/levelmaker-zuzweit.json; die Pruefung spielt nur diese Folge ab, und die Stelle
+ *      muss dabei benutzt sein (das Tor offen, die Kammer unten). Erzeugt wird sie mit --regie aus
+ *      werkzeug/regie/levelmaker.mjs; aendert sich ein Beispiel, ist die Pruefung rot, bis die Folge neu
+ *      aufgenommen ist.
  *
  * Mit --fotos: je Reiter die Werkzeugleiste, je Werkzeug das Level im Levelmaker und beim Probieren.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { jsWert, messChrome } from "./mess-chrome.mjs";
+import { protokollZeilen, regieAusdruck } from "./regie-lauf.mjs";
+import { REGIE } from "./regie/levelmaker.mjs";
 import { chromiumStarten } from "../server/pruefer/chromium.mjs";
 import { folgeLeser } from "../src/spiel/bot-folge.ts";
 import { alsByte } from "../src/logik/eingabe.ts";
@@ -52,12 +60,28 @@ const BILDER = 3000;
  */
 // Bis gut eine Runde des langsamsten Pendels (Tretboot "Weit": hin, Rast, her, Rast, gut 10 s).
 const WARTEN = Array.from({ length: 23 }, (_, i) => i * 30);
+/** Die festen Folgen zu zweit (ADR 0097): je Baustein mit Regie eine, fuer das Beispiel mit dieser Levelpruefsumme. */
+const FOLGEN_DATEI = new URL("../probe/levelmaker-zuzweit.json", import.meta.url);
+const STARTWERT = 7;
+
+/** Eine Folge zu zweit ("R|LJ") in die beiden Folgen der Spieler zerlegen. */
+const zerlegen = (folge) => [0, 1].map((i) => folge.map((a) => ({ t: a.t.split("|")[i] ?? "", n: a.n })));
+/** Die Datei mit einer Zeile je Abschnitt, wie probe/<level>-zuzweit.json. */
+const folgenText = (d) => `{"art":"folgen-levelmaker-zuzweit","version":1,"startwert":${d.startwert},"folgen":{\n${
+  Object.entries(d.folgen).map(([id, f]) => `${JSON.stringify(id)}:{"wort":${JSON.stringify(f.wort)},"kulisse":${JSON.stringify(f.kulisse)},"levelPruefsumme":${
+    JSON.stringify(f.levelPruefsumme)},"ergebnis":${JSON.stringify(f.ergebnis)},"folge":[\n${f.folge.map((a) => JSON.stringify(a)).join(",\n")}]}`).join(",\n")}}}\n`;
 
 export async function imBrowser({ pruefe, TEILE, arg }) {
   const PORT = Number(arg("--port", 9311)), FOTOS = arg("--fotos", null);
   const BREITE = Number(arg("--breite", 1280)), HOEHE = Number(arg("--hoehe", 800));
   const NUR = arg("--nur", null)?.split(",") ?? null;
   const OHNE_BEISPIELE = process.argv.includes("--ohne-beispiele");
+  const REGIE_NEU = process.argv.includes("--regie");
+  // Ohne vorherige Existenzpruefung lesen (kein Pruefen-dann-Benutzen): fehlt die Datei, beginnt die Aufnahme leer.
+  let folgen;
+  try { folgen = JSON.parse(readFileSync(FOLGEN_DATEI, "utf8")); }
+  catch (e) { if (e.code !== "ENOENT") throw e; folgen = { startwert: STARTWERT, folgen: {} }; }
+  let neueFolgen = 0;
   const URL_SPIEL = process.env.SPIEL_URL ?? "http://localhost:5180/";
   console.log(`2. Im Browser (${BREITE} × ${HOEHE})`);
   const { werten, schliessen, ws } = await messChrome({ port: PORT, level: null });
@@ -188,9 +212,10 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
     // --- b) Je Werkzeug ein Beispiellevel.
     let fotoReiter = new Set();
     const arten = LT.TEIL_ARTEN.filter((a) => !NUR || NUR.includes(a.id));
-    for (const [i, a] of arten.entries()) {
+    for (const a of arten) {
       const b = BEISPIEL[a.id] ?? {};
-      const kulisse = KULISSEN[i % KULISSEN.length], typ = a.zuzweit ? "zuzweit" : "allein";
+      // Die Kulisse nach der Stelle in der ganzen Liste: Mit --nur entsteht dasselbe Beispiel wie im ganzen Lauf.
+      const kulisse = KULISSEN[LT.TEIL_ARTEN.indexOf(a) % KULISSEN.length], typ = a.zuzweit ? "zuzweit" : "allein";
       await zumLevelmaker();
       // Hoechstens 11 Entwuerfe je Profil: das Beispiel davor mit dem Finger loeschen (Kreuz, "Ja, loeschen").
       if ((await lmNamen()).includes("weg-0")) {
@@ -286,7 +311,49 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
       // Gewartet wird vor dem Baustein - oder vor seinem Graben, wenn der frueher beginnt.
       const graben = bb.wasser.find(([v, w]) => w > 6 && v < q.bis);
       const vorn = Math.max(6, Math.min(q.von, graben ? graben[0] : Infinity) - 1.2);
-      let lauf = laufAus(FOLGE), imSpiel = await spielen(lauf), folge = "einfach";
+      const regie = zwei && REGIE[a.id];
+      let lauf, imSpiel, folge = "einfach", beweis = null;
+      if (regie) {
+        // DIE FESTE FOLGE ZU ZWEIT: aus der Datei, oder mit --regie neu aufgenommen.
+        const R = regie(LT.teilEintraege(bb.teile.at(-1), { nr: () => 0, boden: 13 }), bb.ziel);
+        const levelSumme = levelPruefsumme(plan.level);
+        let f = folgen.folgen[a.id], regieEnde = null;
+        if (REGIE_NEU) {
+          const r = await werten(regieAusdruck(`messhaken.scene.getScene("probe")`, R.schritte, { max: R.max ?? 6000, startwert: folgen.startwert,
+            auswerten: "({ ende: e.ende, bilder: e.bilder, endPruefsumme: e.endPruefsumme })" }), 600_000);
+          for (const z of protokollZeilen(r.protokoll, "         ")) console.log(z);
+          if (r.fehler || r.erg.ende !== "geschafft") {
+            pruefe(false, `${a.wort.padEnd(16)} Regie gescheitert: ${r.fehler ?? r.erg.ende}`);
+            continue;
+          }
+          f = { wort: a.wort, kulisse, levelPruefsumme: levelSumme, ergebnis: null, folge: r.folge };
+          regieEnde = r.erg.endPruefsumme;
+          console.log(`         Regie: ${r.erg.ende}, ${r.erg.bilder} Bilder, Ende ${r.erg.endPruefsumme}`);
+        } else if (!f || f.levelPruefsumme !== levelSumme) {
+          pruefe(false, `${a.wort.padEnd(16)} ${f ? `das Beispiel hat sich geaendert (Level ${levelSumme}, Folge fuer ${f.levelPruefsumme})`
+            : "keine feste Folge"} - neu aufnehmen: levelmaker-alle-pruefen.mjs --browser --nur ${a.id} --regie`);
+          continue;
+        }
+        const [f1, f2] = zerlegen(f.folge);
+        lauf = laufAus(f1, f2, f.folge.reduce((n, x) => n + x.n, 0));
+        imSpiel = await spielen(lauf);
+        beweis = await wert(`(() => { const k = s.koopStellen.stand; return !!(${R.beweis}); })()`);
+        const felder = ["ende", "bilder", "rang", "baelle", "endPruefsumme"];
+        const wieAufgenommen = !f.ergebnis || felder.every((x) => f.ergebnis[x] === imSpiel[x]);
+        folge = `fest (${f.folge.length} Abschnitte${wieAufgenommen ? "" : `, ANDERS als aufgenommen: ${f.ergebnis.ende}/${f.ergebnis.endPruefsumme}`}), Stelle ${
+          beweis ? "benutzt" : `NICHT BENUTZT (${R.beweis})`}`;
+        if (!wieAufgenommen) beweis = false;
+        // Neu aufgenommen wird nur, was ohne Regie genauso endet und die Stelle benutzt.
+        if (REGIE_NEU && (imSpiel.endPruefsumme !== regieEnde || imSpiel.ende !== "geschafft")) {
+          beweis = false; folge += `, ohne Regie ANDERS (Regie ${regieEnde})`;
+        }
+        if (REGIE_NEU && beweis) {
+          f.ergebnis = felder.reduce((o, x) => ({ ...o, [x]: imSpiel[x] }), {});
+          folgen.folgen[a.id] = f; neueFolgen++;
+        }
+      } else {
+        lauf = laufAus(FOLGE); imSpiel = await spielen(lauf);
+      }
       if (imSpiel.ende !== "geschafft" && !zwei) {
         // Die einfache Folge laeuft 20 Bilder an, bevor sie springt: Wer direkt an der Kante wartet, laeuft ins
         // Wasser. Darum mit Anlauf von weiter hinten, und erst ohne, dann mit Aufspringen und Mitfahren.
@@ -357,10 +424,15 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
       const p1 = await nach(), p2 = await nach();
       const felder = ["ende", "bilder", "rang", "baelle", "endPruefsumme"];
       const gleich = p1.herkunft === "bauplan" && felder.every((f) => p1[f] === p2[f] && p1[f] === imSpiel[f]);
-      pruefe(gleich && !fehlt.length && (zwei || imSpiel.ende === "geschafft"),
+      pruefe(gleich && !fehlt.length && imSpiel.ende === "geschafft" && beweis !== false,
         `${a.wort.padEnd(16)} probiert${zwei ? " (zwei Folgen)" : ""}, Folge ${folge}: ${imSpiel.ende}, ${imSpiel.bilder} Bilder, ${imSpiel.rang ?? "-"}, Ende ${imSpiel.endPruefsumme}; Pruefseite zweimal ${gleich ? "bitgleich" : `ANDERS (${p1.ende ?? p1.fehler}/${p1.endPruefsumme}, ${p2.endPruefsumme})`}${fehlt.length ? `, FEHLT im Atlas: ${fehlt}` : ""}`);
       if (FOTOS) writeFileSync(join(FOTOS, `alle-beispiel-${a.id}.json`), JSON.stringify({ bauplan: plan, teile: bb.teile, folge,
         ergebnis: felder.reduce((o, f) => ({ ...o, [f]: imSpiel[f] }), {}) }));
+    }
+    if (neueFolgen) {
+      const sortiert = Object.fromEntries(LT.TEIL_ARTEN.filter((a) => folgen.folgen[a.id]).map((a) => [a.id, folgen.folgen[a.id]]));
+      writeFileSync(FOLGEN_DATEI, folgenText({ startwert: folgen.startwert, folgen: sortiert }));
+      console.log(`  geschrieben: probe/levelmaker-zuzweit.json (${neueFolgen} neu aufgenommen)`);
     }
   } finally {
     if (pruefseite) await pruefseite.schliessen();
