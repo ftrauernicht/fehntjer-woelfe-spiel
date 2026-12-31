@@ -26,7 +26,7 @@ import { blasePlatzt, blaseSchritt, blaseStart, blaseZiel, einsetzKachel, kamera
          type Punkt } from "../logik/koop.js";
 import { hatKoopStellen, startbar } from "../logik/koop-stellen.js";
 import { erfolgMerken, zusammenMerken, zusammenMerkenFuer } from "./erfolge-ablage.js";
-import { abschlussMerken, abschlussMerkenFuer, lookVon, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
+import { abschlussMerken, abschlussMerkenFuer, lookKennungenVon, lookVon, meineLookKennungen, meinLook, punkte, punkteVon } from "./fanshop-ablage.js";
 import { animationenAnlegen, animName, lookLaden, lookTextur, lookTexturenAufraeumen } from "./wolf-look.js";
 import type { Look } from "../logik/fanshop.js";
 import { allesLaden, vorholen } from "./laden.js";
@@ -3546,7 +3546,8 @@ export class SzeneProbe extends Phaser.Scene {
     this.hinweisText.setVisible(false);
     this.scene.pause();
     this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was), zuZweit: this.spielerZahl === 2,
-      ...(frage ? { frage } : {}), ...(this.probieren ? { zumBauen: true } : {}) } satisfies PausenDaten);
+      ...(frage ? { frage } : {}), ...(this.probieren ? { zumBauen: true } : {}),
+      texturen: this.woelfe.map((z) => z.aussehen.textur) } satisfies PausenDaten);
     return true;
   }
 
@@ -4339,8 +4340,10 @@ export class SzeneProbe extends Phaser.Scene {
       // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst
       // fuehrt beide zu einem Eintrag zusammen (ADR 0086). Ohne Profil fuer Spieler 2: "& Gast".
       if (lauf && !this.botDabei && !this.probieren && gespeichert()) {
-        void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined);
-        if (zuZweit && this.profil2) void laufMerken(this.profil2.id, lauf, { spieler: 2 });
+        // Mit dem Look, den jeder Wolf dabei trug (ADR 0100) - neben dem Lauf, nicht in ihm.
+        void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined,
+          meineLookKennungen());
+        if (zuZweit && this.profil2) void laufMerken(this.profil2.id, lauf, { spieler: 2 }, lookKennungenVon(this.profil2.id));
       }
       // Online zu zweit (ADR 0058) hat kein Laufbuch: Dort zeichnet der Gleichlauf auf. Seine
       // Aufzeichnung steht erst, wenn dieses Bild fertig gerechnet ist (fern-spiel.ts) - darum danach.
@@ -4353,7 +4356,7 @@ export class SzeneProbe extends Phaser.Scene {
           const f = fernSitzung()?.letzterLauf;
           // Zeit wie auf dem Dienst: Takt "fest", jedes Bild 1/60 s.
           const l = f ? laufAusFern(f, { rang: rangHier, baelle, zeitMs: Math.round(f.ergebnis.bilder * FEST_MS) }) : null;
-          if (l && laufPruefen(l).ok) void laufMerken(profil, l, { spieler });
+          if (l && laufPruefen(l).ok) void laufMerken(profil, l, { spieler }, meineLookKennungen());
         });
       }
       const naechstes = naechstesLevel(this.levelName);

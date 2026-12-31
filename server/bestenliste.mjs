@@ -9,7 +9,7 @@
  * und der Dienst soll in der Zeit weiter antworten.
  *
  * Wege (alles POST mit JSON, wie der Abgleich):
- *   /bestenliste/lauf   {id, geheimnis, lauf, spielerNr?, gast?}   -> {nr, status, grund?}
+ *   /bestenliste/lauf   {id, geheimnis, lauf, spielerNr?, gast?, look?}   -> {nr, status, grund?}
  *   /bestenliste/stand  {id, geheimnis, nummern}                   -> {laeufe: [...]}
  *   /bestenliste/liste  {level, kategorie, levelPruefsumme?, id?, geheimnis?}
  *                                          -> {eintraege (die ersten zehn), eigen, gesamt, ...}
@@ -29,10 +29,19 @@
  * `spielerNr` (1, 2) und `gast` (der andere spielte ohne Profil). Zeilen mit
  * derselben Kennung sind ein Eintrag "Name & Name"; jedes Paar steht einmal.
  * Wird eines der Profile geloescht, steht der Eintrag nur noch unter dem anderen.
+ *
+ * Der Look (ADR 0100): Neben dem Lauf, nicht in ihm, schickt das Geraet die
+ * Kennungen der Artikel, die sein Wolf dabei trug ("trikot-gruen", "kappe").
+ * Gespeichert wird nur, was der Katalog kennt, je Platz eine; Unbekanntes faellt
+ * weg, und ein Lauf ohne Look (aeltere Spiele) steht wie bisher. In der Liste
+ * steht je Eintrag der Look seines Laufs, zu zweit je Profil (`looks`). Der Lauf
+ * selbst, seine Kennung und das Nachspielen kennen den Look nicht.
  */
 import { createHash } from "node:crypto";
 import { anzeigeName, besser, GAST_NAME, listenName, LISTE_LAENGE, KATEGORIEN, paarName, rangAusWert, rangWert, vorabWerte } from "../src/logik/bestenliste.ts";
 import { LISTEN_LEVEL, laufPruefen } from "../src/logik/lauf.ts";
+import { lookFiltern } from "../src/logik/look-teilen.ts";
+import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { levelEintrag } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 
@@ -62,6 +71,11 @@ const kennungVon = (l) => createHash("sha256")
   .digest("hex");
 
 const zeileAlsEintrag = (z) => ({ rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms, eingereicht: z.eingereicht });
+
+/** Der Look eines Laufs zum Speichern: gefiltert gegen den Katalog, als JSON; leer heisst NULL (ADR 0100). */
+const lookZumSpeichern = (roh) => { const l = lookFiltern(roh, KATALOG); return l.length ? JSON.stringify(l) : null; };
+/** Und zurueck - noch einmal gefiltert: Ein neuer Bau kann Artikel nicht mehr kennen. */
+const lookAusZeile = (text) => { try { return text ? lookFiltern(JSON.parse(text), KATALOG) : []; } catch { return []; } };
 const ORDNUNG = "rang DESC, baelle DESC, zeit_ms ASC, eingereicht ASC, nr ASC";
 
 /**
@@ -73,8 +87,8 @@ const ORDNUNG = "rang DESC, baelle DESC, zeit_ms ASC, eingereicht ASC, nr ASC";
  * nur frueher. Parameter $1 Level, $2 Pruefsumme, $3 Kategorie.
  */
 const BESTE = `beste AS (
-  SELECT DISTINCT ON (profil) nr, profil, rang, baelle, zeit_ms, eingereicht, vorlaeufig FROM (
-    SELECT nr, profil, eingereicht,
+  SELECT DISTINCT ON (profil) nr, profil, rang, baelle, zeit_ms, eingereicht, vorlaeufig, look FROM (
+    SELECT nr, profil, eingereicht, look,
            CASE WHEN status = 'eingetragen' THEN rang ELSE vorab_rang END AS rang,
            CASE WHEN status = 'eingetragen' THEN baelle ELSE vorab_baelle END AS baelle,
            CASE WHEN status = 'eingetragen' THEN zeit_ms ELSE vorab_zeit_ms END AS zeit_ms,
@@ -107,10 +121,11 @@ const PAARE = (nurGeprueft = false) => `paare AS (
     NOT bool_or(geprueft) AS vorlaeufig,
     bool_or(status = 'eingetragen'${nurGeprueft ? "" : " OR (status IN ('wartet', 'pruefen') AND vorab_rang IS NOT NULL)"}) AS lebt,
     array_agg(profil ORDER BY coalesce(spieler_nr, 3), eingereicht, nr) AS profile,
+    array_agg(look ORDER BY coalesce(spieler_nr, 3), eingereicht, nr) AS looks,
     bool_or(gast) AS gast,
     string_agg(profil, ' ' ORDER BY profil) || CASE WHEN bool_or(gast) THEN ' +gast' ELSE '' END AS paar
   FROM (
-    SELECT nr, profil, kennung, spieler_nr, gast, eingereicht, status, vorab_rang,
+    SELECT nr, profil, kennung, spieler_nr, gast, eingereicht, status, vorab_rang, look,
            status IN ('eingetragen', 'ueberholt') AS geprueft,
            CASE WHEN status IN ('eingetragen', 'ueberholt') THEN rang ELSE ${nurGeprueft ? "NULL" : "vorab_rang"} END AS w_rang,
            CASE WHEN status IN ('eingetragen', 'ueberholt') THEN baelle ELSE ${nurGeprueft ? "NULL" : "vorab_baelle"} END AS w_baelle,
@@ -119,7 +134,7 @@ const PAARE = (nurGeprueft = false) => `paare AS (
     WHERE level = $1 AND level_summe = $2 AND kategorie = $3 AND status <> 'abgelehnt'
   ) z GROUP BY kennung
 ), beste AS (
-  SELECT DISTINCT ON (paar) nr, kennung, paar, profile, gast, rang, baelle, zeit_ms, eingereicht, vorlaeufig
+  SELECT DISTINCT ON (paar) nr, kennung, paar, profile, looks, gast, rang, baelle, zeit_ms, eingereicht, vorlaeufig
   FROM paare WHERE lebt AND rang IS NOT NULL ORDER BY paar, ${ORDNUNG})`;
 
 const istPaarListe = (kategorie) => kategorie === "zuzweit";
@@ -172,7 +187,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
   const jeIp = zaehler(3600_000, uhr);
 
   const wege = {
-    "POST /bestenliste/lauf": async ({ id, geheimnis, lauf, spielerNr, gast }, ip) => {
+    "POST /bestenliste/lauf": async ({ id, geheimnis, lauf, spielerNr, gast, look }, ip) => {
       if (jeIp.zaehlen(ip) > G.einreichenJeIp) throw new Fehler(429, "Zu viele Laeufe");
       const p = laufPruefen(lauf);
       if (!p.ok) throw new Fehler(400, `Kein gueltiger Lauf (${p.fehler})`);
@@ -183,6 +198,8 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       if (gast !== undefined && gast !== true) throw new Fehler(400, "gast ist true oder fehlt");
       const paar = istPaarListe(d.kategorie);
       const nrImPaar = paar ? spielerNr ?? null : null, mitGast = paar && gast === true;
+      // Der Look nur zum Ansehen (ADR 0100): Was nicht passt, faellt weg, abgewiesen wird darum kein Lauf.
+      const lookText = lookZumSpeichern(look);
       return db.transaktion(async (q) => {
         const zeile = await anmelden(q, id, geheimnis, { sperren: true });
         if (!listenName(JSON.parse(zeile.stand)?.profil)) throw new Fehler(400, "Name nicht aus den Wortlisten");
@@ -215,10 +232,10 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         if (geprueft) {
           const r = await q(`INSERT INTO bestenliste_lauf
               (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert, lauf, rang, baelle, zeit_ms,
-               pruefbau, spieler_nr, gast)
-            VALUES ($1, $2, $3, $4, 'eingetragen', $5, $6, $6, $7, $8, $9, $10, $11, $12, false) RETURNING nr`,
+               pruefbau, spieler_nr, gast, look)
+            VALUES ($1, $2, $3, $4, 'eingetragen', $5, $6, $6, $7, $8, $9, $10, $11, $12, false, $13) RETURNING nr`,
             [id, l.level, l.levelPruefsumme, d.kategorie, kennung, jetzt, JSON.stringify(l),
-             geprueft.rang, geprueft.baelle, geprueft.zeit_ms, geprueft.pruefbau, nrImPaar]);
+             geprueft.rang, geprueft.baelle, geprueft.zeit_ms, geprueft.pruefbau, nrImPaar, lookText]);
           const nr = Number(r.rows[0].nr);
           await paareBereinigen(q, l.level, l.levelPruefsumme, jetzt);
           const st = (await q("SELECT status FROM bestenliste_lauf WHERE nr = $1", [nr])).rows[0].status;
@@ -233,11 +250,11 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         }
         const r = await q(`INSERT INTO bestenliste_lauf
             (profil, level, level_summe, kategorie, status, grund, kennung, eingereicht, geaendert, lauf,
-             vorab_rang, vorab_baelle, vorab_zeit_ms, spieler_nr, gast)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13, $14) RETURNING nr`,
+             vorab_rang, vorab_baelle, vorab_zeit_ms, spieler_nr, gast, look)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING nr`,
           [id, l.level, l.levelPruefsumme, d.kategorie, alt ? "abgelehnt" : "wartet", alt ? "leveldaten" : null,
            kennung, jetzt, alt ? null : JSON.stringify(l),
-           vorab ? rangWert(vorab.rang) : null, vorab?.baelle ?? null, vorab?.zeitMs ?? null, nrImPaar, mitGast]);
+           vorab ? rangWert(vorab.rang) : null, vorab?.baelle ?? null, vorab?.zeitMs ?? null, nrImPaar, mitGast, lookText]);
         return { nr: Number(r.rows[0].nr), status: alt ? "abgelehnt" : "wartet", ...(alt ? { grund: "leveldaten" } : {}),
                  ...(vorab ? { vorlaeufig: true } : {}) };
       });
@@ -276,7 +293,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       if (summe !== undefined && (typeof summe !== "string" || !/^[0-9a-f]{8}$/.test(summe))) throw new Fehler(400, "Pruefsumme unlesbar");
       const liste = { level, kategorie, summe: summe ?? aktuelleSumme(level) };
       if (istPaarListe(kategorie)) return paarListe(q, liste, id, geheimnis);
-      const { rows } = await q(`WITH ${BESTE} SELECT b.nr, b.profil, b.rang, b.baelle, b.zeit_ms, b.eingereicht, b.vorlaeufig, p.stand
+      const { rows } = await q(`WITH ${BESTE} SELECT b.nr, b.profil, b.rang, b.baelle, b.zeit_ms, b.eingereicht, b.vorlaeufig, b.look, p.stand
           FROM beste b JOIN abgleich_profil p ON p.id = b.profil
           ORDER BY ${ORDNUNG.replace(/(\w+) (ASC|DESC)/g, "b.$1 $2")} LIMIT $4`,
         [level, liste.summe, kategorie, LISTE_LAENGE]);
@@ -291,7 +308,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       return {
         level, kategorie, levelPruefsumme: liste.summe, aktuell: liste.summe === aktuelleSumme(level), gesamt,
         eintraege: rows.map((z, i) => ({
-          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil), ...zeileAlsEintrag(z),
+          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil), ...zeileAlsEintrag(z), look: lookAusZeile(z.look),
           ...(z.profil === eigeneId ? { eigen: true } : {}),
           ...(z.vorlaeufig ? { vorlaeufig: true } : {}),
         })),
@@ -324,6 +341,8 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         const einzeln = z.profile.map((p) => namen.get(p) ?? anzeigeName(null, p));
         return {
           platz: i + 1, name: paarName(einzeln, z.gast), namen: einzeln.length === 1 && z.gast ? [...einzeln, GAST_NAME] : einzeln,
+          // Je Name ein Look, in derselben Reihenfolge; der Gast hat keinen (ADR 0100).
+          looks: [...z.looks.map(lookAusZeile), ...(einzeln.length === 1 && z.gast ? [[]] : [])],
           ...zeileAlsEintrag(z),
           ...(eigeneId !== null && z.profile.includes(eigeneId) ? { eigen: true } : {}),
           ...(z.vorlaeufig ? { vorlaeufig: true } : {}),

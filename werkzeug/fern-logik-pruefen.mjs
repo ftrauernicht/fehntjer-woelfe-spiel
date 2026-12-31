@@ -49,7 +49,7 @@ import {
 import { verzoegerungAus, bildZeichen, SUMME_ALLE, BILD_MS } from "../src/logik/fern.ts";
 import { Sitzung, ampel, FRAGE_MS, STILLE_GELB_MS } from "../src/logik/fern-sitzung.ts";
 import { LOOK_HOECHSTENS } from "../src/logik/fern-protokoll.ts";
-import { lookAusKennungen, lookKennungen } from "../src/logik/look-teilen.ts";
+import { lookAusKennungen, lookFiltern, lookKennungen } from "../src/logik/look-teilen.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { leer, look } from "../src/logik/fanshop.ts";
 
@@ -92,6 +92,11 @@ console.log("Nachrichten:");
   pruefe(JSON.stringify(l.trikot) === JSON.stringify(trikot.aussehen.verlauf) && l.augen === augen.aussehen.farbe && !l.fell,
     "Look aus Kennungen: Trikot und Augen, Unbekanntes, zweite Augen und Grundausstattung fallen weg");
   pruefe(Object.keys(lookAusKennungen([], KATALOG)).length === 0, "keine Kennungen: der ausgelieferte Look");
+  // Dieselbe Regel fuer den Look eines Laufs in der Bestenliste (ADR 0100), als Kennungen.
+  pruefe(lookFiltern([trikot.id, "gibt-es-nicht", 7, "X".repeat(50), augen.id, zweiteAugen.id, grundTrikot.id], KATALOG).join() === `${trikot.id},${augen.id}`
+      && lookFiltern("trikot-gruen", KATALOG).length === 0 && lookFiltern(null, KATALOG).length === 0
+      && lookFiltern(new Array(LOOK_HOECHSTENS).fill("gibt-es-nicht").concat([trikot.id]), KATALOG).length === 0,
+    "lookFiltern: nur Bekanntes, je Platz eins, ohne Grundausstattung; kein Feld heisst kein Look; nach LOOK_HOECHSTENS ist Schluss");
   const stand = { ...leer(), besitz: { [trikot.id]: 10, [augen.id]: 10 },
                   angelegt: { trikot: { id: trikot.id, zeit: 1 }, augen: { id: augen.id, zeit: 2 } } };
   pruefe(lookKennungen(stand, KATALOG).sort().join() === [trikot.id, augen.id].sort().join()

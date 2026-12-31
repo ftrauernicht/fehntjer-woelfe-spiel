@@ -28,6 +28,9 @@ import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
 import { fernLevelWaehlen, fernSitzung, fernZeichen } from "./fern-spiel.js";
+import { lookVon, meinLook } from "./fanshop-ablage.js";
+import { gespeichert, mitspieler } from "./profil-ablage.js";
+import { ProfilWoelfe, TITEL_BILDER } from "./profil-wolf.js";
 import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { medaille, medailleZusammen, type Medaillenart } from "./punkte-bild.js";
 
@@ -73,6 +76,8 @@ export class SzeneAuswahl extends Phaser.Scene {
   private spieler = 1;
   /** Online zu zweit (ADR 0058): Der Gastgeber waehlt hier das Level fuer beide. */
   private fern = false;
+  /** Die Woelfe auf der Buehne in ihrem Look (ADR 0100). */
+  woelfe!: ProfilWoelfe;
   /** Welcher Finger oder welche Maustaste worauf gedrueckt hat: Ausgeloest wird erst beim Loslassen auf demselben. */
   private gedrueckt = new Map<number, object>();
   /** Je Abschnitt die Kachel, auf der man zuletzt stand. */
@@ -112,9 +117,17 @@ export class SzeneAuswahl extends Phaser.Scene {
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - kulisse["moor-links"]!.oberkante, masz);
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
-    this.add.image(120, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y);
+    // Die Woelfe auf der Buehne in ihrem Look (ADR 0100): Spieler 1 im eigenen, Spieler 2 in dem seines
+    // Profils (ohne Profil wie ein Gast im ausgelieferten), online in dem aus dem "hallo" des anderen.
+    this.woelfe = new ProfilWoelfe(this, TITEL_BILDER);
+    const zwei = gespeichert() ? mitspieler() : null;
+    const looks = (this.fern ? fernSitzung()?.looks() : null) ?? [gespeichert() ? meinLook() : {}, zwei ? lookVon(zwei.id) : {}];
+    this.woelfe.bild(this.add.image(120, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y)
+      .setName("buehne-wolf-1"), looks[0]);
     if (this.spieler === 2)
-      this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y).setFlipX(true);
+      this.woelfe.bild(this.add.image(210, BODEN_Y, "wolf-titel", "idle-00").setScale(1 / wolf.zoom).setOrigin(wolf.anker.x, wolf.anker.y)
+        .setFlipX(true).setName("buehne-wolf-2"), looks[1]);
+    this.woelfe.aufraeumen();
 
     this.add.text(W.BILD.breite / 2, 62, this.fern ? "Online zu zweit" : this.spieler === 2 ? "Fehntjer Wölfe zu zweit" : "Fehntjer Wölfe", {
       fontFamily: SCHRIFT, fontSize: "54px", fontStyle: "bold", color: "#ffffff",

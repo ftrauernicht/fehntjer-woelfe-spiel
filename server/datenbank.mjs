@@ -97,6 +97,11 @@ const MIGRATIONEN = [
      zeichner   text    NOT NULL            -- {"WebGL2 4096": 2, "Canvas": 1}
    );
    CREATE INDEX fehler_bericht_letztes ON fehler_bericht (letztes);`,
+  // 6 ("look-1"): der Look des Wolfs beim Lauf, fuer die Bestenliste (ADR 0100). Die Kennungen der
+  // getragenen Artikel als JSON-Liste, schon gegen den Katalog gefiltert; NULL: keiner oder ein Lauf
+  // von vorher. Nur eine Spalte mehr, nichts wird umgebaut; IF NOT EXISTS, damit ein zweiter Lauf
+  // nichts aendert. Der Pruefer liest sie nie: Der Look aendert die Physik nicht.
+  `ALTER TABLE bestenliste_lauf ADD COLUMN IF NOT EXISTS look text;`,
 ];
 
 /** Eine feste Zahl fuer die Sperre waehrend der Migration (pg_advisory_xact_lock). */
