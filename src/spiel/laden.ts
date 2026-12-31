@@ -31,7 +31,7 @@ const eingehaengt = new Set<string>();
 export const levelPakete = (level: string): string[] =>
   ["menue", "gemein", ...(dateiDa(`kulisse-${level}.json`) ? [level] : [])];
 
-function paketeLaden(szene: Phaser.Scene, pakete: readonly string[]): void {
+export function paketeLaden(szene: Phaser.Scene, pakete: readonly string[]): void {
   for (const p of pakete) if (!eingehaengt.has(p))
     szene.load.atlas(VORSILBE + p, `kulisse-${p}.webp`, `kulisse-${p}.json`);
 }

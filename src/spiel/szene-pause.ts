@@ -45,6 +45,8 @@ export interface PausenDaten {
   zuZweit?: boolean;
   /** Gleich mit dieser Frage oeffnen (R oder ↻ zu zweit); Nein spielt dann weiter. */
   frage?: "nochmal" | "levels";
+  /** Probieren aus dem Levelmaker (ADR 0094): Der dritte Knopf fuehrt zurueck zum Bauen statt zu den Leveln. */
+  zumBauen?: boolean;
 }
 
 /** Was die Frage zu zweit zeigt. */
@@ -106,7 +108,7 @@ export class SzenePause extends Phaser.Scene {
     const gesamt = KNOEPFE.reduce((s, k) => s + k.breite, 0) + luecke * (KNOEPFE.length - 1);
     let x = W.BILD.breite / 2 - gesamt / 2;
     for (const k of KNOEPFE) {
-      this.knopf(k.name, x + k.breite / 2, y, k.breite, h, k.zeichen, k.wort);
+      this.knopf(k.name, x + k.breite / 2, y, k.breite, h, k.zeichen, k.name === "levels" && daten.zumBauen ? "Zum Bauen" : k.wort);
       x += k.breite + luecke;
     }
     this.fokus(0);
@@ -144,7 +146,7 @@ export class SzenePause extends Phaser.Scene {
     this.frageEbene = e;
     // Deckt die drei Knoepfe ganz zu.
     e.add(this.add.rectangle(-RAND, 0, W.BILD.breite + 2 * RAND, W.BILD.hoehe, SCHWARZ, 0.9).setOrigin(0, 0).setInteractive());
-    const t = FRAGE_TEXT[was], mitte = W.BILD.breite / 2;
+    const t = was === "levels" && this.daten?.zumBauen ? { zeichen: "☰", text: "Zurück zum Bauen?" } : FRAGE_TEXT[was], mitte = W.BILD.breite / 2;
     e.add(this.add.text(mitte, 120, `${t.zeichen}  ${t.text}`, {
       fontFamily: SCHRIFT, fontSize: "56px", fontStyle: "bold", color: "#ffffff", stroke: SCHWARZ_TEXT, strokeThickness: 10,
     }).setOrigin(0.5));

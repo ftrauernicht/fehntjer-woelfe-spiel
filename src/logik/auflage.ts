@@ -103,7 +103,7 @@ export type TeilEintrag = readonly [x: number, name: string, wahl?: Wahl];
 export type BallEintrag = readonly [x: number, wahl?: Wahl];
 
 export type Tabelle =
-  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "NIEDRIG" | "AUSNAHMEN" | "ZETTEL";
+  "SCHMUCK" | "DINGE" | "POKALE" | "BAELLE" | "RETTUNG" | "STADION" | "NIEDRIG" | "AUSNAHMEN" | "ZETTEL" | "EINWEG";
 
 /**
  * Ein Verstoss, den das Level KENNT und bewusst stehen laesst - mit Grund.
@@ -157,6 +157,14 @@ export interface LevelDaten extends DorfDaten, MarktDaten, HafenDaten, MeerDaten
 
 /** Dicke eines Einwegbodens (Galerie, First) in Spielpixeln. */
 export const EINWEG_DICKE = 14;
+
+/**
+ * Der Steg aus dem Levelmaker (ADR 0094, Stufe 2): ein Einwegboden (EINWEG) mit
+ * dieser Art. Von oben traegt er, von unten springt man hindurch - dafuer gibt es
+ * die Physik schon (Galerie, First). Gezeichnet wird er als Bohlensteg auf
+ * Pfosten (szene-probe.ts); wo die Pfosten stehen, rechnet levelPlatzieren.
+ */
+export const STEG_ART = "bohlensteg";
 
 /**
  * Wie eine bewegliche Unterlage heisst - in der Flaechenliste und in den Daten
@@ -827,7 +835,8 @@ export interface Platzierung {
   verwaist: Ausnahme[];
 }
 
-function auflageTeil(name: string, t: TeilMasse, art?: AuflageArt): AuflageTeil {
+/** Die Masse eines Teils, wie auflage() sie braucht. Der Levelmaker setzt damit Teile auf tragende Stellen. */
+export function auflageTeil(name: string, t: TeilMasse, art?: AuflageArt): AuflageTeil {
   if (typeof t.eintauchen === "number")
     throw new Error(`kulisse-teile.json ist veraltet: "${name}" hat eintauchen als Zahl `
       + `statt { wasser, land } - erst \`npm run kulisse\``);
@@ -956,22 +965,27 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
    * eigenen Steg. Die Wahl ist "unten": Ueber dem Pfosten liegt der Steg.
    */
   const pfahl = teile["pfahl"];
-  const pfosten = L.NIEDRIG.flatMap(([von, bis], i) =>
-    stegPfosten(k(von), k(bis)).map((p, j): Platz => {
-      const x = p.links / KACHEL;
-      if (!pfahl) {
-        return { tabelle: "NIEDRIG", nr: i * 2 + j, name: "pfahl", x, xLinks: x,
-          auflage: "steckt", y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,
-          verstoss: "pfahl fehlt in kulisse-teile.json" };
-      }
-      const at: AuflageTeil = { name: "Steg-Pfosten", breite: p.breite, hoehe: 1,
-        auflage: "steckt", oberkante: 0, tragend: 1,
-        ...(pfahl.eintauchen ? { eintauchen: pfahl.eintauchen } : {}) };
-      const e = auflage(at, x, alle, "unten");
-      return { tabelle: "NIEDRIG", nr: i * 2 + j, name: "pfahl", x, xLinks: x,
-        wahl: "unten", auflage: "steckt", y: e.y, ergebnis: e, ausnahme: null, faehrtMit: null,
-        verstoss: e.ok ? null : (e.grund ?? "Verstoss ohne Grund") };
-    }));
+  const pfostenVon = (tabelle: "NIEDRIG" | "EINWEG", stege: ReadonlyArray<readonly [number, number, ...unknown[]]>): Platz[] =>
+    stege.flatMap(([von, bis], i) =>
+      stegPfosten(k(von), k(bis)).map((p, j): Platz => {
+        const x = p.links / KACHEL;
+        if (!pfahl) {
+          return { tabelle, nr: i * 2 + j, name: "pfahl", x, xLinks: x,
+            auflage: "steckt", y: null, ergebnis: LEER, ausnahme: null, faehrtMit: null,
+            verstoss: "pfahl fehlt in kulisse-teile.json" };
+        }
+        const at: AuflageTeil = { name: "Steg-Pfosten", breite: p.breite, hoehe: 1,
+          auflage: "steckt", oberkante: 0, tragend: 1,
+          ...(pfahl.eintauchen ? { eintauchen: pfahl.eintauchen } : {}) };
+        const e = auflage(at, x, alle, "unten");
+        return { tabelle, nr: i * 2 + j, name: "pfahl", x, xLinks: x,
+          wahl: "unten", auflage: "steckt", y: e.y, ergebnis: e, ausnahme: null, faehrtMit: null,
+          verstoss: e.ok ? null : (e.grund ?? "Verstoss ohne Grund") };
+      }));
+  const pfosten = pfostenVon("NIEDRIG", L.NIEDRIG);
+  // Die Stege aus dem Levelmaker (STEG_ART) stehen genauso auf Pfosten. Die Nummer zaehlt
+  // nur diese Stege, in ihrer Reihenfolge in EINWEG - so findet die Szene sie wieder.
+  const stegPfaehle = pfostenVon("EINWEG", (L.EINWEG ?? []).filter((e) => e[3] === STEG_ART));
 
   // --- Frei: getippte Hoehe.
   const imKanal = (x: number) => L.KANAL.some(([von, bis]) => x > von && x < bis);
@@ -983,7 +997,7 @@ export function levelPlatzieren(level: LevelDaten, teile: Teile): Platzierung {
     return p;
   });
 
-  aus.push(...schmuck, ...dinge, ...baelle, ...zettel, ...pokale, ...fahnen, ...pfosten, tor);
+  aus.push(...schmuck, ...dinge, ...baelle, ...zettel, ...pokale, ...fahnen, ...pfosten, ...stegPfaehle, tor);
   for (const p of aus) {
     if (!p.verstoss) continue;
     const a = ausnahmen.find((n) => n.tabelle === p.tabelle && n.x === p.x);

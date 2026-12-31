@@ -85,6 +85,9 @@ import type { Schalter } from "../logik/eingabe.js";
 import { STUFEN, STUFE_KURZ, stufeText, type Stufe } from "../logik/quiz-frage.js";
 import { JUGENDEN } from "../logik/quiz-fussball.js";
 import { fussballFuer, jugendAus, MISCHUNGEN, nurMathe, woche, wochentag, type Mischung } from "../logik/quiz.js";
+import { elternFrei, elternFreigeben, entwuerfeDa, levelmakerOnline, levelmakerSichtbar, levelmakerStand } from "./levelmaker-ablage.js";
+import { nochText } from "../logik/levelmaker-frei.js";
+import { levelmakerOeffnen, type LevelmakerProbe } from "./levelmaker-tuer.js";
 import { heute, KATALOG as QUIZ_KATALOG, klasseSetzen, quizAendernFuer, quizAn, quizStand, quizStandVon } from "./quiz-ablage.js";
 
 const SCHRIFT = "system-ui, sans-serif";
@@ -107,7 +110,8 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
   | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
   | "klasse" | "klassefrage" | "quiz" | "quizprofil" | "fehlerberichte"
-  | "einrichtung" | "einrichtunghand" | "einrichtungeltern" | "einrichtunglos";
+  | "einrichtung" | "einrichtunghand" | "einrichtungeltern" | "einrichtunglos"
+  | "levelmakerzu" | "levelmakeronline" | "levelmakereltern";
 /**
  * Wohin Esc und "Zurück" fuehren. Die Elternschranke faellt auf die Einstellungen
  * zurueck; zu den Spenden fuehrt sie mit `nachSchranke` und faellt auf "Über" zurueck.
@@ -120,7 +124,8 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
     fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
     zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit",
-    klasse: "einstellungen", klassefrage: "einstellungen", quiz: "erwachsene", quizprofil: "quiz", fehlerberichte: "erwachsene" };
+    klasse: "einstellungen", klassefrage: "einstellungen", quiz: "erwachsene", quizprofil: "quiz", fehlerberichte: "erwachsene",
+    levelmakerzu: "start", levelmakeronline: "start", levelmakereltern: "erwachsene" };
 /** Zurueck steht die Wahl auf dem Knopf, der hierher fuehrte. */
 const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
   { einstellungen: "einstellungen", hilfe: "hilfe", ueber: "ueber", schranke: "erwachsene", erwachsene: "erwachsene",
@@ -128,7 +133,8 @@ const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
     zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
-    spieler2: "zuzweit-hier", klasse: "klasse", klassefrage: "klasse", quiz: "quiz", fehlerberichte: "fehlerberichte" };
+    spieler2: "zuzweit-hier", klasse: "klasse", klassefrage: "klasse", quiz: "quiz", fehlerberichte: "fehlerberichte",
+    levelmakerzu: "levelmaker", levelmakeronline: "levelmaker", levelmakereltern: "levelmaker" };
 
 /**
  * Die Farbe je Profil: hinter dem Wolf, nicht AUF ihm - der Wolf bleibt, wie
@@ -138,7 +144,7 @@ const PROFILFARBEN: readonly number[] = [ROT, 0x2f6fd6, 0x3a9b4a, 0xf2c230, 0x8a
 /** Bildcode: wie ein Telefon, 1 2 3 oben. Die Ziffern der Tastatur tippen dasselbe Feld. */
 const CODE_FELD = { spalten: [720, 850, 980], reihen: [226, 342, 458], b: 112, h: 104 };
 
-type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "freunde";
+type KachelId = "weiter" | "level" | "zuzweit" | "fanshop" | "bestenliste" | "levelmaker" | "freunde";
 /**
  * Die Kacheln des Startbildschirms in Lesereihenfolge. Was `da: false` hat,
  * steht im Plan, aber noch nicht im Spiel - und wird darum gar nicht gezeigt,
@@ -152,22 +158,25 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "fanshop", da: true },    // Stufe 5 (ADR 0048)
   // Die weltweite Bestenliste (ADR 0060): nur im Bau mit VITE_BESTENLISTE, siehe `kachelDa`.
   { id: "bestenliste", da: true },
+  // Der Levelmaker (ADR 0094, Stufe 2): im Bau erst nach einmal `?levelmaker`, siehe `kachelDa`.
+  { id: "levelmaker", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
   // Online zu zweit (ADR 0058) hat keine eigene Kachel mehr: Es steht unter "Zu zweit" (ADR 0076).
 ];
 /** Gibt es hinter "Für Erwachsene" etwas? Profile, Online oder "Als App installieren" (ADR 0065, 0066, 0079). */
 const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut() || appKachelDa();
 /** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
-type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit" | "einrichtung";
+type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit" | "einrichtung" | "levelmaker";
 /**
  * "Als App installieren" in der Ersteinrichtung nur, wo es mit einem Tipp oder zwei Bildern geht
  * (ADR 0079, `ANGEBOT_WEGE`): Ein Hinweis aufs Browsermenue waere fuer den ersten Start zu viel.
  * Unter "Für Erwachsene" steht die Kachel weiter auch fuer die anderen Wege.
  */
 const appMoeglich = (): boolean => appKachelDa() && ANGEBOT_WEGE.includes(appWeg());
-const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa());
+const kachelDa = (k: { id: KachelId; da: boolean }): boolean => k.da && (k.id !== "bestenliste" || bestenlisteDa())
+  && (k.id !== "levelmaker" || levelmakerSichtbar());
 const WORT: Record<Exclude<KachelId, "weiter">, string> =
-  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", freunde: "Freunde" };
+  { level: "Level", zuzweit: "Zu zweit", fanshop: "Fanshop", bestenliste: "Bestenliste", levelmaker: "Levelmaker", freunde: "Freunde" };
 
 /**
  * DIE HILFE in fuenf Reitern - eine Seite mit allem waere fuer ein Kind zu
@@ -262,6 +271,10 @@ export class SzeneMenue extends Phaser.Scene {
    * Spieler 2. Gesetzt auf "Wer ist Spieler 2?", geloescht auf "Wer spielt?" und im Menue.
    */
   private fuerSpieler2 = false;
+  /** Probieren zu zweit aus dem Levelmaker: Nach "Wer ist Spieler 2?" geht es in dieses Level statt in die Auswahl. */
+  private levelmakerProbe: LevelmakerProbe | null = null;
+  /** Kam die Elternseite des Levelmakers von seiner Kachel (dann fuehrt Zurueck dorthin) oder von "Für Erwachsene"? */
+  private levelmakerVonKachel = false;
   /** Gamepad 2 auf "Wer ist Spieler 2?": was im letzten Bild gedrueckt war (wie in der Bestenliste). */
   private pad2 = { richtung: null as Richtung | null, seit: 0, a: true, b: true };
   /** Wohin es nach "Neues Profil" geht, wenn "Los!" oder "Level" danach gefragt hat. */
@@ -327,7 +340,7 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
-  create(daten?: { auf?: string; fern?: "warten" | "ende"; eltern?: "bestenliste" }): void {
+  create(daten?: { auf?: string; fern?: "warten" | "ende"; eltern?: "bestenliste"; levelmakerProbe?: LevelmakerProbe }): void {
     const { zoom, teile } = this.cache.json.get("kulisse-info") as
       { zoom: number; teile: Record<string, { oberkante: number }> };
     const wolf = this.cache.json.get("wolf-info") as { zoom: number; anker: { x: number; y: number } };
@@ -346,6 +359,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.ebene = this.add.container(0, 0).setDepth(10);
     this.gedrueckt.clear();
     this.fuerSpieler2 = false;
+    this.levelmakerProbe = daten?.levelmakerProbe ?? null;
     this.pad1 = { richtung: null, seit: 0, a: true, b: true };   // A, das ins Menue fuehrte, nicht gleich werten
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
@@ -386,6 +400,8 @@ export class SzeneMenue extends Phaser.Scene {
     else if (daten?.fern === "ende" && f && f.zustand.ende !== "verlassen" && f.zustand.ende !== "fertig") this.zeigen("fernende");
     else if (daten?.fern) { fernVergessen(); this.zeigen("online", { auf: "raum-oeffnen" }); }
     else if (wartenderLink()) this.zeigen("linkfrage");
+    // Probieren zu zweit aus dem Levelmaker (ADR 0094): erst waehlt Spieler 2 sein Profil, wie vor jedem Level zu zweit.
+    else if (this.levelmakerProbe) this.zeigen("spieler2");
     else if (daten?.eltern === "bestenliste") {
       // Aus der Bestenliste: erst die Schranke, dann der Schalter "Online"; "An" und "Zurück" fuehren in die Liste.
       this.zurSchranke("bestenliste", "start", "bestenliste");
@@ -458,6 +474,9 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "quiz") vor = this.quizElternSeite();
     else if (seite === "quizprofil") this.quizProfilSeite();
     else if (seite === "fehlerberichte") vor = this.fehlerberichteSeite();
+    else if (seite === "levelmakerzu") vor = this.levelmakerZuSeite(wie.falsch ?? false);
+    else if (seite === "levelmakeronline") vor = this.levelmakerOnlineSeite(wie.falsch ?? false);
+    else if (seite === "levelmakereltern") vor = this.levelmakerElternSeite();
     else vor = this.loeschSeite();
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
@@ -491,6 +510,10 @@ export class SzeneMenue extends Phaser.Scene {
       this.kachelBild(id, platz.x, platz.y - platz.h * 0.1, platz.b * 0.66, platz.h * 0.52);
       // Offen zeigt der Fanshop oben links den Punktestand (ADR 0066).
       if (id === "fanshop" && fanshopOffen()) this.punkteStand(platz.x - platz.b / 2 + 18, platz.y - platz.h / 2 + 26, punkte());
+      // Gesperrt steht oben, wie viele Level noch fehlen.
+      const lm = id === "levelmaker" ? levelmakerStand() : null;
+      if (lm && !lm.frei) this.passend(this.schrift(platz.x, platz.y - platz.h / 2 + 24, nochText(lm.fehlen), 24, { fett: true, farbe: "#3a3f46" })
+        .setName("levelmaker-noch"), platz.b - 28);
     }
     // Klein in der Ecke, aber gross genug fuer einen Finger (80 px).
     this.rundKnopf("einstellungen", 1100, 74, () => this.zeigen("einstellungen"), (x, y) => this.zahnrad(x, y));
@@ -517,6 +540,12 @@ export class SzeneMenue extends Phaser.Scene {
       // Ohne Online ein Schloss (ADR 0066): Antippen erklaert es, in den Laden geht es nicht.
       case "fanshop": if (fanshopOffen()) this.erstProfil(() => this.scene.start("fanshop")); else this.zeigen("fanshopzu"); return;
       case "bestenliste": this.erstProfil(() => this.scene.start("bestenliste", {})); return;
+      // Gesperrt: warum und wie lange noch. Ohne Online: grau, mit dem Weg zu einem Erwachsenen (ADR 0066).
+      case "levelmaker":
+        if (!levelmakerStand().frei) this.zeigen("levelmakerzu");
+        else if (!levelmakerOnline()) this.zeigen("levelmakeronline");
+        else this.erstProfil(() => void levelmakerOeffnen(this));
+        return;
       case "freunde": return;   // spaetere Stufe
     }
   }
@@ -530,7 +559,13 @@ export class SzeneMenue extends Phaser.Scene {
   /** Erst waehlt Spieler 2 sein Profil (ADR 0083), dann geht es in die Levelauswahl zu zweit. */
   private zuZweitStarten(): void { this.erstProfil(() => this.zeigen("spieler2")); }
 
-  private zuZweitLos(): void { this.fuerSpieler2 = false; this.scene.start("auswahl", { spieler: 2 }); }
+  private zuZweitLos(): void {
+    this.fuerSpieler2 = false;
+    const probe = this.levelmakerProbe;
+    this.levelmakerProbe = null;
+    if (probe) this.scene.start("probe", probe);
+    else this.scene.start("auswahl", { spieler: 2 });
+  }
 
   /**
    * WER IST SPIELER 2? (ADR 0083) Je Profil auf diesem Geraet eine Kachel, ausser
@@ -1060,9 +1095,13 @@ export class SzeneMenue extends Phaser.Scene {
     // Fehlerberichte (ADR 0088): nur im Bau, der sie senden kann.
     if (fehlerberichteGebaut()) zeilen.push(["fehlerberichte", "Fehlerberichte", "An oder aus. Hilft, Fehler im Spiel zu finden.",
       () => this.zeigen("fehlerberichte")]);
-    // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten, fuenf noch enger.
-    const eng = zeilen.length > 3, fuenf = zeilen.length > 4;
-    const oben = fuenf ? 194 : eng ? 214 : 236, abstand = fuenf ? 66 : eng ? 82 : 96, hoehe = fuenf ? 58 : eng ? 72 : 80;
+    // Der Levelmaker (ADR 0094): frueher freischalten, nur wo es die Kachel schon gibt.
+    if (levelmakerSichtbar()) zeilen.push(["levelmaker-eltern", "Levelmaker", "Früher freischalten, für alle Profile hier.",
+      () => { this.levelmakerVonKachel = false; this.zeigen("levelmakereltern"); }]);
+    // Vier Zeilen passen nur enger zwischen Ueberschrift und den Satz unten, fuenf und sechs noch enger.
+    const eng = zeilen.length > 3, fuenf = zeilen.length > 4, sechs = zeilen.length > 5;
+    const oben = sechs ? 184 : fuenf ? 194 : eng ? 214 : 236, abstand = sechs ? 56 : fuenf ? 66 : eng ? 82 : 96,
+      hoehe = sechs ? 50 : fuenf ? 58 : eng ? 72 : 80;
     for (const [i, [name, wort, satz, tun]] of zeilen.entries()) {
       const y = oben + i * abstand;
       this.knopf(name, 330, y, 300, hoehe, wort, tun);
@@ -1336,9 +1375,73 @@ export class SzeneMenue extends Phaser.Scene {
         if (angeschaltet) this.erstProfil(() => this.zeigen("online"));
         else this.zeigen("onlinezu", { auf: "erwachsene" });
         return;
+      case "levelmaker":
+        if (angeschaltet) this.erstProfil(() => void levelmakerOeffnen(this));
+        else this.zeigen("levelmakeronline", { auf: "erwachsene" });
+        return;
       // Aus der Ersteinrichtung (ADR 0092): zurueck auf die Elternseite, die Wahl auf dem, was jetzt gilt.
       case "einrichtung": this.zeigen("einrichtungeltern", { auf: onlineAn() ? "online-an" : "online-aus" }); return;
     }
+  }
+
+  /**
+   * DER LEVELMAKER IST NOCH ZU (ADR 0094, Stufe 2): Er geht auf, wenn alle Level der
+   * Saison einmal geschafft sind. Ein Bild, ein Satz, wie viele noch fehlen, und
+   * der Weg zu einem Erwachsenen, der ihn frueher freischalten kann.
+   */
+  private levelmakerZuSeite(falsch: boolean): number {
+    this.tafel();
+    this.schrift(640, 132, "Levelmaker", 44, { fett: true });
+    this.levelmakerBild(350, 400);
+    this.schloss(470, 300, 3.2);
+    const fehlen = levelmakerStand().fehlen;
+    this.schrift(820, 300, "Hier baust du eigene Level.\nSchaff dafür erst jedes Level einmal.", 32, { fett: true, breite: 560 });
+    this.schrift(820, 420, `${nochText(fehlen)}.`, 30, { farbe: "#3a3f46" }).setName("levelmaker-noch-satz");
+    const z = this.zurueckKnopf(586, 500);
+    this.knopf("erwachsene", 820, 586, 320, 84, "Für Erwachsene", () => {
+      this.nachSchranke = { dann: () => { this.levelmakerVonKachel = true; this.zeigen("levelmakereltern"); }, zurueck: "levelmakerzu", auf: "erwachsene" };
+      this.zeigen("schranke");
+    });
+    if (falsch) this.falschZeile(820, 500);
+    return this.knoepfe.indexOf(z);
+  }
+
+  /** Frei, aber Online ist aus (ADR 0066): grau, und wer schon Entwuerfe hat, baut daran weiter. */
+  private levelmakerOnlineSeite(falsch: boolean): number {
+    this.tafel();
+    this.schrift(640, 132, "Levelmaker", 44, { fett: true });
+    this.levelmakerBild(350, 400);
+    this.schrift(820, 300, "Neue Level gibt es nur mit Internetverbindung.\nDas kann ein Erwachsener einschalten.", 32, { fett: true, breite: 560 });
+    // Was schon da ist, laesst sich ohne Internet weiterbauen: dann drei Knoepfe, sonst zwei in der Mitte.
+    const da = entwuerfeDa();
+    const z = this.zurueckKnopf(586, da ? 300 : 480);
+    this.knopf("erwachsene", da ? 620 : 820, 586, 300, 84, "Für Erwachsene", () => this.zurSchranke("levelmaker", "levelmakeronline", "erwachsene"));
+    if (da) this.knopf("entwuerfe", 960, 586, 320, 84, "Meine Level", () => this.erstProfil(() => void levelmakerOeffnen(this)));
+    if (falsch) this.falschZeile(820, 470);
+    return this.knoepfe.indexOf(z);
+  }
+
+  /** Hinter der Schranke: den Levelmaker frueher freischalten, fuer alle Profile auf diesem Geraet. */
+  private levelmakerElternSeite(): number {
+    this.tafel();
+    this.schrift(640, 132, "Levelmaker", 44, { fett: true });
+    const an = elternFrei(), y = 250;
+    this.passend(this.schrift(160, y, "Schon jetzt freischalten", 30, { fett: true, ursprung: [0, 0.5], mitte: false }), 560);
+    for (const [i, w] of [true, false].entries())
+      this.knopf(`levelmaker-${w ? "an" : "aus"}`, 780 + i * 190, y, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+        () => { elternFreigeben(w); this.zeigen("levelmakereltern", { auf: `levelmaker-${w ? "an" : "aus"}` }); }, an === w);
+    this.schrift(640, 400, "Sonst geht der Levelmaker auf, wenn ein Kind jedes Level einmal geschafft hat. "
+      + "Eigene Level bleiben auf diesem Gerät.", 24, { farbe: "#3a3f46", breite: 900 });
+    this.zurueckKnopf(586);
+    return an ? 0 : 1;
+  }
+
+  /** Das Bild der Kachel, gross: Boden, Heuballen, Ball und Fahne. */
+  private levelmakerBild(x: number, y: number): void {
+    const t = (frame: string, dx: number, dy: number, b: number, h: number, ox = 0.5) =>
+      this.einpassen(this.neu(this.add.image(x + dx, y + dy, "kulisse", frame)), b, h, ox, 1);
+    t("moor-links", -150, 120, 160, 110, 0); t("moor-rechts", 150, 120, 160, 110, 1);
+    t("heuballen", -60, 60, 90, 90); t("ball", 30, 56, 48, 48); t("eckfahne-an", 100, 60, 70, 150, 0.2);
   }
 
   /**
@@ -2342,6 +2445,14 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   private zurueck(): void {
+    // Vom Probieren zu zweit zurueck in den Levelmaker, an dieselbe Stelle.
+    if (this.seite === "spieler2" && this.levelmakerProbe) {
+      const zurueck = this.levelmakerProbe.probieren.zurueck;
+      this.levelmakerProbe = null; this.fuerSpieler2 = false;
+      void levelmakerOeffnen(this, { zurueck });
+      return;
+    }
+    if (this.seite === "levelmakereltern" && this.levelmakerVonKachel) { this.zeigen("start", { auf: "levelmaker" }); return; }
     // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
     if (this.seite === "profile" && !angemeldet()) return;
     // Die Ersteinrichtung (ADR 0092): Vor dem Namen gibt es nichts. Danach heisst Zurueck "Später" bzw. "Fertig",
@@ -2506,6 +2617,21 @@ export class SzeneMenue extends Phaser.Scene {
         return;
       }
       case "freunde": wolf(-b * 0.2, "jubel-06", 0.8); wolf(b * 0.2, "jubel-06", 0.8).setFlipX(true); return;
+      case "levelmaker": {
+        // Ein kleines Level: ein Stueck Boden, darauf ein Heuballen, ein Ball und eine Fahne. Alles aus dem Menuepaket.
+        const boden = y + h / 2, bilder = [
+          this.einpassen(this.neu(this.add.image(x - b * 0.42, boden, "kulisse", "moor-links")), b * 0.5, h * 0.36, 0, 1),
+          this.einpassen(this.neu(this.add.image(x + b * 0.42, boden, "kulisse", "moor-rechts")), b * 0.5, h * 0.36, 1, 1),
+          this.einpassen(this.neu(this.add.image(x - b * 0.18, boden - h * 0.2, "kulisse", "heuballen")), b * 0.26, h * 0.4, 0.5, 1),
+          this.einpassen(this.neu(this.add.image(x + b * 0.1, boden - h * 0.22, "kulisse", "ball")), b * 0.16, h * 0.2, 0.5, 1),
+          this.einpassen(this.neu(this.add.image(x + b * 0.3, boden - h * 0.2, "kulisse", "eckfahne-an")), b * 0.2, h * 0.56, 0.2, 1),
+        ];
+        const stand = levelmakerStand();
+        for (const i of bilder) i.setName("levelmaker-bild");
+        if (!stand.frei || !levelmakerOnline()) for (const i of bilder) i.setAlpha(0.4);
+        if (!stand.frei) this.schloss(x + b * 0.3, y + h * 0.02, Math.min(2.2, h / 52)).setName("levelmaker-schloss");
+        return;
+      }
     }
   }
 

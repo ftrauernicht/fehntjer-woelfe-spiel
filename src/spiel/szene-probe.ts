@@ -62,6 +62,7 @@ type RegelTeile = { sprung: Regel; blase: Regel };
 import { Laufbuch } from "./laufbuch.js";
 import { Schiri } from "./schiri.js";
 import type { PausenDaten, PausenWahl } from "./szene-pause.js";
+import { levelmakerOeffnen, type Probieren } from "./levelmaker-tuer.js";
 import type { QuizDaten } from "./szene-quiz.js";
 import { BonusKnopf } from "./bonus-knopf.js";
 import { quizAn, quizLage } from "./quiz-ablage.js";
@@ -69,7 +70,7 @@ import { bestenlisteDa, laufMerken } from "./lauf-ablage.js";
 import { aktiv, gespeichert, mitspieler } from "./profil-ablage.js";
 import type { Profil } from "../logik/profile.js";
 import { drehHinweisWieder } from "./dreh-hinweis.js";
-import { EINWEG_DICKE, levelPlatzieren, traegerName, type Platz, type Platzierung, type Teile }
+import { EINWEG_DICKE, levelPlatzieren, STEG_ART, traegerName, type Platz, type Platzierung, type Teile }
   from "../logik/auflage.js";
 import { schraegen, landetAuf, anteilBei, punktAuf, neigung, fluegelWinkel, FLUEGEL_ZAHL,
          RUTSCH_TEMPO, RUTSCH_ZUG, type MuehlenEintrag } from "../logik/schraegen.js";
@@ -449,6 +450,12 @@ export class SzeneProbe extends Phaser.Scene {
   private declare karten: Phaser.GameObjects.Rectangle[];
   private fahnen: Array<{ bild: Phaser.GameObjects.Image; x: number }> = [];
   private letzteRettung = 0;
+  /**
+   * PROBIEREN AUS DEM LEVELMAKER (ADR 0094, Stufe 2): wo der Lauf beginnt und wohin es
+   * danach zurueckgeht. Ein Probelauf zaehlt nicht - keine Punkte, kein Erfolg, kein
+   * Fortschritt in der Saison, nichts fuer die Bestenliste. null: ein Level wie jedes.
+   */
+  private probieren: Probieren | null = null;
   private masz = 0.5;
   /** Die EINE Zufallsquelle des Spiels. Siehe logik/zufall.ts. */
   private zufall: Zufall = zufallAus(1);
@@ -484,7 +491,9 @@ export class SzeneProbe extends Phaser.Scene {
    * `scene.start("probe", { level })` waehlt; ein `restart()` ohne Angabe bleibt im Level.
    * Wer ein Level nennt und keine Spielerzahl, spielt allein.
    */
-  init(daten?: { level?: string; spieler?: number; fern?: boolean }): void {
+  init(daten?: { level?: string; spieler?: number; fern?: boolean; probieren?: Probieren }): void {
+    // Ein restart() ohne Angabe bekommt dieselben Daten wieder (Phaser): "Nochmal" probiert an derselben Stelle.
+    this.probieren = daten?.probieren ?? null;
     // Online nur mit laufender Sitzung (spiel/fern-spiel.ts) - nie aus einer Adresszeile.
     this.fern = daten?.fern === true && fernLaeuft() ? new FernAnzeige() : null;
     // Auch bei gleichem Namen neu, wenn inzwischen ein Bauplan an der Stelle des Levels steht (ADR 0094).
@@ -1137,6 +1146,20 @@ export class SzeneProbe extends Phaser.Scene {
       (r.body as Phaser.Physics.Arcade.StaticBody).updateFromGameObject();
     }
 
+    /*
+     * --- STEGE AUS DEM LEVELMAKER (ADR 0094, Stufe 2): Einwegboeden mit der Art STEG_ART.
+     *     Den Koerper hat das Dorf schon gebaut (von oben tragend, von unten offen); hier
+     *     nur das Bild: dieselben Bohlen wie oben, die Brettkante buendig mit der Oberkante
+     *     des Koerpers, Pfosten bis in den Boden darunter (levelPlatzieren, Tabelle EINWEG).
+     *     Das Rechteck, das stegBauen fuer einen festen Steg liefert, braucht es nicht.
+     */
+    const stegPfaehle = teileVon("EINWEG");
+    for (const [i, [von, bis, zeile]] of (this.level.EINWEG ?? []).filter((e) => e[3] === STEG_ART).entries())
+      stegBauen(this, "kulisse", { bohle: "bohlen-mittel", pfahl: "pfahl" },
+        W.k(von), W.k(bis), W.k(zeile) - kbm.oberkante + kbm.hoehe,
+        [0, 1].map((j) => unterkante(stegPfaehle.find((p) => p.nr === i * 2 + j)!)),
+        kbm.hoehe, TIEFE_WOLF).destroy();
+
     // --- Schmuck steht nur da und wirkt nicht mit.
     for (const p of teileVon("SCHMUCK")) if (k.teile[p.name]) bild(p);
 
@@ -1334,13 +1357,14 @@ export class SzeneProbe extends Phaser.Scene {
 
     this.mitfahrerSuchen();
     if (this.spielerZahl > 1) this.koopAnlegen(breite, hoehe, oben);
+    if (this.probieren) this.probierenAb(this.probieren.ab);
 
     // Angekuendigte Messung: ab hier tickt nur noch die Messung selbst.
     if (messung) this.schleifeSchlafen();
     // Die Bestenliste (ADR 0060): ab dem ersten Bild mitschreiben - nur im Bau mit Bestenliste.
     // Je create() ein neues: Dieselbe Szene spielt nacheinander verschiedene Level.
     this.laufbuch?.weg();
-    this.laufbuch = bestenlisteDa() && !messung ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
+    this.laufbuch = bestenlisteDa() && !messung && !this.probieren ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
     this.laufbuch?.beginnen();
     // Nur im Entwicklungsbau: Pruefwerkzeuge uebernehmen hier, bevor das erste Bild laeuft.
     if (import.meta.env.DEV) (globalThis as { __nachCreate?: (s: SzeneProbe) => void }).__nachCreate?.(this);
@@ -3514,7 +3538,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.hinweisText.setVisible(false);
     this.scene.pause();
     this.scene.launch("pause", { waehlen: (was: PausenWahl) => this.nachPause(was), zuZweit: this.spielerZahl === 2,
-      ...(frage ? { frage } : {}) } satisfies PausenDaten);
+      ...(frage ? { frage } : {}), ...(this.probieren ? { zumBauen: true } : {}) } satisfies PausenDaten);
     return true;
   }
 
@@ -3558,7 +3582,27 @@ export class SzeneProbe extends Phaser.Scene {
     if (was === "weiter") { this.touch.loslassen(); this.scene.resume(); return; }
     // Wie R: Der Auftrag kommt im selben Level nicht wieder gross (ADR 0068).
     if (was === "nochmal") { this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return; }
+    if (this.probieren) { this.zumBauen(); return; }
     this.scene.start("auswahl", { level: this.levelName, spieler: this.spielerZahl });
+  }
+
+  /** Zurueck in den Levelmaker, an dieselbe Stelle. */
+  private zumBauen(): void {
+    const zurueck = this.probieren?.zurueck;
+    if (zurueck) void levelmakerOeffnen(this, { zurueck });
+  }
+
+  /**
+   * DER PROBELAUF BEGINNT AN EINER FAHNE: Sie gilt als geholt, und jeder Wolf steht
+   * an ihr, wie nach einem Sturz (`einsetzen`). Die Kamera springt gleich hin.
+   */
+  private probierenAb(ab: number): void {
+    const x = this.level.RETTUNG[ab];
+    if (!ab || x === undefined) return;
+    this.letzteRettung = ab;
+    for (const [i, f] of this.fahnen.entries()) if (i <= ab) f.bild.setTexture("kulisse", "eckfahne-an");
+    for (const z of this.woelfe) this.alsWolf(z, () => this.einsetzen(einsetzKachel(x, z.nr)));
+    if (this.spielerZahl === 1) this.cameras.main.centerOn(this.wolf.x, this.wolf.y);
   }
 
   /** Start an einem Gamepad, eben gedrueckt (nicht gehalten). Nur Bedienung, nie Spieleingabe. */
@@ -3667,6 +3711,7 @@ export class SzeneProbe extends Phaser.Scene {
     }
     if (!this.geschafft) return false;
     // ☰ und Esc halten vor dem Tor an (ADR 0069). Am Ziel ist nichts mehr zu verlieren: zur Auswahl, wie es im Bild steht.
+    if (this.probieren && (this.gedrueckt("auswahl") || this.gedrueckt("weiter"))) { this.zumBauen(); return true; }
     if (this.gedrueckt("auswahl")) { this.scene.start("auswahl", { level: this.levelName, spieler }); return true; }
     if (this.gedrueckt("weiter")) {
       const n = naechstesLevel(this.levelName);
@@ -4250,7 +4295,8 @@ export class SzeneProbe extends Phaser.Scene {
        */
       const zuZweit = lagen.length > 1;
       let laufPunkte = 0;
-      if (this.fern ? this.verwundbar : !this.botDabei) {
+      // Probieren aus dem Levelmaker zaehlt nicht (ADR 0094, Stufe 2).
+      if (!this.probieren && (this.fern ? this.verwundbar : !this.botDabei)) {
         const zweiter = zuZweit ? this.profil2 : null;
         const vorher = punkte(), vorher2 = zweiter ? punkteVon(zweiter.id) : 0;
         const erfolg = { rang: rangAmTor(this.torStand(), m), baelle: this.getreten, zeit: this.uhr };
@@ -4278,12 +4324,12 @@ export class SzeneProbe extends Phaser.Scene {
        * zweit gibt es keins - zwei Kinder in verschiedenen Klassen an einer
        * Frage, und wessen Bonus waere es? Der Knopf aendert am Lauf nichts mehr.
        */
-      if (!zuZweit && this.quizErlaubt()) this.bonusKnopfZeigen(laufPunkte);
+      if (!zuZweit && !this.probieren && this.quizErlaubt()) this.bonusKnopfZeigen(laufPunkte);
       // Fuer die Bestenliste allein UND zu zweit (ADR 0060): der Lauf bis einschliesslich dieses Bildes.
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
       // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst
       // fuehrt beide zu einem Eintrag zusammen (ADR 0086). Ohne Profil fuer Spieler 2: "& Gast".
-      if (lauf && !this.botDabei && gespeichert()) {
+      if (lauf && !this.botDabei && !this.probieren && gespeichert()) {
         void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined);
         if (zuZweit && this.profil2) void laufMerken(this.profil2.id, lauf, { spieler: 2 });
       }
@@ -4302,7 +4348,9 @@ export class SzeneProbe extends Phaser.Scene {
         });
       }
       const naechstes = naechstesLevel(this.levelName);
-      this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
+      if (this.probieren) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
+        + (this.touchKnoepfe?.sichtbar ? "\n\nAls Nächstes: zurück zum Bauen" : "\n\nEnter: zurück zum Bauen\nR: nochmal")).setVisible(true);
+      else this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (alle ? `\nAlle ${this.baelleGesamt} Bälle weggetreten.` : "")
         // Mit dem Finger stehen die Knoepfe da (▶▶ weiter, ↻ nochmal, ☰ Levels): keine Tasten nennen.
         + (this.touchKnoepfe?.sichtbar
