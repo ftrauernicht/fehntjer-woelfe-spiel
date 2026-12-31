@@ -193,3 +193,63 @@ export async function pglite(ordner = undefined) {
     schliessen: () => db.close(),
   };
 }
+
+// --- RECHTE FUER DEN LEITSTAND (ADR 0096) -----------------------------------------------
+
+const ROLLENNAME = /^[a-z_][a-z0-9_]{0,62}$/;
+
+/**
+ * Der Leitstand liest einige Tabellen dieses Schemas, mit eigener Rolle und nur
+ * den Spalten, die er braucht (nie den Hash des Geheimnisses). Die Tabellen
+ * gehoeren der Rolle des Abgleichs, darum vergibt er die Rechte - bei jedem
+ * Start, denn GRANT ist wiederholbar. Gibt es eine Rolle nicht (kein Leitstand,
+ * Pruefungen ohne Rollen), passiert fuer sie nichts. Gibt zurueck, wem etwas
+ * gegeben wurde.
+ *
+ *   dienst    die Rolle des laufenden Leitstands: lesen, was er anzeigt
+ *   besitzer  die Rolle, der das Schema "leitstand" gehoert: nur die IDs der Profile,
+ *             damit ihre Funktion Protokolleintraege geloeschter Profile leeren kann
+ */
+export async function leitstandRechte(db, { dienst = "leitstand_dienst", besitzer = "leitstand" } = {}) {
+  const da = async (rolle) => !!rolle && ROLLENNAME.test(rolle)
+    && (await db.abfrage("SELECT 1 FROM pg_roles WHERE rolname = $1", [rolle])).rows.length > 0;
+  const schema = (await db.abfrage("SELECT current_schema() AS s")).rows[0].s;
+  const s = `"${String(schema).replace(/"/g, '""')}"`;
+  const vergeben = [];
+  if (await da(dienst)) {
+    await db.transaktion(async (q) => {
+      await q(`GRANT USAGE ON SCHEMA ${s} TO ${dienst}`);
+      await q(`GRANT SELECT (id, stand, abgleich) ON abgleich_profil TO ${dienst}`);
+      await q(`GRANT SELECT ON bestenliste_lauf, fehler_bericht, abgleich_migration TO ${dienst}`);
+    });
+    vergeben.push(dienst);
+  }
+  if (await da(besitzer)) {
+    await db.transaktion(async (q) => {
+      await q(`GRANT USAGE ON SCHEMA ${s} TO ${besitzer}`);
+      await q(`GRANT SELECT (id) ON abgleich_profil TO ${besitzer}`);
+    });
+    vergeben.push(besitzer);
+  }
+  return vergeben;
+}
+
+/**
+ * Nach dem Loeschen von Profilen: Protokolleintraege des Leitstands zu Profilen,
+ * die es nicht mehr gibt, verlieren sofort Profil-ID und Werte (ADR 0096,
+ * Entscheidung des Betreibers). Die Funktion gehoert dem Leitstand und prueft
+ * selbst, welche Profile fehlen; der Abgleich darf sie nur aufrufen. Ohne
+ * Leitstand gibt es sie nicht - dann passiert nichts. Fehler nur ins Log: Das
+ * Loeschen selbst ist schon geschehen.
+ */
+export async function leitstandProtokollLeeren(db, schema = "leitstand") {
+  if (!ROLLENNAME.test(schema)) return 0;
+  try {
+    const da = (await db.abfrage("SELECT to_regprocedure($1) AS f", [`${schema}.protokoll_geloeschte()`])).rows[0].f;
+    if (!da) return 0;
+    return Number((await db.abfrage(`SELECT ${schema}.protokoll_geloeschte() AS n`)).rows[0].n);
+  } catch (f) {
+    console.error("Leitstand-Protokoll leeren:", f.message);
+    return 0;
+  }
+}

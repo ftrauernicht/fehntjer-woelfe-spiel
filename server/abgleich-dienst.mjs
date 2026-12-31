@@ -27,6 +27,10 @@
  *   ABGLEICH_BESTENLISTE "an": die Wege der Bestenliste (server/bestenliste.mjs,
  *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
  *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
+ *   ABGLEICH_LEITSTAND_DIENST, ABGLEICH_LEITSTAND_BESITZER, ABGLEICH_LEITSTAND_SCHEMA
+ *                        Rollen und Schema des Leitstands (ADR 0096), Vorgabe leitstand_dienst,
+ *                        leitstand, leitstand. Gibt es die Rollen, bekommen sie beim Start
+ *                        Leserechte auf genau die Spalten, die der Leitstand zeigt.
  *   FEHLER_LESEN_TOKEN   wer die Fehlerberichte lesen darf (ADR 0088): GET /fehler/uebersicht
  *                        mit "Authorization: Bearer <Token>", mindestens 24 Zeichen.
  *                        Oder FEHLER_LESEN_TOKEN_DATEI (Docker-Secret). Fehlt beides,
@@ -59,7 +63,6 @@
  * (src/logik/abgleich.ts) - Geraet und Dienst rechnen garantiert gleich.
  */
 import { createServer } from "node:http";
-import { isIP } from "node:net";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,10 +70,14 @@ import { profilZusammen } from "../src/logik/abgleich.ts";
 import {
   KOPPEL_FRIST_MS, KOPPEL_LAENGE, STAND_HOECHSTENS, istGeheimnis, istId, istKoppelCode, koppelCodeAus, standPruefen, standText,
 } from "../src/logik/kopplung.ts";
-import { einrichten, pglite, postgres, wartenAuf, zielAusUmgebung } from "./datenbank.mjs";
+import { einrichten, leitstandProtokollLeeren, leitstandRechte, pglite, postgres, wartenAuf, zielAusUmgebung } from "./datenbank.mjs";
 import { bestenlisteWege } from "./bestenliste.mjs";
 import { fehlerWege, tokenAusUmgebung } from "./fehlerberichte.mjs";
 import { LAUF_HOECHSTENS_BYTES } from "../src/logik/lauf.ts";
+import { clientIp, proxyPruefer, zaehler } from "./netz.mjs";
+
+// Wie bisher von hier zu haben (werkzeug/dienst-pruefen.mjs).
+export { clientIp, proxyPruefer };
 
 /** Voreinstellungen; das Pruefskript setzt kleinere, um sie zu erreichen. */
 export const GRENZEN = {
@@ -110,52 +117,6 @@ function entschluesseln(code, b64) {
 
 class Fehler extends Error { constructor(status, text) { super(text); this.status = status; } }
 
-/** Zaehler je Schluessel und Zeitfenster. Vergisst alles, was aelter ist. */
-function zaehler(fensterMs, uhr) {
-  const m = new Map();
-  return {
-    zaehlen(k) {
-      const jetzt = uhr(), e = m.get(k);
-      if (!e || jetzt - e.ab >= fensterMs) { m.set(k, { ab: jetzt, n: 1 }); return 1; }
-      return ++e.n;
-    },
-    stand(k) { const e = m.get(k); return e && uhr() - e.ab < fensterMs ? e.n : 0; },
-    aufraeumen() { const jetzt = uhr(); for (const [k, e] of m) if (jetzt - e.ab >= fensterMs) m.delete(k); },
-  };
-}
-
-// --- WER FRAGT? (hinter einem Reverse Proxy) -------------------------------------
-
-const ohneV6Huelle = (ip) => (ip?.startsWith("::ffff:") && isIP(ip.slice(7)) === 4 ? ip.slice(7) : ip ?? "");
-const v4Zahl = (ip) => ip.split(".").reduce((z, t) => z * 256 + Number(t), 0);
-
-/** "127.0.0.1,172.16.0.0/12,::1" -> Pruefer, ob eine Adresse ein vertrauter Proxy ist. */
-export function proxyPruefer(liste) {
-  const regeln = String(liste ?? "").split(",").map((t) => t.trim()).filter(Boolean).map((t) => {
-    const [ip, bits] = t.split("/");
-    if (bits !== undefined && isIP(ip) === 4) {
-      const n = Number(bits), maske = n === 0 ? 0 : (0xffffffff << (32 - n)) >>> 0, netz = (v4Zahl(ip) & maske) >>> 0;
-      return (a) => isIP(a) === 4 && ((v4Zahl(a) & maske) >>> 0) === netz;
-    }
-    return (a) => a === ip;
-  });
-  return (adresse) => { const a = ohneV6Huelle(adresse); return regeln.some((r) => r(a)); };
-}
-
-/**
- * Die Adresse des Fragenden. X-Forwarded-For zaehlt nur, wenn die Verbindung
- * von einem vertrauten Proxy kommt; dann von rechts gelesen, bis zur ersten
- * Adresse, die kein vertrauter Proxy ist. Sonst koennte jeder sich mit einem
- * erfundenen Kopf eine neue Ratenbegrenzung holen.
- */
-export function clientIp(req, vertraut) {
-  const direkt = ohneV6Huelle(req.socket.remoteAddress);
-  if (!vertraut(direkt)) return direkt;
-  const kette = String(req.headers["x-forwarded-for"] ?? "").split(",").map((t) => ohneV6Huelle(t.trim())).filter((t) => isIP(t));
-  for (let i = kette.length - 1; i >= 0; i--) if (!vertraut(kette[i])) return kette[i];
-  return kette[0] ?? direkt;
-}
-
 // --- DER DIENST --------------------------------------------------------------------
 
 /**
@@ -165,18 +126,21 @@ export function clientIp(req, vertraut) {
 export async function dienstStarten({
   port = 5290, host = "127.0.0.1", datenbank, uhr = Date.now, grenzen = {},
   pfad = "", herkunft = "", proxy = "", bestenliste = false, bestenlisteGrenzen = {},
-  fehlerToken = "", fehlerGrenzen = {},
+  fehlerToken = "", fehlerGrenzen = {}, leitstand = {},
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
   await einrichten(db);
+  const ls = { dienst: "leitstand_dienst", besitzer: "leitstand", schema: "leitstand", ...leitstand };
+  await leitstandRechte(db, ls);
   const vorn = pfad.replace(/\/+$/, "");
   const vertraut = proxyPruefer(proxy);
   const herkuenfte = String(herkunft ?? "").split(",").map((t) => t.trim()).filter(Boolean);
 
   const aufraeumen = async () => {
     const grenze = uhr() - G.aufbewahrenMs;
-    await db.abfrage("DELETE FROM abgleich_profil WHERE abgleich < $1", [grenze]);
+    const weg = await db.abfrage("DELETE FROM abgleich_profil WHERE abgleich < $1", [grenze]);
+    if (weg.rowCount > 0) await leitstandProtokollLeeren(db, ls.schema);
     await db.abfrage("DELETE FROM abgleich_geloescht WHERE zeit < $1", [grenze]);
     await db.abfrage("DELETE FROM abgleich_kopplung WHERE ablauf <= $1", [uhr()]);
   };
@@ -247,14 +211,18 @@ export async function dienstStarten({
       await q("DELETE FROM abgleich_kopplung WHERE id = $1", [id]);
       return { ok: true };
     }),
-    "DELETE /profil": ({ id, geheimnis }) => db.transaktion(async (q) => {
-      await anmelden(q, id, geheimnis, { sperren: true });
-      await q("DELETE FROM abgleich_profil WHERE id = $1", [id]);
-      await q("DELETE FROM abgleich_kopplung WHERE id = $1", [id]);
-      // Ein Grab, damit ein zweites Geraet das Profil nicht beim naechsten Abgleich wieder anlegt.
-      await q("INSERT INTO abgleich_geloescht (id_hash, zeit) VALUES ($1, $2) ON CONFLICT (id_hash) DO UPDATE SET zeit = $2", [idHash(id), uhr()]);
+    "DELETE /profil": async ({ id, geheimnis }) => {
+      await db.transaktion(async (q) => {
+        await anmelden(q, id, geheimnis, { sperren: true });
+        await q("DELETE FROM abgleich_profil WHERE id = $1", [id]);
+        await q("DELETE FROM abgleich_kopplung WHERE id = $1", [id]);
+        // Ein Grab, damit ein zweites Geraet das Profil nicht beim naechsten Abgleich wieder anlegt.
+        await q("INSERT INTO abgleich_geloescht (id_hash, zeit) VALUES ($1, $2) ON CONFLICT (id_hash) DO UPDATE SET zeit = $2", [idHash(id), uhr()]);
+      });
+      // Erst nach dem Loeschen, ausserhalb der Transaktion: Scheitert es, bleibt das Profil trotzdem weg.
+      await leitstandProtokollLeeren(db, ls.schema);
       return { ok: true };
-    }),
+    },
     "GET /gesund": async () => {
       try { await db.abfrage("SELECT 1"); } catch { throw new Fehler(503, "Datenbank antwortet nicht"); }
       return { ok: true };
@@ -379,6 +347,11 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     pfad: e.ABGLEICH_PFAD ?? "", herkunft: e.ABGLEICH_HERKUNFT ?? "", proxy: e.ABGLEICH_VERTRAUTER_PROXY ?? "",
     bestenliste: e.ABGLEICH_BESTENLISTE === "an",
     fehlerToken: await tokenAusUmgebung(e),
+    leitstand: {
+      ...(e.ABGLEICH_LEITSTAND_DIENST ? { dienst: e.ABGLEICH_LEITSTAND_DIENST } : {}),
+      ...(e.ABGLEICH_LEITSTAND_BESITZER ? { besitzer: e.ABGLEICH_LEITSTAND_BESITZER } : {}),
+      ...(e.ABGLEICH_LEITSTAND_SCHEMA ? { schema: e.ABGLEICH_LEITSTAND_SCHEMA } : {}),
+    },
   });
   // Nur ob, nie der Token selbst.
   console.log(`Abgleich-Dienst laeuft: ${d.adresse} (${datenbank.art}), Fehlerberichte lesen: ${d.fehlerLesen ? "an" : "aus"}`);
