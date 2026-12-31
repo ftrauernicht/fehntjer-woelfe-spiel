@@ -56,12 +56,20 @@ const RING = { abstand: 6, dicke: 6 };
 /** Die Tafel rechts, darauf Reiter, Artikel und die beiden Knoepfe. */
 const TAFEL = { x: 860, y: 340, breite: 760, hoehe: 600 };
 const SPALTEN = [584, 768, 952, 1136];
+/**
+ * BLAETTERN (ADR 0095): Hat ein Platz mehr Artikel, als auf eine Seite passen,
+ * ruecken die Karten zusammen, und links und rechts davon steht je ein Pfeil.
+ * Die Seiten sind gleich voll wie in der Levelauswahl (ADR 0059): 15 Muetzen
+ * sind 8 und 7, nicht 8 und eine einzelne.
+ */
+const SPALTEN_ENG = [629, 783, 937, 1091];
+const PFEIL = { x: [518, 1202], breite: 56, hoehe: 132 };
 const REITER_Y = 102, KNOPF_Y = 592;
 /** Die Unterreiter (Plaetze eines Bereichs), nur wo ein Bereich mehr als einen hat. */
 const UNTER = { y: 188, hoehe: 72, breite: 240, luft: 16 };
-/** Die Karten: oben unter den Reitern bzw. Unterreitern, unten ueber den Knoepfen. */
-const KARTEN = { unten: 542, luft: 10, breite: 166, hoechstens: 176 };
-/** So viele Karten passen auf eine Seite. Hat ein Platz mehr, wird die letzte zur Karte "Mehr". */
+/** Die Karten: oben unter den Reitern bzw. Unterreitern, unten ueber den Knoepfen. `eng`: mit Pfeilen zum Blaettern. */
+const KARTEN = { unten: 542, luft: 10, breite: 166, eng: 144, hoechstens: 176 };
+/** So viele Karten passen auf eine Seite. Hat ein Platz mehr, wird geblaettert. */
 const PRO_SEITE = 8;
 /**
  * DIE VORSCHAU (spiel/look-probe.ts): Ruhe und Jubel, immer mit allen Bildern -
@@ -122,10 +130,10 @@ interface WolfInfo {
 }
 
 const seitenName = (platz: Platz, seite: number): string => `${platz}#${seite}`;
-/** Karten je Seite: alle, wenn sie passen; sonst eine weniger, und die letzte heisst "Mehr". */
-const proSeite = (anzahl: number): number => (anzahl <= PRO_SEITE ? PRO_SEITE : PRO_SEITE - 1);
 const artikelVon = (platz: Platz): Artikel[] => KATALOG.filter((a) => a.platz === platz);
-const seitenZahl = (platz: Platz): number => { const n = artikelVon(platz).length; return Math.max(1, Math.ceil(n / proSeite(n))); };
+const seitenZahl = (platz: Platz): number => Math.max(1, Math.ceil(artikelVon(platz).length / PRO_SEITE));
+/** Karten je Seite: alle, wenn sie passen; sonst gleich viele auf jeder Seite (die letzte hoechstens eine weniger). */
+const jeSeite = (platz: Platz): number => Math.ceil(artikelVon(platz).length / seitenZahl(platz));
 /** Der Platz, dessen Farbe ein Fellmuster annimmt (TECHNIK "fellfarbe"). */
 const FELLFARBE = (Object.keys(TECHNIK) as Platz[]).find((p) => TECHNIK[p] === "fellfarbe");
 
@@ -274,7 +282,7 @@ export class SzeneFanshop extends Phaser.Scene {
     fanshopMerken(ansehen(s, KATALOG, platz, p));
     this.gewaehlt = getragen(fanshopStand(), KATALOG, platz, this.anprobe) ?? null;
     const artikel = artikelVon(platz);
-    this.seite = this.gewaehlt ? Math.floor(Math.max(0, artikel.indexOf(this.gewaehlt)) / proSeite(artikel.length)) : 0;
+    this.seite = this.gewaehlt ? Math.floor(Math.max(0, artikel.indexOf(this.gewaehlt)) / jeSeite(platz)) : 0;
     this.zeigen(auf ?? `unter-${platz}`);
     this.vorschau();
   }
@@ -329,15 +337,20 @@ export class SzeneFanshop extends Phaser.Scene {
         seite.offen.push(() => this.unterKnopf(seite, u.platz, u.name, u.bild, x, UNTER.y, ub, u.platz === platz));
       }
     }
-    // Die Karten des Platzes, zwei Reihen zu vier.
+    // Die Karten des Platzes, zwei Reihen zu vier; wird geblaettert, enger und mit Pfeilen daneben.
     const oben = unter.length > 1 ? UNTER.y + UNTER.hoehe / 2 + 8 : REITER_Y + 58;
     const kh = Math.min(KARTEN.hoechstens, (KARTEN.unten - oben - KARTEN.luft) / 2);
     const reihenY = [oben + kh / 2, oben + kh * 1.5 + KARTEN.luft];
     const alle = artikelVon(platz);
-    const je = proSeite(alle.length), seiten = seitenZahl(platz);
+    const je = jeSeite(platz), seiten = seitenZahl(platz);
+    const spalten = seiten > 1 ? SPALTEN_ENG : SPALTEN, kb = seiten > 1 ? KARTEN.eng : KARTEN.breite;
     for (const [i, a] of alle.slice(nr * je, (nr + 1) * je).entries())
-      seite.offen.push(() => seite.karten.set(a.id, this.artikelKarte(a, SPALTEN[i % 4]!, reihenY[Math.floor(i / 4)]!, kh)));
-    if (seiten > 1) seite.offen.push(() => this.mehrKarte(SPALTEN[3]!, reihenY[1]!, kh, nr, seiten));
+      seite.offen.push(() => seite.karten.set(a.id, this.artikelKarte(a, spalten[i % 4]!, reihenY[Math.floor(i / 4)]!, kh, kb)));
+    if (seiten > 1) {
+      const mitte = (reihenY[0]! + reihenY[1]!) / 2;
+      seite.offen.push(() => this.blaetterPfeil(-1, PFEIL.x[0]!, mitte, nr, seiten));
+      seite.offen.push(() => this.blaetterPfeil(1, PFEIL.x[1]!, mitte, nr, seiten));
+    }
     return seite;
   }
 
@@ -566,17 +579,20 @@ export class SzeneFanshop extends Phaser.Scene {
    * Eine Karte, gebaut im Ausgangszustand; wie sie steht (getragen, gehoert
    * dir, Preis, zur Probe, gewaehlt, neu), stellt karteStellen.
    */
-  private artikelKarte(a: Artikel, x: number, y: number, h: number): Karte {
-    const rahmen = this.neu(this.add.rectangle(x, y, KARTEN.breite, h, WEISS).setRounded(18).setStrokeStyle(3, SCHWARZ));
+  private artikelKarte(a: Artikel, x: number, y: number, h: number, breite: number = KARTEN.breite): Karte {
+    const rahmen = this.neu(this.add.rectangle(x, y, breite, h, WEISS).setRounded(18).setStrokeStyle(3, SCHWARZ));
     // Name und Preis haben feste Plaetze am unteren Rand; das Bild bekommt, was darueber frei ist.
-    const bildH = h - 78, bildMass = { b: 140, h: Math.min(98, bildH - 8) };
+    const bildH = h - 78, bildMass = { b: Math.min(140, breite - 18), h: Math.min(98, bildH - 8) };
     const bild = this.artikelBild(a, x, y - h / 2 + 6 + bildH / 2, bildMass.b, bildMass.h);
-    this.passend(this.schrift(x, y + h / 2 - 52, a.name, 24, { fett: true }), 150);
+    this.passend(this.schrift(x, y + h / 2 - 52, a.name, 24, { fett: true }), breite - 16);
     const preis = this.schrift(x, y + h / 2 - 22, `${a.preis} Punkte`, 20);
     // Am Preis dieselbe Medaille wie am Kontostand: Was hier steht, sind dieselben Punkte.
     const medaille = a.grund ? null : this.punkteMedaille(x + 12 - preis.width / 2 - 15, y + h / 2 - 22, 30).setVisible(false);
-    const haken = this.haken(x + 60, y - h / 2 + 22).setVisible(false);
-    const schild = this.neuSchild(x - 46, y - h / 2 + 18);
+    // Haken und Schild an den oberen Ecken. Auf der engen Karte ist das Schild kleiner:
+    // Es laege sonst ueber der Muetze, die oben links aus dem Bild ragt.
+    const eng = breite < KARTEN.breite;
+    const haken = this.haken(x + breite / 2 - 23, y - h / 2 + 22).setVisible(false);
+    const schild = this.neuSchild(x - breite / 2 + (eng ? 31 : 37), y - h / 2 + (eng ? 16 : 18), eng);
     for (const o of schild) (o as Phaser.GameObjects.Rectangle).setVisible(false);
     // Antippen legt an (oder probiert an); gekauft wird mit dem grossen Knopf -
     // ein Kind soll nicht aus Versehen einkaufen, waehrend es sich umsieht.
@@ -625,13 +641,20 @@ export class SzeneFanshop extends Phaser.Scene {
     return this.textures.exists(BILDER) && this.textures.get(BILDER).has(name) ? name : a.id;
   }
 
-  /** Die letzte Karte, wenn ein Platz mehr Artikel hat, als auf eine Seite passen: blaettert weiter. */
-  private mehrKarte(x: number, y: number, h: number, nr: number, seiten: number): void {
-    const rahmen = this.neu(this.add.rectangle(x, y, KARTEN.breite, h, WEISS).setRounded(18));
+  /**
+   * Ein Pfeil zum Blaettern neben den Karten (`richtung` -1 zurueck, 1 weiter),
+   * darunter die Seite. Beide gehen rundherum: Hinter der letzten Seite kommt
+   * die erste.
+   */
+  private blaetterPfeil(richtung: -1 | 1, x: number, y: number, nr: number, seiten: number): void {
+    const name = richtung > 0 ? "seite-weiter" : "seite-zurueck";
+    const rahmen = this.neu(this.add.rectangle(x, y, PFEIL.breite, PFEIL.hoehe, WEISS).setRounded(PFEIL.breite / 2));
     const g = this.neu(this.add.graphics());
-    g.fillStyle(ROT).fillCircle(x, y - 14, 34).fillStyle(WEISS).fillTriangle(x - 10, y - 34, x - 10, y + 6, x + 18, y - 14);
-    this.schrift(x, y + h / 2 - 22, `${nr + 1} / ${seiten}`, 20, { fett: true });
-    this.anmelden("mehr", rahmen, 18, () => { this.seite = (nr + 1) % seiten; this.zeigen("mehr"); });
+    const s = richtung, my = y - 16;
+    g.fillStyle(ROT).fillCircle(x, my, 22).fillStyle(WEISS)
+      .fillTriangle(x - 7 * s, my - 12, x - 7 * s, my + 12, x + 11 * s, my);
+    this.schrift(x, y + 34, `${nr + 1}/${seiten}`, 18, { fett: true });
+    this.anmelden(name, rahmen, PFEIL.breite / 2, () => { this.seite = (nr + richtung + seiten) % seiten; this.zeigen(name); });
   }
 
   /** Der grosse Knopf: einmal gebaut, beschriftet in angebotStellen. */
@@ -754,7 +777,10 @@ export class SzeneFanshop extends Phaser.Scene {
     const verlauf: Verlauf | null = au.art === "trikot" ? au.verlauf : null;
     // Das Trikot ist gezeichnet; Massstab 1 heisst Kartengroesse (98 hoch), kleiner auf Reitern.
     if (a.platz === "trikot") {
-      this.trikot(x, y + (h < 98 ? 2 : 0), Math.min(1, h / 98), Number.parseInt((verlauf ?? VORLAGE.trikot).mittel.slice(1), 16), WEISS);
+      const farbe = (f: string): number => Number.parseInt(f.slice(1), 16);
+      // Die Streifen wie am Wolf: weiss, oder in der Akzentfarbe (ein weisses Trikot hat rote).
+      this.trikot(x, y + (h < 98 ? 2 : 0), Math.min(1, h / 98), farbe((verlauf ?? VORLAGE.trikot).mittel),
+                  verlauf?.akzent ? farbe(verlauf.akzent) : WEISS);
       return null;
     }
     // Der Schuh endet oben im angeschnittenen Bein: etwas kleiner und tiefer, damit es nicht an die Kartenkante stoesst.
@@ -791,9 +817,10 @@ export class SzeneFanshop extends Phaser.Scene {
     return this.neu(this.add.circle(x, y, 13, ROT).setStrokeStyle(3, WEISS));
   }
 
-  private neuSchild(x: number, y: number): Phaser.GameObjects.GameObject[] {
-    return [this.neu(this.add.rectangle(x, y, 64, 28, ROT).setRounded(14).setStrokeStyle(2, WEISS)),
-            this.schrift(x, y, "NEU", 18, { fett: true, farbe: "#ffffff" })];
+  private neuSchild(x: number, y: number, klein = false): Phaser.GameObjects.GameObject[] {
+    const [b, h, g] = klein ? [52, 24, 15] : [64, 28, 18];
+    return [this.neu(this.add.rectangle(x, y, b, h, ROT).setRounded(h / 2).setStrokeStyle(2, WEISS)),
+            this.schrift(x, y, "NEU", g, { fett: true, farbe: "#ffffff" })];
   }
 
   private neu<T extends Phaser.GameObjects.GameObject>(ding: T): T { (this.ziel?.behaelter ?? this.ebene).add(ding); return ding; }

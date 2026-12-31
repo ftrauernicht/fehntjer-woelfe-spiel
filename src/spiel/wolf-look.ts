@@ -16,8 +16,8 @@
  * (`animName`); die des Atlas "wolf" heissen wie immer.
  */
 import Phaser from "phaser";
-import { lookSchluessel, type Look } from "../logik/fanshop.js";
-import { artikelLage, faerben, rgb, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
+import { aufsatzName, lookSchluessel, type Look } from "../logik/fanshop.js";
+import { artikelLage, aufsatzFaerben, faerben, rgb, tafel, VORLAGE, type Faerbung, type Matrix } from "../logik/umfaerben.js";
 
 /** Was werkzeug/fanshop-atlas.mjs in wolf-ausstattung.json schreibt. */
 export interface Ausstattung {
@@ -141,6 +141,36 @@ export function faerbung(l: Look): Faerbung {
 const quelle = (szene: Phaser.Scene, key: string): CanvasImageSource =>
   szene.textures.get(key).getSourceImage() as CanvasImageSource;
 
+/** Umgefaerbte Artikelbilder je Quellbild, nach Namen (aufsatzName). Klein: je gut 200 x 160. */
+const gefaerbteAufsaetze = new WeakMap<object, Map<string, HTMLCanvasElement>>();
+
+/**
+ * DAS BILD EINES AUFSATZES IN DER FARBE DES LOOKS (ADR 0095) - oder null, wenn
+ * es noch nicht geladen ist. Ohne eigene Farbe das geladene Bild selbst; sonst
+ * einmal umgefaerbt (aufsatzFaerben) und gemerkt. Eine Zeichnung reicht so fuer
+ * jede Farbe: Geladen wird nichts mehr als vorher. Auch fuer look-probe.ts.
+ */
+export function aufsatzQuelle(szene: Phaser.Scene, l: Look, bild: string): CanvasImageSource | null {
+  if (!szene.textures.exists(artikelBild(bild))) return null;
+  const q = quelle(szene, artikelBild(bild)) as HTMLImageElement | HTMLCanvasElement;
+  const v = l.aufsatzVerlauf?.[bild];
+  if (!v) return q;
+  const name = aufsatzName(l, bild);
+  const je = gefaerbteAufsaetze.get(q) ?? new Map<string, HTMLCanvasElement>();
+  gefaerbteAufsaetze.set(q, je);
+  const da = je.get(name);
+  if (da) return da;
+  const c = document.createElement("canvas");
+  c.width = q.width; c.height = q.height;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(q, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height);
+  aufsatzFaerben(d.data, tafel(VORLAGE.trikot, v));
+  ctx.putImageData(d, 0, 0);
+  je.set(name, c);
+  return c;
+}
+
 /**
  * DIE TEXTUR FUER EINEN LOOK. Ohne `bilder` der ganze Atlas (fuers Spiel),
  * mit `bilder` nur diese, dicht gepackt (das Menue: ein Standbild). Die
@@ -233,9 +263,8 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 
   // Die Aufsaetze, Bild fuer Bild an die Stelle des Kopfes (Kopfmatrix), der spaetere oben.
   for (const name of l.aufsaetze ?? []) {
-    const art = aus?.artikel[name];
-    if (!art || !szene.textures.exists(artikelBild(name))) continue;
-    const ab = quelle(szene, artikelBild(name));
+    const art = aus?.artikel[name], ab = aufsatzQuelle(szene, l, name);
+    if (!art || !ab) continue;
     for (const n of namen) {
       const kopf = aus.kopf[n];
       if (!kopf) continue;

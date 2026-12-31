@@ -109,9 +109,9 @@ zur Probe dran ist. Rechts liegen vier Reiter, darunter je Platz ein Unterreiter
 
 | Reiter | Unterreiter | Artikel |
 |---|---|---|
-| **Trikot** | | Heim, Auswärts (40) |
+| **Trikot** | | Heim, Auswärts, Ausweich, Blau, Grün, Gelb, Schwarz, Weiß (je 40) ([ADR 0095](../decisions/0095-vereinsfarben-und-farbvarianten.md)) |
 | **Schuhe** | | Rot, Gelb (20), Schwarz (20), Blau (20) |
-| **Kopf** | Mützen | Ohne, Mütze (15), Kappe (25) |
+| **Kopf** | Mützen | Ohne; Mütze (15) und Kappe (25), jede in Rot, Grau, Dunkelgrau, Blau, Grün, Gelb, Schwarz; zwei Seiten zum Blättern |
 | | Augen | Blau, Braun (20), Grün (20), Gold (25), Lila (25) ([ADR 0071](../decisions/0071-augenfarben-im-fanshop.md)) |
 | **Fell** | Farbe | Wolfsgrau, Braun (30), Schwarz (30), Blau (60) |
 | | Muster | Ohne Muster, Flecken (50), Streifen (50), Helle Flecken (50) |

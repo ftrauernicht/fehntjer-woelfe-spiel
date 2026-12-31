@@ -6,16 +6,16 @@ kombinieren. Ein neuer Artikel ist ein Eintrag in
 [`src/logik/fanshop-katalog.ts`](../src/logik/fanshop-katalog.ts), manchmal dazu eine Zeichnung.
 Code braucht er nicht.
 
-## In fünf Schritten
+## In sechs Schritten
 
 1. **Platz wählen.** Der Platz bestimmt, wie der Artikel den Wolf ändert:
 
    | Platz | `aussehen` | was es braucht |
    |---|---|---|
-   | `trikot`, `schuhe`, `fellfarbe` | `{ art: "trikot" \| "schuhe" \| "fellfarbe", verlauf }` | drei Farben: Schatten, Grundton, Licht |
+   | `trikot`, `schuhe`, `fellfarbe` | `{ art: "trikot" \| "schuhe" \| "fellfarbe", verlauf }` | drei Farben: Schatten, Grundton, Licht; beim Trikot wahlweise `akzent` für die Streifen |
    | `augen` | `{ art: "augen", farbe: "#RRGGBB" }` | eine Farbe für die Iris |
    | `fellmuster` | `{ art: "fellmuster", muster, ton }` oder `{ …, verlauf }` | eine Maske in `kunst/muster/` und ein Ton |
-   | `kopf` | `{ art: "aufsatz", bild }` | eine Zeichnung in `kunst/artikel/` |
+   | `kopf` | `{ art: "aufsatz", bild }`, in anderer Farbe `{ …, verlauf }` | eine Zeichnung in `kunst/artikel/` |
 
 2. **Eintrag schreiben**, beim passenden Platz im Katalog:
 
@@ -29,27 +29,48 @@ Code braucht er nicht.
      kleine Stücke (Schuhe, Augen, Mütze) 15 bis 25, Fellfarbe 30, Trikot 40, Muster 50, Auffälliges 60.
    - Farben als `#RRGGBB` mit großen Buchstaben.
 
-3. **Muster: Ton statt Farbe.** Ein Muster ist eine Maske, die auf jeder Fellfarbe sitzt. `ton`
+3. **Farbvarianten ohne neue Zeichnung** ([ADR 0095](../decisions/0095-vereinsfarben-und-farbvarianten.md)).
+
+   - *Mütze oder Kappe in einer anderen Farbe:* derselbe `bild` mit `verlauf`. Die Zeichnung ist
+     in den drei Rottönen der Vorlage gemalt; jede Fläche, in der Rot deutlich überwiegt, nimmt den
+     Ton des Verlaufs gleicher Helligkeit an. Weiß (Bommel, Umschlag), Schatten am Bommel und
+     Kontur bleiben. Die rote Form behält ihre Kennung ohne `verlauf`; Varianten heißen
+     `<bild>-<farbe>` (die Liste steht in `farbig()` im Katalog).
+   - *Helles Trikot:* Die weißen Streifen gehören zum Trikot und nehmen das Licht des Verlaufs an.
+     Auf einem weißen oder sehr hellen Trikot verschwinden sie; `akzent` gibt ihnen eine eigene
+     Farbe (Weiß: Vereinsrot). Nur reines Weiß wird zur Akzentfarbe, das cremefarbene Brustfell nicht.
+   - *Dunkel:* Ein sehr dunkler Grundton verschluckt Falten in der Kontur. Licht mindestens 50
+     Helligkeitsstufen über dem Schatten halten, siehe Dunkelgrau und Schwarz im Katalog.
+
+4. **Muster: Ton statt Farbe.** Ein Muster ist eine Maske, die auf jeder Fellfarbe sitzt. `ton`
    sagt, wie viel dunkler (unter 0) oder heller (über 0) als das Fell es ist: Flecken −0,56,
    Streifen −0,46, helle Flecken +0,55. Dieselbe Maske mit anderem Ton ist ein neuer Artikel ohne
    neues Bild. Nur wer eine feste eigene Farbe will, schreibt `verlauf` statt `ton`.
 
-4. **Bilder bauen:** `npm run atlas`. Das zeichnet aus dem Rig die Karte für den Laden (ein
+5. **Bilder bauen:** `npm run atlas`. Das zeichnet aus dem Rig die Karte für den Laden (ein
    Muster zusätzlich je Fellfarbe, eine Fellfarbe bringt je Muster ein Bild mit) und, bei
    neuer Maske oder neuem Aufsatz, die Karten fürs Spiel. Eine neue Maske ist eine SVG je
    Körperteil in `kunst/muster/`, ein neuer Aufsatz eine SVG in Kopfkoordinaten in
    `kunst/artikel/` (Vorbilder: `streifen.svg`, `kappe.svg`).
 
-5. **Prüfen:**
+6. **Prüfen:**
 
    ```bash
    node werkzeug/fanshop-pruefen.mjs                 # Katalog, Aufbau, jede Kombination (ohne Browser)
    SPIEL_URL=http://localhost:<port>/ node werkzeug/fanshop-laden-pruefen.mjs --port <cdp-port>
    ```
 
-   Die zweite Prüfung rechnet jede Kombination im Browser und sieht nach, ob die Augen frei
-   bleiben und jede Farbe stimmt. Dann im Laden ansehen, in voller Größe, am Wolf mit
+   Die erste Prüfung rechnet jede Kombination. Die zweite rechnet im Browser eine Auswahl, in der
+   jedes Paar aus zwei Plätzen vorkommt, und sieht nach, ob die Augen frei bleiben und jede Farbe
+   stimmt. Dann im Laden ansehen, in voller Größe, am Wolf mit
    verschiedenen Fellfarben.
+
+## Mehr als acht Artikel auf einem Platz
+
+Eine Seite im Laden zeigt acht Karten. Hat ein Platz mehr, rücken die Karten zusammen, und links
+und rechts stehen runde Pfeile zum Blättern. Die Seiten sind gleich voll (15 Artikel: 8 und 7),
+nie eine einzelne Karte allein. Die Reihenfolge im Katalog ist die Reihenfolge im Laden: Was
+zusammengehört (alle Mützen, dann alle Kappen), steht hintereinander.
 
 ## Regeln für den Wolf
 
