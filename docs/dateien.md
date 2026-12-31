@@ -149,10 +149,14 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Herkunft, Einrichtungscode, Passkey-Faelschungen, Bremsen, Sitzungsfristen,
                                     frische Bestaetigung, Ansichten mit "unter 5", Protokoll; Nachweise
                                     der Sicherheitspruefung (Aussperren, Zeilenrichtlinie, Besitzerrolle
-                                    des Abgleichs); PGlite, --pg-draht oder Postgres (CI, ADR 0096)
+                                    des Abgleichs); Eingriffe, Rueckgaengig, Rechte des Korrektors,
+                                    Bestenliste korrigieren, Signatur; PGlite, --pg-draht oder Postgres (CI, ADR 0096)
                  leitstand-seite-pruefen.mjs die Seite des Leitstands in Chrome mit virtuellem Authenticator:
-                                    einrichten, alle Bereiche, abmelden, wieder anmelden; CSP, Konsole,
+                                    einrichten, alle Bereiche, Eingriffe mit Grund und Rueckgaengig,
+                                    abmelden, wieder anmelden; CSP, Konsole,
                                     Ueberlauf auf 390 x 844 und 1280 x 800; --fotos (CI, ADR 0096)
+                 betreiber-pruefen.mjs der Teil "betreiber" ohne Browser: Namensregel, strenges Lesen, Bauen,
+                                    Overlay, Kontostand, Zusammenfuehren, Signatur Node -> Web Crypto (CI, ADR 0096)
                  passkey-attrappe.mjs ein Passkey in Software (ES256, CBOR) fuer die Pruefungen, mit
                                     Faelschungen auf Wunsch (ADR 0096)
 decisions/       Architecture Decision Records - das Warum
@@ -165,8 +169,13 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  leitstand/schema.mjs  sein Schema mit Besitzerrolle, Protokoll nur fortschreiben, 400 Tage; Lesen ueber Funktionen einer Rolle ohne Rechte
                  leitstand/anmeldung.mjs  WebAuthn, Einrichtungscode, Sitzungen, Schutz-Token, Bremsen (gueltige Anmeldung kommt immer durch)
                  leitstand/ansichten.mjs  Statistik (Gruppen unter 5 verborgen), Profile, Bestenliste, Fehler, Protokoll
+                 leitstand/aktionen.mjs  Eingriffe an Profilen und an der Bestenliste, je mit Grund, Protokoll und Rueckgaengig
+                 leitstand/signatur.mjs  Namen signieren (ECDSA P-256), Schluessel erzeugen
+                 leitstand/stand.mjs  gespeicherten Stand eines Profils lesen
+                 betreiber-teil.mjs  der Abgleich baut den Teil "betreiber" aus den Eingriffen, vermerkt die Zustellung
+                 quellkarten.mjs  Stellen eines Fehlerberichts ueber die Quellkarten aufloesen (Leitstand, Werkzeug)
                  leitstand/gemeinsam.mjs  Fehler, Hashes, Protokolleintrag mit festen Gruenden, Bremse, abgeschirmte Abfragen
-                 leitstand/einrichten.mjs  Kommandozeile: migrieren, code, entsperren, sperren --alle, status
+                 leitstand/einrichten.mjs  Kommandozeile: migrieren, code, entsperren, sperren --alle, status, schluessel
                  leitstand/seite/  die Seite: HTML, ein Modul ohne innerHTML, CSS fuers Handy, Manifest
                  bestenliste.mjs  Wege der Bestenliste, Warteschlange, Urteil eintragen (ADR 0060)
                  fehlerberichte.mjs  POST /fehler, zusammengefasst je Fehler, 90 Tage; GET /fehler/uebersicht mit Token (ADR 0088)
@@ -216,6 +225,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder, wer Spieler 2 sein kann (ADR 0047, 0083)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
+                 betreiber.ts der Teil „betreiber“: Namensregel, strenges Lesen, Bauen, gesetzte Werte über dem Gespielten (ADR 0096)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, Fehlerberichte an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087, 0088)
@@ -251,6 +261,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  profil-ablage.ts  die Profile im Browser; jeder Teil eines Kindes liegt in seinem Namensraum; wer am Gerät Spieler 2 ist (ADR 0083)
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078); „zusammen“ auch für das Profil von Spieler 2 (ADR 0083)
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
+                 betreiber-ablage.ts was der Betreiber geändert hat (Teil „betreiber“, nur vom Dienst) und was danach gespielt wurde (Teil „nachgespielt“, ADR 0096)
                  abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
                  karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
