@@ -11,7 +11,7 @@
  *      Profil, Ratenbegrenzung, zurueckziehen, "Beste" vorsichtig gerechnet; ein Profil
  *      loeschen nimmt seine Level, Stimmen, Meldungen und Favoriten mit; Migration
  *      wiederholbar, jede neue Tabelle mit Rechten fuer die Laufzeitrolle.
- *   3. Im Spiel (nur mit SPIEL_URL, Vite mit VITE_ABGLEICH_DIENST=/api und VITE_MARKT=an,
+ *   3. Im Spiel (nur mit --browser, Vite mit VITE_ABGLEICH_DIENST=/api und VITE_MARKT=an,
  *      ABGLEICH_ZIEL auf --dienst-port): Kachel "Markt", ohne Online kein Netz; ein Level im
  *      Levelmaker vom Start bis ins Ziel probiert (von Hand, Bild fuer Bild), eingereicht ueber
  *      die Seiten des Markts, vom echten Pruef-Arbeiter nachgespielt und dann sichtbar; ein
@@ -22,8 +22,9 @@
  *   node werkzeug/levelmarkt-pruefen.mjs                          Teil 1 und 2
  *   node werkzeug/levelmarkt-pruefen.mjs --browser [--port 9912 --dienst-port 9913 --vite-port 9911] [--fotos ordner]
  *        startet Vite selbst, mit VITE_ABGLEICH_DIENST=/api, VITE_MARKT=an und ABGLEICH_ZIEL auf den Dienst
- *   SPIEL_URL=http://localhost:9911/ node werkzeug/levelmarkt-pruefen.mjs --port 9912 --dienst-port 9913
- *        nimmt ein laufendes Vite, das schon so gestartet ist
+ *   node werkzeug/levelmarkt-pruefen.mjs --browser --spiel-url http://localhost:9911/ --dienst-port 9913
+ *        nimmt ein laufendes Vite, das schon so gestartet ist (SPIEL_URL aus der Umgebung zaehlt
+ *        hier nicht: Die CI setzt sie fuer einen ganzen Job, auf ein Vite ohne Markt)
  *
  * Die Pruefseite und der Arbeiter brauchen Chromium wie der Pruefer (CHROMIUM_PFAD).
  */
@@ -52,7 +53,7 @@ import { alsByte } from "../src/logik/eingabe.ts";
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9912)), DIENST_PORT = Number(arg("--dienst-port", 9913)), FOTOS = arg("--fotos", null);
 const BROWSER = process.argv.includes("--browser"), VITE_PORT = Number(arg("--vite-port", 9911));
-let SPIEL_URL = process.env.SPIEL_URL ?? null;
+let SPIEL_URL = BROWSER ? arg("--spiel-url", null) : null;
 let rot = 0, gruen = 0;
 const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
