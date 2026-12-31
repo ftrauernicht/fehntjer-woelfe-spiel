@@ -21,7 +21,7 @@
 #   ABGLEICH_DIENST = https://api.fehntjer-woelfe.de       (ADR 0054)
 #   TREFF_DIENST    = wss://api.fehntjer-woelfe.de/treff   (ADR 0058)
 #   BESTENLISTE     = an                                   (ADR 0060)
-#   MARKT           = an                                   (ADR 0098)
+#   MARKT           = an                                   (ADR 0099)
 #
 # Zum Spiel-Image gehoeren die Quellkarten desselben Baus als Artefakt "quellkarten-<tag>",
 # 90 Tage (ADR 0088); damit loest werkzeug/fehler-aufloesen.mjs Fehlerberichte auf.

@@ -464,11 +464,11 @@ export class SzeneProbe extends Phaser.Scene {
    */
   private probieren: Probieren | null = null;
   /**
-   * EIN LEVEL AUS DEM MARKT (ADR 0098): Es zaehlt nicht fuer die Saison, die Bestenliste oder das
+   * EIN LEVEL AUS DEM MARKT (ADR 0099): Es zaehlt nicht fuer die Saison, die Bestenliste oder das
    * Quiz. Beim ersten Schaffen gibt es Fanshop-Punkte, im eigenen Level nicht. null: kein Markt-Level.
    */
   private marktLevel: MarktSpiel | null = null;
-  /** Probieren vom Start bis ins Ziel geschafft: der Lauf dazu, fuer den Markt (ADR 0098). */
+  /** Probieren vom Start bis ins Ziel geschafft: der Lauf dazu, fuer den Markt (ADR 0099). */
   private durchgespielt: Lauf | null = null;
   private masz = 0.5;
   /** Die EINE Zufallsquelle des Spiels. Siehe logik/zufall.ts. */
@@ -1384,7 +1384,7 @@ export class SzeneProbe extends Phaser.Scene {
     // Die Bestenliste (ADR 0060): ab dem ersten Bild mitschreiben - nur im Bau mit Bestenliste.
     // Je create() ein neues: Dieselbe Szene spielt nacheinander verschiedene Level.
     this.laufbuch?.weg();
-    // Probieren vom Start an schreibt auch mit: Ein Lauf bis ins Ziel ist der Beweis fuer den Markt (ADR 0098).
+    // Probieren vom Start an schreibt auch mit: Ein Lauf bis ins Ziel ist der Beweis fuer den Markt (ADR 0099).
     const fuerListe = bestenlisteDa() && !this.probieren && !this.marktLevel, fuerMarkt = marktDa() && this.probieren?.ab === 0;
     this.laufbuch = !messung && (fuerListe || fuerMarkt) ? new Laufbuch(this.laufbuchAnschluss()) : undefined;
     this.laufbuch?.beginnen();
@@ -4358,7 +4358,7 @@ export class SzeneProbe extends Phaser.Scene {
        * zweit gibt es keins - zwei Kinder in verschiedenen Klassen an einer
        * Frage, und wessen Bonus waere es? Der Knopf aendert am Lauf nichts mehr.
        */
-      // EIN LEVEL AUS DEM MARKT (ADR 0098): Punkte nur beim ersten Schaffen, im eigenen gar nicht - je Profil,
+      // EIN LEVEL AUS DEM MARKT (ADR 0099): Punkte nur beim ersten Schaffen, im eigenen gar nicht - je Profil,
       // auch fuer Spieler 2 mit eigenem Profil. Erfolge, Saison und Bestenliste bleiben unberuehrt.
       let marktNeu = false;
       if (this.marktLevel && !this.botDabei && gespeichert()) {
@@ -4380,7 +4380,7 @@ export class SzeneProbe extends Phaser.Scene {
       const lauf = this.laufbuch?.abschliessen({ rang: rangAmTor(this.torStand(), m), baelle: this.getreten });
       // Zu zweit legt das Geraet den Lauf fuer jedes Profil ab, das mitgespielt hat; der Dienst
       // fuehrt beide zu einem Eintrag zusammen (ADR 0086). Ohne Profil fuer Spieler 2: "& Gast".
-      // Probieren vom Start bis ins Ziel: Dieser Lauf darf mit dem Level in den Markt (ADR 0098).
+      // Probieren vom Start bis ins Ziel: Dieser Lauf darf mit dem Level in den Markt (ADR 0099).
       if (lauf && !this.botDabei && this.probieren?.ab === 0) this.durchgespielt = lauf;
       if (lauf && !this.botDabei && !this.probieren && !this.marktLevel && gespeichert()) {
         void laufMerken(aktiv().id, lauf, zuZweit ? { spieler: 1, ...(this.profil2 ? {} : { gast: true as const }) } : undefined);

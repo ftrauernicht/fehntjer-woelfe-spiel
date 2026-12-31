@@ -178,8 +178,8 @@ const NICHT_IM_STAND: Record<string, string> = {
   laufbuch: "Aufnahme fuer die Bestenliste (Tasten und Bildlaengen), nicht die Welt",
   probieren: "Probelauf aus dem Levelmaker (ADR 0094): wo er begann und wohin es zurueckgeht - "
     + "kommt mit scene.start wie spielerZahl, nicht die Welt",
-  marktLevel: "Level aus dem Markt (ADR 0098): welches und wohin es zurueckgeht - kommt mit scene.start, nicht die Welt",
-  durchgespielt: "der Lauf eines geschafften Probelaufs fuer das Einreichen (ADR 0098), nicht die Welt",
+  marktLevel: "Level aus dem Markt (ADR 0099): welches und wohin es zurueckgeht - kommt mit scene.start, nicht die Welt",
+  durchgespielt: "der Lauf eines geschafften Probelaufs fuer das Einreichen (ADR 0099), nicht die Welt",
   messend: "Zaehler laufender Messungen, nur damit sie nicht in die Bestenliste geraten",
   mitschnitt: "Aufnahme deiner Tasten (Taste M), nicht die Welt - und ein Laden "
     + "mitten in eine Aufnahme waere ohnehin ein anderer Lauf",

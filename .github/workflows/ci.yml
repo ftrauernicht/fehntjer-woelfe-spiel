@@ -176,7 +176,7 @@ jobs:
         run: node werkzeug/ersteinrichtung-pruefen.mjs --port 9870 --dienst-port 5391
 
       - name: Markt fuer Level aus dem Levelmaker (Dienst, Pruefer, Spiel)
-        # ADR 0098: Einreichen nur nach eigenem Durchspielen, der echte Pruef-Arbeiter spielt den
+        # ADR 0099: Einreichen nur nach eigenem Durchspielen, der echte Pruef-Arbeiter spielt den
         # Lauf bitgleich nach, erst dann sichtbar; dreimal gemeldet ausgeblendet; Favorit ohne Netz
         # spielbar, Punkte nur beim ersten Mal; Profil loeschen nimmt alles mit; Schalter der Eltern.
         # Vite startet das Werkzeug selbst (VITE_MARKT=an). Der Starter des Pruefers nimmt sonst

@@ -119,7 +119,7 @@ export const ABGLEICH_RECHTE = {
   bestenliste_lauf: "SELECT, INSERT, UPDATE, DELETE",
   fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
-  // Der Markt (ADR 0098) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
+  // Der Markt (ADR 0099) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
   ...LEVELMARKT_RECHTE,
 };
 const ABGLEICH_FOLGEN = ["bestenliste_lauf_nr_seq"];
@@ -147,7 +147,7 @@ export async function einrichten(db) {
   await marktEinrichten(db);
 }
 
-/** Die benannten Migrationen des Markts (ADR 0098), nach denen des Abgleichs: Sie verweisen auf abgleich_profil. */
+/** Die benannten Migrationen des Markts (ADR 0099), nach denen des Abgleichs: Sie verweisen auf abgleich_profil. */
 async function marktEinrichten(db) {
   try { await levelmarktEinrichten(db); }
   catch (f) {

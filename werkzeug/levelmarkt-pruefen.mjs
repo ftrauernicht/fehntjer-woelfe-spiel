@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PRUEFT DEN MARKT FUER LEVEL AUS DEM LEVELMAKER (ADR 0094 Stufe 3, ADR 0098).
+ * PRUEFT DEN MARKT FUER LEVEL AUS DEM LEVELMAKER (ADR 0094 Stufe 3, ADR 0099).
  *
  *   1. Die Rechnung ohne Dienst: Merkmale aus der Wortliste, Einreichen (strenger Leser,
  *      drei Baelle, Lauf passt zum Bauplan, Spielerzahl), Fanshop-Punkte nur beim ersten

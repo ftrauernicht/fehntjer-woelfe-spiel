@@ -55,7 +55,7 @@ export function entwurfHolen(id: string): Entwurf | null {
 
 /**
  * false, wenn der Speicher voll oder gesperrt ist: Dann sagt der Levelmaker es dem Kind.
- * Was der Markt am Entwurf merkt (durchgespielt, eingereicht, ADR 0098), bleibt beim Speichern
+ * Was der Markt am Entwurf merkt (durchgespielt, eingereicht, ADR 0099), bleibt beim Speichern
  * stehen; ob es noch zum Bauplan passt, sagt die Pruefsumme darin.
  */
 export function entwurfSpeichern(e: Entwurf): boolean {
@@ -68,7 +68,7 @@ export function entwurfSpeichern(e: Entwurf): boolean {
 }
 
 /**
- * DURCHGESPIELT (ADR 0098): Der Erbauer hat dieses Level vom Start bis ins Ziel geschafft. Gemerkt
+ * DURCHGESPIELT (ADR 0099): Der Erbauer hat dieses Level vom Start bis ins Ziel geschafft. Gemerkt
  * wird der Lauf nur, wenn er zum gespeicherten Bauplan gehoert. true, wenn gemerkt.
  */
 export function durchgespieltMerken(id: string, lauf: Lauf): boolean {

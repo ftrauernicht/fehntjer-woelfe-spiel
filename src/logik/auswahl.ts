@@ -138,7 +138,7 @@ export interface Abschnitt<T> { readonly name: AbschnittName; readonly titel: st
 
 /**
  * Die Reiter der Auswahl: die Saison (fuer Kinder "Level"), was nur zu zweit geht
- * ("Zusammen", ADR 0053), die Favoriten aus dem Markt (ADR 0098) und -
+ * ("Zusammen", ADR 0053), die Favoriten aus dem Markt (ADR 0099) und -
  * nur mit `?buehnen` - die Testbuehnen. Ein leerer Abschnitt bekommt keinen Reiter.
  */
 export function abschnitte<T>(saison: readonly T[], zuZweit: readonly T[], proben: readonly T[], favoriten: readonly T[] = []): Abschnitt<T>[] {

@@ -92,7 +92,7 @@ import { levelmarktOeffnen, type MarktSpiel } from "./levelmarkt-tuer.js";
 import { marktDa } from "./levelmarkt-ablage.js";
 import { herz } from "./markt-bild.js";
 
-/** Ein Level aus dem Markt zu zweit (ADR 0098): erst waehlt Spieler 2 sein Profil, dann geht es hinein. */
+/** Ein Level aus dem Markt zu zweit (ADR 0099): erst waehlt Spieler 2 sein Profil, dann geht es hinein. */
 export interface MarktProbe { readonly level: string; readonly spieler: 2; readonly markt: MarktSpiel }
 import { heute, KATALOG as QUIZ_KATALOG, klasseSetzen, quizAendernFuer, quizAn, quizStand, quizStandVon } from "./quiz-ablage.js";
 
@@ -166,7 +166,7 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "bestenliste", da: true },
   // Der Levelmaker (ADR 0094, Stufe 2): im Bau erst nach einmal `?levelmaker`, siehe `kachelDa`.
   { id: "levelmaker", da: true },
-  // Der Markt fuer Level aus dem Levelmaker (ADR 0098): nur im Bau mit VITE_MARKT und wo der Levelmaker zu sehen ist.
+  // Der Markt fuer Level aus dem Levelmaker (ADR 0099): nur im Bau mit VITE_MARKT und wo der Levelmaker zu sehen ist.
   { id: "markt", da: true },
   { id: "freunde", da: false },   // Stufe 7: erst, wenn es den Server gibt
   // Online zu zweit (ADR 0058) hat keine eigene Kachel mehr: Es steht unter "Zu zweit" (ADR 0076).
@@ -224,7 +224,7 @@ const einrichtungNoetig = (): boolean => EINRICHTUNG_GEWOLLT && keinProfil();
 const EINRICHTUNG_SCHRITT: Readonly<Partial<Record<Seite, string>>> =
   { einrichtung: "name", einrichtunghand: "hand", einrichtungeltern: "eltern", einrichtunglos: "los" };
 
-/** Bis drei Kacheln eine Reihe, darueber zwei; ab sieben vier je Reihe (ADR 0098). Mittelpunkt und Groesse je Kachel. */
+/** Bis drei Kacheln eine Reihe, darueber zwei; ab sieben vier je Reihe (ADR 0099). Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
   const jeReihe = n > 6 ? 4 : Math.min(3, n), reihen = Math.ceil(n / jeReihe);
   // Zwei Reihen beginnen so tief, dass das Zahnrad von der rechten Kachel aus
@@ -281,7 +281,7 @@ export class SzeneMenue extends Phaser.Scene {
   private fuerSpieler2 = false;
   /** Probieren zu zweit aus dem Levelmaker: Nach "Wer ist Spieler 2?" geht es in dieses Level statt in die Auswahl. */
   private levelmakerProbe: LevelmakerProbe | null = null;
-  /** Ein Markt-Level zu zweit: wartet, bis Spieler 2 sein Profil gewaehlt hat (ADR 0098). */
+  /** Ein Markt-Level zu zweit: wartet, bis Spieler 2 sein Profil gewaehlt hat (ADR 0099). */
   private marktProbe: MarktProbe | null = null;
   /** Kam die Elternseite des Levelmakers von seiner Kachel (dann fuehrt Zurueck dorthin) oder von "Für Erwachsene"? */
   private levelmakerVonKachel = false;
@@ -1370,7 +1370,7 @@ export class SzeneMenue extends Phaser.Scene {
       genau: "In die Bestenliste kommen. Für einen neuen besten Lauf schickt das Spiel das Level und welche Tasten wann gedrückt "
         + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname und Nummer.",
     });
-    // Der Markt (ADR 0098): was beim Einreichen, Bewerten, Merken und Melden hingeht. Gleich mit src/datenschutz.html.
+    // Der Markt (ADR 0099): was beim Einreichen, Bewerten, Merken und Melden hingeht. Gleich mit src/datenschutz.html.
     if (marktDa() && levelmakerSichtbar()) teile.push({
       bild: (x, y) => this.neu(herz(this, x, y, 36, true)),
       kurz: "Im Markt teilt Ihr Kind selbst gebaute Level und spielt die von anderen.",
@@ -1470,7 +1470,7 @@ export class SzeneMenue extends Phaser.Scene {
       this.zurueckKnopf(586);
       return an ? 0 : 1;
     }
-    // DER MARKT (ADR 0098): Einreichen zuerst an. Aus heisst: bauen und Level aus dem Markt spielen ja, teilen nein.
+    // DER MARKT (ADR 0099): Einreichen zuerst an. Aus heisst: bauen und Level aus dem Markt spielen ja, teilen nein.
     this.schrift(640, 318, "Sonst geht er auf, wenn ein Kind jedes Level einmal geschafft hat.", 22, { farbe: "#3a3f46", breite: 900 });
     const teilen = einstellungen().marktTeilen, y2 = 400;
     this.passend(this.schrift(160, y2, "Level im Markt teilen", 30, { fett: true, ursprung: [0, 0.5], mitte: false }), 560);

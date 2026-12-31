@@ -1,5 +1,5 @@
 /**
- * DIE TABELLEN DES MARKTS IM ABGLEICH (ADR 0098) - eigene, benannte Migrationen.
+ * DIE TABELLEN DES MARKTS IM ABGLEICH (ADR 0099) - eigene, benannte Migrationen.
  *
  * Getrennt von der nummerierten Liste in datenbank.mjs: Der Markt zaehlt in seiner eigenen
  * Tabelle `levelmarkt_migration` mit, so kommen sich andere Teile, die dort eine Migration
@@ -92,7 +92,7 @@ export const LEVELMARKT_RECHTE = {
 };
 
 /** Eine eigene Sperre, damit zwei Container nicht gleichzeitig umbauen (verschieden von der des Abgleichs). */
-const SPERRE = 52_0098;
+const SPERRE = 52_0099;
 
 /**
  * Zieht die Migrationen des Markts nach. Sind alle da, aendert es nichts am Schema (so startet

@@ -107,7 +107,7 @@ export class SzeneAuswahl extends Phaser.Scene {
     const reihe = LEVEL_LISTE.map((l) => l.name);
     // Testbuehnen nur mit ?buehnen (ADR 0053).
     const buehnen = new URLSearchParams(location.search).has("buehnen") ? BUEHNEN : [];
-    // Die Favoriten aus dem Markt (ADR 0098): auf dem Geraet, darum auch ohne Netz. Online zu zweit nicht -
+    // Die Favoriten aus dem Markt (ADR 0099): auf dem Geraet, darum auch ohne Netz. Online zu zweit nicht -
     // das andere Geraet hat den Bauplan nicht.
     this.favoriten = marktDa() && !this.fern ? favoriten() : [];
     const teile = abschnitte<LevelEintrag | Favorit>(LEVEL_LISTE, KOOP_LEVEL, buehnen, this.favoriten);
@@ -322,7 +322,7 @@ export class SzeneAuswahl extends Phaser.Scene {
   }
 
   /**
-   * EIN FAVORIT AUS DEM MARKT (ADR 0098): Name aus den Wortlisten, wer es gebaut hat, allein oder zu
+   * EIN FAVORIT AUS DEM MARKT (ADR 0099): Name aus den Wortlisten, wer es gebaut hat, allein oder zu
    * zweit, und ob es schon geschafft ist (dann gibt es keine Punkte mehr). Ein Herz statt Medaillen.
    */
   private favoritBauen(f: Favorit, raster: Raster, j: number, abschnitt: number): void {

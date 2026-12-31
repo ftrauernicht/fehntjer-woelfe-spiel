@@ -31,7 +31,7 @@
  * Wie es ihm geht, schreibt er in eine kleine Datei (server/pruefer/gesund.mjs)
  * - fuer den HEALTHCHECK im Container und eine Ueberwachung.
  *
- * DER MARKT (ADR 0098): Ein eingereichtes Level aus dem Levelmaker (markt_level, Status
+ * DER MARKT (ADR 0099): Ein eingereichtes Level aus dem Levelmaker (markt_level, Status
  * "wartet") kommt mit dem Lauf seines Erbauers. Der Arbeiter spielt ihn im Level des
  * Bauplans nach (`__pruefseite.marktPruefen`), dazu die roten Regeln des Levelmakers; erst
  * wenn beides haelt, steht das Level im Markt ("offen"). Laeufe der Bestenliste gehen vor.

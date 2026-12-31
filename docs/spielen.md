@@ -182,7 +182,7 @@ stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Ent
 - **Nur im Entwicklungsserver** steht auf der Liste „Eingebaut (DEV)“: Jedes eingebaute Level öffnet sich
   dort im Levelmaker, „Sichern“ lädt es als Bauplan herunter, unverändert mit derselben Prüfsumme.
 
-**Der Markt** ([ADR 0098](../decisions/0098-levelmarkt.md)) zeigt Level, die Kinder im Levelmaker
+**Der Markt** ([ADR 0099](../decisions/0099-levelmarkt.md)) zeigt Level, die Kinder im Levelmaker
 gebaut haben. Oben die Reiter **Neu**, **Beliebt** (Favoriten doppelt, Fußbälle einfach, beides aus den
 letzten 30 Tagen), **Beste** (Schnitt der Fußbälle, gerechnet, als hätten schon drei Profile drei
 gegeben) und **Meine**, rechts der Filter **Alle / Allein / Zu zweit**; acht Karten je Seite. Eine
@@ -332,7 +332,7 @@ MSYS_NO_PATHCONV=1 VITE_ABGLEICH_DIENST=/api VITE_BESTENLISTE=an npx vite
 | Variable | |
 |---|---|
 | `ABGLEICH_BESTENLISTE` | `an`: der Dienst bietet `/bestenliste/lauf`, `/stand`, `/liste`; sonst gibt es sie nicht |
-| `ABGLEICH_MARKT` | `an`: der Dienst bietet `/markt/einreichen`, `/liste`, `/level`, `/bewerten`, `/melden`, `/favorit`, `/favoriten`, `/zurueckziehen`; der Arbeiter prüft eingereichte Level mit (ADR 0098) |
+| `ABGLEICH_MARKT` | `an`: der Dienst bietet `/markt/einreichen`, `/liste`, `/level`, `/bewerten`, `/melden`, `/favorit`, `/favoriten`, `/zurueckziehen`; der Arbeiter prüft eingereichte Level mit (ADR 0099) |
 | `ABGLEICH_ZIEL` | nur Vite: wohin `/api` geht, Vorgabe `http://127.0.0.1:5290` |
 | `PRUEFER_SEITE` | Ordner der gebauten Prüfseite oder ihre Adresse |
 | `PRUEFER_PARALLEL`, `PRUEFER_FRIST_MS` | Browser zugleich (1), Zeit je Lauf (120000) |
@@ -365,8 +365,8 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` (mit dem Bonuskonto aus dem Quiz), `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) und `…:quiz` (Klasse und Lernkartei, [ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)) |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |
-| `fehntjer-woelfe:entwurf:<id>` | ein Entwurf des Levelmakers, mit dem Lauf fürs Einreichen und der Nummer im Markt ([ADR 0094](../decisions/0094-levelmaker-und-markt.md), [0098](../decisions/0098-levelmarkt.md)) |
-| `fehntjer-woelfe:marktfavorit:<profil>:<level>` | ein Favorit aus dem Markt mit dem ganzen Level, damit er ohne Netz spielbar ist ([ADR 0098](../decisions/0098-levelmarkt.md)) |
+| `fehntjer-woelfe:entwurf:<id>` | ein Entwurf des Levelmakers, mit dem Lauf fürs Einreichen und der Nummer im Markt ([ADR 0094](../decisions/0094-levelmaker-und-markt.md), [0099](../decisions/0099-levelmarkt.md)) |
+| `fehntjer-woelfe:marktfavorit:<profil>:<level>` | ein Favorit aus dem Markt mit dem ganzen Level, damit er ohne Netz spielbar ist ([ADR 0099](../decisions/0099-levelmarkt.md)) |
 | IndexedDB `fehntjer-woelfe-laeufe` | nur im Bau mit Bestenliste: je Profil, Level und Kategorie der beste Lauf und sein Status ([ADR 0060](../decisions/0060-weltweite-bestenliste.md)) |
 
 Wer nur öffnet, hinterlässt nichts. Alles, was zu einem Profil gehört, trägt

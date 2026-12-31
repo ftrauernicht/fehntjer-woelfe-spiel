@@ -20,7 +20,7 @@ export const ENTWURF_VERSION = 1;
 /** So viele Entwuerfe hat ein Profil hoechstens auf dem Geraet: elf Karten und "Neues Level" fuellen die Liste. */
 export const ENTWUERFE_HOECHSTENS = 11;
 /**
- * So lang darf der mitgemerkte Lauf sein (ADR 0098). Eine Tastenmaske je Bild: Zehn Minuten zu zweit
+ * So lang darf der mitgemerkte Lauf sein (ADR 0099). Eine Tastenmaske je Bild: Zehn Minuten zu zweit
  * sind keine 100 KB. Ein laengerer Lauf wird nicht gemerkt, dann geht Einreichen nicht.
  */
 export const LAUF_IM_ENTWURF_HOECHSTENS = 400 * 1024;
@@ -43,7 +43,7 @@ export interface Entwurf {
    */
   readonly teile?: readonly Teil[];
   /**
-   * DURCHGESPIELT (ADR 0098): der Lauf, mit dem der Erbauer dieses Level von vorn bis ins Ziel
+   * DURCHGESPIELT (ADR 0099): der Lauf, mit dem der Erbauer dieses Level von vorn bis ins Ziel
    * geschafft hat, und die Pruefsumme, zu der er gehoert. Aendert sich das Level, passt die
    * Summe nicht mehr, und Einreichen geht erst nach dem naechsten Durchspielen.
    */

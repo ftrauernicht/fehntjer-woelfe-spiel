@@ -7,7 +7,7 @@
  * Der Pruef-Arbeiter (server/pruefer/) oeffnet sie in einem kopflosen
  * Chromium und ruft `__pruefseite.nachspielen(lauf)` - fuer ein Level aus dem
  * Levelmaker `__pruefseite.nachspielen(lauf, bauplan)` (ADR 0094). Fuer den Markt
- * (ADR 0098) `__pruefseite.marktPruefen(lauf, bauplan)`: nachspielen und dazu die
+ * (ADR 0099) `__pruefseite.marktPruefen(lauf, bauplan)`: nachspielen und dazu die
  * Regeln des Levelmakers, mit den Massen der Teile aus dem Atlas.
  *
  * Gebaut wird sie getrennt vom Spiel (`vite build --mode pruefen`, nach
@@ -122,7 +122,7 @@ async function nachspielen(roh: unknown, bauplanRoh?: unknown) {
 }
 
 /**
- * FUER DEN MARKT (ADR 0098): erst nachspielen wie oben (das laedt auch den Atlas), dann die roten
+ * FUER DEN MARKT (ADR 0099): erst nachspielen wie oben (das laedt auch den Atlas), dann die roten
  * Regeln des Levelmakers (logik/bauregeln.ts, `marktRegeln`) mit den Massen der Teile, wie der
  * Levelmaker sie beim Bauen zeigt. `regeln`: Texte fuer Entwickler, leer heisst alles gut.
  */

@@ -48,7 +48,7 @@ export function abschlussMerken(level: string): void {
 }
 
 /**
- * Ein Level aus dem Markt geschafft (ADR 0098): Beim ersten Mal gibt es MARKT_PUNKTE, danach
+ * Ein Level aus dem Markt geschafft (ADR 0099): Beim ersten Mal gibt es MARKT_PUNKTE, danach
  * nichts mehr. `id`: das Profil (Spieler 2 hat ein eigenes). true, wenn es diesmal Punkte gab.
  */
 export function marktAbschlussMerken(id: string, level: string): boolean {

@@ -267,7 +267,7 @@ export interface FanshopStand {
   /** Verdichtete Tage: "<tag>" -> Punkte und Runden. Siehe `bonusVerdichten`. */
   readonly bonusTage: Readonly<Record<string, { readonly punkte: number; readonly runden: number }>>;
   /**
-   * Markt-Level, die dieses Profil schon einmal geschafft hat (ADR 0098): je Level einmal
+   * Markt-Level, die dieses Profil schon einmal geschafft hat (ADR 0099): je Level einmal
    * MARKT_PUNKTE. Fehlt es (alter Stand), ist nichts geschafft.
    */
   readonly markt: readonly string[];
@@ -290,7 +290,7 @@ export const leer = (): FanshopStand =>
  *   trage:<platz>:<zeit>:<artikel> angelegt (mehrere: die juengste Wahl gilt)
  *   bonus:<tag>:<zeit>:<punkte>    eine Bonusrunde des Quiz (ADR 0087)
  *   bonustag:<tag>:<punkte>:<runden> ein verdichteter Tag (mehrere: je das Groessere)
- *   markt:<level>                  ein Level aus dem Markt zum ersten Mal geschafft (ADR 0098)
+ *   markt:<level>                  ein Level aus dem Markt zum ersten Mal geschafft (ADR 0099)
  *
  * Abschluesse als groesste Zahl statt als Zaehler: Spielt ein Kind an zwei
  * Geraeten, verliert der Abgleich hoechstens ein paar Abschlusspunkte - er
@@ -393,7 +393,7 @@ export function kontostand(s: FanshopStand, e: Erfolge, reihe: readonly string[]
   return Math.max(0, verdient(e, reihe, s.abschluesse, zusammen, koopReihe).summe + bonusSumme(s) + marktSumme(s) - aus);
 }
 
-// --- MARKT-LEVEL (ADR 0098) -------------------------------------------------------
+// --- MARKT-LEVEL (ADR 0099) -------------------------------------------------------
 
 /** Punkte aus dem Markt: je Level, das zum ersten Mal geschafft wurde, MARKT_PUNKTE. */
 export const marktSumme = (s: FanshopStand): number => (s.markt ?? []).length * MARKT_PUNKTE;

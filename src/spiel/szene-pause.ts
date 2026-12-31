@@ -47,7 +47,7 @@ export interface PausenDaten {
   frage?: "nochmal" | "levels";
   /** Probieren aus dem Levelmaker (ADR 0094): Der dritte Knopf fuehrt zurueck zum Bauen statt zu den Leveln. */
   zumBauen?: boolean;
-  /** Ein Level aus dem Markt (ADR 0098): Der dritte Knopf fuehrt zurueck zum Markt. */
+  /** Ein Level aus dem Markt (ADR 0099): Der dritte Knopf fuehrt zurueck zum Markt. */
   zumMarkt?: boolean;
 }
 

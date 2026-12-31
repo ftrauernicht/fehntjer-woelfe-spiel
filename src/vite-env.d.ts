@@ -26,7 +26,7 @@ interface ImportMetaEnv {
    */
   readonly VITE_BESTENLISTE?: string;
   /**
-   * "an": der Markt fuer Level aus dem Levelmaker (ADR 0098) - die Kachel "Markt",
+   * "an": der Markt fuer Level aus dem Levelmaker (ADR 0099) - die Kachel "Markt",
    * Einreichen, Favoriten und der Schalter "Level im Markt teilen" hinter der
    * Elternschranke. Wirkt nur mit VITE_ABGLEICH_DIENST.
    */

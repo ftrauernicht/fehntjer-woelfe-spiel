@@ -5,7 +5,7 @@
 - **Plan:** [Levelmaker und Markt](../plaene/2026-12-31-levelmaker.md), Entscheidungen des Betreibers vom 31.12.2026
 - **Löst ab:** [0005](0005-level-als-daten.md) (Editor ist Tiled), [0043](0043-menue-editor-fanshop-teilen-vorgemerkt.md) Regel 4 („Teilen geht ohne Netz“)
 - **Ergänzt:** [0060](0060-weltweite-bestenliste.md) (keine Moderation) um das Melden
-- **Ergänzt durch:** [0097](0097-alle-elemente-im-levelmaker.md) (alle Elemente), [0098](0098-levelmarkt.md) (Stufe 3, der Markt)
+- **Ergänzt durch:** [0097](0097-alle-elemente-im-levelmaker.md) (alle Elemente), [0099](0099-levelmarkt.md) (Stufe 3, der Markt)
 - **Betrifft:** `src/logik/bauplan.ts`, `levelnamen.ts`, `bauregeln.ts`, `sprung-huelle.ts`, `sprung-tabelle.ts`, `level-liste.ts` (`KULISSEN`, Laufzeit-Register), `auflage.ts`, `lauf.ts`, `werte.ts` (`KOERPER_BREIT`), `src/spiel/bauplan-laden.ts`, `szene-probe.ts` (`levelHerkunft`), `src/haupt.ts`, `src/pruefen.ts`, `werkzeug/level-pruefen.mjs`, `lerner.mjs` (`--bauplan`), `debug-schnittstelle.mjs`, neue Werkzeuge `bauplan-einheit.mjs`, `bauplan-pruefen.mjs`, `bauplan-beispiele.mjs`, `sprung-huelle-pruefen.mjs`, `sprung-tabelle.mjs`, `regeln-zeit.mjs`, CI
 
 ## Kontext

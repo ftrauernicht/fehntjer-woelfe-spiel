@@ -69,7 +69,7 @@ export interface Einstellungen {
    */
   readonly fehlerberichte: boolean;
   /**
-   * "Level im Markt teilen" (ADR 0098): Darf ein Kind auf diesem Geraet eigene Level in den
+   * "Level im Markt teilen" (ADR 0099): Darf ein Kind auf diesem Geraet eigene Level in den
    * Markt einreichen? Zuerst AN (Entscheidung des Betreibers); aus nur hinter der
    * Elternschranke. Aus heisst: bauen und Markt-Level spielen ja, einreichen nein. Ein Feld
    * mehr ohne neue Version, wie quiz: Ein aelterer Bau kennt den Markt nicht.

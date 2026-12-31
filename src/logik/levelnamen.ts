@@ -56,7 +56,7 @@ export function nameErlaubt(eigenschaft: number, ding: number): boolean {
     && !GESPERRTE_PAARE.some(([e, d]) => e === eigenschaft && d === ding);
 }
 
-// --- MERKMALE (ADR 0098) --------------------------------------------------------------
+// --- MERKMALE (ADR 0099) --------------------------------------------------------------
 //
 // Statt einer Beschreibung waehlt ein Kind beim Einreichen bis zu drei Merkmale zum
 // Antippen. Wie die Namen: feste Woerter, im Markt nur ihre Nummern. DARUM AUCH HIER NUR

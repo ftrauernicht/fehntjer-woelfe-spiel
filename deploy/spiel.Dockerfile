@@ -25,7 +25,7 @@ COPY . .
 #   --build-arg VITE_ABGLEICH_DIENST=https://api.fehntjer-woelfe.de        (ADR 0054)
 #   --build-arg VITE_TREFF_DIENST=wss://api.fehntjer-woelfe.de/treff       (ADR 0058)
 #   --build-arg VITE_BESTENLISTE=an                                         (ADR 0060)
-#   --build-arg VITE_MARKT=an                                               (ADR 0098)
+#   --build-arg VITE_MARKT=an                                               (ADR 0099)
 #
 # Fuer Eltern (ADR 0070), ebenfalls aus Repository-Variablen, leer heisst "nicht da":
 #   --build-arg SPIEL_BETREIBER='{"name":…,"anschrift":[…],"email":…}'    Impressum/Datenschutz;

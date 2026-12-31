@@ -28,7 +28,7 @@
  *                        ADR 0060). Sonst (Vorgabe) gibt es sie nicht. Nachgespielt
  *                        wird im Pruef-Arbeiter (server/pruefer/arbeiter.mjs).
  *   ABGLEICH_MARKT       "an": die Wege des Markts fuer Level aus dem Levelmaker
- *                        (server/levelmarkt.mjs, ADR 0098). Sonst (Vorgabe) gibt es sie
+ *                        (server/levelmarkt.mjs, ADR 0099). Sonst (Vorgabe) gibt es sie
  *                        nicht. Nachgespielt wird wie bei der Bestenliste im Pruef-Arbeiter.
  *   ABGLEICH_LEITSTAND_LESER, ABGLEICH_LEITSTAND_SCHEMA
  *                        Leserolle und Schema des Leitstands (ADR 0096), Vorgabe leitstand_leser
@@ -241,7 +241,7 @@ export async function dienstStarten({
   // die Migration immer an; ohne die Wege bleibt sie leer.
   const liste = bestenliste ? bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler }) : null;
   if (liste) Object.assign(WEGE, liste.wege);
-  // Der Markt (ADR 0098): ebenso. Die Tabellen legt levelmarkt-schema.mjs immer an.
+  // Der Markt (ADR 0099): ebenso. Die Tabellen legt levelmarkt-schema.mjs immer an.
   const levelmarkt = markt ? levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler }) : null;
   if (levelmarkt) Object.assign(WEGE, levelmarkt.wege);
   // Fehlerberichte (ADR 0088): Annehmen immer, Lesen nur mit Token. Eigene Grenzen ohne IP (siehe dort).

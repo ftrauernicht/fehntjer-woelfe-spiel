@@ -13,7 +13,7 @@ export interface ZurueckZumBauen {
   readonly entwurf: string;
   readonly sicht: number;
   /**
-   * Vom Start bis ins Ziel geschafft (ADR 0098): der Lauf, mit dem der Entwurf in den Markt darf.
+   * Vom Start bis ins Ziel geschafft (ADR 0099): der Lauf, mit dem der Entwurf in den Markt darf.
    * Der Levelmaker merkt ihn am Entwurf (spiel/levelmaker-entwuerfe.ts, durchgespieltMerken).
    */
   readonly durchgespielt?: Lauf;

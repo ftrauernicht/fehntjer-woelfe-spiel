@@ -70,7 +70,7 @@ function entwurfVon(k: string): string | null {
   } catch { return null; }
 }
 /**
- * Favoriten aus dem Markt (ADR 0098) liegen mit Bauplan unter diesem Schluessel plus Profil und Level
+ * Favoriten aus dem Markt (ADR 0099) liegen mit Bauplan unter diesem Schluessel plus Profil und Level
  * (spiel/levelmarkt-ablage.ts). Auch sie gehen mit dem Profil.
  */
 const FAVORIT_SCHLUESSEL = "fehntjer-woelfe:marktfavorit:";

@@ -1,5 +1,5 @@
 /**
- * DER MARKT AUF DEM GERAET (ADR 0094 Stufe 3, ADR 0098) - ob es ihn gibt, die Fragen an den
+ * DER MARKT AUF DEM GERAET (ADR 0094 Stufe 3, ADR 0099) - ob es ihn gibt, die Fragen an den
  * Dienst und die Favoriten, die offline spielbar bleiben.
  *
  *   marktDa      Der Bau hat ihn: Abgleich-Dienst und VITE_MARKT=an (wie die Bestenliste).

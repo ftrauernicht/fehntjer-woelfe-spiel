@@ -39,7 +39,7 @@ export interface LaufbuchAnschluss {
   levelPruefsumme: string;
   bau: string;
   /**
-   * Ein Level aus einem Bauplan (Levelmaker, Markt, ADR 0098) steht in keiner Liste: Gegen genau
+   * Ein Level aus einem Bauplan (Levelmaker, Markt, ADR 0099) steht in keiner Liste: Gegen genau
    * diese Daten wird der fertige Lauf geprueft. Fehlt es, gilt die Liste der eingebauten Level.
    */
   bauplanLevel?: Parameters<typeof laufPruefen>[1];
