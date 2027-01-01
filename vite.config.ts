@@ -62,7 +62,11 @@ export default defineConfig(({ mode }) => ({
   build: mode === "pruefen"
     ? { outDir: "../ausgabe/pruefen", emptyOutDir: true,
         rollupOptions: { input: "src/pruefen.html", output: { inlineDynamicImports: true } } }
-    : { outDir: "../ausgabe/spiel", emptyOutDir: true },
+    // Ohne Polyfill fuer modulepreload: Seit Impressum und Datenschutz ein eigenes Skript laden
+    // (rechtliches.ts), legte Vite ihn als eigene Datei ohne Quellkarte an, und die Pruefung
+    // "Quellkarten passen zum Image" (images.yml, ADR 0088) schlug fehl. Browser ohne modulepreload
+    // laden die Module trotzdem, nur ohne Vorladen.
+    : { outDir: "../ausgabe/spiel", emptyOutDir: true, modulePreload: { polyfill: false } },
   // ABGLEICH_ZIEL: wohin /api geht, wenn der Dienst nicht auf 5290 laeuft (Pruefwerkzeuge mit eigenem Port).
   server: { open: false, proxy: { "/api": { target: (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ABGLEICH_ZIEL ?? "http://127.0.0.1:5290", rewrite: (p) => p.replace(/^\/api/, "") } } },
   define: { __SPIEL_STAND__: JSON.stringify(new Date().toISOString().slice(0, 10)), __SPIEL_BAU__: JSON.stringify(bauKennung(paket.version)) },
