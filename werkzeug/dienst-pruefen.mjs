@@ -588,6 +588,34 @@ abschnitt("9. Bestenliste: der Look des Laufs hin und zurueck, Unbekanntes faell
     "beim Lesen noch einmal gefiltert: Unbekanntes und Kaputtes aus der Datenbank fallen weg");
   await d.schliessen();
   await db.abfrage("DELETE FROM bestenliste_lauf");
+
+  // Die beiden Wege der Migration, in einer eigenen Datenbank: frisch, und eine von vor
+  // Migration 6, vor "betreiber-1" (ADR 0096) und vor dem Markt (ADR 0099), mit einem alten Lauf.
+  const { einrichten: schemaAnlegen, MIGRATIONEN_ZAHL: zahl, TEIL_MIGRATIONEN_NAMEN } = await import("../server/datenbank.mjs");
+  const spalten = async (x) => (await x.abfrage(`SELECT column_name FROM information_schema.columns WHERE table_name = 'bestenliste_lauf'`)).rows.map((z) => z.column_name);
+  const frisch = await pglite();
+  await schemaAnlegen(frisch);
+  await schemaAnlegen(frisch);
+  const sp = await spalten(frisch);
+  const marktDa = async (x) => (await x.abfrage("SELECT to_regclass('markt_level') IS NOT NULL AS da")).rows[0].da;
+  pruefe(sp.includes("look") && sp.includes("korrigiert") && await marktDa(frisch)
+    && (await frisch.abfrage("SELECT count(*)::int AS n FROM abgleich_migration")).rows[0].n === zahl,
+    `frische Datenbank, zweimal eingerichtet: ${zahl} Migrationen, look, korrigiert und der Markt da`);
+  // Zurueck auf den Stand vor allen dreien, mit einem Lauf von damals.
+  for (const sql of ["DROP TABLE markt_favorit, markt_meldung, markt_bewertung, markt_level, levelmarkt_migration, abgleich_migration_teil",
+    "ALTER TABLE bestenliste_lauf DROP COLUMN look", "ALTER TABLE bestenliste_lauf DROP COLUMN korrigiert",
+    "DELETE FROM abgleich_migration WHERE nr > 5"]) await frisch.abfrage(sql);
+  await frisch.abfrage("INSERT INTO abgleich_profil (id, hash, stand, abgleich) VALUES ('altprofil0001', 'h', '{}', 1)");
+  await frisch.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert, lauf)
+    VALUES ('altprofil0001', 'probe', 'x', 'allein', 'wartet', 'k', 1, 1, '{}')`);
+  pruefe(!(await spalten(frisch)).includes("look") && !(await marktDa(frisch)), "Datenbank auf den Stand vor Migration 6, betreiber-1 und Markt gebracht");
+  await schemaAnlegen(frisch);
+  const alt = (await frisch.abfrage("SELECT look, korrigiert FROM bestenliste_lauf WHERE profil = 'altprofil0001'")).rows[0];
+  const teile = (await frisch.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
+  pruefe(alt?.look === null && alt?.korrigiert === false && await marktDa(frisch) && TEIL_MIGRATIONEN_NAMEN.every((n) => teile.includes(n))
+    && (await frisch.abfrage("SELECT max(nr)::int AS n FROM abgleich_migration")).rows[0].n === zahl,
+    "von damals nachgezogen: Migration 6 (alter Lauf ohne Look), betreiber-1 und Markt, der Lauf bleibt");
+  await frisch.schliessen();
 }
 
 // Das Programm selbst, wie im Container: Postgres ueber PG*-Variablen und eine
