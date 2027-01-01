@@ -10,7 +10,7 @@
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
   src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs,
   src/spiel/levelmarkt-ablage.ts, server/statistik.mjs, src/logik/statistik.ts, src/spiel/statistik-ablage.ts,
-  src/logik/rueckfrage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101, 0103.
+  src/logik/rueckfrage.ts, src/logik/eltern-pin.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101, 0103, 0106.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -91,6 +91,11 @@ je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
 <dt>Zähler der Fehlerberichte</dt>
 <dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
 fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:fehlerberichte</code>.</dd>
+<dt>Eltern-PIN</dt>
+<dd>Nur wenn ein Erwachsener eine festgelegt hat: die vier Ziffern, wie oft sie zuletzt falsch
+eingegeben wurde, bis wann deshalb gewartet werden muss und, nach „PIN vergessen?“, wann sie
+gelöscht wird. Für das Gerät, nicht für ein Profil. Die PIN bleibt nur auf diesem Gerät und wird
+nie übertragen, auch nicht mit „Online“. Schlüssel <code>fehntjer-woelfe:eltern-pin</code>.</dd>
 <dt>Anonyme Zähler</dt>
 <dd>Nur wenn „Online“ an ist: je Tag und Level, wie oft es angefangen und geschafft wurde und an
 welchen Stellen der Wolf „Aus!“ war (in Abschnitten von zehn Kacheln), dazu die Version des Spiels.
@@ -387,5 +392,6 @@ Stand.</p>
 <a href="./impressum.html">Impressum</a>
 </footer>
 </main>
+<script type="module" src="./rechtliches.ts"></script>
 </body>
 </html>

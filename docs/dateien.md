@@ -212,6 +212,7 @@ deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Z
 .github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer, Leitstand; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
 src/index.html   das Spiel
 src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
+src/rechtliches.ts  "Zum Spiel" schliesst das Fenster, wenn das Spiel es geoeffnet hat (?vom=spiel, ADR 0107)
 src/pruefen.html, pruefen.ts  die Pruefseite der Bestenliste: spielt einen Lauf ohne Menue nach (vite build --mode pruefen), auf Wunsch in einem Bauplan (ADR 0094)
 src/haupt.ts     Phaser-Start; fängt vorher die Meldung des Browsers zum Installieren ab (ADR 0079)
 src/sw-vorlage.js  der Service Worker: Vorrat für assets/, index.html zuerst aus dem Netz, ein neuer Stand erst beim nächsten Start (ADR 0079)
@@ -240,6 +241,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  spenden.ts   welche Spendenwege eine Karte bekommen: nur mit https-Adresse (ADR 0070)
                  metallfarbe.ts den goldenen Pokal in Bronze oder Silber umfaerben (ADR 0067)
                  menue.ts     was "Weiter" startet, die Elternschranke mit Zahlwort (ADR 0074), Pfeile zwischen Knöpfen (ADR 0045)
+                 eltern-pin.ts die Eltern-PIN: strenges Lesen, Pruefen, Wartezeit nach drei falschen, "vergessen" nach 24 Stunden weg (ADR 0106)
                  auswahl.ts   Raster, Seiten, Reiter und Pfeiltasten der Levelauswahl (ADR 0059)
                  profile.ts   Profile auf dem Gerät: Liste, Namensraum, Umstellung, Geheimbilder, wer Spieler 2 sein kann (ADR 0047, 0083)
                  namen.ts     die Wortlisten für Profilnamen, gebeugt nach Geschlecht (ADR 0047)
@@ -304,7 +306,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  markt-bild.ts     Herz und Fussbaelle zum Zeichnen
                  szene-pause.ts    die Pause im Level: Weiter, Nochmal, Zu den Leveln (ADR 0069)
                  szene-quiz.ts     das Bonus-Quiz ueber dem Ziel: Start, Fragen, "Fast! So geht's:", Ergebnis; die Klasse nur durch die Elternschranke (ADR 0087)
-                 elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087)
+                 elternschranke.ts die Aufgabe der Elternschranke und ihre Texte, fuer Menue und Quiz (ADR 0074, 0087); die Eltern-PIN
+                                   unter fehntjer-woelfe:eltern-pin, nur auf dem Geraet, nicht im Abgleich (ADR 0106)
                  bonus-knopf.ts    "Bonus holen?" am Ziel, Taste B, Gamepad Y (ADR 0087)
                  quiz-ablage.ts    Teil "quiz" des Profils, Katalog, Tagesgrenze und Bonus buchen (ADR 0087)
                  schiri.ts         Karte fliegt ins Feld, Punkte fallen aus dem Pokal, Weg zur Fahne; reine Anzeige (ADR 0069)
@@ -330,6 +333,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, dem Tipp „anderer Browser“ und auf Android dem Hinweis „Family Link“ (ADR 0079, 0084, 0105)
                  dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
+                 hochkant-lupe.ts  Elternseiten am Handy hochkant: Spalte von 560 Spielpixeln, Canvas per CSS vergroessert (ADR 0107)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
                  sprechblase.ts    weisse Blase mit Spitze fuer alles, was Figuren sagen
                  hintergrund.ts    die Landschaft dahinter, reine Zierde (ADR 0038)

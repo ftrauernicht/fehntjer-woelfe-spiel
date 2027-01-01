@@ -146,8 +146,8 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
     for (const z of String(zahl)) await klick("menue", `ziffer-${z}`);
     await klick("menue", "pruefen");
     pruefe(await bis(`m.seite === "onlineschalter"`), "danach der Schalter „Online“");
-    pruefe(await wert(`m.ebene.list.some((o) => o.text === "Im Markt teilt Ihr Kind selbst gebaute Level und spielt die von anderen.")`),
-      "der Schalter nennt den Markt in einem Satz");
+    pruefe(await wert(`m.ebene.list.some((o) => o.text === "Ihr Kind baut im Levelmaker eigene Level und teilt sie im Markt.")`),
+      "der Schalter nennt Levelmaker und Markt in einem Satz");
     await foto("3-online-schalter");
     await klick("menue", "online-an");
     pruefe(await bis(`k?.sys.isActive() && k.zustand === "da"`), "nach „An“ zurueck in den Markt, die Liste ist da (noch leer)");

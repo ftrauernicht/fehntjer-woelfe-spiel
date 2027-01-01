@@ -35,6 +35,8 @@ import { aufgabeText, aufgabeZiehen, naechster, richtig, tippen, weiterKachel, z
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
 import { LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { QUELLCODE, spendenDa, spendenWege } from "../src/logik/spenden.ts";
+import { KEINE_PIN, PIN_VERGESSEN_MS, pinAufraeumen, pinGueltig, pinLesen, pinPruefen, pinSchreiben, pinSetzen, pinVergessen, wartezeit }
+  from "../src/logik/eltern-pin.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9710)), FOTOS = arg("--fotos", null);
@@ -76,6 +78,32 @@ console.log("1. Die Regel");
   pruefe(richtig({ zahl: 3047 }, "3047") && !richtig({ zahl: 3047 }, "3470") && !richtig({ zahl: 3047 }, "") && !richtig({ zahl: 3047 }, "3047x"),
     "3047: 3047 ist richtig, 3470, leer und Unsinn nicht");
   pruefe(tippen(tippen(tippen(tippen(tippen("", 1), 2), 3), 4), 5) === "1234" && tippen("0", 5) === "5" && tippen("1", 12) === "1", "die Eingabe hat hoechstens vier Ziffern, keine fuehrende Null");
+
+  // Die Eltern-PIN (ADR 0106): freiwillig, vier Ziffern, Wartezeit nach drei falschen, vergessen nach 24 Stunden weg.
+  {
+    pruefe(pinGueltig("0123") && !pinGueltig("123") && !pinGueltig("12345") && !pinGueltig("12a4"), "eine PIN hat genau vier Ziffern, auch mit 0 vorn");
+    pruefe(gleich(pinLesen(null), KEINE_PIN) && gleich(pinLesen("{kaputt"), KEINE_PIN) && pinLesen('{"pin":"12"}').pin === null
+      && pinLesen(pinSchreiben(pinSetzen("4711"))).pin === "4711", "gelesen wird streng: Unsinn heisst keine PIN, eine gespeicherte kommt zurueck");
+    const s = pinSetzen("4711"), t0 = 1_000_000;
+    pruefe(pinPruefen(s, "4711", t0).ergebnis === "richtig" && pinPruefen(KEINE_PIN, "4711", t0).ergebnis === "falsch", "die richtige PIN ist richtig; ohne PIN zaehlt keine");
+    let z = s;
+    for (let i = 0; i < 2; i++) z = pinPruefen(z, "0000", t0).stand;
+    pruefe(z.fehler === 2 && z.gesperrtBis === 0, "zwei falsche: noch keine Wartezeit");
+    z = pinPruefen(z, "0000", t0).stand;
+    pruefe(z.gesperrtBis === t0 + 60_000 && pinPruefen(z, "4711", t0 + 59_999).ergebnis === "gesperrt",
+      "der dritte falsche: eine Minute warten, auch die richtige zaehlt dann nicht");
+    const danach = pinPruefen(z, "0000", t0 + 60_000).stand;
+    pruefe(danach.gesperrtBis === t0 + 60_000 + 120_000 && wartezeit(20) === 15 * 60_000,
+      "jeder weitere falsche verdoppelt die Wartezeit, hoechstens 15 Minuten");
+    const gut = pinPruefen(z, "4711", t0 + 60_000).stand;
+    pruefe(gut.fehler === 0 && gut.gesperrtBis === 0, "nach der Wartezeit: richtig setzt die Fehler zurueck");
+    const v = pinVergessen(s, t0);
+    pruefe(v.wegAb === t0 + PIN_VERGESSEN_MS && pinVergessen(v, t0 + 5).wegAb === v.wegAb && pinAufraeumen(v, t0 + PIN_VERGESSEN_MS - 1).pin === "4711",
+      "vergessen: die PIN gilt noch 24 Stunden, ein zweites Melden verlaengert nicht");
+    const weg = pinAufraeumen(v, t0 + PIN_VERGESSEN_MS);
+    pruefe(weg.pin === null && weg.geloeschtAm === t0 + PIN_VERGESSEN_MS, "nach 24 Stunden ist sie weg, und wann, bleibt fuer den Satz unter „Für Erwachsene“");
+    pruefe(pinPruefen(v, "4711", t0 + 10).stand.wegAb === null, "wer sie vorher richtig eingibt, behaelt sie");
+  }
 
   // Drei Kacheln in einer Reihe, darueber rechts zwei Eckknoepfe.
   const K = [{ x: 316, y: 376 }, { x: 640, y: 376 }, { x: 964, y: 376 }, { x: 1100, y: 74 }, { x: 1200, y: 74 }];
@@ -374,9 +402,9 @@ try {
     pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-schloss")`), "Online ist aus: „Online“ blass, mit Schloss");
     await foto("1b-zu-zweit-wahl");
     await druck("ArrowRight"); await druck("Enter");
-    pruefe(await bis(`m.seite === "onlinezu"`) && await steht("Online zu zweit braucht eine Internetverbindung.\nDas kann ein Erwachsener einschalten.")
+    pruefe(await bis(`m.seite === "onlinezu"`) && await steht("Online spielst du mit einem Kind an einem anderen Gerät.\nDafür muss ein Erwachsener „Online“ einschalten.")
       && (await gewaehlt()) === "zurueck" && (await namen()).includes("erwachsene"),
-      "Pfeil rechts, Enter: „braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“, Zurück vorgewaehlt, daneben „Für Erwachsene“");
+      "Pfeil rechts, Enter: „Dafür muss ein Erwachsener „Online“ einschalten.“, Zurück vorgewaehlt, daneben „Für Erwachsene“");
     await foto("1b-online-zu");
     await kachelKlick("erwachsene");
     pruefe(await bis(`m.seite === "schranke"`), "„Für Erwachsene“ fuehrt zur Elternschranke");
@@ -548,7 +576,9 @@ try {
     await werten(`void (globalThis.geoeffnet = null)`);
     await kachelKlick(knopf);
     const da = await werten(`fetch(${jsWert(datei)}).then((r) => r.ok ? r.text() : "").then((t) => t.includes(${jsWert(titel)}))`);
-    pruefe((await geoeffnet()) === datei && da && (await seite()) === "ueber", `„${knopf}“ oeffnet ${datei} in einem eigenen Fenster, das Spiel bleibt auf „Über“`);
+    // Mit ?vom=spiel: Dort schliesst "Zum Spiel" nur das Fenster, statt ein zweites Spiel zu laden (src/rechtliches.ts).
+    pruefe((await geoeffnet()) === `${datei}?vom=spiel` && da && (await seite()) === "ueber",
+      `„${knopf}“ oeffnet ${datei}?vom=spiel in einem eigenen Fenster, das Spiel bleibt auf „Über“`);
   }
   await eltern({ rechtliches: { impressum: true, datenschutz: false } });
   await druck("Escape"); await kachelKlick("ueber");
@@ -691,8 +721,8 @@ try {
   await tasteKlick("pruefen");
   pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
-  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online" && n !== "fehlerberichte"), ["profile", "app", "quiz", "levelmaker-eltern", "zurueck"]),
-    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), „Levelmaker“ (fuer alle, ADR 0104), dazu „Zurück“; „Fehlerberichte“ nur mit Dienst (ADR 0088, fehlerbericht-pruefen)");
+  pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online" && n !== "fehlerberichte"), ["profile", "pin", "app", "quiz", "levelmaker-eltern", "zurueck"]),
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Eltern-PIN“ (ADR 0106), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), „Levelmaker“ (fuer alle, ADR 0104), dazu „Zurück“; „Fehlerberichte“ nur mit Dienst (ADR 0088, fehlerbericht-pruefen)");
   // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
   const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
   const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);
@@ -700,8 +730,10 @@ try {
     onlineGebaut ? "der Bau kennt etwas, das online geht: ein Knopf „Online“" : "Bau ohne Online: kein Knopf „Online“");
   if (!onlineGebaut) pruefe(!(await steht("Weiterspielen")) && !(await werten(`performance.getEntriesByType("resource").some((e) => /\\/profil(\\/|$)|\\/gesund$|\\/api\\//.test(new URL(e.name).pathname))`)),
     "Bau ohne Online: kein Wort von Weiterspielen, keine Anfrage ins Netz");
-  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => /^(Online ist aus\. )?Das Spiel braucht kein Internet/.test(o.text ?? ""))`),
-    "Online aus: der Satz sagt, dass kein Internet noetig ist");
+  // Was ohne "Online" ins Internet geht, steht da - Fehlerberichte gehen auch dann (ADR 0088, Testrunde 01.01.2027).
+  pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.name === "online-satz"
+      && /^(Online ist aus\. )?(Das Spiel schickt nichts ins Internet\.|Spielstand und Profile bleiben in diesem Browser\. Ins Internet gehen nur Fehlerberichte)/.test(o.text ?? ""))`),
+    "Online aus: der Satz sagt, was trotzdem ins Internet geht (nur ein Fehlerbericht, wenn die an sind)");
   /** Woerter, die Eltern nicht verstehen muessen (ADR 0066), und keine Adressen. */
   const fachwoerter = () => werten(`messhaken.scene.getScene("menue").ebene.list.map((o) => o.text ?? "")
     .filter((t) => /Dienst|Treff|bgleich|:\\/\\/|wss?:|https?:|[()]/.test(t))`);
@@ -1234,7 +1266,21 @@ try {
   pruefe(await bis(`s.touchKnoepfe.sichtbar`), "ein Finger im Level: die Knoepfe sind da");
   const imLevel = () => bis(`g.scene.isActive("probe") && !g.scene.isActive("pause") && s.wolf?.body && s.uhr > 0.2 && s.touchKnoepfe.sichtbar`, 20000);
   await zweimal("? zeigt den Auftrag", "auftrag", (e) => e.auftrag && !e.neu, imLevel);
-  await zweimal("↻ faengt das Level neu an", "nochmal", (e) => e.neu && e.level === erstes.name, imLevel);
+  // Allein fragt ↻ erst (Testrunde 01.01.2027): Die Pause geht auf, "Nochmal" ist gewaehlt.
+  await zweimal("↻ fragt erst: die Pause geht auf, das Level laeuft weiter", "nochmal", (e) => e.pause && !e.neu, imLevel, async () => {
+    const wahl = await werten(`(() => { const p = messhaken.scene.getScene("pause"); return p.knoepfe[p.wahl]?.name ?? null; })()`);
+    pruefe(wahl === "nochmal", `in der Pause nach ↻ ist „Nochmal“ gewaehlt (${wahl})`);
+    await werten(`messhaken.scene.getScene("pause")?.waehlen?.("weiter")`);
+    await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`);
+  });
+  {
+    await imLevel();
+    await tippen120("nochmal", true);
+    await werten(`(() => { globalThis.__levelNeu = false; globalThis.__nachCreate = () => { delete globalThis.__nachCreate; globalThis.__levelNeu = true; };
+      messhaken.scene.getScene("pause").waehlen("nochmal"); })()`);
+    pruefe(await bis(`globalThis.__levelNeu && g.scene.isActive("probe") && !g.scene.isActive("pause") && s.levelName === ${jsWert(erstes.name)}`, 20000),
+      "„Nochmal“ in dieser Pause faengt das Level neu an");
+  }
   await zweimal("☰ oeffnet die Pause", "auswahl", (e) => e.pause, imLevel, async () => {
     await werten(`messhaken.scene.getScene("pause")?.waehlen?.("weiter")`);
     await bis(`g.scene.isActive("probe") && !g.scene.isActive("pause")`);

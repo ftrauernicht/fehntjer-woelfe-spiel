@@ -19,7 +19,7 @@
  */
 import Phaser from "phaser";
 import * as W from "../logik/werte.js";
-import { aufgabeText, naechster, richtig, tippen, type Aufgabe, type Richtung } from "../logik/menue.js";
+import { aufgabeText, naechster, tippen, type Aufgabe, type Richtung } from "../logik/menue.js";
 import { freierStartwert, zufallAus } from "../logik/zufall.js";
 import { STUFEN, stufeText, type Bild, type Frage } from "../logik/quiz-frage.js";
 import {
@@ -31,7 +31,10 @@ import { eingabeGemeldet, tastenHinweise } from "./eingabeart.js";
 import { punkteBild } from "./punkte-bild.js";
 import { fanshopStand } from "./fanshop-ablage.js";
 import { bonusBuchen, geltenderTagJetzt, heute, KATALOG, klasseSetzen, quizLage, quizMerken, quizStand } from "./quiz-ablage.js";
-import { SCHRANKE_FRAGE, SCHRANKE_KIND, SCHRANKE_TITEL, schrankeZiehen } from "./elternschranke.js";
+import {
+  pinGesetzt, pinStand, SCHRANKE_FRAGE, SCHRANKE_KIND, SCHRANKE_PIN_FRAGE, SCHRANKE_TITEL, schrankePruefen, schrankeZiehen, uhrzeitText,
+} from "./elternschranke.js";
+import { PIN_STELLEN } from "../logik/eltern-pin.js";
 import { aktiv } from "./profil-ablage.js";
 import { profilName } from "./betreiber-ablage.js";
 
@@ -182,9 +185,14 @@ export class SzeneQuiz extends Phaser.Scene {
   private schrankenSeite(): number {
     this.aufgabe = schrankeZiehen();
     this.eingabe = "";
+    // Mit Eltern-PIN fragt die Schranke sie (ADR 0106). "PIN vergessen?" gibt es nur im Menue: Das Quiz wartet nicht einen Tag.
+    const pin = pinGesetzt(), s = pinStand(), jetzt = Date.now();
     this.schrift(640, 128, SCHRANKE_TITEL, 40, { fett: true });
-    this.schrift(640, 184, SCHRANKE_FRAGE, 24, { farbe: GRAU_TEXT });
-    this.einpassen(this.schrift(640, 240, aufgabeText(this.aufgabe), 50, { fett: true, name: "zahlwort" }), 940, 70);
+    this.schrift(640, 184, pin ? SCHRANKE_PIN_FRAGE : SCHRANKE_FRAGE, 24, { farbe: GRAU_TEXT });
+    if (!pin) this.einpassen(this.schrift(640, 240, aufgabeText(this.aufgabe), 50, { fett: true, name: "zahlwort" }), 940, 70);
+    else this.schrift(640, 240, s.gesperrtBis > jetzt ? `Zu oft falsch. Neuer Versuch ab ${uhrzeitText(s.gesperrtBis)} Uhr.`
+      : "PIN vergessen? Im Menü beim Zahnrad unter „Für Erwachsene“.", 22, { farbe: s.gesperrtBis > jetzt ? "#bf0b02" : GRAU_TEXT,
+      fett: s.gesperrtBis > jetzt, name: "pin-info" });
     this.neu(this.add.rectangle(640, 330, 280, 88, WEISS).setRounded(14).setStrokeStyle(4, 0x8a9099));
     this.eingabeText = this.schrift(640, 330, "", 56, { fett: true, name: "eingabe" });
     this.schrift(980, 330, SCHRANKE_KIND, 20, { farbe: GRAU_TEXT, breite: 250 });
@@ -200,12 +208,17 @@ export class SzeneQuiz extends Phaser.Scene {
   }
 
   private tippe(ziffer: number): void {
-    this.eingabe = ziffer < 0 ? this.eingabe.slice(0, -1) : tippen(this.eingabe, ziffer);
-    this.eingabeText?.setText(this.eingabe);
+    // Die PIN als Punkte, und sie darf mit 0 anfangen (ADR 0106).
+    const pin = pinGesetzt();
+    this.eingabe = ziffer < 0 ? this.eingabe.slice(0, -1)
+      : pin ? (this.eingabe.length < PIN_STELLEN ? this.eingabe + ziffer : this.eingabe) : tippen(this.eingabe, ziffer);
+    this.eingabeText?.setText(pin ? "●".repeat(this.eingabe.length) : this.eingabe);
   }
 
   private pruefen(): void {
-    if (richtig(this.aufgabe, this.eingabe)) { this.zeigen("klasse"); return; }
+    const ergebnis = schrankePruefen(this.aufgabe, this.eingabe, !pinGesetzt());
+    if (ergebnis === "gesperrt") { this.zeigen("schranke"); return; }
+    if (ergebnis === "richtig") { this.zeigen("klasse"); return; }
     // Die rote Zeile kommt nach dem Aufbau dazu: Nur dieser Weg zeigt sie, Esc und "Zurück" nicht.
     this.zeigen("klassefrage", "erwachsene");
     this.schrift(640, 470, "Das war leider nicht richtig.", 28, { fett: true, farbe: "#bf0b02", name: "falsch" });

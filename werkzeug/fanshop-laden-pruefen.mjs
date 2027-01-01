@@ -257,7 +257,7 @@ try {
     await schlaf(300);
     const menue = () => werten(`(() => { const m = messhaken.scene.getScene("menue"); return { seite: m.seite, wahl: m.knoepfe[m.wahl]?.name }; })()`);
     pruefe(!(await werten(`messhaken.scene.isActive("fanshop")`)) && (await menue()).seite === "fanshopzu", "Antippen fuehrt nicht in den Laden, sondern zur Erklaerung");
-    pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === "Der Fanshop braucht eine Internetverbindung.\\nDas kann ein Erwachsener einschalten.")`)
+    pruefe(await werten(`messhaken.scene.getScene("menue").ebene.list.some((o) => o.text === "Hier holst du dir Sachen für deinen Wolf.\\nDafür muss ein Erwachsener „Online“ einschalten.")`)
       && (await menue()).wahl === "zurueck", "dort ein Satz fuers Kind; vorgewaehlt ist „Zurück“");
     await foto("0b-zu-erklaert");
     await druck("Escape");

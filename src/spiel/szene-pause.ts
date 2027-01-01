@@ -43,7 +43,7 @@ export interface PausenDaten {
   waehlen(was: PausenWahl): void;
   /** Zu zweit an einem Geraet: Nochmal und Levels brauchen das Ja beider. */
   zuZweit?: boolean;
-  /** Gleich mit dieser Frage oeffnen (R oder ↻ zu zweit); Nein spielt dann weiter. */
+  /** Gleich mit dieser Frage oeffnen (R oder ↻ zu zweit); Nein spielt dann weiter. Allein mit ↻: "Nochmal" ist gewaehlt. */
   frage?: "nochmal" | "levels";
   /** Probieren aus dem Levelmaker (ADR 0094): Der dritte Knopf fuehrt zurueck zum Bauen statt zu den Leveln. */
   zumBauen?: boolean;
@@ -115,7 +115,8 @@ export class SzenePause extends Phaser.Scene {
       this.knopf(k.name, x + k.breite / 2, y, k.breite, h, k.zeichen, k.name === "levels" && daten.zumBauen ? "Zum Bauen" : k.name === "levels" && daten.zumMarkt ? "Zum Markt" : k.wort);
       x += k.breite + luecke;
     }
-    this.fokus(0);
+    // Allein mit ↻ geoeffnet (Rueckfrage, Testrunde 01.01.2027): "Nochmal" ist gewaehlt, ein Tipp mehr faengt neu an.
+    this.fokus(!daten.zuZweit && daten.frage === "nochmal" ? 1 : 0);
 
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });

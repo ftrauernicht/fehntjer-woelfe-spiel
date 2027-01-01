@@ -372,7 +372,7 @@ try {
       // Die Tastenzeile unten steht mit Absicht unter der Tafel.
       const texte = m.ebene.list.filter((o) => typeof o.text === "string" && o.text && o.visible && o !== m.tastenZeile), b = (o) => o.getBounds();
       const ueber = (p, q) => p.x < q.x + q.width - 1 && q.x < p.x + p.width - 1 && p.y < q.y + q.height - 1 && q.y < p.y + p.height - 1;
-      for (const t of texte) { const r = b(t); if (r.x < 140 || r.right > 1140 || r.y < 94 || r.bottom > 650) raus.push("ausserhalb: " + t.text); }
+      for (const t of texte) { const r = b(t), f = m.tafelMass ?? { links: 140, rechts: 1140, oben: 94, unten: 650 }; if (r.x < f.links || r.right > f.rechts || r.y < f.oben || r.bottom > f.unten) raus.push("ausserhalb: " + t.text); }
       texte.forEach((t, i) => texte.slice(i + 1).forEach((u) => { if (ueber(b(t), b(u))) raus.push("Text auf Text: " + t.text + " / " + u.text); }));
       for (const k of m.knoepfe) { const r = k.rahmen.getBounds();
         for (const t of texte) { const tb = b(t), drin = Math.abs(t.x - k.rahmen.x) < r.width / 2 && Math.abs(t.y - k.rahmen.y) < r.height / 2;
@@ -385,9 +385,9 @@ try {
     await g.werten(`void ${M}.zeigen("erwachsene")`);
     await schlaf(400);
     const namen = await g.werten(`${M}.knoepfe.map((k) => k.name)`);
-    // Sechs Zeilen: Profile, Online, App, Bonus-Quiz, Fehlerberichte und Levelmaker (fuer alle, ADR 0104).
-    pruefe(namen.includes("fehlerberichte") && namen.includes("levelmaker-eltern") && namen.filter((n) => n !== "zurueck").length === 6,
-      `${name}: „Für Erwachsene“ mit sechs Zeilen, darunter „Fehlerberichte“ und „Levelmaker“ (${namen.join(", ")})`);
+    // Sieben Zeilen: Profile, Online, Eltern-PIN (ADR 0106), App, Bonus-Quiz, Fehlerberichte und Levelmaker (fuer alle, ADR 0104).
+    pruefe(namen.includes("fehlerberichte") && namen.includes("levelmaker-eltern") && namen.includes("pin") && namen.filter((n) => n !== "zurueck").length === 7,
+      `${name}: „Für Erwachsene“ mit sieben Zeilen, darunter „Eltern-PIN“, „Fehlerberichte“ und „Levelmaker“ (${namen.join(", ")})`);
     let fehler = await ueberlauf();
     pruefe(fehler.length === 0, `${name}: „Für Erwachsene“ ohne Ueberlauf${fehler.length ? ": " + fehler.join("; ") : ""}`);
     await foto(`fehlerberichte-erwachsene-${name}`);

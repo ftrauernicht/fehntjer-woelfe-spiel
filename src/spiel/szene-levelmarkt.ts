@@ -58,7 +58,8 @@ const BODEN_Y = 640;
 const RING = { abstand: 6, dicke: 6 };
 const TAFEL = { x: 640, y: 392, breite: 1120, hoehe: 400 };
 const KARTE = { breite: 258, hoehe: 176, luecke: 16 };
-const TYP_WORT: Readonly<Record<TypFilter, string>> = { alle: "Alle", allein: "Allein", zuzweit: "Zu zweit" };
+/** Der Filter sagt selbst, was er zeigt: "Alle" allein erklaerte sich nicht (Testrunde 01.01.2027). */
+const TYP_WORT: Readonly<Record<TypFilter, string>> = { alle: "Alle Level", allein: "Nur allein", zuzweit: "Nur zu zweit" };
 
 type MarktSeite = "liste" | "level" | "melden" | "einreichen" | "merkmale" | "fertig" | "weg";
 
@@ -184,14 +185,22 @@ export class SzeneLevelmarkt extends Phaser.Scene {
   }
 
   private listeSeite(): void {
-    // Reiter und Filter.
+    // Reiter und Filter - nicht, solange der Markt aus ist: Dort taten sie nichts (Testrunde 01.01.2027).
+    if (this.zustand !== "aus") this.reiterUndFilter();
+    this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
+    this.listeInhalt();
+  }
+
+  private reiterUndFilter(): void {
     for (const [i, r] of REITER.entries())
       this.knopf(`reiter-${r}`, 230 + i * 190, 126, 176, 64, REITER_WORT[r], () => { this.reiter = r; this.blatt = 0; this.laden(); }, r === this.reiter);
     this.knopf("typ", 1080, 126, 200, 64, TYP_WORT[this.typ], () => {
       this.typ = this.typ === "alle" ? "allein" : this.typ === "allein" ? "zuzweit" : "alle";
       this.blatt = 0; this.laden();
     });
-    this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, TAFEL.breite, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
+  }
+
+  private listeInhalt(): void {
     if (this.zustand === "aus") this.ausZeigen();
     else if (this.zustand === "laden") this.schrift(640, TAFEL.y, "Einen Moment …", 30, { farbe: "#5b616a" });
     else if (this.zustand === "netz") this.schrift(640, TAFEL.y, "Gerade keine Verbindung.\nVersuch es gleich noch einmal.", 28, { farbe: GRAU_TEXT });
@@ -205,9 +214,10 @@ export class SzeneLevelmarkt extends Phaser.Scene {
   private ausZeigen(): void {
     this.neu(herz(this, 640, TAFEL.y - 110, 70, true));
     this.schrift(640, TAFEL.y - 36, "Der Markt ist noch nicht eingeschaltet.", 34, { fett: true });
-    this.schrift(640, TAFEL.y + 26, gespeichert()
-      ? "Das kann ein Erwachsener machen.\nDeine Favoriten spielst du auch so: unter „Level“."
-      : "Erst brauchst du einen Namen im Spiel.", 24, { farbe: GRAU_TEXT });
+    // Die Favoriten nur, wenn es welche gibt: Ein neues Kind hat keine (Testrunde 01.01.2027).
+    this.schrift(640, TAFEL.y + 26, !gespeichert() ? "Erst brauchst du einen Namen im Spiel."
+      : favoriten().length ? "Dafür muss ein Erwachsener „Online“ einschalten.\nDeine Favoriten spielst du auch so: unter „Level“."
+        : "Dafür muss ein Erwachsener „Online“ einschalten.", 24, { farbe: GRAU_TEXT });
     if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 120, 320, 72, "Für Erwachsene", () => this.scene.start("menue", { eltern: "markt" }));
   }
 
@@ -250,7 +260,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
     const o = this.offen;
     if (!o) {
-      this.schrift(640, TAFEL.y, this.meldung || (marktAn() ? "Einen Moment …" : "Ohne Internet gibt es nur deine Favoriten."), 28, { farbe: GRAU_TEXT });
+      this.schrift(640, TAFEL.y, this.meldung || (marktAn() ? "Einen Moment …" : "Ohne „Online“ gibt es nur deine Favoriten."), 28, { farbe: GRAU_TEXT });
       return;
     }
     const k = o.karte, eigen = k.eigen === true;
@@ -389,7 +399,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
   /** Spielen: Der Bauplan steht fuer dieses Spiel unter BAUPLAN_LEVEL, wie beim Probieren im Levelmaker. */
   private spielen(): void {
     const o = this.offen;
-    if (!o?.bauplan) { this.hinweis(marktAn() ? "Einen Moment …" : "Ohne Internet geht nur ein Favorit."); return; }
+    if (!o?.bauplan) { this.hinweis(marktAn() ? "Einen Moment …" : "Ohne „Online“ geht nur ein Favorit."); return; }
     marktLevelSetzen(o.bauplan);
     const markt = { id: o.karte.id, eigen: o.karte.eigen === true, von: "markt" as const };
     if (o.karte.typ === "zuzweit") this.scene.start("menue", { marktProbe: { level: BAUPLAN_LEVEL, spieler: 2, markt } });
