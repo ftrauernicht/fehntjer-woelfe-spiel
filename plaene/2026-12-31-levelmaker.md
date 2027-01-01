@@ -55,9 +55,9 @@ Kinder bauen eigene Level und spielen die Level anderer Kinder. Gebaut wird im S
 | 1 | **Grundlage:** Bauplan-Format, strenger Leser, Level aus einem Bauplan spielen, Gleichheitsbeweis, Regeln in `src/logik`, Sprung-Hülle | nein |
 | 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja (gebaut; vorerst nur nach `?levelmaker`) |
 | 3 | **Markt:** einreichen, Prüfer, Reiter, Bewerten, Favoriten, Melden; **Leitstand** für den Betreiber mit Moderation, Fehlerberichten und Statistik | ja (Markt gebaut, [ADR 0099](../decisions/0099-levelmarkt.md); Moderation im Leitstand offen) |
-| 4 | **Zu zweit bauen** und einen Entwurf über den Treff-Raum teilen | ja |
+| 4 | **Zu zweit bauen** und einen Entwurf über den Treff-Raum teilen | ja (gebaut, gleichzeitig im selben Raum, [ADR 0102](../decisions/0102-zu-zweit-bauen.md)) |
 | 5 | **Weitere Bausteine:** Klappe, Kahn, Lore, Soden, Eis, Wind, Auto | ja |
-| 6 | **Später:** gleichzeitig bauen, Bestenliste je Markt-Level, Bot in der Nacht | ja |
+| 6 | **Später:** Bestenliste je Markt-Level, Bot in der Nacht | ja |
 
 ## Datenmodell
 

@@ -81,6 +81,10 @@ export interface MarktKarte {
   readonly merkmale: readonly number[];
   /** Der Erbauer, wie die Bestenliste ihn nennt (Name aus der Wortliste und Nummer). */
   readonly erbauer: string;
+  /** Zu zweit gebaut (ADR 0102): der zweite Erbauer, genauso genannt. */
+  readonly miterbauer?: string;
+  /** Nur mit Anmeldung: Ich bin der zweite Erbauer (eigen ist es dann auch). */
+  readonly ichMit?: true;
   readonly summe: number;
   readonly stimmen: number;
   readonly eingereicht: number;
@@ -93,6 +97,13 @@ export interface MarktKarte {
   readonly grund?: string;
   /** Was der Erbauer beim Einreichen geschafft hat (aus dem Nachspielen). */
   readonly erbauerSchaffte?: { readonly rang: string | null; readonly baelle: number; readonly zeitMs: number };
+}
+
+/** Wer es gebaut hat, fuer die Karte: "von dir", "von A", "von A und B", "von dir und B". */
+export function erbauerZeile(k: Pick<MarktKarte, "erbauer" | "miterbauer" | "eigen" | "ichMit">): string {
+  if (!k.miterbauer) return k.eigen ? "von dir" : `von ${k.erbauer}`;
+  if (!k.eigen) return `von ${k.erbauer} und ${k.miterbauer}`;
+  return k.ichMit ? `von ${k.erbauer} und dir` : `von dir und ${k.miterbauer}`;
 }
 
 /** Was das Kind ueber ein eigenes Level liest, je nach Status. */

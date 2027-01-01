@@ -50,7 +50,15 @@ export interface Entwurf {
   readonly durchgespielt?: { readonly pruefsumme: string; readonly lauf: Lauf };
   /** Eingereicht als dieses Markt-Level, mit dieser Pruefsumme. */
   readonly eingereicht?: { readonly id: string; readonly pruefsumme: string };
+  /**
+   * ZU ZWEIT GEBAUT (ADR 0102): Der andere hat beim gemeinsamen Durchspielen zugesagt, dass sein Name
+   * mit in den Markt darf - fuer genau diese Pruefsumme. `zusage` ist die Kennung, die der Dienst
+   * seinem Geraet gegeben hat (kein Profil, kein Geheimnis); Name und Zahl aus der Wortliste nur zum Anzeigen.
+   */
+  readonly mit?: Miterbauer;
 }
+
+export interface Miterbauer { readonly pruefsumme: string; readonly zusage: string; readonly name: number; readonly zahl: number }
 
 export type EntwurfGelesen =
   | { readonly ok: true; readonly entwurf: Entwurf; readonly bau: Bau }
@@ -59,25 +67,30 @@ export type EntwurfGelesen =
 const ID = /^[a-z0-9]{4,24}$/;
 
 export function entwurfMachen(id: string, profil: string, geaendert: number, ziel: boolean, bauplan: Bauplan, teile?: readonly Teil[],
-                              markt: Pick<Entwurf, "durchgespielt" | "eingereicht"> = {}): Entwurf {
+                              markt: Pick<Entwurf, "durchgespielt" | "eingereicht" | "mit"> = {}): Entwurf {
   // Teile aus einem fremden Eintrag (ROH) kann niemand wieder lesen: dann lieber keine, der Bauplan reicht.
   const mit = teile?.length && !teile.some((t) => t.art === ROH_ART) ? { teile: teile.map(({ art, x, stufe, bis, name }) =>
     ({ art, x, stufe, ...(bis !== undefined ? { bis } : {}), ...(name !== undefined ? { name } : {}) })) } : {};
   return { art: ENTWURF_ART, version: ENTWURF_VERSION, id, profil, geaendert, ziel, bauplan, ...mit,
-           ...(markt.durchgespielt ? { durchgespielt: markt.durchgespielt } : {}), ...(markt.eingereicht ? { eingereicht: markt.eingereicht } : {}) };
+           ...(markt.durchgespielt ? { durchgespielt: markt.durchgespielt } : {}), ...(markt.eingereicht ? { eingereicht: markt.eingereicht } : {}),
+           ...(markt.mit ? { mit: markt.mit } : {}) };
 }
 
 /** Gehoert der gemerkte Lauf noch zu diesem Bauplan? Dann darf eingereicht werden (sonst erst wieder durchspielen). */
 export const durchgespieltPasst = (e: Pick<Entwurf, "durchgespielt" | "bauplan">): boolean =>
   !!e.durchgespielt && e.durchgespielt.pruefsumme === bauplanPruefsumme(e.bauplan);
 
+/** Gilt die Zusage des Miterbauers noch fuer diesen Bauplan? (ADR 0102) */
+export const mitPasst = (e: Pick<Entwurf, "mit" | "bauplan">): boolean =>
+  !!e.mit && e.mit.pruefsumme === bauplanPruefsumme(e.bauplan);
+
 /** Ist genau dieser Stand schon eingereicht? */
 export const schonEingereicht = (e: Pick<Entwurf, "eingereicht" | "bauplan">): boolean =>
   !!e.eingereicht && e.eingereicht.pruefsumme === bauplanPruefsumme(e.bauplan);
 
 /** Was vom Markt am Entwurf haengt, nachsichtig gelesen: Kaputtes faellt weg, der Entwurf bleibt. */
-function marktTeileLesen(o: Record<string, unknown>, b: Bauplan): Pick<Entwurf, "durchgespielt" | "eingereicht"> {
-  const aus: { durchgespielt?: Entwurf["durchgespielt"]; eingereicht?: Entwurf["eingereicht"] } = {};
+function marktTeileLesen(o: Record<string, unknown>, b: Bauplan): Pick<Entwurf, "durchgespielt" | "eingereicht" | "mit"> {
+  const aus: { durchgespielt?: Entwurf["durchgespielt"]; eingereicht?: Entwurf["eingereicht"]; mit?: Miterbauer } = {};
   const d = o["durchgespielt"] as { pruefsumme?: unknown; lauf?: unknown } | undefined;
   if (d && typeof d === "object" && typeof d.pruefsumme === "string") {
     const l = laufPruefen(d.lauf, { name: BAUPLAN_LEVEL, daten: b.level });
@@ -85,6 +98,11 @@ function marktTeileLesen(o: Record<string, unknown>, b: Bauplan): Pick<Entwurf, 
   }
   const e = o["eingereicht"] as { id?: unknown; pruefsumme?: unknown } | undefined;
   if (e && typeof e === "object" && istMarktId(e.id) && typeof e.pruefsumme === "string") aus.eingereicht = { id: e.id, pruefsumme: e.pruefsumme };
+  const m = o["mit"] as Record<string, unknown> | undefined;
+  const nat = (v: unknown, bis: number) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= bis;
+  if (m && typeof m === "object" && typeof m["pruefsumme"] === "string" && /^[0-9a-f]{8}$/.test(m["pruefsumme"])
+      && typeof m["zusage"] === "string" && /^[0-9a-f]{32}$/.test(m["zusage"]) && nat(m["name"], 100_000) && nat(m["zahl"], 999))
+    aus.mit = { pruefsumme: m["pruefsumme"], zusage: m["zusage"], name: m["name"] as number, zahl: m["zahl"] as number };
   return aus;
 }
 

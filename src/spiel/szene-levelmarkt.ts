@@ -24,14 +24,15 @@ import * as W from "../logik/werte.js";
 import { naechster, type Richtung } from "../logik/menue.js";
 import { levelName, MERKMALE, MERKMALE_HOECHSTENS, merkmalErlaubt } from "../logik/levelnamen.js";
 import {
-  MARKT, MELDEGRUENDE, MELDEGRUND_WORT, REITER, REITER_WORT, schnittAnzeige, statusSatz, type MarktKarte, type Meldegrund,
+  erbauerZeile, MARKT, MELDEGRUENDE, MELDEGRUND_WORT, REITER, REITER_WORT, schnittAnzeige, statusSatz, type MarktKarte, type Meldegrund,
   type Reiter, type TypFilter,
 } from "../logik/levelmarkt.js";
 import { GROESSEN_NAMEN, KULISSEN_NAMEN as KULISSEN } from "../logik/levelmaker.js";
 
 /** Die Namen der Kulissen, nach Schluessel aus dem Netz (unbekannt: leer). */
 const KULISSEN_NAMEN: Readonly<Record<string, string>> = KULISSEN;
-import { durchgespieltPasst, schonEingereicht, type Entwurf } from "../logik/entwurf.js";
+import { durchgespieltPasst, mitPasst, schonEingereicht, type Entwurf } from "../logik/entwurf.js";
+import { nameVon } from "./fern-spiel.js";
 import { marktSchonGeschafft } from "../logik/fanshop.js";
 import { tastenHinweise } from "./eingabeart.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
@@ -234,7 +235,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     for (let g = 22; name.width > b - 56 && g >= 15; g--) name.setFontSize(g);
     if (k.favorit) this.neu(herz(this, x + b / 2 - 24, y - h / 2 + 26, 24, true));
     this.schrift(x, y - h / 2 + 60, `${k.typ === "zuzweit" ? "Zu zweit · " : ""}${KULISSEN_NAMEN[k.kulisse] ?? ""}`, 17, { farbe: GRAU_TEXT });
-    const erbauer = this.schrift(x, y - h / 2 + 86, k.eigen ? "von dir" : `von ${k.erbauer}`, 16, { farbe: GRAU_TEXT });
+    const erbauer = this.schrift(x, y - h / 2 + 86, erbauerZeile(k), 16, { farbe: GRAU_TEXT });
     for (let g = 15; erbauer.width > b - 20 && g >= 12; g--) erbauer.setFontSize(g);
     for (const ball of fussbaelle(this, x - 22, y + h / 2 - 44, 22, schnittAnzeige(k.summe, k.stimmen), 26)) this.neu(ball);
     this.schrift(x + 66, y + h / 2 - 44, k.stimmen ? `(${k.stimmen})` : "", 16, { farbe: GRAU_TEXT, ursprung: [0, 0.5] });
@@ -255,7 +256,8 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     const k = o.karte, eigen = k.eigen === true;
     // Der Name steht oben, wo sonst „Markt“ steht: In der Tafel ist kein Platz fuer eine zweite Ueberschrift.
     this.titel.setText(levelName(k.name[0], k.name[1]));
-    this.schrift(640, 192, `${eigen ? "Von dir" : `Von ${k.erbauer}`}  ·  ${k.typ === "zuzweit" ? "Zu zweit" : "Allein"}  ·  `
+    const von = erbauerZeile(k);
+    this.schrift(640, 192, `${von[0]!.toUpperCase()}${von.slice(1)}  ·  ${k.typ === "zuzweit" ? "Zu zweit" : "Allein"}  ·  `
       + `${KULISSEN_NAMEN[k.kulisse] ?? ""}, ${GROESSEN_NAMEN[k.groesse as 250 | 350 | 450] ?? ""}`, 22, { farbe: GRAU_TEXT });
     // Merkmale als kleine Schilder.
     const merk = k.merkmale.filter(merkmalErlaubt);
@@ -357,7 +359,9 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     const z = this.knopf("zurueck", 150, 654, 220, 64, "", () => this.zeigen("einreichen"));
     this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
     this.knopf("absenden", 1060, 654, 320, 64, "In den Markt!", () => void this.absenden(), true);
-    this.hinweisText = this.schrift(640, 560, "Andere Kinder können dein Level dann spielen und bewerten.", 22, { farbe: GRAU_TEXT });
+    this.hinweisText = this.schrift(640, 560, e.mit && mitPasst(e)
+      ? `Ihr steht beide dabei: du und ${nameVon(e.mit) ?? "der andere Wolf"}.`
+      : "Andere Kinder können dein Level dann spielen und bewerten.", 22, { farbe: GRAU_TEXT });
   }
 
   private fertigSeite(): void {
@@ -371,7 +375,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     const k = this.offen?.karte;
     this.neu(this.add.rectangle(TAFEL.x, TAFEL.y, 900, TAFEL.hoehe, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
     this.schrift(640, 280, `${k ? `„${levelName(k.name[0], k.name[1])}“` : "Das Level"} aus dem Markt nehmen?`, 36, { fett: true, breite: 840 });
-    this.schrift(640, 350, "In deinem Levelmaker bleibt es.", 26, { farbe: GRAU_TEXT });
+    this.schrift(640, 350, k?.miterbauer ? "Es geht für euch beide raus. Im Levelmaker bleibt es." : "In deinem Levelmaker bleibt es.", 26, { farbe: GRAU_TEXT });
     this.knopf("nein", 470, 470, 280, 84, "Nein", () => this.zeigen("level"));
     this.knopf("ja", 810, 470, 280, 84, "Ja, rausnehmen", () => void this.herausnehmen(), true);
   }
@@ -420,11 +424,13 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     const e = this.entwurf;
     if (!e?.durchgespielt) return;
     this.hinweis("Wird geschickt …", false);
-    const r = await einreichen(e.bauplan, e.durchgespielt.lauf, [...this.merkmale].sort((a, b) => a - b));
+    const mit = e.mit && mitPasst(e) ? e.mit : null;
+    const r = await einreichen(e.bauplan, e.durchgespielt.lauf, [...this.merkmale].sort((a, b) => a - b), mit?.zusage);
     if (!this.sys.isActive()) return;
     if (r.ok) {
       eingereichtMerken(e.id, r.level);
-      this.meldung = "Geschickt! Jetzt wird dein Level geprüft. Danach steht es im Markt.";
+      this.meldung = mit && r.miterbauer ? `Geschickt! Jetzt wird euer Level geprüft. Danach steht es im Markt, mit dir und ${nameVon(mit) ?? "dem anderen Wolf"}.`
+        : "Geschickt! Jetzt wird dein Level geprüft. Danach steht es im Markt.";
     } else {
       this.meldung = r.grund === "heute" ? `Heute hast du schon ${MARKT.einreichenJeTag} Level gezeigt. Morgen geht es weiter.`
         : r.grund === "voll" ? `Du hast schon ${MARKT.imMarktJeProfil} Level im Markt. Nimm erst eins heraus.`

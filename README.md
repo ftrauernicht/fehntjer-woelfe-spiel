@@ -72,7 +72,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
-| | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit (`levelmarkt-pruefen`) |
+| | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit; zwei Geräte bauen über einen Treff zusammen, probieren zu zweit, beide Namen im Markt (`levelmarkt-pruefen`, `zuzweit-bauen-pruefen`) |
 | | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`) ([ADR 0096](decisions/0096-leitstand.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
@@ -213,6 +213,13 @@ aus Wortlisten. Er braucht den Bauschalter `VITE_MARKT=an`, im Dienst `ABGLEICH_
 Schalter „Online“; Eltern können das Teilen abschalten
 ([0099](decisions/0099-levelmarkt.md)).
 
+**Zu zweit bauen:** Im Levelmaker öffnet „Zu zweit bauen“ einen Raum im Treff, das andere Kind tippt unter
+„Mitbauen“ die drei Bilder ein. Beide bauen gleichzeitig am selben Level und sehen, wo der andere
+zeigt. Den Entwurf hält das Gerät, das den Raum geöffnet hat; Rückgängig nimmt nur das Eigene. Ein
+Level zu zweit probieren beide zusammen online, der Lauf daraus geht in den Markt. Dort stehen beide
+Namen, wenn die Eltern des anderen Kinds das Teilen erlauben
+([0102](decisions/0102-zu-zweit-bauen.md)).
+
 **Betrieb.** Das Spiel läuft unter `https://games.fehntjer-woelfe.de`, einbetten darf es die
 Vereinsseite. Weiterspielen, Online zu zweit und die Bestenliste sind **als Proof of Concept in
 Betrieb**, bevor Rechtsgrundlage und Texte stehen; die Absprachen folgen am Ende des PoC
@@ -236,7 +243,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
-- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Der Markt ist gebaut, die Moderation im Leitstand fehlt noch ([0099](decisions/0099-levelmarkt.md)). Die Kacheln „Levelmaker“ und „Markt“ zeigen sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
+- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Der Markt ist gebaut, die Moderation im Leitstand fehlt noch ([0099](decisions/0099-levelmarkt.md)). Zu zweit bauen über den Treff ist gebaut ([0102](decisions/0102-zu-zweit-bauen.md)). Die Kacheln „Levelmaker“ und „Markt“ zeigen sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))

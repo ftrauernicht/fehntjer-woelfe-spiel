@@ -319,6 +319,8 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
       await mod(`ei.einstellen({ marktTeilen: true });`);
       for (const [b, h] of [[844, 390], [1280, 800]]) {
         await groesse(b, h);
+        // Erst wenn eine Szene laeuft: Gleich nach dem Umschalten der Groesse kann es einen Augenblick keine geben.
+        await bis(`messhaken.scene.getScenes(true).length > 0`);
         await werten(`messhaken.scene.getScenes(true)[0].scene.start("menue")`); await bis(`m?.sys.isActive()`); await foto("a-menue");
         await werten(`messhaken.scene.getScene("menue").zeigen("levelmakereltern")`); await foto("b-eltern");
         await werten(`(async () => { const t = await ${MODUL("levelmarkt-tuer")}; await t.levelmarktOeffnen(messhaken.scene.getScenes(true)[0], { reiter: "meine" }); })()`);

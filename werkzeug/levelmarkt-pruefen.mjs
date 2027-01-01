@@ -18,10 +18,16 @@
  *      zweites Profil merkt es als Favorit, bewertet es, spielt es ohne Netz aus der
  *      Levelauswahl (Punkte nur beim ersten Mal); dreimal gemeldet ist es ausgeblendet;
  *      Profil weg, Favoriten weg; Schalter der Eltern aus: kein Einreichen.
+ *   4. Zu zweit bauen (nur mit --browser, ADR 0102): zwei Geraete ueber einen Treff auf --treff-port
+ *      (werkzeug/zuzweit-bauen-spiel.mjs) - zusammen bauen, zu zweit probieren, einreichen, beide Namen.
  *
  *   node werkzeug/levelmarkt-pruefen.mjs                          Teil 1 und 2
- *   node werkzeug/levelmarkt-pruefen.mjs --browser [--port 9912 --dienst-port 9913 --vite-port 9911] [--fotos ordner]
- *        startet Vite selbst, mit VITE_ABGLEICH_DIENST=/api, VITE_MARKT=an und ABGLEICH_ZIEL auf den Dienst
+ *   PGHOST=... PGUSER=... PGDATABASE=... ABGLEICH_DB_PASSWORT_DATEI=... node werkzeug/levelmarkt-pruefen.mjs
+ *        Teil 2 gegen ein echtes Postgres, in einem eigenen Schema, das danach geloescht wird
+ *   node werkzeug/levelmarkt-pruefen.mjs --browser [--port 9912 --dienst-port 9913 --vite-port 9911 --treff-port 9914] [--fotos ordner]
+ *        (Chrome belegt --port bis --port+6)
+ *        startet Vite selbst, mit VITE_ABGLEICH_DIENST=/api, VITE_MARKT=an, ABGLEICH_ZIEL auf den Dienst
+ *        und VITE_TREFF_DIENST auf den Treff (Teil 4)
  *   node werkzeug/levelmarkt-pruefen.mjs --browser --spiel-url http://localhost:9911/ --dienst-port 9913
  *        nimmt ein laufendes Vite, das schon so gestartet ist (SPIEL_URL aus der Umgebung zaehlt
  *        hier nicht: Die CI setzt sie fuer einen ganzen Job, auf ein Vite ohne Markt)
@@ -33,9 +39,9 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
-import { ABGLEICH_RECHTE, einrichten, pglite } from "../server/datenbank.mjs";
+import { ABGLEICH_RECHTE, einrichten, pglite, postgres, zielAusUmgebung } from "../server/datenbank.mjs";
 import { marktUrteilEintragen, naechstesMarktLevel } from "../server/levelmarkt.mjs";
-import { LEVELMARKT_RECHTE } from "../server/levelmarkt-schema.mjs";
+import { LEVELMARKT_MIGRATIONEN_ZAHL, LEVELMARKT_RECHTE } from "../server/levelmarkt-schema.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { bauplanLesen, bauplanPruefsumme } from "../src/logik/bauplan.ts";
 import * as LM from "../src/logik/levelmaker.ts";
@@ -53,6 +59,7 @@ import { alsByte } from "../src/logik/eingabe.ts";
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9912)), DIENST_PORT = Number(arg("--dienst-port", 9913)), FOTOS = arg("--fotos", null);
 const BROWSER = process.argv.includes("--browser"), VITE_PORT = Number(arg("--vite-port", 9911));
+const TREFF_PORT = Number(arg("--treff-port", DIENST_PORT + 1));
 let SPIEL_URL = BROWSER ? arg("--spiel-url", null) : null;
 let rot = 0, gruen = 0;
 const pruefe = (ok, text) => { if (ok) gruen++; else rot++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -132,9 +139,13 @@ const LAUF1 = laufFuer(PLAN);
 }
 
 // --- 2. DER DIENST -------------------------------------------------------------------------
-console.log("\n2. Der Dienst (PGlite, ueber HTTP)");
+// Mit den Variablen des Dienstes (PGHOST ...) gegen ein echtes Postgres, in einem eigenen Schema, das danach geht.
+const PG_SCHEMA = `pruefung_${randomBytes(4).toString("hex")}`;
+const pgVerwaltung = zielAusUmgebung() !== null ? await postgres(zielAusUmgebung(), { verbindungen: 1 }) : null;
+if (pgVerwaltung) await pgVerwaltung.abfrage(`CREATE SCHEMA ${PG_SCHEMA}`);
+console.log(`\n2. Der Dienst (${pgVerwaltung ? `Postgres, Schema ${PG_SCHEMA}` : "PGlite"}, ueber HTTP)`);
 let uhr = Date.UTC(2027, 0, 5, 10, 0, 0);
-const db = await pglite();
+const db = pgVerwaltung ? await postgres(zielAusUmgebung(), { schema: PG_SCHEMA }) : await pglite();
 let dienst = await dienstStarten({ port: 0, datenbank: db, uhr: () => uhr, grenzen: { jeMinute: 10_000 } });
 async function rufe(weg, koerper, methode = "POST", d = dienst) {
   const r = await fetch(d.adresse + weg, { method: methode, headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
@@ -160,9 +171,11 @@ try {
   await dienst.schliessen();
   const G = { einreichenJeTag: 3, imMarktJeProfil: 4, meldenJeIp: 8, bewertenJeStunde: 5 };
   dienst = await dienstStarten({ port: 0, datenbank: db, uhr: () => uhr, grenzen: { jeMinute: 10_000 }, markt: true, marktGrenzen: G });
-  pruefe(await zaehle("levelmarkt_migration") === 1, "die Migration des Markts ist in ihrer eigenen Tabelle verbucht");
+  pruefe(await zaehle("levelmarkt_migration") === LEVELMARKT_MIGRATIONEN_ZAHL
+    && await zaehle("levelmarkt_migration", "WHERE name = 'markt-2-miterbauer'") === 1,
+    `die Migrationen des Markts sind in ihrer eigenen Tabelle verbucht, benannt (auch „markt-2-miterbauer“, ADR 0102)`);
   await einrichten(db);
-  pruefe(await zaehle("levelmarkt_migration") === 1, "ein zweites Einrichten aendert nichts (wiederholbar)");
+  pruefe(await zaehle("levelmarkt_migration") === LEVELMARKT_MIGRATIONEN_ZAHL, "ein zweites Einrichten aendert nichts (wiederholbar)");
   const [b, c, d, e] = [await profil("markt0bbbb02", "Mutige Möwe"), await profil("markt0cccc03"), await profil("markt0dddd04"), await profil("markt0eeee05")];
 
   // Einreichen.
@@ -268,6 +281,70 @@ try {
   pruefe((zz.ok || zz.fehler === "bauplan") && (zz1.fehler === "spieler" || zz1.fehler === "bauplan"),
     `zu zweit: nur mit einem Lauf zu zweit (${zz.ok ? "angenommen" : zz.fehler}; allein: ${zz1.fehler})`);
 
+  // Zu zweit gebaut (ADR 0102): die Zusage des zweiten Erbauers, beide Namen, beide duerfen zurueckziehen.
+  {
+    const [f, g, h] = [await profil("markt0ffff06", "Kluge Möwe"), await profil("markt0gggg07", "Mutige Möwe"), await profil("markt0hhhh08")];
+    const pz = beispiel("allein", [8, 9]), sz = bauplanPruefsumme(pz);
+    pruefe((await rufe("/markt/zusage", { id: g.id, geheimnis: geheimnisText(randomBytes(16)), pruefsumme: sz })).status === 403
+      && (await rufe("/markt/zusage", { ...g, pruefsumme: "Hallo" })).status === 400, "Zusage: nur angemeldet, nur fuer eine Pruefsumme");
+    let z = await rufe("/markt/zusage", { ...g, pruefsumme: sz });
+    const zusage = z.daten.zusage;
+    pruefe(z.status === 200 && /^[0-9a-f]{32}$/.test(zusage), "G holt eine Zusage fuer genau dieses Level");
+    r = await rufe("/markt/einreichen", { ...f, bauplan: pz, lauf: laufFuer(pz), zusage });
+    const LZ = r.daten.level;
+    pruefe(r.status === 200 && r.daten.miterbauer === true, "F reicht mit der Zusage ein: zwei Erbauer");
+    pruefe((await db.abfrage("SELECT miterbauer FROM markt_level WHERE id = $1", [LZ])).rows[0].miterbauer === g.id
+      && await zaehle("markt_zusage", "WHERE zusage = $1", [zusage]) === 0, "gespeichert ist die Profil-ID; die Zusage ist verbraucht");
+    r = await rufe("/markt/einreichen", { ...f, bauplan: pz, lauf: laufFuer(pz), zusage });
+    pruefe(r.daten.level === LZ && r.daten.miterbauer === true, "noch einmal eingereicht (nach einem Netzfehler): derselbe Eintrag, der Name bleibt");
+    // Zusagen, die nicht gelten: fuer ein anderes Level, die eigene, abgelaufen, falsche Form.
+    const pa = beispiel("allein", [9, 10]), pb = beispiel("allein", [10, 11]);
+    const fremd = (await rufe("/markt/zusage", { ...g, pruefsumme: sz })).daten.zusage;
+    r = await rufe("/markt/einreichen", { ...f, bauplan: pa, lauf: laufFuer(pa), zusage: fremd });
+    pruefe(r.status === 200 && r.daten.miterbauer === false, "eine Zusage fuer ein anderes Level: eingereicht, aber ohne zweiten Namen");
+    const eigene = (await rufe("/markt/zusage", { ...f, pruefsumme: bauplanPruefsumme(pb) })).daten.zusage;
+    r = await rufe("/markt/einreichen", { ...f, bauplan: pb, lauf: laufFuer(pb), zusage: eigene });
+    pruefe(r.status === 200 && r.daten.miterbauer === false, "die eigene Zusage macht keinen zweiten Erbauer");
+    const ph = beispiel("allein", [11, 12]);
+    const spaet = (await rufe("/markt/zusage", { ...g, pruefsumme: bauplanPruefsumme(ph) })).daten.zusage;
+    uhr += 31 * 24 * 3600_000;
+    r = await rufe("/markt/einreichen", { ...h, bauplan: ph, lauf: laufFuer(ph), zusage: spaet });
+    pruefe(r.status === 200 && r.daten.miterbauer === false, "nach 30 Tagen gilt eine Zusage nicht mehr");
+    r = await rufe("/markt/einreichen", { ...h, bauplan: pa, lauf: laufFuer(pa), zusage: "geheim" });
+    pruefe(r.status === 200 && r.daten.miterbauer === false, "eine Zusage in falscher Form: eingereicht, ohne zweiten Namen");
+    for (let i = 0; i < 5; i++) await pruefer();
+    r = await rufe("/markt/liste", { reiter: "neu" });
+    const kz = r.daten.karten.find((k) => k.id === LZ);
+    pruefe(/^Kluge Möwe 7 · \d{4}$/.test(kz?.erbauer ?? "") && /^Mutige Möwe 7 · \d{4}$/.test(kz?.miterbauer ?? ""),
+      `im Markt stehen beide Namen aus der Wortliste (${kz?.erbauer} und ${kz?.miterbauer})`);
+    const kg = (await rufe("/markt/liste", { reiter: "meine", ...g })).daten.karten.find((k) => k.id === LZ);
+    const kf = (await rufe("/markt/liste", { reiter: "meine", ...f })).daten.karten.find((k) => k.id === LZ);
+    pruefe(kg?.eigen && kg.ichMit && kf?.eigen && !kf.ichMit, "beide sehen es unter „Meine“ (G als zweiter Erbauer)");
+    pruefe((await rufe("/markt/bewerten", { ...g, level: LZ, fussbaelle: 5 })).status === 403
+      && (await rufe("/markt/melden", { ...g, level: LZ, grund: "gemein" })).status === 403, "der zweite Erbauer bewertet und meldet es nicht");
+    pruefe((await rufe("/markt/level", { ...g, level: LZ })).daten.karte?.miterbauer !== undefined, "das Level zeigt beide Namen");
+    pruefe((await rufe("/markt/zurueckziehen", { ...h, level: LZ })).status === 404, "ein Dritter zieht es nicht zurueck");
+    pruefe((await rufe("/markt/zurueckziehen", { ...g, level: LZ })).status === 200 && await zaehle("markt_level", "WHERE id = $1", [LZ]) === 0,
+      "der zweite Erbauer darf es zurueckziehen: dann ist es fuer beide weg");
+    // Ein Profil loeschen: der zweite Erbauer geht, das Level bleibt beim Halter; der Halter geht, das Level geht mit.
+    const pl = beispiel("allein", [12, 13]);
+    const zl = (await rufe("/markt/zusage", { ...g, pruefsumme: bauplanPruefsumme(pl) })).daten.zusage;
+    const LL = (await rufe("/markt/einreichen", { ...f, bauplan: pl, lauf: laufFuer(pl), zusage: zl })).daten.level;
+    await pruefer();
+    await rufe("/markt/zusage", { ...g, pruefsumme: sz });
+    pruefe((await rufe("/profil", g, "DELETE")).status === 200, "G loescht sein Profil");
+    const nachG = (await db.abfrage("SELECT miterbauer FROM markt_level WHERE id = $1", [LL])).rows[0];
+    pruefe(nachG && nachG.miterbauer === null && await zaehle("markt_zusage", "WHERE profil = $1", [g.id]) === 0,
+      "das Level bleibt beim Halter, ohne den zweiten Namen; Gs Zusagen sind weg");
+    pruefe(!(await rufe("/markt/level", { level: LL })).daten.karte?.miterbauer, "… und im Markt steht nur noch F");
+    const zf = (await rufe("/markt/zusage", { ...h, pruefsumme: sz })).daten.zusage;
+    pruefe(typeof zf === "string", "(H hat noch eine Zusage offen)");
+    pruefe((await rufe("/profil", f, "DELETE")).status === 200 && await zaehle("markt_level", "WHERE profil = $1", [f.id]) === 0,
+      "F loescht sein Profil: seine Level gehen mit, auch die zu zweit gebauten");
+    await rufe("/profil", h, "DELETE");
+    pruefe(await zaehle("markt_zusage") === 0, "H loescht sein Profil: keine Zusage bleibt liegen");
+  }
+
   // Ein Profil loeschen nimmt alles mit.
   const vorher = { level: await zaehle("markt_level", "WHERE profil = $1", [a.id]), stimmenB: await zaehle("markt_bewertung", "WHERE profil = $1", [b.id]) };
   pruefe((await rufe("/profil", a, "DELETE")).status === 200, "A loescht sein Profil");
@@ -303,7 +380,8 @@ if (BROWSER && !SPIEL_URL) {
   // Der Dienst hinter /api, wie lokal (vite.config.ts): gleiche Herkunft, kein CORS noetig.
   vite = spawn(process.execPath, [fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url)), "--port", String(VITE_PORT), "--strictPort", "--host", "127.0.0.1"],
     { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "ignore",
-      env: { ...process.env, VITE_ABGLEICH_DIENST: "/api", VITE_MARKT: "an", ABGLEICH_ZIEL: `http://127.0.0.1:${DIENST_PORT}` } });
+      env: { ...process.env, VITE_ABGLEICH_DIENST: "/api", VITE_MARKT: "an", ABGLEICH_ZIEL: `http://127.0.0.1:${DIENST_PORT}`,
+        VITE_TREFF_DIENST: `ws://127.0.0.1:${TREFF_PORT}` } });
   SPIEL_URL = `http://127.0.0.1:${VITE_PORT}/`;
   let da = false;
   for (let i = 0; i < 80 && !da; i++) { await schlaf(500); da = await fetch(SPIEL_URL).then((r) => r.ok, () => false); }
@@ -312,11 +390,16 @@ if (BROWSER && !SPIEL_URL) {
 if (SPIEL_URL) {
   process.env.SPIEL_URL = SPIEL_URL;
   const { imSpiel } = await import("./levelmarkt-spiel.mjs");
-  const r = await imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), MASKEN, pruefe });
+  // --nur-zuzweit: nur Teil 4 im Browser (zum Nacharbeiten; die CI laeuft immer alles).
+  const r = process.argv.includes("--nur-zuzweit") ? null
+    : await imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), MASKEN, pruefe });
   if (r === false) rot++;
+  const { zuzweitImSpiel } = await import("./zuzweit-bauen-spiel.mjs");
+  await zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), FOLGE, pruefe });
 } else console.log("\n3. Im Spiel: ohne --browser uebersprungen");
 if (vite) { try { vite.kill(); } catch { /* weg */ } if (process.platform === "win32") spawn("taskkill", ["/PID", String(vite.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {}); }
 
 await db.schliessen?.();
+if (pgVerwaltung) { await pgVerwaltung.abfrage(`DROP SCHEMA ${PG_SCHEMA} CASCADE`); await pgVerwaltung.schliessen(); }
 console.log(`\n${rot ? `ROT: ${rot} von ${rot + gruen}` : `alles gruen (${gruen})`}`);
 process.exit(rot ? 1 : 0);

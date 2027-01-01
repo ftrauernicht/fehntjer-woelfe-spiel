@@ -6,7 +6,8 @@
  * ABGLEICH_MARKT=an; sonst gibt es die Wege nicht.
  *
  * Wege (alles POST mit JSON, wie der Abgleich):
- *   /markt/einreichen    {id, geheimnis, bauplan, lauf, merkmale}  -> {level, status}
+ *   /markt/einreichen    {id, geheimnis, bauplan, lauf, merkmale, zusage?} -> {level, status, miterbauer}
+ *   /markt/zusage        {id, geheimnis, pruefsumme}               -> {zusage}
  *   /markt/liste         {reiter, typ?, seite?, id?, geheimnis?}   -> {karten, mehr}
  *   /markt/level         {level, id?, geheimnis?}                  -> {karte, bauplan}
  *   /markt/bewerten      {id, geheimnis, level, fussbaelle}        -> {summe, stimmen, meineStimme}
@@ -27,6 +28,14 @@
  * Gespeichert wird kein Name und kein Freitext: Der Name eines Levels sind zwei Nummern in den
  * Wortlisten, der Erbauer erscheint mit dem Namen, den die Bestenliste zeigt (aus dem Stand
  * seines Profils, nur aus der Wortliste, sonst "Treuer Wolf"), dazu seiner Nummer.
+ *
+ * ZU ZWEIT GEBAUT (ADR 0102): Ein Level kann einen zweiten Erbauer haben. Sein Geraet holt beim
+ * gemeinsamen Durchspielen eine ZUSAGE fuer genau diese Pruefsumme (/markt/zusage) - nur, wenn
+ * dort die Eltern das Teilen im Markt erlauben. Die Kennung reist ueber den Treff zum Halter, und
+ * der reicht sie mit dem Level ein. Sie gilt einmal, fuer ein anderes Profil als das des Halters,
+ * hoechstens 30 Tage. Beide sehen das Level unter "Meine", beide duerfen es zurueckziehen; keiner
+ * von beiden bewertet oder meldet es. Wird der zweite Erbauer geloescht, bleibt das Level beim
+ * Halter ohne seinen Namen; wird der Halter geloescht, geht das Level (wie in ADR 0099).
  */
 import { randomBytes } from "node:crypto";
 import { anzeigeName, rangAusWert, rangWert } from "../src/logik/bestenliste.ts";
@@ -53,6 +62,9 @@ export const LEVELMARKT_GRENZEN = {
   bewertenJeIp: 300,
   /** Abgelehnte Level: so lange sieht der Erbauer noch, warum. */
   abgelehntBehaltenMs: 7 * 24 * 3600 * 1000,
+  /** Zusagen fuers gemeinsame Bauen (ADR 0102): so viele je Profil und Stunde, und so lange gelten sie. */
+  zusagenJeStunde: 20,
+  zusageGiltMs: 30 * 24 * 3600 * 1000,
 };
 
 /** Fuer den Koerper der Anfrage: ein Bauplan (512 KiB) und ein Lauf (2 MiB) passen hinein. */
@@ -60,16 +72,22 @@ export const EINREICHEN_HOECHSTENS = (512 + 2048) * 1024 + 8192;
 
 const neueId = () => [...randomBytes(10)].map((b) => MARKT_ID_ZEICHEN[b & 31]).join("");
 
+/** Das Profil aus dem Stand im Abgleich (Name und Wolf), oder null: dann "Treuer Wolf". */
+function standProfil(stand) {
+  try { return JSON.parse(stand)?.profil ?? null; } catch { return null; }
+}
+
 /** Die Zeile als Karte fuer das Spiel (logik/levelmarkt.ts, MarktKarte). */
 function karteAus(z, ich = null) {
-  let profil = null;
-  try { profil = JSON.parse(z.stand)?.profil ?? null; } catch { /* dann "Treuer Wolf" */ }
+  const profil = standProfil(z.stand);
   const k = {
     id: z.id, name: [Number(z.name_eigenschaft), Number(z.name_ding)], typ: z.typ, groesse: Number(z.groesse), kulisse: z.kulisse,
     merkmale: z.merkmale ? z.merkmale.split(",").map(Number) : [], erbauer: anzeigeName(profil, z.profil),
+    ...(z.miterbauer ? { miterbauer: anzeigeName(standProfil(z.mit_stand), z.miterbauer) } : {}),
     summe: Number(z.summe ?? 0), stimmen: Number(z.stimmen ?? 0), eingereicht: Number(z.eingereicht),
   };
-  if (ich !== null && z.profil === ich) Object.assign(k, { eigen: true, status: z.status, ...(z.grund ? { grund: z.grund } : {}) });
+  if (ich !== null && (z.profil === ich || z.miterbauer === ich)) Object.assign(k, { eigen: true, status: z.status, ...(z.grund ? { grund: z.grund } : {}) });
+  if (ich !== null && z.miterbauer === ich && z.profil !== ich) k.ichMit = true;
   if (z.favorit) k.favorit = true;
   if (z.meine_stimme) k.meineStimme = Number(z.meine_stimme);
   if (z.rang !== null && z.rang !== undefined) k.erbauerSchaffte = { rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms };
@@ -81,12 +99,13 @@ function karteAus(z, ich = null) {
  * Zaehlt Stimmen und Favoriten je Level einmal, mit Unterabfragen statt Verbund (wenige Level je Seite).
  */
 const KARTE = `l.id, l.profil, l.name_eigenschaft, l.name_ding, l.typ, l.groesse, l.kulisse, l.merkmale, l.status, l.grund,
-  l.eingereicht, l.rang, l.baelle, l.zeit_ms, p.stand,
+  l.eingereicht, l.rang, l.baelle, l.zeit_ms, p.stand, l.miterbauer, p2.stand AS mit_stand,
   coalesce(s.stimmen, 0) AS stimmen, coalesce(s.summe, 0) AS summe, coalesce(s.neu, 0) AS neue_stimmen,
   coalesce(f.neu, 0) AS neue_favoriten,
   EXISTS (SELECT 1 FROM markt_favorit x WHERE x.level_id = l.id AND x.profil = $1) AS favorit,
   (SELECT fussbaelle FROM markt_bewertung y WHERE y.level_id = l.id AND y.profil = $1) AS meine_stimme`;
 const VON = `markt_level l JOIN abgleich_profil p ON p.id = l.profil
+  LEFT JOIN abgleich_profil p2 ON p2.id = l.miterbauer
   LEFT JOIN (SELECT level_id, count(*)::int AS stimmen, sum(fussbaelle)::int AS summe,
                     count(*) FILTER (WHERE geaendert > $2)::int AS neu FROM markt_bewertung GROUP BY level_id) s ON s.level_id = l.id
   LEFT JOIN (SELECT level_id, count(*) FILTER (WHERE zeit > $2)::int AS neu FROM markt_favorit GROUP BY level_id) f ON f.level_id = l.id`;
@@ -106,27 +125,44 @@ const ORDNUNG = {
 export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehler }) {
   const G = { ...LEVELMARKT_GRENZEN, ...grenzen };
   const einreichenIp = zaehler(3600_000, uhr), meldenIp = zaehler(3600_000, uhr), bewertenIp = zaehler(3600_000, uhr);
-  const bewertenProfil = zaehler(3600_000, uhr);
+  const bewertenProfil = zaehler(3600_000, uhr), zusageProfil = zaehler(3600_000, uhr);
   const beliebtAb = () => uhr() - BELIEBT.tage * 24 * 3600_000;
 
   /** Ein Level, das man spielen, bewerten oder melden kann: im Markt, oder das eigene. */
   async function levelHolen(q, level, ich, { sperren = false } = {}) {
     if (!istMarktId(level)) throw new Fehler(400, "Level unbekannt");
-    const z = (await q(`SELECT id, profil, status FROM markt_level WHERE id = $1${sperren ? " FOR UPDATE" : ""}`, [level])).rows[0];
-    if (!z || (z.status !== "offen" && z.profil !== ich)) throw new Fehler(404, "Level nicht im Markt");
+    const z = (await q(`SELECT id, profil, miterbauer, status FROM markt_level WHERE id = $1${sperren ? " FOR UPDATE" : ""}`, [level])).rows[0];
+    const eigen = ich !== null && (z?.profil === ich || z?.miterbauer === ich);
+    if (!z || (z.status !== "offen" && !eigen)) throw new Fehler(404, "Level nicht im Markt");
     return z;
   }
 
+  /**
+   * Die Zusage des zweiten Erbauers einloesen (ADR 0102): gueltig, fuer diese Pruefsumme, von einem
+   * anderen Profil. Dann ist sie verbraucht. Sonst null - eingereicht wird trotzdem, nur ohne zweiten Namen.
+   */
+  async function zusageEinloesen(q, zusage, pruefsumme, ich) {
+    if (typeof zusage !== "string" || !/^[0-9a-f]{32}$/.test(zusage)) return null;
+    const r = await q("DELETE FROM markt_zusage WHERE zusage = $1 AND pruefsumme = $2 AND bis > $3 AND profil <> $4 RETURNING profil",
+      [zusage, pruefsumme, uhr(), ich]);
+    return r.rows[0]?.profil ?? null;
+  }
+
   const wege = {
-    "POST /markt/einreichen": async ({ id, geheimnis, bauplan, lauf, merkmale }, ip) => {
+    "POST /markt/einreichen": async ({ id, geheimnis, bauplan, lauf, merkmale, zusage }, ip) => {
       if (einreichenIp.zaehlen(ip) > G.einreichenJeIp) throw new Fehler(429, "Zu viele Einreichungen");
       const e = einreichungPruefen({ bauplan, lauf, merkmale });
       if (!e.ok) throw new Fehler(400, `Nicht einzureichen (${e.fehler}${e.gruende ? `: ${e.gruende.map((g) => g.wo).join("; ")}` : ""})`);
       return db.transaktion(async (q) => {
         await anmelden(q, id, geheimnis, { sperren: true });
-        const schon = (await q("SELECT id, status, grund FROM markt_level WHERE profil = $1 AND pruefsumme = $2", [id, e.pruefsumme])).rows[0];
+        const schon = (await q("SELECT id, status, grund, miterbauer FROM markt_level WHERE profil = $1 AND pruefsumme = $2", [id, e.pruefsumme])).rows[0];
+        // Zu zweit gebaut: Die Zusage gilt nur einmal. Kam das Level schon mit ihr an, bleibt der Name.
+        const mit = (schon?.miterbauer ? null : await zusageEinloesen(q, zusage, e.pruefsumme, id)) ?? schon?.miterbauer ?? null;
         // Dasselbe Level noch einmal: dieselbe Antwort, kein zweiter Eintrag (auch nach einem Netzfehler).
-        if (schon && schon.status !== "abgelehnt") return { level: schon.id, status: schon.status };
+        if (schon && schon.status !== "abgelehnt") {
+          if (mit && !schon.miterbauer) await q("UPDATE markt_level SET miterbauer = $2 WHERE id = $1", [schon.id, mit]);
+          return { level: schon.id, status: schon.status, miterbauer: mit !== null };
+        }
         const jetzt = uhr();
         const z = (await q(`SELECT count(*) FILTER (WHERE eingereicht > $2)::int AS heute,
                                    count(*) FILTER (WHERE status IN ('wartet', 'pruefen', 'offen', 'ausgeblendet'))::int AS im_markt
@@ -137,27 +173,39 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
         // Ein abgelehntes Level mit derselben Pruefsumme kommt neu in die Pruefung (etwa nach einem neuen Lauf).
         if (schon) {
           await q(`UPDATE markt_level SET bauplan = $2, lauf = $3, merkmale = $4, status = 'wartet', grund = NULL, eingereicht = $5,
-                     geaendert = $5, versuche = 0, nicht_vor = NULL, geprueft = NULL, rang = NULL, baelle = NULL, zeit_ms = NULL
-                   WHERE id = $1`, [schon.id, text, laufText, e.merkmale.join(","), jetzt]);
-          return { level: schon.id, status: "wartet" };
+                     geaendert = $5, versuche = 0, nicht_vor = NULL, geprueft = NULL, rang = NULL, baelle = NULL, zeit_ms = NULL, miterbauer = $6
+                   WHERE id = $1`, [schon.id, text, laufText, e.merkmale.join(","), jetzt, mit]);
+          return { level: schon.id, status: "wartet", miterbauer: mit !== null };
         }
         for (;;) {
           const neu = neueId();
           const r = await q(`INSERT INTO markt_level (id, profil, bauplan, pruefsumme, typ, groesse, kulisse, name_eigenschaft, name_ding,
-                               merkmale, lauf, status, eingereicht, geaendert)
-                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'wartet', $12, $12) ON CONFLICT (id) DO NOTHING`,
-            [neu, id, text, e.pruefsumme, k.typ, k.groesse, k.kulisse, k.name[0], k.name[1], e.merkmale.join(","), laufText, jetzt]);
-          if (r.rowCount === 1) return { level: neu, status: "wartet" };
+                               merkmale, lauf, status, eingereicht, geaendert, miterbauer)
+                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'wartet', $12, $12, $13) ON CONFLICT (id) DO NOTHING`,
+            [neu, id, text, e.pruefsumme, k.typ, k.groesse, k.kulisse, k.name[0], k.name[1], e.merkmale.join(","), laufText, jetzt, mit]);
+          if (r.rowCount === 1) return { level: neu, status: "wartet", miterbauer: mit !== null };
         }
       });
     },
+
+    "POST /markt/zusage": ({ id, geheimnis, pruefsumme }) => db.transaktion(async (q) => {
+      if (typeof pruefsumme !== "string" || !/^[0-9a-f]{8}$/.test(pruefsumme)) throw new Fehler(400, "Pruefsumme unbekannt");
+      await anmelden(q, id, geheimnis);
+      if (zusageProfil.zaehlen(id) > G.zusagenJeStunde) throw new Fehler(429, "Zu viele Zusagen");
+      const jetzt = uhr();
+      // Je Profil und Pruefsumme eine: Eine neue ersetzt die alte (das Kind hat noch einmal durchgespielt).
+      await q("DELETE FROM markt_zusage WHERE (profil = $1 AND pruefsumme = $2) OR bis <= $3", [id, pruefsumme, jetzt]);
+      const zusage = randomBytes(16).toString("hex");
+      await q("INSERT INTO markt_zusage (zusage, profil, pruefsumme, bis) VALUES ($1, $2, $3, $4)", [zusage, id, pruefsumme, jetzt + G.zusageGiltMs]);
+      return { zusage };
+    }),
 
     "POST /markt/liste": ({ reiter, typ = "alle", seite = 0, id, geheimnis }) => db.transaktion(async (q) => {
       if (!REITER.includes(reiter) || !TYPEN.includes(typ)) throw new Fehler(400, "Reiter oder Typ unbekannt");
       if (!Number.isInteger(seite) || seite < 0 || seite >= MARKT.seitenHoechstens) throw new Fehler(400, "Seite unbekannt");
       let ich = null;
       if (id !== undefined || reiter === "meine") { await anmelden(q, id, geheimnis); ich = id; }
-      const bed = [reiter === "meine" ? "l.profil = $1 AND l.status <> 'entfernt'" : "l.status = 'offen'"];
+      const bed = [reiter === "meine" ? "(l.profil = $1 OR l.miterbauer = $1) AND l.status <> 'entfernt'" : "l.status = 'offen'"];
       const werte = [ich, beliebtAb()];
       if (typ !== "alle") { werte.push(typ); bed.push(`l.typ = $${werte.length}`); }
       werte.push(MARKT.jeSeite + 1, seite * MARKT.jeSeite);
@@ -180,7 +228,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       return db.transaktion(async (q) => {
         await anmelden(q, id, geheimnis);
         const l = await levelHolen(q, level, id);
-        if (l.profil === id) throw new Fehler(403, "Das eigene Level bewertet man nicht");
+        if (l.profil === id || l.miterbauer === id) throw new Fehler(403, "Das eigene Level bewertet man nicht");
         if (l.status !== "offen") throw new Fehler(404, "Level nicht im Markt");
         if (bewertenProfil.zaehlen(id) > G.bewertenJeStunde) throw new Fehler(429, "Zu viele Stimmen");
         await q(`INSERT INTO markt_bewertung (level_id, profil, fussbaelle, geaendert) VALUES ($1, $2, $3, $4)
@@ -196,7 +244,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       return db.transaktion(async (q) => {
         await anmelden(q, id, geheimnis);
         const l = await levelHolen(q, level, id, { sperren: true });
-        if (l.profil === id) throw new Fehler(403, "Das eigene Level meldet man nicht");
+        if (l.profil === id || l.miterbauer === id) throw new Fehler(403, "Das eigene Level meldet man nicht");
         const jetzt = uhr();
         const heute = (await q("SELECT count(*)::int AS n FROM markt_meldung WHERE profil = $1 AND zeit > $2", [id, jetzt - 24 * 3600_000])).rows[0].n;
         if (heute >= G.meldenJeTag) throw new Fehler(429, "Heute schon genug gemeldet");
@@ -240,8 +288,8 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
     "POST /markt/zurueckziehen": ({ id, geheimnis, level }) => db.transaktion(async (q) => {
       await anmelden(q, id, geheimnis);
       if (!istMarktId(level)) throw new Fehler(400, "Level unbekannt");
-      // Nur das eigene. Was der Betreiber entfernt hat, bleibt fuer den Leitstand stehen.
-      const r = await q("DELETE FROM markt_level WHERE id = $1 AND profil = $2 AND status <> 'entfernt'", [level, id]);
+      // Nur das eigene - zu zweit gebaut darf jeder der beiden (ADR 0102). Was der Betreiber entfernt hat, bleibt fuer den Leitstand stehen.
+      const r = await q("DELETE FROM markt_level WHERE id = $1 AND (profil = $2 OR miterbauer = $2) AND status <> 'entfernt'", [level, id]);
       if (r.rowCount === 0) throw new Fehler(404, "Level unbekannt");
       return { ok: true };
     }),
@@ -253,7 +301,8 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
     /** Stuendlich: abgelehnte Level nach ihrer Frist weg; Zaehler im Speicher aufraeumen. */
     async aufraeumen() {
       await db.abfrage("DELETE FROM markt_level WHERE status = 'abgelehnt' AND geaendert < $1", [uhr() - G.abgelehntBehaltenMs]);
-      for (const z of [einreichenIp, meldenIp, bewertenIp, bewertenProfil]) z.aufraeumen();
+      await db.abfrage("DELETE FROM markt_zusage WHERE bis <= $1", [uhr()]);
+      for (const z of [einreichenIp, meldenIp, bewertenIp, bewertenProfil, zusageProfil]) z.aufraeumen();
     },
   };
 }

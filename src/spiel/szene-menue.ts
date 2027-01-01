@@ -70,7 +70,7 @@ import { mittigHalten, RAND } from "./buehne.js";
 import { vollbildMoeglich, vollbildUmschalten } from "./vollbild.js";
 import { beiWechsel, eingabeart, eingabeGemeldet, tastenHinweise } from "./eingabeart.js";
 import { bestenlisteDa, einreichenBald, laeufeVergessen } from "./lauf-ablage.js";
-import { fernSitzung, fernStarten, fernVergessen, fernZeichen, treffDa } from "./fern-spiel.js";
+import { fernEndeText, fernSitzung, fernStarten, fernVergessen, fernZeichen, treffDa } from "./fern-spiel.js";
 import { VerbindungsZeichen } from "./verbindung-zeichen.js";
 import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
@@ -80,6 +80,7 @@ import { appWeg, beiAppAenderung } from "./app.js";
 import { ANGEBOT_WEGE } from "../logik/app.js";
 import { spendenDa } from "../logik/spenden.js";
 import { RAUM_LAENGE, RAUM_WORT, type Raumzeichen } from "../logik/fern-protokoll.js";
+import { raumZeichenMalen } from "./raum-bilder.js";
 import { ZEICHEN, zeichenMalen } from "./touch-knoepfe.js";
 import { medaille } from "./punkte-bild.js";
 import type { Schalter } from "../logik/eingabe.js";
@@ -1665,18 +1666,7 @@ export class SzeneMenue extends Phaser.Scene {
   /** Warum die Sitzung endete. */
   private fernEndeSeite(): void {
     const z = fernSitzung()?.zustand;
-    const text = z?.ende === "partner-verlassen" ? `${z.partner ?? "Der andere Wolf"} hat den Raum verlassen.`
-      : z?.ende === "bau" ? "Eure Spiele haben nicht die gleiche Version. Ladet beide das Spiel neu."
-      : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide das Spiel neu."
-      : z?.ende === "zu-oft-abgewichen" ? "Eure Spiele sind durcheinandergekommen. Versucht es noch einmal."
-      : z?.fehler === "unbekannt" ? "Diesen Raum gibt es nicht. Stimmen die drei Bilder?"
-      : z?.fehler === "voll" ? "In diesem Raum spielen schon zwei."
-      : z?.fehler === "zu-oft" ? "Zu viele Versuche. Warte ein paar Minuten."
-      : z?.fehler === "abgelaufen" ? "Die Zeit für diesen Raum ist um."
-      : z?.fehler === "fassung" ? "Deine Spielversion passt nicht zum Server. Lade das Spiel neu."
-      : z?.fehler === "netz" ? "Die Onlineverbindung geht gerade nicht. Versucht es später noch mal."
-      : z?.ende === "treff-zu" ? "Der Raum wurde geschlossen. Öffnet einen neuen."
-      : "Die Verbindung ist abgebrochen.";
+    const text = fernEndeText(z ?? null);
     this.tafel();
     // Waren beide schon zusammen, steht oben dieselbe Anzeige wie vorher, jetzt rot.
     if (z?.partner) this.verbindungZeigen();
@@ -2819,80 +2809,11 @@ export class SzeneMenue extends Phaser.Scene {
     g.fillStyle(SCHWARZ).fillTriangle(x - 16, y, x + 2, y - 16, x + 2, y + 16).fillRect(x, y - 6, 18, 12);
   }
 
-  /**
-   * Ein Bildzeichen des Bildcodes in einem Kasten der Groesse g. Was es im
-   * Atlas gibt (Ball, Wolf, Pokal, Moewe), kommt von dort; Stern, Sonne,
-   * Muehle, Schuh und Boot sind einfache Formen. `insBild`: false, wenn ein
-   * Behaelter (die Felder der Eingabe) sie aufnimmt.
-   */
+  /** Ein Bildzeichen des Bildcodes (spiel/raum-bilder.ts). `insBild`: false, wenn ein Behaelter sie aufnimmt. */
   private zeichenBild(z: Koppelzeichen, x: number, y: number, g: number, insBild = true): Phaser.GameObjects.GameObject[] {
-    const dazu = <T extends Phaser.GameObjects.GameObject>(o: T): T => (insBild ? this.neu(o) : o);
-    const bild = (atlas: string, frame: string, mass = 1) => [dazu(this.einpassen(this.add.image(x, y, atlas, frame), g * mass, g * mass))];
-    const s = g / 72;
-    switch (z) {
-      case "ball": return bild("kulisse", "ball", 0.8);
-      case "wolf": return bild(WOLF, "idle-00");
-      case "pokal": return bild("kulisse", "pokal-gold", 0.9);
-      case "moewe": return bild("kulisse", "moewe-auf");
-      // Die sieben weiteren des Kurzcodes (ADR 0052), alle aus dem Atlas.
-      case "seehund": return bild("kulisse", "seehund");
-      case "katze": return bild("kulisse", "katze");
-      case "trecker": return bild("kulisse", "trecker");
-      case "birke": return bild("kulisse", "birke", 0.95);
-      case "eckfahne": return bild("kulisse", "eckfahne-an", 0.95);
-      case "tee": return bild("kulisse", "tee", 0.85);
-      case "heuballen": return bild("kulisse", "heuballen", 0.85);
-      case "stern": {
-        const punkte = Array.from({ length: 10 }, (_, i) => {
-          const w = -Math.PI / 2 + (i * Math.PI) / 5, r = (i % 2 ? 14 : 33) * s;
-          return new Phaser.Math.Vector2(x + Math.cos(w) * r, y + 3 * s + Math.sin(w) * r);
-        });
-        return [dazu(this.add.graphics()).fillStyle(0xf2c230).fillPoints(punkte, true).lineStyle(3, SCHWARZ).strokePoints(punkte, true)];
-      }
-      case "sonne": {
-        const gr = dazu(this.add.graphics()).lineStyle(5 * s, 0xf08a24);
-        for (let i = 0; i < 8; i++) {
-          const w = (i * Math.PI) / 4;
-          gr.lineBetween(x + Math.cos(w) * 22 * s, y + Math.sin(w) * 22 * s, x + Math.cos(w) * 33 * s, y + Math.sin(w) * 33 * s);
-        }
-        return [gr.fillStyle(0xf2c230).fillCircle(x, y, 17 * s).lineStyle(3, SCHWARZ).strokeCircle(x, y, 17 * s)];
-      }
-      case "muehle": {
-        // Galerieholländer wie auf dem Fehn: Turm, Kappe, vier Flügel als Kreuz.
-        const gr = dazu(this.add.graphics());
-        gr.fillStyle(0x7a4a2a).fillPoints([new Phaser.Math.Vector2(x - 14 * s, y + 32 * s), new Phaser.Math.Vector2(x + 14 * s, y + 32 * s),
-          new Phaser.Math.Vector2(x + 8 * s, y - 6 * s), new Phaser.Math.Vector2(x - 8 * s, y - 6 * s)], true)
-          .fillStyle(SCHWARZ).fillCircle(x, y - 8 * s, 8 * s);
-        const mitte = { x, y: y - 8 * s };
-        for (let i = 0; i < 4; i++) {
-          const w = Math.PI / 4 + (i * Math.PI) / 2, c = Math.cos(w), si = Math.sin(w);
-          const fl = [[3, -5], [30, -5], [30, 5], [3, 5]].map(([a, q]) => new Phaser.Math.Vector2(
-            mitte.x + (a! * c - q! * si) * s, mitte.y + (a! * si + q! * c) * s));
-          gr.fillStyle(WEISS).fillPoints(fl, true).lineStyle(2.5, SCHWARZ).strokePoints(fl, true);
-        }
-        return [gr.fillStyle(ROT).fillCircle(mitte.x, mitte.y, 4 * s)];
-      }
-      case "schuh": {
-        // Rot-weisser Turnschuh mit Sohle, wie der Wolf ihn traegt (CLAUDE.md). Ohne Markenzeichen.
-        const gr = dazu(this.add.graphics());
-        gr.fillStyle(ROT).fillRoundedRect(x - 30 * s, y - 14 * s, 34 * s, 30 * s, 10 * s)
-          .fillRoundedRect(x - 30 * s, y - 2 * s, 60 * s, 18 * s, 9 * s)
-          .fillStyle(WEISS).fillRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s)
-          .fillRect(x - 6 * s, y - 2 * s, 4 * s, 12 * s).fillRect(x + 2 * s, y - 2 * s, 4 * s, 12 * s)
-          .lineStyle(3, SCHWARZ).strokeRoundedRect(x - 32 * s, y + 12 * s, 64 * s, 9 * s, 4 * s);
-        return [gr];
-      }
-      case "boot": {
-        const gr = dazu(this.add.graphics());
-        const rumpf = [[-32, 10], [32, 10], [22, 26], [-24, 26]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
-        const segel = [[-2, -32], [-2, 4], [-26, 4]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
-        const fock = [[3, -24], [3, 4], [22, 4]].map(([a, b]) => new Phaser.Math.Vector2(x + a! * s, y + b! * s));
-        gr.fillStyle(0x7a4a2a).fillPoints(rumpf, true).lineStyle(3, SCHWARZ).strokePoints(rumpf, true)
-          .fillStyle(ROT).fillPoints(segel, true).strokePoints(segel, true)
-          .fillStyle(WEISS).fillPoints(fock, true).strokePoints(fock, true);
-        return [gr];
-      }
-    }
+    const o = raumZeichenMalen(this, z, x, y, g, WOLF);
+    if (insBild) for (const d of o) this.neu(d);
+    return o;
   }
 
   /** Ein Wuerfel mit fuenf Augen - fuer "Neu würfeln". */
