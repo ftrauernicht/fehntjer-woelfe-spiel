@@ -37,8 +37,8 @@ Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los
 | **Level** | zur Levelauswahl |
 | **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
-| **Levelmaker** | eigene Level bauen und probieren, siehe unten. Zuerst mit Schloss und „Noch N Level“; vorerst nur nach `?levelmaker` zu sehen |
-| **Markt** | Level aus dem Levelmaker teilen und die von anderen spielen, siehe unten. Nur im Bau mit `VITE_MARKT=an`, vorerst wie der Levelmaker nur nach `?levelmaker`. Mit sieben Kacheln stehen vier in einer Reihe |
+| **Levelmaker** | eigene Level bauen und probieren, siehe unten. Zuerst mit Schloss und „Noch N Level“ |
+| **Markt** | Level aus dem Levelmaker teilen und die von anderen spielen, siehe unten. Nur im Bau mit `VITE_MARKT=an`. Mit sieben Kacheln stehen vier in einer Reihe |
 | Schild oben links | wer gerade spielt: Wolf vor seiner Farbe, Name. Antippen führt zu „Wer spielt?“. Eine kleine Wolke daran: noch nicht abgeglichen (siehe unten) |
 | **?**, oben rechts | Hilfe in fünf Reitern: Ziel (Bälle, Pokal, Platin, Stadion, Karten, Taste I oder ?-Knopf), Tastatur, Zu zweit, Finger, Controller. Wer mit dem Finger spielt, hat „Finger“ an zweiter Stelle, mit dem Controller „Controller“ |
 | Zahnrad, oben rechts | Einstellungen: Hintergrund an/aus (nur hier, eine Taste dafür gibt es nicht), Knöpfe zum Antippen Von selbst/An/Aus (mit dem Finger ohne „Aus“, siehe unten), Geheimbilder des Profils an/aus. Was gilt, ist rot und trägt ein Häkchen. Darunter „Für Erwachsene“ |
@@ -135,8 +135,9 @@ immer, Spieler 2 am selben Gerät, wenn er ein Profil gewählt hat, und online j
 Geräten. Spieler 2 ohne Profil trägt den ausgelieferten.
 
 **Der Levelmaker** ([ADR 0094](../decisions/0094-levelmaker-und-markt.md), Nachtrag Stufe 2): Kinder
-bauen eigene Level. Im gebauten Spiel ist die Kachel erst da, wenn einmal `?levelmaker` an der Adresse
-stand (das Gerät merkt es sich; `?levelmaker=aus` nimmt sie wieder weg), im Entwicklungsserver immer.
+bauen eigene Level. Die Kachel ist für alle da ([ADR 0104](../decisions/0104-levelmaker-fuer-alle.md)).
+`?levelmaker=aus` an der Adresse blendet sie mit dem Markt auf diesem Gerät aus (das Gerät merkt es
+sich), `?levelmaker` holt beide zurück.
 
 - **Freischaltung:** Die Kachel trägt ein Schloss und „Noch N Level“, bis jedes Level der Saison einmal
   geschafft ist; danach bleibt sie frei, auch wenn neue Level dazukommen. Antippen sagt, was fehlt, und
