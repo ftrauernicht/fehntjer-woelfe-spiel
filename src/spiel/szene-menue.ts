@@ -1281,10 +1281,10 @@ export class SzeneMenue extends Phaser.Scene {
       // dahinter liegt, sagt jede Seite selbst. Der Satz zu "Online" bleibt unten stehen.
       this.tafelHoch();
       this.schrift(640, 50, "Für Erwachsene", 36, { fett: true });
-      const abstand = Math.min(70, 430 / zeilen.length);
+      // Sieben Zeilen Knoepfe lassen unten Platz fuer vier Zeilen Satz: Linux und Android brechen breiter um.
+      const abstand = Math.min(70, 400 / zeilen.length);
       for (const [i, [name, wort, , tun]] of zeilen.entries()) this.knopf(name, 640, 116 + i * abstand, HK.breite - 60, abstand - 8, wort, tun);
-      const satzY = 116 + zeilen.length * abstand - abstand / 2 + 8;
-      this.hoechstens(this.schrift(640, satzY, this.ohneOnlineSatz(), 18, { farbe: "#3a3f46", breite: HK.text, ursprung: [0.5, 0] }), 606 - satzY);
+      this.absatz(116 + zeilen.length * abstand - abstand / 2 + 8, this.ohneOnlineSatz(), 18, { farbe: "#3a3f46" });
       this.zurueckKnopf(656);
       return;
     }
@@ -1501,7 +1501,7 @@ export class SzeneMenue extends Phaser.Scene {
       this.knopf("online-an", 716, ys, 100, 60, an ? "✓ An" : "An", einschalten, an);
       this.knopf("online-aus", 832, ys, 100, 60, an ? "Aus" : "✓ Aus", ausschalten, !an);
       if (!an) this.hoechstens(this.schrift(HK.links, ys + 38, ausSatz, 19, { fett: true, farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: HK.text })
-        .setName("aus-satz"), 48);
+        .setName("aus-satz"), 48, 18);
       const mehr = (): void => { this.mehrBlatt = 0; this.zeigen("onlinemehr"); };
       if (ds) {
         this.knopf("mehr", 515, 592, 230, 60, "Mehr dazu", mehr);
@@ -3084,8 +3084,9 @@ export class SzeneMenue extends Phaser.Scene {
    * Hochkant Text untereinander: mittig in der Spalte, oben an `y`, umbrochen auf die Spaltenbreite.
    * Gibt zurueck, wo er unten aufhoert.
    */
-  /** Hochkant: Bricht ein Satz in einer anderen Schrift (Linux, Android) in mehr Zeilen um, wird er kleiner statt in den Knopf darunter zu laufen. */
-  private hoechstens(t: Phaser.GameObjects.Text, hoehe: number, klein = 14): Phaser.GameObjects.Text {
+  /** Hochkant: Bricht ein Satz in einer anderen Schrift (Linux, Android) in mehr Zeilen um, wird er etwas kleiner statt in den Knopf
+   *  darunter zu laufen - nie unter `klein`, damit er durch die Lupe mindestens 12 Bildpunkte hoch bleibt (ADR 0107). */
+  private hoechstens(t: Phaser.GameObjects.Text, hoehe: number, klein: number): Phaser.GameObjects.Text {
     for (let g = Number.parseInt(String(t.style.fontSize), 10) - 1; g >= klein && t.displayHeight > hoehe; g--) t.setFontSize(g);
     return t;
   }
