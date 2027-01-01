@@ -6,7 +6,8 @@
  *   node werkzeug/app-pruefen.mjs [--port 9341] [--fotos <ordner>]
  *
  *   1. Die Regel ohne Browser: welcher Weg zur App (logik/app.ts), wann das Spiel
- *      von sich aus fragt, ob es als App laeuft, und das neue Feld der Einstellungen.
+ *      von sich aus fragt, ob es als App laeuft, ob es ein Android-Geraet ist (fuer den
+ *      Hinweis zu Family Link, ADR 0105) und das neue Feld der Einstellungen.
  *      1b: der Tipp "anderer Browser" (logik/browser.ts, ADR 0084) mit echten Kennungen
  *      von Jelly, WebView, Chrome, Firefox, Samsung Internet, Edge, iPad und iPhone.
  *   2. Der Bau: sw.js ist da, seine Liste ist genau das, was ausgeliefert wird,
@@ -47,7 +48,7 @@ import { fileURLToPath } from "node:url";
 import { jsWert } from "./mess-chrome.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
 import { NICHT_VORAB, SW_DATEI, swLesen } from "./app-vite.mjs";
-import { alsAppErkannt, angebotZeigen, NOCHMAL_NACH, wegErkennen } from "../src/logik/app.ts";
+import { alsAppErkannt, androidErkannt, angebotZeigen, NOCHMAL_NACH, wegErkennen } from "../src/logik/app.ts";
 import { browserEinschaetzen, browserTippPasst, browserTippZeigen } from "../src/logik/browser.ts";
 import { Dauerrate } from "../src/logik/bildrate.ts";
 import { aendern, lesen, VOR } from "../src/logik/einstellungen.ts";
@@ -102,6 +103,16 @@ console.log("1. Die Regel");
   pruefe(alsAppErkannt({ appModus: true, standalone: undefined, vollbild: false }) && alsAppErkannt({ appModus: false, standalone: true, vollbild: false })
     && !alsAppErkannt({ appModus: true, standalone: undefined, vollbild: true }) && !alsAppErkannt({ appModus: false, standalone: false, vollbild: false }),
     "als App: display-mode oder navigator.standalone; display-mode mit Vollbild-Element ist nur die Webseite im Vollbild");
+  // Family Link (ADR 0105): Android, auch wenn Chrome am Tablet die Desktop-Ansicht zeigt; ein Linux-Rechner nicht.
+  const DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  const an = (ua, o = {}) => androidErkannt({ ua, uaPlattform: null, plattform: "", beruehrungen: 0, ...o });
+  pruefe(an(UA.android) && an("Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0") && an(DESKTOP_UA, { uaPlattform: "Android" })
+    && an(DESKTOP_UA, { plattform: "Linux armv81", beruehrungen: 5 }) && an(DESKTOP_UA, { plattform: "Linux aarch64", beruehrungen: 10 }),
+    "Android: an der Kennung, an den Marken-Angaben oder als Tablet in der Desktop-Ansicht (Linux auf ARM mit Touch)");
+  pruefe(!an(DESKTOP_UA) && !an(DESKTOP_UA, { plattform: "Linux x86_64", beruehrungen: 10 }) && !an(DESKTOP_UA, { plattform: "Linux armv81" })
+    && !an(UA.iphone, { beruehrungen: 5 }) && !an(UA.ipad, { beruehrungen: 5 }) && !an("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", { beruehrungen: 10 })
+    && !an("Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", { plattform: "Linux aarch64", beruehrungen: 5 }),
+    "kein Android: Linux-Rechner (auch mit Touch), ARM ohne Touch, iPhone, iPad, Windows mit Touch, Chromebook");
   pruefe(VOR.appGefragt === false && lesen(null).appGefragt === false && lesen('{"version":1,"landschaft":true}').appGefragt === false,
     "Einstellungen: zuerst nicht gefragt, auch ohne das Feld (aeltere Fassung)");
   const gefragt = aendern(VOR, { appGefragt: true });

@@ -102,3 +102,28 @@ export interface Anzeige {
 export function alsAppErkannt(a: Anzeige): boolean {
   return a.standalone === true || (a.appModus && !a.vollbild);
 }
+
+export interface Plattform {
+  /** navigator.userAgent */
+  readonly ua: string;
+  /** navigator.userAgentData?.platform (nur Chrome und Verwandte), sonst null */
+  readonly uaPlattform: string | null;
+  /** navigator.platform, etwa "Linux armv81" */
+  readonly plattform: string;
+  /** navigator.maxTouchPoints */
+  readonly beruehrungen: number;
+}
+
+/**
+ * IST DAS EIN ANDROID-GERAET? Fuer den Hinweis zu Google Family Link (ADR 0105):
+ * Nur auf Android laeuft die App in Chrome und haengt an dessen Freigabe.
+ *
+ * Meist steht "Android" in der Kennung. Chrome auf groesseren Tablets zeigt
+ * aber von sich aus die Desktop-Ansicht und nennt sich dann "X11; Linux x86_64".
+ * Dann verraten es die Marken-Angaben oder `navigator.platform` (ARM) zusammen
+ * mit einem Touchschirm. Ein Linux-Rechner mit x86 zaehlt nicht.
+ */
+export function androidErkannt(p: Plattform): boolean {
+  if (/Android/.test(p.ua) || p.uaPlattform === "Android") return true;
+  return /Linux/.test(p.ua) && !/CrOS/.test(p.ua) && /^Linux (arm|aarch64)/i.test(p.plattform) && p.beruehrungen > 0;
+}
