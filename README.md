@@ -234,8 +234,9 @@ Rückgängig. Gemeldete Level aus dem Markt lassen sich dort ansehen, zurückhol
 und Erbauer für den Markt sperren ([0101](decisions/0101-markt-moderation-im-leitstand.md)). Die Änderungen kommen beim nächsten Abgleich als eigener Teil ins Spiel, ohne den
 gespeicherten Stand zu überschreiben ([0096](decisions/0096-leitstand.md)). Mit „Online“ zählt das Spiel
 anonym, wo der Wolf in einem Level „Aus!“ ist und wie oft es geschafft wird, und schickt Tagessummen ohne
-Profil; der Leitstand zeigt daraus Wärmekarte, Abbruch je Level, Räume im Treff und Spielversionen, jede
-Gruppe erst ab fünf Meldungen. Eltern finden im Elternbereich beim Profil eine Rückfragenummer, mit der der
+Profil; nach 90 Tagen werden sie zu Wochensummen verdichtet, nach zwei Jahren gelöscht. Der Leitstand zeigt
+daraus Wärmekarte, Abbruch je Level, Räume im Treff und Spielversionen für 7, 30 oder 90 Tage oder zwei
+Jahre je Woche, jede Gruppe erst ab fünf Meldungen. Eltern finden im Elternbereich beim Profil eine Rückfragenummer, mit der der
 Betreiber das Profil ohne Namen findet. Mit einem öffentlichen Schlüssel im Bau (`BETREIBER_SCHLUESSEL`)
 zeigt das Spiel Namen vom Betreiber nur mit gültiger Signatur ([0103](decisions/0103-leitstand-stufe-3.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`

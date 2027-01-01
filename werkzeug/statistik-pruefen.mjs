@@ -15,7 +15,11 @@
  *   4. POST /statistik im Abgleich-Dienst (PGlite; mit --pg-draht ueber den Treiber pg; mit PG*
  *      gegen echtes Postgres in einem Schema mit Zufallsnamen, danach geloescht):
  *      addiert, zaehlt Meldungen je Zelle, verwirft Ungueltiges ganz, bremst je Verbindung,
- *      speichert weder IP noch Profil, loescht nach 90 Tagen, ohne Profil und ohne Cookie.
+ *      speichert weder IP noch Profil, nach 90 Tagen kein Tag mehr, ohne Profil und ohne Cookie.
+ *   5. Wochensummen (ADR 0103, Nachtrag): ISO-Woche in JS und SQL gleich, Verdichten an der
+ *      90-Tage-Grenze Tag fuer Tag (eine angebrochene Woche liegt halb in Tagen, halb in der Summe),
+ *      Wiederholung ohne Doppelzaehlen, Abbruch ohne halbe Arbeit, zwei Laeufe zugleich, Loeschen
+ *      nach zwei Jahren (104 Wochen).
  *
  * Exit 0 gruen, 1 rot.
  */
@@ -26,7 +30,8 @@ import {
   abschnitteFuer, abschnittVon, faelligeTage, LEER, meldungAus, meldungPruefen, STAT_GRENZEN, tagVon, vorratLesen, vorratOhne, vorratZaehlen,
 } from "../src/logik/statistik.ts";
 import { dammZiffer, rueckfrageAus, rueckfrageEingabe, rueckfrageGilt, rueckfrageLesen, rueckfrageText } from "../src/logik/rueckfrage.ts";
-import { statistikRegeln } from "../server/statistik.mjs";
+import { statistikRegeln, STATISTIK_GRENZEN, verdichten, WOCHE_SQL } from "../server/statistik.mjs";
+import { kalenderwoche, wocheVon, wochenAb } from "../src/logik/statistik.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 
@@ -213,9 +218,96 @@ abschnitt("4. POST /statistik im Abgleich-Dienst");
   const alt = (await db.abfrage("SELECT count(*)::int AS n FROM stat_level WHERE tag < $1", [tagVon(jetzt - 90 * TAG)])).rows[0].n
     + (await db.abfrage("SELECT count(*)::int AS n FROM stat_tod WHERE tag < $1", [tagVon(jetzt - 90 * TAG)])).rows[0].n;
   const jung = (await db.abfrage("SELECT count(*)::int AS n FROM stat_bau WHERE bau = 'x'")).rows[0].n;
-  pruefe(alt === 0 && jung === 1, "nach 90 Tagen geloescht, juengere bleiben");
+  const verdichtet = (await db.abfrage("SELECT sum(meldungen)::int AS n FROM stat_level_woche WHERE woche = $1", [wocheVon(tagVon(jetzt0 + 2 * 3600_000 - 91 * TAG))])).rows[0].n;
+  pruefe(alt === 0 && jung === 1 && verdichtet === 1, "nach 90 Tagen kein Tag mehr: in die Wochensumme verdichtet, juengere bleiben");
   r = await fetch(`${d.adresse}/statistik`, { method: "GET" });
   pruefe(r.status === 404, "lesen ueber den Dienst: gibt es nicht (keine Ausfuhr)");
+
+  // --- 5. Wochensummen ----------------------------------------------------------------------
+  abschnitt("5. Wochensummen: verdichten nach 90 Tagen, loeschen nach zwei Jahren");
+  pruefe(wocheVon("2027-01-10") === "2027-01-04" && wocheVon("2027-01-04") === "2027-01-04" && wocheVon("2026-12-31") === "2026-12-28",
+    "ISO-Woche: Sonntag und Montag gehoeren zum Montag davor, Silvester in die Woche ab dem 28.");
+  pruefe(gleich(kalenderwoche("2026-12-28"), { jahr: 2026, kw: 53 }) && gleich(kalenderwoche("2027-01-04"), { jahr: 2027, kw: 1 })
+    && gleich(kalenderwoche("2024-12-30"), { jahr: 2025, kw: 1 }), "Kalenderwoche nach ISO 8601 (KW 53/2026, KW 1/2027, der 30.12.2024 in KW 1/2025)");
+  {
+    const tage = Array.from({ length: 800 }, (_, i) => tagVon(Date.parse("2025-06-01T00:00:00Z") + i * TAG));
+    const sql = (await db.abfrage(`SELECT t, ${WOCHE_SQL("t")} AS w FROM unnest($1::text[]) AS t`, [tage])).rows;
+    pruefe(sql.length === 800 && sql.every((z) => z.w === wocheVon(z.t)), "die Woche in SQL ist dieselbe wie im Spielcode (800 Tage, zwei Jahreswechsel)");
+  }
+  const leeren = async () => { for (const t of ["stat_level", "stat_tod", "stat_bau", "stat_level_woche", "stat_tod_woche", "stat_bau_woche"]) await db.abfrage(`DELETE FROM ${t}`); };
+  const tagEinfuegen = async (tag, bau = BAU) => {
+    await db.abfrage("INSERT INTO stat_level VALUES ($1, $2, 'allein', $3, 2, 1, 1)", [tag, L0.name, S0]);
+    await db.abfrage("INSERT INTO stat_tod VALUES ($1, $2, 'allein', $3, 4, 3, 1)", [tag, L0.name, S0]);
+    await db.abfrage("INSERT INTO stat_bau VALUES ($1, $2, 1)", [tag, bau]);
+  };
+  const woche = async (w) => {
+    const lv = (await db.abfrage("SELECT angefangen, geschafft, meldungen FROM stat_level_woche WHERE woche = $1", [w])).rows[0] ?? null;
+    const tod = (await db.abfrage("SELECT anzahl, meldungen FROM stat_tod_woche WHERE woche = $1", [w])).rows[0] ?? null;
+    const bw = (await db.abfrage("SELECT meldungen FROM stat_bau_woche WHERE woche = $1", [w])).rows[0] ?? null;
+    return { lv, tod, bau: bw };
+  };
+  const tageIn = async (von, bis) => Number((await db.abfrage("SELECT count(*) AS n FROM stat_level WHERE tag >= $1 AND tag <= $2", [von, bis])).rows[0].n);
+  const lauf = (zeit) => verdichten(db, { grenze: tagVon(zeit - STATISTIK_GRENZEN.aufbewahrenTage * TAG), wochenGrenze: wochenAb(zeit, STATISTIK_GRENZEN.aufbewahrenWochen) });
+
+  // Donnerstag, 14.01.2027: die Grenze ist Freitag, 16.10.2026, mitten in der Woche ab Montag, 12.10.2026.
+  await leeren();
+  let zeit = Date.parse("2027-01-14T12:00:00Z");
+  const W = "2026-10-12", wTage = Array.from({ length: 7 }, (_, i) => tagVon(Date.parse(`${W}T00:00:00Z`) + i * TAG));
+  for (const t of wTage) await tagEinfuegen(t);
+  pruefe(tagVon(zeit - 90 * TAG) === "2026-10-16" && wocheVon("2026-10-16") === W, "Ausgangslage: die 90-Tage-Grenze faellt auf einen Freitag");
+  await lauf(zeit);
+  let w = await woche(W);
+  pruefe(w.lv?.meldungen === 4 && w.lv.angefangen === 8 && w.lv.geschafft === 4 && w.tod?.anzahl === 12 && w.tod.meldungen === 4 && w.bau?.meldungen === 4
+    && await tageIn(W, "2026-10-15") === 0 && await tageIn("2026-10-16", "2026-10-18") === 3,
+    "an der Grenze: Montag bis Donnerstag in der Wochensumme (4 Meldungen), Freitag bis Sonntag bleiben Tage");
+  await lauf(zeit);
+  w = await woche(W);
+  pruefe(w.lv.meldungen === 4 && w.tod.anzahl === 12 && w.bau.meldungen === 4 && await tageIn(W, "2026-10-18") === 3, "ein zweiter Lauf zaehlt nichts doppelt");
+  // Einen Tag spaeter, ueber den Dienst (aufraeumen laeuft hoechstens stuendlich beim Schreiben).
+  zeit += TAG;
+  jetzt = zeit;
+  r = await schicken(meldung(1, []), { ip: "10.5.5.1" });
+  w = await woche(W);
+  pruefe(r.status === 200 && w.lv.meldungen === 5 && w.lv.angefangen === 10 && await tageIn(W, "2026-10-18") === 2,
+    "einen Tag spaeter (ueber den Dienst): der Freitag kommt dazu, 5 Meldungen, zwei Tage bleiben");
+  zeit += 3 * TAG;
+  await lauf(zeit);
+  w = await woche(W);
+  pruefe(w.lv.meldungen === 7 && w.lv.angefangen === 14 && w.tod.anzahl === 21 && w.bau.meldungen === 7 && await tageIn(W, "2026-10-18") === 0,
+    "die Woche ganz hinter der Grenze: alle sieben Tage in einer Summe, kein Tag verloren");
+  pruefe(!(await db.abfrage("SELECT tag FROM stat_level WHERE tag < $1 UNION ALL SELECT tag FROM stat_tod WHERE tag < $1 UNION ALL SELECT tag FROM stat_bau WHERE tag < $1",
+    [tagVon(zeit - 90 * TAG)])).rows.length, "kein Tag aelter als 90 Tage, in keiner der drei Tabellen");
+
+  // Abbruch mitten im Verdichten: nichts verschoben. Danach genau einmal.
+  const W2 = "2026-09-28";
+  for (let i = 0; i < 3; i++) await tagEinfuegen(tagVon(Date.parse(`${W2}T00:00:00Z`) + i * TAG));
+  const bricht = { ...db, transaktion: (tun) => db.transaktion((q) => tun(async (sql, werte) => {
+    if (/INSERT INTO stat_bau_woche/.test(sql)) throw new Error("Abbruch (Pruefung)");
+    return q(sql, werte);
+  })) };
+  let abbruch = "";
+  try { await verdichten(bricht, { grenze: tagVon(zeit - 90 * TAG), wochenGrenze: wochenAb(zeit, 104) }); } catch (f) { abbruch = f.message; }
+  w = await woche(W2);
+  pruefe(/Abbruch/.test(abbruch) && w.lv === null && w.tod === null && await tageIn(W2, "2026-10-04") === 3,
+    "bricht der Lauf ab (hier beim dritten Schritt), ist nichts verschoben: die Tage stehen noch, keine Wochensumme");
+  // Zwei Laeufe zugleich (zwei Dienste): jeder Tag zaehlt einmal.
+  await Promise.all([lauf(zeit), lauf(zeit)]);
+  w = await woche(W2);
+  pruefe(w.lv?.meldungen === 3 && w.tod?.anzahl === 9 && w.bau?.meldungen === 3 && await tageIn(W2, "2026-10-04") === 0, "danach, auch mit zwei Laeufen zugleich: genau einmal gezaehlt");
+
+  // Nach zwei Jahren: 104 Wochen mit der laufenden bleiben, die davor gehen.
+  const erste = wochenAb(zeit, 104), davor = tagVon(Date.parse(`${erste}T00:00:00Z`) - 7 * TAG);
+  for (const x of [erste, davor]) {
+    await db.abfrage("INSERT INTO stat_level_woche VALUES ($1, $2, 'allein', $3, 5, 5, 9)", [x, L0.name, S0]);
+    await db.abfrage("INSERT INTO stat_tod_woche VALUES ($1, $2, 'allein', $3, 1, 5, 9)", [x, L0.name, S0]);
+    await db.abfrage("INSERT INTO stat_bau_woche VALUES ($1, $2, 9)", [x, BAU]);
+  }
+  await lauf(zeit);
+  const [we, wd] = [await woche(erste), await woche(davor)];
+  pruefe(erste === "2025-01-27" && we.lv?.meldungen === 9 && we.tod && we.bau && wd.lv === null && wd.tod === null && wd.bau === null,
+    `nach zwei Jahren: die Woche ab ${erste} bleibt (die 104. mit der laufenden), die davor ist in allen drei Tabellen weg`);
+  const wspalten = (await db.abfrage("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('stat_level_woche', 'stat_tod_woche', 'stat_bau_woche')")).rows.map((z) => z.column_name);
+  pruefe(wspalten.length === 17 && !wspalten.some((x) => /profil|ip|geraet|zeit|geheim|tag/.test(x)), `die Wochensummen: keine Spalte fuer Profil, IP, Geraet oder Tag (${[...new Set(wspalten)].join(", ")})`);
   await d.schliessen();
   await ende();
 }

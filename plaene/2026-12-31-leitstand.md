@@ -508,7 +508,8 @@ Nur mit eingeschaltetem „Online“; ohne entsteht kein Eintrag, auch nicht sp�
   `/zaehlung` heraus (nicht über den Proxy erreichbar). Der Leitstand holt sie kurz vor Mitternacht ab.
 - **Spielversionen:** aus `stat_bau` (gemeldet mit den Zählern).
 - Rohdaten (die Tagestabellen) bleiben 90 Tage; danach verdichtet der Leitstand sie zu Wochensummen in
-  `stat_tag`.
+  `stat_tag`. *Umgesetzt anders:* Der Abgleich verdichtet in eigene Wochentabellen (`stat_*_woche`),
+  Wochensummen bleiben zwei Jahre ([ADR 0103](../decisions/0103-leitstand-stufe-3.md), Nachtrag: Wochensummen).
 
 Wärmekarte: je Level ein Streifen über die Länge, Abschnitte nach Toden eingefärbt, darüber die
 Abbruchquote (1 − geschafft / angefangen).

@@ -141,7 +141,7 @@ pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).ro
   const teil = (await alt.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
   const spalte = (await alt.abfrage("SELECT 1 FROM information_schema.columns WHERE table_name = 'bestenliste_lauf' AND column_name = 'korrigiert'")).rows.length;
   await einrichten(alt);
-  pruefe(JSON.stringify(teil.sort()) === '["betreiber-1","statistik-1"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 2,
+  pruefe(JSON.stringify(teil.sort()) === '["betreiber-1","statistik-1","statistik-2"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 3,
     "Abgleich: die benannte Migration betreiber-1 laeuft auf einem alten Stand einmal nach (Spalte korrigiert)");
   await alt.schliessen();
 }
@@ -194,11 +194,12 @@ pruefe(await verboten(loescherDb, `SELECT id FROM ${ABG}.abgleich_profil`) && aw
 const fn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS besitzer, p.prosecdef AS definer, array_to_string(p.proconfig, ',') AS konf
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS])).rows;
 const besitzerVon = (name) => fn.find((f) => f.name === name)?.besitzer;
-pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte", "bestenliste_eintraege"].every((f) => besitzerVon(f) === R.leser)
+pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte", "bestenliste_eintraege",
+  "stat_level_summen", "stat_tod_summen", "stat_bau_tage", "stat_level_wochen_summen", "stat_tod_wochen_summen", "stat_bau_wochen", "stat_verlauf_wochen"].every((f) => besitzerVon(f) === R.leser)
   && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer
   && besitzerVon("lauf_zeilen") === R.korrektor && besitzerVon("lauf_setzen") === R.korrektor
   && fn.filter((f) => f.name.startsWith("markt_")).length === 10 && fn.filter((f) => f.name.startsWith("markt_")).every((f) => f.besitzer === R.moderator),
-  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher, lauf_zeilen und lauf_setzen dem Korrektor, die zehn markt_* dem Moderator");
+  "die Lesefunktionen (auch die der Zaehler und Wochensummen) gehoeren dem Leser, protokoll_geloeschte dem Loescher, lauf_zeilen und lauf_setzen dem Korrektor, die zehn markt_* dem Moderator");
 pruefe((await db.abfrage(`SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') OR has_schema_privilege($4, $2, 'CREATE')
     OR has_schema_privilege($5, $2, 'CREATE') AS ja`, [R.leser, LS, R.loescher, R.korrektor, R.moderator])).rows[0].ja === false,
   "Leser, Loescher, Korrektor und Moderator legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
@@ -223,7 +224,7 @@ pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich s
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe(fn.length === 24 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+pruefe(fn.length === 28 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
   `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
   "die Lesefunktionen ruft nur der Dienst auf"); 
@@ -801,6 +802,18 @@ if (dbm.abgleichMigrieren) {
   r = await fetch(abg2.adresse + "/profil/abgleich", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pid2, geheimnis: gh2, stand: st2 }) });
   const r2 = await fetch(abg2.adresse + "/profil", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: pid2, geheimnis: gh2 }) });
   pruefe(r.status === 200 && r2.status === 200, "Abgleichen und Loeschen gehen mit der Laufzeitrolle");
+  {
+    // Wochensummen (ADR 0103, Nachtrag): Die Laufzeitrolle verdichtet selbst, mit ihren Datenrechten.
+    const { verdichten } = await import("../server/statistik.mjs");
+    const { levelPruefsumme } = await import("../src/logik/level-pruefsumme.ts");
+    const altTag = new Date(jetzt - 120 * 86_400_000).toISOString().slice(0, 10);
+    await abgD.abfrage("INSERT INTO stat_level VALUES ($1, $2, 'allein', $3, 3, 1, 2)", [altTag, LEVEL_LISTE[0].name, levelPruefsumme(LEVEL_LISTE[0].daten)]);
+    await verdichten(abgD, { grenze: new Date(jetzt - 90 * 86_400_000).toISOString().slice(0, 10), wochenGrenze: "2000-01-03" });
+    const wz = (await abgD.abfrage("SELECT meldungen FROM stat_level_woche")).rows, tz = (await abgD.abfrage("SELECT 1 FROM stat_level WHERE tag = $1", [altTag])).rows;
+    pruefe(wz.length === 1 && wz[0].meldungen === 2 && tz.length === 0, "die Laufzeitrolle verdichtet Tage zu Wochensummen (Rechte aus ABGLEICH_RECHTE)");
+    pruefe(!(await verboten(leserDb, `SELECT woche, meldungen FROM ${AB}.stat_level_woche`)) && await verboten(abgD, "ALTER TABLE stat_level_woche ADD COLUMN profil text"),
+      "der Leser liest die Wochensummen, die Laufzeitrolle baut sie nicht um");
+  }
   pruefe(await verboten(abgD, "ALTER TABLE abgleich_profil ENABLE ROW LEVEL SECURITY"), "die Laufzeitrolle schaltet keine RLS ein");
   pruefe(await verboten(abgD, "ALTER TABLE abgleich_profil RENAME TO weg"), "sie tauscht keine Tabelle aus");
   pruefe(await verboten(abgD, "CREATE TABLE neu (x int)"), "sie legt keine Tabelle an");
@@ -1404,6 +1417,63 @@ const gestern = zr.daten.treff.tage.find((x) => x.tag === tagVon(jetzt - 86_400_
 pruefe(gestern.geoeffnet === null && gestern.zuzweit === null, "ein Tag mit 3 Raeumen: 'unter 5'");
 antwort = { seit: 4000, tage: [{ tag: heute, geoeffnet: -1, zuzweit: 1 }, { tag: heute, geoeffnet: 1e9, zuzweit: 1 }] };
 pruefe(await lsT.treffAbholen() === 0, "unplausible Zahlen vom Treff werden verworfen");
+
+abschnitt("26b. Wochensummen: zwei Jahre je Woche, Tage und Wochen zusammen, unter 5 auch je Woche");
+const { wocheVon, wochenAb } = await import("../src/logik/statistik.ts");
+const W0 = wocheVon(heute), AB2 = wochenAb(jetzt, 104), VOR = tagVon(Date.parse(`${AB2}T00:00:00Z`) - 7 * 86_400_000);
+const WMITTE = tagVon(Date.parse(`${W0}T00:00:00Z`) - 30 * 7 * 86_400_000);
+for (const tb of ["stat_level", "stat_tod", "stat_bau", "stat_level_woche", "stat_tod_woche", "stat_bau_woche"]) await db.abfrage(`DELETE FROM ${ABG}.${tb}`);
+// Die laufende Woche halb als Tag, halb als Summe (wie an der 90-Tage-Grenze): einzeln je unter 5, zusammen 5.
+await db.abfrage(`INSERT INTO ${ABG}.stat_level VALUES ($1, $2, 'allein', $3, 20, 5, 3)`, [heute, L0.name, S0]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_level_woche VALUES ($1, $2, 'allein', $3, 10, 5, 2), ($4, $5, 'allein', $6, 8, 8, 6), ($7, $2, 'allein', $3, 99, 0, 50)`,
+  [W0, L0.name, S0, AB2, L1.name, S1, VOR]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_tod VALUES ($1, $2, 'allein', $3, 2, 7, 3)`, [heute, L0.name, S0]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_tod_woche VALUES ($1, $2, 'allein', $3, 2, 4, 2), ($1, $2, 'allein', $3, 3, 9, 4)`, [W0, L0.name, S0]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_bau VALUES ($1, '0.9.0-aaaa', 3)`, [heute]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_bau_woche VALUES ($1, '0.9.0-aaaa', 2), ($2, '0.7.0-alt', 6), ($3, '0.9.0-aaaa', 3), ($4, '0.1.0-weg', 50)`, [W0, AB2, WMITTE, VOR]);
+zr = await bT.post("/api/zaehler", { wochen: 104 });
+const zw = zr.daten, lw0 = zw.level.find((l) => l.name === L0.name && l.teil === "allein"), lw1 = zw.level.find((l) => l.name === L1.name && l.teil === "allein");
+pruefe(zr.status === 200 && zw.einheit === "woche" && zw.wochen === 104 && zw.tage === null && zw.ab === AB2 && zw.eingerichtet && /^KW \d+\/\d{4}$/.test(zw.abKw),
+  `zwei Jahre: 104 Wochen ab ${AB2} (${zw.abKw})`);
+pruefe(lw0.meldungen === 5 && lw0.angefangen === 30 && lw0.geschafft === 10 && lw0.abbruch === 0.667,
+  "eine Woche halb als Tag (3), halb als Wochensumme (2): zusammen 5 Meldungen, sichtbar (30 Anlaeufe, Abbruch 67 %)");
+pruefe(lw0.tode[2] === 11 && lw0.tode[3] === null && lw0.tode[0] === 0, "Waermekarte ueber Tage und Wochen: 5 Meldungen sichtbar (11 Aus), 4 als 'unter 5'");
+pruefe(lw1.meldungen === 6 && lw1.angefangen === 8, "die aelteste Woche der zwei Jahre zaehlt mit");
+pruefe(zw.verlauf.length === 104 && zw.verlauf[0].woche === AB2 && zw.verlauf.at(-1).woche === W0, "Verlauf: jede der 104 Wochen, von der aeltesten bis zur laufenden");
+const vw = (w) => zw.verlauf.find((x) => x.woche === w);
+pruefe(vw(W0).meldungen === 5 && vw(W0).angefangen === 30 && vw(AB2).meldungen === 6 && vw(AB2).geschafft === 8, "Verlauf: Meldungen, Anlaeufe und im Ziel je Woche (ab 5 Meldungen)");
+pruefe(vw(WMITTE).meldungen === null && vw(WMITTE).angefangen === null && vw(WMITTE).geschafft === null, "Verlauf: eine Woche mit 3 Meldungen ohne jede Zahl ('unter 5')");
+pruefe(zw.verlauf.filter((x) => x.meldungen === 0).length === 101 && vw(tagVon(Date.parse(`${W0}T00:00:00Z`) - 7 * 86_400_000)).angefangen === 0,
+  "Verlauf: Wochen ganz ohne Meldung stehen als 0");
+pruefe(zw.baue.liste.map((b) => b.bau).join() === "0.9.0-aaaa,0.7.0-alt" && zw.baue.liste[0].meldungen === 8 && zw.meldungen === 14,
+  "Spielversionen ueber zwei Jahre (5 + 3 = 8); die Woche vor den zwei Jahren zaehlt nicht");
+pruefe(!JSON.stringify(zw).includes("0.1.0-weg") && lw0.andereFassungen === null, "nichts aus der Zeit vor den zwei Jahren");
+pruefe((await bT.post("/api/zaehler", { wochen: 52 })).status === 400 && (await bT.post("/api/zaehler", { wochen: 104, tage: 7 })).status === 400
+  && (await new Browser(lsT).post("/api/zaehler", { wochen: 104 })).status === 401, "nur 104 Wochen, nicht zugleich mit Tagen; nur angemeldet");
+const t7 = (await bT.post("/api/zaehler", { tage: 7 })).daten;
+pruefe(t7.einheit === "tag" && t7.level.find((l) => l.name === L0.name && l.teil === "allein").meldungen === null && t7.verlauf === undefined,
+  "7 Tage bleiben Tagessummen: ohne die Wochensumme nur 3 Meldungen, also verborgen");
+pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.stat_level_woche`) && await verboten(fremdDb, `SELECT * FROM ${LS}.stat_level_wochen_summen('2000-01-03')`)
+  && await verboten(fremdDb, `SELECT * FROM ${LS}.stat_verlauf_wochen('2000-01-03')`) && await verboten(abgleichDb, `SELECT * FROM ${LS}.stat_bau_wochen('2000-01-03')`),
+  "die Wochensummen liest der Dienst nur ueber die Funktionen des Lesers, niemand sonst");
+
+// Die Raeume im Treff: Tage aelter als 90 Tage in ihre Woche, Wochen nach zwei Jahren weg.
+const TM = wocheVon(tagVon(jetzt - 100 * 86_400_000)), tm = (i) => tagVon(Date.parse(`${TM}T00:00:00Z`) + i * 86_400_000);
+await db.abfrage(`DELETE FROM ${LS}.stat_treff`);
+await db.abfrage(`INSERT INTO ${LS}.stat_treff VALUES ($1, 10, 4, 2), ($2, 10, 3, 1), ($2, 20, 1, 0), ($3, 10, 6, 5)`, [tm(0), tm(1), heute]);
+await db.abfrage(`INSERT INTO ${LS}.stat_treff_woche VALUES ($1, 40, 30), ($2, 7, 3)`, [VOR, AB2]);
+await lsT.treffVerdichten();
+await lsT.treffVerdichten();
+const tw = (await db.abfrage(`SELECT woche, geoeffnet, zuzweit FROM ${LS}.stat_treff_woche ORDER BY woche`)).rows;
+const tRest = (await db.abfrage(`SELECT tag FROM ${LS}.stat_treff ORDER BY tag`)).rows.map((z) => z.tag);
+pruefe(JSON.stringify(tw) === JSON.stringify([{ woche: AB2, geoeffnet: 7, zuzweit: 3 }, { woche: TM, geoeffnet: 8, zuzweit: 3 }]) && tRest.join() === heute,
+  "Treff: die alten Tage (auch zwei Starts) in einer Woche (8 Raeume), zweimal verdichtet ohne Doppelzaehlen, die Woche vor zwei Jahren weg");
+zr = await bT.post("/api/zaehler", { wochen: 104 });
+const trw = zr.daten.treff.wochen, twm = trw.find((x) => x.woche === TM), tw0 = trw.find((x) => x.woche === W0);
+pruefe(twm.geoeffnet === 8 && twm.zuzweit === null && tw0.geoeffnet === 6 && tw0.zuzweit === 5 && /^KW /.test(twm.kw) && zr.daten.treff.tage === undefined,
+  "Treff je Woche: 8 geoeffnet sichtbar, 3 zu zweit 'unter 5'; die laufende Woche aus den Tagen");
+pruefe(await verboten(fremdDb, `SELECT * FROM ${LS}.stat_treff_woche`) && await verboten(abgleichDb, `SELECT * FROM ${LS}.stat_treff_woche`),
+  "die Raeume je Woche sieht nur der Leitstand");
 await lsT.schliessen();
 await new Promise((r) => nachbau.close(r));
 }

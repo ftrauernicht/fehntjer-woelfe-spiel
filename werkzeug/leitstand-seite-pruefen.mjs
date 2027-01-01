@@ -131,6 +131,22 @@ for (let t = 1; t <= 6; t++) {
   if (t === 6) await db.abfrage("INSERT INTO stat_bau VALUES ($1, '0.8.9-0f1e2d3c4b5a', 3)", [tag]);
   await db.abfrage("INSERT INTO leitstand.stat_treff VALUES ($1, 1000, $2, $3)", [tag, t === 3 ? 4 : 6 + t, t === 3 ? 2 : 3 + (t % 3)]);
 }
+// Wochensummen (ADR 0103, Nachtrag): aeltere Wochen fuer den Zeitraum "2 Jahre", einige unter 5, einige ganz ohne Meldung.
+{
+  const { wocheVon } = await import("../src/logik/statistik.ts");
+  const w0 = Date.parse(`${wocheVon(tagVon(jetzt))}T00:00:00Z`);
+  for (let k = 14; k < 104; k++) {
+    if (k % 9 === 4) continue;
+    const w = tagVon(w0 - k * 7 * TAG), m = k % 13 === 7 ? 3 : 6 + ((k * 5) % 17);
+    for (const [i, l] of LEVEL_LISTE.slice(0, 3).entries()) {
+      const summe = levelPruefsumme(l.daten), an = m * (3 + i + (k % 4));
+      await db.abfrage("INSERT INTO stat_level_woche VALUES ($1, $2, 'allein', $3, $4, $5, $6)", [w, l.name, summe, an, Math.round(an * (0.35 + 0.1 * i)), m]);
+      await db.abfrage("INSERT INTO stat_tod_woche VALUES ($1, $2, 'allein', $3, $4, $5, $6)", [w, l.name, summe, 3 + i * 4, m + (k % 5), m]);
+    }
+    await db.abfrage("INSERT INTO stat_bau_woche VALUES ($1, $2, $3)", [w, k > 60 ? "0.8.0-9a8b7c6d5e4f" : "0.9.0-1a2b3c4d5e6f", m]);
+    await db.abfrage("INSERT INTO leitstand.stat_treff_woche VALUES ($1, $2, $3)", [w, k % 11 === 3 ? 4 : 8 + (k % 13), k % 11 === 3 ? 1 : 3 + (k % 6)]);
+  }
+}
 const RUECKFRAGE = rueckfrageAus(48_291_730, jetzt);
 {
   const z = (await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [ids[1]])).rows[0];
@@ -308,6 +324,22 @@ async function durchgang(name, groesse, { erster }) {
     `${name}: zu zweit - die Koop-Level, eines mit Meldungen, Saison-Level ohne Meldungen zu zweit nicht`);
   await g.klick("#zaehler button", "30 Tage");
   pruefe(await g.bis(`document.querySelector("#zaehler button[aria-pressed=true]")?.textContent === "30 Tage"`), `${name}: Zeitraum 30 Tage`);
+  await g.klick("#zaehler button", "Allein");
+  await g.klick("#zaehler button", "2 Jahre");
+  pruefe(await g.bis(`document.querySelector("#zaehler button[aria-pressed=true]")?.textContent === "2 Jahre"`
+    + ` && !!document.querySelector("#zaehler svg[aria-label='Anläufe und im Ziel je Woche']")`), `${name}: Zeitraum 2 Jahre`);
+  pruefe(await g.werten(`(() => { const v = document.querySelector("#zaehler svg[aria-label='Anläufe und im Ziel je Woche']");
+      const titel = [...v.querySelectorAll("title")].map((t) => t.textContent);
+      return titel.some((t) => /^KW \\d+\\/\\d{4} \\(ab [0-9.]+\\): \\d+ Meldungen, \\d+ Anläufe, \\d+ im Ziel$/.test(t))
+        && titel.some((t) => t.endsWith(": unter 5 Meldungen")) && v.querySelectorAll("rect[fill='#8a909955']").length > 0
+        && titel.some((t) => t.endsWith(": keine Meldungen")) === false; })()`),
+    `${name}: 2 Jahre - Verlauf je Woche mit Anläufen und im Ziel, Wochen unter 5 grau ohne Zahl`);
+  pruefe(await g.werten(`(() => { const z = document.querySelector("#zaehler"), t = z.textContent;
+      return t.includes("Verlauf je Woche") && t.includes("Treff: Räume je Woche") && /Seit KW \\d+\\/\\d{4}/.test(t) && !t.includes("null") && !t.includes("undefined")
+        && z.querySelectorAll("svg.waerme").length === ${LEVEL_LISTE.length} && t.includes("0.8.0-9a8b7c6d5e4f")
+        && [...z.querySelectorAll("svg[aria-label='Räume im Treff je Woche'] title")].some((x) => /^KW \\d+\\/\\d{4}: unter 5 geöffnet/.test(x.textContent)); })()`),
+    `${name}: 2 Jahre - Treff je Woche (unter 5 ohne Zahl), Wärmekarte und Versionen über die zwei Jahre`);
+  await g.ansehen("statistik-2-jahre");
 
   await g.werten(`location.hash = "#/profile"`);
   pruefe(await g.ansicht("Profile"), `${name}: Profile`);
