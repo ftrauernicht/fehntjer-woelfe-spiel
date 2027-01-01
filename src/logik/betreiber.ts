@@ -174,6 +174,18 @@ export function nameAus(v: unknown): BetreiberName | null {
   return { text: n.text, seit: n.seit, schluessel: n.schluessel, signatur: sig };
 }
 
+/**
+ * EIN NAME, DER ZWISCHEN GERAETEN REIST (ADR 0103, Nachtrag "Namen im Treff"): genau die Felder des
+ * Teils, dieselbe Namensregel (`nameAus`) und eine Signatur. Sonst null - dann gilt die Wortliste.
+ * Ob die Signatur stimmt, prueft erst das Spiel.
+ */
+export function signierterNameAus(v: unknown): BetreiberName | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  if (Object.keys(v).some((k) => !["text", "seit", "schluessel", "signatur"].includes(k))) return null;
+  const n = nameAus(v);
+  return n && n.signatur ? n : null;
+}
+
 const namenListe = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && LEVEL_FORM.test(x)))].sort() : [];
 

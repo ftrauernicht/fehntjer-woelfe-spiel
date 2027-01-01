@@ -316,6 +316,18 @@ console.log("5. Die Zusage am Entwurf");
   kaputt.mit.zusage = "geheim";
   const g2 = entwurfLesen(JSON.stringify(kaputt));
   pruefe(g2.ok && !g2.entwurf.mit, "eine Zusage in falscher Form wird nicht gelesen (der Entwurf bleibt)");
+  // Der Name vom Betreiber zur Zusage (ADR 0099, Nachtrag): mit Signatur gelesen, sonst weggelassen - die Zusage bleibt.
+  const bname = { text: "Käpt'n Fehn", seit: 1_767_225_600_000, schluessel: 1, signatur: "A".repeat(86) };
+  const g3 = entwurfLesen(entwurfText(entwurfMachen("test0001", "p1", 1, true, plan, undefined, { mit: { ...mit, bname } })));
+  pruefe(g3.ok && g3.entwurf.mit?.bname?.text === bname.text && g3.entwurf.mit.bname.signatur === bname.signatur && mitPasst(g3.entwurf),
+    "der Name vom Betreiber liegt mit Signatur an der Zusage");
+  pruefe(g.ok && !("bname" in g.entwurf.mit), "ein Entwurf ohne ihn (auch ein aelterer) bleibt, wie er ist");
+  for (const [was, b2] of [["ohne Signatur", { ...bname, signatur: null }], ["mit fremdem Feld", { ...bname, extra: 1 }],
+    ["gegen die Namensregel", { ...bname, text: "<b>x</b>" }], ["als blosser Text", "Käpt'n Fehn"]]) {
+    const k = JSON.parse(entwurfText(e)); k.mit.bname = b2;
+    const g4 = entwurfLesen(JSON.stringify(k));
+    pruefe(g4.ok && g4.entwurf.mit?.zusage === mit.zusage && !g4.entwurf.mit.bname, `ein Name ${was}: weggelassen, die Zusage bleibt`);
+  }
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");

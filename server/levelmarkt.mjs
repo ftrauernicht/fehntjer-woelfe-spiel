@@ -91,13 +91,17 @@ function standProfil(stand) {
   try { return JSON.parse(stand)?.profil ?? null; } catch { return null; }
 }
 
-/** Die Zeile als Karte fuer das Spiel (logik/levelmarkt.ts, MarktKarte). */
-function karteAus(z, ich = null) {
+/**
+ * Die Zeile als Karte fuer das Spiel (logik/levelmarkt.ts, MarktKarte). `namen`: Namen vom Betreiber
+ * (Map Profil -> Name, betreiber-teil.mjs `betreiberNamen`) - sie gelten fuer Erbauer und Miterbauer
+ * wie in der Bestenliste, sonst der Name aus der Wortliste (ADR 0099, Nachtrag "Namen vom Betreiber").
+ */
+function karteAus(z, ich = null, namen = new Map()) {
   const profil = standProfil(z.stand);
   const k = {
     id: z.id, name: [Number(z.name_eigenschaft), Number(z.name_ding)], typ: z.typ, groesse: Number(z.groesse), kulisse: z.kulisse,
-    merkmale: z.merkmale ? z.merkmale.split(",").map(Number) : [], erbauer: anzeigeName(profil, z.profil),
-    ...(z.miterbauer ? { miterbauer: anzeigeName(standProfil(z.mit_stand), z.miterbauer) } : {}),
+    merkmale: z.merkmale ? z.merkmale.split(",").map(Number) : [], erbauer: anzeigeName(profil, z.profil, namen.get(z.profil) ?? null),
+    ...(z.miterbauer ? { miterbauer: anzeigeName(standProfil(z.mit_stand), z.miterbauer, namen.get(z.miterbauer) ?? null) } : {}),
     summe: Number(z.summe ?? 0), stimmen: Number(z.stimmen ?? 0), eingereicht: Number(z.eingereicht),
   };
   if (ich !== null && (z.profil === ich || z.miterbauer === ich)) Object.assign(k, { eigen: true, status: z.status, ...(z.grund ? { grund: z.grund } : {}) });
@@ -136,11 +140,16 @@ const ORDNUNG = {
  * Die Wege fuer den Dienst. `anmelden(q, id, geheimnis)`, `Fehler` und `zaehler` kommen aus
  * abgleich-dienst.mjs, wie bei der Bestenliste.
  */
-export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehler }) {
+export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehler, betreiberNamen = async () => new Map() }) {
   const G = { ...LEVELMARKT_GRENZEN, ...grenzen };
   const einreichenIp = zaehler(3600_000, uhr), meldenIp = zaehler(3600_000, uhr), bewertenIp = zaehler(3600_000, uhr);
   const bewertenProfil = zaehler(3600_000, uhr), zusageProfil = zaehler(3600_000, uhr);
   const beliebtAb = () => uhr() - BELIEBT.tage * 24 * 3600_000;
+  /** Die Karten dieser Zeilen, mit den Namen vom Betreiber fuer alle Erbauer und Miterbauer darin (eine Abfrage). */
+  const karten = async (q, rows, ich) => {
+    const namen = await betreiberNamen(q, rows.flatMap((z) => (z.miterbauer ? [z.profil, z.miterbauer] : [z.profil])));
+    return rows.map((z) => karteAus(z, ich, namen));
+  };
 
   /** Ein Level, das man spielen, bewerten oder melden kann: fuer andere sichtbar, oder das eigene. */
   async function levelHolen(q, level, ich, { sperren = false } = {}) {
@@ -238,7 +247,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       werte.push(MARKT.jeSeite + 1, seite * MARKT.jeSeite);
       const { rows } = await q(`SELECT ${KARTE} FROM ${VON} WHERE ${bed.join(" AND ")}
           ORDER BY ${ORDNUNG[reiter]} LIMIT $${werte.length - 1} OFFSET $${werte.length}`, werte);
-      return { karten: rows.slice(0, MARKT.jeSeite).map((z) => karteAus(z, ich)), mehr: rows.length > MARKT.jeSeite };
+      return { karten: await karten(q, rows.slice(0, MARKT.jeSeite), ich), mehr: rows.length > MARKT.jeSeite };
     }),
 
     "POST /markt/level": ({ level, id, geheimnis }) => db.transaktion(async (q) => {
@@ -246,7 +255,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       if (id !== undefined) { await anmelden(q, id, geheimnis); ich = id; }
       await levelHolen(q, level, ich);
       const z = (await q(`SELECT ${KARTE}, l.bauplan FROM ${VON} WHERE l.id = $3`, [ich, beliebtAb(), level])).rows[0];
-      return { karte: karteAus(z, ich), bauplan: JSON.parse(z.bauplan) };
+      return { karte: (await karten(q, [z], ich))[0], bauplan: JSON.parse(z.bauplan) };
     }),
 
     "POST /markt/bewerten": async ({ id, geheimnis, level, fussbaelle }, ip) => {
@@ -313,7 +322,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       await anmelden(q, id, geheimnis);
       const { rows } = await q(`SELECT ${KARTE} FROM ${VON} JOIN markt_favorit m ON m.level_id = l.id AND m.profil = $1
           WHERE ${SICHTBAR} ORDER BY m.zeit DESC LIMIT ${MARKT.favoritenHoechstens}`, [id, beliebtAb()]);
-      return { karten: rows.map((z) => karteAus(z, id)) };
+      return { karten: await karten(q, rows, id) };
     }),
 
     "POST /markt/zurueckziehen": ({ id, geheimnis, level }) => db.transaktion(async (q) => {

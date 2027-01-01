@@ -16,10 +16,14 @@
  *      Jeder probiert allein. Bei B haben die Eltern das Teilen aus: Nur As Name steht dabei, B
  *      erfaehrt es mit einem Satz.
  *
- * Namen im Treff (ADR 0103, Nachtrag), wenn das Vite einen Schluessel hat (`signieren`): A hat einen
- * gueltig signierten Namen vom Betreiber („Käpt'n Fehn“), B einen gefaelschten. B zeigt A ueberall unter
- * diesem Namen (Schild oben, Zeiger, Frage, ueber dem Wolf), A zeigt B mit dem Namen aus der Wortliste.
- * Im Markt stehen weiter die Namen aus der Wortliste (der Dienst liest dort keine Namen vom Betreiber).
+ * Namen im Treff (ADR 0103, Nachtrag), wenn das Vite einen Schluessel hat (`signieren`): B hat einen
+ * gueltig signierten Namen vom Betreiber („Käpt'n Fehn“), A einen gefaelschten. A zeigt B ueberall unter
+ * diesem Namen (Schild oben, Zeiger, ueber dem Wolf) und legt ihn mit der Zusage am Entwurf ab; die Saetze
+ * zum Markt nennen ihn („Im Markt stehen dann beide Namen …“, „Ihr steht beide dabei …“). B zeigt A mit
+ * dem Namen aus der Wortliste.
+ *
+ * Namen vom Betreiber im Markt (ADR 0099, Nachtrag): Der Dienst liest sie aus dem Leitstand, nicht vom
+ * Geraet. Hier hat A dort „Deichgraf“, B „Käpt'n Fehn“ - im Markt stehen beide so.
  *
  * Fotos (mit --fotos) von beiden Geraeten in 1280 x 800 und 844 x 390.
  */
@@ -141,6 +145,11 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
   if (FOTOS) mkdirSync(FOTOS, { recursive: true });
   const db = await pglite();
   // Derselbe Port wie in Teil 3 (dorthin reicht Vite /api weiter); Teil 3 hat seinen Dienst schon geschlossen.
+  // Die zwei Tabellen des Leitstands, die der Abgleich liest, mit je einem Namen fuer A und B (ids kommen unten).
+  // Ohne Zeile in profil_stand stellt der Abgleich den Geraeten nichts zu: Ihr Teil "betreiber" bleibt, wie er ist.
+  for (const sql of ["CREATE SCHEMA leitstand",
+    "CREATE TABLE leitstand.aenderung (nr bigserial PRIMARY KEY, profil text NOT NULL, art text NOT NULL, inhalt jsonb NOT NULL, signatur text, zeit bigint NOT NULL, aktiv boolean NOT NULL DEFAULT true)",
+    "CREATE TABLE leitstand.profil_stand (profil text PRIMARY KEY, nr bigint NOT NULL, geaendert bigint NOT NULL, zugestellt_nr bigint, zugestellt_zeit bigint)"]) await db.abfrage(sql);
   const dienst = await dienstStarten({ port: DIENST_PORT, datenbank: db, markt: true, grenzen: { jeMinute: 10_000 } });
   const treff = await treffStarten({ port: TREFF_PORT });
   const protokoll = [];
@@ -158,20 +167,22 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
       await g.werten(`fernhaken.treff(${jsWert(`ws://127.0.0.1:${TREFF_PORT}`)})`);
     }
     pruefe(!!ids.A && !!ids.B && ids.A !== ids.B, "zwei Geraete, jedes mit eigenem Profil und Online an");
-    // Namen im Treff (ADR 0103, Nachtrag): A gueltig signiert, B mit einem fremden Schluessel (gefaelscht).
-    const NAME_A = signieren ? "Käpt'n Fehn" : "Flinker Wolf 7";
+    for (const [id, text] of [[ids.A, "Deichgraf"], [ids.B, "Käpt'n Fehn"]])
+      await db.abfrage("INSERT INTO leitstand.aenderung (profil, art, inhalt, zeit) VALUES ($1, 'name', $2, 1)", [id, JSON.stringify({ text, seit: 1, schluessel: 1 })]);
+    // Namen im Treff (ADR 0103, Nachtrag): B gueltig signiert, A mit einem fremden Schluessel (gefaelscht).
+    const NAME_B = signieren ? "Käpt'n Fehn" : "Kluge Möwe 3";
     if (signieren) {
       const fremd = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
       const teil = (name) => JSON.stringify({ version: 1, nr: 1, geaendert: 1, punkte: 0, name, level: { erfolge: {}, zusammen: {} },
         frei: { saison: [], zusammen: [], levelmaker: false } });
-      for (const [g, name] of [[A, signieren(NAME_A, 1_767_225_600_000)], [B, signieren("Sturmwolf", 1_767_225_600_000, 1, fremd)]]) {
+      for (const [g, name] of [[A, signieren("Sturmwolf", 1_767_225_600_000, 1, fremd)], [B, signieren(NAME_B, 1_767_225_600_000)]]) {
         await g.werten(`localStorage.setItem(${jsWert(schluessel(ids[g.name], "betreiber"))}, ${jsWert(teil(name))})`);
         await g.neuLaden();
         await g.werten(`fernhaken.treff(${jsWert(`ws://127.0.0.1:${TREFF_PORT}`)})`);
       }
       const eigen = (g) => g.mod(`const ba = await ${MODUL("betreiber-ablage")}; await ba.namenPruefen(); return ba.profilName(pa.aktiv());`);
       const [eA, eB] = [await eigen(A), await eigen(B)];
-      pruefe(eA === NAME_A && eB === "Kluge Möwe 3", `auf dem eigenen Geraet: A heisst „${eA}“ (gueltig), B „${eB}“ (gefaelscht: Wortliste)`);
+      pruefe(eA === "Flinker Wolf 7" && eB === NAME_B, `auf dem eigenen Geraet: A heisst „${eA}“ (gefaelscht: Wortliste), B „${eB}“ (gueltig)`);
     }
     await A.groesse(1280, 800);
     await B.groesse(844, 390);
@@ -215,12 +226,12 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     pruefe(await join(), "B: „Mitbauen“, drei Bilder getippt - und das Level von A ist da");
     pruefe(await A.bis(`!l.knoepfe.some((x) => x.name === "zz-allein")`), "A: Der andere ist da, die Bilder gehen weg");
     a = await A.lm(); let b = await B.lm();
-    pruefe(a.summe === b.summe && b.zusammen?.rolle === "gast" && b.entwurf === null && a.zusammen?.partner === "Kluge Möwe 3" && b.zusammen?.partner === NAME_A,
+    pruefe(a.summe === b.summe && b.zusammen?.rolle === "gast" && b.entwurf === null && a.zusammen?.partner === NAME_B && b.zusammen?.partner === "Flinker Wolf 7",
       `beide zeigen denselben Bau (${a.summe}); B ohne eigenen Entwurf; jeder kennt den Namen des anderen (A: ${a.zusammen?.partner}, B: ${b.zusammen?.partner})`);
     if (signieren) {
       const schild = (g) => g.wert(`l.ui.list.find((o) => o.name === "zz-partner")?.text ?? null`);
       const [sA, sB] = [await schild(A), await schild(B)];
-      pruefe(sB === NAME_A && sA === "Kluge Möwe 3", `Schild oben: B zeigt den Namen vom Betreiber („${sB}“), A fuer die Faelschung die Wortliste („${sA}“)`);
+      pruefe(sA === NAME_B && sB === "Flinker Wolf 7", `Schild oben: A zeigt den Namen vom Betreiber („${sA}“), B fuer die Faelschung die Wortliste („${sB}“)`);
     }
 
     // --- 4b. Gleichzeitig bauen ---------------------------------------------------------
@@ -233,11 +244,11 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     a = await A.lm(); b = await B.lm();
     pruefe(a.dinge === dingeVorher + 3 && a.summe === b.summe, `gleichzeitig getippt: drei Dinge mehr, bei beiden gleich (${a.dinge})`);
     await B.zeigen(120, 11);
-    pruefe(await A.bis(`l.zeigerDinge?.[1]?.visible && l.zeigerDinge[1].text.startsWith("Kluge Möwe 3")`), "A sieht den Zeiger von B, mit Namen und Werkzeug");
+    pruefe(await A.bis(`l.zeigerDinge?.[1]?.visible && l.zeigerDinge[1].text.startsWith(${jsWert(NAME_B)})`), `A sieht den Zeiger von B, mit Namen und Werkzeug („${NAME_B} · …“)`);
     a = await A.lm();
     pruefe(a.zusammen.zeiger && Math.abs(a.zusammen.zeiger.x - 120) < 1 && a.zusammen.zeiger.w === "ding", `… an der richtigen Stelle (${a.zusammen.zeiger?.x})`);
     await A.zeigen(80, 11);
-    pruefe(await B.bis(`l.zeigerDinge?.[1]?.visible && l.zeigerDinge[1].text.startsWith(${jsWert(NAME_A)})`), `und B den von A („${NAME_A} · …“)`);
+    pruefe(await B.bis(`l.zeigerDinge?.[1]?.visible && l.zeigerDinge[1].text.startsWith("Flinker Wolf 7")`), "und B den von A („Flinker Wolf 7 · …“)");
     // Fuer die Fotos schauen beide auf dieselbe Stelle, jeder zeigt neben den anderen.
     if (FOTOS) {
       for (const g of [A, B]) await g.werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${100 * 48})`);
@@ -299,8 +310,8 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     await A.klick("levelmaker", "von-vorn");
     pruefe(await B.bis(`l.knoepfe.some((x) => x.name === "zz-ja")`), "A fragt „Von vorn“: B sieht die Frage mit Ja und Nein");
     pruefe((await A.lm()).zusammen.frage === "ich", "A wartet auf die Antwort");
-    pruefe(await B.bis(`l.ui.list.some((o) => typeof o.text === "string" && o.text.startsWith(${jsWert(`${NAME_A} will das Level`)}))`),
-      `… und liest „${NAME_A} will das Level zu zweit probieren.“`);
+    pruefe(await B.bis(`l.ui.list.some((o) => typeof o.text === "string" && o.text.startsWith("Flinker Wolf 7 will das Level"))`),
+      "… und liest „Flinker Wolf 7 will das Level zu zweit probieren.“");
     await B.foto("5-frage");
     await B.fotoAuch1280("5-frage", `l.knoepfe.some((x) => x.name === "ab-hier" && x.x < 1300)`, `l.knoepfe.some((x) => x.name === "ab-hier" && x.x > 1400)`);
     await A.foto("5-frage");
@@ -312,7 +323,7 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     // Ueber den Woelfen und in der Verbindungsanzeige: derselbe Name wie im Bau.
     const schilder = (g) => g.wert(`s.woelfe.map((z) => z.schild?.text ?? "")`);
     const [wA, wB] = [await schilder(A), await schilder(B)];
-    pruefe(wB[0] === NAME_A && wB[1] === "Du · Kluge Möwe 3" && wA[0] === `Du · ${NAME_A}` && wA[1] === "Kluge Möwe 3",
+    pruefe(wB[0] === "Flinker Wolf 7" && wB[1] === `Du · ${NAME_B}` && wA[0] === "Du · Flinker Wolf 7" && wA[1] === NAME_B,
       `ueber den Woelfen: A sieht ${JSON.stringify(wA)}, B sieht ${JSON.stringify(wB)}`);
     await A.foto("6-probieren"); await B.foto("6-probieren");
     await B.fotoAuch1280("6-probieren");
@@ -329,10 +340,18 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     pruefe(e1.durchgespielt.pruefsumme === bauplanPruefsumme(e1.bauplan) && e1.durchgespielt.lauf.takt === "fest",
       "… fuer genau diesen Bau, im festen Takt wie auf dem Dienst");
     pruefe(await A.bis(`JSON.parse(localStorage.getItem("fehntjer-woelfe:entwurf:zz000001")).mit?.zusage`, 15000), "B hat zugesagt: Sein Name darf mit in den Markt");
+    const mitB = (await entwurf()).mit;
+    pruefe(signieren ? mitB.bname?.text === NAME_B && !!mitB.bname.signatur && mitB.name >= 0 : mitB.bname === undefined,
+      `am Entwurf: Bs Name aus der Wortliste${signieren ? ` und sein Name vom Betreiber mit Signatur („${mitB.bname?.text}“)` : ""}`);
     const ziel = { fern: await A.werten(`fernhaken.aufzeichnung("geschafft")?.ergebnis`), b: await B.werten(`fernhaken.aufzeichnung("geschafft")?.ergebnis`) };
     pruefe(ziel.fern && ziel.b && ziel.fern.summe === ziel.b.summe && ziel.fern.bilder === ziel.b.bilder,
       `beide Geraete enden gleich (Bild ${ziel.fern?.bilder}, Summe ${ziel.fern?.summe})`);
     await A.werten(`fernhaken.fragen("auswahl")`);
+    // Die Zusage kam im Lauf; der Satz dazu steht da, sobald A wieder im Levelmaker ist.
+    const mitSatz = `Im Markt stehen dann beide Namen: deiner und ${NAME_B}.`;
+    pruefe(await A.bis(`l?.sys.isActive() && l.seite === "bau" && l.hinweisText?.active && l.hinweisText.text === ${jsWert(mitSatz)}`, 30000),
+      `A liest: „${await A.wert("l?.letzterHinweis")}“ (sichtbar)`);
+    await A.foto("8-markt-satz");
     pruefe(await A.bis(`l?.sys.isActive() && l.seite === "bau" && !!l.bau`, 30000) && await B.bis(`l?.sys.isActive() && l.seite === "bau" && !!l.bau`, 30000),
       "danach zurueck ins gemeinsame Bauen, beide");
     a = await A.lm(); b = await B.lm();
@@ -349,10 +368,29 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     pruefe(await A.bis(`k.seite === "einreichen" && k.knoepfe.some((x) => x.name === "entwurf-zz000001")`), "A: Einreichen zeigt den Entwurf, selbst geschafft");
     await A.klick("levelmarkt", "entwurf-zz000001");
     await A.bis(`k.seite === "merkmale"`);
-    pruefe((await A.wert(`k.hinweisText?.text`)) === "Ihr steht beide dabei: du und Kluge Möwe 3.", "Merkmale: „Ihr steht beide dabei: du und Kluge Möwe 3.“");
+    const dabei = `Ihr steht beide dabei: du und ${NAME_B}.`;
+    pruefe(await A.bis(`k.hinweisText?.text === ${jsWert(dabei)}`, 10000), `Merkmale: „${dabei}“ (die Signatur am Entwurf neu geprueft)`);
+    if (signieren) {
+      // Gefaelscht am Entwurf (ein anderer Text unter derselben Signatur): die Wortliste.
+      await A.werten(`(() => { const k = "fehntjer-woelfe:entwurf:zz000001", e = JSON.parse(localStorage.getItem(k));
+        localStorage.setItem(k + "-echt", JSON.stringify(e)); e.mit.bname.text = "Sturmwolf"; localStorage.setItem(k, JSON.stringify(e)); })()`);
+      await A.klick("levelmarkt", "zurueck");
+      await A.klick("levelmarkt", "entwurf-zz000001");
+      await A.bis(`k.seite === "merkmale"`);
+      await schlaf(800);
+      const t = await A.wert(`k.hinweisText?.text`);
+      pruefe(t === "Ihr steht beide dabei: du und Kluge Möwe 3.", `ein veraenderter Name am Entwurf gilt nicht: „${t}“`);
+      await A.werten(`(() => { const k = "fehntjer-woelfe:entwurf:zz000001"; localStorage.setItem(k, localStorage.getItem(k + "-echt")); localStorage.removeItem(k + "-echt"); })()`);
+      await A.klick("levelmarkt", "zurueck");
+      await A.klick("levelmarkt", "entwurf-zz000001");
+      await A.bis(`k.seite === "merkmale"`);
+      pruefe(await A.bis(`k.hinweisText?.text === ${jsWert(dabei)}`, 10000), "wieder der echte: der Name vom Betreiber");
+    }
     await A.foto("9-merkmale");
     await A.klick("levelmarkt", "absenden");
     pruefe(await A.bis(`k.seite === "fertig"`), "abgeschickt");
+    const fertig = await A.wert(`k.meldung`);
+    pruefe(fertig === `Geschickt! Jetzt wird euer Level geprüft. Danach steht es im Markt, mit dir und ${NAME_B}.`, `nach dem Schicken: „${fertig}“`);
     const zeile = (await db.abfrage("SELECT id, profil, miterbauer, status FROM markt_level WHERE typ = 'zuzweit'")).rows[0];
     pruefe(zeile?.profil === ids.A && zeile.miterbauer === ids.B && zeile.status === "wartet", "beim Dienst: A haelt es, B ist zweiter Erbauer");
     arbeiter = await arbeiterStarten({ datenbank: db, seite: `${SPIEL_URL}pruefen.html`, portAb: PORT + 6, ruhenMs: 300, melden: (t) => protokoll.push(t), gesundDatei: null });
@@ -366,7 +404,10 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     pruefe(await B.bis(`k?.sys.isActive() && k.zustand === "da" && k.liste?.karten?.some((x) => x.id === ${jsWert(zeile?.id)} && x.ichMit)`, 30000),
       "B sieht es auch unter „Meine“ - als zweiter Erbauer");
     const karteB = await B.wert(`k.liste.karten.find((x) => x.id === ${jsWert(zeile?.id)})`);
-    pruefe(/^Flinker Wolf 7 · \d{4}$/.test(karteB.erbauer) && /^Kluge Möwe 3 · \d{4}$/.test(karteB.miterbauer), `beide Namen aus der Wortliste: ${karteB.erbauer} und ${karteB.miterbauer}`);
+    pruefe(/^Deichgraf · \d{4}$/.test(karteB.erbauer) && /^Käpt'n Fehn · \d{4}$/.test(karteB.miterbauer),
+      `im Markt die Namen vom Betreiber aus dem Leitstand: ${karteB.erbauer} und ${karteB.miterbauer}`);
+    const zeileB = await B.wert(`k.ebene.list.find((o) => o.type === "Text" && o.text.startsWith("von "))?.text ?? null`);
+    pruefe(/^von Deichgraf · \d{4} und dir$/.test(zeileB ?? ""), `B liest auf der Karte: „${zeileB}“`);
     await B.foto("a-meine");
     await B.klick("levelmarkt", `karte-${zeile?.id}`);
     if (!(await B.bis(`k.seite === "level" && k.offen?.bauplan`))) {

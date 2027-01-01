@@ -327,6 +327,37 @@ try {
     pruefe((await rufe("/markt/bewerten", { ...g, level: LZ, fussbaelle: 5 })).status === 403
       && (await rufe("/markt/melden", { ...g, level: LZ, grund: "gemein" })).status === 403, "der zweite Erbauer bewertet und meldet es nicht");
     pruefe((await rufe("/markt/level", { ...g, level: LZ })).daten.karte?.miterbauer !== undefined, "das Level zeigt beide Namen");
+    // Namen vom Betreiber (ADR 0099, Nachtrag): wie in der Bestenliste aus den Eingriffen des Leitstands, fuer Erbauer und
+    // Miterbauer; ein Name, der die Regel nicht besteht, oder ein zurueckgenommener zaehlt nicht. Nur auf PGlite: Dort
+    // genuegen die zwei Tabellen, die der Abgleich liest (gegen Postgres prueft das leitstand-pruefen.mjs mit echten Rollen).
+    if (!pgVerwaltung) {
+      for (const sql of ["CREATE SCHEMA leitstand",
+        "CREATE TABLE leitstand.aenderung (nr bigserial PRIMARY KEY, profil text NOT NULL, art text NOT NULL, inhalt jsonb NOT NULL, signatur text, zeit bigint NOT NULL, aktiv boolean NOT NULL DEFAULT true)",
+        "CREATE TABLE leitstand.profil_stand (profil text PRIMARY KEY, nr bigint NOT NULL, geaendert bigint NOT NULL, zugestellt_nr bigint, zugestellt_zeit bigint)"]) await db.abfrage(sql);
+      const nameSetzen = (p, text, aktiv = true) => db.abfrage("INSERT INTO leitstand.aenderung (profil, art, inhalt, zeit, aktiv) VALUES ($1, 'name', $2, $3, $4)",
+        [p.id, JSON.stringify({ text, seit: uhr, schluessel: 1 }), uhr, aktiv]);
+      await nameSetzen(f, "Käpt'n Fehn"); await nameSetzen(g, "Deichgraf"); await nameSetzen(g, "Sturmwolf", false);
+      const nr = (t) => t?.match(/ · (\d{4})$/)?.[1];
+      let k = (await rufe("/markt/liste", { reiter: "neu" })).daten.karten.find((x) => x.id === LZ);
+      pruefe(/^Käpt'n Fehn · \d{4}$/.test(k?.erbauer ?? "") && /^Deichgraf · \d{4}$/.test(k?.miterbauer ?? "")
+          && nr(k.erbauer) === nr(kz.erbauer) && nr(k.miterbauer) === nr(kz.miterbauer),
+        `mit Namen vom Betreiber: Erbauer und Miterbauer heissen so, die Nummer bleibt (${k?.erbauer} und ${k?.miterbauer}); der zurueckgenommene zaehlt nicht`);
+      const kl = (await rufe("/markt/level", { ...h, level: LZ })).daten.karte;
+      const km = (await rufe("/markt/liste", { reiter: "meine", ...g })).daten.karten.find((x) => x.id === LZ);
+      await rufe("/markt/favorit", { ...h, level: LZ, an: true });
+      const kf2 = (await rufe("/markt/favoriten", { ...h })).daten.karten.find((x) => x.id === LZ);
+      pruefe(kl?.erbauer === k.erbauer && kl?.miterbauer === k.miterbauer && km?.erbauer === k.erbauer && km?.miterbauer === k.miterbauer
+          && kf2?.erbauer === k.erbauer && kf2?.miterbauer === k.miterbauer, "… auch auf der Seite des Levels, unter „Meine“ und in den Favoriten");
+      await rufe("/markt/favorit", { ...h, level: LZ, an: false });
+      await db.abfrage("UPDATE leitstand.aenderung SET aktiv = false WHERE profil = $1", [g.id]);
+      await nameSetzen(g, "<b>Boese</b>");
+      k = (await rufe("/markt/liste", { reiter: "neu" })).daten.karten.find((x) => x.id === LZ);
+      pruefe(/^Käpt'n Fehn · \d{4}$/.test(k?.erbauer ?? "") && k?.miterbauer === kz.miterbauer,
+        `ein Name, der die Regel nicht besteht: die Wortliste (${k?.miterbauer})`);
+      await db.abfrage("DROP SCHEMA leitstand CASCADE");
+      k = (await rufe("/markt/liste", { reiter: "neu" })).daten.karten.find((x) => x.id === LZ);
+      pruefe(k?.erbauer === kz.erbauer && k?.miterbauer === kz.miterbauer, "ohne Leitstand: wieder die Wortliste, der Markt laeuft weiter");
+    }
     // Gesperrt (ADR 0101): Ist einer der beiden Erbauer gesperrt, sieht das Level niemand ausser den beiden.
     const sperre = (p, an) => db.abfrage(an ? "INSERT INTO markt_sperre (profil, seit) VALUES ($1, $2)" : "DELETE FROM markt_sperre WHERE profil = $1",
       an ? [p.id, uhr] : [p.id]);
