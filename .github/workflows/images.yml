@@ -149,6 +149,8 @@ jobs:
           printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
           PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
           ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/dienst-pruefen.mjs
+          PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
+          ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/statistik-pruefen.mjs
       - name: Leitstand gegen Postgres 18 (echte Rollen und Rechte)
         # ADR 0096: Rollen und Schemata mit Zufallsnamen, danach wieder weg.
         run: |

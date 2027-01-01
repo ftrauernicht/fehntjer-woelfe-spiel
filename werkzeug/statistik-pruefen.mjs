@@ -3,6 +3,7 @@
  * ANONYME ZAEHLER UND RUECKFRAGENUMMER (ADR 0103) - ohne Browser.
  *
  *   node werkzeug/statistik-pruefen.mjs [--pg-draht]
+ *   PGHOST=... PGUSER=... PGDATABASE=... ABGLEICH_DB_PASSWORT_DATEI=... node werkzeug/statistik-pruefen.mjs
  *
  *   1. Der Vorrat auf dem Geraet (logik/statistik.ts): zaehlen, Grenzen, faellige Tage,
  *      Meldung bauen, nach 14 Tagen weg, kaputter oder neuerer Vorrat.
@@ -11,7 +12,8 @@
  *      doppelte Level, Abschnitte ausserhalb des Levels.
  *   3. Die Rueckfragenummer (logik/rueckfrage.ts): neun Ziffern, Pruefziffer nach Damm erkennt
  *      jede einzelne falsche Ziffer und jeden Dreher, Eingabe mit Leerzeichen, Lesen des Teils.
- *   4. POST /statistik im Abgleich-Dienst (PGlite; mit --pg-draht ueber den Treiber pg):
+ *   4. POST /statistik im Abgleich-Dienst (PGlite; mit --pg-draht ueber den Treiber pg; mit PG*
+ *      gegen echtes Postgres in einem Schema mit Zufallsnamen, danach geloescht):
  *      addiert, zaehlt Meldungen je Zelle, verwirft Ungueltiges ganz, bremst je Verbindung,
  *      speichert weder IP noch Profil, loescht nach 90 Tagen, ohne Profil und ohne Cookie.
  *
@@ -19,7 +21,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
-import { pglite, postgres } from "../server/datenbank.mjs";
+import { pglite, postgres, zielAusUmgebung } from "../server/datenbank.mjs";
 import {
   abschnitteFuer, abschnittVon, faelligeTage, LEER, meldungAus, meldungPruefen, STAT_GRENZEN, tagVon, vorratLesen, vorratOhne, vorratZaehlen,
 } from "../src/logik/statistik.ts";
@@ -154,6 +156,14 @@ abschnitt("4. POST /statistik im Abgleich-Dienst");
     db = await postgres(`postgres://postgres@${draht.getServerConn()}/postgres`, { verbindungen: 1 });
     ende = async () => { await db.ende?.(); await draht.stop(); await roh.close(); };
     console.log("  (Treiber pg ueber den Draht)");
+  } else if (zielAusUmgebung() !== null) {
+    // Echtes Postgres wie in dienst-pruefen: eigenes Schema mit Zufallsnamen, danach weg.
+    const schema = `statistik_pruefen_${randomBytes(4).toString("hex")}`;
+    const verwaltung = await postgres(zielAusUmgebung(), { verbindungen: 1 });
+    await verwaltung.abfrage(`CREATE SCHEMA ${schema}`);
+    db = await postgres(zielAusUmgebung(), { schema });
+    ende = async () => { await db.schliessen?.(); await verwaltung.abfrage(`DROP SCHEMA ${schema} CASCADE`); await verwaltung.schliessen(); };
+    console.log(`  (Postgres, Schema ${schema})`);
   } else {
     db = await pglite();
   }
@@ -174,7 +184,7 @@ abschnitt("4. POST /statistik im Abgleich-Dienst");
   pruefe(lv.length === 1 && lv[0].angefangen === 5 && lv[0].geschafft === 2 && lv[0].meldungen === 2, "addiert: 5 angefangen, 2 geschafft, 2 Meldungen");
   pruefe(td.length === 2 && td[0].anzahl === 5 && td[0].meldungen === 2 && td[1].anzahl === 1 && td[1].meldungen === 1, "Tode je Abschnitt mit Zahl der Meldungen je Zelle");
   pruefe(bau.length === 1 && bau[0].meldungen === 2 && bau[0].bau === BAU, "Spielversion je Tag");
-  const spalten = (await db.abfrage("SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('stat_level', 'stat_tod', 'stat_bau')")).rows.map((z) => z.column_name);
+  const spalten = (await db.abfrage("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('stat_level', 'stat_tod', 'stat_bau')")).rows.map((z) => z.column_name);
   pruefe(!spalten.some((s) => /profil|ip|geraet|zeit|geheim/.test(s)), `keine Spalte fuer Profil, IP, Geraet oder Zeitpunkt (${[...new Set(spalten)].join(", ")})`);
   const alles = JSON.stringify([lv, td, bau]);
   pruefe(!alles.includes("10.1.2.3"), "die IP steht nirgends");
