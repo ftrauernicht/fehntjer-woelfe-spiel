@@ -35,7 +35,7 @@ Den Schritt nennt `data-einrichtung` am `<html>` (`name`, `hand`, `eltern`, `los
 |---|---|
 | **Weiter** | ins nächste offene Level. Ohne Fortschritt heißt sie **Los!** und startet Level 1 |
 | **Level** | zur Levelauswahl |
-| **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online zu zweit braucht eine Internetverbindung. Das kann ein Erwachsener einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
+| **Zu zweit** | in einem Bau mit Treff erst die Wahl aus zwei großen Kacheln: **„Hier am Gerät“** (zwei Wölfe an einem Gerät, siehe unten) und **„Online“** (zwei Geräte, siehe unten). Ist „Online“ aus, ist die zweite Kachel blass mit Schloss; Antippen sagt „Online spielst du mit einem Kind an einem anderen Gerät. Dafür muss ein Erwachsener „Online“ einschalten.“ und führt über „Für Erwachsene“ zur Elternschranke. Ohne Treff geht es gleich zum Spiel an diesem Gerät. Am Tablet ohne Controller kommt danach ein Hinweis. Dann wählt Spieler 2 sein Profil (**„Wer ist Spieler 2?“**, siehe unten), und es geht zur Levelauswahl zu zweit |
 | **Fanshop** | Sachen für den eigenen Wolf, bezahlt mit Punkten aus dem Spiel, siehe unten. Oben links der Punktestand mit der goldenen Medaille. Kennt der Bau etwas, das online geht, und ist „Online“ aus, trägt die Kachel ein Schloss |
 | **Levelmaker** | eigene Level bauen und probieren, siehe unten. Zuerst mit Schloss und „Noch N Level“ |
 | **Markt** | Level aus dem Levelmaker teilen und die von anderen spielen, siehe unten. Nur im Bau mit `VITE_MARKT=an`. Mit sieben Kacheln stehen vier in einer Reihe |
@@ -62,8 +62,8 @@ die Elternschranke zu diesem Profil mit „Geheimbilder aus“.
 
 **„Für Erwachsene“** steht unter dem Zahnrad und liegt hinter der **Elternschranke**: Eine
 vierstellige Zahl steht als Wort da, etwa „dreitausendsiebenundvierzig“, und wird in Ziffern
-getippt (3047). Die Zifferntasten stehen in zwei Reihen zu sechs, damit sie auch am Handy hochkant
-groß genug sind. Falsch führt zurück, und beim nächsten Versuch kommt eine andere Zahl
+getippt (3047). Die Zifferntasten stehen in zwei Reihen zu sechs (am Handy hochkant drei Spalten
+zu vier). Falsch führt zurück, und beim nächsten Versuch kommt eine andere Zahl
 ([ADR 0065](../decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [ADR 0074](../decisions/0074-elternschranke-zahl-als-wort.md)).
 Dort lassen sich unter „Profile“ vergessene Geheimbilder ausschalten und Profile löschen (mit
 Rückfrage, „Nein“ vorgewählt); in einem Bau mit Dienst oder Treff steht dort auch der Schalter
@@ -76,9 +76,22 @@ wenn beim Bauen mindestens ein Spendenweg gesetzt ist (`VITE_SPENDE_ENTWICKLUNG`
 `VITE_SPENDE_VEREIN`, je eine `https`-Adresse; [ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)).
 Sonst gibt es nirgends einen Spendenhinweis.
 
+**Eltern-PIN.** Unter „Für Erwachsene“ und in der Ersteinrichtung können Eltern eine PIN aus vier
+Ziffern festlegen (zweimal getippt). Dann fragt die Schranke überall die PIN statt der Zahl, die
+Ziffern erscheinen als Punkte. Nach drei falschen Versuchen wartet die Schranke eine Minute, danach
+jedes Mal doppelt so lange, höchstens 15 Minuten; sie zeigt, ab wann es wieder geht. **„PIN
+vergessen?“** führt zur Zahl-Aufgabe; gelöst, wird die PIN nach 24 Stunden gelöscht, wenn sie bis
+dahin niemand richtig eingibt, und unter „Für Erwachsene“ steht danach, wann. Die PIN gilt nur auf
+diesem Gerät und geht nie ins Internet ([ADR 0106](../decisions/0106-eltern-pin.md)).
+
+**Hochkant am Handy** stehen die Elternseiten (Gib das Gerät deinen Eltern, Schranke, Elternseite
+der Einrichtung, Online, Mehr zu Online, Klasse, Eltern-PIN) in einer Spalte über die ganze Breite,
+ohne „Quer halten“. Alle anderen Seiten bleiben quer ([ADR 0107](../decisions/0107-elternseiten-hochkant-und-testrunde.md)).
+
 **Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 sind eigene Seiten neben dem Spiel, `/impressum.html` und `/datenschutz.html`, am Handy lesbar. Unter
-„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Elternschranke. Name, Anschrift und E-Mail des
+„i“ öffnen die Knöpfe sie in einem eigenen Fenster, ohne Elternschranke; „Zum Spiel“ schließt dieses
+Fenster dann wieder, statt ein zweites Spiel zu laden (`?vom=spiel`, `src/rechtliches.ts`). Name, Anschrift und E-Mail des
 Betreibers stehen an einer Stelle: `deploy/betreiber.json` oder die Bauvariable `SPIEL_BETREIBER`
 (dasselbe JSON, schlägt die Datei). Solange dort ein Platzhalter „[BITTE EINSETZEN: …]“ steht, lässt der
 Bau beide Seiten weg und das Spiel zeigt keinen Knopf dafür. Die Datenschutzerklärung ist zusätzlich
@@ -189,7 +202,7 @@ sich), `?levelmaker` holt beide zurück.
 **Der Markt** ([ADR 0099](../decisions/0099-levelmarkt.md)) zeigt Level, die Kinder im Levelmaker
 gebaut haben. Oben die Reiter **Neu**, **Beliebt** (Favoriten doppelt, Fußbälle einfach, beides aus den
 letzten 30 Tagen), **Beste** (Schnitt der Fußbälle, gerechnet, als hätten schon drei Profile drei
-gegeben) und **Meine**, rechts der Filter **Alle / Allein / Zu zweit**; acht Karten je Seite. Eine
+gegeben) und **Meine**, rechts der Filter **Alle Level / Nur allein / Nur zu zweit**; acht Karten je Seite. Eine
 Karte zeigt Name, Kulisse, „von …“ mit dem Namen aus der Wortliste und die Fußbälle. Die Seite eines
 Levels hat **Spielen**, **Favorit** (Herz), **Melden** (drei Gründe: „Nicht schaffbar“, „Gemein
 gebaut“, „Unpassendes Bild“) und darunter fünf Fußbälle zum Antippen; das eigene Level kann man nicht
@@ -205,8 +218,10 @@ am Tag, 20 im Markt. Ist der Schalter **„Level im Markt teilen“** aus (unter
 Levelmaker, zuerst an), kann das Kind weiter Level aus dem Markt spielen, aber keine einreichen.
 **Favoriten** liegen auf dem Gerät mitsamt dem Level und stehen in der Levelauswahl im Reiter
 „Favoriten“, spielbar auch ohne Netz; beim Dienst liegt nur, welches Profil welches Level gemerkt
-hat, damit sie auf anderen Geräten auch da sind. Ohne „Online“ sagt der Markt „Der Markt ist noch
-nicht eingeschaltet.“ und führt über „Für Erwachsene“ zur Elternschranke.
+hat, damit sie auf anderen Geräten auch da sind. Ohne „Online“ trägt die Kachel ein Schloss, und
+der Markt sagt „Der Markt ist noch nicht eingeschaltet.“ und „Dafür muss ein Erwachsener „Online“
+einschalten.“ (den Hinweis auf die Favoriten nur, wenn es welche gibt), ohne Reiter und Filter, und
+führt über „Für Erwachsene“ zur Elternschranke.
 
 **Online** ([ADR 0066](../decisions/0066-ein-schalter-online.md)) ist ein Schalter je Gerät hinter der
 Elternschranke, zuerst **aus**. Er schaltet alles an, was der Bau kennt: Weiterspielen auf anderen
@@ -216,13 +231,18 @@ Fanshop ist offen. Die Seite erklärt Eltern je Funktion in einem kurzen Satz, w
 **„Mehr dazu“** zeigt die genauen Sätze, was dafür ins Internet geht, ohne Adressen. „Datenschutz“
 führt zur Datenschutzerklärung, sobald der Bau sie ausliefert;
 was gilt, steht als Satz da („Online ist aus.“), ist rot gefüllt mit Haken, und die Wahl steht beim
-Öffnen darauf. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
+Öffnen darauf. Bei „Aus“ steht darunter, ob trotzdem etwas ins Internet geht: nur Fehlerberichte,
+wenn die an sind. Den Levelmaker nennt die Seite mit („Eigene Level bauen geht nur mit „Online“.“),
+und „Mehr dazu“ verteilt die Sätze auf Blätter („Nächste ▶“), statt sie kleiner zu setzen. Die
+Elternseite des Levelmakers sagt bei „Aus“ in Rot, dass Bauen nur mit „Online“ geht, und hat dort
+den Knopf „Online einschalten“. Wer vorher einen der drei früheren Schalter an hatte, hat Online an.
 
-Ist Online aus, zeigt das Spiel Kindern an vier Stellen, dass es etwas mit Online gibt, und schickt
-sie zu einem Erwachsenen: Die Fanshop-Kachel trägt ein Schloss, Antippen zeigt „Der Fanshop braucht
-eine Internetverbindung. Das kann ein Erwachsener einschalten.“; unter „Zu zweit“ trägt „Online“ ein
-Schloss und sagt dasselbe für Online zu zweit; die Bestenliste sagt „Die
-Bestenliste ist noch nicht eingeschaltet.“; „Ich hab schon einen Wolf“ sagt „Das muss hier erst ein
+Ist Online aus, zeigt das Spiel Kindern, wo es etwas mit Online gibt, und schickt sie zu einem
+Erwachsenen, überall mit demselben Satz „Dafür muss ein Erwachsener „Online“ einschalten.“: Die
+Kacheln Fanshop, Markt, Bestenliste und Levelmaker tragen ein Schloss; Antippen des Fanshops zeigt
+„Hier holst du dir Sachen für deinen Wolf.“ und den Satz; unter „Zu zweit“ trägt „Online“ ein
+Schloss und sagt es für Online zu zweit; die Bestenliste sagt „Die
+Bestenliste ist noch nicht eingeschaltet.“ und den Satz; „Ich hab schon einen Wolf“ sagt „Das muss hier erst ein
 Erwachsener einschalten.“ Von sich aus erscheint einmal je
 Sitzung unter „Wer spielt?“ eine Zeile dazu. Punkte sammelt jedes Kind auch offline, und was sein
 Wolf trägt, behält er, auch im Level. Über „Für Erwachsene“ auf diesen Seiten geht es über die
@@ -464,7 +484,9 @@ am Gamepad A nimmt, B oder Start spielt weiter. Verschwindet die Seite (anderer 
 die Pause von selbst auf. Zu zweit hält die Pause beide an. Die Pause hält das ganze Level an:
 Uhr, Physik und das Laufbuch stehen, ein Lauf mit Pause endet genau wie einer ohne. Am Ziel führen
 Esc und ☰ direkt zur Levelauswahl. Wenn das Spiel sich selbst taktet (Bot, Messung, Nachspielen),
-geht keine Pause auf. Allein startet R weiterhin sofort neu.
+geht keine Pause auf. Allein startet R weiterhin sofort neu. ↻ mit dem Finger fragt allein erst:
+Die Pause geht auf, „↻ Nochmal“ ist gewählt, ein zweiter Tipp fängt neu an. Am Ziel fängt ↻ sofort
+neu an ([ADR 0107](../decisions/0107-elternseiten-hochkant-und-testrunde.md)).
 
 **Zu zweit fragt die Pause beide** ([ADR 0076](../decisions/0076-raum-bleibt-und-zustimmung-zu-zweit.md)):
 „↻ Nochmal“ und „☰ Zu den Leveln“ nehmen den Lauf auch dem anderen, darum steht dann groß die Frage

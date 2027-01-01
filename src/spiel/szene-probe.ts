@@ -754,7 +754,10 @@ export class SzeneProbe extends Phaser.Scene {
 
     // --- Animationen aus den Daten, nicht von Hand. Aendert sich eine
     //     Animation im Rig, reicht `npm run atlas`.
+    // Die Animationen gehoeren dem Spiel, nicht der Szene: Beim naechsten Levelstart sind sie schon da,
+    // und ein zweites create meldete je Animation "AnimationManager key already exists" (Testrunde 01.01.2027).
     for (const [name, a] of Object.entries(this.info.animationen)) {
+      if (this.anims.exists(name)) continue;
       this.anims.create({
         key: name,
         frames: a.bilder.map(b => ({ key: "wolf", frame: b })),
@@ -3769,6 +3772,14 @@ export class SzeneProbe extends Phaser.Scene {
        * erst vor dem naechsten). Am Ziel ist nichts mehr zu verlieren.
        */
       if (this.spielerZahl === 2 && !this.geschafft && this.pauseErlaubt()) { this.pauseOeffnen("nochmal"); return false; }
+      /*
+       * Allein mit dem Finger fragt ↻ erst: Es sitzt neben ☰, und beim wilden Tippen verlor ein Kind
+       * so seinen Lauf (Testrunde 01.01.2027). Die Pause geht auf, "Nochmal" ist gewaehlt - ein
+       * zweiter Tipp dort faengt neu an, "Weiter" spielt weiter. R auf der Tastatur bleibt sofort:
+       * Eine Taste drueckt man nicht aus Versehen beim Laufen.
+       */
+      if (!this.geschafft && this.touchKnoepfe?.befehl("nochmal") && !this.tasten.nochmal.some((t) => t.isDown)
+        && this.pauseOeffnen("nochmal")) return false;
       this.auftragNichtWieder = this.auftragWeg; this.scene.restart(); return true;
     }
     if (!this.geschafft) return false;

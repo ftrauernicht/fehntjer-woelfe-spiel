@@ -266,7 +266,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const p0 = platz(0);
     const kannNeu = levelmakerOnline() && entwurfPlatz();
     this.karte("neu", p0.x, p0.y, kb, kh, kannNeu, () => {
-      if (!levelmakerOnline()) { this.hinweis("Neue Level gibt es nur mit Internetverbindung."); return; }
+      if (!levelmakerOnline()) { this.hinweis("Für neue Level muss ein Erwachsener „Online“ einschalten."); return; }
       if (!entwurfPlatz()) { this.hinweis("Kein Platz mehr. Lösch erst ein Level."); return; }
       this.neu = { typ: "allein", groesse: 250, kulisse: "spetzerfehn", name: this.zufallsName() };
       this.zeigen("anlegen");
@@ -292,14 +292,14 @@ export class SzeneLevelmaker extends Phaser.Scene {
     }
     // Zu zweit (ADR 0102): beim anderen Kind mitbauen - mit dessen drei Bildern.
     if (treffDa()) this.knopf("mitbauen", B - 150, 52, 250, 72, "Mitbauen", () => {
-      if (!levelmakerOnline()) { this.hinweis("Mitbauen geht nur mit Internetverbindung."); return; }
+      if (!levelmakerOnline()) { this.hinweis("Fürs Mitbauen muss ein Erwachsener „Online“ einschalten."); return; }
       this.mitbauenCode = []; this.mitbauenMeldung = null;
       this.zeigen("mitbauen");
     });
     // Nur im Entwicklungsbau: jedes eingebaute Level als Bauplan oeffnen (ADR 0097).
     if (import.meta.env.DEV) this.knopf("eingebaut", B - (treffDa() ? 420 : 130), 52, 220, 60, "Eingebaut (DEV)", () => this.zeigen("eingebaut"));
     if (!levelmakerOnline())
-      this.schrift(B / 2, 690, "Ohne Internet baust du an deinen Leveln weiter. Neue gibt es mit Internet.", 22, { farbe: "#ffffff", fett: true })
+      this.schrift(B / 2, 690, "An deinen Leveln baust du weiter. Für neue muss ein Erwachsener „Online“ einschalten.", 22, { farbe: "#ffffff", fett: true })
         .setStroke("#18181b", 5);
   }
 

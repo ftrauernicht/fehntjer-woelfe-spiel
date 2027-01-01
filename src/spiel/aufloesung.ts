@@ -45,6 +45,7 @@
 import Phaser from "phaser";
 import { Bildrate, bildrateZeile, Dauerrate, stufeDarunter } from "../logik/bildrate.js";
 import { LANGSAM_FENSTER_MS } from "../logik/browser.js";
+import { lupeFaktor } from "./hochkant-lupe.js";
 
 const HOECHSTENS = 2;
 const PIXEL_HOECHSTENS = 4.2e6;
@@ -81,7 +82,8 @@ function zielFaktor(spiel: Phaser.Game): number {
   const speicher = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   if (typeof speicher === "number" && speicher <= 2) return 1;
   const { width: w, height: h } = spiel.scale.baseSize;
-  const css = spiel.scale.displaySize.width || w;
+  // Hochkant vergroessert die Lupe der Elternseiten den Canvas per CSS (ADR 0107): Dann hat er entsprechend mehr Bildpunkte.
+  const css = (spiel.scale.displaySize.width || w) * lupeFaktor();
   const f = Math.min(HOECHSTENS, (css * (window.devicePixelRatio || 1)) / w, Math.sqrt(PIXEL_HOECHSTENS / (w * h)));
   // Auf Viertel gerundet: Ein Fenster, das um ein paar Pixel wackelt, legt den Puffer nicht jedes Mal neu an.
   return Math.max(1, Math.round(f * 4) / 4);

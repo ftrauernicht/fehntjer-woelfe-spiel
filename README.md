@@ -134,13 +134,16 @@ Das ausgelieferte Spiel hat die Treff-Adresse.
 Tasten und Ablauf: [Spielen](#spielen).
 
 **Menü, Profile, Fanshop.** Ein Hauptmenü mit großen Kacheln, Einstellungen an einer Stelle
-(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Elternschranke
-([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [0074](decisions/0074-elternschranke-zahl-als-wort.md)). Unter „i“ stehen für Eltern Impressum und
+(Hintergrund, Knöpfe zum Antippen, Geheimbilder) und darunter „Für Erwachsene“ hinter einer Elternschranke: eine Zahl als Wort oder, wenn Eltern sie
+festlegen, eine vierstellige Eltern-PIN für das Gerät
+([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md), [0065](decisions/0065-erwachsene-unter-dem-zahnrad-spenden-unter-i.md), [0074](decisions/0074-elternschranke-zahl-als-wort.md), [0106](decisions/0106-eltern-pin.md)). Unter „i“ stehen für Eltern Impressum und
 Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibers eingesetzt sind
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Beim ersten Start
 wählt das Kind den Namen seines Wolfs, danach stellen die Eltern auf einer Seite Online, die Klasse fürs
-Bonus-Quiz, Fehlerberichte und „Als App“ ein oder lassen es bei „Später“ ([0092](decisions/0092-ersteinrichtung.md)). Im Fanshop
+Bonus-Quiz, Fehlerberichte, „Als App“ und die Eltern-PIN ein oder lassen es bei „Später“ ([0092](decisions/0092-ersteinrichtung.md)).
+Am Handy hochkant stehen die Elternseiten in einer Spalte über die ganze Breite, ohne „Quer halten“
+([0107](decisions/0107-elternseiten-hochkant-und-testrunde.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe, Fellfarbe und Muster,
 jeder Platz frei mit jedem anderen kombinierbar und vor dem Kauf zusammen anzuprobieren. Die Trikots
 gibt es in den Vereinsfarben Heim (rot), Auswärts (grau) und Ausweich (dunkelgrau) und in fünf
@@ -159,10 +162,11 @@ mit der Lösung. Zu zweit gibt es kein Quiz. Klasse und Quiz an oder aus stehen 
 ([0087](decisions/0087-bonus-quiz-nach-dem-level.md), [Fragen für das Bonus-Quiz](docs/quiz-fragen.md)).
 
 **Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
-kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste und den Fanshop. Die
-Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht. Ist er aus, schicken Fanshop,
-Bestenliste und „Ich hab schon einen Wolf“ Kinder freundlich zu einem Erwachsenen
-([0066](decisions/0066-ein-schalter-online.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
+kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste, Levelmaker, Markt und
+den Fanshop. Die Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht, und sagt bei
+„Aus“, ob trotzdem Fehlerberichte gehen. Ist er aus, sagen Fanshop, Levelmaker, Markt, Bestenliste
+und „Ich hab schon einen Wolf“ dem Kind: „Dafür muss ein Erwachsener „Online“ einschalten.“
+([0066](decisions/0066-ein-schalter-online.md), [0107](decisions/0107-elternseiten-hochkant-und-testrunde.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
 Fanshop ist offen.
 
 **Fehlerberichte.** Hängt das Spiel oder stürzt es ab, schickt es einen kurzen technischen Bericht

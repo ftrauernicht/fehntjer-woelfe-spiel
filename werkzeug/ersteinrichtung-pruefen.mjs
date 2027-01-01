@@ -26,6 +26,10 @@
  *           in die Kopplung; mit den acht Bildern eines anderen Geraets ist das Profil da
  *        e  Neuladen nach dem Namen: Menue; Geraet mit Profil: Menue; ohne `?einrichtung`
  *           im Entwicklungsserver das Menue wie vorher (die anderen Pruefungen bauen darauf)
+ *      und auf 390 x 844 hochkant (ADR 0107): die Elternseiten in der Spalte mit Lupe, kein
+ *      Dreh-Hinweis, kleinste Schrift mindestens 12 Bildpunkte, nichts ausserhalb der Spalte, der
+ *      Finger trifft durch die Lupe; dazu die Eltern-PIN (ADR 0106): festlegen, falsch, richtig,
+ *      Wartezeit nach drei falschen, "PIN vergessen?" mit Loeschen nach 24 Stunden
  *
  * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer": Canvas statt
  * WebGL und die groessere Schrift des Linux-Runners. Exit 0 gruen, 1 rot.
@@ -119,14 +123,14 @@ try {
 
   const PROFIL = anlegen(leer(), { id: "pruefung01", name: "Flinker Wolf", zahl: 7 }, () => 0.5);
   /** Ein frisches Geraet: eigener Browser-Kontext, leerer Speicher. `profil`: mit einem Profil vorab, `online`: Online an. */
-  async function geraet({ breite = 1280, hoehe = 800, mobil = false, url, profil: mitProfil = false, online = false }) {
+  async function geraet({ breite = 1280, hoehe = 800, mobil = false, url, profil: mitProfil = false, online = false, hochkant = false }) {
     const { browserContextId } = await cdp("Target.createBrowserContext", {});
     const { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
     const s = (m, p) => cdp(m, p, sessionId);
     await s("Page.enable"); await s("Runtime.enable"); await s("Network.enable");
     await s("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: mobil,
-      screenOrientation: { type: "landscapePrimary", angle: mobil ? 90 : 0 } });
+      screenOrientation: hochkant ? { type: "portraitPrimary", angle: 0 } : { type: "landscapePrimary", angle: mobil ? 90 : 0 } });
     if (mitProfil || online) await s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
       if (location.protocol !== "http:" || localStorage.getItem("pruefung-vorab")) return;
       localStorage.setItem("pruefung-vorab", "1");
@@ -283,7 +287,7 @@ try {
       ueberlauf: () => g.werten(`(() => { const m = ${M}, raus = [];
         const texte = m.ebene.list.filter((o) => typeof o.text === "string" && o.text && o.visible && o !== m.tastenZeile), b = (o) => o.getBounds();
         const ueber = (p, q) => p.x < q.x + q.width - 1 && q.x < p.x + p.width - 1 && p.y < q.y + q.height - 1 && q.y < p.y + p.height - 1;
-        for (const t of texte) { const r = b(t); if (r.x < 140 || r.right > 1140 || r.y < 94 || r.bottom > 650) raus.push("ausserhalb: " + t.text); }
+        for (const t of texte) { const r = b(t), f = m.tafelMass ?? { links: 140, rechts: 1140, oben: 94, unten: 650 }; if (r.x < f.links || r.right > f.rechts || r.y < f.oben || r.bottom > f.unten) raus.push("ausserhalb: " + t.text); }
         texte.forEach((t, i) => texte.slice(i + 1).forEach((u) => { if (ueber(b(t), b(u))) raus.push("Text auf Text: " + t.text + " / " + u.text); }));
         for (const k of m.knoepfe) { const r = k.rahmen.getBounds();
           for (const t of texte) { const tb = b(t), drin = Math.abs(t.x - k.rahmen.x) < r.width / 2 && Math.abs(t.y - k.rahmen.y) < r.height / 2;
@@ -291,7 +295,10 @@ try {
             if (!drin && ueber(tb, r)) raus.push("Text auf Knopf " + k.name + ": " + t.text); } }
         m.knoepfe.forEach((k, i) => m.knoepfe.slice(i + 1).forEach((l) => { if (ueber(k.rahmen.getBounds(), l.rahmen.getBounds())) raus.push("Knopf auf Knopf: " + k.name + " / " + l.name); }));
         const c = messhaken.canvas.getBoundingClientRect();
-        if (c.right > innerWidth + 1 || c.bottom > innerHeight + 1 || document.scrollingElement.scrollWidth > innerWidth + 1) raus.push("das Spielbild ragt aus dem Fenster");
+        // Hochkant mit Lupe (ADR 0107) ragt der Canvas links und rechts mit Absicht hinaus; die Spalte der Tafel muss ins Fenster.
+        const lupe = !!document.documentElement.dataset.lupe, f = m.tafelMass, k = c.width / messhaken.scale.width;
+        if (lupe && f && (c.left + f.links * k < -1 || c.left + f.rechts * k > innerWidth + 1)) raus.push("die Spalte ragt aus dem Fenster");
+        if ((!lupe && c.right > innerWidth + 1) || c.bottom > innerHeight + 1 || c.top < -1 || document.scrollingElement.scrollWidth > innerWidth + 1) raus.push("das Spielbild ragt aus dem Fenster");
         return raus; })()`),
       async passt(was) {
         await schlaf(300);
@@ -328,6 +335,11 @@ try {
       pruefe(bilder.size >= 6 && !fremd.size, `der Wolf winkt (${bilder.size} Bilder des Winkens${fremd.size ? `, dazu ${[...fremd].join(", ")}` : ""})`);
       await g.taste(...ESC);
       pruefe((await g.seite()) === "einrichtung", "Esc beim Namen: bleibt (davor gibt es nichts)");
+      // Fuer Eltern schon vor dem ersten Wolf: das „i“ mit Impressum (Testrunde 01.01.2027), Esc zurueck zum Namen.
+      await g.auf("ueber");
+      pruefe((await g.seite()) === "ueber" && (await profileDa(g)) === 0, "„i“ auf dem Namensbild: „Über das Spiel“, noch kein Profil");
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtung" && (await g.gewaehlt()) === "ueber", "Esc dort: zurueck zum Namen, die Wahl auf dem „i“");
       const vorher = await g.werten(`${M}.entwurf.name + " " + ${M}.entwurf.zahl`);
       await g.auf("wuerfeln");
       pruefe((await g.seite()) === "einrichtung" && (await g.werten(`${M}.entwurf.name + " " + ${M}.entwurf.zahl`)) !== vorher, "„Neu würfeln“: ein anderer Name, Seite bleibt");
@@ -386,7 +398,8 @@ try {
       await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
       await g.auf("fertig");
-      pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!"), "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“");
+      pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!") && (await g.namen()).includes("menue"),
+        "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“, daneben „Zum Menü“");
       pruefe(await g.werten(`${M}.ebene.list.some((o) => o.texture?.key === "wolf-winken" && o.anims?.currentAnim?.key === "wolf-winken:winken")`), "   dort winkt der Wolf noch einmal");
       // Das Blatt gibt es nur im Standard-Look. Traegt das Profil einen anderen (etwa von einem anderen Geraet
       // geholt), steht der Wolf - in seinem Look, wie jeder Profil-Wolf im Menue (ADR 0100).
@@ -426,6 +439,106 @@ try {
       await g.werten(`void ${M}.zeigen("einrichtunglos")`);
       await g.auf("los");
       pruefe(await bis(() => g.werten(`messhaken.scene.isActive("probe")`), 20000), `${n}: „Los geht's!“ startet Level 1`);
+    }
+    await g.zu();
+  }
+
+  console.log("2c. Die Elternseiten hochkant am Handy (ADR 0107)");
+  {
+    const g = await devGeraet({ breite: 390, hoehe: 844, mobil: true, hochkant: true, url: MIT });
+    const n = `${g.name} hochkant`;
+    const lupe = () => g.werten(`document.documentElement.dataset.lupe ?? null`);
+    const drehen = () => g.werten(`getComputedStyle(document.getElementById("drehen")).display`);
+    const schrift = () => g.werten(`(() => { const m = ${M}, k = messhaken.canvas.getBoundingClientRect().height / messhaken.scale.height;
+      const t = m.ebene.list.filter((o) => typeof o.text === "string" && o.text && o.visible && o !== m.tastenZeile);
+      return Math.min(...t.map((o) => parseFloat(o.style.fontSize) * o.scaleY * k)); })()`);
+    const seiteAnsehen = async (was, datei) => {
+      pruefe((await lupe()) === "an" && (await drehen()) === "none", `${n}: ${was}: die Spalte fuellt das Handy, kein „Quer halten“`);
+      const px = await schrift();
+      pruefe(px >= 12, `${n}: ${was}: die kleinste Schrift ist ${px.toFixed(1)} Bildpunkte hoch (mindestens 12)`);
+      await g.passt(was);
+      await g.foto(datei);
+    };
+    if (pruefe(await g.steht(), `${n}: das Menue steht`)) {
+      pruefe((await lupe()) === null, `${n}: beim Namen (fuer das Kind) keine Lupe`);
+      await g.taste(...ENTER);
+      pruefe((await g.seite()) === "einrichtunghand", `${n}: Enter legt das Profil an, dann „Gib das Gerät kurz deinen Eltern“`);
+      await seiteAnsehen("„Gib das Gerät kurz deinen Eltern“", "hoch-1-hand");
+      await g.auf("weiter");
+      pruefe((await g.seite()) === "schranke", `${n}: „Weiter“ mit dem Finger trifft durch die Lupe und fuehrt zur Schranke`);
+      await seiteAnsehen("die Elternschranke", "hoch-2-schranke");
+      const zahl = String((await g.werten(`${M}.aufgabe`)).zahl);
+      for (const z of zahl) await g.auf(`ziffer-${z}`);
+      await g.auf("pruefen");
+      pruefe((await g.seite()) === "einrichtungeltern", `${n}: die Zahl mit dem Finger auf den Ziffern: die Seite fuer Erwachsene`);
+      await seiteAnsehen("die Seite fuer Erwachsene", "hoch-3-eltern");
+      await g.auf("online-an");
+      pruefe((await g.seite()) === "onlineschalter", `${n}: „An“ fuehrt zum Schalter „Online“`);
+      await seiteAnsehen("der Schalter „Online“", "hoch-4-online");
+      await g.auf("mehr");
+      await seiteAnsehen("„Mehr zu Online“, Blatt 1", "hoch-5-mehr-1");
+      for (let i = 2; i < 6 && (await g.namen()).includes("blatt-vor"); i++) {
+        await g.auf("blatt-vor");
+        await seiteAnsehen(`„Mehr zu Online“, Blatt ${i}`, `hoch-5-mehr-${i}`);
+      }
+      await g.taste(...ESC);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtungeltern", `${n}: Esc, Esc: zurueck auf der Seite fuer Erwachsene`);
+      await g.auf("klasse");
+      await seiteAnsehen("die Klassenwahl", "hoch-6-klasse");
+      await g.auf("klasse-2");
+      await g.auf("pin");
+      pruefe((await g.seite()) === "pin", `${n}: „Festlegen“ fuehrt zur Eltern-PIN`);
+      await seiteAnsehen("die Eltern-PIN", "hoch-7-pin");
+      await g.auf("pin-neu");
+      await seiteAnsehen("eine neue PIN", "hoch-8-pin-neu");
+      for (const runde of [0, 1]) { for (const z of "0472") await g.auf(`ziffer-${z}`); await g.auf("pruefen"); if (!runde) await schlaf(100); }
+      const pin = await g.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin") ?? "null")?.pin ?? null`);
+      pruefe((await g.seite()) === "pin" && pin === "0472" && await g.text("Gespeichert."), `${n}: zweimal 0472 getippt: gespeichert (${pin})`);
+      await seiteAnsehen("die Eltern-PIN, festgelegt", "hoch-9-pin-gesetzt");
+      await g.taste(...ESC);
+      await g.auf("fertig");
+      pruefe((await g.seite()) === "einrichtunglos" && (await lupe()) === null, `${n}: „Fertig“: „Alles fertig!“ fuer das Kind, ohne Lupe`);
+      // Die Schranke fragt jetzt die PIN: falsch, dann richtig.
+      await g.werten(`void ${M}.zeigen("einstellungen")`);
+      await g.auf("erwachsene");
+      pruefe((await g.seite()) === "schranke" && await g.text("Eltern-PIN eingeben:") && !(await g.werten(`${M}.ebene.list.some((o) => o.name === "zahlwort")`)),
+        `${n}: mit PIN fragt die Schranke die PIN, keine Zahl als Wort`);
+      await seiteAnsehen("die Schranke mit PIN", "hoch-10-schranke-pin");
+      for (const z of "1111") await g.auf(`ziffer-${z}`);
+      await g.auf("pruefen");
+      pruefe((await g.seite()) === "einstellungen" && await g.text("Das war leider nicht richtig."), `${n}: falsche PIN: zurueck, mit Hinweis`);
+      await g.auf("erwachsene");
+      for (const z of "0472") await g.auf(`ziffer-${z}`);
+      await g.auf("pruefen");
+      pruefe((await g.seite()) === "erwachsene", `${n}: richtige PIN: „Für Erwachsene“`);
+      await seiteAnsehen("„Für Erwachsene“ unter dem Zahnrad", "hoch-10b-erwachsene");
+      await g.auf("levelmaker-eltern");
+      pruefe((await g.seite()) === "levelmakereltern" && (await g.namen()).includes("online-einschalten")
+        && await g.text("Bauen geht nur mit „Online“, und „Online“ ist aus."), `${n}: Levelmaker fuer Eltern: ohne „Online“ der Satz und „Online einschalten“`);
+      await seiteAnsehen("die Elternseite des Levelmakers", "hoch-10c-levelmaker-eltern");
+      // Drei falsche: Wartezeit, auch die richtige zaehlt dann nicht.
+      await g.werten(`void ${M}.zeigen("einstellungen")`);
+      for (let i = 0; i < 3; i++) { await g.auf("erwachsene"); for (const z of "9999") await g.auf(`ziffer-${z}`); await g.auf("pruefen"); }
+      await g.auf("erwachsene");
+      const info = await g.werten(`${M}.ebene.list.find((o) => o.name === "pin-info")?.text ?? ""`);
+      pruefe(/Neuer Versuch ab \d{1,2}:\d{2} Uhr/.test(info), `${n}: nach drei falschen: „${info}“`);
+      await seiteAnsehen("die Schranke mit Wartezeit", "hoch-11-schranke-wartezeit");
+      for (const z of "0472") await g.auf(`ziffer-${z}`);
+      await g.auf("pruefen");
+      pruefe((await g.seite()) === "schranke", `${n}: waehrend der Wartezeit bleibt auch die richtige PIN vor der Tuer`);
+      // PIN vergessen: die Zahl-Aufgabe, dann gilt die PIN noch 24 Stunden.
+      await g.werten(`localStorage.setItem("fehntjer-woelfe:eltern-pin", JSON.stringify({ ...JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin")), fehler: 0, gesperrtBis: 0 }))`);
+      await g.werten(`void ${M}.zeigen("einstellungen")`);
+      await g.auf("erwachsene");
+      await g.auf("vergessen");
+      pruefe((await g.seite()) === "schranke" && await g.werten(`${M}.ebene.list.some((o) => o.name === "zahlwort")`), `${n}: „PIN vergessen?“: die Zahl-Aufgabe`);
+      const z2 = String((await g.werten(`${M}.aufgabe`)).zahl);
+      for (const z of z2) await g.auf(`ziffer-${z}`);
+      await g.auf("pruefen");
+      const weg = await g.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin"))?.wegAb ?? 0`);
+      pruefe((await g.seite()) === "pinvergessen" && weg > Date.now() + 23 * 3600e3, `${n}: geloest: die PIN ist in 24 Stunden weg, das steht da`);
+      await seiteAnsehen("PIN vergessen", "hoch-12-pin-vergessen");
     }
     await g.zu();
   }

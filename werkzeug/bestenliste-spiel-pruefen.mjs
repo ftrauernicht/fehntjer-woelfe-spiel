@@ -121,7 +121,7 @@ try {
   pruefe(await werten(`messhaken.scene.getScene("bestenliste").zustand`) === "aus"
     && await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Die Bestenliste ist noch nicht eingeschaltet.")`),
     "Online aus: „Die Bestenliste ist noch nicht eingeschaltet.“ - nicht „ist aus“, das las ein Kind als kaputt");
-  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Das kann ein Erwachsener machen.\\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe.")`),
+  pruefe(await werten(`messhaken.scene.getScene("bestenliste").ebene.list.some((o) => o.text === "Dafür muss ein Erwachsener „Online“ einschalten.\\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe.")`),
     "darunter: wer dort steht, und dass ein Erwachsener sie anschaltet");
   const anfragen = await werten(`performance.getEntriesByType("resource").filter((e) => e.name.includes("/api/bestenliste")).length`);
   pruefe(anfragen === 0, "und keine Anfrage an den Dienst");

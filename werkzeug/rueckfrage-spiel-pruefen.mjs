@@ -138,7 +138,7 @@ const M = `messhaken.scene.getScene("menue")`;
 const UEBERLAUF = `(() => { const m = ${M}, raus = [];
   const texte = m.ebene.list.filter((o) => typeof o.text === "string" && o.text && o.visible && o !== m.tastenZeile), b = (o) => o.getBounds();
   const ueber = (p, q) => p.x < q.x + q.width - 1 && q.x < p.x + p.width - 1 && p.y < q.y + q.height - 1 && q.y < p.y + p.height - 1;
-  for (const t of texte) { const r = b(t); if (r.x < 140 || r.right > 1140 || r.y < 94 || r.bottom > 650) raus.push("ausserhalb: " + t.text); }
+  for (const t of texte) { const r = b(t), f = m.tafelMass ?? { links: 140, rechts: 1140, oben: 94, unten: 650 }; if (r.x < f.links || r.right > f.rechts || r.y < f.oben || r.bottom > f.unten) raus.push("ausserhalb: " + t.text); }
   texte.forEach((t, i) => texte.slice(i + 1).forEach((u) => { if (ueber(b(t), b(u))) raus.push("Text auf Text: " + t.text + " / " + u.text); }));
   for (const k of m.knoepfe) { const r = k.rahmen.getBounds();
     for (const t of texte) { const tb = b(t), drin = Math.abs(t.x - k.rahmen.x) < r.width / 2 && Math.abs(t.y - k.rahmen.y) < r.height / 2;

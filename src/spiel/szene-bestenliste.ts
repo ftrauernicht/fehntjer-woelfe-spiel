@@ -206,7 +206,7 @@ export class SzeneBestenliste extends Phaser.Scene {
     p.setScale(64 / p.height);
     this.schrift(640, TAFEL.y - 40, "Die Bestenliste ist noch nicht eingeschaltet.", 34, { fett: true });
     this.schrift(640, TAFEL.y + 24, gespeichert()
-      ? "Das kann ein Erwachsener machen.\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe."
+      ? "Dafür muss ein Erwachsener „Online“ einschalten.\nDann kommt deine Zeit in die Liste für alle Fehntjer Wölfe."
       : "Erst brauchst du einen Namen im Spiel.", 24, { farbe: "#3a3f46" });
     if (gespeichert()) this.knopf("erwachsene", 640, TAFEL.y + 106, 320, 76, "Für Erwachsene",
       () => this.scene.start("menue", { eltern: "bestenliste" }));

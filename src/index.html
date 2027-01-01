@@ -76,6 +76,9 @@
     font-size:clamp(20px,6vw,34px);line-height:1.1;letter-spacing:.01em;user-select:none;-webkit-user-select:none}
   @media (orientation:portrait) and (pointer:coarse){#drehen{display:flex}}
   #drehen.weg{opacity:0;pointer-events:none}
+  /* Die Elternseiten hochkant (ADR 0107, spiel/hochkant-lupe.ts): Dort gilt "Quer halten" nicht. */
+  html[data-lupe] #drehen{display:none}
+  html[data-lupe] #spiel{overflow:hidden}
   #drehen .handy,#drehen .bild,#drehen .pfeil{transform-origin:100px 100px}
   #drehen .handy{animation:drehen-handy 3.6s ease-in-out infinite}
   #drehen .bild{animation:drehen-bild 3.6s ease-in-out infinite}
