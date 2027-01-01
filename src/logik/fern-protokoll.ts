@@ -214,8 +214,11 @@ export type Steuer =
    * vorn liegt (logik/fern.ts, `taktMessen`, ADR 0077).
    */
   | { art: "pong"; t: number; lauf?: number; bild?: number; blick?: number }
-  /** Gastgeber -> Gast: ein Lauf beginnt. */
-  | { art: "start"; lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number }
+  /**
+   * Gastgeber -> Gast: ein Lauf beginnt. `ab` nur beim Probieren "Ab hier" aus dem Levelmaker
+   * (Nachtrag zu ADR 0094): an dieser Rettungsfahne, fehlt es, am Start.
+   */
+  | { art: "start"; lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number; ab?: number }
   /** Beide: Die Szene steht, es kann losgehen. */
   | { art: "bereit"; lauf: number }
   /** Beide, alle SUMME_ALLE Bilder. `epoche` zaehlt die Neu-Synchronisationen. */
@@ -242,8 +245,8 @@ export type Steuer =
   /** Beide: wo der Finger (oder die Maus) im Level ist, welches Werkzeug, wo die Ansicht steht (Kacheln). */
   | { art: "zeiger"; x: number; z: number; w: string; s: number }
   | { art: "zeiger-weg" }
-  /** Beide: Ich will das Level zu zweit probieren, stimmst du zu? */
-  | { art: "bau-frage"; nr: number }
+  /** Beide: Ich will das Level zu zweit probieren, stimmst du zu? `ab` wie bei "start": "Ab hier", fehlt es, von vorn. */
+  | { art: "bau-frage"; nr: number; ab?: number }
   | { art: "bau-antwort"; nr: number; ja: boolean }
   /** Gastgeber -> Gast: Geschafft, mit dieser Pruefsumme. Darf dein Name mit in den Markt? */
   | { art: "zusage-bitte"; summe: string }
@@ -290,6 +293,8 @@ export const EMOTES = 3;
 const nat = (v: unknown, bis = 0xffffffff): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= bis;
 const summeForm = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}$/.test(v);
 const kurz = (v: unknown, form: RegExp): v is string => typeof v === "string" && form.test(v);
+/** Eine Rettungsfahne fuer "Ab hier", oder nichts (von vorn). Ein Level hat weit weniger als 255. */
+const abForm = (v: unknown): boolean => v === undefined || nat(v, 255);
 
 /** Eine Steuernachricht des anderen Geraets - oder null. */
 export function steuerLesen(text: unknown): Steuer | null {
@@ -313,9 +318,9 @@ export function steuerLesen(text: unknown): Steuer | null {
         ? { art: "pong", t: o["t"], lauf, bild: o["bild"], blick: o["blick"] } : { art: "pong", t: o["t"], lauf, bild: o["bild"] };
     case "start":
       return nat(lauf, 255) && kurz(o["level"], /^[a-z0-9-]{1,32}$/) && summeForm(o["levelPruefsumme"])
-          && nat(o["startwert"]) && nat(o["verzoegerung"], 60)
+          && nat(o["startwert"]) && nat(o["verzoegerung"], 60) && abForm(o["ab"])
         ? { art: "start", lauf, level: o["level"], levelPruefsumme: o["levelPruefsumme"], startwert: o["startwert"],
-            verzoegerung: o["verzoegerung"] } : null;
+            verzoegerung: o["verzoegerung"], ...(o["ab"] ? { ab: o["ab"] as number } : {}) } : null;
     case "bereit": return nat(lauf, 255) ? { art: "bereit", lauf } : null;
     case "summe": case "geladen":
       return nat(lauf, 255) && nat(o["epoche"], 255) && nat(o["bild"]) && summeForm(o["summe"])
@@ -340,7 +345,7 @@ export function steuerLesen(text: unknown): Steuer | null {
       return inBereich(o["x"], -10, 500) && inBereich(o["z"], -10, 30) && istWerkzeugName(o["w"]) && inBereich(o["s"], -10, 500)
         ? { art: "zeiger", x: o["x"], z: o["z"], w: o["w"], s: o["s"] } : null;
     case "zeiger-weg": return { art: "zeiger-weg" };
-    case "bau-frage": return nat(o["nr"], 0xffff) ? { art: "bau-frage", nr: o["nr"] } : null;
+    case "bau-frage": return nat(o["nr"], 0xffff) && abForm(o["ab"]) ? { art: "bau-frage", nr: o["nr"], ...(o["ab"] ? { ab: o["ab"] as number } : {}) } : null;
     case "bau-antwort": return nat(o["nr"], 0xffff) && typeof o["ja"] === "boolean" ? { art: "bau-antwort", nr: o["nr"], ja: o["ja"] } : null;
     case "zusage-bitte": return summeForm(o["summe"]) ? { art: "zusage-bitte", summe: o["summe"] } : null;
     case "zusage":

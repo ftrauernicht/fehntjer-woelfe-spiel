@@ -92,6 +92,8 @@ const KLEINER_NACH = 4;
 
 export interface LaufStart {
   lauf: number; level: string; levelPruefsumme: string; startwert: number; verzoegerung: number;
+  /** Probieren "Ab hier" aus dem Levelmaker: an dieser Rettungsfahne (Nachtrag zu ADR 0094). Fehlt: am Start. */
+  ab?: number;
 }
 
 /** Was der Gleichlauf nach aussen meldet (Anzeige, Pruefwerkzeug). */

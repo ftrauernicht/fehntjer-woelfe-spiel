@@ -159,10 +159,46 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
     const ent = entwurfMachen("mrkt0001", id1, Date.now(), true, PLAN);
     await werten(`localStorage.setItem("fehntjer-woelfe:entwurf:mrkt0001", ${jsWert(entwurfText(ent))})`);
     await werten(`(async () => { const t = await ${MODUL("levelmaker-tuer")}; await t.levelmakerOeffnen(messhaken.scene.getScenes(true)[0], { zurueck: { entwurf: "mrkt0001", sicht: 0 } }); })()`);
-    pruefe(await bis(`g.scene.isActive("levelmaker") && g.scene.getScene("levelmaker").cameras?.main && g.scene.getScene("levelmaker").seite === "bau" && g.scene.getScene("levelmaker").knoepfe.some((x) => x.name === "probieren")`, 60000),
+    pruefe(await bis(`g.scene.isActive("levelmaker") && g.scene.getScene("levelmaker").cameras?.main && g.scene.getScene("levelmaker").seite === "bau" && g.scene.getScene("levelmaker").knoepfe.some((x) => x.name === "von-vorn")`, 60000),
       "der Entwurf ist im Levelmaker offen");
-    await klick("levelmaker", "probieren");
-    pruefe(await bis(`s?.sys.isActive() && s.wolf?.body && s.probieren?.ab === 0`), "Probieren vom Start aus");
+    // „Ab hier“ zaehlt nicht fuer den Markt (Nachtrag zu ADR 0094): ein Satz beim Start und am Ziel, nichts am Entwurf.
+    await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${50 * 48})`);
+    await schlaf(300);
+    await klick("levelmaker", "ab-hier");
+    pruefe(await bis(`s?.sys.isActive() && s.wolf?.body && s.probieren?.ab > 0 && !s.laufbuch`), "„Ab hier“ beginnt an einer Fahne und schreibt keinen Lauf mit");
+    pruefe(await bis(`s.hinweisText.visible && s.hinweisText.text.includes("Du startest an einer Fahne.\\nFür den Markt zählt nur „Von vorn“.")`),
+      "beim Start im Auftrag: „Du startest an einer Fahne. Für den Markt zählt nur „Von vorn“.“");
+    await foto("5a-ab-hier-start");
+    await werten(`(() => { const s = messhaken.scene.getScene("probe"); s.gefuellt = 999; s.getreten = 99;
+      s.wolf.body.reset(s.level.STADION.x * 48 - 96, s.wolf.y); })()`);
+    await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+    const abHierZiel = await bis(`s.geschafft`, 10000);
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+    await schlaf(1200);
+    const abHierText = await wert(`s.ausText.text`);
+    pruefe(abHierZiel && abHierText.includes("Für den Markt zählt nur „Von vorn“.") && !abHierText.includes("im Markt zeigen") && !(await wert(`!!s.durchgespielt`)),
+      `„Ab hier“ bis ins Ziel: „Für den Markt zählt nur „Von vorn“.“, kein Lauf fuer den Markt (${JSON.stringify(abHierText)})`);
+    await foto("5b-ab-hier-ziel");
+    await taste("Enter", "Enter", 13);
+    await bis(`g.scene.getScene("levelmaker")?.sys.isActive() && g.scene.getScene("levelmaker").seite === "bau"`);
+    pruefe(!(await werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:entwurf:mrkt0001")).durchgespielt`)), "am Entwurf haengt danach kein Lauf");
+    await werten(`messhaken.scene.getScene("levelmaker").scene.start("menue")`);
+    await bis(`m?.sys.isActive() && m.seite === "start"`);
+    await klick("menue", "markt");
+    await bis(`k?.sys.isActive() && k.zustand === "da"`);
+    await klick("levelmarkt", "reiter-meine");
+    await bis(`k.zustand === "da" && k.reiter === "meine"`);
+    await klick("levelmarkt", "einreichen");
+    await bis(`k.seite === "einreichen" && k.knoepfe.some((x) => x.name === "entwurf-mrkt0001")`);
+    pruefe((await texte("levelmarkt")).includes("Noch nicht geschafft"), "„Level einreichen“ nach „Ab hier“: „Noch nicht geschafft“");
+    await klick("levelmarkt", "entwurf-mrkt0001");
+    pruefe(await bis(`k.seite === "einreichen" && k.hinweisText?.text === "Schaff es erst selbst: Im Levelmaker auf „Von vorn“, bis ins Ziel."`),
+      "… antippen fuehrt nicht zum Einreichen: „Schaff es erst selbst: Im Levelmaker auf „Von vorn“, bis ins Ziel.“");
+    await foto("5c-ab-hier-nicht-einreichen");
+    await werten(`(async () => { const t = await ${MODUL("levelmaker-tuer")}; await t.levelmakerOeffnen(messhaken.scene.getScenes(true)[0], { zurueck: { entwurf: "mrkt0001", sicht: 0 } }); })()`);
+    await bis(`g.scene.isActive("levelmaker") && g.scene.getScene("levelmaker").cameras?.main && g.scene.getScene("levelmaker").seite === "bau" && g.scene.getScene("levelmaker").knoepfe.some((x) => x.name === "von-vorn")`, 60000);
+    await klick("levelmaker", "von-vorn");
+    pruefe(await bis(`s?.sys.isActive() && s.wolf?.body && s.probieren?.ab === 0`), "„Von vorn“: vom Start aus");
     const hand = await vonHand();
     pruefe(hand.geschafft && hand.mitBuch && hand.durch === hand.bilder, `von Hand bis ins Ziel: ${hand.bilder} Bilder, mitgeschrieben (${hand.durch})`);
     pruefe(hand.text.includes("Jetzt kannst du es im Markt zeigen."), "am Ziel: „Jetzt kannst du es im Markt zeigen.“");
@@ -202,8 +238,8 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
     await werten(`localStorage.setItem("fehntjer-woelfe:entwurf:mrkt0002", ${jsWert(entwurfText(ent2))})`);
     await werten(`(async () => { const t = await ${MODUL("levelmaker-tuer")}; await t.levelmakerOeffnen(messhaken.scene.getScenes(true)[0], { zurueck: { entwurf: "mrkt0002", sicht: 0 } }); })()`);
     await schlaf(500);
-    await bis(`g.scene.isActive("levelmaker") && g.scene.getScene("levelmaker").cameras?.main && g.scene.getScene("levelmaker").seite === "bau" && g.scene.getScene("levelmaker").knoepfe.some((x) => x.name === "probieren")`, 60000);
-    await klick("levelmaker", "probieren");
+    await bis(`g.scene.isActive("levelmaker") && g.scene.getScene("levelmaker").cameras?.main && g.scene.getScene("levelmaker").seite === "bau" && g.scene.getScene("levelmaker").knoepfe.some((x) => x.name === "von-vorn")`, 60000);
+    await klick("levelmaker", "von-vorn");
     pruefe(await bis(`m?.sys.isActive() && m.seite === "spieler2"`), "zu zweit: erst „Wer ist Spieler 2?“");
     await klick("menue", "ohne");
     pruefe(await bis(`s?.sys.isActive() && s.wolf?.body && s.woelfe.length === 2 && s.probieren?.ab === 0`), "zwei Woelfe, Probieren vom Start aus");

@@ -96,6 +96,9 @@ import { Ereignisbuch, Steckwaechter, sturzGrund, beruehrGrund, ballGrund, steck
          type Ereignis, type Was, type TodGrund, type TrefferGrund, type SteckLage }
   from "../logik/ereignisse.js";
 
+/** Nach einem Lauf "Ab hier" aus dem Levelmaker: Nur "Von vorn" bringt ein Level in den Markt. */
+const NUR_VON_VORN = "Für den Markt zählt nur „Von vorn“.";
+
 /** Was werkzeug/atlas.mjs in wolf-animationen.json schreibt. */
 type AtlasInfo = {
   hoeheImStand: number; kachel: number; zoom: number;
@@ -3241,7 +3244,8 @@ export class SzeneProbe extends Phaser.Scene {
       titel: LEVEL_LISTE.some((e) => e.name === this.levelName)
         ? `Level ${LEVEL_LISTE.findIndex((e) => e.name === this.levelName) + 1}: ${levelEintrag(this.levelName)!.titel}`
         : levelEintrag(this.levelName)!.titel,
-      ...(levelEintrag(this.levelName)!.tipp ? { tipp: levelEintrag(this.levelName)!.tipp! } : {}),
+      // Probieren "Ab hier": statt eines Tipps der Satz, dass dieser Lauf nicht fuer den Markt zaehlt.
+      ...(this.abHierSatz() ? { tipp: this.abHierSatz()! } : levelEintrag(this.levelName)!.tipp ? { tipp: levelEintrag(this.levelName)!.tipp! } : {}),
       gefuellt: this.gefuellt, getreten: this.getreten,
       kachelnBisTor: this.level.STADION.x - this.wolf.x / W.KACHEL,
       seitOffen: this.torOffenAb === null ? null : this.uhr - this.torOffenAb,
@@ -3625,6 +3629,15 @@ export class SzeneProbe extends Phaser.Scene {
     if (this.probieren) { this.zumBauen(); return; }
     if (this.marktLevel) { this.zumMarkt(); return; }
     this.scene.start("auswahl", { level: this.levelName, spieler: this.spielerZahl });
+  }
+
+  /**
+   * Probieren "Ab hier" (Nachtrag zu ADR 0094) zaehlt nicht fuer den Markt. Das Kind erfaehrt es beim
+   * Start im Auftrag und am Ziel; ohne Markt im Bau gibt es nichts zu sagen.
+   */
+  private abHierSatz(): string | null {
+    if (!this.probieren?.ab || !marktDa()) return null;
+    return `${this.woelfe.length > 1 ? "Ihr startet" : "Du startest"} an einer Fahne.\n${NUR_VON_VORN}`;
   }
 
   /** Zurueck in den Levelmaker, an dieselbe Stelle - ganz geschafft mit dem Lauf fuer den Markt. */
@@ -4424,7 +4437,8 @@ export class SzeneProbe extends Phaser.Scene {
       const naechstes = naechstesLevel(this.levelName);
       if (this.probieren) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (this.durchgespielt && marktDa() ? "\nJetzt kannst du es im Markt zeigen."
-          : this.fern && this.probieren?.ab === 0 && marktDa() ? "\nJetzt könnt ihr es im Markt zeigen." : "")
+          : this.fern && this.probieren?.ab === 0 && marktDa() ? "\nJetzt könnt ihr es im Markt zeigen."
+          : this.probieren?.ab && marktDa() ? `\n${NUR_VON_VORN}` : "")
         + (this.touchKnoepfe?.sichtbar ? "\n\nAls Nächstes: zurück zum Bauen" : "\n\nEnter: zurück zum Bauen\nR: nochmal")).setVisible(true);
       else if (this.marktLevel) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (marktNeu ? "\nZum ersten Mal geschafft!" : "")

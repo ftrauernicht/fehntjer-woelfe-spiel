@@ -58,7 +58,8 @@ export interface ZusammenSzene {
 }
 
 export interface Zeiger { x: number; z: number; w: string; s: number; zeit: number }
-export interface BauFrage { von: "ich" | "er"; nr: number; seit: number }
+/** Eine Frage zum Probieren; `ab` ist die Rettungsfahne, an der der Lauf beginnt (0: von vorn). */
+export interface BauFrage { von: "ich" | "er"; nr: number; seit: number; ab: number }
 
 export class Zusammen implements BauAnschluss {
   readonly rolle: "halter" | "gast";
@@ -142,14 +143,16 @@ export class Zusammen implements BauAnschluss {
 
   /**
    * Ein Level zu zweit probieren: fragen, oder - wenn der andere schon gefragt hat - zusagen.
-   * Gibt zurueck, was die Szene dem Kind sagt.
+   * `ab`: "Von vorn" (0) oder die Fahne zu "Ab hier". Wer fragt, bestimmt sie; fragen beide
+   * zugleich, gilt die des Halters. Gibt zurueck, was die Szene dem Kind sagt.
    */
-  probierenFragen(): string {
+  probierenFragen(ab = 0): string {
     if (!this.verbunden || !this.partnerDa) return "Probieren zu zweit geht nur, wenn ihr beide da seid.";
     if (this.frage?.von === "er") { this.antworten(true); return "Los geht's!"; }
     if (this.frage?.von === "ich") return `Warte auf ${this.partnerName} …`;
-    this.frage = { von: "ich", nr: this.frageNr = (this.frageNr + 1) & 0xffff, seit: Date.now() };
-    this.fern.sitzung?.bauSenden({ art: "bau-frage", nr: this.frage.nr });
+    this.frage = { von: "ich", nr: this.frageNr = (this.frageNr + 1) & 0xffff, seit: Date.now(), ab };
+    // Von vorn wie bisher ohne `ab`: Die Nachricht bleibt dann genau die der FASSUNG 4.
+    this.fern.sitzung?.bauSenden({ art: "bau-frage", nr: this.frage.nr, ...(ab ? { ab } : {}) });
     this.frageUhrStellen();
     return `Warte auf ${this.partnerName} …`;
   }
@@ -161,7 +164,7 @@ export class Zusammen implements BauAnschluss {
     this.frage = null;
     this.frageUhrWeg();
     this.fern.sitzung?.bauSenden({ art: "bau-antwort", nr: f.nr, ja });
-    if (ja && this.rolle === "halter") this.losProbieren();
+    if (ja && this.rolle === "halter") this.losProbieren(f.ab);
     this.szene?.vonAussen();
   }
 
@@ -179,10 +182,10 @@ export class Zusammen implements BauAnschluss {
 
   private frageUhrWeg(): void { if (this.frageUhr) clearTimeout(this.frageUhr); this.frageUhr = null; }
 
-  /** Halter: den Lauf zu zweit starten. Die Sitzung fragt dafuer levelVorbereiten. */
-  private losProbieren(): void {
+  /** Halter: den Lauf zu zweit starten, an Fahne `ab`. Die Sitzung fragt dafuer levelVorbereiten. */
+  private losProbieren(ab: number): void {
     this.speichern();
-    this.fern.sitzung?.levelWaehlen(BAUPLAN_LEVEL);
+    this.fern.sitzung?.levelWaehlen(BAUPLAN_LEVEL, ab);
   }
 
   // --- BAUANSCHLUSS (von fern-spiel.ts) -----------------------------------------------------
@@ -214,12 +217,13 @@ export class Zusammen implements BauAnschluss {
       case "bau-frage": {
         // Beide wollen: Das ist ein Ja.
         if (this.frage?.von === "ich") {
+          const meins = this.frage.ab;
           this.frage = null; this.frageUhrWeg();
-          if (this.rolle === "halter") this.losProbieren();
+          if (this.rolle === "halter") this.losProbieren(meins);
           else this.fern.sitzung?.bauSenden({ art: "bau-antwort", nr: n.nr, ja: true });
           return;
         }
-        this.frage = { von: "er", nr: n.nr, seit: Date.now() };
+        this.frage = { von: "er", nr: n.nr, seit: Date.now(), ab: n.ab ?? 0 };
         this.frageUhrStellen();
         this.szene?.vonAussen();
         return;
@@ -229,7 +233,7 @@ export class Zusammen implements BauAnschluss {
         if (!f || f.von !== "ich" || f.nr !== n.nr) return;
         this.frage = null; this.frageUhrWeg();
         if (!n.ja) this.szene?.hinweis(`${groß(this.partnerName)} will gerade nicht.`);
-        else if (this.rolle === "halter") this.losProbieren();
+        else if (this.rolle === "halter") this.losProbieren(f.ab);
         else this.szene?.hinweis("Gleich geht es los …");
         this.szene?.vonAussen();
         return;
@@ -253,6 +257,8 @@ export class Zusammen implements BauAnschluss {
 
   geschafft(f: FernLauf): void {
     if (this.rolle !== "halter" || !this.entwurfId) return;
+    // Nur ein Lauf von vorn ist ein Beweis fuer den Markt; "Ab hier" zaehlt nicht (Nachtrag zu ADR 0094).
+    if (this.fern.sitzung?.start?.ab) return;
     const lauf = laufAusFern(f);
     // Nur wenn es genau der Bau ist, der im Entwurf liegt (durchgespieltMerken prueft die Pruefsumme).
     if (lauf && durchgespieltMerken(this.entwurfId, lauf)) this.zusagePruefen();

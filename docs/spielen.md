@@ -165,21 +165,24 @@ sich), `?levelmaker` holt beide zurück.
   das Wort dazu steht kurz oben. Was ein Baustein braucht, bringt er mit: Der Kahn gräbt seinen Graben,
   die Flügelbremse stellt ihre Mühle dazu. Bilder, die nur eine Kulisse hat (Hafen, Meer, Moor, Dorf),
   lädt der Levelmaker erst, wenn ein Baustein sie braucht. Oben „← Fertig“, Rückgängig ↶,
-  Wiederholen ↷ und „▶ Probieren“, darunter das ganze Level klein: Antippen springt dorthin. Mit der
-  Tastatur: Esc zurück, Strg+Z, Strg+Y, Pfeile.
+  Wiederholen ↷, „▶ Von vorn“ und „▶ Ab hier“, darunter das ganze Level klein: Antippen springt
+  dorthin. Mit der Tastatur: Esc zurück, Strg+Z, Strg+Y, Pfeile.
 - **Was die Regeln sagen**, steht oben in der Sicht, rot, wenn etwas nicht geht; Antippen springt zur
   Stelle. Zwischen Kanten, die nur mit einem Sprung zu erreichen sind, steht ein Bogen: grün „Sprung
   passt“, rot „Zu weit“ oder „Zu hoch“. Was fährt (Kahn, Wagen, Lore …), zählt dabei als Boden;
   rot wird es nur an Wegen (Boden, Plattform, Steg, Dinge), nicht an Dach oder Galerie eines Bausteins.
   Fahnen und Pokalgrenzen setzt der Levelmaker selbst.
-- **Probieren** (erst mit Ziel und mindestens drei Bällen) beginnt an der Fahne vor der Stelle, die man gerade sieht; zu zweit wählt
-  vorher Spieler 2 sein Profil. Am Ende oder über die Pause geht es zurück zum Bauen, an dieselbe Stelle.
+- **Probieren** (erst mit Ziel und mindestens drei Bällen): „▶ Von vorn“ beginnt immer am Start.
+  „▶ Ab hier“ beginnt an der ersten Fahne in der linken Bildhälfte, sonst an der letzten davor; über
+  ihr steht im Bau das Schild „Ab hier“, am Anfang des Levels ist es der Start. Zu zweit wählt vorher
+  Spieler 2 sein Profil. Am Ende oder über die Pause geht es zurück zum Bauen, an dieselbe Stelle.
   Probieren bringt keine Medaille, keine Fanshop-Punkte und keinen Fortschritt.
 - **Gespeichert** wird nach jeder Änderung, nur auf diesem Gerät. Wer ein Profil löscht, löscht seine
   Entwürfe mit.
-- **Für den Markt** merkt sich ein Entwurf den Lauf, wenn das Kind ihn beim Probieren vom Start bis ins
-  Ziel geschafft hat („Jetzt kannst du es im Markt zeigen.“). Ändert es danach etwas, passt der Lauf
-  nicht mehr, und es muss wieder durchspielen.
+- **Für den Markt** merkt sich ein Entwurf den Lauf, wenn das Kind es mit „Von vorn“ bis ins Ziel
+  geschafft hat („Jetzt kannst du es im Markt zeigen.“). Ein Lauf „Ab hier“ zählt nicht; das sagt das
+  Spiel beim Start und am Ziel („Für den Markt zählt nur „Von vorn“.“). Ändert das Kind danach etwas,
+  passt der Lauf nicht mehr, und es muss wieder durchspielen.
 - **Nur im Entwicklungsserver** steht auf der Liste „Eingebaut (DEV)“: Jedes eingebaute Level öffnet sich
   dort im Levelmaker, „Sichern“ lädt es als Bauplan herunter, unverändert mit derselben Prüfsumme.
 

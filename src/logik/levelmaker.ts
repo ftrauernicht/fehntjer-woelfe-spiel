@@ -835,12 +835,19 @@ export function teilSetzen(bau: Bau, artId: string, x: number, zeile: number, bi
 }
 
 /**
- * WO DAS PROBIEREN BEGINNT: an der letzten Rettungsfahne vor der Mitte des Bildes,
- * das gerade zu sehen ist. Am Anfang des Levels ist das der Start.
+ * WO "AB HIER" BEGINNT (Nachtrag zu ADR 0094): an der ersten Rettungsfahne in der linken
+ * Haelfte des Bildes; steht dort keine, an der letzten Fahne links davon. So steht die
+ * Startfahne fast immer im Bild, und alles rechts von ihr, was man sieht, kommt im Lauf dran.
+ * Am Anfang des Levels ist das der Start. "Von vorn" fragt nicht, es ist immer Fahne 0.
+ * `links` und `mitte` in Kacheln; `rettung` aufsteigend, wie bauZuLevel sie legt.
  */
-export function probierFahne(rettung: readonly number[], sichtMitte: number): number {
+export function abHierFahne(rettung: readonly number[], links: number, mitte: number): number {
   let ab = 0;
-  for (const [i, x] of rettung.entries()) if (x <= sichtMitte) ab = i;
+  for (const [i, x] of rettung.entries()) {
+    if (x > mitte) break;
+    ab = i;
+    if (x >= links) break;
+  }
   return ab;
 }
 

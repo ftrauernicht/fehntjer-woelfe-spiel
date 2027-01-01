@@ -8,7 +8,8 @@
  *   2. Im Browser, wie ein Kind mit dem Finger: Kachel ohne Parameter da, Notausschalter
  *      `?levelmaker=aus` und zurueck (ADR 0104); Kachel gesperrt, frei, von den
  *      Eltern frei; ohne Online grau; anlegen, Bausteine antippen, Rueckgaengig,
- *      gruene und rote Sprunganzeige, Probieren und zurueck an dieselbe Stelle,
+ *      gruene und rote Sprunganzeige, „Von vorn“ und „Ab hier“ (Leiste ohne Ueberlappung,
+ *      Graben nah am Start, Schild „Ab hier“, zu zweit) und zurueck an dieselbe Stelle,
  *      Entwurf ablegen, wieder laden, kaputter Entwurf daneben; Probieren bringt
  *      keine Punkte, keinen Fortschritt.
  *   3. Ein Beispiellevel (klein, 250 Kacheln), im Levelmaker angetippt, mit
@@ -79,6 +80,12 @@ console.log("1. Die Rechnung");
   pruefe(G.bronze < G.silber && G.silber < G.gold && G.torBaelle >= 1, `Pokalgrenzen aus den Baellen: ${G.bronze}/${G.silber}/${G.gold}, Tor ${G.torBaelle}`);
   pruefe(plan.level.RETTUNG[0] === 2 && plan.level.RETTUNG.some((r) => r > 44 && r < 50), `Rettungspunkte: am Start und hinter dem Wasser (${plan.level.RETTUNG.join(", ")})`);
   pruefe(marktRegeln(plan, TEILE).every((r) => r.stufe !== "fehler" || r.ok), "keine roten Regeln im fertigen Level");
+  // "Ab hier" (Nachtrag zu ADR 0094): erste Fahne in der linken Bildhaelfte, sonst die letzte links davon.
+  const F = [2, 12.5, 46, 86];
+  pruefe(LM.abHierFahne(F, -2, 14) === 0, "„Ab hier“ am Anfang: der Start, auch wenn die Fahne hinter dem Graben schon vor der Mitte steht");
+  pruefe(LM.abHierFahne(F, 30, 48) === 2 && LM.abHierFahne(F, 40, 56) === 2 && LM.abHierFahne(F, 50, 66) === 2 && LM.abHierFahne(F, 88, 104) === 3,
+    "gescrollt: die erste Fahne in der linken Haelfte, sonst die letzte davor");
+  pruefe(LM.abHierFahne(F, 8, 24) === 1 && LM.abHierFahne(F, 13, 29) === 1 && LM.abHierFahne([2], 100, 116) === 0, "ohne Fahne im Bild: die davor; nur der Start: der Start");
   const r = LM.radieren(b, 80, 12, TEILE);
   pruefe(!("hinweis" in r) && r.bau.fuechse.length === 0, "der Radierer nimmt den Fuchs weg");
   pruefe("hinweis" in LM.radieren(b, 3, 12, TEILE), "den Start radiert er nicht");
@@ -247,7 +254,7 @@ async function beispielBauen() {
   // Im Levelmaker: Probieren vom Start aus, dann die Folge.
   await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
   const vorher = { erfolge: await werten(PROFIL("erfolge")), fanshop: await werten(PROFIL("fanshop")) };
-  await lmKnopf("probieren");
+  await lmKnopf("von-vorn");
   pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === 0`, 20000), "Probieren vom Start aus");
   const imSpiel = await werten(`messhaken.scene.getScene("probe").laufAbspielen(${JSON.stringify(lauf)})`, 600_000);
   pruefe(imSpiel.ende === "geschafft", `im Levelmaker mit der festen Folge gespielt: ${imSpiel.ende}, ${imSpiel.bilder} Bilder, ${imSpiel.rang}, ${imSpiel.baelle} Baelle`);
@@ -403,7 +410,7 @@ try {
   await werkzeug("ziel");
   r = await regeln();
   pruefe(r.befunde[0]?.text === "Stell das Ziel auf.", "ohne Ziel: „Stell das Ziel auf.“");
-  await lmKnopf("probieren");
+  await lmKnopf("von-vorn");
   pruefe(await bis(`l.letzterHinweis === "Stell erst das Ziel auf."`) && !(await wert(`g.scene.isActive("probe")`)), "ohne Ziel kein Probieren");
   await weltTipp(230, 12);
   b = await bau();
@@ -412,15 +419,25 @@ try {
   pruefe(!r.befunde.some((x) => x.rot), `keine rote Regel mehr (${r.befunde.map((x) => x.text).join(" | ") || "alles passt"})`);
   await foto("9-bau-ziel");
 
-  // --- PROBIEREN UND ZURUECK
+  // --- PROBIEREN UND ZURUECK: zwei feste Knoepfe (Nachtrag zu ADR 0094)
+  const leiste = await wert(`l.knoepfe.filter((k) => k.y < 64).map((k) => ({ n: k.name, l: k.x - k.b / 2, r: k.x + k.b / 2 })).sort((a, b) => a.l - b.l)`);
+  pruefe(gleich(leiste.map((k) => k.n).filter((n) => ["rueckgaengig", "wiederholen", "von-vorn", "ab-hier"].includes(n)), ["rueckgaengig", "wiederholen", "von-vorn", "ab-hier"])
+    && !(await lmNamen()).includes("probieren"), `oben „↶“, „↷“, „▶ Von vorn“, „▶ Ab hier“ statt „▶ Probieren“ (${leiste.map((k) => k.n).join(", ")})`);
+  pruefe(leiste.every((k, i) => i === 0 || k.l >= leiste[i - 1].r) && leiste.at(-1).r <= await wert(`l.scale.width`),
+    `die Knoepfe oben ueberlappen nicht und passen ins Bild (${leiste.map((k) => `${k.n} ${k.l}–${k.r}`).join(", ")})`);
   await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${60 * 48})`);
   await zweiBilder();
-  const sicht = await wert(`l.welt.midPoint.x / 48`);
-  await lmKnopf("probieren");
-  pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren`, 20000), "„Probieren“ startet das Level");
-  const start = await wert(`({ x: s.wolf.x / 48, rettung: s.level.RETTUNG, ab: s.probieren.ab })`);
-  pruefe(start.ab > 0 && Math.abs(start.x - start.rettung[start.ab]) < 3 && start.rettung[start.ab] <= sicht,
-    `der Wolf steht an der Fahne vor der Stelle, die zu sehen war (Sicht ${sicht.toFixed(1)}, Fahne ${start.rettung[start.ab]}, Wolf ${start.x.toFixed(1)})`);
+  const sicht = await wert(`l.welt.midPoint.x / 48`), links = await wert(`l.welt.worldView.x / 48`), abSoll = await wert(`l.abHier()`);
+  pruefe(abSoll > 0 && await wert(`l.children.list.some((o) => o.name === "ab-hier-schild" && o.visible)`),
+    `gescrollt: das Schild „Ab hier“ steht an Fahne ${abSoll}`);
+  await foto("9b-ab-hier-schild");
+  await lmKnopf("ab-hier");
+  pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren`, 20000), "„Ab hier“ startet das Level");
+  const start = await wert(`({ x: s.wolf.x / 48, rettung: s.level.RETTUNG, ab: s.probieren.ab, laufbuch: !!s.laufbuch })`);
+  const fahne = start.rettung[start.ab], erste = start.rettung.find((x) => x >= links && x <= sicht);
+  pruefe(start.ab === abSoll && Math.abs(start.x - fahne) < 3 && (erste !== undefined ? fahne === erste : fahne < links && start.rettung[start.ab + 1] > sicht),
+    `der Wolf steht an der Fahne mit dem Schild: erste in der linken Bildhaelfte oder die davor (Bild ${links.toFixed(1)}–${sicht.toFixed(1)}, Fahne ${fahne}, Wolf ${start.x.toFixed(1)})`);
+  pruefe(!start.laufbuch, "„Ab hier“ schreibt keinen Lauf fuer den Markt mit");
   await schlaf(600);
   await foto("10-probieren");
   // Bis ins Ziel: Pokal voll, Baelle getreten, an das Tor gesetzt, rechts laufen.
@@ -440,9 +457,10 @@ try {
   pruefe(await bis(`g.scene.isActive("levelmaker") && l.seite === "bau" && !g.scene.isActive("probe")`, 20000), "Enter: zurueck zum Bauen");
   const sichtDanach = await wert(`l.welt.midPoint.x / 48`);
   pruefe(Math.abs(sichtDanach - sicht) < 1, `an derselben Stelle (${sicht.toFixed(1)} → ${sichtDanach.toFixed(1)})`);
-  // Mittendrin zurueck: Pause, „Zum Bauen“.
-  await lmKnopf("probieren");
-  await bis(`g.scene.isActive("probe") && s.wolf?.body`, 20000);
+  // Mittendrin zurueck: Pause, „Zum Bauen“. „Von vorn“ beginnt am Start, auch wenn die Sicht weiter hinten steht.
+  await lmKnopf("von-vorn");
+  pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === 0 && s.wolf.x / 48 < 6`, 20000),
+    `„Von vorn“ bei Sicht ${sicht.toFixed(1)}: der Wolf steht am Start`);
   await druck("Escape");
   await bis(`g.scene.isActive("pause")`);
   const pk = await wert(`g.scene.getScene("pause").knoepfe.filter((k) => k.name === "levels").map((k) => ({ x: k.x, y: k.y }))[0]`);
@@ -485,20 +503,20 @@ try {
   await werkzeug("ziel"); await weltTipp(100, 12);
   await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
   // Mit zwei Baellen geht Probieren noch nicht (Nachtrag zu ADR 0094: mindestens drei).
-  await lmKnopf("probieren");
+  await lmKnopf("von-vorn");
   await schlaf(400);
   pruefe(!(await wert(`g.scene.isActive("probe") || g.scene.isActive("menue")`)) && await wert(`l.letzterHinweis === "Leg noch mehr Bälle hin. Mindestens 3."`),
     `mit zwei Baellen: kein Probieren, Hinweis „Leg noch mehr Bälle hin. Mindestens 3.“ (${await wert("l.letzterHinweis")})`);
   await werkzeug("ball"); await weltTipp(20, 12);
   await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
-  await lmKnopf("probieren");
+  await lmKnopf("von-vorn");
   pruefe(await bis(`g.scene.isActive("menue") && m.seite === "spieler2"`, 20000), "Probieren zu zweit fragt erst: Wer ist Spieler 2?");
   await druck("Escape");
   pruefe(await bis(`g.scene.isActive("levelmaker") && l.seite === "bau"`, 20000), "Esc dort: zurueck zum Bauen");
-  await lmKnopf("probieren");
+  await lmKnopf("von-vorn");
   await bis(`g.scene.isActive("menue") && m.seite === "spieler2"`, 20000);
   await menueKnopf("ohne");
-  pruefe(await bis(`g.scene.isActive("probe") && s.woelfe?.length === 2 && s.probieren`, 20000), "„Ohne Profil“: beide Woelfe im Probelauf");
+  pruefe(await bis(`g.scene.isActive("probe") && s.woelfe?.length === 2 && s.probieren?.ab === 0`, 20000), "„Ohne Profil“: beide Woelfe im Probelauf, von vorn");
   await schlaf(500);
   await foto("14-probieren-zu-zweit");
   await druck("Escape");
@@ -511,7 +529,72 @@ try {
   await foto("15-zu-zweit-frage");
   await werten(`(() => { const p = messhaken.scene.getScene("pause"); p.ja(0); p.ja(1); })()`);
   pruefe(await bis(`g.scene.isActive("levelmaker") && l.seite === "bau" && !g.scene.isActive("probe")`, 20000), "aus dem Probelauf zu zweit zurueck zum Bauen");
+  // „Ab hier“ zu zweit: Die Fahne geht durch „Wer ist Spieler 2?“ hindurch.
+  await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${70 * 48})`);
+  await zweiBilder();
+  const abZwei = await wert(`l.abHier()`);
+  await lmKnopf("ab-hier");
+  await bis(`g.scene.isActive("menue") && m.seite === "spieler2"`, 20000);
+  await menueKnopf("ohne");
+  pruefe(abZwei > 0 && await bis(`g.scene.isActive("probe") && s.woelfe?.length === 2 && s.probieren?.ab === ${abZwei}
+    && s.woelfe.every((z) => Math.abs(z.wolf.x / 48 - s.level.RETTUNG[${abZwei}]) < 4)`, 20000),
+    `„Ab hier“ zu zweit: nach „Wer ist Spieler 2?“ stehen beide Woelfe an Fahne ${abZwei}`);
+  await druck("Escape");
+  await bis(`g.scene.isActive("pause")`);
+  await tipp(pk2.x, pk2.y, "pause");
+  await bis(`g.scene.getScene("pause").frage?.was === "levels"`);
+  await werten(`(() => { const p = messhaken.scene.getScene("pause"); p.ja(0); p.ja(1); })()`);
+  await bis(`g.scene.isActive("levelmaker") && l.seite === "bau" && !g.scene.isActive("probe")`, 20000);
   await lmKnopf("fertig"); await bis(`l.seite === "liste"`);
+
+  // --- GRABEN NAH AM START (Befund des Betreibers, 01.01.2027): „Von vorn“ beginnt am Start, „Ab hier“ passt zur Sicht.
+  {
+    const zumBauen = async () => {
+      await druck("Escape");
+      await bis(`g.scene.isActive("pause")`);
+      const k = await wert(`g.scene.getScene("pause").knoepfe.filter((k) => k.name === "levels").map((k) => ({ x: k.x, y: k.y }))[0]`);
+      await tipp(k.x, k.y, "pause");
+      return bis(`g.scene.isActive("levelmaker") && l.seite === "bau" && !g.scene.isActive("probe") && !g.scene.isActive("pause")`, 20000);
+    };
+    await lmKnopf("neu"); await bis(`l.seite === "anlegen"`);
+    await lmKnopf("typ-allein"); await lmKnopf("weiter"); await bis(`l.seite === "name"`);
+    await lmKnopf("bauen"); await bis(`l.seite === "bau"`);
+    await werkzeug("wasser"); await weltZiehen(8, 11, 13);
+    await werkzeug("wasser"); await weltZiehen(60, 63, 13);
+    await werkzeug("ball"); for (const x of [20, 24, 28]) await weltTipp(x, 12);
+    await werkzeug("ziel"); await weltTipp(140, 12);
+    await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
+    await zweiBilder();
+    const b = await bau(), r = await wert(`({ rettung: l.level.RETTUNG, links: l.welt.worldView.x / 48, mitte: l.welt.midPoint.x / 48, ab: l.abHier() })`);
+    pruefe(b.wasser.some(([v]) => v <= 9) && r.rettung[1] < 16 && r.rettung[1] <= r.mitte,
+      `ein Graben gleich hinter dem Start, seine Fahne (${r.rettung[1]}) steht schon vor der Bildmitte (${r.mitte.toFixed(1)})`);
+    pruefe(r.ab === 0 && !(await wert(`l.children.list.some((o) => o.name === "ab-hier-schild" && o.visible)`)),
+      "am Anfang ist „Ab hier“ der Start; ein Schild „Ab hier“ steht nicht neben „Start“");
+    await foto("16-graben-am-start");
+    await lmKnopf("von-vorn");
+    pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === 0 && s.wolf.x / 48 < 6`, 20000),
+      "„Von vorn“ bei einem Graben nah am Start: der Wolf steht am Start, vor dem Graben (Fahne 0)");
+    await schlaf(600);
+    await foto("17-von-vorn-graben");
+    pruefe(await zumBauen(), "zurueck zum Bauen");
+    await lmKnopf("ab-hier");
+    pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === 0`, 20000), "„Ab hier“ am Anfang geht auch: vom Start");
+    await zumBauen();
+    await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${75 * 48})`);
+    await zweiBilder();
+    const g = await wert(`({ links: l.welt.worldView.x / 48, mitte: l.welt.midPoint.x / 48, ab: l.abHier() })`);
+    const soll = r.rettung.findIndex((x) => x >= g.links && x <= g.mitte);
+    pruefe(g.ab > 0 && g.ab === soll, `gescrollt (Bild ${g.links.toFixed(1)}–${g.mitte.toFixed(1)}): „Ab hier“ ist die Fahne hinter dem zweiten Graben (${r.rettung[g.ab]})`);
+    await foto("18-ab-hier-gescrollt");
+    await lmKnopf("ab-hier");
+    pruefe(await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === ${g.ab} && Math.abs(s.wolf.x / 48 - s.level.RETTUNG[${g.ab}]) < 3`, 20000),
+      `„Ab hier“ gescrollt: der Wolf steht an Fahne ${g.ab}`);
+    pruefe(!(await wert(`!!s.laufbuch || !!s.durchgespielt`)), "ein Lauf „Ab hier“ schreibt nichts fuer den Markt mit");
+    await schlaf(600);
+    await foto("19-ab-hier-start");
+    await zumBauen();
+    await lmKnopf("fertig"); await bis(`l.seite === "liste"`);
+  }
 
   // --- PROFIL LOESCHEN: seine Entwuerfe gehen mit (Nachtrag zu ADR 0094), die der anderen bleiben.
   {
