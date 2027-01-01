@@ -196,7 +196,8 @@ async function marktEinrichten(db) {
  * gegen eine Sicht tauschen und nichts anlegen. Ohne diesen Lauf bleibt alles wie
  * bisher: Der Abgleich migriert beim Start selbst und besitzt seine Tabellen.
  */
-export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitstand_leser", korrektor = "leitstand_korrektor", ohne } = {}) {
+export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitstand_leser", korrektor = "leitstand_korrektor", moderator = "leitstand_moderator",
+  ohne, warnen = console.warn } = {}) {
   for (const r of dienstRollen) if (!ROLLENNAME.test(r)) throw new Error(`Kein gueltiger Rollenname: ${r}`);
   await einrichten(db);
   const dienst = [], hinweise = [];
@@ -224,7 +225,7 @@ export async function abgleichMigrieren(db, { dienstRollen = [], leser = "leitst
     });
     dienst.push(r);
   }
-  return { dienst, leser: await leitstandRechte(db, { leser, korrektor, ...(ohne ? { ohne } : {}) }), hinweise };
+  return { dienst, leser: await leitstandRechte(db, { leser, korrektor, moderator, warnen, ...(ohne ? { ohne } : {}) }), hinweise };
 }
 
 /**
@@ -328,6 +329,26 @@ export const KORREKTOR_SPALTEN = {
 };
 
 /**
+ * Was der MODERATOR des Leitstands am Markt darf (ADR 0101): eine NOLOGIN-Rolle, der die
+ * Funktionen markt_* im Schema des Leitstands gehoeren. Lesen, was die Moderation zeigt; den
+ * Status eines Levels und die Zahl seiner offenen Meldungen aendern, ein Level loeschen (die
+ * Stimmen, Meldungen und Favoriten daran gehen ueber ON DELETE CASCADE mit, das laeuft als
+ * Besitzer), Meldungen als erledigt markieren, Erbauer sperren und entsperren. Nie: den Lauf,
+ * den Stand eines Profils, WER gemeldet oder bewertet hat, ein Level anlegen.
+ */
+export const MODERATOR_SPALTEN = {
+  markt_level: {
+    lesen: ["id", "profil", "bauplan", "typ", "groesse", "kulisse", "name_eigenschaft", "name_ding", "merkmale", "status", "grund", "meldungen",
+      "eingereicht", "geprueft", "geaendert", "rang", "baelle", "zeit_ms"],
+    schreiben: ["status", "meldungen", "geaendert"], loeschen: true,
+  },
+  markt_meldung: { lesen: ["level_id", "grund", "zeit", "erledigt"], schreiben: ["erledigt"] },
+  markt_bewertung: { lesen: ["level_id", "fussbaelle"] },
+  markt_favorit: { lesen: ["level_id"] },
+  markt_sperre: { lesen: ["profil", "seit"], anlegen: ["profil", "seit"], loeschen: true },
+};
+
+/**
  * Der Leitstand liest einige Tabellen dieses Schemas - aber nicht selbst, sondern
  * ueber Funktionen, die seiner Rolle LESER gehoeren (NOLOGIN, leitstand/schema.mjs).
  * Nur sie bekommt hier Rechte, und nur auf die Spalten in LEITSTAND_SPALTEN. Laeuft
@@ -341,9 +362,13 @@ export const KORREKTOR_SPALTEN = {
  * Leitstands bekamen das in einer frueheren Fassung; es wird zurueckgenommen.
  * `korrektor`: die zweite NOLOGIN-Rolle des Leitstands (Stufe 2, KORREKTOR_SPALTEN); ohne
  * die Rolle passiert auch hier nichts.
+ * `moderator`: die dritte (Markt-Moderation, ADR 0101, MODERATOR_SPALTEN). Fehlt sie, obwohl es den
+ * Leser gibt, steht eine Warnung im Log, und der Abgleich startet trotzdem: Ein Nachtlauf soll nicht
+ * an einer Rolle scheitern, die nur der Leitstand braucht. Dessen Migration bricht dann ab.
  * Gibt zurueck, wem etwas gegeben wurde.
  */
-export async function leitstandRechte(db, { leser = "leitstand_leser", korrektor = "leitstand_korrektor", ohne = ["leitstand_dienst", "leitstand"] } = {}) {
+export async function leitstandRechte(db, { leser = "leitstand_leser", korrektor = "leitstand_korrektor", moderator = "leitstand_moderator",
+  ohne = ["leitstand_dienst", "leitstand"], warnen = console.warn } = {}) {
   const da = async (rolle) => !!rolle && ROLLENNAME.test(rolle)
     && (await db.abfrage("SELECT 1 FROM pg_roles WHERE rolname = $1", [rolle])).rows.length > 0;
   const eigen = (await db.abfrage(`SELECT pg_has_role(current_user, c.relowner, 'USAGE') AS ja FROM pg_class c
@@ -375,6 +400,23 @@ export async function leitstandRechte(db, { leser = "leitstand_leser", korrektor
       await q(`GRANT SELECT (${KORREKTOR_SPALTEN.lesen.join(", ")}), UPDATE (${KORREKTOR_SPALTEN.schreiben.join(", ")}) ON bestenliste_lauf TO ${korrektor}`);
     });
     vergeben.push(korrektor);
+  }
+  // Der Moderator (ADR 0101): die Spalten der Moderation am Markt, sonst nichts.
+  if (moderator && moderator !== leser && moderator !== korrektor && await da(moderator)) {
+    await db.transaktion(async (q) => {
+      if (!(await q("SELECT has_schema_privilege($1, $2, 'USAGE') AS ja", [moderator, schema])).rows[0].ja) await q(`GRANT USAGE ON SCHEMA ${s} TO ${moderator}`);
+      for (const t of Object.keys(LEITSTAND_SPALTEN)) await q(`REVOKE ALL ON ${t} FROM ${moderator}`);
+      for (const [t, r] of Object.entries(MODERATOR_SPALTEN)) {
+        await q(`REVOKE ALL ON ${t} FROM ${moderator}`);
+        const rechte = [`SELECT (${r.lesen.join(", ")})`, r.schreiben ? `UPDATE (${r.schreiben.join(", ")})` : null,
+          r.anlegen ? `INSERT (${r.anlegen.join(", ")})` : null, r.loeschen ? "DELETE" : null].filter(Boolean);
+        await q(`GRANT ${rechte.join(", ")} ON ${t} TO ${moderator}`);
+      }
+    });
+    vergeben.push(moderator);
+  } else if (moderator && vergeben.includes(leser)) {
+    warnen(`Leitstand: Die Rolle ${moderator} fehlt - die Markt-Moderation bekommt keine Rechte. Einmal anlegen: CREATE ROLE ${moderator} NOLOGIN;`
+      + " danach den Abgleich neu starten (oder abgleich-einrichten.mjs migrieren). Der Abgleich laeuft auch so.");
   }
   return vergeben;
 }

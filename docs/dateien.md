@@ -102,7 +102,7 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Freischaltung, Bauen, Sprunganzeige, Probieren ohne Punkte,
                                     Entwuerfe; ein Beispiellevel bitgleich ueber die Pruefseite (CI, ADR 0094)
                  levelmarkt-pruefen.mjs der Markt: Rechnung, Dienst ueber HTTP (Grenzen, Melden, Loeschen,
-                                    Migration); mit --browser im Spiel mit echtem Pruef-Arbeiter (CI, ADR 0099)
+                                    Migration, gesperrte Erbauer, erledigte Meldungen); mit --browser im Spiel mit echtem Pruef-Arbeiter (CI, ADR 0099)
                  levelmarkt-spiel.mjs  Teil 3 davon: einreichen nach Probieren von Hand, allein und zu zweit,
                                     Favorit ohne Netz, Punkte einmal, Schalter der Eltern, Fotos
                  sprung-huelle-pruefen.mjs Grenzfaelle der Sprung-Huelle im echten Spiel (CI)
@@ -160,13 +160,16 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     frische Bestaetigung, Ansichten mit "unter 5", Protokoll; Nachweise
                                     der Sicherheitspruefung (Aussperren, Zeilenrichtlinie, Besitzerrolle
                                     des Abgleichs); Eingriffe, Rueckgaengig, Rechte des Korrektors,
-                                    Bestenliste korrigieren, Signatur; PGlite, --pg-draht oder Postgres (CI, ADR 0096)
+                                    Bestenliste korrigieren, Signatur, Markt-Moderation mit Rechten des
+                                    Moderators; PGlite, --pg-draht oder Postgres (CI, ADR 0096, 0101)
                  leitstand-seite-pruefen.mjs die Seite des Leitstands in Chrome mit virtuellem Authenticator:
                                     einrichten, alle Bereiche, Eingriffe mit Grund und Rueckgaengig,
-                                    abmelden, wieder anmelden; CSP, Konsole,
+                                    Markt (zurueckholen, sperren, loeschen), abmelden, wieder anmelden; CSP, Konsole,
                                     Ueberlauf auf 390 x 844 und 1280 x 800; --fotos (CI, ADR 0096)
                  betreiber-pruefen.mjs der Teil "betreiber" ohne Browser: Namensregel, strenges Lesen, Bauen,
-                                    Overlay, Kontostand, Zusammenfuehren, Signatur Node -> Web Crypto (CI, ADR 0096)
+                                    Overlay, Kontostand, Zusammenfuehren, Signatur Node -> Web Crypto,
+                                    Skizze eines Marktlevels (CI, ADR 0096, 0101)
+                 markt-beispiel.mjs erfundene Marktlevel fuer die Pruefungen des Leitstands (ADR 0101)
                  passkey-attrappe.mjs ein Passkey in Software (ES256, CBOR) fuer die Pruefungen, mit
                                     Faelschungen auf Wunsch (ADR 0096)
 decisions/       Architecture Decision Records - das Warum
@@ -179,7 +182,9 @@ server/          abgleich-dienst.mjs  der Abgleich-Dienst: Node + Postgres, teil
                  leitstand/schema.mjs  sein Schema mit Besitzerrolle, Protokoll nur fortschreiben, 400 Tage; Lesen ueber Funktionen einer Rolle ohne Rechte
                  leitstand/anmeldung.mjs  WebAuthn, Einrichtungscode, Sitzungen, Schutz-Token, Bremsen (gueltige Anmeldung kommt immer durch)
                  leitstand/ansichten.mjs  Statistik (Gruppen unter 5 verborgen), Profile, Bestenliste, Fehler, Protokoll
-                 leitstand/aktionen.mjs  Eingriffe an Profilen und an der Bestenliste, je mit Grund, Protokoll und Rueckgaengig
+                 leitstand/aktionen.mjs  Eingriffe an Profilen und an der Bestenliste, je mit Grund, Protokoll und Rueckgaengig; Register fuer weitere Teile
+                 leitstand/markt.mjs  Moderation des Markts: Liste, Detail, entziehen, zurueckholen, loeschen, Erbauer sperren (ADR 0101)
+                 leitstand/markt-bild.mjs  Skizze eines Marktlevels aus dem Bauplan (Flaechen und Punkte fuer ein SVG)
                  leitstand/signatur.mjs  Namen signieren (ECDSA P-256), Schluessel erzeugen
                  leitstand/stand.mjs  gespeicherten Stand eines Profils lesen
                  betreiber-teil.mjs  der Abgleich baut den Teil "betreiber" aus den Eingriffen, vermerkt die Zustellung

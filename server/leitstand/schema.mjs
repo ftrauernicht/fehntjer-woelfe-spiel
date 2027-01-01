@@ -270,6 +270,135 @@ const MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.bestenliste_eintraege(text, text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.lauf_zeilen(bigint) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint) FROM PUBLIC;`,
+  // 4: Moderation des Markts (ADR 0101). Die Tabellen gehoeren dem Abgleich (levelmarkt-schema.mjs,
+  // "moderation-1"); gelesen und geaendert werden sie nur ueber diese Funktionen. Sie gehoeren dem
+  // MODERATOR (NOLOGIN), der dort nur die Spalten aus MODERATOR_SPALTEN (datenbank.mjs) darf - nie
+  // den Lauf, nie den Stand eines Profils, nie, wer gemeldet oder bewertet hat. Jede Aenderung als
+  // "von - nach" (vergleichen und setzen): Was sich inzwischen geaendert hat, bleibt stehen (0 Zeilen).
+  (S, A) => `
+   CREATE OR REPLACE FUNCTION ${S}.markt_levels(auswahl text, reihe text, grenze integer, versatz integer) RETURNS TABLE (id text, profil text,
+       name_eigenschaft smallint, name_ding smallint, typ text, groesse integer, kulisse text, merkmale text, status text, meldungen integer,
+       eingereicht bigint, geaendert bigint, gesperrt boolean, stimmen integer, summe integer, gesamt integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       IF auswahl IS NULL OR NOT (auswahl = ANY (ARRAY['gemeldet', 'sichtbar', 'entfernt', 'gesperrt', 'alle'])) THEN RAISE EXCEPTION 'unbekannte Auswahl'; END IF;
+       IF reihe IS NULL OR NOT (reihe = ANY (ARRAY['neu', 'meldungen'])) THEN RAISE EXCEPTION 'unbekannte Reihenfolge'; END IF;
+       RETURN QUERY WITH x AS (
+         SELECT l.id AS i, l.profil AS p, l.name_eigenschaft AS ne, l.name_ding AS nd, l.typ AS ty, l.groesse AS gr, l.kulisse AS ku, l.merkmale AS me,
+                l.status AS st, l.meldungen AS mz, l.eingereicht AS ei, l.geaendert AS ge,
+                EXISTS (SELECT 1 FROM ${A}.markt_sperre s WHERE s.profil = l.profil) AS gs
+           FROM ${A}.markt_level l)
+       SELECT x.i, x.p, x.ne, x.nd, x.ty, x.gr, x.ku, x.me, x.st, x.mz, x.ei, x.ge, x.gs,
+              (SELECT count(*)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = x.i),
+              (SELECT coalesce(sum(b.fussbaelle), 0)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = x.i),
+              (count(*) OVER ())::integer
+         FROM x
+        WHERE CASE auswahl WHEN 'gemeldet' THEN x.st = 'ausgeblendet' OR (x.st = 'offen' AND x.mz > 0)
+                           WHEN 'sichtbar' THEN x.st = 'offen' AND NOT x.gs
+                           WHEN 'entfernt' THEN x.st = 'entfernt'
+                           WHEN 'gesperrt' THEN x.gs
+                           ELSE true END
+        ORDER BY CASE WHEN reihe = 'meldungen' THEN x.mz ELSE 0 END DESC, x.ei DESC, x.i
+        LIMIT greatest(least(grenze, 100), 1) OFFSET greatest(versatz, 0);
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_level_lesen(lid text) RETURNS TABLE (id text, profil text, bauplan text, typ text, groesse integer, kulisse text,
+       name_eigenschaft smallint, name_ding smallint, merkmale text, status text, grund text, meldungen integer, eingereicht bigint, geprueft bigint,
+       geaendert bigint, rang smallint, baelle integer, zeit_ms integer, gesperrt_seit bigint, stimmen integer, summe integer, favoriten integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT l.id, l.profil, l.bauplan, l.typ, l.groesse, l.kulisse, l.name_eigenschaft, l.name_ding, l.merkmale, l.status, l.grund,
+           l.meldungen, l.eingereicht, l.geprueft, l.geaendert, l.rang, l.baelle, l.zeit_ms,
+           (SELECT s.seit FROM ${A}.markt_sperre s WHERE s.profil = l.profil),
+           (SELECT count(*)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = l.id),
+           (SELECT coalesce(sum(b.fussbaelle), 0)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = l.id),
+           (SELECT count(*)::integer FROM ${A}.markt_favorit f WHERE f.level_id = l.id)
+         FROM ${A}.markt_level l WHERE l.id = lid;
+     END $f$;
+   -- Meldungen ohne den, der gemeldet hat: Grund, Zeit, erledigt (Datensparsamkeit, ADR 0101).
+   CREATE OR REPLACE FUNCTION ${S}.markt_meldungen(lid text) RETURNS TABLE (grund text, zeit bigint, erledigt bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT m.grund, m.zeit, m.erledigt FROM ${A}.markt_meldung m WHERE m.level_id = lid ORDER BY m.zeit DESC LIMIT 200;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_level_sperren(lid text) RETURNS TABLE (id text, profil text, status text, meldungen integer,
+       name_eigenschaft smallint, name_ding smallint)
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT l.id, l.profil, l.status, l.meldungen, l.name_eigenschaft, l.name_ding FROM ${A}.markt_level l WHERE l.id = lid FOR UPDATE;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_level_status(lid text, alt text, neu text, jetzt bigint) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       IF neu IS NULL OR NOT (neu = ANY (ARRAY['offen', 'ausgeblendet', 'entfernt'])) THEN RAISE EXCEPTION 'unbekannter Status'; END IF;
+       UPDATE ${A}.markt_level l SET status = neu, geaendert = jetzt WHERE l.id = lid AND l.status = alt;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       RETURN c;
+     END $f$;
+   -- Meldungen eines Levels von einer Marke zur anderen: NULL (offen) -> Zeit (erledigt) und zurueck.
+   -- Danach steht in markt_level.meldungen wieder die Zahl der offenen.
+   CREATE OR REPLACE FUNCTION ${S}.markt_meldungen_markieren(lid text, von bigint, nach bigint) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       UPDATE ${A}.markt_meldung m SET erledigt = nach WHERE m.level_id = lid AND m.erledigt IS NOT DISTINCT FROM von;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       UPDATE ${A}.markt_level l SET meldungen = (SELECT count(*)::integer FROM ${A}.markt_meldung m WHERE m.level_id = lid AND m.erledigt IS NULL)
+        WHERE l.id = lid;
+       RETURN c;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_level_loeschen(lid text, alt text) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       DELETE FROM ${A}.markt_level l WHERE l.id = lid AND l.status = alt;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       RETURN c;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_erbauer(pid text) RETURNS TABLE (seit bigint, level integer, sichtbar integer, entfernt integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT (SELECT s.seit FROM ${A}.markt_sperre s WHERE s.profil = pid), count(*)::integer,
+           (count(*) FILTER (WHERE l.status = 'offen'))::integer, (count(*) FILTER (WHERE l.status = 'entfernt'))::integer
+         FROM ${A}.markt_level l WHERE l.profil = pid;
+     END $f$;
+   -- an: sperren (seit = neu), sonst entsperren, aber nur die Sperre mit genau diesem seit (alt).
+   CREATE OR REPLACE FUNCTION ${S}.markt_sperre_setzen(pid text, an boolean, neu bigint, alt bigint) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       IF an THEN
+         INSERT INTO ${A}.markt_sperre (profil, seit) VALUES (pid, neu) ON CONFLICT (profil) DO NOTHING;
+       ELSE
+         DELETE FROM ${A}.markt_sperre s WHERE s.profil = pid AND s.seit = alt;
+       END IF;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       RETURN c;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_zaehlung() RETURNS TABLE (gemeldet integer, ausgeblendet integer, entfernt integer, gesperrt integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT (count(*) FILTER (WHERE l.status = 'ausgeblendet' OR (l.status = 'offen' AND l.meldungen > 0)))::integer,
+           (count(*) FILTER (WHERE l.status = 'ausgeblendet'))::integer, (count(*) FILTER (WHERE l.status = 'entfernt'))::integer,
+           (SELECT count(*)::integer FROM ${A}.markt_sperre)
+         FROM ${A}.markt_level l;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.markt_levels(text, text, integer, integer) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_level_lesen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_meldungen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_level_sperren(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_level_status(text, text, text, bigint) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_meldungen_markieren(text, bigint, bigint) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_level_loeschen(text, text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_erbauer(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_sperre_setzen(text, boolean, bigint, bigint) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_zaehlung() FROM PUBLIC;`,
 ];
 
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */
@@ -279,6 +408,10 @@ const LESER_FUNKTIONEN = ["abgleich_profile(text[])", "abgleich_zaehlung(bigint,
 const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden"));
 /** Die Funktionen, die die Bestenliste aendern (Stufe 2): sie gehoeren dem Korrektor. */
 const KORREKTOR_FUNKTIONEN = ["lauf_zeilen(bigint)", "lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint)"];
+/** Die Funktionen der Moderation des Markts (ADR 0101): sie gehoeren dem Moderator. */
+export const MODERATOR_FUNKTIONEN = ["markt_levels(text, text, integer, integer)", "markt_level_lesen(text)", "markt_meldungen(text)",
+  "markt_level_sperren(text)", "markt_level_status(text, text, text, bigint)", "markt_meldungen_markieren(text, bigint, bigint)",
+  "markt_level_loeschen(text, text)", "markt_erbauer(text)", "markt_sperre_setzen(text, boolean, bigint, bigint)", "markt_zaehlung()"];
 
 export const LS_MIGRATIONEN_ZAHL = MIGRATIONEN.length;
 const SPERRE = 52_0096;
@@ -297,11 +430,14 @@ const SPERRE = 52_0096;
  *   loescherRolle NOLOGIN-Rolle fuer protokoll_geloeschte() ("leitstand_loescher"), ebenso.
  *   korrektorRolle NOLOGIN-Rolle fuer lauf_zeilen und lauf_setzen ("leitstand_korrektor", Stufe 2),
  *                 ebenso; der Abgleich gibt ihr Status und Werte der Bestenliste (datenbank.mjs).
+ *   moderatorRolle NOLOGIN-Rolle fuer die Funktionen markt_* ("leitstand_moderator", ADR 0101), ebenso;
+ *                 der Abgleich gibt ihr die Spalten der Moderation (datenbank.mjs, MODERATOR_SPALTEN).
+ *                 Fehlt sie, bricht die Migration ab (mit den SQL-Zeilen zum Anlegen in der Meldung).
  *   bis           nur bis zu dieser Migration (Pruefungen: ein Stand von frueher, dann nachziehen).
  */
 export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "public", dienstRolle = "leitstand_dienst", abgleichRolle = null,
-  leserRolle = null, loescherRolle = null, korrektorRolle = null, bis = MIGRATIONEN.length } = {}) {
-  for (const n of [schema, abgleich, dienstRolle, abgleichRolle, leserRolle, loescherRolle, korrektorRolle]) if (n !== null && !istName(n)) throw new Error(`Kein gueltiger Name: ${n}`);
+  leserRolle = null, loescherRolle = null, korrektorRolle = null, moderatorRolle = null, bis = MIGRATIONEN.length } = {}) {
+  for (const n of [schema, abgleich, dienstRolle, abgleichRolle, leserRolle, loescherRolle, korrektorRolle, moderatorRolle]) if (n !== null && !istName(n)) throw new Error(`Kein gueltiger Name: ${n}`);
   const S = schema, A = abgleich;
   await db.transaktion(async (q) => {
     // Auch die Migration nur mit festem Pfad und ohne Zeilenrichtlinien (wie gemeinsam.mjs: abgeschirmt).
@@ -313,6 +449,8 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     const ziel = Math.max(Number(rows[0].nr), Math.min(bis, MIGRATIONEN.length));
     /** Gibt es die Objekte der Stufe 2 schon (Migration 3)? Sonst nur die Rechte von Stufe 1. */
     const stufe2 = ziel >= 3;
+    /** Gibt es die Funktionen der Moderation schon (Migration 4)? */
+    const markt = ziel >= 4;
     for (let nr = Number(rows[0].nr) + 1; nr <= ziel; nr++) {
       // Wie in datenbank.mjs nach ";" am Zeilenende zerlegen, aber nicht innerhalb einer Funktion ($f$ ... $f$).
       for (const teil of teileAus(MIGRATIONEN[nr - 1](S, A))) await q(teil);
@@ -320,7 +458,7 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     }
     // Die NOLOGIN-Rollen muss es geben (einmal im Betrieb angelegt, Plan "Betrieb"): lieber hier
     // eine klare Meldung als eine Funktion, die beim Besitzer bleibt.
-    for (const r of [leserRolle, loescherRolle, korrektorRolle].filter(Boolean)) {
+    for (const r of [leserRolle, loescherRolle, korrektorRolle, markt ? moderatorRolle : null].filter(Boolean)) {
       if (!(await q("SELECT 1 FROM pg_roles WHERE rolname = $1", [r])).rows.length)
         throw new Error(`Die Rolle ${r} fehlt: CREATE ROLE ${r} NOLOGIN; GRANT ${r} TO ${(await q("SELECT current_user AS u")).rows[0].u};`);
     }
@@ -346,6 +484,7 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       }
     }
     if (korrektorRolle && stufe2) await uebergeben(korrektorRolle, KORREKTOR_FUNKTIONEN);
+    if (moderatorRolle && markt) await uebergeben(moderatorRolle, MODERATOR_FUNKTIONEN);
     if (dienstRolle) {
       const D = dienstRolle;
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${D}`);
@@ -367,6 +506,8 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       await q(`GRANT USAGE ON SEQUENCE ${S}.aenderung_nr_seq, ${S}.bestenliste_korrektur_nr_seq TO ${D}`);
       await q(`GRANT EXECUTE ON FUNCTION ${KORREKTOR_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
     }
+    // Moderation des Markts (ADR 0101): nur ueber die Funktionen des Moderators.
+    if (dienstRolle && markt) await q(`GRANT EXECUTE ON FUNCTION ${MODERATOR_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${dienstRolle}`);
     if (abgleichRolle) {
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${abgleichRolle}`);
       await q(`GRANT EXECUTE ON FUNCTION ${S}.protokoll_geloeschte() TO ${abgleichRolle}`);

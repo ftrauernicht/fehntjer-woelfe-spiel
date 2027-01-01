@@ -465,6 +465,8 @@ Der Leitstand ändert die Zeile in `bestenliste_lauf` und schreibt vorher eine K
 
 ### Markt-Moderation (g)
 
+Gebaut, siehe „Umgesetzt: Markt-Moderation“ und [ADR 0101](../decisions/0101-markt-moderation-im-leitstand.md).
+Der ursprüngliche Entwurf:
 Nicht in diesen Stufen gebaut. Vorgesehen sind das Register der Aktionen (oben), die Ansicht „Gemeldet“ als
 Platz auf der Übersicht und die Zählung `gemeldet` für Icinga. Die Tabellen des Markts (Level, Meldungen,
 Sperre der Erbauer) legt der Markt selbst an; der Leitstand bekommt dann `SELECT` und `UPDATE` auf die
@@ -800,6 +802,51 @@ Dann in dieser Reihenfolge, wie bisher je ein Lauf, der endet:
    `LEITSTAND_QUELLKARTEN` (Volume, nur lesen).
 
 Fehlt die Rolle `leitstand_korrektor`, bricht die Leitstand-Migration mit dem passenden `CREATE ROLE` ab.
+
+## Umgesetzt: Markt-Moderation
+
+Nach den Entscheidungen des Betreibers vom 01.01.2027, beschrieben in
+[ADR 0101](../decisions/0101-markt-moderation-im-leitstand.md). Abweichend vom Entwurf oben:
+
+- **Löschen ist endgültig** (DELETE, Stimmen, Favoriten und Meldungen mit), nur mit eingetipptem Namen des
+  Levels und ohne Rückgängig. Den Status `entfernt` setzt „Freigabe entziehen“.
+- **Rechte:** nicht `SELECT` und `UPDATE` für den Dienst, sondern eine eigene Rolle ohne Anmeldung,
+  `leitstand_moderator`, mit zehn Funktionen (Leitstand-Migration 4) und Spaltenrechten vom Abgleich
+  (`MODERATOR_SPALTEN`). Wer gemeldet, bewertet oder gemerkt hat, kann sie nicht lesen.
+- **Sperre der Erbauer** als eigene Tabelle `markt_sperre` des Markts (Migration `moderation-1`), als Filter
+  beim Lesen; der Status der Level bleibt.
+- **Meldungen** bekommen `erledigt`; das Zurückholen schließt sie, Rückgängig öffnet genau diese wieder.
+- **Dateien:** `server/leitstand/markt.mjs` (Wege `/api/markt/liste`, `/api/markt/level`,
+  `/api/markt/erbauer`, die fünf Aktionen im Register von `aktionen.mjs`), `server/leitstand/markt-bild.mjs`
+  (Skizze), Reiter „Markt“ auf der Seite, Karte „Markt“ auf der Übersicht und im Profil,
+  `/gesund/zaehlung` mit `marktGemeldet`.
+- **Prüfungen:** `leitstand-pruefen.mjs` Teil 24 und die Rechte des Moderators in Teil 1 und 18 (PGlite, über
+  den Draht, Postgres 18), `leitstand-seite-pruefen.mjs` mit Zurückholen, Rückgängig, Sperren, Entsperren und
+  Löschen auf Handy und Desktop, `levelmarkt-pruefen.mjs` (gesperrte Erbauer, erledigte Meldungen),
+  `betreiber-pruefen.mjs` (Skizze).
+
+### Umstellung im Betrieb für die Markt-Moderation
+
+Einmalig, als Superuser (`leitstand` steht für die Besitzerrolle des Leitstands):
+
+```sql
+CREATE ROLE leitstand_moderator NOLOGIN;
+GRANT leitstand_moderator TO leitstand;
+```
+
+Dann in dieser Reihenfolge:
+
+1. `abgleich-migration` (oder der Abgleich selbst, wenn er noch migriert): führt die Markt-Migration
+   `moderation-1` aus und gibt dem Moderator seine Spalten (`ABGLEICH_LEITSTAND_MODERATOR`, Vorgabe
+   `leitstand_moderator`). Fehlt die Rolle noch, läuft er trotzdem und warnt.
+2. `abgleich` und `pruefer` mit dem neuen Image.
+3. `leitstand-migration`: Migration 4 (`LEITSTAND_MODERATOR_ROLLE` nur bei anderem Namen). Fehlt die Rolle,
+   bricht sie mit dem passenden `CREATE ROLE` ab.
+4. `leitstand`.
+
+Wird die Rolle erst nach Schritt 1 angelegt, vergibt der nächste Start des Abgleichs (oder von
+`abgleich-migration`) die Rechte. Bis dahin antwortet der Reiter „Markt“ mit einem Hinweis; der Rest des
+Leitstands läuft.
 
 ## Nach der Sicherheitsprüfung
 

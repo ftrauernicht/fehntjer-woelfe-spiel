@@ -150,8 +150,11 @@ Tabellen `markt_level`, `markt_bewertung`, `markt_meldung`, `markt_favorit`, all
 - Die Merkmale sind ein Entwurf wie die Namenslisten und brauchen die Freigabe des Betreibers.
 - Die Datenschutzerklärung (Entwurf) beschreibt den Markt; die Rechtsgrundlage dafür ist eine neue
   offene Frage.
-- **Offen für den Leitstand:** ausgeblendete Level ansehen, wieder zeigen oder entfernen (`entfernt`),
-  Meldungen ansehen. Die Felder stehen bereit, der Leitstand liest sie noch nicht.
+- **Moderation im Leitstand:** gebaut, siehe [ADR 0101](0101-markt-moderation-im-leitstand.md). Dazu kamen die
+  Migration `moderation-1` (Tabelle `markt_sperre`, Spalte `markt_meldung.erledigt`) und diese Änderungen am
+  Dienst: Nur offene Meldungen zählen und blenden aus; meldet ein Profil nach dem Zurückholen erneut, zählt
+  es wieder. Level gesperrter Erbauer sind für andere nicht zu sehen; ein gesperrtes Profil bekommt beim
+  Einreichen 403 `Einreichen ruht`, Bewerten und Melden antworten wie sonst und speichern nichts.
 - **Stufe 4 (zu zweit bauen über den Treff):** Der Treff überträgt dann einen Entwurf (Bauplan) in den
   Raum; eingereicht wird wie heute vom Gerät des Profils, das den Entwurf hält, mit dem Lauf zu zweit
   aus einem gemeinsamen Probieren. Die Aufzeichnung des Gleichlaufs (online zu zweit) liefert diesen

@@ -3,7 +3,8 @@
  * Prueft den Teil "betreiber" ohne Datenbank und ohne Browser (ADR 0096, Stufe 2):
  * Namensregel, strenges Lesen, wie gesetzte Levelwerte ueber den Erfolgen liegen und
  * wann ein nachgespielter Lauf wieder zaehlt, Zusammenfuehren beim Abgleich, Punkte im
- * Kontostand und die Signatur der Namen (Node signiert, Web Crypto prueft).
+ * Kontostand und die Signatur der Namen (Node signiert, Web Crypto prueft). Dazu die Skizze
+ * eines Marktlevels fuer die Moderation im Leitstand (ADR 0101).
  *
  *   node werkzeug/betreiber-pruefen.mjs
  */
@@ -18,6 +19,9 @@ import { LEVEL_LISTE, KOOP_LEVEL } from "../src/logik/level-liste.ts";
 import { anzeigeName, unterscheidung } from "../src/logik/bestenliste.ts";
 import { signiererAus } from "../server/leitstand/signatur.mjs";
 import { mitBetreiber, ohneBetreiber, geraetNr } from "../server/betreiber-teil.mjs";
+import { marktSkizze, marktTitel, merkmalNamen } from "../server/leitstand/markt-bild.mjs";
+import { beispielBauplan } from "./markt-beispiel.mjs";
+import { levelName } from "../src/logik/levelnamen.ts";
 
 let fehler = 0, gut = 0;
 const pruefe = (ok, text) => { if (ok) gut++; else fehler++; console.log(`  ${ok ? "gruen" : "ROT  "}  ${text}`); };
@@ -115,6 +119,32 @@ pruefe(!(await nameSignaturGilt({ ...name, signatur: null }, schluesselListe)), 
 let geworfen = false;
 try { signiererAus({ kty: "EC", crv: "P-256", kid: "1" }); } catch { geworfen = true; }
 pruefe(geworfen, "ein Schluessel ohne privaten Teil wird abgelehnt");
+
+abschnitt("Markt-Moderation: Skizze und Name eines Levels (ADR 0101)");
+{
+  const sk = marktSkizze(beispielBauplan());
+  pruefe(sk?.breite === 250 && sk.boden === 13, "Breite und Bodenzeile aus dem Bauplan");
+  pruefe(sk.flaechen.filter((f) => f.art === "wasser").length === 2 && !sk.flaechen.some((f) => f.art === "boden" && f.x < 34 && f.x + f.b > 30),
+    "zwei Graeben, darueber kein Boden");
+  pruefe(sk.flaechen.some((f) => f.art === "gelaende") && sk.flaechen.some((f) => f.art === "steg"), "Huegel und Stege");
+  pruefe(sk.punkte.filter((p) => p.art === "ball").length === 8 && sk.zahlen.baelle === 8 && sk.zahlen.gegner === 2 && sk.zahlen.pokale === 1,
+    "acht Baelle, zwei Gegner, ein Pokal");
+  const huegelBall = sk.punkte.find((p) => p.art === "ball" && p.x === 70);
+  pruefe(huegelBall && huegelBall.y < 11, "ein Ball auf dem Huegel liegt auf dem Huegel, nicht im Boden");
+  pruefe(sk.punkte.find((p) => p.art === "ziel")?.x === 230 && sk.punkte.some((p) => p.art === "ding"), "Ziel (Stadion) und Dinge");
+  pruefe(JSON.stringify(marktSkizze(JSON.stringify(beispielBauplan()))) === JSON.stringify(sk), "auch aus dem Text der Datenbank");
+  pruefe([null, "", "{kaputt", 5, [], {}, { level: null }, { level: { LEVEL_BREITE: -3 } }, { level: { LEVEL_BREITE: 1e9 } }].every((x) => marktSkizze(x) === null),
+    "Unsinn ergibt keine Skizze (null), statt zu werfen");
+  const boese = beispielBauplan();
+  boese.level.BAELLE = Array.from({ length: 5000 }, (_, i) => [i % 250]);
+  boese.level.KANAL = [["x", 5], [Infinity, 9], [20, 10]];
+  boese.level.UNBEKANNT = [[1], [2]];
+  const sb = marktSkizze(boese);
+  pruefe(sb && sb.punkte.filter((p) => p.art === "ball").length <= 400 && sb.flaechen.every((f) => [f.x, f.y, f.b, f.h].every(Number.isFinite))
+    && sb.weitere.UNBEKANNT === 2, "lange Listen gekappt, kaputte Zahlen uebergangen, Unbekanntes nur gezaehlt");
+  pruefe(marktTitel(1, 2) === levelName(1, 2) && marktTitel(999, 0) === null && marktTitel("x", 1) === null, "der Levelname aus den Wortlisten; unbekannt: null");
+  pruefe(merkmalNamen("0,3").length === 2 && merkmalNamen("").length === 0 && merkmalNamen("99,a").length === 0, "Merkmale als Woerter");
+}
 
 console.log(`\nbetreiber-pruefen: ${fehler ? `ROT (${fehler} von ${gut + fehler})` : `GRUEN (${gut} Pruefungen)`}`);
 process.exit(fehler ? 1 : 0);

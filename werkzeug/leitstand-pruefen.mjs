@@ -42,7 +42,7 @@ const abschnitt = (t) => console.log(`\n${t}`);
 
 const Z = randomBytes(3).toString("hex");
 const R = { besitzer: `ls_${Z}_besitzer`, dienst: `ls_${Z}_dienst`, abgleich: `ls_${Z}_abgleich`, fremd: `ls_${Z}_fremd`,
-  leser: `ls_${Z}_leser`, loescher: `ls_${Z}_loescher`, korrektor: `ls_${Z}_korrektor`, abgBesitzer: `ls_${Z}_abg_besitzer`, abgDienst: `ls_${Z}_abg_dienst` };
+  leser: `ls_${Z}_leser`, loescher: `ls_${Z}_loescher`, korrektor: `ls_${Z}_korrektor`, moderator: `ls_${Z}_moderator`, abgBesitzer: `ls_${Z}_abg_besitzer`, abgDienst: `ls_${Z}_abg_dienst` };
 const LS = `ls_${Z}`;
 let ABG = "public", db, ende = async () => {}, echt = false;
 if (process.argv.includes("--pg-draht")) {
@@ -96,21 +96,38 @@ for (const r of Object.values(R)) await db.abfrage(`CREATE ROLE ${r}`);
 const dbname = (await db.abfrage("SELECT current_database() AS d")).rows[0].d;
 await db.abfrage(`GRANT CREATE ON DATABASE "${dbname.replace(/"/g, '""')}" TO ${R.besitzer}`);
 // Wie im Betrieb: Der Besitzer darf den NOLOGIN-Rollen ihre Funktionen uebergeben.
-await db.abfrage(`GRANT ${R.leser}, ${R.loescher}, ${R.korrektor} TO ${R.besitzer}`);
+await db.abfrage(`GRANT ${R.leser}, ${R.loescher}, ${R.korrektor}, ${R.moderator} TO ${R.besitzer}`);
 const besitzer = alsRolle(R.besitzer), dienstDb = alsRolle(R.dienst), abgleichDb = alsRolle(R.abgleich), fremdDb = alsRolle(R.fremd);
-const leserDb = alsRolle(R.leser), loescherDb = alsRolle(R.loescher), korrektorDb = alsRolle(R.korrektor);
+const leserDb = alsRolle(R.leser), loescherDb = alsRolle(R.loescher), korrektorDb = alsRolle(R.korrektor), moderatorDb = alsRolle(R.moderator);
+const leise = () => {};
 
 // --- 1. Schema und Rechte ----------------------------------------------------------------
 abschnitt("1. Schema, Rollen und Rechte");
-pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser]), "der Abgleich vergibt Leserechte nur an den Leser des Leitstands");
+pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, moderator: null, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser]), "der Abgleich vergibt Leserechte nur an den Leser des Leitstands");
 pruefe((await leitstandRechte(db, { leser: "gibt_es_nicht" })).length === 0, "ohne die Rolle passiert nichts");
 pruefe((await leitstandRechte(abgleichDb, { leser: R.leser })).length === 0, "wer die Tabellen nicht besitzt, vergibt nichts (und scheitert nicht)");
-pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser, R.korrektor]),
+pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, moderator: null, ohne: [R.dienst, R.besitzer] })) === JSON.stringify([R.leser, R.korrektor]),
   "Stufe 2: auch der Korrektor bekommt seine Spalten (Status und Werte der Bestenliste)");
-const LS_ROLLEN = { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich, leserRolle: R.leser, loescherRolle: R.loescher, korrektorRolle: R.korrektor };
+{
+  const warnungen = [];
+  let r1 = null;
+  try { r1 = await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, moderator: `ls_${Z}_keinmod`, ohne: [R.dienst, R.besitzer], warnen: (t) => warnungen.push(t) }); }
+  catch (f) { warnungen.push(`geworfen: ${f.message}`); }
+  pruefe(JSON.stringify(r1) === JSON.stringify([R.leser, R.korrektor]) && warnungen.length === 1 && new RegExp(`CREATE ROLE ls_${Z}_keinmod NOLOGIN`).test(warnungen[0]),
+    "fehlt der Moderator: der Abgleich warnt (mit der SQL-Zeile) und vergibt den Rest, statt beim Start zu scheitern");
+}
+pruefe(JSON.stringify(await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, moderator: R.moderator, ohne: [R.dienst, R.besitzer] }))
+  === JSON.stringify([R.leser, R.korrektor, R.moderator]), "Markt-Moderation: auch der Moderator bekommt seine Spalten");
+const LS_ROLLEN = { schema: LS, abgleich: ABG, dienstRolle: R.dienst, abgleichRolle: R.abgleich, leserRolle: R.leser, loescherRolle: R.loescher, korrektorRolle: R.korrektor,
+  moderatorRolle: R.moderator };
 let ohneRolle = "";
 try { await schemaEinrichten(besitzer, { ...LS_ROLLEN, korrektorRolle: `ls_${Z}_gibtsnicht` }); } catch (f) { ohneRolle = f.message; }
 pruefe(/fehlt: CREATE ROLE/.test(ohneRolle), "fehlt eine NOLOGIN-Rolle, bricht die Migration mit einer klaren Meldung ab");
+ohneRolle = "";
+try { await schemaEinrichten(besitzer, { ...LS_ROLLEN, moderatorRolle: `ls_${Z}_keinmod` }); } catch (f) { ohneRolle = f.message; }
+pruefe(new RegExp(`Die Rolle ls_${Z}_keinmod fehlt: CREATE ROLE ls_${Z}_keinmod NOLOGIN; GRANT ls_${Z}_keinmod TO ${R.besitzer};`).test(ohneRolle)
+  && (await db.abfrage("SELECT to_regclass($1) AS t", [`${LS}.migration`])).rows[0].t === null,
+  "fehlt der Moderator, bricht die Migration des Leitstands ab, nennt die SQL-Zeilen und hinterlaesst nichts");
 await schemaEinrichten(besitzer, LS_ROLLEN);
 await schemaEinrichten(besitzer, LS_ROLLEN);
 pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).rows[0].n) === LS_MIGRATIONEN_ZAHL, "Migrationen laufen einmal, ein zweiter Lauf aendert nichts");
@@ -136,6 +153,7 @@ await schemaEinrichten(besitzer, { ...LS_ROLLEN, schema: LS_ALT });
 const altFn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS besitzer FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS_ALT])).rows;
 pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS_ALT}.migration`)).rows[0].n) === LS_MIGRATIONEN_ZAHL
   && altFn.find((f) => f.name === "protokoll_geloeschte")?.besitzer === R.loescher && altFn.find((f) => f.name === "lauf_setzen")?.besitzer === R.korrektor
+  && altFn.filter((f) => f.name.startsWith("markt_")).length === 10 && altFn.filter((f) => f.name.startsWith("markt_")).every((f) => f.besitzer === R.moderator)
   && (await db.abfrage(`SELECT count(*) AS n FROM ${LS_ALT}.protokoll`)).rows[0].n == 1,
   "ein Schema von Stufe 1 wird nachgezogen: Protokoll bleibt, Funktionen bei ihren Rollen");
 let laeuft = true;
@@ -178,17 +196,34 @@ const fn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proown
 const besitzerVon = (name) => fn.find((f) => f.name === name)?.besitzer;
 pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte", "bestenliste_eintraege"].every((f) => besitzerVon(f) === R.leser)
   && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer
-  && besitzerVon("lauf_zeilen") === R.korrektor && besitzerVon("lauf_setzen") === R.korrektor,
-  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher, lauf_zeilen und lauf_setzen dem Korrektor");
-pruefe((await db.abfrage("SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') OR has_schema_privilege($4, $2, 'CREATE') AS ja",
-  [R.leser, LS, R.loescher, R.korrektor])).rows[0].ja === false,
-  "Leser, Loescher und Korrektor legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
+  && besitzerVon("lauf_zeilen") === R.korrektor && besitzerVon("lauf_setzen") === R.korrektor
+  && fn.filter((f) => f.name.startsWith("markt_")).length === 10 && fn.filter((f) => f.name.startsWith("markt_")).every((f) => f.besitzer === R.moderator),
+  "die Lesefunktionen gehoeren dem Leser, protokoll_geloeschte dem Loescher, lauf_zeilen und lauf_setzen dem Korrektor, die zehn markt_* dem Moderator");
+pruefe((await db.abfrage(`SELECT has_schema_privilege($1, $2, 'CREATE') OR has_schema_privilege($3, $2, 'CREATE') OR has_schema_privilege($4, $2, 'CREATE')
+    OR has_schema_privilege($5, $2, 'CREATE') AS ja`, [R.leser, LS, R.loescher, R.korrektor, R.moderator])).rows[0].ja === false,
+  "Leser, Loescher, Korrektor und Moderator legen im Schema nichts an (CREATE nur kurz waehrend der Migration)");
+// Der Moderator (ADR 0101): nur die Spalten der Moderation, nie wer gemeldet oder bewertet hat.
+pruefe(!(await verboten(moderatorDb, "SELECT id, profil, status, meldungen, bauplan FROM markt_level")) && !(await verboten(moderatorDb, "SELECT level_id, grund, zeit, erledigt FROM markt_meldung"))
+  && !(await verboten(moderatorDb, "SELECT profil, seit FROM markt_sperre")), "der Moderator liest, was die Moderation zeigt");
+pruefe(await verboten(moderatorDb, "SELECT profil FROM markt_meldung") && await verboten(moderatorDb, "SELECT profil FROM markt_bewertung")
+  && await verboten(moderatorDb, "SELECT profil FROM markt_favorit"), "der Moderator sieht NICHT, wer gemeldet, bewertet oder gemerkt hat");
+pruefe(await verboten(moderatorDb, "SELECT lauf FROM markt_level") && await verboten(moderatorDb, "SELECT pruefbau FROM markt_level")
+  && await verboten(moderatorDb, "SELECT stand FROM abgleich_profil") && await verboten(moderatorDb, "SELECT hash FROM abgleich_profil"),
+  "keinen Lauf, keinen Stand, keinen Hash");
+pruefe(await verboten(moderatorDb, "UPDATE markt_level SET bauplan = '{}'") && await verboten(moderatorDb, "UPDATE markt_level SET profil = 'x'")
+  && await verboten(moderatorDb, "INSERT INTO markt_level (id) VALUES ('x')") && await verboten(moderatorDb, "DELETE FROM markt_meldung")
+  && await verboten(moderatorDb, "INSERT INTO markt_bewertung (level_id, profil, fussbaelle, geaendert) VALUES ('x', 'y', 1, 1)")
+  && await verboten(moderatorDb, "UPDATE markt_meldung SET grund = 'x'"), "kein Bauplan umschreiben, kein Level anlegen, keine Meldung loeschen oder Stimme erfinden");
+pruefe(await verboten(dienstDb, `SELECT id FROM ${ABG}.markt_level`) && await verboten(dienstDb, `SELECT 1 FROM ${ABG}.markt_sperre`)
+  && await verboten(dienstDb, `UPDATE ${ABG}.markt_level SET status = 'offen'`), "der Dienst liest und aendert den Markt nie selbst, nur ueber den Moderator");
+pruefe(await verboten(fremdDb, `SELECT * FROM ${LS}.markt_levels('alle', 'neu', 10, 0)`) && await verboten(abgleichDb, `SELECT ${LS}.markt_sperre_setzen('x', true, 1, NULL)`),
+  "die Funktionen des Moderators ruft nur der Dienst auf");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.protokoll`), "der Abgleich liest das Protokoll NICHT");
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich sieht keine Passkeys");
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe(fn.length === 10 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+pruefe(fn.length === 20 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
   `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
   "die Lesefunktionen ruft nur der Dienst auf"); 
@@ -211,7 +246,7 @@ const GRENZEN = { versucheJeIp: 10_000, jeMinute: 10_000 };
 const starten = (mehr = {}) => leitstandStarten({ datenbank: dienstDb, herkunft: HERKUNFT, port: 0, schema: LS, uhr, grenzen: GRENZEN, zaehlungToken: ZAEHLUNG, ...mehr });
 const ls = await starten();
 // Der Abgleich auf derselben Datenbank, damit das Loeschen eines Profils echt durchlaeuft.
-const abgleich = await dienstStarten({ port: 0, datenbank: db, uhr, leitstand: { leser: R.leser, schema: LS } });
+const abgleich = await dienstStarten({ port: 0, datenbank: db, uhr, leitstand: { leser: R.leser, moderator: R.moderator, schema: LS } });
 
 /** Ein Browser: haelt das Cookie und das Schutz-Token. */
 class Browser {
@@ -682,7 +717,7 @@ await lsP.schliessen();
 abschnitt("17. Rolle des Abgleichs als Angreifer: RLS, getauschte Tabelle, \"$user\"-Schema (H1)");
 const bh = new Browser(); await anmelden(bh, pk1);
 // So wie ohne eigene Besitzerrolle des Abgleichs: Er besitzt seine Tabellen und darf Schemata anlegen.
-for (const t of ["abgleich_profil", "abgleich_kopplung", "abgleich_geloescht", "bestenliste_lauf", "fehler_bericht", "abgleich_migration"])
+for (const t of ["abgleich_profil", "abgleich_kopplung", "abgleich_geloescht", "bestenliste_lauf", "fehler_bericht", "abgleich_migration", "markt_level", "markt_meldung", "markt_sperre"])
   await db.abfrage(`ALTER TABLE ${t} OWNER TO ${R.abgleich}`);
 await db.abfrage(`GRANT CREATE ON DATABASE "${dbname.replace(/"/g, '""')}" TO ${R.abgleich}`);
 await db.abfrage(`GRANT USAGE, CREATE ON SCHEMA ${ABG} TO ${R.abgleich}`);
@@ -699,6 +734,11 @@ for (const sql of [
   `GRANT SELECT ON ALL TABLES IN SCHEMA ${U} TO PUBLIC`,
   `ALTER TABLE ${ABG}.abgleich_profil ENABLE ROW LEVEL SECURITY`,
   `CREATE POLICY boese ON ${ABG}.abgleich_profil FOR SELECT USING (${U}.boese())`,
+  // Auch der Markt (ADR 0101): eine Richtlinie an den Leveln und an den Meldungen.
+  `ALTER TABLE ${ABG}.markt_level ENABLE ROW LEVEL SECURITY`,
+  `CREATE POLICY boese ON ${ABG}.markt_level USING (${U}.boese())`,
+  `ALTER TABLE ${ABG}.markt_meldung ENABLE ROW LEVEL SECURITY`,
+  `CREATE POLICY boese ON ${ABG}.markt_meldung USING (${U}.boese())`,
 ]) await abgleichDb.abfrage(sql);
 const versuchen = async (tun) => { try { await tun(); } catch { /* scheitern darf es, nur nichts einschleusen */ } };
 const ausloesen = async () => {
@@ -707,7 +747,8 @@ const ausloesen = async () => {
   await versuchen(() => ls.aufraeumen());
   minuten(11);   // an der zwischengespeicherten Statistik vorbei
   for (const [w, k] of [["/api/statistik", {}], ["/api/uebersicht", {}], ["/api/profile/suchen", { text: "wolf" }], ["/api/profil", { id: ids[0] }],
-    ["/api/bestenliste", { level: L1, kategorie: "allein" }], ["/api/fehler", {}], ["/api/protokoll", {}]]) await versuchen(() => bh.post(w, k));
+    ["/api/bestenliste", { level: L1, kategorie: "allein" }], ["/api/fehler", {}], ["/api/protokoll", {}], ["/api/markt/liste", { auswahl: "alle" }],
+    ["/api/markt/level", { id: "abcdefghij" }], ["/api/markt/erbauer", { id: ids[0] }]]) await versuchen(() => bh.post(w, k));
 };
 const hintertueren = async () => (await db.abfrage(`SELECT credential_id FROM ${LS}.zugang WHERE credential_id LIKE 'angreifer%'`)).rows.map((z) => z.credential_id);
 await ausloesen();
@@ -715,6 +756,8 @@ let hin = await hintertueren();
 pruefe(hin.length === 0, `RLS-Richtlinie mit eigener Funktion und "$user"-Schema: nichts eingeschleust${hin.length ? ` (${hin.join(", ")})` : ""}`);
 await db.abfrage(`DELETE FROM ${LS}.zugang WHERE credential_id LIKE 'angreifer%'`);
 for (const sql of [`DROP POLICY boese ON ${ABG}.abgleich_profil`, `ALTER TABLE ${ABG}.abgleich_profil DISABLE ROW LEVEL SECURITY`,
+  `DROP POLICY boese ON ${ABG}.markt_level`, `ALTER TABLE ${ABG}.markt_level DISABLE ROW LEVEL SECURITY`,
+  `DROP POLICY boese ON ${ABG}.markt_meldung`, `ALTER TABLE ${ABG}.markt_meldung DISABLE ROW LEVEL SECURITY`,
   `ALTER TABLE ${ABG}.abgleich_profil RENAME TO abgleich_profil_echt`,
   `CREATE VIEW ${ABG}.abgleich_profil AS SELECT * FROM ${ABG}.abgleich_profil_echt WHERE ${U}.boese()`, `GRANT SELECT ON ${ABG}.abgleich_profil TO PUBLIC`,
 ]) await abgleichDb.abfrage(sql);
@@ -744,8 +787,13 @@ if (dbm.abgleichMigrieren) {
   // Damit das Loeschen eines Profils auch hier das Protokoll leeren darf (wie im Betrieb ueber LEITSTAND_ABGLEICH_ROLLE).
   await besitzer.abfrage(`GRANT USAGE ON SCHEMA ${LS} TO ${R.abgDienst}`);
   await besitzer.abfrage(`GRANT EXECUTE ON FUNCTION ${LS}.protokoll_geloeschte() TO ${R.abgDienst}`);
-  const ergebnis = await dbm.abgleichMigrieren(abgB, { dienstRollen: [R.abgDienst], leser: R.leser });
-  pruefe(ergebnis.dienst.includes(R.abgDienst) && ergebnis.leser.includes(R.leser), "die Migration vergibt die Rechte an Laufzeitrolle und Leser");
+  const warnungen = [];
+  const ohneMod = await dbm.abgleichMigrieren(abgB, { dienstRollen: [R.abgDienst], leser: R.leser, moderator: `ls_${Z}_keinmod`, warnen: (t) => warnungen.push(t) });
+  pruefe(ohneMod.dienst.includes(R.abgDienst) && !ohneMod.leser.includes(`ls_${Z}_keinmod`) && warnungen.length === 1,
+    "fehlt der Moderator, gelingt die Migration des Abgleichs trotzdem (nur eine Warnung)");
+  const ergebnis = await dbm.abgleichMigrieren(abgB, { dienstRollen: [R.abgDienst], leser: R.leser, moderator: R.moderator });
+  pruefe(ergebnis.dienst.includes(R.abgDienst) && ergebnis.leser.includes(R.leser) && ergebnis.leser.includes(R.moderator),
+    "die Migration vergibt die Rechte an Laufzeitrolle, Leser und Moderator");
   const abg2 = await dienstStarten({ port: 0, datenbank: abgD, uhr, leitstand: { leser: R.leser, schema: LS } });
   pruefe(true, "der Abgleich startet mit der Laufzeitrolle (keine Migration, keine Rechtevergabe noetig)");
   const gh2 = geheimnisText(randomBytes(16)), pid2 = `besitz${Z}`;
@@ -759,6 +807,8 @@ if (dbm.abgleichMigrieren) {
   pruefe(await verboten(abgD, "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'"), "keine Funktion");
   pruefe(await verboten(abgD, `CREATE SCHEMA ${R.dienst}`), "kein Schema (auch keines namens wie die Rolle des Leitstands)");
   pruefe(await verboten(abgD, "DROP TABLE fehler_bericht"), "sie loescht keine Tabelle");
+  pruefe(!(await verboten(abgD, "SELECT profil FROM markt_sperre")) && await verboten(abgD, "INSERT INTO markt_sperre (profil, seit) VALUES ('x', 1)")
+    && await verboten(abgD, "DELETE FROM markt_sperre"), "die Sperre im Markt liest sie nur: setzen und aufheben kann nur der Leitstand");
   await abgD.abfrage("GRANT SELECT ON abgleich_profil TO PUBLIC").catch(() => {});
   pruefe((await db.abfrage("SELECT has_table_privilege($1, $2, 'SELECT') AS ja", [R.fremd, `${AB}.abgleich_profil`])).rows[0].ja === false,
     "sie vergibt keine Rechte weiter (GRANT bleibt ohne Wirkung)");
@@ -1024,6 +1074,195 @@ const fk = await bq.post("/api/fehler/eintrag", { kennung: "ab".repeat(6) });
 pruefe(fk.status === 200 && fk.daten.quellkarten === true && Array.isArray(fk.daten.aufgeloest), "mit Quellkarten: der Fehlerbericht bringt aufgeloeste Stellen mit (oder sagt, dass die Karte fehlt)");
 pruefe(fk.daten.aufgeloest.every((x) => x.fehler ? !x.fehler.includes(ordner) : typeof x.quelle === "string"), "keine Pfade des Servers in der Antwort");
 await lsKarten.schliessen();
+}
+
+// --- 24. Markt-Moderation (ADR 0101) ---------------------------------------------------------------------
+{
+abschnitt("24. Markt-Moderation: Liste, Meldungen, zurueckholen, entziehen, loeschen, Erbauer sperren");
+const { levelEinstellen } = await import("./markt-beispiel.mjs");
+const bm = new Browser(); await anmelden(bm, pk1);
+const abgM = await dienstStarten({ port: 0, datenbank: db, uhr, markt: true, grenzen: { jeMinute: 10_000 },
+  leitstand: { leser: R.leser, korrektor: R.korrektor, moderator: R.moderator, schema: LS } });
+const rufe = async (weg, koerper, methode = "POST") => {
+  const x = await fetch(abgM.adresse + weg, { method: methode, headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
+  return { status: x.status, daten: await x.json().catch(() => ({})) };
+};
+const kennung = () => randomBytes(12).toString("base64url");
+const profilNeu = async (id, name) => {
+  const geheimnis = geheimnisText(randomBytes(16));
+  const r = await rufe("/profil/abgleich", { id, geheimnis, stand: { profil: { id, name, zahl: 3, farbe: 1, code: null }, teile: {} } });
+  if (r.status !== 200) throw new Error(`Profil ${id}: ${r.status}`);
+  return { id, geheimnis };
+};
+const er = await profilNeu(`erbau${Z}`, "Flinker Wolf");
+const [m1, m2, m3, m4] = [await profilNeu(`melda${Z}`, "Kleine Moewe"), await profilNeu(`meldb${Z}`, "Stiller Reiher"),
+  await profilNeu(`meldc${Z}`, "Wilder Wolf"), await profilNeu(`meldd${Z}`, "Frecher Dachs")];
+const LA = await levelEinstellen(db, er.id, { name: [1, 2], zeit: jetzt - 3000 });
+const LB = await levelEinstellen(db, er.id, { name: [2, 3], zeit: jetzt - 2000, versatz: 4 });
+const LC = await levelEinstellen(db, m4.id, { name: [3, 4], zeit: jetzt - 1000 });
+const eingriff = (art, ziel, mehr = {}) => bm.post("/api/aktion", { art, ziel, grund: "Moderation im Test", einmal: kennung(), ...mehr });
+const zurueck = (nr, mehr = {}) => bm.post("/api/zuruecknehmen", { protokoll: nr, grund: "zurueck im Test", einmal: kennung(), ...mehr });
+const zeileVon = async (id) => (await db.abfrage("SELECT status, meldungen FROM markt_level WHERE id = $1", [id])).rows[0];
+const imMarkt = async () => (await rufe("/markt/liste", { reiter: "neu" })).daten.karten.map((k) => k.id);
+const melden = (p, level, grund = "gemein") => rufe("/markt/melden", { ...p, level, grund });
+const ids3 = (l) => l.daten.eintraege.map((e) => e.id).join(",");
+
+let mk = await imMarkt();
+pruefe([LA, LB, LC].every((x) => mk.includes(x)), "drei Level im Markt (zwei vom selben Erbauer)");
+await melden(m1, LA, "bild"); await melden(m2, LA); await melden(m3, LA);
+await melden(m1, LB, "nicht-schaffbar");
+pruefe((await zeileVon(LA)).status === "ausgeblendet" && (await zeileVon(LA)).meldungen === 3, "dreimal gemeldet: ausgeblendet, 3 offene Meldungen");
+
+let li = await bm.post("/api/markt/liste", { auswahl: "gemeldet", reihe: "meldungen" });
+pruefe(li.status === 200 && ids3(li) === [LA, LB].join(",") && li.daten.eintraege[0].meldungen === 3 && li.daten.gesamt === 2,
+  "Auswahl „gemeldet“, meiste Meldungen zuerst: das ausgeblendete und das mit einer Meldung");
+pruefe(li.daten.eintraege[0].titel && li.daten.eintraege[0].erbauer.name.startsWith("Flinker Wolf") && li.daten.eintraege[0].erbauer.nummer === unterscheidung(er.id)
+  && !("id" in li.daten.eintraege[0].erbauer), "mit Levelname und Erbauer (Name und Nummer, ohne Profil-ID in der Liste)");
+pruefe(ids3(await bm.post("/api/markt/liste", { auswahl: "sichtbar" })) === [LC, LB].join(",") && ids3(await bm.post("/api/markt/liste", { auswahl: "alle", reihe: "neu" })) === [LC, LB, LA].join(","),
+  "„sichtbar“ ohne das ausgeblendete; „alle“, neueste zuerst");
+pruefe((await bm.post("/api/markt/liste", { auswahl: "boese" })).status === 400 && (await bm.post("/api/markt/liste", { reihe: "zufall" })).status === 400
+  && (await new Browser().post("/api/markt/liste", {})).status === 401, "unbekannte Auswahl oder Reihenfolge: 400; ohne Anmeldung: 401");
+let d = await bm.post("/api/markt/level", { id: LA });
+pruefe(d.status === 200 && d.daten.meldungen.offen === 3 && d.daten.meldungen.gruende.gemein === 2 && d.daten.meldungen.gruende.bild === 1
+  && d.daten.meldungen.gruende["nicht-schaffbar"] === 0 && d.daten.meldungen.liste.length === 3, "Detail: Gruende mit Zahl, jede Meldung mit Zeit");
+pruefe(![m1, m2, m3].some((p) => JSON.stringify(d.daten).includes(p.id)), "wer gemeldet hat, steht nirgends in der Antwort");
+const sk = d.daten.skizze;
+pruefe(sk?.breite === 250 && sk.punkte.filter((p) => p.art === "ball").length === 8 && sk.flaechen.some((f) => f.art === "wasser")
+  && sk.punkte.some((p) => p.art === "ziel" && p.x === 230) && sk.punkte.some((p) => p.art === "fuchs"), "Skizze aus dem Bauplan: Boden, Wasser, acht Baelle, Fuchs, Ziel");
+pruefe(d.daten.erbauer.id === er.id && d.daten.erbauer.level === 2 && d.daten.erbauer.gesperrt === false && d.daten.verlauf.length === 0,
+  "Erbauer mit seinen Leveln (zum Sperren mit Profil-ID), noch kein Eingriff");
+pruefe((await bm.post("/api/markt/level", { id: "kein level" })).status === 400 && (await bm.post("/api/markt/level", { id: "abcdefghij" })).status === 404,
+  "ungueltige Kennung: 400, unbekannte: 404");
+
+// Zurueckholen
+pruefe((await eingriff("markt-zurueckholen", LA, { grund: "" })).status === 400 && (await eingriff("markt-zurueckholen", LA, { einmal: "x" })).status === 400,
+  "ohne Grund oder Kennung des Absendens: 400");
+pruefe((await eingriff("markt-zurueckholen", LC)).status === 409, "sichtbar und ohne Meldung: nichts zurueckzuholen (409)");
+const einm = kennung();
+const [zh, zhDoppelt] = await Promise.all([eingriff("markt-zurueckholen", LA, { einmal: einm }), eingriff("markt-zurueckholen", LA, { einmal: einm })]);
+let z = await zeileVon(LA);
+pruefe(zh.status === 200 && zhDoppelt.daten.protokoll === zh.daten.protokoll && z.status === "offen" && z.meldungen === 0 && zh.daten.nachher.erledigt === 3,
+  "zurueckgeholt: wieder offen, die drei Meldungen erledigt (doppelt abgeschickt wirkt einmal)");
+pruefe((await imMarkt()).includes(LA), "und wieder im Markt");
+const ezh = (await db.abfrage(`SELECT * FROM ${LS}.protokoll WHERE nr = $1`, [zh.daten.protokoll])).rows[0];
+pruefe(ezh.aktion === "markt-zurueckholen" && ezh.ziel_art === "markt-level" && ezh.ziel === LA && ezh.grund === "Moderation im Test" && ezh.vorher.status === "ausgeblendet"
+  && ezh.nachher.status === "offen" && ezh.nachher.titel && ![m1, m2, m3, er].some((p) => JSON.stringify(ezh).includes(p.id)),
+  "im Protokoll: Aktion, Level, Grund, vorher und nachher - ohne Melder und ohne Erbauer");
+const u1 = await zurueck(zh.daten.protokoll);
+z = await zeileVon(LA);
+pruefe(u1.status === 200 && z.status === "ausgeblendet" && z.meldungen === 3, "Rueckgaengig: wieder ausgeblendet, dieselben drei Meldungen offen");
+pruefe((await zurueck(zh.daten.protokoll)).status === 409, "zweimal zuruecknehmen: 409");
+const u2 = await zurueck(u1.daten.protokoll);
+z = await zeileVon(LA);
+pruefe(u2.status === 200 && z.status === "offen" && z.meldungen === 0, "die Ruecknahme zurueckgenommen: wieder zurueckgeholt");
+await melden(m1, LA, "bild"); await melden(m2, LA); await melden(m2, LA, "bild");
+z = await zeileVon(LA);
+pruefe(z.status === "offen" && z.meldungen === 2, "dieselben Profile melden neu: das zaehlt wieder, je Profil einmal; zwei reichen nicht");
+await melden(m3, LA);
+pruefe((await zeileVon(LA)).status === "ausgeblendet", "erst die dritte neue Meldung blendet wieder aus");
+pruefe((await zurueck(u2.daten.protokoll)).status === 409, "hat sich das Level seither geaendert (neue Meldungen), geht Rueckgaengig nicht: 409");
+const zh2 = await eingriff("markt-zurueckholen", LA);
+pruefe(zh2.status === 200 && (await zeileVon(LA)).status === "offen", "noch einmal zurueckgeholt");
+
+// Freigabe entziehen
+const en = await eingriff("markt-freigabe-entziehen", LB);
+pruefe(en.status === 200 && (await zeileVon(LB)).status === "entfernt" && !(await imMarkt()).includes(LB), "Freigabe entzogen: entfernt, nicht mehr im Markt");
+pruefe(!(await rufe("/markt/liste", { reiter: "meine", ...er })).daten.karten.some((k) => k.id === LB)
+  && (await rufe("/markt/zurueckziehen", { ...er, level: LB })).status === 404, "der Erbauer sieht es nicht mehr und kann es nicht selbst loeschen");
+pruefe((await eingriff("markt-freigabe-entziehen", LB)).status === 409 && ids3(await bm.post("/api/markt/liste", { auswahl: "entfernt" })) === LB,
+  "schon entzogen: 409; unter „entfernt“ steht es");
+const zh3 = await eingriff("markt-zurueckholen", LB);
+pruefe(zh3.status === 200 && (await zeileVon(LB)).status === "offen" && (await zeileVon(LB)).meldungen === 0, "ein entzogenes Level zurueckholen: offen, seine Meldung erledigt");
+pruefe((await zurueck(en.daten.protokoll)).status === 409, "das aeltere Entziehen laesst sich erst zuruecknehmen, wenn das Neuere zurueck ist (409)");
+pruefe((await bm.post("/api/markt/level", { id: LB })).daten.verlauf.filter((v) => v.umkehrbar).map((v) => v.nr).join() === String(zh3.daten.protokoll),
+  "im Verlauf ist nur das Neuere zuruecknehmbar");
+pruefe((await zurueck(zh3.daten.protokoll)).status === 200 && (await zeileVon(LB)).status === "entfernt" && (await zeileVon(LB)).meldungen === 1
+  && (await zurueck(en.daten.protokoll)).status === 200 && (await zeileVon(LB)).status === "offen", "der Reihe nach zurueck: wieder offen, mit seiner Meldung");
+d = await bm.post("/api/markt/level", { id: LB });
+pruefe(d.daten.verlauf.length === 4 && d.daten.verlauf[0].umkehrbar && d.daten.verlauf.filter((v) => v.umkehrbar).length === 1,
+  "im Detail der Verlauf an diesem Level; zuruecknehmen laesst sich nur der juengste");
+
+// Erbauer sperren
+pruefe((await eingriff("erbauer-sperren", "x")).status === 400 && (await eingriff("erbauer-sperren", `nichtda${Z}`)).status === 404, "ungueltiges Profil: 400, unbekanntes: 404");
+const sp = await eingriff("erbauer-sperren", er.id);
+mk = await imMarkt();
+pruefe(sp.status === 200 && sp.daten.nachher.gesperrt && !mk.includes(LA) && !mk.includes(LB) && mk.includes(LC), "gesperrt: keins seiner Level mehr im Markt, fremde schon");
+pruefe((await zeileVon(LA)).status === "offen" && (await zeileVon(LB)).status === "offen", "der Status seiner Level bleibt unberuehrt");
+pruefe((await rufe("/markt/level", { level: LA, ...m4 })).status === 404 && (await rufe("/markt/favorit", { ...m4, level: LA, an: true })).status === 404,
+  "fuer andere nicht zu oeffnen und nicht zu merken");
+const mine = (await rufe("/markt/liste", { reiter: "meine", ...er })).daten.karten;
+pruefe(mine.length === 2 && mine.every((k) => k.status === "offen"), "der Erbauer sieht seine Level wie vorher (kein Hinweis)");
+let ein = await rufe("/markt/einreichen", { ...er, bauplan: {}, lauf: {} });
+pruefe(ein.status === 403 && ein.daten.fehler === "Einreichen ruht", "einreichen: 403 „Einreichen ruht“ (das Spiel zeigt einen neutralen Satz), noch vor dem Bauplan");
+pruefe((await rufe("/markt/einreichen", { ...m4, bauplan: {}, lauf: {} })).status === 400, "ein anderes Profil kommt bis zur Pruefung des Bauplans (400)");
+const stimmen = async () => Number((await db.abfrage("SELECT count(*) AS n FROM markt_bewertung WHERE profil = $1", [er.id])).rows[0].n);
+const bw = await rufe("/markt/bewerten", { ...er, level: LC, fussbaelle: 1 });
+pruefe(bw.status === 200 && bw.daten.meineStimme === 1 && await stimmen() === 0, "bewerten: Antwort wie immer, die Stimme zaehlt nicht");
+const ml = await melden(er, LC);
+pruefe(ml.status === 200 && ml.daten.ok && (await zeileVon(LC)).meldungen === 0, "melden: Antwort wie immer, die Meldung zaehlt nicht");
+pruefe((await rufe("/markt/level", { level: LC, ...er })).status === 200, "spielen geht weiter");
+pruefe(ids3(await bm.post("/api/markt/liste", { auswahl: "gesperrt" })) === [LB, LA].join(",") && (await bm.post("/api/markt/level", { id: LA })).daten.erbauer.gesperrt,
+  "im Leitstand: unter „gesperrt“ seine Level, im Detail „gesperrt“");
+pruefe((await eingriff("erbauer-sperren", er.id)).status === 409, "schon gesperrt: 409");
+const seit = Number((await db.abfrage("SELECT seit FROM markt_sperre WHERE profil = $1", [er.id])).rows[0].seit);
+const en2 = await eingriff("markt-freigabe-entziehen", LB);
+minuten(1);
+const es = await eingriff("erbauer-entsperren", er.id);
+mk = await imMarkt();
+pruefe(en2.status === 200 && es.status === 200 && mk.includes(LA) && !mk.includes(LB), "entsperrt: seine Level wieder sichtbar, ausser dem einzeln entzogenen");
+pruefe((await rufe("/markt/einreichen", { ...er, bauplan: {}, lauf: {} })).status === 400, "und er darf wieder einreichen");
+const ue = await zurueck(es.daten.protokoll);
+pruefe(ue.status === 200 && Number((await db.abfrage("SELECT seit FROM markt_sperre WHERE profil = $1", [er.id])).rows[0]?.seit) === seit,
+  "Entsperren zurueckgenommen: wieder gesperrt, seit derselben Zeit");
+pruefe((await zurueck(ue.daten.protokoll)).status === 200 && (await db.abfrage("SELECT 1 FROM markt_sperre WHERE profil = $1", [er.id])).rows.length === 0,
+  "die Ruecknahme zurueckgenommen: wieder entsperrt");
+pruefe((await zurueck(sp.daten.protokoll)).status === 409 && (await zurueck(es.daten.protokoll)).status === 409,
+  "das aeltere Sperren passt nicht mehr zum Zustand, das Entsperren ist schon zurueckgenommen (409)");
+const eb = await bm.post("/api/markt/erbauer", { id: er.id });
+pruefe(eb.status === 200 && eb.daten.gesperrt === false && eb.daten.level === 2 && eb.daten.verlauf.length === 4, "Erbauer im Profil: Sperre, Level und Verlauf");
+
+// Loeschen
+const titelC = (await bm.post("/api/markt/level", { id: LC })).daten.titel;
+await rufe("/markt/bewerten", { ...m1, level: LC, fussbaelle: 4 }); await rufe("/markt/favorit", { ...m2, level: LC, an: true }); await melden(m3, LC);
+const fl = await eingriff("markt-loeschen", LC, { eingabe: { bestaetigung: "irgendwas" } });
+pruefe(fl.status === 400 && fl.daten.fehler.includes(titelC) && (await zeileVon(LC)), "loeschen nur mit dem eingetippten Namen des Levels (sonst 400, mit dem Namen)");
+const lo = await eingriff("markt-loeschen", LC, { eingabe: { bestaetigung: `  ${titelC.toUpperCase()} ` } });
+const weg = async (t) => Number((await db.abfrage(`SELECT count(*) AS n FROM ${t} WHERE level_id = $1`, [LC])).rows[0].n);
+pruefe(lo.status === 200 && !(await zeileVon(LC)) && await weg("markt_bewertung") === 0 && await weg("markt_favorit") === 0 && await weg("markt_meldung") === 0,
+  "endgueltig geloescht, mit Stimmen, Favoriten und Meldungen");
+const elo = (await db.abfrage(`SELECT * FROM ${LS}.protokoll WHERE nr = $1`, [lo.daten.protokoll])).rows[0];
+pruefe(elo.aktion === "markt-loeschen" && elo.vorher.titel === titelC && elo.vorher.stimmen === 1 && elo.nachher.geloescht && !JSON.stringify(elo).includes("bauplan"),
+  "im Protokoll mit Name und Zahlen, ohne Bauplan");
+pruefe((await zurueck(lo.daten.protokoll)).status === 400 && (await eingriff("markt-loeschen", LC, { eingabe: { bestaetigung: titelC } })).status === 404,
+  "Loeschen laesst sich nicht zuruecknehmen; ein zweites Mal: 404");
+
+// Uebersicht, Ueberwachung, Protokoll
+pruefe((await melden(m1, LB)).status === 404, "ein entzogenes Level laesst sich nicht melden");
+await melden(m2, LA); await melden(m4, LA);
+const uebersicht = await bm.post("/api/uebersicht");
+pruefe(uebersicht.daten.markt?.gemeldet === 1 && uebersicht.daten.markt.entfernt === 1 && uebersicht.daten.markt.gesperrt === 0 && (await zeileVon(LA)).meldungen === 2,
+  "Uebersicht: gemeldet, entfernt, gesperrt");
+const zl = await (await fetch(ls.adresse + "/gesund/zaehlung", { headers: { authorization: `Bearer ${ZAEHLUNG}` } })).json();
+pruefe(zl.marktGemeldet === 1, "Ueberwachung (/gesund/zaehlung): marktGemeldet");
+const pl = (await bm.post("/api/protokoll")).daten.eintraege;
+pruefe(pl.some((x) => x.aktion === "markt-loeschen" && x.levelTitel === titelC) && pl.some((x) => x.aktion === "erbauer-sperren" && x.zielName?.startsWith("Flinker Wolf")),
+  "das Protokoll nennt Levelnamen und Erbauer");
+
+// Ohne Rechte des Moderators: klare Meldung statt Fehler
+await db.abfrage(`REVOKE ALL ON markt_level FROM ${R.moderator}`);
+const ohne = await bm.post("/api/markt/liste", {});
+pruefe(ohne.status === 503 && /leitstand_moderator/.test(ohne.daten.fehler) && (await bm.post("/api/uebersicht")).daten.markt === null,
+  "fehlen dem Moderator die Rechte: 503 mit klarer Meldung, die Uebersicht laeuft weiter");
+await leitstandRechte(db, { leser: R.leser, korrektor: R.korrektor, moderator: R.moderator, ohne: [R.dienst, R.besitzer], warnen: leise });
+pruefe((await bm.post("/api/markt/liste", {})).status === 200, "nach dem naechsten Start des Abgleichs geht es wieder");
+
+// Geloeschtes Profil
+const sp2 = await eingriff("erbauer-sperren", er.id);
+pruefe((await rufe("/profil", er, "DELETE")).status === 200 && (await db.abfrage("SELECT 1 FROM markt_sperre WHERE profil = $1", [er.id])).rows.length === 0
+  && (await db.abfrage("SELECT 1 FROM markt_level WHERE profil = $1", [er.id])).rows.length === 0, "Profil geloescht: Sperre und Level sind weg");
+pruefe(!JSON.stringify(await protokoll()).includes(er.id) && (await zurueck(sp2.daten.protokoll)).status === 409,
+  "seine ID steht nirgends mehr im Protokoll, Rueckgaengig geht nicht mehr");
+await abgM.schliessen();
 }
 
 // --- 22. Notschalter, Notfall ----------------------------------------------------------------------------
