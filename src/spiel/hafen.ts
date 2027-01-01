@@ -11,7 +11,7 @@ import { HAFEN_ZIER, hafenZierStuecke } from "../logik/hafen-zier.js";
 import type { Level } from "../logik/level.js";
 import { Sprechblase } from "./sprechblase.js";
 import * as W from "../logik/werte.js";
-import { frontBild, levelGemalt } from "./bauplan-zier.js";
+import { budenZeichnen, frontBild, levelGemalt } from "./bauplan-zier.js";
 
 type Bild = Phaser.GameObjects.Image;
 type Kasten = Phaser.GameObjects.Rectangle;
@@ -23,7 +23,8 @@ interface Fahrendes {
 
 /** So lange fliegt die Diebin davon (s). */
 const FLUG = 1.7;
-const TIEFE = { gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, moewe: 5.2 };
+/** `bude`: wie die gemalte Lage "hinten" (logik/hafen-zier.ts), wo eingebaute Level ihre Buden haben. */
+const TIEFE = { bude: -2.8, gestell: -2.5, hinten: -2, wagen: 0.5, figur: 0.6, dunkel: 4.8, moewe: 5.2 };
 /**
  * Wo in den beiden Moewenbildern der Koerper sitzt, als Anteil der Bildhoehe.
  * Beide sind in kunst/hafen.mjs mit demselben Koerper gezeichnet (Mitte bei
@@ -85,6 +86,8 @@ export class Hafen {
         front: szene.add.image(W.k(r.von), y, frontBild(szene, `zier-${levelName}-rumpf-${nr}`, "rumpf", W.k(r.bis - r.von), boden - y))
           .setOrigin(0, 0).setDepth(TIEFE.dunkel + 0.1) });
     }
+    // Die Bude selbst malt in eingebauten Leveln die Kulisse; sonst zeichnet sie das Spiel (ADR 0098, Nachtrag).
+    if (!levelGemalt(levelName)) budenZeichnen(szene, level.BUDEN ?? [], level.BODEN_ZEILE, TIEFE.bude);
     this.theken = (level.BUDEN ?? []).map(([x, zeile]) => teil("broetchen", W.k(x), W.k(zeile), TIEFE.figur));
     this.hungrige = (level.HUNGRIGE ?? []).map((e) => {
       // Auf dem Bogen schauen sie nach rechts; gespiegelt sehen sie dem Wolf entgegen.

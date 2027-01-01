@@ -43,6 +43,31 @@ export function frontBild(szene: Phaser.Scene, schluessel: string, art: Front, b
 }
 
 /**
+ * Die Fischbuden (Tabelle BUDEN): ein kleiner Kiosk mit gestreifter Markise, Fenster, Schild und
+ * Theke, nachgezeichnet nach dem gemalten Kiosk im Kutterhafen (kunst/hafen-kulisse.mjs, `kiosk`):
+ * dieselben Masse und Farben, die Theke 30 Spielpixel unter der Zeile der Bude, wo das Broetchen
+ * haengt. Kein Name auf dem Schild, nur was es dort gibt.
+ */
+export function budenZeichnen(szene: Phaser.Scene, buden: ReadonlyArray<readonly [number, number]>, bodenZeile: number, tiefe: number): void {
+  const g = szene.add.graphics().setDepth(tiefe), boden = W.k(bodenZeile);
+  for (const [bx, zeile] of buden) {
+    const x = W.k(bx), a = x - W.k(1.9), b = x + W.k(1.9), t = W.k(zeile) + 30;
+    g.fillStyle(0xf4f1e8).fillRoundedRect(a, t - 150, b - a, boden - t + 150, 4);
+    g.fillStyle(0x3b6fa8).fillRoundedRect(a - 8, t - 170, b - a + 16, 26, 3);
+    // Die Markise: Bahnen blau und weiss, unten rund.
+    const n = Math.round((b - a + 16) / 26), w = (b - a + 16) / n;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle(i % 2 ? 0xf1f1ea : 0x3b6fa8).fillRect(a - 8 + i * w, t - 146, w, 18).fillEllipse(a - 8 + i * w + w / 2, t - 128, w, 18);
+    }
+    g.fillStyle(0xa9cbd6).fillRoundedRect(a + 16, t - 110, b - a - 32, 70, 3);
+    g.fillStyle(0xc7bba0).fillRoundedRect(a - 6, t, b - a + 12, 12, 3);
+    g.fillStyle(0xe0d6be).fillRect(a + 6, t + 12, b - a - 12, boden - t - 12);
+    szene.add.text(x, t - 152, "FISCHBRÖTCHEN", { fontFamily: "Arial, sans-serif", fontStyle: "bold", fontSize: "17px", color: "#ffffff" })
+      .setOrigin(0.5, 0.8).setDepth(tiefe);
+  }
+}
+
+/**
  * Die Haeuser im Dorf (Tabelle HAEUSER): Wand, Dach, Fenster. In eingebauten Leveln stehen sie
  * gemalt in der Kulisse; hier gezeichnet, hinter allem anderen.
  */
