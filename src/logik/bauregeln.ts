@@ -26,7 +26,7 @@ import { befundeAus, freieTeile, HOECHSTE_LUFT, levelPlatzieren, sperrend, STEG_
 import { GROESSEN } from "./bauplan.ts";
 import type { Level } from "./level.ts";
 import { STRASSE_BREIT } from "./dorf.ts";
-import { koopRegeln, leveltyp } from "./koop-stellen.ts";
+import { eigeneTuer, koopRegeln, leveltyp } from "./koop-stellen.ts";
 import { tabellenHoehe, tabellenWeite } from "./sprung-tabelle.ts";
 import { werkzeugTabellen } from "./levelmaker-teile.ts";
 import { kranLage, kurreLage } from "./hafen.ts";
@@ -155,6 +155,7 @@ export function levelRegeln(L: Level, teile: Teile): Regelbefund[] {
     ...(L.PAESSE ?? []).map((e) => [e.ball - 6, Math.max(e.tor + 4, e.sperre + 2)] as const),
     ...(L.KAMMERN ?? []).map((e) => [Math.min(...e.platten) - 4, e.bis + 2] as const),
     ...(L.TUERME ?? []).map((e) => [e.x - 4, e.x + e.breite + 2] as const),
+    ...(L.TUEREN ?? []).filter((e) => eigeneTuer(L, e)).map((e) => [e.x - 4, e.riegel + 2] as const),
     // Sackaufzug: vom Schild ueber beide Koerbe; Fluegelbremse: von der Platte bis hinter die Galerie.
     ...(L.AUFZUEGE ?? []).map((e) => [Math.min(e.a, e.b, e.schild ?? e.b - 3.5) - 1, Math.max(e.a, e.b) + 4] as const),
     ...(L.BREMSEN ?? []).map((e) => {
