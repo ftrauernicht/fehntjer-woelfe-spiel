@@ -9,7 +9,7 @@
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
   src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs,
-  src/spiel/levelmarkt-ablage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099.
+  src/spiel/levelmarkt-ablage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -178,8 +178,8 @@ Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des
 jedes Profil nur einmal, und die Favoriten sind auf allen Geräten des Profils da. Wer was gegeben
 oder gemeldet hat, ist nicht öffentlich. Zum Melden gibt es drei feste Gründe. Nach drei Meldungen
 von verschiedenen Profilen ist das Level nicht mehr zu sehen, bis der Betreiber entschieden hat.</p>
-<p><strong>Wie lange:</strong> Ein Level bleibt im Markt, bis das Kind es zurückzieht oder das Profil
-gelöscht wird. Mit dem Profil löscht der Dienst seine Level samt allen Fußbällen, Favoriten und
+<p><strong>Wie lange:</strong> Ein Level bleibt im Markt, bis das Kind es zurückzieht, der Betreiber
+es herausnimmt oder löscht oder das Profil gelöscht wird. Mit dem Profil löscht der Dienst seine Level samt allen Fußbällen, Favoriten und
 Meldungen daran, dazu die Fußbälle, Favoriten und Meldungen, die das Profil bei anderen Leveln
 gegeben hat. Ein abgelehntes Level löscht der Dienst nach sieben Tagen, den Lauf dazu schon bei der
 Ablehnung. Den Lauf eines angenommenen Levels behält er, solange das Level im Markt steht, damit es
@@ -229,10 +229,20 @@ wieder das Gespielte.</p>
 ausblenden oder seine Werte berichtigen, etwa bei einem Fehler im Level. Öffentlich ist eine
 Korrektur nicht als solche gekennzeichnet. Einträge anlegen kann der Betreiber nicht. Das Gerät
 des Kindes erfährt bei einem ungültigen oder ausgeblendeten Lauf nur, dass er nicht zählt.</p>
+<p><strong>Im Markt:</strong> Der Betreiber sieht gemeldete Level mit ihrem Bauplan und zu den
+Meldungen Grund, Zeit und Zahl, aber nicht, wer gemeldet hat. Er kann ein Level wieder zeigen, aus dem
+Markt nehmen oder endgültig löschen, samt Fußbällen, Favoriten und Meldungen daran. Zeigt er ein
+gemeldetes Level wieder, gelten die bisherigen Meldungen als erledigt: Sie bleiben gespeichert, damit
+dasselbe Profil nicht doppelt zählt, aber ausgeblendet wird das Level erst wieder nach drei neuen
+Meldungen. Bei Missbrauch kann der Betreiber ein Profil für den Markt sperren. Es kann dann keine
+Level einstellen, keine Fußbälle geben und nichts melden, und seine Level sind für andere nicht zu
+sehen. Spielen geht weiter. Beim Versuch, ein Level einzustellen, sagt das Spiel nur, dass das gerade
+nicht geht. Für die Sperre speichert der Dienst die Kennung des Profils und seit wann; mit dem Profil
+wird sie sofort gelöscht.</p>
 <p>Jede Korrektur braucht einen Grund und wird protokolliert: wann, mit welchem Zugang, welches
-Profil oder welcher Eintrag, der Wert vorher und nachher und der Grund. Jede Korrektur lässt sich
-zurücknehmen. Korrekturen und Protokoll werden 400 Tage aufbewahrt. Wird das Profil gelöscht,
-werden auch seine Korrekturen sofort gelöscht.</p>
+Profil, welcher Eintrag oder welches Level, der Wert vorher und nachher und der Grund. Jede Korrektur
+lässt sich zurücknehmen, außer dem endgültigen Löschen eines Levels. Korrekturen und Protokoll werden
+400 Tage aufbewahrt. Wird das Profil gelöscht, werden auch seine Korrekturen sofort gelöscht.</p>
 
 <h2>Fehlerberichte</h2>
 <p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst

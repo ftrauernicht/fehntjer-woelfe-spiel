@@ -8,7 +8,8 @@
  * Betrieb als eigener Compose-Dienst vor Abgleich und Pruefer, mit demselben Image wie
  * der Abgleich. Zieht die Migrationen nach, gibt den Laufzeitrollen nur Datenrechte
  * (datenbank.mjs: ABGLEICH_RECHTE), dem Leser des Leitstands seine Spalten und dem
- * Korrektor (Stufe 2) Status und Werte der Bestenliste. Bricht
+ * Korrektor (Stufe 2) Status und Werte der Bestenliste, dem Moderator (ADR 0101) die Spalten
+ * der Moderation am Markt. Bricht
  * ab, wenn eine Laufzeitrolle danach noch umbauen koennte (Besitz, CREATE im Schema,
  * Superuser).
  *
@@ -21,6 +22,9 @@
  *   ABGLEICH_LEITSTAND_LESER             Leserolle des Leitstands, Vorgabe leitstand_leser
  *   ABGLEICH_LEITSTAND_KORREKTOR         Rolle des Leitstands fuer Korrekturen der Bestenliste
  *                                        (Stufe 2), Vorgabe leitstand_korrektor
+ *   ABGLEICH_LEITSTAND_MODERATOR         Rolle des Leitstands fuer die Moderation des Markts
+ *                                        (ADR 0101), Vorgabe leitstand_moderator. Fehlt sie: nur eine
+ *                                        Warnung, die Migration des Abgleichs gelingt trotzdem.
  *
  * Ohne diesen Lauf bleibt alles wie bisher: Der Abgleich migriert beim Start selbst.
  */
@@ -36,7 +40,7 @@ const db = await postgres(ziel, { verbindungen: 1 });
 try {
   if (!(await wartenAuf(db, { hoechstens: 5000 }))) process.exit(1);
   const r = await abgleichMigrieren(db, { dienstRollen: rollen, leser: e.ABGLEICH_LEITSTAND_LESER || "leitstand_leser",
-    korrektor: e.ABGLEICH_LEITSTAND_KORREKTOR || "leitstand_korrektor" });
+    korrektor: e.ABGLEICH_LEITSTAND_KORREKTOR || "leitstand_korrektor", moderator: e.ABGLEICH_LEITSTAND_MODERATOR || "leitstand_moderator" });
   console.log(`Abgleich migriert. Datenrechte: ${r.dienst.join(", ")}; Rollen des Leitstands: ${r.leser.join(", ") || "keine (Rollen fehlen)"}.`);
   for (const h of r.hinweise) console.log(`Hinweis: ${h}`);
 } catch (f) {

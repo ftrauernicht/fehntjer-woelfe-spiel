@@ -35,7 +35,7 @@ const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const runden = (x, n = 1) => (x === null ? null : Math.round(x * 10 ** n) / 10 ** n);
 export const tagVon = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null }) {
+export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, marktZaehlung = async () => null }) {
   let zwischen = null;   // { bis, daten } - die Statistik, zehn Minuten
 
   async function statistikRechnen() {
@@ -172,7 +172,7 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null }) {
     const titel = (n) => (typeof n === "string" ? (levelEintrag(n)?.titel ?? n) : null);
     return rows.map((z) => ({ ...z, nr: Number(z.nr), zielName: z.ziel_art === "profil" ? (namen.get(z.ziel) ?? null) : null,
       zielNummer: z.ziel_art === "profil" && z.ziel ? unterscheidung(z.ziel) : null,
-      levelTitel: titel(z.nachher?.level ?? z.nachher?.inhalt?.level) }));
+      levelTitel: z.ziel_art === "markt-level" ? (z.nachher?.titel ?? z.vorher?.titel ?? null) : titel(z.nachher?.level ?? z.nachher?.inhalt?.level) }));
   }
 
   const istId = (v) => typeof v === "string" && /^[a-z0-9]{6,24}$/.test(v);
@@ -183,7 +183,7 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null }) {
       const st = await statistik(), f = await fehlerZeilen();
       return { aktiv: st.aktiv, schwelle: SCHWELLE, verlauf: await verlauf(30), fehler: fehlerZaehlung(f),
                neueFehler: f.filter((z) => z.erstes >= uhr() - TAG_MS).slice(0, 5).map((z) => ({ kennung: z.schluessel.slice(0, 12), text: z.beispiel.text, anzahl: z.anzahl })),
-               letzte: await protokollZeilen("", [], 8) };
+               letzte: await protokollZeilen("", [], 8), markt: await marktZaehlung() };
     } },
 
     "/api/statistik": { tun: () => statistik() },
@@ -305,5 +305,5 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null }) {
     } },
   };
 
-  return { wege, statistik, tagesstandSchreiben, fehlerZeilen, fehlerZaehlung };
+  return { wege, statistik, tagesstandSchreiben, fehlerZeilen, fehlerZaehlung, namenVon };
 }

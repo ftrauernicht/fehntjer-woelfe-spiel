@@ -20,6 +20,10 @@
  *     Zeilen er eingeschaltet und welche er beendet hat) oder, an der Bestenliste, in
  *     `nachher.zeilen` (die Werte jeder Zeile des Laufs).
  *
+ * WEITERE TEILE melden ihre Eingriffe im Register an (`register`): heute die Moderation des Markts
+ * (markt.mjs, ADR 0101). Ein Teil nennt seine Arten, greift in der Transaktion dieses Rahmens ein und
+ * nimmt Eintraege zurueck, die er erkennt (`istMeins`). Grund, Kennung und Protokoll bleiben hier.
+ *
  * Keine erneute Bestaetigung mit dem Passkey (nur die Passkey-Verwaltung verlangt sie).
  * Kein Eingriff erfindet einen Eintrag der Bestenliste: Es gibt nur Wege, bestehende
  * Zeilen zu aendern. Das Kind bekommt keinen Hinweis.
@@ -103,7 +107,8 @@ export function lageRechnen(standText, zeilen, nr) {
   };
 }
 
-export function aktionen({ db, S, uhr, signierer = null }) {
+export function aktionen({ db, S, uhr, signierer = null, register = [] }) {
+  const umkehrbar = new Set([...UMKEHRBAR, ...register.flatMap((m) => m.umkehrbar)]);
   const doppeltFehler = (f) => f?.code === "23505" && /einmal/.test(String(f?.constraint ?? f?.message ?? ""));
 
   /** Wurde dieses Absenden schon verbucht? Dann dasselbe Ergebnis noch einmal. */
@@ -281,8 +286,10 @@ export function aktionen({ db, S, uhr, signierer = null }) {
     return einmalig(einmal, async (q) => {
       const e = (await q(`SELECT nr, aktion, ziel_art, ziel, vorher, nachher, ergebnis FROM ${S}.protokoll WHERE nr = $1`, [k.protokoll])).rows[0];
       if (!e) throw new Fehler(404, "Diesen Eintrag gibt es nicht (mehr).");
-      if (!UMKEHRBAR.has(e.aktion) || e.ergebnis !== "ok") throw new Fehler(400, "Das lässt sich nicht zurücknehmen.");
+      if (!umkehrbar.has(e.aktion) || e.ergebnis !== "ok") throw new Fehler(400, "Das lässt sich nicht zurücknehmen.");
       if (!e.nachher || !e.ziel) throw new Fehler(409, "Das lässt sich nicht mehr zurücknehmen (Profil gelöscht).");
+      const modul = register.find((m) => m.istMeins(e));
+      if (modul) return modul.zuruecknehmen(q, e, ctx, { grund, einmal, aktion: RUECKNAHME });
       const jetzt = uhr();
       if (e.ziel_art === "profil") {
         const w = e.nachher.wirkung;
@@ -358,6 +365,11 @@ export function aktionen({ db, S, uhr, signierer = null }) {
     "/api/aktion": { tun: (k, ctx) => {
       if (PLAENE[k.art]) return profilEingriff(k, ctx);
       if (LAUF_AKTIONEN[k.art]) return laufEingriff(k, ctx);
+      const modul = register.find((m) => m.arten.includes(k.art));
+      if (modul) {
+        const grund = grundAus(k.grund), einmal = einmalAus(k.einmal);
+        return einmalig(einmal, (q) => modul.eingreifen(q, k, ctx, { grund, einmal }));
+      }
       throw new Fehler(400, "Unbekannter Eingriff");
     } },
     "/api/zuruecknehmen": { tun: (k, ctx) => zuruecknehmen(k, ctx) },

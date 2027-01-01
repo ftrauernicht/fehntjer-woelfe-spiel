@@ -98,7 +98,7 @@ input.code-eingabe { font-family: ui-monospace, "SF Mono", Consolas, monospace; 
 .umschalter button[aria-pressed="true"] { background: var(--schwarz); color: #fff; border-color: var(--schwarz); }
 @media (prefers-color-scheme: dark) { .umschalter button[aria-pressed="true"] { background: #f2f2f3; color: #18181b; } }
 .leiste {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--karte); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom);
 }
 .leiste button {
@@ -146,3 +146,12 @@ button.verweis:hover { text-decoration-color: var(--rot); }
   padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--schwarz); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .3);
 }
 .hinweis-leiste button { min-height: 40px; background: #fff; color: var(--schwarz); border: 0; font-weight: 600; }
+/* Markt-Moderation (ADR 0101): Skizze eines Levels, breiter als der Schirm, zum Wischen. */
+.skizze { overflow-x: auto; border-radius: 8px; border: 1px solid var(--linie); background: #dcecf5; }
+.skizze-bild { display: block; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; }
+.legende-eintrag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legende-farbe { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); }
+.l-boden { background: #8b6a43; } .l-wasser { background: #3b82c4; } .l-gelaende { background: #6f8f3c; } .l-steg { background: #a9825a; }
+.l-ball { background: #fff; border-radius: 50%; } .l-fuchs { background: #e07a1f; border-radius: 50%; } .l-keiler { background: #5a3b22; border-radius: 50%; }
+.l-pokal { background: #e2b43a; border-radius: 50%; } .l-ziel { background: #bf0b02; width: 4px; }

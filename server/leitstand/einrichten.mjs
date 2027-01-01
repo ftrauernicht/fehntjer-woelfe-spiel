@@ -11,7 +11,9 @@
  *        LEITSTAND_LOESCHER_ROLLE (leitstand_loescher), LEITSTAND_KORREKTOR_ROLLE
  *        (leitstand_korrektor, Stufe 2): NOLOGIN-Rollen, denen die Funktionen gehoeren,
  *        die Tabellen des Abgleichs lesen, das Protokoll leeren oder die Bestenliste
- *        korrigieren. Der Besitzer muss Mitglied aller drei sein (Plan, Abschnitt Betrieb).
+ *        korrigieren, LEITSTAND_MODERATOR_ROLLE (leitstand_moderator, ADR 0101) fuer die
+ *        Moderation des Markts. Der Besitzer muss Mitglied aller vier sein (Plan, Abschnitt
+ *        Betrieb). Fehlt eine, bricht die Migration ab und nennt die SQL-Zeilen zum Anlegen.
  *        LEITSTAND_ABGLEICH_ROLLE braucht es ab Stufe 2 auch, damit der Abgleich die
  *        Eingriffe zum Geraet bringt (Teil "betreiber").
  *   node server/leitstand/einrichten.mjs code
@@ -67,7 +69,7 @@ try {
     await schemaEinrichten(db, { schema, abgleich: e.LEITSTAND_ABGLEICH_SCHEMA ?? "public",
       dienstRolle: e.LEITSTAND_DIENST_ROLLE ?? "leitstand_dienst", abgleichRolle: e.LEITSTAND_ABGLEICH_ROLLE || null,
       leserRolle: e.LEITSTAND_LESER_ROLLE ?? "leitstand_leser", loescherRolle: e.LEITSTAND_LOESCHER_ROLLE ?? "leitstand_loescher",
-      korrektorRolle: e.LEITSTAND_KORREKTOR_ROLLE ?? "leitstand_korrektor" });
+      korrektorRolle: e.LEITSTAND_KORREKTOR_ROLLE ?? "leitstand_korrektor", moderatorRolle: e.LEITSTAND_MODERATOR_ROLLE ?? "leitstand_moderator" });
     if (!e.LEITSTAND_ABGLEICH_ROLLE) console.log("Hinweis: ohne LEITSTAND_ABGLEICH_ROLLE erreichen Eingriffe die Geraete nicht (Teil \"betreiber\").");
     console.log(`Schema ${schema} ist auf dem neuesten Stand.`);
   } else if (befehl === "entsperren") {

@@ -39,6 +39,9 @@
  *                        auch die Migrationen; der Dienst selbst aendert am Schema nichts.
  *   ABGLEICH_LEITSTAND_KORREKTOR  Rolle des Leitstands fuer Korrekturen der Bestenliste
  *                        (Stufe 2), Vorgabe leitstand_korrektor; Rechte wie beim Leser.
+ *   ABGLEICH_LEITSTAND_MODERATOR  Rolle des Leitstands fuer die Moderation des Markts (ADR 0101),
+ *                        Vorgabe leitstand_moderator; Rechte wie beim Leser. Fehlt sie, warnt der
+ *                        Dienst nur und startet trotzdem.
  *   FEHLER_LESEN_TOKEN   wer die Fehlerberichte lesen darf (ADR 0088): GET /fehler/uebersicht
  *                        mit "Authorization: Bearer <Token>", mindestens 24 Zeichen.
  *                        Oder FEHLER_LESEN_TOKEN_DATEI (Docker-Secret). Fehlt beides,
@@ -148,8 +151,8 @@ export async function dienstStarten({
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
   await einrichten(db);
-  const ls = { leser: "leitstand_leser", korrektor: "leitstand_korrektor", schema: "leitstand", ...leitstand };
-  await leitstandRechte(db, { leser: ls.leser, korrektor: ls.korrektor });
+  const ls = { leser: "leitstand_leser", korrektor: "leitstand_korrektor", moderator: "leitstand_moderator", schema: "leitstand", ...leitstand };
+  await leitstandRechte(db, { leser: ls.leser, korrektor: ls.korrektor, moderator: ls.moderator });
   const vorn = pfad.replace(/\/+$/, "");
   const vertraut = proxyPruefer(proxy);
   const herkuenfte = String(herkunft ?? "").split(",").map((t) => t.trim()).filter(Boolean);
@@ -376,6 +379,7 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
     leitstand: {
       ...(e.ABGLEICH_LEITSTAND_LESER ? { leser: e.ABGLEICH_LEITSTAND_LESER } : {}),
       ...(e.ABGLEICH_LEITSTAND_KORREKTOR ? { korrektor: e.ABGLEICH_LEITSTAND_KORREKTOR } : {}),
+      ...(e.ABGLEICH_LEITSTAND_MODERATOR ? { moderator: e.ABGLEICH_LEITSTAND_MODERATOR } : {}),
       ...(e.ABGLEICH_LEITSTAND_SCHEMA ? { schema: e.ABGLEICH_LEITSTAND_SCHEMA } : {}),
     },
   });

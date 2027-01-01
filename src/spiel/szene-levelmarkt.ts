@@ -24,7 +24,7 @@ import * as W from "../logik/werte.js";
 import { naechster, type Richtung } from "../logik/menue.js";
 import { levelName, MERKMALE, MERKMALE_HOECHSTENS, merkmalErlaubt } from "../logik/levelnamen.js";
 import {
-  MARKT, MELDEGRUENDE, MELDEGRUND_WORT, REITER, REITER_WORT, schnittAnzeige, statusSatz, type MarktKarte, type Meldegrund,
+  MARKT, MARKT_RUHT, MELDEGRUENDE, MELDEGRUND_WORT, REITER, REITER_WORT, schnittAnzeige, statusSatz, type MarktKarte, type Meldegrund,
   type Reiter, type TypFilter,
 } from "../logik/levelmarkt.js";
 import { GROESSEN_NAMEN, KULISSEN_NAMEN as KULISSEN } from "../logik/levelmaker.js";
@@ -430,6 +430,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
         : r.grund === "voll" ? `Du hast schon ${MARKT.imMarktJeProfil} Level im Markt. Nimm erst eins heraus.`
         : r.grund === "aus" ? "Deine Eltern haben das Teilen ausgeschaltet."
         : r.grund === "nein" ? "Das Level passt so nicht in den Markt. Schaff es noch einmal selbst."
+        : r.grund === "ruht" ? MARKT_RUHT
         : "Gerade keine Verbindung. Versuch es gleich noch einmal.";
     }
     this.entwurf = null;
