@@ -531,7 +531,17 @@ bleibt.“). Profile kommen nur über Online und die Karte zum Weiterspielen mit
 Angebot genau einmal wieder, sobald zwei weitere Level geschafft sind, nach dem ersten Level also mit
 dem dritten. Dort heißt der Knopf „Nein, danke“, und danach fragt das Spiel nicht wieder, ebenso nach
 „Installieren“. Unter Zahnrad → Für Erwachsene steht „Als App installieren“, dort auch ein Satz, wie das Tablet
-beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften“). In anderen Browsern
+beim Spiel bleibt (am iPad „Geführter Zugriff“, auf Android „App anheften“). Auf Android steht dort
+zusätzlich der Knopf **„Family Link“** ([ADR 0105](../decisions/0105-spielen-unter-family-link.md)):
+Die App läuft in Chrome und startet nicht, wenn Chrome für das Kind gesperrt ist. Die Ansicht
+„Mit Google Family Link“ nennt drei Schritte: „In Family Link bei Ihrem Kind Chrome erlauben.“,
+„Unter „Google Chrome und Web“ „Nur genehmigte Websites erlauben“ wählen.“ und
+„games.fehntjer-woelfe.de als genehmigte Website hinzufügen.“ Klein darunter: „Andere Seiten bleiben
+gesperrt. Geht danach ein Teil des Spiels nicht, statt der Adresse nur fehntjer-woelfe eintragen.“
+„Zurück“ oder Esc führen zur Frage zurück. Android erkennt das Spiel an der Kennung des Browsers, auch
+wenn Chrome am Tablet die Desktop-Ansicht zeigt (Linux auf ARM mit Touchschirm). Im Angebot, das von
+selbst kommt, und neben dem Tipp „anderer Browser“ fehlt der Knopf. Die ausführliche Anleitung für
+Eltern: [`family-link.md`](family-link.md). In anderen Browsern
 zeigt die Kachel nur einen Hinweis. Als App fehlt der Vollbild-Knopf, das Spiel hat ohnehin keine
 Browserleiste.
 

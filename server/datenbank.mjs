@@ -117,7 +117,7 @@ const TEIL_MIGRATIONEN = [
   { name: "betreiber-1", sql: "ALTER TABLE bestenliste_lauf ADD COLUMN IF NOT EXISTS korrigiert boolean NOT NULL DEFAULT false" },
   // Anonyme Zaehler des Spiels (ADR 0096 Punkt 10, Stufe 3; ADR 0103; server/statistik.mjs): Tagessummen
   // ohne Profil, ohne IP, ohne Geraet. `meldungen`: wie viele Meldungen (Geraete-Tage) zu einer Zelle
-  // beitrugen - der Leitstand zeigt keine Zelle mit weniger als 5. Nach 90 Tagen geloescht.
+  // beitrugen - der Leitstand zeigt keine Zelle mit weniger als 5. Nach 90 Tagen in Wochensummen (statistik-2).
   { name: "statistik-1", sql: `CREATE TABLE IF NOT EXISTS stat_level (
        tag         text    NOT NULL,              -- JJJJ-MM-TT (UTC)
        level       text    NOT NULL,
@@ -144,6 +144,36 @@ const TEIL_MIGRATIONEN = [
        meldungen   integer NOT NULL,
        PRIMARY KEY (tag, bau)
      );` },
+  // Wochensummen (ADR 0103, Nachtrag; server/statistik.mjs): Statt nach 90 Tagen zu loeschen, geht
+  // jeder aeltere Tag in die Summe seiner ISO-Woche (UTC), benannt nach deren Montag. Dieselben
+  // Zellen wie die Tagessummen, nur `woche` statt `tag`; `meldungen` summiert die Geraete-Tage.
+  // Nach zwei Jahren geloescht.
+  { name: "statistik-2", sql: `CREATE TABLE IF NOT EXISTS stat_level_woche (
+       woche       text    NOT NULL,              -- Montag der ISO-Woche, JJJJ-MM-TT (UTC)
+       level       text    NOT NULL,
+       teil        text    NOT NULL,
+       level_summe text    NOT NULL,
+       angefangen  integer NOT NULL,
+       geschafft   integer NOT NULL,
+       meldungen   integer NOT NULL,
+       PRIMARY KEY (woche, level, teil, level_summe)
+     );
+     CREATE TABLE IF NOT EXISTS stat_tod_woche (
+       woche       text     NOT NULL,
+       level       text     NOT NULL,
+       teil        text     NOT NULL,
+       level_summe text     NOT NULL,
+       abschnitt   smallint NOT NULL,
+       anzahl      integer  NOT NULL,
+       meldungen   integer  NOT NULL,
+       PRIMARY KEY (woche, level, teil, level_summe, abschnitt)
+     );
+     CREATE TABLE IF NOT EXISTS stat_bau_woche (
+       woche       text    NOT NULL,
+       bau         text    NOT NULL,
+       meldungen   integer NOT NULL,
+       PRIMARY KEY (woche, bau)
+     );` },
 ];
 
 /** Wie viele Migrationen es gibt - fuer die Pruefungen. */
@@ -167,6 +197,9 @@ export const ABGLEICH_RECHTE = {
   stat_level: "SELECT, INSERT, UPDATE, DELETE",
   stat_tod: "SELECT, INSERT, UPDATE, DELETE",
   stat_bau: "SELECT, INSERT, UPDATE, DELETE",
+  stat_level_woche: "SELECT, INSERT, UPDATE, DELETE",
+  stat_tod_woche: "SELECT, INSERT, UPDATE, DELETE",
+  stat_bau_woche: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
   abgleich_migration_teil: "SELECT",
   // Der Markt (ADR 0099) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
@@ -351,6 +384,10 @@ export const LEITSTAND_SPALTEN = {
   stat_level: ["tag", "level", "teil", "level_summe", "angefangen", "geschafft", "meldungen"],
   stat_tod: ["tag", "level", "teil", "level_summe", "abschnitt", "anzahl", "meldungen"],
   stat_bau: ["tag", "bau", "meldungen"],
+  // Die Wochensummen (ADR 0103, Nachtrag) ebenso.
+  stat_level_woche: ["woche", "level", "teil", "level_summe", "angefangen", "geschafft", "meldungen"],
+  stat_tod_woche: ["woche", "level", "teil", "level_summe", "abschnitt", "anzahl", "meldungen"],
+  stat_bau_woche: ["woche", "bau", "meldungen"],
 };
 
 /**

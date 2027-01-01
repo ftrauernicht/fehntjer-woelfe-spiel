@@ -108,6 +108,7 @@ input.code-eingabe { font-family: ui-monospace, "SF Mono", Consolas, monospace; 
 .leiste button .z { font-size: 20px; line-height: 1; }
 .leiste button[aria-current="page"] { color: var(--rot); font-weight: 700; box-shadow: inset 0 3px 0 var(--rot); }
 .verlauf { width: 100%; height: 60px; display: block; margin-top: 10px; }
+.achse { display: flex; justify-content: space-between; margin-top: 2px; }
 /* Stufe 3: Waermekarte der Aus-Stellen je Level, Abbruch, Treff. */
 .abschnitt-titel { font-size: 20px; margin: 22px 0 6px; }
 .waerme-liste { display: grid; gap: 12px; }

@@ -35,6 +35,12 @@ export const istName = (n) => typeof n === "string" && NAME.test(n);
 export const PROTOKOLL_TAGE = 400;
 
 /**
+ * Die ISO-Woche (UTC) eines Tages JJJJ-MM-TT als SQL, benannt nach ihrem Montag - wie `wocheVon` in
+ * src/logik/statistik.ts und WOCHE_SQL in server/statistik.mjs. Nur Funktionen aus pg_catalog.
+ */
+export const WOCHE_SQL = (spalte) => `to_char(${spalte}::date - (extract(isodow FROM ${spalte}::date)::integer - 1), 'YYYY-MM-DD')`;
+
+/**
  * Die Migrationen. `S` ist das Schema des Leitstands, `A` das der Tabellen des
  * Abgleichs (im Betrieb "public"). Beide sind gepruefte Namen.
  */
@@ -520,16 +526,75 @@ const TEIL_MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.stat_level_summen(text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.stat_tod_summen(text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.stat_bau_tage(text) FROM PUBLIC;` },
+  // Wochensummen (ADR 0103, Nachtrag): Der Abgleich verdichtet Tage aelter als 90 Tage zu Wochen
+  // (statistik-2, stat_*_woche), der Dienst ebenso die Raeume des Treffs (stat_treff_woche). Eine
+  // Woche an der Grenze liegt eine Zeit lang halb in den Tagen, halb in ihrer Summe: Diese Funktionen
+  // zaehlen darum ab dem Montag `ab` beide zusammen, die Tage nach ihrer ISO-Woche (UTC) gruppiert.
+  // Jeder Tag steht genau an einer der beiden Stellen (der Abgleich verschiebt in einer Anweisung).
+  { name: "zaehler-2", sql: (S, A) => `
+   CREATE TABLE IF NOT EXISTS ${S}.stat_treff_woche (
+     woche     text    PRIMARY KEY,           -- Montag der ISO-Woche, JJJJ-MM-TT (UTC)
+     geoeffnet integer NOT NULL,
+     zuzweit   integer NOT NULL
+   );
+   CREATE OR REPLACE FUNCTION ${S}.stat_level_wochen_summen(ab text) RETURNS TABLE (level text, teil text, level_summe text, angefangen bigint,
+       geschafft bigint, meldungen bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT x.level, x.teil, x.level_summe, sum(x.angefangen)::bigint, sum(x.geschafft)::bigint, sum(x.meldungen)::bigint FROM (
+           SELECT w.level, w.teil, w.level_summe, w.angefangen, w.geschafft, w.meldungen FROM ${A}.stat_level_woche w WHERE w.woche >= ab
+           UNION ALL
+           SELECT s.level, s.teil, s.level_summe, s.angefangen, s.geschafft, s.meldungen FROM ${A}.stat_level s WHERE s.tag >= ab) x
+         GROUP BY x.level, x.teil, x.level_summe;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.stat_tod_wochen_summen(ab text) RETURNS TABLE (level text, teil text, level_summe text, abschnitt smallint,
+       anzahl bigint, meldungen bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT x.level, x.teil, x.level_summe, x.abschnitt, sum(x.anzahl)::bigint, sum(x.meldungen)::bigint FROM (
+           SELECT w.level, w.teil, w.level_summe, w.abschnitt, w.anzahl, w.meldungen FROM ${A}.stat_tod_woche w WHERE w.woche >= ab
+           UNION ALL
+           SELECT s.level, s.teil, s.level_summe, s.abschnitt, s.anzahl, s.meldungen FROM ${A}.stat_tod s WHERE s.tag >= ab) x
+         GROUP BY x.level, x.teil, x.level_summe, x.abschnitt;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.stat_bau_wochen(ab text) RETURNS TABLE (woche text, bau text, meldungen bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT x.woche, x.bau, sum(x.meldungen)::bigint FROM (
+           SELECT w.woche, w.bau, w.meldungen FROM ${A}.stat_bau_woche w WHERE w.woche >= ab
+           UNION ALL
+           SELECT ${WOCHE_SQL("s.tag")}, s.bau, s.meldungen FROM ${A}.stat_bau s WHERE s.tag >= ab) x
+         GROUP BY x.woche, x.bau ORDER BY x.woche, x.bau LIMIT 20000;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.stat_verlauf_wochen(ab text) RETURNS TABLE (woche text, angefangen bigint, geschafft bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT x.woche, sum(x.angefangen)::bigint, sum(x.geschafft)::bigint FROM (
+           SELECT w.woche, w.angefangen, w.geschafft FROM ${A}.stat_level_woche w WHERE w.woche >= ab
+           UNION ALL
+           SELECT ${WOCHE_SQL("s.tag")}, s.angefangen, s.geschafft FROM ${A}.stat_level s WHERE s.tag >= ab) x
+         GROUP BY x.woche ORDER BY x.woche;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.stat_level_wochen_summen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_tod_wochen_summen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_bau_wochen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_verlauf_wochen(text) FROM PUBLIC;` },
 ];
 export const LS_TEIL_MIGRATIONEN = TEIL_MIGRATIONEN.map((m) => m.name);
 
 /** Die Funktionen der Zaehler (zaehler-1): sie gehoeren dem Leser, der Dienst ruft sie auf. */
 const ZAEHLER_FUNKTIONEN = ["stat_level_summen(text)", "stat_tod_summen(text)", "stat_bau_tage(text)"];
+/** Die Funktionen der Wochensummen (zaehler-2): ebenso. */
+const WOCHEN_FUNKTIONEN = ["stat_level_wochen_summen(text)", "stat_tod_wochen_summen(text)", "stat_bau_wochen(text)", "stat_verlauf_wochen(text)"];
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */
 const LESER_FUNKTIONEN = ["abgleich_profile(text[])", "abgleich_zaehlung(bigint, bigint, bigint)", "profile_vorhanden(text[])",
-  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)", ...ZAEHLER_FUNKTIONEN];
+  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)", ...ZAEHLER_FUNKTIONEN, ...WOCHEN_FUNKTIONEN];
 /** Was der laufende Dienst davon aufrufen darf (profile_vorhanden braucht nur der Loescher; die Zaehler extra). */
-const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden") && !ZAEHLER_FUNKTIONEN.includes(f));
+const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden") && !ZAEHLER_FUNKTIONEN.includes(f) && !WOCHEN_FUNKTIONEN.includes(f));
 /** Die Funktionen, die die Bestenliste aendern (Stufe 2): sie gehoeren dem Korrektor. */
 const KORREKTOR_FUNKTIONEN = ["lauf_zeilen(bigint)", "lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint)"];
 /** Die Funktionen der Moderation des Markts (ADR 0101): sie gehoeren dem Moderator. */
@@ -592,8 +657,8 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
         benannt.add(m.name);
       }
     }
-    /** Stufe 3: die Zaehler und das Nachsignieren der Namen (zaehler-1). */
-    const zaehler = benannt.has("zaehler-1");
+    /** Stufe 3: die Zaehler und das Nachsignieren der Namen (zaehler-1); die Wochensummen (zaehler-2). */
+    const zaehler = benannt.has("zaehler-1"), wochen = benannt.has("zaehler-2");
     // Die NOLOGIN-Rollen muss es geben (einmal im Betrieb angelegt, Plan "Betrieb"): lieber hier
     // eine klare Meldung als eine Funktion, die beim Besitzer bleibt.
     for (const r of [leserRolle, loescherRolle, korrektorRolle, markt ? moderatorRolle : null].filter(Boolean)) {
@@ -654,6 +719,12 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       // Namen nachsignieren (neuer Schluessel): nur ueber name_signieren, das Text und Zeit stehen laesst;
       // welche Zeilen gelten, aendert sich dadurch nicht (Ruecknahme wie bisher).
       await q(`GRANT EXECUTE ON FUNCTION ${S}.name_signieren(bigint, integer, text) TO ${D}`);
+    }
+    if (dienstRolle && wochen) {
+      const D = dienstRolle;
+      // Wochensummen: lesen ueber den Leser, die Raeume des Treffs selbst verdichten.
+      await q(`GRANT EXECUTE ON FUNCTION ${WOCHEN_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
+      await q(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${S}.stat_treff_woche TO ${D}`);
     }
     if (abgleichRolle) {
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${abgleichRolle}`);
