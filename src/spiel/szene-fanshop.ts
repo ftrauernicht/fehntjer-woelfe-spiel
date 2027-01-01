@@ -198,7 +198,10 @@ export class SzeneFanshop extends Phaser.Scene {
     wolfLaden(this);
     hintergrundLaden(this, "spetzerfehn");
     // Alles, was der Katalog zeigen kann: Jeder Artikel laesst sich anprobieren.
-    lookLaden(this, KATALOG.map((a) => anprobieren(fanshopStand(), KATALOG, a)));
+    const looks = KATALOG.map((a) => anprobieren(fanshopStand(), KATALOG, a));
+    lookLaden(this, looks);
+    // Dazu die kleinen Karten des Menue-Wolfs (zusammen gut 30 KB): Zurueck im Menue steht der neue Look gleich (ADR 0100).
+    lookLaden(this, looks, "wolf-titel");
     // Die Bilder auf Reitern und Karten, aus dem Rig (werkzeug/fanshop-atlas.mjs).
     this.load.atlas(BILDER, "fanshop-bilder.png", "fanshop-bilder.json");
   }

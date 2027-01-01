@@ -103,3 +103,6 @@ export const meineLookKennungen = (): string[] => lookKennungen(fanshopStand(), 
  * geschrieben, laeuft er im ausgelieferten Look.
  */
 export const lookVon = (id: string): Look => look(fanshopVon(id) ?? leer(), KATALOG);
+
+/** Dasselbe als Kennungen - so geht der Look eines Laufs mit in die Bestenliste (ADR 0100). */
+export const lookKennungenVon = (id: string): string[] => lookKennungen(fanshopVon(id) ?? leer(), KATALOG);

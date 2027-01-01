@@ -242,7 +242,7 @@ export class LookProbe {
 
   private musterEbenen(): string[] {
     const aus = this.szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
-    return Object.keys(aus?.muster ?? {}).map(musterBild);
+    return Object.keys(aus?.muster ?? {}).map((m) => musterBild(m));
   }
 
   /** Einen Streifen einer Ebene lesen und je Bild ablegen. */
