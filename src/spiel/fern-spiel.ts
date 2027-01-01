@@ -38,6 +38,7 @@ import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
 import { tastenAus } from "./bot-folge.js";
 import { aktiv } from "./profil-ablage.js";
+import { fremderName, profilName, treffName } from "./betreiber-ablage.js";
 import { meineLookKennungen, meinLook } from "./fanshop-ablage.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
 import { lookAusKennungen } from "../logik/look-teilen.js";
@@ -103,7 +104,10 @@ export interface FernZustand {
   platz: 0 | 1 | null;
   code: Raumzeichen[] | null;
   verbindung: Verbindung | null;
-  /** Name und Zahl des anderen, aus der Wortliste. */
+  /**
+   * Wie der andere heisst: sein Name vom Betreiber, wenn dieses Geraet die Signatur geprueft hat
+   * (ADR 0103, Nachtrag), sonst Name und Zahl aus der Wortliste.
+   */
   partner: string | null;
   fehler: TreffFehler | "netz" | null;
   ende: SitzungsEnde | null;
@@ -189,11 +193,14 @@ class FernSpiel {
 
   private pulsAus(): void { if (this.puls) clearInterval(this.puls); this.puls = null; }
 
-  /** Die Namen ueber den Woelfen (ADR 0076): Platz 0 ist der Gastgeber. Nur aus den Wortlisten. */
+  /**
+   * Die Namen ueber den Woelfen (ADR 0076): Platz 0 ist der Gastgeber. Der eigene wie ueberall
+   * auf diesem Geraet (`profilName`), der des anderen wie in `partner`.
+   */
   namen(): { ich: 0 | 1; namen: [string, string] } | null {
     const s = this.sitzung;
     if (!s) return null;
-    const ich = nameVon({ name: Math.max(0, alleNamen().indexOf(aktiv().name)), zahl: aktiv().zahl }) ?? "Wolf";
+    const ich = profilName(aktiv());
     const er = this.zustand.partner ?? "Wolf";
     return { ich: s.platz, namen: s.platz === 0 ? [ich, er] : [er, ich] };
   }
@@ -312,6 +319,8 @@ class FernSpiel {
       // Der eigene Look als Kennungen (ADR 0086). Er gilt fuer den ganzen Raum: Den Fanshop
       // erreicht man erst wieder nach "Raum verlassen".
       look: meineLookKennungen(),
+      // Der Name vom Betreiber samt Signatur, nur wenn dieses Geraet ihn selbst geprueft hat (ADR 0103, Nachtrag).
+      betreiberName: () => treffName(),
       senden: (n) => this.treff.senden(n),
       schliessen: () => this.treff.schliessen(),
       uhr: () => performance.now(),
@@ -347,7 +356,8 @@ class FernSpiel {
     const s = this.sitzung;
     if (s) {
       this.zustand.verbindung = s.verbindung;
-      this.zustand.partner = nameVon(s.partner);
+      // Ist die Signatur des anderen noch nicht geprueft, kommt die Pruefung mit geaendert() wieder hierher.
+      this.zustand.partner = s.partner ? fremderName(s.partner.bname, () => this.geaendert()) ?? nameVon(s.partner) : null;
       // Beide da, gleicher Bau: der Gastgeber waehlt das Level, der Gast wartet darauf.
       if (s.verbindung === "verbunden" && this.zustand.phase === "raum") {
         this.zustand.phase = "verbunden";

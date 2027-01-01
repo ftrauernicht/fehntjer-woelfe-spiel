@@ -15,10 +15,16 @@
  *   Geraet           Das Treff reicht sie unveraendert weiter und sieht nur
  *                    auf Art und Groesse.
  *
- * Text, der ueber das Netz kam, zeigt das Spiel nie an. Namen gehen als
+ * Text, der ueber das Netz kam, zeigt das Spiel nie ungeprueft an. Namen gehen als
  * Nummern in den Wortlisten (logik/namen.ts), Emotes als Nummer 0 bis 2, der
  * Look als Kennungen von Artikeln aus dem Katalog (logik/look-teilen.ts).
+ *
+ * Einzige Ausnahme: der Name, den der Betreiber einem Profil gegeben hat (ADR 0103,
+ * Nachtrag "Namen im Treff"). Er reist im "hallo" MIT seiner Signatur; das andere
+ * Geraet zeigt ihn nur, wenn es die Signatur selbst mit dem Schluessel aus seinem Bau
+ * geprueft hat, und nur als Text. Sonst gilt der Name aus der Wortliste.
  */
+import { nameAus, type BetreiberName } from "./betreiber.ts";
 import { KOPPELZEICHEN } from "./kopplung.ts";
 
 /**
@@ -204,8 +210,11 @@ export type Steuer =
   /**
    * Zuerst, beide: welcher Bau, wer man ist (Nummern in den Wortlisten) und was
    * der eigene Wolf traegt (Kennungen von Artikeln, ADR 0086; leer: wie ausgeliefert).
+   * `bname` (ADR 0103, Nachtrag): der Name vom Betreiber samt Signatur, nur wenn das
+   * sendende Geraet ihn selbst als gueltig geprueft hat. Optional und ohne neue FASSUNG:
+   * Aeltere Geraete lesen nur die Felder, die sie kennen, und zeigen die Wortliste.
    */
-  | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number; look: string[] }
+  | { art: "hallo"; fassung: number; bau: string; name: number; zahl: number; look: string[]; bname?: BetreiberName }
   /** Laufzeit messen und Lebenszeichen, einmal je Sekunde (Verbindungsanzeige, ADR 0076). */
   | { art: "ping"; t: number }
   /**
@@ -296,19 +305,35 @@ const kurz = (v: unknown, form: RegExp): v is string => typeof v === "string" &&
 /** Eine Rettungsfahne fuer "Ab hier", oder nichts (von vorn). Ein Level hat weit weniger als 255. */
 const abForm = (v: unknown): boolean => v === undefined || nat(v, 255);
 
+/**
+ * DER NAME VOM BETREIBER IM "hallo" (ADR 0103, Nachtrag): dieselbe Regel wie auf dem eigenen
+ * Geraet (2 bis 24 Zeichen nach NFC, nur erlaubte Zeichen, `nameAus`), dazu muss eine Signatur
+ * dabei sein. Was nicht passt, faellt weg - das "hallo" gilt trotzdem, und der andere heisst
+ * wie in der Wortliste. Ob die Signatur stimmt, prueft erst das Spiel (spiel/betreiber-ablage.ts).
+ */
+export function treffNameAus(v: unknown): BetreiberName | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  if (Object.keys(v).some((k) => !["text", "seit", "schluessel", "signatur"].includes(k))) return null;
+  const n = nameAus(v);
+  return n && n.signatur ? n : null;
+}
+
 /** Eine Steuernachricht des anderen Geraets - oder null. */
 export function steuerLesen(text: unknown): Steuer | null {
   const o = objekt(text);
   if (!o) return null;
   const lauf = o["lauf"];
   switch (o["art"]) {
-    case "hallo":
+    case "hallo": {
       // Ohne `look` (eine aeltere Fassung): Dann kommt "hallo" trotzdem an, und die Sitzung
-      // verabschiedet sich mit "bau". Ein kaputter Look macht das ganze "hallo" ungueltig.
+      // verabschiedet sich mit "bau". Ein kaputter Look macht das ganze "hallo" ungueltig,
+      // ein kaputter Name nur den Namen (dann gilt die Wortliste).
       if (o["look"] !== undefined && !istLook(o["look"])) return null;
-      return nat(o["fassung"], 1000) && kurz(o["bau"], /^[0-9a-z.-]{1,40}$/) && nat(o["name"], 100_000) && nat(o["zahl"], 999)
-        ? { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"],
-            look: (o["look"] as string[] | undefined) ?? [] } : null;
+      if (!(nat(o["fassung"], 1000) && kurz(o["bau"], /^[0-9a-z.-]{1,40}$/) && nat(o["name"], 100_000) && nat(o["zahl"], 999))) return null;
+      const bname = o["bname"] === undefined ? null : treffNameAus(o["bname"]);
+      return { art: "hallo", fassung: o["fassung"], bau: o["bau"], name: o["name"], zahl: o["zahl"],
+               look: (o["look"] as string[] | undefined) ?? [], ...(bname ? { bname } : {}) };
+    }
     case "ping":
       return typeof o["t"] === "number" && Number.isFinite(o["t"]) ? { art: "ping", t: o["t"] } : null;
     case "pong":

@@ -20,6 +20,9 @@
  *      Profil weg, Favoriten weg; Schalter der Eltern aus: kein Einreichen.
  *   4. Zu zweit bauen (nur mit --browser, ADR 0102): zwei Geraete ueber einen Treff auf --treff-port
  *      (werkzeug/zuzweit-bauen-spiel.mjs) - zusammen bauen, zu zweit probieren, einreichen, beide Namen.
+ *      Dazu Namen im Treff (ADR 0103, Nachtrag): A hat einen gueltig signierten Namen vom Betreiber,
+ *      B einen gefaelschten; B zeigt den von A, A fuer B die Wortliste. Dafuer bekommt das selbst
+ *      gestartete Vite einen Schluessel nur fuer diese Pruefung (VITE_BETREIBER_SCHLUESSEL).
  *
  *   node werkzeug/levelmarkt-pruefen.mjs                          Teil 1 und 2
  *   PGHOST=... PGUSER=... PGDATABASE=... ABGLEICH_DB_PASSWORT_DATEI=... node werkzeug/levelmarkt-pruefen.mjs
@@ -35,7 +38,7 @@
  * Die Pruefseite und der Arbeiter brauchen Chromium wie der Pruefer (CHROMIUM_PFAD).
  */
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
@@ -55,6 +58,7 @@ import { MERKMALE, merkmalErlaubt } from "../src/logik/levelnamen.ts";
 import { aendern, lesen as einstellungenLesen, VOR } from "../src/logik/einstellungen.ts";
 import { folgeLeser } from "../src/spiel/bot-folge.ts";
 import { alsByte } from "../src/logik/eingabe.ts";
+import { signaturText } from "../src/logik/betreiber.ts";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg("--port", 9912)), DIENST_PORT = Number(arg("--dienst-port", 9913)), FOTOS = arg("--fotos", null);
@@ -426,12 +430,21 @@ try {
 
 // --- 3. IM SPIEL ---------------------------------------------------------------------------
 let vite = null;
+/** Namen vom Betreiber signieren, wie der Leitstand; nur mit eigenem Vite (dort steht der oeffentliche Schluessel). */
+let signieren = null, betreiberSchluessel = "";
+if (BROWSER && !SPIEL_URL) {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  betreiberSchluessel = JSON.stringify({ 1: { x: jwk.x, y: jwk.y } });
+  signieren = (text, seit, schluessel = 1, key = privateKey) => ({ text, seit, schluessel,
+    signatur: sign("sha256", Buffer.from(signaturText({ text, seit, schluessel }), "utf8"), { key, dsaEncoding: "ieee-p1363" }).toString("base64url") });
+}
 if (BROWSER && !SPIEL_URL) {
   // Der Dienst hinter /api, wie lokal (vite.config.ts): gleiche Herkunft, kein CORS noetig.
   vite = spawn(process.execPath, [fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url)), "--port", String(VITE_PORT), "--strictPort", "--host", "127.0.0.1"],
     { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "ignore",
       env: { ...process.env, VITE_ABGLEICH_DIENST: "/api", VITE_MARKT: "an", ABGLEICH_ZIEL: `http://127.0.0.1:${DIENST_PORT}`,
-        VITE_TREFF_DIENST: `ws://127.0.0.1:${TREFF_PORT}` } });
+        VITE_TREFF_DIENST: `ws://127.0.0.1:${TREFF_PORT}`, VITE_BETREIBER_SCHLUESSEL: betreiberSchluessel } });
   SPIEL_URL = `http://127.0.0.1:${VITE_PORT}/`;
   let da = false;
   for (let i = 0; i < 80 && !da; i++) { await schlaf(500); da = await fetch(SPIEL_URL).then((r) => r.ok, () => false); }
@@ -445,7 +458,7 @@ if (SPIEL_URL) {
     : await imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), MASKEN, pruefe });
   if (r === false) rot++;
   const { zuzweitImSpiel } = await import("./zuzweit-bauen-spiel.mjs");
-  await zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), FOLGE, pruefe });
+  await zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PLAN: beispiel("zuzweit", [6, 7]), FOLGE, pruefe, signieren });
 } else console.log("\n3. Im Spiel: ohne --browser uebersprungen");
 if (vite) { try { vite.kill(); } catch { /* weg */ } if (process.platform === "win32") spawn("taskkill", ["/PID", String(vite.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {}); }
 

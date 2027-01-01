@@ -17,6 +17,12 @@
  * beim Start und nach jedem Abgleich (`namenPruefen`), das Ergebnis merkt sich das Geraet im
  * Speicher, und wer Namen zeigt, hoert mit `beiNamenGeprueft` zu. Ohne Schluessel im Bau wie
  * bisher: der Name ungeprueft.
+ *
+ * NAMEN IM TREFF (ADR 0103, Nachtrag): Online zu zweit schickt das Geraet seinen Namen vom
+ * Betreiber samt Signatur im "hallo" mit, aber nur, wenn es ihn selbst geprueft hat
+ * (`treffName`). Das andere Geraet zeigt ihn nur mit Schluessel im Bau und gueltiger Signatur
+ * (`fremderName`) - anders als beim eigenen Namen auch dann nicht, wenn der Bau keinen
+ * Schluessel hat. Sonst gilt der Name aus der Wortliste.
  */
 import {
   betreiberLesen, nachgespieltFuer, nameKennung, nameSignaturGilt, nameZeilen, schluesselAus, TEIL_BETREIBER, TEIL_NACHGESPIELT,
@@ -102,6 +108,38 @@ export async function namenPruefen(): Promise<void> {
 
 /** Der Name vom Betreiber, wie er im Teil steht, auch ungeprueft. Nur, um ihn aus Fehlerberichten herauszuhalten. */
 export const betreiberNameRoh = (id: string = aktiv().id): string | null => betreiberVon(id)?.name?.text ?? null;
+
+/** Namen, die andere Geraete im Treff geschickt haben, auch ungepruefte: nur, um sie aus Fehlerberichten herauszuhalten. */
+const fremde: string[] = [];
+export const fremdeNamenRoh = (): readonly string[] => fremde;
+const laeuft = new Set<string>();
+
+/**
+ * DER NAME EINES ANDEREN GERAETS im Treff (ADR 0103, Nachtrag): der Text, wenn der Bau einen
+ * Schluessel hat und die Signatur stimmt; sonst null (dann gilt seine Wortliste). Noch nicht
+ * geprueft: erst einmal null, die Pruefung laeuft an, und `gilt` kommt, sobald sich ergeben hat,
+ * dass er gilt. Die Namensregel prueft schon der Leser (`treffNameAus`) und `nameSignaturGilt`
+ * noch einmal.
+ */
+export function fremderName(n: BetreiberName | null | undefined, gilt: () => void): string | null {
+  if (!n || !n.signatur || !mitSchluessel()) return null;
+  if (!fremde.includes(n.text)) { fremde.push(n.text); if (fremde.length > 20) fremde.shift(); }
+  const k = nameKennung(n), ok = geprueft.get(k);
+  if (ok === undefined && !laeuft.has(k)) {
+    laeuft.add(k);
+    void nameGilt(n).then((g) => { laeuft.delete(k); if (g) gilt(); });
+  }
+  return ok ? n.text : null;
+}
+
+/**
+ * Was dieses Geraet im "hallo" ueber sich sagt: sein Name vom Betreiber samt Signatur, nur mit
+ * Schluessel im Bau und nur, wenn die eigene Pruefung schon ergeben hat, dass er gilt. Sonst null.
+ */
+export function treffName(id: string = aktiv().id): BetreiberName | null {
+  const n = betreiberVon(id)?.name;
+  return n?.signatur && mitSchluessel() && betreiberName(id) === n.text ? n : null;
+}
 
 /**
  * Der Name vom Betreiber, wenn es einen gibt und er gilt; sonst null (dann gilt der gewuerfelte).

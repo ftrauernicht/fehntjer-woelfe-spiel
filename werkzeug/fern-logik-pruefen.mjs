@@ -38,6 +38,11 @@
  *      Lebenszeichen haelt die Anzeige ausserhalb des Laufs gruen, Stille macht sie gelb.
  *      Dazu der Look jedes Wolfs im "hallo" (ADR 0086); gelesen wird nur, was eine
  *      Kennung sein kann (Abschnitt 1, mit `lookAusKennungen`).
+ *  11. Namen im Treff (ADR 0103, Nachtrag): Der Name vom Betreiber reist im "hallo" samt
+ *      Signatur; der Leser haelt die Namensregel ein, ein kaputter Name laesst das "hallo"
+ *      gelten; gueltige Signatur gilt, gefaelschte, fehlende, mit unbekannter Schluesselnummer
+ *      oder ohne Schluessel im Bau nicht. Das groesste "hallo" passt durch den Treff. Zwei
+ *      Sitzungen: Jede kennt den Namen des anderen, ein Name ohne Signatur geht gar nicht raus.
  *
  * Laeuft in der CI (Job "bauen"). Exit 0 gruen, 1 rot.
  */
@@ -52,6 +57,9 @@ import { LOOK_HOECHSTENS } from "../src/logik/fern-protokoll.ts";
 import { lookAusKennungen, lookFiltern, lookKennungen } from "../src/logik/look-teilen.ts";
 import { KATALOG } from "../src/logik/fanshop-katalog.ts";
 import { leer, look } from "../src/logik/fanshop.ts";
+import { treffNameAus, FASSUNG } from "../src/logik/fern-protokoll.ts";
+import { nameSignaturGilt, schluesselAus, signaturText } from "../src/logik/betreiber.ts";
+import { generateKeyPairSync, sign } from "node:crypto";
 
 let rot = 0;
 const pruefe = (ok, text) => { if (!ok) rot++; console.log(`  ${ok ? "GRUEN" : "ROT  "}  ${text}`); };
@@ -182,7 +190,7 @@ function nachspielen(lauf) {
  * ansparen, je 1/60 s ein Spielbild, hoechstens drei; wartet es auf den anderen, spart
  * es hoechstens ein Bild an. `wartet` zaehlt diese Browserbilder (ADR 0077).
  */
-function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1, langsamB = null, looks = null } = {}) {
+function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB = "bau-1", saat = 1, langsamB = null, looks = null, bnamen = null } = {}) {
   /** Die Leitung mitten im Lauf aendern (`stellen`). */
   const stellen = (w) => { ({ laufzeit = laufzeit, schwankung = schwankung } = w); };
   let jetzt = 0;
@@ -210,6 +218,7 @@ function welt({ laufzeit = 0, schwankung = 0, stau = null, bilder = 2400, bauB =
                 akku: 0, takte: 0, wartet: 0 };
     g.sitzung = new Sitzung({
       platz, bau: platz === 0 ? "bau-1" : bauB, name: 10 + platz, zahl: 7, ...(looks ? { look: looks[platz] } : {}),
+      ...(bnamen ? { betreiberName: () => bnamen[platz] } : {}),
       senden: (n) => leitung(platz, n), schliessen: () => { g.zu = true; },
       uhr: () => jetzt, startwert: () => 4242 + g.laeufe, packer,
       levelPruefsumme: (l) => (l === "probe" ? "0badf00d" : null), naechstesLevel: () => null,
@@ -671,6 +680,63 @@ console.log("Der Raum bleibt nach dem Lauf:");
   await w.laufen(600_000, () => fertig(w));
   pruefe(a.laeufe === 2 && b.laeufe === 2, "derselbe Raum: zweiter Lauf");
   gleichPruefen(w, "zweiter Lauf im selben Raum");
+}
+
+// --- 11. NAMEN IM TREFF (ADR 0103, Nachtrag) ------------------------------------------------------
+console.log("Namen im Treff (ADR 0103, Nachtrag):");
+{
+  // Ein Schluessel nur fuer diese Pruefung, wie ihn der Leitstand hat; der oeffentliche Teil steht "im Bau".
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const BAU = schluesselAus(JSON.stringify({ 1: { x: jwk.x, y: jwk.y } }));
+  const signiert = (text, seit = 1_767_225_600_000, schluessel = 1, key = privateKey) => ({ text, seit, schluessel,
+    signatur: sign("sha256", Buffer.from(signaturText({ text, seit, schluessel }), "utf8"), { key, dsaEncoding: "ieee-p1363" }).toString("base64url") });
+  const fremd = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
+  const hallo = (bname, look) => JSON.stringify({ art: "hallo", fassung: FASSUNG, bau: "b-1", name: 1, zahl: 2, ...(look ? { look } : {}), ...(bname !== undefined ? { bname } : {}) });
+  /** Wie das empfangende Geraet entscheidet: Leser, dann die Signatur mit dem Schluessel aus seinem Bau. */
+  const gezeigt = async (bname, bau = BAU) => {
+    const h = steuerLesen(hallo(bname));
+    if (!h) return "verworfen";
+    return h.bname && await nameSignaturGilt(h.bname, bau) ? h.bname.text : "Wortliste";
+  };
+  const gut = signiert("Käpt'n Fehn");
+  pruefe(await gezeigt(gut) === "Käpt'n Fehn", "gueltig signiert: das andere Geraet zeigt den Namen vom Betreiber");
+  pruefe(await gezeigt(undefined) === "Wortliste" && steuerLesen(hallo(undefined))?.bname === undefined,
+    "ohne Feld (aelteres Geraet oder kein Name): das hallo gilt, die Wortliste auch");
+  pruefe(await gezeigt({ ...gut, text: "Käpt'n Fehm" }) === "Wortliste", "Text nach dem Signieren geaendert: Wortliste");
+  pruefe(await gezeigt({ ...gut, seit: gut.seit + 1 }) === "Wortliste", "Zeit geaendert: Wortliste");
+  pruefe(await gezeigt(signiert("Käpt'n Fehn", undefined, 1, fremd)) === "Wortliste", "mit einem fremden Schluessel signiert (gefaelscht): Wortliste");
+  pruefe(await gezeigt(signiert("Käpt'n Fehn", undefined, 2)) === "Wortliste", "Schluesselnummer unbekannt (etwa ein alter Schluessel nach dem Wechsel): Wortliste");
+  pruefe(await gezeigt(gut, {}) === "Wortliste", "ohne Schluessel im Bau: Wortliste - ungeprueft zeigt das andere Geraet nichts");
+  pruefe(await gezeigt({ ...gut, signatur: null }) === "Wortliste" && await gezeigt({ text: gut.text, seit: gut.seit, schluessel: 1 }) === "Wortliste",
+    "ohne Signatur: Wortliste");
+  pruefe(await gezeigt({ ...gut, signatur: gut.signatur.slice(0, 80) }) === "Wortliste", "abgeschnittene Signatur: Wortliste");
+  // Die Freitextregel gilt auch beim Empfaenger - selbst mit passender Signatur.
+  const zerlegt = "Ka\u0308pt'n Fehn";
+  for (const [text, was] of [[zerlegt, "nicht NFC"], ["X", "zu kurz"], ["A".repeat(25), "zu lang"], ["<b>Fehn</b>", "spitze Klammern"],
+    ["Fehn\u202Ewolf", "Schreibrichtungswechsel"], ["Fehn  Wolf", "zwei Leerzeichen"], ["Fehn 🐺", "Emoji"], [" Fehn", "Leerzeichen vorn"]]) {
+    const n = signiert(text);
+    pruefe(treffNameAus(n) === null && await gezeigt(n) === "Wortliste", `Freitextregel beim Empfaenger (${was}), auch signiert: Wortliste`);
+  }
+  pruefe(treffNameAus({ ...gut, mehr: 1 }) === null && treffNameAus([gut]) === null && treffNameAus("Käpt'n Fehn") === null,
+    "fremdes Feld, Liste oder blosser Text statt Name: faellt weg");
+  pruefe(steuerLesen(hallo({ ...gut, text: 7 }))?.art === "hallo" && steuerLesen(hallo("kaputt"))?.art === "hallo",
+    "ein kaputter Name macht das hallo nicht ungueltig");
+  // Das groesste denkbare hallo: zwoelf lange Kennungen, 24 Zeichen aus dem hoechsten Bereich (je 3 Byte, als JSON unverkuerzt), grosse Zahlen.
+  const gross = { ...signiert("\u1EF9".repeat(24), 9_999_999_999_999, 999_999) };
+  const text = JSON.stringify({ art: "hallo", fassung: FASSUNG, bau: "b".repeat(40), name: 100_000, zahl: 999,
+    look: new Array(LOOK_HOECHSTENS).fill(0).map((_, i) => `k${i}`.padEnd(40, "x")), bname: gross });
+  pruefe(text.length <= GRENZE.text && weiterreichbar(text) && steuerLesen(text)?.bname?.text === gross.text,
+    `das groesste hallo mit Namen passt durch den Treff (${text.length} von ${GRENZE.text} Zeichen) - ohne neue Fassung`);
+
+  // Zwei Sitzungen: A hat einen gueltigen Namen, B einen ohne Signatur (der geht gar nicht raus).
+  const w = welt({ laufzeit: 40, saat: 11, bilder: 300, bnamen: [gut, { text: "Sturmwolf", seit: 1, schluessel: 1, signatur: null }] });
+  const [a, b] = w.geraete;
+  w.verbinden(); await w.laufen(2000);
+  pruefe(b.sitzung.partner?.bname?.text === "Käpt'n Fehn" && await nameSignaturGilt(b.sitzung.partner.bname, BAU),
+    "B kennt den Namen von A samt Signatur, und sie stimmt");
+  pruefe(a.sitzung.partner && a.sitzung.partner.bname === null && a.sitzung.partner.name === 11 && a.sitzung.partner.zahl === 7,
+    "A kennt von B nur die Wortliste: ein Name ohne Signatur geht nicht ueber die Leitung");
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nALLES GRUEN");
