@@ -6,7 +6,7 @@
  *   liste    die eigenen Entwuerfe als Karten, dazu "Neues Level"
  *   anlegen  allein oder zu zweit, Groesse, Kulisse
  *   name     zwei Raeder: Eigenschaft und Ding (logik/levelnamen.ts)
- *   bau      oben Name, Rueckgaengig, Wiederholen, Probieren; darunter die
+ *   bau      oben Name, Rueckgaengig, Wiederholen, Von vorn, Ab hier; darunter die
  *            Uebersicht des ganzen Levels; in der Mitte das Level; unten die
  *            Bausteine, nach Reitern geordnet (Boden, Am Wasser, Bewegt ...),
  *            ganz rechts der Radierer
@@ -72,6 +72,8 @@ const WASSER = 0x273b33, WASSER_OBEN = 0x4e6f5c, MEERWASSER = 0x2a1b12, MEERWASS
  * 68 hoch: Auf dem Telefon quer (844 x 390) sind das noch 37 Bildpunkte fuer einen Kinderfinger.
  */
 const OBEN_LEISTE = 64, UEBERSICHT = { y: 70, h: 44 }, SICHT = { y: 120, h: 426 }, UNTEN = { y: 552, h: 86 }, REITER_ZEILE = { y: 644, h: 72 };
+/** Wo in der oberen Leiste "Zu zweit bauen" steht - zu zweit an derselben Stelle das Schild des anderen. */
+const LEISTE = { zuZweit: (B: number): number => B - 690 };
 /** So viel kleiner zeigt die Weltkamera das Level: knapp elf Zeilen um MITTE_ZEILE passen in die Sicht. */
 const ZOOM = 0.82;
 /** Diese Zeile steht in der Mitte der Sicht. */
@@ -140,6 +142,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private markenDinge: Phaser.GameObjects.GameObject[] = [];
   /** Was die Klassen des Spiels im Level aufgestellt haben (levelmaker-spielbild.ts). */
   private spielBild: SpielBild | null = null;
+  /** Das Schild "Ab hier" in der Welt (weltZeichnen); null, solange keine Welt steht. */
+  private abHierSchild: Phaser.GameObjects.Text | null = null;
   private vorschau: Phaser.GameObjects.Rectangle | null = null;
   private sichtRahmen: Phaser.GameObjects.Graphics | null = null;
   private statusText: Phaser.GameObjects.Text | null = null;
@@ -461,18 +465,23 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const bau = this.bau!, B = this.breite;
     const fehlt = this.paketeFuer(bau), wolf = this.wolfFehlt(bau);
     if (fehlt.length || wolf) { this.welt.setVisible(false); this.nachladen(fehlt, wolf); return; }
-    // Oben: zurueck, Name, Rueckgaengig, Wiederholen, Probieren.
+    // Oben: zurueck, Name, Rueckgaengig, Wiederholen, "Von vorn" und "Ab hier" (Nachtrag zu ADR 0094).
+    // Bei 1280 Breite bleiben dem Namen neben "Zu zweit bauen" 315, sonst 505; laenger wird er kleiner.
     this.ui.add(this.add.rectangle(0, 0, B, OBEN_LEISTE + UEBERSICHT.h + 12, 0xf4f4f2).setOrigin(0, 0));
     this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => this.fertig());
     const zs = zusammen();
     this.passend(this.schrift(170, 34, bau.eingebaut ? `${bau.eingebaut} (eingebaut)` : levelName(bau.name[0], bau.name[1]), 28,
-      { fett: true, ursprung: [0, 0.5] }), zs || this.zuZweitMoeglich() ? B - 880 : B - 720);
+      { fett: true, ursprung: [0, 0.5] }), zs || this.zuZweitMoeglich() ? B - 965 : B - 775);
     // Zu zweit (ADR 0102): einen Raum oeffnen. Nur mit Internet, nur am eigenen Entwurf.
-    if (!zs && this.zuZweitMoeglich()) this.knopf("zuzweit", B - 665, 34, 190, 56, "Zu zweit bauen", () => this.zuZweitOeffnen());
-    this.knopf("rueckgaengig", B - 520, 34, 90, 56, "↶", () => this.rueckgaengig());
-    this.knopf("wiederholen", B - 420, 34, 90, 56, "↷", () => this.wiederholen());
+    if (!zs && this.zuZweitMoeglich()) this.knopf("zuzweit", LEISTE.zuZweit(B), 34, 190, 56, "Zu zweit bauen", () => this.zuZweitOeffnen());
+    this.knopf("rueckgaengig", B - 545, 34, 80, 56, "↶", () => this.rueckgaengig());
+    this.knopf("wiederholen", B - 455, 34, 80, 56, "↷", () => this.wiederholen());
     if (bau.eingebaut) this.knopf("sichern", B - 175, 34, 300, 56, "Sichern", () => this.sichern(), true);
-    else this.knopf("probieren", B - 175, 34, 300, 56, "▶ Probieren", () => this.probieren(), true);
+    else {
+      // Zwei feste Knoepfe: "Von vorn" ist der Hauptknopf und der einzige Weg in den Markt.
+      this.knopf("von-vorn", B - 305, 34, 200, 56, "▶ Von vorn", () => this.probieren("vorn"), true);
+      this.knopf("ab-hier", B - 110, 34, 170, 56, "▶ Ab hier", () => this.probieren("hier"));
+    }
     // Die Uebersicht: das ganze Level klein; antippen oder ziehen springt dorthin.
     const ue = this.add.rectangle(20, UEBERSICHT.y, B - 40, UEBERSICHT.h, 0x8fc5e8).setOrigin(0, 0).setStrokeStyle(2, SCHWARZ);
     this.ui.add(ue);
@@ -780,6 +789,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.add.text(W.k(LM.START), W.k(LM.BODEN) - 118, "Start", {
         fontFamily: SCHRIFT, fontSize: "26px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#18181b", padding: { x: 8, y: 3 },
       }).setOrigin(0.5, 1).setDepth(7);
+      // Wo "Ab hier" beginnt: ein Schild wie "Start" ueber der Fahne, es wandert mit der Sicht (abHierZeigen).
+      this.abHierSchild = this.add.text(0, 0, "Ab hier", {
+        fontFamily: SCHRIFT, fontSize: "26px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#18181b", padding: { x: 8, y: 3 },
+      }).setOrigin(0.5, 1).setDepth(7).setVisible(false).setName("ab-hier-schild");
       if (bau.ziel === null) {
         // Wo das Ziel hin kann, schon zu sehen: ein Schild am Ende.
         this.add.text(W.k(LM.zielHoechstens(bau.groesse, t) + 3), W.k(9), "Ziel fehlt", {
@@ -893,6 +906,24 @@ export class SzeneLevelmaker extends Phaser.Scene {
   private sichtBreite(): number { return this.breite / ZOOM; }
   private sichtMitte(): number { return this.welt.midPoint.x; }
 
+  /** An dieser Fahne beginnt "Ab hier", so wie die Sicht gerade steht. Fuer die Pruefung lesbar. */
+  abHier(): number {
+    const r = this.level?.RETTUNG;
+    if (!r || !this.bau) return 0;
+    return LM.abHierFahne(r, this.welt.worldView.x / W.KACHEL, this.sichtMitte() / W.KACHEL);
+  }
+
+  /** Das Schild "Ab hier" ueber seiner Fahne. Am Start steht schon "Start" - dort bleibt es weg. */
+  private abHierZeigen(): void {
+    const s = this.abHierSchild;
+    if (!s?.active) return;
+    const ab = this.bau?.eingebaut ? 0 : this.abHier();
+    const p = ab ? this.platz?.teile.find((q) => q.tabelle === "RETTUNG" && q.nr === ab) : undefined;
+    const tm = p && this.teile[p.name];
+    if (!p || !tm) { s.setVisible(false); return; }
+    s.setPosition(W.k(p.xLinks) + tm.breite / 2, (p.y ?? W.k(LM.BODEN)) - tm.hoehe - 6).setVisible(true);
+  }
+
   /** Die Mitte der Ansicht nach x (Spielpixel der Welt), am Rand des Levels angehalten. */
   sichtSetzen(x: number): void {
     const bau = this.bau;
@@ -902,6 +933,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.welt.centerOn(mitte, W.k(MITTE_ZEILE));
     this.welt.preRender();
     this.sichtRahmenMalen();
+    this.abHierZeigen();
     this.partnerZeigen();
     zusammen()?.zeigen(this.meinZeiger.x, this.meinZeiger.z, this.werkzeug, mitte / W.KACHEL);
   }
@@ -1063,15 +1095,20 @@ export class SzeneLevelmaker extends Phaser.Scene {
 
   // --- PROBIEREN ------------------------------------------------------------------------
 
-  private probieren(): void {
+  /**
+   * "Von vorn" beginnt immer am Start; nur dieser Lauf kann den Entwurf in den Markt bringen (ADR 0099).
+   * "Ab hier" beginnt an der Fahne, die zur Sicht passt (LM.abHierFahne) und im Bau ihr Schild traegt.
+   */
+  private probieren(wie: "vorn" | "hier"): void {
     const bau = this.bau!;
     if (bau.ziel === null) { this.hinweis("Stell erst das Ziel auf."); return; }
     // Wie die Regel (bauregeln.ts): ohne genug Baelle kein Probieren, spaeter auch kein Einreichen.
     if (bau.baelle.length < MINDEST_BAELLE) { this.hinweis(`Leg noch mehr Bälle hin. Mindestens ${MINDEST_BAELLE}.`); return; }
+    const ab = wie === "vorn" ? 0 : this.abHier();
     // Zu zweit gebaut und zu zweit gespielt: beide zusammen, online (ADR 0102). Einer fragt, der andere sagt Ja.
     const zs = zusammen();
     if (zs && bau.typ === "zuzweit") {
-      const text = zs.probierenFragen();
+      const text = zs.probierenFragen(ab);
       if (!zs.frage) this.hinweis(text);
       this.zusammenZeichnen();
       return;
@@ -1082,7 +1119,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     laufzeitLevelSetzen(bauplanEintrag(r.bauplan, undefined, levelName(bau.name[0], bau.name[1])));
     const sicht = this.sichtMitte() / W.KACHEL;
     const probe: LevelmakerProbe = { level: BAUPLAN_LEVEL, spieler: bau.typ === "zuzweit" ? 2 : 1,
-      probieren: { ab: LM.probierFahne(r.bauplan.level.RETTUNG, sicht),
+      probieren: { ab: Math.min(ab, r.bauplan.level.RETTUNG.length - 1),
         zurueck: { entwurf: this.entwurfId ?? "", sicht, ...(zs ? { zusammen: true as const } : {}) } } };
     // Zu zweit waehlt erst Spieler 2 sein Profil, wie vor jedem Level zu zweit (ADR 0083).
     if (probe.spieler === 2) this.scene.start("menue", { levelmakerProbe: probe });
@@ -1230,9 +1267,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
       // Oben: ein Schild mit dem Namen des anderen, der Punkt in der Farbe der Verbindung.
       const a = zs.fern.sitzung?.ampel ?? "rot";
       const text = a === "gelb" ? `Warte auf ${zs.partnerName} …` : zs.partnerName;
-      this.ui.add(this.add.rectangle(B - 665, 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(4, farbe));
-      this.ui.add(this.add.circle(B - 742, 34, 10, a === "gruen" ? 0x2f9e44 : a === "gelb" ? 0xf2b705 : 0xbf0b02).setStrokeStyle(2, SCHWARZ));
-      this.passend(this.schrift(B - 724, 34, text, 22, { fett: true, farbe: PLATZ_FARBE_TEXT[er], ursprung: [0, 0.5] }), 150).setName("zz-partner");
+      const x = LEISTE.zuZweit(B);
+      this.ui.add(this.add.rectangle(x, 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(4, farbe));
+      this.ui.add(this.add.circle(x - 77, 34, 10, a === "gruen" ? 0x2f9e44 : a === "gelb" ? 0xf2b705 : 0xbf0b02).setStrokeStyle(2, SCHWARZ));
+      this.passend(this.schrift(x - 59, 34, text, 22, { fett: true, farbe: PLATZ_FARBE_TEXT[er], ursprung: [0, 0.5] }), 150).setName("zz-partner");
     } else if (zs.rolle === "halter") {
       // Noch allein im Raum: die drei Bilder, gross in der Mitte.
       const y = SICHT.y + SICHT.h / 2;
@@ -1250,15 +1288,15 @@ export class SzeneLevelmaker extends Phaser.Scene {
       } else this.schrift(B / 2, y - 20, zs.fern.zustand.phase === "ende" ? fernEndeText(zs.fern.zustand) : "Verbinde …", 26, { fett: true, farbe: "#5b616a", breite: 700 });
       this.knopf("zz-allein", B / 2, y + 150, 280, 56, "Allein weiter", () => this.fertigOhneListe());
     } else {
-      this.ui.add(this.add.rectangle(B - 665, 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(3, GRAU));
-      this.schrift(B - 665, 34, "Warte …", 22, { fett: true, farbe: "#5b616a" });
+      this.ui.add(this.add.rectangle(LEISTE.zuZweit(B), 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(3, GRAU));
+      this.schrift(LEISTE.zuZweit(B), 34, "Warte …", 22, { fett: true, farbe: "#5b616a" });
     }
     // Die Frage zum Probieren.
     const f = zs.frage;
     if (f?.von === "er") {
       const y = SICHT.y + SICHT.h - 70;
       this.ui.add(this.add.rectangle(B / 2, y, 820, 100, WEISS, 0.97).setRounded(20).setStrokeStyle(4, farbe));
-      this.passend(this.schrift(B / 2 - 150, y, `${groß(zs.partnerName)} will das Level\nzu zweit probieren.`, 24, { fett: true }), 480);
+      this.passend(this.schrift(B / 2 - 150, y, `${groß(zs.partnerName)} will ${f.ab ? "ab einer Fahne" : "das Level"}\nzu zweit probieren.`, 24, { fett: true }), 480);
       this.knopf("zz-ja", B / 2 + 200, y, 130, 70, "✓ Ja", () => { zs.antworten(true); }, true);
       this.knopf("zz-nein", B / 2 + 340, y, 130, 70, "✗ Nein", () => { zs.antworten(false); this.zusammenZeichnen(); });
     } else if (f?.von === "ich") {

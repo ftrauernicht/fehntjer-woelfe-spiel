@@ -315,7 +315,7 @@ export class Sitzung {
         }
         this.lauf = s.lauf;
         this.laufBeginnen({ lauf: s.lauf, level: s.level, levelPruefsumme: s.levelPruefsumme,
-                            startwert: s.startwert, verzoegerung: s.verzoegerung });
+                            startwert: s.startwert, verzoegerung: s.verzoegerung, ...(s.ab ? { ab: s.ab } : {}) });
         return;
       case "bereit":
         this.erBereit = s.lauf;
@@ -350,14 +350,14 @@ export class Sitzung {
     this.senden(n instanceof Uint8Array ? n : JSON.stringify(n));
   }
 
-  /** Gastgeber: dieses Level zusammen spielen. */
-  levelWaehlen(level: string): void {
+  /** Gastgeber: dieses Level zusammen spielen; beim Probieren "Ab hier" ab Rettungsfahne `ab`. */
+  levelWaehlen(level: string, ab = 0): void {
     if (!this.gastgeber || this.verbindung !== "verbunden") return;
     const levelPruefsumme = this.o.levelPruefsumme(level);
     if (!levelPruefsumme) return;
     this.lauf = (this.lauf + 1) & 255;
     const start: LaufStart = { lauf: this.lauf, level, levelPruefsumme, startwert: this.o.startwert() >>> 0,
-                               verzoegerung: verzoegerungAus(this.mittlererRundlauf()) };
+                               verzoegerung: verzoegerungAus(this.mittlererRundlauf()), ...(ab ? { ab } : {}) };
     this.steuer({ art: "start", ...start });
     this.laufBeginnen(start);
   }
@@ -462,7 +462,7 @@ export class Sitzung {
   private ausfuehren(was: Wunsch): void {
     const start = this.start;
     if (was === "auswahl" || !start) { this.zurWahl(); return; }
-    if (was === "nochmal") { this.levelWaehlen(start.level); return; }
+    if (was === "nochmal") { this.levelWaehlen(start.level, start.ab); return; }
     const n = this.o.naechstesLevel(start.level);
     if (n) this.levelWaehlen(n);
     else this.zurWahl();

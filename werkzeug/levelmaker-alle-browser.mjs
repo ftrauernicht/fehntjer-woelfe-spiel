@@ -147,7 +147,7 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
       await bis(`l.reiter === ${jsWert(r)} && l.knoepfe.some((k) => k.name === ${jsWert(`werkzeug-${w}`)})`, 15000);
     }
     await lmKnopf(`werkzeug-${w}`);
-    return bis(`l.werkzeug === ${jsWert(w)} && l.knoepfe.some((k) => k.name === "probieren" || k.name === "sichern")`, 15000);
+    return bis(`l.werkzeug === ${jsWert(w)} && l.knoepfe.some((k) => k.name === "von-vorn" || k.name === "sichern")`, 15000);
   };
   const bau = () => wert(`l.bau`);
   const regeln = async () => { await werten(`messhaken.scene.getScene("levelmaker").regelnJetzt()`); return wert(`({ befunde: l.befunde, marken: l.marken })`); };
@@ -225,7 +225,7 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
       await lmKnopf("neu"); await bis(`l.seite === "anlegen"`);
       await lmKnopf("groesse-250"); await lmKnopf(`kulisse-${kulisse}`); await lmKnopf(`typ-${typ}`);
       await lmKnopf("weiter"); await bis(`l.seite === "name"`);
-      await lmKnopf("bauen"); await bis(`l.seite === "bau" && l.knoepfe.some((k) => k.name === "probieren")`, 20000);
+      await lmKnopf("bauen"); await bis(`l.seite === "bau" && l.knoepfe.some((k) => k.name === "von-vorn")`, 20000);
       await werkzeug("ball"); for (const x of [8, 10, 12]) await weltTipp(x, 12);
       if (b.wasser) { await werkzeug("wasser"); await weltZiehen(b.wasser[0], b.wasser[1], 13); }
       for (const [w, x] of b.dazu ?? []) { await werkzeug(w); await weltTipp(x, 12); }
@@ -279,7 +279,7 @@ export async function imBrowser({ pruefe, TEILE, arg }) {
           physikRest: 0, masken, deltaMs: null });
       };
       await werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(0)`);
-      await lmKnopf("probieren");
+      await lmKnopf("von-vorn");
       if (zwei) { await bis(`g.scene.isActive("menue") && m.seite === "spieler2"`, 20000); await menueKnopf("ohne"); }
       const laeuft = await bis(`g.scene.isActive("probe") && s.wolf?.body && s.probieren?.ab === 0 && (s.woelfe?.length ?? 1) === ${zwei ? 2 : 1}`, 30000);
       if (!laeuft) { pruefe(false, `${a.wort}: Probieren startet nicht`); continue; }

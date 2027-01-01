@@ -326,7 +326,7 @@ class FernSpiel {
       naechstesLevel: (level) => naechstesLevel(level)?.name ?? null,
       melden: (m) => { this.meldungen.push(m); if (this.meldungen.length > 200) this.meldungen.shift(); },
       spiel: {
-        laufBeginnen: (start) => this.laufBeginnen(start.level, start.startwert),
+        laufBeginnen: (start) => this.laufBeginnen(start.level, start.startwert, start.ab ?? 0),
         zurWahl: () => this.zurWahl(),
         ende: (grund) => this.schliessen(grund),
         emote: (p, nr) => this.anschluss?.anzeige.emote(p, nr, performance.now()),
@@ -382,7 +382,7 @@ class FernSpiel {
     else this.wechseln("menue", { fern: "warten" });
   }
 
-  private laufBeginnen(level: string, startwert: number): void {
+  private laufBeginnen(level: string, startwert: number, ab: number): void {
     this.zustand.phase = "lauf";
     this.letzterLauf = null;
     this.schleifeAus();
@@ -394,8 +394,9 @@ class FernSpiel {
     probe.messungAnkuendigen(startwert);
     const aktivSzene = this.game.scene.getScenes(true)[0];
     // Beim Bauen ist es ein Probieren (ADR 0102): keine Punkte, keine Bestenliste, zurueck zum Bauen.
+    // `ab` nur von dort ("Ab hier", Nachtrag zu ADR 0094); ein Lauf online zu zweit beginnt immer am Start.
     const daten = this.modus === "bauen"
-      ? { level, spieler: 2, fern: true, probieren: { ab: 0, zurueck: { entwurf: "", sicht: 0, zusammen: true } } }
+      ? { level, spieler: 2, fern: true, probieren: { ab, zurueck: { entwurf: "", sicht: 0, zusammen: true } } }
       : { level, spieler: 2, fern: true };
     if (aktivSzene) aktivSzene.scene.start("probe", daten); else this.game.scene.start("probe", daten);
   }

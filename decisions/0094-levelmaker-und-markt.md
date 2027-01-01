@@ -172,6 +172,8 @@ Noch nicht für alle sichtbar (Punkt 9).
 11. **Probieren zählt nicht.** Kein Erfolg, keine Fanshop-Punkte, kein Quiz, kein Lauf für die
     Bestenliste. Die Pause und das Ende führen zurück zum Bauen, an dieselbe Stelle. Der Probelauf
     beginnt an der letzten Fahne vor der Stelle, die man gerade gesehen hat.
+    *Seit Punkt 16 gibt es zwei feste Knöpfe: „Von vorn“ beginnt immer am Start, „Ab hier“ an der
+    ersten Fahne in der linken Bildhälfte.*
 12. **Erst beim Öffnen geladen.** Szene, Regeln und Rechnung sind ein eigener Chunk von 57 KB (18 KB
     gzip). Im Startpaket bleiben die Kachel und ihre Seiten; der Hauptchunk wächst um 23 KB (8 KB gzip),
     weil Teile von Leser und Koop-Regeln, die beide Chunks brauchen, dort liegen. „Menü bedienbar“ blieb
@@ -187,6 +189,41 @@ Noch nicht für alle sichtbar (Punkt 9).
     unlesbare bleiben stehen.
 15. **Wortlisten abgenommen.** Die Namenslisten in `levelnamen.ts` und die Kindertexte des Levelmakers
     hat der Betreiber durchgesehen und abgenommen.
+16. **„Von vorn“ und „Ab hier“** (Entscheidung des Betreibers, 01.01.2027). Befund aus dem Betrieb:
+    Ein Graben kurz nach dem Start, „Probieren“, und der Wolf stand hinter dem Graben. Die Regel aus
+    Punkt 11 nahm die letzte Fahne vor der Bildmitte; auf einem breiten Bildschirm liegt die Mitte
+    schon hinter der Fahne am Graben, obwohl der Start zu sehen ist. Dass nur ein Lauf vom Start für
+    den Markt zählt (ADR 0099), sah man nirgends. Statt eines Knopfs stehen oben zwei feste:
+    - **„▶ Von vorn“** (rot, der Hauptknopf) beginnt immer am Start (`ab = 0`). Nur dieser Lauf kann
+      den Entwurf in den Markt bringen.
+    - **„▶ Ab hier“** beginnt an der **ersten Fahne in der linken Bildhälfte**; steht dort keine, an der
+      letzten Fahne links außerhalb des Bilds (`abHierFahne` in `levelmaker.ts`). So steht die
+      Startfahne fast immer im Bild, und alles, was rechts davon zu sehen ist, kommt im Lauf dran. Die
+      Fahne trägt im Bau ein Schild „Ab hier“ wie das Schild „Start“ und wandert mit der Sicht; am
+      Anfang des Levels ist „Ab hier“ der Start, das Schild bleibt dann weg, und der Knopf beginnt am
+      Start wie „Von vorn“. Ein blasser Knopf hätte wie kaputt ausgesehen.
+    - Ein Lauf „Ab hier“ schreibt keinen Lauf für den Markt. Das Kind erfährt es mit einem Satz: beim
+      Start im Auftrag „Du startest an einer Fahne. Für den Markt zählt nur „Von vorn“.“ (zu zweit
+      „Ihr startet …“), am Ziel „Für den Markt zählt nur „Von vorn“.“ Der Markt nennt beim Einreichen
+      „Im Levelmaker auf „Von vorn“, bis ins Ziel.“ Ohne Markt im Bau fallen die Sätze weg.
+    - Zu zweit an einem Gerät geht die Fahne durch „Wer ist Spieler 2?“ hindurch. Zu zweit online
+      (ADR 0102) bestimmt, wer fragt; die Frage lautet dann „… will ab einer Fahne zu zweit
+      probieren.“ Fragen beide zugleich, gilt die Wahl des Halters. `bau-frage` und `start` tragen
+      dafür ein optionales Feld `ab` (1 bis 255); von vorn fehlt es, die Nachrichten bleiben dann
+      genau die der FASSUNG 4. Eine neue Fassung braucht es nicht: Der Treff sieht nur Art und Größe,
+      und beide Geräte haben ohnehin denselben Bau („hallo“). Der Halter merkt den Lauf des
+      Gleichlaufs nur von vorn am Entwurf.
+    - Platz: Rückgängig und Wiederholen sind 80 statt 90 breit, „Von vorn“ 200, „Ab hier“ 170. Bei 1280
+      Breite bleiben dem Namen neben „Zu zweit bauen“ 315 Punkte, sonst 505; ein längerer Name wird
+      kleiner. Eine Fokusreihenfolge hat die Bauseite nicht (Tastatur: Esc, Strg+Z, Strg+Y, Pfeile),
+      daran ändert sich nichts.
+
+    Geprüft in `levelmaker-pruefen.mjs` (Regel ohne Browser; Leiste ohne Überlappung; Graben nah am
+    Start: „Von vorn“ an Fahne 0, gescrollt „Ab hier“ an der Fahne mit dem Schild; zu zweit über „Wer
+    ist Spieler 2?“), `levelmarkt-pruefen.mjs --browser` (Lauf „Ab hier“ bis ins Ziel: Satz, kein Lauf
+    am Entwurf, „Noch nicht geschafft“; online „Ab hier“ an derselben Fahne, Leiste mit „Zu zweit
+    bauen“ und im Zusammen-Zustand in 1280 × 800 und 844 × 390) und `zuzweit-bauen-pruefen.mjs`
+    (Felder `ab`, zwei Sitzungen beginnen an derselben Fahne).
 
 Geprüft in `werkzeug/levelmaker-pruefen.mjs` (CI): die Rechnung ohne Browser, dann im Browser mit dem
 Finger Freischaltung, Anlegen, Bausteine, Rückgängig, Sprunganzeige, Probieren allein und zu zweit,

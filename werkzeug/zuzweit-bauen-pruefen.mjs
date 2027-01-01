@@ -83,6 +83,16 @@ console.log("1. Nachrichten");
     "Zusage: 32 Hex-Zeichen oder null, fuer eine Pruefsumme aus 8 Hex-Zeichen");
   pruefe(steuerLesen(JSON.stringify({ art: "bau-frage", nr: 1 }))?.art === "bau-frage"
     && steuerLesen(JSON.stringify({ art: "bau-antwort", nr: 1, ja: "ja" })) === null, "Frage und Antwort zum Probieren");
+  // "Ab hier" (Nachtrag zu ADR 0094): die Fahne als kleine ganze Zahl; ohne `ab` von vorn, wie bisher.
+  const start = { art: "start", lauf: 1, level: "bauplan", levelPruefsumme: "0badf00d", startwert: 7, verzoegerung: 4 };
+  pruefe(steuerLesen(JSON.stringify({ art: "bau-frage", nr: 2, ab: 3 }))?.ab === 3
+    && !("ab" in steuerLesen(JSON.stringify({ art: "bau-frage", nr: 2 })))
+    && !("ab" in steuerLesen(JSON.stringify({ art: "bau-frage", nr: 2, ab: 0 })))
+    && ["3", -1, 1.5, 256, null].every((ab) => steuerLesen(JSON.stringify({ art: "bau-frage", nr: 2, ab })) === null),
+    "Frage „Ab hier“: Fahne 1 bis 255, ohne oder 0 heisst von vorn; Text, negativ, gebrochen, zu gross: ungueltig");
+  pruefe(steuerLesen(JSON.stringify({ ...start, ab: 2 }))?.ab === 2 && !("ab" in steuerLesen(JSON.stringify(start)))
+    && steuerLesen(JSON.stringify({ ...start, ab: "2" })) === null,
+    "Start eines Laufs: `ab` nur als Zahl, ohne `ab` genau wie bisher");
   const text = bauText(grund(), TEILE);
   const n = baustandKodieren(7, 3, text), g = n && baustandLesen(n);
   pruefe(!!g && g.stand === 7 && g.gastBis === 3 && g.text === text && n[0] === ART_BAUSTAND, "der Stand des Baus kommt heil an");
@@ -265,6 +275,25 @@ console.log("4. Zwei Sitzungen, Verlust und Nachholen");
   geraete[1].sitzung.verbindung = "partner-weg";
   geraete[1].sitzung.bauSenden({ art: "zeiger", x: 1, z: 1, w: "ball", s: 10 });
   pruefe(post[0].length === zaehler, "ohne Verbindung schickt die Sitzung nichts vom Bau");
+}
+
+// --- 4b. ZU ZWEIT PROBIEREN "AB HIER" ---------------------------------------------------------
+console.log("4b. Zu zweit probieren: die Fahne kommt bei beiden an");
+{
+  const post = [[], []], starts = [[], []];
+  const packer = { packen: async (t) => new Uint8Array(deflateRawSync(Buffer.from(t))), entpacken: async (b) => inflateRawSync(Buffer.from(b)).toString("utf8") };
+  const s = [0, 1].map((platz) => new Sitzung({
+    platz, bau: "bau-1", name: 3 + platz, zahl: 7, senden: (n) => post[1 - platz].push(n),
+    schliessen: () => {}, uhr: () => 0, startwert: () => 1, packer, levelPruefsumme: () => "0badf00d", naechstesLevel: () => null,
+    melden: () => {}, spiel: { laufBeginnen: (st) => starts[platz].push(st), zurWahl: () => {}, ende: () => {}, emote: () => {}, geschafft: () => false, geaendert: () => {} },
+  }));
+  const zustellen = () => { for (let i = 0; i < 20; i++) for (const p of [0, 1]) while (post[p].length) s[p].empfangen(post[p].shift()); };
+  s[0].partnerDa(); s[1].partnerDa(); zustellen();
+  s[0].levelWaehlen("bauplan", 2); zustellen();
+  pruefe(starts[0].at(-1)?.ab === 2 && starts[1].at(-1)?.ab === 2, `„Ab hier“: beide beginnen an Fahne 2 (Halter ${starts[0].at(-1)?.ab}, Gast ${starts[1].at(-1)?.ab})`);
+  s[0].levelWaehlen("bauplan"); zustellen();
+  pruefe(starts[0].at(-1)?.ab === undefined && starts[1].at(-1)?.ab === undefined && starts[1].length === 2,
+    "„Von vorn“: beide beginnen am Start, der Start sieht aus wie bisher (ohne `ab`)");
 }
 
 // --- 5. DIE ZUSAGE AM ENTWURF ----------------------------------------------------------------

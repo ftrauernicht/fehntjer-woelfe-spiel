@@ -328,7 +328,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
       const darf = durchgespieltPasst(e) && !schonEingereicht(e);
       this.knopf(`entwurf-${e.id}`, x, y, KARTE.breite, KARTE.hoehe - 30, "", () => {
         if (schonEingereicht(e)) { this.hinweis("Dieses Level ist schon im Markt."); return; }
-        if (!durchgespieltPasst(e)) { this.hinweis("Schaff es erst selbst: Im Levelmaker auf „Probieren“, vom Start bis ins Ziel."); return; }
+        if (!durchgespieltPasst(e)) { this.hinweis("Schaff es erst selbst: Im Levelmaker auf „Von vorn“, bis ins Ziel."); return; }
         this.entwurf = e; this.merkmale = []; this.zeigen("merkmale");
       }).rahmen.setFillStyle(darf ? WEISS : 0xe4e7ea);
       this.schrift(x, y - 36, n ? levelName(n[0], n[1]) : "Eigenes Level", 22, { fett: true });

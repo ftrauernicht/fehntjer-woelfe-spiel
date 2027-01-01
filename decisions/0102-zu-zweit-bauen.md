@@ -147,6 +147,8 @@ Spalte lesen (`MODERATOR_SPALTEN`).
   Teilnamen in fester Form) und der binäre Stand des Baus `0x03` (höchstens 256 KB, nur vom Halter).
   Der Treff reicht weiter und kennt den Inhalt nicht. Alte Geräte und ein alter Treff lassen sich
   wegen der Fassung nicht mischen: Spiel und Treff müssen zusammen ausgerollt werden.
+  *Seit dem Nachtrag 16 zu [ADR 0094](0094-levelmaker-und-markt.md) tragen `bau-frage` und `start` ein
+  optionales Feld `ab` für „Ab hier“; ohne es bleibt alles wie in FASSUNG 4.*
 - Migration **`markt-2-miterbauer`** (benannt, in `levelmarkt_migration`, wiederholbar):
   `markt_level.miterbauer` (Fremdschlüssel, `ON DELETE SET NULL`) und die Tabelle `markt_zusage`
   (Kennung, Profil mit `CASCADE`, Prüfsumme, Ablauf). Die Laufzeitrolle bekommt nur Datenrechte.

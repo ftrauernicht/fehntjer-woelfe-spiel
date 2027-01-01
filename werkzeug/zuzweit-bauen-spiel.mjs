@@ -7,7 +7,8 @@
  *   a. A oeffnet am Entwurf "Zu zweit"; B tippt unter "Mitbauen" die drei Bilder ein und sieht den Bau.
  *   b. Beide bauen gleichzeitig; jeder sieht den Zeiger des anderen mit Namen, beide zeigen denselben
  *      Bau (gleiche Pruefsumme). Rueckgaengig nimmt nur das Eigene.
- *   c. A fragt "Probieren", B sagt Ja: Beide spielen online zu zweit, ohne Bot, bis ins Ziel. Der
+ *   c. B fragt "Ab hier", A sagt Ja: Beide beginnen an derselben Fahne, der Lauf zaehlt nicht. Dann
+ *      fragt A "Von vorn", B sagt Ja: Beide spielen online zu zweit, ohne Bot, bis ins Ziel. Der
  *      Lauf haengt an As Entwurf; B hat zugesagt, dass sein Name mit in den Markt darf.
  *   d. A reicht ein, der Pruefer spielt den Lauf bitgleich nach, im Markt stehen beide Namen, beide
  *      sehen das Level unter "Meine".
@@ -149,6 +150,20 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     await A.mod(`await lt.levelmakerOeffnen(messhaken.scene.getScenes(true)[0], { zurueck: { entwurf: "zz000001", sicht: 0 } });`);
     pruefe(await A.bis(`l?.sys.isActive() && l.seite === "bau" && l.knoepfe.some((x) => x.name === "zuzweit")`, 60000), "A: am eigenen Entwurf steht „Zu zweit“");
     await A.foto("1-bau-allein");
+    // Die obere Leiste mit „Zu zweit bauen“, „Von vorn“ und „Ab hier“: nichts ueberlappt, auch nicht der Name (Nachtrag zu ADR 0094).
+    const leiste = (g) => g.wert(`(() => { const k = l.knoepfe.filter((x) => x.y < 64).map((x) => [x.name, x.x - x.b / 2, x.x + x.b / 2]).sort((a, b) => a[1] - b[1]);
+      const n = l.ui.list.find((o) => o.type === "Text" && o.x === 170 && o.y === 34), B = l.scale.width;
+      return { B, k: k.map((x) => x.join(" ")).join(", "), rechts: Math.round(n.x + n.displayWidth), frei: k.every((x, i) => i === 0 || x[1] >= k[i - 1][2])
+        && k.at(-1)[2] <= B && n.x + n.displayWidth <= B - 785 && ["von-vorn", "ab-hier"].every((w) => k.some((x) => x[0] === w)) }; })()`);
+    let lz = await leiste(A);
+    pruefe(lz.frei && lz.k.includes("zuzweit"), `A, 1280 x 800: Leiste mit „Zu zweit bauen“ ohne Ueberlappung (Name bis ${lz.rechts}; ${lz.k})`);
+    await A.groesse(844, 390);
+    await A.bis(`l.seite === "bau" && l.knoepfe.some((x) => x.name === "ab-hier" && x.x > 1400)`);
+    lz = await leiste(A);
+    pruefe(lz.frei && lz.k.includes("zuzweit"), `A, 844 x 390: Leiste mit „Zu zweit bauen“ ohne Ueberlappung (Breite ${lz.B}, Name bis ${lz.rechts}; ${lz.k})`);
+    await A.foto("1-bau-allein");
+    await A.groesse(1280, 800);
+    await A.bis(`l.seite === "bau" && l.knoepfe.some((x) => x.name === "ab-hier" && x.x < 1200)`);
     await A.klick("levelmaker", "zuzweit");
     pruefe(await A.bis(`l.seite === "bau"`) && await A.bis(`(l.knoepfe.some((x) => x.name === "zz-allein"))`), "A: Der Raum ist offen, die drei Bilder stehen da");
     let a = await A.lm();
@@ -194,6 +209,10 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     }
     await A.foto("4-zusammen");
     await B.foto("4-zusammen");
+    for (const [g, gr] of [[A, "1280 x 800"], [B, "844 x 390"]]) {
+      const z = await leiste(g);
+      pruefe(z.frei && !z.k.includes("zuzweit"), `${g.name}, ${gr}, zusammen: Leiste und Schild des anderen ohne Ueberlappung (Name bis ${z.rechts}; ${z.k})`);
+    }
     // Rueckgaengig: A nimmt sein letztes Ding zurueck; das von B bleibt.
     await A.klick("levelmaker", "rueckgaengig");
     await schlaf(800);
@@ -216,16 +235,37 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
       "As Entwurf ist nach jeder Aenderung gespeichert, auch nach denen von B");
 
     // --- 4c. Zu zweit probieren --------------------------------------------------------
+    // Erst „Ab hier“ (Nachtrag zu ADR 0094): B fragt, A sagt Ja; beide beginnen an derselben Fahne, nichts fuer den Markt.
+    await B.werten(`messhaken.scene.getScene("levelmaker").sichtSetzen(${50 * 48})`);
+    await schlaf(300);
+    const abB = await B.wert(`l.abHier()`);
+    await B.klick("levelmaker", "ab-hier");
+    pruefe(abB > 0 && await A.bis(`l.knoepfe.some((x) => x.name === "zz-ja") && l.ui.list.some((o) => typeof o.text === "string" && o.text.includes("will ab einer Fahne"))`),
+      `B fragt „Ab hier“ (Fahne ${abB}): A liest „… will ab einer Fahne zu zweit probieren.“`);
+    await A.foto("5a-frage-ab-hier");
+    await A.klick("levelmaker", "zz-ja");
+    const anFahne = `s?.sys.isActive() && s.fern && s.woelfe.length === 2 && s.probieren?.ab === ${abB} && s.wolf?.body
+      && s.woelfe.every((z) => Math.abs(z.wolf.x / 48 - s.level.RETTUNG[${abB}]) < 4)`;
+    pruefe(await A.bis(anFahne, 30000) && await B.bis(anFahne, 30000), `A sagt Ja: beide spielen online ab Fahne ${abB}, beide Woelfe dort`);
+    pruefe(await A.bis(`s.hinweisText.visible && s.hinweisText.text.includes("Ihr startet an einer Fahne.")`), "im Auftrag: „Ihr startet an einer Fahne. Für den Markt zählt nur „Von vorn“.“");
+    await schlaf(800);
+    await A.foto("5b-ab-hier"); await B.foto("5b-ab-hier");
+    await A.werten(`fernhaken.fragen("auswahl")`); await schlaf(300); await B.werten(`fernhaken.fragen("auswahl")`);
+    pruefe(await A.bis(`l?.sys.isActive() && l.seite === "bau" && !!l.bau`, 30000) && await B.bis(`l?.sys.isActive() && l.seite === "bau" && !!l.bau`, 30000)
+      && !JSON.parse(await A.werten(`localStorage.getItem("fehntjer-woelfe:entwurf:zz000001")`)).durchgespielt,
+      "beide zurueck ins Bauen; am Entwurf haengt kein Lauf");
+    // Jetzt „Von vorn“, bis ins Ziel.
     const folge = FOLGE.map(({ t, n }) => ({ t: `${t}|${t}`, n }));
     for (const g of [A, B]) await g.werten(`fernhaken.pruefen(${jsWert({ folge, tempo: 4 })})`);
-    await A.klick("levelmaker", "probieren");
-    pruefe(await B.bis(`l.knoepfe.some((x) => x.name === "zz-ja")`), "A fragt „Probieren“: B sieht die Frage mit Ja und Nein");
+    await A.klick("levelmaker", "von-vorn");
+    pruefe(await B.bis(`l.knoepfe.some((x) => x.name === "zz-ja")`), "A fragt „Von vorn“: B sieht die Frage mit Ja und Nein");
     pruefe((await A.lm()).zusammen.frage === "ich", "A wartet auf die Antwort");
     await B.foto("5-frage");
     await A.foto("5-frage");
     await B.klick("levelmaker", "zz-ja");
     pruefe(await A.bis(`s?.sys.isActive() && s.fern && s.woelfe.length === 2`, 30000) && await B.bis(`s?.sys.isActive() && s.fern && s.woelfe.length === 2`, 30000),
       "B sagt Ja: beide spielen online zu zweit, zwei Woelfe, kein Bot");
+    pruefe(await A.bis(`s.probieren?.ab === 0`) && await B.bis(`s.probieren?.ab === 0`), "… beide vom Start aus");
     await schlaf(1500);
     await A.foto("6-probieren"); await B.foto("6-probieren");
     const geschafft = await A.bis(`fernhaken.zustand().geschafft`, 240000);
@@ -315,13 +355,13 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
     a = await A.lm(); b = await B.lm();
     pruefe(a.summe === b.summe && a.summe === bauplanPruefsumme(PLAN), "B sieht wieder den ganzen Bau von A");
     // B probiert allein: ein Level allein probiert jedes Geraet fuer sich, der Raum bleibt.
-    await B.klick("levelmaker", "probieren");
+    await B.klick("levelmaker", "von-vorn");
     pruefe(await B.bis(`s?.sys.isActive() && !s.fern && s.woelfe.length === 1 && s.probieren?.zurueck?.zusammen`, 20000), "B probiert allein, auf seinem Geraet");
     await B.werten(`messhaken.scene.getScene("probe").zumBauen()`);
     pruefe(await B.bis(`l?.sys.isActive() && l.seite === "bau" && !!l.bau`, 30000) && (await B.lm()).zusammen?.da, "B kommt zurueck in den gemeinsamen Bau");
     // Bei B schalten die Eltern das Teilen aus. A spielt allein durch (von Hand, Bild fuer Bild).
     await B.mod(`ei.einstellen({ marktTeilen: false });`);
-    await A.klick("levelmaker", "probieren");
+    await A.klick("levelmaker", "von-vorn");
     await A.bis(`s?.sys.isActive() && s.wolf?.body && s.probieren?.ab === 0`, 20000);
     const hand = await A.werten(`(async () => {
       const s = messhaken.scene.getScene("probe"), masken = ${JSON.stringify(FOLGE.flatMap(({ t, n }) => Array(n).fill(t)))}
