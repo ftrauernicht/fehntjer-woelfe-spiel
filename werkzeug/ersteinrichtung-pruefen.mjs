@@ -242,6 +242,26 @@ try {
       `${n}: alle vier Zeilen, mit „Als App“ (${namen.join(", ")})`);
     await g.passt("die Seite fuer Erwachsene mit vier Zeilen ohne Netz");
     await g.foto(`dev-3f-eltern-vier-zeilen-${n}`);
+    // Family Link (ADR 0105): Die Seite bleibt, wie sie ist; auf Android hat der Kasten hinter „Installieren“
+    // denselben Knopf „Family Link“ wie unter „Für Erwachsene“.
+    await g.mod("app", "x.appZurProbe({ android: true })");
+    await g.auf("app");
+    const kasten = () => g.werten(`(() => { const k = document.getElementById("app-dialog"); if (!k) return null; const t = k.querySelector(".tafel"), r = t.getBoundingClientRect();
+      return { ansicht: k.dataset.ansicht, text: t.innerText, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
+        passt: t.scrollHeight <= t.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 }; })()`);
+    let k = await kasten();
+    pruefe(!!k && k.knoepfe.includes("familylink"), `${n}: „Installieren“ oeffnet den Kasten, auf Android mit „Family Link“ (${k?.knoepfe?.join(", ")})`);
+    await g.werten(`document.querySelector('#app-dialog [data-app="familylink"]')?.click()`);
+    k = await kasten();
+    pruefe(k?.ansicht === "familylink" && k.text.includes("Nur genehmigte Websites erlauben") && k.text.includes("games.fehntjer-woelfe.de") && k.passt,
+      `${n}: dahinter der Hinweis zu Family Link, er passt ganz auf den Schirm`);
+    // Ohne Netz und ohne Service Worker (Entwicklungsserver) fehlt im Bild das Symbol des Spiels; im Bau liegt es im Zwischenspeicher.
+    await g.foto(`dev-3g-family-link-${n}`);
+    await g.taste(...ESC);
+    pruefe((await kasten())?.ansicht === "frage", `${n}: Esc im Hinweis fuehrt zur Frage zurueck`);
+    await g.taste(...ESC);
+    pruefe((await kasten()) === null && (await g.seite()) === "einrichtungeltern", `${n}: Esc schliesst; die Elternseite der Einrichtung steht wieder`);
+    await g.mod("app", "x.appZurProbe({})");
   }
 
   // --- 2. Entwicklungsserver mit Dienst und ?einrichtung --------------------------------------------

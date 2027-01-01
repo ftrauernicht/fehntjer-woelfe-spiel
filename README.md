@@ -178,7 +178,9 @@ Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird a
 Bildschirmen breiter statt mit Streifen, bis 21:9 ([0046](decisions/0046-vollbild-und-breites-bild-auf-dem-handy.md)).
 Das Spiel lässt sich als App auf den Home-Bildschirm legen und startet dann auch ohne Internet. Nach
 dem ersten geschafften Level fragt es die Eltern einmal danach
-([0079](decisions/0079-als-app-auf-tablet-und-handy.md)).
+([0079](decisions/0079-als-app-auf-tablet-und-handy.md)). Auf Android sagt der Knopf „Family Link“
+unter „Für Erwachsene“ → „Als App installieren“ in drei Schritten, wie Eltern Chrome unter Google
+Family Link nur für das Spiel freigeben ([0105](decisions/0105-spielen-unter-family-link.md)).
 
 **Laden und Schärfe.** Eine Ladeanzeige steht sofort. Die Kulisse kommt in Paketen je Level als
 WebP mit Fingerabdruck im Namen, das nächste Level wird vorgeholt; bei Fast 4G ist das Menü nach

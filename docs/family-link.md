@@ -28,6 +28,9 @@ Die Namen der Menüpunkte können je nach Fassung von Family Link etwas anders l
 Lädt danach ein Teil des Spiels nicht, tragen Sie in Schritt 3 statt der Adresse die Domain
 `fehntjer-woelfe` ein. Sie schließt alle Adressen des Spiels ein.
 
+Dieselben Schritte stehen kurz im Spiel: Zahnrad → **Für Erwachsene** → **Als App installieren** →
+**Family Link**. Den Knopf zeigt das Spiel nur auf Android-Geräten.
+
 ## Das Spiel als App aufs Gerät legen
 
 Auf dem Gerät Ihres Kindes:
