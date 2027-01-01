@@ -21,7 +21,8 @@
  *
  * DATENSPARSAM: Wer gemeldet hat, liest der Leitstand nicht - der Moderator darf die Spalte nicht
  * einmal sehen. Gezeigt werden Grund, Zeit und ob erledigt. Den Erbauer zeigt er mit Namen und Nummer
- * wie die Bestenliste; seine Profil-ID nur, damit Sperren und die Profilansicht ihn finden.
+ * wie die Bestenliste; seine Profil-ID nur, damit Sperren und die Profilansicht ihn finden. Ein zu zweit
+ * gebautes Level (ADR 0102) zeigt beide Erbauer; gesperrt ist es, wenn einer der beiden gesperrt ist.
  */
 import { unterscheidung } from "../../src/logik/bestenliste.ts";
 import { istMarktId, MELDEGRUENDE } from "../../src/logik/levelmarkt.ts";
@@ -180,7 +181,7 @@ export function marktModeration({ db, S, uhr, namen = async () => new Map() }) {
       if (!AUSWAHL.includes(auswahl) || !REIHE.includes(reihe)) throw new Fehler(400, "Auswahl oder Reihenfolge unbekannt");
       if (!Number.isInteger(seite) || seite < 0 || seite > 500) throw new Fehler(400, "Seite unbekannt");
       const { rows } = await db.abfrage(`SELECT * FROM ${S}.markt_levels($1, $2, $3, $4)`, [auswahl, reihe, JE_SEITE + 1, seite * JE_SEITE]);
-      const n = await namen(rows.map((z) => z.profil));
+      const n = await namen(rows.flatMap((z) => z.miterbauer ? [z.profil, z.miterbauer] : [z.profil]));
       return {
         auswahl, reihe, seite, gesamt: rows.length ? Number(rows[0].gesamt) : 0, mehr: rows.length > JE_SEITE,
         eintraege: rows.slice(0, JE_SEITE).map((z) => ({
@@ -188,6 +189,8 @@ export function marktModeration({ db, S, uhr, namen = async () => new Map() }) {
           status: z.status, meldungen: Number(z.meldungen), eingereicht: Number(z.eingereicht), geaendert: Number(z.geaendert), gesperrt: z.gesperrt === true,
           stimmen: Number(z.stimmen), schnitt: Number(z.stimmen) ? Math.round((Number(z.summe) / Number(z.stimmen)) * 10) / 10 : null,
           erbauer: { name: n.get(z.profil) ?? "?", nummer: unterscheidung(z.profil) },
+          // Zu zweit gebaut (ADR 0102): der zweite Erbauer, sonst null.
+          miterbauer: z.miterbauer ? { name: n.get(z.miterbauer) ?? "?", nummer: unterscheidung(z.miterbauer) } : null,
         })),
       };
     }) },
@@ -200,7 +203,9 @@ export function marktModeration({ db, S, uhr, namen = async () => new Map() }) {
         .map((m) => ({ grund: m.grund, zeit: Number(m.zeit), erledigt: m.erledigt === null ? null : Number(m.erledigt) }));
       const offen = meldungen.filter((m) => m.erledigt === null);
       const e = (await db.abfrage(`SELECT * FROM ${S}.markt_erbauer($1)`, [z.profil])).rows[0];
-      const n = await namen([z.profil]);
+      const n = await namen(z.miterbauer ? [z.profil, z.miterbauer] : [z.profil]);
+      const em = z.miterbauer ? (await db.abfrage(`SELECT * FROM ${S}.markt_erbauer($1)`, [z.miterbauer])).rows[0] : null;
+      const mitSeit = z.mit_gesperrt_seit === null || z.mit_gesperrt_seit === undefined ? null : Number(z.mit_gesperrt_seit);
       return {
         id: z.id, titel: titelVon(z), typ: z.typ, groesse: Number(z.groesse), kulisse: z.kulisse, merkmale: merkmalNamen(z.merkmale),
         status: z.status, grund: z.grund, eingereicht: Number(z.eingereicht), geprueft: z.geprueft === null ? null : Number(z.geprueft),
@@ -215,6 +220,9 @@ export function marktModeration({ db, S, uhr, namen = async () => new Map() }) {
         erbauer: { id: z.profil, name: n.get(z.profil) ?? "?", nummer: unterscheidung(z.profil), gesperrt: z.gesperrt_seit !== null,
                    seit: z.gesperrt_seit === null ? null : Number(z.gesperrt_seit), level: Number(e.level), sichtbar: Number(e.sichtbar),
                    verlauf: await verlauf("profil", z.profil, { seit: z.gesperrt_seit === null ? null : Number(z.gesperrt_seit) }) },
+        // Zu zweit gebaut (ADR 0102): Ist einer der beiden gesperrt, sieht das Level niemand ausser ihnen.
+        miterbauer: z.miterbauer ? { id: z.miterbauer, name: n.get(z.miterbauer) ?? "?", nummer: unterscheidung(z.miterbauer), gesperrt: mitSeit !== null,
+                   seit: mitSeit, level: Number(em.level), sichtbar: Number(em.sichtbar), verlauf: await verlauf("profil", z.miterbauer, { seit: mitSeit }) } : null,
         skizze: marktSkizze(z.bauplan),
         verlauf: await verlauf("markt-level", z.id, { status: z.status }),
       };

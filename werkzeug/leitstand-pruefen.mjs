@@ -1221,6 +1221,22 @@ pruefe((await zurueck(sp.daten.protokoll)).status === 409 && (await zurueck(es.d
 const eb = await bm.post("/api/markt/erbauer", { id: er.id });
 pruefe(eb.status === 200 && eb.daten.gesperrt === false && eb.daten.level === 2 && eb.daten.verlauf.length === 4, "Erbauer im Profil: Sperre, Level und Verlauf");
 
+// Zu zweit gebaut (ADR 0102): LC hat m3 als zweiten Erbauer. Gesperrt ist es, wenn einer der beiden gesperrt ist.
+await db.abfrage("UPDATE markt_level SET miterbauer = $2 WHERE id = $1", [LC, m3.id]);
+let zz = await bm.post("/api/markt/level", { id: LC });
+pruefe(zz.status === 200 && zz.daten.miterbauer?.id === m3.id && /^Wilder Wolf/.test(zz.daten.miterbauer.name) && !zz.daten.miterbauer.gesperrt
+  && (await bm.post("/api/markt/liste", { auswahl: "alle" })).daten.eintraege.find((x) => x.id === LC)?.miterbauer?.name === zz.daten.miterbauer.name,
+  "zu zweit gebaut: Liste und Detail zeigen beide Erbauer");
+const spm = await eingriff("erbauer-sperren", m3.id);
+zz = await bm.post("/api/markt/level", { id: LC });
+pruefe(spm.status === 200 && !(await imMarkt()).includes(LC) && zz.daten.miterbauer.gesperrt && !zz.daten.erbauer.gesperrt
+  && ids3(await bm.post("/api/markt/liste", { auswahl: "gesperrt" })).split(",").includes(LC)
+  && !ids3(await bm.post("/api/markt/liste", { auswahl: "sichtbar" })).split(",").includes(LC)
+  && (await bm.post("/api/markt/erbauer", { id: m3.id })).daten.level === 1,
+  "der zweite Erbauer gesperrt: das Level ist nicht im Markt, im Leitstand unter „gesperrt“; es zaehlt bei ihm mit");
+pruefe((await zurueck(spm.daten.protokoll)).status === 200 && (await imMarkt()).includes(LC), "entsperrt (zurueckgenommen): wieder im Markt");
+await db.abfrage("UPDATE markt_level SET miterbauer = NULL WHERE id = $1", [LC]);
+
 // Loeschen
 const titelC = (await bm.post("/api/markt/level", { id: LC })).daten.titel;
 await rufe("/markt/bewerten", { ...m1, level: LC, fussbaelle: 4 }); await rufe("/markt/favorit", { ...m2, level: LC, an: true }); await melden(m3, LC);

@@ -883,7 +883,7 @@ async function marktZeigen() {
             el("div", { class: "zeilenkopf" }, el("strong", {}, e.titel), el("span", {}, marktStatus(e.status))),
             el("div", { class: "klein" }, e.meldungen ? marke(`${e.meldungen} ${e.meldungen === 1 ? "Meldung" : "Meldungen"} offen`, "rot") : null,
               e.gesperrt ? [" ", marke("Erbauer gesperrt", "rot")] : null),
-            el("div", { class: "leise klein" }, `${e.erbauer.name} #${e.erbauer.nummer} · ${tag(e.eingereicht)} · ${e.stimmen ? `⌀ ${zahl(e.schnitt)} (${e.stimmen})` : "keine Stimmen"}`))))
+            el("div", { class: "leise klein" }, `${e.erbauer.name} #${e.erbauer.nummer}${e.miterbauer ? ` und ${e.miterbauer.name} #${e.miterbauer.nummer}` : ""} · ${tag(e.eingereicht)} · ${e.stimmen ? `⌀ ${zahl(e.schnitt)} (${e.stimmen})` : "keine Stimmen"}`))))
         : el("p", { class: "leise" }, marktWahl.auswahl === "gemeldet" ? "Nichts gemeldet." : "Keine Level."),
       r.seite > 0 || r.mehr ? el("div", { class: "knopfreihe" }, r.seite > 0 ? knopf("← Neuere", () => blaettern(-1)) : null,
         r.mehr ? knopf("Ältere →", () => blaettern(1)) : null) : null);
@@ -956,17 +956,19 @@ async function marktLevelZeigen(id) {
     const nav = zustand.nav;
     const l = await api("/api/markt/level", { id });
     if (nav !== zustand.nav) return;
-    const neu = () => marktLevelZeigen(id), e = l.erbauer, m = l.meldungen;
+    const neu = () => marktLevelZeigen(id), e = l.erbauer, mit = l.miterbauer, m = l.meldungen;
     const fertig = (r, text) => { if (r) { rueckgaengigAnbieten(r.protokoll, text, neu); void neu(); } };
     const eingriff = (art, grund, einmal, mehr = {}) => api("/api/aktion", { art, ziel: id, grund, einmal, ...mehr });
-    const imMarkt = l.status === "offen" && !e.gesperrt;
+    // Zu zweit gebaut (ADR 0102): Ist einer der beiden gesperrt, ist das Level nicht zu sehen.
+    const gesperrt = e.gesperrt || !!mit?.gesperrt;
+    const imMarkt = l.status === "offen" && !gesperrt;
     const entziehbar = l.status === "offen" || l.status === "ausgeblendet";
     const zurueckholbar = l.status === "ausgeblendet" || l.status === "entfernt" || (l.status === "offen" && m.offen > 0);
     const bestaetigung = el("input", { id: "loeschen-name", autocomplete: "off", spellcheck: "false", placeholder: l.titel });
     seite(l.titel,
-      el("p", {}, marktStatus(l.status), e.gesperrt ? [" ", marke("Erbauer gesperrt", "rot")] : null, " ",
+      el("p", {}, marktStatus(l.status), gesperrt ? [" ", marke(mit ? "ein Erbauer gesperrt" : "Erbauer gesperrt", "rot")] : null, " ",
         el("span", { class: "leise klein" }, imMarkt ? "im Markt zu sehen" : "nicht im Markt zu sehen")),
-      el("p", { class: "leise klein" }, `von ${e.name} #${e.nummer} · eingereicht ${zeit(l.eingereicht)} · ${l.typ === "zuzweit" ? "zu zweit" : "allein"}, ${l.groesse} Kacheln`,
+      el("p", { class: "leise klein" }, `von ${e.name} #${e.nummer}${mit ? ` und ${mit.name} #${mit.nummer} (zu zweit gebaut)` : ""} · eingereicht ${zeit(l.eingereicht)} · ${l.typ === "zuzweit" ? "zu zweit" : "allein"}, ${l.groesse} Kacheln`,
         l.merkmale.length ? ` · ${l.merkmale.join(", ")}` : ""),
       karte("Skizze", l.skizze ? [el("div", { class: "skizze" }, skizzeZeichnen(l.skizze, l.titel)), skizzeLegende(),
           el("p", { class: "leise klein" }, `${zahl(l.skizze.zahlen.baelle)} Bälle · ${zahl(l.skizze.zahlen.gegner)} Gegner · ${zahl(l.skizze.zahlen.pokale)} Pokale`,
@@ -991,7 +993,7 @@ async function marktLevelZeigen(id) {
           zurueckholbar ? knopf("Zurückholen", async () => fertig(await eingriffDialog({
             titel: "Zurückholen", text: "Das Level ist wieder im Markt zu sehen. Die offenen Meldungen gelten als erledigt.",
             vorschau: () => [["Status", marktStatusWort(l.status), "sichtbar"], ["Offene Meldungen", zahl(m.offen), "0"]],
-            hinweis: `Ausgeblendet wird es erst wieder nach drei neuen Meldungen.${e.gesperrt ? " Der Erbauer ist gesperrt: Zu sehen ist es erst nach dem Entsperren." : ""}`,
+            hinweis: `Ausgeblendet wird es erst wieder nach drei neuen Meldungen.${gesperrt ? " Ein Erbauer ist gesperrt: Zu sehen ist es erst nach dem Entsperren." : ""}`,
             knopfText: "Zurückholen", absenden: (grund, einmal) => eingriff("markt-zurueckholen", grund, einmal) }), "Zurückgeholt."), { klasse: "haupt" }) : null,
           entziehbar ? knopf("Freigabe entziehen", async () => fertig(await eingriffDialog({
             titel: "Freigabe entziehen", text: "Das Level verschwindet aus dem Markt, auch aus Favoriten. Der Erbauer sieht es nicht mehr unter „Meine“. Nichts wird gelöscht.",
@@ -999,6 +1001,8 @@ async function marktLevelZeigen(id) {
             knopfText: "Entziehen", gefahr: true, absenden: (grund, einmal) => eingriff("markt-freigabe-entziehen", grund, einmal) }), "Freigabe entzogen."), { klasse: "gefahr" }) : null,
           knopf(e.gesperrt ? "Erbauer entsperren" : "Erbauer sperren", async () => fertig(await sperrDialog(e, `${e.name} #${e.nummer}`), e.gesperrt ? "Entsperrt." : "Gesperrt."),
             { klasse: e.gesperrt ? "" : "gefahr" }),
+          mit ? knopf(mit.gesperrt ? "Zweiten Erbauer entsperren" : "Zweiten Erbauer sperren",
+            async () => fertig(await sperrDialog(mit, `${mit.name} #${mit.nummer}`), mit.gesperrt ? "Entsperrt." : "Gesperrt."), { klasse: mit.gesperrt ? "" : "gefahr" }) : null,
           knopf("Endgültig löschen", async () => {
             const r = await eingriffDialog({
               titel: "Endgültig löschen", text: "Bauplan, Stimmen, Favoriten und Meldungen sind danach weg. Im Protokoll bleiben nur Name und Zahlen.",
@@ -1012,11 +1016,11 @@ async function marktLevelZeigen(id) {
           }, { klasse: "gefahr" })),
         el("p", { class: "leise klein" }, "Jeder Eingriff verlangt einen Grund und steht im Protokoll (400 Tage). Alles außer dem Löschen lässt sich zurücknehmen.")),
       karte("Verlauf an diesem Level", marktVerlauf(l.verlauf, neu)),
-      karte(`Erbauer: ${e.name} #${e.nummer}`,
-        el("p", {}, e.gesperrt ? marke(`gesperrt seit ${zeit(e.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
-          el("span", { class: "leise klein" }, ` · ${zahl(e.level)} Level im Markt eingereicht, ${zahl(e.sichtbar)} davon sichtbar${e.gesperrt ? " (ohne Sperre)" : ""}`)),
-        marktVerlauf(e.verlauf, neu),
-        el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => profilZeigen(e.id) }, "Profil öffnen"))),
+      ...[[mit ? "Erbauer (hält es)" : "Erbauer", e], ["Zweiter Erbauer", mit]].filter(([, x]) => x).map(([wer, x]) => karte(`${wer}: ${x.name} #${x.nummer}`,
+        el("p", {}, x.gesperrt ? marke(`gesperrt seit ${zeit(x.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
+          el("span", { class: "leise klein" }, ` · ${zahl(x.level)} Level im Markt${mit ? " (auch zu zweit gebaute)" : " eingereicht"}, ${zahl(x.sichtbar)} davon sichtbar${x.gesperrt ? " (ohne Sperre)" : ""}`)),
+        marktVerlauf(x.verlauf, neu),
+        el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => profilZeigen(x.id) }, "Profil öffnen")))),
       el("button", { type: "button", onclick: () => marktZeigen() }, "← Zur Liste"));
   });
 }

@@ -17,6 +17,8 @@ export interface ZurueckZumBauen {
    * Der Levelmaker merkt ihn am Entwurf (spiel/levelmaker-entwuerfe.ts, durchgespieltMerken).
    */
   readonly durchgespielt?: Lauf;
+  /** Zu zweit gebaut (ADR 0102): zurueck in den gemeinsamen Bau, nicht in einen Entwurf auf diesem Geraet. */
+  readonly zusammen?: true;
 }
 
 /** Was die Szene "probe" zum Probieren mitbekommt. */
@@ -36,6 +38,10 @@ export interface LevelmakerProbe {
 /** Was die Szene "levelmaker" beim Start bekommt. */
 export interface LevelmakerDaten {
   readonly zurueck?: ZurueckZumBauen;
+  /** In den gemeinsamen Bau (ADR 0102): der Raum steht, der Levelmaker schliesst sich an. */
+  readonly zusammen?: true;
+  /** Ein Satz fuer das Kind beim Ankommen (etwa: Der Raum ist zu). */
+  readonly hinweis?: string;
 }
 
 let laedt = false;

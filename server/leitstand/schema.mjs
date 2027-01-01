@@ -399,6 +399,66 @@ const MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.markt_erbauer(text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.markt_sperre_setzen(text, boolean, bigint, bigint) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.markt_zaehlung() FROM PUBLIC;`,
+  // 5: Zu zweit gebaut (ADR 0102): der zweite Erbauer (markt_level.miterbauer, Migration "markt-2-miterbauer"
+  // des Abgleichs). Ein Level gilt als gesperrt, wenn einer der beiden gesperrt ist; ein Erbauer hat auch die
+  // Level, die er mitgebaut hat. Neue Spalten am Ende, darum die beiden Lesefunktionen neu (DROP, CREATE).
+  (S, A) => `
+   DROP FUNCTION IF EXISTS ${S}.markt_levels(text, text, integer, integer);
+   CREATE FUNCTION ${S}.markt_levels(auswahl text, reihe text, grenze integer, versatz integer) RETURNS TABLE (id text, profil text,
+       name_eigenschaft smallint, name_ding smallint, typ text, groesse integer, kulisse text, merkmale text, status text, meldungen integer,
+       eingereicht bigint, geaendert bigint, gesperrt boolean, stimmen integer, summe integer, gesamt integer, miterbauer text)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       IF auswahl IS NULL OR NOT (auswahl = ANY (ARRAY['gemeldet', 'sichtbar', 'entfernt', 'gesperrt', 'alle'])) THEN RAISE EXCEPTION 'unbekannte Auswahl'; END IF;
+       IF reihe IS NULL OR NOT (reihe = ANY (ARRAY['neu', 'meldungen'])) THEN RAISE EXCEPTION 'unbekannte Reihenfolge'; END IF;
+       RETURN QUERY WITH x AS (
+         SELECT l.id AS i, l.profil AS p, l.name_eigenschaft AS ne, l.name_ding AS nd, l.typ AS ty, l.groesse AS gr, l.kulisse AS ku, l.merkmale AS me,
+                l.status AS st, l.meldungen AS mz, l.eingereicht AS ei, l.geaendert AS ge, l.miterbauer AS mb,
+                EXISTS (SELECT 1 FROM ${A}.markt_sperre s WHERE s.profil = l.profil OR s.profil = l.miterbauer) AS gs
+           FROM ${A}.markt_level l)
+       SELECT x.i, x.p, x.ne, x.nd, x.ty, x.gr, x.ku, x.me, x.st, x.mz, x.ei, x.ge, x.gs,
+              (SELECT count(*)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = x.i),
+              (SELECT coalesce(sum(b.fussbaelle), 0)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = x.i),
+              (count(*) OVER ())::integer, x.mb
+         FROM x
+        WHERE CASE auswahl WHEN 'gemeldet' THEN x.st = 'ausgeblendet' OR (x.st = 'offen' AND x.mz > 0)
+                           WHEN 'sichtbar' THEN x.st = 'offen' AND NOT x.gs
+                           WHEN 'entfernt' THEN x.st = 'entfernt'
+                           WHEN 'gesperrt' THEN x.gs
+                           ELSE true END
+        ORDER BY CASE WHEN reihe = 'meldungen' THEN x.mz ELSE 0 END DESC, x.ei DESC, x.i
+        LIMIT greatest(least(grenze, 100), 1) OFFSET greatest(versatz, 0);
+     END $f$;
+   DROP FUNCTION IF EXISTS ${S}.markt_level_lesen(text);
+   CREATE FUNCTION ${S}.markt_level_lesen(lid text) RETURNS TABLE (id text, profil text, bauplan text, typ text, groesse integer, kulisse text,
+       name_eigenschaft smallint, name_ding smallint, merkmale text, status text, grund text, meldungen integer, eingereicht bigint, geprueft bigint,
+       geaendert bigint, rang smallint, baelle integer, zeit_ms integer, gesperrt_seit bigint, stimmen integer, summe integer, favoriten integer,
+       miterbauer text, mit_gesperrt_seit bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT l.id, l.profil, l.bauplan, l.typ, l.groesse, l.kulisse, l.name_eigenschaft, l.name_ding, l.merkmale, l.status, l.grund,
+           l.meldungen, l.eingereicht, l.geprueft, l.geaendert, l.rang, l.baelle, l.zeit_ms,
+           (SELECT s.seit FROM ${A}.markt_sperre s WHERE s.profil = l.profil),
+           (SELECT count(*)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = l.id),
+           (SELECT coalesce(sum(b.fussbaelle), 0)::integer FROM ${A}.markt_bewertung b WHERE b.level_id = l.id),
+           (SELECT count(*)::integer FROM ${A}.markt_favorit f WHERE f.level_id = l.id),
+           l.miterbauer,
+           (SELECT s.seit FROM ${A}.markt_sperre s WHERE s.profil = l.miterbauer)
+         FROM ${A}.markt_level l WHERE l.id = lid;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.markt_erbauer(pid text) RETURNS TABLE (seit bigint, level integer, sichtbar integer, entfernt integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT (SELECT s.seit FROM ${A}.markt_sperre s WHERE s.profil = pid), count(*)::integer,
+           (count(*) FILTER (WHERE l.status = 'offen'))::integer, (count(*) FILTER (WHERE l.status = 'entfernt'))::integer
+         FROM ${A}.markt_level l WHERE l.profil = pid OR l.miterbauer = pid;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.markt_levels(text, text, integer, integer) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_level_lesen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.markt_erbauer(text) FROM PUBLIC;`,
 ];
 
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */

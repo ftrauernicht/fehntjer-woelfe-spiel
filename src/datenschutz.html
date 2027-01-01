@@ -4,7 +4,7 @@
   nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
   [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
 
-  Grundlage ist, was der Code tut (Stand 31.12.2026). Wer etwas am Spiel, am Abgleich-Dienst,
+  Grundlage ist, was der Code tut (Stand 01.01.2027). Wer etwas am Spiel, am Abgleich-Dienst,
   an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
@@ -27,7 +27,7 @@
 <header><a href="./">Fehntjer Wölfe</a></header>
 <main>
 <h1>Datenschutz</h1>
-<p class="stand">Stand: 31. Dezember 2026</p>
+<p class="stand">Stand: 1. Januar 2027</p>
 <p>Hier steht, was das Spiel speichert und was es verschickt.</p>
 
 <div class="kurz">
@@ -94,7 +94,9 @@ fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:
 <dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
 der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel geschafft, liegt dazu
 dieser Lauf (welche Tasten in welchem Bild gedrückt waren), damit es das Level in den Markt stellen
-kann, und nach dem Einstellen die Nummer des Levels im Markt. Schlüssel
+kann, und nach dem Einstellen die Nummer des Levels im Markt. Wurde das Level zu zweit gebaut und
+hat das andere Gerät zugesagt, liegt dazu dessen Zusage (eine zufällige Kennung, siehe „Zu zweit
+bauen“) und der Name des anderen Kinds aus der Wortliste. Schlüssel
 <code>fehntjer-woelfe:entwurf:…</code>.</dd>
 <dt>Favoriten aus dem Markt</dt>
 <dd>Je Profil die Level aus dem Markt, die das Kind sich gemerkt hat: das Level selbst, damit es
@@ -173,7 +175,7 @@ Prüfprogramm auf dem Server spielt diesen Lauf nach. Erst wenn er dasselbe Erge
 das Level im Markt. Freien Text, eigene Bilder oder Zeichnungen gibt es nicht.</p>
 <p><strong>Öffentlich zu sehen</strong> sind für jedes Level im Markt der Bauplan, Name und
 Merkmale, ob allein oder zu zweit, der Name des Erbauers aus der Wortliste mit Zahl und einer
-vierstelligen Nummer, die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
+vierstelligen Nummer (bei einem zu zweit gebauten Level beide Namen), die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
 des Erbauers zeigt der Markt nicht.</p>
 <p><strong>Fußbälle, Favoriten, Melden:</strong> Gibt ein Kind einem Level Fußbälle, merkt es sich ein
 Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des Profils. So zählt
@@ -186,6 +188,28 @@ Meldungen daran, dazu die Fußbälle, Favoriten und Meldungen, die das Profil be
 gegeben hat. Ein abgelehntes Level löscht der Dienst nach sieben Tagen, den Lauf dazu schon bei der
 Ablehnung. Den Lauf eines angenommenen Levels behält er, solange das Level im Markt steht, damit es
 bei Zweifeln erneut nachgespielt werden kann.</p>
+
+<h3>Zu zweit bauen</h3>
+<p>Zwei Kinder bauen an zwei Geräten zusammen an einem Level. Sie treffen sich in einem Raum des
+Treff-Dienstes, wie bei „Online zu zweit“. Über den Treff gehen dabei nur: was am Level geändert wird
+(Werkzeug und Stelle, bei Dingen und Pflanzen deren Name aus einer festen Liste), wo das Kind gerade
+hinzeigt, der ganze Bauplan des Levels vom Gerät, das den Raum geöffnet hat, die Frage „Zusammen
+probieren?“ mit Ja oder Nein und der Name aus der Wortliste. Es gibt keinen Chat und keinen freien
+Text. Der Treff speichert nichts davon. Gespeichert wird das Level nur auf dem Gerät, das den Raum
+geöffnet hat.</p>
+<p><strong>Beide Namen im Markt:</strong> Stellt das Kind, das den Raum geöffnet hat, das Level in
+den Markt, kann dort auch der Name des anderen Kinds stehen. Dazu fragt das Gerät des anderen Kinds
+beim Spiel-Dienst eine Zusage an: eine zufällige Kennung, die der Dienst zusammen mit der Kennung des
+Profils und der Prüfsumme des Levels speichert. Das geschieht nur, wenn an diesem Gerät „Online“ an
+ist und der Schalter „Level im Markt teilen“ auch. Ist er aus, steht nur der Name des Kinds dabei,
+das eingereicht hat, und beide Kinder erfahren es mit einem Satz. Die Kennung geht über den Treff an das andere Gerät
+und mit dem Level an den Dienst. Dann speichert der Dienst am Level die Kennung des zweiten Profils
+und löscht die Zusage. Eine Zusage, die nicht benutzt wird, löscht der Dienst nach 30 Tagen, mit dem
+Profil sofort.</p>
+<p><strong>Zurückziehen und Löschen:</strong> Jedes der beiden Kinder kann ein zu zweit gebautes Level
+aus dem Markt nehmen; dann ist es für beide weg. Wird das Profil des zweiten Kinds gelöscht, bleibt
+das Level im Markt, aber ohne dessen Namen und ohne Bezug zu dessen Profil. Wird das Profil des
+Kinds gelöscht, das eingereicht hat, löscht der Dienst das Level.</p>
 
 <h3>Online zu zweit</h3>
 <p>Zwei Kinder spielen an zwei Geräten zusammen. Über den Treff-Dienst gehen dabei nur die Tasten,
@@ -238,7 +262,7 @@ gemeldetes Level wieder, gelten die bisherigen Meldungen als erledigt: Sie bleib
 dasselbe Profil nicht doppelt zählt, aber ausgeblendet wird das Level erst wieder nach drei neuen
 Meldungen. Bei Missbrauch kann der Betreiber ein Profil für den Markt sperren. Es kann dann keine
 Level einstellen, keine Fußbälle geben und nichts melden, und seine Level sind für andere nicht zu
-sehen. Spielen geht weiter. Beim Versuch, ein Level einzustellen, sagt das Spiel nur, dass das gerade
+sehen, auch die, die es zu zweit gebaut hat. Spielen geht weiter. Beim Versuch, ein Level einzustellen, sagt das Spiel nur, dass das gerade
 nicht geht. Für die Sperre speichert der Dienst die Kennung des Profils und seit wann; mit dem Profil
 wird sie sofort gelöscht.</p>
 <p>Jede Korrektur braucht einen Grund und wird protokolliert: wann, mit welchem Zugang, welches

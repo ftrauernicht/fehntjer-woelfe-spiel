@@ -25,8 +25,9 @@ import { KOPPELZEICHEN } from "./kopplung.ts";
  * Fassung des Protokolls. Wer eine andere spricht, kommt nicht in den Raum.
  * 2 (ADR 0076): Fragen mit Zustimmung statt Wuenschen, Lebenszeichen, Raum bis zwei Stunden.
  * 3 (ADR 0086): "hallo" traegt den Look des Wolfs als Kennungen von Artikeln.
+ * 4 (ADR 0102): Zu zweit bauen - Befehle, Zeiger, der Stand des Baus (binaer), Zusage fuer den Markt.
  */
-export const FASSUNG = 3;
+export const FASSUNG = 4;
 
 /**
  * DER LOOK UEBER DIE LEITUNG (ADR 0086): nur die Kennungen der angelegten
@@ -232,7 +233,54 @@ export type Steuer =
   | { art: "frage-weg"; nr: number }
   /** Zurueck zur Levelwahl, beide. */
   | { art: "wahl" }
-  | { art: "tschuess"; grund: Tschuess };
+  | { art: "tschuess"; grund: Tschuess }
+  // --- ZU ZWEIT BAUEN (ADR 0102). Der Stand des Baus geht binaer (ART_BAUSTAND), vom Gastgeber. ---
+  /** Gastgeber -> Gast: In diesem Raum wird gebaut; der Stand folgt. */
+  | { art: "bauen" }
+  /** Gast -> Gastgeber: eine Aenderung am Bau, `nr` zaehlt die Befehle des Gasts (fuer Nachholen und Doppeltes). */
+  | { art: "befehl"; nr: number; b: BefehlRoh }
+  /** Beide: wo der Finger (oder die Maus) im Level ist, welches Werkzeug, wo die Ansicht steht (Kacheln). */
+  | { art: "zeiger"; x: number; z: number; w: string; s: number }
+  | { art: "zeiger-weg" }
+  /** Beide: Ich will das Level zu zweit probieren, stimmst du zu? */
+  | { art: "bau-frage"; nr: number }
+  | { art: "bau-antwort"; nr: number; ja: boolean }
+  /** Gastgeber -> Gast: Geschafft, mit dieser Pruefsumme. Darf dein Name mit in den Markt? */
+  | { art: "zusage-bitte"; summe: string }
+  /** Gast -> Gastgeber: die Zusage des Dienstes fuer diese Pruefsumme (32 Hex-Zeichen), oder null. */
+  | { art: "zusage"; summe: string; zusage: string | null };
+
+/**
+ * EIN BEFEHL BEIM BAUEN, wie er ueber die Leitung geht (ADR 0102): Werkzeug, Stelle in Kacheln,
+ * beim Ziehen das Ende, dazu beim Ding, der Pflanze oder dem Bau am Weg die Wahl. "rueck" und
+ * "vor" nehmen den letzten eigenen Befehl zurueck oder holen ihn wieder. Ob es das Werkzeug gibt,
+ * prueft der Levelmaker (logik/zusammen-bauen.ts); hier nur Form und Bereich.
+ */
+export interface BefehlRoh {
+  w: string;
+  x: number;
+  z: number;
+  bis: number | null;
+  /** Ding oder Pflanze: ein Teilname. */
+  n?: string;
+  /** Bau am Weg: welche Stufe. */
+  st?: number;
+}
+export const istWerkzeugName = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,32}$/.test(v);
+const istTeilName = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,40}$/.test(v);
+const inBereich = (v: unknown, von: number, bis: number): v is number => typeof v === "number" && Number.isFinite(v) && v >= von && v <= bis;
+/** Ein Befehl in Form, sonst null. Mehr Felder als diese machen ihn ungueltig. */
+export function befehlRohLesen(v: unknown): BefehlRoh | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).some((k) => !["w", "x", "z", "bis", "n", "st"].includes(k))) return null;
+  if (!istWerkzeugName(o["w"]) || !inBereich(o["x"], -10, 500) || !inBereich(o["z"], -10, 30)) return null;
+  if (o["bis"] !== null && !inBereich(o["bis"], -10, 500)) return null;
+  if (o["n"] !== undefined && !istTeilName(o["n"])) return null;
+  if (o["st"] !== undefined && !(Number.isInteger(o["st"]) && inBereich(o["st"], 0, 50))) return null;
+  return { w: o["w"], x: o["x"], z: o["z"], bis: o["bis"] as number | null, ...(o["n"] !== undefined ? { n: o["n"] as string } : {}),
+           ...(o["st"] !== undefined ? { st: o["st"] as number } : {}) };
+}
 
 const WUENSCHE: readonly Wunsch[] = ["nochmal", "weiter", "auswahl"];
 const TSCHUESS: readonly Tschuess[] = ["verlassen", "fehler", "bau", "level", "allein", "zu-oft-abgewichen"];
@@ -283,6 +331,21 @@ export function steuerLesen(text: unknown): Steuer | null {
     case "frage-weg": return nat(o["nr"], 0xffff) ? { art: "frage-weg", nr: o["nr"] } : null;
     case "wahl": return { art: "wahl" };
     case "tschuess": return TSCHUESS.includes(o["grund"] as Tschuess) ? { art: "tschuess", grund: o["grund"] as Tschuess } : null;
+    case "bauen": return { art: "bauen" };
+    case "befehl": {
+      const b = befehlRohLesen(o["b"]);
+      return b && nat(o["nr"]) ? { art: "befehl", nr: o["nr"], b } : null;
+    }
+    case "zeiger":
+      return inBereich(o["x"], -10, 500) && inBereich(o["z"], -10, 30) && istWerkzeugName(o["w"]) && inBereich(o["s"], -10, 500)
+        ? { art: "zeiger", x: o["x"], z: o["z"], w: o["w"], s: o["s"] } : null;
+    case "zeiger-weg": return { art: "zeiger-weg" };
+    case "bau-frage": return nat(o["nr"], 0xffff) ? { art: "bau-frage", nr: o["nr"] } : null;
+    case "bau-antwort": return nat(o["nr"], 0xffff) && typeof o["ja"] === "boolean" ? { art: "bau-antwort", nr: o["nr"], ja: o["ja"] } : null;
+    case "zusage-bitte": return summeForm(o["summe"]) ? { art: "zusage-bitte", summe: o["summe"] } : null;
+    case "zusage":
+      return summeForm(o["summe"]) && (o["zusage"] === null || istSchluessel(o["zusage"]))
+        ? { art: "zusage", summe: o["summe"], zusage: o["zusage"] as string | null } : null;
     default: return null;
   }
 }
@@ -296,8 +359,14 @@ export function steuerLesen(text: unknown): Steuer | null {
  *
  * STAND: Art 0x02, Lauf (u8), Epoche (u8), Bild (u32), dann der Spielstand als
  * JSON, gepackt mit deflate-raw.
+ *
+ * BAUSTAND (ADR 0102): Art 0x03, Stand (u32, zaehlt die Aenderungen des Gastgebers), bis zu
+ * welchem Befehl des Gasts er eingerechnet ist (u32), dann der Bau als JSON in UTF-8 (Bauplan,
+ * Ziel und Teile wie in einem Entwurf). Nur vom Gastgeber. Ungepackt mit Absicht: Der Gast liest
+ * ihn sofort (ohne await), so steht beim "start" fuers gemeinsame Probieren schon der Bau, der
+ * davor kam - die Leitung haelt die Reihenfolge.
  */
-export const ART_EINGABE = 0x01, ART_STAND = 0x02;
+export const ART_EINGABE = 0x01, ART_STAND = 0x02, ART_BAUSTAND = 0x03;
 const EINGABE_KOPF = 7, STAND_KOPF = 7;
 
 export function eingabeKodieren(lauf: number, erstesBild: number, masken: ArrayLike<number>): Uint8Array {
@@ -333,6 +402,27 @@ export function standLesen(b: Uint8Array): { lauf: number; epoche: number; bild:
   return { lauf: b[1]!, epoche: b[2]!, bild, gepackt: b.slice(STAND_KOPF) };
 }
 
+const BAUSTAND_KOPF = 9;
+
+/** Der Stand des Baus als Nachricht, oder null, wenn er nicht durch den Treff passt. */
+export function baustandKodieren(stand: number, gastBis: number, text: string): Uint8Array | null {
+  const daten = new TextEncoder().encode(text);
+  if (BAUSTAND_KOPF + daten.length > GRENZE.stand) return null;
+  const b = new Uint8Array(BAUSTAND_KOPF + daten.length), v = new DataView(b.buffer);
+  b[0] = ART_BAUSTAND; v.setUint32(1, stand >>> 0, true); v.setUint32(5, gastBis >>> 0, true);
+  b.set(daten, BAUSTAND_KOPF);
+  return b;
+}
+
+export function baustandLesen(b: Uint8Array): { stand: number; gastBis: number; text: string } | null {
+  if (b.length <= BAUSTAND_KOPF || b.length > GRENZE.stand || b[0] !== ART_BAUSTAND) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  try {
+    return { stand: v.getUint32(1, true), gastBis: v.getUint32(5, true),
+             text: new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(BAUSTAND_KOPF)) };
+  } catch { return null; }
+}
+
 /**
  * Darf das Treff diese Nachricht weiterreichen? Es kennt keine Spiellogik, nur
  * Arten und Groessen: Text muss ein kleines JSON-Objekt sein, dessen Art nicht
@@ -347,5 +437,6 @@ export function weiterreichbar(daten: string | Uint8Array): boolean {
   if (daten.length < 2) return false;
   if (daten[0] === ART_EINGABE) return daten.length <= GRENZE.eingabe;
   if (daten[0] === ART_STAND) return daten.length <= GRENZE.stand;
+  if (daten[0] === ART_BAUSTAND) return daten.length > BAUSTAND_KOPF && daten.length <= GRENZE.stand;
   return false;
 }

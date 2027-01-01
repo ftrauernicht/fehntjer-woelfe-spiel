@@ -103,9 +103,14 @@ for (const [geraet, p, name, loeschName, q] of [["handy", 0, [1, 2], [2, 3], 1],
   await melden(weg, 11, ["nicht-schaffbar"]);
   MARKT[geraet] = { gemeldet: marktTitel(...name), weg: marktTitel(...loeschName), erbauer: `${NAMEN[p]} ${3 + p * 5}` };
 }
-await levelEinstellen(db, ids[7], { name: [5, 6], zeit: jetzt - 3 * TAG });
+// Zu zweit gebaut (ADR 0102): ein zweiter Erbauer am dritten Level.
+const zuZweit = await levelEinstellen(db, ids[7], { name: [5, 6], zeit: jetzt - 3 * TAG });
+await db.abfrage("UPDATE markt_level SET miterbauer = $2 WHERE id = $1", [zuZweit, ids[5]]);
+const ZU_ZWEIT = { titel: marktTitel(5, 6), zweiter: `${NAMEN[5]} ${3 + 5 * 5}` };
 const HERKUNFT = `http://localhost:${DIENST_PORT}`;
-const ls = await leitstandStarten({ datenbank: db, herkunft: HERKUNFT, port: DIENST_PORT, host: "127.0.0.1" });
+// Die Pruefung klickt schneller als ein Mensch: je Geraet weit ueber 120 Anfragen in der Minute. Die Bremse
+// selbst prueft leitstand-pruefen.mjs; hier darf sie erst spaeter greifen.
+const ls = await leitstandStarten({ datenbank: db, herkunft: HERKUNFT, port: DIENST_PORT, host: "127.0.0.1", grenzen: { jeMinute: 600 } });
 const aufraeumen = [() => ls.schliessen(), () => db.schliessen()];
 
 // --- Chrome ---------------------------------------------------------------------------------
@@ -402,6 +407,16 @@ async function durchgang(name, groesse, { erster }) {
   pruefe(await g.bis(`!${offen} && ${text("ist gelöscht")} && !document.querySelector("#inhalt button.zeile")?.textContent.includes(${jsWert(M.weg)})`),
     `${name}: geloescht, zurück in der Liste`);
   await g.ansehen("markt-nach-loeschen");
+  // Zu zweit gebaut: beide Erbauer, den zweiten sperrt ein eigener Knopf.
+  await g.klick("#leiste button", "Markt");
+  await g.bis(`!!document.getElementById("markt-auswahl")`);
+  await g.werten(`(() => { const w = document.getElementById("markt-auswahl"); w.value = "alle"; w.dispatchEvent(new Event("change")); })()`);
+  pruefe(await g.bis(`[...document.querySelectorAll("#inhalt button.zeile")].some((z) => z.textContent.includes(${jsWert(ZU_ZWEIT.titel)}) && z.textContent.includes(" und "))`),
+    `${name}: in der Liste ein zu zweit gebautes Level mit beiden Erbauern`);
+  await g.klick("#inhalt button.zeile", ZU_ZWEIT.titel);
+  pruefe(await g.ansicht(ZU_ZWEIT.titel) && await g.bis(`${text("zu zweit gebaut")} && ${text("Zweiter Erbauer: " + ZU_ZWEIT.zweiter)} && ${text("Zweiten Erbauer sperren")}`),
+    `${name}: das Level zeigt beide Erbauer, mit eigenem Knopf für den zweiten`);
+  await g.ansehen("markt-zu-zweit");
 
   await g.werten(`location.hash = "#/mehr"`);
   pruefe(await g.ansicht("Mehr"), `${name}: Mehr`);

@@ -128,19 +128,33 @@ export async function levelHolen(level: string): Promise<{ karte: MarktKarte; ba
   return { karte, bauplan: b.bauplan };
 }
 
-export type EinreichAntwort = { ok: true; level: string } | { ok: false; grund: "netz" | "heute" | "voll" | "nein" | "aus" | "ruht" };
+export type EinreichAntwort = { ok: true; level: string; miterbauer: boolean } | { ok: false; grund: "netz" | "heute" | "voll" | "nein" | "aus" | "ruht" };
 
-/** Ein durchgespieltes Level einreichen. Der Lauf beweist, dass es zu schaffen ist. */
-export async function einreichen(bauplan: Bauplan, lauf: Lauf, merkmale: readonly number[]): Promise<EinreichAntwort> {
+/**
+ * Ein durchgespieltes Level einreichen. Der Lauf beweist, dass es zu schaffen ist. `zusage`: Zu zweit
+ * gebaut (ADR 0102), der andere hat fuer genau diesen Bauplan zugesagt; dann stehen beide Namen dran.
+ */
+export async function einreichen(bauplan: Bauplan, lauf: Lauf, merkmale: readonly number[], zusage?: string): Promise<EinreichAntwort> {
   if (!teilenErlaubt()) return { ok: false, grund: "aus" };
-  const r = await fragen("/markt/einreichen", { bauplan, lauf, merkmale }, true);
-  if (r.status === 200 && typeof r.daten.level === "string") return { ok: true, level: r.daten.level };
+  const r = await fragen("/markt/einreichen", { bauplan, lauf, merkmale, ...(zusage ? { zusage } : {}) }, true);
+  if (r.status === 200 && typeof r.daten.level === "string") return { ok: true, level: r.daten.level, miterbauer: r.daten.miterbauer === true };
   if (r.status === 429) return { ok: false, grund: "heute" };
   if (r.status === 409) return { ok: false, grund: "voll" };
   if (r.status === 400) return { ok: false, grund: "nein" };
   // Der Betreiber hat das Profil im Markt gesperrt (ADR 0101): ohne Grund, ohne Hinweis darauf.
   if (r.status === 403 && r.daten.fehler === "Einreichen ruht") return { ok: false, grund: "ruht" };
   return { ok: false, grund: "netz" };
+}
+
+/**
+ * ZU ZWEIT GEBAUT (ADR 0102): Darf mein Name mit an dieses Level? Fragt nur, wenn die Eltern hier
+ * das Teilen im Markt erlauben und Online an ist. Der Dienst gibt eine Kennung (32 Hex-Zeichen), die
+ * nur fuer diese Pruefsumme und dieses Profil gilt; sie reist ueber den Treff zum Halter. null: nein.
+ */
+export async function zusageHolen(pruefsumme: string): Promise<string | null> {
+  if (!teilenErlaubt() || !marktAn() || !gespeichert()) return null;
+  const r = await fragen("/markt/zusage", { pruefsumme }, true);
+  return r.status === 200 && typeof r.daten.zusage === "string" && /^[0-9a-f]{32}$/.test(r.daten.zusage) ? r.daten.zusage : null;
 }
 
 /** 1 bis 5 Fussbaelle. null: hat nicht geklappt. */
