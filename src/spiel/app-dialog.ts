@@ -25,12 +25,17 @@
  * App gibt und der Browser erkennbar eine WebView ist (logik/browser.ts), kommt
  * er an Stelle des Angebots, einmal, mit "Verstanden". Unter "Fuer Erwachsene"
  * steht er dann dauerhaft als Abschnitt "Anderer Browser".
+ *
+ * Auf Android dazu unter "Fuer Erwachsene" der Knopf "Family Link" (ADR 0105): Die
+ * App laeuft dort in Chrome und startet nicht, wenn Chrome fuer das Kind gesperrt
+ * ist. Eine eigene Ansicht im Kasten sagt in drei Schritten, wie Eltern Chrome nur
+ * fuer das Spiel freigeben. Ohne Link, ohne Netz: Sie steckt im Spiel.
  */
 import type Phaser from "phaser";
 import { angebotZeigen } from "../logik/app.js";
 import { browserTippPasst, browserTippZeigen, type TippBefund } from "../logik/browser.js";
 import { dienstDa, eingeschaltet } from "./abgleich-ablage.js";
-import { beiAppAenderung, appWeg, browserArt, fingerGeraet, installiert, installieren, offlineMoeglich, serviceWorkerDa, wartezeitRest } from "./app.js";
+import { android, beiAppAenderung, appWeg, browserArt, fingerGeraet, installiert, installieren, offlineMoeglich, serviceWorkerDa, wartezeitRest } from "./app.js";
 import { bilderImLevel, zeichnetMitWebgl } from "./aufloesung.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { erfolge } from "./erfolge-ablage.js";
@@ -48,6 +53,20 @@ export const VORTEIL_SATZ_IOS = "Dasselbe Spiel, kostenlos und ohne Werbung. Als
 export const SPEICHER_IOS = "Die App hat einen eigenen Speicher und beginnt mit einem neuen Spielstand. Der Spielstand in Safari bleibt.";
 /** Der Tipp "anderer Browser" (ADR 0084): Bild vor Wort, kein Versprechen, keine Links. */
 export const TIPP_SATZ = "In Chrome oder Firefox läuft das Spiel auf diesem Gerät oft flüssiger und lässt sich als App installieren.";
+/** Die Adresse, die Eltern unter Family Link genehmigen (ADR 0105, docs/family-link.md). */
+export const SPIEL_ADRESSE = "games.fehntjer-woelfe.de";
+/** Der Hinweis zu Google Family Link (ADR 0105): Titel, Grund, drei Schritte, Nachsatz. */
+export const FAMILY_LINK = {
+  knopf: "Family Link",
+  titel: "Mit Google Family Link",
+  grund: "Auf Android läuft die App in Chrome. Ist Chrome gesperrt, startet auch das Spiel nicht.",
+  schritte: [
+    "In Family Link bei Ihrem Kind Chrome erlauben.",
+    "Unter „Google Chrome und Web“ „Nur genehmigte Websites erlauben“ wählen.",
+    `${SPIEL_ADRESSE} als genehmigte Website hinzufügen.`,
+  ],
+  danach: "Andere Seiten bleiben gesperrt. Geht danach ein Teil des Spiels nicht, statt der Adresse nur fehntjer-woelfe eintragen.",
+} as const;
 /**
  * Gibt es die Kachel? Nur, solange das Spiel nicht als App auf dem Geraet liegt.
  * Der Tipp "anderer Browser" steht in ihrem Kasten; er passt nie, wenn das Spiel
@@ -59,8 +78,9 @@ type Art = "angebot" | "eltern" | "tipp";
 /**
  * "hinweis": wie "frage", nachdem der Knopf des Browsers nicht (mehr) ging - dann steht der Weg uebers Menue da.
  * "tipp": der Tipp "anderer Browser" allein, wenn er von selbst kommt.
+ * "familylink": der Hinweis zu Google Family Link, nur unter "Fuer Erwachsene" auf Android.
  */
-type Ansicht = "frage" | "anleitung" | "fertig" | "hinweis" | "tipp";
+type Ansicht = "frage" | "anleitung" | "fertig" | "hinweis" | "tipp" | "familylink";
 
 const WOLF = "wolf-titel";
 /** So lange nach dem Oeffnen zaehlt kein Tipp: Der Finger, der den Kasten geoeffnet hat, loest sonst darin aus. */
@@ -166,7 +186,7 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
   // Der Tipp ist eine Information: gemerkt, sobald er da ist, auch wenn die Seite gleich neu laedt.
   if (art === "tipp") einstellen({ browserTippGezeigt: true });
 
-  const zeigen = (ansicht: Ansicht): void => {
+  const zeigen = (ansicht: Ansicht, fokus?: string): void => {
     kasten.dataset["ansicht"] = ansicht;
     tafel.replaceChildren();
     const weg = appWeg();
@@ -225,6 +245,21 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
       absatz(TIPP_SATZ);
       speicherSatz();
       vorn = knopf("verstanden", "Verstanden", schliessen, true);
+    } else if (ansicht === "familylink") {
+      bild.innerHTML = familyLinkBild(wolfBild);
+      bild.setAttribute("aria-label", "Ein Handy mit der Einstellung „Nur genehmigte Websites“, darunter das Spiel mit Haken, daneben der Wolf");
+      titel(FAMILY_LINK.titel);
+      absatz(FAMILY_LINK.grund);
+      const schritte = document.createElement("ol");
+      schritte.className = "schritte";
+      for (const wort of FAMILY_LINK.schritte) {
+        const li = document.createElement("li");
+        li.textContent = wort;
+        schritte.append(li);
+      }
+      text.append(schritte);
+      absatz(FAMILY_LINK.danach, "klein");
+      vorn = knopf("zurueck", "Zurück", () => zeigen("frage", "familylink"), true);
     } else if (ansicht === "anleitung") {
       bild.innerHTML = anleitungBild(weg === "iphone");
       bild.setAttribute("aria-label", weg === "iphone" ? "iPhone: Teilen unten, dann Zum Home-Bildschirm" : "iPad: Teilen oben rechts, dann Zum Home-Bildschirm");
@@ -283,6 +318,9 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
         kind.textContent = KIND_SATZ;
         knoepfe.append(kind);
       }
+      // Auf Android, unter "Fuer Erwachsene": der Hinweis zu Family Link (ADR 0105). Nicht neben dem Tipp
+      // "anderer Browser": Ein Geraet mit WebView-Browser (etwa LineageOS) hat kein Family Link.
+      if (art === "eltern" && !mitTipp && android()) knopf("familylink", FAMILY_LINK.knopf, () => zeigen("familylink"));
       const zurueck = knopf("nein", art !== "angebot" ? "Zurück" : letztesMal ? "Nein, danke" : "Später", () => { spaeter(); schliessen(); });
       vorn = zurueck;
       if (geht) vorn = knopf("ja", "Installieren", () => {
@@ -297,10 +335,10 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
       }, true);
     }
     // Unter "Für Erwachsene" ein Satz dazu, wie das Geraet bei diesem einen Spiel bleibt.
-    if (art === "eltern" && ansicht !== "anleitung" && !mitTipp) absatz(festsetzenSatz(weg), "klein festsetzen");
+    if (art === "eltern" && ansicht !== "anleitung" && ansicht !== "familylink" && !mitTipp) absatz(festsetzenSatz(weg), "klein festsetzen");
     tafel.append(bild, text, knoepfe);
     bereitAb = performance.now() + SPERRE_MS;
-    vorn.focus({ preventScroll: true });
+    (fokus ? knoepfe.querySelector<HTMLButtonElement>(`[data-app="${fokus}"]`) ?? vorn : vorn).focus({ preventScroll: true });
   };
 
   kasten.addEventListener("keydown", (e) => {
@@ -310,6 +348,8 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     const i = alle.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape") {
       e.preventDefault();
+      // Im Hinweis zu Family Link zurueck zur Frage, wie "Zurück".
+      if (kasten.dataset["ansicht"] === "familylink") { zeigen("frage", "familylink"); return; }
       // In der Frage wie "Spaeter"; nach "Installieren" (Anleitung, Hinweis) wie jede Antwort; im Tipp ohne Wirkung.
       if (kasten.dataset["ansicht"] === "frage") spaeter();
       else if (kasten.dataset["ansicht"] !== "fertig") beantwortet();
@@ -420,6 +460,36 @@ function browserBild(wolf: string): string {
   </g>
   <circle cx="238" cy="29" r="2.4" fill="#3a3f46"/>
   <image href="symbol-192.png" x="214" y="96" width="60" height="60" clip-path="url(#tipp-symbol-rand)"/>
+  ${wolf ? `<image href="${wolf}" x="0" y="70" width="128" height="186" preserveAspectRatio="xMidYMax meet"/>` : ""}
+</svg>`;
+}
+
+/**
+ * Family Link (ADR 0105): ein Handy hochkant mit einer Einstellungsseite - drei
+ * Wahlmoeglichkeiten als graue Zeilen, die dritte ("Nur genehmigte Websites")
+ * rot gewaehlt, darunter das Symbol des Spiels mit einem gruenen Haken. Keine
+ * Zeichen von Google oder Chrome. Daneben der Wolf.
+ */
+function familyLinkBild(wolf: string): string {
+  const zeile = (y: number, an: boolean): string => `<circle cx="196" cy="${y}" r="8" fill="#fff" stroke="${an ? "#bf0b02" : "#8a9099"}" stroke-width="3"/>
+  ${an ? `<circle cx="196" cy="${y}" r="3.6" fill="#bf0b02"/>` : ""}
+  <rect x="212" y="${y - 4}" width="${an ? 96 : 80}" height="8" rx="4" fill="${an ? "#18181b" : "#8a9099"}" opacity="${an ? 0.85 : 0.5}"/>`;
+  return `<svg viewBox="0 0 400 260" aria-hidden="true">
+  <defs><clipPath id="fl-symbol-rand"><rect x="184" y="170" width="44" height="44" rx="10"/></clipPath></defs>
+  <rect x="168" y="8" width="168" height="244" rx="24" fill="#18181b"/>
+  <rect x="176" y="16" width="152" height="228" rx="16" fill="#f7f7f8"/>
+  <rect x="176" y="16" width="152" height="34" rx="16" fill="#e3e5e8"/><rect x="176" y="36" width="152" height="14" fill="#e3e5e8"/>
+  <rect x="188" y="29" width="70" height="8" rx="4" fill="#3a3f46" opacity=".7"/>
+  ${zeile(72, false)}
+  ${zeile(100, false)}
+  <rect x="182" y="114" width="140" height="28" rx="8" fill="none" stroke="#bf0b02" stroke-width="2.5" opacity=".55"/>
+  ${zeile(128, true)}
+  <rect x="184" y="154" width="136" height="2" fill="#c9ced6"/>
+  <image href="symbol-192.png" x="184" y="170" width="44" height="44" clip-path="url(#fl-symbol-rand)"/>
+  <rect x="238" y="180" width="54" height="7" rx="3.5" fill="#18181b" opacity=".75"/>
+  <rect x="238" y="194" width="40" height="6" rx="3" fill="#8a9099" opacity=".6"/>
+  <circle cx="306" cy="192" r="12" fill="#2e8540"/>
+  <path d="M300 192l4.5 4.5 8-9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
   ${wolf ? `<image href="${wolf}" x="0" y="70" width="128" height="186" preserveAspectRatio="xMidYMax meet"/>` : ""}
 </svg>`;
 }

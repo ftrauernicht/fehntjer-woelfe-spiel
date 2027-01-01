@@ -249,7 +249,7 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, Fehlerberichte an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087, 0088)
                  fehlerbericht.ts  der Fehlerbericht als Regel: Text säubern, Stellen, Browser, im Dienst prüfen, Schlüssel, Tageszähler (ADR 0088)
-                 app.ts       welcher Weg zur App (Knopf, Anleitung für iPhone oder iPad, Hinweis) und wann das Angebot kommt (ADR 0079)
+                 app.ts       welcher Weg zur App (Knopf, Anleitung für iPhone oder iPad, Hinweis), wann das Angebot kommt und ob es ein Android-Gerät ist (ADR 0079, 0105)
                  browser.ts   WebView oder guter Browser? Wann der Tipp „anderer Browser“ kommt (ADR 0084)
                  schraegen.ts Mühlenflügel und Dächer als Linien (ADR 0035)
                  bruecke.ts   Maße und Gelenke der Klappbrücke (ADR 0037)
@@ -326,8 +326,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  ladeanzeige.ts    der Balken nach Bytes je Szene; Zeitgrenzen nach 100 % und ohne Daten (ADR 0056)
                  start-wache.ts    kein stummes Haengen: Fehler beim Start zeigen, mit kurzem Fehlercode; „Noch mal versuchen“ verwirft die Dateien des Service Workers; jeden unbehandelten Fehler einmal melden (ADR 0056, Nachtrag, 0088)
                  fehlerbericht.ts  baut und schickt den Fehlerbericht: Riegel, einmal je Fehler, Tageszähler, fetch keepalive (ADR 0088)
-                 app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? Welcher Browser? (ADR 0079, 0084)
-                 app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, und der Tipp „anderer Browser“ (ADR 0079, 0084)
+                 app.ts            meldet den Service Worker an, merkt sich die Meldung des Browsers, läuft das Spiel als App? Welcher Browser? Android? (ADR 0079, 0084, 0105)
+                 app-dialog.ts     der Kasten „Als App auf diesem Gerät?“ für Eltern, mit Bildanleitung für iPhone und iPad, dem Tipp „anderer Browser“ und auf Android dem Hinweis „Family Link“ (ADR 0079, 0084, 0105)
                  dreh-hinweis.ts   das Handy, das sich quer dreht (hochkant, mit dem Finger): wegtippen, wiederkommen
                  aufloesung.ts     zeichnet in Geräteauflösung, senkt sie auf langsamen Geräten (ADR 0057, 0063)
                  buehne.ts         hält Menü und Auswahl auf breitem Bild mittig
