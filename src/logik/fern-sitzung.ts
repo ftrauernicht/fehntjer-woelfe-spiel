@@ -30,7 +30,7 @@
  * es in src/spiel/fern-spiel.ts. Geprueft ohne Browser mit zwei Sitzungen, die
  * sich ueber eine nachgebaute Leitung unterhalten (werkzeug/fern-logik-pruefen.mjs).
  */
-import { ART_EINGABE, ART_STAND, EMOTES, FASSUNG, steuerLesen, type Steuer, type Tschuess, type Wunsch, WIEDERKOMMEN_MS }
+import { ART_BAUSTAND, ART_EINGABE, ART_STAND, EMOTES, FASSUNG, steuerLesen, type Steuer, type Tschuess, type Wunsch, WIEDERKOMMEN_MS }
   from "./fern-protokoll.ts";
 export type { Wunsch } from "./fern-protokoll.ts";
 import { Gleichlauf, VERZOEGERUNG, verzoegerungAus, type FernLauf, type FernSzene, type LaufStart, type Meldung, type Packer } from "./fern.ts";
@@ -89,6 +89,11 @@ export interface SitzungsWahl {
   spiel: SitzungsSpiel;
   melden?: (m: Meldung | { art: "rundlauf"; ms: number }) => void;
 }
+
+/** Was beim Bauen zu zweit ueber die Leitung geht (ADR 0102): Steuerung oder der Stand des Baus (binaer). */
+export type BauSteuer = Extract<Steuer, { art: "bauen" | "befehl" | "zeiger" | "zeiger-weg" | "bau-frage" | "bau-antwort" | "zusage-bitte" | "zusage" }>;
+export type BauNachricht = BauSteuer | { art: "baustand"; daten: Uint8Array };
+const BAU_ARTEN: ReadonlySet<string> = new Set(["bauen", "befehl", "zeiger", "zeiger-weg", "bau-frage", "bau-antwort", "zusage-bitte", "zusage"]);
 
 /** Eine offene Frage (ADR 0076): Wer will was, seit wann. */
 export interface Frage { von: 0 | 1; nr: number; was: Wunsch; lauf: number; seit: number }
@@ -156,6 +161,11 @@ export class Sitzung {
   ausgang: { was: FrageAusgang; seit: number } | null = null;
   /** Wann zuletzt etwas vom anderen kam (uhr), fuer die Anzeige. */
   zuletztGehoert: number | null = null;
+  /**
+   * BAUEN ZU ZWEIT (ADR 0102): Wer die Nachrichten des Baus bekommt. Die Sitzung kennt den Bau
+   * nicht; sie reicht nur durch. Setzt der Levelmaker, solange er zu zweit baut.
+   */
+  bauHoerer: ((n: BauNachricht) => void) | null = null;
   private lauf = 0;
   private frageNr = 0;
   private letzterPuls = -Infinity;
@@ -251,10 +261,12 @@ export class Sitzung {
     if (typeof n !== "string") {
       if (n[0] === ART_EINGABE) this.gleichlauf?.eingabeEmpfangen(n);
       else if (n[0] === ART_STAND) this.gleichlauf?.standEmpfangen(n);
+      else if (n[0] === ART_BAUSTAND) this.bauHoerer?.({ art: "baustand", daten: n });
       return;
     }
     const s = steuerLesen(n);
-    if (s) this.steuerEmpfangen(s);
+    if (s && BAU_ARTEN.has(s.art)) this.bauHoerer?.(s as BauSteuer);
+    else if (s) this.steuerEmpfangen(s);
   }
 
   private steuerEmpfangen(s: Steuer): void {
@@ -331,6 +343,12 @@ export class Sitzung {
   }
 
   // --- VOM SPIEL ------------------------------------------------------------------------------
+
+  /** Bauen zu zweit (ADR 0102): eine Nachricht des Baus an den anderen. Nur verbunden; sonst holt der Bau nach. */
+  bauSenden(n: BauSteuer | Uint8Array): void {
+    if (this.verbindung !== "verbunden") return;
+    this.senden(n instanceof Uint8Array ? n : JSON.stringify(n));
+  }
 
   /** Gastgeber: dieses Level zusammen spielen. */
   levelWaehlen(level: string): void {

@@ -4409,7 +4409,8 @@ export class SzeneProbe extends Phaser.Scene {
       // Online zu zweit (ADR 0058) hat kein Laufbuch: Dort zeichnet der Gleichlauf auf. Seine
       // Aufzeichnung steht erst, wenn dieses Bild fertig gerechnet ist (fern-spiel.ts) - darum danach.
       // Kein Blick auf botDabei: Online reichen die Tasten beider Geraete ueber den Bot-Anschluss herein.
-      if (this.fern && bestenlisteDa() && this.verwundbar && gespeichert()) {
+      // Probieren zu zweit aus dem Levelmaker (ADR 0102) zaehlt fuer keine Liste; den Lauf legt der Halter am Entwurf ab.
+      if (this.fern && bestenlisteDa() && this.verwundbar && gespeichert() && !this.probieren && !this.marktLevel) {
         const rangHier = rangAmTor(this.torStand(), m), baelle = this.getreten, profil = aktiv().id;
         // Jedes Geraet reicht denselben Lauf fuer sein Profil ein, mit seinem Platz (ADR 0086).
         const spieler = (fernSitzung()?.zustand.platz ?? 0) === 0 ? 1 as const : 2 as const;
@@ -4422,7 +4423,8 @@ export class SzeneProbe extends Phaser.Scene {
       }
       const naechstes = naechstesLevel(this.levelName);
       if (this.probieren) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
-        + (this.durchgespielt && marktDa() ? "\nJetzt kannst du es im Markt zeigen." : "")
+        + (this.durchgespielt && marktDa() ? "\nJetzt kannst du es im Markt zeigen."
+          : this.fern && this.probieren?.ab === 0 && marktDa() ? "\nJetzt könnt ihr es im Markt zeigen." : "")
         + (this.touchKnoepfe?.sichtbar ? "\n\nAls Nächstes: zurück zum Bauen" : "\n\nEnter: zurück zum Bauen\nR: nochmal")).setVisible(true);
       else if (this.marktLevel) this.ausText.setText((rang ? `${zuZweit ? "Zu zweit geschafft" : "Geschafft"}! ${rang}!` : "Geschafft!")
         + (marktNeu ? "\nZum ersten Mal geschafft!" : "")

@@ -8,7 +8,7 @@
  * Kommt erst mit dem Levelmaker (lazy), nicht mit dem Hauptmenue.
  */
 import {
-  entwurfLesen, entwurfMachen, entwurfText, ENTWUERFE_HOECHSTENS, LAUF_IM_ENTWURF_HOECHSTENS, type Entwurf, type EntwurfGelesen,
+  entwurfLesen, entwurfMachen, entwurfText, ENTWUERFE_HOECHSTENS, LAUF_IM_ENTWURF_HOECHSTENS, type Entwurf, type EntwurfGelesen, type Miterbauer,
 } from "../logik/entwurf.js";
 import { bauplanPruefsumme } from "../logik/bauplan.js";
 import type { Lauf } from "../logik/lauf.js";
@@ -59,10 +59,10 @@ export function entwurfHolen(id: string): Entwurf | null {
  * stehen; ob es noch zum Bauplan passt, sagt die Pruefsumme darin.
  */
 export function entwurfSpeichern(e: Entwurf): boolean {
-  const alt = e.durchgespielt && e.eingereicht ? null : entwurfHolen(e.id);
-  const neu = alt && (alt.durchgespielt || alt.eingereicht)
+  const alt = e.durchgespielt && e.eingereicht && e.mit ? null : entwurfHolen(e.id);
+  const neu = alt && (alt.durchgespielt || alt.eingereicht || alt.mit)
     ? entwurfMachen(e.id, e.profil, e.geaendert, e.ziel, e.bauplan, e.teile,
-      { durchgespielt: e.durchgespielt ?? alt.durchgespielt, eingereicht: e.eingereicht ?? alt.eingereicht })
+      { durchgespielt: e.durchgespielt ?? alt.durchgespielt, eingereicht: e.eingereicht ?? alt.eingereicht, mit: e.mit ?? alt.mit })
     : e;
   return setzen(ENTWURF + e.id, entwurfText(neu));
 }
@@ -75,7 +75,20 @@ export function durchgespieltMerken(id: string, lauf: Lauf): boolean {
   const e = entwurfHolen(id);
   if (!e || lauf.levelPruefsumme !== bauplanPruefsumme(e.bauplan) || JSON.stringify(lauf).length > LAUF_IM_ENTWURF_HOECHSTENS) return false;
   return setzen(ENTWURF + id, entwurfText(entwurfMachen(e.id, e.profil, e.geaendert, e.ziel, e.bauplan, e.teile,
-    { durchgespielt: { pruefsumme: lauf.levelPruefsumme, lauf }, ...(e.eingereicht ? { eingereicht: e.eingereicht } : {}) })));
+    { durchgespielt: { pruefsumme: lauf.levelPruefsumme, lauf }, ...(e.eingereicht ? { eingereicht: e.eingereicht } : {}),
+      ...(e.mit ? { mit: e.mit } : {}) })));
+}
+
+/**
+ * ZU ZWEIT GEBAUT (ADR 0102): Die Zusage des anderen fuer genau diesen Bauplan merken - oder, mit null,
+ * vergessen (der andere darf nicht mit, oder es gibt eine neue Pruefsumme). true, wenn gemerkt.
+ */
+export function mitMerken(id: string, mit: Miterbauer | null): boolean {
+  const e = entwurfHolen(id);
+  if (!e || (mit && mit.pruefsumme !== bauplanPruefsumme(e.bauplan))) return false;
+  return setzen(ENTWURF + id, entwurfText(entwurfMachen(e.id, e.profil, e.geaendert, e.ziel, e.bauplan, e.teile,
+    { ...(e.durchgespielt ? { durchgespielt: e.durchgespielt } : {}), ...(e.eingereicht ? { eingereicht: e.eingereicht } : {}),
+      ...(mit ? { mit } : {}) })));
 }
 
 /** Eingereicht als Markt-Level `level`, mit dem Bauplan, der gerade gespeichert ist. */
@@ -83,7 +96,8 @@ export function eingereichtMerken(id: string, level: string): boolean {
   const e = entwurfHolen(id);
   if (!e) return false;
   return setzen(ENTWURF + id, entwurfText(entwurfMachen(e.id, e.profil, e.geaendert, e.ziel, e.bauplan, e.teile,
-    { ...(e.durchgespielt ? { durchgespielt: e.durchgespielt } : {}), eingereicht: { id: level, pruefsumme: bauplanPruefsumme(e.bauplan) } })));
+    { ...(e.durchgespielt ? { durchgespielt: e.durchgespielt } : {}), eingereicht: { id: level, pruefsumme: bauplanPruefsumme(e.bauplan) },
+      ...(e.mit ? { mit: e.mit } : {}) })));
 }
 
 export function entwurfLoeschen(schluessel: string): void { if (schluessel.startsWith(ENTWURF)) weg(schluessel); }

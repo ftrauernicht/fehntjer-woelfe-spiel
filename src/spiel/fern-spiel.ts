@@ -26,7 +26,9 @@
 import Phaser from "phaser";
 import { tastenHinweise } from "./eingabeart.js";
 import { TreffVerbindung, type TreffEreignis } from "./fern-verbindung.js";
-import { Sitzung, type Ampel, type SitzungsEnde, type Verbindung, type Wunsch } from "../logik/fern-sitzung.js";
+import { Sitzung, type Ampel, type BauNachricht, type SitzungsEnde, type Verbindung, type Wunsch } from "../logik/fern-sitzung.js";
+import { BAUPLAN_LEVEL } from "../logik/bauplan.js";
+import { levelmakerOeffnen } from "./levelmaker-tuer.js";
 import { BILD_MS, type FernLauf, type Meldung, type Packer } from "../logik/fern.js";
 import { EMOTES, raumCodeText, type Raumzeichen, type TreffFehler } from "../logik/fern-protokoll.js";
 import { levelEintrag, naechstesLevel } from "../logik/level-liste.js";
@@ -77,6 +79,23 @@ export interface FernSzenenAnschluss {
   verstellen(): void;
 }
 
+/**
+ * BAUEN ZU ZWEIT (ADR 0102): was der Levelmaker anschliesst, solange in diesem Raum gebaut wird.
+ * Der Levelmaker ist ein eigener Chunk; dieses Modul kennt vom Bauen nur diese Tuer.
+ */
+export interface BauAnschluss {
+  /** Eine Nachricht des Baus vom anderen Geraet. */
+  nachricht(n: BauNachricht): void;
+  /** Das Level fuer einen Lauf zu zweit unter BAUPLAN_LEVEL hinstellen; seine Pruefsumme, oder null. */
+  levelVorbereiten(): string | null;
+  /** Ein Lauf zu zweit ist im Ziel: seine Aufzeichnung (der Halter legt sie am Entwurf ab, ADR 0099). */
+  geschafft(lauf: FernLauf): void;
+  /** Die Verbindung hat sich geaendert (Anzeige, Nachholen nach einem Abriss). */
+  geaendert(): void;
+  /** Die Sitzung ist vorbei; der Levelmaker sagt es dem Kind und bleibt (Halter) oder geht zur Liste (Gast). */
+  ende(grund: SitzungsEnde): void;
+}
+
 /** Wo die Sitzung steht - fuer das Menue. */
 export type FernPhase = "verbinden" | "raum" | "verbunden" | "lauf" | "ende";
 export interface FernZustand {
@@ -115,7 +134,8 @@ async function strom(s: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
-const nameVon = (p: { name: number; zahl: number } | null): string | null =>
+/** Ein Name aus der Wortliste mit Zahl, wie ueber den Woelfen (ADR 0076) - auch fuer den Levelmaker zu zweit. */
+export const nameVon = (p: { name: number; zahl: number } | null): string | null =>
   p ? `${alleNamen()[p.name] ?? "Wolf"} ${p.zahl}` : null;
 
 class FernSpiel {
@@ -137,6 +157,14 @@ class FernSpiel {
   /** Der Puls ausserhalb der Bildschleife: Fristen, Lebenszeichen, Farbe der Anzeige. */
   private puls: ReturnType<typeof setInterval> | null = null;
   private letzteAmpel: Ampel | null = null;
+  /**
+   * Was in diesem Raum geschieht: spielen (Levelwahl, ADR 0058) oder bauen (Levelmaker, ADR 0102).
+   * Der Gastgeber legt es fest; ein Gast erfaehrt es mit "bauen".
+   */
+  modus: "spielen" | "bauen" = "spielen";
+  /** Der Levelmaker, solange in diesem Raum gebaut wird; davor gesammelte Nachrichten. */
+  private bau: BauAnschluss | null = null;
+  private bauPuffer: BauNachricht[] = [];
   /** Pruefhaken (nur Entwicklungsbau): feste Tasten je Bild statt der Geraete, Halt, Tempo. */
   pruef: { folge: number[] | null; haltBei: number; tempo: number; startwert: number | null } =
     { folge: null, haltBei: Infinity, tempo: 1, startwert: null };
@@ -206,6 +234,36 @@ class FernSpiel {
     this.wechseln("auswahl", { spieler: 2, fern: true });
   }
 
+  /** Bauen zu zweit: der Levelmaker schliesst sich an (oder ab, mit null). Was schon kam, bekommt er jetzt. */
+  bauAnschliessen(a: BauAnschluss | null): void {
+    this.bau = a;
+    if (!a) return;
+    const puffer = this.bauPuffer;
+    this.bauPuffer = [];
+    for (const n of puffer) a.nachricht(n);
+  }
+
+  private bauNachricht(n: BauNachricht): void {
+    if (this.bau) { this.bau.nachricht(n); return; }
+    if (this.bauPuffer.length < 64) this.bauPuffer.push(n);
+    // Der Gastgeber baut: Der Gast geht in den Levelmaker, auch wenn er ueber "Zu zweit" kam.
+    if (n.art === "bauen" && this.sitzung && !this.sitzung.gastgeber) { this.modus = "bauen"; this.zumBauen(); }
+  }
+
+  /** In den Levelmaker, zu zweit (ADR 0102). Der Lauf, wenn einer laeuft, gibt die Steuerung zurueck. */
+  private zumBauen(): void {
+    this.zustand.phase = this.zustand.phase === "ende" ? "ende" : "verbunden";
+    this.schleifeAus();
+    this.anschluss?.loslassen();
+    this.anschluss = null;
+    const aktivSzene = this.game.scene.getScenes(true)[0];
+    if (aktivSzene?.sys.settings.key === "levelmaker") return;
+    if (aktivSzene) void levelmakerOeffnen(aktivSzene, { zusammen: true });
+  }
+
+  /** Die Szene, die gerade laeuft (fuer den Levelmaker zu zweit, wenn er zurueck will). */
+  aktiveSzene(): Phaser.Scene | null { this.schleifeAus(); return this.game.scene.getScenes(true)[0] ?? null; }
+
   oeffnen(): void { this.treff.oeffnen(); }
   beitreten(code: readonly Raumzeichen[]): void { this.treff.beitreten(code); }
   beobachten(tun: () => void): () => void { this.beobachter.add(tun); return () => this.beobachter.delete(tun); }
@@ -260,6 +318,8 @@ class FernSpiel {
       startwert: () => this.pruef.startwert ?? freierStartwert(),
       packer: PACKER,
       levelPruefsumme: (level) => {
+        // Beim Bauen ist das Level der Bau, wie er gerade ist: erst hinstellen, dann vergleichen.
+        if (this.modus === "bauen" && level === BAUPLAN_LEVEL) return this.bau?.levelVorbereiten() ?? null;
         const l = levelEintrag(level);
         return l ? levelPruefsumme(l.daten as unknown as Record<string, unknown>) : null;
       },
@@ -274,6 +334,7 @@ class FernSpiel {
         geaendert: () => this.geaendert(),
       },
     });
+    sitzung.bauHoerer = (n) => this.bauNachricht(n);
     sitzung.lokal = (bild) => {
       const f = this.pruef.folge;
       if (f) return f[bild] ?? 0;
@@ -290,9 +351,12 @@ class FernSpiel {
       // Beide da, gleicher Bau: der Gastgeber waehlt das Level, der Gast wartet darauf.
       if (s.verbindung === "verbunden" && this.zustand.phase === "raum") {
         this.zustand.phase = "verbunden";
-        this.zumWahl = true;
+        // Beim Bauen bleibt der Gastgeber im Levelmaker; der Gast kommt dorthin (ADR 0102).
+        if (this.modus === "bauen") { if (!s.gastgeber) this.zumBauen(); }
+        else this.zumWahl = true;
       }
     }
+    this.bau?.geaendert();
     this.anzeigen();
     for (const b of [...this.beobachter]) b();
     if (this.zumWahl) { this.zumWahl = false; this.zurWahl(); }
@@ -312,6 +376,7 @@ class FernSpiel {
 
   private zurWahl(): void {
     if (!this.sitzung) return;
+    if (this.modus === "bauen") { this.zumBauen(); return; }
     this.zustand.phase = "verbunden";
     if (this.sitzung.gastgeber) this.wechseln("auswahl", { spieler: 2, fern: true });
     else this.wechseln("menue", { fern: "warten" });
@@ -328,7 +393,10 @@ class FernSpiel {
     const probe = this.game.scene.getScene("probe") as unknown as { messungAnkuendigen(s: number): string };
     probe.messungAnkuendigen(startwert);
     const aktivSzene = this.game.scene.getScenes(true)[0];
-    const daten = { level, spieler: 2, fern: true };
+    // Beim Bauen ist es ein Probieren (ADR 0102): keine Punkte, keine Bestenliste, zurueck zum Bauen.
+    const daten = this.modus === "bauen"
+      ? { level, spieler: 2, fern: true, probieren: { ab: 0, zurueck: { entwurf: "", sicht: 0, zusammen: true } } }
+      : { level, spieler: 2, fern: true };
     if (aktivSzene) aktivSzene.scene.start("probe", daten); else this.game.scene.start("probe", daten);
   }
 
@@ -351,7 +419,13 @@ class FernSpiel {
     this.zustand.ende = grund;
     this.pulsAus();
     this.treff.schliessen();
-    this.wechseln("menue", { fern: "ende" });
+    // Beim Bauen sagt der Levelmaker, was war: Der Halter baut allein weiter, der Gast geht zur Liste.
+    if (this.modus === "bauen" && this.bau) {
+      this.schleifeAus();
+      this.anschluss?.loslassen();
+      this.anschluss = null;
+      this.bau.ende(grund);
+    } else this.wechseln("menue", { fern: "ende" });
     for (const b of [...this.beobachter]) b();
   }
 
@@ -396,7 +470,10 @@ class FernSpiel {
       a.rechnen(m[0], m[1], letztes, Math.max(0, this.akku));
       gezeichnet = letztes;
       gl.nachBild();
-      if (!this.letzterLauf && a.geschafft()) this.letzterLauf = s.aufzeichnung("geschafft", a.summe());
+      if (!this.letzterLauf && a.geschafft()) {
+        this.letzterLauf = s.aufzeichnung("geschafft", a.summe());
+        if (this.modus === "bauen" && this.letzterLauf) this.bau?.geschafft(this.letzterLauf);
+      }
       if (letztes) break;
     }
     // Gewartet (oder abgebrochen): hoechstens ein Bild ansparen, damit es danach nicht springt.
@@ -468,6 +545,8 @@ class FernSpiel {
     if (was === "weiter" && this.wartetAufIhn()) { s.alleinWeiter(); return; }
     // Verbunden: eine Frage an den anderen (ADR 0076). Fragt er gerade dasselbe, ist das ja.
     if (s.verbindung !== "allein") { s.fragen(was); this.anzeigen(); return; }
+    // Beim Bauen geht es allein zurueck in den Levelmaker; die Sitzung ist vorbei.
+    if (this.modus === "bauen") { this.schliessen("partner-verlassen"); return; }
     // Allein weiter ist es ein Spiel wie jedes andere: Die Online-Sitzung ist vorbei.
     const level = s.start?.level;
     if (!level || (was === "weiter" && !a.geschafft())) return;
@@ -537,14 +616,32 @@ class FernSpiel {
 /** Die eine Sitzung, oder null. */
 let fern: FernSpiel | null = null;
 
-export function fernSitzung(): FernSpiel | null { return fern; }
+/** Warum eine Sitzung endete oder nicht zustande kam - in Kinderworten (Menue und Levelmaker zu zweit). */
+export function fernEndeText(z: FernZustand | null): string {
+  return z?.ende === "partner-verlassen" ? `${z.partner ?? "Der andere Wolf"} hat den Raum verlassen.`
+      : z?.ende === "bau" ? "Eure Spiele haben nicht die gleiche Version. Ladet beide das Spiel neu."
+      : z?.ende === "level" ? "Dieses Level kennt das andere Gerät nicht. Ladet beide das Spiel neu."
+      : z?.ende === "zu-oft-abgewichen" ? "Eure Spiele sind durcheinandergekommen. Versucht es noch einmal."
+      : z?.fehler === "unbekannt" ? "Diesen Raum gibt es nicht. Stimmen die drei Bilder?"
+      : z?.fehler === "voll" ? "In diesem Raum spielen schon zwei."
+      : z?.fehler === "zu-oft" ? "Zu viele Versuche. Warte ein paar Minuten."
+      : z?.fehler === "abgelaufen" ? "Die Zeit für diesen Raum ist um."
+      : z?.fehler === "fassung" ? "Deine Spielversion passt nicht zum Server. Lade das Spiel neu."
+      : z?.fehler === "netz" ? "Die Onlineverbindung geht gerade nicht. Versucht es später noch mal."
+      : z?.ende === "treff-zu" ? "Der Raum wurde geschlossen. Öffnet einen neuen."
+      : "Die Verbindung ist abgebrochen.";
+}
 
-/** Raum oeffnen oder beitreten. Eine alte Sitzung geht dabei zu Ende. */
-export function fernStarten(game: Phaser.Game, wie: { art: "oeffnen" } | { art: "beitreten"; code: readonly Raumzeichen[] }): FernSpiel | null {
+export function fernSitzung(): FernSpiel | null { return fern; }
+export type { FernSpiel };
+
+/** Raum oeffnen oder beitreten. Eine alte Sitzung geht dabei zu Ende. `bauen`: im Levelmaker zu zweit (ADR 0102). */
+export function fernStarten(game: Phaser.Game, wie: ({ art: "oeffnen" } | { art: "beitreten"; code: readonly Raumzeichen[] }) & { bauen?: boolean }): FernSpiel | null {
   const adresse = treffAdresse();
   if (!adresse) return null;
   fern?.verlassen();
   fern = new FernSpiel(game, adresse);
+  if (wie.bauen) fern.modus = "bauen";
   if (wie.art === "oeffnen") fern.oeffnen(); else fern.beitreten(wie.code);
   return fern;
 }

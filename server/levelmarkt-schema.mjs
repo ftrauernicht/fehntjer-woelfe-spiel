@@ -92,6 +92,23 @@ const MIGRATIONEN = [
      );
      ALTER TABLE markt_meldung ADD COLUMN IF NOT EXISTS erledigt bigint;`,
   },
+  {
+    // ZU ZWEIT GEBAUT (ADR 0102): Ein Level hat hoechstens einen zweiten Erbauer. Wird sein Profil
+    // geloescht, bleibt das Level beim Halter, nur ohne den zweiten Namen (SET NULL). Die Zusage ist
+    // eine Kennung, die der Dienst dem zweiten Kind fuer genau eine Pruefsumme gibt; sie gilt einmal
+    // und hoechstens 30 Tage, und sie geht mit seinem Profil.
+    name: "markt-2-miterbauer",
+    sql: `ALTER TABLE markt_level ADD COLUMN IF NOT EXISTS miterbauer text REFERENCES abgleich_profil (id) ON DELETE SET NULL;
+     CREATE INDEX IF NOT EXISTS markt_level_miterbauer ON markt_level (miterbauer) WHERE miterbauer IS NOT NULL;
+     CREATE TABLE IF NOT EXISTS markt_zusage (
+       zusage      text     PRIMARY KEY,           -- 32 Hex-Zeichen, zufaellig
+       profil      text     NOT NULL REFERENCES abgleich_profil (id) ON DELETE CASCADE,
+       pruefsumme  text     NOT NULL,              -- fuer genau diesen Bauplan
+       bis         bigint   NOT NULL               -- danach gilt sie nicht mehr
+     );
+     CREATE INDEX IF NOT EXISTS markt_zusage_profil ON markt_zusage (profil, bis);
+     CREATE INDEX IF NOT EXISTS markt_zusage_bis ON markt_zusage (bis);`,
+  },
 ];
 
 export const LEVELMARKT_MIGRATIONEN_ZAHL = MIGRATIONEN.length;
@@ -104,6 +121,7 @@ export const LEVELMARKT_RECHTE = {
   markt_favorit: "SELECT, INSERT, UPDATE, DELETE",
   // Die Sperre setzt nur der Leitstand; der Abgleich prueft sie nur (sonst hebt ein Fehler dort sie auf).
   markt_sperre: "SELECT",
+  markt_zusage: "SELECT, INSERT, UPDATE, DELETE",
   levelmarkt_migration: "SELECT",
 };
 

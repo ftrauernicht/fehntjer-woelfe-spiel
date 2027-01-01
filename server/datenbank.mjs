@@ -375,7 +375,7 @@ export const KORREKTOR_SPALTEN = {
 export const MODERATOR_SPALTEN = {
   markt_level: {
     lesen: ["id", "profil", "bauplan", "typ", "groesse", "kulisse", "name_eigenschaft", "name_ding", "merkmale", "status", "grund", "meldungen",
-      "eingereicht", "geprueft", "geaendert", "rang", "baelle", "zeit_ms"],
+      "eingereicht", "geprueft", "geaendert", "rang", "baelle", "zeit_ms", "miterbauer"],
     schreiben: ["status", "meldungen", "geaendert"], loeschen: true,
   },
   markt_meldung: { lesen: ["level_id", "grund", "zeit", "erledigt"], schreiben: ["erledigt"] },

@@ -12,6 +12,13 @@
  *            ganz rechts der Radierer
  *   eingebaut nur im Entwicklungsbau: ein eingebautes Level als Bauplan oeffnen
  *            und unveraendert wieder sichern (Beweis "alles darstellbar")
+ *   mitbauen die drei Bilder des anderen Kinds eintippen und mitbauen (ADR 0102)
+ *
+ * ZU ZWEIT BAUEN (ADR 0102): Auf der Bauseite oeffnet "Zu zweit" einen Raum im Treff.
+ * Das andere Kind tippt unter "Mitbauen" die drei Bilder ein, und beide bauen am
+ * selben Level; jeder sieht, wo der andere zeigt, in dessen Farbe und mit Namen.
+ * Was dabei wer in welcher Reihenfolge tut, regelt spiel/zusammen-bauen.ts; hier
+ * wird nur getippt und gezeigt - dieselben Befehle wie allein (logik/zusammen-bauen.ts).
  *
  * Was ein Baustein mit dem Level macht, steht in logik/levelmaker.ts und
  * logik/levelmaker-teile.ts; hier wird nur getippt, gezogen und gezeichnet.
@@ -43,6 +50,11 @@ import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { menueLaden, paketDa, paketeLaden, wolfLaden } from "./laden.js";
 import { dateiDa } from "./dateien.js";
 import { levelmakerOnline } from "./levelmaker-ablage.js";
+import { RAUM_LAENGE, RAUM_WORT, RAUM_ZEICHEN, type Raumzeichen } from "../logik/fern-protokoll.js";
+import { befehlAnwenden, RUECK, VOR, type Befehl, type Ergebnis } from "../logik/zusammen-bauen.js";
+import { fernEndeText, fernSitzung, treffDa } from "./fern-spiel.js";
+import { raumZeichenMalen } from "./raum-bilder.js";
+import { PLATZ_FARBE, PLATZ_FARBE_TEXT, zusammen, zusammenAnschliessen, zusammenBeitreten, zusammenOeffnen, type Zusammen } from "./zusammen-bauen.js";
 import { durchgespieltMerken, entwuerfe, entwurfLoeschen, entwurfPlatz, entwurfSpeichern, neueEntwurfId, type EntwurfEintrag } from "./levelmaker-entwuerfe.js";
 import type { LevelmakerDaten, LevelmakerProbe } from "./levelmaker-tuer.js";
 import { aktiv } from "./profil-ablage.js";
@@ -67,7 +79,7 @@ const MITTE_ZEILE = 10;
 /** Ab so vielen Punkten Weg ist ein Tipp ein Wischen. */
 const WISCHEN_AB = 14;
 
-type Seite = "liste" | "anlegen" | "name" | "bau" | "loeschen" | "eingebaut";
+type Seite = "liste" | "anlegen" | "name" | "bau" | "loeschen" | "eingebaut" | "mitbauen";
 /** Ein Grundbaustein (logik/levelmaker.ts) oder ein weiterer Baustein (id aus logik/levelmaker-teile.ts). */
 type Werkzeug = string;
 /** Die Grundbausteine aus Stufe 2, je in ihrem Reiter; die weiteren kommen aus TEIL_ARTEN. */
@@ -93,6 +105,7 @@ const SELBST_GEZEICHNET = new Set([...PLATZ_TABELLEN, "LEVEL_BREITE", "BODEN_ZEI
   "KANAL", "FUECHSE", "KEILER", "AUSNAHMEN", "NIEDRIG"]);
 
 interface Knopf { name: string; x: number; y: number; b: number; h: number; tun: () => void }
+const groß = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 interface Geste {
   id: number; art: "zeichnen" | "schieben" | "tippen";
   startX: number; startY: number; welt: { x: number; y: number }; scroll: number;
@@ -144,6 +157,16 @@ export class SzeneLevelmaker extends Phaser.Scene {
   /** Anlegen: was gewaehlt ist. */
   private neu = { typ: "allein" as LM.Leveltyp, groesse: 250 as Groesse, kulisse: "spetzerfehn" as Kulisse, name: [0, 0] as [number, number] };
   private loeschen: EntwurfEintrag | null = null;
+  /** Zu zweit (ADR 0102): die eingetippten Bilder, was das Kind beim Ankommen lesen soll, und was nur dafuer gezeichnet ist. */
+  private mitbauenCode: Raumzeichen[] = [];
+  private mitbauenMeldung: string | null = null;
+  private zusammenWar: "halter" | "gast" | null = null;
+  private zusammenDinge: Phaser.GameObjects.GameObject[] = [];
+  private zeigerDinge: Phaser.GameObjects.GameObject[] = [];
+  private partnerRahmen: Phaser.GameObjects.Graphics | null = null;
+  private vonAussenUhr: Phaser.Time.TimerEvent | null = null;
+  private meinZeiger = { x: 0, z: 0 };
+  private gemalt = "";
 
   constructor() { super("levelmaker"); }
 
@@ -178,12 +201,19 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.input.keyboard?.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
     const neuLegen = (): void => this.zeigen(this.seite);
     this.scale.on("resize", neuLegen);
+    this.zusammenDinge = []; this.zeigerDinge = []; this.partnerRahmen = null; this.vonAussenUhr = null;
     this.events.once("shutdown", () => {
       this.scale.off("resize", neuLegen);
       this.speichern();
+      const zs = zusammen();
+      if (zs?.szene === this) zs.szeneDa(null);
     });
     // Zurueck vom Probieren: derselbe Entwurf, dieselbe Stelle. Ganz geschafft: Jetzt darf er in den Markt (ADR 0099).
     if (daten.zurueck?.durchgespielt) durchgespieltMerken(daten.zurueck.entwurf, daten.zurueck.durchgespielt);
+    if (daten.hinweis) this.time.delayedCall(50, () => this.hinweis(daten.hinweis!));
+    // Zu zweit: zurueck in den gemeinsamen Bau - oder, als Gast aus "Online zu zweit", neu hinein.
+    const zs = zusammen() ?? (daten.zusammen ? zusammenAnschliessen(this.teile) : null);
+    if (zs) { this.zusammenBetreten(zs, daten.zurueck?.sicht); return; }
     const z = daten.zurueck && entwuerfe().find((e) => e.gelesen.ok && e.gelesen.entwurf.id === daten.zurueck!.entwurf);
     if (z && z.gelesen.ok) { this.oeffnen(z, daten.zurueck!.sicht); return; }
     this.zeigen("liste");
@@ -196,14 +226,18 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.ui.removeAll(true);
     this.knoepfe = []; this.gedrueckt.clear();
     this.statusText = null; this.hinweisText = null; this.sichtRahmen = null; this.vorschau = null;
-    this.welt.setVisible(seite === "bau").setSize(this.scale.width, SICHT.h);
+    this.zusammenDinge = []; this.partnerRahmen = null;
+    const mitWelt = seite === "bau" && !!this.bau;
+    this.welt.setVisible(mitWelt).setSize(this.scale.width, SICHT.h);
     this.oben.setSize(this.scale.width, this.scale.height);
-    if (seite !== "bau") { this.weltLeeren(); this.boden(); }
+    if (!mitWelt) { this.weltLeeren(); this.boden(); }
     if (seite === "liste") this.listeSeite();
     else if (seite === "anlegen") this.anlegenSeite();
     else if (seite === "name") this.nameSeite();
     else if (seite === "loeschen") this.loeschenSeite();
     else if (seite === "eingebaut") this.eingebautSeite();
+    else if (seite === "mitbauen") this.mitbauenSeite();
+    else if (!this.bau) this.wartenSeite();
     else this.bauSeite();
   }
 
@@ -252,8 +286,14 @@ export class SzeneLevelmaker extends Phaser.Scene {
       this.vorschauBild(b, x - kb / 2 + 18, y + 18, kb - 36, 46);
       this.rundKnopf(`weg-${n}`, x + kb / 2 - 26, y - kh / 2 + 26, 22, "✕", () => { this.loeschen = e; this.zeigen("loeschen"); });
     }
+    // Zu zweit (ADR 0102): beim anderen Kind mitbauen - mit dessen drei Bildern.
+    if (treffDa()) this.knopf("mitbauen", B - 150, 52, 250, 72, "Mitbauen", () => {
+      if (!levelmakerOnline()) { this.hinweis("Mitbauen geht nur mit Internetverbindung."); return; }
+      this.mitbauenCode = []; this.mitbauenMeldung = null;
+      this.zeigen("mitbauen");
+    });
     // Nur im Entwicklungsbau: jedes eingebaute Level als Bauplan oeffnen (ADR 0097).
-    if (import.meta.env.DEV) this.knopf("eingebaut", B - 130, 52, 220, 60, "Eingebaut (DEV)", () => this.zeigen("eingebaut"));
+    if (import.meta.env.DEV) this.knopf("eingebaut", B - (treffDa() ? 420 : 130), 52, 220, 60, "Eingebaut (DEV)", () => this.zeigen("eingebaut"));
     if (!levelmakerOnline())
       this.schrift(B / 2, 690, "Ohne Internet baust du an deinen Leveln weiter. Neue gibt es mit Internet.", 22, { farbe: "#ffffff", fett: true })
         .setStroke("#18181b", 5);
@@ -423,9 +463,12 @@ export class SzeneLevelmaker extends Phaser.Scene {
     if (fehlt.length || wolf) { this.welt.setVisible(false); this.nachladen(fehlt, wolf); return; }
     // Oben: zurueck, Name, Rueckgaengig, Wiederholen, Probieren.
     this.ui.add(this.add.rectangle(0, 0, B, OBEN_LEISTE + UEBERSICHT.h + 12, 0xf4f4f2).setOrigin(0, 0));
-    this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => { this.speichern(); this.zeigen(bau.eingebaut ? "eingebaut" : "liste"); });
+    this.knopf("fertig", 80, 34, 140, 56, "← Fertig", () => this.fertig());
+    const zs = zusammen();
     this.passend(this.schrift(170, 34, bau.eingebaut ? `${bau.eingebaut} (eingebaut)` : levelName(bau.name[0], bau.name[1]), 28,
-      { fett: true, ursprung: [0, 0.5] }), B - 720);
+      { fett: true, ursprung: [0, 0.5] }), zs || this.zuZweitMoeglich() ? B - 880 : B - 720);
+    // Zu zweit (ADR 0102): einen Raum oeffnen. Nur mit Internet, nur am eigenen Entwurf.
+    if (!zs && this.zuZweitMoeglich()) this.knopf("zuzweit", B - 665, 34, 190, 56, "Zu zweit bauen", () => this.zuZweitOeffnen());
     this.knopf("rueckgaengig", B - 520, 34, 90, 56, "↶", () => this.rueckgaengig());
     this.knopf("wiederholen", B - 420, 34, 90, 56, "↷", () => this.wiederholen());
     if (bau.eingebaut) this.knopf("sichern", B - 175, 34, 300, 56, "Sichern", () => this.sichern(), true);
@@ -465,8 +508,11 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.werkzeugKnopf("radierer", "Radierer", B - 10 - rad / 2, ry, rad - 6, REITER_ZEILE.h - 4, true);
     if (MIT_WAHL.includes(this.werkzeug)) this.wahlLeiste();
     this.weltZeichnen();
+    this.partnerRahmen = this.add.graphics();
+    this.ui.add(this.partnerRahmen);
     this.sichtSetzen(this.zurueckNach !== null ? W.k(this.zurueckNach) : this.sichtBreite() / 2 - W.k(1));
     this.regelnBald(0);
+    this.zusammenZeichnen();
   }
 
   /** Ein Reiter: Bild und Wort nebeneinander; der gewaehlte ist rot. */
@@ -646,8 +692,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
   // --- DIE WELT ZEICHNEN ----------------------------------------------------------
 
   private weltLeeren(): void {
-    for (const o of [...this.weltDinge, ...this.markenDinge]) o.destroy();
-    this.weltDinge = []; this.markenDinge = [];
+    for (const o of [...this.weltDinge, ...this.markenDinge, ...this.zeigerDinge]) o.destroy();
+    this.weltDinge = []; this.markenDinge = []; this.zeigerDinge = [];
     this.spielBild?.weg();
     this.spielBild = null;
   }
@@ -827,7 +873,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
     const g = this.sichtRahmen, bau = this.bau;
     if (!g || !bau) return;
     const B = this.breite, s = (B - 40) / W.k(bau.groesse), v = this.welt.worldView;
-    g.clear().lineStyle(4, ROT).strokeRect(20 + Math.max(0, v.x) * s, UEBERSICHT.y + 1, Math.min(W.k(bau.groesse), v.width) * s, UEBERSICHT.h - 2);
+    g.clear().lineStyle(4, zusammen() ? PLATZ_FARBE[zusammen()!.meinPlatz] : ROT).strokeRect(20 + Math.max(0, v.x) * s, UEBERSICHT.y + 1, Math.min(W.k(bau.groesse), v.width) * s, UEBERSICHT.h - 2);
   }
 
   /** Ein Entwurf als kleines Bild auf seiner Karte. */
@@ -856,6 +902,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
     this.welt.centerOn(mitte, W.k(MITTE_ZEILE));
     this.welt.preRender();
     this.sichtRahmenMalen();
+    this.partnerZeigen();
+    zusammen()?.zeigen(this.meinZeiger.x, this.meinZeiger.z, this.werkzeug, mitte / W.KACHEL);
   }
 
   /** Spielpixel auf dem Bildschirm fuer eine Stelle im Level (Kacheln, Zeilen) - fuer die Pruefung. */
@@ -884,6 +932,12 @@ export class SzeneLevelmaker extends Phaser.Scene {
   }
 
   private bewegen(p: Phaser.Input.Pointer): void {
+    const zs = zusammen();
+    if (zs && this.seite === "bau" && this.bau && this.inSicht(p)) {
+      const w = this.welt.getWorldPoint(p.x, p.y);
+      this.meinZeiger = { x: w.x / W.KACHEL, z: w.y / W.KACHEL };
+      zs.zeigen(this.meinZeiger.x, this.meinZeiger.z, this.werkzeug, this.sichtMitte() / W.KACHEL);
+    }
     const g = this.geste;
     if (!g || p.id !== g.id || !p.isDown) return;
     const dx = p.x - g.startX, dy = p.y - g.startY;
@@ -898,6 +952,8 @@ export class SzeneLevelmaker extends Phaser.Scene {
     if (!g || p.id !== g.id) return;
     this.geste = null;
     this.vorschauWeg();
+    // Was von aussen kam, waehrend der Finger unten war, zeigt sich jetzt.
+    if (this.vonAussenUhr === null && zusammen()) this.vonAussen();
     if (g.art === "schieben") return;
     const ende = this.welt.getWorldPoint(p.x, p.y);
     const gezogen = g.art === "zeichnen" && Math.abs(ende.x - g.welt.x) > W.k(0.8);
@@ -917,34 +973,19 @@ export class SzeneLevelmaker extends Phaser.Scene {
 
   private vorschauWeg(): void { this.vorschau?.destroy(); this.vorschau = null; }
 
-  /** Ein Tipp (bis = null) oder ein gezogener Streifen von x bis `bis`, in Kacheln. */
+  /**
+   * Ein Tipp (bis = null) oder ein gezogener Streifen von x bis `bis`, in Kacheln. Als Befehl
+   * (logik/zusammen-bauen.ts): allein gleich auf den Bau, zu zweit ueber den gemeinsamen Bau.
+   */
   anwenden(x: number, zeile: number, bis: number | null): void {
-    const bau = this.bau!, t = this.teile, s = Math.floor(x);
-    let a: LM.Aenderung | { bau: LM.Bau; was: LM.Treffer };
-    switch (this.werkzeug) {
-      case "boden": a = LM.bodenZiehen(bau, bis ?? s - 1, bis !== null ? x : s + 2); break;
-      case "wasser": a = LM.wasserZiehen(bau, bis ?? s - 1, bis !== null ? x : s + 2, t); break;
-      case "plattform": a = LM.huegelSetzen(bau, bis !== null ? x : s - 1, bis ?? s + LM.HUEGEL_LAENGE.standard - 1, zeile, t); break;
-      case "steg": a = LM.stegSetzen(bau, bis !== null ? x : s - 2, bis ?? s + LM.STEG_LAENGE.standard - 2, zeile, t); break;
-      case "ding": a = LM.dingSetzen(bau, x, this.ding, t); break;
-      case "ball": a = LM.ballSetzen(bau, x, zeile, t); break;
-      case "pokal": a = LM.pokalSetzen(bau, x, zeile); break;
-      case "fuchs": case "keiler": a = LM.gegnerSetzen(bau, this.werkzeug, x); break;
-      case "ziel": a = LM.zielSetzen(bau, x, t); break;
-      case "radierer": a = LM.radieren(bau, x, zeile, t); break;
-      default: {
-        const art = LT.teilArt(this.werkzeug);
-        a = LM.teilSetzen(bau, this.werkzeug, x, zeile, bis, t, this.werkzeug === "schmuck" ? this.pflanze || undefined : undefined,
-          this.werkzeug === "bauten" ? this.baute : undefined);
-        // Noch einmal getippt: Die neue Stufe steht kurz in der Mitte, damit man weiss, was sich geaendert hat.
-        if (!("hinweis" in a) && art && art.stufen.length > 1 && a.bau.teile.length === bau.teile.length) {
-          const neu = a.bau.teile.find((q, i) => q !== bau.teile[i]);
-          if (neu) { this.aendern(a.bau); this.hinweis(art.stufen[neu.stufe] ?? ""); return; }
-        }
-      }
-    }
-    if ("hinweis" in a) { this.hinweis(a.hinweis); return; }
-    this.aendern(a.bau);
+    const w = this.werkzeug;
+    const b: Befehl = { w, x, z: zeile, bis, ...(w === "ding" && this.ding ? { n: this.ding } : {}),
+      ...(w === "schmuck" && this.pflanze ? { n: this.pflanze } : {}), ...(w === "bauten" ? { st: this.baute } : {}) };
+    const zs = zusammen();
+    const r: Ergebnis = zs ? zs.befehl(b) : befehlAnwenden(this.bau!, b, this.teile);
+    if ("hinweis" in r) { this.hinweis(r.hinweis); return; }
+    if (zs) { this.bau = zs.bau; this.nachAenderung(); } else this.aendern(r.bau);
+    if (r.stufe) this.hinweis(r.stufe);
   }
 
   private aendern(neu: LM.Bau): void {
@@ -964,6 +1005,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
   }
 
   rueckgaengig(): void {
+    if (zusammen()) { this.zusammenSchritt(RUECK); return; }
     const b = this.verlauf.pop();
     if (!b || !this.bau) { this.hinweis("Da ist nichts mehr zum Zurücknehmen."); return; }
     this.vor.push(this.bau);
@@ -972,6 +1014,7 @@ export class SzeneLevelmaker extends Phaser.Scene {
   }
 
   wiederholen(): void {
+    if (zusammen()) { this.zusammenSchritt(VOR); return; }
     const b = this.vor.pop();
     if (!b || !this.bau) return;
     this.verlauf.push(this.bau);
@@ -1025,13 +1068,22 @@ export class SzeneLevelmaker extends Phaser.Scene {
     if (bau.ziel === null) { this.hinweis("Stell erst das Ziel auf."); return; }
     // Wie die Regel (bauregeln.ts): ohne genug Baelle kein Probieren, spaeter auch kein Einreichen.
     if (bau.baelle.length < MINDEST_BAELLE) { this.hinweis(`Leg noch mehr Bälle hin. Mindestens ${MINDEST_BAELLE}.`); return; }
+    // Zu zweit gebaut und zu zweit gespielt: beide zusammen, online (ADR 0102). Einer fragt, der andere sagt Ja.
+    const zs = zusammen();
+    if (zs && bau.typ === "zuzweit") {
+      const text = zs.probierenFragen();
+      if (!zs.frage) this.hinweis(text);
+      this.zusammenZeichnen();
+      return;
+    }
     this.speichern();
     const r = bauplanLesen(JSON.stringify(LM.bauZuBauplan(bau, this.teile)), { herkunft: "netz" });
     if (!r.ok) { this.hinweis("Das Level ist kaputt. Nimm die letzte Änderung zurück."); return; }
     laufzeitLevelSetzen(bauplanEintrag(r.bauplan, undefined, levelName(bau.name[0], bau.name[1])));
     const sicht = this.sichtMitte() / W.KACHEL;
     const probe: LevelmakerProbe = { level: BAUPLAN_LEVEL, spieler: bau.typ === "zuzweit" ? 2 : 1,
-      probieren: { ab: LM.probierFahne(r.bauplan.level.RETTUNG, sicht), zurueck: { entwurf: this.entwurfId!, sicht } } };
+      probieren: { ab: LM.probierFahne(r.bauplan.level.RETTUNG, sicht),
+        zurueck: { entwurf: this.entwurfId ?? "", sicht, ...(zs ? { zusammen: true as const } : {}) } } };
     // Zu zweit waehlt erst Spieler 2 sein Profil, wie vor jedem Level zu zweit (ADR 0083).
     if (probe.spieler === 2) this.scene.start("menue", { levelmakerProbe: probe });
     else this.scene.start("probe", probe);
@@ -1050,9 +1102,10 @@ export class SzeneLevelmaker extends Phaser.Scene {
 
   private taste(ev: KeyboardEvent): void {
     if (ev.key === "Escape") {
-      if (this.seite === "bau") { this.speichern(); this.zeigen("liste"); }
+      if (this.seite === "bau") this.fertig();
       else if (this.seite === "liste") this.scene.start("menue", { auf: "levelmaker" });
       else if (this.seite === "name") this.zeigen("anlegen");
+      else if (this.seite === "mitbauen") { zusammen()?.verlassen(); this.zusammenWar = null; this.zeigen("liste"); }
       else this.zeigen("liste");
       return;
     }
@@ -1061,6 +1114,252 @@ export class SzeneLevelmaker extends Phaser.Scene {
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") { this.wiederholen(); return; }
     if (ev.key === "ArrowLeft") this.sichtSetzen(this.sichtMitte() - W.k(8));
     if (ev.key === "ArrowRight") this.sichtSetzen(this.sichtMitte() + W.k(8));
+  }
+
+  // --- ZU ZWEIT (ADR 0102) ----------------------------------------------------------------
+
+  /** Zu zweit bauen geht am eigenen Entwurf, mit Internet und wenn es einen Treff gibt. */
+  private zuZweitMoeglich(): boolean {
+    return !!this.entwurfId && !this.bau?.eingebaut && treffDa() && levelmakerOnline();
+  }
+
+  /** "Zu zweit": einen Raum oeffnen. Der Entwurf bleibt hier; das andere Kind baut mit. */
+  private zuZweitOeffnen(): void {
+    if (!this.bau || !this.entwurfId) return;
+    this.speichern();
+    const zs = zusammenOeffnen(this.game, this.entwurfId, this.bau, this.teile);
+    if (!zs) { this.hinweis("Zu zweit geht gerade nicht."); return; }
+    this.zusammenBetreten(zs, this.sichtMitte() / W.KACHEL);
+  }
+
+  /** In den gemeinsamen Bau: Die Szene meldet sich an, und es gilt der Bau des Raums. */
+  private zusammenBetreten(zs: Zusammen, sicht?: number): void {
+    this.zusammenWar = zs.rolle;
+    this.bau = zs.bau;
+    this.entwurfId = zs.entwurfId;
+    this.verlauf = []; this.vor = [];
+    if (this.bau && this.reiter === "zuzweit" && this.bau.typ !== "zuzweit") { this.reiter = "boden"; this.werkzeug = "boden"; }
+    this.zurueckNach = sicht ?? null;
+    zs.szeneDa(this);
+    this.zeigen("bau");
+  }
+
+  /** Zuruecknehmen und Wiederholen zu zweit: nur das Eigene. */
+  private zusammenSchritt(w: typeof RUECK | typeof VOR): void {
+    const zs = zusammen()!;
+    const r = zs.befehl({ w, x: 0, z: 0, bis: null });
+    if ("hinweis" in r) { this.hinweis(r.hinweis); return; }
+    this.bau = zs.bau;
+    this.nachAenderung();
+  }
+
+  /** "← Fertig" (und Esc): sichern, zu zweit den Raum verlassen, zur Liste. */
+  private fertig(): void {
+    this.speichern();
+    const zs = zusammen();
+    if (zs) {
+      zs.verlassen();
+      this.zusammenWar = null;
+      if (zs.rolle === "gast") { this.bau = null; this.entwurfId = null; }
+    }
+    this.zeigen(this.bau?.eingebaut ? "eingebaut" : "liste");
+  }
+
+  /** Von aussen (der andere, die Verbindung): gesammelt neu zeigen - nie mitten in einem Finger. */
+  vonAussen(): void {
+    if (this.vonAussenUhr || !this.sys.isActive()) return;
+    this.vonAussenUhr = this.time.delayedCall(60, () => {
+      this.vonAussenUhr = null;
+      if (this.geste) return;   // hoch() holt es nach
+      this.vonAussenJetzt();
+    });
+  }
+
+  private vonAussenJetzt(): void {
+    const zs = zusammen();
+    if (!zs) {
+      // Vorbei: Der Halter baut allein weiter, der Gast geht zur Liste (die Szene sagt es mit einem Hinweis).
+      const war = this.zusammenWar;
+      this.zusammenWar = null;
+      if (war === "gast" && this.seite === "bau") {
+        const nieVerbunden = !this.bau;
+        this.bau = null; this.entwurfId = null;
+        if (nieVerbunden) { this.mitbauenMeldung = fernEndeText(fernSitzung()?.zustand ?? null); this.mitbauenCode = []; this.zeigen("mitbauen"); }
+        else this.zeigen("liste");
+      } else if (war === "halter" && this.seite === "bau") this.neuZeigen();
+      return;
+    }
+    if (this.seite !== "bau") return;
+    if (this.bau !== zs.bau) { this.bau = zs.bau; this.neuZeigen(); return; }
+    // Nur der Zeiger? Dann nicht alles neu malen.
+    if (this.zusammenSchluessel() !== this.gemalt) this.zusammenZeichnen();
+    else this.partnerZeigen();
+  }
+
+  /** Was die Teile fuer zu zweit zeigen - aendert es sich, werden sie neu gemalt. */
+  private zusammenSchluessel(): string {
+    const zs = zusammen();
+    return zs ? [zs.partnerDa, zs.fern.sitzung?.ampel, zs.frage?.von, zs.frage?.nr, zs.raumCode?.join(), zs.partnerName, zs.fern.zustand.phase].join("|") : "";
+  }
+
+  /** Die Bauseite neu, an derselben Stelle. */
+  private neuZeigen(): void {
+    if (!this.bau) { this.zeigen("bau"); return; }
+    const mitte = this.welt.visible ? this.sichtMitte() : null;
+    if (mitte !== null) this.zurueckNach = mitte / W.KACHEL;
+    const hinweis = this.hinweisText?.active ? this.letzterHinweis : null;
+    this.zeigen("bau");
+    if (mitte !== null) this.sichtSetzen(mitte);
+    if (hinweis) this.hinweis(hinweis);
+  }
+
+  /**
+   * Was zu zweit dazukommt: oben der Name des anderen in seiner Farbe (oder die drei Bilder, solange
+   * er noch nicht da ist), in der Mitte seine Frage zum Probieren. Nur diese Teile werden neu gemalt.
+   */
+  private zusammenZeichnen(): void {
+    for (const o of this.zusammenDinge) o.destroy();
+    this.zusammenDinge = [];
+    this.gemalt = this.zusammenSchluessel();
+    this.knoepfe = this.knoepfe.filter((k) => !k.name.startsWith("zz-"));
+    const zs = zusammen();
+    if (!zs || this.seite !== "bau" || !this.bau) return;
+    const B = this.breite, vorher = new Set(this.ui.list);
+    const er: 0 | 1 = zs.meinPlatz === 0 ? 1 : 0, farbe = PLATZ_FARBE[er];
+    if (zs.partnerDa) {
+      // Oben: ein Schild mit dem Namen des anderen, der Punkt in der Farbe der Verbindung.
+      const a = zs.fern.sitzung?.ampel ?? "rot";
+      const text = a === "gelb" ? `Warte auf ${zs.partnerName} …` : zs.partnerName;
+      this.ui.add(this.add.rectangle(B - 665, 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(4, farbe));
+      this.ui.add(this.add.circle(B - 742, 34, 10, a === "gruen" ? 0x2f9e44 : a === "gelb" ? 0xf2b705 : 0xbf0b02).setStrokeStyle(2, SCHWARZ));
+      this.passend(this.schrift(B - 724, 34, text, 22, { fett: true, farbe: PLATZ_FARBE_TEXT[er], ursprung: [0, 0.5] }), 150).setName("zz-partner");
+    } else if (zs.rolle === "halter") {
+      // Noch allein im Raum: die drei Bilder, gross in der Mitte.
+      const y = SICHT.y + SICHT.h / 2;
+      this.ui.add(this.add.rectangle(B / 2, y, 760, 380, WEISS, 0.97).setRounded(24).setStrokeStyle(4, SCHWARZ));
+      this.schrift(B / 2, y - 150, "Zu zweit bauen", 34, { fett: true });
+      const code = zs.raumCode;
+      if (code) {
+        for (const [i, c] of code.entries()) {
+          const x = B / 2 + (i - 1) * 180;
+          this.ui.add(this.add.rectangle(x, y - 30, 140, 136, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
+          for (const o of raumZeichenMalen(this, c, x, y - 38, 100, "wolf-titel")) this.ui.add(o);
+          this.schrift(x, y + 26, RAUM_WORT[c], 22, { fett: true });
+        }
+        this.schrift(B / 2, y + 82, "Sag dem anderen Kind diese drei Bilder.\nEs tippt sie unter „Mitbauen“ ein.", 22, { farbe: "#3a3f46" });
+      } else this.schrift(B / 2, y - 20, zs.fern.zustand.phase === "ende" ? fernEndeText(zs.fern.zustand) : "Verbinde …", 26, { fett: true, farbe: "#5b616a", breite: 700 });
+      this.knopf("zz-allein", B / 2, y + 150, 280, 56, "Allein weiter", () => this.fertigOhneListe());
+    } else {
+      this.ui.add(this.add.rectangle(B - 665, 34, 190, 56, WEISS).setRounded(14).setStrokeStyle(3, GRAU));
+      this.schrift(B - 665, 34, "Warte …", 22, { fett: true, farbe: "#5b616a" });
+    }
+    // Die Frage zum Probieren.
+    const f = zs.frage;
+    if (f?.von === "er") {
+      const y = SICHT.y + SICHT.h - 70;
+      this.ui.add(this.add.rectangle(B / 2, y, 820, 100, WEISS, 0.97).setRounded(20).setStrokeStyle(4, farbe));
+      this.passend(this.schrift(B / 2 - 150, y, `${groß(zs.partnerName)} will das Level\nzu zweit probieren.`, 24, { fett: true }), 480);
+      this.knopf("zz-ja", B / 2 + 200, y, 130, 70, "✓ Ja", () => { zs.antworten(true); }, true);
+      this.knopf("zz-nein", B / 2 + 340, y, 130, 70, "✗ Nein", () => { zs.antworten(false); this.zusammenZeichnen(); });
+    } else if (f?.von === "ich") {
+      const y = SICHT.y + SICHT.h - 50;
+      this.ui.add(this.add.rectangle(B / 2, y, 520, 60, WEISS, 0.95).setRounded(18).setStrokeStyle(3, farbe));
+      this.schrift(B / 2, y, `Warte auf ${zs.partnerName} …`, 24, { fett: true });
+    }
+    this.zusammenDinge = this.ui.list.filter((o) => !vorher.has(o));
+    this.partnerZeigen();
+  }
+
+  /** "Allein weiter", solange noch keiner kam: Der Raum geht zu, der Bau bleibt offen. */
+  private fertigOhneListe(): void {
+    const zs = zusammen();
+    zs?.verlassen();
+    this.zusammenWar = null;
+    this.neuZeigen();
+  }
+
+  /** Wo der andere zeigt: ein Ring mit seinem Namen im Level, und seine Ansicht in der Uebersicht. */
+  private partnerZeigen(): void {
+    const zs = zusammen(), bau = this.bau;
+    const z = zs?.partnerDa ? zs.zeiger : null;
+    const g = this.partnerRahmen;
+    g?.clear();
+    if (!zs || !z || !bau || this.seite !== "bau") { for (const o of this.zeigerDinge) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false); return; }
+    const er: 0 | 1 = zs.meinPlatz === 0 ? 1 : 0, farbe = PLATZ_FARBE[er];
+    if (g) {
+      const B = this.breite, s = (B - 40) / W.k(bau.groesse), breite = this.sichtBreite();
+      const links = Math.max(0, W.k(z.s) - breite / 2);
+      g.lineStyle(3, farbe).strokeRect(20 + links * s, UEBERSICHT.y + 4, Math.min(W.k(bau.groesse), breite) * s, UEBERSICHT.h - 8);
+    }
+    if (!this.zeigerDinge.length) {
+      this.zeigerDinge = this.inDieWelt(() => {
+        this.add.graphics().setDepth(30).setName("zeiger-ring");
+        this.add.text(0, 0, "", { fontFamily: SCHRIFT, fontSize: "26px", fontStyle: "bold", color: "#ffffff", padding: { x: 10, y: 4 } })
+          .setOrigin(0, 1).setDepth(31).setName("zeiger-name");
+      });
+    }
+    const [ring, name] = this.zeigerDinge as [Phaser.GameObjects.Graphics, Phaser.GameObjects.Text];
+    const x = W.k(z.x), y = W.k(z.z);
+    ring.setVisible(true).clear().lineStyle(8, WEISS, 0.9).strokeCircle(x, y, 26).lineStyle(5, farbe).strokeCircle(x, y, 26)
+      .fillStyle(farbe).fillCircle(x, y, 7);
+    const wort = GRUND.find((q) => q.id === z.w)?.wort ?? LT.teilArt(z.w)?.wort ?? "";
+    name.setVisible(true).setPosition(x + 20, y - 22).setText(wort ? `${zs.partnerName} · ${wort}` : zs.partnerName)
+      .setBackgroundColor(PLATZ_FARBE_TEXT[er]);
+  }
+
+  /** MITBAUEN: die drei Bilder des anderen Kinds eintippen - wie "Online zu zweit" im Menue. */
+  private mitbauenSeite(): void {
+    const B = this.breite, m = B / 2;
+    this.tafel();
+    this.schrift(m - 260, 170, "Mitbauen", 44, { fett: true });
+    this.schrift(m - 260, 240, "Tippe die drei Bilder,\ndie das andere Kind sagt.", 22, { farbe: "#3a3f46" });
+    for (let i = 0; i < RAUM_LAENGE; i++) {
+      const x = m - 260 + (i - 1) * 120, y = 340;
+      this.ui.add(this.add.rectangle(x, y, 104, 104, 0xf3f4f6).setRounded(14).setStrokeStyle(3, GRAU));
+      const c = this.mitbauenCode[i];
+      if (c) for (const o of raumZeichenMalen(this, c, x, y, 76, "wolf-titel")) this.ui.add(o);
+    }
+    const verbindet = !!zusammen();
+    if (verbindet) this.schrift(m - 260, 440, "Verbinde …", 24, { fett: true, farbe: "#5b616a" });
+    else if (this.mitbauenMeldung) this.schrift(m - 260, 450, this.mitbauenMeldung, 22, { fett: true, farbe: "#bf0b02", breite: 420 });
+    const spalten = [m + 60, m + 170, m + 280, m + 390], reihen = [214, 310, 406, 502];
+    for (const [i, c] of RAUM_ZEICHEN.entries()) {
+      const x = spalten[i % 4]!, y = reihen[Math.floor(i / 4)]!;
+      this.knopf(`raum-${c}`, x, y, 100, 86, "", () => this.mitbauenTippen(c));
+      for (const o of raumZeichenMalen(this, c, x, y - 9, 52, "wolf-titel")) this.ui.add(o);
+      this.passend(this.schrift(x, y + 29, RAUM_WORT[c], 15, { fett: true }), 94);
+    }
+    this.knopf("zurueck", m - 380, 580, 200, 76, "Zurück", () => { zusammen()?.verlassen(); this.zusammenWar = null; this.zeigen("liste"); });
+    this.knopf("raum-weg", m - 140, 580, 110, 76, "⌫", () => this.mitbauenTippen(null));
+  }
+
+  private mitbauenTippen(c: Raumzeichen | null): void {
+    if (zusammen()) return;   // es wird schon verbunden
+    this.mitbauenMeldung = null;
+    if (!c) this.mitbauenCode.pop();
+    else if (this.mitbauenCode.length < RAUM_LAENGE) this.mitbauenCode.push(c);
+    this.zeigen("mitbauen");
+    if (this.mitbauenCode.length < RAUM_LAENGE) return;
+    const code = [...this.mitbauenCode];
+    this.time.delayedCall(260, () => {
+      if (this.seite !== "mitbauen") return;
+      const zs = zusammenBeitreten(this.game, code, this.teile);
+      if (!zs) { this.mitbauenMeldung = "Mitbauen geht gerade nicht."; this.mitbauenCode = []; this.zeigen("mitbauen"); return; }
+      this.zusammenWar = "gast";
+      this.bau = null; this.entwurfId = null;
+      zs.szeneDa(this);
+      this.zeigen("bau");
+    });
+  }
+
+  /** Der Gast wartet auf den ersten Stand des Baus. */
+  private wartenSeite(): void {
+    const B = this.breite, zs = zusammen();
+    this.tafel();
+    this.schrift(B / 2, 240, "Mitbauen", 44, { fett: true });
+    const text = !zs ? "Die Verbindung ist weg." : zs.partnerDa ? `Gleich siehst du das Level von ${zs.partnerName} …` : "Verbinde …";
+    this.schrift(B / 2, 360, text, 30, { fett: true, farbe: "#5b616a", breite: 860 });
+    this.knopf("zurueck", B / 2, 520, 280, 84, "Zurück", () => this.fertig());
   }
 
   // --- BAUSTEINE DER OBERFLAECHE ------------------------------------------------------
