@@ -20,7 +20,7 @@
  * des Browsers, ob es Service Worker gibt und ob die Wartezeit auf die Meldung
  * des Browsers um ist. Nichts davon verlaesst das Geraet.
  */
-import { alsAppErkannt, wegErkennen, type AppWeg } from "../logik/app.js";
+import { alsAppErkannt, androidErkannt, wegErkennen, type AppWeg } from "../logik/app.js";
 import { browserEinschaetzen, WARTEN_MS, type BrowserArt } from "../logik/browser.js";
 
 /** Chromes Ereignis; in der DOM-Typbibliothek steht es (noch) nicht. */
@@ -34,7 +34,7 @@ let alsAppGestartet = false;
 /** In dieser Sitzung installiert (der Tab bleibt eine Webseite, die App liegt aber schon da). */
 let eingerichtet = false;
 let offlineBereit = false;
-type Probe = { installiert?: boolean; offline?: boolean; weg?: AppWeg; wartenMs?: number };
+type Probe = { installiert?: boolean; offline?: boolean; weg?: AppWeg; wartenMs?: number; android?: boolean };
 let probe: Probe = {};
 const hoerer = new Set<() => void>();
 const melden = (): void => { for (const h of [...hoerer]) h(); };
@@ -104,6 +104,14 @@ export function appWeg(): AppWeg {
   return wegErkennen({ ua: navigator.userAgent, beruehrungen: navigator.maxTouchPoints ?? 0, knopf: !!aufforderung, eingebettet: eingebettet() });
 }
 
+/** Ein Android-Geraet (logik/app.ts)? Dort gilt der Hinweis zu Google Family Link (ADR 0105). */
+export function android(): boolean {
+  if (probe.android !== undefined) return probe.android;
+  const n = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return androidErkannt({ ua: navigator.userAgent, uaPlattform: n.userAgentData?.platform ?? null,
+    plattform: navigator.platform ?? "", beruehrungen: navigator.maxTouchPoints ?? 0 });
+}
+
 /** Wie gut passt dieser Browser zum Spiel (logik/browser.ts)? */
 export function browserArt(): BrowserArt {
   const ua = navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } };
@@ -138,8 +146,8 @@ export async function installieren(): Promise<"angenommen" | "abgelehnt" | "nich
 
 /**
  * Nur im Entwicklungsserver: werkzeug/menue-pruefen.mjs stellt hier ein, wie das
- * Spiel als App, mit laufendem Service Worker oder auf einem anderen Weg zur App
- * aussaehe, und wie lange es auf die Meldung des Browsers wartet. Im Bau tut sie nichts.
+ * Spiel als App, mit laufendem Service Worker, auf einem anderen Weg zur App oder
+ * auf Android aussaehe, und wie lange es auf die Meldung des Browsers wartet. Im Bau tut sie nichts.
  */
 export function appZurProbe(neu: Probe): void {
   if (!import.meta.env.DEV) return;

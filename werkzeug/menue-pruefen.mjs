@@ -18,6 +18,8 @@
  *      Adressen und Fachwoerter, An und Aus. Profile im Einzelnen prueft werkzeug/profile-pruefen.mjs.
  *      Der Tipp „anderer Browser" (ADR 0084) auf einem Tablet mit WebView-Kennung: einmal, nicht wieder,
  *      dauerhaft unter „Für Erwachsene"; mit Chrome und Meldung des Browsers das App-Angebot statt des Tipps.
+ *      Auf Android unter „Für Erwachsene" der Knopf „Family Link" (ADR 0105): drei Schritte, Tastatur,
+ *      Esc und „Zurück" zur Frage, ohne Ueberlauf auf 1280 x 800, 844 x 390 und 390 x 844.
  *   3. Die Pause im Level (ADR 0069): Esc haelt an, drei Knoepfe mit Tasten und
  *      Maus, die Uhr steht, zu zweit stehen beide - und ein Lauf mit Pause ist
  *      Bild fuer Bild derselbe wie einer ohne.
@@ -735,8 +737,9 @@ try {
       e.prompt = () => { window.__gerufen++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: "dismissed" }); dispatchEvent(e); })()`);
     await kachelKlick("app");
     k = await kasten();
-    pruefe(gleich(k?.knoepfe, ["nein", "ja"]) && k.fokus === "ja" && k.text.includes("Als App auf diesem Gerät?") && k.text.includes("Installieren"),
-      "mit Meldung des Browsers: „Zurück“ und „Installieren“, die Wahl auf „Installieren“");
+    pruefe(gleich(k?.knoepfe, ["nein", "ja"]) && k.fokus === "ja" && k.text.includes("Als App auf diesem Gerät?") && k.text.includes("Installieren")
+      && !k.text.includes("Family Link") && !(await app(`a.android()`)),
+      "mit Meldung des Browsers: „Zurück“ und „Installieren“, die Wahl auf „Installieren“; kein Android, also kein „Family Link“");
     if (FOTOS) {
       const bild = await new Promise((r) => { const i = 9e6 + Math.floor(Math.random() * 1e5);
         const h = (e) => { const n = JSON.parse(e.data); if (n.id === i) { ws.removeEventListener("message", h); r(n.result?.data); } };
@@ -1017,6 +1020,67 @@ try {
     pruefe(await bis(`document.getElementById("app-dialog")?.dataset.art === "angebot"`, 4000), "Chrome mit Meldung: das App-Angebot kommt, an Stelle des Tipps");
     await druck("Escape");
     pruefe((await kasten()) === null && (await speicher(EINST))?.browserTippGezeigt === false, "Esc schliesst; der Tipp ist nicht als gezeigt gemerkt");
+
+    // Family Link (ADR 0105): auf Android unter „Für Erwachsene“ im Kasten „Als App installieren“ ein eigener Knopf,
+    // dahinter drei Schritte fuer Eltern. Nicht im Angebot von selbst (oben: nur „Später“ und „Installieren“).
+    await kachelKlick("einstellungen"); await kachelKlick("erwachsene");
+    for (const z of String((await aufgabe()).zahl)) await druck(`Digit${z}`);
+    await druck("Enter");
+    pruefe((await seite()) === "erwachsene" && await app(`a.android()`), "Tablet mit Chrome: als Android erkannt, „Für Erwachsene“ steht");
+    await kachelKlick("app");
+    k = await kasten();
+    pruefe(k?.art === "eltern" && gleich(k.knoepfe, ["familylink", "nein", "ja"]) && k.fokus === "ja" && k.text.includes("Family Link") && k.passt,
+      `auf Android: „Family Link“ neben „Zurück“ und „Installieren“, die Wahl bleibt auf „Installieren“ (${k?.knoepfe?.join(", ")})`);
+    await bildschirm("11d-als-app-android");
+    await druck("ArrowLeft"); await druck("ArrowLeft");
+    pruefe(await werten(`document.activeElement?.dataset?.app`) === "familylink", "Pfeil links, links: die Wahl auf „Family Link“");
+    await druck("Enter");
+    k = await kasten();
+    const FL = await werten(`${MODUL("app-dialog")}.then((d) => d.FAMILY_LINK)`);
+    pruefe(k?.ansicht === "familylink" && /Für Eltern/i.test(k.text) && k.text.includes("Mit Google Family Link")
+      && k.text.includes("Auf Android läuft die App in Chrome. Ist Chrome gesperrt, startet auch das Spiel nicht.")
+      && k.text.includes("In Family Link bei Ihrem Kind Chrome erlauben.")
+      && k.text.includes("Unter „Google Chrome und Web“ „Nur genehmigte Websites erlauben“ wählen.")
+      && k.text.includes("games.fehntjer-woelfe.de als genehmigte Website hinzufügen.")
+      && k.text.includes("statt der Adresse nur fehntjer-woelfe eintragen") && FL.schritte.length === 3,
+      `Enter: der Hinweis mit drei Schritten und dem Ausweg ueber die Domain (${k?.text.replace(/\n+/g, " | ")})`);
+    pruefe(!!k && !/https?:|github|Store|Play|\(/i.test(k.text) && !k.text.includes("Geführter Zugriff") && !k.text.includes("App anheften"),
+      "kein Link, kein GitHub, kein Store, keine Klammern; der Satz zum Anheften steht nur in der Frage");
+    pruefe(!!k && gleich(k.knoepfe, ["zurueck"]) && k.fokus === "zurueck" && k.bild && k.wolf && k.passt,
+      "nur „Zurück“, gewaehlt; Bild vor Wort (Handy mit der Einstellung und dem Spiel, der Wolf); passt ganz auf den Schirm (1280 × 800)");
+    await bildschirm("11e-family-link-1280x800");
+    for (const [b, h, quer] of [[844, 390, true], [390, 844, false]]) {
+      cdp("Emulation.setDeviceMetricsOverride", { width: b, height: h, deviceScaleFactor: 1, mobile: true,
+        screenOrientation: quer ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 } });
+      await schlaf(500);
+      const kk = await kasten();
+      pruefe(kk?.ansicht === "familylink" && kk.passt, `Family Link auf ${b} × ${h}: der Kasten passt ganz auf den Schirm, nichts abgeschnitten`);
+      await bildschirm(`11f-family-link-${b}x${h}`);
+    }
+    cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } });
+    await schlaf(400);
+    await druck("Escape");
+    k = await kasten();
+    pruefe(k?.ansicht === "frage" && k.fokus === "familylink" && (await seite()) === "erwachsene", "Esc im Hinweis: zurueck zur Frage, die Wahl auf „Family Link“");
+    for (const [b, h, quer] of [[844, 390, true], [390, 844, false]]) {
+      cdp("Emulation.setDeviceMetricsOverride", { width: b, height: h, deviceScaleFactor: 1, mobile: true,
+        screenOrientation: quer ? { type: "landscapePrimary", angle: 90 } : { type: "portraitPrimary", angle: 0 } });
+      await schlaf(500);
+      const kk = await kasten();
+      pruefe(kk?.ansicht === "frage" && gleich(kk.knoepfe, ["familylink", "nein", "ja"]) && kk.passt,
+        `die Frage mit drei Knoepfen auf ${b} × ${h}: der Kasten passt ganz auf den Schirm`);
+      await bildschirm(`11g-als-app-android-${b}x${h}`);
+    }
+    cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } });
+    await schlaf(400);
+    await druck("Enter");
+    await knopfImKasten("zurueck");
+    k = await kasten();
+    pruefe(k?.ansicht === "frage" && k.fokus === "familylink", "„Zurück“ im Hinweis (angetippt): ebenfalls zurueck zur Frage");
+    await druck("Escape");
+    pruefe((await kasten()) === null && (await seite()) === "erwachsene" && (await speicher(EINST))?.appGefragt !== true,
+      "Esc in der Frage schliesst; „Für Erwachsene“ bleibt, keine Antwort gemerkt");
+    await druck("Escape"); await druck("Escape");
 
     // Aufraeumen: Browser wie vorher, Einstellungen wie vorher.
     await app(`a.appZurProbe({})`);

@@ -178,7 +178,9 @@ Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird a
 Bildschirmen breiter statt mit Streifen, bis 21:9 ([0046](decisions/0046-vollbild-und-breites-bild-auf-dem-handy.md)).
 Das Spiel lässt sich als App auf den Home-Bildschirm legen und startet dann auch ohne Internet. Nach
 dem ersten geschafften Level fragt es die Eltern einmal danach
-([0079](decisions/0079-als-app-auf-tablet-und-handy.md)).
+([0079](decisions/0079-als-app-auf-tablet-und-handy.md)). Auf Android sagt der Knopf „Family Link“
+unter „Für Erwachsene“ → „Als App installieren“ in drei Schritten, wie Eltern Chrome unter Google
+Family Link nur für das Spiel freigeben ([0105](decisions/0105-spielen-unter-family-link.md)).
 
 **Laden und Schärfe.** Eine Ladeanzeige steht sofort. Die Kulisse kommt in Paketen je Level als
 WebP mit Fingerabdruck im Namen, das nächste Level wird vorgeholt; bei Fast 4G ist das Menü nach
@@ -254,7 +256,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
 - Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren „Von vorn“ und „Ab hier“ ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Der Markt ist gebaut ([0099](decisions/0099-levelmarkt.md)), mit Moderation im Leitstand ([0101](decisions/0101-markt-moderation-im-leitstand.md)). Zu zweit bauen über den Treff ist gebaut ([0102](decisions/0102-zu-zweit-bauen.md)). Die Kacheln „Levelmaker“ und „Markt“ sind für alle da; `?levelmaker=aus` blendet sie auf einem Gerät aus ([0104](decisions/0104-levelmaker-fuer-alle.md)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
-- Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+- Datenschutzerklärung: gebaut, aber noch nicht ausgeliefert, bis sie geprüft ist; das Impressum ist ausgeliefert ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))
 - Online zu zweit: Safari auf einem echten Gerät messen ([0058](decisions/0058-online-koop-eingabe-gleichlauf.md), Frage 8)
@@ -285,6 +287,7 @@ Menü, Profile, zu zweit, Koop-Stellen, Fanshop und die Debug-Hilfen im Einzelne
 | [Ein Level dazubauen](docs/level-bauen.md) | Leveldaten, Prüfungen, Länge und Bestzeiten je Level |
 | [Bot, Lerner und Prüfwerkzeuge](docs/bot-und-pruefen.md) | lernender Bot, Entwurfsbericht, Auflage-Regel, wiederholbar messen, gleich in jedem Browser |
 | [Figur und Animationen](docs/figur.md) | Animations-Schau, Figur und einzelne Teile ändern |
+| [Mit Google Family Link spielen](docs/family-link.md) | für Eltern: nur das Spiel in Chrome freigeben, als App installieren; iPhone, iPad, Amazon Kids |
 | [Was wo liegt](docs/dateien.md) | Dateibaum mit einer Zeile je Datei |
 | [Entscheidungen](decisions/) | das Warum, als Architecture Decision Records |
 | [Wissen](wissen/) | Recherchiertes mit Quellen und Datum |
