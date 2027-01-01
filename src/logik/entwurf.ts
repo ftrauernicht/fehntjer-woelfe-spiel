@@ -10,6 +10,7 @@
  * Jeder Entwurf liegt unter einem eigenen Schluessel (spiel/levelmaker-entwuerfe.ts).
  * Ist einer kaputt, meldet `entwurfLesen` das, und die anderen bleiben, wie sie sind.
  */
+import { signierterNameAus, type BetreiberName } from "./betreiber.ts";
 import { bauplanLesen, BAUPLAN_LEVEL, bauplanPruefsumme, type Bauplan } from "./bauplan.ts";
 import { laufPruefen, type Lauf } from "./lauf.ts";
 import { istMarktId } from "./levelmarkt.ts";
@@ -58,7 +59,11 @@ export interface Entwurf {
   readonly mit?: Miterbauer;
 }
 
-export interface Miterbauer { readonly pruefsumme: string; readonly zusage: string; readonly name: number; readonly zahl: number }
+/**
+ * `name`/`zahl`: der Name aus der Wortliste. `bname` (ADR 0099, Nachtrag "Namen vom Betreiber"): sein Name
+ * vom Betreiber samt Signatur, wie er im Treff kam - gezeigt nur, wenn die Signatur stimmt (spiel/betreiber-ablage.ts).
+ */
+export interface Miterbauer { readonly pruefsumme: string; readonly zusage: string; readonly name: number; readonly zahl: number; readonly bname?: BetreiberName }
 
 export type EntwurfGelesen =
   | { readonly ok: true; readonly entwurf: Entwurf; readonly bau: Bau }
@@ -101,8 +106,10 @@ function marktTeileLesen(o: Record<string, unknown>, b: Bauplan): Pick<Entwurf, 
   const m = o["mit"] as Record<string, unknown> | undefined;
   const nat = (v: unknown, bis: number) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= bis;
   if (m && typeof m === "object" && typeof m["pruefsumme"] === "string" && /^[0-9a-f]{8}$/.test(m["pruefsumme"])
-      && typeof m["zusage"] === "string" && /^[0-9a-f]{32}$/.test(m["zusage"]) && nat(m["name"], 100_000) && nat(m["zahl"], 999))
-    aus.mit = { pruefsumme: m["pruefsumme"], zusage: m["zusage"], name: m["name"] as number, zahl: m["zahl"] as number };
+      && typeof m["zusage"] === "string" && /^[0-9a-f]{32}$/.test(m["zusage"]) && nat(m["name"], 100_000) && nat(m["zahl"], 999)) {
+    const bname = m["bname"] === undefined ? null : signierterNameAus(m["bname"]);
+    aus.mit = { pruefsumme: m["pruefsumme"], zusage: m["zusage"], name: m["name"] as number, zahl: m["zahl"] as number, ...(bname ? { bname } : {}) };
+  }
   return aus;
 }
 

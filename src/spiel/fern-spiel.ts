@@ -36,6 +36,7 @@ import { startbar } from "../logik/koop-stellen.js";
 import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import { freierStartwert } from "../logik/zufall.js";
 import { alleNamen } from "../logik/namen.js";
+import type { Miterbauer } from "../logik/entwurf.js";
 import { tastenAus } from "./bot-folge.js";
 import { aktiv } from "./profil-ablage.js";
 import { fremderName, profilName, treffName } from "./betreiber-ablage.js";
@@ -141,6 +142,13 @@ async function strom(s: ReadableStream<Uint8Array>): Promise<Uint8Array> {
 /** Ein Name aus der Wortliste mit Zahl, wie ueber den Woelfen (ADR 0076) - auch fuer den Levelmaker zu zweit. */
 export const nameVon = (p: { name: number; zahl: number } | null): string | null =>
   p ? `${alleNamen()[p.name] ?? "Wolf"} ${p.zahl}` : null;
+
+/**
+ * Wie der Miterbauer am Entwurf heisst (ADR 0099, Nachtrag): sein Name vom Betreiber, wenn die Signatur
+ * stimmt - so steht er auch im Markt -, sonst aus der Wortliste. `gilt`: die Pruefung ist eben fertig geworden.
+ */
+export const miterbauerName = (m: Miterbauer, gilt: () => void = () => {}): string =>
+  fremderName(m.bname, gilt) ?? `${alleNamen()[m.name] ?? "Wolf"} ${m.zahl}`;
 
 class FernSpiel {
   zustand: FernZustand = { phase: "verbinden", platz: null, code: null, verbindung: null, partner: null, fehler: null, ende: null };

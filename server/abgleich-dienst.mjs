@@ -260,7 +260,8 @@ export async function dienstStarten({
     betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) }) : null;
   if (liste) Object.assign(WEGE, liste.wege);
   // Der Markt (ADR 0099): ebenso. Die Tabellen legt levelmarkt-schema.mjs immer an.
-  const levelmarkt = markt ? levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler }) : null;
+  const levelmarkt = markt ? levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler,
+    betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) }) : null;
   if (levelmarkt) Object.assign(WEGE, levelmarkt.wege);
   // Fehlerberichte (ADR 0088): Annehmen immer, Lesen nur mit Token. Eigene Grenzen ohne IP (siehe dort).
   const fehler = fehlerWege({ db, uhr, grenzen: fehlerGrenzen, token: fehlerToken, Fehler, zaehler });

@@ -33,7 +33,7 @@ import { levelPruefsumme } from "../logik/level-pruefsumme.js";
 import * as LM from "../logik/levelmaker.js";
 import { levelName } from "../logik/levelnamen.js";
 import { bauAusText, bauText, BauRunde, BauSpiegel, befehlLesen, RUECK, VOR, type Befehl, type Ergebnis } from "../logik/zusammen-bauen.js";
-import { fernSitzung, fernStarten, nameVon, type BauAnschluss, type FernSpiel } from "./fern-spiel.js";
+import { fernSitzung, fernStarten, type BauAnschluss, type FernSpiel } from "./fern-spiel.js";
 import { entwurfMachen } from "../logik/entwurf.js";
 import { durchgespieltMerken, entwurfHolen, entwurfSpeichern, mitMerken } from "./levelmaker-entwuerfe.js";
 import { levelmakerOeffnen } from "./levelmaker-tuer.js";
@@ -73,6 +73,8 @@ export class Zusammen implements BauAnschluss {
   zeiger: Zeiger | null = null;
   frage: BauFrage | null = null;
   szene: ZusammenSzene | null = null;
+  /** Ein Satz, der kam, waehrend keine Szene da war (die Zusage kommt meist im Lauf zu zweit): beim Zurueckkommen. */
+  private spaeterSagen: string | null = null;
   /** Vorbei: Die Sitzung ist zu Ende. Der Halter hat seinen Entwurf, der Gast geht zur Liste. */
   vorbei: SitzungsEnde | null = null;
   /** Halter: Bis zu diesem Befehl des Gasts ist alles eingerechnet. */
@@ -314,6 +316,10 @@ export class Zusammen implements BauAnschluss {
     this.wartendEinrechnen();
     this.geaendert();
     this.zusagePruefen();
+    // Erst nachdem die Szene ihre Seite aufgebaut hat (gleich nach szeneDa), sonst raeumt sie den Satz gleich wieder ab.
+    const t = this.spaeterSagen;
+    this.spaeterSagen = null;
+    if (t) queueMicrotask(() => { if (this.szene === s) s.hinweis(t); });
   }
 
   /** "← Fertig": Der Raum geht zu. Der Halter behaelt seinen Entwurf. */
@@ -382,12 +388,18 @@ export class Zusammen implements BauAnschluss {
     const e = entwurfHolen(this.entwurfId);
     if (!e || bauplanPruefsumme(e.bauplan) !== summe) return;
     if (zusage) {
-      mitMerken(this.entwurfId, { pruefsumme: summe, zusage, name: p.name, zahl: p.zahl });
-      this.szene?.hinweis(`Im Markt stehen dann beide Namen: deiner und ${nameVon(p) ?? "der andere"}.`);
+      // Der Name vom Betreiber reist mit Signatur: Gezeigt wird er spaeter nur, wenn sie stimmt (ADR 0099, Nachtrag).
+      mitMerken(this.entwurfId, { pruefsumme: summe, zusage, name: p.name, zahl: p.zahl, ...(p.bname ? { bname: p.bname } : {}) });
+      this.sagen(`Im Markt stehen dann beide Namen: deiner und ${this.partnerName}.`);
     } else {
       mitMerken(this.entwurfId, null);
-      this.szene?.hinweis("Im Markt steht dann nur dein Name.");
+      this.sagen("Im Markt steht dann nur dein Name.");
     }
+  }
+
+  private sagen(text: string): void {
+    if (this.szene) this.szene.hinweis(text);
+    else this.spaeterSagen = text;
   }
 
   // --- GAST ---------------------------------------------------------------------------------

@@ -24,7 +24,7 @@
  * Geraet zeigt ihn nur, wenn es die Signatur selbst mit dem Schluessel aus seinem Bau
  * geprueft hat, und nur als Text. Sonst gilt der Name aus der Wortliste.
  */
-import { nameAus, type BetreiberName } from "./betreiber.ts";
+import { signierterNameAus, type BetreiberName } from "./betreiber.ts";
 import { KOPPELZEICHEN } from "./kopplung.ts";
 
 /**
@@ -311,12 +311,7 @@ const abForm = (v: unknown): boolean => v === undefined || nat(v, 255);
  * dabei sein. Was nicht passt, faellt weg - das "hallo" gilt trotzdem, und der andere heisst
  * wie in der Wortliste. Ob die Signatur stimmt, prueft erst das Spiel (spiel/betreiber-ablage.ts).
  */
-export function treffNameAus(v: unknown): BetreiberName | null {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-  if (Object.keys(v).some((k) => !["text", "seit", "schluessel", "signatur"].includes(k))) return null;
-  const n = nameAus(v);
-  return n && n.signatur ? n : null;
-}
+export const treffNameAus = (v: unknown): BetreiberName | null => signierterNameAus(v);
 
 /** Eine Steuernachricht des anderen Geraets - oder null. */
 export function steuerLesen(text: unknown): Steuer | null {
