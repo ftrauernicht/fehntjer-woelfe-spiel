@@ -141,7 +141,7 @@ pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).ro
   const teil = (await alt.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
   const spalte = (await alt.abfrage("SELECT 1 FROM information_schema.columns WHERE table_name = 'bestenliste_lauf' AND column_name = 'korrigiert'")).rows.length;
   await einrichten(alt);
-  pruefe(JSON.stringify(teil) === '["betreiber-1"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 1,
+  pruefe(JSON.stringify(teil.sort()) === '["betreiber-1","statistik-1"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 2,
     "Abgleich: die benannte Migration betreiber-1 laeuft auf einem alten Stand einmal nach (Spalte korrigiert)");
   await alt.schliessen();
 }
@@ -223,7 +223,7 @@ pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich s
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe(fn.length === 20 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+pruefe(fn.length === 24 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
   `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
   "die Lesefunktionen ruft nur der Dienst auf"); 
@@ -1058,8 +1058,46 @@ const { signiererAus } = await import("../server/leitstand/signatur.mjs");
 const { nameSignaturGilt } = await import("../src/logik/betreiber.ts");
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const pub = publicKey.export({ format: "jwk" });
+// Stufe 3: ein Name von vorher, noch ohne Signatur (der Leitstand lief ohne Schluessel).
+const pidU = `unsig${Z}`, ghU = geheimnisText(randomBytes(16));
+const geraetU = { ...geraet, profil: { ...geraet.profil, id: pidU } };
+await abg("/profil/abgleich", { id: pidU, geheimnis: ghU, stand: geraetU });
+const sU = await bk.post("/api/aktion", { art: "name", ziel: pidU, eingabe: { text: "Alter Wolf" }, grund: "vor dem Schluessel", einmal: kennung(), stand_nr: 0 });
+let au = await abg("/profil/abgleich", { id: pidU, geheimnis: ghU, stand: geraetU });
+au = await abg("/profil/abgleich", { id: pidU, geheimnis: ghU, stand: au.daten.stand });
+pruefe(sU.status === 200 && au.daten.stand.teile.betreiber.name.signatur === null && au.daten.stand.teile.betreiber.name.schluessel === 0,
+  "ohne Schluessel: der Name kommt ohne Signatur (wie bisher)");
+const ohneSchl = (await bk.post("/api/uebersicht")).daten.namen;
+pruefe(ohneSchl?.schluessel === null && ohneSchl.gesamt >= 1 && ohneSchl.signiert === 0, "Uebersicht ohne Schluessel: Namen gezaehlt, keiner signiert");
+const nrVor = Number((await db.abfrage(`SELECT nr FROM ${LS}.profil_stand WHERE profil = $1`, [pidU])).rows[0].nr);
+pruefe(await verboten(dienstDb, `UPDATE ${LS}.aenderung SET signatur = 'x'`) && await verboten(dienstDb, `UPDATE ${LS}.aenderung SET inhalt = '{}'`),
+  "der Dienst schreibt Signaturen nur ueber name_signieren, nie selbst in die Zeile");
+pruefe(await dienstDb.abfrage(`SELECT ${LS}.name_signieren(1, 1, 'kurz')`).then(() => false, (f) => /ungueltige Signatur/.test(f.message)),
+  "name_signieren nimmt keine kaputte Signatur");
+pruefe(await verboten(abgleichDb, `SELECT ${LS}.name_signieren(1, 1, '${"a".repeat(86)}')`), "der Abgleich darf name_signieren nicht aufrufen");
+
 const lsSig = await starten({ signierer: signiererAus({ ...privateKey.export({ format: "jwk" }), kid: "1" }) });
 const bs = new Browser(lsSig); await anmelden(bs, pk1);
+{
+  const zeile = (await db.abfrage(`SELECT inhalt, signatur FROM ${LS}.aenderung WHERE profil = $1 AND aktiv AND art = 'name'`, [pidU])).rows[0];
+  const nrNach = Number((await db.abfrage(`SELECT nr FROM ${LS}.profil_stand WHERE profil = $1`, [pidU])).rows[0].nr);
+  const pe = (await protokoll()).filter((z) => z.aktion === "namen-signiert");
+  pruefe(zeile.inhalt.schluessel === 1 && zeile.inhalt.text === "Alter Wolf" && typeof zeile.signatur === "string" && nrNach === nrVor + 1 && pe.length === 1,
+    "mit Schluessel gestartet: der alte Name ist nachsigniert (Text bleibt), das Profil zaehlt weiter, ein Eintrag im Protokoll");
+  let n = (await bs.post("/api/uebersicht")).daten.namen;
+  pruefe(n.schluessel === 1 && n.signiert === n.gesamt && n.angekommen < n.gesamt, "Uebersicht: alle signiert, noch nicht alle angekommen");
+  au = await abg("/profil/abgleich", { id: pidU, geheimnis: ghU, stand: au.daten.stand });
+  const nmU = au.daten.stand.teile.betreiber.name;
+  pruefe(nmU.schluessel === 1 && await nameSignaturGilt(nmU, { 1: { x: pub.x, y: pub.y } }), "der naechste Abgleich bringt den signierten Namen zum Geraet");
+  await abg("/profil/abgleich", { id: pidU, geheimnis: ghU, stand: au.daten.stand });
+  n = (await bs.post("/api/uebersicht")).daten.namen;
+  pruefe(n.angekommen === n.gesamt, "nach der Bestaetigung: alle Namen angekommen - jetzt kann der Schluessel ins Spiel");
+  await lsSig.aufraeumen();
+  pruefe((await protokoll()).filter((z) => z.aktion === "namen-signiert").length === 1, "ein zweiter Lauf signiert nichts noch einmal");
+  const falsch = { ...nmU, text: "Boeser Wolf" };
+  pruefe(!(await nameSignaturGilt(falsch, { 1: { x: pub.x, y: pub.y } })) && !(await nameSignaturGilt(nmU, { 2: { x: pub.x, y: pub.y } })),
+    "ein veraenderter Text oder eine unbekannte Schluesselnummer: ungueltig");
+}
 const pid2 = `signa${Z}`, gh2 = geheimnisText(randomBytes(16));
 await abg("/profil/abgleich", { id: pid2, geheimnis: gh2, stand: { ...geraet, profil: { ...geraet.profil, id: pid2 } } });
 const sn = await bs.post("/api/aktion", { art: "name", ziel: pid2, eingabe: { text: "Nebelwolf" }, grund: "Signaturpruefung", einmal: kennung(), stand_nr: 0 });
@@ -1266,6 +1304,94 @@ await abgM.schliessen();
 }
 
 // --- 22. Notschalter, Notfall ----------------------------------------------------------------------------
+// --- 25. Stufe 3: Rueckfragenummer, anonyme Zaehler, Treff (ADR 0103) -------------------------------------
+{
+abschnitt("25. Rueckfragenummer: finden, bremsen, protokollieren");
+const { rueckfrageAus, rueckfrageText } = await import("../src/logik/rueckfrage.ts");
+const br = new Browser(); await anmelden(br, pk1);
+const rufe = async (weg, koerper) => {
+  const x = await fetch(abgleich.adresse + weg, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(koerper) });
+  return { status: x.status, daten: await x.json().catch(() => ({})) };
+};
+const rf = rueckfrageAus(48_291_730, jetzt), rid = `rueck${Z}`;
+await rufe("/profil/abgleich", { id: rid, geheimnis: geheimnisText(randomBytes(16)),
+  stand: { profil: { id: rid, name: "Kluger Fuchs", zahl: 7, farbe: 1, code: null }, teile: { rueckfrage: rf } } });
+const lsR = await starten({ rueckfrageGrenzen: { jeZehnMinuten: 4 } });
+const bR = new Browser(lsR); await anmelden(bR, pk1);
+let t = await bR.post("/api/profile/rueckfrage", { nummer: rueckfrageText(rf.nummer) });
+pruefe(t.status === 200 && t.daten.treffer.length === 1 && t.daten.treffer[0].id === rid, "die vorgelesene Nummer (mit Leerzeichen) findet das Profil");
+const eintrag = (await protokoll()).at(-1);
+pruefe(eintrag.aktion === "rueckfrage-gesucht" && eintrag.ziel === rid && !JSON.stringify(eintrag).includes(rf.nummer), "im Protokoll: gesucht, mit Profil - ohne die Nummer");
+const vertauscht = rf.nummer.slice(0, 3) + rf.nummer[4] + rf.nummer[3] + rf.nummer.slice(5);
+t = await bR.post("/api/profile/rueckfrage", { nummer: vertauscht });
+pruefe(t.status === 400 && /Prüfziffer/.test(t.daten.fehler), "ein Zahlendreher faellt an der Pruefziffer auf (400, zaehlt nicht)");
+pruefe((await bR.post("/api/profile/rueckfrage", { nummer: "12345" })).status === 400, "zu kurz: 400");
+const anders = rueckfrageAus(11_111_111, jetzt).nummer;
+t = await bR.post("/api/profile/rueckfrage", { nummer: anders });
+pruefe(t.status === 200 && t.daten.treffer.length === 0 && (await protokoll()).at(-1).ziel === null, "eine gueltige, aber fremde Nummer: nichts gefunden, trotzdem protokolliert");
+await bR.post("/api/profile/rueckfrage", { nummer: anders }); await bR.post("/api/profile/rueckfrage", { nummer: anders });
+t = await bR.post("/api/profile/rueckfrage", { nummer: anders });
+pruefe(t.status === 429 && (await protokoll()).at(-1).aktion === "rueckfrage-gebremst", "mehr als 4 Suchen in zehn Minuten: gebremst, im Protokoll");
+pruefe((await new Browser(lsR).post("/api/profile/rueckfrage", { nummer: rf.nummer })).status === 401, "ohne Anmeldung: 401");
+const pr = (await bR.post("/api/profil", { id: rid })).daten;
+pruefe(pr.rueckfrage === rueckfrageText(rf.nummer), "in der Profilansicht steht die Nummer, wie die Eltern sie sehen");
+const zg = await fetch(lsR.adresse + "/gesund/zaehlung", { headers: { authorization: `Bearer ${ZAEHLUNG}` } }).then((x) => x.json());
+pruefe(zg.rueckfragen1h >= 5, "die Ueberwachung sieht die Suchen der letzten Stunde (viele: jemand zaehlt durch)");
+minuten(11);
+pruefe((await bR.post("/api/profile/rueckfrage", { nummer: rf.nummer })).status === 200, "nach zehn Minuten geht es wieder");
+await lsR.schliessen();
+
+abschnitt("26. Anonyme Zaehler: Waermekarte, Abbruchquote, Treff, unter 5 ausgeblendet");
+const { levelPruefsumme } = await import("../src/logik/level-pruefsumme.ts");
+const { tagVon } = await import("../src/logik/statistik.ts");
+const L0 = LEVEL_LISTE[0], L1 = LEVEL_LISTE[1], S0 = levelPruefsumme(L0.daten), S1 = levelPruefsumme(L1.daten);
+const heute = tagVon(jetzt), alt = tagVon(jetzt - 100 * 86_400_000);
+for (const tb of ["stat_level", "stat_tod", "stat_bau"]) await db.abfrage(`DELETE FROM ${ABG}.${tb}`);
+await db.abfrage(`INSERT INTO ${ABG}.stat_level VALUES ($1, $2, 'allein', $3, 40, 10, 6), ($1, $4, 'allein', $5, 9, 9, 3), ($1, $2, 'allein', 'altefassung', 5, 5, 7)`,
+  [heute, L0.name, S0, L1.name, S1]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_tod VALUES ($1, $2, 'allein', $3, 2, 25, 6), ($1, $2, 'allein', $3, 5, 4, 2), ($1, $4, 'allein', $5, 1, 3, 3)`,
+  [heute, L0.name, S0, L1.name, S1]);
+await db.abfrage(`INSERT INTO ${ABG}.stat_bau VALUES ($1, '0.9.0-aaaa', 6), ($1, '0.8.0-bbbb', 2), ($2, '0.1.0-cccc', 50)`, [heute, alt]);
+let zr = await br.post("/api/zaehler", { tage: 7 });
+const z0 = zr.daten.level.find((l) => l.name === L0.name && l.teil === "allein"), z1 = zr.daten.level.find((l) => l.name === L1.name && l.teil === "allein");
+pruefe(zr.status === 200 && zr.daten.eingerichtet && z0.meldungen === 6 && z0.angefangen === 40 && z0.abbruch === 0.75, "Abbruchquote: 40 angefangen, 10 geschafft -> 75 %");
+pruefe(z0.tode[2] === 25 && z0.tode[5] === null && z0.tode[0] === 0 && z0.tode.length === Math.ceil(L0.daten.LEVEL_BREITE / 10),
+  "Waermekarte: Abschnitt mit 6 Meldungen sichtbar, mit 2 als 'unter 5', ohne Tod als 0");
+pruefe(z1.meldungen === null && z1.abbruch === null && z1.tode.every((x) => x === null), "ein Level mit 3 Meldungen: ganz ausgeblendet");
+pruefe(z0.andereFassungen === 7, "aeltere Fassungen eines Levels zaehlen getrennt");
+pruefe(zr.daten.baue.liste.length === 1 && zr.daten.baue.liste[0].bau === "0.9.0-aaaa" && zr.daten.baue.weitereUnterSchwelle === 1,
+  "Spielversionen: nur die mit mindestens 5 Meldungen; 100 Tage alte fallen aus dem Zeitraum");
+pruefe((await br.post("/api/zaehler", { tage: 12 })).status === 400 && (await new Browser().post("/api/zaehler", { tage: 7 })).status === 401, "nur 7, 30 oder 90 Tage; nur angemeldet");
+pruefe(!JSON.stringify(zr.daten).match(/profil|ip|geheimnis/i), "in der Antwort steht nichts, was zu einem Profil fuehrt");
+pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.stat_level`) && await verboten(fremdDb, `SELECT * FROM ${LS}.stat_level_summen('2000-01-01')`),
+  "die Tagessummen liest der Dienst nur ueber die Funktionen des Lesers, niemand sonst");
+pruefe(await verboten(fremdDb, `SELECT * FROM ${LS}.stat_treff`) && await verboten(abgleichDb, `SELECT * FROM ${LS}.stat_treff`), "die Raeume des Treffs sieht nur der Leitstand");
+
+// Der Treff: ein kleiner Nachbau seines Zaehl-Ports.
+const { createServer } = await import("node:http");
+let antwort = { seit: 1000, tage: [{ tag: heute, geoeffnet: 7, zuzweit: 3 }, { tag: "kaputt", geoeffnet: 1, zuzweit: 1 }] };
+const nachbau = createServer((q, a) => { a.writeHead(q.url === "/zaehlung" ? 200 : 404, { "content-type": "application/json" }); a.end(JSON.stringify(antwort)); });
+await new Promise((r) => nachbau.listen(0, "127.0.0.1", r));
+const lsT = await starten({ treff: `http://127.0.0.1:${nachbau.address().port}/` });
+const bT = new Browser(lsT); await anmelden(bT, pk1);
+antwort = { seit: 1000, tage: [{ tag: heute, geoeffnet: 9, zuzweit: 4 }] };
+await lsT.treffAbholen(); await lsT.treffAbholen();
+antwort = { seit: 2000, tage: [{ tag: heute, geoeffnet: 2, zuzweit: 2 }] };
+await lsT.treffAbholen();
+zr = await bT.post("/api/zaehler", { tage: 7 });
+const th = zr.daten.treff.tage.find((x) => x.tag === heute);
+pruefe(th.geoeffnet === 11 && th.zuzweit === 6 && zr.daten.treffAbgeholt, "Treff: mehrfaches Abholen zaehlt nichts doppelt, ein Neustart des Treffs zaehlt dazu (9 + 2)");
+antwort = { seit: 3000, tage: [{ tag: tagVon(jetzt - 86_400_000), geoeffnet: 3, zuzweit: 1 }] };
+await lsT.treffAbholen();
+zr = await bT.post("/api/zaehler", { tage: 7 });
+const gestern = zr.daten.treff.tage.find((x) => x.tag === tagVon(jetzt - 86_400_000));
+pruefe(gestern.geoeffnet === null && gestern.zuzweit === null, "ein Tag mit 3 Raeumen: 'unter 5'");
+antwort = { seit: 4000, tage: [{ tag: heute, geoeffnet: -1, zuzweit: 1 }, { tag: heute, geoeffnet: 1e9, zuzweit: 1 }] };
+pruefe(await lsT.treffAbholen() === 0, "unplausible Zahlen vom Treff werden verworfen");
+await lsT.schliessen();
+await new Promise((r) => nachbau.close(r));
+}
+
 abschnitt("22. Notschalter und Notfall-Sperre");
 const lsAus = await starten({ aus: true });
 r = await fetch(lsAus.adresse + "/gesund");

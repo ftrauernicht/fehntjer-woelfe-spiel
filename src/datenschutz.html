@@ -9,7 +9,8 @@
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
   src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs,
-  src/spiel/levelmarkt-ablage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101.
+  src/spiel/levelmarkt-ablage.ts, server/statistik.mjs, src/logik/statistik.ts, src/spiel/statistik-ablage.ts,
+  src/logik/rueckfrage.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101, 0103.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -90,6 +91,12 @@ je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
 <dt>Zähler der Fehlerberichte</dt>
 <dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
 fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:fehlerberichte</code>.</dd>
+<dt>Anonyme Zähler</dt>
+<dd>Nur wenn „Online“ an ist: je Tag und Level, wie oft es angefangen und geschafft wurde und an
+welchen Stellen der Wolf „Aus!“ war (in Abschnitten von zehn Kacheln), dazu die Version des Spiels.
+Für das Gerät, nicht für ein Profil. Ein abgeschlossener Tag geht an den Spiel-Dienst (siehe
+„Anonyme Zähler“ unten) und ist danach weg, spätestens nach 14 Tagen auch ohne Verbindung. Wird
+„Online“ ausgeschaltet, ist alles sofort weg. Schlüssel <code>fehntjer-woelfe:statistik</code>.</dd>
 <dt>Level aus dem Levelmaker</dt>
 <dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
 der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel geschafft, liegt dazu
@@ -196,6 +203,28 @@ damit das Spiel anzeigen kann, ob der andere noch da ist. Es gibt keinen Chat un
 Der Treff speichert nichts. Ein Raum gilt höchstens zwei Stunden und ist früher zu, sobald jemand ihn
 verlässt.</p>
 
+<h3>Anonyme Zähler</h3>
+<p>Damit der Betreiber sieht, wo ein Level zu schwer ist, schickt das Spiel bei eingeschaltetem
+„Online“ einmal am Tag zusammengezählte Zahlen an den Spiel-Dienst: je Level, wie oft es angefangen
+und geschafft wurde, an welchen Stellen der Wolf „Aus!“ war, allein oder zu zweit, und die Version
+des Spiels. Diese Meldung trägt keine Kennung des Profils, keinen Namen und keine Kennung des Geräts
+und wird ohne Cookie gesendet. Der Spiel-Dienst zählt sie zu den Tagessummen aller Geräte dazu und
+speichert die einzelne Meldung nicht, auch nicht die IP-Adresse. Die Tagessummen werden nach
+90 Tagen gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen mindestens fünf Meldungen
+beigetragen haben.</p>
+<p>Der Treff zählt, wie viele Räume je Tag geöffnet wurden und in wie viele ein zweites Kind kam,
+nur als zwei Zahlen je Tag im Arbeitsspeicher, ohne Raumcode und ohne IP-Adresse. Der
+Verwaltungsbereich des Betreibers holt diese Zahlen ab und bewahrt sie 90 Tage auf.</p>
+
+<h3>Rückfragenummer</h3>
+<p>Bei eingeschaltetem „Online“ zeigt das Spiel unter Zahnrad, „Für Erwachsene“, „Profile“ zu
+jedem Profil eine neunstellige Rückfragenummer. Sie entsteht erst, wenn sie dort zum ersten Mal
+angesehen wird, gehört zum Spielstand des Profils und wird mit ihm beim Spiel-Dienst gespeichert.
+Wenn Sie sich mit einer Frage an den Betreiber wenden, findet er das Profil mit dieser Nummer,
+ohne dass ein Name genannt werden muss. Jede Suche nach einer Nummer wird protokolliert (wann, mit
+welchem Zugang und welches Profil gefunden wurde), die Nummer selbst nicht. „Neue Nummer“ ersetzt
+sie jederzeit; die alte findet danach nichts mehr. Mit dem Profil wird auch die Nummer gelöscht.</p>
+
 <h3>Schutz vor Missbrauch</h3>
 <p>Spiel-Dienst und Treff zählen, wie viele Anfragen von einer IP-Adresse kommen, und bremsen bei zu
 vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens etwa zehn Minuten,
@@ -213,6 +242,9 @@ Profil gelöscht, verliert der Eintrag sofort den Bezug zum Profil; nach 400 Tag
 gelöscht. Zusammengefasste Zahlen (etwa wie viele Profile ein Level geschafft haben) sieht der
 Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speichert keine
 IP-Adressen.</p>
+<p><strong>Signierte Namen:</strong> Einen Namen, den der Betreiber vergibt, versieht sein
+Verwaltungsbereich mit einer digitalen Signatur. Das Spiel zeigt ihn nur, wenn die Signatur stimmt;
+sonst den Namen aus der Wortliste. Dafür werden keine weiteren Daten gespeichert.</p>
 <p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im Spiel
 kann der Betreiber an einem online gespeicherten Profil</p>
 <ul>

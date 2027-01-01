@@ -101,13 +101,41 @@ export function nameZeilen(text: string): [string, string] {
 /** Was signiert wird: Name, Zeit und Schluessel, ohne Profil (der Treff kennt keine Profil-ID). */
 export const signaturText = (n: Pick<BetreiberName, "text" | "seit" | "schluessel">): string => `fw-name|1|${n.schluessel}|${n.seit}|${n.text}`;
 
+/** Ein oeffentlicher Schluessel des Leitstands (JWK, P-256): x und y, je 32 Byte base64url. */
+export type Schluessel = Readonly<Record<number, { readonly x: string; readonly y: string }>>;
+
 /**
- * Die oeffentlichen Schluessel des Leitstands, mit Nummer (JWK, P-256). Gebraucht erst im
- * Treff (Stufe 3): Dort prueft ein Geraet den Namen des anderen. Den Schluessel erzeugt
- * `node server/leitstand/einrichten.mjs schluessel`; der oeffentliche Teil kommt per Pull
- * Request hierher. Leer: Kein Name gilt als signiert.
+ * Die oeffentlichen Schluessel des Leitstands, mit Nummer. Hier leer: Das Spiel bekommt sie
+ * beim Bauen (VITE_BETREIBER_SCHLUESSEL, Repository-Variable BETREIBER_SCHLUESSEL, ADR 0103)
+ * und liest sie mit `schluesselAus` (spiel/betreiber-ablage.ts). Ohne Schluessel zeigt das
+ * Spiel den Namen vom Betreiber wie bisher ungeprueft; mit Schluessel nur, wenn die Signatur
+ * stimmt - auf dem eigenen Geraet und im Treff beim anderen. Den Schluessel erzeugt
+ * `node server/leitstand/einrichten.mjs schluessel <datei>`.
  */
-export const BETREIBER_SCHLUESSEL: Readonly<Record<number, { readonly x: string; readonly y: string }>> = {};
+export const BETREIBER_SCHLUESSEL: Schluessel = {};
+
+const KOORDINATE = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Die Schluessel aus dem Text des Baus: JSON wie `{"1":{"x":"…","y":"…"}}`, mehrere Nummern
+ * erlaubt (Wechsel des Schluessels). Leer oder kaputt: keine - nie ein halber Schluessel.
+ */
+export function schluesselAus(text: unknown): Schluessel {
+  if (typeof text !== "string" || !text.trim()) return {};
+  let roh: unknown;
+  try { roh = JSON.parse(text); } catch { return {}; }
+  if (!roh || typeof roh !== "object" || Array.isArray(roh)) return {};
+  const aus: Record<number, { x: string; y: string }> = {};
+  for (const [nr, s] of Object.entries(roh as Record<string, unknown>)) {
+    const k = s as { x?: unknown; y?: unknown } | null;
+    if (!/^[1-9]\d{0,5}$/.test(nr) || !k || typeof k.x !== "string" || typeof k.y !== "string" || !KOORDINATE.test(k.x) || !KOORDINATE.test(k.y)) return {};
+    aus[Number(nr)] = { x: k.x, y: k.y };
+  }
+  return aus;
+}
+
+/** Die Kennung eines Namens samt Signatur: Unter ihr merkt sich das Geraet, ob die Pruefung gelang. */
+export const nameKennung = (n: BetreiberName): string => `${n.schluessel}|${n.seit}|${n.signatur ?? ""}|${n.text}`;
 
 const ausB64 = (t: string): Uint8Array => {
   const s = atob(t.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((t.length + 3) % 4));
@@ -115,7 +143,7 @@ const ausB64 = (t: string): Uint8Array => {
 };
 
 /** Prueft die Signatur eines Namens mit Web Crypto (Browser und Node). false bei jedem Zweifel. */
-export async function nameSignaturGilt(n: BetreiberName, schluessel: Readonly<Record<number, { readonly x: string; readonly y: string }>> = BETREIBER_SCHLUESSEL): Promise<boolean> {
+export async function nameSignaturGilt(n: BetreiberName, schluessel: Schluessel = BETREIBER_SCHLUESSEL): Promise<boolean> {
   const s = schluessel[n.schluessel];
   if (!s || !n.signatur || !betreiberNameGilt(n.text) || typeof crypto === "undefined" || !crypto.subtle) return false;
   try {
@@ -139,7 +167,7 @@ export function erfolgAus(v: unknown): Erfolg | null {
   return { rang: e.rang as Rang, baelle: e.baelle, zeit: e.zeit };
 }
 
-function nameAus(v: unknown): BetreiberName | null {
+export function nameAus(v: unknown): BetreiberName | null {
   const n = v as Partial<BetreiberName> | null;
   if (!n || typeof n !== "object" || !betreiberNameGilt(n.text) || !zahl(n.seit) || !ganz(n.schluessel)) return null;
   const sig = typeof n.signatur === "string" && /^[A-Za-z0-9_-]{40,200}$/.test(n.signatur) ? n.signatur : null;

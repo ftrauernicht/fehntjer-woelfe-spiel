@@ -29,9 +29,10 @@
  *   node server/leitstand/einrichten.mjs schluessel <datei> [nummer]
  *        Ein neuer Schluessel fuer die Signatur der Betreibernamen (ECDSA P-256, Stufe 2):
  *        der private Teil in <datei> (nur fuer den Besitzer lesbar, nie ueberschrieben),
- *        der oeffentliche Teil hier im Terminal - er kommt nach src/logik/betreiber.ts
- *        (BETREIBER_SCHLUESSEL). Der Dienst liest die Datei aus LEITSTAND_SIGNATUR_DATEI.
- *        Braucht keine Datenbank.
+ *        der oeffentliche Teil hier im Terminal als eine Zeile JSON - sie kommt als
+ *        Repository-Variable BETREIBER_SCHLUESSEL in den Bau des Spiels (images.yml, ADR 0103).
+ *        Der Dienst liest die Datei aus LEITSTAND_SIGNATUR_DATEI und signiert beim Start alle
+ *        geltenden Namen nach. Braucht keine Datenbank.
  *
  * Im Betrieb:  docker compose exec leitstand node server/leitstand/einrichten.mjs code
  * Datenbank wie beim Dienst: PG*-Variablen mit LEITSTAND_DB_PASSWORT_DATEI, oder DATABASE_URL.
@@ -48,7 +49,9 @@ if (befehl === "schluessel") {
   if (!zusatz) { console.error("Wohin? node server/leitstand/einrichten.mjs schluessel <datei> [nummer]"); process.exit(2); }
   try {
     const oeffentlich = await schluesselErzeugen(zusatz, Number(nummer ?? 1));
-    console.log(`Privater Schluessel in ${zusatz}. Fuer src/logik/betreiber.ts (BETREIBER_SCHLUESSEL):\n\n  ${oeffentlich.nummer}: { x: "${oeffentlich.x}", y: "${oeffentlich.y}" },\n`);
+    // Genau eine Zeile JSON: so kommt sie als Repository-Variable BETREIBER_SCHLUESSEL in den Bau des Spiels (ADR 0103).
+    const json = JSON.stringify({ [oeffentlich.nummer]: { x: oeffentlich.x, y: oeffentlich.y } });
+    console.log(`Privater Schluessel in ${zusatz} (nur fuer den Besitzer lesbar).\n\nOeffentlicher Schluessel fuer die Repository-Variable BETREIBER_SCHLUESSEL:\n\n${json}\n`);
     process.exit(0);
   } catch (f) { console.error(f instanceof Error ? f.message : String(f)); process.exit(1); }
 }

@@ -70,6 +70,7 @@
  *   POST   /bestenliste/...                               nur mit ABGLEICH_BESTENLISTE=an, siehe bestenliste.mjs
  *   POST   /markt/...                                     nur mit ABGLEICH_MARKT=an, siehe levelmarkt.mjs
  *   POST   /fehler           ein Fehlerbericht des Spiels  -> {ok}          siehe fehlerberichte.mjs
+ *   POST   /statistik        anonyme Tagessummen, ohne Profil -> {ok}       siehe statistik.mjs (ADR 0103)
  *   GET    /fehler/uebersicht                             -> {zaehlung, liste}  nur mit Lese-Token
  *
  * Gespeichert wird je Profil: ID, Hash des Geheimnisses, der Stand (Name aus
@@ -93,6 +94,7 @@ import { einrichten, leitstandProtokollLeeren, leitstandRechte, pglite, postgres
 import { bestenlisteWege } from "./bestenliste.mjs";
 import { levelmarktWege } from "./levelmarkt.mjs";
 import { fehlerWege, tokenAusUmgebung } from "./fehlerberichte.mjs";
+import { statistikWege } from "./statistik.mjs";
 import { LAUF_HOECHSTENS_BYTES } from "../src/logik/lauf.ts";
 import { clientIp, proxyPruefer, zaehler } from "./netz.mjs";
 
@@ -146,7 +148,7 @@ class Fehler extends Error { constructor(status, text) { super(text); this.statu
 export async function dienstStarten({
   port = 5290, host = "127.0.0.1", datenbank, uhr = Date.now, grenzen = {},
   pfad = "", herkunft = "", proxy = "", bestenliste = false, bestenlisteGrenzen = {},
-  markt = false, marktGrenzen = {}, fehlerToken = "", fehlerGrenzen = {}, leitstand = {},
+  markt = false, marktGrenzen = {}, fehlerToken = "", fehlerGrenzen = {}, statistikGrenzen = {}, leitstand = {},
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const db = datenbank;
@@ -264,9 +266,13 @@ export async function dienstStarten({
   const fehler = fehlerWege({ db, uhr, grenzen: fehlerGrenzen, token: fehlerToken, Fehler, zaehler });
   await fehler.aufraeumen();
   Object.assign(WEGE, fehler.wege);
-  const ohneIp = (weg) => weg === "POST /fehler" || weg === "GET /fehler/uebersicht";
+  // Anonyme Zaehler (ADR 0103): immer; ohne Profil, ohne IP (eigene Bremse mit gehashter Verbindung).
+  const statistik = statistikWege({ db, uhr, grenzen: statistikGrenzen, Fehler, zaehler });
+  await statistik.aufraeumen();
+  Object.assign(WEGE, statistik.wege);
+  const ohneIp = (weg) => weg === "POST /fehler" || weg === "GET /fehler/uebersicht" || weg === "POST /statistik";
   /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand, ein Fehlerbericht klein. */
-  const hoechstens = (weg) => (weg === "POST /fehler" ? fehler.hoechstens
+  const hoechstens = (weg) => (weg === "POST /fehler" ? fehler.hoechstens : weg === "POST /statistik" ? statistik.hoechstens
     : levelmarkt?.hoechstens(weg) ?? (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
 
   /**
@@ -333,6 +339,8 @@ export async function dienstStarten({
     if (levelmarkt) void levelmarkt.aufraeumen().catch((f) => console.error("Aufraeumen Markt:", f.message));
     void fehler.aufraeumen().catch((f) => console.error("Aufraeumen Fehlerberichte:", f.message));
     fehler.raeumeZaehler();
+    void statistik.aufraeumen().catch((f) => console.error("Aufraeumen Statistik:", f.message));
+    statistik.raeumeZaehler();
   }, 3600_000);
   zeitgeber.unref();
   await new Promise((r) => server.listen(port, host, r));

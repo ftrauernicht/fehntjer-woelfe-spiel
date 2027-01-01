@@ -11,5 +11,6 @@
 !server/levelmarkt.mjs
 !server/fehlerberichte.mjs
 !server/betreiber-teil.mjs
+!server/statistik.mjs
 !src/logik/
 !src/logik/**

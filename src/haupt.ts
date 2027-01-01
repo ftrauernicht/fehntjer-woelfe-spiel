@@ -22,6 +22,9 @@ import { drehHinweisEinbauen } from "./spiel/dreh-hinweis.js";
 import { adressenEinsetzen } from "./spiel/dateien.js";
 import { kulisseZusammenfuehren } from "./spiel/laden.js";
 import { scharfZeichnen, texteScharf } from "./spiel/aufloesung.js";
+import { namenPruefen } from "./spiel/betreiber-ablage.js";
+import { beiAenderung } from "./spiel/abgleich-ablage.js";
+import { statistikStarten } from "./spiel/statistik-ablage.js";
 
 /**
  * Ohne Angabe beginnt das Spiel mit dem Hauptmenue (ADR 0045). `?level=<name>`
@@ -44,6 +47,11 @@ appVorbereiten();
 adressenEinsetzen();
 // Texte in der Aufloesung des Bildschirms, nicht der Spielpixel (ADR 0057).
 texteScharf();
+// Namen vom Betreiber pruefen (Signatur, ADR 0103): jetzt und nach jedem Abgleich. Wartet nicht.
+void namenPruefen();
+beiAenderung(() => void namenPruefen());
+// Die anonymen Zaehler (ADR 0103): abgeschlossene Tage senden, wenn "Online" an ist. Wartet nicht.
+statistikStarten();
 
 /**
  * Die Schwerkraft steht hier auf 0: Sie wird in der Szene je Bild gesetzt,

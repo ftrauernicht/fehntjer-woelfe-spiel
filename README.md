@@ -69,11 +69,11 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 
 | Workflow | Job | prüft |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`) |
+| [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`), anonyme Zähler (`statistik-pruefen`), Rückfragenummer und signierte Namen im Spiel (`rueckfrage-spiel-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
 | | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit (`levelmarkt-pruefen`) |
-| | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`), samt Markt-Moderation ([ADR 0096](decisions/0096-leitstand.md), [0101](decisions/0101-markt-moderation-im-leitstand.md)) |
+| | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`), samt Markt-Moderation und anonymen Zählern ([ADR 0096](decisions/0096-leitstand.md), [0101](decisions/0101-markt-moderation-im-leitstand.md), [0103](decisions/0103-leitstand-stufe-3.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
 | [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst und Leitstand gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer, Leitstand) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
@@ -225,7 +225,12 @@ den Leitstand, mit Passkey als einzigem Zugang. Dort lassen sich Online-Profile 
 Name und Levelfortschritt korrigieren, ebenso Einträge der Bestenliste, jeweils mit Grund, Protokoll und
 Rückgängig. Gemeldete Level aus dem Markt lassen sich dort ansehen, zurückholen, herausnehmen oder löschen
 und Erbauer für den Markt sperren ([0101](decisions/0101-markt-moderation-im-leitstand.md)). Die Änderungen kommen beim nächsten Abgleich als eigener Teil ins Spiel, ohne den
-gespeicherten Stand zu überschreiben ([0096](decisions/0096-leitstand.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
+gespeicherten Stand zu überschreiben ([0096](decisions/0096-leitstand.md)). Mit „Online“ zählt das Spiel
+anonym, wo der Wolf in einem Level „Aus!“ ist und wie oft es geschafft wird, und schickt Tagessummen ohne
+Profil; der Leitstand zeigt daraus Wärmekarte, Abbruch je Level, Räume im Treff und Spielversionen, jede
+Gruppe erst ab fünf Meldungen. Eltern finden im Elternbereich beim Profil eine Rückfragenummer, mit der der
+Betreiber das Profil ohne Namen findet. Mit einem öffentlichen Schlüssel im Bau (`BETREIBER_SCHLUESSEL`)
+zeigt das Spiel Namen vom Betreiber nur mit gültiger Signatur ([0103](decisions/0103-leitstand-stufe-3.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
 [0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den

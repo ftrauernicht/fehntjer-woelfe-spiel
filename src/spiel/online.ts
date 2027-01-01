@@ -14,6 +14,7 @@ import { abgleichBald, dienstDa } from "./abgleich-ablage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { treffDa } from "./fern-spiel.js";
 import { einreichenBald } from "./lauf-ablage.js";
+import { statistikVergessen } from "./statistik-ablage.js";
 
 /** Kennt dieser Bau (und dieser Start) etwas, das online geht? Sonst kein Schalter. */
 export const onlineGebaut = (): boolean => dienstDa() || treffDa();
@@ -30,7 +31,8 @@ export const fanshopOffen = (): boolean => !onlineGebaut() || einstellungen().on
 /** Ein- oder ausschalten. Eingeschaltet geht, was liegen geblieben ist, gleich los. */
 export function onlineSchalten(an: boolean): void {
   einstellen({ online: an });
-  if (!an) return;
+  // Ohne Online zaehlt das Spiel nichts mehr, und was noch nicht gesendet ist, ist weg (ADR 0103).
+  if (!an) { statistikVergessen(); return; }
   void abgleichBald();
   void einreichenBald();
 }

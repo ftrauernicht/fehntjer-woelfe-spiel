@@ -1,6 +1,6 @@
 # 0096 — Leitstand: eigener Dienst unter eigener Adresse, Passkey als einziger Zugang, Eingriffe als Teil `betreiber`, den nur der Dienst schreibt
 
-- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 und 2 gebaut; Markt-Moderation in [0101](0101-markt-moderation-im-leitstand.md)
+- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 und 2 gebaut; Markt-Moderation in [0101](0101-markt-moderation-im-leitstand.md); Stufe 3 in [0103](0103-leitstand-stufe-3.md)
 - **Datum:** 2026-12-31
 - **Plan:** [Leitstand für den Betreiber](../plaene/2026-12-31-leitstand.md), Entscheidungen des Betreibers vom 31.12.2026
 - **Ergänzt und ändert:** [0094](0094-levelmaker-und-markt.md) Punkt 10 (Leitstand)

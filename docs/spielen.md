@@ -775,6 +775,7 @@ Der Treff speichert nichts. Einstellungen nur über Umgebungsvariablen:
 | `TREFF_PFAD` | Pfad, unter dem er Verbindungen annimmt, etwa `/treff`; leer: jeder |
 | `TREFF_HERKUNFT` | von welchen Seiten Browser sich verbinden dürfen (`Origin`), kommagetrennt, genau verglichen; leer: jede (nur lokal) |
 | `TREFF_VERTRAUTER_PROXY` | wessen `X-Forwarded-For` zählt; leer: niemandes |
+| `TREFF_ZAEHLUNG_PORT`, `TREFF_ZAEHLUNG_HOST` | eigener Port nur für `GET /zaehlung` (Räume je Tag, geöffnet und zu zweit, sieben Tage im Speicher), den der Leitstand abholt; nur im internen Netz, nicht über den Proxy. Host wie `TREFF_HOST`; leer: kein solcher Port ([ADR 0103](../decisions/0103-leitstand-stufe-3.md)) |
 
 `GET /gesund` antwortet mit der Zahl offener Räume. Bei `SIGTERM` sagt er allen Räumen „zu“ und
 endet. Das Image baut `docker build -f treff/Dockerfile -t fehntjer-woelfe-treff .` aus dem
