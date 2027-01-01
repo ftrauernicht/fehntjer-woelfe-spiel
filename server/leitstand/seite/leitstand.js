@@ -1016,11 +1016,11 @@ async function marktLevelZeigen(id) {
           }, { klasse: "gefahr" })),
         el("p", { class: "leise klein" }, "Jeder Eingriff verlangt einen Grund und steht im Protokoll (400 Tage). Alles außer dem Löschen lässt sich zurücknehmen.")),
       karte("Verlauf an diesem Level", marktVerlauf(l.verlauf, neu)),
-      karte(`Erbauer: ${e.name} #${e.nummer}`,
-        el("p", {}, e.gesperrt ? marke(`gesperrt seit ${zeit(e.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
-          el("span", { class: "leise klein" }, ` · ${zahl(e.level)} Level im Markt eingereicht, ${zahl(e.sichtbar)} davon sichtbar${e.gesperrt ? " (ohne Sperre)" : ""}`)),
-        marktVerlauf(e.verlauf, neu),
-        el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => profilZeigen(e.id) }, "Profil öffnen"))),
+      ...[[mit ? "Erbauer (hält es)" : "Erbauer", e], ["Zweiter Erbauer", mit]].filter(([, x]) => x).map(([wer, x]) => karte(`${wer}: ${x.name} #${x.nummer}`,
+        el("p", {}, x.gesperrt ? marke(`gesperrt seit ${zeit(x.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
+          el("span", { class: "leise klein" }, ` · ${zahl(x.level)} Level im Markt${mit ? " (auch zu zweit gebaute)" : " eingereicht"}, ${zahl(x.sichtbar)} davon sichtbar${x.gesperrt ? " (ohne Sperre)" : ""}`)),
+        marktVerlauf(x.verlauf, neu),
+        el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => profilZeigen(x.id) }, "Profil öffnen")))),
       el("button", { type: "button", onclick: () => marktZeigen() }, "← Zur Liste"));
   });
 }
