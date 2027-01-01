@@ -137,14 +137,14 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
   | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
   | "klasse" | "klassefrage" | "quiz" | "quizprofil" | "fehlerberichte"
-  | "einrichtung" | "einrichtunghand" | "einrichtungeltern" | "einrichtunglos"
+  | "einrichtung" | "einrichtunghand" | "einrichtungeltern" | "einrichtungpin" | "einrichtunglos"
   | "levelmakerzu" | "levelmakeronline" | "levelmakereltern"
   | "pin" | "pinneu" | "pinvergessen";
 /**
  * Die Seiten fuer Eltern, die hochkant in einer schmalen Spalte stehen (ADR 0107, spiel/hochkant-lupe.ts):
  * der Weg der Ersteinrichtung mit allem, was von dort aus aufgeht, und die Eltern-PIN.
  */
-const HOCHKANT: ReadonlySet<Seite> = new Set<Seite>(["einrichtunghand", "schranke", "einrichtungeltern", "onlineschalter", "onlinemehr",
+const HOCHKANT: ReadonlySet<Seite> = new Set<Seite>(["einrichtunghand", "schranke", "einrichtungeltern", "einrichtungpin", "onlineschalter", "onlinemehr",
   "klasse", "pin", "pinneu", "pinvergessen", "erwachsene", "levelmakereltern"]);
 /** Die Tafel hochkant: so breit wie die Spalte, fast so hoch wie das Bild. Links und rechts davon Text bis zum Rand. */
 const HK = { breite: SPALTE - 20, links: 640 - (SPALTE - 20) / 2 + 24, rechts: 640 + (SPALTE - 20) / 2 - 24, text: SPALTE - 68 };
@@ -253,7 +253,7 @@ const EINRICHTUNG_GEWOLLT = !import.meta.env.DEV || new URLSearchParams(location
 const einrichtungNoetig = (): boolean => EINRICHTUNG_GEWOLLT && keinProfil();
 /** Die Schritte der Einrichtung, wie sie `data-einrichtung` an <html> nennt (fuer werkzeug/ersteinrichtung-pruefen.mjs). */
 const EINRICHTUNG_SCHRITT: Readonly<Partial<Record<Seite, string>>> =
-  { einrichtung: "name", einrichtunghand: "hand", einrichtungeltern: "eltern", einrichtunglos: "los" };
+  { einrichtung: "name", einrichtunghand: "hand", einrichtungeltern: "eltern", einrichtungpin: "pin", einrichtunglos: "los" };
 
 /** Bis drei Kacheln eine Reihe, darueber zwei; ab sieben vier je Reihe (ADR 0099). Mittelpunkt und Groesse je Kachel. */
 function raster(n: number): Array<{ x: number; y: number; b: number; h: number }> {
@@ -365,7 +365,7 @@ export class SzeneMenue extends Phaser.Scene {
   private pinMeldung: string | null = null;
   /** Beim Festlegen: die erste Eingabe, die die zweite bestaetigen muss. */
   private pinErst: string | null = null;
-  /** Woher "Eltern-PIN" kam: Dorthin fuehrt "Zurück". */
+  /** Woher die neue PIN kam: "Für Erwachsene" (dorthin fuehrt "Zurück") oder der Schritt der Ersteinrichtung. */
   private pinVon: "erwachsene" | "einrichtung" = "erwachsene";
   /** Nach "PIN vergessen": wohin "OK" fuehrt - dorthin, wo die Schranke aufging, nicht hinter sie. */
   private vergessenZurueck: { seite: Seite; auf?: string } = { seite: "einstellungen" };
@@ -574,6 +574,7 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "einrichtung") vor = this.neuesProfilSeite(true);
     else if (seite === "einrichtunghand") vor = this.einrichtungHandSeite(wie.falsch ?? false);
     else if (seite === "einrichtungeltern") vor = this.einrichtungElternSeite();
+    else if (seite === "einrichtungpin") vor = this.einrichtungPinSeite();
     else if (seite === "einrichtunglos") vor = this.einrichtungLosSeite();
     else if (seite === "quiz") vor = this.quizElternSeite();
     else if (seite === "quizprofil") this.quizProfilSeite();
@@ -599,6 +600,7 @@ export class SzeneMenue extends Phaser.Scene {
       : seite === "einrichtung" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "einrichtunghand" ? "Pfeile: wählen   ·   Enter: los   ·   Esc: später"
       : seite === "einrichtungeltern" ? "Pfeile: wählen   ·   Enter: los   ·   Esc: fertig"
+      : seite === "einrichtungpin" ? (pinGesetzt() ? "Enter: weiter" : "Pfeile: wählen   ·   Enter: los   ·   Esc: später")
       : seite === "einrichtunglos" ? "Enter: los   ·   Esc: zum Menü"
       : seite === "spieler2" ? "Spieler 2: Pfeile wählen   ·   Enter oder L: das bin ich   ·   Esc: zurück"
       : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
@@ -1868,6 +1870,8 @@ export class SzeneMenue extends Phaser.Scene {
     this.pinErst = null;
     if (!gleich) { this.pinMeldung = "Das war eine andere PIN. Noch mal von vorn."; this.zeigen("pinneu"); return; }
     pinFestlegen(this.eingabe);
+    // Aus der Ersteinrichtung zurueck auf deren Schritt, der jetzt "festgelegt" sagt und weiterfuehrt.
+    if (this.pinVon === "einrichtung") { this.zeigen("einrichtungpin", { auf: "weiter" }); return; }
     this.pinMeldung = "Gespeichert. Ab jetzt fragt die Schranke diese PIN.";
     this.zeigen("pin", { auf: "zurueck" });
   }
@@ -2528,11 +2532,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (t.app) zeilen.push({ name: "app", wort: "Als App", satz: APP_SATZ,
       schalter: (y) => this.knopf("app", EIN_X, y, EIN_B, KNOPF, "Installieren",
         () => appDialog(this, () => { if (this.seite === "einrichtungeltern") this.zeigen("einrichtungeltern", { auf: "app" }); })) });
-    // Die Eltern-PIN (ADR 0106): Beim ersten Start sitzen die Eltern ohnehin hier.
-    const pin = pinGesetzt();
-    zeilen.push({ name: "pin", wort: "Eltern-PIN", satz: this.pinSatz(),
-      schalter: (y) => this.knopf("pin", EIN_X, y, EIN_B, KNOPF, pin ? "Ändern" : "Festlegen",
-        () => { this.pinVon = "einrichtung"; this.pinMeldung = null; this.zeigen("pin"); }) });
+    // Die Eltern-PIN (ADR 0106, Nachtrag) steht nicht hier, sondern bekommt nach "Fertig" einen eigenen Schritt.
     if (h) {
       // Hochkant: Wort und Schalter in einer Zeile, der Satz darunter ueber die ganze Spalte.
       this.tafelHoch();
@@ -2551,11 +2551,11 @@ export class SzeneMenue extends Phaser.Scene {
         t.satz.setY(y + KNOPF + 4);
         y += zeile(t) + LUECKE;
       }
-      return this.knoepfe.indexOf(this.knopf("fertig", 640, 664, 280, 64, "Fertig", () => this.zeigen("einrichtunglos")));
+      return this.knoepfe.indexOf(this.knopf("fertig", 640, 664, 280, 64, "Fertig", () => this.einrichtungElternFertig()));
     }
     // Untereinander, so hoch wie Wort und Satz: Ein Satz, der umbricht, schiebt die naechste Zeile nach unten.
     // Passt alles in 22 px nicht bis ueber den Satz unten (Linux-Schrift, Bau mit allem), wird sie kleiner.
-    // Mit allen fuenf Zeilen (seit der Eltern-PIN) wird die Tafel hoeher: fast die ganze Hoehe des Bildes.
+    // Mehr als vier Zeilen (eine neue kaeme dazu) bekommen die hohe Tafel: fast die ganze Hoehe des Bildes.
     const viel = zeilen.length > 4;
     // Unten endet sie ueber der Tastenzeile (y 690).
     if (viel) this.tafel(TAFEL.breite, 612, 362); else this.tafel();
@@ -2577,8 +2577,44 @@ export class SzeneMenue extends Phaser.Scene {
       y += zh + LUECKE;
     }
     this.schrift(640, viel ? 574 : 542, "Alles lässt sich später beim Zahnrad unter „Für Erwachsene“ ändern.", 20, { farbe: "#3a3f46", breite: 900 });
-    const fertig = this.knopf("fertig", 640, viel ? 624 : 602, 280, viel ? 60 : 72, "Fertig", () => this.zeigen("einrichtunglos"));
+    const fertig = this.knopf("fertig", 640, viel ? 624 : 602, 280, viel ? 60 : 72, "Fertig", () => this.einrichtungElternFertig());
     return this.knoepfe.indexOf(fertig);
+  }
+
+  /** "Fertig" auf der Elternseite: erst die Frage nach der Eltern-PIN, solange es keine gibt, dann "Alles fertig!". */
+  private einrichtungElternFertig(): void {
+    this.zeigen(pinGesetzt() ? "einrichtunglos" : "einrichtungpin");
+  }
+
+  /**
+   * "ELTERN-PIN FESTLEGEN?" (ADR 0106, Nachtrag): ein kurzer eigener Schritt nach der Elternseite,
+   * nur solange es keine PIN gibt. "Später" geht ohne PIN weiter, "Festlegen" fuehrt auf die Ziffern
+   * und danach hierher zurueck: Dann steht da, dass sie gilt, und "Weiter".
+   */
+  private einrichtungPinSeite(): number {
+    const da = pinGesetzt();
+    const titel = da ? "Eltern-PIN festgelegt" : "Eltern-PIN festlegen?";
+    const satz = da ? "Ab jetzt fragt die Schranke diese PIN. Ändern lässt sie sich beim Zahnrad unter „Für Erwachsene“."
+      : "Dann kommt in den Bereich für Erwachsene nur, wer die PIN kennt. Das ist sicherer als die Zahl-Aufgabe.";
+    const klein = da ? "" : "Sie gilt nur für dieses Gerät und verlässt es nie.";
+    const festlegen = (): void => { this.pinVon = "einrichtung"; this.pinErst = null; this.pinMeldung = null; this.zeigen("pinneu"); };
+    const weiter = (): void => this.zeigen("einrichtunglos");
+    if (this.hoch) {
+      this.tafelHoch();
+      let y = this.absatz(48, titel, 36, { fett: true }) + 36;
+      y = this.absatz(y, satz, 25, { farbe: "#3a3f46" }) + 24;
+      if (klein) this.absatz(y, klein, 22, { farbe: "#3a3f46" });
+      if (da) return this.knoepfe.indexOf(this.knopf("weiter", 640, 652, 300, 80, "Weiter", weiter));
+      this.knopf("spaeter", 515, 664, 220, 72, "Später", weiter);
+      return this.knoepfe.indexOf(this.knopf("festlegen", 765, 664, 220, 72, "Festlegen", festlegen));
+    }
+    this.tafel();
+    this.schrift(640, 150, titel, 44, { fett: true });
+    this.schrift(640, 280, satz, 30, { farbe: "#3a3f46", breite: 860 }).setName("pin-frage");
+    if (klein) this.schrift(640, 400, klein, 24, { farbe: "#3a3f46", breite: 860 });
+    if (da) return this.knoepfe.indexOf(this.knopf("weiter", 640, 586, 320, 84, "Weiter", weiter));
+    this.knopf("spaeter", 500, 586, 260, 84, "Später", weiter);
+    return this.knoepfe.indexOf(this.knopf("festlegen", 820, 586, 320, 84, "Festlegen", festlegen));
   }
 
   /**
@@ -3007,8 +3043,12 @@ export class SzeneMenue extends Phaser.Scene {
     }
     if (this.seite === "levelmakereltern" && this.levelmakerVonKachel) { this.zeigen("start", { auf: "levelmaker" }); return; }
     // Die Eltern-PIN (ADR 0106): zurueck dorthin, woher sie kam.
-    if (this.seite === "pin") { this.pinMeldung = null; this.zeigen(this.pinVon === "einrichtung" ? "einrichtungeltern" : "erwachsene", { auf: "pin" }); return; }
-    if (this.seite === "pinneu") { this.pinErst = null; this.pinMeldung = null; this.zeigen("pin", { auf: "pin-neu" }); return; }
+    if (this.seite === "pin") { this.pinMeldung = null; this.zeigen("erwachsene", { auf: "pin" }); return; }
+    if (this.seite === "pinneu") {
+      this.pinErst = null; this.pinMeldung = null;
+      if (this.pinVon === "einrichtung") this.zeigen("einrichtungpin", { auf: "festlegen" }); else this.zeigen("pin", { auf: "pin-neu" });
+      return;
+    }
     if (this.seite === "pinvergessen") { this.zeigen(this.vergessenZurueck.seite, this.vergessenZurueck.auf ? { auf: this.vergessenZurueck.auf } : {}); return; }
     // "Wer spielt?" ohne gewaehltes Profil hat kein Zurueck: Erst waehlt man sich.
     if (this.seite === "profile" && !angemeldet()) return;
@@ -3016,7 +3056,8 @@ export class SzeneMenue extends Phaser.Scene {
     // wie bei "Geheimbilder?"; auf der letzten Seite fuehrt es ins Menue statt ins Level.
     if (this.seite === "einrichtung") return;
     if (this.seite === "ueber" && this.ueberVonEinrichtung) { this.ueberVonEinrichtung = false; this.zeigen("einrichtung", { auf: "ueber" }); return; }
-    if (this.seite === "einrichtunghand" || this.seite === "einrichtungeltern") { this.zeigen("einrichtunglos"); return; }
+    if (this.seite === "einrichtunghand" || this.seite === "einrichtungpin") { this.zeigen("einrichtunglos"); return; }
+    if (this.seite === "einrichtungeltern") { this.einrichtungElternFertig(); return; }
     if (this.seite === "einrichtunglos") { this.zeigen("start"); return; }
     if (this.seite === "klasse") { this.zeigen(this.klasseVon === "einrichtung" ? "einrichtungeltern" : "einstellungen", { auf: "klasse" }); return; }
     if (this.seite === "profilneu" && this.nachProfil) { this.nachProfil = null; this.zeigen("start"); return; }

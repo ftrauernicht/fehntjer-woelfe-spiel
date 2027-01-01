@@ -76,8 +76,9 @@ wenn beim Bauen mindestens ein Spendenweg gesetzt ist (`VITE_SPENDE_ENTWICKLUNG`
 `VITE_SPENDE_VEREIN`, je eine `https`-Adresse; [ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)).
 Sonst gibt es nirgends einen Spendenhinweis.
 
-**Eltern-PIN.** Unter „Für Erwachsene“ und in der Ersteinrichtung können Eltern eine PIN aus vier
-Ziffern festlegen (zweimal getippt). Dann fragt die Schranke überall die PIN statt der Zahl, die
+**Eltern-PIN.** Unter „Für Erwachsene“ können Eltern eine PIN aus vier Ziffern festlegen (zweimal
+getippt); die Ersteinrichtung fragt nach der Elternseite eigens „Eltern-PIN festlegen?“ mit
+„Später“ und „Festlegen“. Dann fragt die Schranke überall die PIN statt der Zahl, die
 Ziffern erscheinen als Punkte. Nach drei falschen Versuchen wartet die Schranke eine Minute, danach
 jedes Mal doppelt so lange, höchstens 15 Minuten; sie zeigt, ab wann es wieder geht. **„PIN
 vergessen?“** führt zur Zahl-Aufgabe; gelöst, wird die PIN nach 24 Stunden gelöscht, wenn sie bis
@@ -85,7 +86,7 @@ dahin niemand richtig eingibt, und unter „Für Erwachsene“ steht danach, wan
 diesem Gerät und geht nie ins Internet ([ADR 0106](../decisions/0106-eltern-pin.md)).
 
 **Hochkant am Handy** stehen die Elternseiten (Gib das Gerät deinen Eltern, Schranke, Elternseite
-der Einrichtung, Online, Mehr zu Online, Klasse, Eltern-PIN) in einer Spalte über die ganze Breite,
+der Einrichtung, Eltern-PIN festlegen?, Online, Mehr zu Online, Klasse, Eltern-PIN) in einer Spalte über die ganze Breite,
 ohne „Quer halten“. Alle anderen Seiten bleiben quer ([ADR 0107](../decisions/0107-elternseiten-hochkant-und-testrunde.md)).
 
 **Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))

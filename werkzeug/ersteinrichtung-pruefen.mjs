@@ -21,14 +21,16 @@
  *        a  jede Seite der Einrichtung ohne Ueberlauf (Texte in der Tafel, nichts ueberlappt)
  *        b  der Wolf gruesst (Jubelbild, kleine Huepfer)
  *        c  Elternschranke falsch und richtig; Online ueber den vorhandenen Schalter an,
- *           Klasse gesetzt, Fehlerberichte aus; ohne Netz der Hinweis beim Online-Schalter
+ *           Klasse gesetzt, Fehlerberichte aus; ohne Netz der Hinweis beim Online-Schalter;
+ *           nach "Fertig" die Frage "Eltern-PIN festlegen?", "Später" (und Esc) ohne PIN weiter
  *        d  "Schon auf einem anderen Gerät gespielt?" fuehrt durch Schranke und Schalter
  *           in die Kopplung; mit den acht Bildern eines anderen Geraets ist das Profil da
  *        e  Neuladen nach dem Namen: Menue; Geraet mit Profil: Menue; ohne `?einrichtung`
  *           im Entwicklungsserver das Menue wie vorher (die anderen Pruefungen bauen darauf)
  *      und auf 390 x 844 hochkant (ADR 0107): die Elternseiten in der Spalte mit Lupe, kein
  *      Dreh-Hinweis, kleinste Schrift mindestens 12 Bildpunkte, nichts ausserhalb der Spalte, der
- *      Finger trifft durch die Lupe; dazu die Eltern-PIN (ADR 0106): festlegen, falsch, richtig,
+ *      Finger trifft durch die Lupe; dazu die Eltern-PIN (ADR 0106): im Schritt der Einrichtung
+ *      "Festlegen", falsch, richtig,
  *      Wartezeit nach drei falschen, "PIN vergessen?" mit Loeschen nach 24 Stunden
  *
  * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer": Canvas statt
@@ -418,8 +420,17 @@ try {
       await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
       await g.auf("fertig");
+      // Die Eltern-PIN wird aktiv angeboten (ADR 0106, Nachtrag): ein eigener kurzer Schritt, solange es keine gibt.
+      const pinKnoepfe = await g.namen();
+      pruefe((await g.seite()) === "einrichtungpin" && (await schritt(g)) === "pin" && await g.text("Eltern-PIN festlegen?")
+        && ["spaeter", "festlegen"].every((k) => pinKnoepfe.includes(k)) && (await g.gewaehlt()) === "festlegen",
+        "„Fertig“ ohne PIN: „Eltern-PIN festlegen?“ mit „Später“ und „Festlegen“, vorgewaehlt „Festlegen“");
+      await g.passt("„Eltern-PIN festlegen?“");
+      await g.foto(`dev-3h-pin-frage-${n}`);
+      await g.auf("spaeter");
+      pruefe((await g.seite()) === "einrichtunglos" && (await g.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin") ?? "null")?.pin ?? null`)) === null, "„Später“: ohne PIN weiter");
       pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!") && (await g.namen()).includes("menue"),
-        "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“, daneben „Zum Menü“");
+        "dann „Alles fertig!“, vorgewaehlt „Los geht's!“, daneben „Zum Menü“");
       pruefe(await g.werten(`${M}.ebene.list.some((o) => o.texture?.key === "wolf-winken" && o.anims?.currentAnim?.key === "wolf-winken:winken")`), "   dort winkt der Wolf noch einmal");
       // Das Blatt gibt es nur im Standard-Look. Traegt das Profil einen anderen (etwa von einem anderen Geraet
       // geholt), steht der Wolf - in seinem Look, wie jeder Profil-Wolf im Menue (ADR 0100).
@@ -449,6 +460,13 @@ try {
       await g.s("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
       await g.werten(`void ${M}.zeigen("klasse")`);
       await g.passt("die Klassenwahl");
+      await g.werten(`void ${M}.zeigen("einrichtungeltern")`);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtungpin", `${n}: Esc auf der Seite fuer Erwachsene heisst „Fertig“: die Frage nach der Eltern-PIN`);
+      await g.passt("„Eltern-PIN festlegen?“");
+      await g.foto(`dev-3h-pin-frage-${n}`);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtunglos" && (await g.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin") ?? "null")?.pin ?? null`)) === null, `${n}: Esc dort heisst „Später“: ohne PIN weiter`);
       await g.werten(`void ${M}.zeigen("einrichtunghand")`);
       await g.taste(...ESC);
       pruefe((await g.seite()) === "einrichtunglos", `${n}: Esc auf „Gib das Gerät …“ heisst „Später“`);
@@ -507,18 +525,22 @@ try {
       await g.auf("klasse");
       await seiteAnsehen("die Klassenwahl", "hoch-6-klasse");
       await g.auf("klasse-2");
-      await g.auf("pin");
-      pruefe((await g.seite()) === "pin", `${n}: „Festlegen“ fuehrt zur Eltern-PIN`);
-      await seiteAnsehen("die Eltern-PIN", "hoch-7-pin");
-      await g.auf("pin-neu");
+      await g.auf("fertig");
+      pruefe((await g.seite()) === "einrichtungpin" && (await g.gewaehlt()) === "festlegen", `${n}: „Fertig“: „Eltern-PIN festlegen?“ (ADR 0106, Nachtrag)`);
+      await seiteAnsehen("„Eltern-PIN festlegen?“", "hoch-7-pin-frage");
+      await g.auf("festlegen");
+      pruefe((await g.seite()) === "pinneu", `${n}: „Festlegen“ fuehrt zu den Ziffern`);
       await seiteAnsehen("eine neue PIN", "hoch-8-pin-neu");
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "einrichtungpin" && (await g.gewaehlt()) === "festlegen", `${n}: Esc bei den Ziffern: zurueck zur Frage`);
+      await g.auf("festlegen");
       for (const runde of [0, 1]) { for (const z of "0472") await g.auf(`ziffer-${z}`); await g.auf("pruefen"); if (!runde) await schlaf(100); }
       const pin = await g.werten(`JSON.parse(localStorage.getItem("fehntjer-woelfe:eltern-pin") ?? "null")?.pin ?? null`);
-      pruefe((await g.seite()) === "pin" && pin === "0472" && await g.text("Gespeichert."), `${n}: zweimal 0472 getippt: gespeichert (${pin})`);
-      await seiteAnsehen("die Eltern-PIN, festgelegt", "hoch-9-pin-gesetzt");
-      await g.taste(...ESC);
-      await g.auf("fertig");
-      pruefe((await g.seite()) === "einrichtunglos" && (await lupe()) === null, `${n}: „Fertig“: „Alles fertig!“ fuer das Kind, ohne Lupe`);
+      pruefe((await g.seite()) === "einrichtungpin" && pin === "0472" && await g.text("Eltern-PIN festgelegt") && (await g.gewaehlt()) === "weiter",
+        `${n}: zweimal 0472 getippt: gespeichert (${pin}), zurueck im Schritt mit „Weiter“`);
+      await seiteAnsehen("„Eltern-PIN festgelegt“", "hoch-9-pin-gesetzt");
+      await g.auf("weiter");
+      pruefe((await g.seite()) === "einrichtunglos" && (await lupe()) === null, `${n}: „Weiter“: „Alles fertig!“ fuer das Kind, ohne Lupe`);
       // Die Schranke fragt jetzt die PIN: falsch, dann richtig.
       await g.werten(`void ${M}.zeigen("einstellungen")`);
       await g.auf("erwachsene");
@@ -533,6 +555,11 @@ try {
       await g.auf("pruefen");
       pruefe((await g.seite()) === "erwachsene", `${n}: richtige PIN: „Für Erwachsene“`);
       await seiteAnsehen("„Für Erwachsene“ unter dem Zahnrad", "hoch-10b-erwachsene");
+      await g.auf("pin");
+      pruefe((await g.seite()) === "pin" && await g.text("Eine PIN ist festgelegt."), `${n}: dort „Eltern-PIN“: festgelegt, mit „PIN ändern“ und „PIN löschen“`);
+      await seiteAnsehen("die Eltern-PIN unter „Für Erwachsene“", "hoch-10d-pin");
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "erwachsene", `${n}: Esc: zurueck zu „Für Erwachsene“`);
       await g.auf("levelmaker-eltern");
       pruefe((await g.seite()) === "levelmakereltern" && (await g.namen()).includes("online-einschalten")
         && await g.text("Bauen geht nur mit „Online“, und „Online“ ist aus."), `${n}: Levelmaker fuer Eltern: ohne „Online“ der Satz und „Online einschalten“`);

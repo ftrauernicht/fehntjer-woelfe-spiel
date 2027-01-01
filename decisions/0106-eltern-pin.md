@@ -3,7 +3,7 @@
 - **Status:** Angenommen
 - **Datum:** 2027-01-01
 - **Ergänzt:** [0074](0074-elternschranke-zahl-als-wort.md) (die Zahl als Wort bleibt die Schranke ohne PIN und der Weg bei „PIN vergessen?“)
-- **Betrifft:** `src/logik/eltern-pin.ts` (neu), `src/spiel/elternschranke.ts`, `src/spiel/szene-menue.ts` (Schranke, Seiten „Eltern-PIN“, „Neue Eltern-PIN“, „PIN vergessen“, Zeile unter „Für Erwachsene“ und in der Ersteinrichtung), `src/spiel/szene-quiz.ts` (Schranke vor der Klassenwahl), `werkzeug/menue-pruefen.mjs`, `werkzeug/ersteinrichtung-pruefen.mjs`, `werkzeug/fehlerbericht-pruefen.mjs`, `docs/spielen.md`, `docs/dateien.md`, README
+- **Betrifft:** `src/logik/eltern-pin.ts` (neu), `src/spiel/elternschranke.ts`, `src/spiel/szene-menue.ts` (Schranke, Seiten „Eltern-PIN“, „Neue Eltern-PIN“, „PIN vergessen“, Zeile unter „Für Erwachsene“, Schritt „Eltern-PIN festlegen?“ der Ersteinrichtung), `src/spiel/szene-quiz.ts` (Schranke vor der Klassenwahl), `src/datenschutz.html` (Gerätespeicher), `werkzeug/menue-pruefen.mjs`, `werkzeug/ersteinrichtung-pruefen.mjs`, `werkzeug/fehlerbericht-pruefen.mjs`, `docs/spielen.md`, `docs/dateien.md`, README
 
 ## Kontext
 
@@ -86,7 +86,8 @@ hat keine Anmeldung und speichert keine echten Namen, Geburtsdaten oder Adressen
 
 - Mit PIN hält die Schranke auch ältere Kinder auf, solange sie die PIN nicht kennen. Eltern
   brauchen dann etwa drei Sekunden statt zehn.
-- Die Elternseite der Ersteinrichtung hat eine Zeile mehr. Mit allen fünf Zeilen (Online, Klasse,
+- Die Elternseite der Ersteinrichtung hat eine Zeile mehr (seit dem Nachtrag unten nicht mehr: dort
+  ein eigener Schritt). Mit allen fünf Zeilen (Online, Klasse,
   Fehlerberichte, Als App, Eltern-PIN) wird ihre Tafel höher, ebenso „Für Erwachsene“ mit sieben
   Zeilen; beide enden über der Tastenzeile. Die Werkzeuge prüfen gegen die Tafel, die die Seite
   gerade zeigt (`tafelMass` der Menüszene).
@@ -94,3 +95,29 @@ hat keine Anmeldung und speichert keine echten Namen, Geburtsdaten oder Adressen
 - Eine PIN, die das Kind kennt (etwa die des Handys), schützt nicht. Die Seite sagt deshalb:
   „Vier Ziffern, die Ihr Kind nicht kennt.“
 - In der nächsten Testrunde beobachten: Legen Eltern die PIN an? Wie oft wird „vergessen“ gemeldet?
+
+## Nachtrag 01.01.2027: Die Ersteinrichtung bietet die PIN aktiv an
+
+Entscheidung des Betreibers nach der ersten Fassung:
+
+1. **Ein eigener kurzer Schritt statt einer Zeile.** Nach „Fertig“ auf der Elternseite der
+   Ersteinrichtung (und nach Esc dort) fragt eine Seite „Eltern-PIN festlegen?“: „Dann kommt in den
+   Bereich für Erwachsene nur, wer die PIN kennt. Das ist sicherer als die Zahl-Aufgabe.“ Darunter
+   klein: „Sie gilt nur für dieses Gerät und verlässt es nie.“ Zwei Knöpfe: „Später“ und
+   „Festlegen“, vorgewählt „Festlegen“. Die Zeile „Eltern-PIN“ auf der Elternseite der Einrichtung
+   entfällt; die Seite hat wieder höchstens vier Zeilen (Online, Klasse, Fehlerberichte, Als App).
+2. **„Später“ geht ohne PIN weiter** zu „Alles fertig!“, Esc ebenso. Es gilt die Zahl-Aufgabe;
+   festlegen lässt sich die PIN jederzeit unter „Für Erwachsene“.
+3. **„Festlegen“** führt auf die Ziffern („Neue Eltern-PIN“, zweimal). Gespeichert, steht derselbe
+   Schritt als „Eltern-PIN festgelegt“ da: „Ab jetzt fragt die Schranke diese PIN. Ändern lässt sie
+   sich beim Zahnrad unter „Für Erwachsene“.“ mit „Weiter“. Esc bei den Ziffern führt zurück zur Frage.
+4. **Nur ohne PIN.** Gibt es auf dem Gerät schon eine PIN, führt „Fertig“ gleich zu „Alles fertig!“.
+5. Die Seite steht hochkant in der Spalte mit Lupe (ADR 0107), `data-einrichtung="pin"`.
+6. **Datenschutzerklärung:** Der Abschnitt zum Gerätespeicher nennt die PIN
+   (`fehntjer-woelfe:eltern-pin`): vier Ziffern, Fehlversuche, Wartezeit, Löschzeitpunkt nach
+   „vergessen“; nur auf dem Gerät, nie übertragen.
+
+Warum: Eine freiwillige Zeile zwischen drei Schaltern übersieht man leicht, und gerade beim ersten
+Start sitzt ein Erwachsener am Gerät. Eine eigene Frage mit „Später“ bleibt freiwillig und kostet
+eine Sekunde. `werkzeug/ersteinrichtung-pruefen.mjs` geht beide Wege: „Später“ (und Esc) ohne PIN,
+„Festlegen“ mit Rückkehr in den Schritt und „Weiter“, auf 1280 × 800, 844 × 390 und hochkant 390 × 844.

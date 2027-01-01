@@ -141,7 +141,7 @@ Datenschutz als eigene, am Handy lesbare Seiten, sobald die Angaben des Betreibe
 ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md)). Bis zu acht Profile je Gerät, Namen
 aus Wortlisten, keine freie Eingabe ([0047](decisions/0047-profile-auf-dem-geraet.md)). Beim ersten Start
 wählt das Kind den Namen seines Wolfs, danach stellen die Eltern auf einer Seite Online, die Klasse fürs
-Bonus-Quiz, Fehlerberichte, „Als App“ und die Eltern-PIN ein oder lassen es bei „Später“ ([0092](decisions/0092-ersteinrichtung.md)).
+Bonus-Quiz, Fehlerberichte und „Als App“ ein oder lassen es bei „Später“; danach bietet ein kurzer Schritt die Eltern-PIN an ([0092](decisions/0092-ersteinrichtung.md), [0106](decisions/0106-eltern-pin.md)).
 Am Handy hochkant stehen die Elternseiten in einer Spalte über die ganze Breite, ohne „Quer halten“
 ([0107](decisions/0107-elternseiten-hochkant-und-testrunde.md)). Im Fanshop
 kauft man mit Punkten aus dem Spiel Trikot, Schuhe, Kopfbedeckung, Augenfarbe, Fellfarbe und Muster,
