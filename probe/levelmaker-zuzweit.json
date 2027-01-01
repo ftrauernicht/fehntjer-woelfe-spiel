@@ -307,7 +307,7 @@
 {"t":"R|R","n":10},
 {"t":"RS|RS","n":2},
 {"t":"R|R","n":8}]},
-"tuer":{"wort":"Tür mit Riegel","kulisse":"strackholt","levelPruefsumme":"a70ddcca","ergebnis":{"ende":"geschafft","bilder":540,"rang":"platin","baelle":3,"endPruefsumme":"6d0552ba"},"folge":[
+"tuer":{"wort":"Tür mit Riegel","kulisse":"strackholt","levelPruefsumme":"081591f0","ergebnis":{"ende":"geschafft","bilder":550,"rang":"platin","baelle":3,"endPruefsumme":"c4c444b4"},"folge":[
 {"t":"RS|RS","n":2},
 {"t":"R|R","n":10},
 {"t":"RS|RS","n":2},
@@ -331,8 +331,8 @@
 {"t":"D|","n":15},
 {"t":"D|R","n":14},
 {"t":"D|RJ","n":62},
-{"t":"D|R","n":29},
-{"t":"D|L","n":34},
+{"t":"D|R","n":42},
+{"t":"D|L","n":39},
 {"t":"RS|RS","n":2},
 {"t":"R|R","n":10},
 {"t":"RS|RS","n":2},
@@ -379,5 +379,4 @@
 {"t":"R|R","n":10},
 {"t":"RS|RS","n":2},
 {"t":"R|R","n":10},
-{"t":"RS|RS","n":2},
-{"t":"R|R","n":8}]}}}
+{"t":"RS|RS","n":2}]}}}

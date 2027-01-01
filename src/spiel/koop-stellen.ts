@@ -209,10 +209,26 @@ export class KoopStellen {
       rb.checkCollision.down = rb.checkCollision.left = rb.checkCollision.right = false;
       return r;
     };
-    for (const [von, bis, oben, unten] of level.WAENDE ?? []) {
+    // Die Tuer mit Riegel aus dem Levelmaker: ueber ihr eine Mauer, so breit und hoch wie die der Raeuberleiter, darunter
+    // der Durchgang. Gemalt wie die Raeuberleiter: Klinker bis auf Hoehe der Pforte, an den Seiten ein Streifen davon,
+    // darunter die Tuer ueber die ganze Breite. Der Koerper der Tuer steht vorn und ist TUER_HOCH hoch wie jede Tuer,
+    // dahinter ist der Durchgang frei; ein Wolf geht auch unter der Pforte hindurch, nur Springen sieht man darin nicht.
+    const torMauer = (e: K.TuerEintrag) => (level.WAENDE ?? []).find(([von, bis, , unten]) => K.eigeneTuer(level, e)
+      && Math.abs(e.zeile - K.TUER_HOCH - unten) < 0.01 && von >= e.x - 0.01 && von <= e.x + 0.1 && bis - e.x > K.SPERRE.BREIT + 1);
+    const tore = new Map((level.TUEREN ?? []).map((e) => [e, torMauer(e)] as const));
+    for (const w of level.WAENDE ?? []) {
+      const [von, bis, oben, unten] = w;
       const x = W.k(von), y = W.k(oben), b = W.k(bis - von), h = W.k(unten - oben);
+      const tor = [...tore].find(([, m]) => m === w)?.[0];
+      if (tor) {
+        const x0 = W.k(tor.x), b0 = x + b - x0, boden = W.k(tor.zeile), pforte = boden - W.k(K.PFORTE_HOCH);
+        g(TIEFE.hinten).fillStyle(0x2a2124).fillRect(x0 + 6, pforte, b0 - 12, boden - pforte);
+        klinker(g(TIEFE.hinten + 0.8), x0, y, b0, pforte - y);
+        klinker(g(TIEFE.hinten + 0.8), x0, pforte, 6, boden - pforte);
+        klinker(g(TIEFE.hinten + 0.8), x0 + b0 - 6, pforte, 6, boden - pforte);
+      }
       // Aussen Backstein bis zum Boden, innen Holz.
-      if (unten >= level.BODEN_ZEILE && unten - oben > 8) klinker(g(TIEFE.hinten + 0.8), x, y, b, h);
+      else if (unten >= level.BODEN_ZEILE && unten - oben > 8) klinker(g(TIEFE.hinten + 0.8), x, y, b, h);
       else planken(g(TIEFE.hinten + 0.8), x, y, b, h);
       fest(x, y, b, h);
     }
@@ -222,13 +238,17 @@ export class KoopStellen {
     }
     for (const e of level.TUEREN ?? []) {
       const x = W.k(e.x), b = W.k(K.SPERRE.BREIT), unten = W.k(e.zeile), oben = unten - W.k(K.TUER_HOCH);
-      g(TIEFE.hinten + 0.9).fillStyle(0x2a2124).fillRect(x - 4, oben - 4, b + 8, unten - oben + 4);
+      if (K.eigeneTuer(level, e)) this.schild(e.x - 3.5, "tuer");
+      const mauer = tore.get(e);
+      // Unter einer Mauer reicht das Bild der Tuer ueber den ganzen Durchgang; sonst steht sie in ihrer Wand.
+      const tx = mauer ? x + 6 : x, tb = mauer ? W.k(mauer[1]) - x - 12 : b, ty = mauer ? unten - W.k(K.PFORTE_HOCH) : oben;
+      if (!mauer) g(TIEFE.hinten + 0.9).fillStyle(0x2a2124).fillRect(x - 4, oben - 4, b + 8, unten - oben + 4);
       const tuer = g(TIEFE.hinten + 0.95);
-      tuer.fillStyle(SCHEUNE_GRUEN).fillRect(0, 0, b, unten - oben);
+      tuer.fillStyle(SCHEUNE_GRUEN).fillRect(0, 0, tb, unten - ty);
       tuer.fillStyle(0x2f6a4b);
-      for (let fy = 12; fy < unten - oben - 6; fy += 16) tuer.fillRect(4, fy, b - 8, 3);
-      tuer.lineStyle(3, SCHWARZ).strokeRect(0, 0, b, unten - oben);
-      tuer.setPosition(x, oben);
+      for (let fy = 12; fy < unten - ty - 6; fy += 16) tuer.fillRect(4, fy, tb - 8, 3);
+      tuer.lineStyle(3, SCHWARZ).strokeRect(0, 0, tb, unten - ty);
+      tuer.setPosition(tx, ty);
       // Der Riegel: ein Hebel mit roter Kugel, wo man ihn umlegt.
       const rx = W.k(e.riegel + 0.5), ry = W.k(e.riegelZeile ?? e.zeile);
       g(TIEFE.hinten + 0.95).fillStyle(HOLZ_DUNKEL).fillRect(rx - 5, ry - 54, 10, 54).fillRect(rx - 16, ry - 6, 32, 6)
@@ -478,7 +498,7 @@ export class KoopStellen {
    * DAS SCHILD VOR JEDER STELLE: ein Pfahl, eine weisse Tafel im Stickerstil,
    * darauf die Stelle aus zwei echten Woelfen nachgestellt, darunter ein Wort.
    */
-  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse" | "sackaufzug" | "bremse",
+  private schild(xk: number, art: "raeuberleiter" | "platten" | "doppelpass" | "schleuse" | "sackaufzug" | "bremse" | "tuer",
                  zeile = this.level.BODEN_ZEILE, wall = false): void {
     const s = this.szene, boden = W.k(zeile), x = W.k(xk), bb = 150, bh = 132, oben = boden - 230;
     const g = s.add.graphics().setDepth(TIEFE.schild);
@@ -528,6 +548,17 @@ export class KoopStellen {
         zier.beginPath().moveTo(x + 30, oben + 56).lineTo(x + 30 + dx, oben + 56 + dy).strokePath();
       zier.fillStyle(0x3a3d42).fillCircle(x + 30, oben + 56, 7);
       zier.lineStyle(4, 0xbf0b02).beginPath().arc(x + 30, oben + 56, 50, Math.PI * 1.1, Math.PI * 1.6).strokePath();
+    } else if (art === "tuer") {
+      // Einer wartet vor der Tuer in der Mauer, der andere ist hinuebergekommen und steht am Riegel.
+      zier.fillStyle(KLINKER).fillRect(x - 20, oben + 30, 32, 70);
+      zier.fillStyle(SCHEUNE_GRUEN).lineStyle(2, SCHWARZ).fillRect(x - 16, oben + 66, 24, 34).strokeRect(x - 16, oben + 66, 24, 34);
+      zier.fillStyle(HOLZ_DUNKEL).fillRect(x + 22, oben + 74, 5, 26).fillRect(x + 16, oben + 97, 17, 4);
+      zier.fillStyle(0xbf0b02).fillCircle(x + 24.5, oben + 71, 6).strokeCircle(x + 24.5, oben + 71, 6);
+      wolf(-46, 100, "idle-00", 0.32);
+      wolf(48, 100, "idle-00", 0.32, true);
+      // Wer drueben am Riegel steht, macht die Tuer auf.
+      zier.lineStyle(4, 0xbf0b02).beginPath().arc(x - 2, oben + 34, 30, Math.PI * 1.1, Math.PI * 1.9).strokePath()
+        .fillStyle(0xbf0b02).fillTriangle(x + 18, oben + 10, x + 30, oben + 24, x + 16, oben + 26);
     } else if (art === "platten") {
       zier.fillStyle(0x8a9099).fillRect(x - 62, oben + 98, 40, 7).fillRect(x - 6, oben + 98, 40, 7);
       zier.fillStyle(HOLZ).fillRect(x + 44, oben + 22, 14, 82);
@@ -542,7 +573,7 @@ export class KoopStellen {
       s.add.image(x - 6, oben + 58, "kulisse", "ball").setScale(0.5).setDepth(TIEFE.schild + 0.1);
     }
     s.add.text(x, oben + bh - 6, { raeuberleiter: "Räuberleiter", platten: "Zwei Platten", doppelpass: "Doppelpass", schleuse: "Schleuse",
-      sackaufzug: "Sackaufzug", bremse: "Bremse" }[art], {
+      sackaufzug: "Sackaufzug", bremse: "Bremse", tuer: "Tür mit Riegel" }[art], {
       fontFamily: "system-ui, sans-serif", fontSize: "17px", fontStyle: "bold", color: "#18181b" })
       .setOrigin(0.5, 1).setDepth(TIEFE.schild + 0.1);
   }

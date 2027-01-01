@@ -88,3 +88,13 @@ musste `spielstand.ts` es einordnen (nur Anzeige); `zuzweit-pruefen` hatte das s
 anderen Arbeitszweigs mitten in dessen Messung. Mit `--ports 9311-9314` nur die eigenen. Die Prüfseite
 startet ihr Chromium über `server/pruefer/chromium.mjs` mit einem Profil `wolf-pruefer-<port>-…`; das
 trifft `mess-fenster-zu.mjs` nicht, ein hängengebliebenes muss man über seinen Debug-Port finden.
+
+## Eine Tür in einer breiten Mauer, von der Seite gesehen
+
+Die Tür mit Riegel sollte in einer Mauer stehen wie die Räuberleiter (3 Kacheln breit). Naheliegend wären
+Mauerstücke links und rechts der Tür bis zum Boden. Von der Seite gesehen versperren die aber den Weg: Wer
+durch die Tür geht, geht unter der ganzen Mauer hindurch. Die Räuberleiter löst das mit einer Pforte über
+die volle Breite; eine Tür (`TUEREN`) ist immer 0,7 Kacheln breit. Darum steht die Tür vorn, die Wand liegt
+als Sturz darüber, und dahinter ist der Durchgang frei. Die Fuge vorn (Wand 0,05 Kacheln rechts der Tür)
+bleibt, sonst bleibt hängen, wer vom Kopf des anderen an der Tür hochspringt. Damit es nach Mauer aussieht,
+ist die Tür nur so hoch gemalt wie die Pforte (2,4 statt 3,6 Kacheln); hindurch geht ein Wolf trotzdem.
