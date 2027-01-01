@@ -427,14 +427,16 @@ async function statistikZeigen() {
 
 // --- ANONYME ZAEHLER (Stufe 3, ADR 0103) ----------------------------------------------
 
-let zaehlerTage = 7, zaehlerTeil = "allein";
+/** Zeitraum: 7, 30 oder 90 Tage aus den Tagessummen, oder "jahre": 104 Wochen, je Woche (ADR 0103, Nachtrag). */
+let zaehlerZeitraum = 7, zaehlerTeil = "allein";
+const ZEITRAEUME = [[7, "7 Tage"], [30, "30 Tage"], [90, "90 Tage"], ["jahre", "2 Jahre"]];
 const zaehlerBereich = el("div", { id: "zaehler" });
 
 async function zaehlerLaden() {
   const nav = zustand.nav;
   zaehlerBereich.replaceChildren(el("p", { class: "leise" }, "Lädt die anonymen Zähler …"));
   try {
-    const z = await api("/api/zaehler", { tage: zaehlerTage });
+    const z = await api("/api/zaehler", zaehlerZeitraum === "jahre" ? { wochen: 104 } : { tage: zaehlerZeitraum });
     if (nav === zustand.nav) zaehlerZeichnen(z);
   } catch (f) { if (!(f instanceof ApiFehler && f.status === 401)) zaehlerBereich.replaceChildren(meldung(f.message)); }
 }
@@ -443,17 +445,30 @@ const prozent = (x) => (x === null || x === undefined ? "–" : `${Math.round(x 
 
 function zaehlerZeichnen(z) {
   const zeitraum = el("div", { class: "umschalter", role: "group", "aria-label": "Zeitraum" },
-    [7, 30, 90].map((t) => el("button", { type: "button", "aria-pressed": String(t === zaehlerTage), onclick: () => { zaehlerTage = t; void zaehlerLaden(); } }, `${t} Tage`)));
+    ZEITRAEUME.map(([t, w]) => el("button", { type: "button", "aria-pressed": String(t === zaehlerZeitraum), onclick: () => { zaehlerZeitraum = t; void zaehlerLaden(); } }, w)));
+  const jeWoche = z.einheit === "woche";
   const teil = el("div", { class: "umschalter", role: "group", "aria-label": "Allein oder zu zweit" },
     [["allein", "Allein"], ["zusammen", "Zu zweit"]].map(([t, w]) => el("button", { type: "button", "aria-pressed": String(t === zaehlerTeil),
       onclick: () => { zaehlerTeil = t; zaehlerZeichnen(z); } }, w)));
   const level = z.level.filter((l) => l.teil === zaehlerTeil);
-  const kopf = el("p", { class: "leise klein" }, `Seit ${tag(Date.parse(z.ab))}. Tagessummen der Geräte mit „Online“, ohne Profil und ohne IP. `
-    + `Jede Gruppe mit weniger als ${z.schwelle} Meldungen (Gerät und Tag) bleibt verborgen. Nur ansehen, keine Ausfuhr.`);
+  const kopf = el("p", { class: "leise klein" }, jeWoche
+    ? `Seit ${z.abKw} (${tag(Date.parse(z.ab))}). Die letzten 90 Tage aus den Tagessummen, ältere aus den Wochensummen (ISO-Woche, UTC), `
+      + `je Woche zusammengezählt; nach zwei Jahren gelöscht. Ohne Profil und ohne IP. Jede Gruppe mit weniger als ${z.schwelle} Meldungen `
+      + "(Gerät und Tag) bleibt verborgen, auch je Woche. Nur ansehen, keine Ausfuhr."
+    : `Seit ${tag(Date.parse(z.ab))}. Tagessummen der Geräte mit „Online“, ohne Profil und ohne IP. `
+      + `Jede Gruppe mit weniger als ${z.schwelle} Meldungen (Gerät und Tag) bleibt verborgen. Nur ansehen, keine Ausfuhr.`);
+  const treffReihe = jeWoche ? z.treff.wochen : z.treff.tage;
   // replaceChildren kennt kein null (es schriebe "null" hin): darum gefiltert.
   zaehlerBereich.replaceChildren(...[
     el("h2", { class: "abschnitt-titel" }, "Anonyme Zähler"), kopf, zeitraum,
-    z.eingerichtet ? null : meldung("Die Zähler sind noch nicht eingerichtet (Abgleich ab statistik-1 und Leitstand ab zaehler-1).", "hinweis"),
+    z.eingerichtet ? null : meldung(jeWoche ? "Die Wochensummen sind noch nicht eingerichtet (Abgleich ab statistik-2 und Leitstand ab zaehler-2)."
+      : "Die Zähler sind noch nicht eingerichtet (Abgleich ab statistik-1 und Leitstand ab zaehler-1).", "hinweis"),
+    jeWoche && z.eingerichtet ? karte("Verlauf je Woche",
+      wochenBalken(z.verlauf),
+      el("div", { class: "achse leise klein" }, el("span", {}, z.verlauf[0]?.kw ?? ""), el("span", {}, z.verlauf.at(-1)?.kw ?? "")),
+      el("div", { class: "zahlen" }, zahlKachel(zelle(z.meldungen), "Meldungen"),
+        zahlKachel(zahl(z.verlauf.filter((w) => w.meldungen === null || w.meldungen > 0).length), "Wochen mit Meldungen")),
+      el("p", { class: "leise klein" }, "Je Woche: hell die Anläufe aller Level, dunkel die davon im Ziel. Grau: unter 5 Meldungen, ohne Zahl.")) : null,
     karte("Wo der Wolf „Aus!“ ist", teil,
       el("p", { class: "leise klein" }, "Je Level ein Streifen von links (Start) nach rechts (Stadion), ein Feld je 10 Kacheln. Je dunkler, desto öfter Aus. Schraffiert: unter 5."),
       level.length ? el("div", { class: "waerme-liste" }, level.map(waermeStreifen)) : el("p", { class: "leise" }, "Noch keine Meldungen.")),
@@ -468,15 +483,15 @@ function zaehlerZeichnen(z) {
           el("td", { class: "r" }, l.todeGesamt === null ? "–" : zahl(l.todeGesamt))))))),
       el("p", { class: "leise klein" }, "Abbruch: Anläufe, die nicht im Stadion ankamen. Aus: wie oft der Wolf „Aus!“ war. Nur die aktuelle Fassung jedes Levels; ältere Fassungen (anderer Spielstand) zählen getrennt.")),
     el("div", { class: "raster zwei" },
-      karte("Treff: Räume je Tag",
+      karte(jeWoche ? "Treff: Räume je Woche" : "Treff: Räume je Tag",
         z.treffAbgeholt ? null : el("p", { class: "leise klein" }, "Der Leitstand holt keine Zahlen beim Treff ab (LEITSTAND_TREFF fehlt)."),
-        z.treff.tage.length ? treffBalken(z.treff.tage) : el("p", { class: "leise" }, "Noch keine Zahlen."),
+        treffReihe.length ? treffBalken(treffReihe, jeWoche) : el("p", { class: "leise" }, "Noch keine Zahlen."),
         el("div", { class: "zahlen" }, zahlKachel(zelle(z.treff.geoeffnet), "Räume geöffnet"), zahlKachel(zelle(z.treff.zuzweit), "davon zu zweit"))),
       karte("Spielversionen",
         z.baue.liste.length ? el("ol", { class: "liste" }, z.baue.liste.map((b) => el("li", {}, el("div", { class: "zeilenkopf" },
           el("span", { class: "code" }, b.bau), el("span", { class: "wert" }, zahl(b.meldungen)))))) : el("p", { class: "leise" }, "Noch nichts mit mindestens 5."),
         z.baue.weitereUnterSchwelle ? el("p", { class: "leise klein" }, `${z.baue.weitereUnterSchwelle} weitere unter 5, nicht gezeigt.`) : null,
-        el("p", { class: "leise klein" }, "Meldungen je Version (Gerät und Tag).")))].filter(Boolean));
+        el("p", { class: "leise klein" }, jeWoche ? "Meldungen je Version (Gerät und Tag) in den zwei Jahren." : "Meldungen je Version (Gerät und Tag).")))].filter(Boolean));
 }
 
 /** Ein Level als Streifen der Waermekarte: ein Feld je Abschnitt, Rot nach Anzahl, schraffiert unter 5. */
@@ -510,15 +525,42 @@ function waermeStreifen(l) {
     svg);
 }
 
-/** Raeume im Treff je Tag: geoeffnet hell, zu zweit dunkel. */
-function treffBalken(tage) {
+/** Je Woche Anlaeufe (hell) und im Ziel (dunkel), grau ohne Zahl unter 5 Meldungen; eine Woche ohne Meldung bleibt leer. */
+function wochenBalken(wochen) {
+  const ns = "http://www.w3.org/2000/svg", b = 300, h = 60, w = b / Math.max(wochen.length, 7);
+  const hoch = Math.max(5, ...wochen.map((x) => x.angefangen ?? 0));
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Anläufe und im Ziel je Woche");
+  svg.setAttribute("class", "verlauf");
+  wochen.forEach((x, i) => {
+    const text = `${x.kw} (ab ${tag(Date.parse(x.woche))}): ${x.meldungen === null ? "unter 5 Meldungen" : x.meldungen === 0 ? "keine Meldungen"
+      : `${zahl(x.meldungen)} Meldungen, ${zahl(x.angefangen)} Anläufe, ${zahl(x.geschafft)} im Ziel`}`;
+    const reihe = x.meldungen === null ? [[null, "#8a909955"]] : x.meldungen === 0 ? [] : [[x.angefangen, "#bf0b0255"], [x.geschafft, "#bf0b02"]];
+    for (const [wert, farbe] of reihe) {
+      const r = document.createElementNS(ns, "rect"), hh = wert === null ? 3 : Math.max(1, (wert / hoch) * (h - 2));
+      r.setAttribute("x", String(i * w + 0.25)); r.setAttribute("width", String(Math.max(0.5, w - 0.5)));
+      r.setAttribute("y", String(h - hh)); r.setAttribute("height", String(hh)); r.setAttribute("fill", farbe);
+      const tt = document.createElementNS(ns, "title");
+      tt.textContent = text;
+      r.append(tt);
+      svg.append(r);
+    }
+  });
+  return svg;
+}
+
+/** Raeume im Treff je Tag (oder je Woche): geoeffnet hell, zu zweit dunkel. */
+function treffBalken(tage, jeWoche = false) {
   const ns = "http://www.w3.org/2000/svg", b = 300, h = 60, w = b / Math.max(tage.length, 7);
   const hoch = Math.max(5, ...tage.map((t) => t.geoeffnet ?? 0));
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Räume im Treff je Tag");
+  svg.setAttribute("aria-label", jeWoche ? "Räume im Treff je Woche" : "Räume im Treff je Tag");
   svg.setAttribute("class", "verlauf");
   tage.forEach((t, i) => {
     for (const [wert, farbe] of [[t.geoeffnet, "#bf0b0255"], [t.zuzweit, "#bf0b02"]]) {
@@ -526,7 +568,7 @@ function treffBalken(tage) {
       r.setAttribute("x", String(i * w + 1)); r.setAttribute("width", String(Math.max(1, w - 2)));
       r.setAttribute("y", String(h - hh)); r.setAttribute("height", String(hh)); r.setAttribute("fill", wert === null ? "#8a909955" : farbe);
       const tt = document.createElementNS(ns, "title");
-      tt.textContent = `${tag(Date.parse(t.tag))}: ${t.geoeffnet === null ? "unter 5" : t.geoeffnet} geöffnet, ${t.zuzweit === null ? "unter 5" : t.zuzweit} zu zweit`;
+      tt.textContent = `${jeWoche ? t.kw : tag(Date.parse(t.tag))}: ${t.geoeffnet === null ? "unter 5" : t.geoeffnet} geöffnet, ${t.zuzweit === null ? "unter 5" : t.zuzweit} zu zweit`;
       r.append(tt);
       svg.append(r);
     }

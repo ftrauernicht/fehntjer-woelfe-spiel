@@ -94,8 +94,9 @@ fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:
 <dt>Anonyme Zähler</dt>
 <dd>Nur wenn „Online“ an ist: je Tag und Level, wie oft es angefangen und geschafft wurde und an
 welchen Stellen der Wolf „Aus!“ war (in Abschnitten von zehn Kacheln), dazu die Version des Spiels.
-Für das Gerät, nicht für ein Profil. Ein abgeschlossener Tag geht an den Spiel-Dienst (siehe
-„Anonyme Zähler“ unten) und ist danach weg, spätestens nach 14 Tagen auch ohne Verbindung. Wird
+Für das Gerät, nicht für ein Profil. Ein abgeschlossener Tag geht an den Spiel-Dienst, der ihn nur
+in den Summen aller Geräte aufbewahrt (siehe „Anonyme Zähler“ unten), und ist danach auf dem Gerät
+weg, spätestens nach 14 Tagen auch ohne Verbindung. Wird
 „Online“ ausgeschaltet, ist alles sofort weg. Schlüssel <code>fehntjer-woelfe:statistik</code>.</dd>
 <dt>Level aus dem Levelmaker</dt>
 <dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
@@ -233,12 +234,14 @@ verlässt.</p>
 und geschafft wurde, an welchen Stellen der Wolf „Aus!“ war, allein oder zu zweit, und die Version
 des Spiels. Diese Meldung trägt keine Kennung des Profils, keinen Namen und keine Kennung des Geräts
 und wird ohne Cookie gesendet. Der Spiel-Dienst zählt sie zu den Tagessummen aller Geräte dazu und
-speichert die einzelne Meldung nicht, auch nicht die IP-Adresse. Die Tagessummen werden nach
-90 Tagen gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen mindestens fünf Meldungen
-beigetragen haben.</p>
+speichert die einzelne Meldung nicht, auch nicht die IP-Adresse. Nach 90 Tagen fasst er die
+Tagessummen zu Wochensummen zusammen (je Kalenderwoche); einzelne Tage gibt es danach nicht mehr.
+Die Wochensummen werden nach zwei Jahren gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen
+mindestens fünf Meldungen beigetragen haben, auch bei den Wochensummen.</p>
 <p>Der Treff zählt, wie viele Räume je Tag geöffnet wurden und in wie viele ein zweites Kind kam,
 nur als zwei Zahlen je Tag im Arbeitsspeicher, ohne Raumcode und ohne IP-Adresse. Der
-Verwaltungsbereich des Betreibers holt diese Zahlen ab und bewahrt sie 90 Tage auf.</p>
+Verwaltungsbereich des Betreibers holt diese Zahlen ab und bewahrt sie 90 Tage je Tag auf, danach
+nur noch als Summe je Kalenderwoche; diese Wochensummen löscht er nach zwei Jahren.</p>
 
 <h3>Rückfragenummer</h3>
 <p>Bei eingeschaltetem „Online“ zeigt das Spiel unter Zahnrad, „Für Erwachsene“, „Profile“ zu

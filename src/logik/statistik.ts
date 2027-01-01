@@ -72,6 +72,27 @@ export const tagVon = (ms: number): string => new Date(ms).toISOString().slice(0
 const tagMs = (tag: string): number => Date.parse(`${tag}T00:00:00Z`);
 const istTag = (t: unknown): t is string => typeof t === "string" && TAG_FORM.test(t) && tagVon(tagMs(t)) === t;
 
+/**
+ * Die ISO-Woche (UTC) eines Tages, benannt nach ihrem Montag (JJJJ-MM-TT): So heissen die
+ * Wochensummen im Dienst (ADR 0103, Nachtrag). Dieselbe Rechnung steht als SQL in
+ * server/statistik.mjs und server/leitstand/schema.mjs.
+ */
+export const wocheVon = (tag: string): string => {
+  const ms = tagMs(tag);
+  return tagVon(ms - ((new Date(ms).getUTCDay() + 6) % 7) * TAG_MS);
+};
+
+/** Ab welcher Woche (Montag) die letzten `wochen` Wochen reichen, die laufende mitgezaehlt. */
+export const wochenAb = (jetzt: number, wochen: number): string =>
+  tagVon(tagMs(wocheVon(tagVon(jetzt))) - (wochen - 1) * 7 * TAG_MS);
+
+/** Kalenderwoche nach ISO 8601 zu einem Montag: Das Jahr ist das ihres Donnerstags. */
+export function kalenderwoche(montag: string): { jahr: number; kw: number } {
+  const donnerstag = tagMs(montag) + 3 * TAG_MS;
+  const jahr = new Date(donnerstag).getUTCFullYear();
+  return { jahr, kw: 1 + Math.floor((donnerstag - Date.UTC(jahr, 0, 1)) / (7 * TAG_MS)) };
+}
+
 /** In welchem Abschnitt eine Stelle liegt (x in Kacheln). */
 export const abschnittVon = (kachelX: number): number =>
   Math.max(0, Math.min(STAT_GRENZEN.abschnitte - 1, Math.floor((Number.isFinite(kachelX) ? kachelX : 0) / ABSCHNITT_KACHELN)));
