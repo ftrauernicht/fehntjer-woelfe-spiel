@@ -387,6 +387,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node werkzeug/zuzweit-pruefen.mjs --port 9866
 
+      - name: Jeder Profil-Wolf im eigenen Look
+        # ADR 0100: Menue, Wer spielt?, Zu zweit, Pause, Profilwechsel, Fanshop, ohne Artikel,
+        # Bestenliste - Texturnamen und Bildpunkte.
+        if: ${{ !cancelled() }}
+        run: node werkzeug/eigener-wolf-pruefen.mjs --port 9876
+
       - name: Bonus-Quiz im Browser
         # Knopf am Ziel, fuenf Fragen, Bonus, Tagesgrenze, Ueben, zu zweit ohne Quiz, Elternbereich.
         if: ${{ !cancelled() }}

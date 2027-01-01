@@ -38,6 +38,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     dazu die kleinen Blaetter wolf-titel
                                     (Standbilder) und wolf-winken (eigene
                                     Animation, nicht im Atlas) fuers Menue
+                 titel-karten.mjs   Bereichs-, Augen- und Musterkarten nur fuer
+                                    wolf-titel, damit das Menue Looks rechnen
+                                    kann (laeuft mit npm run atlas, ADR 0100)
                  symbol.mjs         App-Symbol und Manifest fuer den
                                     Home-Bildschirm (laeuft mit npm run atlas);
                                     legt docs/link-vorschau.png mit dazu
@@ -55,6 +58,9 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     CPU, Tipp bis Markierung und Vorschau, lange Aufgaben,
                                     mit --fotos eine Bildfolge (ADR 0085)
                  fanshop-laden-pruefen.mjs der Laden mit Tasten, Maus, Finger und Gamepad
+                 eigener-wolf-pruefen.mjs jeder Profil-Wolf im eigenen Look: Menue,
+                                    Zu zweit, Pause, Bestenliste (ADR 0100)
+                 menue-start-messen.mjs Zeit bis zum ersten Menuebild und bis zum Look
                  fanshop-kombinationen.mjs jede Kombination im Browser gerechnet und geprueft (ADR 0081)
                  fanshop-film.mjs   Looks in Bewegung: laufende Bilder und Streifen
                  webp-bauen.mjs     ausgelieferte WebP neben jedes PNG (ADR 0056;

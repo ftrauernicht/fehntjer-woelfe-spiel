@@ -25,6 +25,8 @@
  *    wieder in "Allein" und findet sich selbst.
  * 3d. Zu zweit (ADR 0086): Paar-Eintraege mit beiden Namen ("A & B", mit Gast
  *    "A & Gast"), der Eintrag mit dem eigenen Profil ist hervorgehoben.
+ *    Der Wolf traegt dabei Gruen und Kappe (ADR 0100): Der Look geht mit, steht in
+ *    der Liste vor dem Namen - und der Pruefer traegt den Lauf trotzdem ein.
  * 4. Profil geloescht: die Laeufe auf dem Geraet auch.
  * 5. `?level=` schreibt nichts mit.
  */
@@ -35,6 +37,8 @@ import { pglite } from "../server/datenbank.mjs";
 import { arbeiterStarten } from "../server/pruefer/arbeiter.mjs";
 import { chromiumStarten } from "../server/pruefer/chromium.mjs";
 import { laufAusArchiv, LAUF } from "./bestenliste-laeufe.mjs";
+import { LOOK_GRUEN, standMit } from "./look-profile.mjs";
+import { alsText } from "../src/logik/fanshop.ts";
 
 const arg = (name, vor) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : vor; };
 const PORT = Number(arg("--port", 9540));
@@ -192,6 +196,9 @@ try {
   // Ohne Arbeiter wartet der Lauf, wie wenn die Pruefung dauert: Er muss trotzdem gleich in der Liste stehen.
   await arbeiter.schliessen();
   arbeiter = null;
+  // Der Wolf im Look aus dem Fanshop (ADR 0100): Physik und Pruefung kennen ihn nicht.
+  await werten(`(async () => { const f = await ${MODUL("fanshop-ablage")}, l = await import("/logik/fanshop.ts");
+    f.fanshopMerken(l.lesen(${jsWert(alsText(standMit(LOOK_GRUEN), Date.now()))})); })()`);
   const weg = laufAusArchiv("probe", "durchkommer");
   const masken = [...LAUF.laufPruefen(weg).daten.masken];
   await werten(`messhaken.scene.getScenes(true)[0].scene.start("probe", { level: "probe" })`);
@@ -228,7 +235,8 @@ try {
   const imBuch = await mod(`const e = (await la.eintraege(${jsWert(id)})).find((e) => e.level === "probe"); return e && { nr: e.nr, status: e.status, bilder: e.offen?.bilder };`);
   pruefe(imBuch && (imBuch.nr !== null || imBuch.bilder === ganz.bilder), `abgelegt mit ${imBuch?.bilder ?? "(schon eingereicht)"} Bildern, Status ${imBuch?.status}`);
   pruefe(await bis(`(await la.eintraege(${jsWert(id)})).some((e) => e.level === "probe" && e.nr !== null)`), "eingereicht");
-  const w = (await db.abfrage("SELECT status, vorab_rang, vorab_baelle, vorab_zeit_ms FROM bestenliste_lauf WHERE profil = $1 AND level = 'probe'", [id])).rows[0];
+  const w = (await db.abfrage("SELECT status, vorab_rang, vorab_baelle, vorab_zeit_ms, look FROM bestenliste_lauf WHERE profil = $1 AND level = 'probe'", [id])).rows[0];
+  pruefe(w?.look === JSON.stringify(Object.values(LOOK_GRUEN)), `der Look ging mit: ${w?.look}`);
   pruefe(w?.status === "wartet" && w.vorab_rang === 1 && w.vorab_baelle === 11, `beim Dienst: ${w?.status}, vorlaeufig mit den Werten des Geraets (Bronze, ${w?.vorab_baelle} Baelle, ${w?.vorab_zeit_ms} ms)`);
   await werten(`messhaken.scene.start("bestenliste", { level: "probe", kategorie: "allein" })`);
   pruefe(await bis(`(() => { const s = messhaken.scene.getScene("bestenliste"); return s.zustand === "da" && s.liste?.eigen?.vorlaeufig && s.liste.eigen.platz === 1; })()`),
@@ -253,6 +261,10 @@ try {
   const eigen = await werten(`(() => { const s = messhaken.scene.getScene("bestenliste"); return { zeile: s.liste.eintraege[0], status: s.eigene.find((e) => e.level === "probe")?.status }; })()`);
   pruefe(eigen.zeile?.eigen && /^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]+ \d+ · \d{4}$/.test(eigen.zeile.name) && eigen.status === "eingetragen",
     `Zeile: ${eigen.zeile?.name}, eigener Lauf „${eigen.status}“`);
+  const lookDa = await bis(`messhaken.scene.getScene("bestenliste").woelfe.fertig()`, 8000);
+  const vorName = await werten(`messhaken.scene.getScene("bestenliste").ebene.list.find((o) => o.name === "zeile-0-wolf-0")?.texture.key ?? null`);
+  pruefe(JSON.stringify(eigen.zeile?.look) === JSON.stringify(Object.values(LOOK_GRUEN)) && lookDa && vorName?.startsWith("wolf~"),
+    `vor dem Namen der Wolf im Look des Laufs (${JSON.stringify(eigen.zeile?.look)}, Textur ${vorName})`);
   await foto("5-liste");
   // Gamepad gibt es im kopflosen Browser nicht; Tastatur reicht fuer die Wahl: Kategorie und Level wechseln.
   await werten(`(() => { const s = messhaken.scene.getScene("bestenliste"); s.fokus(s.knoepfe.findIndex((k) => k.name === "level-vor")); })()`);

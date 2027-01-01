@@ -8,6 +8,11 @@
  * was aus den eigenen Laeufen geworden ist: noch nicht eingereicht, wird
  * geprueft, eingetragen, nicht anerkannt.
  *
+ * Vor jedem Namen steht der Wolf in dem Look, den er bei diesem Lauf trug, zu zweit
+ * beide (ADR 0100): Kopf und Trikot aus dem kleinen Atlas, umgefaerbt wie im Menue.
+ * Auch der eigene Eintrag zeigt den Look des Laufs, nicht den von heute - die Zeile
+ * erzaehlt, wie dieser Lauf war.
+ *
  * Ein Lauf, den der Dienst noch nicht nachgespielt hat, steht schon mit den
  * Werten des Geraets in der Liste, mit einer kleinen Sanduhr davor und etwas
  * blasser (ADR 0080). Unter der Tafel erklaert die Sanduhr sich selbst
@@ -34,6 +39,10 @@ import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
 import { menueLaden } from "./laden.js";
 import { ladeanzeigeAnhaengen } from "./ladeanzeige.js";
 import { mittigHalten, RAND } from "./buehne.js";
+import { KATALOG } from "../logik/fanshop-katalog.js";
+import { lookAusKennungen } from "../logik/look-teilen.js";
+import type { Look } from "../logik/fanshop.js";
+import { ProfilWoelfe, TITEL } from "./profil-wolf.js";
 
 const SCHRIFT = "system-ui, sans-serif";
 const ROT = 0xbf0b02, SCHWARZ = 0x18181b, WEISS = 0xffffff;
@@ -43,8 +52,15 @@ const SAND = 0xe0a020;
 const BODEN_Y = 640;
 const RING = { abstand: 6, dicke: 6 };
 const TAFEL = { x: 640, y: 432, breite: 1000, hoehe: 356 };
-/** Platz fuer den Namen bis vor Sanduhr und Pokal. */
-const NAME_BREITE = 495;
+/** Wo der Name anfaengt und wie weit er bis vor Sanduhr und Pokal reichen darf. */
+const NAME_LINKS = 214, NAME_ENDE = 709;
+/**
+ * Der Wolf vor dem Namen: nur Kopf und Trikot (Ausschnitt aus "idle-00"), so hoch wie
+ * eine Zeile. Ganz waere sein Kopf kaum vier Bildpunkte gross.
+ */
+const BUESTE = { x: 8, y: 4, breite: 164, hoehe: 182, hoch: 30, abstand: 4 };
+/** Hoechstens so viele verschiedene Looks rechnet die Liste: zwei je Zeile (ADR 0100). */
+const LOOKS_HOECHSTENS = 20;
 const POKAL: Record<Rang, string> = { bronze: "pokal-bronze", silber: "pokal-silber", gold: "pokal-gold", platin: "pokal-gold" };
 const RANG_WORT: Record<Rang, string> = { bronze: "Bronze", silber: "Silber", gold: "Gold", platin: "Platin" };
 
@@ -78,6 +94,8 @@ export class SzeneBestenliste extends Phaser.Scene {
   /** Antworten, die zu einer frueheren Wahl gehoeren, werden verworfen. */
   private anfrageNr = 0;
   private pad = { richtung: null as Richtung | null, seit: 0, a: false, b: false };
+  /** Die Woelfe vor den Namen (ADR 0100). */
+  woelfe!: ProfilWoelfe;
 
   constructor() { super("bestenliste"); }
 
@@ -100,6 +118,7 @@ export class SzeneBestenliste extends Phaser.Scene {
       fontFamily: SCHRIFT, fontSize: "50px", fontStyle: "bold", color: "#ffffff", stroke: "#18181b", strokeThickness: 10,
     }).setOrigin(0.5);
     this.ebene = this.add.container(0, 0).setDepth(10);
+    this.woelfe = new ProfilWoelfe(this, ["idle-00"], "bestenliste-look", LOOKS_HOECHSTENS);
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
@@ -175,6 +194,7 @@ export class SzeneBestenliste extends Phaser.Scene {
       .setStroke("#18181b", 5).setVisible(tastenHinweise());
     const i = this.knoepfe.findIndex((k) => k.name === vorher);
     this.fokus(i >= 0 ? i : 0);
+    this.woelfe.aufraeumen();
   }
 
   /**
@@ -203,9 +223,14 @@ export class SzeneBestenliste extends Phaser.Scene {
       const v = !!e.vorlaeufig, stark = v ? BLASS : "#18181b", leise = v ? BLASS : "#3a3f46";
       if (e.eigen) this.neu(this.add.rectangle(640, y, TAFEL.breite - 40, zeile - 2, 0xfde8e7).setRounded(8));
       this.schrift(190, y, `${e.platz}.`, 22, { fett: true, ursprung: [1, 0.5], farbe: stark });
+      // Vor dem Namen die Woelfe im Look ihres Laufs; zu zweit einer je Name, der Gast im ausgelieferten.
+      const looks: unknown[] = this.kategorie === "zuzweit" ? (Array.isArray(e.looks) ? e.looks : []) : [e.look];
+      const zahl = this.kategorie === "zuzweit" ? Math.max(2, e.namen?.length ?? 2) : 1;
+      let links = NAME_LINKS;
+      for (let w = 0; w < zahl; w++) links = this.buestePlatz(links, y, lookAusKennungen(looks[w] ?? [], KATALOG), v, `zeile-${i}-wolf-${w}`);
       // Zu zweit stehen zwei Namen in der Zeile (ADR 0086): Passt es nicht, wird die Schrift kleiner.
-      const name = this.schrift(214, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5], farbe: stark });
-      for (let g = 21; name.width > NAME_BREITE && g >= 15; g--) name.setFontSize(g);
+      const name = this.schrift(links + 4, y, e.name, 22, { fett: !!e.eigen, ursprung: [0, 0.5], farbe: stark });
+      for (let g = 21; name.width > NAME_ENDE - links - 4 && g >= 15; g--) name.setFontSize(g);
       if (v) this.sanduhr(728, y, 24);
       this.pokal(e.rang, 760, y, 24);
       this.schrift(784, y, RANG_WORT[e.rang], 20, { ursprung: [0, 0.5], farbe: leise });
@@ -329,6 +354,16 @@ export class SzeneBestenliste extends Phaser.Scene {
     g.fillStyle(SCHWARZ);
     g.fillRoundedRect(x - b - 3, y - h, 2 * b + 6, kappe, 1);
     g.fillRoundedRect(x - b - 3, y + h - kappe, 2 * b + 6, kappe, 1);
+  }
+
+  /** Ein Wolf als Bueste, links bei `links`, mittig in der Zeile `y`. Gibt zurueck, wo es danach weitergeht. */
+  private buestePlatz(links: number, y: number, look: Look, blass: boolean, name: string): number {
+    const k = BUESTE.hoch / BUESTE.hoehe;
+    const b = this.neu(this.add.image(links - BUESTE.x * k, y - BUESTE.hoch / 2 - BUESTE.y * k, TITEL, "idle-00"))
+      .setOrigin(0, 0).setScale(k).setCrop(BUESTE.x, BUESTE.y, BUESTE.breite, BUESTE.hoehe).setName(name);
+    if (blass) b.setAlpha(0.6);
+    this.woelfe.bild(b, look);
+    return links + BUESTE.breite * k + BUESTE.abstand;
   }
 
   private pokal(rang: Rang, x: number, y: number, hoehe: number): void {
