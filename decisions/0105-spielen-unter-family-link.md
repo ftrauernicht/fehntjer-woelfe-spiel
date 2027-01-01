@@ -84,8 +84,8 @@ verifizierten Entwicklern stammen. Für Eltern kein gangbarer Weg.
 3. **Ob und wo das Spiel auf die Anleitung verweist, entscheidet der Betreiber** in einem eigenen
    Schritt. Dieses ADR ändert das Spiel nicht.
 4. **Kein Store-Eintrag als TWA (B).** Er löst das Problem nicht.
-5. **C nur, wenn Rückmeldungen zeigen, dass A nicht reicht**, und erst, wenn Impressum und
-   Datenschutzerklärung ausgeliefert sind. Dann eine WebView-Hülle, keine TWA, mit einem eigenen ADR
+5. **C nur, wenn Rückmeldungen zeigen, dass A nicht reicht**, und erst, wenn die
+   Datenschutzerklärung ausgeliefert ist. Dann eine WebView-Hülle, keine TWA, mit einem eigenen ADR
    für die Erkennung im Spiel, die Links nach außen und den getrennten Speicher.
 
 ## Begründung
