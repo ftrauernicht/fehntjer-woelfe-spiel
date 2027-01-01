@@ -26,8 +26,8 @@
  *        e  Direktstart mit ?level=: kein Bericht.
  *        f  Die Quellkarten sind beim Spiel-Server nicht abrufbar.
  *   4. Der Schalter unter "Für Erwachsene" im Entwicklungsserver (ebenfalls mit
- *      Dienstadresse): sechs Zeilen (mit "Levelmaker", den der Entwicklungsserver immer
- *      zeigt, ADR 0094) ohne Ueberlauf auf 1280 x 800 und 844 x 390,
+ *      Dienstadresse): sechs Zeilen (mit "Levelmaker", den es fuer alle gibt,
+ *      ADR 0104) ohne Ueberlauf auf 1280 x 800 und 844 x 390,
  *      die Seite "Fehlerberichte" mit "✓ An" zuerst, "Aus" mit der Maus gemerkt.
  *
  * In der CI mit CHROME_SCHALTER="--disable-gpu --disable-software-rasterizer":
@@ -385,7 +385,7 @@ try {
     await g.werten(`void ${M}.zeigen("erwachsene")`);
     await schlaf(400);
     const namen = await g.werten(`${M}.knoepfe.map((k) => k.name)`);
-    // Sechs Zeilen: Profile, Online, App, Bonus-Quiz, Fehlerberichte und Levelmaker (im Entwicklungsserver immer, ADR 0094).
+    // Sechs Zeilen: Profile, Online, App, Bonus-Quiz, Fehlerberichte und Levelmaker (fuer alle, ADR 0104).
     pruefe(namen.includes("fehlerberichte") && namen.includes("levelmaker-eltern") && namen.filter((n) => n !== "zurueck").length === 6,
       `${name}: „Für Erwachsene“ mit sechs Zeilen, darunter „Fehlerberichte“ und „Levelmaker“ (${namen.join(", ")})`);
     let fehler = await ueberlauf();

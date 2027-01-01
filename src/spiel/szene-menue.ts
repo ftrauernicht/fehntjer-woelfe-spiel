@@ -174,7 +174,7 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
   { id: "fanshop", da: true },    // Stufe 5 (ADR 0048)
   // Die weltweite Bestenliste (ADR 0060): nur im Bau mit VITE_BESTENLISTE, siehe `kachelDa`.
   { id: "bestenliste", da: true },
-  // Der Levelmaker (ADR 0094, Stufe 2): im Bau erst nach einmal `?levelmaker`, siehe `kachelDa`.
+  // Der Levelmaker (ADR 0094, fuer alle seit ADR 0104): weg nur mit dem Notausschalter `?levelmaker=aus`, siehe `kachelDa`.
   { id: "levelmaker", da: true },
   // Der Markt fuer Level aus dem Levelmaker (ADR 0099): nur im Bau mit VITE_MARKT und wo der Levelmaker zu sehen ist.
   { id: "markt", da: true },

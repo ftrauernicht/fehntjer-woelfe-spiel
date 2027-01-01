@@ -1,10 +1,10 @@
 /**
  * WAS DER LEVELMAKER SICH MERKT (ADR 0094, Stufe 2) - und ob es ihn schon gibt.
  *
- *   sichtbar     Im fertigen Spiel erscheint die Kachel erst, wenn die Adresse
- *                einmal `?levelmaker` hatte; das Geraet merkt es sich,
- *                `?levelmaker=aus` nimmt es zurueck. Im Entwicklungsbau ist sie
- *                immer da. Ein spaeterer kleiner PR schaltet sie fuer alle frei.
+ *   sichtbar     Die Kachel ist fuer alle da (ADR 0104). `?levelmaker=aus` in der
+ *                Adresse blendet sie auf diesem Geraet aus (Notausschalter, das
+ *                Geraet merkt es sich), `?levelmaker` holt sie zurueck. Im
+ *                Entwicklungsserver genauso, damit die Pruefung den Schalter sieht.
  *   frei         Je Profil im Teil "levelmaker": einmal alle Level der Saison
  *                geschafft, dann bleibt er offen - auch wenn neue Level kommen.
  *                Das Teil geht mit dem Profil auf andere Geraete (Abgleich).
@@ -25,7 +25,9 @@ import { levelmakerFrei } from "../logik/betreiber.js";
 import { onlineGebaut } from "./online.js";
 import { ENTWURF_SCHLUESSEL, gespeichert, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
-const SICHTBAR = "fehntjer-woelfe:levelmaker-sichtbar";
+const AUS = "fehntjer-woelfe:levelmaker-aus";
+/** Bis ADR 0104 merkte sich hier das Geraet `?levelmaker`. Ohne Bedeutung, beim Start weggeraeumt. */
+const ALT_SICHTBAR = "fehntjer-woelfe:levelmaker-sichtbar";
 const ELTERN = "fehntjer-woelfe:levelmaker-eltern";
 /**
  * Nicht unter "profil:" - die Entwuerfe sind kein Teil des Profilstands und gehen nicht in den Abgleich.
@@ -40,13 +42,14 @@ export const weg = (k: string): void => { try { localStorage.removeItem(k); } ca
 
 // --- Sichtbar ------------------------------------------------------------------------
 
-/** Liest `?levelmaker` aus der Adresse und merkt es (haupt.ts, einmal beim Start). */
+/** Liest den Notausschalter `?levelmaker=aus` (oder `?levelmaker` zurueck) aus der Adresse und merkt ihn (haupt.ts, einmal beim Start). */
 export function sichtbarAusAdresse(adresse: URLSearchParams): void {
+  weg(ALT_SICHTBAR);
   if (!adresse.has("levelmaker")) return;
-  if (adresse.get("levelmaker") === "aus") weg(SICHTBAR); else setzen(SICHTBAR, "1");
+  if (adresse.get("levelmaker") === "aus") setzen(AUS, "1"); else weg(AUS);
 }
 
-export const levelmakerSichtbar = (): boolean => import.meta.env.DEV || holen(SICHTBAR) === "1";
+export const levelmakerSichtbar = (): boolean => holen(AUS) !== "1";
 
 // --- Frei ------------------------------------------------------------------------------
 

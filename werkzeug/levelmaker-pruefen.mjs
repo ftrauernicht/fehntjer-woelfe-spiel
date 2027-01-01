@@ -5,7 +5,8 @@
  *   1. Die Rechnung ohne Browser: Bausteine, Rueckgaengig ueber den Bau,
  *      Pokalgrenzen, Rettungspunkte, Sprungmarken, Entwuerfe (auch kaputte),
  *      Freischaltung.
- *   2. Im Browser, wie ein Kind mit dem Finger: Kachel gesperrt, frei, von den
+ *   2. Im Browser, wie ein Kind mit dem Finger: Kachel ohne Parameter da, Notausschalter
+ *      `?levelmaker=aus` und zurueck (ADR 0104); Kachel gesperrt, frei, von den
  *      Eltern frei; ohne Online grau; anlegen, Bausteine antippen, Rueckgaengig,
  *      gruene und rote Sprunganzeige, Probieren und zurueck an dieselbe Stelle,
  *      Entwurf ablegen, wieder laden, kaputter Entwurf daneben; Probieren bringt
@@ -272,12 +273,32 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: BREITE, height: HOEHE, deviceScaleFactor: 1, mobile: true });
   await werten(`localStorage.clear()`);
   pruefe(await neuLaden(), "das Hauptmenue steht");
+  const lmKnoepfe = async () => { const n = await wert(`m.knoepfe.map((k) => k.name)`); return { da: n.includes("levelmaker"), markt: n.includes("markt"), n }; };
+  pruefe((await lmKnoepfe()).da, "ein frisches Geraet ohne Parameter: die Kachel „Levelmaker“ ist da (ADR 0104)");
+
+  // --- NOTAUSSCHALTER (ADR 0104): `?levelmaker=aus` blendet die Kachel auf diesem Geraet aus, `?levelmaker` holt sie zurueck.
+  await werten(`localStorage.setItem("fehntjer-woelfe:levelmaker-sichtbar", "1")`);
+  await neuLaden("?levelmaker=aus");
+  let lk = await lmKnoepfe();
+  pruefe(!lk.da && !lk.markt, `?levelmaker=aus: keine Kachel „Levelmaker“, kein „Markt“ (${lk.n.join(", ")})`);
+  pruefe(await werten(`localStorage.getItem("fehntjer-woelfe:levelmaker-sichtbar") === null`), "der alte Merker „levelmaker-sichtbar“ ist weggeraeumt");
+  await werten(`void messhaken.scene.getScene("menue").zeigen("erwachsene")`);
+  pruefe(await bis(`m.seite === "erwachsene"`) && !(await wert(`m.knoepfe.some((k) => k.name === "levelmaker-eltern")`)),
+    "… und unter „Für Erwachsene“ keine Zeile „Levelmaker“");
+  await foto("0-notausschalter");
+  await neuLaden();
+  pruefe(!(await lmKnoepfe()).da, "neu geladen ohne Parameter: bleibt aus, das Geraet merkt es sich");
+  await neuLaden("?levelmaker");
+  pruefe((await lmKnoepfe()).da, "?levelmaker: die Kachel ist wieder da");
+  await neuLaden();
+  lk = await lmKnoepfe();
+  pruefe(lk.da && await werten(`localStorage.getItem("fehntjer-woelfe:levelmaker-aus") === null`), "neu geladen ohne Parameter: sie bleibt da, nichts mehr gemerkt");
 
   // --- FREISCHALTUNG
   await werten(`${modul("/spiel/profil-ablage.ts")}.then((p) => p.profilAnlegen({ name: "Fiete", zahl: 7 }))`);
   await neuLaden();
   const namen = await wert(`m.knoepfe.map((k) => k.name)`);
-  pruefe(namen.includes("levelmaker"), `im Entwicklungsbau steht die Kachel „Levelmaker“ (${namen.join(", ")})`);
+  pruefe(namen.includes("levelmaker"), `ohne Parameter steht die Kachel „Levelmaker“ da, fuer alle (ADR 0104) (${namen.join(", ")})`);
   pruefe(await steht(`Noch ${LEVEL_LISTE.length} Level`) && await wert(`m.ebene.list.some((o) => o.name === "levelmaker-schloss")`),
     `ohne Fortschritt: Schloss und „Noch ${LEVEL_LISTE.length} Level“`);
   await foto("1-menue-gesperrt");

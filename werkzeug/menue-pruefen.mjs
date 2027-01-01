@@ -245,7 +245,7 @@ try {
   const listeKachel = (await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/lauf-ablage.ts")) ?? "/spiel/lauf-ablage.ts").then((la) => la.bestenlisteDa())`))
     ? ["bestenliste"] : [];
   pruefe(gleich(await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`), ["weiter", "level", "zuzweit", "fanshop", ...listeKachel, "levelmaker", "einstellungen", "ueber", "hilfe", ...vollbild]),
-    `zu sehen: Weiter, Level, Zu zweit, Fanshop${listeKachel.length ? ", Bestenliste" : ""}, Levelmaker (im Entwicklungsbau immer, ADR 0094), Zahnrad, i, Hilfe${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht, Online erst mit dem Schalter`);
+    `zu sehen: Weiter, Level, Zu zweit, Fanshop${listeKachel.length ? ", Bestenliste" : ""}, Levelmaker (fuer alle, ADR 0104), Zahnrad, i, Hilfe${vollbild.length ? ", Vollbild" : ""} - kein „Neues Spiel“, noch kein Profil; Freunde nicht, Online erst mit dem Schalter`);
   pruefe(await steht("Los!") && (await gewaehlt()) === "weiter", "ohne Fortschritt steht „Los!“ da und ist gewaehlt");
   pruefe(await werten(`messhaken.scene.getScene("menue").landschaft.sichtbar`) === false, "der alte Merker „Landschaft aus“ gilt weiter");
   await druck("KeyH");
@@ -690,7 +690,7 @@ try {
   pruefe((await seite()) === "erwachsene", `richtig (${aufgabeText(g)} = ${g.zahl}, mit der Maus getippt): die Seite für Erwachsene`);
   pruefe(!(await steht("Für den SV Großefehn")), "hier keine Spendenwege");
   pruefe(gleich((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).filter((n) => n !== "online" && n !== "fehlerberichte"), ["profile", "app", "quiz", "levelmaker-eltern", "zurueck"]),
-    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), „Levelmaker“ (im Entwicklungsbau, ADR 0094), dazu „Zurück“; „Fehlerberichte“ nur mit Dienst (ADR 0088, fehlerbericht-pruefen)");
+    "„Profile“ (und „Online“, wenn der Bau etwas kennt, das online geht), „Als App installieren“, „Bonus-Quiz“ (ADR 0087), „Levelmaker“ (fuer alle, ADR 0104), dazu „Zurück“; „Fehlerberichte“ nur mit Dienst (ADR 0088, fehlerbericht-pruefen)");
   // Kennt der Bau Weiterspielen, Online zu zweit oder die Bestenliste? Dann gibt es den einen Schalter „Online“ (ADR 0066).
   const MODUL = (datei) => `import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/${datei}.ts")) ?? "/spiel/${datei}.ts")`;
   const onlineGebaut = await werten(`${MODUL("online")}.then((o) => o.onlineGebaut())`);

@@ -37,7 +37,7 @@ const adresse = new URLSearchParams(location.search);
 const bauplanLevel = import.meta.env.DEV ? bauplanAusAdresse(adresse) : null;
 const direkt = levelEintrag(bauplanLevel ?? adresse.get("level"));
 const spieler = adresse.get("spieler") === "2" ? 2 : 1;
-// Der Levelmaker (ADR 0094, Stufe 2): `?levelmaker` zeigt seine Kachel auf diesem Geraet, `?levelmaker=aus` nimmt sie weg.
+// Der Levelmaker ist fuer alle da (ADR 0104): `?levelmaker=aus` blendet seine Kachel auf diesem Geraet aus, `?levelmaker` holt sie zurueck.
 sichtbarAusAdresse(adresse);
 
 // Als App: erkennen, ob sie es schon ist, die Installation abfangen, Service Worker (ADR 0079).

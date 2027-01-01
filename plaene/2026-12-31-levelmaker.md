@@ -1,7 +1,7 @@
 # Plan: Levelmaker und Markt
 
 *Entwurf vom 31.12.2026 mit den Entscheidungen des Betreibers. Stufe 1 (Grundlage) ist gebaut und für
-Spieler unsichtbar. Stufe 2 (Levelmaker allein) ist gebaut und zeigt sich erst nach `?levelmaker`. Was dabei entschieden wurde, steht in [ADR 0094](../decisions/0094-levelmaker-und-markt.md);
+Spieler unsichtbar. Stufe 2 (Levelmaker allein) ist gebaut und für alle sichtbar ([ADR 0104](../decisions/0104-levelmaker-fuer-alle.md)). Was dabei entschieden wurde, steht in [ADR 0094](../decisions/0094-levelmaker-und-markt.md);
 Messungen und Befunde in [Levelmaker: die Grundlage](../wissen/2026-12-31-levelmaker-grundlage.md).*
 
 ## Worum es geht
@@ -53,7 +53,7 @@ Kinder bauen eigene Level und spielen die Level anderer Kinder. Gebaut wird im S
 | Stufe | Inhalt | Für Spieler sichtbar |
 |---|---|---|
 | 1 | **Grundlage:** Bauplan-Format, strenger Leser, Level aus einem Bauplan spielen, Gleichheitsbeweis, Regeln in `src/logik`, Sprung-Hülle | nein |
-| 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja (gebaut; vorerst nur nach `?levelmaker`) |
+| 2 | **Levelmaker allein** mit den Grundbausteinen: bauen, testen, durchspielen, Entwurf speichern; Freischaltung nach der Saison (Schloss mit Fortschritt, Elternbereich) | ja (gebaut; für alle sichtbar seit ADR 0104) |
 | 3 | **Markt:** einreichen, Prüfer, Reiter, Bewerten, Favoriten, Melden; **Leitstand** für den Betreiber mit Moderation, Fehlerberichten und Statistik | ja (Markt gebaut, [ADR 0099](../decisions/0099-levelmarkt.md); Moderation im Leitstand offen) |
 | 4 | **Zu zweit bauen** und einen Entwurf über den Treff-Raum teilen | ja (gebaut, gleichzeitig im selben Raum, [ADR 0102](../decisions/0102-zu-zweit-bauen.md)) |
 | 5 | **Weitere Bausteine:** Klappe, Kahn, Lore, Soden, Eis, Wind, Auto | ja |
@@ -362,7 +362,8 @@ Gebaut; Entscheidungen im [Nachtrag zu ADR 0094](../decisions/0094-levelmaker-un
   Eltern hinter der Schranke; grau ohne „Online“.
 - [x] **Prüfung** `werkzeug/levelmaker-pruefen.mjs` in der CI, mit einem Beispiellevel, das die Prüfseite
   bitgleich nachspielt.
-- [ ] **Für alle sichtbar machen:** ein kleiner Pull Request, der die Bedingung `?levelmaker` entfernt.
+- [x] **Für alle sichtbar machen:** die Bedingung `?levelmaker` ist weg; `?levelmaker=aus` bleibt als
+  Notausschalter je Gerät ([ADR 0104](../decisions/0104-levelmaker-fuer-alle.md)).
 - [ ] **Controller:** Bauen mit dem Gamepad fehlt; die Tastatur reicht für Rückgängig und Ansicht.
 
 ## Alle Elemente im Levelmaker

@@ -296,7 +296,7 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  bauplan-laden.ts  einen Bauplan lesen und als Level eintragen; ?bauplan= nur im Entwicklungsserver (ADR 0094)
                  szene-levelmaker.ts der Levelmaker: Liste, Anlegen, Name, Bauen mit Finger und Maus, Probieren; erst beim Oeffnen geladen (ADR 0094, Stufe 2)
                  levelmaker-tuer.ts  oeffnet den Levelmaker (laedt ihn nach) und traegt, was ein Probelauf braucht
-                 levelmaker-ablage.ts sichtbar (?levelmaker), frei (Profil, Eltern), Online; klein, fuers Menue
+                 levelmaker-ablage.ts sichtbar (Notausschalter ?levelmaker=aus), frei (Profil, Eltern), Online; klein, fuers Menue
                  levelmaker-entwuerfe.ts die Entwuerfe im Browser, einer je Schluessel, nur fuer das aktive Profil; der Lauf fuers Einreichen
                  szene-levelmarkt.ts der Markt: Reiter, Karten, Seite eines Levels, Fussbaelle, Melden, Einreichen; erst beim Oeffnen geladen (ADR 0099)
                  levelmarkt-tuer.ts  oeffnet den Markt (laedt ihn nach)

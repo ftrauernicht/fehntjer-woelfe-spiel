@@ -162,6 +162,8 @@ Noch nicht für alle sichtbar (Punkt 9).
    Entwicklungsserver ist sie immer da. Ein späterer kleiner Pull Request schaltet die Kachel für alle
    frei. Freischaltung und Online gelten wie geplant: frei nach allen Saison-Leveln (im Profil gemerkt)
    oder durch die Eltern (für das ganze Gerät), grau ohne „Online“ in einem Bau, der etwas online kann.
+   *Seit [ADR 0104](0104-levelmaker-fuer-alle.md) ist die Kachel für alle da; `?levelmaker=aus` bleibt
+   als Notausschalter je Gerät.*
 10. **Entwürfe** liegen je Entwurf unter einem eigenen Schlüssel im Speicher des Browsers, mit Art,
     Version, Profil und dem Bauplan der Stufe 1; gelesen wird mit dem strengen Leser. Ein kaputter
     Entwurf steht als „Kaputtes Level“ in der Liste und lässt sich löschen; die anderen berührt er nicht.
