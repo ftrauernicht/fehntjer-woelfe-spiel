@@ -105,6 +105,79 @@ Leitstand verborgen, nur mit „Online“, Rohdaten höchstens 90 Tage, keine Au
   Namen im Treff und das Verdichten der Tagessummen zu Wochensummen nach 90 Tagen (heute gelöscht).
 - Online zu zweit zählt jedes der beiden Geräte seinen Lauf; Anläufe zu zweit stehen darum je Gerät da.
 
+## Nachtrag: Namen im Treff
+
+Offen war nach Punkt 8, dass das andere Gerät online zu zweit (ADR 0058, 0076) und beim Bauen zu zweit
+(ADR 0102) nur den Namen aus der Wortliste sieht, auch wenn der Betreiber dem Profil einen Namen gegeben hat.
+
+### Entscheidung
+
+1. **Der Name reist im `hallo`, mit Signatur.** `hallo` bekommt ein optionales Feld `bname` mit genau den
+   Feldern des Teils `betreiber` (`text`, `seit`, `schluessel`, `signatur`). Ein Gerät schickt es nur, wenn
+   der Bau einen öffentlichen Schlüssel hat, eine Signatur da ist und die eigene Prüfung schon ergeben hat,
+   dass der Name gilt (`treffName` in `src/spiel/betreiber-ablage.ts`). Ein Name ohne Signatur geht nicht
+   über die Leitung.
+2. **Das andere Gerät prüft selbst.** Der Leser (`treffNameAus` in `src/logik/fern-protokoll.ts`) hält die
+   Freitextregel aus ADR 0096 Punkt 8 ein (2 bis 24 Zeichen nach NFC, erlaubte Zeichen, `nameAus`), nimmt
+   kein fremdes Feld an und verlangt eine Signatur. Dann prüft das Spiel die Signatur mit dem Schlüssel aus
+   seinem eigenen Bau (Web Crypto, `fremderName`). Gezeigt wird der Name nur, wenn beides stimmt, und nur als
+   Text. Sonst, auch während die Prüfung noch läuft, steht der Name aus der Wortliste da. Anders als beim
+   eigenen Namen gilt ein fremder Name **nie ungeprüft**: Ohne Schlüssel im Bau zeigt das andere Gerät
+   die Wortliste.
+3. **Ein kaputter Name macht das `hallo` nicht ungültig.** Anders als ein kaputter Look fällt nur der Name
+   weg; die Sitzung kommt zustande, und das Kind heißt wie in der Wortliste.
+4. **Keine neue Fassung.** Ältere Geräte lesen im `hallo` nur die Felder, die sie kennen, und zeigen die
+   Wortliste; ein neues Gerät ohne `bname` vom anderen ebenso. Der Treff reicht das `hallo` wie bisher
+   unverändert weiter (`weiterreichbar` sieht nur Art und Größe). Das größte mögliche `hallo` mit Namen hat
+   811 der 1024 Zeichen, die der Treff durchlässt. FASSUNG bleibt 4.
+5. **Überall derselbe Name.** Der Partnername entsteht an einer Stelle (`FernZustand.partner` in
+   `src/spiel/fern-spiel.ts`): im Raum, in der Verbindungsanzeige, bei Fragen, über dem Wolf im Level, am
+   Ziel und beim Bauen zu zweit (Schild oben, Zeiger, Frage „… will das Level zu zweit probieren.“). Über
+   dem eigenen Wolf steht jetzt der eigene Name wie überall auf dem Gerät (`profilName`), also auch der
+   Name vom Betreiber. Ist eine Prüfung fertig, baut sich die Anzeige neu.
+6. **Der Markt bleibt bei der Wortliste.** Die Erbauer im Markt liest der Dienst aus der Datenbank, ohne
+   Namen vom Betreiber (`server/levelmarkt.mjs`). Die Sätze, die sagen, was im Markt stehen wird
+   („Im Markt stehen dann beide Namen: deiner und …“, „Ihr steht beide dabei: du und …“), nennen darum
+   weiter den Namen aus der Wortliste, der am Entwurf liegt. Auf dem Gerät des Halters wird kein
+   fremder Freitextname gespeichert.
+7. **Nichts in Protokollen.** Der Treff speichert und protokolliert nichts Neues. Namen, die ein anderes
+   Gerät geschickt hat, nimmt der Fehlerbericht wie die eigenen aus dem Text (`fremdeNamenRoh`).
+
+### Was „veraltet“ heißt
+
+Die Signatur deckt Text, Zeit und Nummer des Schlüssels, aber kein Profil (der Treff kennt keine
+Profil-ID). Einen Widerruf einzelner Namen gibt es nicht: Ein Gerät, dessen Teil `betreiber` noch nicht
+abgeglichen ist, zeigt und schickt den alten Namen weiter, wie es ihn auch selbst zeigt. Veraltet ist eine
+Signatur, wenn ihr Schlüssel nicht mehr im Bau steht; dann gilt die Wortliste, auf dem eigenen wie auf dem
+anderen Gerät. Wer einen signierten Namen kennt, könnte ihn im Treff als seinen ausgeben. Das bleibt ein
+Name, den der Betreiber vergeben hat, also kein fremder Text; dafür eine Bindung an das Profil über den
+Treff zu bauen, lohnt nicht.
+
+### Verworfene Alternativen
+
+- **Eigene Nachricht `name` nach dem `hallo`:** Ältere Geräte hätten eine unbekannte Art bekommen. Das Feld
+  im `hallo` kommt zur selben Zeit an und braucht keine neue Art.
+- **Neue FASSUNG 5:** Hätte Spiel und Treff wieder zusammen ausrollen lassen, für ein Feld, das alte Geräte
+  ohne Schaden überlesen.
+- **Das `hallo` nach einer späten eigenen Prüfung noch einmal schicken:** Das zweite `hallo` misst beim
+  Gastgeber die Laufzeit neu. Die eigene Prüfung läuft beim Start und ist lange fertig, bevor ein Raum
+  aufgeht.
+- **Den Namen vom Betreiber auch im Markt:** Wäre eine Änderung am Dienst (`levelmarktWege` bekäme
+  `betreiberNamen` wie die Bestenliste) und gehört nicht zum Treff. Bleibt offen.
+
+### Konsequenzen
+
+- Ausrollen: nur das Spiel. Der Treff braucht kein neues Image (sein Verhalten ist gleich, `treff/` ist
+  unverändert; ein neu gebautes Image aus `main` schadet nicht). Dienst und Leitstand sind nicht betroffen.
+- Alte und neue Geräte spielen weiter zusammen; ein altes Gerät zeigt den Namen vom Betreiber des anderen
+  nicht.
+- Geprüft in `fern-logik-pruefen.mjs` (Abschnitt 11: gültig, gefälscht, Text oder Zeit geändert, unbekannte
+  Nummer, ohne Schlüssel im Bau, ohne Signatur, Freitextregel beim Empfänger, größtes `hallo`, zwei
+  Sitzungen), `zuzweit-bauen-pruefen.mjs` (Name beim Bauen, FASSUNG 4) und `levelmarkt-pruefen.mjs --browser`
+  (zwei Geräte: A gültig signiert, B gefälscht; B zeigt den Namen von A im Schild, am Zeiger, in der Frage
+  und über dem Wolf, A für B die Wortliste; im Markt beide aus der Wortliste).
+- Offen: Namen vom Betreiber im Markt (siehe oben).
+
 ## Nachtrag: Wochensummen
 
 - **Datum:** 2027-01-01
