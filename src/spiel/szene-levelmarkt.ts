@@ -323,7 +323,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     this.schrift(640, 214, "Welches Level willst du zeigen? Es muss von dir geschafft sein.", 24, { fett: true });
     const spalten = 4, x0 = TAFEL.x - (spalten * KARTE.breite + (spalten - 1) * KARTE.luecke) / 2 + KARTE.breite / 2;
     for (const [i, e] of liste.slice(0, 8).entries()) {
-      const x = x0 + (i % spalten) * (KARTE.breite + KARTE.luecke), y = TAFEL.y - 40 + Math.floor(i / spalten) * (KARTE.hoehe - 30 + KARTE.luecke);
+      const x = x0 + (i % spalten) * (KARTE.breite + KARTE.luecke), y = TAFEL.y - 70 + Math.floor(i / spalten) * (KARTE.hoehe - 30 + KARTE.luecke);
       const n = e.bauplan.kopf.name, kopf = e.bauplan.kopf;
       const darf = durchgespieltPasst(e) && !schonEingereicht(e);
       this.knopf(`entwurf-${e.id}`, x, y, KARTE.breite, KARTE.hoehe - 30, "", () => {
@@ -336,7 +336,8 @@ export class SzeneLevelmarkt extends Phaser.Scene {
       this.schrift(x, y + 30, schonEingereicht(e) ? "Schon im Markt" : darf ? "✓ Selbst geschafft" : "Noch nicht geschafft", 18,
         { fett: true, farbe: darf ? "#2e8b3d" : GRAU_TEXT });
     }
-    this.hinweisText = this.schrift(640, 590, "", 22, { fett: true, farbe: "#bf0b02" });
+    // Zwei Kartenreihen enden bei y 557, die Tafel bei 592: der Hinweis steht dazwischen, nicht auf der Kante.
+    this.hinweisText = this.schrift(640, 574, "", 22, { fett: true, farbe: "#bf0b02" });
   }
 
   /** Bis zu drei Merkmale aus der Liste, dann einreichen. */
