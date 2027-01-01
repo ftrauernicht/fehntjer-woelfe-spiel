@@ -104,3 +104,54 @@ Leitstand verborgen, nur mit „Online“, Rohdaten höchstens 90 Tage, keine Au
 - Zu tun: Umstellung im Betrieb (Plan, „Umgesetzt in Stufe 3“), Datenschutzerklärung abnehmen; später die
   Namen im Treff und das Verdichten der Tagessummen zu Wochensummen nach 90 Tagen (heute gelöscht).
 - Online zu zweit zählt jedes der beiden Geräte seinen Lauf; Anläufe zu zweit stehen darum je Gerät da.
+
+## Nachtrag: Wochensummen
+
+- **Datum:** 2027-01-01
+- **Betrifft:** `server/statistik.mjs`, `server/datenbank.mjs` (Migration `statistik-2`), `server/leitstand/schema.mjs`
+  (Migration `zaehler-2`), `server/leitstand/zaehler.mjs`, `server/leitstand-dienst.mjs`, `server/leitstand/seite/`,
+  `src/logik/statistik.ts`, `src/datenschutz.html`, `werkzeug/statistik-pruefen.mjs`, `werkzeug/leitstand-pruefen.mjs`,
+  `werkzeug/leitstand-seite-pruefen.mjs`
+
+Entscheidung des Betreibers: Die Tagessummen werden nach 90 Tagen nicht mehr gelöscht, sondern zu
+Wochensummen verdichtet; Wochensummen werden nach zwei Jahren gelöscht. Die Leitplanken bleiben: kein
+Profilbezug, keine IP, Gruppen unter 5 Meldungen verborgen, keine Ausfuhr.
+
+1. **Eigene Wochentabellen beim Abgleich** (benannte Migration `statistik-2`): `stat_level_woche`,
+   `stat_tod_woche`, `stat_bau_woche` mit denselben Zellen wie die Tagessummen, nur `woche` statt `tag`.
+   Eine Woche ist die ISO-Woche in UTC, benannt nach ihrem Montag (`JJJJ-MM-TT`, sortierbar wie `tag`);
+   `meldungen` summiert die Geräte-Tage. Die Räume im Treff bekommen im Schema des Leitstands
+   `stat_treff_woche` (benannte Migration `zaehler-2`), die Summe über alle Starts des Treffs.
+2. **Tag für Tag, nicht erst ganze Wochen.** Der Löschlauf (`aufraeumen` in `server/statistik.mjs`: beim
+   Start, stündlich und höchstens einmal je Stunde beim Schreiben) verdichtet jetzt: Jeder Tag älter als
+   90 Tage geht in die Summe seiner Woche. So bleibt kein Tag länger als 90 Tage einzeln stehen (wie in der
+   Datenschutzerklärung). Eine Woche an der Grenze liegt dafür eine Zeit lang halb in den Tagen, halb in
+   ihrer Wochensumme; jeder Tag steht genau an einer der beiden Stellen, und der Leitstand zählt beide
+   zusammen. Die Räume im Treff verdichtet der Leitstand im stündlichen Aufräumen (`treffVerdichten`),
+   auch ohne `LEITSTAND_TREFF`.
+3. **Kein Doppelzählen.** Je Tabelle verschiebt eine Anweisung (`WITH weg AS (DELETE … RETURNING *)
+   INSERT … ON CONFLICT DO UPDATE` addiert), alle drei in einer Transaktion. Bricht der Lauf ab, ist
+   nichts verschoben; eine Wiederholung findet die Tage nicht mehr; laufen zwei Dienste zugleich, wartet
+   das zweite `DELETE` auf die Zeilen des ersten und findet danach nichts. In Tage hinter der Grenze schreibt
+   niemand, eine Meldung ist höchstens 14 Tage alt.
+4. **Zwei Jahre sind 104 Wochen**, die laufende mitgezählt. Ältere Wochen löscht derselbe Lauf. Die Daten
+   einer Woche sind damit höchstens 104 Wochen alt.
+5. **Lesen nur über den Leser**, wie bisher: vier neue Funktionen (`stat_level_wochen_summen`,
+   `stat_tod_wochen_summen`, `stat_bau_wochen`, `stat_verlauf_wochen`) zählen ab einem Montag Wochensummen und
+   die jüngeren Tage (nach ihrer Woche gruppiert) zusammen. Sie gehören dem Leser; der Dienst darf sie
+   aufrufen und `stat_treff_woche` schreiben. Der Abgleich gibt der Laufzeitrolle Datenrechte an den drei
+   Tabellen (`ABGLEICH_RECHTE`) und dem Leser ihre Spalten (`LEITSTAND_SPALTEN`). Keine neue Rolle.
+6. **Ansicht:** Unter „Anonyme Zähler“ kommt zu 7, 30 und 90 Tagen der Zeitraum „2 Jahre“: Wärmekarte,
+   Abbruch je Level und Spielversionen über die zwei Jahre, dazu ein Verlauf je Woche (Anläufe aller Level
+   und davon im Ziel) und die Räume im Treff je Woche. Die Schwelle gilt auch für Wochen: Eine Woche mit
+   weniger als 5 Meldungen zeigt im Verlauf keine Zahl, eine Woche im Treff mit weniger als 5 Räumen
+   ebenso. Die Meldungen einer Woche kommen aus den Spielversionen, in denen jede Meldung genau einmal zählt.
+
+Verworfen:
+
+- **Erst ganze Wochen verdichten:** einfacher zu lesen, aber die Tage einer Woche stünden bis zu sechs
+  Tage länger als 90 Tage einzeln da.
+- **Eine Spalte „Art“ (Tag oder Woche) in den bestehenden Tabellen:** Der Schlüssel `tag` trüge zwei
+  Bedeutungen, und die Abfragen für 7, 30 und 90 Tage müssten Wochen ausschließen.
+- **Verdichten im Leitstand:** Dafür bräuchte der Leitstand Schreibrechte an den Tabellen des Abgleichs,
+  genau die Richtung, die Befund H1 schließt.

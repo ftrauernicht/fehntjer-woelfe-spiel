@@ -251,6 +251,8 @@ export async function leitstandStarten({
     // Stufe 3: Namen mit dem jetzigen Schluessel signieren (nach einem Wechsel oder ohne Schluessel gesetzt).
     const n = await namenNachsignieren({ db, S, uhr, signierer });
     if (n.signiert) console.log(`Namen nachsigniert: ${n.signiert} (Schluessel ${signierer.nummer})`);
+    // Raeume im Treff: Tage aelter als 90 Tage zu Wochen, Wochen nach zwei Jahren weg (ADR 0103, Nachtrag).
+    await z.treffVerdichten();
     await z.treffAbholen();
   };
   await aufraeumen();
@@ -263,6 +265,7 @@ export async function leitstandStarten({
     adresse: `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${echt}`,
     aufraeumen,
     treffAbholen: z.treffAbholen,
+    treffVerdichten: z.treffVerdichten,
     schliessen: (fristMs = 10_000) => new Promise((r) => {
       clearInterval(zeitgeber);
       const hart = setTimeout(() => server.closeAllConnections?.(), fristMs);

@@ -157,7 +157,7 @@ jobs:
       - name: Abgleich-Dienst (PGlite, auch ueber den Draht)
         # Bisher nur im Image-Lauf nach dem Push; hier schon im Pull Request, seit der
         # Dienst auch Fehlerberichte annimmt (ADR 0088, Teil 8 der Pruefung). Dazu die
-        # anonymen Zaehler (ADR 0103): Weg ohne Profil, strenge Pruefung, Bremse, 90 Tage.
+        # anonymen Zaehler (ADR 0103): Weg ohne Profil, strenge Pruefung, Bremse, nach 90 Tagen Wochensummen.
         run: |
           npm ci --prefix server --no-audit --no-fund
           node werkzeug/dienst-pruefen.mjs

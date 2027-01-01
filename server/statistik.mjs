@@ -16,11 +16,25 @@
  * das nur im Speicher liegt und taeglich wechselt (wie bei den Fehlerberichten). Gebremst wird
  * still mit 429; das Spiel versucht es spaeter noch einmal.
  *
- * Aufbewahrt werden die Tagessummen 90 Tage (Entscheidung des Betreibers), danach geloescht -
- * beim Start, stuendlich mit dem Dienst und hoechstens einmal je Stunde beim Schreiben.
+ * VERDICHTEN STATT LOESCHEN (ADR 0103, Nachtrag; Entscheidung des Betreibers): Tagessummen bleiben
+ * 90 Tage. Jeder aeltere Tag geht in die Wochensumme seiner ISO-Woche (UTC, benannt nach dem Montag:
+ * stat_level_woche, stat_tod_woche, stat_bau_woche) und ist als Tag weg; Wochensummen bleiben
+ * 104 Wochen (zwei Jahre), dann weg. Das laeuft beim Start, stuendlich mit dem Dienst und hoechstens
+ * einmal je Stunde beim Schreiben (`aufraeumen`).
+ *
+ * Ein Tag nach dem anderen, nicht erst ganze Wochen: Kein Tag bleibt laenger als 90 Tage einzeln
+ * stehen. Eine Woche an der Grenze liegt darum eine Zeit lang halb in den Tagen, halb in ihrer
+ * Wochensumme; jeder Tag steht genau an einer der beiden Stellen, der Leitstand zaehlt beide
+ * zusammen (leitstand/schema.mjs, zaehler-2).
+ *
+ * Kein Doppelzaehlen: Das Verschieben ist je Tabelle EINE Anweisung (DELETE ... RETURNING, daraus
+ * INSERT ... ON CONFLICT addiert), alle drei in einer Transaktion. Bricht sie ab, ist nichts
+ * verschoben; ein zweiter Lauf findet die Tage nicht mehr. Laufen zwei Dienste zugleich, wartet das
+ * zweite DELETE auf die Zeilen des ersten und findet danach nichts mehr. In die Tage hinter der
+ * Grenze schreibt niemand: Eine Meldung ist hoechstens 14 Tage alt.
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { meldungPruefen, STAT_GRENZEN, abschnitteFuer, tagVon } from "../src/logik/statistik.ts";
+import { meldungPruefen, STAT_GRENZEN, abschnitteFuer, tagVon, wochenAb } from "../src/logik/statistik.ts";
 import { KOOP_LEVEL, LEVEL_LISTE } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 
@@ -31,9 +45,37 @@ export const STATISTIK_GRENZEN = {
   jeVerbindung: 30,
   /** Alle Meldungen zusammen je Minute; darueber wird verworfen. */
   gesamtJeMinute: 600,
-  /** Aufbewahrung der Tagessummen (Entscheidung des Betreibers: Rohdaten hoechstens 90 Tage). */
+  /** Aufbewahrung der Tagessummen (Entscheidung des Betreibers: Rohdaten hoechstens 90 Tage), danach Wochensummen. */
   aufbewahrenTage: 90,
+  /** Aufbewahrung der Wochensummen: 104 Wochen, die laufende mitgezaehlt (zwei Jahre). */
+  aufbewahrenWochen: 104,
 };
+
+/** Die ISO-Woche (UTC) eines Tages als SQL, benannt nach ihrem Montag - wie `wocheVon` in src/logik/statistik.ts. */
+export const WOCHE_SQL = (spalte) => `to_char(${spalte}::date - (extract(isodow FROM ${spalte}::date)::integer - 1), 'YYYY-MM-DD')`;
+
+/**
+ * Tage vor `grenze` in ihre Wochen schieben, Wochen vor `wochenGrenze` loeschen - in EINER Transaktion,
+ * je Tabelle eine Anweisung (siehe oben). Gibt je Tabelle zurueck, wie viele Wochenzellen geschrieben wurden.
+ */
+export async function verdichten(db, { grenze, wochenGrenze }) {
+  return db.transaktion(async (q) => {
+    const n = [];
+    const schieben = async (tag, woche, schluessel, summen) => {
+      const r = await q(`WITH weg AS (DELETE FROM ${tag} WHERE tag < $1 RETURNING *)
+        INSERT INTO ${woche} (woche, ${schluessel.join(", ")}, ${summen.join(", ")})
+        SELECT ${WOCHE_SQL("tag")}, ${schluessel.join(", ")}, ${summen.map((s) => `sum(${s})`).join(", ")} FROM weg
+        GROUP BY 1, ${schluessel.map((_, i) => i + 2).join(", ")}
+        ON CONFLICT (woche, ${schluessel.join(", ")}) DO UPDATE SET ${summen.map((s) => `${s} = ${woche}.${s} + excluded.${s}`).join(", ")}`, [grenze]);
+      n.push(r.rowCount ?? 0);
+    };
+    await schieben("stat_level", "stat_level_woche", ["level", "teil", "level_summe"], ["angefangen", "geschafft", "meldungen"]);
+    await schieben("stat_tod", "stat_tod_woche", ["level", "teil", "level_summe", "abschnitt"], ["anzahl", "meldungen"]);
+    await schieben("stat_bau", "stat_bau_woche", ["bau"], ["meldungen"]);
+    for (const t of ["stat_level_woche", "stat_tod_woche", "stat_bau_woche"]) await q(`DELETE FROM ${t} WHERE woche < $1`, [wochenGrenze]);
+    return n;
+  });
+}
 
 /** Level, die das Spiel ausliefert: allein die Saison, zu zweit Saison und Koop-Level. */
 const SAISON = new Map(LEVEL_LISTE.map((l) => [l.name, l]));
@@ -60,8 +102,7 @@ export function statistikWege({ db, uhr, grenzen = {}, Fehler, zaehler }) {
   let zuletztAufgeraeumt = 0;
   const aufraeumen = async () => {
     zuletztAufgeraeumt = uhr();
-    const grenze = tagVon(uhr() - G.aufbewahrenTage * TAG_MS);
-    for (const t of ["stat_level", "stat_tod", "stat_bau"]) await db.abfrage(`DELETE FROM ${t} WHERE tag < $1`, [grenze]);
+    await verdichten(db, { grenze: tagVon(uhr() - G.aufbewahrenTage * TAG_MS), wochenGrenze: wochenAb(uhr(), G.aufbewahrenWochen) });
   };
 
   const wege = {
