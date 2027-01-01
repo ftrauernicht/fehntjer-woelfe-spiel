@@ -282,6 +282,7 @@ Menü, Profile, zu zweit, Koop-Stellen, Fanshop und die Debug-Hilfen im Einzelne
 | [Ein Level dazubauen](docs/level-bauen.md) | Leveldaten, Prüfungen, Länge und Bestzeiten je Level |
 | [Bot, Lerner und Prüfwerkzeuge](docs/bot-und-pruefen.md) | lernender Bot, Entwurfsbericht, Auflage-Regel, wiederholbar messen, gleich in jedem Browser |
 | [Figur und Animationen](docs/figur.md) | Animations-Schau, Figur und einzelne Teile ändern |
+| [Mit Google Family Link spielen](docs/family-link.md) | für Eltern: nur das Spiel in Chrome freigeben, als App installieren; iPhone, iPad, Amazon Kids |
 | [Was wo liegt](docs/dateien.md) | Dateibaum mit einer Zeile je Datei |
 | [Entscheidungen](decisions/) | das Warum, als Architecture Decision Records |
 | [Wissen](wissen/) | Recherchiertes mit Quellen und Datum |
