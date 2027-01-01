@@ -30,6 +30,7 @@
  * es in src/spiel/fern-spiel.ts. Geprueft ohne Browser mit zwei Sitzungen, die
  * sich ueber eine nachgebaute Leitung unterhalten (werkzeug/fern-logik-pruefen.mjs).
  */
+import type { BetreiberName } from "./betreiber.ts";
 import { ART_BAUSTAND, ART_EINGABE, ART_STAND, EMOTES, FASSUNG, steuerLesen, type Steuer, type Tschuess, type Wunsch, WIEDERKOMMEN_MS }
   from "./fern-protokoll.ts";
 export type { Wunsch } from "./fern-protokoll.ts";
@@ -76,6 +77,11 @@ export interface SitzungsWahl {
   zahl: number;
   /** Was der eigene Wolf traegt: Kennungen von Artikeln (logik/look-teilen.ts, ADR 0086). */
   look?: readonly string[];
+  /**
+   * Der eigene Name vom Betreiber samt Signatur (ADR 0103, Nachtrag "Namen im Treff"), wenn
+   * dieses Geraet ihn selbst als gueltig geprueft hat; sonst null. Gefragt, wenn "hallo" rausgeht.
+   */
+  betreiberName?: () => BetreiberName | null;
   senden(n: string | Uint8Array): void;
   /** Die Verbindung zum Treff endgueltig schliessen (der Platz wird frei). */
   schliessen(): void;
@@ -145,9 +151,11 @@ export class Sitzung {
   verbindung: Verbindung = "wartet";
   /**
    * Der andere: Nummer seines Namens in `alleNamen()`, seine Zahl und sein Look als
-   * Kennungen von Artikeln (ADR 0086). Nur Nummern und Kennungen, nie Text zum Anzeigen.
+   * Kennungen von Artikeln (ADR 0086). Dazu `bname`, sein Name vom Betreiber samt Signatur,
+   * UNGEPRUEFT: Anzeigen darf ihn erst, wer die Signatur selbst geprueft hat
+   * (spiel/betreiber-ablage.ts, `fremderName`); sonst gilt die Wortliste.
    */
-  partner: { name: number; zahl: number; look: readonly string[] } | null = null;
+  partner: { name: number; zahl: number; look: readonly string[]; bname: BetreiberName | null } | null = null;
   /** Der laufende (oder zuletzt begonnene) Lauf. */
   start: LaufStart | null = null;
   gleichlauf: Gleichlauf | null = null;
@@ -208,8 +216,9 @@ export class Sitzung {
   /** Beide sind im Raum: sich vorstellen. */
   partnerDa(): void {
     if (this.verbindung === "zu") return;
+    const bname = this.o.betreiberName?.() ?? null;
     this.steuer({ art: "hallo", fassung: FASSUNG, bau: this.o.bau, name: this.o.name, zahl: this.o.zahl,
-                  look: [...(this.o.look ?? [])] });
+                  look: [...(this.o.look ?? [])], ...(bname?.signatur ? { bname } : {}) });
   }
 
   /** Die Verbindung des anderen ist abgerissen. Sein Platz bleibt WIEDERKOMMEN_MS frei. */
@@ -273,7 +282,7 @@ export class Sitzung {
     switch (s.art) {
       case "hallo":
         if (s.fassung !== FASSUNG || s.bau !== this.o.bau) { this.abschied("bau", "bau"); return; }
-        this.partner = { name: s.name, zahl: s.zahl, look: s.look };
+        this.partner = { name: s.name, zahl: s.zahl, look: s.look, bname: s.bname ?? null };
         if (this.verbindung === "wartet") this.verbindung = "verbunden";
         if (this.gastgeber) this.ping();
         this.o.spiel.geaendert();

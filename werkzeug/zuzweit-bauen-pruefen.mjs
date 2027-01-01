@@ -19,6 +19,8 @@
  *      Der Halter nimmt keinen Befehl zweimal, und am Ende zeigen beide denselben Bau (gleiche
  *      Pruefsumme). Was der Gast tippt, sieht er sofort; ein Tipp, der beim Halter nicht geht,
  *      verschwindet mit dem naechsten Stand.
+ *      Der Name vom Betreiber (ADR 0103, Nachtrag) kommt mit dem "hallo" beim anderen an, ohne neue
+ *      FASSUNG; die Signatur prueft erst das Spiel (werkzeug/fern-logik-pruefen.mjs, Abschnitt 11).
  *   5. Der Entwurf merkt die Zusage des zweiten Erbauers nur fuer genau seine Pruefsumme, streng gelesen.
  *
  * Laeuft in der CI (Job "bauen"). Exit 0 gruen, 1 rot.
@@ -203,6 +205,8 @@ console.log("4. Zwei Sitzungen, Verlust und Nachholen");
     const g = { platz, bau: [] };
     g.sitzung = new Sitzung({
       platz, bau: "bau-1", name: 3 + platz, zahl: 7, senden: (n) => { if (offen) post[1 - platz].push(n); },
+      // Nur der Halter hat einen Namen vom Betreiber (die Signatur hat hier nur die richtige Form).
+      betreiberName: () => (platz === 0 ? { text: "Käpt'n Fehn", seit: 1_767_225_600_000, schluessel: 1, signatur: "A".repeat(86) } : null),
       schliessen: () => {}, uhr: () => jetzt, startwert: () => 1, packer, levelPruefsumme: () => null, naechstesLevel: () => null,
       melden: () => {}, spiel: { laufBeginnen: () => {}, zurWahl: () => {}, ende: () => {}, emote: () => {}, geschafft: () => false, geaendert: () => {} },
     });
@@ -213,6 +217,8 @@ console.log("4. Zwei Sitzungen, Verlust und Nachholen");
   geraete[0].sitzung.partnerDa(); geraete[1].sitzung.partnerDa();
   zustellen();
   pruefe(geraete.every((g) => g.sitzung.verbindung === "verbunden"), "beide verbunden");
+  pruefe(FASSUNG === 4 && geraete[1].sitzung.partner?.bname?.text === "Käpt'n Fehn" && geraete[0].sitzung.partner?.bname === null,
+    "der Gast kennt den Namen vom Betreiber des Halters (noch ungeprueft), der Halter vom Gast nur die Wortliste - FASSUNG bleibt 4");
   // Der Halter: BauRunde, der Gast: BauSpiegel. Jedes Geraet verarbeitet, was sein bauHoerer bekommt.
   const runde = new BauRunde(grund(), TEILE), spiegel = new BauSpiegel(TEILE);
   let gastBis = 0, doppelt = 0;
@@ -310,6 +316,18 @@ console.log("5. Die Zusage am Entwurf");
   kaputt.mit.zusage = "geheim";
   const g2 = entwurfLesen(JSON.stringify(kaputt));
   pruefe(g2.ok && !g2.entwurf.mit, "eine Zusage in falscher Form wird nicht gelesen (der Entwurf bleibt)");
+  // Der Name vom Betreiber zur Zusage (ADR 0099, Nachtrag): mit Signatur gelesen, sonst weggelassen - die Zusage bleibt.
+  const bname = { text: "Käpt'n Fehn", seit: 1_767_225_600_000, schluessel: 1, signatur: "A".repeat(86) };
+  const g3 = entwurfLesen(entwurfText(entwurfMachen("test0001", "p1", 1, true, plan, undefined, { mit: { ...mit, bname } })));
+  pruefe(g3.ok && g3.entwurf.mit?.bname?.text === bname.text && g3.entwurf.mit.bname.signatur === bname.signatur && mitPasst(g3.entwurf),
+    "der Name vom Betreiber liegt mit Signatur an der Zusage");
+  pruefe(g.ok && !("bname" in g.entwurf.mit), "ein Entwurf ohne ihn (auch ein aelterer) bleibt, wie er ist");
+  for (const [was, b2] of [["ohne Signatur", { ...bname, signatur: null }], ["mit fremdem Feld", { ...bname, extra: 1 }],
+    ["gegen die Namensregel", { ...bname, text: "<b>x</b>" }], ["als blosser Text", "Käpt'n Fehn"]]) {
+    const k = JSON.parse(entwurfText(e)); k.mit.bname = b2;
+    const g4 = entwurfLesen(JSON.stringify(k));
+    pruefe(g4.ok && g4.entwurf.mit?.zusage === mit.zusage && !g4.entwurf.mit.bname, `ein Name ${was}: weggelassen, die Zusage bleibt`);
+  }
 }
 
 console.log(rot ? `\n${rot} ROT` : "\nAlles gruen.");

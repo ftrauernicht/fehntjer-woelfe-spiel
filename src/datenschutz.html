@@ -104,12 +104,13 @@ der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel gesc
 dieser Lauf (welche Tasten in welchem Bild gedrückt waren), damit es das Level in den Markt stellen
 kann, und nach dem Einstellen die Nummer des Levels im Markt. Wurde das Level zu zweit gebaut und
 hat das andere Gerät zugesagt, liegt dazu dessen Zusage (eine zufällige Kennung, siehe „Zu zweit
-bauen“) und der Name des anderen Kinds aus der Wortliste. Schlüssel
+bauen“) und der Name des anderen Kinds aus der Wortliste, dazu sein Name vom Betreiber mit Signatur,
+falls er ihm einen gegeben hat (siehe „Signierte Namen“). Schlüssel
 <code>fehntjer-woelfe:entwurf:…</code>.</dd>
 <dt>Favoriten aus dem Markt</dt>
 <dd>Je Profil die Level aus dem Markt, die das Kind sich gemerkt hat: das Level selbst, damit es
-auch ohne Internet spielbar ist, sein Name, die Fußbälle und der Name des Erbauers aus der
-Wortliste. Schlüssel <code>fehntjer-woelfe:marktfavorit:…</code>.</dd>
+auch ohne Internet spielbar ist, sein Name, die Fußbälle und der Name des Erbauers, wie er im Markt
+steht. Schlüssel <code>fehntjer-woelfe:marktfavorit:…</code>.</dd>
 <dt>Beste Läufe für die Bestenliste</dt>
 <dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
 der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
@@ -182,8 +183,8 @@ Wortlisten, und den eigenen Lauf vom Start bis ins Ziel (Tasten je Bild, Länge 
 Prüfprogramm auf dem Server spielt diesen Lauf nach. Erst wenn er dasselbe Ergebnis bringt, steht
 das Level im Markt. Freien Text, eigene Bilder oder Zeichnungen gibt es nicht.</p>
 <p><strong>Öffentlich zu sehen</strong> sind für jedes Level im Markt der Bauplan, Name und
-Merkmale, ob allein oder zu zweit, der Name des Erbauers aus der Wortliste mit Zahl und einer
-vierstelligen Nummer (bei einem zu zweit gebauten Level beide Namen), die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
+Merkmale, ob allein oder zu zweit, der Name des Erbauers aus der Wortliste mit Zahl (oder der Name,
+den der Betreiber ihm gegeben hat) und einer vierstelligen Nummer (bei einem zu zweit gebauten Level beide Namen), die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
 des Erbauers zeigt der Markt nicht.</p>
 <p><strong>Fußbälle, Favoriten, Melden:</strong> Gibt ein Kind einem Level Fußbälle, merkt es sich ein
 Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des Profils. So zählt
@@ -202,8 +203,9 @@ bei Zweifeln erneut nachgespielt werden kann.</p>
 Treff-Dienstes, wie bei „Online zu zweit“. Über den Treff gehen dabei nur: was am Level geändert wird
 (Werkzeug und Stelle, bei Dingen und Pflanzen deren Name aus einer festen Liste), wo das Kind gerade
 hinzeigt, der ganze Bauplan des Levels vom Gerät, das den Raum geöffnet hat, die Frage „Zusammen
-probieren?“ mit Ja oder Nein und der Name aus der Wortliste. Es gibt keinen Chat und keinen freien
-Text. Der Treff speichert nichts davon. Gespeichert wird das Level nur auf dem Gerät, das den Raum
+probieren?“ mit Ja oder Nein und der Name aus der Wortliste, dazu ein Name vom Betreiber mit seiner
+Signatur, falls er dem Profil einen gegeben hat (siehe „Signierte Namen“). Es gibt keinen Chat und
+keinen freien Text von Kindern. Der Treff speichert nichts davon. Gespeichert wird das Level nur auf dem Gerät, das den Raum
 geöffnet hat.</p>
 <p><strong>Beide Namen im Markt:</strong> Stellt das Kind, das den Raum geöffnet hat, das Level in
 den Markt, kann dort auch der Name des anderen Kinds stehen. Dazu fragt das Gerät des anderen Kinds
@@ -221,10 +223,11 @@ Kinds gelöscht, das eingereicht hat, löscht der Dienst das Level.</p>
 
 <h3>Online zu zweit</h3>
 <p>Zwei Kinder spielen an zwei Geräten zusammen. Über den Treff-Dienst gehen dabei nur die Tasten,
-der Name aus der Wortliste, was der eigene Wolf aus dem Fanshop trägt (nur die Namen der Artikel,
+der Name aus der Wortliste und, falls der Betreiber dem Profil einen Namen gegeben hat, dieser Name mit
+seiner Signatur (siehe „Signierte Namen“), was der eigene Wolf aus dem Fanshop trägt (nur die Namen der Artikel,
 etwa „Kappe“, keine Bilder), drei feste Grüße und der Spielstand, damit beide Geräte dasselbe
 zeigen. Solange beide verbunden sind, geht dazu jede Sekunde ein Lebenszeichen ohne Inhalt hin und her,
-damit das Spiel anzeigen kann, ob der andere noch da ist. Es gibt keinen Chat und keinen freien Text.
+damit das Spiel anzeigen kann, ob der andere noch da ist. Es gibt keinen Chat und keinen freien Text von Kindern.
 Der Treff speichert nichts. Ein Raum gilt höchstens zwei Stunden und ist früher zu, sobald jemand ihn
 verlässt.</p>
 
@@ -271,13 +274,19 @@ Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speich
 IP-Adressen.</p>
 <p><strong>Signierte Namen:</strong> Einen Namen, den der Betreiber vergibt, versieht sein
 Verwaltungsbereich mit einer digitalen Signatur. Das Spiel zeigt ihn nur, wenn die Signatur stimmt;
-sonst den Namen aus der Wortliste. Dafür werden keine weiteren Daten gespeichert.</p>
+sonst den Namen aus der Wortliste. Beim Spielen und Bauen zu zweit schickt das Gerät den Namen mit seiner
+Signatur über den Treff an das andere Gerät; das prüft die Signatur selbst und zeigt sonst den Namen aus
+der Wortliste. Der Treff reicht den Namen nur weiter und speichert ihn nicht. Das andere Gerät speichert
+ihn nur in einem Fall: Hat das Kind beim Bauen zu zweit zugesagt, dass sein Name mit in den Markt darf,
+liegt er am Level auf dem Gerät, das den Raum geöffnet hat (siehe „Level aus dem Levelmaker“), bis das
+Level gelöscht wird. Im Markt steht der Name, den der Betreiber vergeben hat; den liest der Spiel-Dienst
+aus seinen eigenen Daten, nicht vom Gerät. Dafür werden keine weiteren Daten gespeichert.</p>
 <p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im Spiel
 kann der Betreiber an einem online gespeicherten Profil</p>
 <ul>
 <li>Punkte gutschreiben oder abziehen (höchstens 10.000 auf einmal),</li>
 <li>den Namen ändern: einen frei gewählten Namen mit 2 bis 24 Zeichen statt des Namens aus der
-Wortliste, etwa wenn ein Kind seinen Namen nicht mag. Er gilt dann auch in der Bestenliste und
+Wortliste, etwa wenn ein Kind seinen Namen nicht mag. Er gilt dann auch in der Bestenliste, im Markt und
 beim Spielen zu zweit. Echte Vor- oder Nachnamen vergibt der Betreiber nicht,</li>
 <li>den Fortschritt je Level setzen: geschafft, Pokal, Bälle und Bestzeit, dazu freigeschaltete Level
 und den Levelmaker, etwa nach dem Wechsel auf ein neues Gerät.</li>
@@ -346,7 +355,7 @@ Art. 6 Abs. 1 lit. a in Verbindung mit Art. 8 DSGVO? Reicht dafür der Schalter 
 Elternschranke, oder braucht es mehr? Oder trägt Art. 6 Abs. 1 lit. b oder f? (3) Zählen der
 IP-Adressen gegen Missbrauch: berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO?
 (4) Öffentliche Bestenliste mit Wortlisten-Namen: welche Grundlage? (5) Markt: Level, die ein Kind
-gebaut hat, öffentlich mit dem Wortlisten-Namen des Erbauers; reicht der Schalter „Level im Markt
+gebaut hat, öffentlich mit dem Namen des Erbauers (aus der Wortliste oder vom Betreiber); reicht der Schalter „Level im Markt
 teilen“ der Eltern, der zuerst an ist, oder muss er zuerst aus sein?]</p>
 
 <h2>Ihre Rechte</h2>

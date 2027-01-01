@@ -30,7 +30,7 @@ import {
 } from "../logik/fehlerbericht.js";
 import { INDEX_SCHLUESSEL } from "../logik/profile.js";
 import { einstellungen } from "./einstellungen.js";
-import { betreiberNameRoh } from "./betreiber-ablage.js";
+import { betreiberNameRoh, fremdeNamenRoh } from "./betreiber-ablage.js";
 
 const DIENST = (import.meta.env.VITE_ABGLEICH_DIENST ?? "").trim().replace(/\/+$/, "");
 /** Nur Tag und Zahl, kein Bezug zu einem Profil. */
@@ -56,7 +56,7 @@ function riegelOffen(): boolean {
 
 /**
  * Die Namen der Profile auf diesem Geraet: Sie werden aus dem Text entfernt, falls eine Meldung einen zitiert.
- * Dazu Namen vom Betreiber (ADR 0096), falls einer vergeben ist.
+ * Dazu Namen vom Betreiber (ADR 0096), falls einer vergeben ist, auch die, die ein anderes Geraet im Treff geschickt hat.
  */
 function profilNamen(): string[] {
   try {
@@ -64,7 +64,7 @@ function profilNamen(): string[] {
     return (p?.liste ?? []).flatMap((e) => [
       ...(typeof e.name === "string" ? [`${e.name} ${String(e.zahl ?? "")}`.trim(), e.name] : []),
       ...(typeof e.id === "string" ? [betreiberNameRoh(e.id)].filter((n): n is string => !!n) : []),
-    ]);
+    ]).concat(fremdeNamenRoh());
   } catch { return []; }
 }
 

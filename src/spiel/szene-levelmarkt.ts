@@ -31,8 +31,8 @@ import { GROESSEN_NAMEN, KULISSEN_NAMEN as KULISSEN } from "../logik/levelmaker.
 
 /** Die Namen der Kulissen, nach Schluessel aus dem Netz (unbekannt: leer). */
 const KULISSEN_NAMEN: Readonly<Record<string, string>> = KULISSEN;
-import { durchgespieltPasst, mitPasst, schonEingereicht, type Entwurf } from "../logik/entwurf.js";
-import { nameVon } from "./fern-spiel.js";
+import { durchgespieltPasst, mitPasst, schonEingereicht, type Entwurf, type Miterbauer } from "../logik/entwurf.js";
+import { miterbauerName } from "./fern-spiel.js";
 import { marktSchonGeschafft } from "../logik/fanshop.js";
 import { tastenHinweise } from "./eingabeart.js";
 import { aktiv, gespeichert } from "./profil-ablage.js";
@@ -370,9 +370,12 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     const z = this.knopf("zurueck", 150, 654, 220, 64, "", () => this.zeigen("einreichen"));
     this.schrift(z.x, z.y, "‹ Zurück", 28, { fett: true });
     this.knopf("absenden", 1060, 654, 320, 64, "In den Markt!", () => void this.absenden(), true);
-    this.hinweisText = this.schrift(640, 560, e.mit && mitPasst(e)
-      ? `Ihr steht beide dabei: du und ${nameVon(e.mit) ?? "der andere Wolf"}.`
-      : "Andere Kinder können dein Level dann spielen und bewerten.", 22, { farbe: GRAU_TEXT });
+    const mit = e.mit && mitPasst(e) ? e.mit : null;
+    const mitText = (m: Miterbauer): string => `Ihr steht beide dabei: du und ${miterbauerName(m, () => {
+      // Die Signatur ist eben geprueft: der Name vom Betreiber statt der Wortliste, wenn die Seite noch steht.
+      if (this.sys.isActive() && this.seite === "merkmale" && this.hinweisText?.active) this.hinweisText.setText(mitText(m));
+    })}.`;
+    this.hinweisText = this.schrift(640, 560, mit ? mitText(mit) : "Andere Kinder können dein Level dann spielen und bewerten.", 22, { farbe: GRAU_TEXT });
   }
 
   private fertigSeite(): void {
@@ -440,7 +443,7 @@ export class SzeneLevelmarkt extends Phaser.Scene {
     if (!this.sys.isActive()) return;
     if (r.ok) {
       eingereichtMerken(e.id, r.level);
-      this.meldung = mit && r.miterbauer ? `Geschickt! Jetzt wird euer Level geprüft. Danach steht es im Markt, mit dir und ${nameVon(mit) ?? "dem anderen Wolf"}.`
+      this.meldung = mit && r.miterbauer ? `Geschickt! Jetzt wird euer Level geprüft. Danach steht es im Markt, mit dir und ${miterbauerName(mit)}.`
         : "Geschickt! Jetzt wird dein Level geprüft. Danach steht es im Markt.";
     } else {
       this.meldung = r.grund === "heute" ? `Heute hast du schon ${MARKT.einreichenJeTag} Level gezeigt. Morgen geht es weiter.`

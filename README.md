@@ -72,7 +72,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | [CI](.github/workflows/ci.yml) | Typen, Level, Atlas, Build | `tsc`, Level-Regeln, Kulisse, Atlas, Produktions-Build, Abgleich-Dienst auf PGlite, Fehlerberichte im gebauten Spiel (`fehlerbericht-pruefen`), Ersteinrichtung im gebauten Spiel (`ersteinrichtung-pruefen`), anonyme Zähler (`statistik-pruefen`), Rückfragenummer und signierte Namen im Spiel (`rueckfrage-spiel-pruefen`) |
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
-| | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit; zwei Geräte bauen über einen Treff zusammen, probieren zu zweit, beide Namen im Markt (`levelmarkt-pruefen`, `zuzweit-bauen-pruefen`) |
+| | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit; zwei Geräte bauen über einen Treff zusammen, probieren zu zweit, beide Namen im Markt, auch die Namen vom Betreiber; ein signierter Name vom Betreiber erscheint beim anderen Gerät und in den Sätzen zum Markt, ein gefälschter nicht (`levelmarkt-pruefen`, `zuzweit-bauen-pruefen`) |
 | | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`), samt Markt-Moderation und anonymen Zählern ([ADR 0096](decisions/0096-leitstand.md), [0101](decisions/0101-markt-moderation-im-leitstand.md), [0103](decisions/0103-leitstand-stufe-3.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
@@ -244,7 +244,9 @@ Profil; nach 90 Tagen werden sie zu Wochensummen verdichtet, nach zwei Jahren ge
 daraus Wärmekarte, Abbruch je Level, Räume im Treff und Spielversionen für 7, 30 oder 90 Tage oder zwei
 Jahre je Woche, jede Gruppe erst ab fünf Meldungen. Eltern finden im Elternbereich beim Profil eine Rückfragenummer, mit der der
 Betreiber das Profil ohne Namen findet. Mit einem öffentlichen Schlüssel im Bau (`BETREIBER_SCHLUESSEL`)
-zeigt das Spiel Namen vom Betreiber nur mit gültiger Signatur ([0103](decisions/0103-leitstand-stufe-3.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
+zeigt das Spiel Namen vom Betreiber nur mit gültiger Signatur; online zu zweit geht der Name samt Signatur an das
+andere Gerät, das sie selbst prüft und sonst den Namen aus der Wortliste zeigt ([0103](decisions/0103-leitstand-stufe-3.md)).
+Im Markt stehen Erbauer und Miterbauer mit dem Namen vom Betreiber, wenn es einen gibt, wie in der Bestenliste ([0099](decisions/0099-levelmarkt.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
 [0062](decisions/0062-betrieb-folgt-main.md)). Die Adressen kommen beim Bauen aus den

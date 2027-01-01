@@ -163,3 +163,29 @@ Tabellen `markt_level`, `markt_bewertung`, `markt_meldung`, `markt_favorit`, all
   Profile), entscheidet Stufe 4.
 - **Später:** Bestenliste je Markt-Level (die Felder `rang`, `baelle`, `zeit_ms` des Erbauers sind
   schon da), „Beliebt“ auch nach Spielen.
+
+## Nachtrag: Namen vom Betreiber im Markt
+
+- **Datum:** 2027-01-01
+- **Entscheidung des Betreibers:** Namen, die der Betreiber im Leitstand vergeben hat ([ADR 0096](0096-leitstand.md)
+  Punkt 8), gelten auch im Markt, für den Erbauer und den Miterbauer ([ADR 0102](0102-zu-zweit-bauen.md)).
+- **Dienst:** `levelmarktWege` bekommt `betreiberNamen` wie die Bestenliste (`server/betreiber-teil.mjs`):
+  Listen, die Seite eines Levels, „Meine“ und Favoriten holen die Namen aller Erbauer und Miterbauer einer
+  Antwort mit einer Abfrage. Es gilt dieselbe Namensregel; ein zurückgenommener Name oder einer, der die Regel
+  nicht besteht, zählt nicht. Die vierstellige Nummer bleibt. Kann der Abgleich den Leitstand nicht lesen,
+  steht der Name aus der Wortliste da, und der Markt läuft weiter. Eine Signatur braucht es hier nicht: Der
+  Dienst liest seine eigenen Daten. Keine Migration, keine neuen Rechte (dieselben wie für die Bestenliste).
+- **Moderation im Leitstand:** zeigte die Namen vom Betreiber schon (`namenVon` in `server/leitstand/ansichten.mjs`);
+  unverändert.
+- **Im Spiel:** Die Sätze, die sagen, was im Markt stehen wird, nennen jetzt denselben Namen wie der Markt.
+  Beim Bauen zu zweit („Im Markt stehen dann beide Namen: deiner und …“) ist das der Partnername aus dem Treff
+  ([ADR 0103](0103-leitstand-stufe-3.md), Nachtrag „Namen im Treff“). Am Entwurf liegt zur Zusage neben dem
+  Namen aus der Wortliste auch der Name vom Betreiber samt Signatur, wie er im Treff kam (`mit.bname`). Die Sätze
+  beim Einreichen („Ihr steht beide dabei: du und …“, „… mit dir und …“) zeigen ihn nur, wenn die Signatur mit
+  dem Schlüssel im Bau stimmt, sonst die Wortliste. Ältere Entwürfe ohne das Feld bleiben gültig.
+  Nebenbei behoben: Kam die Zusage während des Laufs zu zweit (dann ist kein Levelmaker offen), ging der Satz
+  dazu verloren. Jetzt erscheint er, sobald der Levelmaker wieder da ist.
+- **Folge:** Der Abgleich-Dienst und das Spiel müssen neu ausgerollt werden; Treff und Leitstand nicht.
+- **Geprüft** in `levelmarkt-pruefen.mjs` (Teil 2: mit Namen vom Betreiber in Liste, Levelseite und „Meine“,
+  zurückgenommen, Regel nicht bestanden, ohne Leitstand; mit `--browser`: beide Namen vom Betreiber im Markt und
+  in den Sätzen zum Markt beim Bauen und Einreichen).
