@@ -44,9 +44,11 @@ import {
 import { geschafft } from "./erfolge-ablage.js";
 import { gibtNeues } from "../logik/fanshop.js";
 import { KATALOG } from "../logik/fanshop-katalog.js";
-import { fanshopStand, meinLook, punkte } from "./fanshop-ablage.js";
+import { fanshopStand, lookVon, meinLook, punkte } from "./fanshop-ablage.js";
+import type { Look } from "../logik/fanshop.js";
 import { punkteBild } from "./punkte-bild.js";
-import { istVorlage, lookLaden, lookTextur } from "./wolf-look.js";
+import { istVorlage, lookLaden, lookTextur, lookTexturName } from "./wolf-look.js";
+import { ProfilWoelfe, TITEL_BILDER } from "./profil-wolf.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
 import {
@@ -111,6 +113,10 @@ const WOLF = "wolf-titel";
 const WINKEN = "wolf-winken";
 /** Die Tafel, auf der jede Unterseite steht. */
 const TAFEL = { x: 640, y: 372, breite: 1000, hoehe: 556 };
+/** Die Werbung fuer den Fanshop: der ausgelieferte Wolf mit Kappe, fuer kein Profil (ADR 0100). */
+const KAPPEN_LOOK: Look = { aufsaetze: ["kappe"] };
+/** Fuer werkzeug/menue-start-messen.mjs: das erste Menuebild nach dem Laden der Seite (ADR 0100). */
+let ersteMarke = false;
 
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
@@ -338,6 +344,9 @@ export class SzeneMenue extends Phaser.Scene {
    */
   private gedrueckt = new Map<number, Knopf>();
   private masz = 1;
+  /** Die Profil-Woelfe in ihrem Look (ADR 0100) und der stehende Wolf unten links. */
+  woelfe!: ProfilWoelfe;
+  private standWolf!: Phaser.GameObjects.Image;
   private wolfMasz = 1;
   private wolfAnker = { x: 0.5, y: 1 };
 
@@ -348,7 +357,7 @@ export class SzeneMenue extends Phaser.Scene {
     menueLaden(this);
     hintergrundLaden(this, "spetzerfehn");
     // Fuer die Fanshop-Kachel: der Wolf mit Kappe (klein, nichts umzufaerben).
-    lookLaden(this, [{ aufsaetze: ["kappe"] }]);
+    lookLaden(this, [KAPPEN_LOOK]);
   }
 
   /** `auf`: Wer aus dem Fanshop zurueckkommt, steht wieder auf dessen Kachel. */
@@ -359,6 +368,10 @@ export class SzeneMenue extends Phaser.Scene {
     this.masz = 1 / zoom; this.wolfMasz = 1 / wolf.zoom; this.wolfAnker = wolf.anker;
     this.cameras.main.setBackgroundColor("#8fc5e8");
     mittigHalten(this);
+    if (!ersteMarke) {
+      ersteMarke = true;
+      this.game.events.once(Phaser.Core.Events.POST_RENDER, () => performance.mark("menue-erstes-bild"));
+    }
     // Was "Los!" startet, schon holen, waehrend das Kind noch schaut (ADR 0056).
     vorholen(this.game, (s) => levelLaden(s, weiterKachel(geschafft(), LEVEL_LISTE.map((l) => l.name)).level));
 
@@ -366,7 +379,12 @@ export class SzeneMenue extends Phaser.Scene {
     this.landschaft = new Hintergrund(this, "spetzerfehn", 8000);
     flaecheKacheln(this, "kulisse", { links: "moor-links", mitte: "moor-mitte", rechts: "moor-rechts" },
       -40 - RAND, W.BILD.breite + 40 + RAND, BODEN_Y - teile["moor-links"]!.oberkante, this.masz);
-    this.add.image(120, BODEN_Y, WOLF, "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y);
+    // Jeder Wolf, der fuer ein Profil steht, in dessen Look (ADR 0100). Geladen wird, was dafuer fehlt,
+    // erst nach dem ersten Bild - vorgemerkt fuer alle Profile, damit "Wer spielt?" und ein Wechsel gleich stehen.
+    this.woelfe = new ProfilWoelfe(this, TITEL_BILDER, "menue-look");
+    this.woelfe.vormerken(profile().liste.map((p) => lookVon(p.id)));
+    this.standWolf = this.add.image(120, BODEN_Y, WOLF, "idle-00").setScale(this.wolfMasz).setOrigin(wolf.anker.x, wolf.anker.y)
+      .setName("stand-wolf");
 
     this.ebene = this.add.container(0, 0).setDepth(10);
     this.gedrueckt.clear();
@@ -446,6 +464,8 @@ export class SzeneMenue extends Phaser.Scene {
     // Ein Profil mit Bildcode ist nie offen, nur weil es zuletzt gespielt hat.
     if (seite === "start" && !angemeldet()) seite = "profile";
     this.winkPlatz = null;
+    // Unten links steht immer der Wolf des Profils, das gerade spielt - nach einem Wechsel gleich im neuen Look.
+    this.woelfe.bild(this.standWolf, this.eigenerLook());
     this.ebene.removeAll(true);
     this.knoepfe = [];
     this.gedrueckt.clear();
@@ -499,6 +519,8 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "levelmakeronline") vor = this.levelmakerOnlineSeite(wie.falsch ?? false);
     else if (seite === "levelmakereltern") vor = this.levelmakerElternSeite();
     else vor = this.loeschSeite();
+    // Look-Texturen, die auf dieser Seite keiner traegt, wieder frei (je eine kostet gut 1 MB).
+    this.woelfe.aufraeumen([lookTexturName(KAPPEN_LOOK, ["idle-00"], WOLF)]);
     this.hinweis(seite === "start" ? "Pfeile: wählen   ·   Enter: los"
       : seite === "schranke" ? "Ziffern tippen   ·   Enter: prüfen   ·   Esc: zurück"
       : seite === "code" || seite === "codeneu" || seite === "codealt" ? "Bilder antippen oder Ziffern 1 bis 9   ·   Esc: zurück"
@@ -700,13 +722,14 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(640, 140, "Zu zweit", 44, { fett: true });
     const b = 400, h = 300, y = 360;
     this.kachel("zuzweit-hier", 420, y, b, h, "Hier am Gerät", () => this.zuZweitHier());
-    this.geraetBild(420, y - 40, [-34, 34]);
+    this.geraetBild(420, y - 40, [-34, 34], false, this.zweiLooks()).forEach((t, i) => { if (i) t.setName(`geraet-wolf-${i}`); });
     this.kachel("zuzweit-online", 860, y, b, h, "Online", () => {
       if (onlineAn()) this.erstProfil(() => this.zeigen("online"));
       else this.zeigen("onlinezu");
     });
     const zu = !onlineAn();
-    const teile = [this.geraetBild(790, y - 40, [0]), this.geraetBild(930, y - 40, [0], true)].flat();
+    // Online: links der eigene Wolf, rechts der andere - wie er aussieht, weiss das Geraet erst im Raum.
+    const teile = [this.geraetBild(790, y - 40, [0], false, [this.eigenerLook()]), this.geraetBild(930, y - 40, [0], true)].flat();
     const g = this.neu(this.add.graphics()).lineStyle(5, ROT);
     for (const r of [9, 18, 27]) {
       g.beginPath().arc(856, y - 40, r, -0.75, 0.75).strokePath();
@@ -724,14 +747,23 @@ export class SzeneMenue extends Phaser.Scene {
    * Ein Geraet von vorn (Tablet quer) mit Woelfen darin, bei `x` um die Woelfe
    * versetzt. Bild fuer "Hier am Gerät" und "Online". Gibt die Teile zurueck.
    */
-  private geraetBild(x: number, y: number, woelfe: number[], spiegeln = false): Phaser.GameObjects.GameObject[] {
+  private geraetBild(x: number, y: number, woelfe: number[], spiegeln = false, looks: readonly Look[] = []): Phaser.GameObjects.GameObject[] {
     const breit = woelfe.length > 1 ? 210 : 110, hoch = woelfe.length > 1 ? 130 : 110;
     const rahmen = this.neu(this.add.rectangle(x, y, breit, hoch, 0xdff1fb).setRounded(16).setStrokeStyle(6, SCHWARZ));
     const teile: Phaser.GameObjects.GameObject[] = [rahmen];
-    for (const dx of woelfe)
-      teile.push(this.neu(this.add.image(x + dx, y + hoch / 2 - 10, WOLF, "idle-00").setScale(this.wolfMasz * (hoch - 30) / 118)
-        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(spiegeln || dx > 0)));
+    for (const [i, dx] of woelfe.entries())
+      teile.push(this.profilWolf(this.neu(this.add.image(x + dx, y + hoch / 2 - 10, WOLF, "idle-00").setScale(this.wolfMasz * (hoch - 30) / 118)
+        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(spiegeln || dx > 0)), looks[i] ?? {}));
     return teile;
+  }
+
+  /**
+   * Die beiden Woelfe zu zweit am Geraet (ADR 0100): Spieler 1 im eigenen Look, Spieler 2 in dem
+   * des Profils, das zuletzt Spieler 2 war - ohne Wahl wie ein Gast im ausgelieferten.
+   */
+  private zweiLooks(): [Look, Look] {
+    const zwei = gespeichert() ? mitspieler() : null;
+    return [this.eigenerLook(), this.lookVonProfil(zwei?.id)];
   }
 
   /**
@@ -758,9 +790,10 @@ export class SzeneMenue extends Phaser.Scene {
   private zuZweitFrageSeite(): number {
     this.tafel();
     this.schrift(640, 140, "Zu zweit", 44, { fett: true });
+    const looks = this.zweiLooks();
     for (const s of [-1, 1])
-      this.neu(this.add.image(330 + s * 70, 470, WOLF, "idle-00").setScale(this.wolfMasz * 1.2)
-        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(s > 0));
+      this.profilWolf(this.neu(this.add.image(330 + s * 70, 470, WOLF, "idle-00").setScale(this.wolfMasz * 1.2)
+        .setOrigin(this.wolfAnker.x, this.wolfAnker.y).setFlipX(s > 0)), looks[s < 0 ? 0 : 1]);
     this.schrift(800, 250, "Spieler 2 braucht eine Tastatur oder einen Controller.", 34, { fett: true, breite: 600 });
     // Spieler 2 spielt mit den Pfeilen (Hilfe, Reiter "Zu zweit") oder einem eigenen Controller.
     this.tastenReihe(606, 400, ["←", "↑", "→"]);
@@ -1370,7 +1403,8 @@ export class SzeneMenue extends Phaser.Scene {
       bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "pokal-gold")), 40, 46),
       kurz: "Gute Läufe erscheinen mit dem ausgewürfelten Namen in der Bestenliste.",
       genau: "In die Bestenliste kommen. Für einen neuen besten Lauf schickt das Spiel das Level und welche Tasten wann gedrückt "
-        + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname und Nummer.",
+        + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname, Nummer und dem Wolf, "
+        + "wie er angezogen war.",
     });
     // Der Markt (ADR 0099): was beim Einreichen, Bewerten, Merken und Melden hingeht. Gleich mit src/datenschutz.html.
     if (marktDa() && levelmakerSichtbar()) teile.push({
@@ -1514,7 +1548,7 @@ export class SzeneMenue extends Phaser.Scene {
 
   /** Der Wolf mit der Kappe aus dem Laden, wenn ihr Bild schon da ist. */
   private kappenWolf(): string {
-    return this.textures.exists("artikel-kappe") ? lookTextur(this, { aufsaetze: ["kappe"] }, ["idle-00"], WOLF) : WOLF;
+    return this.textures.exists("artikel-kappe") ? lookTextur(this, KAPPEN_LOOK, ["idle-00"], WOLF) : WOLF;
   }
 
   /**
@@ -1644,10 +1678,12 @@ export class SzeneMenue extends Phaser.Scene {
     this.verbindungZeigen();
     this.schrift(640, 132, "Euer Raum", 44, { fett: true });
     const wer = z?.partner ?? "Der andere Wolf";
+    // Beide Woelfe in ihrem Look: der andere aus den Kennungen seines "hallo" (ADR 0086, 0100).
+    const looks = f?.looks();
     if (namen) for (const nr of [0, 1] as const) {
       const x = nr === namen.ich ? 470 : 810;
-      this.neu(this.add.image(x, 360, WOLF, "idle-00").setScale(this.wolfMasz * 1.1).setOrigin(this.wolfAnker.x, this.wolfAnker.y)
-        .setFlipX(nr !== namen.ich));
+      this.profilWolf(this.neu(this.add.image(x, 360, WOLF, "idle-00").setScale(this.wolfMasz * 1.1).setOrigin(this.wolfAnker.x, this.wolfAnker.y)
+        .setFlipX(nr !== namen.ich)), looks?.[nr] ?? {}).setName(`raum-wolf-${nr}`);
       // Die Farbe wie das Schild ueber dem Wolf im Level: Gastgeber rot, Gast schwarz.
       this.neu(this.add.text(x, 392, nr === namen.ich ? `Du · ${namen.namen[nr]}` : namen.namen[nr], {
         fontFamily: SCHRIFT, fontSize: "22px", fontStyle: "bold", color: "#ffffff", backgroundColor: nr === 0 ? "#bf0b02" : "#18181b",
@@ -1681,7 +1717,7 @@ export class SzeneMenue extends Phaser.Scene {
   private profilSchild(): void {
     const p = aktiv(), x = 285, y = 74, b = 270, h = 84;
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(20));
-    this.profilBild(p.farbe, x - b / 2 + 42, y, 30);
+    this.profilBild(p.farbe, x - b / 2 + 42, y, 30, p.id);
     const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x - b / 2 + 84, y - 14, oben, 21, { fett: true, ursprung: [0, 0.5] }), b - 96);
     this.passend(this.schrift(x - b / 2 + 84, y + 14, unten, 21, { ursprung: [0, 0.5] }), b - 96);
@@ -1828,17 +1864,15 @@ export class SzeneMenue extends Phaser.Scene {
    * ist. Kommt es nicht (kein Netz), bleibt er einfach stehen.
    *
    * Das Blatt gibt es nur im Standard-Look (kunst/atlas-raster.mjs, NUR_BLATT). Ein
-   * frisches Profil hat keinen anderen. Traegt das aktive Profil doch einen, bleibt
-   * der Wolf stehen, statt im falschen Look zu winken. Das Standbild zeigt dann wie
-   * jedes Profilbild im Menue den Standard: Im Look umfaerben laesst sich nur der
-   * Atlas "wolf", denn die Karten liegen auf dessen Bildpunkten (ADR 0048), und den
-   * laedt das Menue nicht (ADR 0056).
+   * frisches Profil hat keinen anderen. Traegt das Profil doch einen, bleibt der Wolf
+   * stehen, statt im falschen Look zu winken - im Standbild in seinem Look (ADR 0100).
    */
-  private winkeWolf(farbe: number, x: number, y: number, r: number): void {
+  private winkeWolf(farbe: number, x: number, y: number, r: number, id?: string): void {
     this.neu(this.add.circle(x, y, r, PROFILFARBEN[farbe] ?? ROT).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
     // Derselbe Kasten wie im Profilbild: Das erste Bild des Winkens IST dort das Standbild.
-    const platz = this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
-    if (!istVorlage(meinLook())) return;
+    const look = this.lookVonProfil(id);
+    const platz = this.profilWolf(this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7), look);
+    if (!istVorlage(look)) return;
     if (this.textures.exists(WINKEN)) { this.winkeStatt(platz); return; }
     this.winkPlatz = platz;
     if (this.load.isLoading() || this.load.list.size) return;
@@ -1895,10 +1929,10 @@ export class SzeneMenue extends Phaser.Scene {
       this.schrift(330, 290, "Merk dir drei Bilder. Dann spielt keiner aus Versehen mit deinem Wolf.", 22,
         { farbe: "#3a3f46", breite: 360 });
     } else if (hilfe) {
-      this.profilBild(p.farbe, 330, 230, 52);
+      this.profilBild(p.farbe, 330, 230, 52, p.id);
       this.passend(this.schrift(330, 306, `${profilName(p)}`, 24, { fett: true }), 380);
     } else {
-      this.profilBild(p.farbe, 330, 262, 74);
+      this.profilBild(p.farbe, 330, 262, 74, p.id);
       this.passend(this.schrift(330, 372, `${profilName(p)}`, 26, { fett: true }), 380);
     }
     this.codeSlots = this.neu(this.add.container(0, 0));
@@ -2003,7 +2037,7 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel();
     this.schrift(640, 140, "Geheimbilder", 44, { fett: true });
     const p = aktiv();
-    this.profilBild(p.farbe, 330, 330, 100);
+    this.profilBild(p.farbe, 330, 330, 100, p.id);
     this.schloss(410, 410, 2.4);
     this.schrift(820, 320, "Mit Geheimbildern spielt keiner aus Versehen mit deinem Wolf. Willst du welche?", 32,
       { fett: true, breite: 560 });
@@ -2038,7 +2072,8 @@ export class SzeneMenue extends Phaser.Scene {
     this.schrift(640, 140, "Gib das Gerät kurz deinen Eltern", 44, { fett: true });
     // Ein Tablet mit dem Wolf darin, wie bei "Zu zweit": Das Geraet wandert.
     this.neu(this.add.rectangle(330, 320, 260, 180, 0xdff1fb).setRounded(20).setStrokeStyle(7, SCHWARZ));
-    this.neu(this.add.image(330, 396, WOLF, "jubel-06").setScale(this.wolfMasz * 1.15).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    this.profilWolf(this.neu(this.add.image(330, 396, WOLF, "jubel-06").setScale(this.wolfMasz * 1.15).setOrigin(this.wolfAnker.x, this.wolfAnker.y)),
+      this.eigenerLook());
     this.schrift(820, 248, "Sie stellen noch etwas für dich ein.", 32, { fett: true, breite: 560 });
     const liste = worum.length > 1 ? `${worum.slice(0, -1).join(", ")} und ${worum.at(-1)!}` : worum[0] ?? "";
     this.schrift(820, 352, `Es geht um ${liste}. Das dauert etwa eine Minute.`, 22, { farbe: "#3a3f46", breite: 560 })
@@ -2131,7 +2166,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = aktiv();
     this.tafel();
     this.schrift(640, 140, "Alles fertig!", 44, { fett: true });
-    this.winkeWolf(p.farbe, 640, 300, 96);
+    this.winkeWolf(p.farbe, 640, 300, 96, p.id);
     this.passend(this.schrift(640, 448, `${profilName(p)}`, 40, { fett: true }), 800);
     const los = this.knopf("los", 640, 572, 400, 104, "Los geht's!", () => {
       const weiter = weiterKachel(geschafft(), LEVEL_LISTE.map((l) => l.name));
@@ -2149,7 +2184,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = aktiv();
     this.tafel();
     this.schrift(640, 132, "Klasse", 44, { fett: true });
-    this.profilBild(p.farbe, 330, 320, 96);
+    this.profilBild(p.farbe, 330, 320, 96, p.id);
     this.tafelBild(410, 402);
     this.schrift(820, 300, "Die Klasse stellen deine Eltern ein. Frag sie kurz.", 34, { fett: true, breite: 560 });
     const z = this.zurueckKnopf(586, 500);
@@ -2167,7 +2202,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (!p) { this.zeigen("verwalten"); return; }
     this.tafel();
     this.schrift(640, 140, "Profil", 44, { fett: true });
-    this.profilBild(p.farbe, 380, 320, 100);
+    this.profilBild(p.farbe, 380, 320, 100, p.id);
     this.passend(this.schrift(380, 470, `${profilName(p)}`, 30, { fett: true }), 420);
     this.schrift(380, 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
@@ -2187,7 +2222,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (!p) { this.zeigen("verwalten"); return 0; }
     const y = 360;
     this.tafel(760, 470, y);
-    this.profilBild(p.farbe, 640, y - 110, 64);
+    this.profilBild(p.farbe, 640, y - 110, 64, p.id);
     this.passend(this.schrift(640, y + 8, `„${profilName(p)}“ löschen?`, 40, { fett: true }), 700);
     this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
       : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", 26, { farbe: "#3a3f46", breite: 700 });
@@ -2205,7 +2240,7 @@ export class SzeneMenue extends Phaser.Scene {
   /** Eine Kachel fuer ein Profil: Wolf vor seiner Farbe, Name in zwei Zeilen, Schloss bei Bildcode. */
   private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void): Knopf {
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
-    this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27);
+    this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27, p.id);
     const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(x, y + h * 0.24, oben, 23, { fett: true }), b - 18);
     this.passend(this.schrift(x, y + h * 0.38, unten, 23), b - 18);
@@ -2213,11 +2248,26 @@ export class SzeneMenue extends Phaser.Scene {
     return this.anmelden(`profil-${p.id}`, rahmen, this.eckRing(x, y, b, h, 22), tun);
   }
 
-  /** Der Wolf vor einem Kreis in der Farbe des Profils. Der Wolf selbst bleibt, wie er ist. */
-  private profilBild(farbe: number, x: number, y: number, r: number): void {
+  /**
+   * Der Wolf vor einem Kreis in der Farbe des Profils, im Look dieses Profils (ADR 0100).
+   * Ohne `id` (ein Profil, das es noch nicht gibt) der ausgelieferte Wolf.
+   */
+  private profilBild(farbe: number, x: number, y: number, r: number, id?: string): void {
     this.neu(this.add.circle(x, y, r, PROFILFARBEN[farbe] ?? ROT).setStrokeStyle(Math.max(2, r / 20), SCHWARZ));
-    this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7);
+    this.profilWolf(this.einpassen(this.neu(this.add.image(x, y + r * 0.08, WOLF, "idle-00")), r * 1.5, r * 1.7), this.lookVonProfil(id))
+      .setName(id ? `profil-wolf-${id}` : "profil-wolf");
   }
+
+  /** Was der Wolf dieses Profils traegt; ohne Profil der ausgelieferte (ADR 0100). */
+  private lookVonProfil(id: string | null | undefined): Look {
+    return id && profile().liste.some((p) => p.id === id) ? lookVon(id) : {};
+  }
+
+  /** Der Look des Profils, das gerade spielt - auf einem Geraet ohne Profil der ausgelieferte. */
+  private eigenerLook(): Look { return gespeichert() ? meinLook() : {}; }
+
+  /** Ein Wolfsbild aus wolf-titel, das fuer ein Profil steht: im Look, sobald er da ist (spiel/profil-wolf.ts). */
+  private profilWolf<T extends Phaser.GameObjects.Image>(bild: T, look: Look): T { return this.woelfe.bild(bild, look); }
 
   /**
    * Zu breite Schrift wird kleiner statt umzubrechen: Ein Name bleibt eine Zeile.
@@ -2266,7 +2316,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (!p) { this.zeigen("verwalten"); return; }
     this.tafel();
     this.schrift(640, 140, "Karte zum Weiterspielen", 44, { fett: true });
-    this.profilBild(p.farbe, 250, 268, 76);
+    this.profilBild(p.farbe, 250, 268, 76, p.id);
     const [oben, unten] = profilZeilen(p);
     this.passend(this.schrift(350, 248, oben, 40, { fett: true, ursprung: [0, 0.5] }), 330);
     this.passend(this.schrift(350, 294, unten, 40, { ursprung: [0, 0.5] }), 330);
@@ -2624,15 +2674,22 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   private kachelBild(id: KachelId, x: number, y: number, b: number, h: number): void {
-    const wolf = (rx: number, frame: string, mass = 1) => this.neu(this.add.image(x + rx, y + h / 2, WOLF, frame)
-      .setScale(Math.min(h / 118, 1.6) * this.wolfMasz * mass).setOrigin(this.wolfAnker.x, this.wolfAnker.y));
+    const wolf = (rx: number, frame: string, mass = 1, look: Look = {}) => this.profilWolf(this.neu(this.add.image(x + rx, y + h / 2, WOLF, frame)
+      .setScale(Math.min(h / 118, 1.6) * this.wolfMasz * mass).setOrigin(this.wolfAnker.x, this.wolfAnker.y)), look);
     switch (id) {
-      case "weiter": wolf(0, "rennen-03"); return;
+      // "Los!" und "Weiter": der eigene Wolf (ADR 0100).
+      case "weiter": wolf(0, "rennen-03", 1, this.eigenerLook()).setName("kachel-wolf"); return;
       case "level":
         for (const [i, p] of (["pokal-bronze", "pokal-gold", "pokal-silber"] as const).entries())
           this.einpassen(this.neu(this.add.image(x + (i - 1) * b * 0.34, y + h / 2, "kulisse", p)), b * 0.32, h * (i === 1 ? 0.92 : 0.72), 0.5, 1);
         return;
-      case "zuzweit": wolf(-b * 0.2, "idle-00", 0.8); wolf(b * 0.2, "idle-00", 0.8).setFlipX(true); return;
+      case "zuzweit": {
+        // Spieler 1 und Spieler 2, wie zuletzt gewaehlt; ohne Wahl steht der zweite wie ein Gast im ausgelieferten Look.
+        const [eins, zwei] = this.zweiLooks();
+        wolf(-b * 0.2, "idle-00", 0.8, eins).setName("kachel-wolf-1");
+        wolf(b * 0.2, "idle-00", 0.8, zwei).setFlipX(true).setName("kachel-wolf-2");
+        return;
+      }
       case "fanshop": {
         // Der Wolf mit der Kappe aus dem Laden, daneben ein Ball. Ein roter Punkt, wenn es dort etwas Neues gibt.
         const wolfBild = this.neu(this.add.image(x - b * 0.1, y + h / 2, this.kappenWolf(), "idle-00")

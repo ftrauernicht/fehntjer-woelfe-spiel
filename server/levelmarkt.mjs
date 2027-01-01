@@ -22,8 +22,16 @@
  * spielt den Lauf Bild fuer Bild nach und prueft die Regeln des Levelmakers; erst dann steht
  * das Level im Markt ("offen"). Kein Bot.
  *
- * Melden: je Profil einmal je Level, mit festem Grund. Bei der dritten Meldung eines anderen
- * Profils ist das Level ausgeblendet, bis der Betreiber entscheidet (Leitstand, spaeter).
+ * Melden: je Profil einmal je Level, mit festem Grund. Bei der dritten offenen Meldung eines anderen
+ * Profils ist das Level ausgeblendet, bis der Betreiber entscheidet (Leitstand, ADR 0101). Holt er es
+ * zurueck, sind die Meldungen erledigt; ausgeblendet wird es erst wieder nach drei neuen.
+ *
+ * GESPERRTE ERBAUER (markt_sperre, ADR 0101): Ein gesperrtes Profil reicht nichts mehr ein (403,
+ * im Spiel ein neutraler Satz), seine Stimmen und Meldungen zaehlen nicht (die Antwort sieht aus wie
+ * immer, das Kind bekommt keinen Hinweis), und seine Level sieht niemand ausser ihm selbst - auch die,
+ * die es zu zweit gebaut hat, gleich ob als Halter oder als zweiter Erbauer (ADR 0102). Zusagen gibt es
+ * fuer ein gesperrtes Profil keine. Der Status
+ * der Level bleibt dabei unberuehrt: Entsperren macht alles sichtbar, was nicht einzeln entzogen ist.
  *
  * Gespeichert wird kein Name und kein Freitext: Der Name eines Levels sind zwei Nummern in den
  * Wortlisten, der Erbauer erscheint mit dem Namen, den die Bestenliste zeigt (aus dem Stand
@@ -69,6 +77,12 @@ export const LEVELMARKT_GRENZEN = {
 
 /** Fuer den Koerper der Anfrage: ein Bauplan (512 KiB) und ein Lauf (2 MiB) passen hinein. */
 export const EINREICHEN_HOECHSTENS = (512 + 2048) * 1024 + 8192;
+
+/**
+ * Fuer andere zu sehen: im Markt, und kein Erbauer ist gesperrt - bei einem zu zweit gebauten Level
+ * reicht einer der beiden (ADR 0102). `l` ist markt_level.
+ */
+const SICHTBAR = "l.status = 'offen' AND NOT EXISTS (SELECT 1 FROM markt_sperre s WHERE s.profil = l.profil OR s.profil = l.miterbauer)";
 
 const neueId = () => [...randomBytes(10)].map((b) => MARKT_ID_ZEICHEN[b & 31]).join("");
 
@@ -128,14 +142,17 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
   const bewertenProfil = zaehler(3600_000, uhr), zusageProfil = zaehler(3600_000, uhr);
   const beliebtAb = () => uhr() - BELIEBT.tage * 24 * 3600_000;
 
-  /** Ein Level, das man spielen, bewerten oder melden kann: im Markt, oder das eigene. */
+  /** Ein Level, das man spielen, bewerten oder melden kann: fuer andere sichtbar, oder das eigene. */
   async function levelHolen(q, level, ich, { sperren = false } = {}) {
     if (!istMarktId(level)) throw new Fehler(400, "Level unbekannt");
-    const z = (await q(`SELECT id, profil, miterbauer, status FROM markt_level WHERE id = $1${sperren ? " FOR UPDATE" : ""}`, [level])).rows[0];
+    const z = (await q(`SELECT l.id, l.profil, l.miterbauer, l.status, (${SICHTBAR}) AS sichtbar FROM markt_level l WHERE l.id = $1${sperren ? " FOR UPDATE OF l" : ""}`,
+      [level])).rows[0];
     const eigen = ich !== null && (z?.profil === ich || z?.miterbauer === ich);
-    if (!z || (z.status !== "offen" && !eigen)) throw new Fehler(404, "Level nicht im Markt");
+    if (!z || (!z.sichtbar && !eigen)) throw new Fehler(404, "Level nicht im Markt");
     return z;
   }
+  /** Hat der Betreiber dieses Profil im Markt gesperrt? */
+  const gesperrt = async (q, id) => (await q("SELECT 1 FROM markt_sperre WHERE profil = $1", [id])).rows.length > 0;
 
   /**
    * Die Zusage des zweiten Erbauers einloesen (ADR 0102): gueltig, fuer diese Pruefsumme, von einem
@@ -151,10 +168,18 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
   const wege = {
     "POST /markt/einreichen": async ({ id, geheimnis, bauplan, lauf, merkmale, zusage }, ip) => {
       if (einreichenIp.zaehlen(ip) > G.einreichenJeIp) throw new Fehler(429, "Zu viele Einreichungen");
+      // Zuerst, wer einreicht: Ein gesperrtes Profil (ADR 0101) bekommt einen eigenen Code, aus dem das Spiel
+      // einen freundlichen, neutralen Satz macht - vor dem teuren Lesen des Laufs.
+      await db.transaktion(async (q) => {
+        await anmelden(q, id, geheimnis);
+        if (await gesperrt(q, id)) throw new Fehler(403, "Einreichen ruht");
+      });
       const e = einreichungPruefen({ bauplan, lauf, merkmale });
       if (!e.ok) throw new Fehler(400, `Nicht einzureichen (${e.fehler}${e.gruende ? `: ${e.gruende.map((g) => g.wo).join("; ")}` : ""})`);
       return db.transaktion(async (q) => {
         await anmelden(q, id, geheimnis, { sperren: true });
+        // Noch einmal unter der Sperre der Zeile: Der Betreiber kann inzwischen gesperrt haben.
+        if (await gesperrt(q, id)) throw new Fehler(403, "Einreichen ruht");
         const schon = (await q("SELECT id, status, grund, miterbauer FROM markt_level WHERE profil = $1 AND pruefsumme = $2", [id, e.pruefsumme])).rows[0];
         // Zu zweit gebaut: Die Zusage gilt nur einmal. Kam das Level schon mit ihr an, bleibt der Name.
         const mit = (schon?.miterbauer ? null : await zusageEinloesen(q, zusage, e.pruefsumme, id)) ?? schon?.miterbauer ?? null;
@@ -192,6 +217,8 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       if (typeof pruefsumme !== "string" || !/^[0-9a-f]{8}$/.test(pruefsumme)) throw new Fehler(400, "Pruefsumme unbekannt");
       await anmelden(q, id, geheimnis);
       if (zusageProfil.zaehlen(id) > G.zusagenJeStunde) throw new Fehler(429, "Zu viele Zusagen");
+      // Gesperrt (ADR 0101): keine Zusage. Das Spiel sagt nur, dass der Name nicht dabeisteht.
+      if (await gesperrt(q, id)) throw new Fehler(403, "Zusage ruht");
       const jetzt = uhr();
       // Je Profil und Pruefsumme eine: Eine neue ersetzt die alte (das Kind hat noch einmal durchgespielt).
       await q("DELETE FROM markt_zusage WHERE (profil = $1 AND pruefsumme = $2) OR bis <= $3", [id, pruefsumme, jetzt]);
@@ -205,7 +232,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
       if (!Number.isInteger(seite) || seite < 0 || seite >= MARKT.seitenHoechstens) throw new Fehler(400, "Seite unbekannt");
       let ich = null;
       if (id !== undefined || reiter === "meine") { await anmelden(q, id, geheimnis); ich = id; }
-      const bed = [reiter === "meine" ? "(l.profil = $1 OR l.miterbauer = $1) AND l.status <> 'entfernt'" : "l.status = 'offen'"];
+      const bed = [reiter === "meine" ? "(l.profil = $1 OR l.miterbauer = $1) AND l.status <> 'entfernt'" : SICHTBAR];
       const werte = [ich, beliebtAb()];
       if (typ !== "alle") { werte.push(typ); bed.push(`l.typ = $${werte.length}`); }
       werte.push(MARKT.jeSeite + 1, seite * MARKT.jeSeite);
@@ -229,9 +256,9 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
         await anmelden(q, id, geheimnis);
         const l = await levelHolen(q, level, id);
         if (l.profil === id || l.miterbauer === id) throw new Fehler(403, "Das eigene Level bewertet man nicht");
-        if (l.status !== "offen") throw new Fehler(404, "Level nicht im Markt");
+        if (!l.sichtbar) throw new Fehler(404, "Level nicht im Markt");
         if (bewertenProfil.zaehlen(id) > G.bewertenJeStunde) throw new Fehler(429, "Zu viele Stimmen");
-        await q(`INSERT INTO markt_bewertung (level_id, profil, fussbaelle, geaendert) VALUES ($1, $2, $3, $4)
+        if (!(await gesperrt(q, id))) await q(`INSERT INTO markt_bewertung (level_id, profil, fussbaelle, geaendert) VALUES ($1, $2, $3, $4)
                  ON CONFLICT (level_id, profil) DO UPDATE SET fussbaelle = $3, geaendert = $4`, [level, id, fussbaelle, uhr()]);
         const s = (await q("SELECT count(*)::int AS stimmen, coalesce(sum(fussbaelle), 0)::int AS summe FROM markt_bewertung WHERE level_id = $1", [level])).rows[0];
         return { summe: s.summe, stimmen: s.stimmen, meineStimme: fussbaelle };
@@ -248,10 +275,14 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
         const jetzt = uhr();
         const heute = (await q("SELECT count(*)::int AS n FROM markt_meldung WHERE profil = $1 AND zeit > $2", [id, jetzt - 24 * 3600_000])).rows[0].n;
         if (heute >= G.meldenJeTag) throw new Fehler(429, "Heute schon genug gemeldet");
-        // Je Profil eine Meldung je Level: Wer zweimal meldet, zaehlt einmal (der erste Grund bleibt).
-        await q("INSERT INTO markt_meldung (level_id, profil, grund, zeit) VALUES ($1, $2, $3, $4) ON CONFLICT (level_id, profil) DO NOTHING",
+        // Gesperrt: zaehlt nicht, die Antwort sieht aus wie immer.
+        if (await gesperrt(q, id)) return { ok: true, ausgeblendet: false };
+        // Je Profil eine offene Meldung je Level: Wer zweimal meldet, zaehlt einmal (der erste Grund bleibt).
+        // War seine Meldung schon erledigt (der Betreiber hat das Level zurueckgeholt), ist sie wieder offen.
+        await q(`INSERT INTO markt_meldung (level_id, profil, grund, zeit) VALUES ($1, $2, $3, $4) ON CONFLICT (level_id, profil)
+                 DO UPDATE SET grund = EXCLUDED.grund, zeit = EXCLUDED.zeit, erledigt = NULL WHERE markt_meldung.erledigt IS NOT NULL`,
           [level, id, grund, jetzt]);
-        const n = (await q("SELECT count(*)::int AS n FROM markt_meldung WHERE level_id = $1", [level])).rows[0].n;
+        const n = (await q("SELECT count(*)::int AS n FROM markt_meldung WHERE level_id = $1 AND erledigt IS NULL", [level])).rows[0].n;
         const aus = n >= MARKT.ausblendenAb;
         await q(`UPDATE markt_level SET meldungen = $2, status = CASE WHEN $3 AND status = 'offen' THEN 'ausgeblendet' ELSE status END,
                    geaendert = CASE WHEN $3 AND status = 'offen' THEN $4 ELSE geaendert END WHERE id = $1`, [level, n, aus, jetzt]);
@@ -270,7 +301,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
           return { favorit: false };
         }
         const l = await levelHolen(q, level, id);
-        if (l.status !== "offen") throw new Fehler(404, "Level nicht im Markt");
+        if (!l.sichtbar) throw new Fehler(404, "Level nicht im Markt");
         const n = (await q("SELECT count(*)::int AS n FROM markt_favorit WHERE profil = $1", [id])).rows[0].n;
         if (n >= MARKT.favoritenHoechstens) throw new Fehler(409, "Schon genug Favoriten");
         await q("INSERT INTO markt_favorit (level_id, profil, zeit) VALUES ($1, $2, $3) ON CONFLICT (level_id, profil) DO NOTHING", [level, id, uhr()]);
@@ -281,7 +312,7 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
     "POST /markt/favoriten": ({ id, geheimnis }) => db.transaktion(async (q) => {
       await anmelden(q, id, geheimnis);
       const { rows } = await q(`SELECT ${KARTE} FROM ${VON} JOIN markt_favorit m ON m.level_id = l.id AND m.profil = $1
-          WHERE l.status = 'offen' ORDER BY m.zeit DESC LIMIT ${MARKT.favoritenHoechstens}`, [id, beliebtAb()]);
+          WHERE ${SICHTBAR} ORDER BY m.zeit DESC LIMIT ${MARKT.favoritenHoechstens}`, [id, beliebtAb()]);
       return { karten: rows.map((z) => karteAus(z, id)) };
     }),
 

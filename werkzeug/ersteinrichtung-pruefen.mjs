@@ -388,12 +388,14 @@ try {
       await g.auf("fertig");
       pruefe((await g.seite()) === "einrichtunglos" && (await g.gewaehlt()) === "los" && await g.text("Alles fertig!"), "„Fertig“: „Alles fertig!“, vorgewaehlt „Los geht's!“");
       pruefe(await g.werten(`${M}.ebene.list.some((o) => o.texture?.key === "wolf-winken" && o.anims?.currentAnim?.key === "wolf-winken:winken")`), "   dort winkt der Wolf noch einmal");
-      // Das Blatt gibt es nur im Standard-Look. Traegt das Profil (wider Erwarten) einen anderen, steht der Wolf.
+      // Das Blatt gibt es nur im Standard-Look. Traegt das Profil einen anderen (etwa von einem anderen Geraet
+      // geholt), steht der Wolf - in seinem Look, wie jeder Profil-Wolf im Menue (ADR 0100).
       await g.mod("fanshop-ablage", `x.fanshopMerken({ ...x.fanshopStand(), besitz: { kappe: 25 }, angelegt: { kopf: { id: "kappe", zeit: Date.now() } } })`);
       await g.werten(`void ${M}.zeigen("einrichtunglos")`);
-      await schlaf(800);
-      const imLook = await g.werten(`${M}.ebene.list.filter((o) => o.texture?.key?.startsWith("wolf")).map((o) => o.texture.key + ":" + o.frame.name).join(",")`);
-      pruefe(imLook === "wolf-titel:idle-00", `   mit Kappe: kein Winken, der Wolf steht (${imLook})`);
+      const wolfBilder = () => g.werten(`${M}.ebene.list.filter((o) => o.active && o.texture?.key?.startsWith("wolf")).map((o) => o.texture.key + ":" + o.frame.name).join(",")`);
+      await bis(async () => (await g.werten(`${M}.woelfe.fertig()`)) && /^wolf~[^,]*~wolf-titel:idle-00$/.test(await wolfBilder()), 8000);
+      const imLook = await wolfBilder();
+      pruefe(/^wolf~[^,]*~wolf-titel:idle-00$/.test(imLook), `   mit Kappe: kein Winken, der Wolf steht im eigenen Look (${imLook})`);
       await g.mod("fanshop-ablage", `x.fanshopMerken({ ...x.fanshopStand(), besitz: {}, angelegt: {} })`);
       await g.werten(`void ${M}.zeigen("einrichtunglos")`);
       await g.passt("„Alles fertig!“");

@@ -52,6 +52,12 @@ export const MARKT = {
   seitenHoechstens: 25,
 } as const;
 
+/**
+ * Was ein Kind liest, wenn der Betreiber sein Profil im Markt gesperrt hat und es etwas einreichen will
+ * (ADR 0101). Freundlich und neutral: kein Wort von Sperre, Meldung oder Betreiber.
+ */
+export const MARKT_RUHT = "Gerade kannst du keine Level in den Markt schicken. Bauen und Spielen geht weiter!";
+
 /** Fanshop-Punkte fuer das erste Schaffen eines Markt-Levels (Entscheidung des Betreibers: nur einmal je Level). */
 export const MARKT_PUNKTE = 10;
 

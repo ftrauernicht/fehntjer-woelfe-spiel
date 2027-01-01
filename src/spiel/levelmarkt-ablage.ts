@@ -128,7 +128,7 @@ export async function levelHolen(level: string): Promise<{ karte: MarktKarte; ba
   return { karte, bauplan: b.bauplan };
 }
 
-export type EinreichAntwort = { ok: true; level: string; miterbauer: boolean } | { ok: false; grund: "netz" | "heute" | "voll" | "nein" | "aus" };
+export type EinreichAntwort = { ok: true; level: string; miterbauer: boolean } | { ok: false; grund: "netz" | "heute" | "voll" | "nein" | "aus" | "ruht" };
 
 /**
  * Ein durchgespieltes Level einreichen. Der Lauf beweist, dass es zu schaffen ist. `zusage`: Zu zweit
@@ -141,6 +141,8 @@ export async function einreichen(bauplan: Bauplan, lauf: Lauf, merkmale: readonl
   if (r.status === 429) return { ok: false, grund: "heute" };
   if (r.status === 409) return { ok: false, grund: "voll" };
   if (r.status === 400) return { ok: false, grund: "nein" };
+  // Der Betreiber hat das Profil im Markt gesperrt (ADR 0101): ohne Grund, ohne Hinweis darauf.
+  if (r.status === 403 && r.daten.fehler === "Einreichen ruht") return { ok: false, grund: "ruht" };
   return { ok: false, grund: "netz" };
 }
 

@@ -73,7 +73,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | | Bestweg *Level* | je Saison-Level (sechs) die Bestwege beider Personas zweimal in kopflosem Chrome: bitgleich, und der Durchkommer kommt an; in probe dazu Bälle auf Klappe und Kahn, auch angestoßene (`mitfahren-pruefen`) |
 | | Menü, Auswahl, Profile, Fanshop, zu zweit, Levelmaker | die Oberfläche mit echten Tasten, Klicks und Fingern; der Levelmaker mit einem Beispiellevel, das die Prüfseite bitgleich nachspielt (`levelmaker-pruefen`) |
 | | Markt | Einreichen nach eigenem Durchspielen (allein und zu zweit, von Hand Bild für Bild), echter Prüf-Arbeiter, dreimal gemeldet ausgeblendet, Favorit ohne Netz, Punkte nur beim ersten Mal, Profil löschen nimmt alles mit; zwei Geräte bauen über einen Treff zusammen, probieren zu zweit, beide Namen im Markt (`levelmarkt-pruefen`, `zuzweit-bauen-pruefen`) |
-| | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`) ([ADR 0096](decisions/0096-leitstand.md)) |
+| | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`), samt Markt-Moderation ([ADR 0096](decisions/0096-leitstand.md), [0101](decisions/0101-markt-moderation-im-leitstand.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
 | [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst und Leitstand gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer, Leitstand) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
@@ -122,7 +122,9 @@ an einem Gerät geht jedes Level, mit Kamera für zwei und Blase statt Neustart
 Profile bekommen ihre Punkte, und zu zweit Geschafftes öffnet das nächste Level
 ([0083](decisions/0083-zu-zweit-oeffnet-level-und-profil-fuer-spieler-2.md)). Jeder Wolf trägt den
 Look seines Profils, am selben Gerät und online
-([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)). Koop-Level stehen in einer eigenen Reihe und starten
+([0086](decisions/0086-zu-zweit-eigener-look-und-paar-in-der-bestenliste.md)), auch im Menü, in der
+Levelauswahl und in der Bestenliste, dort so, wie er beim Lauf angezogen war
+([0100](decisions/0100-profil-wolf-ueberall-im-eigenen-look.md)). Koop-Level stehen in einer eigenen Reihe und starten
 nur zu zweit ([0053](decisions/0053-koop-stellen-und-leveltyp.md)). „Online“ unter „Zu zweit“ ist für zwei
 Geräte gebaut: Raum mit drei Bildwörtern, Spielnamen über den Wölfen, drei feste Emotes, kein Chat; der
 Raum bleibt über mehrere Level, oben zeigt eine Ampel, ob der andere da ist, und neu gestartet wird
@@ -228,7 +230,8 @@ unter `https://api.fehntjer-woelfe.de`, der Treff unter `wss://api.fehntjer-woel
 Prüfer spielt eingereichte Läufe nach. Für den Betreiber gibt es einen eigenen Verwaltungsbereich,
 den Leitstand, mit Passkey als einzigem Zugang. Dort lassen sich Online-Profile ansehen und Punkte,
 Name und Levelfortschritt korrigieren, ebenso Einträge der Bestenliste, jeweils mit Grund, Protokoll und
-Rückgängig. Die Änderungen kommen beim nächsten Abgleich als eigener Teil ins Spiel, ohne den
+Rückgängig. Gemeldete Level aus dem Markt lassen sich dort ansehen, zurückholen, herausnehmen oder löschen
+und Erbauer für den Markt sperren ([0101](decisions/0101-markt-moderation-im-leitstand.md)). Die Änderungen kommen beim nächsten Abgleich als eigener Teil ins Spiel, ohne den
 gespeicherten Stand zu überschreiben ([0096](decisions/0096-leitstand.md)). Die CI baut Spiel, Abgleich, Treff, Prüfer und Leitstand als
 Container-Images; jeder Push auf `main` setzt `:betrieb`
 ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md),
@@ -242,8 +245,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 - Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))
-- Spieler 2 trägt den ausgelieferten Wolf, noch keinen eigenen Look ([0048](decisions/0048-der-wolf-wird-im-spiel-umgefaerbt.md))
-- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Der Markt ist gebaut, die Moderation im Leitstand fehlt noch ([0099](decisions/0099-levelmarkt.md)). Zu zweit bauen über den Treff ist gebaut ([0102](decisions/0102-zu-zweit-bauen.md)). Die Kacheln „Levelmaker“ und „Markt“ zeigen sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
+- Levelmaker und Markt: die Grundlage steht. Ein Level lässt sich als Bauplan laden, ein strenger Leser prüft ihn, und die Bauregeln laufen im Browser ([0094](decisions/0094-levelmaker-und-markt.md), [Plan](plaene/2026-12-31-levelmaker.md)). Der Levelmaker allein ist gebaut: Bausteine antippen und ziehen, Sprunganzeige grün und rot, Probieren ohne Punkte, Entwürfe auf dem Gerät, frei nach allen Saison-Leveln oder durch die Eltern. Alles, was in den eingebauten Leveln vorkommt, gibt es dort als Baustein, in acht Reitern ([0097](decisions/0097-alle-elemente-im-levelmaker.md)); die Bauansicht und die Bauleiste zeigen jeden Baustein so, wie das Spiel ihn malt ([0098](decisions/0098-spielbild-im-levelmaker.md)). Der Markt ist gebaut ([0099](decisions/0099-levelmarkt.md)), mit Moderation im Leitstand ([0101](decisions/0101-markt-moderation-im-leitstand.md)). Zu zweit bauen über den Treff ist gebaut ([0102](decisions/0102-zu-zweit-bauen.md)). Die Kacheln „Levelmaker“ und „Markt“ zeigen sich vorerst nur nach `?levelmaker` ([Nachtrag Stufe 2](decisions/0094-levelmaker-und-markt.md#nachtrag-31122026-stufe-2-levelmaker-allein)); die Kachel „Freunde“ ist ausgeblendet ([0045](decisions/0045-hauptmenue-vor-der-levelauswahl.md))
 - Impressum und Datenschutz: gebaut, aber noch nicht ausgeliefert; es fehlen die Angaben des Betreibers und die Prüfung der Datenschutzerklärung ([0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Spendenwege: noch keiner eingerichtet, darum kein Knopf „Spenden“ ([0003](decisions/0003-keine-werbung-sondern-spenden.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Weitere Level der Saison: grob verteilt, nicht entschieden ([Plan](plaene/2026-12-19-zwoelf-level.md))

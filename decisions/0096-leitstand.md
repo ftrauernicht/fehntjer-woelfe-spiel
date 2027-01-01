@@ -1,6 +1,6 @@
 # 0096 — Leitstand: eigener Dienst unter eigener Adresse, Passkey als einziger Zugang, Eingriffe als Teil `betreiber`, den nur der Dienst schreibt
 
-- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 und 2 gebaut
+- **Status:** angenommen (Abnahme durch den Betreiber am 31.12.2026); Stufe 1 und 2 gebaut; Markt-Moderation in [0101](0101-markt-moderation-im-leitstand.md)
 - **Datum:** 2026-12-31
 - **Plan:** [Leitstand für den Betreiber](../plaene/2026-12-31-leitstand.md), Entscheidungen des Betreibers vom 31.12.2026
 - **Ergänzt und ändert:** [0094](0094-levelmaker-und-markt.md) Punkt 10 (Leitstand)
@@ -201,6 +201,10 @@ zurück. Namen kommen heute nur aus Wortlisten; die Bestenliste nimmt keinen and
     Hinweis auf den Betreiber.
   - Den Namen wählt ein Kind nur beim Anlegen des Profils (gewürfelt). Eine Sperre der Namenswahl, solange ein
     Betreibername gilt (Punkt 8), ist darum nicht nötig.
+  - Die Markt-Moderation (Plan, Punkt g) ist gebaut und steht in [ADR 0101](0101-markt-moderation-im-leitstand.md):
+    eine vierte Rolle ohne Anmeldung, `leitstand_moderator`, fünf weitere Aktionen im selben Register,
+    Leitstand-Migration 4. Abweichend vom Plan löscht „endgültig löschen“ die Zeile (Entscheidung des
+    Betreibers); „Freigabe entziehen“ setzt den Status `entfernt`.
   - Namen werden signiert, sobald `LEITSTAND_SIGNATUR_DATEI` gesetzt ist. Den öffentlichen Schlüssel prüft
     das Spiel erst mit Stufe 3 (Treff); bis dahin gilt der Name auf dem Gerät auch ohne Signatur, weil er nur
     vom eigenen Abgleich kommt.

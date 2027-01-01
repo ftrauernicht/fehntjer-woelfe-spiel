@@ -47,6 +47,8 @@ export interface PausenDaten {
   frage?: "nochmal" | "levels";
   /** Probieren aus dem Levelmaker (ADR 0094): Der dritte Knopf fuehrt zurueck zum Bauen statt zu den Leveln. */
   zumBauen?: boolean;
+  /** Zu zweit: woraus jeder Wolf im Level gezeichnet wird - so steht er auch in der Frage in seinem Look (ADR 0100). */
+  texturen?: readonly string[];
   /** Ein Level aus dem Markt (ADR 0099): Der dritte Knopf fuehrt zurueck zum Markt. */
   zumMarkt?: boolean;
 }
@@ -159,7 +161,8 @@ export class SzenePause extends Phaser.Scene {
     for (const nr of [0, 1] as const) {
       const x = mitte + (nr === 0 ? -230 : 230);
       e.add(this.add.rectangle(x, 380, 300, 250, WEISS).setRounded(24).setStrokeStyle(4, nr === 0 ? ROT : SCHWARZ));
-      const wolf = this.add.image(x, 430, "wolf", "idle-00");
+      const textur = this.daten?.texturen?.[nr];
+      const wolf = this.add.image(x, 430, textur && this.textures.exists(textur) ? textur : "wolf", "idle-00").setName(`frage-wolf-${nr}`);
       wolf.setScale(150 / wolf.height).setOrigin(0.5, 1).setFlipX(nr === 1);
       e.add(wolf);
       e.add(this.add.text(x, 466, `Spieler ${nr + 1}`, {

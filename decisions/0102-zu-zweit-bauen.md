@@ -3,8 +3,8 @@
 - **Status:** Angenommen
 - **Datum:** 2027-01-01
 - **Plan:** [Levelmaker und Markt](../plaene/2026-12-31-levelmaker.md), Stufe 4
-- **Ergänzt:** [0094](0094-levelmaker-und-markt.md), [0099](0099-levelmarkt.md) (zweiter Erbauer im Markt), [0058](0058-online-koop-eingabe-gleichlauf.md) und [0076](0076-raum-bleibt-und-zustimmung-zu-zweit.md) (ein Raum im Treff, jetzt auch zum Bauen)
-- **Betrifft:** neu `src/logik/zusammen-bauen.ts`, `src/spiel/zusammen-bauen.ts`, `src/spiel/raum-bilder.ts`, `werkzeug/zuzweit-bauen-pruefen.mjs`, `werkzeug/zuzweit-bauen-spiel.mjs`; geändert `src/logik/fern-protokoll.ts` (FASSUNG 4), `fern-sitzung.ts`, `entwurf.ts`, `levelmarkt.ts`, `src/spiel/fern-spiel.ts`, `szene-levelmaker.ts`, `szene-levelmarkt.ts`, `szene-menue.ts`, `szene-probe.ts`, `levelmaker-tuer.ts`, `levelmaker-entwuerfe.ts`, `levelmarkt-ablage.ts`, `server/levelmarkt.mjs`, `levelmarkt-schema.mjs`, `werkzeug/levelmarkt-pruefen.mjs`, CI, `src/datenschutz.html`
+- **Ergänzt:** [0094](0094-levelmaker-und-markt.md), [0099](0099-levelmarkt.md) (zweiter Erbauer im Markt), [0101](0101-markt-moderation-im-leitstand.md) (Sperre beider Erbauer), [0058](0058-online-koop-eingabe-gleichlauf.md) und [0076](0076-raum-bleibt-und-zustimmung-zu-zweit.md) (ein Raum im Treff, jetzt auch zum Bauen)
+- **Betrifft:** neu `src/logik/zusammen-bauen.ts`, `src/spiel/zusammen-bauen.ts`, `src/spiel/raum-bilder.ts`, `werkzeug/zuzweit-bauen-pruefen.mjs`, `werkzeug/zuzweit-bauen-spiel.mjs`; geändert `src/logik/fern-protokoll.ts` (FASSUNG 4), `fern-sitzung.ts`, `entwurf.ts`, `levelmarkt.ts`, `src/spiel/fern-spiel.ts`, `szene-levelmaker.ts`, `szene-levelmarkt.ts`, `szene-menue.ts`, `szene-probe.ts`, `levelmaker-tuer.ts`, `levelmaker-entwuerfe.ts`, `levelmarkt-ablage.ts`, `server/levelmarkt.mjs`, `levelmarkt-schema.mjs`, `datenbank.mjs` (Spalten des Moderators), `server/leitstand/schema.mjs` (Migration 5), `leitstand/markt.mjs`, `leitstand/seite/leitstand.js`, `werkzeug/levelmarkt-pruefen.mjs`, `leitstand-pruefen.mjs`, CI, `src/datenschutz.html`
 
 ## Kontext
 
@@ -29,7 +29,7 @@ Der Betreiber hat am 01.01.2027 entschieden:
   wiederkommen, der Entwurf geht nie verloren.
 - Kinderschutz: kein Freitext, nur Wortlisten. Beitreten wie bei „Online zu zweit“ (Bildcode).
 - Der zweite Erbauer kommt als additive, idempotente, benannte Migration; Rechte nur DML für `abgleich`.
-- Moderation (parallel): Wird ein Erbauer gesperrt, verschwinden seine Level; bei einem zu zweit
+- Moderation (ADR 0101): Wird ein Erbauer gesperrt, verschwinden seine Level; bei einem zu zweit
   gebauten Level reicht es, wenn einer der beiden gesperrt ist.
 
 ## Entscheidung
@@ -127,10 +127,18 @@ Umschreibung, die keiner der beiden so eingereicht hat.
 
 ### Moderation
 
-Sobald die Moderation Erbauer sperren kann, gilt ein zu zweit gebautes Level als ausgeblendet, wenn
-**einer** der beiden gesperrt ist (Halter oder `miterbauer`). Die Abfragen des Markts prüfen dafür
-beide Spalten. Umgesetzt wird das mit der Moderation (eigenes ADR), weil deren Schema dieses ADR nicht
-vorwegnimmt.
+Die Moderation im Leitstand ([ADR 0101](0101-markt-moderation-im-leitstand.md)) sperrt Erbauer über
+`markt_sperre`. Ein zu zweit gebautes Level ist für andere nicht zu sehen, sobald **einer** der beiden
+gesperrt ist, der Halter oder der `miterbauer`. Der Filter `SICHTBAR` in `server/levelmarkt.mjs` prüft
+dafür beide Spalten. Die beiden Kinder selbst sehen es weiter unter „Meine“, wie jedes Kind bei einer
+Sperre seine eigenen Level sieht. Ein gesperrtes Profil bekommt keine Zusage (403). Das Spiel sagt
+dann nur, dass der Name nicht dabeisteht.
+
+Im Leitstand stehen in der Liste und auf der Seite eines Levels beide Erbauer. „Gesperrt“ zählt ein
+Level, wenn einer der beiden gesperrt ist. Den zweiten Erbauer sperrt ein eigener Knopf, und bei
+einem Erbauer zählen auch die Level mit, die er mitgebaut hat. Leitstand-Migration 5 legt dafür
+`markt_levels` und `markt_level_lesen` mit der Spalte `miterbauer` neu an. Der Moderator darf die
+Spalte lesen (`MODERATOR_SPALTEN`).
 
 ### Protokoll und Dienst
 
@@ -170,5 +178,5 @@ vorwegnimmt.
   Rückgängig, zwei Sitzungen mit Verlust und Nachholen, Zusage am Entwurf) und in `levelmarkt-pruefen.mjs`
   (Dienst: Zusage, zweiter Erbauer, Zurückziehen, Löschen, Migration; mit `--browser` zwei Geräte über
   einen Treff: zusammen bauen, zu zweit probieren, einreichen, Prüfer, beide Namen).
-- Offen: die Sperre aus der Moderation auf beide Erbauer anwenden (siehe oben); ein Safari-Gerät in
-  echt messen (wie ADR 0058, Frage 8).
+- Der Leitstand braucht seine Migration 5, nach der des Abgleichs, als Besitzerrolle (`node server/leitstand/einrichten.mjs migrieren`); bis dahin wartet der Leitstand-Dienst.
+- Offen: ein Safari-Gerät in echt messen (wie ADR 0058, Frage 8).

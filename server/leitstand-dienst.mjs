@@ -3,6 +3,7 @@
  * DER LEITSTAND - der Verwaltungsbereich des Betreibers (ADR 0096, Plan
  * plaene/2026-12-31-leitstand.md). Stufe 1: anmelden und lesen. Stufe 2: Eingriffe an
  * Profilen und Bestenliste, jeder mit Grund, Protokoll und Ruecknahme (leitstand/aktionen.mjs).
+ * Dazu die Moderation des Markts (leitstand/markt.mjs, ADR 0101), im selben Register.
  *
  * Eine eigene Webseite unter eigener Herkunft (https://leitstand.fehntjer-woelfe.de),
  * nicht in der App, ohne Knopf im Spiel. Der Dienst liefert Seite und Schnittstelle
@@ -53,6 +54,7 @@ import { pglite, postgres, wartenAuf, zielAusUmgebung, einrichten } from "./date
 import { clientIp, ipSchluessel, proxyPruefer, zaehler } from "./netz.mjs";
 import { anmeldung, ANMELDE_GRENZEN, codeErzeugen } from "./leitstand/anmeldung.mjs";
 import { aktionen } from "./leitstand/aktionen.mjs";
+import { marktModeration } from "./leitstand/markt.mjs";
 import { signiererLaden } from "./leitstand/signatur.mjs";
 import { ansichten } from "./leitstand/ansichten.mjs";
 import { abgeschirmt, Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
@@ -107,9 +109,12 @@ export async function leitstandStarten({
   const db = abgeschirmt(datenbank), S = schema;
   const vertraut = proxyPruefer(proxy);
   const a = anmeldung({ db, S, uhr, grenzen: G, herkunft });
-  const k = aktionen({ db, S, uhr, signierer });
-  const v = ansichten({ db, S, uhr, betreiberSicht: k.betreiberSicht, quellkarten });
-  const WEGE = { ...a.wege, ...v.wege, ...k.wege };
+  // Die Namen der Erbauer rechnet die Ansicht (Name vom Betreiber vorn); sie entsteht erst nach den Aktionen.
+  let v = null;
+  const markt = marktModeration({ db, S, uhr, namen: (ids) => v.namenVon(ids) });
+  const k = aktionen({ db, S, uhr, signierer, register: [markt] });
+  v = ansichten({ db, S, uhr, betreiberSicht: k.betreiberSicht, quellkarten, marktZaehlung: markt.zaehlung });
+  const WEGE = { ...a.wege, ...v.wege, ...k.wege, ...markt.wege };
   const proMinute = zaehler(60_000, uhr), zaehlungFehler = zaehler(10 * 60_000, uhr);
   const tokenHash = zaehlungToken ? sha(`fehntjer-woelfe:leitstand:zaehlung:${zaehlungToken}`) : null;
 
@@ -142,6 +147,8 @@ export async function leitstandStarten({
     return {
       jetzt, anmeldungen1h: z.anmeldungen1h, anmeldungen24h: z.anmeldungen24h, fehlversuche1h: z.fehlversuche1h,
       fehlversuche24h: z.fehlversuche24h, verworfen1h: m.verworfen1h, neuePasskeys24h: z.neue_passkeys24h, passkeys: p.aktiv,
+      // Markt (ADR 0101): Level, die auf den Betreiber warten; null, solange die Moderation nicht eingerichtet ist.
+      marktGemeldet: (await markt.zaehlung())?.gemeldet ?? null,
       sperre: { anmeldung: await gesperrtBis(db.abfrage, S, uhr, "alle"), einrichtenIps: m.einrichtenRuht },
     };
   }

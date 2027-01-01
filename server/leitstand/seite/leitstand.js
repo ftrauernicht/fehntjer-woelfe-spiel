@@ -83,7 +83,8 @@ const abgebrochen = (f) => f && (f.name === "NotAllowedError" || f.name === "Abo
 
 // --- DIE SCHNITTSTELLE ---------------------------------------------------------------
 
-const zustand = { sitzung: null, abschnitt: "start", ablaufUhr: 0 };
+/** `nav` zaehlt jeden Wechsel des Abschnitts: Eine Ansicht, die noch laedt, zeichnet danach nicht mehr darueber. */
+const zustand = { sitzung: null, abschnitt: "start", ablaufUhr: 0, nav: 0 };
 
 class ApiFehler extends Error {
   constructor(status, daten) { super(daten?.fehler ?? `Fehler ${status}`); this.status = status; this.daten = daten ?? {}; }
@@ -124,6 +125,7 @@ const ABSCHNITTE = [
   { id: "statistik", name: "Statistik", zeichen: "▥" },
   { id: "profile", name: "Profile", zeichen: "☺" },
   { id: "bestenliste", name: "Liste", zeichen: "★" },
+  { id: "markt", name: "Markt", zeichen: "▦" },
   { id: "mehr", name: "Mehr", zeichen: "≡" },
 ];
 const UNTER = { fehler: "mehr", protokoll: "mehr", passkeys: "mehr" };
@@ -133,7 +135,8 @@ function leisteZeichnen() {
   l.hidden = !zustand.sitzung;
   l.replaceChildren(...ABSCHNITTE.map((a) => el("button", {
     type: "button", "aria-current": (UNTER[zustand.abschnitt] ?? zustand.abschnitt) === a.id ? "page" : null,
-    onclick: () => { location.hash = `#/${a.id}`; },
+    // Steht der Anker schon dort (etwa in einer Profil- oder Levelansicht), kommt kein hashchange: dann direkt.
+    onclick: () => { if (location.hash === `#/${a.id}`) zeigen(a.id); else location.hash = `#/${a.id}`; },
   }, el("span", { class: "z", "aria-hidden": "true" }, a.zeichen), a.name)));
   $("wer").textContent = zustand.sitzung ? zustand.sitzung.passkey.bezeichnung : "";
 }
@@ -151,10 +154,11 @@ function seite(titel, ...inhalt) {
 
 /** Laedt und zeigt; ein Fehler kommt als Meldung auf die Seite statt in die Konsole. */
 async function laden(titel, tun) {
+  const nav = zustand.nav;
   seite(titel, el("p", { class: "leise" }, "Lädt …"));
   try { await tun(); }
   catch (f) {
-    if (f instanceof ApiFehler && f.status === 401) return;
+    if ((f instanceof ApiFehler && f.status === 401) || nav !== zustand.nav) return;
     seite(titel, meldung(f.message || "Das hat nicht geklappt."));
   }
 }
@@ -332,6 +336,11 @@ async function startZeigen() {
         u.neueFehler.length ? el("ul", { class: "liste" }, u.neueFehler.map((x) => el("li", {}, el("div", { class: "zeilenkopf" },
           el("span", { class: "code" }, x.text || "(ohne Text)"), el("span", { class: "wert" }, `${x.anzahl}×`))))) : null,
         el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => { location.hash = "#/fehler"; } }, "Alle Fehlerberichte"))),
+      u.markt ? karte("Markt",
+        el("div", { class: "zahlen" }, zahlKachel(zahl(u.markt.gemeldet), "gemeldet"), zahlKachel(zahl(u.markt.ausgeblendet), "davon ausgeblendet"),
+          zahlKachel(zahl(u.markt.entfernt), "entfernt"), zahlKachel(zahl(u.markt.gesperrt), "Erbauer gesperrt")),
+        el("div", { class: "knopfreihe" }, el("button", { type: "button", class: u.markt.gemeldet ? "haupt" : "",
+          onclick: () => { marktWahl = { auswahl: "gemeldet", reihe: "meldungen", seite: 0 }; location.hash = "#/markt"; } }, u.markt.gemeldet ? "Gemeldete ansehen" : "Zum Markt"))) : null,
       karte("Zuletzt im Protokoll", protokollListe(u.letzte),
         el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => { location.hash = "#/protokoll"; } }, "Ganzes Protokoll"))));
   });
@@ -430,7 +439,11 @@ function profileZeigen() {
 async function profilZeigen(id) {
   zustand.abschnitt = "profile";
   await laden("Profil", async () => {
-    const p = await api("/api/profil", { id });
+    const nav = zustand.nav;
+    // Markt (ADR 0101): ohne eingerichtete Moderation (503) fehlt die Karte, der Rest bleibt.
+    const [p, mk] = await Promise.all([api("/api/profil", { id }),
+      api("/api/markt/erbauer", { id }).catch((f) => { if (f instanceof ApiFehler && f.status === 401) throw f; return null; })]);
+    if (nav !== zustand.nav) return;
     const b = p.betreiber, neu = () => profilZeigen(id);
     const zurueck = el("button", { type: "button", onclick: () => profileZeigen() }, "← Zur Suche");
     const pk = p.punkte;
@@ -483,6 +496,15 @@ async function profilZeigen(id) {
             el("span", {}, aenderungText(a, p.level)), a.protokoll ? knopf("Rückgängig", () => zuruecknehmenDialog(a.protokoll, neu)) : null),
             el("div", { class: "leise klein" }, `${zeit(a.zeit)}${a.protokoll ? ` · Protokoll #${a.protokoll}` : ""}`))))
         : el("p", { class: "leise" }, "Keine.")),
+      mk ? karte("Markt",
+        el("p", {}, mk.gesperrt ? marke(`gesperrt seit ${zeit(mk.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
+          el("span", { class: "leise klein" }, ` · ${zahl(mk.level)} Level eingereicht, ${zahl(mk.sichtbar)} sichtbar${mk.gesperrt ? " (ohne Sperre)" : ""}, ${zahl(mk.entfernt)} entfernt`)),
+        el("p", { class: "leise klein" }, "Gesperrt: keine neuen Level, keine Stimmen, keine Meldungen; seine Level sind nicht zu sehen. Spielen geht weiter, das Kind sieht keinen Hinweis."),
+        mk.verlauf.length ? marktVerlauf(mk.verlauf, neu) : null,
+        el("div", { class: "knopfreihe" }, knopf(mk.gesperrt ? "Erbauer entsperren" : "Für den Markt sperren", async () => {
+          const r = await sperrDialog({ ...mk, id }, b.name ? b.name : `${p.name} ${p.zahl}`);
+          if (r) { rueckgaengigAnbieten(r.protokoll, mk.gesperrt ? "Entsperrt." : "Gesperrt.", neu); void neu(); }
+        }, { klasse: mk.gesperrt ? "" : "gefahr" }))) : null,
       karte("Fanshop", p.fanshop
         ? el("div", {}, el("h3", {}, "Getragen"), p.fanshop.getragen.length ? el("p", {}, p.fanshop.getragen.map((g) => g.name).join(", ")) : el("p", { class: "leise" }, "Grundausstattung"),
             el("h3", {}, `Besitz (${p.fanshop.besitz.length})`),
@@ -716,14 +738,22 @@ const AKTION = {
   "eingriff-level-zurueck": "Gesetzten Levelwert entfernt", "eingriff-frei": "Freigeschaltet", "eingriff-frei-weg": "Freischaltung entfernt",
   "bestenliste-ungueltig": "Bestenliste: ungültig", "bestenliste-geloescht": "Bestenliste: gelöscht", "bestenliste-geaendert": "Bestenliste: Werte geändert",
   "zurueckgenommen": "Zurückgenommen",
+  "markt-freigabe-entziehen": "Markt: Freigabe entzogen", "markt-zurueckholen": "Markt: zurückgeholt", "markt-loeschen": "Markt: endgültig gelöscht",
+  "erbauer-sperren": "Markt: Erbauer gesperrt", "erbauer-entsperren": "Markt: Erbauer entsperrt",
 };
 const UMKEHRBAR = new Set(["eingriff-punkte", "eingriff-name", "eingriff-name-frei", "eingriff-level", "eingriff-level-zurueck", "eingriff-frei",
-  "eingriff-frei-weg", "bestenliste-ungueltig", "bestenliste-geloescht", "bestenliste-geaendert", "zurueckgenommen"]);
+  "eingriff-frei-weg", "bestenliste-ungueltig", "bestenliste-geloescht", "bestenliste-geaendert", "zurueckgenommen",
+  "markt-freigabe-entziehen", "markt-zurueckholen", "erbauer-sperren", "erbauer-entsperren"]);
 
 /** Was ein Eingriff geaendert hat, in einer Zeile. */
 function wirkungText(e) {
   const v = e.vorher ?? {}, n = e.nachher ?? {};
   if (!e.nachher) return "";
+  // Markt (ADR 0101): ein Level (Status, erledigte Meldungen, geloescht) oder die Sperre eines Erbauers.
+  if (e.aktion === "markt-loeschen") return `${v.titel ?? e.levelTitel ?? "Level"}: gelöscht (${MARKT_STATUS[v.status]?.[0] ?? v.status}, ${zahl(v.meldungen ?? 0)} Meldungen, ${zahl(v.stimmen ?? 0)} Stimmen, ${zahl(v.favoriten ?? 0)} Favoriten)`;
+  if (n.markt && n.markt.gesperrt !== undefined) return `Markt: ${v.gesperrt ? "gesperrt" : "frei"} → ${n.gesperrt ? "gesperrt" : "frei"}${n.level !== undefined ? ` · ${zahl(n.level)} Level` : ""}`;
+  if (n.markt) return `${n.titel ?? e.levelTitel ?? "Level"}: ${MARKT_STATUS[v.status]?.[0] ?? v.status} → ${MARKT_STATUS[n.status]?.[0] ?? n.status}`
+    + `${v.meldungen !== n.meldungen ? ` · offene Meldungen ${zahl(v.meldungen)} → ${zahl(n.meldungen)}` : ""}`;
   const zeileText = (z) => `${STATUS[z.status]?.[0] ?? z.status}, ${z.rang ? RANGNAME[["", "bronze", "silber", "gold", "platin"][z.rang]] : "–"} · ${z.baelle ?? "–"} B · ${z.zeit_ms === null ? "–" : sekunden(z.zeit_ms / 1000)}`;
   const lv = e.levelTitel ?? n.level;
   if (e.ziel_art === "lauf" && n.zeilen?.length) return `${lv} (${n.kategorie === "zuzweit" ? "zu zweit" : "allein"}): ${zeileText(v.zeilen?.[0] ?? {})} → ${zeileText(n.zeilen[0])}`;
@@ -743,10 +773,11 @@ function protokollListe(eintraege, neu = null) {
     el("div", { class: "zeilenkopf" }, el("span", {}, AKTION[e.aktion] ?? e.aktion, e.ergebnis === "abgelehnt" ? [" ", marke("abgelehnt", "rot")] : null,
         e.bezug ? el("span", { class: "leise" }, ` (#${e.bezug})`) : null),
       el("span", { class: "wert leise klein" }, `#${e.nr} · ${zeit(e.zeit)}`)),
-    UMKEHRBAR.has(e.aktion) && e.nachher ? el("div", { class: "klein" }, wirkungText(e)) : null,
+    (UMKEHRBAR.has(e.aktion) || e.aktion === "markt-loeschen") && e.nachher ? el("div", { class: "klein" }, wirkungText(e)) : null,
     el("div", { class: "leise klein" },
       e.passkey ? `mit „${e.passkey}“` : "ohne Anmeldung",
       e.ziel_art === "profil" && e.zielName ? ` · ${e.zielName} #${e.zielNummer}` : "",
+      e.ziel_art === "markt-level" && e.levelTitel ? ` · Level „${e.levelTitel}“` : "",
       e.ziel_art === "profil-geloescht" ? " · Profil inzwischen gelöscht" : "",
       e.grund ? ` · ${Object.hasOwn(GRUND, e.grund) ? GRUND[e.grund] : e.grund}` : ""),
     e.zurueckgenommen ? el("div", { class: "leise klein" }, "zurückgenommen") : null,
@@ -817,12 +848,186 @@ function mehrZeigen() {
           try { await api("/api/ueberall-abmelden"); zustand.sitzung = null; zeigen("anmelden", "Überall abgemeldet."); }
           catch (f) { platz.replaceChildren(meldung(f.message)); }
         }, { klasse: "gefahr" })), platz),
-    el("p", { class: "leise klein" }, "Fehntjer Wölfe · Leitstand Stufe 2 (lesen und eingreifen)"));
+    el("p", { class: "leise klein" }, "Fehntjer Wölfe · Leitstand Stufe 2 (lesen und eingreifen, Markt-Moderation)"));
+}
+
+// --- MARKT: MODERATION (ADR 0101) ----------------------------------------------------------
+
+const MARKT_AUSWAHL = [["gemeldet", "Gemeldet oder ausgeblendet"], ["sichtbar", "Sichtbar im Markt"], ["entfernt", "Entfernt"], ["gesperrt", "Von gesperrten Erbauern"], ["alle", "Alle"]];
+const MARKT_REIHE = [["neu", "Neueste zuerst"], ["meldungen", "Meiste Meldungen zuerst"]];
+const MARKT_STATUS = { offen: ["sichtbar", "gruen"], ausgeblendet: ["ausgeblendet", "rot"], entfernt: ["entfernt", "gelb"], wartet: ["wartet auf Prüfung", ""],
+                       pruefen: ["wird geprüft", ""], abgelehnt: ["abgelehnt", ""] };
+/** Wie MELDEGRUND_WORT in src/logik/levelmarkt.ts. */
+const MELDEGRUND = { "nicht-schaffbar": "Nicht schaffbar", gemein: "Gemein gebaut", bild: "Unpassendes Bild" };
+const marktStatus = (s) => marke(...(MARKT_STATUS[s] ?? [s, ""]));
+const marktStatusWort = (s) => MARKT_STATUS[s]?.[0] ?? s;
+/** Wie der Dienst vergleicht (markt.mjs): Gross und klein und Leerzeichen zaehlen nicht. */
+const vergleichbar = (t) => String(t ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
+let marktWahl = { auswahl: "gemeldet", reihe: "neu", seite: 0 };
+
+async function marktZeigen() {
+  zustand.abschnitt = "markt";
+  await laden("Markt", async () => {
+    const nav = zustand.nav;
+    const r = await api("/api/markt/liste", marktWahl);
+    if (nav !== zustand.nav) return;
+    const wahl = (id, text, werte, schluessel) => el("div", {}, el("label", { for: id }, text),
+      el("select", { id, onchange: (ev) => { marktWahl = { ...marktWahl, [schluessel]: ev.target.value, seite: 0 }; void marktZeigen(); } },
+        werte.map(([v, t]) => el("option", { value: v, selected: marktWahl[schluessel] === v }, t))));
+    const blaettern = (n) => { marktWahl = { ...marktWahl, seite: marktWahl.seite + n }; void marktZeigen(); };
+    seite("Markt",
+      karte(null, el("div", { class: "suchfeld" }, wahl("markt-auswahl", "Zeigen", MARKT_AUSWAHL, "auswahl"), wahl("markt-reihe", "Reihenfolge", MARKT_REIHE, "reihe")),
+        el("p", { class: "leise klein" }, `${zahl(r.gesamt)} Level. Wer gemeldet hat, zeigt der Leitstand nicht. Jeder Eingriff mit Grund im Protokoll.`)),
+      r.eintraege.length
+        ? el("div", {}, r.eintraege.map((e) => el("button", { type: "button", class: "zeile", onclick: () => marktLevelZeigen(e.id) },
+            el("div", { class: "zeilenkopf" }, el("strong", {}, e.titel), el("span", {}, marktStatus(e.status))),
+            el("div", { class: "klein" }, e.meldungen ? marke(`${e.meldungen} ${e.meldungen === 1 ? "Meldung" : "Meldungen"} offen`, "rot") : null,
+              e.gesperrt ? [" ", marke("Erbauer gesperrt", "rot")] : null),
+            el("div", { class: "leise klein" }, `${e.erbauer.name} #${e.erbauer.nummer}${e.miterbauer ? ` und ${e.miterbauer.name} #${e.miterbauer.nummer}` : ""} · ${tag(e.eingereicht)} · ${e.stimmen ? `⌀ ${zahl(e.schnitt)} (${e.stimmen})` : "keine Stimmen"}`))))
+        : el("p", { class: "leise" }, marktWahl.auswahl === "gemeldet" ? "Nichts gemeldet." : "Keine Level."),
+      r.seite > 0 || r.mehr ? el("div", { class: "knopfreihe" }, r.seite > 0 ? knopf("← Neuere", () => blaettern(-1)) : null,
+        r.mehr ? knopf("Ältere →", () => blaettern(1)) : null) : null);
+  });
+}
+
+/** Die Skizze eines Levels als SVG: Rechtecke und Punkte, keine Bilder des Spiels. */
+const SKIZZE_FARBE = { boden: "#8b6a43", wasser: "#3b82c4", gelaende: "#6f8f3c", steg: "#a9825a", eis: "#a8dcef", wand: "#5b6068" };
+const PUNKT_FARBE = { ball: "#ffffff", fuchs: "#e07a1f", keiler: "#5a3b22", pokal: "#e2b43a", ding: "#8a9099", ziel: "#bf0b02", start: "#1f7a3a" };
+const PUNKT_WORT = { ball: "Ball", fuchs: "Fuchs", keiler: "Keiler", pokal: "Pokal", ding: "Ding", ziel: "Ziel", start: "Start" };
+function skizzeZeichnen(s, titel) {
+  const ns = "http://www.w3.org/2000/svg", k = 8, hoehe = s.unten - s.oben;
+  const svg = document.createElementNS(ns, "svg");
+  const neu = (tag, attr) => { const x = document.createElementNS(ns, tag); for (const [a, v] of Object.entries(attr)) x.setAttribute(a, String(v)); return x; };
+  svg.setAttribute("viewBox", `0 ${s.oben} ${s.breite} ${hoehe}`);
+  svg.setAttribute("width", String(s.breite * k));
+  svg.setAttribute("height", String(hoehe * k));
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Skizze von ${titel}: ${s.zahlen.baelle} Bälle, ${s.zahlen.gegner} Gegner, ${s.zahlen.pokale} Pokale`);
+  svg.setAttribute("class", "skizze-bild");
+  svg.append(neu("rect", { x: 0, y: s.oben, width: s.breite, height: hoehe, fill: "#dcecf5" }));
+  for (const f of s.flaechen) svg.append(neu("rect", { x: f.x, y: f.y, width: f.b, height: f.h, fill: SKIZZE_FARBE[f.art] ?? "#999" }));
+  for (const p of s.punkte) {
+    const farbe = PUNKT_FARBE[p.art] ?? "#000";
+    const form = p.art === "ziel" ? neu("rect", { x: p.x - 0.2, y: p.y - 1.4, width: 0.4, height: 2.4, fill: farbe })
+      : p.art === "ding" ? neu("rect", { x: p.x - 0.5, y: p.y - 0.5, width: 1, height: 1, fill: farbe })
+      : neu("circle", { cx: p.x, cy: p.y, r: p.art === "ball" ? 0.4 : 0.55, fill: farbe, stroke: "#18181b", "stroke-width": 0.12 });
+    const t = document.createElementNS(ns, "title");
+    t.textContent = `${PUNKT_WORT[p.art] ?? p.art} bei ${Math.round(p.x)}`;
+    form.append(t);
+    svg.append(form);
+  }
+  return svg;
+}
+function skizzeLegende() {
+  const feld = (farbe, text) => el("span", { class: "legende-eintrag" }, el("span", { class: `legende-farbe l-${farbe}`, "aria-hidden": "true" }), text);
+  return el("p", { class: "legende klein leise" }, feld("boden", "Boden"), feld("wasser", "Wasser"), feld("gelaende", "Hügel"), feld("steg", "Steg"),
+    feld("ball", "Ball"), feld("fuchs", "Fuchs"), feld("keiler", "Keiler"), feld("pokal", "Pokal"), feld("ziel", "Ziel"));
+}
+
+/** Ein Protokolleintrag der Moderation, mit Rueckgaengig, wenn er sich noch zuruecknehmen laesst. */
+function marktVerlauf(verlauf, neu) {
+  if (!verlauf.length) return el("p", { class: "leise" }, "Noch kein Eingriff.");
+  return el("ul", { class: "liste" }, verlauf.map((v) => el("li", {},
+    el("div", { class: "zeilenkopf" }, el("span", {}, AKTION[v.aktion] ?? v.aktion, v.bezug ? el("span", { class: "leise" }, ` (#${v.bezug})`) : null),
+      v.umkehrbar ? knopf("Rückgängig", () => zuruecknehmenDialog(v.nr, neu)) : null),
+    el("div", { class: "klein" }, wirkungText({ ...v, ziel_art: v.nachher?.markt?.gesperrt !== undefined ? "profil" : "markt-level" })),
+    el("div", { class: "leise klein" }, `#${v.nr} · ${zeit(v.zeit)}${v.passkey ? ` · mit „${v.passkey}“` : ""} · ${v.grund}`),
+    v.zurueckgenommen ? el("div", { class: "leise klein" }, "zurückgenommen") : null)));
+}
+
+/** Erbauer sperren oder entsperren: von der Levelansicht und vom Profil aus. */
+function sperrDialog(e, name) {
+  const an = !e.gesperrt;
+  return eingriffDialog({
+    titel: an ? "Erbauer sperren" : "Erbauer entsperren",
+    text: an ? `${name} kann dann keine Level mehr einreichen, bewerten oder melden, und keins seiner Level ist im Markt zu sehen. Spielen geht weiter.`
+      : `${name} darf wieder einreichen, bewerten und melden. Seine Level sind wieder zu sehen, außer denen, die einzeln entfernt oder gelöscht wurden.`,
+    vorschau: () => [["Markt", an ? "frei" : "gesperrt", an ? "gesperrt" : "frei"], ["Level im Markt", zahl(an ? e.sichtbar : 0), zahl(an ? 0 : e.sichtbar)]],
+    hinweis: an ? "Das Kind bekommt keinen Hinweis. Nur beim Einreichen erscheint: „Gerade kannst du keine Level in den Markt schicken. Bauen und Spielen geht weiter!“" : null,
+    knopfText: an ? "Sperren" : "Entsperren", gefahr: an,
+    absenden: (grund, einmal) => api("/api/aktion", { art: an ? "erbauer-sperren" : "erbauer-entsperren", ziel: e.id, grund, einmal }),
+  });
+}
+
+async function marktLevelZeigen(id) {
+  zustand.abschnitt = "markt";
+  leisteZeichnen();
+  await laden("Level im Markt", async () => {
+    const nav = zustand.nav;
+    const l = await api("/api/markt/level", { id });
+    if (nav !== zustand.nav) return;
+    const neu = () => marktLevelZeigen(id), e = l.erbauer, mit = l.miterbauer, m = l.meldungen;
+    const fertig = (r, text) => { if (r) { rueckgaengigAnbieten(r.protokoll, text, neu); void neu(); } };
+    const eingriff = (art, grund, einmal, mehr = {}) => api("/api/aktion", { art, ziel: id, grund, einmal, ...mehr });
+    // Zu zweit gebaut (ADR 0102): Ist einer der beiden gesperrt, ist das Level nicht zu sehen.
+    const gesperrt = e.gesperrt || !!mit?.gesperrt;
+    const imMarkt = l.status === "offen" && !gesperrt;
+    const entziehbar = l.status === "offen" || l.status === "ausgeblendet";
+    const zurueckholbar = l.status === "ausgeblendet" || l.status === "entfernt" || (l.status === "offen" && m.offen > 0);
+    const bestaetigung = el("input", { id: "loeschen-name", autocomplete: "off", spellcheck: "false", placeholder: l.titel });
+    seite(l.titel,
+      el("p", {}, marktStatus(l.status), gesperrt ? [" ", marke(mit ? "ein Erbauer gesperrt" : "Erbauer gesperrt", "rot")] : null, " ",
+        el("span", { class: "leise klein" }, imMarkt ? "im Markt zu sehen" : "nicht im Markt zu sehen")),
+      el("p", { class: "leise klein" }, `von ${e.name} #${e.nummer}${mit ? ` und ${mit.name} #${mit.nummer} (zu zweit gebaut)` : ""} · eingereicht ${zeit(l.eingereicht)} · ${l.typ === "zuzweit" ? "zu zweit" : "allein"}, ${l.groesse} Kacheln`,
+        l.merkmale.length ? ` · ${l.merkmale.join(", ")}` : ""),
+      karte("Skizze", l.skizze ? [el("div", { class: "skizze" }, skizzeZeichnen(l.skizze, l.titel)), skizzeLegende(),
+          el("p", { class: "leise klein" }, `${zahl(l.skizze.zahlen.baelle)} Bälle · ${zahl(l.skizze.zahlen.gegner)} Gegner · ${zahl(l.skizze.zahlen.pokale)} Pokale`,
+            Object.keys(l.skizze.weitere).length ? ` · außerdem ${Object.entries(l.skizze.weitere).map(([k, n]) => `${k} ${n}`).join(", ")}` : "")]
+        : el("p", { class: "leise" }, "Der Bauplan lässt sich nicht zeichnen.")),
+      karte("Meldungen",
+        el("div", { class: "zahlen" }, zahlKachel(zahl(m.offen), "offen"), ...Object.entries(m.gruende).map(([g, n]) => zahlKachel(zahl(n), MELDEGRUND[g] ?? g))),
+        m.liste.length ? el("ul", { class: "liste" }, m.liste.map((x) => el("li", {}, el("div", { class: "zeilenkopf" },
+            el("span", {}, MELDEGRUND[x.grund] ?? x.grund), el("span", { class: "wert leise klein" }, zeit(x.zeit))),
+            x.erledigt ? el("div", { class: "leise klein" }, `erledigt ${zeit(x.erledigt)}`) : null)))
+          : el("p", { class: "leise" }, "Keine Meldungen."),
+        el("p", { class: "leise klein" }, `${zahl(m.erledigt)} erledigt. Drei offene Meldungen von verschiedenen Profilen blenden ein Level aus. Wer gemeldet hat, steht nirgends im Leitstand.`)),
+      karte("Im Markt", el("table", { class: "tabelle" }, el("tbody", {},
+        el("tr", {}, el("td", {}, "Stimmen"), el("td", { class: "r" }, l.stimmen ? `${zahl(l.stimmen)} · ⌀ ${zahl(l.schnitt)} Fußbälle` : "keine")),
+        el("tr", {}, el("td", {}, "Favoriten"), el("td", { class: "r" }, zahl(l.favoriten))),
+        el("tr", {}, el("td", {}, "Vom Erbauer geschafft"), el("td", { class: "r" }, l.erbauerSchaffte ? [medaille(["", "bronze", "silber", "gold", "platin"][l.erbauerSchaffte.rang]),
+          ` · ${l.erbauerSchaffte.baelle} B · ${sekunden(l.erbauerSchaffte.zeitMs / 1000)}`] : "–")),
+        el("tr", {}, el("td", {}, "Geprüft"), el("td", { class: "r" }, zeit(l.geprueft))),
+        l.grund ? el("tr", {}, el("td", {}, "Grund der Prüfung"), el("td", { class: "r" }, l.grund)) : null))),
+      karte("Eingreifen",
+        el("div", { class: "knopfreihe" },
+          zurueckholbar ? knopf("Zurückholen", async () => fertig(await eingriffDialog({
+            titel: "Zurückholen", text: "Das Level ist wieder im Markt zu sehen. Die offenen Meldungen gelten als erledigt.",
+            vorschau: () => [["Status", marktStatusWort(l.status), "sichtbar"], ["Offene Meldungen", zahl(m.offen), "0"]],
+            hinweis: `Ausgeblendet wird es erst wieder nach drei neuen Meldungen.${gesperrt ? " Ein Erbauer ist gesperrt: Zu sehen ist es erst nach dem Entsperren." : ""}`,
+            knopfText: "Zurückholen", absenden: (grund, einmal) => eingriff("markt-zurueckholen", grund, einmal) }), "Zurückgeholt."), { klasse: "haupt" }) : null,
+          entziehbar ? knopf("Freigabe entziehen", async () => fertig(await eingriffDialog({
+            titel: "Freigabe entziehen", text: "Das Level verschwindet aus dem Markt, auch aus Favoriten. Der Erbauer sieht es nicht mehr unter „Meine“. Nichts wird gelöscht.",
+            vorschau: () => [["Status", marktStatusWort(l.status), "entfernt"], ["Im Markt zu sehen", imMarkt ? "ja" : "nein", "nein"]],
+            knopfText: "Entziehen", gefahr: true, absenden: (grund, einmal) => eingriff("markt-freigabe-entziehen", grund, einmal) }), "Freigabe entzogen."), { klasse: "gefahr" }) : null,
+          knopf(e.gesperrt ? "Erbauer entsperren" : "Erbauer sperren", async () => fertig(await sperrDialog(e, `${e.name} #${e.nummer}`), e.gesperrt ? "Entsperrt." : "Gesperrt."),
+            { klasse: e.gesperrt ? "" : "gefahr" }),
+          mit ? knopf(mit.gesperrt ? "Zweiten Erbauer entsperren" : "Zweiten Erbauer sperren",
+            async () => fertig(await sperrDialog(mit, `${mit.name} #${mit.nummer}`), mit.gesperrt ? "Entsperrt." : "Gesperrt."), { klasse: mit.gesperrt ? "" : "gefahr" }) : null,
+          knopf("Endgültig löschen", async () => {
+            const r = await eingriffDialog({
+              titel: "Endgültig löschen", text: "Bauplan, Stimmen, Favoriten und Meldungen sind danach weg. Im Protokoll bleiben nur Name und Zahlen.",
+              felder: [el("div", {}, el("label", { for: "loeschen-name" }, `Zur Bestätigung den Namen eintippen: „${l.titel}“`), bestaetigung)],
+              vorschau: () => (vergleichbar(bestaetigung.value) === vergleichbar(l.titel) ? [["Level", l.titel, "gelöscht"], ["Stimmen, Favoriten", `${l.stimmen}, ${l.favoriten}`, "weg"]] : null),
+              hinweis: "Das lässt sich nicht zurücknehmen. Wer das Level nur aus dem Markt nehmen will: „Freigabe entziehen“.",
+              knopfText: "Endgültig löschen", gefahr: true,
+              absenden: (grund, einmal) => eingriff("markt-loeschen", grund, einmal, { eingabe: { bestaetigung: bestaetigung.value } }),
+            });
+            if (r) { await marktZeigen(); $("inhalt").prepend(meldung(`„${l.titel}“ ist gelöscht.`, "gut")); }
+          }, { klasse: "gefahr" })),
+        el("p", { class: "leise klein" }, "Jeder Eingriff verlangt einen Grund und steht im Protokoll (400 Tage). Alles außer dem Löschen lässt sich zurücknehmen.")),
+      karte("Verlauf an diesem Level", marktVerlauf(l.verlauf, neu)),
+      karte(`Erbauer: ${e.name} #${e.nummer}`,
+        el("p", {}, e.gesperrt ? marke(`gesperrt seit ${zeit(e.seit)}`, "rot") : marke("nicht gesperrt", "gruen"),
+          el("span", { class: "leise klein" }, ` · ${zahl(e.level)} Level im Markt eingereicht, ${zahl(e.sichtbar)} davon sichtbar${e.gesperrt ? " (ohne Sperre)" : ""}`)),
+        marktVerlauf(e.verlauf, neu),
+        el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => profilZeigen(e.id) }, "Profil öffnen"))),
+      el("button", { type: "button", onclick: () => marktZeigen() }, "← Zur Liste"));
+  });
 }
 
 // --- STEUERUNG ----------------------------------------------------------------------
 
-const ANZEIGEN = { start: startZeigen, statistik: statistikZeigen, profile: profileZeigen, bestenliste: bestenlisteZeigen,
+const ANZEIGEN = { start: startZeigen, statistik: statistikZeigen, profile: profileZeigen, bestenliste: bestenlisteZeigen, markt: marktZeigen,
                    mehr: mehrZeigen, fehler: fehlerZeigen, protokoll: protokollZeigen, passkeys: passkeysZeigen };
 const abschnittAusAnker = () => { const a = location.hash.replace(/^#\/?/, ""); return Object.hasOwn(ANZEIGEN, a) ? a : "start"; };
 
@@ -834,6 +1039,10 @@ function zeigen(abschnitt, hinweis) {
     return;
   }
   zustand.abschnitt = abschnitt;
+  zustand.nav++;
+  // "Rueckgaengig" gehoert zu der Ansicht, in der eingegriffen wurde; im Protokoll bleibt es erreichbar.
+  clearTimeout(leisteUhr);
+  $("hinweis-leiste")?.remove();
   leisteZeichnen();
   void ANZEIGEN[abschnitt]();
 }

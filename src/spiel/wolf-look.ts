@@ -34,8 +34,15 @@ export const AUSSTATTUNG = "wolf-ausstattung";
 export const BEREICHE = "wolf-bereiche";
 /** Die Iris, eigene Karte (ADR 0071): Wer nur andere Augen traegt, laedt die grosse Bereichskarte nicht. */
 export const AUGEN = "wolf-augen";
-export const musterBild = (n: string): string => `wolf-muster-${n}`;
+export const musterBild = (n: string, atlas = "wolf"): string => `${atlas}-muster-${n}`;
 export const artikelBild = (n: string): string => `artikel-${n}`;
+/**
+ * Die Karten liegen auf den Bildpunkten EINES Atlas. "wolf" hat die grossen,
+ * "wolf-titel" (die drei Standbilder fuer Menue, Auswahl und Bestenliste)
+ * eigene kleine mit denselben Werten (werkzeug/titel-karten.mjs, ADR 0100).
+ */
+export const bereicheKarte = (atlas = "wolf"): string => (atlas === "wolf" ? BEREICHE : `${atlas}-bereiche`);
+export const augenKarte = (atlas = "wolf"): string => (atlas === "wolf" ? AUGEN : `${atlas}-augen`);
 
 /**
  * DIE KARTEN LIEGEN ALS BILD IM SPEICHER, NICHT AUF DER GRAFIKKARTE.
@@ -89,16 +96,33 @@ export const istVorlage = (l: Look): boolean => lookSchluessel(l) === lookSchlue
  * Katalog kennt (der Laden zeigt jeden Artikel zur Probe). Zweimal laden
  * schadet nicht - Phaser ueberspringt Bekanntes.
  */
-export function lookLaden(szene: Phaser.Scene, looks: readonly Look[]): void {
+export function lookLaden(szene: Phaser.Scene, looks: readonly Look[], atlas = "wolf"): void {
   const noetig = looks.filter((l) => !istVorlage(l));
   if (!noetig.length) return;
-  szene.load.json(AUSSTATTUNG, "wolf-ausstattung.json");
-  if (noetig.some((l) => l.fell || l.trikot || l.schuhe || l.muster)) karteLaden(szene, BEREICHE, "wolf-bereiche.png");
-  if (noetig.some((l) => l.augen)) karteLaden(szene, AUGEN, "wolf-augen.png");
+  if (!szene.cache.json.exists(AUSSTATTUNG)) szene.load.json(AUSSTATTUNG, "wolf-ausstattung.json");
+  if (noetig.some(mitBereichen)) karteLaden(szene, bereicheKarte(atlas), `${bereicheKarte(atlas)}.png`);
+  if (noetig.some((l) => l.augen)) karteLaden(szene, augenKarte(atlas), `${augenKarte(atlas)}.png`);
   for (const l of noetig) {
-    if (l.muster) karteLaden(szene, musterBild(l.muster.name), `wolf-muster-${l.muster.name}.png`);
-    for (const a of l.aufsaetze ?? []) szene.load.image(artikelBild(a), `artikel-${a}.png`);
+    if (l.muster) karteLaden(szene, musterBild(l.muster.name, atlas), `${musterBild(l.muster.name, atlas)}.png`);
+    for (const a of l.aufsaetze ?? []) if (!szene.textures.exists(artikelBild(a))) szene.load.image(artikelBild(a), `artikel-${a}.png`);
   }
+}
+
+const mitBereichen = (l: Look): boolean => !!(l.fell || l.trikot || l.schuhe || l.muster);
+
+/**
+ * Liegt alles da, was dieser Look zum Zeichnen braucht? `lookTextur` zeichnet
+ * sonst ohne das Fehlende und merkt sich das Ergebnis unter dem Namen des
+ * ganzen Looks. Wer erst nach dem ersten Bild laedt (Menue, Bestenliste),
+ * fragt darum vorher hier (ADR 0100).
+ */
+export function lookFertig(szene: Phaser.Scene, l: Look, atlas = "wolf"): boolean {
+  if (istVorlage(l)) return true;
+  if (mitBereichen(l) && !karteDa(szene, bereicheKarte(atlas))) return false;
+  if (l.augen && !karteDa(szene, augenKarte(atlas))) return false;
+  if (l.muster && !karteDa(szene, musterBild(l.muster.name, atlas))) return false;
+  if (l.aufsaetze?.length && !szene.cache.json.exists(AUSSTATTUNG)) return false;
+  return (l.aufsaetze ?? []).every((a) => szene.textures.exists(artikelBild(a)));
 }
 
 const zweierPotenz = (n: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
@@ -176,17 +200,23 @@ export function aufsatzQuelle(szene: Phaser.Scene, l: Look, bild: string): Canva
  * mit `bilder` nur diese, dicht gepackt (das Menue: ein Standbild). Die
  * Vorschau im Laden baut look-probe.ts, in Scheiben und mit denselben
  * Bildpunkten (ADR 0085).
- * `atlas`: aus welchem Atlas - das Menue hat nur "wolf-titel" (ADR 0056).
+ * `atlas`: aus welchem Atlas - das Menue hat nur "wolf-titel" (ADR 0056), mit
+ * eigenen kleinen Karten (ADR 0100).
  *
  * Gefaerbt wird in Streifen: Nur die fertige Leinwand liegt ganz im
  * Speicher, nicht Atlas und Karten noch einmal (Safari begrenzt den
  * Canvas-Speicher). Die Zeiten misst werkzeug/fanshop-messen.mjs ("wie im
  * Spiel"). Einmal gerechnet, bleibt die Textur bis zum naechsten Look-Wechsel.
  */
-export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly string[], atlas = "wolf"): string {
+/** Wie die Textur fuer diesen Look heisst - ohne sie zu rechnen. */
+export function lookTexturName(l: Look, bilder?: readonly string[], atlas = "wolf"): string {
   if (istVorlage(l) && !bilder) return atlas;
-  const key = `wolf~${kurz(lookSchluessel(l))}${bilder ? `~${kurz(bilder.join(","))}` : ""}${atlas === "wolf" ? "" : `~${atlas}`}`;
-  if (szene.textures.exists(key)) return key;
+  return `wolf~${kurz(lookSchluessel(l))}${bilder ? `~${kurz(bilder.join(","))}` : ""}${atlas === "wolf" ? "" : `~${atlas}`}`;
+}
+
+export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly string[], atlas = "wolf"): string {
+  const key = lookTexturName(l, bilder, atlas);
+  if (key === atlas || szene.textures.exists(key)) return key;
 
   const vorlage = szene.textures.get(atlas);
   const namen = (bilder ?? vorlage.getFrameNames()).filter((n) => vorlage.has(n));
@@ -209,17 +239,17 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 
   const aus = szene.cache.json.get(AUSSTATTUNG) as Ausstattung | undefined;
   const f = faerbung(l);
-  const mitKarte = !!(f.fell || f.trikot || f.schuh || f.muster) && karteDa(szene, BEREICHE);
-  const mitAugen = !!f.augen && karteDa(szene, AUGEN);
+  const mitKarte = !!(f.fell || f.trikot || f.schuh || f.muster) && karteDa(szene, bereicheKarte(atlas));
+  const mitAugen = !!f.augen && karteDa(szene, augenKarte(atlas));
   const zuFaerben = mitKarte || mitAugen;
-  const muster = mitKarte && l.muster && karteDa(szene, musterBild(l.muster.name)) ? karteBild(szene, musterBild(l.muster.name)) : null;
+  const muster = mitKarte && l.muster && karteDa(szene, musterBild(l.muster.name, atlas)) ? karteBild(szene, musterBild(l.muster.name, atlas)) : null;
   const neueLeinwand = (b: number, h: number): CanvasRenderingContext2D => {
     const c = document.createElement("canvas");
     c.width = b; c.height = h;
     return c.getContext("2d", { willReadFrequently: true })!;
   };
-  const karte = mitKarte ? karteBild(szene, BEREICHE) : null;
-  const augen = mitAugen ? karteBild(szene, AUGEN) : null;
+  const karte = mitKarte ? karteBild(szene, bereicheKarte(atlas)) : null;
+  const augen = mitAugen ? karteBild(szene, augenKarte(atlas)) : null;
   /** Zwischenspeicher fuer eine Karte nur, wenn der Look sie braucht: Ein Streifen kostet knapp 4 MB. */
   const noetig = (k: CanvasImageSource | null, b: number, h: number): CanvasRenderingContext2D =>
     (k ? neueLeinwand(b, h) : neueLeinwand(1, 1));
@@ -285,10 +315,13 @@ export function lookTextur(szene: Phaser.Scene, l: Look, bilder?: readonly strin
 /**
  * Look-Texturen, die keiner mehr braucht, wieder frei geben: Jede kostet so
  * viel Speicher wie der Atlas (30 MB). Ihre Animationen gehen mit.
+ * `nurAtlas`: nur die aus diesem Atlas - das Menue raeumt seine kleinen weg und
+ * laesst die grossen eines Levels stehen, das vielleicht noch laeuft (ADR 0100).
  */
-export function lookTexturenAufraeumen(szene: Phaser.Scene, behalten: readonly string[]): void {
+export function lookTexturenAufraeumen(szene: Phaser.Scene, behalten: readonly string[], nurAtlas?: string): void {
   for (const key of szene.textures.getTextureKeys()) {
     if (!key.startsWith("wolf~") || behalten.includes(key)) continue;
+    if (nurAtlas && !key.endsWith(`~${nurAtlas}`)) continue;
     for (const a of szene.anims.toJSON().anims) if (a.key.startsWith(`${key}:`)) szene.anims.remove(a.key);
     szene.textures.remove(key);
   }

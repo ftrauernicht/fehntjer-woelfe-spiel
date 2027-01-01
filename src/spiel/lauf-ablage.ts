@@ -57,6 +57,11 @@ export interface LaufEintrag {
    * zu einem Eintrag "Name & Name" zusammen.
    */
   readonly rolle?: Rolle;
+  /**
+   * Was der Wolf dieses Profils im offenen Lauf trug, als Kennungen der Artikel (ADR 0100).
+   * Geht neben dem Lauf mit in die Bestenliste; der Lauf selbst kennt ihn nicht.
+   */
+  readonly look?: readonly string[];
 }
 
 /** Zu zweit: Spieler 1 oder 2, und ob der andere ein Gast ohne Profil war. */
@@ -115,7 +120,7 @@ const zumVergleich = (w: Werte) => ({ ...w, eingereicht: 0 });
  * Angaben des Geraets besser ist als der noch offene und als der schon
  * eingetragene - und dann eingereicht, sobald es geht.
  */
-export async function laufMerken(profil: string, lauf: Lauf, rolle?: Rolle): Promise<void> {
+export async function laufMerken(profil: string, lauf: Lauf, rolle?: Rolle, look: readonly string[] = []): Promise<void> {
   const g = lauf.geraet;
   if (!g) return;
   const k = schluesselVon(profil, lauf.level, kategorieVon(lauf.spieler));
@@ -125,7 +130,7 @@ export async function laufMerken(profil: string, lauf: Lauf, rolle?: Rolle): Pro
       && !besser(zumVergleich(g), zumVergleich(alt.werte))) return;
   await schreiben({
     ...(alt ?? { schluessel: k, profil, level: lauf.level, kategorie: kategorieVon(lauf.spieler), nr: null, status: "lokal" as const }),
-    offen: lauf, rolle: lauf.spieler === 2 ? rolle : undefined,
+    offen: lauf, rolle: lauf.spieler === 2 ? rolle : undefined, look: look.length ? [...look] : undefined,
   });
   void einreichenBald();
 }
@@ -144,10 +149,11 @@ export function einreichenBald(): Promise<void> {
         const r = await anfrage("/bestenliste/lauf", "POST", {
           ...z, lauf: e.offen,
           ...(e.rolle ? { spielerNr: e.rolle.spieler, ...(e.rolle.gast ? { gast: true } : {}) } : {}),
+          ...(e.look?.length ? { look: e.look } : {}),
         });
         const nr = r.daten.nr, status = r.daten.status;
         if (r.status === 200 && typeof nr === "number" && typeof status === "string") {
-          await schreiben({ ...e, offen: null, rolle: undefined, nr, status: status as LaufStatus,
+          await schreiben({ ...e, offen: null, rolle: undefined, look: undefined, nr, status: status as LaufStatus,
                             ...(typeof r.daten.grund === "string" ? { grund: r.daten.grund } : { grund: undefined }) });
         } else if (r.status === 400) {
           // Der Dienst nimmt ihn nie (Name nicht aus den Listen, Lauf kaputt): nicht ewig wieder schicken.
@@ -183,9 +189,12 @@ export async function statusHolen(profil: string): Promise<LaufEintrag[]> {
 /**
  * `vorlaeufig`: noch nicht geprueft, mit den Werten des Geraets (ADR 0080).
  * `name` zu zweit: "Name & Name" oder "Name & Gast" (ADR 0086); `namen` dieselben einzeln.
+ * `look`, zu zweit `looks` je Name: die Kennungen der Artikel beim Lauf (ADR 0100), so wie der
+ * Dienst sie schickt - erst `lookAusKennungen` macht daraus einen Look und filtert dabei noch einmal.
  */
 export interface ListenZeile {
   platz: number; name: string; namen?: string[]; rang: Rang; baelle: number; zeitMs: number; eigen?: boolean; vorlaeufig?: boolean;
+  look?: unknown; looks?: unknown;
 }
 export interface Liste {
   eintraege: ListenZeile[];

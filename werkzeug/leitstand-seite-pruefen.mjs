@@ -15,6 +15,8 @@
  * Stufe 2: Punkte gutschreiben, umbenennen und zuruecknehmen, ein Level setzen und
  * ueber die Liste der Eingriffe zuruecknehmen, einen Lauf der Bestenliste aendern und
  * die Korrektur zuruecknehmen - jeder Dialog mit Grund, jeder Eingriff im Protokoll.
+ * Markt-Moderation (ADR 0101): gemeldete Level, Skizze, zurueckholen und zuruecknehmen,
+ * Erbauer sperren und entsperren, endgueltig loeschen nur mit eingetipptem Namen.
  *
  * --fotos: Bildschirmfotos jeder Ansicht (ganze Seite) in diesen Ordner.
  * Chrome: CHROME_PFAD oder CHROMIUM_PFAD, sonst die ueblichen Orte (google-chrome zuerst).
@@ -32,6 +34,8 @@ import { LEVEL_LISTE, KOOP_LEVEL } from "../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../src/logik/level-pruefsumme.ts";
 import { jsWert } from "./mess-chrome.mjs";
 import { wegwerfProfil } from "./wegwerf-profil.mjs";
+import { levelEinstellen } from "./markt-beispiel.mjs";
+import { marktTitel } from "../server/leitstand/markt-bild.mjs";
 
 const arg = (n, v) => { const i = process.argv.indexOf(n); return i < 0 ? v : process.argv[i + 1]; };
 const CDP_PORT = Number(arg("--port", 9301)), DIENST_PORT = Number(arg("--dienst-port", 5363));
@@ -85,6 +89,21 @@ for (let t = 1; t <= 20; t++) {
   for (const [k, w] of [["tag", t === 6 ? 3 : 5 + ((t * 7) % 9)], ["woche", 9], ["monat", 14], ["gesamt", 14]])
     await db.abfrage("INSERT INTO leitstand.stat_tag (tag, art, schluessel, wert) VALUES ($1, 'aktiv', $2, $3)", [tag, k, w]);
 }
+// Markt (ADR 0101): je Geraet ein gemeldetes, ausgeblendetes Level (zurueckholen, Erbauer sperren) und eins zum Loeschen.
+const MARKT = {};
+const melden = async (id, von, gruende) => {
+  for (const [k, g] of gruende.entries())
+    await db.abfrage("INSERT INTO markt_meldung (level_id, profil, grund, zeit) VALUES ($1, $2, $3, $4)", [id, ids[von + k], g, jetzt - (k + 1) * 3600_000]);
+  await db.abfrage("UPDATE markt_level SET meldungen = $2 WHERE id = $1", [id, gruende.length]);
+};
+for (const [geraet, p, name, loeschName, q] of [["handy", 0, [1, 2], [2, 3], 1], ["desktop", 2, [3, 4], [4, 5], 6]]) {
+  const gemeldet = await levelEinstellen(db, ids[p], { name, status: "ausgeblendet", zeit: jetzt - 2 * TAG, versatz: p });
+  await melden(gemeldet, 8, ["gemein", "gemein", "bild"]);
+  const weg = await levelEinstellen(db, ids[q], { name: loeschName, zeit: jetzt - TAG });
+  await melden(weg, 11, ["nicht-schaffbar"]);
+  MARKT[geraet] = { gemeldet: marktTitel(...name), weg: marktTitel(...loeschName), erbauer: `${NAMEN[p]} ${3 + p * 5}` };
+}
+await levelEinstellen(db, ids[7], { name: [5, 6], zeit: jetzt - 3 * TAG });
 const HERKUNFT = `http://localhost:${DIENST_PORT}`;
 const ls = await leitstandStarten({ datenbank: db, herkunft: HERKUNFT, port: DIENST_PORT, host: "127.0.0.1" });
 const aufraeumen = [() => ls.schliessen(), () => db.schliessen()];
@@ -166,7 +185,8 @@ async function geraet(name, { breite, hoehe, mobil, hell = false }) {
   const ansehen = async (was, { ganz = true } = {}) => {
     await schlaf(150);
     const breiteDa = await werten("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)");
-    const zuBreit = await werten(`[...document.querySelectorAll("#inhalt *, .kopf *, .leiste *, dialog[open] *, #hinweis-leiste *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + e.textContent.slice(0, 40))`);
+    // Die Skizze eines Marktlevels ist absichtlich breiter und laesst sich in ihrem Rahmen wischen.
+    const zuBreit = await werten(`[...document.querySelectorAll("#inhalt *, .kopf *, .leiste *, dialog[open] *, #hinweis-leiste *")].filter((e) => { if (e.closest(".skizze") && !e.classList.contains("skizze")) return false; const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).slice(0, 3).map((e) => e.tagName + "." + e.className + ": " + e.textContent.slice(0, 40))`);
     pruefe(breiteDa <= breite && zuBreit.length === 0, `${name} ${was}: nichts breiter als ${breite} px${zuBreit.length ? ` (${zuBreit.join(" | ")})` : ""}`);
     const csp = await werten("window.__csp"), m = meldungen.get(sessionId);
     pruefe(csp.length === 0 && m.length === 0, `${name} ${was}: keine CSP-Verletzung, kein Fehler in der Konsole${csp.length || m.length ? ` (${[...csp, ...m].join(" | ")})` : ""}`);
@@ -324,6 +344,65 @@ async function durchgang(name, groesse, { erster }) {
   await g.klick("dialog[open] button[type=submit]");
   pruefe(await g.bis(`!${offen} && ![...document.querySelectorAll("#inhalt .marke-klein")].some((m) => m.textContent === "korrigiert")`), `${name}: Originalwert wieder da`);
 
+  // Markt-Moderation (ADR 0101).
+  const M = MARKT[name], text = (t) => `document.querySelector("#inhalt").textContent.includes(${jsWert(t)})`;
+  await g.werten(`location.hash = "#/start"`);
+  pruefe(await g.ansicht("Übersicht") && await g.bis(text("Erbauer gesperrt")), `${name}: Übersicht mit der Karte „Markt“`);
+  await g.klick("button", "Gemeldete ansehen");
+  pruefe(await g.ansicht("Markt") && await g.bis(`document.querySelectorAll("#inhalt button.zeile").length >= 2 && ${text(M.gemeldet)}`),
+    `${name}: Liste der gemeldeten Level, meiste Meldungen zuerst`);
+  pruefe(await g.werten(`document.querySelector("#inhalt button.zeile").textContent.includes("3 Meldungen offen")`), `${name}: oben das Level mit drei Meldungen`);
+  await g.ansehen("markt-liste");
+  await g.klick("#inhalt button.zeile", M.gemeldet);
+  pruefe(await g.ansicht(M.gemeldet), `${name}: Level „${M.gemeldet}“`);
+  pruefe(await g.werten(`document.querySelectorAll("svg.skizze-bild rect").length > 5 && document.querySelectorAll("svg.skizze-bild circle").length >= 10`),
+    `${name}: Skizze als SVG (Flaechen, Baelle, Gegner)`);
+  pruefe(await g.werten(`${text("Gemein gebaut")} && ${text(M.erbauer)} && !${text(ids[8])}`), `${name}: Gruende der Meldungen und der Erbauer, aber nicht, wer gemeldet hat`);
+  await g.ansehen("markt-level");
+  await g.klick("#inhalt button", "Zurückholen");
+  pruefe(await g.bis(offen) && await g.werten(`document.querySelector("dialog[open]").textContent.includes("drei neuen Meldungen")`), `${name}: Dialog „Zurückholen“ mit Hinweis`);
+  await absenden("Level geprüft, ist in Ordnung");
+  await g.ansehen("markt-zurueckholen-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && !!document.getElementById("hinweis-leiste") && ${text("im Markt zu sehen")} && !${text("nicht im Markt zu sehen")}`),
+    `${name}: zurückgeholt, wieder im Markt, Leiste mit „Rückgängig“`);
+  await g.klick("#hinweis-leiste button");
+  pruefe(await g.bis(offen), `${name}: „Rückgängig“ fragt nach einem Grund`);
+  await absenden("doch noch einmal ansehen");
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ${text("nicht im Markt zu sehen")} && ${text("ausgeblendet")}`), `${name}: zurückgenommen, wieder ausgeblendet`);
+  await g.klick("#inhalt button", "Erbauer sperren");
+  pruefe(await g.bis(offen) && await g.werten(`document.querySelector("dialog[open]").textContent.includes("Gerade kannst du keine Level")`),
+    `${name}: Dialog „Erbauer sperren“ nennt den Satz, den das Kind sieht`);
+  await absenden("wiederholt unpassende Bilder");
+  await g.ansehen("markt-sperren-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ${text("Erbauer entsperren")} && ${text("gesperrt seit")}`), `${name}: Erbauer gesperrt`);
+  await g.ansehen("markt-erbauer-gesperrt");
+  await g.klick("#inhalt button", "Profil öffnen");
+  pruefe(await g.ansicht(M.erbauer) && await g.bis(`${text("Für den Markt sperren") } || ${text("Erbauer entsperren")}`), `${name}: das Profil zeigt die Sperre im Markt`);
+  await g.klick("#inhalt button", "Erbauer entsperren");
+  pruefe(await g.bis(offen), `${name}: entsperren vom Profil aus`);
+  await absenden("Rücksprache mit den Eltern");
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ${text("Für den Markt sperren")} && ${text("nicht gesperrt")}`), `${name}: entsperrt`);
+  await g.klick("#leiste button", "Markt");
+  pruefe(await g.ansicht("Markt") && await g.bis(text(M.weg)), `${name}: über die Leiste zurück zur Liste (auch wenn der Anker schon dort steht)`);
+  await g.klick("#inhalt button.zeile", M.weg);
+  pruefe(await g.ansicht(M.weg), `${name}: Level „${M.weg}“`);
+  await g.klick("#inhalt button", "Endgültig löschen");
+  pruefe(await g.bis(offen), `${name}: Dialog „Endgültig löschen“`);
+  await g.fuellen("#loeschen-name", "falscher Name");
+  await g.fuellen("#eingriff-grund", "Level mit beleidigendem Namen");
+  pruefe(await g.werten(`document.querySelector("dialog[open] button[type=submit]").disabled`), `${name}: mit falschem Namen laesst sich nicht loeschen`);
+  await g.fuellen("#loeschen-name", M.weg.toLowerCase());
+  await absenden("Level mit beleidigendem Namen");
+  await g.ansehen("markt-loeschen-dialog", { ganz: false });
+  await g.klick("dialog[open] button[type=submit]");
+  pruefe(await g.bis(`!${offen} && ${text("ist gelöscht")} && !document.querySelector("#inhalt button.zeile")?.textContent.includes(${jsWert(M.weg)})`),
+    `${name}: geloescht, zurück in der Liste`);
+  await g.ansehen("markt-nach-loeschen");
+
   await g.werten(`location.hash = "#/mehr"`);
   pruefe(await g.ansicht("Mehr"), `${name}: Mehr`);
   await g.ansehen("mehr");
@@ -357,7 +436,10 @@ try {
   const p = (await db.abfrage("SELECT aktion, count(*)::int AS n FROM leitstand.protokoll GROUP BY aktion")).rows;
   const n = Object.fromEntries(p.map((z) => [z.aktion, z.n]));
   pruefe(n["passkey-angelegt"] === 2 && n.anmeldung >= 4 && n["profil-angesehen"] >= 2 && n.abmeldung === 2 && n["eingriff-punkte"] === 2 && n["eingriff-name"] === 2
-    && n["eingriff-level"] === 2 && n["bestenliste-geaendert"] === 2 && n.zurueckgenommen === 6, `Protokoll danach: ${JSON.stringify(n)}`);
+    && n["eingriff-level"] === 2 && n["bestenliste-geaendert"] === 2 && n["markt-zurueckholen"] === 2 && n["erbauer-sperren"] === 2
+    && n["erbauer-entsperren"] === 2 && n["markt-loeschen"] === 2 && n.zurueckgenommen === 8, `Protokoll danach: ${JSON.stringify(n)}`);
+  const m = (await db.abfrage("SELECT count(*)::int AS level, (SELECT count(*)::int FROM markt_sperre) AS sperren, count(*) FILTER (WHERE status = 'ausgeblendet')::int AS aus FROM markt_level")).rows[0];
+  pruefe(m.level === 3 && m.sperren === 0 && m.aus === 2, `Markt danach: zwei Level geloescht, keine Sperre, die gemeldeten wieder ausgeblendet (${JSON.stringify(m)})`);
   const k = (await db.abfrage("SELECT count(*)::int AS n FROM bestenliste_lauf WHERE korrigiert OR baelle = 1")).rows[0].n;
   pruefe(k === 0, "die korrigierten Laeufe haben nach dem Zuruecknehmen wieder ihre Originalwerte");
 } catch (f) {

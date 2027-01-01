@@ -16,10 +16,14 @@
  * geloescht, gehen seine Level und alles daran mit (ON DELETE CASCADE), ebenso seine
  * Stimmen, Meldungen und Favoriten an fremden Leveln.
  *
- * FUER DEN LEITSTAND (spaeter): `markt_level.status` (wartet | pruefen | offen | abgelehnt |
- * ausgeblendet | entfernt), `grund`, `meldungen` (Zahl der verschiedenen Profile) und je
- * Meldung `markt_meldung` (grund, zeit). Freigabe entziehen heisst `status = 'entfernt'`,
- * zurueckholen `status = 'offen'` und die Meldungen loeschen.
+ * FUER DEN LEITSTAND (ADR 0101, Migration "moderation-1"): `markt_level.status` (wartet | pruefen |
+ * offen | abgelehnt | ausgeblendet | entfernt), `grund`, `meldungen` (Zahl der offenen Meldungen
+ * verschiedener Profile) und je Meldung `markt_meldung` (grund, zeit, erledigt). Freigabe entziehen
+ * heisst `status = 'entfernt'`; zurueckholen `status = 'offen'` und die offenen Meldungen als erledigt
+ * markieren (eine erledigte Meldung zaehlt nicht mehr; meldet dasselbe Profil neu, ist sie wieder offen).
+ * `markt_sperre`: Profile, die nichts mehr einreichen, bewerten oder melden; ihre Level sieht niemand
+ * ausser ihnen selbst. Geschrieben wird beides nur vom Leitstand (Rolle leitstand_moderator), die
+ * Laufzeitrolle liest die Sperre nur.
  */
 
 /** Nie eine bestehende aendern - eine neue mit neuem Namen anhaengen. */
@@ -78,6 +82,16 @@ const MIGRATIONEN = [
      );
      CREATE INDEX IF NOT EXISTS markt_favorit_profil ON markt_favorit (profil);`,
   },
+  // Moderation im Leitstand (ADR 0101). Kein Grund und kein Name hier: was und warum, steht im
+  // Protokoll des Leitstands. Eine Sperre geht mit dem Profil.
+  {
+    name: "moderation-1",
+    sql: `CREATE TABLE IF NOT EXISTS markt_sperre (
+       profil      text     PRIMARY KEY REFERENCES abgleich_profil (id) ON DELETE CASCADE,
+       seit        bigint   NOT NULL
+     );
+     ALTER TABLE markt_meldung ADD COLUMN IF NOT EXISTS erledigt bigint;`,
+  },
   {
     // ZU ZWEIT GEBAUT (ADR 0102): Ein Level hat hoechstens einen zweiten Erbauer. Wird sein Profil
     // geloescht, bleibt das Level beim Halter, nur ohne den zweiten Namen (SET NULL). Die Zusage ist
@@ -105,6 +119,8 @@ export const LEVELMARKT_RECHTE = {
   markt_bewertung: "SELECT, INSERT, UPDATE, DELETE",
   markt_meldung: "SELECT, INSERT, UPDATE, DELETE",
   markt_favorit: "SELECT, INSERT, UPDATE, DELETE",
+  // Die Sperre setzt nur der Leitstand; der Abgleich prueft sie nur (sonst hebt ein Fehler dort sie auf).
+  markt_sperre: "SELECT",
   markt_zusage: "SELECT, INSERT, UPDATE, DELETE",
   levelmarkt_migration: "SELECT",
 };

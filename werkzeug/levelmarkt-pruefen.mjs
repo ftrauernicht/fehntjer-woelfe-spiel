@@ -171,9 +171,9 @@ try {
   await dienst.schliessen();
   const G = { einreichenJeTag: 3, imMarktJeProfil: 4, meldenJeIp: 8, bewertenJeStunde: 5 };
   dienst = await dienstStarten({ port: 0, datenbank: db, uhr: () => uhr, grenzen: { jeMinute: 10_000 }, markt: true, marktGrenzen: G });
-  pruefe(await zaehle("levelmarkt_migration") === LEVELMARKT_MIGRATIONEN_ZAHL
-    && await zaehle("levelmarkt_migration", "WHERE name = 'markt-2-miterbauer'") === 1,
-    `die Migrationen des Markts sind in ihrer eigenen Tabelle verbucht, benannt (auch „markt-2-miterbauer“, ADR 0102)`);
+  pruefe(await zaehle("levelmarkt_migration") === LEVELMARKT_MIGRATIONEN_ZAHL && LEVELMARKT_MIGRATIONEN_ZAHL === 3
+    && await zaehle("levelmarkt_migration", "WHERE name IN ('markt-1-tabellen', 'moderation-1', 'markt-2-miterbauer')") === 3,
+    "die Migrationen des Markts (markt-1, moderation-1, markt-2-miterbauer) sind in ihrer eigenen Tabelle verbucht");
   await einrichten(db);
   pruefe(await zaehle("levelmarkt_migration") === LEVELMARKT_MIGRATIONEN_ZAHL, "ein zweites Einrichten aendert nichts (wiederholbar)");
   const [b, c, d, e] = [await profil("markt0bbbb02", "Mutige Möwe"), await profil("markt0cccc03"), await profil("markt0dddd04"), await profil("markt0eeee05")];
@@ -323,6 +323,22 @@ try {
     pruefe((await rufe("/markt/bewerten", { ...g, level: LZ, fussbaelle: 5 })).status === 403
       && (await rufe("/markt/melden", { ...g, level: LZ, grund: "gemein" })).status === 403, "der zweite Erbauer bewertet und meldet es nicht");
     pruefe((await rufe("/markt/level", { ...g, level: LZ })).daten.karte?.miterbauer !== undefined, "das Level zeigt beide Namen");
+    // Gesperrt (ADR 0101): Ist einer der beiden Erbauer gesperrt, sieht das Level niemand ausser den beiden.
+    const sperre = (p, an) => db.abfrage(an ? "INSERT INTO markt_sperre (profil, seit) VALUES ($1, $2)" : "DELETE FROM markt_sperre WHERE profil = $1",
+      an ? [p.id, uhr] : [p.id]);
+    const sichtbarFuerH = async () => (await rufe("/markt/liste", { reiter: "neu" })).daten.karten.some((k) => k.id === LZ)
+      || (await rufe("/markt/level", { ...h, level: LZ })).status === 200;
+    for (const [wer, p] of [["der zweite Erbauer", g], ["der Halter", f]]) {
+      await sperre(p, true);
+      const f1 = (await rufe("/markt/liste", { reiter: "meine", ...f })).daten.karten.some((k) => k.id === LZ);
+      const g1 = (await rufe("/markt/liste", { reiter: "meine", ...g })).daten.karten.some((k) => k.id === LZ);
+      pruefe(!(await sichtbarFuerH()) && f1 && g1, `${wer} gesperrt: fuer andere weg, beide sehen es weiter unter „Meine“`);
+      await sperre(p, false);
+    }
+    pruefe(await sichtbarFuerH(), "beide entsperrt: wieder im Markt");
+    await sperre(g, true);
+    pruefe((await rufe("/markt/zusage", { ...g, pruefsumme: sz })).status === 403, "ein gesperrtes Profil bekommt keine Zusage");
+    await sperre(g, false);
     pruefe((await rufe("/markt/zurueckziehen", { ...h, level: LZ })).status === 404, "ein Dritter zieht es nicht zurueck");
     pruefe((await rufe("/markt/zurueckziehen", { ...g, level: LZ })).status === 200 && await zaehle("markt_level", "WHERE id = $1", [LZ]) === 0,
       "der zweite Erbauer darf es zurueckziehen: dann ist es fuer beide weg");
@@ -355,6 +371,40 @@ try {
   const p2 = beispiel("allein", [7, 8]);
   const L3 = (await rufe("/markt/einreichen", { ...e, bauplan: p2, lauf: laufFuer(p2) })).daten.level;
   await pruefer();
+
+  // Gesperrte Erbauer (ADR 0101; setzen kann die Sperre nur der Leitstand, hier direkt in der Tabelle).
+  uhr += 3600_000; // die Bremse fuers Melden je IP ist oben ausgeschoepft
+  const sperren = (p) => db.abfrage("INSERT INTO markt_sperre (profil, seit) VALUES ($1, $2)", [p.id, uhr]);
+  const entsperren = (p) => db.abfrage("DELETE FROM markt_sperre WHERE profil = $1", [p.id]);
+  await sperren(e);
+  pruefe(!(await rufe("/markt/liste", { reiter: "neu" })).daten.karten.some((k) => k.id === L3) && (await rufe("/markt/level", { level: L3, ...d })).status === 404
+    && (await rufe("/markt/favorit", { ...d, level: L3, an: true })).status === 404, "gesperrter Erbauer: sein Level ist nicht in der Liste, nicht zu oeffnen, nicht zu merken");
+  pruefe((await rufe("/markt/liste", { reiter: "meine", ...e })).daten.karten.find((k) => k.id === L3)?.status === "offen"
+    && (await rufe("/markt/level", { level: L3, ...e })).status === 200, "er selbst sieht sein Level wie vorher (kein Hinweis)");
+  const p3 = beispiel("allein", [8, 9]);
+  r = await rufe("/markt/einreichen", { ...e, bauplan: p3, lauf: laufFuer(p3) });
+  pruefe(r.status === 403 && r.daten.fehler === "Einreichen ruht", "einreichen: 403 „Einreichen ruht“ (das Spiel zeigt einen freundlichen, neutralen Satz)");
+  await entsperren(e); await sperren(d);
+  r = await rufe("/markt/bewerten", { ...d, level: L3, fussbaelle: 2 });
+  pruefe(r.status === 200 && r.daten.meineStimme === 2 && await zaehle("markt_bewertung", "WHERE profil = $1", [d.id]) === 0,
+    "gesperrt bewerten: Antwort wie sonst, die Stimme zaehlt nicht");
+  r = await rufe("/markt/melden", { ...d, level: L3, grund: "gemein" });
+  pruefe(r.status === 200 && r.daten.ok && await zaehle("markt_meldung", "WHERE profil = $1", [d.id]) === 0, "gesperrt melden: Antwort wie sonst, die Meldung zaehlt nicht");
+  pruefe((await rufe("/markt/level", { level: L3, ...d })).status === 200, "spielen geht weiter");
+  await entsperren(d);
+  pruefe((await rufe("/markt/liste", { reiter: "neu" })).daten.karten.some((k) => k.id === L3), "entsperrt: das Level ist wieder da");
+  // Erledigte Meldungen (zurueckgeholt im Leitstand) zaehlen nicht; wer neu meldet, zaehlt wieder.
+  await rufe("/markt/melden", { ...d, level: L3, grund: "gemein" });
+  await db.abfrage("UPDATE markt_meldung SET erledigt = $2 WHERE level_id = $1", [L3, uhr]);
+  await db.abfrage("UPDATE markt_level SET meldungen = 0 WHERE id = $1", [L3]);
+  r = await rufe("/markt/melden", { ...c, level: L3, grund: "bild" });
+  pruefe(r.status === 200 && (await db.abfrage("SELECT meldungen FROM markt_level WHERE id = $1", [L3])).rows[0].meldungen === 1,
+    "nach dem Zurueckholen zaehlen nur neue Meldungen");
+  await rufe("/markt/melden", { ...d, level: L3, grund: "bild" });
+  pruefe((await db.abfrage("SELECT meldungen FROM markt_level WHERE id = $1", [L3])).rows[0].meldungen === 2
+    && await zaehle("markt_meldung", "WHERE level_id = $1 AND erledigt IS NULL", [L3]) === 2, "wer schon gemeldet hatte, meldet neu und zaehlt wieder (einmal)");
+  await db.abfrage("DELETE FROM markt_meldung WHERE level_id = $1", [L3]);
+  await db.abfrage("UPDATE markt_level SET meldungen = 0 WHERE id = $1", [L3]);
   await rufe("/markt/bewerten", { ...b, level: L3, fussbaelle: 3 });
   await rufe("/markt/favorit", { ...b, level: L3, an: true });
   await rufe("/markt/melden", { ...c, level: L3, grund: "bild" });

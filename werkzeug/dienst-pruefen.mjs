@@ -529,6 +529,95 @@ abschnitt("8. Fehlerberichte: annehmen, zusammenfassen, bremsen, lesen, aufraeum
   await db.abfrage("DELETE FROM fehler_bericht");
 }
 
+// --- 9. Der Look in der Bestenliste (ADR 0100) -------------------------------------------------
+// Ohne Pruefer: Die Laeufe stehen vorlaeufig in der Liste, mit den Werten des Geraets (ADR 0080).
+abschnitt("9. Bestenliste: der Look des Laufs hin und zurueck, Unbekanntes faellt weg, alte Laeufe ohne Look");
+{
+  const { laufAusArchiv, laufAusZuzweit } = await import("./bestenliste-laeufe.mjs");
+  const d = await starten({ bestenliste: true });
+  const ruf = async (weg, k) => { const r = await fetch(d.adresse + weg, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(k) });
+    return { status: r.status, daten: await r.json().catch(() => ({})) }; };
+  const profil = async (pid, name, zahl) => {
+    const p = { id: pid, geheimnis: geheimnis() };
+    await ruf("/profil/abgleich", { ...p, stand: { profil: { id: pid, name, zahl, farbe: 1, code: null, geaendert: uhr }, teile: {} } });
+    return p;
+  };
+  const anna = await profil("lookanna0001", "Flinker Wolf", 7), ben = await profil("lookben00002", "Mutiger Otter", 12);
+  const cara = await profil("lookcara0003", "Schlauer Igel", 3), dirk = await profil("lookdirk0004", "Kluge Möwe", 9);
+  const allein = { ...laufAusArchiv("probe", "durchkommer"), geraet: { rang: "bronze", baelle: 11, zeitMs: 1 } };
+  const paar = { ...laufAusZuzweit("schleuse"), geraet: { rang: "silber", baelle: 30, zeitMs: 1 } };
+  const GRUEN = ["trikot-gruen", "kappe"], BRAUN = ["fell-braun", "trikot-gelb", "muetze", "augen-gruen"];
+  // Unbekannt, zu lang, keine Zeichenkette, Grundausstattung, ein zweites Trikot: faellt alles weg.
+  const wirr = ["quatsch", "trikot-gruen", "trikot-blau", "<b>kappe</b>", 42, "x".repeat(80), "trikot-heim", "kappe", null];
+  const ein = [
+    await ruf("/bestenliste/lauf", { ...anna, lauf: allein, look: wirr }),
+    await ruf("/bestenliste/lauf", { ...ben, lauf: allein, look: BRAUN }),
+    await ruf("/bestenliste/lauf", { ...cara, lauf: allein }),                       // ein Spiel von vorher: kein Look
+    await ruf("/bestenliste/lauf", { ...dirk, lauf: allein, look: "trikot-gruen" }), // kein Liste: kein Look
+  ];
+  pruefe(ein.every((r) => r.status === 200 && r.daten.status === "wartet"),
+    `vier Laeufe angenommen - mit Look, mit wirrem Look, ohne Look, mit kaputtem Feld (${ein.map((r) => r.daten.status ?? r.status).join(", ")})`);
+  const l = (await ruf("/bestenliste/liste", { level: "probe", kategorie: "allein" })).daten;
+  const lookVonName = (n) => l.eintraege?.find((e) => e.name.startsWith(n))?.look;
+  pruefe(JSON.stringify(lookVonName("Flinker Wolf")) === JSON.stringify(GRUEN),
+    `aus dem wirren Look bleiben Gruen und Kappe (${JSON.stringify(lookVonName("Flinker Wolf"))})`);
+  pruefe(JSON.stringify(lookVonName("Mutiger Otter")) === JSON.stringify(BRAUN), "der braune Look kommt so zurueck, wie er geschickt wurde");
+  pruefe(JSON.stringify(lookVonName("Schlauer Igel")) === "[]" && JSON.stringify(lookVonName("Kluge Möwe")) === "[]",
+    "ohne Look und mit kaputtem Feld: eine leere Liste");
+  const gespeichert = (await db.abfrage("SELECT look, lauf FROM bestenliste_lauf WHERE profil = 'lookanna0001'")).rows[0];
+  pruefe(gespeichert.look === JSON.stringify(GRUEN) && !gespeichert.lauf.includes("kappe"),
+    "gespeichert ist nur der gefilterte Look, und neben dem Lauf, nicht in ihm");
+  const kennungen = (await db.abfrage("SELECT DISTINCT kennung FROM bestenliste_lauf WHERE profil LIKE 'look%' AND kategorie = 'allein'")).rows;
+  pruefe(kennungen.length === 1, "derselbe Lauf mit anderem Look hat dieselbe Kennung - der Pruefer sieht den Look nie");
+  // Zu zweit: je Name ein Look, in derselben Reihenfolge; der Gast hat keinen.
+  await ruf("/bestenliste/lauf", { ...anna, lauf: paar, spielerNr: 1, look: GRUEN });
+  await ruf("/bestenliste/lauf", { ...ben, lauf: paar, spielerNr: 2, look: BRAUN });
+  const z1 = (await ruf("/bestenliste/liste", { level: "schleuse", kategorie: "zuzweit" })).daten.eintraege?.[0];
+  pruefe(z1?.namen?.length === 2 && JSON.stringify(z1.looks) === JSON.stringify([GRUEN, BRAUN]),
+    `zu zweit: beide Looks, Spieler 1 zuerst (${JSON.stringify(z1?.looks)})`);
+  await db.abfrage("DELETE FROM bestenliste_lauf WHERE kategorie = 'zuzweit'");
+  await ruf("/bestenliste/lauf", { ...cara, lauf: paar, spielerNr: 1, gast: true, look: BRAUN });
+  const z2 = (await ruf("/bestenliste/liste", { level: "schleuse", kategorie: "zuzweit" })).daten.eintraege?.[0];
+  pruefe(z2?.name?.endsWith("& Gast") && JSON.stringify(z2.looks) === JSON.stringify([BRAUN, []]), "mit Gast: der Gast ohne Look");
+  // Ein Look, den ein neuer Bau nicht mehr kennt, steht nicht in der Liste.
+  await db.abfrage(`UPDATE bestenliste_lauf SET look = '["trikot-gelb","laengst-weg"]' WHERE profil = 'lookben00002'`);
+  await db.abfrage(`UPDATE bestenliste_lauf SET look = 'kein json' WHERE profil = 'lookdirk0004'`);
+  const l2 = (await ruf("/bestenliste/liste", { level: "probe", kategorie: "allein" })).daten;
+  pruefe(JSON.stringify(l2.eintraege?.find((e) => e.name.startsWith("Mutiger Otter"))?.look) === '["trikot-gelb"]'
+    && JSON.stringify(l2.eintraege?.find((e) => e.name.startsWith("Kluge Möwe"))?.look) === "[]",
+    "beim Lesen noch einmal gefiltert: Unbekanntes und Kaputtes aus der Datenbank fallen weg");
+  await d.schliessen();
+  await db.abfrage("DELETE FROM bestenliste_lauf");
+
+  // Die beiden Wege der Migration, in einer eigenen Datenbank: frisch, und eine von vor
+  // Migration 6, vor "betreiber-1" (ADR 0096) und vor dem Markt (ADR 0099), mit einem alten Lauf.
+  const { einrichten: schemaAnlegen, MIGRATIONEN_ZAHL: zahl, TEIL_MIGRATIONEN_NAMEN } = await import("../server/datenbank.mjs");
+  const spalten = async (x) => (await x.abfrage(`SELECT column_name FROM information_schema.columns WHERE table_name = 'bestenliste_lauf'`)).rows.map((z) => z.column_name);
+  const frisch = await pglite();
+  await schemaAnlegen(frisch);
+  await schemaAnlegen(frisch);
+  const sp = await spalten(frisch);
+  const marktDa = async (x) => (await x.abfrage("SELECT to_regclass('markt_level') IS NOT NULL AS da")).rows[0].da;
+  pruefe(sp.includes("look") && sp.includes("korrigiert") && await marktDa(frisch)
+    && (await frisch.abfrage("SELECT count(*)::int AS n FROM abgleich_migration")).rows[0].n === zahl,
+    `frische Datenbank, zweimal eingerichtet: ${zahl} Migrationen, look, korrigiert und der Markt da`);
+  // Zurueck auf den Stand vor allen dreien, mit einem Lauf von damals.
+  for (const sql of ["DROP TABLE markt_favorit, markt_meldung, markt_bewertung, markt_level, levelmarkt_migration, abgleich_migration_teil",
+    "ALTER TABLE bestenliste_lauf DROP COLUMN look", "ALTER TABLE bestenliste_lauf DROP COLUMN korrigiert",
+    "DELETE FROM abgleich_migration WHERE nr > 5"]) await frisch.abfrage(sql);
+  await frisch.abfrage("INSERT INTO abgleich_profil (id, hash, stand, abgleich) VALUES ('altprofil0001', 'h', '{}', 1)");
+  await frisch.abfrage(`INSERT INTO bestenliste_lauf (profil, level, level_summe, kategorie, status, kennung, eingereicht, geaendert, lauf)
+    VALUES ('altprofil0001', 'probe', 'x', 'allein', 'wartet', 'k', 1, 1, '{}')`);
+  pruefe(!(await spalten(frisch)).includes("look") && !(await marktDa(frisch)), "Datenbank auf den Stand vor Migration 6, betreiber-1 und Markt gebracht");
+  await schemaAnlegen(frisch);
+  const alt = (await frisch.abfrage("SELECT look, korrigiert FROM bestenliste_lauf WHERE profil = 'altprofil0001'")).rows[0];
+  const teile = (await frisch.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
+  pruefe(alt?.look === null && alt?.korrigiert === false && await marktDa(frisch) && TEIL_MIGRATIONEN_NAMEN.every((n) => teile.includes(n))
+    && (await frisch.abfrage("SELECT max(nr)::int AS n FROM abgleich_migration")).rows[0].n === zahl,
+    "von damals nachgezogen: Migration 6 (alter Lauf ohne Look), betreiber-1 und Markt, der Lauf bleibt");
+  await frisch.schliessen();
+}
+
 // Das Programm selbst, wie im Container: Postgres ueber PG*-Variablen und eine
 // Passwortdatei, die Datenbank kommt erst nach dem Dienst hoch.
 if (draht) {
