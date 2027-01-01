@@ -20,6 +20,8 @@
  *   7. Wer zu viele Nachrichten schickt oder zu grosse, fliegt.
  *   8. Fremde Herkunft wird abgewiesen, /gesund antwortet, SIGTERM schliesst sauber,
  *      und in der Ausgabe des Programms steht keine IP.
+ *   9. Raeume je Tag (ADR 0103): nur ueber den eigenen Port (TREFF_ZAEHLUNG_PORT), dort nur
+ *      GET /zaehlung; geoeffnet und zu zweit je Tag, sieben Tage, ohne Code oder IP.
  *
  * Laeuft in der CI (Job "bauen"). Exit 0 gruen, 1 rot.
  */
@@ -265,6 +267,39 @@ console.log("Herkunft, Gesundheit, Programm:");
     pruefe(zu?.grund === "ende" && (await ende) === 0, "SIGTERM: allen Raeumen zu (ende), Exit 0");
   }
   pruefe(!/\d+\.\d+\.\d+\.\d+|::1|::ffff/.test(ausgabe), `keine IP in der Ausgabe: ${JSON.stringify(ausgabe.trim())}`);
+}
+
+// --- 9. RAEUME JE TAG ---------------------------------------------------------------------------
+console.log("Raeume je Tag (Zaehl-Port fuer den Leitstand):");
+{
+  let jetzt = Date.parse("2027-01-10T12:00:00Z");
+  const t3 = await treffStarten({ port: 0, uhr: () => jetzt, zaehlungPort: 0 });
+  pruefe(t.zaehlungPort === null && typeof t3.zaehlungPort === "number" && t3.zaehlungPort !== t3.port, "ohne Angabe kein Zaehl-Port; mit Angabe ein eigener");
+  const zaehlung = async () => (await fetch(`http://127.0.0.1:${t3.zaehlungPort}/zaehlung`)).json();
+  const oeffnen = async () => {
+    const a = await geraet(t3.adresse);
+    a.senden({ art: "oeffnen", fassung: FASSUNG });
+    return { a, raum: await a.warten(art("raum")) };
+  };
+  const { a: a1, raum } = await oeffnen();
+  const b1 = await geraet(t3.adresse);
+  b1.senden({ art: "beitreten", fassung: FASSUNG, code: raum.code });
+  await b1.warten(art("raum"));
+  const { a: a2 } = await oeffnen();
+  let z = await zaehlung();
+  pruefe(z.tage.length === 1 && z.tage[0].tag === "2027-01-10" && z.tage[0].geoeffnet === 2 && z.tage[0].zuzweit === 1 && typeof z.seit === "number",
+    "zwei Raeume geoeffnet, einer davon zu zweit");
+  const text = JSON.stringify(z);
+  pruefe(!text.includes(raum.code.join?.("") ?? String(raum.code)) && !/127\.0\.0\.1|::1/.test(text) && Object.keys(z).join() === "seit,tage",
+    "darin kein Code und keine IP, nur Tage und Zahlen");
+  for (const x of [a1, b1, a2]) x.ws.close();
+  for (let i = 1; i <= 9; i++) { jetzt += 86_400_000; const { a } = await oeffnen(); a.ws.close(); }
+  z = await zaehlung();
+  pruefe(z.tage.length === 7 && z.tage.at(-1).tag === "2027-01-19", "hoechstens sieben Tage im Speicher");
+  const anders = await fetch(`http://127.0.0.1:${t3.zaehlungPort}/gesund`);
+  const imSpiel = await fetch(`http://127.0.0.1:${t3.port}/zaehlung`);
+  pruefe(anders.status === 404 && imSpiel.status !== 200, "auf dem Zaehl-Port nur /zaehlung; auf dem Port des Spiels keine Zaehlung");
+  await t3.schliessen();
 }
 
 await t.schliessen();

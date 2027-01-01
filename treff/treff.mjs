@@ -31,6 +31,14 @@
  *                       Leer (Vorgabe): niemandem.
  *
  *   cd treff && npm ci && node treff.mjs      lokal
+ *   TREFF_ZAEHLUNG_PORT  eigener Port NUR fuer den Leitstand (ADR 0103): GET /zaehlung ->
+ *                       {"seit":ms,"tage":[{"tag":"JJJJ-MM-TT","geoeffnet":n,"zuzweit":n}]}, die
+ *                       geoeffneten Raeume und die, in die ein Zweiter kam, je Tag (UTC), sieben Tage,
+ *                       nur im Speicher. Leer (Vorgabe): kein solcher Port. Nicht ueber den Proxy
+ *                       veroeffentlichen; der Leitstand holt die Zahlen im internen Netz ab.
+ *   TREFF_ZAEHLUNG_HOST  wo dieser Port lauscht, Vorgabe wie TREFF_HOST.
+ *
+ *   cd treff && npm ci && node treff.mjs      lokal
  *   GET /gesund   -> {"ok":true,"raeume":n}   fuer den Healthcheck des Containers
  *
  * SIGTERM: keine neuen Verbindungen, allen Raeumen "zu", dann beenden.
@@ -117,6 +125,7 @@ const gleicherSchluessel = (a, b) => typeof a === "string" && typeof b === "stri
  */
 export async function treffStarten({
   port = 8797, host = "127.0.0.1", pfad = "", herkunft = "", proxy = "", uhr = Date.now, taktMs = 1000, grenzen = {},
+  zaehlungPort = null, zaehlungHost = host,
 } = {}) {
   const G = { ...GRENZEN, ...grenzen };
   const vorn = pfad.replace(/\/+$/, "");
@@ -128,6 +137,18 @@ export async function treffStarten({
   /** IP -> offene Verbindungen. Nur im Speicher. */
   const jeIp = new Map();
   let verbindungen = 0, endet = false;
+  /**
+   * RAEUME JE TAG (ADR 0103): nur zwei Zahlen je Tag, kein Code, keine Zeit, keine IP. Der
+   * Leitstand holt sie ueber den eigenen Port ab (TREFF_ZAEHLUNG_PORT). Ein Neustart beginnt bei 0.
+   */
+  const gestartet = uhr(), tage = new Map();
+  const tagZaehlen = (art) => {
+    const tag = new Date(uhr()).toISOString().slice(0, 10), e = tage.get(tag) ?? { geoeffnet: 0, zuzweit: 0 };
+    e[art]++;
+    tage.set(tag, e);
+    for (const t of [...tage.keys()].sort().slice(0, -7)) tage.delete(t);
+  };
+  const zaehlung = () => ({ seit: gestartet, tage: [...tage.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([tag, e]) => ({ tag, ...e })) });
 
   const schicken = (ws, o) => { if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(o)); };
   const schliessen = (ws, code) => { if (ws && ws.readyState <= ws.OPEN) ws.close(code); };
@@ -163,6 +184,7 @@ export async function treffStarten({
     raum.plaetze[0] = { ws, schluessel: randomBytes(16).toString("hex"), wegSeit: null };
     raeume.set(raum.text, raum);
     ws.treff.raum = raum; ws.treff.platz = 0;
+    tagZaehlen("geoeffnet");
     schicken(ws, { art: "raum", code, platz: 0, schluessel: raum.plaetze[0].schluessel, andere: false });
   }
 
@@ -176,6 +198,7 @@ export async function treffStarten({
     raum.beitretbar = false;
     raum.plaetze[1] = { ws, schluessel: randomBytes(16).toString("hex"), wegSeit: null };
     ws.treff.raum = raum; ws.treff.platz = 1;
+    tagZaehlen("zuzweit");
     const gastgeber = raum.plaetze[0];
     schicken(ws, { art: "raum", code: raum.code, platz: 1, schluessel: raum.plaetze[1].schluessel, andere: !!gastgeber?.ws });
     schicken(gastgeber?.ws, { art: "da" });
@@ -296,16 +319,28 @@ export async function treffStarten({
 
   await new Promise((r) => server.listen(port, host, r));
   const { port: echt } = server.address();
+  // Der eigene Port fuer die Zaehlung: nur GET /zaehlung, sonst nichts - auch keine Verbindungen fuers Spiel.
+  const innen = zaehlungPort === null || zaehlungPort === undefined ? null : createServer((req, res) => {
+    const ok = req.method === "GET" && (req.url ?? "").split("?")[0] === "/zaehlung";
+    res.writeHead(ok ? 200 : 404, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(ok ? JSON.stringify(zaehlung()) : '{"fehler":"Nicht gefunden"}');
+  });
+  if (innen) await new Promise((r) => innen.listen(zaehlungPort, zaehlungHost, r));
   return {
     adresse: `ws://${host === "0.0.0.0" ? "127.0.0.1" : host}:${echt}${vorn}`,
     port: echt,
-    /** Fuer die Pruefung: wie viele Raeume offen sind. Mehr zaehlt der Treff nicht. */
+    /** Der Port fuer die Zaehlung, wenn es ihn gibt. */
+    zaehlungPort: innen ? innen.address().port : null,
+    /** Fuer die Pruefung: wie viele Raeume offen sind. */
     raeume: () => raeume.size,
+    /** Raeume je Tag, wie unter GET /zaehlung. */
+    zaehlung,
     pruefen,
     /** Allen Raeumen "zu", keine neuen Verbindungen, dann den Dienst schliessen. */
     schliessen: () => new Promise((r) => {
       endet = true;
       clearInterval(takt); clearInterval(lebenszeichen);
+      innen?.close();
       for (const raum of [...raeume.values()]) raumZu(raum, "ende");
       for (const ws of wss.clients) schliessen(ws, SCHLUSS.zu);
       const hart = setTimeout(() => { for (const ws of wss.clients) ws.terminate(); server.closeAllConnections?.(); }, 3000);
@@ -322,9 +357,10 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   const t = await treffStarten({
     port: Number(e.TREFF_PORT ?? 8797), host: e.TREFF_HOST ?? "127.0.0.1", pfad: e.TREFF_PFAD ?? "",
     herkunft: e.TREFF_HERKUNFT ?? "", proxy: e.TREFF_VERTRAUTER_PROXY ?? "",
+    zaehlungPort: e.TREFF_ZAEHLUNG_PORT ? Number(e.TREFF_ZAEHLUNG_PORT) : null, zaehlungHost: e.TREFF_ZAEHLUNG_HOST ?? e.TREFF_HOST ?? "127.0.0.1",
   });
   // Nur der Port: Der Treff gibt keine Adresse aus, auch nicht die eigene.
-  console.log(`Treff laeuft auf Port ${t.port}`);
+  console.log(`Treff laeuft auf Port ${t.port}${t.zaehlungPort ? `, Zaehlung auf Port ${t.zaehlungPort}` : ""}`);
   let einmal = false;
   for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => {
     if (einmal) return;

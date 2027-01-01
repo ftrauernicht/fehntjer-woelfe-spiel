@@ -341,9 +341,26 @@ async function startZeigen() {
           zahlKachel(zahl(u.markt.entfernt), "entfernt"), zahlKachel(zahl(u.markt.gesperrt), "Erbauer gesperrt")),
         el("div", { class: "knopfreihe" }, el("button", { type: "button", class: u.markt.gemeldet ? "haupt" : "",
           onclick: () => { marktWahl = { auswahl: "gemeldet", reihe: "meldungen", seite: 0 }; location.hash = "#/markt"; } }, u.markt.gemeldet ? "Gemeldete ansehen" : "Zum Markt"))) : null,
+      u.namen && (u.namen.gesamt || u.namen.schluessel) ? namenKarte(u.namen) : null,
       karte("Zuletzt im Protokoll", protokollListe(u.letzte),
         el("div", { class: "knopfreihe" }, el("button", { type: "button", onclick: () => { location.hash = "#/protokoll"; } }, "Ganzes Protokoll"))));
   });
+}
+
+/**
+ * Stufe 3 (ADR 0103): Wie weit sind die Namen vom Betreiber signiert und auf den Geraeten? Erst wenn
+ * alle angekommen sind, kommt der oeffentliche Schluessel ins Spiel - sonst verschwinden Namen.
+ */
+function namenKarte(n) {
+  const fertig = n.schluessel !== null && n.angekommen === n.gesamt;
+  return karte("Namen vom Betreiber",
+    el("div", { class: "zahlen" }, zahlKachel(zahl(n.gesamt), "Namen gesetzt"), zahlKachel(zahl(n.signiert), "signiert"),
+      zahlKachel(zahl(n.angekommen), "signiert angekommen"), zahlKachel(n.schluessel === null ? "–" : `Nr. ${n.schluessel}`, "Schlüssel")),
+    el("p", { class: "leise klein" }, n.schluessel === null
+      ? "Ohne Schlüssel: Namen gehen unsigniert hinaus. Das Spiel zeigt sie, solange es selbst keinen Schlüssel kennt."
+      : fertig ? "Alle Namen sind signiert auf den Geräten. Der öffentliche Schlüssel kann jetzt ins Spiel (BETREIBER_SCHLUESSEL)."
+      : "Noch nicht alle signierten Namen sind auf den Geräten angekommen. Erst danach den öffentlichen Schlüssel ins Spiel bauen."),
+    fertig || n.schluessel === null ? null : el("p", {}, marke("noch warten", "gelb")));
 }
 
 /** Ein schlichter Verlauf als Balken, ohne Bibliothek und ohne Canvas. */
@@ -401,9 +418,120 @@ async function statistikZeigen() {
     seite("Statistik",
       el("p", { class: "leise klein" }, `Stand ${zeit(s.stand)}. Aus den online gespeicherten Ständen; jede Zahl unter ${s.schwelle} bleibt verborgen. Nur für den Betreiber, keine Ausfuhr.`),
       karte("Level", umschalter, tabelle),
-      el("div", { class: "raster zwei" }, fan("Fanshop: am häufigsten gekauft", s.fanshop.gekauft), fan("Fanshop: am häufigsten getragen", s.fanshop.getragen)));
+      el("div", { class: "raster zwei" }, fan("Fanshop: am häufigsten gekauft", s.fanshop.gekauft), fan("Fanshop: am häufigsten getragen", s.fanshop.getragen)),
+      zaehlerBereich);
     zeichnen();
+    void zaehlerLaden();
   });
+}
+
+// --- ANONYME ZAEHLER (Stufe 3, ADR 0103) ----------------------------------------------
+
+let zaehlerTage = 7, zaehlerTeil = "allein";
+const zaehlerBereich = el("div", { id: "zaehler" });
+
+async function zaehlerLaden() {
+  const nav = zustand.nav;
+  zaehlerBereich.replaceChildren(el("p", { class: "leise" }, "Lädt die anonymen Zähler …"));
+  try {
+    const z = await api("/api/zaehler", { tage: zaehlerTage });
+    if (nav === zustand.nav) zaehlerZeichnen(z);
+  } catch (f) { if (!(f instanceof ApiFehler && f.status === 401)) zaehlerBereich.replaceChildren(meldung(f.message)); }
+}
+
+const prozent = (x) => (x === null || x === undefined ? "–" : `${Math.round(x * 100)} %`);
+
+function zaehlerZeichnen(z) {
+  const zeitraum = el("div", { class: "umschalter", role: "group", "aria-label": "Zeitraum" },
+    [7, 30, 90].map((t) => el("button", { type: "button", "aria-pressed": String(t === zaehlerTage), onclick: () => { zaehlerTage = t; void zaehlerLaden(); } }, `${t} Tage`)));
+  const teil = el("div", { class: "umschalter", role: "group", "aria-label": "Allein oder zu zweit" },
+    [["allein", "Allein"], ["zusammen", "Zu zweit"]].map(([t, w]) => el("button", { type: "button", "aria-pressed": String(t === zaehlerTeil),
+      onclick: () => { zaehlerTeil = t; zaehlerZeichnen(z); } }, w)));
+  const level = z.level.filter((l) => l.teil === zaehlerTeil);
+  const kopf = el("p", { class: "leise klein" }, `Seit ${tag(Date.parse(z.ab))}. Tagessummen der Geräte mit „Online“, ohne Profil und ohne IP. `
+    + `Jede Gruppe mit weniger als ${z.schwelle} Meldungen (Gerät und Tag) bleibt verborgen. Nur ansehen, keine Ausfuhr.`);
+  // replaceChildren kennt kein null (es schriebe "null" hin): darum gefiltert.
+  zaehlerBereich.replaceChildren(...[
+    el("h2", { class: "abschnitt-titel" }, "Anonyme Zähler"), kopf, zeitraum,
+    z.eingerichtet ? null : meldung("Die Zähler sind noch nicht eingerichtet (Abgleich ab statistik-1 und Leitstand ab zaehler-1).", "hinweis"),
+    karte("Wo der Wolf „Aus!“ ist", teil,
+      el("p", { class: "leise klein" }, "Je Level ein Streifen von links (Start) nach rechts (Stadion), ein Feld je 10 Kacheln. Je dunkler, desto öfter Aus. Schraffiert: unter 5."),
+      level.length ? el("div", { class: "waerme-liste" }, level.map(waermeStreifen)) : el("p", { class: "leise" }, "Noch keine Meldungen.")),
+    karte("Abbruch je Level",
+      el("div", { class: "breite-tabelle" }, el("table", { class: "tabelle" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Level"), el("th", { class: "r" }, "Anläufe"), el("th", { class: "r" }, "im Ziel"),
+          el("th", { class: "r" }, "Abbruch"), el("th", { class: "r" }, "Aus"))),
+        el("tbody", {}, level.map((l) => el("tr", {},
+          el("td", {}, l.titel, l.art === "koop" ? [el("br"), marke("zu zweit")] : null),
+          el("td", { class: "r" }, zelle(l.angefangen)), el("td", { class: "r" }, l.angefangen === null ? "–" : zahl(l.geschafft)),
+          el("td", { class: "r" }, l.abbruch === null ? "–" : el("span", { class: l.abbruch >= 0.7 ? "schlecht" : "" }, prozent(l.abbruch))),
+          el("td", { class: "r" }, l.todeGesamt === null ? "–" : zahl(l.todeGesamt))))))),
+      el("p", { class: "leise klein" }, "Abbruch: Anläufe, die nicht im Stadion ankamen. Aus: wie oft der Wolf „Aus!“ war. Nur die aktuelle Fassung jedes Levels; ältere Fassungen (anderer Spielstand) zählen getrennt.")),
+    el("div", { class: "raster zwei" },
+      karte("Treff: Räume je Tag",
+        z.treffAbgeholt ? null : el("p", { class: "leise klein" }, "Der Leitstand holt keine Zahlen beim Treff ab (LEITSTAND_TREFF fehlt)."),
+        z.treff.tage.length ? treffBalken(z.treff.tage) : el("p", { class: "leise" }, "Noch keine Zahlen."),
+        el("div", { class: "zahlen" }, zahlKachel(zelle(z.treff.geoeffnet), "Räume geöffnet"), zahlKachel(zelle(z.treff.zuzweit), "davon zu zweit"))),
+      karte("Spielversionen",
+        z.baue.liste.length ? el("ol", { class: "liste" }, z.baue.liste.map((b) => el("li", {}, el("div", { class: "zeilenkopf" },
+          el("span", { class: "code" }, b.bau), el("span", { class: "wert" }, zahl(b.meldungen)))))) : el("p", { class: "leise" }, "Noch nichts mit mindestens 5."),
+        z.baue.weitereUnterSchwelle ? el("p", { class: "leise klein" }, `${z.baue.weitereUnterSchwelle} weitere unter 5, nicht gezeigt.`) : null,
+        el("p", { class: "leise klein" }, "Meldungen je Version (Gerät und Tag).")))].filter(Boolean));
+}
+
+/** Ein Level als Streifen der Waermekarte: ein Feld je Abschnitt, Rot nach Anzahl, schraffiert unter 5. */
+function waermeStreifen(l) {
+  const ns = "http://www.w3.org/2000/svg", n = l.abschnitte, b = 600, h = 28, w = b / n;
+  const hoch = Math.max(1, ...l.tode.map((x) => x ?? 0));
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${l.titel}: Aus je Abschnitt`);
+  svg.setAttribute("class", "waerme");
+  l.tode.forEach((x, i) => {
+    const r = document.createElementNS(ns, "rect");
+    r.setAttribute("x", String(i * w)); r.setAttribute("width", String(w + 0.5)); r.setAttribute("y", "0"); r.setAttribute("height", String(h));
+    if (x === null) r.setAttribute("fill", "url(#schraffur)");
+    else r.setAttribute("fill", x === 0 ? "#8a909922" : `rgba(191, 11, 2, ${(0.15 + 0.85 * (x / hoch)).toFixed(3)})`);
+    const t = document.createElementNS(ns, "title");
+    t.textContent = `Kachel ${i * 10}–${i * 10 + 9}: ${x === null ? "unter 5" : `${x} × Aus`}`;
+    r.append(t);
+    svg.append(r);
+  });
+  // Die Schraffur fuer "unter 5" - ohne innerHTML (die CSP verlangt Trusted Types).
+  const svgEl = (name, attr, ...kinder) => { const e = document.createElementNS(ns, name); for (const [k, v] of Object.entries(attr)) e.setAttribute(k, v); e.append(...kinder); return e; };
+  svg.prepend(svgEl("defs", {}, svgEl("pattern", { id: "schraffur", width: "6", height: "6", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
+    svgEl("rect", { width: "6", height: "6", fill: "#8a909922" }), svgEl("line", { x1: "0", y1: "0", x2: "0", y2: "6", stroke: "#8a909988", "stroke-width": "2" }))));
+  const spitze = l.tode.reduce((m, x, i) => (x !== null && x > (l.tode[m] ?? -1) ? i : m), 0);
+  return el("div", { class: "waerme-zeile" },
+    el("div", { class: "zeilenkopf" }, el("span", {}, el("strong", {}, l.titel), l.art === "koop" ? [" ", marke("zu zweit")] : null),
+      el("span", { class: "wert leise klein" }, l.meldungen === null ? "unter 5 Meldungen" : l.todeGesamt ? `meist bei Kachel ${spitze * 10}–${spitze * 10 + 9}` : "kein Aus")),
+    svg);
+}
+
+/** Raeume im Treff je Tag: geoeffnet hell, zu zweit dunkel. */
+function treffBalken(tage) {
+  const ns = "http://www.w3.org/2000/svg", b = 300, h = 60, w = b / Math.max(tage.length, 7);
+  const hoch = Math.max(5, ...tage.map((t) => t.geoeffnet ?? 0));
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Räume im Treff je Tag");
+  svg.setAttribute("class", "verlauf");
+  tage.forEach((t, i) => {
+    for (const [wert, farbe] of [[t.geoeffnet, "#bf0b0255"], [t.zuzweit, "#bf0b02"]]) {
+      const r = document.createElementNS(ns, "rect"), hh = wert === null ? 3 : Math.max(1, (wert / hoch) * (h - 2));
+      r.setAttribute("x", String(i * w + 1)); r.setAttribute("width", String(Math.max(1, w - 2)));
+      r.setAttribute("y", String(h - hh)); r.setAttribute("height", String(hh)); r.setAttribute("fill", wert === null ? "#8a909955" : farbe);
+      const tt = document.createElementNS(ns, "title");
+      tt.textContent = `${tag(Date.parse(t.tag))}: ${t.geoeffnet === null ? "unter 5" : t.geoeffnet} geöffnet, ${t.zuzweit === null ? "unter 5" : t.zuzweit} zu zweit`;
+      r.append(tt);
+      svg.append(r);
+    }
+  });
+  return svg;
 }
 
 // --- PROFILE ------------------------------------------------------------------------
@@ -432,7 +560,25 @@ function profileZeigen() {
     } catch (f) { if (!(f instanceof ApiFehler && f.status === 401)) ergebnis.replaceChildren(meldung(f.message)); }
   };
   form.addEventListener("submit", (ev) => { ev.preventDefault(); void suchen(); });
-  seite("Profile", karte(null, el("p", { class: "leise klein" }, "Nur Profile mit Weiterspielen sind hier. Jede geöffnete Profilansicht steht im Protokoll."), form), ergebnis);
+  // Stufe 3 (ADR 0103): die Rueckfragenummer aus dem Elternbereich. Gebremst, jede Suche im Protokoll.
+  const rf = el("input", { id: "suche-rueckfrage", inputmode: "numeric", placeholder: "482 917 305", autocomplete: "off", maxlength: 13 });
+  const rfErgebnis = el("div");
+  const rfForm = el("form", { role: "search" }, el("div", {}, el("label", { for: "suche-rueckfrage" }, "Rückfragenummer (von den Eltern)"), rf),
+    el("div", { class: "knopfreihe" }, el("button", { type: "submit" }, "Nummer suchen")));
+  rfForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    rfErgebnis.replaceChildren(el("p", { class: "leise" }, "Sucht …"));
+    try {
+      const r = await api("/api/profile/rueckfrage", { nummer: rf.value });
+      rfErgebnis.replaceChildren(r.treffer.length
+        ? el("div", {}, r.treffer.map((t) => el("button", { type: "button", class: "zeile", onclick: () => profilZeigen(t.id) },
+            el("div", { class: "zeilenkopf" }, el("strong", {}, t.betreiberName ? `${t.betreiberName} (${t.name} ${t.zahl})` : `${t.name} ${t.zahl}`), el("span", { class: "wert leise" }, `#${t.nummer}`)),
+            el("div", { class: "leise klein" }, `zuletzt abgeglichen ${vorWann(t.letzterAbgleich)}`))))
+        : el("p", { class: "leise" }, "Kein Profil mit dieser Nummer. Vielleicht noch nicht abgeglichen, oder die Eltern haben eine neue."));
+    } catch (f) { if (!(f instanceof ApiFehler && f.status === 401)) rfErgebnis.replaceChildren(meldung(f.message)); }
+  });
+  seite("Profile", karte(null, el("p", { class: "leise klein" }, "Nur Profile mit Weiterspielen sind hier. Jede geöffnete Profilansicht steht im Protokoll."), form), ergebnis,
+    karte(null, rfForm, el("p", { class: "leise klein" }, "Höchstens 10 Suchen in 10 Minuten. Jede Suche steht im Protokoll, die Nummer selbst nicht."), rfErgebnis));
   if (letzteSuche.text || letzteSuche.nummer) void suchen(); else text.focus();
 }
 
@@ -455,6 +601,7 @@ async function profilZeigen(id) {
       : marke("noch nicht auf dem Gerät", "gelb");
     seite(b.name ? b.name : `${p.name} ${p.zahl}`,
       el("p", { class: "leise" }, b.name ? `gewürfelt: ${p.name} ${p.zahl} · ` : "", `#${p.nummer} · zuletzt abgeglichen ${zeit(p.letzterAbgleich)}${p.bildcode ? " · mit Bildcode" : ""}`,
+        p.rueckfrage ? ` · Rückfragenummer ${p.rueckfrage}` : "",
         p.inListe ? null : " · ", p.inListe ? null : marke("erscheint nicht in der Bestenliste")),
       angekommen ? el("p", {}, angekommen, el("span", { class: "leise klein" },
         b.zugestelltZeit ? ` Eingriffe Stand ${b.standNr}, Gerät hat ${b.zugestelltNr} (bestätigt ${zeit(b.zugestelltZeit)}).` : ` Eingriffe Stand ${b.standNr}. Kommt mit dem nächsten Abgleich.`)) : null,

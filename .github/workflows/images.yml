@@ -149,6 +149,8 @@ jobs:
           printf 'nur-fuer-die-pruefung\n' > "$RUNNER_TEMP/pg-passwort"
           PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
           ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/dienst-pruefen.mjs
+          PGHOST=127.0.0.1 PGPORT=5432 PGDATABASE=postgres PGUSER=postgres \
+          ABGLEICH_DB_PASSWORT_DATEI="$RUNNER_TEMP/pg-passwort" node werkzeug/statistik-pruefen.mjs
       - name: Leitstand gegen Postgres 18 (echte Rollen und Rechte)
         # ADR 0096: Rollen und Schemata mit Zufallsnamen, danach wieder weg.
         run: |
@@ -217,11 +219,14 @@ jobs:
           tags: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
           # Nur das Spiel; ohne gesetzte Variablen leer. SPIEL_BETREIBER (einzeiliges JSON) und die
           # Spendenwege fuer Eltern (ADR 0070): leer heisst kein Impressum aus der Variable, kein Knopf "Spenden".
+          # BETREIBER_SCHLUESSEL (einzeiliges JSON, ADR 0103): erst setzen, wenn der Leitstand alle Namen
+          # nachsigniert hat und sie angekommen sind (Uebersicht im Leitstand) - sonst verschwinden Namen.
           build-args: |
             VITE_ABGLEICH_DIENST=${{ matrix.adressen && vars.ABGLEICH_DIENST || '' }}
             VITE_TREFF_DIENST=${{ matrix.adressen && vars.TREFF_DIENST || '' }}
             VITE_BESTENLISTE=${{ matrix.adressen && vars.BESTENLISTE || '' }}
             VITE_MARKT=${{ matrix.adressen && vars.MARKT || '' }}
+            VITE_BETREIBER_SCHLUESSEL=${{ matrix.adressen && vars.BETREIBER_SCHLUESSEL || '' }}
             SPIEL_BETREIBER=${{ matrix.adressen && vars.SPIEL_BETREIBER || '' }}
             VITE_SPENDE_ENTWICKLUNG=${{ matrix.adressen && vars.SPENDE_ENTWICKLUNG || '' }}
             VITE_SPENDE_VEREIN=${{ matrix.adressen && vars.SPENDE_VEREIN || '' }}
@@ -249,6 +254,7 @@ jobs:
             VITE_TREFF_DIENST=${{ vars.TREFF_DIENST || '' }}
             VITE_BESTENLISTE=${{ vars.BESTENLISTE || '' }}
             VITE_MARKT=${{ vars.MARKT || '' }}
+            VITE_BETREIBER_SCHLUESSEL=${{ vars.BETREIBER_SCHLUESSEL || '' }}
             SPIEL_BETREIBER=${{ vars.SPIEL_BETREIBER || '' }}
             VITE_SPENDE_ENTWICKLUNG=${{ vars.SPENDE_ENTWICKLUNG || '' }}
             VITE_SPENDE_VEREIN=${{ vars.SPENDE_VEREIN || '' }}

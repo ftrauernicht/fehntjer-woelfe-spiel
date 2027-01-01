@@ -848,6 +848,62 @@ Wird die Rolle erst nach Schritt 1 angelegt, vergibt der nächste Start des Abgl
 `abgleich-migration`) die Rechte. Bis dahin antwortet der Reiter „Markt“ mit einem Hinweis; der Rest des
 Leitstands läuft.
 
+## Umgesetzt in Stufe 3
+
+Beschrieben in [ADR 0103](../decisions/0103-leitstand-stufe-3.md). Abweichend vom Entwurf oben:
+
+- **Tabellen beim Abgleich, nicht `leitstand.stat_*`:** Der Abgleich nimmt die Meldungen an und besitzt die
+  Tabellen `stat_level`, `stat_tod`, `stat_bau` (benannte Migration `statistik-1`); der Leitstand liest sie über
+  drei Funktionen des Lesers, schon über den Zeitraum zusammengezählt (Leitstand-Migration `zaehler-1`, benannt
+  wie beim Abgleich in `leitstand.migration_teil`). Nur `stat_treff` liegt im Schema des Leitstands.
+- **„Gruppe“ heißt Meldung:** jede Zelle trägt `meldungen` (Geräte an Tagen). Unter 5 zeigt der Leitstand nichts.
+- **Keine Verdichtung zu Wochensummen:** Die Tagessummen werden nach 90 Tagen gelöscht. Verdichten kommt, wenn
+  längere Zeiträume gebraucht werden.
+- **Treff über einen eigenen Port** (`TREFF_ZAEHLUNG_PORT`), stündlich abgeholt (`LEITSTAND_TREFF`); gezählt werden
+  geöffnete Räume und Räume mit zwei Kindern. Tode zu zweit kommen aus dem Spiel selbst (Teil „zusammen“).
+- **Namen im Treff noch nicht:** Der Treff trägt weiter nur den gewürfelten Namen; die Prüfung im Spiel
+  (`nameGilt`) ist bereit, gebaut wird es nach dem Umbau des Treffs für den Levelmaker zu zweit.
+- **Rückfragenummer** (Antwort 11): neun Ziffern mit Damm-Prüfziffer, als Teil `rueckfrage` des Profils; Suche unter
+  „Profile“ im Leitstand, gebremst (10 je 10 Minuten) und protokolliert.
+- **Signatur im Spiel:** Repository-Variable `BETREIBER_SCHLUESSEL` → Build-Argument `VITE_BETREIBER_SCHLUESSEL`.
+  Der Leitstand signiert vorher alle geltenden Namen nach (Funktion `name_signieren` des Besitzers, Protokoll
+  `namen-signiert`), die Übersicht zeigt „Namen vom Betreiber“: gesetzt, signiert, auf dem Gerät angekommen.
+- **Dateien:** `src/logik/statistik.ts`, `src/logik/rueckfrage.ts`, `src/spiel/statistik-ablage.ts`,
+  `src/spiel/rueckfrage-ablage.ts`, `server/statistik.mjs`, `server/leitstand/zaehler.mjs`,
+  `server/leitstand/namen.mjs`; Bereich „Anonyme Zähler“ unter „Statistik“, Suche „Nummer suchen“ unter „Profile“,
+  Karte „Namen vom Betreiber“ auf der Übersicht, `/gesund/zaehlung` mit `rueckfragen1h`.
+- **Prüfungen:** `statistik-pruefen.mjs` (Weg, Grenzen, Bremse, Aufräumen; PGlite und über den Draht),
+  `leitstand-pruefen.mjs` Teil 25 (Rückfragenummer) und 26 (Zähler, Treff), Teil 21c (Nachsignieren),
+  `leitstand-seite-pruefen.mjs` (Wärmekarte, Abbruch, Treff, Versionen, Nummer suchen), `treff-pruefen.mjs`
+  Teil 9, `betreiber-pruefen.mjs` (Schlüssel aus dem Bau), `rueckfrage-spiel-pruefen.mjs` (Elternbereich,
+  gültige und gefälschte Signatur, Nummer beim Dienst, ohne Online).
+
+### Umstellung im Betrieb für Stufe 3
+
+Keine neue Rolle. In dieser Reihenfolge, damit nie ein Name verschwindet:
+
+1. `abgleich-migration` (oder der Abgleich selbst): Migration `statistik-1`, Spaltenrechte des Lesers auf die
+   drei Tabellen. Dann `abgleich` mit dem neuen Image; ab jetzt nimmt er `POST /statistik` an. Der Proxy leitet
+   den Weg weiter wie die anderen Wege des Dienstes.
+2. `leitstand-migration`: Migration `zaehler-1`. Dann `leitstand`; bis dahin zeigt „Anonyme Zähler“ nur einen
+   Hinweis.
+3. Treff: `TREFF_ZAEHLUNG_PORT` (etwa 8798) mit `TREFF_ZAEHLUNG_HOST=0.0.0.0` im Container, den Port nicht
+   veröffentlichen und nicht über den Proxy; Leitstand: `LEITSTAND_TREFF=http://treff:8798` (beide im selben
+   internen Netz).
+4. Schlüssel erzeugen, falls noch keiner da ist, mit dem Leitstand-Image in einen Ordner für Geheimnisse:
+   `docker run --rm --user 10001:10001 -v <ordner>:/aus <leitstand-image> node server/leitstand/einrichten.mjs schluessel /aus/leitstand-signatur.jwk`.
+   Die Datei ist danach nur für 10001 lesbar (0600); die ausgegebene JSON-Zeile aufheben.
+5. Die Datei als Geheimnis nur in `leitstand` einbinden (etwa `/run/secrets/leitstand-signatur`) und
+   `LEITSTAND_SIGNATUR_DATEI` darauf setzen; `leitstand` neu starten. Er signiert beim Start alle Namen nach.
+6. Warten, bis die Übersicht unter „Namen vom Betreiber“ alle als angekommen zeigt (Geräte, die lange nicht
+   online waren, holen die Signatur beim nächsten Abgleich).
+7. Erst dann die Repository-Variable `BETREIBER_SCHLUESSEL` auf die JSON-Zeile setzen und das Spiel neu bauen
+   lassen (nächster Push auf `main` oder Images-Lauf von Hand).
+
+Wird der Schlüssel gewechselt, dasselbe in dieser Reihenfolge mit neuer Nummer: neue Datei, Leitstand neu
+starten, warten, dann die Variable. Die Variable enthält dabei beide Schlüssel, bis alle Namen neu signiert
+angekommen sind.
+
 ## Nach der Sicherheitsprüfung
 
 Eine unabhängige Prüfung vor dem Livegang fand zwei hohe Befunde, beide mit Nachweis. Beide sind behoben,

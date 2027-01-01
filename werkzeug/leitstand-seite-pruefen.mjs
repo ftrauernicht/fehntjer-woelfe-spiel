@@ -107,6 +107,37 @@ for (const [geraet, p, name, loeschName, q] of [["handy", 0, [1, 2], [2, 3], 1],
 const zuZweit = await levelEinstellen(db, ids[7], { name: [5, 6], zeit: jetzt - 3 * TAG });
 await db.abfrage("UPDATE markt_level SET miterbauer = $2 WHERE id = $1", [zuZweit, ids[5]]);
 const ZU_ZWEIT = { titel: marktTitel(5, 6), zweiter: `${NAMEN[5]} ${3 + 5 * 5}` };
+// Stufe 3 (ADR 0103): anonyme Zaehler fuer die Waermekarte, mit Zellen unter 5; Raeume im Treff; eine Rueckfragenummer.
+const { tagVon, abschnitteFuer } = await import("../src/logik/statistik.ts");
+const { rueckfrageAus, rueckfrageText } = await import("../src/logik/rueckfrage.ts");
+for (const [k, l] of LEVEL_LISTE.entries()) {
+  const summe = levelPruefsumme(l.daten), n = abschnitteFuer(l.daten.LEVEL_BREITE);
+  for (let t = 1; t <= 6; t++) {
+    const tag = tagVon(jetzt - t * TAG), meldungen = k === 7 ? 0 : 2 + k;
+    if (!meldungen) continue;
+    await db.abfrage("INSERT INTO stat_level VALUES ($1, $2, 'allein', $3, $4, $5, $6)", [tag, l.name, summe, 10 + k * 7, Math.max(1, 9 - k), meldungen]);
+    for (let a = 0; a < n; a += 1 + (k % 3)) {
+      const spitze = Math.round(n * (0.3 + 0.08 * k)), anzahl = Math.max(1, 14 - Math.abs(a - spitze) * 2 + ((a * 7 + k) % 4));
+      // Jeder elfte Abschnitt nur an einem Tag von einem Geraet: unter 5, schraffiert.
+      if (a % 11 === 5 && t > 1) continue;
+      await db.abfrage("INSERT INTO stat_tod VALUES ($1, $2, 'allein', $3, $4, $5, $6)", [tag, l.name, summe, a, anzahl, a % 11 === 5 ? 1 : meldungen]);
+    }
+  }
+}
+for (let t = 1; t <= 6; t++) {
+  const tag = tagVon(jetzt - t * TAG);
+  await db.abfrage("INSERT INTO stat_level VALUES ($1, $2, 'zusammen', $3, 6, 2, 3)", [tag, KOOP_LEVEL[0].name, levelPruefsumme(KOOP_LEVEL[0].daten)]);
+  await db.abfrage("INSERT INTO stat_bau VALUES ($1, '0.9.0-1a2b3c4d5e6f', 12)", [tag]);
+  if (t === 6) await db.abfrage("INSERT INTO stat_bau VALUES ($1, '0.8.9-0f1e2d3c4b5a', 3)", [tag]);
+  await db.abfrage("INSERT INTO leitstand.stat_treff VALUES ($1, 1000, $2, $3)", [tag, t === 3 ? 4 : 6 + t, t === 3 ? 2 : 3 + (t % 3)]);
+}
+const RUECKFRAGE = rueckfrageAus(48_291_730, jetzt);
+{
+  const z = (await db.abfrage("SELECT stand FROM abgleich_profil WHERE id = $1", [ids[1]])).rows[0];
+  const st = JSON.parse(z.stand);
+  st.teile.rueckfrage = RUECKFRAGE;
+  await db.abfrage("UPDATE abgleich_profil SET stand = $2 WHERE id = $1", [ids[1], JSON.stringify(st)]);
+}
 const HERKUNFT = `http://localhost:${DIENST_PORT}`;
 // Die Pruefung klickt schneller als ein Mensch: je Geraet weit ueber 120 Anfragen in der Minute. Die Bremse
 // selbst prueft leitstand-pruefen.mjs; hier darf sie erst spaeter greifen.
@@ -261,7 +292,22 @@ async function durchgang(name, groesse, { erster }) {
 
   await g.werten(`location.hash = "#/statistik"`);
   pruefe(await g.ansicht("Statistik"), `${name}: Statistik`);
+  pruefe(await g.bis(`document.querySelectorAll("#zaehler svg.waerme").length === ${LEVEL_LISTE.length}`),
+    `${name}: anonyme Zaehler - je Level ein Streifen der Waermekarte (${LEVEL_LISTE.length})`);
+  pruefe(await g.werten(`document.querySelectorAll("#zaehler svg.waerme rect[fill='url(#schraffur)']").length > ${abschnitteFuer(LEVEL_LISTE[7].daten.LEVEL_BREITE)}`
+    + ` && !document.querySelector("#zaehler").textContent.includes("null")`
+    + ` && [...document.querySelectorAll("#zaehler .waerme-zeile")].some((z) => z.textContent.includes("unter 5 Meldungen"))`),
+    `${name}: Abschnitte und Level unter 5 schraffiert bzw. ausgeblendet`);
+  pruefe(await g.werten(`[...document.querySelectorAll("#zaehler table td")].some((td) => /^\\d+ %$/.test(td.textContent))`), `${name}: Abbruch je Level in Prozent`);
+  pruefe(await g.werten(`document.querySelectorAll("#zaehler svg.verlauf rect").length === 12 && document.querySelector("#zaehler").textContent.includes("0.9.0-1a2b3c4d5e6f")`
+    + ` && !document.querySelector("#zaehler").textContent.includes("0.8.9-0f1e2d3c4b5a")`), `${name}: Treff je Tag (6 Tage), Spielversionen ab 5 Meldungen`);
   await g.ansehen("statistik");
+  await g.klick("#zaehler button", "Zu zweit");
+  pruefe(await g.bis(`document.querySelectorAll("#zaehler svg.waerme").length === ${KOOP_LEVEL.length}`
+    + ` && [...document.querySelectorAll("#zaehler .waerme-zeile")].filter((z) => !z.textContent.includes("unter 5 Meldungen")).length === 1`),
+    `${name}: zu zweit - die Koop-Level, eines mit Meldungen, Saison-Level ohne Meldungen zu zweit nicht`);
+  await g.klick("#zaehler button", "30 Tage");
+  pruefe(await g.bis(`document.querySelector("#zaehler button[aria-pressed=true]")?.textContent === "30 Tage"`), `${name}: Zeitraum 30 Tage`);
 
   await g.werten(`location.hash = "#/profile"`);
   pruefe(await g.ansicht("Profile"), `${name}: Profile`);
@@ -269,6 +315,11 @@ async function durchgang(name, groesse, { erster }) {
   await g.klick("button[type=submit]");
   pruefe(await g.bis(`document.querySelectorAll("button.zeile").length === 4`), `${name}: Suche "wolf" findet vier Profile`);
   await g.ansehen("profile-suche");
+  await g.fuellen("#suche-rueckfrage", rueckfrageText(RUECKFRAGE.nummer));
+  await g.klick("button[type=submit]", "Nummer suchen");
+  pruefe(await g.bis(`[...document.querySelectorAll("button.zeile")].some((b) => b.textContent.includes(${jsWert(`${NAMEN[1]} 8`)}))`),
+    `${name}: die Rueckfragenummer findet das Profil`);
+  await g.ansehen("rueckfrage-suche");
   await g.klick("button.zeile", "Flinker Wolf");
   pruefe(await g.ansicht("Flinker Wolf 3"), `${name}: Profil Flinker Wolf 3`);
   pruefe(await g.werten(`!location.hash.includes("seite")`), `${name}: die Profil-ID steht nicht in der Adresse`);

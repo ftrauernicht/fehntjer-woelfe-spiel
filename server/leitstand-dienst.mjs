@@ -28,6 +28,9 @@
  *   LEITSTAND_AUS        "an": Notschalter, dann antwortet nur noch /gesund.
  *   LEITSTAND_SIGNATUR_DATEI  privater Schluessel fuer die Namen des Betreibers (Stufe 2,
  *                        einrichten.mjs schluessel). Fehlt sie, bleiben Namen unsigniert.
+ *   LEITSTAND_TREFF      interne Adresse des Zaehl-Ports im Treff (Stufe 3), etwa http://treff:8798
+ *                        (dort TREFF_ZAEHLUNG_PORT). Dann holt der Leitstand stuendlich die Raeume je Tag
+ *                        ab. Fehlt sie, bleibt die Karte "Treff" leer.
  *   LEITSTAND_QUELLKARTEN  Ordner mit den Quellkarten der Spielbaue (Artefakte
  *                        "quellkarten-<tag>", gern ein Unterordner je Bau), nur lesend
  *                        eingehaengt. Dann zeigt ein Fehlerbericht seine Stellen im Quelltext.
@@ -57,8 +60,10 @@ import { aktionen } from "./leitstand/aktionen.mjs";
 import { marktModeration } from "./leitstand/markt.mjs";
 import { signiererLaden } from "./leitstand/signatur.mjs";
 import { ansichten } from "./leitstand/ansichten.mjs";
+import { zaehlerAnsicht } from "./leitstand/zaehler.mjs";
+import { namenNachsignieren, namenStand } from "./leitstand/namen.mjs";
 import { abgeschirmt, Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
-import { istName, LS_MIGRATIONEN_ZAHL, schemaEinrichten, schemaStand } from "./leitstand/schema.mjs";
+import { istName, LS_MIGRATIONEN_ZAHL, schemaEinrichten, schemaStand, schemaTeileFehlen } from "./leitstand/schema.mjs";
 
 export const LEITSTAND_GRENZEN = {
   ...ANMELDE_GRENZEN,
@@ -99,7 +104,7 @@ const DATEIEN = { "/": "index.html", "/leitstand.js": "leitstand.js", "/stil.css
  */
 export async function leitstandStarten({
   datenbank, herkunft, port = 5295, host = "127.0.0.1", schema = "leitstand", uhr = Date.now, grenzen = {},
-  zaehlungToken = "", proxy = "", aus = false, signierer = null, quellkarten = null,
+  zaehlungToken = "", proxy = "", aus = false, signierer = null, quellkarten = null, treff = null, treffAbholen = fetch, rueckfrageGrenzen = {},
 } = {}) {
   if (!istName(schema)) throw new Error(`Kein gueltiges Schema: ${schema}`);
   const h = new URL(herkunft);
@@ -113,8 +118,11 @@ export async function leitstandStarten({
   let v = null;
   const markt = marktModeration({ db, S, uhr, namen: (ids) => v.namenVon(ids) });
   const k = aktionen({ db, S, uhr, signierer, register: [markt] });
-  v = ansichten({ db, S, uhr, betreiberSicht: k.betreiberSicht, quellkarten, marktZaehlung: markt.zaehlung });
-  const WEGE = { ...a.wege, ...v.wege, ...k.wege, ...markt.wege };
+  v = ansichten({ db, S, uhr, betreiberSicht: k.betreiberSicht, quellkarten, marktZaehlung: markt.zaehlung,
+    namenStand: () => namenStand({ db, S, signierer }), rueckfrageGrenzen });
+  // Stufe 3: die anonymen Zaehler und die Raeume im Treff.
+  const z = zaehlerAnsicht({ db, S, uhr, treff: treff ? String(treff).replace(/\/+$/, "") : null, abholen: treffAbholen });
+  const WEGE = { ...a.wege, ...v.wege, ...k.wege, ...markt.wege, ...z.wege };
   const proMinute = zaehler(60_000, uhr), zaehlungFehler = zaehler(10 * 60_000, uhr);
   const tokenHash = zaehlungToken ? sha(`fehntjer-woelfe:leitstand:zaehlung:${zaehlungToken}`) : null;
 
@@ -138,7 +146,8 @@ export async function leitstandStarten({
         count(*) FILTER (WHERE aktion = 'anmeldung' AND zeit >= $2)::int AS anmeldungen24h,
         count(*) FILTER (WHERE ergebnis = 'abgelehnt' AND zeit >= $1)::int AS fehlversuche1h,
         count(*) FILTER (WHERE ergebnis = 'abgelehnt' AND zeit >= $2)::int AS fehlversuche24h,
-        count(*) FILTER (WHERE aktion = 'passkey-angelegt' AND zeit >= $2)::int AS neue_passkeys24h
+        count(*) FILTER (WHERE aktion = 'passkey-angelegt' AND zeit >= $2)::int AS neue_passkeys24h,
+        count(*) FILTER (WHERE aktion IN ('rueckfrage-gesucht', 'rueckfrage-gebremst') AND zeit >= $1)::int AS rueckfragen1h
       FROM ${S}.protokoll WHERE zeit >= $2`, [stunde, tag])).rows[0];
     const p = (await db.abfrage(`SELECT count(*) FILTER (WHERE gesperrt IS NULL)::int AS aktiv FROM ${S}.zugang`)).rows[0];
     // fehlversuche: was im Protokoll steht (mit offener Herausforderung); verworfen1h: Antworten ohne
@@ -147,6 +156,8 @@ export async function leitstandStarten({
     return {
       jetzt, anmeldungen1h: z.anmeldungen1h, anmeldungen24h: z.anmeldungen24h, fehlversuche1h: z.fehlversuche1h,
       fehlversuche24h: z.fehlversuche24h, verworfen1h: m.verworfen1h, neuePasskeys24h: z.neue_passkeys24h, passkeys: p.aktiv,
+      // Stufe 3: Suchen nach Rueckfragenummern in der letzten Stunde (viele: jemand zaehlt durch).
+      rueckfragen1h: z.rueckfragen1h,
       // Markt (ADR 0101): Level, die auf den Betreiber warten; null, solange die Moderation nicht eingerichtet ist.
       marktGemeldet: (await markt.zaehlung())?.gemeldet ?? null,
       sperre: { anmeldung: await gesperrtBis(db.abfrage, S, uhr, "alle"), einrichtenIps: m.einrichtenRuht },
@@ -237,6 +248,10 @@ export async function leitstandStarten({
     await db.abfrage(`SELECT ${S}.protokoll_aufraeumen()`);
     await db.abfrage(`SELECT ${S}.protokoll_geloeschte()`);
     await v.tagesstandSchreiben();
+    // Stufe 3: Namen mit dem jetzigen Schluessel signieren (nach einem Wechsel oder ohne Schluessel gesetzt).
+    const n = await namenNachsignieren({ db, S, uhr, signierer });
+    if (n.signiert) console.log(`Namen nachsigniert: ${n.signiert} (Schluessel ${signierer.nummer})`);
+    await z.treffAbholen();
   };
   await aufraeumen();
   const zeitgeber = setInterval(() => { void aufraeumen().catch((f) => console.error("Aufraeumen:", f.message)); }, 3600_000);
@@ -247,6 +262,7 @@ export async function leitstandStarten({
   return {
     adresse: `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${echt}`,
     aufraeumen,
+    treffAbholen: z.treffAbholen,
     schliessen: (fristMs = 10_000) => new Promise((r) => {
       clearInterval(zeitgeber);
       const hart = setTimeout(() => server.closeAllConnections?.(), fristMs);
@@ -266,6 +282,8 @@ export async function aufSchemaWarten(datenbank, schema, { abbruch = () => false
   const db = abgeschirmt(datenbank);
   for (let n = 1; ; n++) {
     const stand = await schemaStand(db, schema);
+    // Die Migrationen mit Namen (Stufe 3) zaehlen mit: Der Dienst braucht ihre Tabellen und Rechte.
+    const fehlen = stand >= LS_MIGRATIONEN_ZAHL ? await schemaTeileFehlen(db, schema) : ["?"];
     let rechte = false;
     // Ueber die Funktionen des Lesers: Sie scheitern, solange der Abgleich ihm keine Leserechte gegeben hat.
     if (stand >= LS_MIGRATIONEN_ZAHL) {
@@ -277,8 +295,9 @@ export async function aufSchemaWarten(datenbank, schema, { abbruch = () => false
         rechte = true;
       } catch { /* noch nicht */ }
     }
-    if (stand >= LS_MIGRATIONEN_ZAHL && rechte) return true;
-    melden(`Warte auf ${stand < LS_MIGRATIONEN_ZAHL ? `das Schema ${schema} (Stand ${stand}, gebraucht ${LS_MIGRATIONEN_ZAHL})` : "die Leserechte vom Abgleich-Dienst"} - Versuch ${n}`);
+    if (stand >= LS_MIGRATIONEN_ZAHL && !fehlen.length && rechte) return true;
+    melden(`Warte auf ${stand < LS_MIGRATIONEN_ZAHL ? `das Schema ${schema} (Stand ${stand}, gebraucht ${LS_MIGRATIONEN_ZAHL})`
+      : fehlen.length ? `die Migrationen ${fehlen.join(", ")} (einrichten.mjs migrieren)` : "die Leserechte vom Abgleich-Dienst"} - Versuch ${n}`);
     for (let t = 0; t < 5000; t += 100) { if (abbruch()) return false; await new Promise((r) => setTimeout(r, 100)); }
   }
 }
@@ -317,9 +336,10 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   const d = await leitstandStarten({
     datenbank, herkunft, schema, port: Number(e.LEITSTAND_PORT ?? 5295), host: e.LEITSTAND_HOST ?? "127.0.0.1",
     proxy: e.LEITSTAND_VERTRAUTER_PROXY ?? "", zaehlungToken, aus: e.LEITSTAND_AUS === "an", signierer, quellkarten,
+    treff: e.LEITSTAND_TREFF || null,
   });
   console.log(`Leitstand laeuft: ${d.adresse} fuer ${herkunft} (${datenbank.art})${e.LEITSTAND_AUS === "an" ? " - ABGESCHALTET" : ""}, Zaehlung: ${zaehlungToken ? "an" : "aus"}`
-    + `, Namen signiert: ${signierer ? "ja" : "nein"}, Quellkarten: ${quellkarten ? "ja" : "nein"}`);
+    + `, Namen signiert: ${signierer ? "ja" : "nein"}, Quellkarten: ${quellkarten ? "ja" : "nein"}, Treff: ${e.LEITSTAND_TREFF ? "ja" : "nein"}`);
   // Nur Entwicklung: Die Kommandozeile erreicht die Datenbank im Speicher nicht, darum gleich hier ein Code.
   if (ziel === null) console.log(`Einrichtungscode (eine Stunde): ${await codeErzeugen(abgeschirmt(datenbank), { schema })}`);
   let einmal = false;

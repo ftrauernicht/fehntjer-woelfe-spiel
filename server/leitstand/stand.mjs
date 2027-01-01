@@ -5,6 +5,7 @@
 import { lesen as erfolgeLesen } from "../../src/logik/erfolge.ts";
 import { lesen as fanshopLesen } from "../../src/logik/fanshop.ts";
 import { profilAus } from "../../src/logik/profile.ts";
+import { rueckfrageLesen, TEIL_RUECKFRAGE } from "../../src/logik/rueckfrage.ts";
 
 export function standLesen(text) {
   let s;
@@ -18,6 +19,8 @@ export function standLesen(text) {
     // Was nach einem Eingriff des Betreibers gespielt wurde (Stufe 2, logik/betreiber.ts).
     nachgespielt: erfolgeLesen(teil("nachgespielt")),
     fanshop: fanshopLesen(teil("fanshop")),
+    // Die Rueckfragenummer aus dem Elternbereich (Stufe 3, logik/rueckfrage.ts).
+    rueckfrage: rueckfrageLesen(s.teile && typeof s.teile === "object" ? s.teile[TEIL_RUECKFRAGE] : null),
     teile: s.teile && typeof s.teile === "object" ? Object.keys(s.teile).sort() : [],
   };
 }

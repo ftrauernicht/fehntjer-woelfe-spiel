@@ -115,6 +115,35 @@ const TEIL_MIGRATIONEN = [
   // Der Betreiber korrigiert die Bestenliste (ADR 0096, Stufe 2): neue Status "ungueltig" und
   // "geloescht", neue Werte mit korrigiert = true. Die Nachpruefung laesst solche Werte stehen.
   { name: "betreiber-1", sql: "ALTER TABLE bestenliste_lauf ADD COLUMN IF NOT EXISTS korrigiert boolean NOT NULL DEFAULT false" },
+  // Anonyme Zaehler des Spiels (ADR 0096 Punkt 10, Stufe 3; ADR 0103; server/statistik.mjs): Tagessummen
+  // ohne Profil, ohne IP, ohne Geraet. `meldungen`: wie viele Meldungen (Geraete-Tage) zu einer Zelle
+  // beitrugen - der Leitstand zeigt keine Zelle mit weniger als 5. Nach 90 Tagen geloescht.
+  { name: "statistik-1", sql: `CREATE TABLE IF NOT EXISTS stat_level (
+       tag         text    NOT NULL,              -- JJJJ-MM-TT (UTC)
+       level       text    NOT NULL,
+       teil        text    NOT NULL,              -- allein | zusammen
+       level_summe text    NOT NULL,              -- Pruefsumme der Leveldaten: eine Fassung
+       angefangen  integer NOT NULL,
+       geschafft   integer NOT NULL,
+       meldungen   integer NOT NULL,
+       PRIMARY KEY (tag, level, teil, level_summe)
+     );
+     CREATE TABLE IF NOT EXISTS stat_tod (
+       tag         text     NOT NULL,
+       level       text     NOT NULL,
+       teil        text     NOT NULL,
+       level_summe text     NOT NULL,
+       abschnitt   smallint NOT NULL,             -- Kachel / 10
+       anzahl      integer  NOT NULL,
+       meldungen   integer  NOT NULL,
+       PRIMARY KEY (tag, level, teil, level_summe, abschnitt)
+     );
+     CREATE TABLE IF NOT EXISTS stat_bau (
+       tag         text    NOT NULL,
+       bau         text    NOT NULL,              -- __SPIEL_BAU__: Version und Fingerabdruck
+       meldungen   integer NOT NULL,
+       PRIMARY KEY (tag, bau)
+     );` },
 ];
 
 /** Wie viele Migrationen es gibt - fuer die Pruefungen. */
@@ -135,6 +164,9 @@ export const ABGLEICH_RECHTE = {
   abgleich_geloescht: "SELECT, INSERT, UPDATE, DELETE",
   bestenliste_lauf: "SELECT, INSERT, UPDATE, DELETE",
   fehler_bericht: "SELECT, INSERT, UPDATE, DELETE",
+  stat_level: "SELECT, INSERT, UPDATE, DELETE",
+  stat_tod: "SELECT, INSERT, UPDATE, DELETE",
+  stat_bau: "SELECT, INSERT, UPDATE, DELETE",
   abgleich_migration: "SELECT",
   abgleich_migration_teil: "SELECT",
   // Der Markt (ADR 0099) zaehlt seine Migrationen selbst: server/levelmarkt-schema.mjs.
@@ -315,6 +347,10 @@ export const LEITSTAND_SPALTEN = {
   bestenliste_lauf: ["nr", "profil", "level", "kategorie", "status", "grund", "rang", "baelle", "zeit_ms", "vorab_rang", "vorab_baelle",
     "vorab_zeit_ms", "eingereicht", "kennung", "spieler_nr", "gast", "level_summe", "korrigiert"],
   fehler_bericht: ["schluessel", "anzahl", "erstes", "letztes", "beispiel", "browser", "zeichner"],
+  // Die anonymen Zaehler (Stufe 3): ganz, es gibt darin nichts ausser Summen.
+  stat_level: ["tag", "level", "teil", "level_summe", "angefangen", "geschafft", "meldungen"],
+  stat_tod: ["tag", "level", "teil", "level_summe", "abschnitt", "anzahl", "meldungen"],
+  stat_bau: ["tag", "bau", "meldungen"],
 };
 
 /**

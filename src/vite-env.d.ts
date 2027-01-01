@@ -41,6 +41,12 @@ interface ImportMetaEnv {
    * Spendenwege (ADR 0003, 0070): je eine https-Adresse, privat fuer die Entwicklung
    * und der Spendenweg des Vereins. Fehlen beide, gibt es unter "i" keinen Knopf "Spenden".
    */
+  /**
+   * Oeffentliche Schluessel des Leitstands fuer die Namen vom Betreiber (ADR 0103), JSON wie
+   * {"1":{"x":"…","y":"…"}} (Repository-Variable BETREIBER_SCHLUESSEL). Dann zeigt das Spiel
+   * einen Namen vom Betreiber nur mit gueltiger Signatur. Fehlt sie: wie bisher, ungeprueft.
+   */
+  readonly VITE_BETREIBER_SCHLUESSEL?: string;
   readonly VITE_SPENDE_ENTWICKLUNG?: string;
   readonly VITE_SPENDE_VEREIN?: string;
 }

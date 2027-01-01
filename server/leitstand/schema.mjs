@@ -24,7 +24,8 @@
  * search_path und row_security=off (eine fremde Richtlinie laesst sie scheitern).
  *
  * Wie in datenbank.mjs: Migrationen mit Nummer, nie eine bestehende aendern,
- * unter einer Sperre. Zeiten sind Millisekunden (bigint).
+ * unter einer Sperre; seit Stufe 3 daneben Migrationen mit Namen (TEIL_MIGRATIONEN).
+ * Zeiten sind Millisekunden (bigint).
  */
 
 const NAME = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -461,11 +462,74 @@ const MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.markt_erbauer(text) FROM PUBLIC;`,
 ];
 
+/**
+ * MIGRATIONEN MIT NAMEN, neben der Reihe oben (wie im Abgleich, datenbank.mjs): vermerkt in
+ * migration_teil, jede einmal, nach der Reihe oben, wiederholbar geschrieben. So streiten zwei
+ * Vorhaben, die gleichzeitig entstehen, nicht um dieselbe Nummer. Nie eine bestehende aendern.
+ */
+const TEIL_MIGRATIONEN = [
+  // Stufe 3 (ADR 0103): die anonymen Zaehler. Die Tagessummen des Spiels liegen beim Abgleich
+  // (statistik-1); der Leitstand liest sie nur ueber diese Funktionen des LESERS, schon
+  // zusammengezaehlt ueber die gewaehlten Tage. Die Raeume des Treffs holt der Dienst selbst ab und
+  // schreibt sie nach stat_treff, je Tag und Start des Treffs (seit), damit ein Neustart nichts
+  // doppelt zaehlt. Nichts davon kennt ein Profil.
+  { name: "zaehler-1", sql: (S, A) => `
+   CREATE TABLE IF NOT EXISTS ${S}.stat_treff (
+     tag       text    NOT NULL,              -- JJJJ-MM-TT (UTC)
+     seit      bigint  NOT NULL,              -- Start des Treffs, von dem die Zahlen stammen
+     geoeffnet integer NOT NULL,
+     zuzweit   integer NOT NULL,
+     PRIMARY KEY (tag, seit)
+   );
+   CREATE OR REPLACE FUNCTION ${S}.stat_level_summen(ab text) RETURNS TABLE (level text, teil text, level_summe text, angefangen bigint,
+       geschafft bigint, meldungen bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT s.level, s.teil, s.level_summe, sum(s.angefangen)::bigint, sum(s.geschafft)::bigint, sum(s.meldungen)::bigint
+         FROM ${A}.stat_level s WHERE s.tag >= ab GROUP BY s.level, s.teil, s.level_summe;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.stat_tod_summen(ab text) RETURNS TABLE (level text, teil text, level_summe text, abschnitt smallint,
+       anzahl bigint, meldungen bigint)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT s.level, s.teil, s.level_summe, s.abschnitt, sum(s.anzahl)::bigint, sum(s.meldungen)::bigint
+         FROM ${A}.stat_tod s WHERE s.tag >= ab GROUP BY s.level, s.teil, s.level_summe, s.abschnitt;
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.stat_bau_tage(ab text) RETURNS TABLE (tag text, bau text, meldungen integer)
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     #variable_conflict use_column
+     BEGIN
+       RETURN QUERY SELECT s.tag, s.bau, s.meldungen FROM ${A}.stat_bau s WHERE s.tag >= ab ORDER BY s.tag, s.bau LIMIT 5000;
+     END $f$;
+   -- Einen Namen (nach)signieren: nur die Nummer des Schluessels und die Signatur einer geltenden
+   -- Namenszeile, nie Text, Zeit oder Profil. Gehoert dem Besitzer; der Dienst darf die Zeilen selbst
+   -- weiterhin nicht umschreiben (eine falsche Signatur zeigt das Spiel ohnehin nicht an).
+   CREATE OR REPLACE FUNCTION ${S}.name_signieren(n bigint, schl integer, sig text) RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE c integer;
+     BEGIN
+       IF schl IS NULL OR schl < 1 OR sig IS NULL OR sig !~ '^[A-Za-z0-9_-]{40,200}$' THEN RAISE EXCEPTION 'ungueltige Signatur'; END IF;
+       UPDATE ${S}.aenderung a SET inhalt = jsonb_set(a.inhalt, '{schluessel}', to_jsonb(schl)), signatur = sig
+        WHERE a.nr = n AND a.art = 'name' AND a.aktiv;
+       GET DIAGNOSTICS c = ROW_COUNT;
+       RETURN c;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.name_signieren(bigint, integer, text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_level_summen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_tod_summen(text) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.stat_bau_tage(text) FROM PUBLIC;` },
+];
+export const LS_TEIL_MIGRATIONEN = TEIL_MIGRATIONEN.map((m) => m.name);
+
+/** Die Funktionen der Zaehler (zaehler-1): sie gehoeren dem Leser, der Dienst ruft sie auf. */
+const ZAEHLER_FUNKTIONEN = ["stat_level_summen(text)", "stat_tod_summen(text)", "stat_bau_tage(text)"];
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */
 const LESER_FUNKTIONEN = ["abgleich_profile(text[])", "abgleich_zaehlung(bigint, bigint, bigint)", "profile_vorhanden(text[])",
-  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)"];
-/** Was der laufende Dienst davon aufrufen darf (profile_vorhanden braucht nur der Loescher). */
-const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden"));
+  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)", ...ZAEHLER_FUNKTIONEN];
+/** Was der laufende Dienst davon aufrufen darf (profile_vorhanden braucht nur der Loescher; die Zaehler extra). */
+const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden") && !ZAEHLER_FUNKTIONEN.includes(f));
 /** Die Funktionen, die die Bestenliste aendern (Stufe 2): sie gehoeren dem Korrektor. */
 const KORREKTOR_FUNKTIONEN = ["lauf_zeilen(bigint)", "lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint)"];
 /** Die Funktionen der Moderation des Markts (ADR 0101): sie gehoeren dem Moderator. */
@@ -494,9 +558,10 @@ const SPERRE = 52_0096;
  *                 der Abgleich gibt ihr die Spalten der Moderation (datenbank.mjs, MODERATOR_SPALTEN).
  *                 Fehlt sie, bricht die Migration ab (mit den SQL-Zeilen zum Anlegen in der Meldung).
  *   bis           nur bis zu dieser Migration (Pruefungen: ein Stand von frueher, dann nachziehen).
+ *   teile         auch die Migrationen mit Namen (Vorgabe); false nur fuer Pruefungen (Stand von frueher).
  */
 export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "public", dienstRolle = "leitstand_dienst", abgleichRolle = null,
-  leserRolle = null, loescherRolle = null, korrektorRolle = null, moderatorRolle = null, bis = MIGRATIONEN.length } = {}) {
+  leserRolle = null, loescherRolle = null, korrektorRolle = null, moderatorRolle = null, bis = MIGRATIONEN.length, teile = true } = {}) {
   for (const n of [schema, abgleich, dienstRolle, abgleichRolle, leserRolle, loescherRolle, korrektorRolle, moderatorRolle]) if (n !== null && !istName(n)) throw new Error(`Kein gueltiger Name: ${n}`);
   const S = schema, A = abgleich;
   await db.transaktion(async (q) => {
@@ -516,6 +581,19 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       for (const teil of teileAus(MIGRATIONEN[nr - 1](S, A))) await q(teil);
       await q(`INSERT INTO ${S}.migration (nr, zeit) VALUES ($1, $2)`, [nr, Date.now()]);
     }
+    // Die Migrationen mit Namen erst, wenn die Reihe vollstaendig ist.
+    await q(`CREATE TABLE IF NOT EXISTS ${S}.migration_teil (name text PRIMARY KEY, zeit bigint NOT NULL)`);
+    const benannt = new Set((await q(`SELECT name FROM ${S}.migration_teil`)).rows.map((z) => z.name));
+    if (teile && ziel >= MIGRATIONEN.length) {
+      for (const m of TEIL_MIGRATIONEN) {
+        if (benannt.has(m.name)) continue;
+        for (const teil of teileAus(m.sql(S, A))) await q(teil);
+        await q(`INSERT INTO ${S}.migration_teil (name, zeit) VALUES ($1, $2)`, [m.name, Date.now()]);
+        benannt.add(m.name);
+      }
+    }
+    /** Stufe 3: die Zaehler und das Nachsignieren der Namen (zaehler-1). */
+    const zaehler = benannt.has("zaehler-1");
     // Die NOLOGIN-Rollen muss es geben (einmal im Betrieb angelegt, Plan "Betrieb"): lieber hier
     // eine klare Meldung als eine Funktion, die beim Besitzer bleibt.
     for (const r of [leserRolle, loescherRolle, korrektorRolle, markt ? moderatorRolle : null].filter(Boolean)) {
@@ -548,7 +626,7 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     if (dienstRolle) {
       const D = dienstRolle;
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${D}`);
-      await q(`GRANT SELECT ON ${S}.migration TO ${D}`);
+      await q(`GRANT SELECT ON ${S}.migration, ${S}.migration_teil TO ${D}`);
       await q(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${S}.zugang, ${S}.einrichtung, ${S}.sitzung, ${S}.sperre, ${S}.stat_tag TO ${D}`);
       // Das Protokoll nur fortschreiben, nie aendern oder loeschen.
       await q(`REVOKE UPDATE, DELETE, TRUNCATE ON ${S}.protokoll FROM ${D}`);
@@ -568,6 +646,15 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     }
     // Moderation des Markts (ADR 0101): nur ueber die Funktionen des Moderators.
     if (dienstRolle && markt) await q(`GRANT EXECUTE ON FUNCTION ${MODERATOR_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${dienstRolle}`);
+    if (dienstRolle && zaehler) {
+      const D = dienstRolle;
+      // Stufe 3: Zaehler lesen (ueber den Leser), Raeume des Treffs festhalten.
+      await q(`GRANT EXECUTE ON FUNCTION ${ZAEHLER_FUNKTIONEN.map((f) => `${S}.${f}`).join(", ")} TO ${D}`);
+      await q(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${S}.stat_treff TO ${D}`);
+      // Namen nachsignieren (neuer Schluessel): nur ueber name_signieren, das Text und Zeit stehen laesst;
+      // welche Zeilen gelten, aendert sich dadurch nicht (Ruecknahme wie bisher).
+      await q(`GRANT EXECUTE ON FUNCTION ${S}.name_signieren(bigint, integer, text) TO ${D}`);
+    }
     if (abgleichRolle) {
       await q(`GRANT USAGE ON SCHEMA ${S} TO ${abgleichRolle}`);
       await q(`GRANT EXECUTE ON FUNCTION ${S}.protokoll_geloeschte() TO ${abgleichRolle}`);
@@ -600,6 +687,14 @@ function teileAus(sql) {
     } else { teile.push(rest.trim()); rest = ""; }
   }
   return teile.filter(Boolean);
+}
+
+/** Welche Migrationen mit Namen fehlen noch? Alle, wenn es die Tabelle nicht gibt (oder keine Rechte). */
+export async function schemaTeileFehlen(db, schema = "leitstand") {
+  try {
+    const da = new Set((await db.abfrage(`SELECT name FROM ${schema}.migration_teil`)).rows.map((z) => z.name));
+    return LS_TEIL_MIGRATIONEN.filter((n) => !da.has(n));
+  } catch { return [...LS_TEIL_MIGRATIONEN]; }
 }
 
 /** Wie weit ist das Schema? 0: gibt es nicht (oder keine Rechte darauf). */

@@ -18,8 +18,10 @@ import { KATALOG } from "../../src/logik/fanshop-katalog.ts";
 import { KOOP_LEVEL, LEVEL_LISTE, levelEintrag } from "../../src/logik/level-liste.ts";
 import { levelPruefsumme } from "../../src/logik/level-pruefsumme.ts";
 import { listenName, rangAusWert, unterscheidung } from "../../src/logik/bestenliste.ts";
+import { rueckfrageEingabe, rueckfrageText } from "../../src/logik/rueckfrage.ts";
 import { aufloesen, stellenIn } from "../quellkarten.mjs";
 import { Fehler, protokollieren } from "./gemeinsam.mjs";
+import { zaehler as zaehlerFuer } from "../netz.mjs";
 import { standLesen } from "./stand.mjs";
 
 export const SCHWELLE = 5;
@@ -35,8 +37,17 @@ const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y)
 const runden = (x, n = 1) => (x === null ? null : Math.round(x * 10 ** n) / 10 ** n);
 export const tagVon = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, marktZaehlung = async () => null }) {
+/**
+ * Die Suche nach einer Rueckfragenummer (Stufe 3) ist gebremst: so viele je zehn Minuten, fuer alle
+ * Sitzungen zusammen (es gibt nur den Betreiber). Jede Suche steht im Protokoll, ohne die Nummer.
+ */
+export const RUECKFRAGE_GRENZEN = { jeZehnMinuten: 10 };
+
+export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, marktZaehlung = async () => null, namenStand = async () => null,
+  rueckfrageGrenzen = {} }) {
   let zwischen = null;   // { bis, daten } - die Statistik, zehn Minuten
+  const RG = { ...RUECKFRAGE_GRENZEN, ...rueckfrageGrenzen };
+  const rueckfrageSuchen = zaehlerFuer(10 * 60_000, uhr);
 
   async function statistikRechnen() {
     const jetzt = uhr();
@@ -183,7 +194,7 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, mark
       const st = await statistik(), f = await fehlerZeilen();
       return { aktiv: st.aktiv, schwelle: SCHWELLE, verlauf: await verlauf(30), fehler: fehlerZaehlung(f),
                neueFehler: f.filter((z) => z.erstes >= uhr() - TAG_MS).slice(0, 5).map((z) => ({ kennung: z.schluessel.slice(0, 12), text: z.beispiel.text, anzahl: z.anzahl })),
-               letzte: await protokollZeilen("", [], 8), markt: await marktZaehlung() };
+               letzte: await protokollZeilen("", [], 8), markt: await marktZaehlung(), namen: await namenStand() };
     } },
 
     "/api/statistik": { tun: () => statistik() },
@@ -238,6 +249,35 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, mark
       return { treffer: treffer.slice(0, 20), mehr: treffer.length > 20 };
     } },
 
+    /**
+     * DIE RUECKFRAGENUMMER (Stufe 3): Eltern nennen sie, der Betreiber findet damit das Profil.
+     * Eine falsche Pruefziffer (verhoert, vertippt) kommt gleich zurueck und zaehlt nicht. Sonst
+     * zaehlt jede Suche gegen die Bremse und steht im Protokoll - mit dem gefundenen Profil, nie mit
+     * der Nummer selbst: Die Eltern koennen sie jederzeit ersetzen, das Protokoll bleibt 400 Tage.
+     */
+    "/api/profile/rueckfrage": { tun: async (k, ctx) => {
+      const n = rueckfrageEingabe(k.nummer);
+      if (n === null) throw new Fehler(400, "Die Rückfragenummer hat neun Ziffern, etwa 482 917 305.");
+      if (n === "falsch") throw new Fehler(400, "Diese Nummer kann nicht stimmen (Prüfziffer). Bitte noch einmal nachfragen.");
+      if (rueckfrageSuchen.zaehlen("alle") > RG.jeZehnMinuten) {
+        await protokollieren(db.abfrage, S, uhr, { zugang: ctx.sitzung.zugang, aktion: "rueckfrage-gebremst" });
+        throw new Fehler(429, "Zu viele Suchen nach Rückfragenummern. Bitte in ein paar Minuten noch einmal.");
+      }
+      const { rows } = await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile()`);
+      const vomBetreiber = await betreiberNamen(), treffer = [];
+      for (const z of rows) {
+        if (!z.stand.includes(n)) continue;
+        const s = standLesen(z.stand);
+        if (!s?.profil || s.rueckfrage?.nummer !== n) continue;
+        treffer.push({ id: z.id, name: s.profil.name, zahl: s.profil.zahl, betreiberName: vomBetreiber.get(z.id) ?? null, nummer: unterscheidung(z.id),
+          letzterAbgleich: z.abgleich });
+      }
+      treffer.sort((a, b) => b.letzterAbgleich - a.letzterAbgleich);
+      await protokollieren(db.abfrage, S, uhr, { zugang: ctx.sitzung.zugang, aktion: "rueckfrage-gesucht",
+        zielArt: treffer.length === 1 ? "profil" : null, ziel: treffer.length === 1 ? treffer[0].id : null, nachher: { treffer: treffer.length } });
+      return { treffer: treffer.slice(0, 5) };
+    } },
+
     "/api/profil": { tun: async (k, ctx) => {
       if (!istId(k.id)) throw new Fehler(400, "Welches Profil?");
       const z = (await db.abfrage(`SELECT id, stand, abgleich FROM ${S}.abgleich_profile(ARRAY[$1::text])`, [k.id])).rows[0];
@@ -255,6 +295,7 @@ export function ansichten({ db, S, uhr, betreiberSicht, quellkarten = null, mark
       return {
         id: z.id, name: s.profil.name, zahl: s.profil.zahl, nummer: unterscheidung(z.id), farbe: s.profil.farbe,
         bildcode: s.profil.code !== null, letzterAbgleich: z.abgleich, inListe: listenName(s.profil) !== null,
+        rueckfrage: s.rueckfrage ? rueckfrageText(s.rueckfrage.nummer) : null,
         betreiber: sicht,
         punkte: f ? { raenge: v.raenge, meilensteine: v.meilensteine, abschluesse: v.abschluesse, bonus: bonusSumme(f), ausgegeben,
                       betreiber: lage.b.punkte, kontostand: lage.kontostand,

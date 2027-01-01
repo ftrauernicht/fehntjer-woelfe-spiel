@@ -61,7 +61,9 @@ import {
   aktiv, angemeldet, codeSetzen, gespeichert, keinProfil, mitspieler, mitspielerSetzen, namensVorschlag, profilAnlegen, profile,
   profilLoeschen, profilWaehlen,
 } from "./profil-ablage.js";
-import { profilName, profilZeilen } from "./betreiber-ablage.js";
+import { beiNamenGeprueft, profilName, profilZeilen } from "./betreiber-ablage.js";
+import { rueckfrageHolen, rueckfrageNeu } from "./rueckfrage-ablage.js";
+import { rueckfrageText } from "../logik/rueckfrage.js";
 import { einstellen, einstellungen } from "./einstellungen.js";
 import { flaecheKacheln } from "./kulisse-bauen.js";
 import { Hintergrund, hintergrundLaden } from "./hintergrund.js";
@@ -119,7 +121,7 @@ const KAPPEN_LOOK: Look = { aufsaetze: ["kappe"] };
 let ersteMarke = false;
 
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
-  | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen"
+  | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen" | "rueckfrage"
   | "karte" | "erneuern" | "schonda" | "linkfrage"
   | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
@@ -134,7 +136,7 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
   { einstellungen: "start", hilfe: "start", ueber: "start", schranke: "einstellungen", erwachsene: "einstellungen",
     spenden: "ueber",
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen", codealt: "einstellungen",
-    verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil",
+    verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil", rueckfrage: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
     fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
     zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit",
@@ -401,7 +403,12 @@ export class SzeneMenue extends Phaser.Scene {
     this.input.on("pointerup", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.on("pointerupoutside", (p: Phaser.Input.Pointer) => { this.gedrueckt.delete(p.id); });
     this.input.keyboard!.on("keydown", (ev: KeyboardEvent) => this.taste(ev));
+    // Stufe 3 (ADR 0103): Ein Name vom Betreiber erscheint erst nach der Pruefung seiner Signatur - dann neu zeichnen.
+    this.events.once("shutdown", beiNamenGeprueft(() => {
+      if (["start", "profile", "verwalten", "elternprofil", "rueckfrage"].includes(this.seite)) this.zeigen(this.seite, { auf: this.knoepfe[this.wahl]?.name });
+    }));
     this.events.once("shutdown", beiAenderung(() => {
+      if (this.seite === "rueckfrage") this.zeigen("rueckfrage", { auf: this.knoepfe[this.wahl]?.name });
       this.wolkeStellen();
       // Die Karte als Link, waehrend das Spiel schon offen war.
       if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "onlineschalter"
@@ -490,6 +497,7 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "code" || seite === "codeneu" || seite === "codealt") this.codeSeite(seite, wie.falsch ?? false);
     else if (seite === "geheimfrage") vor = this.geheimFrageSeite();
     else if (seite === "elternprofil") this.elternProfilSeite();
+    else if (seite === "rueckfrage") vor = this.rueckfrageSeite();
     else if (seite === "karte") this.karteSeite();
     else if (seite === "erneuern") vor = this.erneuernSeite();
     else if (seite === "schonda") this.schonDaSeite(wie.falsch ?? false);
@@ -2208,12 +2216,43 @@ export class SzeneMenue extends Phaser.Scene {
     const z = zustand(p.id);
     if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
       : "nicht mehr verbunden, Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
-    // Unter dem Titel (bis y 162): Die Knoepfe sind so breit wie "Karte zum Weiterspielen".
-    if (eingeschaltet()) this.knopf("karte", 840, 216, 400, 84, "Karte zum Weiterspielen", () => this.karteHolen(p.id));
+    // Unter dem Titel (bis y 162): Die Knoepfe sind so breit wie "Karte zum Weiterspielen". Mit Online und
+    // Geheimbildern sind es vier, dann etwas enger (bis ueber "Zurück" ab y 544).
+    const online = eingeschaltet(), vier = online && !!p.code, h = vier ? 76 : 84;
+    const y = !online ? [318, 420] : vier ? [214, 302, 390, 478] : [216, 318, 420];
+    let i = 0;
+    if (online) this.knopf("karte", 840, y[i++]!, 400, h, "Karte zum Weiterspielen", () => this.karteHolen(p.id));
+    // Die Rueckfragenummer (ADR 0103): nur mit Online, sonst kennt sie niemand ausser diesem Geraet.
+    if (online) this.knopf("rueckfrage", 840, y[i++]!, 400, h, "Rückfragenummer", () => this.zeigen("rueckfrage"));
     // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
-    if (p.code) this.knopf("code-weg", 840, 318, 400, 84, "Geheimbilder aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
-    this.knopf("loeschen", 840, 420, 400, 84, "Löschen", () => this.zeigen("loeschen"));
+    if (p.code) this.knopf("code-weg", 840, y[i++]!, 400, h, "Geheimbilder aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
+    this.knopf("loeschen", 840, online ? y[i]! : 420, 400, h, "Löschen", () => this.zeigen("loeschen"));
     this.zurueckKnopf(586, 840);
+  }
+
+  /**
+   * DIE RUECKFRAGENUMMER (ADR 0103): neun Ziffern in drei Gruppen, zum Vorlesen am Telefon oder
+   * zum Abschreiben in eine Nachricht an den Betreiber. Sie entsteht beim ersten Ansehen;
+   * "Neue Nummer" ersetzt sie (die alte findet dann nichts mehr).
+   */
+  private rueckfrageSeite(): number {
+    const p = profile().liste.find((q) => q.id === this.profilId);
+    if (!p || !eingeschaltet()) { this.zeigen(p ? "elternprofil" : "verwalten"); return 0; }
+    const r = rueckfrageHolen(p.id);
+    this.tafel();
+    this.schrift(640, 140, "Rückfragenummer", 44, { fett: true });
+    this.profilBild(p.farbe, 250, 252, 56, p.id);
+    this.passend(this.schrift(320, 252, profilName(p), 30, { fett: true, ursprung: [0, 0.5] }), 620);
+    this.neu(this.add.rectangle(640, 350, 620, 104, 0xf3f4f6).setRounded(18).setStrokeStyle(2, GRAU));
+    this.schrift(640, 350, r ? rueckfrageText(r.nummer) : "–", 64, { fett: true }).setName("rueckfrage-nummer");
+    this.schrift(640, 446, "Für Fragen zu diesem Profil an den Betreiber des Spiels. "
+      + "Mit dieser Nummer findet er es, ganz ohne Namen.", 24, { farbe: "#3a3f46", breite: 860 });
+    const z = zustand(p.id);
+    if (z !== "gleich") this.schrift(640, 500, z === "getrennt" ? "Dieses Profil ist nicht mehr verbunden. Die Nummer gilt erst nach dem Neu-Einlesen der Karte."
+      : "Kommt mit dem nächsten Abgleich auf den Server.", 20, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a", breite: 860 });
+    this.knopf("neu", 900, 586, 300, 84, "Neue Nummer", () => { rueckfrageNeu(p.id); this.zeigen("rueckfrage", { auf: "neu" }); });
+    // Vorgewaehlt ist "Zurück": Ein Enter aus Versehen ersetzt keine Nummer, die schon jemand kennt.
+    return this.knoepfe.indexOf(this.zurueckKnopf(586, 380));
   }
 
   /** "Löschen?" - wie jede Frage, die etwas wegnimmt: Nein ist vorgewaehlt. */

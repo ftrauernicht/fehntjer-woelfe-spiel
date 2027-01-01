@@ -11,7 +11,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import {
   betreiberAlsTeil, betreiberBauen, betreiberLesen, betreiberNameGilt, levelmakerFrei, nachgespieltFuer, nachgespieltSchluessel,
-  nameSignaturGilt, nameVorbereiten, nameZeilen, saisonFrei, wirksam, zusammenFrei,
+  nameKennung, nameSignaturGilt, nameVorbereiten, nameZeilen, saisonFrei, schluesselAus, wirksam, zusammenFrei,
 } from "../src/logik/betreiber.ts";
 import { profilZusammen, teilZusammen } from "../src/logik/abgleich.ts";
 import { kontostand, leer } from "../src/logik/fanshop.ts";
@@ -119,6 +119,19 @@ pruefe(!(await nameSignaturGilt({ ...name, signatur: null }, schluesselListe)), 
 let geworfen = false;
 try { signiererAus({ kty: "EC", crv: "P-256", kid: "1" }); } catch { geworfen = true; }
 pruefe(geworfen, "ein Schluessel ohne privaten Teil wird abgelehnt");
+
+abschnitt("8b. Der oeffentliche Schluessel im Bau (Stufe 3, VITE_BETREIBER_SCHLUESSEL)");
+const alsJson = JSON.stringify(schluesselListe);
+pruefe(JSON.stringify(schluesselAus(alsJson)) === alsJson, "eine Zeile JSON wie aus einrichten.mjs schluessel: gelesen");
+pruefe(await nameSignaturGilt({ ...name, signatur: sig }, schluesselAus(alsJson)), "damit gilt der signierte Name");
+pruefe(JSON.stringify(schluesselAus(JSON.stringify({ ...schluesselListe, 4: { x: pub.y, y: pub.x } }))).includes('"4"'), "mehrere Nummern (Wechsel des Schluessels)");
+for (const [was, t] of [["leer", ""], ["undefined", undefined], ["kaputt", "{"], ["Liste", "[1]"], ["Nummer 0", JSON.stringify({ 0: schluesselListe[3] })],
+  ["x zu kurz", JSON.stringify({ 3: { x: "abc", y: pub.y } })], ["ohne y", JSON.stringify({ 3: { x: pub.x } })],
+  ["ein guter und ein kaputter", JSON.stringify({ ...schluesselListe, 5: { x: 1, y: 2 } })]])
+    if (Object.keys(schluesselAus(t)).length !== 0) pruefe(false, `${was}: muss leer sein`);
+pruefe(true, "leer, kaputt oder nur halb richtig: gar kein Schluessel (dann wie bisher ungeprueft)");
+pruefe(nameKennung({ ...name, signatur: sig }) !== nameKennung({ ...name, signatur: null }) && nameKennung({ ...name, signatur: sig }) !== nameKennung({ ...name, text: "X", signatur: sig }),
+  "die Kennung fuer das Merken der Pruefung haengt an Text, Zeit, Nummer und Signatur");
 
 abschnitt("Markt-Moderation: Skizze und Name eines Levels (ADR 0101)");
 {

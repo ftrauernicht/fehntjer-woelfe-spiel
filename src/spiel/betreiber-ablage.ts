@@ -10,11 +10,21 @@
  * mit dem Abgleich wie die Erfolge (das Beste zaehlt).
  *
  * Kein Hinweis fuers Kind: Punkte, Name und Medaillen sind einfach so, wie sie gelten.
+ *
+ * DIE SIGNATUR DES NAMENS (Stufe 3, ADR 0103): Hat der Bau einen oeffentlichen Schluessel
+ * (VITE_BETREIBER_SCHLUESSEL), zeigt das Spiel den Namen vom Betreiber nur, wenn seine
+ * Signatur stimmt; sonst den gewuerfelten. Die Pruefung (Web Crypto) ist asynchron: Sie laeuft
+ * beim Start und nach jedem Abgleich (`namenPruefen`), das Ergebnis merkt sich das Geraet im
+ * Speicher, und wer Namen zeigt, hoert mit `beiNamenGeprueft` zu. Ohne Schluessel im Bau wie
+ * bisher: der Name ungeprueft.
  */
-import { betreiberLesen, nachgespieltFuer, nameZeilen, TEIL_BETREIBER, TEIL_NACHGESPIELT, type Betreiber, type Teil } from "../logik/betreiber.js";
+import {
+  betreiberLesen, nachgespieltFuer, nameKennung, nameSignaturGilt, nameZeilen, schluesselAus, TEIL_BETREIBER, TEIL_NACHGESPIELT,
+  type Betreiber, type BetreiberName, type Teil,
+} from "../logik/betreiber.js";
 import { zeilen, type Profil } from "../logik/profile.js";
 import { eintragen, keine, lesen, type Erfolg, type Erfolge } from "../logik/erfolge.js";
-import { aktiv, beiWechsel, profilTeilLesen, profilTeilSchreiben, teilLesen, teilSchreiben } from "./profil-ablage.js";
+import { aktiv, beiWechsel, profile, profilTeilLesen, profilTeilSchreiben, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
 const ausText = (t: string | null): Betreiber | null => {
   if (!t) return null;
@@ -57,8 +67,55 @@ export function nachgespieltMerken(teil: Teil, level: string, erfolg: Erfolg, id
 /** Gutschriften minus Abzuege des Betreibers - zum Kontostand (logik/fanshop.ts). */
 export const betreiberPunkte = (id: string = aktiv().id): number => betreiberVon(id)?.punkte ?? 0;
 
-/** Der Name vom Betreiber, wenn es einen gibt; sonst null (dann gilt der gewuerfelte). */
-export const betreiberName = (id: string = aktiv().id): string | null => betreiberVon(id)?.name?.text ?? null;
+/** Die oeffentlichen Schluessel aus dem Bau. Leer: Namen gelten ungeprueft (wie vor Stufe 3). */
+export const SCHLUESSEL = schluesselAus(import.meta.env.VITE_BETREIBER_SCHLUESSEL);
+export const mitSchluessel = (): boolean => Object.keys(SCHLUESSEL).length > 0;
+
+/** Kennung eines Namens samt Signatur -> gilt er? Nur im Speicher; ein Neustart prueft neu. */
+const geprueft = new Map<string, boolean>();
+const namenHoerer = new Set<() => void>();
+/** Bescheid, wenn sich ergeben hat, dass ein Name gilt (dann neu zeichnen). */
+export function beiNamenGeprueft(tun: () => void): () => void { namenHoerer.add(tun); return () => namenHoerer.delete(tun); }
+
+/** Einen Namen pruefen (auch den eines anderen Geraets im Treff). Ohne Schluessel im Bau: gilt. */
+export async function nameGilt(n: BetreiberName): Promise<boolean> {
+  if (!mitSchluessel()) return true;
+  const k = nameKennung(n);
+  const schon = geprueft.get(k);
+  if (schon !== undefined) return schon;
+  const ok = await nameSignaturGilt(n, SCHLUESSEL).catch(() => false);
+  geprueft.set(k, ok);
+  return ok;
+}
+
+/** Die Namen aller Profile auf dem Geraet pruefen. Ergibt sich dabei ein gueltiger, sagt es `beiNamenGeprueft` Bescheid. */
+export async function namenPruefen(): Promise<void> {
+  if (!mitSchluessel()) return;
+  let neu = false;
+  for (const p of profile().liste) {
+    const n = betreiberVon(p.id)?.name;
+    if (!n || geprueft.has(nameKennung(n))) continue;
+    if (await nameGilt(n)) neu = true;
+  }
+  if (neu) for (const h of [...namenHoerer]) h();
+}
+
+/** Der Name vom Betreiber, wie er im Teil steht, auch ungeprueft. Nur, um ihn aus Fehlerberichten herauszuhalten. */
+export const betreiberNameRoh = (id: string = aktiv().id): string | null => betreiberVon(id)?.name?.text ?? null;
+
+/**
+ * Der Name vom Betreiber, wenn es einen gibt und er gilt; sonst null (dann gilt der gewuerfelte).
+ * Mit Schluessel im Bau: nur mit gueltiger Signatur. Noch nicht geprueft: erst einmal null, die
+ * Pruefung laeuft an und meldet sich ueber `beiNamenGeprueft`.
+ */
+export function betreiberName(id: string = aktiv().id): string | null {
+  const n = betreiberVon(id)?.name;
+  if (!n) return null;
+  if (!mitSchluessel()) return n.text;
+  const ok = geprueft.get(nameKennung(n));
+  if (ok === undefined) void namenPruefen();
+  return ok ? n.text : null;
+}
 
 /** "Flinker Wolf 7" - oder der Name vom Betreiber. Fuer jede Stelle, an der das Spiel ein Profil nennt. */
 export const profilName = (p: Pick<Profil, "id" | "name" | "zahl">): string => betreiberName(p.id) ?? `${p.name} ${p.zahl}`;

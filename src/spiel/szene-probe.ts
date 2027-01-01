@@ -8,7 +8,9 @@ import { zufallAus, freierStartwert, type Zufall } from "../logik/zufall.js";
 import * as G from "../logik/gleich-rechnen.js";
 import "./gleich-physik.js";   // Phasers Kreis-Trennung mit gleich-rechnen (ADR 0050)
 import type { Level } from "../logik/level.js";
-import { ausBauplan, LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { ausBauplan, KOOP_LEVEL, LEVEL_LISTE, levelEintrag, naechstesLevel } from "../logik/level-liste.js";
+import { statistikZaehlen } from "./statistik-ablage.js";
+import type { Zaehlung } from "../logik/statistik.js";
 import { ausByte, type Eingabe, KEINE_EINGABE, SCHALTER, type Schalter } from "../logik/eingabe.js";
 import { FernAnzeige } from "./fern-anzeige.js";
 import { fernLaeuft, fernSitzung, fernSzeneDa, type FernSzenenAnschluss } from "./fern-spiel.js";
@@ -659,6 +661,17 @@ export class SzeneProbe extends Phaser.Scene {
   /** Ins Buch, am Ort des Wolfs - dort, wo der Lerner seine Zelle hat. */
   private melden(was: Was): void { this.buch.eintragen(was, this.wolf.x, this.wolf.y); }
 
+  /**
+   * Die anonymen Zaehler (ADR 0103, spiel/statistik-ablage.ts): nur Level des Spiels (kein Bauplan,
+   * kein Probieren, kein Markt), kein Bot. Ob "Online" an ist, prueft die Ablage.
+   */
+  private zaehlen(was: Zaehlung): void {
+    if (this.probieren || this.marktLevel || this.levelHerkunft !== "modul" || this.bot?.aktiv || this.botDabei) return;
+    const zusammen = this.spielerZahl > 1 || this.fern !== null;
+    if (!(LEVEL_LISTE.some((l) => l.name === this.levelName) || (zusammen && KOOP_LEVEL.some((l) => l.name === this.levelName)))) return;
+    statistikZaehlen({ level: this.levelName, teil: zusammen ? "zusammen" : "allein", summe: this.levelSumme }, was);
+  }
+
   preload(): void {
     ladeanzeigeAnhaengen(this, "level");
     // Fuer einen Fehlerbericht (ADR 0088): welches Level und wie gespielt wird, sonst nichts vom Lauf.
@@ -716,6 +729,7 @@ export class SzeneProbe extends Phaser.Scene {
     this.schraege = null; this.schraegenTritt = null; this.fluegelkreuze = [];
     this.pokale = []; this.karten = []; this.fahnen = [];
     this.ereignisbuchLeeren();
+    this.zaehlen({ art: "start" });
     /*
      * Das Bild wird VOR der Physik gezaehlt, nicht in update(): Treffer und
      * dritte Karte fallen in den Ueberlappungen, und die laufen vor
@@ -1961,6 +1975,7 @@ export class SzeneProbe extends Phaser.Scene {
       : grund === "gegner" ? "Platzverweis!" : "Aus!").setVisible(true);
     if (grund === "auto") { this.karteZeigen(true); this.karteFliegt(true, W.TREFFER_BIS_AUS - 1); }
     this.melden({ art: "tod", grund });
+    this.zaehlen({ art: "tod", kachel: this.wolf.x / W.KACHEL });
     this.steckWache.zuruecksetzen();
     const koerper = this.wolf.body as Phaser.Physics.Arcade.Body;
     koerper.setVelocity(0, 0);
@@ -4305,6 +4320,7 @@ export class SzeneProbe extends Phaser.Scene {
     if (offen && !this.geschafft && vorn > W.k(this.level.STADION.x) + 160) {
       this.geschafft = true;
       this.melden({ art: "fortschritt", grund: "ziel" });
+      this.zaehlen({ art: "geschafft" });
       /**
        * PLATIN WIRD AM TOR ENTSCHIEDEN, nicht beim letzten Ball.
        *
