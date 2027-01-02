@@ -17,7 +17,8 @@ export type SpendenId = "entwicklung" | "verein" | "quellcode";
 export interface SpendenWeg { readonly id: SpendenId; readonly titel: string; readonly text: string; readonly adresse: string }
 
 const WEGE: ReadonlyArray<Omit<SpendenWeg, "adresse">> = [
-  { id: "entwicklung", titel: "Für die Entwicklung", text: "Geht privat an den Macher dieses Spiels, nicht an den Verein." },
+  // Wohin der Knopf fuehrt, steht dabei (Datenschutzpruefung 02.01.2027): Eltern wollen es vorher wissen.
+  { id: "entwicklung", titel: "Für die Entwicklung", text: "Geht privat an den Macher dieses Spiels, nicht an den Verein. Öffnet PayPal." },
   { id: "verein", titel: "Für den SV Großefehn", text: "Geht an den Förderverein des SV Großefehn, der auch die Jugend unterstützt." },
   { id: "quellcode", titel: "Quellcode auf GitHub", text: "Wie das Spiel gebaut ist." },
 ];

@@ -141,7 +141,7 @@ pruefe(Number((await db.abfrage(`SELECT count(*) AS n FROM ${LS}.migration`)).ro
   const teil = (await alt.abfrage("SELECT name FROM abgleich_migration_teil")).rows.map((z) => z.name);
   const spalte = (await alt.abfrage("SELECT 1 FROM information_schema.columns WHERE table_name = 'bestenliste_lauf' AND column_name = 'korrigiert'")).rows.length;
   await einrichten(alt);
-  pruefe(JSON.stringify(teil.sort()) === '["betreiber-1","statistik-1","statistik-2"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 3,
+  pruefe(JSON.stringify(teil.sort()) === '["betreiber-1","grab-1","statistik-1","statistik-2"]' && spalte === 1 && (await alt.abfrage("SELECT count(*) AS n FROM abgleich_migration_teil")).rows[0].n == 4,
     "Abgleich: die benannte Migration betreiber-1 laeuft auf einem alten Stand einmal nach (Spalte korrigiert)");
   await alt.schliessen();
 }
@@ -181,6 +181,13 @@ pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.abgleich_kopplung`), "der 
 pruefe(await verboten(dienstDb, `UPDATE ${ABG}.abgleich_profil SET stand = stand`), "der Dienst aendert nie einen gespeicherten Stand (Eingriffe sind eigene Zeilen)");
 pruefe(await verboten(dienstDb, `DELETE FROM ${ABG}.bestenliste_lauf`), "der Dienst loescht nichts in der Bestenliste");
 pruefe(await verboten(dienstDb, `SELECT ${LS}.profile_vorhanden(ARRAY['x'])`), "profile_vorhanden darf nur der Loescher");
+pruefe(await verboten(dienstDb, `SELECT ${LS}.laeufe_vorhanden(ARRAY[1::bigint])`) && await verboten(dienstDb, `SELECT ${LS}.kennungen_vorhanden(ARRAY['x'])`)
+  && !(await verboten(loescherDb, `SELECT ${LS}.laeufe_vorhanden(ARRAY[1::bigint])`)) && !(await verboten(loescherDb, `SELECT ${LS}.kennungen_vorhanden(ARRAY['x'])`)),
+  "laeufe_vorhanden und kennungen_vorhanden (ADR 0109) darf nur der Loescher");
+pruefe(await verboten(loescherDb, `SELECT grund FROM ${LS}.bestenliste_korrektur`) && await verboten(loescherDb, `SELECT grund FROM ${LS}.protokoll`)
+  && await verboten(loescherDb, `UPDATE ${LS}.bestenliste_korrektur SET aktiv = false`) && await verboten(loescherDb, `UPDATE ${LS}.protokoll SET aktion = 'x'`)
+  && !(await verboten(loescherDb, `SELECT kennung FROM ${LS}.bestenliste_korrektur`)),
+  "der Loescher: von den Korrekturen nur die Kennung, vom Protokoll den Grund nur leeren, nicht lesen");
 pruefe(!(await verboten(leserDb, "SELECT id, stand, abgleich FROM abgleich_profil")) && await verboten(leserDb, "SELECT hash FROM abgleich_profil"),
   "der Leser: ID, Stand, letzter Abgleich, nie der Hash");
 pruefe(await verboten(leserDb, "SELECT lauf FROM bestenliste_lauf") && await verboten(leserDb, "SELECT pruefbau FROM bestenliste_lauf")
@@ -195,7 +202,8 @@ const fn = (await db.abfrage(`SELECT p.proname AS name, pg_get_userbyid(p.proown
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1`, [LS])).rows;
 const besitzerVon = (name) => fn.find((f) => f.name === name)?.besitzer;
 pruefe(["abgleich_profile", "abgleich_zaehlung", "profile_vorhanden", "bestenliste_laeufe", "fehler_berichte", "bestenliste_eintraege",
-  "stat_level_summen", "stat_tod_summen", "stat_bau_tage", "stat_level_wochen_summen", "stat_tod_wochen_summen", "stat_bau_wochen", "stat_verlauf_wochen"].every((f) => besitzerVon(f) === R.leser)
+  "stat_level_summen", "stat_tod_summen", "stat_bau_tage", "stat_level_wochen_summen", "stat_tod_wochen_summen", "stat_bau_wochen", "stat_verlauf_wochen",
+  "laeufe_vorhanden", "kennungen_vorhanden"].every((f) => besitzerVon(f) === R.leser)
   && besitzerVon("protokoll_geloeschte") === R.loescher && besitzerVon("protokoll_aufraeumen") === R.besitzer
   && besitzerVon("lauf_zeilen") === R.korrektor && besitzerVon("lauf_setzen") === R.korrektor
   && fn.filter((f) => f.name.startsWith("markt_")).length === 10 && fn.filter((f) => f.name.startsWith("markt_")).every((f) => f.besitzer === R.moderator),
@@ -224,7 +232,7 @@ pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.zugang`), "der Abgleich s
 pruefe(!(await verboten(abgleichDb, `SELECT ${LS}.protokoll_geloeschte()`)), "der Abgleich darf Eintraege geloeschter Profile leeren lassen");
 pruefe(await verboten(abgleichDb, `SELECT ${LS}.protokoll_aufraeumen()`), "der Abgleich darf das Protokoll nicht aufraeumen");
 pruefe(await verboten(fremdDb, `SELECT ${LS}.protokoll_geloeschte()`), "eine fremde Rolle darf keine der Funktionen aufrufen (kein PUBLIC)");
-pruefe(fn.length === 28 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
+pruefe(fn.length === 30 && fn.every((f) => f.definer && f.konf.includes("search_path=pg_catalog, pg_temp") && f.konf.includes("row_security=off")),
   `alle ${fn.length} Funktionen: SECURITY DEFINER, fester search_path, row_security=off`);
 pruefe(await verboten(abgleichDb, `SELECT * FROM ${LS}.abgleich_profile()`) && await verboten(fremdDb, `SELECT * FROM ${LS}.fehler_berichte()`),
   "die Lesefunktionen ruft nur der Dienst auf"); 
@@ -1063,6 +1071,20 @@ const weg = await fetch(abgleich.adresse + "/profil", { method: "DELETE", header
 pruefe(weg.status === 200 && await zeilenZahl() === 0 && (await db.abfrage(`SELECT 1 FROM ${LS}.profil_stand WHERE profil = $1`, [pid])).rows.length === 0,
   "nach dem Loeschen: keine Eingriffe und kein Stand mehr zu diesem Profil");
 pruefe(!JSON.stringify(await protokoll()).includes(pid), "die ID steht nirgends mehr im Protokoll");
+{
+  // ADR 0109: Mit dem Profil gehen die Korrekturen seiner Bestenlisten-Eintraege und die Gruende zu ihm.
+  const korDanach = (await db.abfrage(`SELECT kennung FROM ${LS}.bestenliste_korrektur`)).rows.map((x) => x.kennung);
+  pruefe(!korDanach.includes(`kA${Z}`) && korDanach.includes(paarK),
+    "die Korrekturen seiner Bestenlisten-Eintraege sind mit weg; die des Paars (beide Profile noch da) bleiben");
+  const p = await protokoll();
+  pruefe(!p.some((e) => e.ziel_art === "lauf" && e.ziel === String(nrA))
+    && p.filter((e) => e.ziel_art === "lauf-geloescht").length >= 5
+    && p.filter((e) => e.ziel_art === "lauf-geloescht").every((e) => e.ziel === null && e.vorher === null && e.nachher === null && e.grund === null),
+    "Eintraege zu seinen Laeufen: geleert wie bei Profilen (lauf-geloescht), ohne Grund - dass es sie gab, bleibt");
+  pruefe(p.some((e) => e.ziel_art === "lauf" && e.ziel === String(Math.min(p1n, p2n)) && e.grund), "die Eintraege zum Paar bleiben, mit Grund");
+  pruefe(p.filter((e) => e.ziel_art === "profil-geloescht").every((e) => e.grund === null) && p.some((e) => e.ziel_art === "profil-geloescht"),
+    "Eintraege zu geloeschten Profilen haben keinen Grund mehr");
+}
 pruefe((await zurueck(g1.daten.protokoll)).status === 409, "Zuruecknehmen geht dann nicht mehr");
 
 abschnitt("21c. Signatur der Namen und Quellkarten");

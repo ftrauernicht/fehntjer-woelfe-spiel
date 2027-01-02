@@ -140,6 +140,8 @@ try {
       localStorage.setItem("pruefung-vorab", "1");
       if (${mitProfil}) localStorage.setItem(${jsWert(INDEX_SCHLUESSEL)}, ${jsWert(JSON.stringify(PROFIL))});
       if (${online}) localStorage.setItem(${jsWert(EINST)}, ${jsWert(JSON.stringify({ ...VOR, online: true }))});
+      // Online an heisst seit ADR 0109: mit Einwilligung in der Fassung dieses Baus (sonst ruht es).
+      if (${online}) localStorage.setItem("fehntjer-woelfe:einwilligung", JSON.stringify({ fassung: 1, zeit: Date.now() }));
     })();` });
     await s("Page.navigate", { url });
     const werten = async (ausdruck) => {
@@ -393,7 +395,14 @@ try {
       await g.passt("die Seite fuer Erwachsene");
       await g.foto(`dev-3-eltern-${n}`);
       await g.auf("online-an");
-      pruefe((await g.seite()) === "onlineschalter", "Online „An“ fuehrt auf den vorhandenen Schalter „Online“ (ADR 0066)");
+      pruefe((await g.seite()) === "onlinepin" && await g.text("Empfohlen: Eltern-PIN festlegen"),
+        "Online „An“ ohne Eltern-PIN: erst die Empfehlung, eine festzulegen (ADR 0106, 0109)");
+      await g.passt("die Empfehlung zur Eltern-PIN");
+      await g.foto(`dev-3a-onlinepin-${n}`);
+      await g.auf("ohne-pin");
+      pruefe((await g.seite()) === "onlineschalter" && await g.text("Online einschalten?"),
+        "„Ohne PIN weiter“ fuehrt auf den vorhandenen Schalter „Online“ (ADR 0066), der die Einwilligung ist (ADR 0109)");
+      await g.passt("der Schalter „Online“ (Einwilligung)");
       await g.foto(`dev-3b-onlineschalter-${n}`);
       await g.auf("online-an");
       const e1 = einstellungenLesen(await g.werten(`localStorage.getItem(${jsWert(EINST)})`));
@@ -513,7 +522,10 @@ try {
       pruefe((await g.seite()) === "einrichtungeltern", `${n}: die Zahl mit dem Finger auf den Ziffern: die Seite fuer Erwachsene`);
       await seiteAnsehen("die Seite fuer Erwachsene", "hoch-3-eltern");
       await g.auf("online-an");
-      pruefe((await g.seite()) === "onlineschalter", `${n}: „An“ fuehrt zum Schalter „Online“`);
+      pruefe((await g.seite()) === "onlinepin", `${n}: „An“ ohne Eltern-PIN: erst die Empfehlung (ADR 0109)`);
+      await seiteAnsehen("die Empfehlung zur Eltern-PIN", "hoch-3b-onlinepin");
+      await g.auf("ohne-pin");
+      pruefe((await g.seite()) === "onlineschalter", `${n}: „Ohne PIN weiter“ fuehrt zum Schalter „Online“`);
       await seiteAnsehen("der Schalter „Online“", "hoch-4-online");
       await g.auf("mehr");
       await seiteAnsehen("„Mehr zu Online“, Blatt 1", "hoch-5-mehr-1");
@@ -704,7 +716,9 @@ try {
     await b.auf("schonda");
     await b.auf("erwachsene");
     await b.schranke(true);
-    pruefe((await b.seite()) === "onlineschalter", "„Für Erwachsene“ und Schranke: der vorhandene Schalter „Online“");
+    pruefe((await b.seite()) === "onlinepin", "„Für Erwachsene“ und Schranke: ohne Eltern-PIN erst die Empfehlung (ADR 0109)");
+    await b.auf("ohne-pin");
+    pruefe((await b.seite()) === "onlineschalter", "„Ohne PIN weiter“: der vorhandene Schalter „Online“");
     await b.auf("online-an");
     pruefe((await b.seite()) === "schonda" && (await b.namen()).filter((k) => k.startsWith("zeichen-")).length === 17, "eingeschaltet: die Bilder zum Eintippen");
     if (typeof karte === "object" && karte) for (const z of karte.code) await b.auf(`zeichen-${z}`);

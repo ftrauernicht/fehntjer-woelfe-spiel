@@ -57,7 +57,7 @@ import { ProfilWoelfe, TITEL_BILDER } from "./profil-wolf.js";
 import { KOPPEL_LAENGE, KOPPELZEICHEN, linkLesen, type Koppelzeichen } from "../logik/kopplung.js";
 import { qrCode, qrSvg } from "../logik/qr.js";
 import {
-  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstDa, eingeschaltet, karteEinloesen,
+  abgleichBald, beiAenderung, beimDienstLoeschen, codeEinloesen, dienstDa, eingeschaltet, karteEinloesen, loeschenOffen, verbunden,
   karteErneuern, kopplungHolen, linkVergessen, wartenderLink, zustand, type EinloesErgebnis, type KopplungErgebnis,
 } from "./abgleich-ablage.js";
 import { karteDrucken } from "./karte-druck.js";
@@ -81,7 +81,8 @@ import { beiWechsel, eingabeart, eingabeGemeldet, tastenHinweise } from "./einga
 import { bestenlisteDa, einreichenBald, laeufeVergessen, listeAn } from "./lauf-ablage.js";
 import { fernEndeText, fernSitzung, fernStarten, fernVergessen, fernZeichen, treffDa } from "./fern-spiel.js";
 import { VerbindungsZeichen } from "./verbindung-zeichen.js";
-import { fanshopOffen, hinweisEinmal, onlineAn, onlineGebaut, onlineSchalten } from "./online.js";
+import { fanshopOffen, hinweisEinmal, onlineAn, onlineAusUndLoeschen, onlineGebaut, onlineRuht, onlineSchalten } from "./online.js";
+import { einwilligung } from "./einwilligung.js";
 import { rechtliches, seiteOeffnen, spenden } from "./fuer-eltern.js";
 import { fehlerberichteGebaut } from "./fehlerbericht.js";
 import { APP_SATZ, appAngebot, appDialog, appKachelDa } from "./app-dialog.js";
@@ -134,7 +135,7 @@ let ersteMarke = false;
 export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" | "erwachsene" | "spenden"
   | "profile" | "profilneu" | "code" | "codeneu" | "codealt" | "geheimfrage" | "verwalten" | "elternprofil" | "loeschen" | "rueckfrage"
   | "karte" | "erneuern" | "schonda" | "linkfrage"
-  | "onlineschalter" | "onlinemehr" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
+  | "onlineschalter" | "onlinemehr" | "onlinepin" | "onlineaus" | "onlinefrage" | "fanshopzu" | "zuzweitfrage" | "zuzweit" | "onlinezu" | "spieler2"
   | "online" | "fernraum" | "fernbeitreten" | "fernwarten" | "fernende"
   | "klasse" | "klassefrage" | "quiz" | "quizprofil" | "fehlerberichte"
   | "einrichtung" | "einrichtunghand" | "einrichtungeltern" | "einrichtungpin" | "einrichtunglos"
@@ -145,6 +146,8 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
  * der Weg der Ersteinrichtung mit allem, was von dort aus aufgeht, und die Eltern-PIN.
  */
 const HOCHKANT: ReadonlySet<Seite> = new Set<Seite>(["einrichtunghand", "schranke", "einrichtungeltern", "einrichtungpin", "onlineschalter", "onlinemehr",
+  // Vor dem Einschalten die Eltern-PIN, beim Ausschalten die Frage nach dem Loeschen, nach einer neuen Fassung die Frage (ADR 0109).
+  "onlinepin", "onlineaus", "onlinefrage",
   "klasse", "pin", "pinneu", "pinvergessen", "erwachsene", "levelmakereltern",
   // Alles, was unter "Für Erwachsene" aufgeht: Profile (mit Rueckfragenummer, Loeschen, Karte), Bonus-Quiz, Fehlerberichte.
   "verwalten", "elternprofil", "loeschen", "rueckfrage", "karte", "erneuern", "quiz", "quizprofil", "fehlerberichte",
@@ -162,7 +165,7 @@ const ZURUECK: Readonly<Partial<Record<Seite, Seite>>> =
     profile: "start", profilneu: "profile", code: "profile", codeneu: "einstellungen", codealt: "einstellungen",
     verwalten: "erwachsene", elternprofil: "verwalten", loeschen: "elternprofil", rueckfrage: "elternprofil",
     karte: "elternprofil", erneuern: "karte", schonda: "profile", linkfrage: "start",
-    fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter",
+    fanshopzu: "start", online: "zuzweit", zuzweitfrage: "zuzweit", onlinemehr: "onlineschalter", onlinefrage: "start",
     zuzweit: "start", onlinezu: "zuzweit", spieler2: "zuzweit",
     klasse: "einstellungen", klassefrage: "einstellungen", quiz: "erwachsene", quizprofil: "quiz", fehlerberichte: "erwachsene",
     levelmakerzu: "start", levelmakeronline: "start", levelmakereltern: "erwachsene", pinneu: "pin" };
@@ -172,7 +175,7 @@ const HERKUNFT: Readonly<Partial<Record<Seite, string>>> =
     spenden: "spenden",
     profile: "profil", profilneu: "profil-neu", codeneu: "code-an", verwalten: "profile", loeschen: "loeschen",
     karte: "karte", erneuern: "erneuern", schonda: "schonda", onlineschalter: "online", fanshopzu: "fanshop",
-    zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
+    zuzweitfrage: "zuzweit-hier", onlinemehr: "mehr", onlineaus: "online-aus", zuzweit: "zuzweit", onlinezu: "zuzweit-online", online: "zuzweit-online",
     spieler2: "zuzweit-hier", klasse: "klasse", klassefrage: "klasse", quiz: "quiz", fehlerberichte: "fehlerberichte",
     levelmakerzu: "levelmaker", levelmakeronline: "levelmaker", levelmakereltern: "levelmaker", pin: "pin", pinneu: "pin-neu" };
 
@@ -209,7 +212,7 @@ const KACHELN: ReadonlyArray<{ id: KachelId; da: boolean }> = [
 const erwachsenenDa = (): boolean => gespeichert() || onlineGebaut() || appKachelDa();
 /** Von wo der Schalter "Online" geoeffnet wurde: Dorthin fuehrt "Zurück", und nach "An" geht es dort weiter. */
 type OnlineVon = "erwachsene" | "schonda" | "linkfrage" | "bestenliste" | "fanshop" | "zuzweit" | "einrichtung" | "levelmaker" | "markt"
-  | "levelmakereltern";
+  | "levelmakereltern" | "frage";
 /**
  * "Als App installieren" in der Ersteinrichtung nur, wo es mit einem Tipp oder zwei Bildern geht
  * (ADR 0079, `ANGEBOT_WEGE`): Ein Hinweis aufs Browsermenue waere fuer den ersten Start zu viel.
@@ -370,7 +373,9 @@ export class SzeneMenue extends Phaser.Scene {
   /** Beim Festlegen: die erste Eingabe, die die zweite bestaetigen muss. */
   private pinErst: string | null = null;
   /** Woher die neue PIN kam: "Für Erwachsene" (dorthin fuehrt "Zurück") oder der Schritt der Ersteinrichtung. */
-  private pinVon: "erwachsene" | "einrichtung" = "erwachsene";
+  private pinVon: "erwachsene" | "einrichtung" | "online" = "erwachsene";
+  /** Woher die Frage "Online ausschalten" kam (ADR 0109): Dorthin fuehrt "Zurück". */
+  private ausVon: Seite = "onlineschalter";
   /** Nach "PIN vergessen": wohin "OK" fuehrt - dorthin, wo die Schranke aufging, nicht hinter sie. */
   private vergessenZurueck: { seite: Seite; auf?: string } = { seite: "einstellungen" };
   /** "Mehr zu Online" in Blaettern (Testrunde 01.01.2027): welches gerade offen ist. */
@@ -455,10 +460,12 @@ export class SzeneMenue extends Phaser.Scene {
     }));
     this.events.once("shutdown", beiAenderung(() => {
       if (this.seite === "rueckfrage") this.zeigen("rueckfrage", { auf: this.knoepfe[this.wahl]?.name });
+      // Ein Loeschauftrag ist durch (ADR 0109): Der Satz "steht noch aus" geht weg.
+      if (this.seite === "onlineschalter") { this.behalten = true; this.zeigen("onlineschalter", { auf: this.knoepfe[this.wahl]?.name }); }
       this.wolkeStellen();
       // Die Karte als Link, waehrend das Spiel schon offen war.
       if (wartenderLink() && this.seite !== "linkfrage" && this.seite !== "schranke" && this.seite !== "onlineschalter"
-        && this.seite !== "onlinemehr") this.zeigen("linkfrage");
+        && this.seite !== "onlinemehr" && this.seite !== "onlinepin" && this.seite !== "onlineaus") this.zeigen("linkfrage");
     }));
     // Meldet sich der Browser erst spaeter mit der Installation, kommt "Als App" in der Einrichtung dazu.
     this.events.once("shutdown", beiAppAenderung(() => {
@@ -526,6 +533,8 @@ export class SzeneMenue extends Phaser.Scene {
     if (seite === "start" && einrichtungNoetig()) seite = "einrichtung";
     // Ein Profil mit Bildcode ist nie offen, nur weil es zuletzt gespielt hat.
     if (seite === "start" && !angemeldet()) seite = "profile";
+    // Online ruht, weil die Einwilligung fehlt oder alt ist (ADR 0109): einmal je Sitzung die Frage an die Eltern.
+    if (seite === "start" && onlineRuht() && hinweisEinmal("einwilligung")) seite = "onlinefrage";
     this.winkPlatz = null;
     // Unten links steht immer der Wolf des Profils, das gerade spielt - nach einem Wechsel gleich im neuen Look.
     this.woelfe.bild(this.standWolf, this.eigenerLook());
@@ -563,6 +572,9 @@ export class SzeneMenue extends Phaser.Scene {
     else if (seite === "linkfrage") this.linkFrageSeite();
     else if (seite === "onlineschalter") vor = this.onlineSchalterSeite();
     else if (seite === "onlinemehr") vor = this.onlineMehrSeite();
+    else if (seite === "onlinepin") vor = this.onlinePinSeite();
+    else if (seite === "onlineaus") vor = this.onlineAusSeite();
+    else if (seite === "onlinefrage") vor = this.onlineFrageSeite(wie.falsch ?? false);
     else if (seite === "fanshopzu") vor = this.fanshopZuSeite(wie.falsch ?? false);
     else if (seite === "zuzweitfrage") vor = this.zuZweitFrageSeite();
     else if (seite === "zuzweit") vor = this.zuZweitSeite();
@@ -606,6 +618,7 @@ export class SzeneMenue extends Phaser.Scene {
       : seite === "einrichtungeltern" ? "Pfeile: wählen   ·   Enter: los   ·   Esc: fertig"
       : seite === "einrichtungpin" ? (pinGesetzt() ? "Enter: weiter" : "Pfeile: wählen   ·   Enter: los   ·   Esc: später")
       : seite === "einrichtunglos" ? "Enter: los   ·   Esc: zum Menü"
+      : seite === "onlinefrage" ? "Pfeile: wählen   ·   Enter: los   ·   Esc: später"
       : seite === "spieler2" ? "Spieler 2: Pfeile wählen   ·   Enter oder L: das bin ich   ·   Esc: zurück"
       : seite === "hilfe" ? "Pfeile: wählen   ·   Enter: zeigen   ·   Esc: zurück"
       : "Pfeile: wählen   ·   Enter: los   ·   Esc: zurück");
@@ -1284,7 +1297,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (gespeichert()) zeilen.push(["profile", "Profile", "Geheimbilder ausschalten oder Profile löschen.",
       () => this.zeigen("verwalten")]);
     if (onlineGebaut()) zeilen.push(["online", "Online", this.onlineUmfang(),
-      () => { this.onlineVon = "erwachsene"; this.zeigen("onlineschalter"); }]);
+      () => { this.onlineVon = "erwachsene"; this.onlineOeffnen(); }]);
     // Die Eltern-PIN (ADR 0106): statt der Zahl-Aufgabe, fuer dieses Geraet.
     zeilen.push(["pin", "Eltern-PIN", this.pinSatz(), () => { this.pinVon = "erwachsene"; this.pinMeldung = null; this.zeigen("pin"); }]);
     // Weg, sobald das Spiel als App auf dem Geraet liegt (ADR 0079). Die Seite dazu ist HTML ueber dem Spiel.
@@ -1551,6 +1564,9 @@ export class SzeneMenue extends Phaser.Scene {
     const satz = fehler
       ? "Spielstand und Profile bleiben in diesem Browser. Ins Internet gehen nur Fehlerberichte, wenn das Spiel hängt oder abstürzt. Die haben einen eigenen Schalter."
       : "Das Spiel schickt nichts ins Internet. Spielstand und Profile bleiben in diesem Browser.";
+    // Ohne Einwilligung in der Fassung dieses Baus ruht es (ADR 0109): wie aus, bis jemand zustimmt.
+    if (onlineRuht()) return fehler ? "Online ruht, bis Sie unter „Online“ zustimmen. Bis dahin gehen nur Fehlerberichte ins Internet."
+      : "Online ruht, bis Sie unter „Online“ zustimmen. Bis dahin geht nichts ins Internet.";
     return onlineGebaut() ? `Online ist aus. ${satz}` : satz;
   }
 
@@ -1567,77 +1583,242 @@ export class SzeneMenue extends Phaser.Scene {
 
   /** Erst die Elternschranke, dann der Schalter "Online". Falsch und Zurueck fuehren nach `zurueck`. */
   private zurSchranke(von: OnlineVon, zurueck: Seite, auf?: string): void {
-    this.nachSchranke = { dann: () => { this.onlineVon = von; this.zeigen("onlineschalter"); }, zurueck, auf };
+    this.nachSchranke = { dann: () => { this.onlineVon = von; this.onlineOeffnen(); }, zurueck, auf };
     this.zeigen("schranke");
   }
 
   /**
-   * DER SCHALTER "ONLINE", hinter der Schranke. Oben je Funktion ein kurzer
-   * Satz in Alltagssprache, nur was dieser Bau kennt. Was dabei genau ins
-   * Internet geht, steht eine Seite weiter unter "Mehr dazu": Mit allen
-   * Einzelheiten auf einer Seite war sie Eltern zu dicht und zu technisch
-   * (Testrunde 2). Was gerade gilt, steht als Satz da und ist rot gefuellt mit
-   * Haken; die Wahl steht beim Oeffnen auf genau diesem Knopf (sonst stand der
-   * Ring auf "An" und die Fuellung auf "Aus", und Enter schaltete versehentlich ein).
+   * Der Weg zum Schalter "Online" von ueberall her (ADR 0109): Ist Online noch nicht an und gibt es
+   * keine Eltern-PIN, kommt davor die Empfehlung, eine festzulegen (ADR 0106). Ein Zwang ist es nicht.
+   */
+  private onlineOeffnen(): void {
+    this.zeigen(!onlineAn() && !pinGesetzt() ? "onlinepin" : "onlineschalter");
+  }
+
+  /**
+   * DER SCHALTER "ONLINE" IST DIE EINWILLIGUNG (ADR 0066, 0109), hinter der Schranke.
+   *
+   * Aus (oder ruhend, weil die Einwilligung fehlt): "Online einschalten?" und darunter, was dann an den
+   * Server geht - je Punkt ein kurzer Satz in Alltagssprache, nur was dieser Bau kennt, dazu der Schalter
+   * fuers Teilen im Markt. Eingeschaltet wird mit einem Knopf, der den bestaetigenden Satz selbst traegt;
+   * dabei merkt sich das Geraet Zeitpunkt und Fassung (spiel/einwilligung.ts). Die Saetze und
+   * EINWILLIGUNG_FASSUNG (logik/einwilligung.ts) aendern sich nur gemeinsam. Vorgewaehlt ist "Zurück":
+   * Ein Enter aus Versehen schaltet nichts ein.
+   *
+   * An: seit wann, dieselbe Liste, und "Ausschalten" fuehrt zur Frage, ob die Kopie auf dem Server
+   * bleiben oder geloescht werden soll (`onlineAusSeite`).
+   *
+   * Die genauen Saetze stehen eine Seite weiter unter "Mehr dazu": Mit allen Einzelheiten auf einer
+   * Seite war sie Eltern zu dicht und zu technisch (Testrunde 2).
    */
   private onlineSchalterSeite(): number {
-    const teile = this.onlineTeile(), an = onlineAn();
+    const teile = this.onlineTeile(), an = onlineAn(), ruht = onlineRuht(), h = this.hoch;
+    const seit = einwilligung()?.zeit;
     const einschalten = (): void => { onlineSchalten(true); this.onlineWeiter(true); };
-    const ausschalten = (): void => { onlineSchalten(false); this.zeigen("onlineschalter", { auf: "online-aus" }); };
-    // Aus: was dann trotzdem ins Internet geht - nur die Fehlerberichte, wenn sie an sind (ADR 0088, Testrunde 01.01.2027).
-    const fehler = fehlerberichteGebaut() && einstellungen().fehlerberichte;
-    const ausSatz = fehler ? "Dann gehen nur Fehlerberichte ins Internet. Die haben einen eigenen Schalter." : "Dann geht nichts ins Internet.";
+    const ausschalten = (): void => {
+      if (this.serverKopien() > 0) { this.ausVon = "onlineschalter"; this.zeigen("onlineaus"); return; }
+      onlineSchalten(false); this.zeigen("onlineschalter", { auf: "zurueck" });
+    };
+    const titel = an ? "Online ist an" : "Online einschalten?";
+    const vorweg = an ? (seit ? `Seit ${new Date(seit).toLocaleDateString("de-DE")} geht an den Server des Spiels:` : "Dabei geht an den Server des Spiels:")
+      : ruht ? "Online ruht, bis Sie zustimmen. Dann geht an den Server des Spiels:" : "Dann geht an den Server des Spiels:";
+    const offen = loeschenOffen();
+    const nachsatz = offen ? "Löschen auf dem Server steht noch aus. Das Spiel versucht es wieder, sobald es Internet hat." : "";
+    const markt = marktDa() && levelmakerSichtbar();
+    const ds = rechtliches().datenschutz;
+    const mehr = (): void => { this.mehrBlatt = 0; this.zeigen("onlinemehr"); };
+    const teilenSetzen = (w: boolean): void => { einstellen({ marktTeilen: w }); };
+
+    if (h) {
+      // Hochkant (ADR 0107): Alles muss in die Spalte, die Schrift bleibt dabei mindestens 18 Spielpixel (durch
+      // die Lupe gut 12 Bildpunkte). Darum unten drei kleine Knoepfe in einer Reihe statt des grossen "Zurück".
+      this.tafelHoch();
+      this.schrift(640, 36, titel, 32, { fett: true });
+      const OBEN = 88, UNTEN = markt ? 516 : 570;
+      const kopf = this.schrift(HK.links, 58, vorweg, 18, { fett: true, farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: HK.text }).setName("vorweg");
+      const texte = teile.map((t) => this.schrift(HK.links + 46, 0, t.kurz, 20, { ursprung: [0, 0], mitte: false, breite: HK.text - 46 }));
+      const schluss = nachsatz ? this.schrift(HK.links, 0, nachsatz, 18, { fett: true, farbe: "#bf0b02", ursprung: [0, 0], mitte: false, breite: HK.text })
+        .setName("loeschen-offen") : null;
+      const oben = (): number => Math.max(OBEN, 58 + kopf.displayHeight + 8);
+      const gesamt = (): number => texte.reduce((s, t) => s + Math.max(t.displayHeight, 30) + 5, -5) + (schluss ? schluss.displayHeight + 6 : 0);
+      for (let g = 19; g >= 18 && gesamt() > UNTEN - oben(); g--) for (const t of texte) t.setFontSize(g);
+      let y = oben();
+      texte.forEach((t, i) => {
+        const hh = Math.max(t.displayHeight, 30);
+        t.setY(y + (hh - t.displayHeight) / 2).setName(`punkt-${i}`);
+        teile[i]!.bild(HK.links + 18, y + hh / 2);
+        y += hh + 5;
+      });
+      schluss?.setY(y + 1);
+      if (markt) {
+        const gilt = einstellungen().marktTeilen, ym = 548;
+        this.passend(this.schrift(HK.links, ym, "Level im Markt teilen", 22, { fett: true, ursprung: [0, 0.5], mitte: false }), 660 - HK.links);
+        for (const [i, w] of [true, false].entries())
+          this.knopf(`markt-teilen-${w ? "an" : "aus"}`, 728 + i * 110, ym, 100, 48, gilt === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+            () => { teilenSetzen(w); this.zeigen("onlineschalter", { auf: `markt-teilen-${w ? "an" : "aus"}` }); }, gilt === w);
+      }
+      if (an) this.knopf("online-aus", 640, 606, HK.text, 56, "Online ausschalten", ausschalten);
+      else if (ruht) {
+        this.knopf("online-an", 570, 606, 352, 56, "Ich bin erwachsen und schalte Online ein", einschalten);
+        this.knopf("online-aus", 820, 606, 132, 56, "Aus", ausschalten);
+      } else this.knopf("online-an", 640, 606, HK.text, 56, "Ich bin erwachsen und schalte Online ein", einschalten);
+      const B = ds ? 152 : 236, X = ds ? [HK.links + B / 2, 640, HK.rechts - B / 2] : [HK.links + B / 2, HK.rechts - B / 2];
+      this.knopf("mehr", X[0]!, 672, B, 60, "Mehr dazu", mehr);
+      if (ds) this.knopf("datenschutz", X[1]!, 672, B, 60, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+      return this.knoepfe.indexOf(this.knopf("zurueck", X.at(-1)!, 672, B, 60, "Zurück", () => this.zurueck()));
+    }
+    // Quer: die hohe Tafel (wie "Für Erwachsene" mit vielen Zeilen), die Liste in zwei Spalten nebeneinander.
+    this.tafel(TAFEL.breite, 612, 362);
+    this.schrift(640, 90, titel, 40, { fett: true });
+    const kopf = this.schrift(170, 122, vorweg, 21, { fett: true, farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: 940 }).setName("vorweg");
+    const SP = [{ x: 220, b: 400 }, { x: 700, b: 400 }], OBEN = 160, UNTEN = markt ? 450 : 490;
+    const haelfte = Math.ceil(teile.length / 2);
+    const texte = teile.map((t, i) => {
+      const s = SP[i < haelfte ? 0 : 1]!;
+      return this.schrift(s.x, 0, t.kurz, 20, { ursprung: [0, 0], mitte: false, breite: s.b });
+    });
+    const spalte = (von: number, bis: number): number => texte.slice(von, bis).reduce((s, t) => s + Math.max(t.displayHeight, 36) + 8, -8);
+    const hoehe = (): number => Math.max(spalte(0, haelfte), spalte(haelfte, teile.length));
+    for (let g = 19; g >= 16 && hoehe() > UNTEN - OBEN; g--) for (const t of texte) t.setFontSize(g);
+    let rechtsUnten = OBEN;
+    for (const [von, bis] of [[0, haelfte], [haelfte, teile.length]] as const) {
+      let y = Math.max(OBEN, 122 + kopf.displayHeight + 10);
+      for (let i = von; i < bis; i++) {
+        const t = texte[i]!, hh = Math.max(t.displayHeight, 36);
+        t.setY(y + (hh - t.displayHeight) / 2).setName(`punkt-${i}`);
+        teile[i]!.bild(t.x - 30, y + hh / 2);
+        y += hh + 8;
+      }
+      rechtsUnten = y;
+    }
+    // Ein Loeschauftrag steht noch aus: unter der rechten Spalte, die kuerzer ist.
+    if (nachsatz) this.hoechstens(this.schrift(SP[1]!.x - 30, rechtsUnten + 4, nachsatz, 18, { fett: true, farbe: "#bf0b02", breite: SP[1]!.b + 30, ursprung: [0, 0], mitte: false }),
+      Math.max(24, (markt ? 456 : 516) - rechtsUnten - 4), 16).setName("loeschen-offen");
+    if (markt) {
+      const gilt = einstellungen().marktTeilen, y = 482;
+      this.schrift(190, y, "Level im Markt teilen", 24, { fett: true, ursprung: [0, 0.5], mitte: false });
+      for (const [i, w] of [true, false].entries())
+        this.knopf(`markt-teilen-${w ? "an" : "aus"}`, 560 + i * 130, y, 110, 52, gilt === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+          () => { teilenSetzen(w); this.zeigen("onlineschalter", { auf: `markt-teilen-${w ? "an" : "aus"}` }); }, gilt === w);
+    }
+    if (an) this.knopf("online-aus", 640, 546, 560, 64, "Online ausschalten", ausschalten);
+    else if (ruht) {
+      this.knopf("online-an", 560, 546, 560, 64, "Ich bin erwachsen und schalte Online ein", einschalten);
+      this.knopf("online-aus", 960, 546, 180, 64, "Aus", ausschalten);
+    } else this.knopf("online-an", 640, 546, 620, 64, "Ich bin erwachsen und schalte Online ein", einschalten);
+    this.knopf("mehr", 330, 620, 260, 76, "Mehr dazu", mehr);
+    const z = this.zurueckKnopf(620);
+    // Die Datenschutzerklaerung, sobald sie ausgeliefert wird (ADR 0070); sonst kein Knopf, der ins Leere fuehrt.
+    if (ds) this.knopf("datenschutz", 950, 620, 260, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+    return this.knoepfe.indexOf(z);
+  }
+
+  /** Wie viele Profile dieses Geraets eine Kopie auf dem Server haben (verbunden, ADR 0052). */
+  private serverKopien(): number {
+    return dienstDa() ? profile().liste.filter((p) => verbunden(p.id)).length : 0;
+  }
+
+  /**
+   * EMPFOHLEN: ELTERN-PIN (ADR 0106, 0109). Vor dem Einschalten von "Online", solange keine PIN
+   * festgelegt ist: Die Zahl-Aufgabe der Schranke schaffen manche Kinder selbst - und hinter ihr
+   * liegt jetzt eine Einwilligung. Ein Zwang ist es nicht: "Ohne PIN weiter" fuehrt zum Schalter.
+   */
+  private onlinePinSeite(): number {
+    const titel = "Empfohlen: Eltern-PIN festlegen";
+    const satz = "Dann kommt an „Online“ und die anderen Schalter für Erwachsene nur, wer die PIN kennt. "
+      + "Die Zahl-Aufgabe schaffen manche Kinder auch allein.";
+    const klein = "Die PIN gilt nur für dieses Gerät und verlässt es nie.";
+    const festlegen = (): void => { this.pinVon = "online"; this.pinErst = null; this.pinMeldung = null; this.zeigen("pinneu"); };
+    const ohne = (): void => this.zeigen("onlineschalter");
     if (this.hoch) {
       this.tafelHoch();
-      this.schrift(640, 50, "Online", 38, { fett: true });
-      const texte = teile.map((t) => this.schrift(HK.links + 62, 0, t.kurz, 22, { ursprung: [0, 0], mitte: false, breite: HK.text - 62 }));
-      const OBEN = 92, UNTEN = 440, ds = rechtliches().datenschutz;
-      const gesamt = (): number => texte.reduce((h, t) => h + Math.max(t.displayHeight, 40) + 10, -10);
-      for (let g = 21; g >= 17 && gesamt() > UNTEN - OBEN; g--) for (const t of texte) t.setFontSize(g);
-      let y = OBEN;
-      texte.forEach((t, i) => {
-        const h = Math.max(t.displayHeight, 40);
-        t.setY(y + (h - t.displayHeight) / 2);
-        teile[i]!.bild(HK.links + 24, y + h / 2);
-        y += h + 10;
-      });
-      const ys = 474;
-      this.schrift(HK.links, ys, an ? "Online ist an." : "Online ist aus.", 28, { fett: true, ursprung: [0, 0.5], mitte: false });
-      this.knopf("online-an", 716, ys, 100, 60, an ? "✓ An" : "An", einschalten, an);
-      this.knopf("online-aus", 832, ys, 100, 60, an ? "Aus" : "✓ Aus", ausschalten, !an);
-      if (!an) this.hoechstens(this.schrift(HK.links, ys + 38, ausSatz, 19, { fett: true, farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: HK.text })
-        .setName("aus-satz"), 48, 18);
-      const mehr = (): void => { this.mehrBlatt = 0; this.zeigen("onlinemehr"); };
-      if (ds) {
-        this.knopf("mehr", 515, 592, 230, 60, "Mehr dazu", mehr);
-        this.knopf("datenschutz", 765, 592, 230, 60, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
-        this.zurueckKnopf(666);
-      } else {
-        this.knopf("mehr", 515, 660, 220, 72, "Mehr dazu", mehr);
-        this.zurueckKnopf(660, 765);
-      }
-      return an ? 0 : 1;
+      let y = this.absatz(48, titel, 34, { fett: true }) + 24;
+      this.schloss(640, y + 40, 2.4);
+      y = this.absatz(y + 100, satz, 24, { farbe: "#3a3f46" }) + 20;
+      this.absatz(y, klein, 21, { farbe: "#3a3f46" });
+      this.knopf("ohne-pin", 515, 664, 220, 72, "Ohne PIN weiter", ohne);
+      return this.knoepfe.indexOf(this.knopf("pin-festlegen", 765, 664, 220, 72, "PIN festlegen", festlegen));
     }
     this.tafel();
-    this.schrift(640, 132, "Online", 44, { fett: true });
-    const abstand = teile.length > 4 ? 52 : 60;
-    for (const [i, t] of teile.entries()) {
-      const y = (teile.length > 4 ? 192 : 204) + i * abstand;
-      t.bild(236, y);
-      this.passend(this.schrift(290, y, t.kurz, 26, { ursprung: [0, 0.5], mitte: false }), 820);
+    this.schrift(640, 150, titel, 42, { fett: true });
+    this.schloss(260, 330, 2.6);
+    this.schrift(700, 300, satz, 28, { farbe: "#3a3f46", breite: 740 }).setName("pin-empfehlung");
+    this.schrift(700, 430, klein, 22, { farbe: "#3a3f46", breite: 740 });
+    this.knopf("ohne-pin", 500, 586, 300, 84, "Ohne PIN weiter", ohne);
+    return this.knoepfe.indexOf(this.knopf("pin-festlegen", 840, 586, 300, 84, "PIN festlegen", festlegen));
+  }
+
+  /**
+   * ONLINE AUSSCHALTEN (ADR 0109): Nur ausschalten - die Kopie auf dem Server bleibt bis zur
+   * Aufraeumfrist - oder ausschalten und die Profile dieses Geraets auf dem Server loeschen, ueber die
+   * Warteschlange (spiel/abgleich-ablage.ts), also auch ohne Netz sicher. Vorgewaehlt ist "Zurück".
+   */
+  private onlineAusSeite(): number {
+    const fehler = fehlerberichteGebaut() && einstellungen().fehlerberichte;
+    const satz = fehler ? "Danach schickt das Spiel nichts mehr, nur Fehlerberichte mit eigenem Schalter."
+      : "Danach schickt das Spiel nichts mehr.";
+    const nur = "Die Kopie auf dem Server bleibt. Nach 18 Monaten ohne Spielen löscht der Server sie von selbst.";
+    const weg = "Löscht die Profile dieses Geräts auf dem Server, mit Bestenliste und Markt-Leveln. Auf diesem Gerät bleibt alles.";
+    const fertig = (): void => {
+      if (this.ausVon === "einrichtungeltern") { this.zeigen("einrichtungeltern", { auf: "online-aus" }); return; }
+      this.zeigen("onlineschalter", { auf: "zurueck" });
+    };
+    const nurAus = (): void => { onlineSchalten(false); fertig(); };
+    const loeschen = (): void => { onlineAusUndLoeschen(); fertig(); };
+    if (this.hoch) {
+      this.tafelHoch();
+      let y = this.absatz(44, "Online ausschalten", 34, { fett: true }) + 14;
+      y = this.absatz(y, satz, 21, { farbe: "#3a3f46" }) + 26;
+      this.knopf("nur-aus", 640, y + 34, HK.text, 68, "Nur ausschalten", nurAus);
+      y = this.absatz(y + 80, nur, 20, { farbe: "#3a3f46" }) + 30;
+      this.knopf("aus-loeschen", 640, y + 34, HK.text, 68, "Ausschalten und online löschen", loeschen);
+      this.absatz(y + 80, weg, 20, { farbe: "#3a3f46" });
+      return this.knoepfe.indexOf(this.zurueckKnopf(666));
     }
-    const y = 468;
-    this.schrift(180, an ? y : y - 24, an ? "Online ist an." : "Online ist aus.", 34, { fett: true, ursprung: [0, 0.5], mitte: false });
-    // Der Satz darunter bricht um statt kleiner zu werden: Am Handy quer war er sonst kaum 7 Bildpunkte hoch.
-    if (!an) this.schrift(180, y + 2, ausSatz, 20, { fett: true, farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: 500 })
-      .setName("aus-satz");
-    this.knopf("online-an", 780, y, 150, 76, an ? "✓ An" : "An", einschalten, an);
-    this.knopf("online-aus", 950, y, 150, 76, an ? "Aus" : "✓ Aus", ausschalten, !an);
-    this.knopf("mehr", 330, 586, 260, 76, "Mehr dazu", () => { this.mehrBlatt = 0; this.zeigen("onlinemehr"); });
-    this.zurueckKnopf(586);
-    // Die Datenschutzerklaerung, sobald sie ausgeliefert wird (ADR 0070); sonst kein Knopf, der ins Leere fuehrt.
-    if (rechtliches().datenschutz) this.knopf("datenschutz", 950, 586, 260, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
-    return an ? 0 : 1;
+    this.tafel();
+    this.schrift(640, 124, "Online ausschalten", 42, { fett: true });
+    this.schrift(640, 178, satz, 24, { farbe: "#3a3f46", breite: 900 });
+    this.knopf("nur-aus", 400, 270, 420, 76, "Nur ausschalten", nurAus);
+    this.schrift(400, 320, nur, 21, { farbe: "#3a3f46", breite: 420, ursprung: [0.5, 0] });
+    this.knopf("aus-loeschen", 880, 270, 420, 76, "Ausschalten und online löschen", loeschen);
+    this.schrift(880, 320, weg, 21, { farbe: "#3a3f46", breite: 420, ursprung: [0.5, 0] });
+    return this.knoepfe.indexOf(this.zurueckKnopf(586));
+  }
+
+  /**
+   * ONLINE RUHT (ADR 0109): Eingeschaltet, aber ohne Einwilligung in der Fassung dieses Baus - ein
+   * Geraet von vor der Einwilligung, oder es geht seitdem mehr an den Server. Einmal je Sitzung beim
+   * Start: Das Kind gibt das Geraet weiter, ein Erwachsener sieht nach. "Später": Online ruht weiter.
+   */
+  private onlineFrageSeite(falsch: boolean): number {
+    const weiterTun = (): void => {
+      this.onlineVon = "frage";
+      this.nachSchranke = { dann: () => this.onlineOeffnen(), zurueck: "onlinefrage", auf: "weiter" };
+      this.zeigen("schranke");
+    };
+    const satz = "„Online“ ruht, bis ein Erwachsener zustimmt. Auf diesem Gerät bleibt alles.";
+    if (this.hoch) {
+      this.tafelHoch();
+      let y = this.absatz(24, "Gib das Gerät kurz deinen Eltern", 34, { fett: true }) + 16;
+      this.neu(this.add.rectangle(640, y + 62, 180, 124, 0xdff1fb).setRounded(16).setStrokeStyle(6, SCHWARZ));
+      this.profilWolf(this.neu(this.add.image(640, y + 114, WOLF, "jubel-06").setScale(this.wolfMasz * 0.8).setOrigin(this.wolfAnker.x, this.wolfAnker.y)),
+        this.eigenerLook());
+      y = this.absatz(y + 142, "Sie sollen kurz auf „Online“ schauen.", 27, { fett: true }) + 12;
+      y = this.absatz(y, satz, 22, { farbe: "#3a3f46" }) + 12;
+      if (falsch) this.falschZeile(640, Math.min(y + 24, 606));
+      this.knopf("spaeter", 515, 664, 220, 72, "Später", () => this.zeigen("start"));
+      return this.knoepfe.indexOf(this.knopf("weiter", 765, 664, 220, 72, "Weiter", weiterTun));
+    }
+    this.tafel();
+    this.schrift(640, 140, "Gib das Gerät kurz deinen Eltern", 44, { fett: true });
+    this.neu(this.add.rectangle(330, 320, 260, 180, 0xdff1fb).setRounded(20).setStrokeStyle(7, SCHWARZ));
+    this.profilWolf(this.neu(this.add.image(330, 396, WOLF, "jubel-06").setScale(this.wolfMasz * 1.15).setOrigin(this.wolfAnker.x, this.wolfAnker.y)),
+      this.eigenerLook());
+    this.schrift(820, 260, "Sie sollen kurz auf „Online“ schauen.", 32, { fett: true, breite: 560 });
+    this.schrift(820, 372, satz, 22, { farbe: "#3a3f46", breite: 560 }).setName("eltern-satz");
+    if (falsch) this.falschZeile(640, 512);
+    this.knopf("spaeter", 500, 586, 260, 84, "Später", () => this.zeigen("start"));
+    return this.knoepfe.indexOf(this.knopf("weiter", 820, 586, 320, 84, "Weiter", weiterTun));
   }
 
   /**
@@ -1689,55 +1870,81 @@ export class SzeneMenue extends Phaser.Scene {
   }
 
   /**
-   * Was der Schalter "Online" in diesem Bau anschaltet: je Funktion ein Bild,
-   * ein kurzer Satz fuer den Schalter und der genaue fuer "Mehr dazu". Die
-   * genauen Saetze sind gegen den Code und src/datenschutz.html geprueft;
-   * sie werden nur gemeinsam mit dem Verhalten geaendert.
+   * Was mit "Online" an den Server geht, in diesem Bau (ADR 0066, 0109): je Punkt ein Bild, ein kurzer
+   * Satz fuer die Einwilligung und der genaue fuer "Mehr dazu". Die Saetze sind gegen den Code und
+   * src/datenschutz.html geprueft; sie werden nur gemeinsam mit dem Verhalten geaendert - und kommt ein
+   * Punkt dazu, steigt EINWILLIGUNG_FASSUNG (logik/einwilligung.ts), damit Eltern neu gefragt werden.
    */
   private onlineTeile(): Array<{ bild: (x: number, y: number) => void; kurz: string; genau: string }> {
     const teile: Array<{ bild: (x: number, y: number) => void; kurz: string; genau: string }> = [];
     if (dienstDa()) teile.push({
-      bild: (x, y) => this.wolkeZeichnen(this.neu(this.add.graphics()), x, y, 1.5),
-      kurz: "Ihr Kind kann auf einem anderen Gerät weiterspielen.",
-      genau: "Auf einem anderen Gerät weiterspielen. Dafür liegen der ausgewürfelte Spielname, die Farbe, die Pokale und die Sachen "
-        + "aus dem Fanshop auch auf dem Server des Spiels. Echte Namen, E-Mail- und IP-Adressen liegen dort nicht.",
-    });
-    if (treffDa()) teile.push({
-      bild: (x, y) => { for (const s of [-1, 1]) this.einpassen(this.neu(this.add.image(x + s * 14, y, WOLF, "idle-00")), 30, 44).setFlipX(s > 0); },
-      kurz: "Zwei Kinder können zusammen online spielen, ohne Chat.",
-      genau: "Zu zweit online spielen. Mitspielen kann nur, wem Ihr Kind die drei Bilder sagt. Dabei gehen nur die Tasten, "
-        + "der Stand im Level, der Spielname und drei feste Zurufe wie „Super!“ hin und her. Einen Chat gibt es nicht. "
-        + "Gespeichert wird davon nichts.",
+      bild: (x, y) => this.wolkeZeichnen(this.neu(this.add.graphics()), x, y, 1.3),
+      kurz: "Weiterspielen: Profil mit ausgewürfeltem Namen, Fortschritt, Fanshop, Klasse und Jugend fürs Quiz.",
+      genau: "Auf einem anderen Gerät weiterspielen. Dafür liegen der ausgewürfelte Spielname, die Farbe, die Geheimbilder, "
+        + "die Pokale, die Sachen aus dem Fanshop und fürs Bonus-Quiz die Klasse, die Jugend und welche Fragen schon dran waren "
+        + "auch auf dem Server des Spiels. Echte Namen, E-Mail- und IP-Adressen liegen dort nicht.",
     });
     // Eingereicht wird nur ein neuer bester Lauf je Level (spiel/lauf-ablage.ts), nicht jeder geschaffte.
     if (bestenlisteDa()) teile.push({
-      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "pokal-gold")), 40, 46),
-      kurz: "Gute Läufe erscheinen mit dem ausgewürfelten Namen in der Bestenliste.",
+      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "pokal-gold")), 34, 40),
+      kurz: "Bestenliste: gute Läufe, für alle sichtbar mit dem ausgewürfelten Namen.",
       genau: "In die Bestenliste kommen. Für einen neuen besten Lauf schickt das Spiel das Level und welche Tasten wann gedrückt "
         + "waren. Der Server spielt den Lauf nach und trägt nur das Ergebnis ein, mit Spielname, Nummer und dem Wolf, "
-        + "wie er angezogen war.",
+        + "wie er angezogen war. Die Bestenliste sieht jeder, der das Spiel spielt.",
     });
-    // Der Levelmaker braucht "Online" (ADR 0094) - das stand hier nicht, und das Freischalten wirkte kaputt (Testrunde 01.01.2027).
+    if (treffDa()) teile.push({
+      bild: (x, y) => { for (const s of [-1, 1]) this.einpassen(this.neu(this.add.image(x + s * 11, y, WOLF, "idle-00")), 24, 36).setFlipX(s > 0); },
+      kurz: "Zu zweit online: Tasten und Spielname, nur während des Spiels. Kein Chat.",
+      genau: "Zu zweit online spielen. Mitspielen kann, wer die drei Bilder kennt, die Ihr Kind nennt. Dabei gehen nur die Tasten, "
+        + "der Stand im Level, der Spielname, wie der Wolf angezogen ist, und drei feste Zurufe wie „Super!“ hin und her. "
+        + "Einen Chat gibt es nicht. Gespeichert wird davon nichts.",
+    });
     // Der Markt (ADR 0099): was beim Einreichen, Bewerten, Merken und Melden hingeht. Gleich mit src/datenschutz.html.
     if (marktDa() && levelmakerSichtbar()) teile.push({
-      bild: (x, y) => this.neu(herz(this, x, y, 36, true)),
-      kurz: "Ihr Kind baut im Levelmaker eigene Level und teilt sie im Markt.",
+      bild: (x, y) => this.neu(herz(this, x, y, 30, true)),
+      kurz: "Markt: Selbst gebaute Level sieht jeder. Teilen ist an und lässt sich hier ausschalten.",
       genau: "Levelmaker und Markt. Eigene Level bauen geht nur mit „Online“. "
         + "Für ein eingereichtes Level gehen das Level und die Tasten, mit denen Ihr Kind "
-        + "es selbst geschafft hat, an den Server; dazu Bewertungen, Favoriten und Meldungen, mit Spielname und Nummer. "
-        + "Namen und Merkmale der Level kommen aus festen Wortlisten, Freitext gibt es nicht. Einreichen lässt sich unter "
-        + "„Für Erwachsene“ beim Levelmaker ausschalten.",
+        + "es selbst geschafft hat, an den Server; das Level sehen dann alle im Markt, mit Spielname. Dazu gehen Fußbälle, Favoriten "
+        + "und Meldungen hin, mit Spielname und Nummer; wem Ihr Kind Fußbälle gibt oder wen es meldet, sieht niemand sonst. "
+        + "Namen und Merkmale der Level kommen aus festen Wortlisten, Freitext gibt es nicht. Teilen ist zuerst an; "
+        + "ausschalten lässt es sich auf der Seite „Online“ oder unter „Für Erwachsene“ beim Levelmaker.",
     });
-    else if (levelmakerSichtbar()) teile.push({
-      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, "kulisse", "heuballen")), 40, 40),
-      kurz: "Ihr Kind baut im Levelmaker eigene Level.",
-      genau: "Der Levelmaker geht auf: Eigene Level bauen geht nur mit „Online“.",
+    // Die anonymen Zaehler (ADR 0103): ohne Profil, ohne IP, je Tag und Level.
+    if (dienstDa()) teile.push({
+      bild: (x, y) => {
+        const g = this.neu(this.add.graphics());
+        g.fillStyle(0x3a3f46);
+        for (const [i, hh] of [12, 22, 16].entries()) g.fillRect(x - 13 + i * 10, y + 12 - hh, 7, hh);
+      },
+      kurz: "Anonyme Zähler: wo Level zu schwer sind.",
+      genau: "Anonyme Zähler. Das Spiel zählt je Tag und Level, wie oft es versucht und geschafft wurde und wo der Wolf "
+        + "„Aus!“ war. Ohne Profil, ohne Namen, ohne IP-Adresse. Gezeigt wird eine Zahl erst ab 5 Meldungen.",
     });
+    // Die Rueckfragenummer (ADR 0102): je Profil, reist mit dem Abgleich.
+    if (dienstDa()) teile.push({
+      bild: (x, y) => { this.schrift(x, y, "#", 28, { fett: true, farbe: "#3a3f46" }); },
+      kurz: "Eine Rückfragenummer je Profil, für Ihre Fragen an den Betreiber.",
+      genau: "Die Rückfragenummer. Jedes Profil bekommt eine Nummer, die auch auf dem Server liegt. Nennen Sie sie bei Fragen "
+        + "oder für eine Löschung: Dann findet der Betreiber das Profil ohne Namen. Sie steht unter „Für Erwachsene“ bei „Profile“.",
+    });
+    // Einsicht und Korrektur durch den Betreiber (ADR 0096): Leitstand, jede Profilansicht steht im Protokoll.
+    if (dienstDa()) teile.push({
+      bild: (x, y) => {
+        const g = this.neu(this.add.graphics());
+        g.lineStyle(4, 0x3a3f46).strokeCircle(x - 3, y - 3, 9).lineBetween(x + 4, y + 4, x + 12, y + 12);
+      },
+      kurz: "Der Betreiber kann Profile ansehen und Einträge in der Bestenliste berichtigen.",
+      genau: "Einsicht. Der Betreiber kann ein Profil ansehen und korrigieren, etwa den Namen oder einen Eintrag in der "
+        + "Bestenliste, wenn Sie ihn darum bitten oder etwas nicht stimmt. Das Ansehen eines Profils wird protokolliert.",
+    });
+    // Der Levelmaker braucht "Online" (ADR 0094) - das stand hier nicht, und das Freischalten wirkte kaputt (Testrunde 01.01.2027).
     // Im Laden gibt es mehr als Kleidung: auch Augen, Fellfarbe und Fellmuster (logik/fanshop-katalog.ts).
     teile.push({
-      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, this.kappenWolf(), "idle-00")), 40, 48),
-      kurz: "Im Fanshop holt sich Ihr Kind mit seinen Punkten Sachen für den Wolf.",
-      genau: "Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe.",
+      bild: (x, y) => this.einpassen(this.neu(this.add.image(x, y, this.kappenWolf(), "idle-00")), 34, 40),
+      kurz: levelmakerSichtbar() ? "Dazu gehen Fanshop und Levelmaker auf." : "Dazu geht der Fanshop auf.",
+      genau: "Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe."
+        + (levelmakerSichtbar() && !(marktDa()) ? " Auch der Levelmaker geht auf: Eigene Level bauen geht nur mit „Online“." : ""),
     });
     return teile;
   }
@@ -1750,7 +1957,7 @@ export class SzeneMenue extends Phaser.Scene {
   private onlineWeiter(angeschaltet: boolean): void {
     if (angeschaltet && wartenderLink()) { this.zeigen("linkfrage"); this.linkEinloesen(); return; }
     switch (this.onlineVon) {
-      case "erwachsene": this.zeigen(angeschaltet ? "onlineschalter" : "erwachsene", { auf: angeschaltet ? "online-an" : "online" }); return;
+      case "erwachsene": this.zeigen(angeschaltet ? "onlineschalter" : "erwachsene", { auf: angeschaltet ? "zurueck" : "online" }); return;
       case "schonda": this.koppelEingabe = []; this.koppelMeldung = null; this.zeigen("schonda"); return;
       case "linkfrage": this.zeigen("linkfrage", { auf: "ja" }); return;
       case "bestenliste": this.scene.start("bestenliste", {}); return;
@@ -1771,6 +1978,8 @@ export class SzeneMenue extends Phaser.Scene {
       case "levelmakereltern": this.zeigen("levelmakereltern", { auf: angeschaltet ? "levelmaker-an" : "online-einschalten" }); return;
       // Aus der Ersteinrichtung (ADR 0092): zurueck auf die Elternseite, die Wahl auf dem, was jetzt gilt.
       case "einrichtung": this.zeigen("einrichtungeltern", { auf: onlineAn() ? "online-an" : "online-aus" }); return;
+      // Nach der Frage beim Start (ADR 0109): ins Menue.
+      case "frage": this.zeigen("start"); return;
     }
   }
 
@@ -1833,7 +2042,7 @@ export class SzeneMenue extends Phaser.Scene {
     const unten = (): void => {
       if (!onlineFehlt) { this.zurueckKnopf(586); return; }
       this.zurueckKnopf(586, 470);
-      this.knopf("online-einschalten", 790, 586, 320, 84, "Online einschalten", () => { this.onlineVon = "levelmakereltern"; this.zeigen("onlineschalter"); });
+      this.knopf("online-einschalten", 790, 586, 320, 84, "Online einschalten", () => { this.onlineVon = "levelmakereltern"; this.onlineOeffnen(); });
     };
     if (!marktDa()) {
       this.schrift(640, onlineFehlt ? 360 : 400, "Sonst geht der Levelmaker auf, wenn ein Kind jedes Level einmal geschafft hat. "
@@ -1876,7 +2085,7 @@ export class SzeneMenue extends Phaser.Scene {
     if (onlineFehlt) {
       this.schrift(640, y, "Bauen geht nur mit „Online“, und „Online“ ist aus.", 21, { fett: true, farbe: "#bf0b02", breite: HK.text, ursprung: [0.5, 0] })
         .setName("levelmaker-online");
-      this.knopf("online-einschalten", 640, 570, HK.breite - 80, 72, "Online einschalten", () => { this.onlineVon = "levelmakereltern"; this.zeigen("onlineschalter"); });
+      this.knopf("online-einschalten", 640, 570, HK.breite - 80, 72, "Online einschalten", () => { this.onlineVon = "levelmakereltern"; this.onlineOeffnen(); });
     }
     this.zurueckKnopf(656);
     return an ? 0 : 1;
@@ -1980,6 +2189,8 @@ export class SzeneMenue extends Phaser.Scene {
     pinFestlegen(this.eingabe);
     // Aus der Ersteinrichtung zurueck auf deren Schritt, der jetzt "festgelegt" sagt und weiterfuehrt.
     if (this.pinVon === "einrichtung") { this.zeigen("einrichtungpin", { auf: "weiter" }); return; }
+    // Vor dem Einschalten von "Online" empfohlen (ADR 0109): gleich weiter auf die Seite zum Einschalten.
+    if (this.pinVon === "online") { this.zeigen("onlineschalter", { auf: "online-an" }); return; }
     this.pinMeldung = "Gespeichert. Ab jetzt fragt die Schranke diese PIN.";
     this.zeigen("pin", { auf: "zurueck" });
   }
@@ -2641,8 +2852,12 @@ export class SzeneMenue extends Phaser.Scene {
       zeilen.push({ name: "online", wort: "Online", satz: offline ? "Gerade gibt es kein Internet. Eingeschaltet wirkt es, sobald es wieder da ist."
         : this.onlineUmfang(),
       schalter: (y) => anAus("online", y, onlineAn(),
-        () => { this.onlineVon = "einrichtung"; this.zeigen("onlineschalter"); },
-        () => { onlineSchalten(false); this.zeigen("einrichtungeltern", { auf: "online-aus" }); }) });
+        () => { this.onlineVon = "einrichtung"; this.onlineOeffnen(); },
+        // Aus: Lag schon etwas auf dem Server, erst die Frage, ob es dort geloescht werden soll (ADR 0109).
+        () => {
+          if (this.serverKopien() > 0) { this.onlineVon = "einrichtung"; this.ausVon = "einrichtungeltern"; this.zeigen("onlineaus"); return; }
+          onlineSchalten(false); this.zeigen("einrichtungeltern", { auf: "online-aus" });
+        }) });
     }
     if (t.klasse) {
       const q = quizStand(), k = q.klasse;
@@ -2869,11 +3084,14 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafel(hoch ? HK.breite : 760, hoch ? 540 : 470, y);
     this.profilBild(p.farbe, 640, y - (hoch ? 170 : 110), 64, p.id);
     this.passend(this.schrift(640, y + (hoch ? -70 : 8), `„${profilName(p)}“ löschen?`, hoch ? 36 : 40, { fett: true }), hoch ? HK.text : 700);
-    this.schrift(640, y + (hoch ? -36 : 62), zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
-      : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", hoch ? 24 : 26,
-    { farbe: "#3a3f46", breite: hoch ? HK.text : 700, ...(hoch ? { ursprung: [0.5, 0] as [number, number] } : {}) });
+    // "Auch auf dem Server" nur, wo dort eine Kopie liegt - dann auch mit Online aus. Ohne Netz steht der
+    // Auftrag in der Warteschlange und geht beim naechsten Start oder mit Internet hinaus (ADR 0109).
+    this.schrift(640, y + (hoch ? -36 : 62), dienstDa() && verbunden(p.id)
+      ? "Alle Pokale dieses Profils sind dann weg, auch auf dem Server. Ohne Internet holt das Spiel das dort nach."
+      : "Alle Pokale dieses Profils sind dann weg.", hoch ? 24 : 24,
+    { farbe: "#3a3f46", breite: hoch ? HK.text : 700, ...(hoch ? { ursprung: [0.5, 0] as [number, number] } : {}) }).setName("loeschen-satz");
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
-      void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
+      beimDienstLoeschen(p.id);        // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
       void laeufeVergessen(p.id);      // die Laeufe fuer die Bestenliste auf diesem Geraet (beim Dienst: mit dem Profil)
       profilLoeschen(p.id);
       this.profilId = null;
@@ -3250,7 +3468,9 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.seite === "pin") { this.pinMeldung = null; this.zeigen("erwachsene", { auf: "pin" }); return; }
     if (this.seite === "pinneu") {
       this.pinErst = null; this.pinMeldung = null;
-      if (this.pinVon === "einrichtung") this.zeigen("einrichtungpin", { auf: "festlegen" }); else this.zeigen("pin", { auf: "pin-neu" });
+      if (this.pinVon === "einrichtung") this.zeigen("einrichtungpin", { auf: "festlegen" });
+      else if (this.pinVon === "online") this.zeigen("onlinepin", { auf: "pin-festlegen" });
+      else this.zeigen("pin", { auf: "pin-neu" });
       return;
     }
     if (this.seite === "pinvergessen") { this.zeigen(this.vergessenZurueck.seite, this.vergessenZurueck.auf ? { auf: this.vergessenZurueck.auf } : {}); return; }
@@ -3281,7 +3501,8 @@ export class SzeneMenue extends Phaser.Scene {
     if (this.seite === "geheimfrage" || (this.seite === "codeneu" && this.nachCode)) { this.nachCodeWeiter(); return; }
     if (this.seite === "codealt") { this.zeigen("einstellungen", { auf: this.codeAltDann === "neu" ? "code-an" : "code-aus" }); return; }
     if (this.seite === "linkfrage") linkVergessen();
-    if (this.seite === "onlineschalter") { this.onlineWeiter(false); return; }
+    if (this.seite === "onlineschalter" || this.seite === "onlinepin") { this.onlineWeiter(false); return; }
+    if (this.seite === "onlineaus") { this.zeigen(this.ausVon, { auf: "online-aus" }); return; }
     if (this.seite === "schonda") { this.zeigen(this.schonDaZurueck, { auf: "schonda" }); return; }
     if (this.seite === "fernraum" || this.seite === "fernbeitreten" || this.seite === "fernende") {
       fernVergessen();

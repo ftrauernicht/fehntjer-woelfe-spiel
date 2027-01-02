@@ -134,7 +134,9 @@ try {
   const { zahl } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
   for (const z of String(zahl)) await klick("menue", `ziffer-${z}`);
   await klick("menue", "pruefen");
-  pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "onlineschalter", "nach der Schranke: der Schalter „Online“");
+  pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "onlinepin", "nach der Schranke: die Empfehlung der Eltern-PIN (ADR 0109)");
+  await klick("menue", "ohne-pin");
+  pruefe(await werten(`messhaken.scene.getScene("menue").seite`) === "onlineschalter", "„Ohne PIN weiter“: der Schalter „Online“");
   await foto("3-schalter");
   await klick("menue", "online-an");
   pruefe(await werten(`(() => { const e = JSON.parse(localStorage.getItem("fehntjer-woelfe:einstellungen")); return e.online && e.bestenliste && e.abgleich; })()`),

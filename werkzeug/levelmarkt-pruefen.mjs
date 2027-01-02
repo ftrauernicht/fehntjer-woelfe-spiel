@@ -43,7 +43,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dienstStarten } from "../server/abgleich-dienst.mjs";
 import { ABGLEICH_RECHTE, einrichten, pglite, postgres, zielAusUmgebung } from "../server/datenbank.mjs";
-import { marktUrteilEintragen, naechstesMarktLevel } from "../server/levelmarkt.mjs";
+import { levelmarktWege, marktUrteilEintragen, naechstesMarktLevel } from "../server/levelmarkt.mjs";
 import { LEVELMARKT_MIGRATIONEN_ZAHL, LEVELMARKT_RECHTE } from "../server/levelmarkt-schema.mjs";
 import { geheimnisText } from "../src/logik/kopplung.ts";
 import { bauplanLesen, bauplanPruefsumme } from "../src/logik/bauplan.ts";
@@ -455,6 +455,39 @@ try {
   const zuGross = await fetch(dienst.adresse + "/markt/einreichen", { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ polster: "x".repeat(3_000_000) }) }).catch(() => ({ status: 413 }));
   pruefe(zuGross.status === 413, "… aber nicht beliebig viel (3 MB: 413)");
+
+  // Was jeder sieht (ADR 0109): eingereicht nur auf den Tag genau, kein Ergebnis des Erbauers.
+  const TAG = 24 * 3600_000;
+  const offen = (await rufe("/markt/liste", { reiter: "neu" })).daten.karten ?? [];
+  const genau = (await db.abfrage("SELECT id, eingereicht, rang FROM markt_level WHERE status = 'offen'")).rows;
+  pruefe(offen.length > 0 && offen.every((k) => k.eingereicht % TAG === 0
+    && k.eingereicht === Math.floor(Number(genau.find((z) => z.id === k.id)?.eingereicht) / TAG) * TAG),
+    `Liste: eingereicht nur auf den Tag genau (${offen.length} Karten, Beginn des Tages UTC)`);
+  pruefe(genau.some((z) => z.rang !== null) && Number(genau[0].eingereicht) % TAG !== 0, "… intern bleibt die genaue Zeit und das Ergebnis des Erbauers");
+  const eine = (await rufe("/markt/level", { level: offen[0]?.id })).daten.karte;
+  pruefe(eine && !("erbauerSchaffte" in eine) && offen.every((k) => !("erbauerSchaffte" in k)), "weder Liste noch Level zeigen, was der Erbauer geschafft hat");
+
+  // Entfernt oder gesperrt: nach 90 Tagen endgueltig weg (ADR 0109), Stimmen und Favoriten mit.
+  const neuesLevel = async (id, profil, status, geaendert) => db.abfrage(`INSERT INTO markt_level (id, profil, bauplan, pruefsumme, typ, groesse, kulisse,
+      name_eigenschaft, name_ding, status, eingereicht, geaendert) VALUES ($1, $2, '{}', $1, 'allein', 250, 'fehn', 1, 1, $3, $4, $4)`, [id, profil, status, geaendert]);
+  const f = await profil("markt0ffff06"), g = await profil("markt0gggg07"), h = await profil("markt0hhhh08");
+  await neuesLevel("alt0entf01", f.id, "entfernt", uhr - 91 * TAG);
+  await neuesLevel("neu0entf02", f.id, "entfernt", uhr - 89 * TAG);
+  await neuesLevel("alt0offen3", f.id, "offen", uhr - 400 * TAG);
+  await neuesLevel("alt0ausbl4", f.id, "ausgeblendet", uhr - 91 * TAG);
+  await neuesLevel("gesp0alt05", g.id, "offen", uhr - 10 * TAG);
+  await neuesLevel("gesp0neu06", h.id, "offen", uhr - 10 * TAG);
+  await neuesLevel("mit0gesp07", f.id, "offen", uhr - 10 * TAG);
+  await db.abfrage("UPDATE markt_level SET miterbauer = $1 WHERE id = 'mit0gesp07'", [g.id]);
+  await db.abfrage("INSERT INTO markt_sperre (profil, seit) VALUES ($1, $2), ($3, $4)", [g.id, uhr - 91 * TAG, h.id, uhr - 89 * TAG]);
+  await db.abfrage("INSERT INTO markt_favorit (level_id, profil, zeit) VALUES ('alt0entf01', $1, $2)", [h.id, uhr]);
+  await levelmarktWege({ db, uhr: () => uhr, anmelden: null, Fehler: Error, zaehler: () => ({ zaehlen: () => 0, aufraeumen() {} }) }).aufraeumen();
+  const bleibt = new Set((await db.abfrage("SELECT id FROM markt_level WHERE id IN ('alt0entf01', 'neu0entf02', 'alt0offen3', 'alt0ausbl4', 'gesp0alt05', 'gesp0neu06', 'mit0gesp07')")).rows.map((z) => z.id));
+  pruefe(!bleibt.has("alt0entf01") && bleibt.has("neu0entf02") && await zaehle("markt_favorit", "WHERE level_id = 'alt0entf01'") === 0,
+    "vom Betreiber entfernt: nach 90 Tagen endgueltig geloescht (mit Favoriten), nach 89 noch da");
+  pruefe(!bleibt.has("gesp0alt05") && !bleibt.has("mit0gesp07") && bleibt.has("gesp0neu06"),
+    "Erbauer (oder Miterbauer) seit mehr als 90 Tagen gesperrt: seine Level sind weg; seit 89 Tagen: noch da");
+  pruefe(bleibt.has("alt0offen3") && bleibt.has("alt0ausbl4"), "offene Level bleiben, auch alte; ausgeblendete (Betreiber hat noch nicht entschieden) ebenso");
 } finally {
   await dienst.schliessen();
 }

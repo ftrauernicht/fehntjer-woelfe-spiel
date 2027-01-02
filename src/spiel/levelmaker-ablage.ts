@@ -18,11 +18,10 @@
  */
 import { LEVEL_LISTE } from "../logik/level-liste.js";
 import { freischaltung, type Freischaltung } from "../logik/levelmaker-frei.js";
-import { einstellungen } from "./einstellungen.js";
 import { geschafft } from "./erfolge-ablage.js";
 import { betreiber } from "./betreiber-ablage.js";
 import { levelmakerFrei } from "../logik/betreiber.js";
-import { onlineGebaut } from "./online.js";
+import { onlineAn, onlineGebaut } from "./online.js";
 import { ENTWURF_SCHLUESSEL, gespeichert, teilLesen, teilSchreiben } from "./profil-ablage.js";
 
 const AUS = "fehntjer-woelfe:levelmaker-aus";
@@ -78,7 +77,7 @@ export function levelmakerStand(): Freischaltung {
  * oeffnen kann, waere eine Luege (wie beim Fanshop, spiel/online.ts).
  */
 export const levelmakerOnline = (): boolean => !(import.meta.env.DEV && pruefOnline !== null ? pruefOnline : onlineGebaut())
-  || einstellungen().online;
+  || onlineAn();
 
 /**
  * Nur im Entwicklungsbau: so tun, als haette der Bau Online (werkzeug/levelmaker-pruefen.mjs

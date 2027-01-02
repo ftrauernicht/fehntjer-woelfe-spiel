@@ -163,8 +163,13 @@ mit der Lösung. Zu zweit gibt es kein Quiz. Klasse und Quiz an oder aus stehen 
 
 **Online.** Ein Schalter hinter der Elternschranke, zuerst aus, schaltet alles an, was der Bau
 kennt: Weiterspielen auf anderen Geräten, Online zu zweit, die Bestenliste, Levelmaker, Markt und
-den Fanshop. Die Seite erklärt Eltern ohne Fachwörter, was dabei ins Internet geht, und sagt bei
-„Aus“, ob trotzdem Fehlerberichte gehen. Ist er aus, sagen Fanshop, Levelmaker, Markt, Bestenliste
+den Fanshop. Die Seite ist die Einwilligung der Eltern: Sie zählt vor dem Einschalten ohne
+Fachwörter auf, was an den Server geht, der Knopf heißt „Ich bin erwachsen und schalte Online ein“,
+und das Gerät merkt sich Zeitpunkt und Fassung, ohne sie zu senden. Ohne Einwilligung zur aktuellen
+Fassung ruht „Online“, und das Spiel bittet beim Start einmal die Eltern. Ohne Eltern-PIN empfiehlt
+es vorher, eine festzulegen. Beim Ausschalten wählen Eltern, ob die Kopie auf dem Server bleibt oder
+gleich gelöscht wird; Löschaufträge wiederholt das Spiel, bis der Dienst sie bestätigt
+([0109](decisions/0109-einwilligung-und-sicheres-loeschen.md)). Ist er aus, sagen Fanshop, Levelmaker, Markt, Bestenliste
 und „Ich hab schon einen Wolf“ dem Kind: „Dafür muss ein Erwachsener „Online“ einschalten.“
 ([0066](decisions/0066-ein-schalter-online.md), [0107](decisions/0107-elternseiten-hochkant-und-testrunde.md)). Ein Bau ohne Dienste hat keinen Schalter, und der
 Fanshop ist offen.
@@ -258,7 +263,7 @@ Spiel keine Online-Funktion und fragt kein Netz.
 
 **Offen:**
 
-- Rechtsgrundlage, Prüfung der Datenschutzerklärung (Entwurf in `src/datenschutz.html`) und Einwilligung: vor dem Ende des PoC ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
+- Rechtsgrundlage und Prüfung der Datenschutzerklärung (Entwurf in `src/datenschutz.html`): vor dem Ende des PoC; die Einwilligung steht ([0109](decisions/0109-einwilligung-und-sicheres-loeschen.md)) ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md), [0070](decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 - Überwachung von Dienst und Treff von außen ([0064](decisions/0064-online-funktionen-als-poc-im-betrieb.md))
 - Läufe aus Firefox und Safari im Betrieb beobachten ([0060](decisions/0060-weltweite-bestenliste.md))
 - Ob das eingebettete Spiel dieselben Profile sieht wie der direkte Aufruf, ist ungeprüft ([0054](decisions/0054-spiel-und-abgleich-im-eigenen-betrieb.md))

@@ -24,6 +24,10 @@ import {
   type Koppelzeichen, type Verbindung,
 } from "../logik/kopplung.js";
 import { einstellungen } from "./einstellungen.js";
+import { einwilligungGiltHier } from "./einwilligung.js";
+import {
+  auftragDazu, auftraegeAbarbeiten, auftraegeLesen, auftraegeText, type Loeschauftrag,
+} from "../logik/loeschauftraege.js";
 import { aktiv, beiWechsel, gespeichert, profile, profilTeilLesen, profilTeilSchreiben, standLesen, standSchreiben } from "./profil-ablage.js";
 
 const DIENST = (import.meta.env.VITE_ABGLEICH_DIENST ?? "").trim().replace(/\/+$/, "");
@@ -32,8 +36,11 @@ const TEIL = "abgleich";
 
 /** Gibt es die Funktion in diesem Bau und diesem Start? Sonst keine Knoepfe dafuer. */
 export const dienstDa = (): boolean => DIENST !== "" && !DIREKT;
-/** Und ist sie auf diesem Geraet eingeschaltet? Das macht der Schalter "Online" (ADR 0066, spiel/online.ts). */
-export const eingeschaltet = (): boolean => dienstDa() && einstellungen().online;
+/**
+ * Und ist sie auf diesem Geraet eingeschaltet? Das macht der Schalter "Online" (ADR 0066, spiel/online.ts) -
+ * und es gibt eine Einwilligung in der Fassung dieses Baus (ADR 0109). Fehlt sie, ruht alles.
+ */
+export const eingeschaltet = (): boolean => dienstDa() && einstellungen().online && einwilligungGiltHier();
 export const dienstAdresse = (): string => DIENST;
 
 // --- DIE VERBINDUNG JE PROFIL ---------------------------------------------------
@@ -95,6 +102,9 @@ function schreiben(stand: ProfilStand, waehlen: boolean): boolean {
 async function einmal(id: string): Promise<Zustand> {
   const gesendet = standLesen(id);
   if (!gesendet) return "aus";
+  // Steht fuer dieses Profil noch ein Loeschauftrag an (ADR 0109), erst loeschen, dann neu anlegen:
+  // sonst traefe das neue Geheimnis auf die alte Kopie (403), und das Profil waere getrennt.
+  if (loeschenAnstehend(id)) return "offen";
   let v = verbindung(id);
   if (v?.getrennt) return "getrennt";
   if (!v) { v = { geheimnis: neuesGeheimnis() }; if (!verbindungMerken(id, v)) return "offen"; }
@@ -209,11 +219,102 @@ export async function karteErneuern(id: string): Promise<boolean> {
   return r.status === 200 && verbindungMerken(id, { ...v, geheimnis: neu });
 }
 
-/** Beim Loeschen eines Profils: auch beim Dienst. Ohne Netz bleibt es dort bis zur Aufraeumfrist. */
-export async function beimDienstLoeschen(id: string): Promise<void> {
+// --- LOESCHEN BEIM DIENST (ADR 0109) ---------------------------------------------------
+
+/**
+ * Die Warteschlange der Loeschauftraege: ein eigener Schluessel fuer das Geraet, nicht im Profil -
+ * das Profil ist ja oft schon weg, wenn der Auftrag endlich durchgeht. Regel und Antworten in
+ * logik/loeschauftraege.ts. Gesendet wird auch bei "Online" aus: Loeschen ist nie ein neues Datum
+ * auf dem Server, nur das Ende eines alten.
+ */
+export const LOESCHEN_SCHLUESSEL = "fehntjer-woelfe:loeschen";
+/** Solange etwas ansteht, so oft ein neuer Versuch - und jedes Mal, wenn der Browser wieder Netz meldet. */
+export const LOESCHEN_TAKT_MS = 10 * 60_000;
+
+const loeschLesen = (): string | null => { try { return localStorage.getItem(LOESCHEN_SCHLUESSEL); } catch { return null; } };
+const loeschSchreiben = (text: string | null): void => {
+  try { if (text) localStorage.setItem(LOESCHEN_SCHLUESSEL, text); else localStorage.removeItem(LOESCHEN_SCHLUESSEL); } catch { /* gesperrt */ }
+};
+const anstehend = (): Loeschauftrag[] => auftraegeLesen(loeschLesen());
+/** Wie viele Loeschauftraege noch nicht beim Dienst angekommen sind (fuer die Elternseiten). */
+export const loeschenOffen = (): number => anstehend().length;
+const loeschenAnstehend = (id: string): boolean => anstehend().some((a) => a.id === id);
+
+/** Verbunden heisst: Dieses Geraet hat ein Geheimnis fuer das Profil, das noch gilt. Dann liegt dort (vielleicht) eine Kopie. */
+export const verbunden = (id: string): boolean => { const v = verbindung(id); return !!v && !v.getrennt; };
+
+let takt: ReturnType<typeof setInterval> | null = null;
+let loeschtGerade: Promise<void> | null = null;
+/**
+ * Alle anstehenden Auftraege einmal schicken. Mehrfach rufen schadet nicht (laeuft schon einer, wird
+ * gewartet). Zwischen Tabs verhindert eine Web-Sperre, dass zwei gleichzeitig senden; wo es sie nicht
+ * gibt, ist es auch nicht schlimm - der zweite bekommt 410 und ist damit fertig.
+ */
+export function loeschenNachholen(): Promise<void> {
+  if (!dienstDa()) return Promise.resolve();
+  if (loeschtGerade) return loeschtGerade;
+  const einmal = async (): Promise<void> => {
+    const { erledigt, offen } = await auftraegeAbarbeiten({
+      lesen: loeschLesen, schreiben: loeschSchreiben,
+      senden: async (a) => (await anfrage("/profil", "DELETE", { id: a.id, geheimnis: a.geheimnis })).status,
+    });
+    taktStellen(offen > 0);
+    // War Online an und gibt es das Profil noch (online geloescht, nicht das Profil), jetzt neu anlegen.
+    for (const a of erledigt) if (profile().liste.some((p) => p.id === a.id)) void abgleichBald(a.id);
+    if (erledigt.length) melden();
+  };
+  const sperre = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  loeschtGerade = (sperre ? sperre.request(LOESCHEN_SCHLUESSEL, { ifAvailable: true }, (l) => (l ? einmal() : undefined)).then(() => undefined) : einmal())
+    .catch(() => undefined).finally(() => { loeschtGerade = null; });
+  return loeschtGerade;
+}
+
+function taktStellen(an: boolean): void {
+  if (an && !takt) takt = setInterval(() => void loeschenNachholen(), LOESCHEN_TAKT_MS);
+  else if (!an && takt) { clearInterval(takt); takt = null; }
+}
+
+/** Einen Auftrag dazulegen und gleich versuchen. */
+function vormerken(id: string, geheimnis: string): void {
+  loeschSchreiben(auftraegeText(auftragDazu(anstehend(), { id, geheimnis, seit: Date.now() })));
+  taktStellen(true);
+  void loeschenNachholen();
+}
+
+/**
+ * Beim Loeschen eines Profils: auch beim Dienst, ueber die Warteschlange. Liest das Geheimnis sofort -
+ * danach darf das Profil samt seinem Teil "abgleich" verschwinden.
+ */
+export function beimDienstLoeschen(id: string): void {
   const v = verbindung(id);
   if (!v || v.getrennt || !dienstDa()) return;
-  await anfrage("/profil", "DELETE", { id, geheimnis: v.geheimnis });
+  vormerken(id, v.geheimnis);
+}
+
+/**
+ * "Ausschalten und online loeschen": Jedes verbundene Profil dieses Geraets wird beim Dienst geloescht;
+ * auf dem Geraet bleibt es. Die Verbindung (das Geheimnis) ist danach weg - schaltet jemand "Online"
+ * spaeter wieder ein, legt der erste Abgleich mit einem neuen Geheimnis eine neue Kopie an (der Dienst
+ * laesst das nach dem Loeschen nur mit einem anderen Geheimnis zu). Gibt zurueck, wie viele es waren.
+ */
+export function onlineKopienLoeschen(): number {
+  if (!dienstDa()) return 0;
+  let n = 0;
+  for (const p of profile().liste) {
+    const v = verbindung(p.id);
+    if (!v || v.getrennt) continue;
+    loeschSchreiben(auftraegeText(auftragDazu(anstehend(), { id: p.id, geheimnis: v.geheimnis, seit: Date.now() })));
+    profilTeilSchreiben(p.id, TEIL, "");
+    n++;
+  }
+  if (n) { taktStellen(true); void loeschenNachholen(); melden(); }
+  return n;
+}
+
+// Beim Start und immer, wenn der Browser wieder Netz meldet: was noch ansteht, nachholen.
+if (dienstDa()) {
+  queueMicrotask(() => void loeschenNachholen());
+  addEventListener("online", () => void loeschenNachholen());
 }
 
 // --- DIE KARTE ALS LINK ---------------------------------------------------------------

@@ -173,9 +173,15 @@ export async function dienstStarten({
   /** Darf diese Anfrage an dieses Profil? Sonst 403 (falsches Geheimnis), 404, 410 (geloescht). `sperren`: Zeile fuer die Transaktion festhalten. */
   async function anmelden(q, id, geheimnis, { darfFehlen = false, sperren = false } = {}) {
     if (!istId(id) || !istGeheimnis(geheimnis)) throw new Fehler(400, "ID oder Geheimnis fehlt");
-    if ((await q("SELECT 1 FROM abgleich_geloescht WHERE id_hash = $1", [idHash(id)])).rows.length) throw new Fehler(410, "Profil geloescht");
+    // Das Grab eines geloeschten Profils: Wer das Geheimnis von damals hat (ein zweites Geraet, ein alter
+    // Tab), bekommt 410 und legt es nicht wieder an. Nur der erste Abgleich mit einem NEUEN Geheimnis darf
+    // neu anfangen - so nach "Online ausschalten und online loeschen" und spaeterem Wiedereinschalten
+    // (ADR 0109). Ein Grab ohne Hash (von vor dieser Regel) sperrt wie bisher.
+    const grab = (await q("SELECT hash FROM abgleich_geloescht WHERE id_hash = $1", [idHash(id)])).rows[0];
+    if (grab && (!darfFehlen || !grab.hash || gleich(grab.hash, hashText(geheimnis)))) throw new Fehler(410, "Profil geloescht");
     const zeile = (await q(`SELECT hash, stand FROM abgleich_profil WHERE id = $1${sperren ? " FOR UPDATE" : ""}`, [id])).rows[0];
     if (!zeile) { if (darfFehlen) return null; throw new Fehler(404, "Profil unbekannt"); }
+    if (grab) throw new Fehler(410, "Profil geloescht");
     if (!gleich(zeile.hash, hashText(geheimnis))) throw new Fehler(403, "Geheimnis stimmt nicht");
     return zeile;
   }
@@ -194,6 +200,8 @@ export async function dienstStarten({
         const r = await q("INSERT INTO abgleich_profil (id, hash, stand, abgleich) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING",
           [id, hashText(geheimnis), standText(geprueft), uhr()]);
         if (r.rowCount === 0) throw new Fehler(409, "Gerade angelegt - bitte noch einmal");
+        // Neu angelegt nach einem Grab (ADR 0109): Das Grab hat seinen Zweck erfuellt.
+        await q("DELETE FROM abgleich_geloescht WHERE id_hash = $1", [idHash(id)]);
         return { stand: geprueft };
       }
       const alt = ohneBetreiber(standPruefen(JSON.parse(zeile.stand), id));
@@ -238,11 +246,13 @@ export async function dienstStarten({
     }),
     "DELETE /profil": async ({ id, geheimnis }) => {
       await db.transaktion(async (q) => {
-        await anmelden(q, id, geheimnis, { sperren: true });
+        const zeile = await anmelden(q, id, geheimnis, { sperren: true });
         await q("DELETE FROM abgleich_profil WHERE id = $1", [id]);
         await q("DELETE FROM abgleich_kopplung WHERE id = $1", [id]);
-        // Ein Grab, damit ein zweites Geraet das Profil nicht beim naechsten Abgleich wieder anlegt.
-        await q("INSERT INTO abgleich_geloescht (id_hash, zeit) VALUES ($1, $2) ON CONFLICT (id_hash) DO UPDATE SET zeit = $2", [idHash(id), uhr()]);
+        // Ein Grab, damit ein zweites Geraet das Profil nicht beim naechsten Abgleich wieder anlegt. Mit dem
+        // Hash des Geheimnisses von damals: Nur ein neues Geheimnis darf neu anfangen (ADR 0109, `anmelden`).
+        await q("INSERT INTO abgleich_geloescht (id_hash, zeit, hash) VALUES ($1, $2, $3) ON CONFLICT (id_hash) DO UPDATE SET zeit = $2, hash = $3",
+          [idHash(id), uhr(), zeile.hash]);
       });
       // Erst nach dem Loeschen, ausserhalb der Transaktion: Scheitert es, bleibt das Profil trotzdem weg.
       await leitstandProtokollLeeren(db, ls.schema);
@@ -256,13 +266,15 @@ export async function dienstStarten({
 
   // Die Bestenliste (ADR 0060): eigene Wege, nur wenn eingeschaltet. Die Tabelle legt
   // die Migration immer an; ohne die Wege bleibt sie leer.
-  const liste = bestenliste ? bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler,
-    betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) }) : null;
-  if (liste) Object.assign(WEGE, liste.wege);
+  // Aufgeraeumt wird auch, wenn die Wege aus sind (ADR 0109): Was vorher eingereicht wurde, haelt sich an
+  // dieselben Fristen, statt liegen zu bleiben, bis jemand die Funktion wieder einschaltet.
+  const liste = bestenlisteWege({ db, uhr, grenzen: bestenlisteGrenzen, anmelden, Fehler, zaehler,
+    betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) });
+  if (bestenliste) Object.assign(WEGE, liste.wege);
   // Der Markt (ADR 0099): ebenso. Die Tabellen legt levelmarkt-schema.mjs immer an.
-  const levelmarkt = markt ? levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler,
-    betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) }) : null;
-  if (levelmarkt) Object.assign(WEGE, levelmarkt.wege);
+  const levelmarkt = levelmarktWege({ db, uhr, grenzen: marktGrenzen, anmelden, Fehler, zaehler,
+    betreiberNamen: (q, ids) => betreiberNamen(q, ls.schema, ids) });
+  if (markt) Object.assign(WEGE, levelmarkt.wege);
   // Fehlerberichte (ADR 0088): Annehmen immer, Lesen nur mit Token. Eigene Grenzen ohne IP (siehe dort).
   const fehler = fehlerWege({ db, uhr, grenzen: fehlerGrenzen, token: fehlerToken, Fehler, zaehler });
   await fehler.aufraeumen();
@@ -274,7 +286,7 @@ export async function dienstStarten({
   const ohneIp = (weg) => weg === "POST /fehler" || weg === "GET /fehler/uebersicht" || weg === "POST /statistik";
   /** Wie gross ein Koerper sein darf: ein Lauf ist groesser als ein Stand, ein Fehlerbericht klein. */
   const hoechstens = (weg) => (weg === "POST /fehler" ? fehler.hoechstens : weg === "POST /statistik" ? statistik.hoechstens
-    : levelmarkt?.hoechstens(weg) ?? (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
+    : (markt ? levelmarkt.hoechstens(weg) : null) ?? (weg === "POST /bestenliste/lauf" ? LAUF_HOECHSTENS_BYTES : STAND_HOECHSTENS) + 4096);
 
   /**
    * CORS: Nur eine Herkunft aus der Liste bekommt sich selbst zurueck, nie "*".
@@ -336,8 +348,8 @@ export async function dienstStarten({
   const zeitgeber = setInterval(() => {
     void aufraeumen().catch((f) => console.error("Aufraeumen:", f.message));
     proMinute.aufraeumen(); koppelnIp.aufraeumen(); koppelnFehler.aufraeumen();
-    if (liste) void liste.aufraeumen().catch((f) => console.error("Aufraeumen Bestenliste:", f.message));
-    if (levelmarkt) void levelmarkt.aufraeumen().catch((f) => console.error("Aufraeumen Markt:", f.message));
+    void liste.aufraeumen().catch((f) => console.error("Aufraeumen Bestenliste:", f.message));
+    void levelmarkt.aufraeumen().catch((f) => console.error("Aufraeumen Markt:", f.message));
     void fehler.aufraeumen().catch((f) => console.error("Aufraeumen Fehlerberichte:", f.message));
     fehler.raeumeZaehler();
     void statistik.aufraeumen().catch((f) => console.error("Aufraeumen Statistik:", f.message));

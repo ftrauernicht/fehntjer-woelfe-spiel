@@ -389,6 +389,8 @@ Handballen oder ein zweiter Finger schluckt keinen Tipp (vier Zeiger von Anfang 
 | Schlüssel | |
 |---|---|
 | `fehntjer-woelfe:einstellungen` | Hintergrund, Knöpfe zum Antippen, „Online“ und ob es das Bonus-Quiz gibt, für das ganze Gerät; dazu `abgleich` und `bestenliste` gleich `online`, für ältere Fassungen ([ADR 0066](../decisions/0066-ein-schalter-online.md)) |
+| `fehntjer-woelfe:einwilligung` | wann und zu welcher Fassung der Seite „Online einschalten?“ ein Erwachsener eingewilligt hat; nur auf dem Gerät, nie gesendet. Ohne sie, oder zu einer älteren Fassung, ruht „Online“ ([ADR 0109](../decisions/0109-einwilligung-und-sicheres-loeschen.md)) |
+| `fehntjer-woelfe:loeschen` | Löschaufträge an den Abgleich-Dienst (Profil-ID und Geheimnis), bis der Dienst sie bestätigt; danach ist der Schlüssel weg ([ADR 0109](../decisions/0109-einwilligung-und-sicheres-loeschen.md)) |
 | `fehntjer-woelfe:profile` | die Profile (höchstens 8) und wer gerade spielt ([ADR 0047](../decisions/0047-profile-auf-dem-geraet.md)) |
 | `fehntjer-woelfe:profil:<id>:erfolge` | der Fortschritt eines Profils; weitere Teile eines Kindes liegen daneben, etwa `…:fanshop` (mit dem Bonuskonto aus dem Quiz), `…:zusammen` (zu zweit geschafft, [ADR 0078](../decisions/0078-punkte-fuer-gemeinsam-geschaffte-level.md)) und `…:quiz` (Klasse und Lernkartei, [ADR 0087](../decisions/0087-bonus-quiz-nach-dem-level.md)) |
 | `fehntjer-woelfe:profil:<id>:abgleich` | Geheimnis und letzter Abgleich des Profils; bleibt auf dem Gerät ([ADR 0052](../decisions/0052-weiterspielen-auf-anderen-geraeten.md)) |

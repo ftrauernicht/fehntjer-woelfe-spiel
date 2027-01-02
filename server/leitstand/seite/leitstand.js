@@ -972,6 +972,7 @@ function protokollListe(eintraege, neu = null) {
       e.ziel_art === "profil" && e.zielName ? ` · ${e.zielName} #${e.zielNummer}` : "",
       e.ziel_art === "markt-level" && e.levelTitel ? ` · Level „${e.levelTitel}“` : "",
       e.ziel_art === "profil-geloescht" ? " · Profil inzwischen gelöscht" : "",
+      e.ziel_art === "lauf-geloescht" ? " · Eintrag inzwischen gelöscht" : "",
       e.grund ? ` · ${Object.hasOwn(GRUND, e.grund) ? GRUND[e.grund] : e.grund}` : ""),
     e.zurueckgenommen ? el("div", { class: "leise klein" }, "zurückgenommen") : null,
     neu && UMKEHRBAR.has(e.aktion) && e.nachher && e.ziel && !e.zurueckgenommen ? el("div", { class: "knopfreihe klein-knoepfe" }, knopf("Rückgängig", () => zuruecknehmenDialog(e.nr, neu))) : null)));
