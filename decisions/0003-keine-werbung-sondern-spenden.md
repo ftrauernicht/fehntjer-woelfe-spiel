@@ -106,3 +106,16 @@ Sponsoren voraus. **Einnahmen gingen an den Verein.**
 
 - Sponsorenflächen als eigenes Thema, nach dem Gespräch mit dem Verein
 - Vereins-Spendenweg beim Verein erfragen, nicht erfinden
+
+## Nachtrag 2027-01-02: beide Wege eingerichtet
+
+- **Für die Entwicklung:** ein PayPal.me-Link des Betreibers. Die Karte sagt weiter, dass das Geld
+  privat an den Macher geht und nicht an den Verein.
+- **Für den SV Großefehn:** Der Verein hat auf seiner Website keinen eigenen Spendenweg (kein
+  Konto, kein Zahlungsdienst). Die Karte führt deshalb zur Seite des Fördervereins des
+  Fußballsports in Großefehn, der nach eigener Angabe auch den Jugendbereich unterstützt. Der Text
+  der Karte lautet jetzt „Geht an den Förderverein des SV Großefehn, der auch die Jugend
+  unterstützt.“ statt „direkt an den Verein“, weil der Förderverein ein eigener Verein ist.
+- Beide Adressen sind Repo-Variablen (`SPENDE_ENTWICKLUNG`, `SPENDE_VEREIN`) und kommen beim Bauen
+  des Images ins Spiel (ADR 0070). Nennt der Förderverein später eine Spendenseite oder einen
+  Zahlungslink, wird nur die Variable geändert.
