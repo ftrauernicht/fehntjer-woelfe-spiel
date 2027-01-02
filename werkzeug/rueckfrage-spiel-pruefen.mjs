@@ -113,6 +113,8 @@ async function geraet({ breite, hoehe, mobil, online }) {
   await s("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: mobil,
     screenOrientation: { type: "landscapePrimary", angle: mobil ? 90 : 0 } });
   const speicher = { [INDEX_SCHLUESSEL]: JSON.stringify(stand), "fehntjer-woelfe:einstellungen": JSON.stringify({ online }),
+    // Online an heisst: mit Einwilligung in der Fassung dieses Baus (ADR 0109).
+    ...(online ? { "fehntjer-woelfe:einwilligung": JSON.stringify({ fassung: 1, zeit: Date.now() }) } : {}),
     [schluessel(ID1, "betreiber")]: betreiber(gut), [schluessel(ID2, "betreiber")]: betreiber(falsch) };
   await s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { if (location.protocol !== "http:" || localStorage.getItem(${jsWert(INDEX_SCHLUESSEL)})) return;
     for (const [k, v] of Object.entries(${jsWert(speicher)})) localStorage.setItem(k, v); })();` });

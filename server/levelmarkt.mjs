@@ -46,7 +46,7 @@
  * Halter ohne seinen Namen; wird der Halter geloescht, geht das Level (wie in ADR 0099).
  */
 import { randomBytes } from "node:crypto";
-import { anzeigeName, rangAusWert, rangWert } from "../src/logik/bestenliste.ts";
+import { anzeigeName, rangWert } from "../src/logik/bestenliste.ts";
 import { einreichungPruefen } from "../src/logik/levelmarkt-einreichen.ts";
 import {
   BELIEBT, BESTE, istMarktId, MARKT, MARKT_ID_ZEICHEN, MELDEGRUENDE, REITER, TYPEN,
@@ -70,6 +70,11 @@ export const LEVELMARKT_GRENZEN = {
   bewertenJeIp: 300,
   /** Abgelehnte Level: so lange sieht der Erbauer noch, warum. */
   abgelehntBehaltenMs: 7 * 24 * 3600 * 1000,
+  /**
+   * Vom Betreiber entfernte Level und die Level gesperrter Erbauer (ADR 0101): so lange bleiben sie fuer
+   * den Leitstand stehen (Zurueckholen, Entsperren, Nachfragen), dann sind sie endgueltig weg (ADR 0109).
+   */
+  entferntBehaltenMs: 90 * 24 * 3600 * 1000,
   /** Zusagen fuers gemeinsame Bauen (ADR 0102): so viele je Profil und Stunde, und so lange gelten sie. */
   zusagenJeStunde: 20,
   zusageGiltMs: 30 * 24 * 3600 * 1000,
@@ -96,19 +101,22 @@ function standProfil(stand) {
  * (Map Profil -> Name, betreiber-teil.mjs `betreiberNamen`) - sie gelten fuer Erbauer und Miterbauer
  * wie in der Bestenliste, sonst der Name aus der Wortliste (ADR 0099, Nachtrag "Namen vom Betreiber").
  */
+const TAG_MS = 24 * 3600 * 1000;
 function karteAus(z, ich = null, namen = new Map()) {
   const profil = standProfil(z.stand);
   const k = {
     id: z.id, name: [Number(z.name_eigenschaft), Number(z.name_ding)], typ: z.typ, groesse: Number(z.groesse), kulisse: z.kulisse,
     merkmale: z.merkmale ? z.merkmale.split(",").map(Number) : [], erbauer: anzeigeName(profil, z.profil, namen.get(z.profil) ?? null),
     ...(z.miterbauer ? { miterbauer: anzeigeName(standProfil(z.mit_stand), z.miterbauer, namen.get(z.miterbauer) ?? null) } : {}),
-    summe: Number(z.summe ?? 0), stimmen: Number(z.stimmen ?? 0), eingereicht: Number(z.eingereicht),
+    // Wann eingereicht, nur auf den Tag genau (UTC): Die genaue Zeit ordnet intern, hinaus geht sie nicht (ADR 0109).
+    summe: Number(z.summe ?? 0), stimmen: Number(z.stimmen ?? 0), eingereicht: Math.floor(Number(z.eingereicht) / TAG_MS) * TAG_MS,
   };
   if (ich !== null && (z.profil === ich || z.miterbauer === ich)) Object.assign(k, { eigen: true, status: z.status, ...(z.grund ? { grund: z.grund } : {}) });
   if (ich !== null && z.miterbauer === ich && z.profil !== ich) k.ichMit = true;
   if (z.favorit) k.favorit = true;
   if (z.meine_stimme) k.meineStimme = Number(z.meine_stimme);
-  if (z.rang !== null && z.rang !== undefined) k.erbauerSchaffte = { rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms };
+  // Was der Erbauer beim Einreichen geschafft hat, geht nicht mehr hinaus (ADR 0109): Das Spiel zeigt es nirgends,
+  // und eine Zeit je Level und Kind ist mehr, als der Markt braucht. Der Leitstand sieht es weiter.
   return k;
 }
 
@@ -341,6 +349,11 @@ export function levelmarktWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehle
     /** Stuendlich: abgelehnte Level nach ihrer Frist weg; Zaehler im Speicher aufraeumen. */
     async aufraeumen() {
       await db.abfrage("DELETE FROM markt_level WHERE status = 'abgelehnt' AND geaendert < $1", [uhr() - G.abgelehntBehaltenMs]);
+      // Entfernt oder gesperrt seit mehr als 90 Tagen: endgueltig loeschen, samt Stimmen, Favoriten und Meldungen (CASCADE).
+      const frist = uhr() - G.entferntBehaltenMs;
+      await db.abfrage("DELETE FROM markt_level WHERE status = 'entfernt' AND geaendert < $1", [frist]);
+      await db.abfrage(`DELETE FROM markt_level l WHERE EXISTS (SELECT 1 FROM markt_sperre s
+                          WHERE (s.profil = l.profil OR s.profil = l.miterbauer) AND s.seit < $1)`, [frist]);
       await db.abfrage("DELETE FROM markt_zusage WHERE bis <= $1", [uhr()]);
       for (const z of [einreichenIp, meldenIp, bewertenIp, bewertenProfil, zusageProfil]) z.aufraeumen();
     },

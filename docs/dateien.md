@@ -91,6 +91,8 @@ werkzeug/        freistellen.mjs    Figur aus dem Szenenbild loesen
                                     Sprungregel umschreiben, ohne neu zu lernen (ADR 0082)
                  bestenliste-einheit.mjs Bestenliste ohne Browser: Format, Urteil,
                                     Rangfolge, Namen (CI, ADR 0060)
+                 loeschauftraege-pruefen.mjs Loeschauftraege und Einwilligung ohne
+                                    Browser: Antworten, zwei Tabs, Fassung (CI, ADR 0109)
                  bestenliste-laeufe.mjs echte Laeufe aus Archiv und Folgen zu zweit,
                                     dazu Faelschungen - fuer die Pruefungen
                  bauplan-einheit.mjs strenger Leser mit boesen Eingaben, Gleichheit aller
@@ -248,6 +250,8 @@ src/logik/       werte.ts     alle Spielwerte, hergeleitet und nachgemessen
                  abgleich.ts  zwei Stände eines Profils ohne Konflikt zusammenführen (ADR 0047, 0052)
                  betreiber.ts der Teil „betreiber“: Namensregel, strenges Lesen, Bauen, gesetzte Werte über dem Gespielten (ADR 0096)
                  kopplung.ts  was Spiel und Abgleich-Dienst teilen: Kurzcode, Geheimnis, Kartenlink, Prüfung (ADR 0052)
+                 loeschauftraege.ts die Warteschlange der Löschaufträge: lesen, dazu, weg, abarbeiten bis 200/404/410 (ADR 0109)
+                 einwilligung.ts die Einwilligung zu „Online“: Fassung und Zeitpunkt, gilt sie für diesen Bau? (ADR 0109)
                  qr.ts        QR-Code für die Karte zum Weiterspielen, selbst gebaut: Byte-Modus, Stufe M, Version 1-6 (ADR 0052)
                  einstellungen.ts  Hintergrund, Knöpfe zum Antippen, Online, Bonus-Quiz an, Fehlerberichte an, ob das App-Angebot beantwortet und der Browser-Tipp gezeigt ist: lesen, ändern, alte Merker und Schalter übernehmen (ADR 0045, 0066, 0079, 0084, 0087, 0088)
                  fehlerbericht.ts  der Fehlerbericht als Regel: Text säubern, Stellen, Browser, im Dienst prüfen, Schlüssel, Tageszähler (ADR 0088)
@@ -283,7 +287,8 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  erfolge-ablage.ts der Speicherplatz für den Fortschritt des aktiven Profils, allein und zusammen (Teile „erfolge“, „zusammen“, ADR 0078); „zusammen“ auch für das Profil von Spieler 2 (ADR 0083)
                  fanshop-ablage.ts Fanshop-Besitz und Abschlüsse im Profil (Teil „fanshop“)
                  betreiber-ablage.ts was der Betreiber geändert hat (Teil „betreiber“, nur vom Dienst) und was danach gespielt wurde (Teil „nachgespielt“, ADR 0096)
-                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052)
+                 abgleich-ablage.ts Weiterspielen auf anderen Geräten: Abgleich, Karte, Kurzcode (ADR 0052); Löschaufträge
+                                   unter fehntjer-woelfe:loeschen, wiederholt beim Start, mit „Online“ und alle 10 Minuten (ADR 0109)
                  karte-druck.ts    die Druckansicht der Karte zum Weiterspielen
                  qr-kamera.ts      die Karte mit der Kamera lesen, wo der Browser QR-Codes kennt
                  fern-verbindung.ts Online zu zweit: der WebSocket zum Treff, mit Wiederkommen (ADR 0058)
@@ -291,7 +296,9 @@ src/spiel/       szene-menue.ts    das Hauptmenü mit Profilwahl, Einstellungen 
                  fern-anzeige.ts   Online zu zweit im Level: Verbindungsanzeige, Emotes, Warte-Tafel, Frage-Tafel ✓/✗
                  verbindung-zeichen.ts die Verbindungsanzeige: beide Wölfe, Punkt grün/gelb/rot, Name des anderen (ADR 0076)
                  szene-bestenliste.ts die Bestenliste: Level, Kategorie, Top 10, eigener Platz (ADR 0060)
-                 online.ts         der eine Schalter „Online“: was der Bau kennt, Fanshop offen oder zu, Hinweise einmal je Sitzung (ADR 0066)
+                 online.ts         der eine Schalter „Online“: was der Bau kennt, Fanshop offen oder zu, Hinweise einmal je Sitzung (ADR 0066);
+                                   ohne gültige Einwilligung ruht er (ADR 0109)
+                 einwilligung.ts   die Einwilligung unter fehntjer-woelfe:einwilligung, nur auf dem Geraet, nie gesendet (ADR 0109)
                  laufbuch.ts       schreibt jeden Lauf mit: Tasten und Bildlaenge je Bild
                  lauf-ablage.ts    Laeufe in IndexedDB, Einreichen, Status, Liste holen
                  szene-probe.ts    das Spiel, dieselbe Szene fuer jedes Level

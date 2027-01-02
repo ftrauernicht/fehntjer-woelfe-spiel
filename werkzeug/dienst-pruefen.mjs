@@ -304,6 +304,29 @@ dienst = await starten();
 r = await rufe("/profil/abgleich", { id, geheimnis: a.geheimnis, stand: null });
 pruefe(r.status === 410, "auch nach einem Neustart weiss der Dienst nur: geloescht");
 
+// Die Warteschlange der Loeschauftraege im Spiel (ADR 0109) verlaesst sich auf diese Antworten.
+pruefe((await rufe("/profil", { id, geheimnis: a.geheimnis }, "DELETE")).status === 410,
+  "zweimal loeschen (zweiter Tab, Auftrag noch einmal): 410 - auch das ist fertig");
+pruefe((await rufe("/profil", { id: "n0chn1eda0zz", geheimnis: geheimnis() }, "DELETE")).status === 404,
+  "ein Profil, das nie angekommen ist: 404 - dort liegt nichts");
+pruefe((await db.abfrage("SELECT hash FROM abgleich_geloescht")).rows.every((z) => typeof z.hash === "string" && z.hash.length > 20 && z.hash !== a.geheimnis),
+  "das Grab merkt sich nur den Hash des Geheimnisses von damals (Migration grab-1)");
+
+abschnitt("6a. Online loeschen und spaeter wieder einschalten (ADR 0109)");
+{
+  const neu = new Geraet(); neu.stand = structuredClone(a.stand); neu.geheimnis = geheimnis();
+  pruefe(await a.abgleichen() === 410, "mit dem alten Geheimnis bleibt es geloescht (410)");
+  pruefe(await neu.abgleichen() === 200, "mit einem neuen Geheimnis legt der erste Abgleich das Profil neu an");
+  pruefe((await db.abfrage("SELECT count(*)::int AS n FROM abgleich_geloescht")).rows[0].n === 0, "das Grab ist danach weg");
+  pruefe(await a.abgleichen() === 403, "das alte Geheimnis gilt auch jetzt nicht (403, das Geraet gilt als getrennt)");
+  pruefe((await rufe("/profil", { id, geheimnis: neu.geheimnis }, "DELETE")).status === 200, "noch einmal online loeschen: 200");
+  pruefe(await neu.abgleichen() === 410, "ein Abgleich mit dem Geheimnis von eben legt es nicht wieder an (410)");
+  pruefe((await rufe("/profil/kopplung", { id, geheimnis: geheimnis() })).status === 410, "andere Wege als der Abgleich legen nie an (Kurzcode: 410)");
+  await db.abfrage("UPDATE abgleich_geloescht SET hash = NULL");
+  const drittes = new Geraet(); drittes.stand = structuredClone(a.stand); drittes.geheimnis = geheimnis();
+  pruefe(await drittes.abgleichen() === 410, "ein Grab von vorher (ohne Hash) sperrt wie bisher, auch ein neues Geheimnis");
+}
+
 // --- 7. Ratenbegrenzung und Aufraeumen -------------------------------------------------------------
 abschnitt("7. Ratenbegrenzung und Aufraeumen");
 await dienst.schliessen();

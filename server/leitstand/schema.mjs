@@ -583,6 +583,46 @@ const TEIL_MIGRATIONEN = [
    REVOKE ALL ON FUNCTION ${S}.stat_tod_wochen_summen(text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.stat_bau_wochen(text) FROM PUBLIC;
    REVOKE ALL ON FUNCTION ${S}.stat_verlauf_wochen(text) FROM PUBLIC;` },
+  // Loeschen heisst loeschen (ADR 0109): Geht ein Profil, gehen mit ihm auch die Korrekturen seiner
+  // Bestenlisten-Eintraege (bestenliste_korrektur, je Kennung eines Laufs) und der Grund der
+  // Protokolleintraege zu ihm. Die Eintraege zu Laeufen, die es nicht mehr gibt, werden geleert wie die
+  // zu geloeschten Profilen ("lauf-geloescht"); dass es sie gab, bleibt stehen. Welche Laeufe und
+  // Kennungen es noch gibt, fragt der LOESCHER ueber zwei Funktionen des LESERS (nur nr und kennung,
+  // wie profile_vorhanden nur die ID). Er bekommt dafuer nur: die Spalte grund aendern, die Spalte
+  // kennung der Korrekturen lesen und Korrekturen loeschen.
+  { name: "loeschen-1", sql: (S, A) => `
+   CREATE OR REPLACE FUNCTION ${S}.laeufe_vorhanden(nrs bigint[]) RETURNS bigint[]
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     BEGIN
+       RETURN ARRAY(SELECT b.nr FROM ${A}.bestenliste_lauf b WHERE b.nr = ANY (nrs));
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.kennungen_vorhanden(ks text[]) RETURNS text[]
+     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     BEGIN
+       RETURN ARRAY(SELECT DISTINCT b.kennung FROM ${A}.bestenliste_lauf b WHERE b.kennung = ANY (ks));
+     END $f$;
+   CREATE OR REPLACE FUNCTION ${S}.protokoll_geloeschte() RETURNS integer
+     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = off AS $f$
+     DECLARE da text[]; nrs bigint[]; ks text[]; n integer;
+     BEGIN
+       da := ${S}.profile_vorhanden(ARRAY(SELECT DISTINCT p.ziel FROM ${S}.protokoll p WHERE p.ziel_art = 'profil' AND p.ziel IS NOT NULL));
+       UPDATE ${S}.protokoll SET ziel_art = 'profil-geloescht', ziel = NULL, vorher = NULL, nachher = NULL, grund = NULL
+        WHERE ziel_art = 'profil' AND ziel IS NOT NULL AND NOT (ziel = ANY (da));
+       GET DIAGNOSTICS n = ROW_COUNT;
+       da := ${S}.profile_vorhanden(ARRAY(SELECT a.profil FROM ${S}.aenderung a UNION SELECT s.profil FROM ${S}.profil_stand s));
+       DELETE FROM ${S}.aenderung a WHERE NOT (a.profil = ANY (da));
+       DELETE FROM ${S}.profil_stand s WHERE NOT (s.profil = ANY (da));
+       -- Die Bestenliste: Eintraege zu Laeufen, die es nicht mehr gibt (mit dem Profil geloescht oder aufgeraeumt).
+       nrs := ${S}.laeufe_vorhanden(ARRAY(SELECT DISTINCT CASE WHEN p.ziel ~ '^[0-9]{1,15}$' THEN p.ziel::bigint END
+                                          FROM ${S}.protokoll p WHERE p.ziel_art = 'lauf' AND p.ziel IS NOT NULL));
+       UPDATE ${S}.protokoll SET ziel_art = 'lauf-geloescht', ziel = NULL, vorher = NULL, nachher = NULL, grund = NULL
+        WHERE ziel_art = 'lauf' AND ziel IS NOT NULL AND NOT coalesce((CASE WHEN ziel ~ '^[0-9]{1,15}$' THEN ziel::bigint END) = ANY (nrs), false);
+       ks := ${S}.kennungen_vorhanden(ARRAY(SELECT DISTINCT k.kennung FROM ${S}.bestenliste_korrektur k));
+       DELETE FROM ${S}.bestenliste_korrektur k WHERE NOT (k.kennung = ANY (ks));
+       RETURN n;
+     END $f$;
+   REVOKE ALL ON FUNCTION ${S}.laeufe_vorhanden(bigint[]) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION ${S}.kennungen_vorhanden(text[]) FROM PUBLIC;` },
 ];
 export const LS_TEIL_MIGRATIONEN = TEIL_MIGRATIONEN.map((m) => m.name);
 
@@ -590,11 +630,14 @@ export const LS_TEIL_MIGRATIONEN = TEIL_MIGRATIONEN.map((m) => m.name);
 const ZAEHLER_FUNKTIONEN = ["stat_level_summen(text)", "stat_tod_summen(text)", "stat_bau_tage(text)"];
 /** Die Funktionen der Wochensummen (zaehler-2): ebenso. */
 const WOCHEN_FUNKTIONEN = ["stat_level_wochen_summen(text)", "stat_tod_wochen_summen(text)", "stat_bau_wochen(text)", "stat_verlauf_wochen(text)"];
+/** Was nur der Loescher aufruft (loeschen-1): welche Laeufe und Kennungen es noch gibt. Sie gehoeren dem Leser. */
+const LOESCHER_LESEN = ["laeufe_vorhanden(bigint[])", "kennungen_vorhanden(text[])"];
 /** Die Funktionen, die Tabellen des Abgleichs lesen: sie gehoeren dem Leser. */
 const LESER_FUNKTIONEN = ["abgleich_profile(text[])", "abgleich_zaehlung(bigint, bigint, bigint)", "profile_vorhanden(text[])",
-  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)", ...ZAEHLER_FUNKTIONEN, ...WOCHEN_FUNKTIONEN];
-/** Was der laufende Dienst davon aufrufen darf (profile_vorhanden braucht nur der Loescher; die Zaehler extra). */
-const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden") && !ZAEHLER_FUNKTIONEN.includes(f) && !WOCHEN_FUNKTIONEN.includes(f));
+  "bestenliste_laeufe(text, text)", "fehler_berichte()", "bestenliste_eintraege(text, text)", ...ZAEHLER_FUNKTIONEN, ...WOCHEN_FUNKTIONEN, ...LOESCHER_LESEN];
+/** Was der laufende Dienst davon aufrufen darf (profile_vorhanden und LOESCHER_LESEN braucht nur der Loescher; die Zaehler extra). */
+const DIENST_LESEN = LESER_FUNKTIONEN.filter((f) => !f.startsWith("profile_vorhanden") && !ZAEHLER_FUNKTIONEN.includes(f) && !WOCHEN_FUNKTIONEN.includes(f)
+  && !LOESCHER_LESEN.includes(f));
 /** Die Funktionen, die die Bestenliste aendern (Stufe 2): sie gehoeren dem Korrektor. */
 const KORREKTOR_FUNKTIONEN = ["lauf_zeilen(bigint)", "lauf_setzen(bigint, text, smallint, integer, integer, boolean, bigint)"];
 /** Die Funktionen der Moderation des Markts (ADR 0101): sie gehoeren dem Moderator. */
@@ -659,6 +702,8 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
     }
     /** Stufe 3: die Zaehler und das Nachsignieren der Namen (zaehler-1); die Wochensummen (zaehler-2). */
     const zaehler = benannt.has("zaehler-1"), wochen = benannt.has("zaehler-2");
+    /** Korrekturen und Gruende gehen mit dem Profil (loeschen-1, ADR 0109). */
+    const loeschen = benannt.has("loeschen-1");
     // Die NOLOGIN-Rollen muss es geben (einmal im Betrieb angelegt, Plan "Betrieb"): lieber hier
     // eine klare Meldung als eine Funktion, die beim Besitzer bleibt.
     for (const r of [leserRolle, loescherRolle, korrektorRolle, markt ? moderatorRolle : null].filter(Boolean)) {
@@ -684,6 +729,13 @@ export async function schemaEinrichten(db, { schema = "leitstand", abgleich = "p
       if (stufe2) {
         await q(`REVOKE ALL ON ${S}.aenderung, ${S}.profil_stand FROM ${loescherRolle}`);
         await q(`GRANT SELECT (profil), DELETE ON ${S}.aenderung, ${S}.profil_stand TO ${loescherRolle}`);
+      }
+      // Korrekturen der Bestenliste und Gruende (loeschen-1): nur die Kennung lesen, nur loeschen; grund nur leeren.
+      if (loeschen) {
+        await q(`GRANT UPDATE (grund) ON ${S}.protokoll TO ${loescherRolle}`);
+        await q(`REVOKE ALL ON ${S}.bestenliste_korrektur FROM ${loescherRolle}`);
+        await q(`GRANT SELECT (kennung), DELETE ON ${S}.bestenliste_korrektur TO ${loescherRolle}`);
+        await q(`GRANT EXECUTE ON FUNCTION ${LOESCHER_LESEN.map((f) => `${S}.${f}`).join(", ")} TO ${loescherRolle}`);
       }
     }
     if (korrektorRolle && stufe2) await uebergeben(korrektorRolle, KORREKTOR_FUNKTIONEN);

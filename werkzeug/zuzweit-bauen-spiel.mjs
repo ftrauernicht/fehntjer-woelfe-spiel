@@ -163,6 +163,7 @@ export async function zuzweitImSpiel({ PORT, DIENST_PORT, TREFF_PORT, FOTOS, SPI
       await g.werten(`localStorage.clear()`);
       await g.neuLaden();
       ids[g.name] = await g.mod(`const p = pa.profilAnlegen({ name: ${jsWert(n)}, zahl: ${z} }); la.elternFreigeben(true); ei.einstellen({ online: true });
+        localStorage.setItem("fehntjer-woelfe:einwilligung", JSON.stringify({ fassung: 1, zeit: Date.now() }));
         await ab.abgleichBald(p.id); return p.id;`);
       await g.werten(`fernhaken.treff(${jsWert(`ws://127.0.0.1:${TREFF_PORT}`)})`);
     }

@@ -81,6 +81,13 @@ const KORREKTUR_STATUS = ["ungueltig", "geloescht"];
 const oeffentlich = (status) => (KORREKTUR_STATUS.includes(status) ? "abgelehnt" : status);
 
 const zeileAlsEintrag = (z) => ({ rang: rangAusWert(z.rang), baelle: z.baelle, zeitMs: z.zeit_ms, eingereicht: z.eingereicht });
+/**
+ * Fuer die Liste, die jeder sehen kann: wann eingereicht, nur auf den Tag genau (Beginn des Tages, UTC).
+ * Die genaue Zeit bleibt in der Tabelle und ordnet gleich gute Laeufe; hinaus geht sie nicht
+ * (Datenschutzpruefung, ADR 0109) - sie verriete, wann ein Kind gespielt hat.
+ */
+const TAG_MS = 24 * 3600 * 1000;
+const alsListenEintrag = (z) => ({ ...zeileAlsEintrag(z), eingereicht: Math.floor(Number(z.eingereicht) / TAG_MS) * TAG_MS });
 
 /** Der Look eines Laufs zum Speichern: gefiltert gegen den Katalog, als JSON; leer heisst NULL (ADR 0100). */
 const lookZumSpeichern = (roh) => { const l = lookFiltern(roh, KATALOG); return l.length ? JSON.stringify(l) : null; };
@@ -325,12 +332,12 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
         await anmelden(q, id, geheimnis);
         eigeneId = id;
         const z = (await q(`WITH ${BESTE} SELECT * FROM beste WHERE profil = $4`, [level, liste.summe, kategorie, id])).rows[0];
-        if (z) eigen = { platz: 1 + await davor(q, liste, z), ...zeileAlsEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
+        if (z) eigen = { platz: 1 + await davor(q, liste, z), ...alsListenEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
       }
       return {
         level, kategorie, levelPruefsumme: liste.summe, aktuell: liste.summe === aktuelleSumme(level), gesamt,
         eintraege: rows.map((z, i) => ({
-          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil, vomBetreiber.get(z.profil) ?? null), ...zeileAlsEintrag(z), look: lookAusZeile(z.look),
+          platz: i + 1, name: anzeigeName(safeProfil(z.stand), z.profil, vomBetreiber.get(z.profil) ?? null), ...alsListenEintrag(z), look: lookAusZeile(z.look),
           ...(z.profil === eigeneId ? { eigen: true } : {}),
           ...(z.vorlaeufig ? { vorlaeufig: true } : {}),
         })),
@@ -353,7 +360,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
       await anmelden(q, id, geheimnis);
       eigeneId = id;
       const z = (await q(`WITH ${PAARE()} SELECT * FROM beste WHERE $4 = ANY(profile) ORDER BY ${ORDNUNG} LIMIT 1`, [...werte, id])).rows[0];
-      if (z) eigen = { platz: 1 + await davorPaar(q, liste, z), ...zeileAlsEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
+      if (z) eigen = { platz: 1 + await davorPaar(q, liste, z), ...alsListenEintrag(z), ...(z.vorlaeufig ? { vorlaeufig: true } : {}) };
     }
     const ids = rows.flatMap((z) => z.profile);
     const namen = await namenVon(q, ids, await betreiberNamen(q, ids));
@@ -366,7 +373,7 @@ export function bestenlisteWege({ db, uhr, grenzen = {}, anmelden, Fehler, zaehl
           platz: i + 1, name: paarName(einzeln, z.gast), namen: einzeln.length === 1 && z.gast ? [...einzeln, GAST_NAME] : einzeln,
           // Je Name ein Look, in derselben Reihenfolge; der Gast hat keinen (ADR 0100).
           looks: [...z.looks.map(lookAusZeile), ...(einzeln.length === 1 && z.gast ? [[]] : [])],
-          ...zeileAlsEintrag(z),
+          ...alsListenEintrag(z),
           ...(eigeneId !== null && z.profile.includes(eigeneId) ? { eigen: true } : {}),
           ...(z.vorlaeufig ? { vorlaeufig: true } : {}),
         };
