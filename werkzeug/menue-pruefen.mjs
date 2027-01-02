@@ -678,8 +678,8 @@ try {
   pruefe((await seite()) === "spenden", `richtig (${s1.zahl}): die Spendenwege`);
   pruefe(await steht("Für die Entwicklung") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
-  pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein.") && await steht("Geht direkt an den Verein, über seinen eigenen Spendenweg."),
-    "jede Karte sagt, wohin das Geld geht: privat an den Macher oder direkt an den Verein");
+  pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein.") && await steht("Geht an den Förderverein des SV Großefehn, der auch die Jugend unterstützt."),
+    "jede Karte sagt, wohin das Geld geht: privat an den Macher oder an den Förderverein");
   pruefe(!(await steht("kommt bald")) && gleich(await knopfNamen(), ["spende-entwicklung", "spende-verein", "spende-quellcode", "zurueck"]),
     "kein „kommt bald“: jede Karte hat einen Knopf zu ihrem Ziel, keine Schalter auf dieser Seite");
   await foto("7-spenden");
