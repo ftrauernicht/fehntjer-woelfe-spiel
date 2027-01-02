@@ -3010,8 +3010,9 @@ export class SzeneMenue extends Phaser.Scene {
     this.passend(this.schrift(640, 46, "Karte zum Weiterspielen", 32, { fett: true }), HK.text);
     this.profilBild(p.farbe, HK.links + 44, 118, 38, p.id);
     const [oben, unten] = profilZeilen(p);
-    this.passend(this.schrift(HK.links + 100, 102, oben, 30, { fett: true, ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
-    this.passend(this.schrift(HK.links + 100, 136, unten, 30, { ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
+    // 40 Punkte Abstand: Linux und Android setzen die Zeilen hoeher als Windows.
+    this.passend(this.schrift(HK.links + 100, 98, oben, 28, { fett: true, ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
+    this.passend(this.schrift(HK.links + 100, 138, unten, 28, { ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
     const k = this.karte;
     if (typeof k === "object" && k) {
       for (const [i, z] of k.code.entries()) {
