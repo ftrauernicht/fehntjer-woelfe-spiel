@@ -28,7 +28,7 @@
 <header><a href="./">Fehntjer Wölfe</a></header>
 <main>
 <h1>Datenschutz</h1>
-<p class="stand">Stand: 1. Januar 2027</p>
+<p class="stand">Stand: 2. Januar 2027</p>
 <p>Hier steht, was das Spiel speichert und was es verschickt.</p>
 
 <div class="kurz">
@@ -99,10 +99,13 @@ nie übertragen, auch nicht mit „Online“. Schlüssel <code>fehntjer-woelfe:e
 <dt>Anonyme Zähler</dt>
 <dd>Nur wenn „Online“ an ist: je Tag und Level, wie oft es angefangen und geschafft wurde und an
 welchen Stellen der Wolf „Aus!“ war (in Abschnitten von zehn Kacheln), dazu die Version des Spiels.
-Für das Gerät, nicht für ein Profil. Ein abgeschlossener Tag geht an den Spiel-Dienst, der ihn nur
-in den Summen aller Geräte aufbewahrt (siehe „Anonyme Zähler“ unten), und ist danach auf dem Gerät
-weg, spätestens nach 14 Tagen auch ohne Verbindung. Wird
-„Online“ ausgeschaltet, ist alles sofort weg. Schlüssel <code>fehntjer-woelfe:statistik</code>.</dd>
+Für das Gerät, nicht für ein Profil. Was dazukommt, geht beim Spielen nach und nach an den Spiel-Dienst,
+der es nur in den Summen aller Geräte aufbewahrt (siehe „Anonyme Zähler“ unten). Angekommene Zahlen
+sind danach auf dem Gerät weg; für den laufenden Tag merkt sich das Gerät nur, für welche Level und
+Stellen es schon gemeldet hat, und bis zur Antwort des Dienstes die Zahlen, die gerade unterwegs sind.
+Was nicht ankommt, ist spätestens nach 14 Tagen auch ohne Verbindung weg. Wird „Online“ ausgeschaltet,
+ist alles sofort weg; hatte das Gerät an diesem Tag schon gemeldet, bleibt bis Mitternacht (UTC) nur
+das Datum stehen, und das Gerät zählt bis dahin nicht mehr. Schlüssel <code>fehntjer-woelfe:statistik</code>.</dd>
 <dt>Level aus dem Levelmaker</dt>
 <dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
 der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel geschafft, liegt dazu
@@ -238,14 +241,19 @@ verlässt.</p>
 
 <h3>Anonyme Zähler</h3>
 <p>Damit der Betreiber sieht, wo ein Level zu schwer ist, schickt das Spiel bei eingeschaltetem
-„Online“ einmal am Tag zusammengezählte Zahlen an den Spiel-Dienst: je Level, wie oft es angefangen
+„Online“ zusammengezählte Zahlen an den Spiel-Dienst: je Level, wie oft es angefangen
 und geschafft wurde, an welchen Stellen der Wolf „Aus!“ war, allein oder zu zweit, und die Version
-des Spiels. Diese Meldung trägt keine Kennung des Profils, keinen Namen und keine Kennung des Geräts
-und wird ohne Cookie gesendet. Der Spiel-Dienst zählt sie zu den Tagessummen aller Geräte dazu und
-speichert die einzelne Meldung nicht, auch nicht die IP-Adresse. Nach 90 Tagen fasst er die
-Tagessummen zu Wochensummen zusammen (je Kalenderwoche); einzelne Tage gibt es danach nicht mehr.
-Die Wochensummen werden nach zwei Jahren gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen
-mindestens fünf Meldungen beigetragen haben, auch bei den Wochensummen.</p>
+des Spiels. Das geschieht beim Start des Spiels, beim Spielen etwa alle fünf Minuten, kurz nach einem
+geschafften Level und beim Verlassen des Spiels, jeweils nur mit dem, was seit der letzten Meldung
+dazugekommen ist. Jede Meldung trägt dazu nur einen Vermerk, ob das Gerät an diesem Tag für dieses
+Level (und diese Stelle) zum ersten Mal meldet. Sie trägt keine Kennung des Profils, keinen Namen,
+keine Kennung des Geräts und keine Uhrzeit und wird ohne Cookie gesendet. Der Spiel-Dienst zählt sie
+zu den Tagessummen aller Geräte dazu und speichert die einzelne Meldung nicht, auch nicht die
+IP-Adresse oder wann sie kam. Nach 90 Tagen fasst er die Tagessummen zu Wochensummen zusammen (je
+Kalenderwoche); einzelne Tage gibt es danach nicht mehr. Die Wochensummen werden nach zwei Jahren
+gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen mindestens fünf Geräte an einem Tag
+beigetragen haben, auch bei den Wochensummen; ein Gerät zählt dabei je Tag einmal, wie oft es auch
+meldet. Die Summen des laufenden Tages sieht er schon im Lauf des Tages.</p>
 <p>Der Treff zählt, wie viele Räume je Tag geöffnet wurden und in wie viele ein zweites Kind kam,
 nur als zwei Zahlen je Tag im Arbeitsspeicher, ohne Raumcode und ohne IP-Adresse. Der
 Verwaltungsbereich des Betreibers holt diese Zahlen ab und bewahrt sie 90 Tage je Tag auf, danach
