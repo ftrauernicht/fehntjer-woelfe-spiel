@@ -11,9 +11,13 @@
  * wird mit der Quellkarte desselben Baus aufgeloest.
  *
  * Die Karten: Vorgabe ausgabe/quellkarten (lokaler Bau, werkzeug/quellkarten-vite.mjs).
- * Fuer den Betrieb das Artefakt "quellkarten-<commit>" des Image-Laufs
- * (images.yml) herunterladen und mit --karten darauf zeigen. Der Dateiname im
- * Code traegt einen Fingerabdruck: Passt keine Karte, ist es ein anderer Bau.
+ * Fuer den Betrieb das Artefakt "quellkarten-<tag>" des Image-Laufs
+ * (images.yml) herunterladen und mit --karten darauf zeigen, oder das Image
+ * auspacken (ADR 0108):
+ *   c=$(docker create ghcr.io/ftrauernicht/fehntjer-woelfe-quellkarten:<tag> nichts)
+ *   docker cp "$c:/assets" karten/assets && docker rm "$c"
+ * Der Dateiname im Code traegt einen Fingerabdruck: Passt keine Karte, ist es ein
+ * anderer Bau. Im Betrieb zeigt der Leitstand die Stellen schon aufgeloest.
  *
  * Die Lesung selbst steht in server/quellkarten.mjs; der Leitstand nutzt dieselbe.
  * Exit 0: alles aufgeloest; 1: mindestens eine Stelle nicht; 2: falsch aufgerufen.

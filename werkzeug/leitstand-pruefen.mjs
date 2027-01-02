@@ -1125,6 +1125,41 @@ const fk = await bq.post("/api/fehler/eintrag", { kennung: "ab".repeat(6) });
 pruefe(fk.status === 200 && fk.daten.quellkarten === true && Array.isArray(fk.daten.aufgeloest), "mit Quellkarten: der Fehlerbericht bringt aufgeloeste Stellen mit (oder sagt, dass die Karte fehlt)");
 pruefe(fk.daten.aufgeloest.every((x) => x.fehler ? !x.fehler.includes(ordner) : typeof x.quelle === "string"), "keine Pfade des Servers in der Antwort");
 await lsKarten.schliessen();
+
+// Die Ablage im Betrieb (ADR 0108): ein Unterordner je Bau, darin assets/*.js.map, so wie
+// fw-aktualisieren das Image fehntjer-woelfe-quellkarten:<tag> auspackt. Jede Stelle findet
+// die Karte ihres Baus ueber den Fingerabdruck im Dateinamen, egal in welchem Unterordner.
+{
+  const { mkdtempSync, mkdirSync: md, writeFileSync: wf, rmSync } = await import("node:fs");
+  const { join: pj } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { aufloesen: kAufloesen, kartenStand } = await import("../server/quellkarten.mjs");
+  const ablage = mkdtempSync(pj(tmpdir(), "fw-quellkarten-"));
+  const karte = (quelle, text) => JSON.stringify({ version: 3, sources: [`../../src/${quelle}`], sourcesContent: [text], names: [], mappings: "AAAA;AACA;AACA" });
+  pruefe(kartenStand(ablage).karten === 0 && kartenStand(ablage).baue === 0 && kartenStand(pj(ablage, "fehlt")).karten === 0,
+    "Ablage leer oder nicht da: 0 Karten, 0 Baue");
+  for (const [tag, datei, quelle, text] of [
+    ["aaa111", "index-AltAlt1.js", "spiel/alt.ts", "function altesLaden() {\n  wirf();\n}\n"],
+    ["bbb222-20270104", "index-NeuNeu2.js", "spiel/neu.ts", "function neuesLaden() {\n  wirf();\n}\n"],
+  ]) {
+    md(pj(ablage, tag, "assets"), { recursive: true });
+    wf(pj(ablage, tag, "assets", `${datei}.map`), karte(quelle, text));
+  }
+  const st = kartenStand(ablage);
+  pruefe(st.karten === 2 && st.baue === 2, `zwei Baue nebeneinander: ${st.karten} Karten, ${st.baue} Baue`);
+  const alt = kAufloesen({ datei: "index-AltAlt1.js", zeile: 2, spalte: 1 }, ablage);
+  const neu = kAufloesen({ datei: "index-NeuNeu2.js", zeile: 2, spalte: 1 }, ablage);
+  pruefe(alt.quelle === "src/spiel/alt.ts" && alt.quellZeile === 2 && alt.funktion === "altesLaden"
+    && neu.quelle === "src/spiel/neu.ts" && neu.funktion === "neuesLaden", "jede Stelle mit der Karte ihres Baus aufgeloest (Unterordner je Tag)");
+  pruefe(kAufloesen({ datei: "index-Fremd99.js", zeile: 1, spalte: 1 }, ablage).fehler === "keine Quellkarte für diesen Bau",
+    "ein Bau ohne Karten in der Ablage: sagt es, ohne Pfad");
+  // Ein neuer Bau kommt dazu, waehrend der Leitstand laeuft: nach der Frische des Verzeichnisses da.
+  md(pj(ablage, "ccc333", "assets"), { recursive: true });
+  wf(pj(ablage, "ccc333", "assets", "index-Dritt3.js.map"), karte("spiel/dritt.ts", "function dritt() {\n  wirf();\n}\n"));
+  pruefe(kAufloesen({ datei: "index-Dritt3.js", zeile: 2, spalte: 1 }, ablage, { frischMs: 0 }).quelle === "src/spiel/dritt.ts",
+    "ein neu ausgepackter Bau wird gefunden, ohne Neustart");
+  rmSync(ablage, { recursive: true, force: true });
+}
 }
 
 // --- 24. Markt-Moderation (ADR 0101) ---------------------------------------------------------------------

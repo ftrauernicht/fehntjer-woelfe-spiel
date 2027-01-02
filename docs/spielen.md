@@ -582,12 +582,16 @@ Die Antwort: `zaehlung` (`eintraege`, `neu` seit `?seit=`, Vorgabe 24 Stunden, `
 `erstes`, `letztes` (Millisekunden), `text`, `stelle`, `stapel`, `stand`, `szene`, `level`,
 `browser` und `zeichner` mit Zählern. `?stand=JJJJ-MM-TT` zeigt nur Baue ab diesem Stand.
 
-Eine Stelle lesbar machen: Zum Spiel-Image lädt der Image-Lauf (`images.yml`) die Quellkarten
-desselben Baus als Artefakt `quellkarten-<tag>` hoch (90 Tage); lokal legt jeder Bau sie nach
-`ausgabe/quellkarten`. Ausgeliefert werden sie nie.
+Eine Stelle lesbar machen: Im Leitstand sind die Stellen eines Berichts schon aufgelöst
+([ADR 0108](../decisions/0108-quellkarten-fuer-den-leitstand.md)). Zum Spiel-Image veröffentlicht
+der Image-Lauf (`images.yml`) die Quellkarten desselben Baus als eigenes Image
+`ghcr.io/ftrauernicht/fehntjer-woelfe-quellkarten:<tag>` und als Artefakt `quellkarten-<tag>`
+(90 Tage); lokal legt jeder Bau sie nach `ausgabe/quellkarten`. Ausgeliefert werden sie nie.
 
 ```bash
-node werkzeug/fehler-aufloesen.mjs "index-DQ5-Rz_Q.js:4001:7854" --karten <entpacktes Artefakt>
+c=$(docker create ghcr.io/ftrauernicht/fehntjer-woelfe-quellkarten:<tag> nichts)
+docker cp "$c:/assets" karten/assets && docker rm "$c"       # oder das Artefakt entpacken
+node werkzeug/fehler-aufloesen.mjs "index-DQ5-Rz_Q.js:4001:7854" --karten karten
 #   -> src/spiel/wolf-look.ts:78:14  in karteLaden
 node werkzeug/fehler-aufloesen.mjs "<ganzer Fehlercode unter „Noch mal versuchen“>"   # lokaler Bau
 ```

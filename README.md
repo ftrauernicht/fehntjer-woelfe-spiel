@@ -76,7 +76,7 @@ lernende Bot, die Bestweg-Prüfung und „Online zu zweit“ ([ADR 0058](decisio
 | | Leitstand (Passkeys, Rollen, Seite) | der Verwaltungsbereich des Betreibers auf PGlite, über den Draht und gegen Postgres 18 mit echten Rollen (`leitstand-pruefen`), die Seite in Chrome mit virtuellem Authenticator (`leitstand-seite-pruefen`), samt Markt-Moderation und anonymen Zählern ([ADR 0096](decisions/0096-leitstand.md), [0101](decisions/0101-markt-moderation-im-leitstand.md), [0103](decisions/0103-leitstand-stufe-3.md)) |
 | | Abhängigkeiten auf Schwachstellen prüfen | `npm audit` |
 | [CodeQL](.github/workflows/codeql.yml) | Statische Analyse | wöchentlich und bei jedem Pull Request |
-| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst und Leitstand gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer, Leitstand) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md)) |
+| [Images](.github/workflows/images.yml) | Abgleich-Dienst gegen Postgres 18, Image *abgleich* / *spiel* | Dienst und Leitstand gegen echtes Postgres, dann die Container-Images (Spiel, Abgleich, Treff, Prüfer, Leitstand) nach GHCR; `:betrieb` bei jedem Push auf `main` ([ADR 0062](decisions/0062-betrieb-folgt-main.md)); die Quellkarten des Spiels als eigenes Image für den Leitstand, geprüft gegen das Spiel-Image, und als Artefakt, 90 Tage ([ADR 0088](decisions/0088-fehlerberichte.md), [0108](decisions/0108-quellkarten-fuer-den-leitstand.md)) |
 
 Abhängigkeiten hält [Dependabot](.github/dependabot.yml) aktuell; Patch-Updates und Werkzeuge
 führt [ein Workflow](.github/workflows/dependabot-zusammenfuehren.yml) nach grüner CI selbst
@@ -174,8 +174,11 @@ an den eigenen Abgleich-Dienst: gesäuberter Fehlertext, Stelle im Code, Szene, 
 Zeichenweg und Browser, ohne Profil, Name oder Spielstand. Jeder Fehler einmal je Aufruf, höchstens
 fünf am Tag je Gerät, offline nichts. Der Schalter steht unter „Für Erwachsene“, zuerst an, und
 gilt unabhängig von „Online“. Der Dienst fasst je Fehler zusammen und löscht nach 90 Tagen; die
-Stellen macht `werkzeug/fehler-aufloesen.mjs` mit den Quellkarten des Baus lesbar
-([0088](decisions/0088-fehlerberichte.md), [Spielen](docs/spielen.md)).
+Stellen zeigt der Leitstand mit den Quellkarten des Baus lesbar an, auf der Kommandozeile
+`werkzeug/fehler-aufloesen.mjs`. Die Karten liegen nie beim Spiel, sondern in einem eigenen
+Image `fehntjer-woelfe-quellkarten` mit demselben Tag, das der Server für den Leitstand
+auspackt ([0088](decisions/0088-fehlerberichte.md), [0108](decisions/0108-quellkarten-fuer-den-leitstand.md),
+[Spielen](docs/spielen.md)).
 
 **Touch und Bildschirm.** Auf Tablet und Handy erscheinen Knöpfe bei der ersten Berührung, jeder
 Finger zählt für sich. Das erste Tippen schaltet ins Vollbild; das Bild wird auf langen

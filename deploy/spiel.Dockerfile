@@ -51,8 +51,10 @@ RUN VITE_ABGLEICH_DIENST="$VITE_ABGLEICH_DIENST" VITE_TREFF_DIENST="$VITE_TREFF_
 
 # --- Quellkarten (ADR 0088) ----------------------------------------------------
 # Nicht im Image: Der Bau legt sie neben ausgabe/spiel (werkzeug/quellkarten-vite.mjs).
-# images.yml holt sie mit --target quellkarten aus DEMSELBEN Bau (gleiche Schichten
-# aus dem Zwischenspeicher) und laedt sie als Artefakt hoch. Steht vor dem letzten
+# images.yml baut diesen Abschnitt mit --target quellkarten aus DEMSELBEN Bau (gleiche
+# Schichten aus dem Zwischenspeicher) und veroeffentlicht ihn als eigenes Image
+# fehntjer-woelfe-quellkarten:<tag> (nur /assets/*.js.map, nie gestartet; der Server packt
+# es fuer den Leitstand aus, ADR 0108), dazu als Artefakt. Steht vor dem letzten
 # Abschnitt, damit das ausgelieferte Image weiter der Vorgabe-Abschnitt ist.
 FROM scratch AS quellkarten
 COPY --from=bau /bau/ausgabe/quellkarten /

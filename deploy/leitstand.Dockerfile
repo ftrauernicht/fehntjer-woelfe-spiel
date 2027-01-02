@@ -16,7 +16,8 @@
 # Dazu von Hand: node server/leitstand/einrichten.mjs code | sperren --alle | status | schluessel
 #
 # Schreibt nirgends hin (laeuft mit read_only: true). Liest, wenn eingehaengt, die Quellkarten
-# der Spielbaue (LEITSTAND_QUELLKARTEN) und den Schluessel fuer Namen (LEITSTAND_SIGNATUR_DATEI).
+# der Spielbaue (LEITSTAND_QUELLKARTEN, ausgepackt aus fehntjer-woelfe-quellkarten, ADR 0108)
+# und den Schluessel fuer Namen (LEITSTAND_SIGNATUR_DATEI).
 
 FROM node:26-alpine AS abhaengigkeiten
 WORKDIR /app/server
