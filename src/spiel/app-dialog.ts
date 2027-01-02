@@ -156,6 +156,8 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
   tafel.className = "tafel";
   kasten.append(tafel);
   document.body.append(kasten);
+  // Der Kasten ist fuer Eltern und hochkant ganz lesbar: Solange er steht, kein "Quer halten" (ADR 0107, index.html).
+  document.documentElement.dataset["appDialog"] = "an";
 
   const wolfBild = wolfAusAtlas(szene);
   let bereitAb = 0;
@@ -165,6 +167,7 @@ function oeffnen(szene: Phaser.Scene, art: Art, danach?: () => void): void {
     if (zu) return;
     zu = true;
     kasten.remove();
+    if (!document.getElementById("app-dialog")) delete document.documentElement.dataset["appDialog"];
     // Nur, wenn die Szene noch steht: Sonst gehoeren die Schalter schon der naechsten.
     if (szene.sys.isActive()) { eingabe.enabled = true; if (tasten) tasten.enabled = true; }
     danach?.();
@@ -557,7 +560,8 @@ function stilEinbauen(): void {
 #app-dialog button:focus{outline:none}
 #app-dialog button:focus-visible{outline:6px solid #bf0b02;outline-offset:5px}
 #app-dialog button.haupt:focus-visible{outline-color:#18181b}
-@media (max-aspect-ratio:1/1){#app-dialog .tafel{grid-template-columns:1fr;grid-template-areas:"bild" "text" "knoepfe"}#app-dialog .bild svg{max-height:30vh}}
+@media (max-aspect-ratio:1/1){#app-dialog .tafel{grid-template-columns:1fr;grid-template-areas:"bild" "text" "knoepfe"}#app-dialog .bild svg{max-height:30vh}
+  #app-dialog .knoepfe{justify-content:center}}
 @media (max-height:440px){#app-dialog .bild svg{max-height:70vh}}
 `;
   document.head.append(s);

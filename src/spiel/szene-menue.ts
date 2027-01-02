@@ -95,7 +95,7 @@ import { medaille } from "./punkte-bild.js";
 import type { Schalter } from "../logik/eingabe.js";
 import { STUFEN, STUFE_KURZ, stufeText, type Stufe } from "../logik/quiz-frage.js";
 import { JUGENDEN } from "../logik/quiz-fussball.js";
-import { fussballFuer, jugendAus, MISCHUNGEN, nurMathe, woche, wochentag, type Mischung } from "../logik/quiz.js";
+import { fussballFuer, jugendAus, MISCHUNGEN, nurMathe, woche, wochentag, type Mischung, type QuizStand } from "../logik/quiz.js";
 import { elternFrei, elternFreigeben, entwuerfeDa, levelmakerOnline, levelmakerSichtbar, levelmakerStand } from "./levelmaker-ablage.js";
 import { nochText } from "../logik/levelmaker-frei.js";
 import { levelmakerOeffnen, type LevelmakerProbe } from "./levelmaker-tuer.js";
@@ -145,7 +145,11 @@ export type Seite = "start" | "einstellungen" | "hilfe" | "ueber" | "schranke" |
  * der Weg der Ersteinrichtung mit allem, was von dort aus aufgeht, und die Eltern-PIN.
  */
 const HOCHKANT: ReadonlySet<Seite> = new Set<Seite>(["einrichtunghand", "schranke", "einrichtungeltern", "einrichtungpin", "onlineschalter", "onlinemehr",
-  "klasse", "pin", "pinneu", "pinvergessen", "erwachsene", "levelmakereltern"]);
+  "klasse", "pin", "pinneu", "pinvergessen", "erwachsene", "levelmakereltern",
+  // Alles, was unter "Für Erwachsene" aufgeht: Profile (mit Rueckfragenummer, Loeschen, Karte), Bonus-Quiz, Fehlerberichte.
+  "verwalten", "elternprofil", "loeschen", "rueckfrage", "karte", "erneuern", "quiz", "quizprofil", "fehlerberichte",
+  // Die Spenden liegen hinter der Schranke wie alles fuer Erwachsene.
+  "spenden"]);
 /** Die Tafel hochkant: so breit wie die Spalte, fast so hoch wie das Bild. Links und rechts davon Text bis zum Rand. */
 const HK = { breite: SPALTE - 20, links: 640 - (SPALTE - 20) / 2 + 24, rechts: 640 + (SPALTE - 20) / 2 - 24, text: SPALTE - 68 };
 /**
@@ -1238,6 +1242,23 @@ export class SzeneMenue extends Phaser.Scene {
   private spendenSeite(): void {
     const wege = spenden();
     if (!spendenDa(wege)) { this.zeigen("ueber"); return; }
+    if (this.hoch) {
+      // Hochkant (ADR 0107): die Wege untereinander, je Titel und Satz links, "Öffnen" rechts daneben.
+      this.tafelHoch();
+      this.schrift(640, 50, "Spenden", 36, { fett: true });
+      // Ein Satz darf vier Zeilen haben (Linux und Android brechen breiter um), die Karte waechst nicht mit.
+      for (const [i, w] of wege.entries()) {
+        const y = 164 + i * 150, links = 408;
+        this.neu(this.add.rectangle(640, y, 504, 142, 0xf3f4f6).setRounded(16).setStrokeStyle(3, GRAU));
+        this.passend(this.schrift(links, y - 46, w.titel, 24, { fett: true, ursprung: [0, 0.5], mitte: false }), 310);
+        this.hoechstens(this.schrift(links, y - 26, w.text, 19, { farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: 316 }), 92, 18);
+        this.knopf(`spende-${w.id}`, 808, y, 136, 60, "Öffnen", () => seiteOeffnen(w.adresse));
+      }
+      this.absatz(164 + wege.length * 150 - 62, "Das Spiel zeigt keine Werbung und verkauft nichts. Eine Spende schaltet nichts frei.",
+        20, { farbe: "#3a3f46" });
+      this.zurueckKnopf(656);
+      return;
+    }
     this.tafel();
     this.schrift(640, 132, "Spenden", 44, { fett: true });
     for (const [i, w] of wege.entries()) {
@@ -1315,15 +1336,27 @@ export class SzeneMenue extends Phaser.Scene {
    * gefuellt mit Haken, und die Wahl steht beim Oeffnen darauf (wie "Online").
    */
   private fehlerberichteSeite(): number {
+    const an = einstellungen().fehlerberichte;
+    const satz = "Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Server des Spiels. "
+      + "Namen, Spielstand und Profile sind nicht dabei.";
+    if (this.hoch) {
+      // Hochkant (ADR 0107): Wort und Schalter in einer Zeile, der Satz darunter, unten Datenschutz und Zurück.
+      this.tafelHoch();
+      this.schrift(640, 50, "Fehlerberichte", 36, { fett: true });
+      this.anAusHoch(126, "Fehlerberichte senden", "fehler", an, (w) => einstellen({ fehlerberichte: w }));
+      this.schrift(640, 184, satz, 22, { farbe: "#3a3f46", breite: HK.text, ursprung: [0.5, 0] }).setName("fehler-satz");
+      if (rechtliches().datenschutz) this.knopf("datenschutz", 640, 566, HK.breite - 120, 72, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
+      this.zurueckKnopf(656);
+      return an ? 0 : 1;
+    }
     this.tafel();
     this.schrift(640, 132, "Fehlerberichte", 44, { fett: true });
-    const an = einstellungen().fehlerberichte, y = 250;
+    const y = 250;
     this.passend(this.schrift(160, y, "Fehlerberichte senden", 30, { fett: true, ursprung: [0, 0.5], mitte: false }), 520);
     for (const [i, w] of [true, false].entries())
       this.knopf(`fehler-${w ? "an" : "aus"}`, 780 + i * 190, y, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
         () => { einstellen({ fehlerberichte: w }); this.zeigen("fehlerberichte", { auf: `fehler-${w ? "an" : "aus"}` }); }, an === w);
-    this.schrift(640, 400, "Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Server des Spiels. "
-      + "Namen, Spielstand und Profile sind nicht dabei.", 24, { farbe: "#3a3f46", breite: 900 }).setName("fehler-satz");
+    this.schrift(640, 400, satz, 24, { farbe: "#3a3f46", breite: 900 }).setName("fehler-satz");
     this.zurueckKnopf(586);
     if (rechtliches().datenschutz) this.knopf("datenschutz", 950, 586, 260, 76, "Datenschutz", () => seiteOeffnen("datenschutz.html"));
     return an ? 0 : 1;
@@ -1358,9 +1391,24 @@ export class SzeneMenue extends Phaser.Scene {
 
   /** Hinter der Schranke: das Quiz an oder aus, darunter jedes Profil des Geraets mit seiner Klasse. */
   private quizElternSeite(): number {
+    const an = quizAn();
+    if (this.hoch) {
+      // Hochkant (ADR 0107): der Schalter oben, darunter je Profil ein Knopf ueber die ganze Spalte.
+      this.tafelHoch();
+      this.schrift(640, 50, "Bonus-Quiz", 36, { fett: true });
+      this.anAusHoch(120, "Nach jedem Level", "quiz", an, (w) => einstellen({ quiz: w }));
+      const liste = profile().liste, abstand = Math.min(72, 440 / Math.max(1, liste.length));
+      if (!liste.length) this.absatz(200, "Noch kein Profil auf diesem Gerät.", 24, { farbe: "#3a3f46" });
+      for (const [i, p] of liste.entries()) {
+        const k = quizStandVon(p.id)?.klasse ?? null;
+        this.knopf(`qprofil-${p.id}`, 640, 166 + abstand / 2 + i * abstand, HK.breite - 60, abstand - 8,
+          `${profilName(p)}  ·  ${k === null ? "Klasse offen" : stufeText(k)}`, () => { this.profilId = p.id; this.zeigen("quizprofil"); });
+      }
+      this.zurueckKnopf(656);
+      return 0;
+    }
     this.tafel();
     this.schrift(640, 136, "Bonus-Quiz", 44, { fett: true });
-    const an = quizAn();
     this.schrift(160, 214, "Nach jedem Level", 30, { fett: true, ursprung: [0, 0.5], mitte: false });
     for (const [i, w] of [true, false].entries())
       this.knopf(`quiz-${w ? "an" : "aus"}`, 760 + i * 190, 214, 176, 76, an === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
@@ -1381,6 +1429,7 @@ export class SzeneMenue extends Phaser.Scene {
   private quizProfilSeite(): void {
     const p = profile().liste.find((q) => q.id === this.profilId), s = p ? quizStandVon(p.id) : null;
     if (!p || !s) { this.zeigen("quiz"); return; }
+    if (this.hoch) { this.quizProfilHoch(p, s); return; }
     this.tafel();
     this.passend(this.schrift(640, 132, `${profilName(p)}`, 40, { fett: true }), 800);
     const zeile = (y: number, wort: string) => this.schrift(170, y, wort, 26, { fett: true, ursprung: [0, 0.5], mitte: false });
@@ -1430,6 +1479,60 @@ export class SzeneMenue extends Phaser.Scene {
       this.schrift(x, 524, t.runden ? `${t.richtig} von ${t.fragen}` : "–", 24, { farbe: "#3a3f46" });
     }
     this.zurueckKnopf(600);
+  }
+
+  /**
+   * Ein Profil im Bonus-Quiz hochkant (ADR 0107): dieselben Wahlen wie quer, jede Zeile mit dem Wort darueber
+   * und den Knoepfen darunter ueber die ganze Spalte. Die Woche steht in sieben schmalen Spalten.
+   */
+  private quizProfilHoch(p: Profil, s: QuizStand): void {
+    this.tafelHoch();
+    this.passend(this.schrift(640, 46, profilName(p), 34, { fett: true }), HK.text);
+    const zeile = (y: number, wort: string) => this.schrift(HK.links, y, wort, 24, { fett: true, ursprung: [0, 0.5], mitte: false });
+    // Drei Knoepfe nebeneinander ueber die Spalte (HK.links bis HK.rechts).
+    const drei = (i: number): number => 640 + ((i % 3) - 1) * 170, B3 = 152, H = 48;
+    zeile(88, "Klasse");
+    for (const [i, st] of STUFEN.entries())
+      this.knopf(`q-klasse-${st}`, drei(i), 132 + Math.floor(i / 3) * 58, B3, H, STUFE_KURZ[st], () => {
+        quizAendernFuer(p.id, { klasse: st as Stufe }); this.zeigen("quizprofil", { auf: `q-klasse-${st}` });
+      }, s.klasse === st);
+    zeile(236, "Jugend");
+    const passend = s.klasse === null ? null : jugendAus(s.klasse);
+    this.knopf("q-jugend", HK.links + 100, 280, 200, H, passend ? `Wie Klasse: ${passend}` : "Wie Klasse", () => {
+      quizAendernFuer(p.id, { jugend: null }); this.zeigen("quizprofil", { auf: "q-jugend" });
+    }, s.jugend === null);
+    for (const [i, j] of JUGENDEN.entries())
+      this.knopf(`q-jugend-${j}`, HK.links + 242 + i * 73, 280, 61, H, j, () => {
+        quizAendernFuer(p.id, { jugend: j }); this.zeigen("quizprofil", { auf: `q-jugend-${j}` });
+      }, s.jugend === j);
+    zeile(328, "Fragen");
+    const WORT: Record<Mischung, string> = { mathe: "Mathe", fussball: "Fußball", beides: "Beides" };
+    const satz = (text: string, name: string): void => {
+      this.schrift(HK.links, 402, text, 20, { farbe: "#3a3f46", ursprung: [0, 0], mitte: false, breite: HK.text }).setName(name);
+    };
+    if (nurMathe(s)) {
+      // Wie quer: Die Wahl steht grau da statt zu fehlen (logik/quiz.ts).
+      for (const [i, m] of MISCHUNGEN.entries()) {
+        const x = drei(i), an = m === "mathe";
+        this.neu(this.add.rectangle(x, 372, B3, H, an ? GRAU : 0xf3f4f6).setRounded(13).setStrokeStyle(3, GRAU));
+        this.passend(this.schrift(x, 372, WORT[m], 32, { fett: true, farbe: an ? "#ffffff" : "#8a9099" }), B3 - 28);
+      }
+      satz(s.klasse === 0 ? "Nur Mathe. Fußball gibt es ab Klasse 1." : "Nur Mathe. Fußball gibt es ab der F-Jugend.", "nur-mathe");
+    } else for (const [i, m] of MISCHUNGEN.entries())
+      this.knopf(`q-mischung-${m}`, drei(i), 372, B3, H, WORT[m], () => {
+        quizAendernFuer(p.id, { mischung: m }); this.zeigen("quizprofil", { auf: `q-mischung-${m}` });
+      }, s.mischung === m);
+    if (!nurMathe(s) && s.mischung !== "mathe" && fussballFuer(QUIZ_KATALOG, s.klasse ?? 1, heute().iso).length === 0)
+      satz("Fußballfragen kommen noch. Bis dahin gibt es nur Mathe.", "fussball-noch-nicht");
+    // Die Woche: je Tag, wie viele Fragen richtig. Quer steht "richtig" links davor; hier ist dafuer kein Platz.
+    zeile(468, "Richtige Antworten diese Woche");
+    const spalte = HK.text / 7;
+    for (const [i, t] of woche(s, heute().tag).entries()) {
+      const x = HK.links + spalte * (i + 0.5);
+      this.schrift(x, 502, wochentag(t.tag), 20, { fett: true });
+      this.schrift(x, 520, t.runden ? `${t.richtig} von ${t.fragen}` : "–", 18, { farbe: "#3a3f46", breite: spalte - 4, ursprung: [0.5, 0] });
+    }
+    this.zurueckKnopf(656);
   }
 
   /** Eine kleine Schiefertafel mit 1+2: das Bild fuer die Klasse. */
@@ -1759,19 +1862,13 @@ export class SzeneMenue extends Phaser.Scene {
     this.tafelHoch();
     this.schrift(640, 50, "Levelmaker", 36, { fett: true });
     const an = elternFrei(), onlineFehlt = onlineGebaut() && !onlineAn();
-    const zeile = (y: number, wort: string, name: string, gilt: boolean, setzen: (w: boolean) => void): void => {
-      this.passend(this.schrift(HK.links, y, wort, 24, { fett: true, ursprung: [0, 0.5], mitte: false }), 700 - 55 - HK.links - 12);
-      for (const [i, w] of [true, false].entries())
-        this.knopf(`${name}-${w ? "an" : "aus"}`, 700 + i * 130, y, 110, 56, gilt === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
-          () => { setzen(w); this.zeigen("levelmakereltern", { auf: `${name}-${w ? "an" : "aus"}` }); }, gilt === w);
-    };
-    zeile(112, "Schon jetzt freischalten", "levelmaker", an, (w) => elternFreigeben(w));
+    this.anAusHoch(112, "Schon jetzt freischalten", "levelmaker", an, (w) => elternFreigeben(w));
     let y = this.absatz(148, marktDa() ? "Sonst geht er auf, wenn ein Kind jedes Level einmal geschafft hat."
       : "Sonst geht der Levelmaker auf, wenn ein Kind jedes Level einmal geschafft hat. Eigene Level bleiben auf diesem Gerät.",
     20, { farbe: "#3a3f46" }) + 46;
     if (marktDa()) {
       const teilen = einstellungen().marktTeilen;
-      zeile(y, "Level im Markt teilen", "markt-teilen", teilen, (w) => einstellen({ marktTeilen: w }));
+      this.anAusHoch(y, "Level im Markt teilen", "markt-teilen", teilen, (w) => einstellen({ marktTeilen: w }));
       y = this.absatz(y + 36, teilen
         ? "Ein Kind kann eigene Level in den Markt stellen, wenn es sie selbst geschafft hat. Name und Merkmale nur aus Wortlisten."
         : "Eigene Level bleiben auf diesem Gerät. Level aus dem Markt spielen geht weiter.", 20, { farbe: "#3a3f46" }) + 24;
@@ -1783,6 +1880,17 @@ export class SzeneMenue extends Phaser.Scene {
     }
     this.zurueckKnopf(656);
     return an ? 0 : 1;
+  }
+
+  /**
+   * Hochkant (ADR 0107): ein Wort links, "An" und "Aus" rechts daneben, in einer Zeile der Spalte.
+   * Ein Tipp stellt um und legt dieselbe Seite neu, die Wahl auf dem getippten Knopf.
+   */
+  private anAusHoch(y: number, wort: string, name: string, gilt: boolean, setzen: (w: boolean) => void): void {
+    this.passend(this.schrift(HK.links, y, wort, 24, { fett: true, ursprung: [0, 0.5], mitte: false }), 700 - 55 - HK.links - 12);
+    for (const [i, w] of [true, false].entries())
+      this.knopf(`${name}-${w ? "an" : "aus"}`, 700 + i * 130, y, 110, 56, gilt === w ? `✓ ${w ? "An" : "Aus"}` : w ? "An" : "Aus",
+        () => { setzen(w); this.zeigen(this.seite, { auf: `${name}-${w ? "an" : "aus"}` }); }, gilt === w);
   }
 
   // --- DIE ELTERN-PIN (ADR 0106) ------------------------------------------------------
@@ -2118,6 +2226,7 @@ export class SzeneMenue extends Phaser.Scene {
   private profilSeite(eltern: boolean): number {
     this.fuerSpieler2 = false;
     const liste = profile().liste;
+    if (eltern && this.hoch) return this.verwaltenHoch();
     this.schrift(W.BILD.breite / 2, 78, eltern ? "Profile verwalten" : "Wer spielt?", 56, { fett: true, farbe: "#ffffff" })
       .setStroke("#18181b", 10);
     const neu = !eltern && liste.length < FARBEN;
@@ -2153,6 +2262,26 @@ export class SzeneMenue extends Phaser.Scene {
     if (!eltern && dienstDa() && !eingeschaltet() && liste.length && hinweisEinmal("profile"))
       this.schrift(W.BILD.breite / 2, n <= jeReihe ? 560 : 618, "Mit Online spielst du auch auf einem anderen Gerät weiter. Frag einen Erwachsenen.", 22,
         { fett: true, farbe: "#ffffff" }).setStroke("#18181b", 5).setName("online-hinweis");
+    return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
+  }
+
+  /**
+   * "Profile verwalten" hochkant (ADR 0107): dieselben Kacheln auf einer Tafel in der Spalte, bis vier zu
+   * zweit nebeneinander, ab fuenf (bis acht, `FARBEN`) kleiner zu dritt. Zurueck unten wie auf jeder Elternseite.
+   */
+  private verwaltenHoch(): number {
+    const liste = profile().liste, n = liste.length;
+    this.tafelHoch();
+    this.schrift(640, 50, "Profile verwalten", 36, { fett: true });
+    const spalten = n > 4 ? 3 : 2, B = n > 4 ? 150 : 200, L = n > 4 ? 14 : 24;
+    const reihen = Math.ceil(n / spalten), OBEN = 96, UNTEN = 604;
+    const y0 = OBEN + (UNTEN - OBEN - (reihen * B + (reihen - 1) * L)) / 2 + B / 2;
+    for (const [i, p] of liste.entries()) {
+      const reihe = Math.floor(i / spalten), inReihe = Math.min(spalten, n - reihe * spalten);
+      const x = 640 - (inReihe * B + (inReihe - 1) * L) / 2 + B / 2 + (i % spalten) * (B + L);
+      this.profilKachel(p, x, y0 + reihe * (B + L), B, B, () => { this.profilId = p.id; this.zeigen("elternprofil"); }, n > 4);
+    }
+    this.zurueckKnopf(656);
     return Math.max(0, liste.findIndex((p) => p.id === aktiv().id));
   }
 
@@ -2662,26 +2791,29 @@ export class SzeneMenue extends Phaser.Scene {
   private elternProfilSeite(): void {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p) { this.zeigen("verwalten"); return; }
-    this.tafel();
-    this.schrift(640, 140, "Profil", 44, { fett: true });
-    this.profilBild(p.farbe, 380, 320, 100, p.id);
-    this.passend(this.schrift(380, 470, `${profilName(p)}`, 30, { fett: true }), 420);
-    this.schrift(380, 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", 22, { farbe: "#5b616a" });
+    // Hochkant (ADR 0107): Wolf, Name und Stand oben mittig, die Knoepfe darunter, Zurueck unten.
+    const hoch = this.hoch, mx = hoch ? 640 : 380;
+    if (hoch) this.tafelHoch(); else this.tafel();
+    this.schrift(640, hoch ? 50 : 140, "Profil", hoch ? 36 : 44, { fett: true });
+    this.profilBild(p.farbe, mx, hoch ? 150 : 320, hoch ? 62 : 100, p.id);
+    this.passend(this.schrift(mx, hoch ? 240 : 470, `${profilName(p)}`, 30, { fett: true }), hoch ? HK.text : 420);
+    this.schrift(mx, hoch ? 276 : 512, p.code ? "mit Geheimbildern" : "ohne Geheimbilder", hoch ? 21 : 22, { farbe: "#5b616a" });
     const z = zustand(p.id);
-    if (z !== "aus") this.schrift(380, 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
-      : "nicht mehr verbunden, Karte neu einlesen", 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
+    if (z !== "aus") this.schrift(mx, hoch ? 306 : 548, z === "gleich" ? "auf dem Server aktuell" : z === "offen" ? "noch nicht auf dem Server"
+      : "nicht mehr verbunden, Karte neu einlesen", hoch ? 21 : 22, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a", ...(hoch ? { breite: HK.text } : {}) });
     // Unter dem Titel (bis y 162): Die Knoepfe sind so breit wie "Karte zum Weiterspielen". Mit Online und
     // Geheimbildern sind es vier, dann etwas enger (bis ueber "Zurück" ab y 544).
-    const online = eingeschaltet(), vier = online && !!p.code, h = vier ? 76 : 84;
-    const y = !online ? [318, 420] : vier ? [214, 302, 390, 478] : [216, 318, 420];
+    const online = eingeschaltet(), vier = online && !!p.code, h = hoch ? 58 : vier ? 76 : 84;
+    const y = hoch ? [368, 436, 504, 572] : !online ? [318, 420] : vier ? [214, 302, 390, 478] : [216, 318, 420];
+    const kx = hoch ? 640 : 840;
     let i = 0;
-    if (online) this.knopf("karte", 840, y[i++]!, 400, h, "Karte zum Weiterspielen", () => this.karteHolen(p.id));
+    if (online) this.knopf("karte", kx, y[i++]!, 400, h, "Karte zum Weiterspielen", () => this.karteHolen(p.id));
     // Die Rueckfragenummer (ADR 0103): nur mit Online, sonst kennt sie niemand ausser diesem Geraet.
-    if (online) this.knopf("rueckfrage", 840, y[i++]!, 400, h, "Rückfragenummer", () => this.zeigen("rueckfrage"));
+    if (online) this.knopf("rueckfrage", kx, y[i++]!, 400, h, "Rückfragenummer", () => this.zeigen("rueckfrage"));
     // Wer seinen Bildcode vergessen hat, verliert darum nicht sein Profil.
-    if (p.code) this.knopf("code-weg", 840, y[i++]!, 400, h, "Geheimbilder aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
-    this.knopf("loeschen", 840, online ? y[i]! : 420, 400, h, "Löschen", () => this.zeigen("loeschen"));
-    this.zurueckKnopf(586, 840);
+    if (p.code) this.knopf("code-weg", kx, y[i++]!, 400, h, "Geheimbilder aus", () => { codeSetzen(p.id, null); this.zeigen("elternprofil", { auf: "loeschen" }); });
+    this.knopf("loeschen", kx, online || hoch ? y[i]! : 420, 400, h, "Löschen", () => this.zeigen("loeschen"));
+    if (hoch) this.zurueckKnopf(656); else this.zurueckKnopf(586, 840);
   }
 
   /**
@@ -2693,6 +2825,7 @@ export class SzeneMenue extends Phaser.Scene {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p || !eingeschaltet()) { this.zeigen(p ? "elternprofil" : "verwalten"); return 0; }
     const r = rueckfrageHolen(p.id);
+    if (this.hoch) return this.rueckfrageHoch(p, r ? rueckfrageText(r.nummer) : "–");
     this.tafel();
     this.schrift(640, 140, "Rückfragenummer", 44, { fett: true });
     this.profilBild(p.farbe, 250, 252, 56, p.id);
@@ -2709,16 +2842,36 @@ export class SzeneMenue extends Phaser.Scene {
     return this.knoepfe.indexOf(this.zurueckKnopf(586, 380));
   }
 
+  /** Die Rueckfragenummer hochkant (ADR 0107): untereinander in der Spalte, "Neue Nummer" ueber "Zurück". */
+  private rueckfrageHoch(p: Profil, nummer: string): number {
+    this.tafelHoch();
+    this.schrift(640, 50, "Rückfragenummer", 36, { fett: true });
+    this.profilBild(p.farbe, HK.links + 40, 128, 40, p.id);
+    this.passend(this.schrift(HK.links + 96, 128, profilName(p), 28, { fett: true, ursprung: [0, 0.5] }), HK.rechts - HK.links - 96);
+    this.neu(this.add.rectangle(640, 236, HK.breite - 60, 100, 0xf3f4f6).setRounded(18).setStrokeStyle(2, GRAU));
+    this.passend(this.schrift(640, 236, nummer, 60, { fett: true }).setName("rueckfrage-nummer"), HK.breite - 100);
+    let y = this.absatz(310, "Für Fragen zu diesem Profil an den Betreiber des Spiels. "
+      + "Mit dieser Nummer findet er es, ganz ohne Namen.", 22, { farbe: "#3a3f46" }) + 16;
+    const z = zustand(p.id);
+    if (z !== "gleich") y = this.absatz(y, z === "getrennt" ? "Dieses Profil ist nicht mehr verbunden. Die Nummer gilt erst nach dem Neu-Einlesen der Karte."
+      : "Kommt mit dem nächsten Abgleich auf den Server.", 20, { farbe: z === "getrennt" ? "#bf0b02" : "#5b616a" });
+    this.knopf("neu", 640, 566, 360, 72, "Neue Nummer", () => { rueckfrageNeu(p.id); this.zeigen("rueckfrage", { auf: "neu" }); });
+    // Wie quer: "Zurück" vorgewaehlt.
+    return this.knoepfe.indexOf(this.zurueckKnopf(656));
+  }
+
   /** "Löschen?" - wie jede Frage, die etwas wegnimmt: Nein ist vorgewaehlt. */
   private loeschSeite(): number {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p) { this.zeigen("verwalten"); return 0; }
-    const y = 360;
-    this.tafel(760, 470, y);
-    this.profilBild(p.farbe, 640, y - 110, 64, p.id);
-    this.passend(this.schrift(640, y + 8, `„${profilName(p)}“ löschen?`, 40, { fett: true }), 700);
-    this.schrift(640, y + 62, zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
-      : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", 26, { farbe: "#3a3f46", breite: 700 });
+    // Hochkant (ADR 0107): dieselbe Frage auf einer Tafel so breit wie die Spalte, der Satz umbrochen.
+    const y = 360, hoch = this.hoch;
+    this.tafel(hoch ? HK.breite : 760, hoch ? 540 : 470, y);
+    this.profilBild(p.farbe, 640, y - (hoch ? 170 : 110), 64, p.id);
+    this.passend(this.schrift(640, y + (hoch ? -70 : 8), `„${profilName(p)}“ löschen?`, hoch ? 36 : 40, { fett: true }), hoch ? HK.text : 700);
+    this.schrift(640, y + (hoch ? -36 : 62), zustand(p.id) === "aus" ? "Alle Pokale dieses Profils sind dann weg."
+      : "Alle Pokale dieses Profils sind dann weg, auch auf dem Server.", hoch ? 24 : 26,
+    { farbe: "#3a3f46", breite: hoch ? HK.text : 700, ...(hoch ? { ursprung: [0.5, 0] as [number, number] } : {}) });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       void beimDienstLoeschen(p.id);   // liest das Geheimnis sofort, bevor es mit dem Profil verschwindet
       void laeufeVergessen(p.id);      // die Laeufe fuer die Bestenliste auf diesem Geraet (beim Dienst: mit dem Profil)
@@ -2730,13 +2883,17 @@ export class SzeneMenue extends Phaser.Scene {
     return 1;
   }
 
-  /** Eine Kachel fuer ein Profil: Wolf vor seiner Farbe, Name in zwei Zeilen, Schloss bei Bildcode. */
-  private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void): Knopf {
+  /**
+   * Eine Kachel fuer ein Profil: Wolf vor seiner Farbe, Name in zwei Zeilen, Schloss bei Bildcode.
+   * `klein`: die kleinen Kacheln hochkant (ADR 0107) - Kreis etwas kleiner, Name etwas kleiner, damit die
+   * zwei Zeilen nicht ineinander laufen.
+   */
+  private profilKachel(p: Profil, x: number, y: number, b: number, h: number, tun: () => void, klein = false): Knopf {
     const rahmen = this.neu(this.add.rectangle(x, y, b, h, WEISS).setRounded(22));
-    this.profilBild(p.farbe, x, y - h * 0.16, h * 0.27, p.id);
+    this.profilBild(p.farbe, x, y - h * (klein ? 0.2 : 0.16), h * (klein ? 0.24 : 0.27), p.id);
     const [oben, unten] = profilZeilen(p);
-    this.passend(this.schrift(x, y + h * 0.24, oben, 23, { fett: true }), b - 18);
-    this.passend(this.schrift(x, y + h * 0.38, unten, 23), b - 18);
+    this.passend(this.schrift(x, y + h * (klein ? 0.18 : 0.24), oben, klein ? 20 : 23, { fett: true }), b - 18);
+    this.passend(this.schrift(x, y + h * (klein ? 0.36 : 0.38), unten, klein ? 20 : 23), b - 18);
     if (p.code) this.schloss(x + b / 2 - 28, y - h / 2 + 28);
     return this.anmelden(`profil-${p.id}`, rahmen, this.eckRing(x, y, b, h, 22), tun);
   }
@@ -2807,6 +2964,7 @@ export class SzeneMenue extends Phaser.Scene {
   private karteSeite(): void {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p) { this.zeigen("verwalten"); return; }
+    if (this.hoch) { this.karteHoch(p); return; }
     this.tafel();
     this.schrift(640, 140, "Karte zum Weiterspielen", 44, { fett: true });
     this.profilBild(p.farbe, 250, 268, 76, p.id);
@@ -2842,14 +3000,58 @@ export class SzeneMenue extends Phaser.Scene {
     this.zurueckKnopf(586, 330);
   }
 
+  /**
+   * Die Karte hochkant (ADR 0107): oben Wolf und Name, darunter die acht Bilder, dann der QR-Code, "Drucken"
+   * und "Neue Karte" nebeneinander und Zurueck unten wie auf jeder Elternseite. Was "Drucken" mitnimmt,
+   * steht in karteDruckenTun.
+   */
+  private karteHoch(p: Profil): void {
+    this.tafelHoch();
+    this.passend(this.schrift(640, 46, "Karte zum Weiterspielen", 32, { fett: true }), HK.text);
+    this.profilBild(p.farbe, HK.links + 44, 118, 38, p.id);
+    const [oben, unten] = profilZeilen(p);
+    // 40 Punkte Abstand: Linux und Android setzen die Zeilen hoeher als Windows.
+    this.passend(this.schrift(HK.links + 100, 98, oben, 28, { fett: true, ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
+    this.passend(this.schrift(HK.links + 100, 138, unten, 28, { ursprung: [0, 0.5] }), HK.rechts - HK.links - 100);
+    const k = this.karte;
+    if (typeof k === "object" && k) {
+      for (const [i, z] of k.code.entries()) {
+        const x = 640 - 144 + (i % 4) * 92 + (i % 4 >= 2 ? 24 : 0), y = 206 + Math.floor(i / 4) * 74;
+        this.neu(this.add.rectangle(x, y, 80, 66, 0xf3f4f6).setRounded(12).setStrokeStyle(2, GRAU));
+        this.zeichenBild(z, x, y, 52);
+      }
+      this.schrift(640, 332, `Die Bilder gelten bis ${uhrzeit(k.bis)} Uhr.`, 20, { farbe: "#5b616a" });
+      const qr = qrCode(k.link);
+      if (qr) {
+        const n = qr.groesse + 8, m = Math.floor(168 / n), x0 = 640 - (n * m) / 2, y0 = 434 - (n * m) / 2;
+        const g = this.neu(this.add.graphics());
+        g.fillStyle(WEISS).fillRect(x0, y0, n * m, n * m).fillStyle(0x000000);
+        for (let y = 0; y < qr.groesse; y++) for (let x = 0; x < qr.groesse; x++)
+          if (qr.module[y]![x]) g.fillRect(x0 + (x + 4) * m, y0 + (y + 4) * m, m, m);
+        this.schrift(640, y0 + n * m + 12, "Mit der Kamera scannen", 18, { farbe: "#5b616a" });
+      }
+      this.knopf("drucken", 515, 570, 230, 52, "Drucken", () => this.karteDruckenTun(p.name, p.zahl, k));
+      this.knopf("erneuern", 765, 570, 230, 52, "Neue Karte", () => this.zeigen("erneuern"));
+    } else {
+      const text = k === "getrennt" ? "Auf einem anderen Gerät gibt es eine neue Karte, oder das Profil wurde dort gelöscht. "
+        + "Dieses Gerät ist darum nicht mehr verbunden."
+        : k === "fehler" ? "Der Server des Spiels antwortet gerade nicht. Bitte später noch einmal versuchen."
+        : "Einen Augenblick …";
+      this.absatz(230, text, 22, { farbe: k === "laden" ? "#3a3f46" : "#bf0b02" });
+    }
+    this.zurueckKnopf(656);
+  }
+
   /** Druckansicht: das Fenster sofort (sonst blockt der Browser), den Inhalt nach dem naechsten Bild. */
   private karteDruckenTun(name: string, zahl: number, k: Exclude<KopplungErgebnis, string>): void {
     const fenster = window.open("", "_blank");
     const qr = qrCode(k.link);
     if (!fenster || !qr) return;
     // Wolf, Name, Bildzeichen und "gilt bis" - ohne den Rand der Tafel und ohne den QR-Code (der kommt als SVG).
-    const cam = this.cameras.main, links = 152 - cam.scrollX, oben = 186 - cam.scrollY;
-    this.game.renderer.snapshotArea(Math.round(links), Math.round(oben), 540, 342, (bild) => {
+    // Hochkant steht dasselbe in der Spalte (karteHoch).
+    const a = this.hoch ? { x: 384, y: 70, b: 520, h: 276 } : { x: 152, y: 186, b: 540, h: 342 };
+    const cam = this.cameras.main, links = a.x - cam.scrollX, oben = a.y - cam.scrollY;
+    this.game.renderer.snapshotArea(Math.round(links), Math.round(oben), a.b, a.h, (bild) => {
       if (!(bild instanceof HTMLImageElement)) { fenster.close(); return; }
       karteDrucken(fenster, { name: `${name} ${zahl}`, bild: bild.src, qrSvg: qrSvg(qr), bis: uhrzeit(k.bis) });
     });
@@ -2859,11 +3061,13 @@ export class SzeneMenue extends Phaser.Scene {
   private erneuernSeite(): number {
     const p = profile().liste.find((q) => q.id === this.profilId);
     if (!p) { this.zeigen("verwalten"); return 0; }
-    const y = 360;
-    this.tafel(860, 470, y);
-    this.schrift(640, y - 150, "Neue Karte erstellen?", 40, { fett: true });
-    this.schrift(640, y - 40, "Die alte Karte gilt dann nicht mehr. Andere Geräte mit diesem Profil behalten ihren Spielstand. "
-      + "Sie tauschen ihn aber erst wieder aus, wenn sie die neue Karte einlesen.", 24, { farbe: "#3a3f46", breite: 740 });
+    // Hochkant (ADR 0107): die Tafel so breit wie die Spalte, der Satz darunter in mehr Zeilen.
+    const y = 360, hoch = this.hoch;
+    this.tafel(hoch ? HK.breite : 860, hoch ? 540 : 470, y);
+    this.passend(this.schrift(640, y - (hoch ? 196 : 150), "Neue Karte erstellen?", hoch ? 36 : 40, { fett: true }), hoch ? HK.text : 740);
+    this.schrift(640, y - (hoch ? 150 : 40), "Die alte Karte gilt dann nicht mehr. Andere Geräte mit diesem Profil behalten ihren Spielstand. "
+      + "Sie tauschen ihn aber erst wieder aus, wenn sie die neue Karte einlesen.", hoch ? 23 : 24,
+    { farbe: "#3a3f46", breite: hoch ? HK.text : 740, ...(hoch ? { ursprung: [0.5, 0] as [number, number] } : {}) });
     this.knopf("ja", 520, y + 160, 200, 96, "Ja", () => {
       const id = p.id;
       this.karte = "laden";
