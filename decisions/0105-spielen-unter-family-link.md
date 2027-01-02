@@ -152,3 +152,11 @@ Siehe B, D und E unter „Optionen“.
 - Offen bis zur Probe am Gerät: ob Hintergrundanfragen an die Online-Dienste ohne eigene Freigabe
   durchgehen und ob Family Link die Installation der App eigens genehmigen lässt.
 - Wird C später nötig, beginnt es mit der Datenschutzerklärung (0070), nicht mit der Hülle.
+
+## Nachtrag 2027-01-02: Datenschutzerklärung ausgeliefert
+
+Die Vorbedingung aus Punkt 5 und den Konsequenzen ist erfüllt: Die Datenschutzerklärung ist geprüft
+und wird ausgeliefert (0070, Nachtrag vom 2027-01-02). An der Entscheidung ändert das nichts. C, die
+WebView-Hülle, kommt weiter nur, wenn Rückmeldungen zeigen, dass A nicht reicht, und dann mit eigenem
+ADR. Die übrigen Anforderungen von Google Play (Angaben zur Datensicherheit, Alterseinstufung,
+Families-Richtlinie) bleiben davon unberührt.

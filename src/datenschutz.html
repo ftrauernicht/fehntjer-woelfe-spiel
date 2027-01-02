@@ -1,16 +1,19 @@
 <!doctype html>
-<!-- ENTWURF - noch nicht rechtlich geprueft (ADR 0070).
-  Solange diese Zeile steht oder irgendwo "[offen" vorkommt, liefert der Bau diese Seite
-  nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
-  [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
+<!-- Datenschutzerklaerung (ADR 0070). Grundlage ist, was der Code tut (Stand 02.01.2027),
+  dazu Angaben des Betreibers, die nicht im Repository stehen (Hoster, Kante ohne Zugriffsprotokoll,
+  Protokolle der Dienste, Sicherungen, E-Mail, Zugang zum Leitstand).
 
-  Grundlage ist, was der Code tut (Stand 01.01.2027). Wer etwas am Spiel, am Abgleich-Dienst,
-  an der Bestenliste oder am Treff aendert, das Daten betrifft, aendert diese Seite mit.
+  Wer etwas am Spiel, am Abgleich-Dienst, an der Bestenliste, am Markt oder am Treff aendert,
+  das Daten betrifft, aendert diese Seite mit. Neue Online-Funktionen brauchen dazu eine neue
+  Fassung der Einwilligung (src/logik/einwilligung.ts).
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
-  server/bestenliste.mjs, server/fehlerberichte.mjs, treff/treff.mjs, src/logik/fern-protokoll.ts,
-  src/logik/fehlerbericht.ts, server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs,
-  src/spiel/levelmarkt-ablage.ts, server/statistik.mjs, src/logik/statistik.ts, src/spiel/statistik-ablage.ts,
-  src/logik/rueckfrage.ts, src/logik/eltern-pin.ts, ADR 0004, 0052, 0054, 0058, 0060, 0064, 0087, 0088, 0096, 0099, 0101, 0103, 0106.
+  server/netz.mjs, server/bestenliste.mjs, server/fehlerberichte.mjs, server/statistik.mjs,
+  treff/treff.mjs, src/logik/fern-protokoll.ts, src/logik/fehlerbericht.ts, src/logik/einstellungen.ts,
+  server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs, src/spiel/levelmarkt-ablage.ts,
+  src/logik/statistik.ts, src/spiel/statistik-ablage.ts, src/spiel/lauf-ablage.ts, src/spiel/abgleich-ablage.ts,
+  src/logik/loeschauftraege.ts, src/logik/rueckfrage.ts, src/logik/eltern-pin.ts, src/logik/spenden.ts,
+  src/sw-vorlage.js, ADR 0003, 0004, 0052, 0054, 0058, 0060, 0064, 0066, 0087, 0088, 0096, 0099,
+  0101, 0103, 0106.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -29,55 +32,116 @@
 <main>
 <h1>Datenschutz</h1>
 <p class="stand">Stand: 2. Januar 2027</p>
-<p>Hier steht, was das Spiel speichert und was es verschickt.</p>
+<p>Hier steht, was das Spiel speichert, was es verschickt und wer es sieht. „Wir“ meint in diesem
+Text den Betreiber des Spiels.</p>
 
 <div class="kurz">
-<p><strong>Das Wichtigste in Kürze</strong></p>
+<p><strong>Das Wichtigste in 30 Sekunden</strong></p>
+<ol>
+<li>Das Spiel ist kostenlos, ohne Werbung, ohne Cookies und ohne Konto. Im Fanshop zahlt man nur
+mit Punkten aus dem Spiel.</li>
+<li>Ihr Kind spielt unter einem ausgewürfelten Namen wie „Flinker Wolf 7“. Einen echten Namen kann
+es nicht eintippen. Einen Chat gibt es nicht.</li>
+<li>Ohne „Online“ bleibt der Spielstand auf diesem Gerät. Nur wenn das Spiel abstürzt, geht eine
+kurze Fehlermeldung ohne Namen an uns. Das können Sie abschalten.</li>
+<li>„Online“ ist zuerst aus. Einschalten können nur Sie, unter Zahnrad → „Für Erwachsene“. Legen
+Sie eine Eltern-PIN fest, dann kann Ihr Kind es nicht selbst.</li>
+<li>Mit „Online“ liegt eine Kopie des Spielstands auf unserem Server in Deutschland, mit der
+Klasse fürs Quiz. Kein echter Name, keine E-Mail, keine IP-Adresse. Das Spiel zählt dann auch ohne
+Namen, wo Level zu schwer sind.</li>
+<li>Mit „Online“ kann jeder im Internet gute Läufe in der Bestenliste und geteilte Level im Markt
+sehen, immer nur mit dem ausgewürfelten Namen. Level teilen ist zuerst an; Sie können es
+ausschalten.</li>
+<li>Beim Ausschalten wählen Sie, ob die Kopie auf dem Server gleich gelöscht wird. Nach 18 Monaten
+ohne Spielen löschen wir sie von selbst.</li>
+<li>Fragen oder Löschwunsch: eine E-Mail an uns mit der Rückfragenummer aus „Profile“.</li>
+</ol>
+</div>
+
+<div class="kinder">
+<p><strong>Für Kinder erklärt</strong></p>
 <ul>
-<li>Das Spiel braucht kein Konto. Es setzt keine Cookies, zeigt keine Werbung und benutzt keine
-Werkzeuge zur Auswertung oder Verfolgung.</li>
-<li>Ohne die Online-Funktionen bleibt alles im Browser auf Ihrem Gerät. Nur wenn das Spiel
-hängt oder abstürzt, schickt es einen kurzen technischen Fehlerbericht ohne Namen und ohne
-Spielstand. Das lässt sich abschalten.</li>
-<li>Die Online-Funktionen sind zuerst ausgeschaltet. Einschalten kann sie nur ein Erwachsener,
-hinter einer Elternschranke: Eine ausgeschriebene Zahl wird in Ziffern getippt (Zahnrad, dann „Für Erwachsene“).</li>
-<li>Namen im Spiel kommen aus Wortlisten, etwa „Flinker Wolf 7“. Ein Kind kann keinen echten Namen
-eintippen.</li>
+<li>Dein Spielstand bleibt auf deinem Gerät.</li>
+<li>Dein Wolf heißt zum Beispiel „Flinker Wolf 7“. Deinen echten Namen fragt das Spiel nie.</li>
+<li>Nur deine Eltern können „Online“ anschalten. Dann kannst du auf einem anderen Gerät
+weiterspielen, in die Bestenliste kommen und Level für andere Kinder bauen. Alle sehen dann deinen
+Wolf-Namen, aber nicht, wer du bist.</li>
+<li>Es gibt keinen Chat. Niemand kann dir schreiben.</li>
+<li>Wenn etwas komisch ist oder du etwas löschen willst, sag es deinen Eltern.</li>
 </ul>
 </div>
 
-<h2>Wer verantwortlich ist</h2>
+<nav class="inhalt" aria-label="Inhalt">
+<p><strong>Inhalt</strong></p>
+<ul>
+<li><a href="#verantwortlich">Wer verantwortlich ist</a></li>
+<li><a href="#aufrufen">Beim Aufrufen der Seite</a></li>
+<li><a href="#geraet">Was auf Ihrem Gerät gespeichert wird</a></li>
+<li><a href="#fehlerberichte">Fehlerberichte</a></li>
+<li><a href="#online">Die Online-Funktionen</a></li>
+<li><a href="#ausschalten">Ausschalten und Löschen</a></li>
+<li><a href="#missbrauch">Schutz vor Missbrauch</a></li>
+<li><a href="#betreiber">Einsicht und Korrekturen durch uns</a></li>
+<li><a href="#empfaenger">Wer die Daten noch erhält</a></li>
+<li><a href="#sicherungen">Sicherungen</a></li>
+<li><a href="#email">E-Mails an uns</a></li>
+<li><a href="#links">Links zu anderen Seiten</a></li>
+<li><a href="#rechtsgrundlagen">Rechtsgrundlagen</a></li>
+<li><a href="#rechte">Ihre Rechte</a></li>
+<li><a href="#beschwerde">Beschwerde</a></li>
+<li><a href="#technik">Technische Einzelheiten</a></li>
+</ul>
+</nav>
+
+<h2 id="verantwortlich">Wer verantwortlich ist</h2>
 <address>
 {{name}}<br>
 {{anschrift}}<br>
 E-Mail: {{email-link}}
 </address>
-<p>Das Spiel wird privat betrieben. Mehr dazu im <a href="./impressum.html">Impressum</a>.</p>
+<p>Das Spiel wird privat betrieben, als Fanprojekt mit Wissen des Vereins. Mehr dazu im
+<a href="./impressum.html">Impressum</a>. Einen Datenschutzbeauftragten gibt es nicht; gesetzlich
+ist keiner vorgeschrieben.</p>
 
-<h2>Beim Aufrufen der Seite</h2>
+<h2 id="aufrufen">Beim Aufrufen der Seite</h2>
 <p>Wie bei jeder Webseite schickt Ihr Browser beim Laden technisch nötige Angaben an den Server,
-darunter Ihre IP-Adresse und die angefragte Datei. Der Webserver des Spiels schreibt darüber kein
-Protokoll. <span class="offen">[offen: Vor dem Webserver des Spiels und vor den Online-Diensten
-sitzt ein weiterer Server, der die verschlüsselte Verbindung annimmt (Reverse Proxy). Ob und wie
-lange er Zugriffe protokolliert, ist hier nicht belegt. Klären und eintragen.]</span></p>
+darunter Ihre IP-Adresse und die angefragte Datei. Vor dem Spiel und den Online-Diensten sitzt ein
+weiterer Server, der die verschlüsselte Verbindung annimmt und weiterreicht. Weder er noch der
+Webserver des Spiels schreibt ein Zugriffsprotokoll.</p>
 <p>Alle Dateien des Spiels kommen vom eigenen Server, als Schrift nimmt es die des Geräts. Fremde
-Server fragt das Spiel nie an.</p>
+Server fragt das Spiel nie an. Es benutzt keine Werkzeuge anderer Firmen zur Auswertung oder
+Verfolgung.</p>
+<p><strong>Technische Meldungen der Dienste:</strong> Die Dienste hinter dem Spiel schreiben
+Fehlermeldungen und Hinweise zum Betrieb in ein Protokoll, ohne IP-Adressen. In seltenen Fällen kann
+darin die zufällige Kennung eines Profils stehen. Das Protokoll ist je Dienst auf 3 × 10 MB
+begrenzt; ist es voll, werden die ältesten Einträge überschrieben.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> das Spiel ausliefern, Störungen finden.</li>
+<li><strong>Rechtsgrundlage:</strong> berechtigtes Interesse an einem sicheren Betrieb (Art. 6
+Abs. 1 lit. f DSGVO).</li>
+<li><strong>Wie lange:</strong> Die IP-Adresse nur für die Dauer der Verbindung; technische
+Meldungen, bis sie überschrieben werden.</li>
+</ul>
 
-<h2>Was im Browser gespeichert wird</h2>
-<p>Damit sich das Spiel den Fortschritt merkt, speichert es im Browser auf Ihrem Gerät
-(„localStorage“). Diese Daten verlassen das Gerät nicht, solange die Online-Funktionen aus sind.</p>
+<h2 id="geraet">Was auf Ihrem Gerät gespeichert wird</h2>
+<p>Damit sich das Spiel den Fortschritt merkt, speichert es im Browser auf Ihrem Gerät. Diese
+Daten verlassen das Gerät nicht, solange „Online“ aus ist. Wir bekommen sie dann nicht zu sehen.
+Welche Einträge das im Browser genau sind, steht in der Tabelle unter
+<a href="#technik">„Technische Einzelheiten“</a>.</p>
 <dl class="speicher">
 <dt>Einstellungen</dt>
 <dd>Hintergrund, Knöpfe zum Antippen, der Schalter „Online“, ob es nach einem Level das
 Bonus-Quiz gibt, ob Fehlerberichte gesendet werden und ob eigene Level im Markt geteilt werden
-dürfen. Schlüssel
-<code>fehntjer-woelfe:einstellungen</code>.</dd>
+dürfen. Dazu, ob das Spiel das Angebot „Als App“ und den Tipp zum Browser schon gezeigt hat.</dd>
+<dt>Ihr Einverständnis zu „Online“</dt>
+<dd>Wann Sie „Online“ eingeschaltet haben und welche Fassung des Textes Sie dabei gesehen haben.
+Das liegt nur auf diesem Gerät, nicht auf dem Server.</dd>
 <dt>Profile</dt>
-<dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt,
-drei Geheimbilder zum Schutz vor Verwechslung. Schlüssel <code>fehntjer-woelfe:profile</code>.</dd>
+<dd>Bis zu acht je Gerät: Name aus der Wortliste mit Zahl, eine Farbe und, wenn gewählt, drei
+Geheimbilder zum Schutz vor Verwechslung.</dd>
 <dt>Fortschritt je Profil</dt>
-<dd>Pokale, Bälle und Zeiten je Level, dazu was im Fanshop gekauft und angezogen ist. Schlüssel
-<code>fehntjer-woelfe:profil:…</code>.</dd>
+<dd>Pokale, Bälle und Zeiten je Level, allein und zu zweit, was im Fanshop gekauft und angezogen
+ist und ob der Levelmaker offen ist.</dd>
 <dt>Bonus-Quiz je Profil</dt>
 <dd>Die Klasse, die das Kind oder ein Erwachsener angegeben hat (Vorschule bis Klasse 5 oder 6),
 auf Wunsch die Altersklasse im Jugendfußball (G bis D) und welche Fragen es gibt. Dazu eine
@@ -86,262 +150,94 @@ wurden und wann sie wiederkommen, die letzten Antworten als richtig oder nicht u
 letzten zwei Wochen, wie viele Runden und richtige Antworten es gab. Gespeichert wird keine
 eingegebene Antwort und kein Text, nur diese Zählungen. Die Bonuspunkte aus dem Quiz stehen beim
 Fanshop: je Runde Tag, Uhrzeit und Punkte, nach einer Woche zusammengefasst zu Punkten und Runden
-je Tag. Schlüssel <code>fehntjer-woelfe:profil:…:quiz</code> und
-<code>fehntjer-woelfe:profil:…:fanshop</code>.</dd>
-<dt>Zähler der Fehlerberichte</dt>
-<dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
-fünf am Tag sind. Kein Bezug zu einem Profil. Schlüssel <code>fehntjer-woelfe:fehlerberichte</code>.</dd>
-<dt>Eltern-PIN</dt>
-<dd>Nur wenn ein Erwachsener eine festgelegt hat: die vier Ziffern, wie oft sie zuletzt falsch
-eingegeben wurde, bis wann deshalb gewartet werden muss und, nach „PIN vergessen?“, wann sie
-gelöscht wird. Für das Gerät, nicht für ein Profil. Die PIN bleibt nur auf diesem Gerät und wird
-nie übertragen, auch nicht mit „Online“. Schlüssel <code>fehntjer-woelfe:eltern-pin</code>.</dd>
-<dt>Anonyme Zähler</dt>
-<dd>Nur wenn „Online“ an ist: je Tag und Level, wie oft es angefangen und geschafft wurde und an
-welchen Stellen der Wolf „Aus!“ war (in Abschnitten von zehn Kacheln), dazu die Version des Spiels.
-Für das Gerät, nicht für ein Profil. Was dazukommt, geht beim Spielen nach und nach an den Spiel-Dienst,
-der es nur in den Summen aller Geräte aufbewahrt (siehe „Anonyme Zähler“ unten). Angekommene Zahlen
-sind danach auf dem Gerät weg; für den laufenden Tag merkt sich das Gerät nur, für welche Level und
-Stellen es schon gemeldet hat, und bis zur Antwort des Dienstes die Zahlen, die gerade unterwegs sind.
-Was nicht ankommt, ist spätestens nach 14 Tagen auch ohne Verbindung weg. Wird „Online“ ausgeschaltet,
-ist alles sofort weg; hatte das Gerät an diesem Tag schon gemeldet, bleibt bis Mitternacht (UTC) nur
-das Datum stehen, und das Gerät zählt bis dahin nicht mehr. Schlüssel <code>fehntjer-woelfe:statistik</code>.</dd>
+je Tag.</dd>
+<dt>Zugang zum Online-Profil</dt>
+<dd>Nur mit „Online“: ein zufälliges Geheimnis, mit dem sich das Gerät beim Server als dieses
+Profil ausweist. Es steht auch im Code der Karte zum Weiterspielen. Die Karte ist deshalb wie ein
+Schlüssel: Wer sie hat, kann mit dem Profil spielen. Geben Sie sie nicht weiter. Eine neue Karte
+macht die alte ungültig.</dd>
+<dt>Rückfragenummer</dt>
+<dd>Nur mit „Online“: die neunstellige Nummer, mit der wir ein Profil finden, wenn Sie uns schreiben
+(siehe <a href="#rueckfrage">„Rückfragenummer“</a>).</dd>
+<dt>Was wir an einem Profil korrigiert haben</dt>
+<dd>Nur mit „Online“: Korrekturen, die das Gerät beim Abgleich von uns übernommen hat, etwa
+Punkte, ein Name oder Fortschritt (siehe <a href="#betreiber">„Einsicht und Korrekturen“</a>).</dd>
+<dt>Löschaufträge, die noch unterwegs sind</dt>
+<dd>Wird ein Profil gelöscht, das auch auf dem Server liegt, merkt sich das Gerät den Löschauftrag,
+bis der Server ihn bestätigt hat (siehe <a href="#ausschalten">„Ausschalten und Löschen“</a>).</dd>
 <dt>Level aus dem Levelmaker</dt>
 <dd>Je Profil bis zu elf selbst gebaute Level: wo was steht, Hintergrund, Größe und ein Name aus
 der Wortliste. Hat das Kind ein Level beim Probieren vom Start bis ins Ziel geschafft, liegt dazu
 dieser Lauf (welche Tasten in welchem Bild gedrückt waren), damit es das Level in den Markt stellen
 kann, und nach dem Einstellen die Nummer des Levels im Markt. Wurde das Level zu zweit gebaut und
-hat das andere Gerät zugesagt, liegt dazu dessen Zusage (eine zufällige Kennung, siehe „Zu zweit
-bauen“) und der Name des anderen Kinds aus der Wortliste, dazu sein Name vom Betreiber mit Signatur,
-falls er ihm einen gegeben hat (siehe „Signierte Namen“). Schlüssel
-<code>fehntjer-woelfe:entwurf:…</code>.</dd>
+hat das andere Kind zugestimmt, liegen dazu dessen Zusage und sein Name (siehe
+<a href="#zuzweitbauen">„Zu zweit bauen“</a>). Dazu merkt sich das Gerät, ob Sie den Levelmaker
+früher freigeschaltet haben.</dd>
 <dt>Favoriten aus dem Markt</dt>
 <dd>Je Profil die Level aus dem Markt, die das Kind sich gemerkt hat: das Level selbst, damit es
 auch ohne Internet spielbar ist, sein Name, die Fußbälle und der Name des Erbauers, wie er im Markt
-steht. Schlüssel <code>fehntjer-woelfe:marktfavorit:…</code>.</dd>
+steht.</dd>
 <dt>Beste Läufe für die Bestenliste</dt>
-<dd>Je Profil und Level der beste Lauf: welche Tasten in welchem Bild gedrückt waren. Er liegt in
-der Browser-Datenbank <code>fehntjer-woelfe-laeufe</code> (IndexedDB), auch wenn die Bestenliste
-ausgeschaltet ist. Verschickt wird er nur, wenn sie eingeschaltet ist.</dd>
+<dd>Je Profil und Level der beste noch nicht eingereichte Lauf (welche Tasten in welchem Bild
+gedrückt waren, bei zwei Spielern auch, wer welcher Wolf war) und was mit dem zuletzt eingereichten
+geschehen ist: Status, Pokal, Bälle, Zeit und Platz. Der Lauf wird auch abgelegt, wenn „Online“
+aus ist, damit ein Lauf, der ohne Internet gelang, später noch eingereicht werden kann. Verschickt
+wird er nur mit „Online“.</dd>
+<dt>Eltern-PIN</dt>
+<dd>Nur wenn ein Erwachsener eine festgelegt hat: die vier Ziffern, wie oft sie zuletzt falsch
+eingegeben wurde, bis wann deshalb gewartet werden muss und, nach „PIN vergessen?“, wann sie
+gelöscht wird. Die PIN gilt für das Gerät, nicht für ein Profil. Sie bleibt auf diesem Gerät und
+wird nie übertragen, auch nicht mit „Online“.</dd>
+<dt>Zähler der Fehlerberichte</dt>
+<dd>Nur das heutige Datum und wie viele Fehlerberichte heute gesendet wurden, damit es höchstens
+fünf am Tag sind. Kein Bezug zu einem Profil.</dd>
+<dt>Anonyme Zähler</dt>
+<dd>Nur mit „Online“: je Tag und Level, wie oft es angefangen und geschafft wurde und an welchen
+Stellen der Wolf „Aus!“ war, bis das an den Server gemeldet ist (siehe
+<a href="#zaehler">„Anonyme Zähler“</a>). Für das Gerät, nicht für ein Profil. Was nicht ankommt,
+ist spätestens nach 14 Tagen weg. Wird „Online“ ausgeschaltet, ist alles sofort weg.</dd>
+<dt>Spieldateien für offline</dt>
+<dd>Nach dem ersten Besuch legt das Spiel seine eigenen Dateien (einige Megabyte) im Browser ab,
+damit es auch ohne Internet startet. Angaben über Sie sind darin nicht.</dd>
 </dl>
-<p><strong>Löschen:</strong> Profile löschen Sie im Spiel unter Zahnrad, „Für Erwachsene“,
-„Profile“. Alles auf einmal verschwindet, wenn Sie in den Einstellungen Ihres Browsers die
-gespeicherten Daten dieser Seite löschen.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> Das Spiel merkt sich Fortschritt und Einstellungen und läuft auch ohne
+Internet.</li>
+<li><strong>Rechtsgrundlage:</strong> Der Speicher im Browser ist für das Spiel, das Sie aufrufen,
+unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Diese Daten erhalten wir nicht.</li>
+<li><strong>Wie lange:</strong> bis Sie ein Profil im Spiel löschen oder die Daten der Seite im
+Browser löschen.</li>
+</ul>
+<p><strong>Löschen auf dem Gerät:</strong> Profile löschen Sie im Spiel unter Zahnrad → „Für
+Erwachsene“ → „Profile“. Alles auf einmal verschwindet, wenn Sie in den Einstellungen Ihres Browsers
+die gespeicherten Daten dieser Seite löschen. Das löscht aber nur, was auf diesem Gerät liegt. War
+„Online“ an, löschen Sie das Profil besser zuerst im Spiel, mit Internet (siehe
+<a href="#ausschalten">„Ausschalten und Löschen“</a>).</p>
 <p><strong>Vorlesen:</strong> Für Kinder in der Vorschule und in Klasse 1 kann das Quiz die Frage
 vorlesen. Dafür nimmt es nur eine deutsche Stimme, die auf dem Gerät selbst spricht. Der Text
 verlässt das Gerät dabei nicht. Hat das Gerät keine solche Stimme, gibt es keinen Knopf zum Vorlesen.</p>
-<p><strong>Kamera:</strong> Wer eine Karte zum Weiterspielen mit der Kamera einliest, erlaubt dem Browser den
-Zugriff auf die Kamera. Das Bild wird nur im Browser ausgewertet und weder verschickt noch
-gespeichert.</p>
+<p><strong>Kamera:</strong> Wer eine Karte zum Weiterspielen mit der Kamera einliest, erlaubt dem
+Browser den Zugriff auf die Kamera. Das Bild wird nur im Browser ausgewertet und weder verschickt
+noch gespeichert.</p>
 
-<h2>Die Online-Funktionen</h2>
-<p>Es gibt vier, alle zuerst aus. Sie laufen auf einem eigenen Server des Betreibers in Deutschland
-unter <code>api.fehntjer-woelfe.de</code>. Andere Firmen oder Dienste bekommen die Daten nicht.
-<span class="offen">[offen: Steht der Server in einem Rechenzentrum oder bei einem Hoster? Dann
-dessen Rolle (Auftragsverarbeitung) hier nennen.]</span></p>
-
-<h3>Weiterspielen auf anderen Geräten</h3>
-<p>Damit ein Kind auf einem zweiten Gerät mit demselben Profil weiterspielen kann, liegt eine
-Kopie des Profils beim Spiel-Dienst:</p>
-<ul>
-<li>eine zufällige Kennung des Profils und ein Prüfwert (Hash) seines Geheimnisses,</li>
-<li>Name aus der Wortliste mit Zahl, Farbe und Geheimbilder,</li>
-<li>Pokale, Bälle, Zeiten und Fanshop mit den Bonuspunkten aus dem Quiz,</li>
-<li>die Angaben zum Bonus-Quiz: Klasse, Altersklasse, Fragenwahl und Lernkartei (siehe oben),</li>
-<li>wann zuletzt abgeglichen wurde.</li>
-</ul>
-<p>Eine IP-Adresse, ein Gerät oder ein Geburtsdatum speichert der Dienst nicht. Die Klasse aus
-dem Quiz lässt ein ungefähres Alter erkennen; sie dient nur dazu, passende Fragen zu stellen. Der Kurzcode zum Koppeln
-eines zweiten Geräts gilt zehn Minuten.</p>
-<p><strong>Wie lange:</strong> bis das Profil im Spiel gelöscht wird. Dann löscht das Spiel es auch
-beim Dienst, wenn das Gerät gerade online ist. Ein Profil, das 548 Tage (etwa 18 Monate) nicht
-abgeglichen wurde, löscht der Dienst von selbst. <span class="offen">[offen: Frist bestätigen. In
-den Datensicherungen des Servers bleiben gelöschte Daten, bis die Sicherung abläuft. Deren Frist
-ist hier nicht belegt.]</span></p>
-
-<h3>Weltweite Bestenliste</h3>
-<p>Wer einen Lauf einreicht, schickt die Tasten je Bild, die Länge jedes Bildes, das Level und das
-Ergebnis, zusammen mit der Kennung des Profils. Dazu kommt, was der eigene Wolf dabei aus dem Fanshop
-trug, nur die Namen der Artikel, etwa „Kappe“, keine Bilder. Der Dienst speichert davon nur Namen, die
-es im Fanshop gibt. Ein Prüfprogramm auf dem Server spielt den Lauf
-nach. Nur wenn er dasselbe Ergebnis bringt, bleibt er in der Liste. Bis die Prüfung fertig ist,
-steht er dort schon vorläufig mit dem Ergebnis, das das Gerät geschickt hat, mit einer Sanduhr
-markiert. Fällt er bei der Prüfung durch, verschwindet er wieder.</p>
-<p><strong>Öffentlich zu sehen</strong> sind je Level die ersten zehn: Name aus der Wortliste mit
-Zahl und einer vierstelligen Nummer, der Wolf so angezogen wie bei diesem Lauf, Pokal, Bälle, Zeit,
-ob der Eintrag noch geprüft wird, und der Tag der Einreichung.</p>
-<p><strong>Zu zweit</strong> reicht jedes Kind den gemeinsamen Lauf mit seinem eigenen Profil ein und
-schickt dazu, ob es Spieler 1 oder Spieler 2 war. Spielt Spieler 2 ohne Profil mit, steht das
-ebenfalls dabei. Der Eintrag zeigt dann die Namen beider Profile, bei einem Mitspieler ohne Profil
-„Gast“. Wird ein Profil gelöscht, verschwindet sein Name aus dem Eintrag. Der Lauf bleibt unter dem
-anderen Profil stehen.</p>
-<p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
-Eingetragene Läufe bleiben, bis das Profil gelöscht wird. Hat der Betreiber einen Lauf korrigiert
-(siehe unten), bleibt die Zeile mit dem ursprünglichen Wert 400 Tage, damit sich die Korrektur
-zurücknehmen lässt; danach wird sie gelöscht, mit dem Profil sofort.</p>
-
-<h3>Markt für selbst gebaute Level</h3>
-<p>Im Markt stellen Kinder Level, die sie im Levelmaker gebaut haben, für andere bereit und spielen
-die Level anderer. Einstellen geht nur, wenn „Online“ an ist und der Schalter „Level im Markt
-teilen“ auch (zuerst an, unter „Für Erwachsene“ beim Levelmaker). Ist er aus, kann das Kind weiter
-Level aus dem Markt spielen, aber keine einstellen.</p>
-<p>Wer ein Level einstellt, schickt zusammen mit der Kennung des Profils den Bauplan des Levels
-(wo was steht, Hintergrund, Größe), seinen Namen und bis zu drei Merkmale, beides nur aus festen
-Wortlisten, und den eigenen Lauf vom Start bis ins Ziel (Tasten je Bild, Länge jedes Bildes). Ein
-Prüfprogramm auf dem Server spielt diesen Lauf nach. Erst wenn er dasselbe Ergebnis bringt, steht
-das Level im Markt. Freien Text, eigene Bilder oder Zeichnungen gibt es nicht.</p>
-<p><strong>Öffentlich zu sehen</strong> sind für jedes Level im Markt der Bauplan, Name und
-Merkmale, ob allein oder zu zweit, der Name des Erbauers aus der Wortliste mit Zahl (oder der Name,
-den der Betreiber ihm gegeben hat) und einer vierstelligen Nummer (bei einem zu zweit gebauten Level beide Namen), die Fußbälle (Summe und Zahl der Stimmen) und der Tag der Einreichung. Den Lauf
-des Erbauers zeigt der Markt nicht.</p>
-<p><strong>Fußbälle, Favoriten, Melden:</strong> Gibt ein Kind einem Level Fußbälle, merkt es sich ein
-Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des Profils. So zählt
-jedes Profil nur einmal, und die Favoriten sind auf allen Geräten des Profils da. Wer was gegeben
-oder gemeldet hat, ist nicht öffentlich. Zum Melden gibt es drei feste Gründe. Nach drei Meldungen
-von verschiedenen Profilen ist das Level nicht mehr zu sehen, bis der Betreiber entschieden hat.</p>
-<p><strong>Wie lange:</strong> Ein Level bleibt im Markt, bis das Kind es zurückzieht, der Betreiber
-es herausnimmt oder löscht oder das Profil gelöscht wird. Mit dem Profil löscht der Dienst seine Level samt allen Fußbällen, Favoriten und
-Meldungen daran, dazu die Fußbälle, Favoriten und Meldungen, die das Profil bei anderen Leveln
-gegeben hat. Ein abgelehntes Level löscht der Dienst nach sieben Tagen, den Lauf dazu schon bei der
-Ablehnung. Den Lauf eines angenommenen Levels behält er, solange das Level im Markt steht, damit es
-bei Zweifeln erneut nachgespielt werden kann.</p>
-
-<h3>Zu zweit bauen</h3>
-<p>Zwei Kinder bauen an zwei Geräten zusammen an einem Level. Sie treffen sich in einem Raum des
-Treff-Dienstes, wie bei „Online zu zweit“. Über den Treff gehen dabei nur: was am Level geändert wird
-(Werkzeug und Stelle, bei Dingen und Pflanzen deren Name aus einer festen Liste), wo das Kind gerade
-hinzeigt, der ganze Bauplan des Levels vom Gerät, das den Raum geöffnet hat, die Frage „Zusammen
-probieren?“ mit Ja oder Nein und der Name aus der Wortliste, dazu ein Name vom Betreiber mit seiner
-Signatur, falls er dem Profil einen gegeben hat (siehe „Signierte Namen“). Es gibt keinen Chat und
-keinen freien Text von Kindern. Der Treff speichert nichts davon. Gespeichert wird das Level nur auf dem Gerät, das den Raum
-geöffnet hat.</p>
-<p><strong>Beide Namen im Markt:</strong> Stellt das Kind, das den Raum geöffnet hat, das Level in
-den Markt, kann dort auch der Name des anderen Kinds stehen. Dazu fragt das Gerät des anderen Kinds
-beim Spiel-Dienst eine Zusage an: eine zufällige Kennung, die der Dienst zusammen mit der Kennung des
-Profils und der Prüfsumme des Levels speichert. Das geschieht nur, wenn an diesem Gerät „Online“ an
-ist und der Schalter „Level im Markt teilen“ auch. Ist er aus, steht nur der Name des Kinds dabei,
-das eingereicht hat, und beide Kinder erfahren es mit einem Satz. Die Kennung geht über den Treff an das andere Gerät
-und mit dem Level an den Dienst. Dann speichert der Dienst am Level die Kennung des zweiten Profils
-und löscht die Zusage. Eine Zusage, die nicht benutzt wird, löscht der Dienst nach 30 Tagen, mit dem
-Profil sofort.</p>
-<p><strong>Zurückziehen und Löschen:</strong> Jedes der beiden Kinder kann ein zu zweit gebautes Level
-aus dem Markt nehmen; dann ist es für beide weg. Wird das Profil des zweiten Kinds gelöscht, bleibt
-das Level im Markt, aber ohne dessen Namen und ohne Bezug zu dessen Profil. Wird das Profil des
-Kinds gelöscht, das eingereicht hat, löscht der Dienst das Level.</p>
-
-<h3>Online zu zweit</h3>
-<p>Zwei Kinder spielen an zwei Geräten zusammen. Über den Treff-Dienst gehen dabei nur die Tasten,
-der Name aus der Wortliste und, falls der Betreiber dem Profil einen Namen gegeben hat, dieser Name mit
-seiner Signatur (siehe „Signierte Namen“), was der eigene Wolf aus dem Fanshop trägt (nur die Namen der Artikel,
-etwa „Kappe“, keine Bilder), drei feste Grüße und der Spielstand, damit beide Geräte dasselbe
-zeigen. Solange beide verbunden sind, geht dazu jede Sekunde ein Lebenszeichen ohne Inhalt hin und her,
-damit das Spiel anzeigen kann, ob der andere noch da ist. Es gibt keinen Chat und keinen freien Text von Kindern.
-Der Treff speichert nichts. Ein Raum gilt höchstens zwei Stunden und ist früher zu, sobald jemand ihn
-verlässt.</p>
-
-<h3>Anonyme Zähler</h3>
-<p>Damit der Betreiber sieht, wo ein Level zu schwer ist, schickt das Spiel bei eingeschaltetem
-„Online“ zusammengezählte Zahlen an den Spiel-Dienst: je Level, wie oft es angefangen
-und geschafft wurde, an welchen Stellen der Wolf „Aus!“ war, allein oder zu zweit, und die Version
-des Spiels. Das geschieht beim Start des Spiels, beim Spielen etwa alle fünf Minuten, kurz nach einem
-geschafften Level und beim Verlassen des Spiels, jeweils nur mit dem, was seit der letzten Meldung
-dazugekommen ist. Jede Meldung trägt dazu nur einen Vermerk, ob das Gerät an diesem Tag für dieses
-Level (und diese Stelle) zum ersten Mal meldet. Sie trägt keine Kennung des Profils, keinen Namen,
-keine Kennung des Geräts und keine Uhrzeit und wird ohne Cookie gesendet. Der Spiel-Dienst zählt sie
-zu den Tagessummen aller Geräte dazu und speichert die einzelne Meldung nicht, auch nicht die
-IP-Adresse oder wann sie kam. Nach 90 Tagen fasst er die Tagessummen zu Wochensummen zusammen (je
-Kalenderwoche); einzelne Tage gibt es danach nicht mehr. Die Wochensummen werden nach zwei Jahren
-gelöscht. Der Betreiber sieht davon nur Gruppen, zu denen mindestens fünf Geräte an einem Tag
-beigetragen haben, auch bei den Wochensummen; ein Gerät zählt dabei je Tag einmal, wie oft es auch
-meldet. Die Summen des laufenden Tages sieht er schon im Lauf des Tages.</p>
-<p>Der Treff zählt, wie viele Räume je Tag geöffnet wurden und in wie viele ein zweites Kind kam,
-nur als zwei Zahlen je Tag im Arbeitsspeicher, ohne Raumcode und ohne IP-Adresse. Der
-Verwaltungsbereich des Betreibers holt diese Zahlen ab und bewahrt sie 90 Tage je Tag auf, danach
-nur noch als Summe je Kalenderwoche; diese Wochensummen löscht er nach zwei Jahren.</p>
-
-<h3>Rückfragenummer</h3>
-<p>Bei eingeschaltetem „Online“ zeigt das Spiel unter Zahnrad, „Für Erwachsene“, „Profile“ zu
-jedem Profil eine neunstellige Rückfragenummer. Sie entsteht erst, wenn sie dort zum ersten Mal
-angesehen wird, gehört zum Spielstand des Profils und wird mit ihm beim Spiel-Dienst gespeichert.
-Wenn Sie sich mit einer Frage an den Betreiber wenden, findet er das Profil mit dieser Nummer,
-ohne dass ein Name genannt werden muss. Jede Suche nach einer Nummer wird protokolliert (wann, mit
-welchem Zugang und welches Profil gefunden wurde), die Nummer selbst nicht. „Neue Nummer“ ersetzt
-sie jederzeit; die alte findet danach nichts mehr. Mit dem Profil wird auch die Nummer gelöscht.</p>
-
-<h3>Schutz vor Missbrauch</h3>
-<p>Spiel-Dienst und Treff zählen, wie viele Anfragen von einer IP-Adresse kommen, und bremsen bei zu
-vielen. Die Adresse liegt dafür nur im Arbeitsspeicher, beim Treff höchstens etwa zehn Minuten,
-beim Spiel-Dienst höchstens etwa zwei Stunden. Sie wird nicht in die Datenbank geschrieben und
-nicht protokolliert.</p>
-
-<h3>Einsicht und Korrekturen durch den Betreiber</h3>
-<p>Der Betreiber hat einen eigenen Verwaltungsbereich, der nur ihm zugänglich ist (Anmeldung mit
-Passkey). Dort kann er ein online gespeichertes Profil ansehen, etwa wenn Eltern sich mit einer
-Frage melden. Er sieht dabei nur, was der Spiel-Dienst ohnehin speichert: Name aus der Wortliste mit
-Zahl, Fortschritt, Fanshop, Läufe in der Bestenliste, Level im Markt mit ihren Meldungen und wann
-zuletzt abgeglichen wurde. Jedes
-Ansehen eines Profils wird protokolliert: wann, mit welchem Zugang und welches Profil. Wird das
-Profil gelöscht, verliert der Eintrag sofort den Bezug zum Profil; nach 400 Tagen wird er ganz
-gelöscht. Zusammengefasste Zahlen (etwa wie viele Profile ein Level geschafft haben) sieht der
-Betreiber nur für Gruppen ab fünf Profilen. Auch der Verwaltungsbereich speichert keine
-IP-Adressen.</p>
-<p><strong>Signierte Namen:</strong> Einen Namen, den der Betreiber vergibt, versieht sein
-Verwaltungsbereich mit einer digitalen Signatur. Das Spiel zeigt ihn nur, wenn die Signatur stimmt;
-sonst den Namen aus der Wortliste. Beim Spielen und Bauen zu zweit schickt das Gerät den Namen mit seiner
-Signatur über den Treff an das andere Gerät; das prüft die Signatur selbst und zeigt sonst den Namen aus
-der Wortliste. Der Treff reicht den Namen nur weiter und speichert ihn nicht. Das andere Gerät speichert
-ihn nur in einem Fall: Hat das Kind beim Bauen zu zweit zugesagt, dass sein Name mit in den Markt darf,
-liegt er am Level auf dem Gerät, das den Raum geöffnet hat (siehe „Level aus dem Levelmaker“), bis das
-Level gelöscht wird. Im Markt steht der Name, den der Betreiber vergeben hat; den liest der Spiel-Dienst
-aus seinen eigenen Daten, nicht vom Gerät. Dafür werden keine weiteren Daten gespeichert.</p>
-<p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im Spiel
-kann der Betreiber an einem online gespeicherten Profil</p>
-<ul>
-<li>Punkte gutschreiben oder abziehen (höchstens 10.000 auf einmal),</li>
-<li>den Namen ändern: einen frei gewählten Namen mit 2 bis 24 Zeichen statt des Namens aus der
-Wortliste, etwa wenn ein Kind seinen Namen nicht mag. Er gilt dann auch in der Bestenliste, im Markt und
-beim Spielen zu zweit. Echte Vor- oder Nachnamen vergibt der Betreiber nicht,</li>
-<li>den Fortschritt je Level setzen: geschafft, Pokal, Bälle und Bestzeit, dazu freigeschaltete Level
-und den Levelmaker, etwa nach dem Wechsel auf ein neues Gerät.</li>
-</ul>
-<p>Der gespeicherte Spielstand selbst wird dabei nicht überschrieben. Jede Korrektur ist ein eigener
-Eintrag, den das Spiel beim nächsten Abgleich übernimmt. Im Spiel erscheint dazu kein Hinweis.
-Gesetzter Fortschritt kommt nie in die Bestenliste. Spielt das Kind ein Level danach besser, zählt
-wieder das Gespielte.</p>
-<p><strong>Korrekturen an der Bestenliste:</strong> Der Betreiber kann einen Eintrag ungültig machen,
-ausblenden oder seine Werte berichtigen, etwa bei einem Fehler im Level. Öffentlich ist eine
-Korrektur nicht als solche gekennzeichnet. Einträge anlegen kann der Betreiber nicht. Das Gerät
-des Kindes erfährt bei einem ungültigen oder ausgeblendeten Lauf nur, dass er nicht zählt.</p>
-<p><strong>Im Markt:</strong> Der Betreiber sieht gemeldete Level mit ihrem Bauplan und zu den
-Meldungen Grund, Zeit und Zahl, aber nicht, wer gemeldet hat. Er kann ein Level wieder zeigen, aus dem
-Markt nehmen oder endgültig löschen, samt Fußbällen, Favoriten und Meldungen daran. Zeigt er ein
-gemeldetes Level wieder, gelten die bisherigen Meldungen als erledigt: Sie bleiben gespeichert, damit
-dasselbe Profil nicht doppelt zählt, aber ausgeblendet wird das Level erst wieder nach drei neuen
-Meldungen. Bei Missbrauch kann der Betreiber ein Profil für den Markt sperren. Es kann dann keine
-Level einstellen, keine Fußbälle geben und nichts melden, und seine Level sind für andere nicht zu
-sehen, auch die, die es zu zweit gebaut hat. Spielen geht weiter. Beim Versuch, ein Level einzustellen, sagt das Spiel nur, dass das gerade
-nicht geht. Für die Sperre speichert der Dienst die Kennung des Profils und seit wann; mit dem Profil
-wird sie sofort gelöscht.</p>
-<p>Jede Korrektur braucht einen Grund und wird protokolliert: wann, mit welchem Zugang, welches
-Profil, welcher Eintrag oder welches Level, der Wert vorher und nachher und der Grund. Jede Korrektur
-lässt sich zurücknehmen, außer dem endgültigen Löschen eines Levels. Korrekturen und Protokoll werden
-400 Tage aufbewahrt. Wird das Profil gelöscht, werden auch seine Korrekturen sofort gelöscht.</p>
-
-<h2>Fehlerberichte</h2>
+<h2 id="fehlerberichte">Fehlerberichte</h2>
 <p>Hängt das Spiel oder stürzt es ab, schickt es eine kurze technische Meldung an den Spiel-Dienst
 unter <code>api.fehntjer-woelfe.de</code>. Das hilft, Fehler zu finden, die nur auf manchen
-Geräten auftreten. Die Meldung geht auch dann raus, wenn die Online-Funktionen aus sind; sie hat
-einen eigenen Schalter.</p>
+Geräten auftreten. Die Meldung geht auch dann hinaus, wenn „Online“ aus ist; sie hat einen eigenen
+Schalter. Der steht ab Werk auf „An“, auch schon vor der ersten Einrichtung. Bei der ersten
+Einrichtung zeigt das Spiel ihn mit an.</p>
 <p><strong>Was die Meldung enthält:</strong></p>
 <ul>
-<li>die erste Zeile der Fehlermeldung, gekürzt, ohne Internetadressen, Dateipfade und Namen,</li>
+<li>die Art des Fehlers (etwa Absturz, Hängen oder Ausfall der Grafik) und die erste Zeile der Fehlermeldung, gekürzt, ohne
+Internetadressen, Dateipfade und Namen,</li>
 <li>die Stelle im Programm des Spiels (Dateiname, Zeile, Spalte) und die obersten Stellen davor,</li>
 <li>welcher Teil des Spiels gerade lief, welches Level und ob allein, zu zweit an einem Gerät oder
 online zu zweit gespielt wurde,</li>
-<li>welcher Stand des Spiels es war,</li>
+<li>welcher Stand des Spiels es war und die Kennung des Baus,</li>
 <li>womit gezeichnet wird (WebGL oder Canvas) und die größte Bildgröße, die die Grafik kann,</li>
 <li>die grobe Stufe des Arbeitsspeichers, wie der Browser sie meldet (etwa „2 GB“),</li>
-<li>Browserfamilie und Hauptversion, etwa „Chrome 131“.</li>
+<li>Browserfamilie und Hauptversion, etwa „Chrome 131“, und ob das Spiel in einer App statt im
+Browser läuft (Android-WebView).</li>
 </ul>
 <p>Nicht enthalten sind Profil, Name, Spielstand, eine Kennung des Geräts, Cookies und die Adresse
 der Seite. Derselbe Fehler wird je Aufruf des Spiels nur einmal gemeldet, von einem Gerät höchstens
@@ -349,51 +245,455 @@ fünf Meldungen am Tag. Ohne Internetverbindung wird nichts gemeldet und auch ni
 nachgeschickt.</p>
 <p><strong>Was der Dienst speichert:</strong> je Fehler einen Eintrag mit einem Beispiel der oben
 genannten Angaben, wie oft er vorkam, wann zuerst und zuletzt, und wie oft je Browser und
-Zeichenweg. Die IP-Adresse, die technisch bei jeder Verbindung mitgeht, speichert er nicht und
-schreibt sie nicht ins Protokoll. Um zu viele Meldungen auf einmal zu bremsen, bildet er aus ihr nur
-im Arbeitsspeicher einen Prüfwert mit einem Schlüssel, der täglich wechselt.</p>
-<p><strong>Zweck und Rechtsgrundlage:</strong> Fehler im Spiel finden und beheben. Rechtsgrundlage
-ist das berechtigte Interesse an einem funktionierenden Spiel (Art. 6 Abs. 1 lit. f DSGVO).</p>
-<p><strong>Wie lange:</strong> Ein Eintrag wird 90 Tage nach dem letzten Auftreten des Fehlers
-gelöscht, von selbst.</p>
-<p><strong>Abschalten:</strong> im Spiel unter Zahnrad, „Für Erwachsene“, „Fehlerberichte“. Der
-Schalter steht zuerst auf „An“. Ist er aus, schickt das Spiel keine Fehlerberichte.</p>
-<p>Die Meldungen sieht nur der Betreiber. Sie werden an niemanden weitergegeben.</p>
+Zeichenweg. Die IP-Adresse, die technisch bei jeder Verbindung mitgeht, speichert er nicht. Um zu
+viele Meldungen auf einmal zu bremsen, bildet er aus ihr nur im Arbeitsspeicher einen Prüfwert mit
+einem Schlüssel, der täglich wechselt. Die Meldungen sieht nur der Betreiber.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> Fehler im Spiel finden und beheben, damit es auf allen Geräten läuft.</li>
+<li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse an einem funktionierenden Spiel
+(Art. 6 Abs. 1 lit. f DSGVO). Das Lesen der wenigen Geräteangaben und der Tageszähler im Browser
+ist dafür unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Wir stützen uns bewusst nicht auf eine
+Einwilligung: Ein vorab eingeschalteter Schalter wäre keine.</li>
+<li><strong>Wie lange:</strong> Ein Eintrag wird 90 Tage nach dem letzten Auftreten des Fehlers
+von selbst gelöscht.</li>
+</ul>
+<p><strong>Widersprechen und abschalten:</strong> Sie können dieser Verarbeitung jederzeit
+widersprechen (Art. 21 DSGVO). Am einfachsten schalten Sie die Fehlerberichte im Spiel aus, unter
+Zahnrad → „Für Erwachsene“ → „Fehlerberichte“. Dann schickt das Spiel keine mehr.</p>
 
-<h2>Rechtsgrundlagen</h2>
-<p class="offen">[offen: rechtlich prüfen lassen und hier eintragen.
-Fragen dazu: (1) Speichern im Browser: ohne Einwilligung zulässig, weil für das gewünschte Spiel
-unbedingt nötig (§ 25 Abs. 2 Nr. 2 TDDDG)? (2) Online-Funktionen: Einwilligung der Eltern nach
-Art. 6 Abs. 1 lit. a in Verbindung mit Art. 8 DSGVO? Reicht dafür der Schalter hinter der
-Elternschranke, oder braucht es mehr? Oder trägt Art. 6 Abs. 1 lit. b oder f? (3) Zählen der
-IP-Adressen gegen Missbrauch: berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO?
-(4) Öffentliche Bestenliste mit Wortlisten-Namen: welche Grundlage? (5) Markt: Level, die ein Kind
-gebaut hat, öffentlich mit dem Namen des Erbauers (aus der Wortliste oder vom Betreiber); reicht der Schalter „Level im Markt
-teilen“ der Eltern, der zuerst an ist, oder muss er zuerst aus sein?]</p>
+<h2 id="online">Die Online-Funktionen</h2>
+<p>Alle Online-Funktionen hängen an einem einzigen Schalter „Online“. Er ist zuerst aus. Mit ihm
+gehen auf einmal an: Weiterspielen auf anderen Geräten, die Bestenliste, der Markt für selbst
+gebaute Level, Spielen und Bauen zu zweit an zwei Geräten, die Rückfragenummer und die anonymen
+Zähler. Auch den Fanshop und das Bauen im Levelmaker gibt es nur mit „Online“. Die Dienste laufen auf einem gemieteten Server in
+Deutschland unter <code>api.fehntjer-woelfe.de</code> (siehe
+<a href="#empfaenger">„Wer die Daten noch erhält“</a>).</p>
+<p><strong>Einschalten heißt einwilligen.</strong> Sie finden den Schalter unter Zahnrad → „Für
+Erwachsene“ → „Online“, hinter der Elternschranke. Die Seite zählt auf, was mit „Online“ an den
+Server geht und was öffentlich zu sehen ist. Mit dem Knopf dort bestätigen Sie, dass Sie Mutter,
+Vater oder sorgeberechtigt sind und damit einverstanden. Kinder unter 16 Jahren können diese
+Einwilligung nicht selbst geben. Wann Sie eingeschaltet haben und welche Fassung des Textes Sie
+gesehen haben, merkt sich nur Ihr Gerät. Kommt eine neue Online-Funktion dazu, ändert sich der Text,
+und das Spiel fragt Sie erneut.</p>
+<p><strong>Eltern-PIN:</strong> Die Elternschranke (eine ausgeschriebene Zahl in Ziffern tippen)
+hält kleine Kinder auf. Ältere Kinder können sie lösen. Wir empfehlen deshalb eine Eltern-PIN; das
+Spiel bietet sie beim Einschalten von „Online“ an. Sie finden sie auch unter Zahnrad → „Für
+Erwachsene“ → „Eltern-PIN“.</p>
+<p><strong>Öffentlich</strong> heißt im Folgenden: Jeder im Internet kann es sehen, auch ohne
+Anmeldung und ohne das Spiel.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> die jeweilige Funktion, wie unten beschrieben.</li>
+<li><strong>Rechtsgrundlage:</strong> Ihre Einwilligung als Eltern (Art. 6 Abs. 1 lit. a und
+Art. 8 DSGVO), für die anonymen Zähler zusätzlich § 25 Abs. 1 TDDDG.</li>
+<li><strong>Wie lange:</strong> steht bei jeder Funktion. Für alle gilt: Ein Profil, das 548 Tage
+(etwa 18 Monate) nicht abgeglichen wurde, löscht der Dienst von selbst, mit allem, was dazugehört:
+Läufe in der Bestenliste, Level im Markt, Fußbälle, Favoriten, Meldungen und Rückfragenummer.</li>
+</ul>
 
-<h2>Ihre Rechte</h2>
+<h3>Weiterspielen auf anderen Geräten</h3>
+<p>Damit ein Kind auf einem zweiten Gerät mit demselben Profil weiterspielen kann, liegt eine
+Kopie des Profils beim Spiel-Dienst:</p>
+<ul>
+<li>eine zufällige Kennung des Profils und ein Prüfwert seines Geheimnisses (nicht das Geheimnis
+selbst),</li>
+<li>Name aus der Wortliste mit Zahl, Farbe und Geheimbilder,</li>
+<li>Pokale, Bälle, Zeiten und Fanshop mit den Bonuspunkten aus dem Quiz,</li>
+<li>die Angaben zum Bonus-Quiz: Klasse, Altersklasse, Fragenwahl und Lernkartei (siehe oben),</li>
+<li>die Rückfragenummer, sobald sie angesehen wurde,</li>
+<li>wann zuletzt abgeglichen wurde.</li>
+</ul>
+<p>Eine IP-Adresse, ein Gerät oder ein Geburtsdatum speichert der Dienst nicht. Die Klasse aus dem
+Quiz lässt ein ungefähres Alter erkennen; sie dient nur dazu, passende Fragen zu stellen. Ein
+zweites Gerät koppeln Sie mit der Karte zum Weiterspielen oder mit einem Kurzcode, der zehn Minuten
+gilt.</p>
+<p><strong>Wie lange:</strong> bis Sie das Profil löschen oder „Online“ mit „Ausschalten und online
+löschen“ ausschalten (siehe <a href="#ausschalten">„Ausschalten und Löschen“</a>), sonst bis 548
+Tage nach dem letzten Abgleich. Nach dem Löschen merkt sich der Dienst 548 Tage lang nur einen
+Prüfwert der gelöschten Kennung, damit ein altes Gerät das Profil nicht versehentlich neu anlegt.</p>
+
+<h3>Weltweite Bestenliste</h3>
+<p>Wer einen Lauf einreicht, schickt die Tasten je Bild, die Länge jedes Bildes, das Level und das
+Ergebnis, zusammen mit der Kennung des Profils. Dazu kommt, was der eigene Wolf dabei aus dem Fanshop
+trug, nur die Namen der Artikel, etwa „Kappe“. Ein Prüfprogramm auf dem Server spielt den Lauf nach.
+Nur wenn er dasselbe Ergebnis bringt, bleibt er in der Liste. Bis die Prüfung fertig ist, steht er
+dort schon vorläufig mit dem Ergebnis des Geräts, mit einer Sanduhr markiert.</p>
+<p><strong>Öffentlich</strong> sind je Level die ersten zehn: Name aus der Wortliste mit Zahl und
+einer vierstelligen Nummer, der Wolf so angezogen wie bei diesem Lauf, Pokal, Bälle, Zeit, ob der
+Eintrag noch geprüft wird, und der Tag der Einreichung.</p>
+<p><strong>Zu zweit</strong> reicht jedes Kind den gemeinsamen Lauf mit seinem eigenen Profil ein und
+schickt dazu, ob es Spieler 1 oder Spieler 2 war. Der Eintrag zeigt dann die Namen beider Profile,
+bei einem Mitspieler ohne Profil „Gast“. Wird ein Profil gelöscht, verschwindet sein Name aus dem
+Eintrag; der Lauf bleibt unter dem anderen Profil stehen.</p>
+<p><strong>Wie lange:</strong> Abgelehnte und überholte Läufe löscht der Dienst nach sieben Tagen.
+Eingetragene Läufe bleiben, bis das Profil gelöscht wird.</p>
+
+<h3 id="markt">Markt für selbst gebaute Level</h3>
+<p>Im Markt stellen Kinder Level, die sie im Levelmaker gebaut haben, für andere bereit und spielen
+die Level anderer. Einstellen geht nur, wenn „Online“ an ist und der Schalter „Level im Markt
+teilen“ auch. <strong>Dieser Schalter steht ab Werk auf „An“.</strong> Wenn Sie „Online“
+einschalten, kann Ihr Kind also eigene Level öffentlich machen, sobald es sie selbst vom Start bis
+ins Ziel geschafft hat.</p>
+<p>Wer ein Level einstellt, schickt zusammen mit der Kennung des Profils den Bauplan (wo was steht,
+Hintergrund, Größe), den Namen des Levels und bis zu drei Merkmale, beides nur aus festen
+Wortlisten, und den eigenen Lauf vom Start bis ins Ziel. Ein Prüfprogramm spielt diesen Lauf nach.
+Erst wenn er dasselbe Ergebnis bringt, steht das Level im Markt. Freien Text, eigene Bilder oder
+Zeichnungen gibt es nicht. Level werden aber nicht vorher von Menschen angesehen: Mit Blöcken
+könnte ein Kind zum Beispiel Buchstaben legen.</p>
+<p><strong>Öffentlich</strong> sind für jedes Level im Markt:</p>
+<ul>
+<li>der Bauplan, Name und Merkmale, ob allein oder zu zweit,</li>
+<li>der Name des Erbauers aus der Wortliste mit Zahl (oder der Name, den wir ihm gegeben haben) und
+einer vierstelligen Nummer, bei einem zu zweit gebauten Level beide Namen,</li>
+<li>die Fußbälle (Summe und Zahl der Stimmen),</li>
+<li>der Tag der Einreichung.</li>
+</ul>
+<p>Den Lauf des Erbauers und wie gut er das Level geschafft hat, zeigt der Markt nicht. Wer einem Level Fußbälle gibt, es sich merkt oder
+es meldet, ist nicht öffentlich.</p>
+<p><strong>Level teilen ausschalten:</strong> unter Zahnrad → „Für Erwachsene“ → „Levelmaker“ →
+„Level im Markt teilen“: „Aus“. Dann kann Ihr Kind weiter bauen und Level aus dem Markt spielen,
+aber keine mehr einstellen.</p>
+<p><strong>Schon geteilte Level</strong> bleiben beim Ausschalten im Markt. Herausnehmen geht im
+Markt unter „Meine“: das Level öffnen und „Aus dem Markt“ wählen („Online“ muss dafür an sein).
+Alle Level eines Profils verschwinden, wenn das Profil gelöscht wird oder Sie „Online“ mit
+„Ausschalten und online löschen“ ausschalten. Sie können uns auch schreiben.</p>
+<p><strong>Fußbälle, Favoriten, Melden:</strong> Gibt ein Kind einem Level Fußbälle, merkt es sich
+ein Level als Favorit oder meldet es eins, speichert der Dienst dazu die Kennung des Profils. So
+zählt jedes Profil nur einmal, und die Favoriten sind auf allen Geräten des Profils da. Zum Melden
+gibt es drei feste Gründe. Nach drei Meldungen von verschiedenen Profilen ist das Level nicht mehr zu
+sehen, bis wir entschieden haben.</p>
+<p><strong>Wie lange:</strong> Ein Level bleibt im Markt, bis das Kind es herausnimmt, wir es
+herausnehmen oder löschen oder das Profil gelöscht wird. Mit dem Profil löscht der Dienst seine Level
+samt allen Fußbällen, Favoriten und Meldungen daran, dazu die Fußbälle, Favoriten und Meldungen, die
+das Profil bei anderen Leveln gegeben hat. Ein Level, das wir herausgenommen haben, löscht der
+Dienst nach 90 Tagen, ebenso die Level eines Profils 90 Tage nach einer Sperre für den Markt. Ein abgelehntes Level löscht er nach sieben Tagen, den Lauf dazu schon bei der
+Ablehnung. Den Lauf eines angenommenen Levels behält er, solange das Level im Markt steht, damit es
+bei Zweifeln erneut nachgespielt werden kann.</p>
+
+<h3 id="zuzweitbauen">Zu zweit bauen</h3>
+<p>Zwei Kinder bauen an zwei Geräten zusammen an einem Level. Dafür verbindet der Treff die beiden
+Geräte; das ist ein Vermittlungsdienst auf demselben Server. Über ihn gehen nur: was am Level
+geändert wird, wo das Kind gerade hinzeigt, der Bauplan vom Gerät, das den Raum geöffnet hat, die
+Frage „Zusammen probieren?“ mit Ja oder Nein und der Name des Kinds (aus der Wortliste oder von uns
+vergeben). Es gibt keinen Chat und keinen freien Text. Der Treff speichert nichts davon. Gespeichert
+wird das Level nur auf dem Gerät, das den Raum geöffnet hat.</p>
+<p><strong>Beide Namen im Markt:</strong> Stellt das Kind, das den Raum geöffnet hat, das Level in den
+Markt, kann dort auch der Name des anderen Kinds stehen. Dafür fragt das Gerät des anderen Kinds beim
+Spiel-Dienst eine Zusage an, aber nur, wenn dort „Online“ und „Level im Markt teilen“ an sind. Der
+Dienst speichert die Zusage (eine zufällige Kennung) mit der Kennung des Profils und einem Prüfwert
+des Levels. Ist das Level im Markt, steht die Kennung des zweiten Profils am Level, und die Zusage ist
+weg. Sonst steht nur der Name des Kinds dabei, das eingereicht hat.</p>
+<p><strong>Wie lange:</strong> Eine unbenutzte Zusage löscht der Dienst nach 30 Tagen, mit dem Profil
+sofort. Jedes der beiden Kinder kann ein zu zweit gebautes Level aus dem Markt nehmen; dann ist es
+für beide weg. Wird das Profil des zweiten Kinds gelöscht, bleibt das Level ohne dessen Namen im
+Markt. Wird das Profil des Kinds gelöscht, das eingereicht hat, löscht der Dienst das Level.</p>
+
+<h3>Online zu zweit</h3>
+<p>Zwei Kinder spielen an zwei Geräten zusammen, verbunden über den Treff. Über ihn gehen nur die
+Tasten, der Name des Kinds, was sein Wolf aus dem Fanshop trägt (nur die Namen der Artikel), drei
+feste Zurufe und der Spielstand, damit beide Geräte dasselbe zeigen. Solange beide verbunden sind,
+geht dazu jede Sekunde ein Lebenszeichen ohne Inhalt hin und her. Es gibt keinen Chat und keinen
+freien Text. Mitspielen kann, wer die drei Bilder des Raums kennt.</p>
+<p><strong>Wie lange:</strong> Der Treff speichert nichts. Ein Raum gilt höchstens zwei Stunden und
+ist früher zu, sobald jemand ihn verlässt.</p>
+<p><strong>Signierte Namen:</strong> Einen Namen, den wir einem Profil geben, versieht unser
+Verwaltungsbereich mit einer digitalen Signatur, einer Art Siegel. Das Spiel zeigt ihn nur, wenn das
+Siegel stimmt, sonst den Namen aus der Wortliste. Beim Spielen und Bauen zu zweit prüft das andere
+Gerät das Siegel selbst. Es speichert den Namen nur, wenn er an einem gemeinsam gebauten Level steht.</p>
+
+<h3 id="zaehler">Anonyme Zähler</h3>
+<p>Damit wir sehen, wo ein Level zu schwer ist, schickt das Spiel mit „Online“ zusammengezählte
+Zahlen an den Spiel-Dienst: je Level, wie oft es angefangen und geschafft wurde, an welchen Stellen
+der Wolf „Aus!“ war, allein oder zu zweit, und die Version des Spiels. Das geschieht beim Start,
+beim Spielen etwa alle fünf Minuten, kurz nach einem geschafften Level und beim Verlassen des Spiels,
+jeweils nur mit dem, was seit der letzten Meldung dazugekommen ist. Jede Meldung sagt dazu nur, ob
+das Gerät an diesem Tag für dieses Level zum ersten Mal meldet. Sie trägt keine Kennung des Profils,
+keinen Namen, keine Kennung des Geräts und keine Uhrzeit und wird ohne Cookie gesendet.</p>
+<p>Der Spiel-Dienst zählt die Meldung zu den Tagessummen aller Geräte dazu und vergisst sie; auch die
+IP-Adresse speichert er nicht. Wir sehen nur Summen. Eine Summe bleibt verborgen, solange weniger als
+fünf Meldungen dazu beigetragen haben; ein Gerät zählt dabei je Tag nur einmal, wie oft es auch
+meldet. Die Summen des laufenden Tages sehen wir schon im Lauf des Tages.</p>
+<p>Der Treff zählt außerdem, wie viele Räume je Tag geöffnet wurden und in wie viele ein zweites Kind
+kam, nur als zwei Zahlen je Tag, ohne Raumcode und ohne IP-Adresse.</p>
+<p><strong>Wie lange:</strong> Tagessummen 90 Tage, danach nur noch als Summe je Kalenderwoche;
+diese Wochensummen werden nach zwei Jahren gelöscht.</p>
+
+<h3 id="rueckfrage">Rückfragenummer</h3>
+<p>Mit „Online“ zeigt das Spiel unter Zahnrad → „Für Erwachsene“ → „Profile“ zu jedem Profil eine
+neunstellige Rückfragenummer. Sie entsteht erst, wenn sie dort zum ersten Mal angesehen wird, und
+wird mit dem Profil beim Spiel-Dienst gespeichert. Schreiben Sie uns, finden wir das Profil mit
+dieser Nummer, ohne dass ein Name genannt werden muss. Jede Suche nach einer Nummer wird
+protokolliert (wann und welches Profil gefunden wurde), die Nummer selbst nicht. „Neue Nummer“
+ersetzt sie jederzeit; die alte findet danach nichts mehr. Notieren Sie sich die Nummer, am besten
+gleich beim Einschalten.</p>
+<p><strong>Wie lange:</strong> so lange wie das Profil.</p>
+
+<h2 id="ausschalten">Ausschalten und Löschen</h2>
+<p>Wenn Sie „Online“ ausschalten, wählen Sie:</p>
+<ul>
+<li><strong>„Nur ausschalten“:</strong> Das Spiel schickt nichts mehr. Die Kopie auf dem Server
+bleibt, auch Läufe in der Bestenliste und Level im Markt. Schalten Sie später wieder ein, geht es
+weiter, wo Ihr Kind war. Wird nicht wieder eingeschaltet, löscht der Dienst die Kopie 548 Tage nach
+dem letzten Abgleich von selbst.</li>
+<li><strong>„Ausschalten und online löschen“:</strong> Das Spiel schickt nichts mehr und lässt die
+Kopien der Profile dieses Geräts auf dem Server löschen, mit allem, was dazugehört. Auf dem Gerät
+bleiben die Profile.</li>
+</ul>
+<p><strong>Ein Profil löschen</strong> (Zahnrad → „Für Erwachsene“ → „Profile“) löscht es auf dem
+Gerät und, wenn es auch auf dem Server liegt, dort mit, auch wenn „Online“ inzwischen aus ist. Hat
+das Gerät gerade kein Internet, merkt es sich den Löschauftrag und schickt ihn immer wieder, bis der
+Server ihn bestätigt hat.</p>
+<p><strong>Wenn das nicht mehr geht</strong>, etwa weil die Daten der Seite im Browser schon gelöscht
+sind oder das Gerät weg ist: Schreiben Sie uns die Rückfragenummer des Profils, dann löschen wir es
+von Hand (siehe <a href="#rechte">„Ihre Rechte“</a>).</p>
+
+<h2 id="missbrauch">Schutz vor Missbrauch</h2>
+<p>Spiel-Dienst, Treff und Verwaltungsbereich zählen, wie viele Anfragen von einer IP-Adresse kommen,
+und bremsen bei zu vielen. Bei den Fehlerberichten und den anonymen Zählern geschieht das nur mit
+einem Prüfwert der Adresse, dessen Schlüssel täglich wechselt. Sonst liegt die Adresse selbst im
+Arbeitsspeicher: beim Spiel-Dienst höchstens etwa zwei Stunden, beim Treff solange die Verbindung
+besteht und danach höchstens etwa zehn Minuten, beim Verwaltungsbereich höchstens etwa eine Stunde.
+Sie wird nie in die Datenbank geschrieben und nicht protokolliert.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> die Dienste vor Überlastung und Angriffen schützen.</li>
+<li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse an einem sicheren Betrieb
+(Art. 6 Abs. 1 lit. f DSGVO).</li>
+<li><strong>Wie lange:</strong> wie oben, nur im Arbeitsspeicher.</li>
+</ul>
+
+<h2 id="betreiber">Einsicht und Korrekturen durch uns</h2>
+<p>Für die Online-Funktionen gibt es einen Verwaltungsbereich. Zugang hat nur der Betreiber selbst,
+angemeldet mit Passkeys auf seinen eigenen Geräten. Auch der Verwaltungsbereich speichert keine
+IP-Adressen.</p>
+<p><strong>Was wir dort sehen:</strong></p>
+<ul>
+<li>zu einem Profil: Name aus der Wortliste mit Zahl und vierstelliger Nummer, Farbe, ob
+Geheimbilder gewählt sind, Fortschritt je Level, Punkte, Fanshop, die Rückfragenummer, wann zuletzt
+abgeglichen wurde, unsere Korrekturen und wann das Gerät sie übernommen hat,</li>
+<li>die Bestenliste je Level mit Namen und vierstelliger Nummer,</li>
+<li>im Markt alle Level mit Bauplan, Erbauer und dem Lauf des Erbauers, zu Meldungen Grund, Zeit und
+Zahl, aber nicht, wer gemeldet hat,</li>
+<li>die Fehlerberichte und die Summen der anonymen Zähler (siehe oben).</li>
+</ul>
+<p>Statistiken über Profile, etwa wie viele Profile ein Level geschafft haben, zeigt der
+Verwaltungsbereich nur für Gruppen ab fünf Profilen. Ohne diese Grenze sieht er die Zahl der aktiven
+Profile je Tag und zu einzelnen Leveln im Markt Fußbälle, Stimmen und Favoriten.</p>
+<p><strong>Protokoll:</strong> Protokolliert werden das Öffnen eines Profils, jede Suche nach einer
+Rückfragenummer und jede Korrektur, jeweils wann, mit welchem Zugang und welches Profil; nicht das
+Blättern in Listen und nicht die Suche nach einem Namen. Wird das Profil gelöscht, verliert der
+Eintrag sofort den Bezug zum Profil. Nach 400 Tagen wird er gelöscht.</p>
+<p><strong>Korrekturen an einem Profil:</strong> Auf Wunsch der Eltern oder bei einem Fehler im
+Spiel können wir an einem online gespeicherten Profil</p>
+<ul>
+<li>Punkte gutschreiben oder abziehen (höchstens 10.000 auf einmal),</li>
+<li>den Namen ändern, etwa wenn ein Kind seinen Namen nicht mag: einen frei gewählten Namen mit 2
+bis 24 Zeichen statt des Namens aus der Wortliste. Er gilt dann auch in der Bestenliste, im Markt
+und beim Spielen zu zweit. Echte Vor- oder Nachnamen vergeben wir nicht,</li>
+<li>den Fortschritt je Level setzen, dazu freigeschaltete Level und den Levelmaker, etwa nach dem
+Wechsel auf ein neues Gerät.</li>
+</ul>
+<p>Der gespeicherte Spielstand selbst wird dabei nicht überschrieben. Jede Korrektur ist ein eigener
+Eintrag, den das Spiel beim nächsten Abgleich übernimmt; gespeichert wird auch, wann das geschah.
+Im Spiel erscheint dazu kein Hinweis. Gesetzter Fortschritt kommt nie in die Bestenliste.</p>
+<p><strong>Korrekturen an der Bestenliste:</strong> Wir können einen Eintrag ungültig machen,
+ausblenden oder seine Werte berichtigen, etwa bei einem Fehler im Level. Öffentlich ist eine
+Korrektur nicht als solche gekennzeichnet. Einträge anlegen können wir nicht.</p>
+<p><strong>Im Markt:</strong> Wir können ein gemeldetes Level wieder zeigen, aus dem Markt nehmen
+oder endgültig löschen. Zeigen wir es wieder, bleiben die alten Meldungen gespeichert, damit
+dasselbe Profil nicht doppelt zählt. Bei Missbrauch können wir ein Profil für den Markt sperren: Es
+kann dann keine Level einstellen, keine Fußbälle geben und nichts melden, und seine Level sind für
+andere nicht zu sehen; nach 90 Tagen löscht der Dienst sie. Spielen geht weiter. Für die Sperre
+speichert der Dienst die Kennung des Profils und seit wann.</p>
+<p>Jede Korrektur braucht einen Grund und lässt sich zurücknehmen, außer dem endgültigen Löschen
+eines Levels. <strong>Wie lange:</strong> Eine Korrektur, die noch gilt, bleibt, solange sie gilt.
+Zurückgenommene Korrekturen werden nach 400 Tagen gelöscht. Wird das Profil gelöscht, werden seine
+Korrekturen am Profil und an der Bestenliste und eine Sperre sofort mitgelöscht; im Protokoll bleibt
+nur der Eintrag ohne Bezug zum Profil, mit dem notierten Grund.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> Fragen der Eltern beantworten, Fehler beheben, den Markt fair halten.</li>
+<li><strong>Rechtsgrundlage:</strong> bei Ihren Anfragen die Erfüllung Ihrer Rechte (Art. 6 Abs. 1
+lit. c in Verbindung mit Art. 15 bis 17 DSGVO), sonst unser berechtigtes Interesse an Fehlerbehebung
+und einem fairen Markt (Art. 6 Abs. 1 lit. f DSGVO).</li>
+<li><strong>Wie lange:</strong> wie oben beschrieben.</li>
+</ul>
+
+<h2 id="empfaenger">Wer die Daten noch erhält</h2>
+<p>Wir verkaufen keine Daten und geben sie nicht zu Werbezwecken weiter. Außer uns haben mit ihnen
+zu tun:</p>
+<ul>
+<li><strong>Der Hoster:</strong> Alle Dienste laufen auf einem gemieteten virtuellen Server in einem
+Rechenzentrum in Deutschland, bei webtropia, einer Marke der WIIT AG (vormals myLoc managed IT AG),
+Düsseldorf, Deutschland. Der Hoster ist als Auftragsverarbeiter nach Art. 28 DSGVO für den Betrieb
+tätig.</li>
+<li><strong>Google, für die Sicherungen:</strong> Die verschlüsselten Sicherungen liegen bei
+Google Drive (siehe <a href="#sicherungen">„Sicherungen“</a>). Google hat keinen Schlüssel und kann
+den Inhalt nicht lesen.</li>
+<li><strong>Microsoft, für E-Mails:</strong> Unser E-Mail-Postfach läuft über Microsoft (Outlook
+bzw. Microsoft 365). Schreiben Sie uns, liegt Ihre E-Mail dort (siehe
+<a href="#email">„E-Mails an uns“</a>).</li>
+</ul>
+<p>Andere Empfänger gibt es nicht. Öffentlich ist nur, was bei Bestenliste und Markt als öffentlich
+beschrieben ist.</p>
+<p><strong>Länder außerhalb der EU:</strong> Der Server des Spiels steht in Deutschland; die Daten des
+Spiels verarbeiten wir dort. In die USA können nur zwei Dinge gelangen:</p>
+<ul>
+<li>die <strong>Sicherungen</strong> bei Google. Sie werden auf unserem Server verschlüsselt, bevor sie
+ihn verlassen, und Google erhält den Schlüssel nicht. Lesbar ist dort nichts.</li>
+<li><strong>E-Mails</strong>, die Sie uns schreiben, bei Microsoft.</li>
+</ul>
+<p>Google und Microsoft sind nach dem EU-US Data Privacy Framework zertifiziert. Für Übermittlungen an
+zertifizierte Unternehmen hat die EU-Kommission ein angemessenes Datenschutzniveau festgestellt
+(Art. 45 DSGVO).</p>
+
+<h2 id="sicherungen">Sicherungen</h2>
+<p>Die Datenbank des Spiels, also alles, was die Online-Dienste speichern, wird jede Nacht
+zusammen mit dem Server gesichert. Die Sicherung wird verschlüsselt, bevor sie den Server verlässt,
+und bei Google Drive abgelegt. Den Schlüssel hat nur der Betreiber. Wir nutzen die Sicherungen nur,
+um nach einem Ausfall oder Fehler den Betrieb wiederherzustellen.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> Daten nach einem Ausfall wiederherstellen.</li>
+<li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse an einem verlässlichen Betrieb,
+damit Spielstände nicht verloren gehen (Art. 6 Abs. 1 lit. f DSGVO; Art. 32 Abs. 1 lit. c DSGVO).</li>
+<li><strong>Wie lange:</strong> Aufbewahrt werden die jüngsten Sicherungen und je eine Sicherung der
+letzten 7 Tage, der letzten 4 Wochen, der letzten 6 Monate und der letzten 2 Jahre. Die älteste ist
+also bis zu etwa zwei Jahre alt.</li>
+</ul>
+<p><strong>Wichtig beim Löschen:</strong> Was im Spiel oder von uns gelöscht wird, ist sofort aus der
+laufenden Datenbank weg. In älteren Sicherungen steht es noch, bis diese nach den genannten Stufen
+ablaufen, also bis zu etwa zwei Jahre.</p>
+
+<h2 id="email">E-Mails an uns</h2>
+<p>Schreiben Sie uns, verarbeiten wir Ihre E-Mail und Ihre Adresse nur, um Ihnen zu antworten und
+Ihr Anliegen zu erledigen. Unser Postfach läuft über Microsoft (Outlook bzw. Microsoft 365); Ihre
+E-Mail liegt deshalb bei Microsoft. Dabei können Daten in die USA übermittelt werden; Microsoft ist
+nach dem EU-US Data Privacy Framework zertifiziert (siehe <a href="#empfaenger">„Wer die Daten noch
+erhält“</a>). Mit dem Spiel und seinen Daten hat das Postfach nichts zu tun.</p>
+<ul class="zrd">
+<li><strong>Zweck:</strong> Ihre Frage beantworten, Ihre Rechte erfüllen.</li>
+<li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse, Ihre Frage zu beantworten
+(Art. 6 Abs. 1 lit. f DSGVO); geht es um Ihre Rechte, die Pflicht, sie zu erfüllen (Art. 6 Abs. 1
+lit. c DSGVO).</li>
+<li><strong>Wie lange:</strong> so lange, wie es für die Antwort nötig ist, danach löschen wir Ihre
+E-Mail, spätestens nach sechs Monaten. Länger nur, wenn ein Gesetz uns dazu verpflichtet.</li>
+</ul>
+
+<h2 id="links">Links zu anderen Seiten</h2>
+<p>Unter „i“ führen Spendenlinks hinaus, nur hinter der Elternschranke:</p>
+<ul>
+<li><strong>„Für die Entwicklung“</strong> öffnet PayPal. Das Geld geht privat an den Betreiber,
+nicht an den Verein.</li>
+<li><strong>„Für den SV Großefehn“</strong> öffnet die Seite des Fördervereins des SV Großefehn.</li>
+<li>Der <strong>Quellcode</strong> des Spiels liegt bei GitHub; der Link steht dort und im
+Impressum.</li>
+</ul>
+<p>Diese Seiten öffnen sich erst nach einem Tipp, in einem eigenen Fenster. Das Spiel verrät ihnen
+dabei nicht, von welcher Seite Sie kommen. Was diese Seiten speichern, regeln deren eigene
+Datenschutzerklärungen, etwa bei
+<a href="https://www.paypal.com/de/legalhub/paypal/privacy-full" rel="noopener noreferrer">PayPal</a>
+und <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub</a>.
+Ob und wie viel jemand spendet, erfahren wir über das Spiel nicht.</p>
+
+<h2 id="rechtsgrundlagen">Rechtsgrundlagen</h2>
+<ul>
+<li><strong>Speichern im Browser</strong> (Spielstand, Profile, Einstellungen, Eltern-PIN,
+Spieldateien für offline): Ohne diesen Speicher könnte sich das Spiel nichts merken. Er ist für das
+Spiel, das Sie aufrufen, unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Diese Daten erhalten wir
+nicht.</li>
+<li><strong>Online-Funktionen</strong> (Weiterspielen, Bestenliste, Markt, zu zweit, Rückfragenummer,
+anonyme Zähler): Ihre Einwilligung als Eltern, die Sie mit dem Schalter „Online“ geben (Art. 6 Abs. 1
+lit. a und Art. 8 DSGVO, für die Zähler zusätzlich § 25 Abs. 1 TDDDG). Kinder unter 16 Jahren können
+diese Einwilligung nicht selbst geben; deshalb liegt der Schalter hinter der Elternschranke. Sie
+können die Einwilligung jederzeit widerrufen (siehe <a href="#rechte">„Ihre Rechte“</a>).</li>
+<li><strong>Fehlerberichte:</strong> unser berechtigtes Interesse an einem Spiel, das auf allen
+Geräten läuft (Art. 6 Abs. 1 lit. f DSGVO). Das Lesen der wenigen Geräteangaben und des Tageszählers
+im Browser ist dafür unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Sie können widersprechen,
+indem Sie die Fehlerberichte ausschalten.</li>
+<li><strong>Schutz vor Missbrauch</strong> (Zählen der Anfragen je IP-Adresse im Arbeitsspeicher),
+<strong>technische Meldungen der Dienste</strong> und <strong>Sicherungen:</strong> unser
+berechtigtes Interesse an einem sicheren und verlässlichen Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</li>
+<li><strong>Einsicht und Korrekturen durch uns:</strong> bei Ihren Anfragen die Erfüllung Ihrer
+Rechte (Art. 6 Abs. 1 lit. c in Verbindung mit Art. 15 bis 17 DSGVO), sonst unser berechtigtes
+Interesse an Fehlerbehebung und einem fairen Markt (Art. 6 Abs. 1 lit. f DSGVO).</li>
+<li><strong>E-Mails an uns:</strong> unser berechtigtes Interesse, Ihre Frage zu beantworten
+(Art. 6 Abs. 1 lit. f DSGVO), bei Anfragen zu Ihren Rechten Art. 6 Abs. 1 lit. c DSGVO.</li>
+</ul>
+
+<h2 id="rechte">Ihre Rechte</h2>
 <p>Sie haben das Recht auf Auskunft über die gespeicherten Daten (Art. 15 DSGVO), auf Berichtigung
-(Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit
-(Art. 20) und Widerspruch (Art. 21). Eine Einwilligung können Sie jederzeit widerrufen
-(Art. 7 Abs. 3): Schalter aus, und das Profil im Spiel löschen.</p>
-<p>Am schnellsten geht Löschen im Spiel selbst. Für alles andere genügt eine E-Mail an
-{{email-link}}. Weil der Dienst keine Namen oder Kontaktdaten kennt, hilft es, den Namen des
-Profils, den Eintrag in der Bestenliste oder den Namen eines Levels im Markt zu nennen. <span class="offen">[offen: Wie findet der
-Betreiber ein Profil zu einer Anfrage, und wie prüft er, dass sie von den Eltern kommt?]</span></p>
+(Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18) und Datenübertragbarkeit
+(Art. 20). Für Ihr Kind üben Sie diese Rechte als Eltern aus.</p>
+<div class="widerspruch">
+<p><strong>Ihr Widerspruchsrecht (Art. 21 DSGVO)</strong></p>
+<p>Wo wir uns auf ein berechtigtes Interesse stützen (Fehlerberichte, Schutz vor Missbrauch,
+technische Meldungen, Sicherungen, Einsicht und Korrekturen), können Sie aus Gründen, die sich aus
+Ihrer besonderen Situation ergeben, jederzeit widersprechen. Fehlerberichte schalten Sie dafür
+einfach aus: Zahnrad → „Für Erwachsene“ → „Fehlerberichte“. Für alles andere genügt eine E-Mail.</p>
+</div>
+<p><strong>Widerruf:</strong> Ihre Einwilligung zu „Online“ können Sie jederzeit widerrufen
+(Art. 7 Abs. 3 DSGVO), indem Sie „Online“ ausschalten. Was bis dahin geschehen ist, bleibt
+rechtmäßig. Wollen Sie, dass auch die Kopie auf dem Server verschwindet, wählen Sie „Ausschalten und
+online löschen“ oder löschen das Profil (siehe <a href="#ausschalten">„Ausschalten und
+Löschen“</a>).</p>
+<p><strong>So erreichen Sie uns:</strong> Am schnellsten geht Löschen im Spiel selbst. Für alles
+andere genügt eine E-Mail an {{email-link}}. Nennen Sie uns dabei die Rückfragenummer des Profils.
+Wer sie kennt, hat das Gerät in der Hand; wir gehen dann davon aus, dass die Anfrage von den Eltern
+kommt. Weitere Angaben über Sie brauchen wir nicht und fragen wir nicht ab. Ohne Rückfragenummer
+helfen der Name des Profils, ein Eintrag in der Bestenliste oder der Name eines Levels im Markt.</p>
+<p><strong>Keine Pflicht:</strong> Sie müssen keine Daten angeben, weder nach dem Gesetz noch nach
+einem Vertrag. Ohne „Online“ geht alles außer den Online-Funktionen, ohne Fehlerberichte geht alles.</p>
+<p><strong>Keine automatisierte Entscheidung:</strong> Ob ein Lauf in die Bestenliste oder ein Level
+in den Markt kommt, entscheidet ein Programm, das den Lauf nachspielt. Das hat keine rechtliche oder
+ähnlich erhebliche Wirkung. Eine automatisierte Entscheidung im Sinne von Art. 22 DSGVO und ein
+Profiling gibt es nicht.</p>
 
-<h2>Beschwerde</h2>
+<h2 id="beschwerde">Beschwerde</h2>
 <p>Sie können sich bei einer Aufsichtsbehörde für den Datenschutz beschweren (Art. 77 DSGVO).
-<span class="offen">[offen: zuständige Behörde nach dem Wohnsitz des Betreibers nennen, mit
-Anschrift; für Niedersachsen die Landesbeauftragte oder der Landesbeauftragte für den
-Datenschutz Niedersachsen.]</span></p>
+Zuständig für uns ist:</p>
+<address>
+Der Landesbeauftragte für den Datenschutz Niedersachsen<br>
+Prinzenstraße 5<br>
+30159 Hannover<br>
+E-Mail: <a href="mailto:poststelle@lfd.niedersachsen.de">poststelle@lfd.niedersachsen.de</a><br>
+<a href="https://www.lfd.niedersachsen.de/beschwerde" rel="noopener noreferrer">lfd.niedersachsen.de/beschwerde</a>
+</address>
+<p>Sie können sich auch an die Aufsichtsbehörde Ihres Wohnorts wenden.</p>
 
 <h2>Wenn das Spiel eingebettet ist</h2>
-<p>Zeigt eine andere Webseite das Spiel in einem Rahmen, etwa die Seite der Mannschaft, gilt für
-diese Seite ihre eigene Datenschutzerklärung.</p>
+<p>Zeigt eine andere Webseite das Spiel in einem Rahmen, etwa die Seite der Mannschaft, gilt für diese
+Seite ihre eigene Datenschutzerklärung. Eingebettet legt der Browser oft einen eigenen Speicher an;
+der Spielstand ist dann ein anderer als beim direkten Aufruf.</p>
 
 <h2>Änderungen</h2>
 <p>Ändert sich, was das Spiel mit Daten tut, ändert sich diese Seite mit. Das Datum oben zeigt den
-Stand.</p>
+Stand. Kommt eine neue Online-Funktion dazu, fragt das Spiel Sie vorher erneut.</p>
+
+<h2 id="technik">Technische Einzelheiten: der Speicher im Browser</h2>
+<p>Für alle, die im Browser nachsehen wollen. „localStorage“ und „IndexedDB“ sind Speicher des
+Browsers für diese Seite; „Cache“ ist der Speicher für die Spieldateien.</p>
+<div class="tabelle">
+<table>
+<thead><tr><th scope="col">Was</th><th scope="col">Eintrag</th></tr></thead>
+<tbody>
+<tr><td>Einstellungen</td><td>localStorage <code>fehntjer-woelfe:einstellungen</code></td></tr>
+<tr><td>Profile</td><td>localStorage <code>fehntjer-woelfe:profile</code></td></tr>
+<tr><td>Teile eines Profils: Fortschritt allein und zu zweit, Fanshop, Bonus-Quiz, Levelmaker,
+Zugang zum Online-Profil, Rückfragenummer, Korrekturen von uns</td><td>localStorage
+<code>fehntjer-woelfe:profil:…:erfolge</code>, <code>…:zusammen</code>, <code>…:fanshop</code>,
+<code>…:quiz</code>, <code>…:levelmaker</code>, <code>…:abgleich</code>, <code>…:rueckfrage</code>,
+<code>…:betreiber</code>, <code>…:nachgespielt</code></td></tr>
+<tr><td>Level aus dem Levelmaker</td><td>localStorage <code>fehntjer-woelfe:entwurf:…</code></td></tr>
+<tr><td>Levelmaker früher freigeschaltet oder ausgeblendet</td><td>localStorage
+<code>fehntjer-woelfe:levelmaker-eltern</code>, <code>fehntjer-woelfe:levelmaker-aus</code></td></tr>
+<tr><td>Favoriten aus dem Markt</td><td>localStorage <code>fehntjer-woelfe:marktfavorit:…</code></td></tr>
+<tr><td>Eltern-PIN</td><td>localStorage <code>fehntjer-woelfe:eltern-pin</code></td></tr>
+<tr><td>Zähler der Fehlerberichte</td><td>localStorage <code>fehntjer-woelfe:fehlerberichte</code></td></tr>
+<tr><td>Anonyme Zähler</td><td>localStorage <code>fehntjer-woelfe:statistik</code></td></tr>
+<tr><td>Ihr Einverständnis zu „Online“</td><td>localStorage <code>fehntjer-woelfe:einwilligung</code></td></tr>
+<tr><td>Löschaufträge, die noch unterwegs sind</td><td>localStorage <code>fehntjer-woelfe:loeschen</code></td></tr>
+<tr><td>Beste Läufe für die Bestenliste</td><td>IndexedDB <code>fehntjer-woelfe-laeufe</code></td></tr>
+<tr><td>Spieldateien für offline</td><td>Service Worker und Cache <code>fw-…</code></td></tr>
+</tbody>
+</table>
+</div>
 
 <footer>
 <a href="./">Zum Spiel</a>

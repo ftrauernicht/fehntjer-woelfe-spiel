@@ -153,3 +153,40 @@ nicht erfunden. Eltern prüfen solche Seiten meist am Handy.
 - Die Prüfungen: `menue-pruefen.mjs` geht „Über“ mit und ohne Impressum und Spendenwege durch.
   Was ein Bau zeigen würde, stellt dort der Prüfhaken `fuerElternZurProbe` ein, den es nur im
   Entwicklungsbau gibt. `rechtliches-pruefen.mjs` prüft die Regel und den gebauten Ordner.
+
+## Nachtrag 2027-01-02: Datenschutzerklärung geprüft, überarbeitet und freigegeben
+
+- **Betrifft:** `src/datenschutz.html`, `src/rechtliches.css`, `README.md`
+
+Der Entwurf wurde fachlich (Art. 13 DSGVO, § 25 TDDDG) und aus Sicht von Eltern geprüft und danach
+überarbeitet. Der Betreiber hat die Veröffentlichung freigegeben: Der Kommentar `<!-- ENTWURF` ist
+entfernt, es gibt keine „[offen: …]“-Stelle mehr. Mit eingesetzten Angaben des Betreibers liefert der
+Bau `datenschutz.html` jetzt aus, und „Über das Spiel“ zeigt den Knopf „Datenschutz“ (Punkt 4 und 6).
+Der Kopfkommentar der Datei nennt weiter die Belege.
+
+1. **Aufbau.** Oben „Das Wichtigste in 30 Sekunden“ (acht Punkte), ein Kasten „Für Kinder erklärt“
+   und ein Inhaltsverzeichnis. Danach je Datenart Zweck, Rechtsgrundlage und Speicherdauer, ein
+   eigener Abschnitt „Rechtsgrundlagen“, Empfänger und Drittländer, Sicherungen, E-Mail, Links nach
+   außen und die Betroffenenrechte mit hervorgehobenem Widerspruchsrecht (Art. 21 Abs. 4), Widerruf,
+   Pflicht zur Bereitstellung und der Aussage zu automatisierten Entscheidungen. Schlüsselnamen des
+   Browsers stehen nur noch in einer Tabelle am Ende.
+2. **Entscheidungen und Angaben des Betreibers, so beschrieben:**
+   - Fehlerberichte bleiben ab Werk an, gestützt auf Art. 6 Abs. 1 lit. f DSGVO und § 25 Abs. 2
+     Nr. 2 TDDDG, mit Hinweis auf den Widerspruch und den Schalter.
+   - „Level im Markt teilen“ bleibt ab Werk an; die Erklärung sagt, was öffentlich ist, für wen, wie
+     man ausschaltet und was mit schon geteilten Leveln geschieht.
+   - Der Hoster des Servers in Deutschland ist als Auftragsverarbeiter genannt.
+   - Die Datenbank ist Teil der nächtlichen, verschlüsselten Sicherung des Servers bei Google Drive,
+     ohne Schlüssel bei Google, mit gestaffelter Aufbewahrung bis etwa zwei Jahre.
+   - E-Mails an die Kontaktadresse liegen bei Microsoft und werden spätestens nach sechs Monaten
+     gelöscht. Für Google und Microsoft ist die Übermittlung in die USA über das EU-US Data Privacy
+     Framework eingeordnet.
+   - Die Kante schreibt keine Zugriffsprotokolle; Protokolle der Dienste sind je Dienst auf
+     3 × 10 MB begrenzt und werden rotiert. Zugang zum Leitstand hat nur der Betreiber.
+   - Aufsichtsbehörde ist der Landesbeauftragte für den Datenschutz Niedersachsen (Bezeichnung und
+     Anschrift am 02.01.2027 auf lfd.niedersachsen.de nachgesehen).
+3. **Beschrieben ist der Stand mit den Datenschutz-Korrekturen im Code**, die zusammen mit dieser
+   Fassung ausgerollt werden: Löschen mit Warteschlange, „Nur ausschalten“ oder „Ausschalten und
+   online löschen“, die Online-Seite als Einwilligung mit Fassung und Zeitpunkt nur auf dem Gerät,
+   herausgenommene Markt-Level nach 90 Tagen gelöscht, Einreichzeit öffentlich nur tagesgenau,
+   Bestenlisten-Korrekturen mit dem Profil gelöscht, Schwelle im Leitstand je Gerät und Tag.
