@@ -1,28 +1,19 @@
 <!doctype html>
-<!-- ENTWURF - noch nicht rechtlich geprueft (ADR 0070).
-  Solange diese Zeile steht oder irgendwo "[offen" vorkommt, liefert der Bau diese Seite
-  nicht aus und das Spiel zeigt keinen Knopf "Datenschutz". Nach der Pruefung: alle
-  [offen]-Stellen klaeren, dann diesen Kommentar loeschen.
-
-  Grundlage ist, was der Code tut (Stand 02.01.2027), und zwar NACH den Korrekturen aus den
-  Datenschutz-Pruefungen vom 02.01.2027: Loeschen beim Dienst mit Warteschlange auf dem Geraet,
-  "Nur ausschalten" / "Ausschalten und online loeschen", Online-Seite als Einwilligung mit Fassung
-  und Zeitpunkt nur auf dem Geraet, Eltern-PIN beim Einschalten empfohlen, herausgenommene
-  Markt-Level nach 90 Tagen geloescht, oeffentliche Einreichzeit nur tagesgenau,
-  Bestenlisten-Korrekturen mit dem Profil geloescht, Schwelle im Leitstand je Geraet und Tag.
-  Dazu Angaben des Betreibers, die nicht im Repository stehen: Kante ohne Zugriffsprotokoll,
-  Container-Logs je Dienst 3 x 10 MB rotiert, verschluesselte naechtliche Sicherung mit den
-  genannten Aufbewahrungsstufen, Leitstand-Passkeys nur beim Betreiber.
+<!-- Datenschutzerklaerung (ADR 0070). Grundlage ist, was der Code tut (Stand 02.01.2027),
+  dazu Angaben des Betreibers, die nicht im Repository stehen (Hoster, Kante ohne Zugriffsprotokoll,
+  Protokolle der Dienste, Sicherungen, E-Mail, Zugang zum Leitstand).
 
   Wer etwas am Spiel, am Abgleich-Dienst, an der Bestenliste, am Markt oder am Treff aendert,
-  das Daten betrifft, aendert diese Seite mit.
+  das Daten betrifft, aendert diese Seite mit. Neue Online-Funktionen brauchen dazu eine neue
+  Fassung der Einwilligung (src/logik/einwilligung.ts).
   Belege: docs/spielen.md (Speicher im Browser), server/abgleich-dienst.mjs, server/datenbank.mjs,
   server/netz.mjs, server/bestenliste.mjs, server/fehlerberichte.mjs, server/statistik.mjs,
   treff/treff.mjs, src/logik/fern-protokoll.ts, src/logik/fehlerbericht.ts, src/logik/einstellungen.ts,
   server/leitstand-dienst.mjs, server/leitstand/, server/levelmarkt.mjs, src/spiel/levelmarkt-ablage.ts,
-  src/logik/statistik.ts, src/spiel/statistik-ablage.ts, src/spiel/lauf-ablage.ts, src/logik/rueckfrage.ts,
-  src/logik/eltern-pin.ts, src/logik/spenden.ts, src/sw-vorlage.js,
-  ADR 0003, 0004, 0052, 0054, 0058, 0060, 0064, 0066, 0087, 0088, 0096, 0099, 0101, 0103, 0106.
+  src/logik/statistik.ts, src/spiel/statistik-ablage.ts, src/spiel/lauf-ablage.ts, src/spiel/abgleich-ablage.ts,
+  src/logik/loeschauftraege.ts, src/logik/rueckfrage.ts, src/logik/eltern-pin.ts, src/logik/spenden.ts,
+  src/sw-vorlage.js, ADR 0003, 0004, 0052, 0054, 0058, 0060, 0064, 0066, 0087, 0088, 0096, 0099,
+  0101, 0103, 0106.
 
   Die Angaben des Betreibers setzt werkzeug/rechtliches-vite.mjs ein (deploy/betreiber.json
   oder SPIEL_BETREIBER).
@@ -530,24 +521,28 @@ und einem fairen Markt (Art. 6 Abs. 1 lit. f DSGVO).</li>
 zu tun:</p>
 <ul>
 <li><strong>Der Hoster:</strong> Alle Dienste laufen auf einem gemieteten virtuellen Server in einem
-Rechenzentrum in Deutschland. Der Hoster verarbeitet die Daten nur in unserem Auftrag und nach
-unseren Weisungen (Auftragsverarbeitung nach Art. 28 DSGVO) und nutzt sie nicht selbst.
-<span class="offen">[offen: Name und Sitz des Hosters eintragen; Vertrag zur Auftragsverarbeitung
-nach Art. 28 DSGVO bestätigen.]</span></li>
+Rechenzentrum in Deutschland, bei webtropia, einer Marke der WIIT AG (vormals myLoc managed IT AG),
+Düsseldorf, Deutschland. Der Hoster ist als Auftragsverarbeiter nach Art. 28 DSGVO für den Betrieb
+tätig.</li>
 <li><strong>Google, für die Sicherungen:</strong> Die verschlüsselten Sicherungen liegen bei
 Google Drive (siehe <a href="#sicherungen">„Sicherungen“</a>). Google hat keinen Schlüssel und kann
 den Inhalt nicht lesen.</li>
-<li><strong>Der Anbieter unseres E-Mail-Postfachs</strong>, wenn Sie uns schreiben (siehe
+<li><strong>Microsoft, für E-Mails:</strong> Unser E-Mail-Postfach läuft über Microsoft (Outlook
+bzw. Microsoft 365). Schreiben Sie uns, liegt Ihre E-Mail dort (siehe
 <a href="#email">„E-Mails an uns“</a>).</li>
 </ul>
 <p>Andere Empfänger gibt es nicht. Öffentlich ist nur, was bei Bestenliste und Markt als öffentlich
 beschrieben ist.</p>
-<p><strong>Länder außerhalb der EU:</strong> Der Server steht in Deutschland. Nur die Sicherungen
-können bei Google auch außerhalb der EU liegen, etwa in den USA. Sie werden auf unserem Server
-verschlüsselt, bevor sie ihn verlassen, und Google erhält den Schlüssel nicht. Lesbar ist dort
-nichts. <span class="offen">[offen: Vertragsgrundlage mit Google nennen: Auftragsverarbeitung nach
-Art. 28 DSGVO und Garantie für die Übermittlung in die USA (EU-US Data Privacy Framework oder
-Standardvertragsklauseln), oder ob ein privates Konto genutzt wird.]</span></p>
+<p><strong>Länder außerhalb der EU:</strong> Der Server des Spiels steht in Deutschland; die Daten des
+Spiels verarbeiten wir dort. In die USA können nur zwei Dinge gelangen:</p>
+<ul>
+<li>die <strong>Sicherungen</strong> bei Google. Sie werden auf unserem Server verschlüsselt, bevor sie
+ihn verlassen, und Google erhält den Schlüssel nicht. Lesbar ist dort nichts.</li>
+<li><strong>E-Mails</strong>, die Sie uns schreiben, bei Microsoft.</li>
+</ul>
+<p>Google und Microsoft sind nach dem EU-US Data Privacy Framework zertifiziert. Für Übermittlungen an
+zertifizierte Unternehmen hat die EU-Kommission ein angemessenes Datenschutzniveau festgestellt
+(Art. 45 DSGVO).</p>
 
 <h2 id="sicherungen">Sicherungen</h2>
 <p>Die Datenbank des Spiels, also alles, was die Online-Dienste speichern, wird jede Nacht
@@ -568,15 +563,17 @@ ablaufen, also bis zu etwa zwei Jahre.</p>
 
 <h2 id="email">E-Mails an uns</h2>
 <p>Schreiben Sie uns, verarbeiten wir Ihre E-Mail und Ihre Adresse nur, um Ihnen zu antworten und
-Ihr Anliegen zu erledigen. Die E-Mail liegt dafür beim Anbieter unseres Postfachs.
-<span class="offen">[offen: Anbieter der Kontakt-E-Mail mit Sitz eintragen.]</span></p>
+Ihr Anliegen zu erledigen. Unser Postfach läuft über Microsoft (Outlook bzw. Microsoft 365); Ihre
+E-Mail liegt deshalb bei Microsoft. Dabei können Daten in die USA übermittelt werden; Microsoft ist
+nach dem EU-US Data Privacy Framework zertifiziert (siehe <a href="#empfaenger">„Wer die Daten noch
+erhält“</a>). Mit dem Spiel und seinen Daten hat das Postfach nichts zu tun.</p>
 <ul class="zrd">
 <li><strong>Zweck:</strong> Ihre Frage beantworten, Ihre Rechte erfüllen.</li>
 <li><strong>Rechtsgrundlage:</strong> unser berechtigtes Interesse, Ihre Frage zu beantworten
 (Art. 6 Abs. 1 lit. f DSGVO); geht es um Ihre Rechte, die Pflicht, sie zu erfüllen (Art. 6 Abs. 1
 lit. c DSGVO).</li>
-<li><strong>Wie lange:</strong> <span class="offen">[offen: Frist für Anfragen festlegen, etwa ein
-Jahr nach Abschluss.]</span></li>
+<li><strong>Wie lange:</strong> so lange, wie es für die Antwort nötig ist, danach löschen wir Ihre
+E-Mail, spätestens nach sechs Monaten. Länger nur, wenn ein Gesetz uns dazu verpflichtet.</li>
 </ul>
 
 <h2 id="links">Links zu anderen Seiten</h2>
