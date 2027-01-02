@@ -209,13 +209,15 @@ export function vorratLesen(text: string | null): Vorrat | null {
 function unterwegsLesen(roh: unknown): Unterwegs | null {
   const u = roh as { tag?: unknown; seit?: unknown; erste?: unknown; level?: unknown } | null;
   if (!u || typeof u !== "object" || !istTag(u.tag) || !ganz(u.seit, Number.MAX_SAFE_INTEGER) || typeof u.erste !== "boolean") return null;
-  const level: Record<string, UnterwegsLevel> = {};
+  // Als Liste gesammelt und erst am Ende zum Objekt: kein Schreiben unter einem gelesenen Namen
+  // (schluesselGilt laesst ohnehin nur "level|teil|summe" durch, nie "__proto__").
+  const eintraege: Array<[string, UnterwegsLevel]> = [];
   for (const [k, l] of Object.entries(u.level && typeof u.level === "object" ? u.level as Record<string, unknown> : {})) {
     const y = l as Partial<Record<keyof UnterwegsLevel, unknown>> | null;
     if (!schluesselGilt(k) || !y || !ganz(y.a, STAT_GRENZEN.zahl) || !ganz(y.g, STAT_GRENZEN.zahl) || typeof y.e !== "boolean") return null;
-    level[k] = { a: y.a, g: y.g, t: todeLesen(y.t), e: y.e, et: abschnitteLesen(y.et) };
+    eintraege.push([k, { a: y.a, g: y.g, t: todeLesen(y.t), e: y.e, et: abschnitteLesen(y.et) }]);
   }
-  return { tag: u.tag, seit: u.seit, erste: u.erste, level };
+  return { tag: u.tag, seit: u.seit, erste: u.erste, level: Object.fromEntries(eintraege) };
 }
 
 /** `kachel`: wo der Wolf "Aus!" war, x in Kacheln. */
