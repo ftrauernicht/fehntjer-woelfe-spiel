@@ -10,7 +10,8 @@
  * neben ihn - ausgabe/spiel -> ausgabe/quellkarten, jeder andere Ordner X ->
  * X-quellkarten. So liegen sie weder im Image noch hinter Caddy noch in der
  * Liste des Service Workers (app-vite.mjs laesst *.map ohnehin aus). Die CI
- * laedt sie als Artefakt hoch (images.yml, 90 Tage).
+ * veroeffentlicht sie als eigenes Image fuer den Leitstand (ADR 0108) und als
+ * Artefakt (images.yml, 90 Tage).
  *
  * Warum ausliefern nicht in Frage kommt: Die Karten enthalten den ganzen
  * Quelltext. Der ist zwar oeffentlich (ADR 0055), aber jedes Kindergeraet

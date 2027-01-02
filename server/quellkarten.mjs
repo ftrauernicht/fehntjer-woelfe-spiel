@@ -4,9 +4,10 @@
  *
  * Geteilt von werkzeug/fehler-aufloesen.mjs (Kommandozeile) und dem Leitstand, der die
  * Stellen eines Fehlerberichts gleich aufgeloest zeigt. Die Karten liegen in einem Ordner,
- * gern mit einem Unterordner je Bau (Inhalt der Artefakte "quellkarten-<tag>" aus
- * images.yml): Der Dateiname im Code traegt einen Fingerabdruck, also findet jede Stelle
- * die Karte genau ihres Baus, auch wenn Karten mehrerer Baue nebeneinander liegen.
+ * gern mit einem Unterordner je Bau (Inhalt des Images "fehntjer-woelfe-quellkarten:<tag>"
+ * oder des Artefakts "quellkarten-<tag>" aus images.yml, ADR 0108): Der Dateiname im Code
+ * traegt einen Fingerabdruck, also findet jede Stelle die Karte genau ihres Baus, auch wenn
+ * Karten mehrerer Baue nebeneinander liegen. Im Betrieb: <ordner>/<tag>/assets/*.js.map.
  *
  * Ohne Abhaengigkeiten: Node bringt die Quellkarten-Lesung mit (node:module, SourceMap).
  */
@@ -48,6 +49,21 @@ function verzeichnis(ordner, frischMs) {
   if (existsSync(ordner)) lesen(ordner, 0);
   verzeichnisse.set(ordner, { zeit: Date.now(), karten });
   return karten;
+}
+
+/**
+ * Was im Ordner liegt, fuer die Startzeile des Leitstands: Zahl der verschiedenen Karten
+ * und der Baue (Unterordner der obersten Ebene; Karten direkt im Ordner zaehlen als ein
+ * Bau). Ohne Pfade - die Zeile steht im Log.
+ */
+export function kartenStand(ordner) {
+  const karten = verzeichnis(ordner, 0);
+  let baue = 0;
+  try {
+    const oben = readdirSync(ordner, { withFileTypes: true });
+    baue = oben.filter((e) => e.isDirectory()).length + (oben.some((e) => e.isFile() && e.name.endsWith(".js.map")) ? 1 : 0);
+  } catch { /* fehlt oder nicht lesbar: 0 */ }
+  return { karten: karten.size, baue: karten.size ? baue : 0 };
 }
 
 /** "../../src/spiel/wolf-look.ts" -> "src/spiel/wolf-look.ts"; Pakete als "node_modules/phaser/...". */

@@ -209,7 +209,7 @@ deploy/          spiel.Dockerfile, Caddyfile  das Spiel als Image: Caddy, CSP, Z
                  betreiber.json  Name, Anschrift, E-Mail fuer Impressum und Datenschutz; im Repo Platzhalter (ADR 0070)
                  pruefer.Dockerfile  der Pruef-Arbeiter als Image mit Chromium (ADR 0060)
                  leitstand.Dockerfile  der Leitstand als Image: Dienst und Migration (ADR 0096)
-.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer, Leitstand; die Quellkarten des Spiels als Artefakt (ADR 0054, 0058, 0060, 0088)
+.github/workflows/images.yml  baut die Images für den Betrieb: Spiel, Abgleich, Treff, Prüfer, Leitstand; die Quellkarten des Spiels als eigenes Image und als Artefakt (ADR 0054, 0058, 0060, 0088, 0108)
 src/index.html   das Spiel
 src/impressum.html, datenschutz.html, rechtliches.css  Impressum und Datenschutzerklaerung (Entwurf) als eigene Seiten fuers Handy (ADR 0070)
 src/rechtliches.ts  "Zum Spiel" schliesst das Fenster, wenn das Spiel es geoeffnet hat (?vom=spiel, ADR 0107)
