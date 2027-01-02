@@ -92,9 +92,10 @@ Ordners gilt fünf Minuten, danach sieht der Dienst neue Karten ohne Neustart.
 
 - Jeder Lauf von `images.yml` mit Bau legt ein Image mehr in GHCR an, etwa 15 MB, vier Dateien.
   Wie bei den anderen Paketen wird nichts automatisch gelöscht.
-- Das neue Paket entsteht beim ersten Lauf nach dem Merge. Der Server zieht es mit seinem
-  Lesetoken auch dann, wenn es privat ist; öffentlich schaltet es der Eigentümer wie die
-  anderen, wenn gewünscht.
+- Das Paket ist angelegt (erster Lauf auf einem Arbeitszweig) und lässt sich ohne Anmeldung
+  ziehen; es hat die Sichtbarkeit des Repos übernommen. Der Server zieht es ohnehin mit seinem
+  Lesetoken, auch falls der Eigentümer es auf privat stellt. `:betrieb` bekommt es mit dem
+  ersten Lauf auf `main`.
 - Karten gibt es nur für Baue ab dieser ADR. Für den Bau, der beim Einrichten läuft, fehlt das
   Image; dessen Karten lassen sich einmal von Hand aus dem Artefakt nachtragen.
 - Im Betrieb nötig (Betriebs-Repo, Runbook 32): Ordner anlegen, im Leitstand einhängen und
