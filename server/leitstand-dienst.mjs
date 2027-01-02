@@ -31,9 +31,11 @@
  *   LEITSTAND_TREFF      interne Adresse des Zaehl-Ports im Treff (Stufe 3), etwa http://treff:8798
  *                        (dort TREFF_ZAEHLUNG_PORT). Dann holt der Leitstand stuendlich die Raeume je Tag
  *                        ab. Fehlt sie, bleibt die Karte "Treff" leer.
- *   LEITSTAND_QUELLKARTEN  Ordner mit den Quellkarten der Spielbaue (Artefakte
- *                        "quellkarten-<tag>", gern ein Unterordner je Bau), nur lesend
- *                        eingehaengt. Dann zeigt ein Fehlerbericht seine Stellen im Quelltext.
+ *   LEITSTAND_QUELLKARTEN  Ordner mit den Quellkarten der Spielbaue, ein Unterordner je Bau
+ *                        (Inhalt des Images "fehntjer-woelfe-quellkarten:<tag>", ADR 0108),
+ *                        nur lesend eingehaengt. Dann zeigt ein Fehlerbericht seine Stellen im
+ *                        Quelltext. Neue Baue im Ordner sieht der Dienst nach 5 Minuten, ohne
+ *                        Neustart; die Startzeile nennt, wie viele Karten und Baue er vorfand.
  *
  *   LEITSTAND_HERKUNFT=http://localhost:5295 npm run leitstand --prefix server
  *                        lokal, mit PGlite im Speicher; der Einrichtungscode steht dann in der Ausgabe
@@ -63,6 +65,7 @@ import { ansichten } from "./leitstand/ansichten.mjs";
 import { zaehlerAnsicht } from "./leitstand/zaehler.mjs";
 import { namenNachsignieren, namenStand } from "./leitstand/namen.mjs";
 import { abgeschirmt, Fehler, gleich, gesperrtBis, sha } from "./leitstand/gemeinsam.mjs";
+import { kartenStand } from "./quellkarten.mjs";
 import { istName, LS_MIGRATIONEN_ZAHL, schemaEinrichten, schemaStand, schemaTeileFehlen } from "./leitstand/schema.mjs";
 
 export const LEITSTAND_GRENZEN = {
@@ -336,13 +339,15 @@ if (process.argv[1] && selbst(fileURLToPath(import.meta.url)) === selbst(process
   try { signierer = signiererLaden(e.LEITSTAND_SIGNATUR_DATEI || ""); }
   catch (f) { console.error(`LEITSTAND_SIGNATUR_DATEI: ${f.message}`); process.exit(1); }
   const quellkarten = e.LEITSTAND_QUELLKARTEN || null;
+  const kartenText = quellkarten ? (({ karten, baue }) => karten ? `ja (${karten} Karten, ${baue} ${baue === 1 ? "Bau" : "Baue"})`
+    : "ja (Ordner leer oder nicht lesbar)")(kartenStand(quellkarten)) : "nein";
   const d = await leitstandStarten({
     datenbank, herkunft, schema, port: Number(e.LEITSTAND_PORT ?? 5295), host: e.LEITSTAND_HOST ?? "127.0.0.1",
     proxy: e.LEITSTAND_VERTRAUTER_PROXY ?? "", zaehlungToken, aus: e.LEITSTAND_AUS === "an", signierer, quellkarten,
     treff: e.LEITSTAND_TREFF || null,
   });
   console.log(`Leitstand laeuft: ${d.adresse} fuer ${herkunft} (${datenbank.art})${e.LEITSTAND_AUS === "an" ? " - ABGESCHALTET" : ""}, Zaehlung: ${zaehlungToken ? "an" : "aus"}`
-    + `, Namen signiert: ${signierer ? "ja" : "nein"}, Quellkarten: ${quellkarten ? "ja" : "nein"}, Treff: ${e.LEITSTAND_TREFF ? "ja" : "nein"}`);
+    + `, Namen signiert: ${signierer ? "ja" : "nein"}, Quellkarten: ${kartenText}, Treff: ${e.LEITSTAND_TREFF ? "ja" : "nein"}`);
   // Nur Entwicklung: Die Kommandozeile erreicht die Datenbank im Speicher nicht, darum gleich hier ein Code.
   if (ziel === null) console.log(`Einrichtungscode (eine Stunde): ${await codeErzeugen(abgeschirmt(datenbank), { schema })}`);
   let einmal = false;

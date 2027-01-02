@@ -317,6 +317,12 @@ async function durchgang(name, groesse, { erster }) {
   pruefe(await g.werten(`[...document.querySelectorAll("#zaehler table td")].some((td) => /^\\d+ %$/.test(td.textContent))`), `${name}: Abbruch je Level in Prozent`);
   pruefe(await g.werten(`document.querySelectorAll("#zaehler svg.verlauf rect").length === 12 && document.querySelector("#zaehler").textContent.includes("0.9.0-1a2b3c4d5e6f")`
     + ` && !document.querySelector("#zaehler").textContent.includes("0.8.9-0f1e2d3c4b5a")`), `${name}: Treff je Tag (6 Tage), Spielversionen ab 5 Meldungen`);
+  // Fast live (ADR 0103, Nachtrag): der Stand mit Uhrzeit, und neu laden ohne den Zeitraum zu wechseln.
+  pruefe(await g.werten(`/^Stand \\d{2}\\.\\d{2}\\.\\d{4}, \\d{2}:\\d{2}$/.test(document.querySelector("#zaehler-stand")?.textContent ?? "")`
+    + ` && document.querySelector("#zaehler").textContent.includes("heute bis zum Stand")`), `${name}: anonyme Zaehler mit Stand (Uhrzeit), heute mitgezaehlt`);
+  await g.klick("#zaehler button", "Neu laden");
+  pruefe(await g.bis(`document.querySelectorAll("#zaehler svg.waerme").length === ${LEVEL_LISTE.length} && !!document.querySelector("#zaehler-stand")`
+    + ` && document.querySelector("#zaehler button[aria-pressed=true]")?.textContent === "7 Tage"`), `${name}: „Neu laden“ liest neu, der Zeitraum bleibt`);
   await g.ansehen("statistik");
   await g.klick("#zaehler button", "Zu zweit");
   pruefe(await g.bis(`document.querySelectorAll("#zaehler svg.waerme").length === ${KOOP_LEVEL.length}`

@@ -23,8 +23,10 @@
 #   BESTENLISTE     = an                                   (ADR 0060)
 #   MARKT           = an                                   (ADR 0099)
 #
-# Zum Spiel-Image gehoeren die Quellkarten desselben Baus als Artefakt "quellkarten-<tag>",
-# 90 Tage (ADR 0088); damit loest werkzeug/fehler-aufloesen.mjs Fehlerberichte auf.
+# Zum Spiel-Image gehoeren die Quellkarten desselben Baus (ADR 0088): als eigenes kleines Image
+# fehntjer-woelfe-quellkarten:<tag>, das mit :betrieb weitergesetzt wird und das der Server fuer
+# den Leitstand auspackt (ADR 0108), und als Artefakt "quellkarten-<tag>", 90 Tage, fuer
+# werkzeug/fehler-aufloesen.mjs. Nie im Image des Spiels, nie von games ausgeliefert.
 #
 # Actions per Commit-SHA gepinnt (Kommentar: die Version); Dependabot hebt sie.
 
@@ -54,6 +56,8 @@ env:
   TREFF: ghcr.io/ftrauernicht/fehntjer-woelfe-treff
   PRUEFER: ghcr.io/ftrauernicht/fehntjer-woelfe-pruefer
   LEITSTAND: ghcr.io/ftrauernicht/fehntjer-woelfe-leitstand
+  # Nur die Quellkarten des Spiels (FROM scratch, /assets/*.js.map), fuer den Leitstand (ADR 0108).
+  QUELLKARTEN: ghcr.io/ftrauernicht/fehntjer-woelfe-quellkarten
 
 jobs:
   # Was wird gebaut, unter welchem Tag?
@@ -235,9 +239,10 @@ jobs:
             org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
             org.opencontainers.image.title=fehntjer-woelfe-${{ matrix.name }}
 
-      # Die Quellkarten des Spiels (ADR 0088): nicht im Image, aber als Artefakt, 90 Tage - so lange
-      # wie die Fehlerberichte. Derselbe Bau: dieselben Schichten aus dem Zwischenspeicher des
-      # Builders (auch montags, dann ohne no-cache: der Bau oben hat ihn gerade gefuellt).
+      # Die Quellkarten des Spiels (ADR 0088, 0108): nicht im Image des Spiels, sondern als eigenes
+      # Image mit demselben Tag - der Server packt es fuer den Leitstand aus -, dazu als Artefakt,
+      # 90 Tage. Derselbe Bau: dieselben Schichten aus dem Zwischenspeicher des Builders (auch
+      # montags, dann ohne no-cache: der Bau oben hat ihn gerade gefuellt).
       - name: Quellkarten aus demselben Bau
         if: matrix.name == 'spiel'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -246,9 +251,15 @@ jobs:
           file: deploy/spiel.Dockerfile
           target: quellkarten
           platforms: linux/amd64
-          push: false
-          outputs: type=local,dest=quellkarten
+          push: true
+          tags: ${{ env.QUELLKARTEN }}:${{ needs.stand.outputs.tag }}
           cache-from: type=gha,scope=${{ matrix.name }}
+          # version = der Tag: Unter diesem Namen legt der Server die Karten ab (ADR 0108).
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.stand.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.stand.outputs.tag }}
+            org.opencontainers.image.title=fehntjer-woelfe-quellkarten
           build-args: |
             VITE_ABGLEICH_DIENST=${{ vars.ABGLEICH_DIENST || '' }}
             VITE_TREFF_DIENST=${{ vars.TREFF_DIENST || '' }}
@@ -259,17 +270,32 @@ jobs:
             VITE_SPENDE_ENTWICKLUNG=${{ vars.SPENDE_ENTWICKLUNG || '' }}
             VITE_SPENDE_VEREIN=${{ vars.SPENDE_VEREIN || '' }}
       - name: Quellkarten passen zum Image
-        # Zu jeder Code-Datei im ausgelieferten Image genau ihre Karte - sonst loest
-        # werkzeug/fehler-aufloesen.mjs die Stellen eines anderen Baus auf.
+        # Zu jeder Code-Datei im ausgelieferten Image genau ihre Karte - sonst loesen Leitstand
+        # und werkzeug/fehler-aufloesen.mjs die Stellen eines anderen Baus auf. Geprueft wird das
+        # veroeffentlichte Image, ausgepackt wie auf dem Server (docker create + docker cp).
         if: matrix.name == 'spiel'
         env:
           BILD: ${{ matrix.bild }}:${{ needs.stand.outputs.tag }}
+          KARTEN: ${{ env.QUELLKARTEN }}:${{ needs.stand.outputs.tag }}
+          COMMIT: ${{ needs.stand.outputs.commit }}
+          TAG: ${{ needs.stand.outputs.tag }}
         run: |
           set -euo pipefail
+          docker pull -q "$KARTEN" >/dev/null
+          rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$KARTEN")
+          ver=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$KARTEN")
+          [ "$rev" = "$COMMIT" ] && [ "$ver" = "$TAG" ] || { echo "::error::Labels der Quellkarten: $rev / $ver"; exit 1; }
+          c=$(docker create "$KARTEN" nichts)   # FROM scratch: nie gestartet, nur ausgepackt
+          mkdir quellkarten
+          docker cp "$c:/assets" quellkarten/assets
+          docker rm "$c" >/dev/null
           im_image=$(docker run --rm --entrypoint sh "$BILD" -c 'ls /srv/assets' | grep '\.js$' | sort)
           karten=$(ls quellkarten/assets | sed -n 's/\.map$//p' | sort)
           echo "Image:  $im_image"; echo "Karten: $karten"
           [ -n "$karten" ] && [ "$im_image" = "$karten" ] || { echo "::error::Quellkarten passen nicht zum Image"; exit 1; }
+          # Nur Karten, nichts anderes (das Image wird auf dem Server ausgepackt).
+          [ -z "$(find quellkarten -type f ! -name '*.js.map')" ] || { echo "::error::Fremde Dateien im Quellkarten-Image"; exit 1; }
+          du -sh quellkarten
       - name: Quellkarten hochladen
         if: matrix.name == 'spiel'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -308,10 +334,13 @@ jobs:
           # Erst alle pruefen, dann alle setzen: nie nur einige. Spiel und Pruefer muessen
           # aus demselben Commit stammen, sonst passen die Leveldaten nicht (ADR 0060).
           for b in "$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER"; do docker buildx imagetools inspect "$b:$TAG" >/dev/null; done
-          # Den Leitstand gibt es erst seit ADR 0096: Ein aelterer Stand (Zuruecksetzen von Hand)
-          # hat kein Image dafuer - dann bleibt sein :betrieb, wie es ist.
+          # Den Leitstand gibt es erst seit ADR 0096, die Quellkarten als Image seit ADR 0108: Ein
+          # aelterer Stand (Zuruecksetzen von Hand) hat keins dafuer - dann bleibt dessen :betrieb.
+          # Der Server merkt das (Karten passen nicht zum Spiel) und behaelt die Karten, die er hat.
           bilder=("$ABGLEICH" "$SPIEL" "$TREFF" "$PRUEFER")
           if docker buildx imagetools inspect "$LEITSTAND:$TAG" >/dev/null 2>&1; then bilder+=("$LEITSTAND")
           else echo "::notice::Kein Leitstand-Image fuer $TAG - :betrieb des Leitstands bleibt."; fi
+          if docker buildx imagetools inspect "$QUELLKARTEN:$TAG" >/dev/null 2>&1; then bilder+=("$QUELLKARTEN")
+          else echo "::notice::Keine Quellkarten fuer $TAG - :betrieb der Quellkarten bleibt."; fi
           for b in "${bilder[@]}"; do docker buildx imagetools create -t "$b:betrieb" "$b:$TAG"; done
           echo "betrieb = $TAG" >> "$GITHUB_STEP_SUMMARY"

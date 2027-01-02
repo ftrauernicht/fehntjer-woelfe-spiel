@@ -452,15 +452,19 @@ function zaehlerZeichnen(z) {
       onclick: () => { zaehlerTeil = t; zaehlerZeichnen(z); } }, w)));
   const level = z.level.filter((l) => l.teil === zaehlerTeil);
   const kopf = el("p", { class: "leise klein" }, jeWoche
-    ? `Seit ${z.abKw} (${tag(Date.parse(z.ab))}). Die letzten 90 Tage aus den Tagessummen, ältere aus den Wochensummen (ISO-Woche, UTC), `
+    ? `Seit ${z.abKw} (${tag(Date.parse(z.ab))}), die laufende Woche bis zum Stand. Die letzten 90 Tage aus den Tagessummen, ältere aus den Wochensummen (ISO-Woche, UTC), `
       + `je Woche zusammengezählt; nach zwei Jahren gelöscht. Ohne Profil und ohne IP. Jede Gruppe mit weniger als ${z.schwelle} Meldungen `
       + "(Gerät und Tag) bleibt verborgen, auch je Woche. Nur ansehen, keine Ausfuhr."
-    : `Seit ${tag(Date.parse(z.ab))}. Tagessummen der Geräte mit „Online“, ohne Profil und ohne IP. `
-      + `Jede Gruppe mit weniger als ${z.schwelle} Meldungen (Gerät und Tag) bleibt verborgen. Nur ansehen, keine Ausfuhr.`);
+    : `Seit ${tag(Date.parse(z.ab))}, heute bis zum Stand. Tagessummen der Geräte mit „Online“, ohne Profil und ohne IP. `
+      + "Die Geräte melden beim Spielen etwa alle fünf Minuten, was dazukam; ein Tag beginnt um 0 Uhr UTC (1 Uhr, im Sommer 2 Uhr). "
+      + `Jede Gruppe mit weniger als ${z.schwelle} Meldungen (Gerät und Tag) bleibt verborgen; ein Gerät zählt je Tag einmal, wie oft es auch meldet. Nur ansehen, keine Ausfuhr.`);
+  // Fast live (ADR 0103, Nachtrag): wann gelesen wurde, und neu lesen, ohne den Zeitraum zu wechseln.
+  const stand = el("div", { class: "zeilenkopf" }, el("span", { class: "leise klein", id: "zaehler-stand" }, `Stand ${zeit(z.stand)}`),
+    knopf("Neu laden", () => zaehlerLaden()));
   const treffReihe = jeWoche ? z.treff.wochen : z.treff.tage;
   // replaceChildren kennt kein null (es schriebe "null" hin): darum gefiltert.
   zaehlerBereich.replaceChildren(...[
-    el("h2", { class: "abschnitt-titel" }, "Anonyme Zähler"), kopf, zeitraum,
+    el("h2", { class: "abschnitt-titel" }, "Anonyme Zähler"), kopf, stand, zeitraum,
     z.eingerichtet ? null : meldung(jeWoche ? "Die Wochensummen sind noch nicht eingerichtet (Abgleich ab statistik-2 und Leitstand ab zaehler-2)."
       : "Die Zähler sind noch nicht eingerichtet (Abgleich ab statistik-1 und Leitstand ab zaehler-1).", "hinweis"),
     jeWoche && z.eingerichtet ? karte("Verlauf je Woche",

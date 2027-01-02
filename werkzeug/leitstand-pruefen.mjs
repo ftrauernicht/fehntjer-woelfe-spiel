@@ -1125,6 +1125,41 @@ const fk = await bq.post("/api/fehler/eintrag", { kennung: "ab".repeat(6) });
 pruefe(fk.status === 200 && fk.daten.quellkarten === true && Array.isArray(fk.daten.aufgeloest), "mit Quellkarten: der Fehlerbericht bringt aufgeloeste Stellen mit (oder sagt, dass die Karte fehlt)");
 pruefe(fk.daten.aufgeloest.every((x) => x.fehler ? !x.fehler.includes(ordner) : typeof x.quelle === "string"), "keine Pfade des Servers in der Antwort");
 await lsKarten.schliessen();
+
+// Die Ablage im Betrieb (ADR 0108): ein Unterordner je Bau, darin assets/*.js.map, so wie
+// fw-aktualisieren das Image fehntjer-woelfe-quellkarten:<tag> auspackt. Jede Stelle findet
+// die Karte ihres Baus ueber den Fingerabdruck im Dateinamen, egal in welchem Unterordner.
+{
+  const { mkdtempSync, mkdirSync: md, writeFileSync: wf, rmSync } = await import("node:fs");
+  const { join: pj } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { aufloesen: kAufloesen, kartenStand } = await import("../server/quellkarten.mjs");
+  const ablage = mkdtempSync(pj(tmpdir(), "fw-quellkarten-"));
+  const karte = (quelle, text) => JSON.stringify({ version: 3, sources: [`../../src/${quelle}`], sourcesContent: [text], names: [], mappings: "AAAA;AACA;AACA" });
+  pruefe(kartenStand(ablage).karten === 0 && kartenStand(ablage).baue === 0 && kartenStand(pj(ablage, "fehlt")).karten === 0,
+    "Ablage leer oder nicht da: 0 Karten, 0 Baue");
+  for (const [tag, datei, quelle, text] of [
+    ["aaa111", "index-AltAlt1.js", "spiel/alt.ts", "function altesLaden() {\n  wirf();\n}\n"],
+    ["bbb222-20270104", "index-NeuNeu2.js", "spiel/neu.ts", "function neuesLaden() {\n  wirf();\n}\n"],
+  ]) {
+    md(pj(ablage, tag, "assets"), { recursive: true });
+    wf(pj(ablage, tag, "assets", `${datei}.map`), karte(quelle, text));
+  }
+  const st = kartenStand(ablage);
+  pruefe(st.karten === 2 && st.baue === 2, `zwei Baue nebeneinander: ${st.karten} Karten, ${st.baue} Baue`);
+  const alt = kAufloesen({ datei: "index-AltAlt1.js", zeile: 2, spalte: 1 }, ablage);
+  const neu = kAufloesen({ datei: "index-NeuNeu2.js", zeile: 2, spalte: 1 }, ablage);
+  pruefe(alt.quelle === "src/spiel/alt.ts" && alt.quellZeile === 2 && alt.funktion === "altesLaden"
+    && neu.quelle === "src/spiel/neu.ts" && neu.funktion === "neuesLaden", "jede Stelle mit der Karte ihres Baus aufgeloest (Unterordner je Tag)");
+  pruefe(kAufloesen({ datei: "index-Fremd99.js", zeile: 1, spalte: 1 }, ablage).fehler === "keine Quellkarte für diesen Bau",
+    "ein Bau ohne Karten in der Ablage: sagt es, ohne Pfad");
+  // Ein neuer Bau kommt dazu, waehrend der Leitstand laeuft: nach der Frische des Verzeichnisses da.
+  md(pj(ablage, "ccc333", "assets"), { recursive: true });
+  wf(pj(ablage, "ccc333", "assets", "index-Dritt3.js.map"), karte("spiel/dritt.ts", "function dritt() {\n  wirf();\n}\n"));
+  pruefe(kAufloesen({ datei: "index-Dritt3.js", zeile: 2, spalte: 1 }, ablage, { frischMs: 0 }).quelle === "src/spiel/dritt.ts",
+    "ein neu ausgepackter Bau wird gefunden, ohne Neustart");
+  rmSync(ablage, { recursive: true, force: true });
+}
 }
 
 // --- 24. Markt-Moderation (ADR 0101) ---------------------------------------------------------------------
@@ -1395,6 +1430,39 @@ pruefe(!JSON.stringify(zr.daten).match(/profil|ip|geheimnis/i), "in der Antwort 
 pruefe(await verboten(dienstDb, `SELECT * FROM ${ABG}.stat_level`) && await verboten(fremdDb, `SELECT * FROM ${LS}.stat_level_summen('2000-01-01')`),
   "die Tagessummen liest der Dienst nur ueber die Funktionen des Lesers, niemand sonst");
 pruefe(await verboten(fremdDb, `SELECT * FROM ${LS}.stat_treff`) && await verboten(abgleichDb, `SELECT * FROM ${LS}.stat_treff`), "die Raeume des Treffs sieht nur der Leitstand");
+
+pruefe(zr.daten.stand === jetzt && zr.daten.ab === tagVon(jetzt - 6 * 86_400_000), "7 Tage heisst: heute (bis zum Stand) und die sechs Tage davor; der Stand ist die Zeit der Abfrage");
+
+abschnitt("26a. Zwischenstaende (ADR 0103, Nachtrag): fuenf Deltas eines Geraets bleiben unter 5, fuenf Geraete nicht");
+{
+  const { LEER: LEER_V, vorratLesen, vorratSenden, vorratZaehlen } = await import("../src/logik/statistik.ts");
+  for (const tb of ["stat_level", "stat_tod", "stat_bau"]) await db.abfrage(`DELETE FROM ${ABG}.${tb}`);
+  // Ein Geraet wie im Spiel (logik/statistik.ts), das ueber den echten Weg POST /statistik beim Abgleich meldet.
+  const geraet = () => {
+    let speicher = null;
+    const weg = {
+      lesen: () => vorratLesen(speicher), schreiben: (v) => { speicher = JSON.stringify(v); }, jetzt: () => jetzt,
+      schicken: async (m) => (await fetch(abgleich.adresse + "/statistik", { method: "POST", headers: { "content-type": "text/plain;charset=UTF-8" }, body: JSON.stringify(m) })).status,
+    };
+    return {
+      zaehlen: (was) => weg.schreiben(vorratZaehlen(weg.lesen() ?? LEER_V, jetzt, "0.9.0-aaaa", { level: L0.name, teil: "allein", summe: S0 }, was)),
+      senden: () => vorratSenden(weg),
+    };
+  };
+  const kind = geraet();
+  let gesendet = 0;
+  for (let i = 0; i < 5; i++) { kind.zaehlen({ art: "start" }); kind.zaehlen({ art: "tod", kachel: 21 }); gesendet += (await kind.senden()).gesendet; }
+  const roh = (await db.abfrage(`SELECT angefangen, meldungen FROM ${ABG}.stat_level WHERE tag = $1`, [tagVon(jetzt)])).rows[0];
+  let z = (await br.post("/api/zaehler", { tage: 7 })).daten.level.find((l) => l.name === L0.name && l.teil === "allein");
+  pruefe(gesendet === 5 && Number(roh.angefangen) === 5 && Number(roh.meldungen) === 1 && z.meldungen === null && z.angefangen === null && z.tode.every((x) => x === null),
+    "ein Kind, fuenf Zwischenstaende: 5 Anlaeufe, aber 1 Geraete-Tag - der Leitstand zeigt nichts (unter 5)");
+  for (let i = 0; i < 4; i++) { const g = geraet(); g.zaehlen({ art: "start" }); g.zaehlen({ art: "tod", kachel: 21 }); await g.senden(); }
+  z = (await br.post("/api/zaehler", { tage: 7 })).daten.level.find((l) => l.name === L0.name && l.teil === "allein");
+  pruefe(z.meldungen === 5 && z.angefangen === 9 && z.tode[2] === 9, "vier weitere Geraete mit je einem Zwischenstand: 5 Geraete-Tage, jetzt sichtbar (9 Anlaeufe, 9 Aus in Kachel 20-29)");
+  const v1 = await fetch(abgleich.adresse + "/statistik", { method: "POST", headers: { "content-type": "text/plain;charset=UTF-8" },
+    body: JSON.stringify({ v: 1, tag: tagVon(jetzt - 86_400_000), bau: "0.8.0-bbbb", level: [{ level: L0.name, teil: "allein", summe: S0, angefangen: 2, geschafft: 1, tode: [] }] }) });
+  pruefe(v1.status === 200, "eine Meldung der Fassung 1 (aelterer Bau) kommt weiter an");
+}
 
 // Der Treff: ein kleiner Nachbau seines Zaehl-Ports.
 const { createServer } = await import("node:http");
