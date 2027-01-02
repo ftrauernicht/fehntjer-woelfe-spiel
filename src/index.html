@@ -78,6 +78,8 @@
   #drehen.weg{opacity:0;pointer-events:none}
   /* Die Elternseiten hochkant (ADR 0107, spiel/hochkant-lupe.ts): Dort gilt "Quer halten" nicht. */
   html[data-lupe] #drehen{display:none}
+  /* Der Kasten "Als App" mit Family Link (spiel/app-dialog.ts) ist fuer Eltern und hochkant ganz lesbar. */
+  html[data-app-dialog] #drehen{display:none}
   html[data-lupe] #spiel{overflow:hidden}
   #drehen .handy,#drehen .bild,#drehen .pfeil{transform-origin:100px 100px}
   #drehen .handy{animation:drehen-handy 3.6s ease-in-out infinite}

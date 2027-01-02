@@ -120,3 +120,25 @@ Stelle, weil das Spielbild mindestens 1280 Spielpixel breit ist.
   anzunehmen.
 - Wer neue Elternseiten baut, nimmt sie in `HOCHKANT` (szene-menue.ts) auf und gibt ihnen eine
   Fassung für die Spalte (`this.hoch`, `HK`).
+
+## Nachtrag 02.01.2027: alle Seiten für Erwachsene hochkant
+
+Vor der ersten Runde mit Eltern am Handy standen unter „Für Erwachsene“ noch Seiten, die hochkant
+„Quer halten“ zeigten. Sie gehen jetzt denselben Weg (Punkt 1 oben, `HOCHKANT` in szene-menue.ts):
+
+1. **Profile:** „Profile verwalten“ (bis vier Kacheln zu zweit, ab fünf kleiner zu dritt), ein Profil,
+   „… löschen?“, die Rückfragenummer, die Karte zum Weiterspielen und „Neue Karte erstellen?“. Die
+   Karte legt Wolf und Namen, die acht Bilder, den QR-Code und darunter „Drucken“ und „Neue Karte“
+   untereinander; „Drucken“ nimmt hochkant denselben Ausschnitt aus Wolf, Namen und Bildern mit.
+2. **Bonus-Quiz** mit der Liste der Profile und der Seite eines Profils: Klasse, Jugend und Fragen je
+   mit dem Wort über den Knöpfen, die Woche in sieben schmalen Spalten unter „Richtige Antworten
+   diese Woche“ (quer steht dort „Diese Woche“ mit „richtig“ davor).
+3. **Fehlerberichte** und die **Spenden** (hinter der Schranke aus „Über das Spiel“).
+4. **Der Kasten „Als App“** mit Family Link ist HTML über dem Spiel und war schon hochkant lesbar.
+   Solange er offen ist, fehlt „Quer halten“ jetzt überall (`data-app-dialog` an `<html>`), auch wenn er
+   vom Startbildschirm aus kommt; hochkant stehen seine Knöpfe mittig statt am rechten Rand.
+
+Quer bleibt jede dieser Seiten, wie sie war. Die Seiten für das Kind mit einem Knopf „Für Erwachsene“
+(„Über das Spiel“, Fanshop zu, Levelmaker zu, zu zweit online zu, „Klasse“ unter dem Zahnrad) bleiben
+quer: Dort hält das Kind das Gerät. ersteinrichtung-pruefen geht alle neuen Seiten auf 390 × 844 hochkant
+mit dem Finger durch.

@@ -86,8 +86,10 @@ dahin niemand richtig eingibt, und unter „Für Erwachsene“ steht danach, wan
 diesem Gerät und geht nie ins Internet ([ADR 0106](../decisions/0106-eltern-pin.md)).
 
 **Hochkant am Handy** stehen die Elternseiten (Gib das Gerät deinen Eltern, Schranke, Elternseite
-der Einrichtung, Eltern-PIN festlegen?, Online, Mehr zu Online, Klasse, Eltern-PIN) in einer Spalte über die ganze Breite,
-ohne „Quer halten“. Alle anderen Seiten bleiben quer ([ADR 0107](../decisions/0107-elternseiten-hochkant-und-testrunde.md)).
+der Einrichtung, Eltern-PIN festlegen?, Online, Mehr zu Online, Klasse, Eltern-PIN, alles unter „Für Erwachsene“:
+Profile mit Rückfragenummer, Karte zum Weiterspielen und Löschen, Bonus-Quiz, Fehlerberichte, Levelmaker, dazu die
+Spenden) in einer Spalte über die ganze Breite, ohne „Quer halten“. Solange der Kasten „Als App“ (mit Family Link)
+offen ist, fehlt „Quer halten“ ebenfalls. Alle anderen Seiten bleiben quer ([ADR 0107](../decisions/0107-elternseiten-hochkant-und-testrunde.md)).
 
 **Impressum und Datenschutz** ([ADR 0070](../decisions/0070-impressum-datenschutz-und-feinschliff-fuer-eltern.md))
 sind eigene Seiten neben dem Spiel, `/impressum.html` und `/datenschutz.html`, am Handy lesbar. Unter

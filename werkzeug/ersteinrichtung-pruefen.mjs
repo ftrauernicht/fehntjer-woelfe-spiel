@@ -29,7 +29,9 @@
  *           im Entwicklungsserver das Menue wie vorher (die anderen Pruefungen bauen darauf)
  *      und auf 390 x 844 hochkant (ADR 0107): die Elternseiten in der Spalte mit Lupe, kein
  *      Dreh-Hinweis, kleinste Schrift mindestens 12 Bildpunkte, nichts ausserhalb der Spalte, der
- *      Finger trifft durch die Lupe; dazu die Eltern-PIN (ADR 0106): im Schritt der Einrichtung
+ *      Finger trifft durch die Lupe; ebenso die uebrigen Seiten unter "Für Erwachsene" (Profile mit
+ *      Rueckfragenummer, Karte und Loeschen, Bonus-Quiz, Fehlerberichte, Spenden, der Kasten "Als App"
+ *      mit Family Link); dazu die Eltern-PIN (ADR 0106): im Schritt der Einrichtung
  *      "Festlegen", falsch, richtig,
  *      Wartezeit nach drei falschen, "PIN vergessen?" mit Loeschen nach 24 Stunden
  *
@@ -564,6 +566,101 @@ try {
       pruefe((await g.seite()) === "levelmakereltern" && (await g.namen()).includes("online-einschalten")
         && await g.text("Bauen geht nur mit „Online“, und „Online“ ist aus."), `${n}: Levelmaker fuer Eltern: ohne „Online“ der Satz und „Online einschalten“`);
       await seiteAnsehen("die Elternseite des Levelmakers", "hoch-10c-levelmaker-eltern");
+      // Die uebrigen Seiten unter „Für Erwachsene“ (ADR 0107): Profile mit Rueckfragenummer, Karte und Loeschen,
+      // Bonus-Quiz, Fehlerberichte und der Kasten „Als App“ mit Family Link - alle mit dem Finger durch die Lupe.
+      await g.mod("online", "x.onlineSchalten(true)");
+      await g.mod("profil-ablage", `x.profilAnlegen({ name: "Mutiger Wolf", zahl: 12, farbe: 1, code: ["ball", "stern", "boot"] })`);
+      const [erstes, zweites] = await g.mod("profil-ablage", "x.profile().liste.map((p) => p.id)");
+      await g.werten(`void ${M}.zeigen("erwachsene")`);
+      await g.auf("profile");
+      pruefe((await g.seite()) === "verwalten", `${n}: „Profile“: „Profile verwalten“`);
+      await seiteAnsehen("„Profile verwalten“", "hoch-13-verwalten");
+      await g.auf(`profil-${zweites}`);
+      const profilKnoepfe = await g.namen();
+      pruefe((await g.seite()) === "elternprofil" && ["karte", "rueckfrage", "code-weg", "loeschen", "zurueck"].every((k) => profilKnoepfe.includes(k)),
+        `${n}: ein Profil mit Geheimbildern und „Online“: Karte, Rückfragenummer, Geheimbilder aus, Löschen (${profilKnoepfe.join(", ")})`);
+      await seiteAnsehen("ein Profil", "hoch-14-profil");
+      await g.auf("rueckfrage");
+      const nummer = await g.werten(`${M}.ebene.list.find((o) => o.name === "rueckfrage-nummer")?.text ?? ""`);
+      pruefe((await g.seite()) === "rueckfrage" && /^\d{3} \d{3} \d{3}$/.test(nummer) && (await g.gewaehlt()) === "zurueck",
+        `${n}: „Rückfragenummer“: ${nummer}, vorgewaehlt „Zurück“`);
+      await seiteAnsehen("die Rückfragenummer", "hoch-15-rueckfrage");
+      await g.taste(...ESC);
+      await g.auf("karte");
+      pruefe(await bis(() => g.werten(`${M}.seite === "karte" && typeof ${M}.karte === "object" && !!${M}.karte`), 15000)
+        && (await g.namen()).includes("drucken"), `${n}: „Karte zum Weiterspielen“: acht Bilder, QR-Code, „Drucken“`);
+      await seiteAnsehen("die Karte zum Weiterspielen", "hoch-16-karte");
+      await g.auf("erneuern");
+      pruefe((await g.seite()) === "erneuern" && (await g.gewaehlt()) === "nein", `${n}: „Neue Karte“ fragt nach, „Nein“ vorgewaehlt`);
+      await seiteAnsehen("„Neue Karte erstellen?“", "hoch-17-erneuern");
+      await g.auf("nein");
+      pruefe((await g.seite()) === "karte", `${n}: „Nein“: zurueck zur Karte`);
+      await g.taste(...ESC);
+      await g.auf("loeschen");
+      pruefe((await g.seite()) === "loeschen" && (await g.gewaehlt()) === "nein", `${n}: „Löschen“ fragt nach, „Nein“ vorgewaehlt`);
+      await seiteAnsehen("„… löschen?“", "hoch-18-loeschen");
+      await g.auf("nein");
+      pruefe((await g.seite()) === "elternprofil" && (await g.mod("profil-ablage", "x.profile().liste.length")) === 2, `${n}: „Nein“: nichts geloescht`);
+      await g.taste(...ESC);
+      await g.taste(...ESC);
+      pruefe((await g.seite()) === "erwachsene", `${n}: Esc, Esc: zurueck zu „Für Erwachsene“`);
+      await g.auf("quiz");
+      pruefe((await g.seite()) === "quiz" && (await g.namen()).filter((k) => k.startsWith("qprofil-")).length === 2, `${n}: „Bonus-Quiz“: je Profil ein Knopf`);
+      await seiteAnsehen("das Bonus-Quiz", "hoch-19-quiz");
+      await g.auf(`qprofil-${erstes}`);
+      pruefe((await g.seite()) === "quizprofil", `${n}: ein Profil im Bonus-Quiz: Klasse, Jugend, Fragen, Woche`);
+      await seiteAnsehen("ein Profil im Bonus-Quiz", "hoch-20-quizprofil");
+      await g.auf("q-klasse-0");
+      pruefe((await g.mod("quiz-ablage", `x.quizStandVon(${jsWert(erstes)}).klasse`)) === 0 && (await g.gewaehlt()) === "q-klasse-0"
+        && await g.werten(`${M}.ebene.list.some((o) => o.name === "nur-mathe")`), `${n}: „Vorschule“ gemerkt, „Nur Mathe“ steht da`);
+      await seiteAnsehen("ein Profil im Bonus-Quiz, Vorschule", "hoch-20b-quizprofil-vorschule");
+      await g.taste(...ESC);
+      await g.taste(...ESC);
+      await g.auf("fehlerberichte");
+      pruefe((await g.seite()) === "fehlerberichte", `${n}: „Fehlerberichte“`);
+      await seiteAnsehen("die Fehlerberichte", "hoch-21-fehlerberichte");
+      await g.auf("fehler-aus");
+      pruefe(einstellungenLesen(await g.werten(`localStorage.getItem(${jsWert(EINST)})`)).fehlerberichte === false && (await g.gewaehlt()) === "fehler-aus",
+        `${n}: „Aus“ mit dem Finger: gemerkt, die Wahl bleibt darauf`);
+      await g.auf("fehler-an");
+      await g.taste(...ESC);
+      // Die Spenden (hinter der Schranke, aus „Über das Spiel“): alle drei Wege untereinander.
+      await g.mod("fuer-eltern", `x.fuerElternZurProbe({ spenden: { entwicklung: "https://example.org/entwicklung", verein: "https://example.org/verein" } })`);
+      await g.werten(`void ${M}.zeigen("spenden")`);
+      const spendenKnoepfe = await g.namen();
+      pruefe(["spende-entwicklung", "spende-verein", "spende-quellcode", "zurueck"].every((k) => spendenKnoepfe.includes(k)), `${n}: die Spenden mit drei Wegen (${spendenKnoepfe.join(", ")})`);
+      await seiteAnsehen("die Spenden", "hoch-21b-spenden");
+      await g.mod("fuer-eltern", `x.fuerElternZurProbe({ spenden: {} })`);
+      await g.werten(`void ${M}.zeigen("erwachsene")`);
+      // Der Kasten „Als App“ ist HTML ueber dem Spiel: ganz im Fenster, kein „Quer halten“, Schrift mindestens 12 Bildpunkte.
+      await g.mod("app", "x.appZurProbe({ android: true })");
+      await g.auf("app");
+      const kasten = () => g.werten(`(() => { const k = document.getElementById("app-dialog"); if (!k) return null; const t = k.querySelector(".tafel"), r = t.getBoundingClientRect();
+        return { ansicht: k.dataset.ansicht, knoepfe: [...k.querySelectorAll("button")].map((b) => b.dataset.app),
+          klein: Math.min(...[...t.querySelectorAll("p,li,h2,h3,button")].map((e) => parseFloat(getComputedStyle(e).fontSize))),
+          passt: t.scrollHeight <= t.clientHeight + 1 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 }; })()`);
+      for (const [was, datei] of [["der Kasten „Als App“", "hoch-22-app"], ["der Hinweis zu Family Link", "hoch-23-family-link"]]) {
+        const k = await kasten();
+        pruefe(!!k && k.passt && k.klein >= 12 && (await drehen()) === "none",
+          `${n}: ${was}: ganz im Fenster, kein „Quer halten“, kleinste Schrift ${k?.klein} Bildpunkte (${k?.knoepfe?.join(", ")})`);
+        await g.foto(datei);
+        if (datei === "hoch-22-app") await g.werten(`document.querySelector('#app-dialog [data-app="familylink"]')?.click()`);
+      }
+      await g.taste(...ESC);
+      await g.taste(...ESC);
+      pruefe((await kasten()) === null && (await g.seite()) === "erwachsene", `${n}: Esc, Esc: der Kasten ist zu, „Für Erwachsene“ steht wieder`);
+      // Vom Startbildschirm aus (fuer das Kind, ohne Lupe) gilt dasselbe, solange der Kasten steht; danach kommt „Quer halten“ zurueck.
+      // (Ob „Quer halten“ ohne Kasten erscheint, haengt am Finger: pointer:coarse. Verglichen wird darum mit vorher.)
+      await g.werten(`void ${M}.zeigen("start")`);
+      const ohneKasten = await drehen();
+      await g.mod("app-dialog", `x.appDialog(${M})`);
+      pruefe((await kasten())?.passt && (await lupe()) === null && (await drehen()) === "none"
+        && (await g.werten(`document.documentElement.dataset.appDialog ?? null`)) === "an", `${n}: der Kasten vom Startbildschirm: kein „Quer halten“`);
+      await g.taste(...ESC);
+      pruefe((await kasten()) === null && (await g.werten(`document.documentElement.dataset.appDialog ?? null`)) === null && (await drehen()) === ohneKasten,
+        `${n}: Kasten zu: der Startbildschirm wie vorher (Dreh-Hinweis: ${ohneKasten})`);
+      await g.mod("app", "x.appZurProbe({})");
+      await g.mod("online", "x.onlineSchalten(false)");
       // Drei falsche: Wartezeit, auch die richtige zaehlt dann nicht.
       await g.werten(`void ${M}.zeigen("einstellungen")`);
       for (let i = 0; i < 3; i++) { await g.auf("erwachsene"); for (const z of "9999") await g.auf(`ziffer-${z}`); await g.auf("pruefen"); }
