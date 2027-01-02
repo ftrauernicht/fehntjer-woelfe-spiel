@@ -14,7 +14,7 @@ es. Mit ADR weiß er, dass genau das schon durchgerechnet wurde.
 |---|---|---|---|
 | [0001](0001-vektorfigur-statt-generierter-sprites.md) | Vektorfigur statt generierter Sprites | akzeptiert | 2026-12-13 |
 | [0002](0002-eigenes-privates-repository.md) | Eigenes privates Repository statt Ausbau der Website | Teilweise ersetzt durch 0055 | 2026-12-13 |
-| [0003](0003-keine-werbung-sondern-spenden.md) | Keine Werbung, stattdessen zwei getrennte Spendenwege | akzeptiert | 2026-12-13 |
+| [0003](0003-keine-werbung-sondern-spenden.md) | Keine Werbung, stattdessen zwei getrennte Spendenwege | akzeptiert; Nachtrag 2027-01-02: beide Wege eingerichtet, Verein über den Förderverein | 2026-12-13 |
 | [0004](0004-offline-zuerst-backend-spaeter.md) | Offline zuerst, Backend später auf eigener Hardware | akzeptiert | 2026-12-13 |
 | [0005](0005-level-als-daten.md) | Level sind Daten, der Editor ist Tiled | Abgelöst durch 0094 (Editor ist der Levelmaker im Spiel) | 2026-12-13 |
 | [0006](0006-phaser-statt-eigenbau.md) | Phaser statt eigener Physik | akzeptiert, noch nicht umgesetzt | 2026-12-13 |
