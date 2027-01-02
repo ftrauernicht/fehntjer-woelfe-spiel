@@ -268,7 +268,9 @@ try {
     const { zahl } = await werten(`messhaken.scene.getScene("menue").aufgabe`);
     for (const z of String(zahl)) await knopfKlick("menue", `ziffer-${z}`);
     await knopfKlick("menue", "pruefen");
-    pruefe((await menue()).seite === "onlineschalter" && (await menue()).wahl === "online-aus", "richtig getippt: der Schalter „Online“, die Wahl auf „Aus“");
+    pruefe((await menue()).seite === "onlinepin", "richtig getippt: die Empfehlung der Eltern-PIN (ADR 0109)");
+    await knopfKlick("menue", "ohne-pin");
+    pruefe((await menue()).seite === "onlineschalter" && (await menue()).wahl === "zurueck", "„Ohne PIN weiter“: der Schalter „Online“, die Wahl auf „Zurück“");
     await knopfKlick("menue", "online-an");
     pruefe(await bis(`g.scene.isActive("fanshop") && f.knoepfe.length > 0`), "„An“: gleich in den Laden");
     await druck("Escape");

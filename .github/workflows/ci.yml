@@ -100,6 +100,11 @@ jobs:
         # werkzeug/bestenliste-pruefen.mjs und bestenliste-spiel-pruefen.mjs.
         run: node werkzeug/bestenliste-einheit.mjs
 
+      - name: Löschaufträge und Einwilligung (ohne Browser)
+        # ADR 0109: Die Warteschlange beendet einen Auftrag nur bei 200, 404, 410 (400, 403);
+        # kein Netz, 5xx und 429 lassen ihn stehen; zwei Tabs verlieren nichts.
+        run: node werkzeug/loeschauftraege-pruefen.mjs
+
       - name: Eingriffe des Betreibers (Teil „betreiber“)
         # ADR 0096, Stufe 2: Namensregel, strenges Lesen, Bauen, gesetzte Werte über dem
         # Gespielten, Kontostand, Zusammenführen, Signatur. Ohne Browser und ohne Dienst.

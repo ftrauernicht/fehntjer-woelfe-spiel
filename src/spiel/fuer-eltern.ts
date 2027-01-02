@@ -38,5 +38,6 @@ export function fuerElternZurProbe(probe: { spenden?: { entwicklung?: string; ve
 export function seiteOeffnen(adresse: string): void {
   // Impressum und Datenschutz wissen so, dass "Zum Spiel" nur dieses Fenster schliessen muss (src/rechtliches.ts).
   const eigene = /^(impressum|datenschutz)\.html$/.test(adresse);
-  window.open(eigene ? `${adresse}?vom=spiel` : adresse, "_blank", "noopener");
+  // noreferrer: Die fremde Seite erfaehrt nicht, woher der Tipp kam (die Kante sagt es ohnehin nicht, doppelt haelt besser).
+  window.open(eigene ? `${adresse}?vom=spiel` : adresse, "_blank", "noopener,noreferrer");
 }

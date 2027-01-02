@@ -174,6 +174,10 @@ const TEIL_MIGRATIONEN = [
        meldungen   integer NOT NULL,
        PRIMARY KEY (woche, bau)
      );` },
+  // Online loeschen und spaeter wieder einschalten (ADR 0109): Das Grab eines geloeschten Profils merkt
+  // sich den Hash des Geheimnisses von damals. Wer es noch hat, bekommt 410; ein neues darf neu anfangen.
+  // NULL: ein Grab von vorher - das sperrt wie bisher.
+  { name: "grab-1", sql: "ALTER TABLE abgleich_geloescht ADD COLUMN IF NOT EXISTS hash text" },
 ];
 
 /** Wie viele Migrationen es gibt - fuer die Pruefungen. */

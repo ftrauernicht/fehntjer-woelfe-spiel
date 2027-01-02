@@ -93,6 +93,7 @@ export interface MarktKarte {
   readonly ichMit?: true;
   readonly summe: number;
   readonly stimmen: number;
+  /** Wann eingereicht, auf den Tag genau (Beginn des Tages, UTC, ADR 0109). */
   readonly eingereicht: number;
   /** Nur mit Anmeldung: das eigene Level, als Favorit markiert, die eigene Stimme. */
   readonly eigen?: true;
@@ -101,8 +102,6 @@ export interface MarktKarte {
   /** Nur bei eigenen Leveln: wie weit es ist. */
   readonly status?: MarktStatus;
   readonly grund?: string;
-  /** Was der Erbauer beim Einreichen geschafft hat (aus dem Nachspielen). */
-  readonly erbauerSchaffte?: { readonly rang: string | null; readonly baelle: number; readonly zeitMs: number };
 }
 
 /** Wer es gebaut hat, fuer die Karte: "von dir", "von A", "von A und B", "von dir und B". */

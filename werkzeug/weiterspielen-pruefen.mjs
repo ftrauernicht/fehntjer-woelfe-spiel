@@ -128,9 +128,11 @@ try {
   pruefe((await A.seite()) === "erwachsene" && (await A.namen()).includes("online") && !(await A.namen()).includes("abgleich"),
     "hinter der Elternschranke: ein Schalter „Online“, kein eigener fuer Weiterspielen (ADR 0066)");
   await A.auf("online");
-  pruefe((await A.seite()) === "onlineschalter" && await A.steht("auf einem anderen Gerät weiterspielen."), "die Seite sagt, was online liegt");
-  pruefe(await A.m(`m.knoepfe.find((k) => k.name === "online-aus").rahmen.fillColor === 0xbf0b02 && m.knoepfe[m.wahl].name === "online-aus"`),
-    "der Schalter steht auf Aus, die Wahl auch");
+  pruefe((await A.seite()) === "onlinepin", "ohne Eltern-PIN: erst die Empfehlung, eine festzulegen (ADR 0106, 0109)");
+  await A.auf("ohne-pin");
+  pruefe((await A.seite()) === "onlineschalter" && await A.steht("Weiterspielen: Profil mit ausgewürfeltem Namen"), "die Seite sagt, was online liegt");
+  pruefe(await A.m(`m.knoepfe[m.wahl].name === "zurueck" && m.knoepfe.some((k) => k.name === "online-an") && !m.knoepfe.some((k) => k.name === "online-aus")`),
+    "aus: vorgewaehlt ist „Zurück“, einschalten nur mit dem Knopf, der die Einwilligung ist (ADR 0109)");
   await A.foto("1-online-aus");
   await A.auf("online-an");
   pruefe(await A.bis(`ab.zustand() === "gleich"`), "eingeschaltet: das Profil ist sofort beim Dienst");
@@ -184,7 +186,9 @@ try {
   pruefe((await B.seite()) === "schonda" && await B.steht("Das muss hier erst ein Erwachsener einschalten."), "dort noch aus: Ein Erwachsener muss Online einschalten");
   await B.foto("5-schonda-aus");
   await B.auf("erwachsene"); await B.schranke();
-  pruefe((await B.seite()) === "onlineschalter", "Elternschranke fuehrt direkt zum Schalter „Online“");
+  pruefe((await B.seite()) === "onlinepin", "Elternschranke fuehrt zur Empfehlung der Eltern-PIN (ADR 0109)");
+  await B.auf("ohne-pin");
+  pruefe((await B.seite()) === "onlineschalter", "„Ohne PIN weiter“: der Schalter „Online“");
   await B.auf("online-an");
   pruefe((await B.seite()) === "schonda" && (await B.namen()).filter((n) => n.startsWith("zeichen-")).length === 17,
     "eingeschaltet: zurueck bei „Ich hab schon einen Wolf“, sechzehn Bildzeichen und ⌫");
@@ -251,7 +255,9 @@ try {
   pruefe((await C.seite()) === "linkfrage" && !(await C.werten(`location.hash`)), "der Link fragt, ob hier weitergespielt wird; das Geheimnis ist sofort aus der Adresszeile");
   await C.foto("10-linkfrage");
   await C.auf("ja"); await C.schranke();
-  pruefe((await C.seite()) === "onlineschalter", "hier noch aus: Elternschranke, dann der Schalter „Online“");
+  pruefe((await C.seite()) === "onlinepin", "hier noch aus: Elternschranke, dann die Empfehlung der Eltern-PIN");
+  await C.auf("ohne-pin");
+  pruefe((await C.seite()) === "onlineschalter", "„Ohne PIN weiter“: der Schalter „Online“");
   await C.auf("online-an");
   pruefe(await C.bis(`m.seite === "start"`) && await C.mod(`return pa.aktiv().id;`) === id
     && await C.mod(`return Object.keys(ea.erfolge().level).length;`) === 4, "eingeschaltet: das Profil ist da, mit allen vier Leveln");

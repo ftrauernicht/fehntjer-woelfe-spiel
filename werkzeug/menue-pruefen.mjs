@@ -678,8 +678,8 @@ try {
   pruefe((await seite()) === "spenden", `richtig (${s1.zahl}): die Spendenwege`);
   pruefe(await steht("Für die Entwicklung") && await steht("Für den SV Großefehn") && await steht("Quellcode auf GitHub"),
     "zwei getrennte Spendenwege und der Quellcode stehen da");
-  pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein.") && await steht("Geht an den Förderverein des SV Großefehn, der auch die Jugend unterstützt."),
-    "jede Karte sagt, wohin das Geld geht: privat an den Macher oder an den Förderverein");
+  pruefe(await steht("Geht privat an den Macher dieses Spiels, nicht an den Verein. Öffnet PayPal.") && await steht("Geht an den Förderverein des SV Großefehn, der auch die Jugend unterstützt."),
+    "jede Karte sagt, wohin das Geld geht: privat an den Macher (und dass PayPal aufgeht) oder an den Förderverein");
   pruefe(!(await steht("kommt bald")) && gleich(await knopfNamen(), ["spende-entwicklung", "spende-verein", "spende-quellcode", "zurueck"]),
     "kein „kommt bald“: jede Karte hat einen Knopf zu ihrem Ziel, keine Schalter auf dieser Seite");
   await foto("7-spenden");
@@ -802,59 +802,137 @@ try {
   }
 
   if (onlineGebaut) {
-    // --- Der eine Schalter „Online" (ADR 0066).
+    // --- Der eine Schalter „Online" ist die Einwilligung der Eltern (ADR 0066, 0109).
+    const EINW = "fehntjer-woelfe:einwilligung", LOESCHEN = "fehntjer-woelfe:loeschen";
+    const knoepfe = () => werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`);
+    const dienstDa = await werten(`${MODUL("abgleich-ablage")}.then((a) => a.dienstDa())`);
+    /** Kein Text ragt in einen Knopf, kein Text ueber den Rand der Tafel (hochkant und quer). */
+    const ueberlapp = () => werten(`(() => { const m = messhaken.scene.getScene("menue");
+      const k = m.knoepfe.map((x) => x.rahmen.getBounds()), t = m.ebene.list.filter((o) => o.text && o.visible && o.type === "Text" && o.getBounds);
+      const innen = (o) => k.some((b) => { const r = o.getBounds(); return r.right > b.x + 2 && r.x < b.right - 2 && r.bottom > b.y + 2 && r.y < b.bottom - 2; });
+      return t.filter((o) => innen(o) && !k.some((b) => { const r = o.getBounds(); return r.x >= b.x - 1 && r.right <= b.right + 1 && r.y >= b.y - 1 && r.bottom <= b.bottom + 1; }))
+        .map((o) => o.text.slice(0, 40)); })()`);
+    // Ohne Eltern-PIN zuerst die Empfehlung, eine festzulegen (ADR 0106, 0109). Kein Zwang.
     await kachelKlick("online");
-    pruefe((await seite()) === "onlineschalter" && await steht("Online ist aus."), "„Online“ oeffnet den Schalter; dort steht „Online ist aus.“");
-    const knopfFarbe = (n) => werten(`messhaken.scene.getScene("menue").knoepfe.find((k) => k.name === ${jsWert(n)}).rahmen.fillColor`);
-    pruefe((await gewaehlt()) === "online-aus" && (await knopfFarbe("online-aus")) === 0xbf0b02 && (await knopfFarbe("online-an")) === 0xffffff
-      && await steht("✓ Aus") && await steht("An"),
-      "die Wahl steht auf dem, was gilt: „✓ Aus“, rot gefuellt; „An“ weiss");
+    pruefe((await seite()) === "onlinepin" && await steht("Empfohlen: Eltern-PIN festlegen") && (await gewaehlt()) === "pin-festlegen"
+      && gleich(await knoepfe(), ["ohne-pin", "pin-festlegen"]), "ohne Eltern-PIN: erst „Empfohlen: Eltern-PIN festlegen“, die Wahl auf „PIN festlegen“, daneben „Ohne PIN weiter“");
+    pruefe(gleich(await ueberlapp(), []) && gleich(await zuBreit(), []), "die Empfehlung: kein Text im Knopf, jedes Wort passt");
+    await foto("9p-online-pin");
+    await druck("Escape");
+    pruefe((await seite()) === "erwachsene" && (await gewaehlt()) === "online" && !(await speicher(EINST))?.online, "Esc: zurueck zu „Für Erwachsene“, Online bleibt aus");
+    await kachelKlick("online"); await kachelKlick("ohne-pin");
+    pruefe((await seite()) === "onlineschalter" && await steht("Online einschalten?") && await steht("Dann geht an den Server des Spiels:"),
+      "„Ohne PIN weiter“: „Online einschalten?“ und was dann an den Server geht");
+    const k0 = await knoepfe();
+    pruefe((await gewaehlt()) === "zurueck" && k0.includes("online-an") && !k0.includes("online-aus") && await steht("Ich bin erwachsen und schalte Online ein"),
+      "der Knopf traegt den bestaetigenden Satz „Ich bin erwachsen und schalte Online ein“; vorgewaehlt ist „Zurück“");
     pruefe(gleich(await fachwoerter(), []), "die Erklaerung ohne Adressen, ohne „Dienst“, „Treff“, „Abgleich“, ohne Klammern");
+    // Jeder Punkt, den der Bau kennt, steht VOR dem Einschalten da - nicht erst unter "Mehr dazu".
+    const punkte = await werten(`messhaken.scene.getScene("menue").ebene.list.filter((o) => /^punkt-/.test(o.name ?? "")).map((o) => o.text)`);
+    const erwartet = [...(dienstDa ? ["Weiterspielen: Profil mit ausgewürfeltem Namen, Fortschritt, Fanshop, Klasse und Jugend fürs Quiz.",
+      "Anonyme Zähler: wo Level zu schwer sind.", "Eine Rückfragenummer je Profil, für Ihre Fragen an den Betreiber.",
+      "Der Betreiber kann Profile ansehen und Einträge in der Bestenliste berichtigen."] : [])];
+    pruefe(erwartet.every((s) => punkte.includes(s)) && punkte.some((s) => /^Dazu gehe?n? (der )?Fanshop/.test(s)),
+      `die Punkte stehen auf der Seite (${punkte.length}): ${dienstDa ? "Weiterspielen mit Quiz-Klasse und Jugend, Zaehler, Rueckfragenummer, Einsicht des Betreibers, " : ""}Fanshop`);
+    pruefe(gleich(await ueberlapp(), []) && gleich(await zuBreit(), []), "kein Text ragt in einen Knopf, jedes Wort passt in seinen Knopf");
     pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue"), oben = m.knoepfe.find((k) => k.name === "online-an").rahmen.getBounds().y;
-      const t = m.ebene.list.filter((o) => o.text && o.y < oben && !/^Online ist/.test(o.text));
-      return t.length > 0 && t.every((o) => o.getBounds().bottom <= oben - 4) && !m.ebene.list.some((o) => /nur das Level|jedem geschafften/.test(o.text ?? "")); })()`),
-      "die Erklaerung endet ueber dem Schalter und verspricht beim Senden nichts mit „nur“");
-    pruefe(await steht("Im Fanshop holt sich Ihr Kind mit seinen Punkten Sachen für den Wolf."),
-      "sie sagt, dass der Fanshop mit Online aufgeht - Sachen fuer den Wolf, nicht nur Kleidung");
-    // Je Funktion EIN kurzer Satz; die Einzelheiten stehen unter "Mehr dazu" (Testrunde 2).
-    pruefe(await werten(`(() => { const m = messhaken.scene.getScene("menue");
-      return m.ebene.list.filter((o) => o.text && o.y < 440 && o.y > 170).every((o) => o.text.split(/[.!?](\\s|$)/).filter((x) => x && x.trim()).length === 1
-        && !/IP-|Server|nach und trägt|Nummer/.test(o.text)); })()`),
-      "je Funktion ein Satz, ohne „IP-Adressen“, „Server“ und „Spielname und Nummer“");
-    pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("mehr"), "ein Knopf „Mehr dazu“");
-    await foto("9a-online-kurz");
+      return m.ebene.list.filter((o) => /^punkt-/.test(o.name ?? "")).every((o) => o.getBounds().bottom <= oben - 4); })()`),
+      "die Punkte enden ueber dem Knopf zum Einschalten");
+    await foto("9a-online-einwilligung");
     await kachelKlick("mehr");
+    const genau = await werten(`messhaken.scene.getScene("menue").onlineTeile().map((t) => t.genau)`);
     pruefe((await seite()) === "onlinemehr" && await steht("Mehr zu Online")
-      && await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe.")
-      && !(await steht("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Trikot, Schuhe und Mütze für den Wolf.")),
+      && genau.some((t) => t.startsWith("Der Fanshop geht auf. Mit seinen Punkten holt sich Ihr Kind dort Sachen für den Wolf, vom Trikot bis zur Fellfarbe.")),
       "„Mehr dazu“: die genauen Saetze, der Fanshop mit allem, was es dort gibt");
+    if (dienstDa) pruefe(genau.some((t) => t.startsWith("Anonyme Zähler.")) && genau.some((t) => t.startsWith("Die Rückfragenummer."))
+      && genau.some((t) => t.startsWith("Einsicht.")) && genau.some((t) => /Klasse, die Jugend und welche Fragen schon dran waren/.test(t)),
+      "„Mehr dazu“ nennt auch die anonymen Zaehler, die Quizdaten, die Rueckfragenummer und die Einsicht des Betreibers");
     pruefe(gleich(await fachwoerter(), []) && await werten(`(() => { const m = messhaken.scene.getScene("menue"), z = m.knoepfe.find((k) => k.name === "zurueck").rahmen.getBounds();
       return m.ebene.list.filter((o) => o.text && o.y > 160 && o.y < 540).every((o) => o.y + o.displayHeight <= z.y - 4); })()`),
       "ohne Adressen und Klammern; der Text endet ueber „Zurück“");
     await foto("9c-online-mehr");
     await druck("Escape");
     pruefe((await seite()) === "onlineschalter" && (await gewaehlt()) === "mehr", "Esc: zurueck zum Schalter, die Wahl auf „Mehr dazu“");
-    await kachelKlick("online-aus");
     {
       const ds = await werten(`import(performance.getEntriesByType("resource").map((e) => e.name).find((n) => n.includes("/spiel/fuer-eltern.ts")) ?? "/spiel/fuer-eltern.ts").then((f) => f.rechtliches().datenschutz)`);
-      pruefe((await werten(`messhaken.scene.getScene("menue").knoepfe.map((k) => k.name)`)).includes("datenschutz") === ds,
+      pruefe((await knoepfe()).includes("datenschutz") === ds,
         ds ? "die Datenschutzerklaerung ist da: ein Knopf „Datenschutz“" : "ohne ausgelieferte Datenschutzerklaerung kein Knopf dafuer");
     }
-    await foto("9-online-aus");
+    await druck("Escape");
+    pruefe((await seite()) === "erwachsene" && !(await speicher(EINST))?.online && (await speicher(EINW)) === null, "Esc: nichts eingeschaltet, keine Einwilligung gemerkt");
+    await kachelKlick("online"); await kachelKlick("ohne-pin");
     await druck("Enter");
-    pruefe(!(await speicher(EINST))?.online && (await seite()) === "onlineschalter", "Enter auf „Aus“ laesst Online aus");
-    await druck("ArrowLeft"); await druck("Enter");
-    const e = await speicher(EINST);
-    pruefe(e?.online === true && e.abgleich === true && e.bestenliste === true, "Pfeil links, Enter: Online an (die alten Felder mit)");
-    pruefe((await gewaehlt()) === "online-an" && (await knopfFarbe("online-an")) === 0xbf0b02 && await steht("Online ist an.") && await steht("✓ An"),
-      "danach steht da „Online ist an.“, „✓ An“ rot gefuellt, die Wahl darauf");
+    pruefe((await seite()) === "erwachsene" && !(await speicher(EINST))?.online, "Enter auf dem vorgewaehlten „Zurück“ schaltet nichts ein");
+    await kachelKlick("online"); await kachelKlick("ohne-pin");
+    const vor = Date.now();
+    await kachelKlick("online-an");
+    const e = await speicher(EINST), w = await speicher(EINW);
+    pruefe(e?.online === true && e.abgleich === true && e.bestenliste === true, "mit dem Knopf: Online an (die alten Felder mit)");
+    pruefe(w?.fassung === 1 && w.zeit >= vor - 5000 && w.zeit <= Date.now() + 5000 && Object.keys(w).length === 2,
+      `die Einwilligung ist gemerkt: Fassung 1 und der Zeitpunkt, sonst nichts (${JSON.stringify(w)})`);
+    pruefe((await seite()) === "onlineschalter" && await steht("Online ist an") && (await knoepfe()).includes("online-aus") && !(await knoepfe()).includes("online-an")
+      && await stehtMuster(/^Seit \d{1,2}\.\d{1,2}\.\d{4} geht an den Server des Spiels:$/) && (await gewaehlt()) === "zurueck",
+      "danach: „Online ist an“, seit wann, „Online ausschalten“; vorgewaehlt „Zurück“");
+    pruefe(gleich(await ueberlapp(), []) && gleich(await zuBreit(), []), "an: kein Text im Knopf, jedes Wort passt");
     await foto("9b-online-an");
     await druck("Escape");
     pruefe((await seite()) === "erwachsene" && (await gewaehlt()) === "online" && await steht("Online ist an. Was dabei ins Internet geht, steht unter „Online“."),
       "Esc: zurueck zu „Für Erwachsene“, die Wahl auf „Online“, unten: Online ist an");
-    await kachelKlick("online"); await kachelKlick("online-aus");
-    pruefe((await speicher(EINST))?.online === false && (await gewaehlt()) === "online-aus", "„Aus“ mit der Maus: wieder aus");
-    await druck("Escape");
+    // Ausschalten fragt, ob die Kopie auf dem Server bleiben soll - wenn es eine gibt (ADR 0109).
+    const profil = () => werten(`${MODUL("profil-ablage")}.then((p) => p.aktiv().id)`);
+    const verbindung = async () => werten(`localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(":abgleich") && k.includes(${jsWert(await profil())})) ?? "")`);
+    if (dienstDa) {
+      await werten(`${MODUL("profil-ablage")}.then((p) => p.profilTeilSchreiben(p.aktiv().id, "abgleich", JSON.stringify({ geheimnis: "a".repeat(26) })))`);
+      await kachelKlick("online");
+      pruefe((await seite()) === "onlineschalter", "Online an: kein Hinweis auf die PIN mehr, gleich der Schalter");
+      await kachelKlick("online-aus");
+      pruefe((await seite()) === "onlineaus" && await steht("Online ausschalten") && await steht("Nur ausschalten") && await steht("Ausschalten und online löschen")
+        && await steht("Die Kopie auf dem Server bleibt. Nach 18 Monaten ohne Spielen löscht der Server sie von selbst.")
+        && await steht("Löscht die Profile dieses Geräts auf dem Server, mit Bestenliste und Markt-Leveln. Auf diesem Gerät bleibt alles.")
+        && (await gewaehlt()) === "zurueck", "„Online ausschalten“: nur ausschalten oder auch online loeschen, je mit einem Satz; vorgewaehlt „Zurück“");
+      pruefe(gleich(await ueberlapp(), []) && gleich(await zuBreit(), []), "die Frage: kein Text im Knopf, jedes Wort passt");
+      await foto("9d-online-aus-frage");
+      await druck("Escape");
+      pruefe((await seite()) === "onlineschalter" && (await gewaehlt()) === "online-aus" && (await speicher(EINST))?.online === true, "Esc: zurueck, Online bleibt an");
+      await kachelKlick("online-aus"); await kachelKlick("nur-aus");
+      pruefe((await speicher(EINST))?.online === false && (await seite()) === "onlineschalter" && JSON.parse(await verbindung() || "{}").geheimnis === "a".repeat(26)
+        && (await speicher(LOESCHEN)) === null, "„Nur ausschalten“: aus, die Verbindung bleibt, kein Loeschauftrag");
+      await kachelKlick("online-an"); await kachelKlick("online-aus"); await kachelKlick("aus-loeschen");
+      const auftraege = await speicher(LOESCHEN), pid = await profil();
+      pruefe((await speicher(EINST))?.online === false && !(await verbindung()) && Array.isArray(auftraege)
+        && auftraege.some((a) => a.id === pid && a.geheimnis === "a".repeat(26)),
+        "„Ausschalten und online löschen“: aus, die Verbindung ist weg, ein Loeschauftrag wartet (ohne Dienst bleibt er stehen)");
+      pruefe(await stehtMuster(/^Löschen auf dem Server steht noch aus\./), "der Schalter sagt, dass das Loeschen noch aussteht");
+      await foto("9e-online-loeschen-offen");
+      await werten(`localStorage.removeItem(${jsWert(LOESCHEN)})`);
+      await druck("Escape");
+    } else {
+      await kachelKlick("online"); await kachelKlick("online-aus");
+      pruefe((await speicher(EINST))?.online === false && (await seite()) === "onlineschalter", "ohne Kopie auf einem Server: „Online ausschalten“ schaltet gleich aus");
+      await druck("Escape");
+    }
+    // Online an, aber ohne Einwilligung (Geraet von vorher oder neue Fassung): Online ruht (ADR 0109).
+    await werten(`${MODUL("einstellungen")}.then((e) => e.einstellen({ online: true }))`);
+    await werten(`localStorage.removeItem(${jsWert(EINW)})`);
+    pruefe(!(await werten(`${MODUL("online")}.then((o) => o.onlineAn())`)) && await werten(`${MODUL("online")}.then((o) => o.onlineRuht())`)
+      && !(await werten(`${MODUL("abgleich-ablage")}.then((a) => a.eingeschaltet())`)),
+      "eingeschaltet ohne Einwilligung: Online ruht - kein Abgleich, keine Zaehler, kein Fanshop");
+    await werten(`localStorage.setItem(${jsWert(EINW)}, JSON.stringify({ fassung: 0, zeit: 1 }))`);
+    pruefe(!(await werten(`${MODUL("online")}.then((o) => o.onlineAn())`)), "eine aeltere Fassung gilt nicht (ruht)");
+    await werten(`localStorage.removeItem(${jsWert(EINW)})`);
+    await druck("Escape"); await druck("Escape");
+    pruefe((await seite()) === "onlinefrage" && await steht("Gib das Gerät kurz deinen Eltern") && await steht("Sie sollen kurz auf „Online“ schauen.")
+      && (await gewaehlt()) === "weiter", "zurueck ins Menue: einmal die Frage an die Eltern, die Wahl auf „Weiter“");
+    pruefe(gleich(await ueberlapp(), []) && gleich(await zuBreit(), []), "die Frage: kein Text im Knopf, jedes Wort passt");
+    await foto("9f-online-frage");
+    await kachelKlick("spaeter");
+    pruefe((await seite()) === "start" && (await speicher(EINST))?.online === true, "„Später“: ins Menue, Online ruht weiter");
+    await kachelKlick("einstellungen"); await druck("Escape");
+    pruefe((await seite()) === "start", "in derselben Sitzung fragt es nicht noch einmal");
+    await werten(`${MODUL("einstellungen")}.then((e) => e.einstellen({ online: false }))`);
+    await kachelKlick("einstellungen"); await kachelKlick("erwachsene");
+    for (const z of String((await aufgabe()).zahl)) await druck(`Digit${z}`);
+    await druck("Enter");
   }
   await druck("Escape");
   pruefe((await seite()) === "einstellungen" && (await gewaehlt()) === "erwachsene", "Esc: zurueck zu den Einstellungen, die Wahl auf „Für Erwachsene“");

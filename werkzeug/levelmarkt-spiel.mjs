@@ -145,9 +145,12 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
     const { zahl } = await wert(`m.aufgabe`);
     for (const z of String(zahl)) await klick("menue", `ziffer-${z}`);
     await klick("menue", "pruefen");
-    pruefe(await bis(`m.seite === "onlineschalter"`), "danach der Schalter „Online“");
-    pruefe(await wert(`m.ebene.list.some((o) => o.text === "Ihr Kind baut im Levelmaker eigene Level und teilt sie im Markt.")`),
-      "der Schalter nennt Levelmaker und Markt in einem Satz");
+    pruefe(await bis(`m.seite === "onlinepin"`), "danach die Empfehlung der Eltern-PIN (ADR 0109)");
+    await klick("menue", "ohne-pin");
+    pruefe(await bis(`m.seite === "onlineschalter"`), "„Ohne PIN weiter“: der Schalter „Online“");
+    pruefe(await wert(`m.ebene.list.some((o) => o.text === "Markt: Selbst gebaute Level sieht jeder. Teilen ist an und lässt sich hier ausschalten.")
+        && m.ebene.list.some((o) => o.text === "Dazu gehen Fanshop und Levelmaker auf.") && m.knoepfe.some((k) => k.name === "markt-teilen-an")`),
+      "der Schalter nennt den Markt (Level sieht jeder, Teilen hier abschaltbar) und den Levelmaker");
     await foto("3-online-schalter");
     await klick("menue", "online-an");
     pruefe(await bis(`k?.sys.isActive() && k.zustand === "da"`), "nach „An“ zurueck in den Markt, die Liste ist da (noch leer)");
@@ -321,7 +324,7 @@ export async function imSpiel({ PORT, DIENST_PORT, FOTOS, SPIEL_URL, PLAN, ZZ_PL
     pruefe(await bis(`a?.sys.isActive()`), "Enter: zurueck zu den Favoriten");
 
     // --- 3f. Dreimal gemeldet ----------------------------------------------------------
-    await mod(`ei.einstellen({ online: true });`);
+    await mod(`ei.einstellen({ online: true }); localStorage.setItem("fehntjer-woelfe:einwilligung", JSON.stringify({ fassung: 1, zeit: Date.now() }));`);
     for (const p of [await profil("markt0fff001"), await profil("markt0fff002"), await profil("markt0fff003")])
       await rufe("/markt/melden", { ...p, level: L, grund: "gemein" });
     pruefe((await db.abfrage("SELECT status FROM markt_level WHERE id = $1", [L])).rows[0]?.status === "ausgeblendet", "drei Meldungen: ausgeblendet");
