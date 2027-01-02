@@ -28,6 +28,18 @@ a { color: var(--rot); text-underline-offset: .15em; }
 a:focus-visible { outline: 3px solid var(--schwarz); outline-offset: 2px; }
 address { font-style: normal; margin: 0 0 .9rem; }
 .kurz { background: #f3f4f6; border-left: 5px solid var(--rot); border-radius: 6px; padding: .9rem 1rem .2rem; margin: 0 0 1.2rem; }
+.kurz ol { padding-left: 1.5rem; }
+/* Datenschutz: Kasten fuer Kinder, Inhaltsverzeichnis, Zweck/Rechtsgrundlage/Dauer, Widerspruch, Tabelle. */
+.kinder { background: #fff8d6; border-radius: 6px; padding: .8rem 1rem .1rem; margin: 0 0 1.2rem; }
+.inhalt ul { list-style: none; padding-left: 0; columns: 2 14rem; column-gap: 1.5rem; }
+.inhalt li { margin-bottom: .25rem; break-inside: avoid; }
+ul.zrd { list-style: none; padding: .6rem .9rem .3rem; border-left: 3px solid var(--linie); background: #fafafa; }
+ul.zrd li { margin-bottom: .4rem; }
+.widerspruch { border: 2px solid var(--rot); border-radius: 6px; padding: .8rem 1rem .1rem; margin: 0 0 1rem; }
+.tabelle { overflow-x: auto; margin: 0 0 .9rem; }
+.tabelle table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.tabelle th, .tabelle td { text-align: left; vertical-align: top; padding: .45rem .5rem .45rem 0; border-bottom: 1px solid var(--linie); }
+.tabelle td:first-child { width: 40%; padding-right: .8rem; }
 .stand { color: var(--grau); font-size: .95rem; }
 dl.speicher dt { font-weight: 700; margin-top: .7rem; }
 dl.speicher dd { margin: .1rem 0 0; }
