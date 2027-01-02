@@ -50,7 +50,7 @@ texteScharf();
 // Namen vom Betreiber pruefen (Signatur, ADR 0103): jetzt und nach jedem Abgleich. Wartet nicht.
 void namenPruefen();
 beiAenderung(() => void namenPruefen());
-// Die anonymen Zaehler (ADR 0103): abgeschlossene Tage senden, wenn "Online" an ist. Wartet nicht.
+// Die anonymen Zaehler (ADR 0103): Zwischenstaende senden, wenn "Online" an ist. Wartet nicht.
 statistikStarten();
 
 /**

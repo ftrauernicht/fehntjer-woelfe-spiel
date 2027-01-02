@@ -228,3 +228,108 @@ Verworfen:
   Bedeutungen, und die Abfragen für 7, 30 und 90 Tage müssten Wochen ausschließen.
 - **Verdichten im Leitstand:** Dafür bräuchte der Leitstand Schreibrechte an den Tabellen des Abgleichs,
   genau die Richtung, die Befund H1 schließt.
+
+## Nachtrag: Zwischenstände, fast live
+
+- **Datum:** 2027-01-02
+- **Ergänzt:** Punkt 1, 2 und 4 oben; [0096](0096-leitstand.md) Punkt 10
+- **Betrifft:** `src/logik/statistik.ts`, `src/spiel/statistik-ablage.ts`, `src/haupt.ts`, `server/statistik.mjs`,
+  `server/leitstand/seite/leitstand.js`, `src/datenschutz.html`, `werkzeug/statistik-pruefen.mjs`,
+  `werkzeug/leitstand-pruefen.mjs`, `werkzeug/leitstand-seite-pruefen.mjs`
+
+Bisher ging ein Tag erst als Ganzes hinaus, wenn er vorbei war: Was ein Kind heute spielt, stand frühestens
+morgen im Leitstand, oft erst beim nächsten Start des Spiels. Beim Ausrollen, wenn die ersten Familien
+spielen, will der Betreiber im Lauf des Tages sehen, ob Zahlen ankommen und wo Kinder hängen bleiben. Die
+Leitplanken bleiben: kein Profilbezug, keine IP, keine Zeit, Gruppen unter 5 Geräte-Tagen verborgen.
+
+### Entscheidung
+
+1. **Zwischenstände als Delta.** Das Gerät schickt, was seit der letzten angekommenen Meldung dazukam:
+   beim Start, danach alle fünf Minuten, wenn es etwas Neues gibt, 20 Sekunden nach einem geschafften Level
+   (nie früher als zwei Minuten nach dem letzten Senden, mehrere Level in der Zeit gehen zusammen) und
+   beim Verlassen der Seite (`visibilitychange` nach `hidden`, `pagehide`). Abgeschlossene Tage gehen
+   zuerst, als letztes Delta des Tages; danach ist der Tag auf dem Gerät weg.
+2. **Abgezogen wird erst, was angekommen ist.** Vor dem Senden vermerkt das Gerät die Meldung als
+   `unterwegs`; nach der Antwort liest es den Vorrat neu und zieht genau dieses Delta ab. Was während des
+   Sendens gezählt wurde, bleibt und geht mit der nächsten Meldung. Kein Netz, 429 oder 5xx: nichts
+   abgezogen, das nächste Delta trägt alles mit (nach 429 wartet das Gerät 15 Minuten). 400 oder 413:
+   abgezogen, wie bisher nie annehmbar. Bis zum Abschicken läuft alles ohne Warten, und die Meldung geht
+   mit `keepalive`, damit sie auch beim Schließen der Seite hinausgeht. Kommt auf eine Meldung nach einer
+   Minute keine Antwort mehr (Seite zu, Gerät schläft), gilt sie als angekommen: `keepalive` hat sie
+   abgeschickt, und eine Zählung zu wenig ist besser als eine doppelte. Solange eine Meldung frisch
+   unterwegs ist, sendet kein zweiter Lauf, auch nicht aus einem anderen Tab.
+3. **Das Kennzeichen `erste` hält die Schwelle bei Geräte-Tagen.** Jede Zelle einer Meldung trägt, ob
+   dieses Gerät sie an diesem Tag zum ersten Mal meldet: jedes Level (Tag, Level, Teil, Fassung), jeder
+   Abschnitt mit „Aus!“ und die Meldung selbst (für die Spielversion). Der Dienst erhöht `meldungen` nur
+   dann; ohne Kennzeichen addiert er nur die Zahlen. Fünf Zwischenstände eines Kinds bleiben so ein
+   Geräte-Tag und knacken die Schwelle nicht. Welche Zellen heute schon gemeldet sind, merkt sich nur das
+   Gerät, bis der Tag vorbei ist; auf dem Dienst entsteht kein Bezug zwischen zwei Meldungen. Als
+   gemeldet gilt eine Zelle erst nach 200, nicht nach 400.
+4. **Meldung in Fassung 2, Fassung 1 weiter angenommen.** Fassung 2 hat gegenüber Fassung 1 genau das
+   Kennzeichen an drei Stellen (`erste` an der Meldung und am Level, dritter Wert am Abschnitt), sonst
+   nichts: keine Zeit, keine Kennung, keine Nummer. Ein Delta darf geschafft ohne Anlauf tragen (der kam mit
+   einer früheren Meldung); das Gerät hält geschafft über den ganzen Tag unter angefangen. Die Kennzeichen
+   müssen zueinander passen: Die erste Meldung eines Tages ist für jede Zelle die erste, und ein Abschnitt
+   kann nicht vor seinem Level gemeldet sein. Fassung 1 (ein ganzer Tag, ältere Baue, die der Service
+   Worker noch eine Weile ausliefert) prüft der Dienst wie bisher und zählt sie mit `erste` überall. Der
+   Vorrat auf dem Gerät hat ebenfalls Fassung 2; ein älterer Bau liest ihn nicht und zählt dann nicht mehr,
+   statt Gemeldetes ein zweites Mal als ganzen Tag zu schicken.
+5. **Bremse je Verbindung 60 statt 30 je Stunde.** Ein Gerät, das eine Stunde spielt, schickt um 15,
+   höchstens gut 30 Zwischenstände (12 im Takt, nach Leveln nie zwei innerhalb von zwei Minuten, Start
+   und Verlassen); nach Wochen ohne Netz kommen einmal bis zu 14 Tage dazu. 60 reichen für das Äußerste
+   eines Geräts oder drei bis vier zugleich spielende hinter einer Adresse. Wer darüber liegt, verliert
+   nichts, sondern wartet. 600 je Minute insgesamt bleibt.
+6. **„Online“ aus am selben Tag.** War heute schon etwas angekommen, bleibt nach dem Ausschalten nur das
+   Datum stehen, und das Gerät zählt bis Mitternacht (UTC) nicht mehr. Sonst zählte es nach erneutem
+   Einschalten für heute als zweites Gerät.
+7. **Leitstand.** „7 Tage“ zählte den laufenden Tag schon immer mit, „2 Jahre“ die laufende Woche; er war
+   nur leer. Dazu kommen der Stand mit Uhrzeit, „Neu laden“ und ein Satz, dass Geräte etwa alle fünf
+   Minuten melden und ein Gerät je Tag einmal zählt. Keine eigene Ansicht „Heute“ (siehe unten).
+8. **Wochensummen und Aufbewahrung unverändert.** Die Tagessummen sehen aus wie vorher, `meldungen`
+   zählt weiter Geräte-Tage; das Verdichten nach 90 Tagen und das Löschen nach zwei Jahren rechnen
+   dieselben Zeilen.
+9. **Ausrollen: erst der Abgleich-Dienst, dann das Spiel.** Ein alter Dienst lehnt Fassung 2 mit 400 ab,
+   und das Gerät verwirft, was mit 400 zurückkommt.
+
+### Was gleich bleibt und was nicht
+
+- Gespeichert wird wie bisher nur in Tagessummen, ohne Zeitpunkt, ohne IP, ohne Bezug zwischen Meldungen.
+  Neu auf dem Draht ist nur das Kennzeichen; es sagt „zum ersten Mal heute für diese Zelle“, nicht, von
+  welchem Gerät.
+- **Differenz über die Zeit.** Wer den Leitstand im Lauf des Tages mehrmals lädt und weiß, wer gerade
+  spielt, kann sehen, wie eine schon sichtbare Zelle (mindestens 5 Geräte-Tage) um das Delta eines Kinds
+  wächst. Das ging vorher auch: Jede verspätete Tagesmeldung änderte einen vergangenen Tag, und 7, 30 und
+  90 Tage lassen sich voneinander abziehen. Aber nur je ganzen Geräte-Tag und zeitlich vom Spielen gelöst;
+  jetzt im Raster von Minuten. Der Leitstand ist nur dem Betreiber zugänglich. Eine Milderung (den
+  laufenden Tag nur zu vollen Stunden oder erst ab mehr Geräten zeigen) ist eine Entscheidung des
+  Betreibers und hier nicht gebaut.
+- **Gegen ein manipuliertes Gerät** schützt die Schwelle so wenig wie vorher: Es kann `erste` immer setzen,
+  wie es vorher fünf Tagesmeldungen schicken konnte. Die Schwelle verhindert Zufallsbefunde ehrlicher
+  Geräte; die Bremse begrenzt den Rest.
+- **Grenzfälle.** Bricht die Verbindung genau nach der Annahme und vor der Antwort ab, zählt das nächste
+  Delta dieses Stück noch einmal (wie bisher ein ganzer Tag). Wer mitten am Tag die Browserdaten löscht,
+  zählt für den Rest des Tages als neues Gerät; vorher war der Tag dann verloren.
+
+### Verworfene Alternativen
+
+- **Eine zufällige Kennung je Meldung zum Entdoppeln:** wäre eine Kennung, und der Dienst müsste sie
+  speichern.
+- **Ein Pseudonym je Gerät und Tag für die Schwelle:** Der Dienst könnte die Deltas eines Geräts verketten
+  und den Tagesverlauf eines Kinds nachzeichnen. Das Kennzeichen trägt dafür zu wenig.
+- **`meldungen` je Anfrage zählen:** Ein Kind mit fünf Deltas hätte die Schwelle allein geknackt.
+- **Den Stand bis jetzt schicken, der Dienst ersetzt:** Ersetzen geht nur, wenn der Dienst weiß, welches
+  Gerät welchen Stand geschickt hat.
+- **Nach jedem Level sofort senden:** Mehr Meldungen und ein feineres Zeitraster ohne Gewinn; der
+  Mindestabstand von zwei Minuten hält beides klein.
+- **Eine eigene Ansicht „Heute“:** Der laufende Tag steckt schon in „7 Tage“; eine eigene Ansicht gäbe mit
+  „7 Tage“ ein weiteres Paar zum Abziehen, das einzelne Tage der letzten Woche freilegt.
+
+### Konsequenzen
+
+- Der Betreiber sieht Zwischenstände nach wenigen Minuten, sobald mindestens fünf Geräte an dem Tag
+  beigetragen haben.
+- Geprüft in `statistik-pruefen.mjs` (Abschnitte 1b, 2, 6, 7: Delta ohne Doppelzählung, Kennzeichen und
+  Schwelle mit fünf Deltas eines Geräts, Senden während Zählen, nicht angekommen, Seite zu, zweiter Tab,
+  Tageswechsel, Fassung 1 weiter angenommen, ungültige Fassung 2 verworfen, die Ablage des Spiels gegen
+  den Dienst), `leitstand-pruefen.mjs` (26a: fünf Deltas eines Geräts bleiben im Leitstand verborgen,
+  fünf Geräte nicht) und `leitstand-seite-pruefen.mjs` (Stand mit Uhrzeit, „Neu laden“).
